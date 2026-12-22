@@ -44,6 +44,7 @@
       const res = await fetch(`/fetch?url=${encodeURIComponent(url)}`)
       return { status: res.status, text: await res.text() }
     },
+    agents: () => window.e2e.agents,
     now: () => Date.now(),
     toast: text => toasts.push(text),
     home: '/home', dataDir: '/data', claudeDir: '/claude',
@@ -120,7 +121,7 @@
   }
   document.onpaste = e => press({ key: 'v', modifiers: { platform: true } }, e.clipboardData.getData('text'))
 
-  window.e2e = { files, toasts, state: () => game.state(), command: (command, args) => game.command(command, args) }
+  window.e2e = { files, toasts, agents: [], state: () => game.state(), command: (command, args) => game.command(command, args) }
   game.start(io)
   setInterval(game.beat, BEAT_MS)
   let seen = -1

@@ -109,6 +109,23 @@ afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true })
 })
 
+test('an agent is what Herdr says of it, its folder asked for only when wanted', async () => {
+  let asked = 0
+  const panes = () => (asked++, [{ pane: 'p1', cwd: '/work' }, { pane: 'p2', cwd: null }])
+  const agents = () => [
+    { address: 't1', pane: 'p1', status: 'working', focused: true, title: 'secret' },
+    { address: 'vps/t1', pane: 'vps/p1', status: 'done', focused: false },
+    { address: 't2', pane: 'p2', status: 'blocked', focused: false },
+    { address: 't3', pane: 'p2', status: 'blocked', focused: false },
+  ]
+  const terminals = () => [{ address: 't2', status: 'blocked' }, { address: 't3', status: 'error' }]
+  const [here, there, ...rest] = (await open({ agents, panes, terminals })).agents()
+  assert.equal(asked, 0)
+  assert.deepEqual({ ...here }, { address: 't1', status: 'working', focused: true, isLocal: true, folder: '/work' })
+  assert.deepEqual({ ...there }, { address: 'vps/t1', status: 'done', focused: false, isLocal: false, folder: null })
+  assert.deepEqual(rest.map(a => a.status), ['blocked', 'error'])
+})
+
 describe('the store', () => {
   test('what is set, listed and deleted is there for a new host over the same files', async () => {
     const first = createHost(await open())

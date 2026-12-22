@@ -3304,6 +3304,7 @@ export const glance = () => ({
   party: view().party.map((m, i) => ({ id: m.id, species: m.species, name: nameOf(m), level: level(m.xp), x: status.actors[i]?.x })),
   mood: status.mood?.kind ?? null,
   isWorking: status.isWorking,
+  isBlocked: Boolean(status.isBlocked),
   isAsleep: isAsleep(status),
   isOff: Boolean(save.isOff),
   size: save.size,
@@ -3845,6 +3846,16 @@ export const register: Register = on => {
       if (e.reason === 'answer') background($, earn($, XP.reply))
     } else if (agents.delete(e.agentId)) countAgents()
     return next(e)
+  })
+
+  // Herdr's agents (src/herdr/feed.ts). A turn's pay and its hop come apart there: every agent earns, and only the one
+  // looked at moves the party.
+  on('agent.earn', async ($, e) => background($, earn($, e.xp, e.isWork)))
+  on('agent.cheer', async () => feel('cheer'))
+  on('agent.mood', async ($, e) => {
+    turnSince = e.mood === 'turn-start' ? await $.clock.now() : null
+    if (e.mood !== 'turn-start') feel('camp-end')
+    feel(e.mood === 'wake' ? 'turn-end' : e.mood)
   })
 
   on('tool.call', async ($, e, next) => {

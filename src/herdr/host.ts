@@ -1,5 +1,6 @@
 import type { Host } from '../engine/claude-code'
 import { LEDGER, loadSave } from '../game/save'
+import type { Seen } from './feed'
 
 export type Io = {
   // null for a missing file; anything else in the way is an error.
@@ -8,6 +9,7 @@ export type Io = {
   write(path: string, text: string, expected: string | null): Promise<void>
   exec(cmd: string, args: string[], opts?: { timeout?: number }): Promise<{ code: number; stdout: string }>
   fetch(url: string): Promise<{ status: number; text: string }>
+  agents(): Seen[]
   now(): number
   after(ms: number, fn: () => void): { cancel(): void }
   toast(text: string, ms?: number): void
@@ -25,7 +27,7 @@ const messageOf = (err: unknown) => (err instanceof Error ? err.message : String
 export type Outside = Omit<Io, 'after' | 'redraw' | 'fill'>
 
 export async function createIo(
-  herdr: Pick<typeof import('herdr'), 'readTextFile' | 'writeTextFile' | 'exec' | 'notify' | 'home' | 'appHome'>,
+  herdr: Pick<typeof import('herdr'), 'readTextFile' | 'writeTextFile' | 'exec' | 'notify' | 'agents' | 'panes' | 'terminals' | 'home' | 'appHome'>,
 ): Promise<Outside> {
   const claudeDir = (await herdr.exec('printenv', ['CLAUDE_CONFIG_DIR'], { timeout: 5000 })).stdout.trim()
   return {
@@ -47,6 +49,18 @@ export async function createIo(
         throw new Error(`no answer from ${new URL(url).host}`)
       }
     },
+    agents: () =>
+      herdr.agents().map(({ address, pane, status, focused }) => ({
+        address,
+        // Herdr counts an agent that failed as one that needs the person: only its terminal tells the two apart.
+        status: status === 'blocked' && herdr.terminals().find(t => t.address === address)?.status === 'error' ? 'error' : status,
+        focused,
+        // Another machine's: `machine/t1`.
+        isLocal: !address.includes('/'),
+        get folder() {
+          return herdr.panes().find(p => p.pane === pane)?.cwd ?? null
+        },
+      })),
     now: () => Date.now(),
     toast: (title, timeout) => void herdr.notify({ title, timeout }),
     home: herdr.home(),

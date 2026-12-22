@@ -213,6 +213,8 @@ const SEAT_GAP = 2
                                   
                                                                                                   
                 
+                                                                                            
+                     
  
 
                        
@@ -235,6 +237,8 @@ const SEAT_GAP = 2
           
                 
               
+             
+           
 
 export const newScene = (x = 0)        => ({
   x,
@@ -288,11 +292,15 @@ export function react(s        , what           )         {
     case 'activity':
       return awake
     case 'turn-start':
-      return { ...awake, isWorking: true }
+      return { ...awake, isWorking: true, isBlocked: false }
     case 'turn-answer':
-      return { ...awake, isWorking: false, mood: mood({ kind: 'hop', t: 0 }) }
+      return { ...awake, isWorking: false, isBlocked: false, mood: mood({ kind: 'hop', t: 0 }) }
     case 'turn-end':
-      return { ...awake, isWorking: false }
+      return { ...awake, isWorking: false, isBlocked: false }
+    case 'blocked':
+      return { ...awake, isWorking: false, isBlocked: true }
+    case 'sleep':
+      return { ...s, idleTicks: SLEEP_TICKS }
     case 'tool-error':
       return { ...awake, mood: mood({ kind: 'faint', t: 0 }) }
     case 'cheer':
@@ -524,7 +532,7 @@ export function step(
   const t = s.t + 1
   let mood = s.mood && { ...s.mood, t: s.mood.t + 1 }
   if (mood && mood.t >= moodLength(mood)) mood = null
-  const isBusy = s.isWorking || s.isCompacting || s.agents > 0
+  const isBusy = s.isWorking || s.isBlocked || s.isCompacting || s.agents > 0
   const idleTicks = isBusy ? 0 : s.idleTicks + 1
   const asleep = isAsleep({ ...s, idleTicks, mood })
   const wild = s.wild && moveWild(s.wild, room, wildWidth)
@@ -535,7 +543,7 @@ export function step(
   const camp = s.camp && { t: s.camp.t + 1, x: s.camp.x ?? Math.max(0, Math.round(width / 2) - Math.ceil(FIRE_W / 2)) }
   // The lead stays at its boulder or its digging, the rest roam on (or gather at the campfire).
   let actors = s.actors.map((scene, i) =>
-    s.held
+    s.held || s.isBlocked
       ? hold(scene)
       : isStill || (i === 0 && (s.strength || s.stash !== undefined))
         ? { ...scene, v: 0, t: scene.t + 1 }
@@ -1130,7 +1138,7 @@ function figuresOf(s        , lefts          , width        , rows        , look
   // Hidden while the party's "!" is up; back afterwards if Claude is still working.
   if (s.isWorking && !s.mood && !s.isCompacting && !s.alert && leadLeft && tops[0] !== undefined)
     thoughtBubble(out, lead, leadLeft.width, tops[0], s.t)
-  if (s.alert > 0)
+  if (s.alert > 0 || s.isBlocked)
     s.actors.forEach((a, i) => {
       const top = tops[i]
       const w = lefts[i]?.width ?? 0

@@ -1,5 +1,6 @@
                                                  
 import { LEDGER, loadSave } from './game/save.js'
+                                  
 
                   
                                                                    
@@ -8,6 +9,7 @@ import { LEDGER, loadSave } from './game/save.js'
                                                                            
                                                                                                            
                                                                
+                  
                
                                                        
                                         
@@ -25,7 +27,7 @@ const messageOf = (err         ) => (err instanceof Error ? err.message : String
                                                            
 
 export async function createIo(
-  herdr                                                                                                         ,
+  herdr                                                                                                                                            ,
 )                   {
   const claudeDir = (await herdr.exec('printenv', ['CLAUDE_CONFIG_DIR'], { timeout: 5000 })).stdout.trim()
   return {
@@ -47,6 +49,18 @@ export async function createIo(
         throw new Error(`no answer from ${new URL(url).host}`)
       }
     },
+    agents: () =>
+      herdr.agents().map(({ address, pane, status, focused }) => ({
+        address,
+        // Herdr counts an agent that failed as one that needs the person: only its terminal tells the two apart.
+        status: status === 'blocked' && herdr.terminals().find(t => t.address === address)?.status === 'error' ? 'error' : status,
+        focused,
+        // Another machine's: `machine/t1`.
+        isLocal: !address.includes('/'),
+        get folder() {
+          return herdr.panes().find(p => p.pane === pane)?.cwd ?? null
+        },
+      })),
     now: () => Date.now(),
     toast: (title, timeout) => void herdr.notify({ title, timeout }),
     home: herdr.home(),

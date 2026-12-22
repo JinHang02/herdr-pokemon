@@ -475,6 +475,23 @@ test('nobody dozes off with a wild Pokémon around, and its "!" leaves with it',
   expect(step(alerted, 80, [10]).alert).toBe(0)
 })
 
+test('while an agent waits for the person all stand still under a "!", awake, until it goes on', () => {
+  const marks = (s: Status) => count(frame(s, [SPRITE], W, ROWS), 0xe0352b)
+  // Mid-stroll and mid-skip.
+  for (const roam of [walk, { kind: 'skip' as const, left: 4, age: 2 }]) {
+    let s = react({ ...still, isWorking: true, actors: [{ ...newScene(10), v: 0.2, roam }] }, 'blocked')
+    expect(s.isWorking).toBe(false)
+    expect(marks(run(s, 2))).toBe(3)
+    s = run(s, SLEEP_TICKS + 10)
+    expect(marks(s)).toBe(3)
+    expect(isAsleep(s)).toBe(false)
+    expect(isCalm(s)).toBe(true)
+    expect(Math.abs(lead(s).x - 10)).toBeLessThan(1)
+    for (const next of ['turn-start', 'turn-answer', 'turn-end'] as const) expect(marks(run(react(s, next), 60))).toBe(0)
+  }
+  expect(isAsleep(react(still, 'sleep'))).toBe(true)
+})
+
 // Steps with a 4-wide wild visitor in the band.
 const go = (s: Status, n: number) => {
   for (let i = 0; i < n; i++) s = step(s, W, [SPRITE.width], 4, () => 0.99)

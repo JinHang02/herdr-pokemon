@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import type { Outside } from '../../src/herdr/host'
+import type { Seen } from '../../src/herdr/feed'
 import { emptySave } from '../../src/game/save'
 import { ART, LIST, member } from '../game/world'
 import { pictureOf } from './scenes'
@@ -11,11 +12,13 @@ const STORE = '/data/store.json'
 const CLAUDE = '/claude/plugins/store/pokemon_claude-code-pokemon-a.json'
 const save = { ...emptySave(), party: [member('pikachu'), member('eevee')] }
 
+// At night every colour is another.
+const NOON = new Date().setHours(12, 0, 0, 0) - Date.now()
 let copies = 0
 // The game over files in memory, its copy of the module its own. `hold`: writes made while it is set never settle.
 async function open(files: Record<string, string>) {
   const { game } = (await import(`../../src/herdr/game.ts?test=${++copies}`)) as typeof import('../../src/herdr/game')
-  const box = { files, hold: false, full: false, writes: 0, lists: 0, toasts: [] as string[] }
+  const box = { files, hold: false, full: false, writes: 0, lists: 0, looks: 0, later: NOON, commit: '', agents: [] as Seen[], toasts: [] as string[] }
   const outside: Outside = {
     read: async path => box.files[path] ?? null,
     async write(path, text, expected) {
@@ -25,12 +28,13 @@ async function open(files: Record<string, string>) {
       box.files[path] = text
       if (box.hold) await new Promise(() => {})
     },
-    exec: async cmd => (cmd === 'sh' && box.lists++, { code: 0, stdout: cmd === 'sh' ? `${CLAUDE.split('/').at(-1)}\n` : '' }),
+    agents: () => (box.looks++, box.agents),
+    exec: async cmd => (cmd === 'sh' && box.lists++, { code: 0, stdout: cmd === 'env' ? box.commit : cmd === 'sh' ? `${CLAUDE.split('/').at(-1)}\n` : '' }),
     fetch: async url => ({
       status: 200,
       text: url.endsWith('pokemon.json') ? JSON.stringify(LIST) : url.includes('colorscripts') ? ART : '{}',
     }),
-    now: () => Date.now(),
+    now: () => Date.now() + box.later,
     toast: text => void box.toasts.push(text),
     home: '/home',
     dataDir: '/data',
@@ -165,4 +169,38 @@ test('a write the closing copy still made after it was cut off is made again too
   await answer
   await game.command('pokemon', 'size normal')
   await until(() => !isSmall())
+})
+
+const LEDGERS = (files: Record<string, string>) =>
+  Object.entries(stored(files)).flatMap(([key, value]) => (key.startsWith('xp:') ? [value as any] : []))
+
+test('agents move the party and earn, looked at once a second, with the strip out of sight too', async t => {
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(() => view())
+  const state = () => game.state() as any
+  const agent = (address: string, status: Seen['status'], focused: boolean): Seen => ({ address, status, focused, folder: '/work', isLocal: true })
+  const xp = () => LEDGERS(box.files).map(l => Object.values(l.xp)).flat()
+  box.agents = [agent('a', 'working', true), agent('b', 'blocked', false)]
+  await until(() => state().isWorking)
+  box.agents = [agent('a', 'working', false), agent('b', 'blocked', true)]
+  await until(() => state().isBlocked && !state().isWorking)
+  // Out of sight.
+  game.view('strip', 0, 14)
+  box.agents = [agent('a', 'done', false), agent('b', 'working', true)]
+  await until(() => xp().length)
+  assert.deepEqual(xp(), [2, 2], 'the whole party, once')
+  await until(() => view())
+  const at = Math.floor(box.later + Date.now()) / 1000
+  box.commit = `${'a'.repeat(40)} HEAD@{${Math.ceil(at)}} commit: text`
+  box.agents = [agent('a', 'done', false), agent('b', 'idle', true)]
+  await until(() => state().mood === 'cheer')
+  await until(() => xp()[0] === 14)
+  assert.deepEqual(xp(), [14, 14])
+  const { looks } = box
+  await sleep(2000)
+  assert.ok(box.looks - looks <= 2, `${box.looks - looks} looks in 2 s`)
+  box.later += 5 * 60_000
+  await until(() => state().isAsleep)
+  assert.deepEqual(box.toasts.filter(text => text.startsWith('Pokémon')), [])
 })

@@ -62,7 +62,7 @@ export default class Pokemon extends View {
   height = 0
   dragged: { px: number; since: number } | null = null
   // What the e2e tests follow, in a test's Herdr only.
-  test: { asked: number; frames: number; drawMs: number; isQuiet: boolean; answer: string; at: number; last: string } | null = null
+  test: { asked: number; frames: number; drawMs: number; isQuiet: boolean; answer: string; agents: string; looks: number; gits: number; at: number; last: string } | null = null
 
   init(_props: unknown, cx: AsyncContext) {
     if (checking()) return
@@ -283,13 +283,23 @@ export default class Pokemon extends View {
   // `later`: the game's clock is this many ms ahead, for what depends on the hour.
   listen(cx: AsyncContext, io: Outside, later: number) {
     const { random } = Math
-    const { toast } = io
+    const { toast, agents, exec } = io
     io.now = () => Date.now() + later
     io.toast = (text, ms) => {
       toasts.push(text)
       toast(text, ms)
     }
-    const test = (this.test = { asked: 0, frames: 0, drawMs: 0, isQuiet: false, answer: '', at: 0, last: '' })
+    const test = (this.test = { asked: 0, frames: 0, drawMs: 0, isQuiet: false, answer: '', agents: '', looks: 0, gits: 0, at: 0, last: '' })
+    io.agents = () => {
+      const all = agents()
+      test.agents = all.map(a => a.status + (a.focused ? '*' : '')).join(' ')
+      test.looks++
+      return all
+    }
+    io.exec = (cmd, args, opts) => {
+      if (args.includes('git')) test.gits++
+      return exec(cmd, args, opts)
+    }
     cx.spawn(async () => {
       for (;;) {
         const [name = '', ...args] = (await nextCommand()).split(' ')
@@ -309,6 +319,7 @@ export default class Pokemon extends View {
         else if (name === 'run') test.answer = await game.command(args[0]!, args.slice(1).join(' '))
         // Every chance the game takes until `dice` alone gives them back: a throw catches, breaks free or flees as asked.
         else if (name === 'dice') Math.random = args.length ? () => (args.push(args.shift()!), Number(args.at(-1))) : random
+        else if (name === 'later') later += Number(args[0])
         else if (name === 'quiet') test.isQuiet = args[0] === 'yes'
         else if (name === 'again') game.tryAgain()
         else if (name === 'new') game.startNew()
@@ -320,10 +331,10 @@ export default class Pokemon extends View {
 
   publish(test: NonNullable<Pokemon['test']>, block: Block | undefined) {
     if (test.isQuiet || Date.now() - test.at < 200) return
-    const { asked, frames, drawMs, answer } = test
+    const { asked, frames, drawMs, answer, agents, looks, gits } = test
     const shown = cells()
     const lines = shown?.lines.map(runs => runs.map(([text]) => text).join('')) ?? []
-    const state = { ...game.state(), lines, hits: shown?.hits ?? [], draws: game.changes('screen'), hasKeys: hasKeys(), overlay: overlay(), asked, frames, drawMs, answer, toasts, startedAt, height: block?.size?.px, width: this.width }
+    const state = { ...game.state(), lines, hits: shown?.hits ?? [], draws: game.changes('screen'), hasKeys: hasKeys(), overlay: overlay(), asked, frames, drawMs, answer, agents, looks, gits, toasts, startedAt, height: block?.size?.px, width: this.width }
     const text = JSON.stringify(state)
     if (text === test.last) return
     Object.assign(test, { at: Date.now(), last: text })

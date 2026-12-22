@@ -8,6 +8,7 @@ import Pill from '../game/shop'
 import type { Layers } from '../game/scene'
 import type { TextRun } from '../game/sprite'
 import { typedBy } from '../game/typing'
+import { createFeed, gitIn } from './feed'
 import { createHost, importSave } from './host'
 import type { Io, Outside } from './host'
 import { isSameScene } from './strip'
@@ -24,6 +25,8 @@ export type Trouble = { text: string; isAsking: boolean }
 // The game's own tick is 50 ms. A wait this close to its end is over, or a tick's work would cost it a whole beat.
 export const BEAT_MS = 50
 const EARLY_MS = 15
+// How often it looks what the agents do.
+const AGENTS_MS = 1000
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
 const logged = (err: unknown) => console.error(`Pokémon: ${messageOf(err)}`)
 
@@ -40,6 +43,7 @@ const changes = { strip: 0, screen: 0 }
 const waits = new Set<{ due: number; fn: () => void }>()
 const calls = new Set<() => void>()
 let cutAt: number | null = null
+let lookedAt = -Infinity
 // By then the closed copy has made its last call, and most of the others' have settled. One that is only slow is made
 // twice, which does no harm: the game only reads, downloads and asks for the time, and a write lands once.
 const SETTLE_MS = 1000
@@ -53,6 +57,10 @@ function beat() {
   for (const wait of [...waits].filter(w => w.due - EARLY_MS <= now).sort((a, b) => a.due - b.due)) {
     waits.delete(wait)
     wait.fn()
+  }
+  if (engine && now - lookedAt >= AGENTS_MS) {
+    lookedAt = now
+    look(now).catch(logged)
   }
 }
 
@@ -89,6 +97,15 @@ const lastingIo = (outside: Outside): Io => ({
     return true
   },
 })
+
+const tell = (event: string, e: object) => void engine!.call(event, e).catch(logged)
+const feed = createFeed({
+  mood: mood => tell('agent.mood', { mood }),
+  earn: (xp, isWork) => tell('agent.earn', { xp, isWork }),
+  cheer: () => tell('agent.cheer', {}),
+  git: (folder, args) => gitIn(io.exec)(folder, args),
+})
+const look = async (now: number) => feed.see(io.agents(), now)
 
 const send = (element: string, data: unknown, place: Place = 'strip') =>
   engine!.call('ui.message', { surface: 'terminal', component: 'AbovePrompt', place, element, data })
