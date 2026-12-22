@@ -1,0 +1,221 @@
+// Claude Code's hooks: the entries the dialog wrote, run in an agent's terminal with the payloads its documentation
+// gives, and what the party, the save and a restart make of them. No agent is started.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import { after, before, event, RUNS } from '../../tests/herdr/payloads.ts'
+import { crew } from '../crew.mjs'
+
+export { store, vars } from '../crew.mjs'
+
+const SECRET = 'ghp_s3cr3tT0ken'
+
+export const hooksOf = agent => async box => {
+  const { root, home, app, env, run, shot } = box
+  const { w, now, till, earned, earns, later, git, repository, commit, agent: open, agents, mood, total } = crew(box)
+  const isClaude = agent === 'claude'
+  const config = isClaude ? `${home}/.claude/settings.json` : `${home}/.codex/hooks.json`
+  const events = `${home}/.local/state/pokemon-herdr/events.jsonl`
+  fs.mkdirSync(config.replace(/\/[^/]*$/, ''), { recursive: true })
+  fs.mkdirSync(`${root}/bin`)
+  fs.symlinkSync(process.execPath, `${root}/bin/node`)
+
+  await w.ready()
+  const work = repository('work')
+  const plain = `${home}/plain`
+  fs.mkdirSync(plain)
+  run('space.new', { name: 'e2e', folder: home })
+  const a = await open('a', work, 'idle working done working done working')
+  const b = await open('b', plain, 'idle working')
+  a.look()
+  await agents('idle* idle')
+
+  // Connected by its own yes, in this Herdr's own home.
+  run('pokemon.connect')
+  const page = file => till(s => s.connect?.file === file && s.connect.buttons.length)
+  const press = async key => (await sleep(700), w.key(key))
+  await page(`${home}/.claude/settings.json`)
+  if (!isClaude) await press('enter')
+  await page(config)
+  w.key('right')
+  await press('enter')
+  await till(s => s.connect?.text.startsWith('Connected.'))
+  w.key('escape')
+  await till(s => !s.connect)
+  const { hooks } = JSON.parse(fs.readFileSync(config, 'utf8'))
+  console.log(`connected: ${config.replace(root, '…')}`)
+
+  // One call of the agent's hook for a payload, as the agent makes it: the entry whose event and matcher fit, by a shell.
+  const commandOf = ({ hook_event_name: name, tool_name: tool }) => {
+    const group = hooks[name]?.find(g => !g.matcher || new RegExp(`^(${g.matcher})$`).test(tool))
+    return group?.hooks[0].command
+  }
+  let count = 0
+  const scriptOf = payload => {
+    const [file, command] = [`${root}/tmp/payload${++count}.json`, `${root}/tmp/command${count}`]
+    fs.writeFileSync(file, JSON.stringify(payload))
+    fs.writeFileSync(command, commandOf(payload) ?? assert.fail(`no entry for ${payload.hook_event_name}`))
+    return `${isClaude ? 'sh -c' : '/bin/sh -lc'} "$(cat ${command})" < ${file}; echo "$?"`
+  }
+  const hook = async (by, ...payloads) => {
+    assert.equal(await by.calls(payloads.map(scriptOf).join('\n')), '0\n'.repeat(payloads.length), 'exit 0, not a word')
+  }
+  const secret = run => ({ ...run, command: `T=${SECRET} ${run.command}`, output: `${SECRET}\n${run.output ?? ''}` })
+  const ran = (by, name, more) => hook(by, after(agent, { ...secret(RUNS[name]), more }))
+  // Nothing earned and nothing shown in the time the file is read twice.
+  const still = async what => {
+    for (let n = 0; n < 15; n++, await sleep(300)) {
+      const { mood, shows, clones } = now()
+      assert.deepEqual([shows, clones], [[], 0], what)
+      assert.ok(!['cheer', 'faint', 'confused', 'cringe', 'spring'].includes(mood), `${what}: ${mood}`)
+    }
+    assert.equal(earned(), total(), what)
+    console.log(`${what}: nothing`)
+  }
+
+  await a.says('working')
+  await mood(s => s.isWorking)
+  assert.match(await a.calls('echo "$HC_TERMINAL_ID"'), /^\S+\n$/)
+
+  // What a call did, by its output.
+  await ran(a, 'passed')
+  await mood(s => s.mood === 'cheer')
+  shot(`hooks-${agent}-passed`)
+  await earns('tests passed', 5)
+  assert.deepEqual([fs.statSync(events).mode & 0o777, fs.statSync(events.replace(/\/[^/]*$/, '')).mode & 0o777], [0o600, 0o700])
+  await ran(a, 'failed')
+  await mood(s => s.mood === 'faint')
+  await sleep(600)
+  shot(`hooks-${agent}-failed`)
+  await earns('tests failed', 0)
+  const miss = after(agent, { command: `grep ${SECRET} x`, fails: true })
+  await sleep(3000)
+  await hook(a, miss, miss)
+  await still('two commands failed in a row')
+  await hook(a, miss)
+  if (isClaude) await mood(s => s.mood === 'faint')
+  else await still("Codex's third: it doesn't say that a command failed")
+  await sleep(3000)
+  for (const [name, shows] of [['push', 'flight'], ['boxes', 'boxes'], ['stash', 'stash'], ['rebase', 'warp'], ['lint', 'sparkle']]) {
+    await ran(a, name)
+    await mood(s => s.shows.includes(shows))
+    await sleep(400)
+    shot(`hooks-${agent}-${name}`)
+    await till(s => !s.shows.length)
+  }
+  for (const [name, kind] of [['conflict', 'confused'], ['rm', 'cringe']]) {
+    await ran(a, name)
+    await mood(s => s.mood === kind)
+    shot(`hooks-${agent}-${name}`)
+    await till(s => !s.mood)
+  }
+  await earns('push, install, conflict, stash, rebase, lint, rm -rf', 0)
+
+  // What lasts.
+  const startedAt = Date.now()
+  await hook(a, before(agent, `T=${SECRET} npm test`))
+  await hook(a, event(agent, 'PreCompact', { trigger: 'auto' }))
+  await mood(s => s.isCompacting)
+  await sleep(700)
+  shot(`hooks-${agent}-compacting`)
+  await hook(a, event(agent, 'PostCompact', { trigger: 'auto', compact_summary: SECRET }))
+  await mood(s => !s.isCompacting && s.mood === 'spring')
+  const sub = { agent_id: 'agent-1', agent_type: 'Explore' }
+  await hook(a, event(agent, 'SubagentStart', sub))
+  await mood(s => s.clones === 1)
+  await sleep(1500)
+  shot(`hooks-${agent}-subagent`)
+  await ran(a, 'passed', sub)
+  await ran(a, 'push', sub)
+  await sleep(4500)
+  assert.deepEqual(now().shows, [])
+  await earns("a subagent's own tests and push", 0)
+  await hook(a, event(agent, 'SubagentStop', { ...sub, last_assistant_message: SECRET }))
+  await mood(s => s.clones === 0)
+  assert.ok(Date.now() - startedAt < 29_000, 'the 30 s are not over yet')
+  await till(s => s.shows.includes('strength'), 30_000)
+  console.log(`Strength after ${Math.round((Date.now() - startedAt) / 1000)} s`)
+  await sleep(1500)
+  shot(`hooks-${agent}-strength`)
+  await ran(a, 'passed')
+  await mood(s => s.mood === 'cheer')
+  await earns('the long test passed', 5)
+  await till(s => !s.shows.length)
+  later(600_000)
+  await mood(s => s.isCamping)
+  await sleep(1000)
+  shot(`hooks-${agent}-camp`)
+
+  // A commit that both see.
+  const committed = () => {
+    commit(work)
+    const id = git(work, 'rev-parse', '--short', 'HEAD').trim()
+    return after(agent, { command: `git commit -m ${SECRET}`, output: `[main ${id}] ${SECRET}\n 1 file changed` })
+  }
+  const first = committed()
+  await hook(a, first)
+  await mood(s => s.mood === 'cheer')
+  await earns('a commit, by the hook', 10)
+  await a.says('done')
+  await earns('its turn, and no second pay by git', 2)
+  await a.says('working')
+  await sleep(1500)
+  const second = committed()
+  await a.says('done')
+  await earns('a turn with a commit, by git', 12)
+  await mood(s => !s.mood)
+  await hook(a, second)
+  await still('the same commit by a hook that comes late')
+
+  // Another agent, not looked at: paid, not shown.
+  await ran(b, 'passed')
+  await ran(b, 'push')
+  for (let n = 0; n < 12; n++, await sleep(250)) assert.ok(now().mood !== 'cheer' && !now().shows.length, 'out of sight')
+  await earns('tests of an agent not looked at', 5)
+
+  // Lines no hook wrote.
+  await mood(s => !s.mood && !s.shows.length)
+  const line = more => JSON.stringify({ t: Date.now(), terminal: a.terminal, happenings: ['cheer', 'push'], tests: true, ...more })
+  fs.appendFileSync(events, `${[line({ terminal: 'nobody' }), line({ t: Date.now() + 9e6 }), line({ t: -1 }), line({ x: 'x'.repeat(9999) }), '{"t":NaN}', 'x', '[[[',
+    JSON.stringify({ t: Date.now(), terminal: a.terminal, happenings: ['evolve', 7], xp: 1e9 })].join('\n')}\n`)
+  await still('lines of others, odd or from a time to come')
+
+  // While Herdr is closed: paid once after it, and nothing of before is paid again.
+  const outside = payload =>
+    assert.equal(execFileSync('/bin/sh', ['-c', `${commandOf(payload)} 2>&1`], { env: { ...env, HC_TERMINAL_ID: a.terminal }, input: JSON.stringify(payload), encoding: 'utf8' }), '')
+  await w.again(async () => {
+    await box.quit()
+    outside(after(agent, RUNS.passed))
+    outside(second)
+    outside(first)
+    await box.start()
+  })
+  await earns('tests that passed while Herdr was closed, and no commit again', 5)
+  shot(`hooks-${agent}-restarted`)
+
+  await mood(s => !s.mood && !s.shows.length)
+
+  // The place of the file taken by a link, then the mod gone: the agent notices neither.
+  const kept = fs.readFileSync(events, 'utf8')
+  fs.renameSync(events, `${root}/theirs`)
+  fs.symlinkSync(`${root}/theirs`, events)
+  await ran(a, 'passed')
+  fs.appendFileSync(`${root}/theirs`, `${line({ happenings: ['push'] })}\n`)
+  await still('a link in the place of the file')
+  assert.equal(fs.readFileSync(`${root}/theirs`, 'utf8').startsWith(kept), true)
+  assert.equal(fs.readFileSync(`${root}/theirs`, 'utf8').split('\n').length, kept.split('\n').length + 1, 'the hook wrote nothing through it')
+  fs.rmSync(events)
+  fs.renameSync(`${app}/mods/pokemon/hook.mjs`, `${root}/hook.mjs`)
+  await ran(a, 'passed')
+  await still('the mod removed')
+  assert.ok(!fs.existsSync(events))
+
+  for (const text of [kept, fs.readFileSync(`${app}/shared.json`, 'utf8'), fs.readFileSync(`${app}/data/pokemon/store.json`, 'utf8'), box.log()])
+    assert.ok(!text.includes(SECRET), 'no word of the calls is kept')
+  assert.ok(!kept.includes(home) && !kept.includes('npm'))
+  console.log(kept.split('\n').slice(0, 4).join('\n'))
+}
+
+export default hooksOf('claude')

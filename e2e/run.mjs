@@ -48,9 +48,11 @@ function sandbox({ mod, store, claude, vars, isCold }) {
     LOGNAME: os.userInfo().username,
     SHELL: '/bin/sh',
     LANG: 'en_US.UTF-8',
-    PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
+    // The first is for a scenario to put a `node` in: this Herdr finds none of the Mac's own.
+    PATH: `${root}/bin:/usr/bin:/bin:/usr/sbin:/sbin`,
     TMPDIR: `${root}/tmp`,
     CLAUDE_CONFIG_DIR: `${home}/.claude`,
+    CODEX_HOME: `${home}/.codex`,
     HERDR_APP_HOME: app,
     HC_SESSION: path.basename(root),
     XDG_STATE_HOME: `${root}/state`,

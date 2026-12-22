@@ -20,10 +20,10 @@ const sheet = document.head.appendChild(document.createElement('style')).sheet
 const add = (el, child) => el.append(child?.node ?? child)
 const STYLE = {
   w: css('width'), h: css('height'), size: css('width', 'height'), min_w: css('minWidth'), min_h: css('minHeight'), max_h: css('maxHeight'),
-  p: css('padding'), pb: css('paddingBottom'), px: css('paddingLeft', 'paddingRight'), gap: css('gap'), left: css('left'), top: css('top'), rounded: css('borderRadius'),
+  p: css('padding'), pb: css('paddingBottom'), px: css('paddingLeft', 'paddingRight'), py: css('paddingTop', 'paddingBottom'), gap: css('gap'), left: css('left'), top: css('top'), rounded: css('borderRadius'),
   text_size: css('fontSize'), line_height: css('lineHeight'), font_family: (el, f) => void (el.style.fontFamily = `${f}, Menlo, monospace`),
   w_full: set('width', '100%'), size_full: el => css('width', 'height')(el, '100%'), flex: set('display', 'flex'), relative: set('position', 'relative'), absolute: set('position', 'absolute'),
-  flex_none: set('flex', 'none'), flex_1: set('flex', '1'), items_center: set('alignItems', 'center'), justify_center: set('justifyContent', 'center'),
+  flex_none: set('flex', 'none'), flex_1: set('flex', '1'), items_center: set('alignItems', 'center'), justify_center: set('justifyContent', 'center'), justify_end: set('justifyContent', 'flex-end'),
   cursor_pointer: set('cursor', 'pointer'), overflow_y_scroll: set('overflowY', 'auto'),
   truncate: el => Object.assign(el.style, { overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }),
   bg: (el, c) => void (el.style.background = c), text_color: (el, c) => void (el.style.color = c),
@@ -44,10 +44,11 @@ const METHODS = {
   focus: (el, fn) => styled(el, fn, 'focus-visible'),
   on_click: on('click', e => e),
   on_mouse_down: on('mousedown', e => e),
-  on_key_down: on('keydown', e => ({ key: nameOf(e) })),
+  on_key_down: on('keydown', e => ({ key: nameOf(e), is_held: e.repeat })),
   track_scroll: (el, handle) => void ((handle.node = el), requestAnimationFrame(() => (el.scrollTop = handle.y))),
   // The key_down handler hears Tab here.
-  on_action() {}, key_context() {}, track_focus() {},
+  on_action() {}, key_context() {},
+  track_focus: el => void Object.assign(el, { tabIndex: -1 }).style.setProperty('outline', 'none'),
 }
 const element = (node, ...first) => {
   const el = new Proxy({ node }, {
@@ -124,7 +125,7 @@ export const theme = () => COLOURS[document.documentElement.classList.contains('
 export const settings = () => ({ zoom: 1, font_family: 'Menlo' })
 export const focused = () => ({ pane: 'p1', terminal: 't1' })
 export const notify = ({ title }) => void herdrs.notified.push(title)
-export const openOverlay = () => 'none'
+export const openOverlay = ({ kind, props }) => (kind === 'dialog' && herdrs.open(props), 'none')
 export const closeOverlay = id => id === 'mod-pokemon' && herdrs.close()
 export function run(name) {
   herdrs.ran.push(name)

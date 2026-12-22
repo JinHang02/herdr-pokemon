@@ -20,6 +20,8 @@
 <script type="importmap">{ "imports": { "gpui-kit": "./gpui.mjs", "gpui-base": "./gpui.mjs", "herdr": "./gpui.mjs" } }</script>
 <textarea id="terminal" rows="3" cols="60" aria-label="An agent's terminal"></textarea>
 <button id="palette">Pokémon…</button>
+<button id="open-connect">Pokémon: connect agents</button>
+<button id="open-disconnect">Pokémon: disconnect agents</button>
 <div id="bar"></div>
 <div id="strip"><canvas></canvas></div>
 <div id="trouble"></div>
@@ -27,6 +29,7 @@
 <div id="overlay"></div>
 <script type="module">
   import { boxState, Box, openBox } from './mod/box.js'
+  import { connectState, ConnectView, openConnect } from './mod/connect-view.js'
   import { ballButton } from './mod/button.js'
   import { herdrs, strip as block } from './gpui.mjs'
   // Draws what the game gives Herdr's views, and hands it what a pointer or a key does to it. No game logic.
@@ -47,12 +50,15 @@
     const again = at.isConnected ? at : at.id && $(at.id)
     again?.focus()
   }
-  const cx = { bind_keys() {}, focus_handle: () => ({ focus() {}, is_focused: () => false }), notify: () => box && shows('overlay', () => box.render()) }
-  herdrs.open = () => {
+  const handle = () => ({ focus: () => $('connect')?.focus(), is_focused: () => false, release() {} })
+  const cx = { bind_keys() {}, focus_handle: handle, notify: () => box && shows('overlay', () => box.render()) }
+  herdrs.open = props => {
     if (box) return herdrs.close()
-    box = new Box('mod-pokemon', { ...cx, timer: { every: (ms, fn) => (timer = setInterval(() => fn(cx), ms)) } })
+    const own = { ...cx, timer: { every: (ms, fn) => (timer = setInterval(() => fn(cx), ms)) } }
+    box = props ? new ConnectView('mod-pokemon', props.how, own) : new Box('mod-pokemon', own)
+    if (props) void box.show(io)
     cx.notify()
-    box.input.focus()
+    box.input?.focus()
   }
   herdrs.close = () => {
     clearInterval(timer)
@@ -75,7 +81,7 @@
       if ((files[path] ?? null) !== expected) throw new Error('The file changed')
       files[path] = text
     },
-    exec: async cmd => ({ code: 0, stdout: cmd === 'sh' ? CLAUDE_FILE : '' }),
+    exec: async (cmd, args) => ({ code: 0, stdout: cmd === 'node' ? window.e2e.node : cmd !== 'sh' ? '' : args[1].includes('absent') ? 'ok' : CLAUDE_FILE }),
     async fetch(url) {
       const res = await fetch(`/fetch?url=${encodeURIComponent(url)}`)
       return { status: res.status, text: await res.text() }
@@ -84,7 +90,7 @@
     now: () => Date.now(),
     toast: text => toasts.push(text),
     fill: text => openBox(text),
-    home: '/home', dataDir: '/data', claudeDir: '/claude',
+    home: '/home', dataDir: '/data', claudeDir: '/claude', codexDir: '/codex', hook: '/hook.mjs',
   }
 
   const $ = id => document.getElementById(id)
@@ -150,6 +156,7 @@
     if (key) game.input('screen', key)
   }
   $('palette').onclick = () => herdrs.open()
+  for (const how of ['connect', 'disconnect']) $(`open-${how}`).onclick = () => openConnect(how)
   herdrs.changed()
   onkeydown = e => {
     if (box || !game.state().screen) return
@@ -160,7 +167,7 @@
   }
   document.onpaste = e => press({ key: 'v', modifiers: { platform: true } }, e.clipboardData.getData('text'))
 
-  window.e2e = { files, herdrs, box: boxState, draw: () => (herdrs.changed(), cx.notify()), toasts, agents: [], state: () => game.state(), command: (command, args) => game.command(command, args) }
+  window.e2e = { files, herdrs, box: boxState, connect: connectState, node: 'v22.18.0', draw: () => (herdrs.changed(), cx.notify()), toasts, agents: [], state: () => game.state(), command: (command, args) => game.command(command, args) }
   game.start(io)
   setInterval(game.beat, BEAT_MS)
   let seen = -1

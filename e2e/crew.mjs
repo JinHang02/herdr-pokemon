@@ -75,6 +75,15 @@ export function crew(box) {
         // Done, one that is looked at can be idle at once.
         await till(s => s.agents.split(' ').some(a => a.replace('*', '') === state || (state === 'done' && a === 'idle*')))
       },
+      // Runs the lines of `script` in the agent's terminal, and answers what they printed.
+      async calls(script) {
+        const [file, out] = [`${root}/agent.sh.call`, `${root}/agent.sh.out`]
+        fs.rmSync(out, { force: true })
+        fs.writeFileSync(file, `{ ${script}\n} > ${out}.part 2>&1\nmv ${out}.part ${out}\n`)
+        run('terminal.send_key', { keys: 'enter', terminal })
+        await box.until(() => fs.existsSync(out))
+        return fs.readFileSync(out, 'utf8')
+      },
       look: () => run('agent.focus', { terminal }),
       close: () => run('terminal.kill', { terminal }),
     }
