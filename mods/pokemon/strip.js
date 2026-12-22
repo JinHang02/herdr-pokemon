@@ -43,6 +43,10 @@ function roughOf(img        )         {
 }
 const roughs = new WeakMap                ()
 
+/** Each row in the colour it begins with. */
+const rowsOf = (img        )        =>
+  runsOf(img).filter(([, y], i, all) => y !== all[i - 1]?.[1]).map(([, y, , c]) => [0, y, img.width, c])
+
 const hex = (c        , digits = 6) => c.toString(16).padStart(digits, '0')
 /** A pixel's colour, or how much of `tint` it is, 0 to 1. */
 export const colourOf = (c        , tint         ) =>
@@ -59,19 +63,27 @@ export const sideOf = (n        ) => n + (n % 2)
 /** A block of one colour, or a picture from its upper left corner, cut off at the box. In pixels. */
                                                                                                                                    
 
-/** The scene as boxes, from the bottom up: a layer is its picture, or a block per run of a colour while it has none to show. */
-export function boxesOf({ layers }                        , shown            )        {
+/**
+ * The scene as boxes, from the bottom up: a layer is its picture, or a block per run of a colour while it has none to show.
+ * @param isSlow a large layer without its picture is a block a row, and what moves in the landscape waits for that one's.
+ */
+export function boxesOf({ layers }                        , shown            , isSlow = false)        {
   const loading        = []
   const out        = []
-  for (const { img, left, top, clip, tint } of layers) {
+  let hasLand = false
+  for (const [i, { img, left, top, clip, tint }] of layers.entries()) {
     const height = Math.min(img.height, clip + 1 - top)
     const file = shown?.(img, tint)
     const picture = file && { path: file.path, w: sideOf(img.width), h: sideOf(img.height) }
+    if (i === 0) hasLand = !!file?.isLoaded
     if (picture && file.isLoaded) out.push({ x: left, y: top, w: img.width, h: Math.max(0, height), picture })
     else {
       // Under the landscape, where it loads unseen.
       if (picture) loading.push({ x: 0, y: 0, w: picture.w, h: picture.h, picture })
-      for (const [x, y, w, c] of runsOf(tint === undefined ? img : roughOf(img)))
+      const isLarge = isSlow && runsOf(img).length > 400
+      const isMoving = i > 0 && tint === undefined
+      if (isLarge && isMoving && !hasLand) continue
+      for (const [x, y, w, c] of isLarge && !isMoving ? rowsOf(img) : runsOf(tint === undefined ? img : roughOf(img)))
         if (y < height) out.push({ x: left + x, y: top + y, w, h: 1, colour: colourOf(c, tint) })
     }
   }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import { registerHooks } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -212,6 +213,61 @@ test('a frame makes no picture itself, and a beat makes one at most', async t =>
   }
 })
 const [first, second] = [noisy(1), noisy(2)]
+
+for (const [total, phase, landscape, weather, limit] of [
+  [324, 'day', 'forest', 'fog', 4000],
+  [324, 'day', 'forest', 'fog', 2000],
+  [324, 'night', 'mountains', 'rain', 2000],
+  [1024, 'night', 'forest', 'rain', 6000],
+  [1024, 'night', 'forest', 'rain', 2000],
+] as const)
+  test(`where Herdr stops a render at ${limit} blocks, ${weather} over a ${phase} ${landscape} on ${total} columns is simpler, then right, and never empty`, async () => {
+    let now = 1000
+    const pictures = createPictures({ appHome: () => '', exec: async () => ({ code: 0, stdout: '', stderr: '' }), writeTextFile: async () => null }, () => now)
+    const { status } = shots(SIZES[0]!).next().value!
+    let [stopped, loadsFrom, isRight] = [0, Infinity, false]
+    for (let i = 0; i < 60; i++) {
+      now += 100
+      const scene = layersOf({ ...status, t: 100 + i * 2 }, lefts, total - 24, 14, { phase, landscape, weather, moon: 4 }, total)
+      let land: ReturnType<Pictures['of']> = null
+      const shown: PictureOf = (img, tint) => {
+        const file = pictures.of(img, 5, tint)
+        if (img === scene.layers[0]!.img) land = file
+        return file
+      }
+      const boxes = boxesOf(scene, shown, pictures.isSlow())
+      if (boxes.length > limit) stopped++
+      else {
+        const { isLoaded = false } = (land as ReturnType<Pictures['of']>) ?? {}
+        if (land) loadsFrom = Math.min(loadsFrom, now)
+        // The slowest load measured took 1.2 s.
+        if (isLoaded) assert.ok(now - loadsFrom >= 1200, `render ${i} shows a landscape not loaded yet`)
+        else assert.equal(new Set(boxes.filter(box => box.colour).map(box => box.y)).size, 28, `render ${i} has bare rows`)
+        isRight = isLoaded && boxes.length === boxesOf(scene, shown).length
+        pictures.shown()
+      }
+      for (let beat = 0; beat < 2; beat++) pictures.make()
+      await new Promise(setImmediate)
+    }
+    assert.ok(stopped <= 3, `${stopped} of 60 renders stopped`)
+    assert.ok(isRight, 'the last is as on a fast Mac')
+  })
+
+test('the strip puts each box where it belongs, in points', async () => {
+  // Elements that keep what they are given.
+  const kit = `const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : v => ((of[k] = v), el(of)) })
+    export const div = () => el({}), h_flex = div, v_flex = div, image = path => el({ path })`
+  registerHooks({ resolve: (name, context, next) => (/^gpui-/.test(name) ? { url: `data:text/javascript,${encodeURIComponent(kit)}`, format: 'module', shortCircuit: true } : next(name, context)) })
+  const { scene } = await import('../../src/herdr/cells')
+  const [img, other] = [noisy(1), { width: 1, height: 1, pixels: [0xff0000] }]
+  const layers = [{ img, left: 2, top: 3, clip: 6, who: 0 }, { img: other, left: 4, top: 1, clip: 9, who: 0 }]
+  const pictures = { of: (it: Pixels) => (it === img ? { path: 'a.svg', isLoaded: true } : null), isSlow: () => false, shown() {}, make() {} }
+  const [picture, block] = scene({ layers, width: 20, height: 10 }, 5, 5, pictures).map(e => (e as any).of)
+  const { child, ...box } = picture
+  assert.deepEqual(box, { absolute: undefined, left: 10, top: 15, w: 40, h: 20, overflow_hidden: undefined })
+  assert.deepEqual(child.of, { path: 'a.svg', absolute: undefined, left: 0, top: 0, w: 40, h: 40 })
+  assert.deepEqual(block, { absolute: undefined, left: 20, top: 5, w: 5, h: 5, bg: '#ff0000' })
+})
 
 test('a picture whose making was stopped is made later, whole', async t => {
   const { folder, herdr, files } = home(t)

@@ -18,10 +18,14 @@ const DRAWS = 10
 const LOAD_MS = 2000
 // After a write that failed, for want of room perhaps.
 const RETRY_MS = 60_000
+// After a render that Herdr stopped: about as long as a sky lasts.
+const SLOW_MS = 60 * 60_000
 
                         
                                                                                                                     
                                                                                            
+                                                                                             
+                   
                                                                                           
                
                                                                                                   
@@ -51,9 +55,12 @@ export function createPictures(
   const born = now().toString(36)
   const wanted                 = []
   let fresh         = []
-  let [count, uses, retryAt] = [0, 0, 0]
+  let isDrawing = false
+  let [count, uses, retryAt, slowUntil] = [0, 0, 0, 0]
   // A file that can't be removed costs its memory, no more.
   const remove = (script        , ...args          ) => exec('sh', ['-c', script, 'sh', ...args], { timeout: 5000 }).catch(() => {})
+  // shortcut: a second Herdr on this home, or a person, that empties the folder blanks what this one shows until the next
+  // sky or pose. Look whether the files are there should two ever share a home.
   const emptied = remove('rm -f "$1"/*.svg', `${appHome()}/${FOLDER}`)
 
   const drop = (svg        , file      ) => {
@@ -89,7 +96,9 @@ export function createPictures(
   }
 
   return {
+    isSlow: () => now() < slowUntil,
     of(img, scale, tint) {
+      isDrawing = true
       if (runsOf(img).length < BLOCKS) return null
       const key = `${scale} ${tint}`
       let it = seen.get(img)
@@ -111,8 +120,11 @@ export function createPictures(
     shown() {
       for (const file of fresh) file.shownAt ||= now()
       fresh = []
+      isDrawing = false
     },
     make() {
+      if (isDrawing) slowUntil = now() + SLOW_MS
+      isDrawing = false
       // Those a stopped render asked for.
       fresh = []
       wanted.shift()?.()
