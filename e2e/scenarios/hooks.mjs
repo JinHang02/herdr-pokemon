@@ -103,6 +103,11 @@ export const hooksOf = agent => async box => {
   if (!isClaude) {
     await hook(a, after(agent, { command: 'tsc', output: "x.ts(1,1): error TS2304: Cannot find name 'x'." }))
     await still("Codex's failed tsc: its output counts nothing")
+    // A shape it doesn't have today.
+    const other = (command, output) =>
+      after(agent, { command, more: { tool_response: { output: `${SECRET} ${output}`, exit_code: 1 } } })
+    await hook(a, other('npm test', 'Tests: 1 failed, 4 passed, 5 total'), other('git push', '! [rejected]'))
+    await still('failures in a result of another shape')
   }
   await hook(
     a,

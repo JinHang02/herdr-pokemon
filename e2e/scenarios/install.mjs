@@ -336,6 +336,16 @@ export default async function (box) {
   await w.says('KANTO · NEW PARTNER', 'BULBASAUR')
   await sleep(500)
   shot('install-fresh')
+  // Put off by a stray Escape, the first choice is one word away.
+  key('escape')
+  await w.isShut()
+  // What it says to that is on the capture alone: the toasts followed here are those of the dialog's own copy.
+  await sleep(500)
+  shot('install-fresh-later')
+  await w.write('choose')
+  await w.enter()
+  await w.isBoxShut()
+  await w.says('KANTO · NEW PARTNER')
   key('right')
   await w.says('CHARMANDER')
   key('enter')

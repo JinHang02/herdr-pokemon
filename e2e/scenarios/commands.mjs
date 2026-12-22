@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { PLAY, POKEMON } from '../../mods/pokemon/game/commands.js'
+import { SPECIES } from '../../mods/pokemon/game/species-data.js'
 import { journey, member } from '../party.mjs'
 import { person } from '../person.mjs'
 
@@ -11,6 +12,12 @@ export const store = {
   save: {
     party: [member('a', 'pikachu', 400), member('b', 'eevee', 100), member('c', 'charmander', 100)],
     box: [member('p', 'pidgey', 100)],
+    // A tenth of Kanto caught: the first cell of its bar.
+    dex: Object.fromEntries(
+      Object.keys(SPECIES)
+        .slice(0, 16)
+        .map(name => [name, { seen: 1, shiny: 0, first: 1, caught: 1 }]),
+    ),
     earned: 20_000,
     bag: { 'fire-stone': 1, 'rare-candy': 2 },
     journey,
@@ -54,7 +61,7 @@ const LINES = [
   ['evolve manual', /^Evolution: manual\./, s => s.evolution === 'manual'],
   ['buy', /Rare Candy/],
   ['buy water-stone 2', /Water Stone/, s => s.bag['water-stone'] === 2],
-  ['buy johto ticket', /^Looks like you need more experience to access this\.$/],
+  ['buy johto ticket', /^See more Pokémon first\.$/],
   ['size small', /^Pokémon size: small\.$/, s => s.size === 'small'],
   ['size auto', /^Pokémon size: auto\.$/, s => s.size === 'auto'],
   ['size normal', /^Pokémon size: normal\.$/, s => s.size === 'normal'],
@@ -105,6 +112,13 @@ export default async function (box) {
     console.log(`${line}: ${said.split('\n')[0]}`)
     if (line === 'help') shot('commands-help')
     if (line === 'party') shot('commands-party')
+    if (line === 'dex') shot('commands-dex')
+    if (line === 'off') {
+      key('escape')
+      await isBoxShut()
+      await sleep(300)
+      shot('commands-off')
+    }
   }
   for (const word of SHOWN) {
     const said = await ask(word)
@@ -135,6 +149,9 @@ export default async function (box) {
   assert.equal(await ask('wild pidgey'), 'A wild Pidgey wanders by.')
   await till(s => s.wild)
   assert.match(await ask('mart'), /^A wild Pidgey is out: catch it or let it go first\./)
+  // A name the box would read as a command of its own.
+  for (const word of ['Wild', 'Dex', 'About'])
+    assert.equal(await ask(`nickname pikachu ${word}`), `"${word}" is a command word. Pick another name.`)
   const was = saved()
   await w.again(restart)
   for (const of of ['party', 'box', 'bag', 'size', 'earned', 'evolution', 'evolutionStyle', 'region'])

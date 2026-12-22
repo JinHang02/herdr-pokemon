@@ -37,11 +37,13 @@ To update, copy the two folders again.
 | Click the ₽ sign                      | the PokéMart opens                                            |
 | Click the region's sign               | the ferry tickets open                                        |
 | Drag the strip's upper edge           | it snaps to small or normal                                   |
-| Click the Poké Ball in the status row | the strip hides or shows; the game goes on                    |
+| Click the Poké Ball in the status row | the strip hides or shows; the agents still earn XP            |
 
 The status row is the thin row at the bottom of the window or the sidebar, if your layout has one.
 
 In the menus the arrow keys choose, Enter presses and Escape closes. XP brings ₽ too (10 for each XP), to spend in the PokéMart. Wild Pokémon turn up by themselves.
+
+While the strip can't be seen (hidden, behind another window, or on a locked screen), XP and time together go on, and wild Pokémon wait. Hiding the strip, or `off` in the command box, stops all motion; `on` brings your Pokémon back.
 
 ### Commands
 
@@ -66,7 +68,7 @@ Claude Code was tried in one short live session (2.1.355: a test run and a commi
 
 - For any agent on this Mac, the mod runs `git log` in its folder when a turn ends, to find new commits. The save keeps the ids of the last 200, and nothing else of them.
 - A connected agent also tells a script on your Mac each shell command and its result, subagents and compactions; Claude Code tells it failed edits too. The script keeps none of the text, only what happened (such as "tests passed"), when, in which terminal, failures in a row and a commit's short id.
-- The notes are in `~/.local/state/pokemon-herdr`, your save in `~/.config/herdr-app/data/pokemon`.
+- The notes are in `~/.local/state/pokemon-herdr`, your save in `~/.config/herdr-app/data/pokemon`. Beside it is a copy from the last start (`store.json.last`): should the save ever be damaged, the game goes on from that and tells you.
 - The mod sends nothing about you or your work. It downloads sprites and Pokémon data from gitlab.com and pokeapi.co.
 
 ## Remove it
@@ -86,6 +88,7 @@ Your save and the notes stay. Delete `~/.config/herdr-app/data/pokemon` and `~/.
 ## Limits
 
 - The strip is in the layouts you added it to. While another layout is shown, the game stands still and earns nothing.
+- Unless you connect the agent, only commits in the folder it was started in count: not those in another worktree or a submodule.
 - Commits and connected agents count on this Mac only. Agents on your other machines earn XP for their turns.
 - Codex doesn't say whether a command failed, so some failed tests, builds and linters go unnoticed.
 - Herdr sends a mod's commands only to its parts in sight. "Switch size", "about", "connect", "disconnect" and "remove from my layout" need the strip or the Poké Ball in sight. "Hide / show" works whenever the strip is in the layout.

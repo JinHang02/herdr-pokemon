@@ -175,6 +175,27 @@ export default async function (box) {
   await till(s => s.agents.split(' ').length === 3)
   await earns('an agent closed in the middle of a turn', 0)
 
+  // Empty commits, as made to start a CI run, and the commits of a turn that ends in an error.
+  const e = await agent('e', work, 'working done working error')
+  await till(s => s.agents.split(' ')[3] === 'working')
+  for (let n = 0; n < 3; n++) git(work, 'commit', '-q', '--allow-empty', '-m', 'start CI')
+  e.next()
+  await till(s => s.agents.split(' ')[3] === 'done')
+  await earns('three empty commits', 2)
+  e.next()
+  await till(s => s.agents.split(' ')[3] === 'working')
+  e.look()
+  await mood(s => s.isWorking && !s.mood)
+  commit(work)
+  e.next()
+  await mood(s => s.mood === 'cheer' && !s.isWorking)
+  await sleep(300)
+  shot('agents-error-commit')
+  await earns('a commit in a turn that ended in an error', 10)
+  a.look()
+  e.close()
+  await till(s => s.agents.split(' ').length === 3)
+
   // Out of sight.
   await a.says('working')
   await mood(s => s.isWorking)
