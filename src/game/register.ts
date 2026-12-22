@@ -16,7 +16,7 @@ import {
   timeMatches,
 } from './evolution'
 import type { ChainLink, Gender, Stage } from './evolution'
-import { ALL_HELP, COMMANDS, POKEMON_HELP, suggest } from './commands'
+import { ALL_HELP, COMMANDS, outsideBox, POKEMON_HELP, suggest } from './commands'
 import { formatDexEntry, readDexQuery } from './dex-entry'
 import type { DexEvolutions } from './dex-entry'
 import { formatFind } from './find'
@@ -67,8 +67,6 @@ import {
   BOX_FULL,
   boxPages,
   buy,
-  CAUGHT_GREEN,
-  DEX_CELL,
   displayName,
   emptySave,
   formatBag,
@@ -2479,7 +2477,7 @@ const ticketItems = (s: Save): MartItem[] =>
     price: TICKET_PRICE,
     color: r.color,
     text: `Sails you to ${r.name} and back, as often as you like.`,
-    ticket: { state: ticketState(s.journey, s.dex, r), hint: `/pokemon travel ${r.id}` },
+    ticket: { state: ticketState(s.journey, s.dex, r), hint: `Pokémon… › travel ${r.id}` },
   }))
 
 /** The parts of the Mart's props another window's write may change, as one JSON string. */
@@ -2520,7 +2518,7 @@ function martProps(): MartProps {
     tabs: MART_TABS,
     balance: balanceOf(save, cash),
     bag: save.bag ?? {},
-    message: mart.message,
+    message: outsideBox(mart.message),
     isError: mart.isError,
     columns,
     rows: board()?.rows ?? 9,
@@ -2713,7 +2711,11 @@ async function chooseCommand($: EngineInterface, word: string): Promise<string> 
   if (!id) return save.journey.isUndecided ? KEEP_OR_FRESH_FIRST : "There's no starter to choose right now."
   const r = regionById(id)
   const species = slug(word)
-  if (!species) return `Choose your ${r.name} starter: /pokemon choose ${starterWords(r)}`
+  if (!species) {
+    closeMart($)
+    openDueDialog($)
+    return `Choose your ${r.name} starter: /pokemon choose ${starterWords(r)}`
+  }
   if (!r.starters.includes(species))
     return `${speciesName(species)} isn't one of ${r.name}'s starters: /pokemon choose ${starterWords(r)}`
   const asked = dialog?.kind === 'starter' && dialog.region === id ? dialog : null
@@ -2781,6 +2783,13 @@ function closeDialog($: EngineInterface) {
   startScreen($)
 }
 
+// Closed by the person with nothing chosen. It comes by itself only once.
+function putOff($: EngineInterface) {
+  const isStarter = dialog?.kind === 'starter'
+  closeDialog($)
+  if (isStarter) $.ui.toast('Choose your partner later: Pokémon… in the palette, then choose.')
+}
+
 function reconcileDialog($: EngineInterface) {
   if (dialog?.kind === 'fresh') {
     if (dialog.isRestart || save.journey.isUndecided) return
@@ -2814,7 +2823,7 @@ async function dialogActOn($: EngineInterface, a: DialogAct) {
   const was = dialog
   if (!was) return
   const { dialog: next, post } = dialogAct(was, a, was.kind === 'starter' ? regionById(was.region).starters : [])
-  if (!next) return closeDialog($)
+  if (!next) return putOff($)
   const size = board()
   const isWipeUnseen =
     a === 'yes' && was.kind === 'fresh' && was.isConfirming && size && !wipeWarning(size.total, size.rows)
@@ -2915,7 +2924,7 @@ async function typedInDialog($: EngineInterface, typed: string) {
   const more = typed.slice(dialogTyped)
   if (!more) return
   dialogTyped = typed.length
-  closeDialog($)
+  putOff($)
   await toPrompt($, more, 'the dialog')
 }
 
@@ -4206,37 +4215,6 @@ export const register: Register = on => {
       hasEdges && h(Client, { key: 'edge1', module: './aim.tsx', width: total, height: 1, props: blank }),
       hasPills && h(Box, { position: 'absolute', top, left: 0 }, pills[0]),
       hasPills && h(Box, { position: 'absolute', top, right: 0 }, pills[1]),
-    )
-  })
-
-  // The Pokédex with each bar's caught cells green over the seen ones. A tree of our own takes the row's whole place,
-  // so it draws the gutter as the engine does (the text starts with the plugin's name); the text keeps the cells apart.
-  on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
-    const { command, text, isErrored } = e.props
-    const hasBars = Object.values(DEX_CELL).some(cell => text.includes(cell))
-    if (e.surface !== 'terminal' || command !== 'pokedex' || isErrored || !hasBars) return next(e)
-    const { Box, Text } = $.ui.resolve(e)
-    // A line's caught cells green, its seen ones as solid as before.
-    const runs = (line: string) =>
-      line
-        .split(new RegExp(`(${DEX_CELL.caught}+|${DEX_CELL.seen}+)`))
-        .map((run, i) =>
-          run.startsWith(DEX_CELL.caught)
-            ? h(Text, { key: `c${i}`, color: CAUGHT_GREEN }, run)
-            : run.startsWith(DEX_CELL.seen)
-              ? DEX_CELL.caught.repeat(run.length)
-              : run,
-        )
-    return h(
-      Box,
-      { flexDirection: 'row' },
-      h(Text, { color: 'inactive' }, '  ⎿ \u00a0'),
-      h(
-        Box,
-        { flexDirection: 'column' },
-        // An empty Text would take no row.
-        text.split('\n').map((line: string, y: number) => h(Text, { key: `r${y}` }, line ? runs(line) : ' ')),
-      ),
     )
   })
 }

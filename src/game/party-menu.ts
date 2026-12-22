@@ -318,7 +318,7 @@ function screenOf(m: Menu, d: MenuData, narrow: boolean, room: number) {
         title: `MOVE ${name} TO THE PC?`,
         edge: BLUE,
         lines: say(
-          'It keeps its level, XP and item, but earns no XP or friendship in the box. /pokemon add brings it back.',
+          'It keeps its level, XP and item, but earns no XP or friendship in the box. Pokémon… › add brings it back.',
         ),
       }
     case 'release':

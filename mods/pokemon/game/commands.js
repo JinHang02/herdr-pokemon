@@ -146,6 +146,13 @@ export const PLAY        = [
   ...MOON_ABOUT.map(([word, about]) => ({ word: `${word} moon`, usage: `${word} moon`, about })),
 ]
 
+/**
+ * Herdr has no slash commands: where the game speaks outside the command box, it names the palette's entry for it, or
+ * the line would be typed to an agent.
+ */
+export const outsideBox = (text        ) =>
+  text.replace(/(?<!\S)\/(?:pokemon(?:-play)?|(pokedex)) (?=\S)/g, (_, dex) => `Pokémon… › ${dex ? 'dex ' : ''}`)
+
 // The commands' own lines in the typeahead and /help: one short line each, so none is cut off, and the hint the
 // prompt box shows dim after the command's name.
 export const COMMANDS = {

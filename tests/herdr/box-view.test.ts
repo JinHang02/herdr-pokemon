@@ -47,6 +47,7 @@ const { Box, giveWay } = await import('../../src/herdr/box')
 const { agentPages, ConnectView, connectState, openConnect } = await import('../../src/herdr/connect-view')
 const { ballButton } = await import('../../src/herdr/button')
 const { default: Pokemon } = await import('../../src/herdr/main')
+const { closeScreen, openScreen } = await import('../../src/herdr/screen')
 const { game } = await import('../../src/herdr/game')
 
 let clock = 0
@@ -164,6 +165,38 @@ test('a word that is no command and no Pokémon points to help', async () => {
   box.close()
 })
 
+test('the caught part of a Pokédex bar is green, and the line is whole', async () => {
+  answer = () => 'Pokédex\n  Gen 1  ██▓▓▓░░░░░  76/151 seen'
+  const box = open()
+  await enter(box, 'dex')
+  const { window } = globalThis
+  Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
+  let rows: any[] = []
+  ;(box.render() as any).of.when[1]({ child: (list: any) => (rows = list.of.children[0]) })
+  Object.assign(globalThis, { window })
+  box.close()
+  const [title, bar] = rows.map(row => row.of.child[0])
+  assert.equal(title, 'Pokédex')
+  assert.deepEqual(
+    bar.of.children[0].map((run: any) => [run.of.child[0], run.of.text_color?.[0]]),
+    [
+      ['  Gen 1  ', undefined],
+      ['██', '#3FA33F'],
+      ['▓▓▓░░░░░  76/151 seen', undefined],
+    ],
+  )
+})
+
+test('the resting party can be let out from the strip', async t => {
+  t.mock.method(game, 'state', () => ({ isOff: true }) as any)
+  t.mock.method(game, 'trouble', () => null)
+  t.mock.method(game, 'view', () => null)
+  const button = (new (Pokemon as any)().draw() as any).of.child[0].of.children[0][0].of
+  assert.equal(button.child[0], 'Let them out')
+  button.on_click[0](null, {})
+  assert.deepEqual(asked, ['pokemon on'])
+})
+
 test('the hidden ball is an outline in one grey, without a colour', () => {
   const colours = (hidden: boolean) => {
     const { child } = (ballButton({ id: 'pokemon', hidden }) as any).of
@@ -279,6 +312,56 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   assert.equal(wrote.length, 1)
   herdr.closed.length = 0
   await press(view, 'escape')
+  assert.deepEqual(herdr.closed, ['mod-connect'])
+  view.close()
+})
+
+test('a screen that comes by itself waits until the dialog is closed', t => {
+  const { window } = globalThis
+  Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
+  t.after(() => Object.assign(globalThis, { window }))
+  t.mock.method(game, 'view', () => ({
+    kind: 'cells',
+    element: 'dialog',
+    lines: [[['NEW PARTNER', '', '']]],
+    hits: [],
+  }))
+  const view = new ConnectView('mod-connect', agentPages('connect'), {
+    focus_handle: () => ({ focus() {}, release() {} }),
+    timer: { every() {} },
+  } as any)
+  const opened = () => herdr.ran.filter(what => what.startsWith('open')).length
+  openScreen({ x: 0, bottom: 0 })
+  assert.equal(opened(), 0)
+  view.close()
+  openScreen({ x: 0, bottom: 0 })
+  assert.equal(opened(), 1)
+  closeScreen()
+})
+
+test('a yes that hangs holds no one longer than 30 s', async () => {
+  let isHung = false
+  const io = {
+    claudeDir: '/c',
+    hook: '/hook.mjs',
+    read: async () => (isHung ? new Promise(() => {}) : '{}'),
+    exec: async (cmd: string) => ({ code: 0, stdout: cmd === 'node' ? 'v22.18.0' : 'ok' }),
+  }
+  const view = new ConnectView('mod-connect', agentPages('connect'), {
+    focus_handle: () => ({ focus() {}, release() {} }),
+    timer: { every() {} },
+  } as any)
+  await view.show(io as any)
+  isHung = true
+  clock += 60_000
+  view.press('right')
+  view.press('enter')
+  view.press('escape')
+  clock += 29_000
+  view.press('escape')
+  assert.deepEqual([herdr.closed, view.text()], [[], 'One moment…'])
+  clock += 1000
+  view.press('escape')
   assert.deepEqual(herdr.closed, ['mod-connect'])
   view.close()
 })

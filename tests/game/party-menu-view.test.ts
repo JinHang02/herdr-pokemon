@@ -71,6 +71,7 @@ test('every screen fits inside a wide (140×11) and a narrow (60×9) band, rows 
       const drawn = text(p!).join('\n')
       expect(drawn).toContain('┌')
       expect(drawn).toContain('┘')
+      expect(drawn).not.toContain('/pokemon')
     }
 })
 

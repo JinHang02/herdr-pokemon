@@ -380,10 +380,10 @@ test('a Unicode name keeps the lines their width, composed or not', () => {
 
 test('the hint row names the typed answer for a terminal that passes no clicks (D5, R42)', () => {
   const hints: [Dialog, string][] = [
-    [starter(), '/pokemon choose <name>'],
-    [fresh(), '/pokemon keep or fresh'],
-    [fresh({ isConfirming: true }), '/pokemon fresh yes or no'],
-    [fresh({ isConfirming: true, isRestart: true }), '/pokemon restart yes or no'],
+    [starter(), 'Pokémon… › choose <name>'],
+    [fresh(), 'Pokémon… › keep or fresh'],
+    [fresh({ isConfirming: true }), 'Pokémon… › fresh yes or no'],
+    [fresh({ isConfirming: true, isRestart: true }), 'Pokémon… › restart yes or no'],
   ]
   for (const [d, hint] of hints) {
     const shown = all(dialogView(d, data({ columns: 100, summary: { owned: 1, seen: 1, balance: 0 } })))
@@ -465,7 +465,7 @@ test('a confirmation offers Yes only with every wiped thing drawn, at any band s
         expect(yes.length === 1).toBe(wipeWarning(columns, rows) !== null)
         if (yes.length) {
           for (const word of WIPED_WORDS) expect(s).toContain(word)
-          expect(s).not.toContain('…')
+          expect(s.replaceAll('Pokémon…', '')).not.toContain('…')
         }
         expect(hitFor(p, 'no')).toHaveLength(1)
       }

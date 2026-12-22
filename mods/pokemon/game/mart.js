@@ -250,7 +250,7 @@ export function martRows(p           , s            = p.state)                  
   ]
   const ticketTiers = (ticket                                 )             => {
     if (ticket.state === 'owned') {
-      const hint         = [`> ${ticket.hint}`, BLUE, PAPER]
+      const hint         = [`Sail with ${ticket.hint}`, BLUE, PAPER]
       return [[['  ', INK, PAPER], hint], [hint]]
     }
     const buy = (label        )         => [label, WHITE, canBuy && ticket.state === 'buyable' ? RED : GREY, 'buy']

@@ -113,6 +113,42 @@ test('the party comes over, is drawn, and a click on it opens its menu on the sc
   await until(() => game.state().screen === null)
 })
 
+test('every copy of the mod starts the game, and there is one', async t => {
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  const { lists } = box
+  t.after(copy())
+  t.after(copy())
+  await until(() => view())
+  assert.equal(box.lists, lists + 1, 'the party is brought over once')
+  assert.equal(box.toasts.length, 1)
+  const ticks = () => (game.state() as { ticks: number }).ticks
+  await until(ticks)
+  const at = ticks()
+  await sleep(1000)
+  assert.ok(ticks() - at <= 21, `${ticks() - at} ticks in a second`)
+})
+
+test('the party walks on under an open Mart', async t => {
+  const { game, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  game.view('screen', 100, 24)
+  game.input('strip', { press: 'shop' })
+  await until(() => game.state().screen === 'mart')
+  const seen = game.changes('strip')
+  await until(() => (view(), game.changes('strip') > seen + 5))
+})
+
+test('a toast says where in Herdr to type what the game asks for, and the box keeps its own words', async t => {
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  const answer = await game.command('pokemon', 'nickname')
+  assert.match(answer, /\/pokemon nickname <pokémon> <name>/)
+  game.toast(answer)
+  assert.match(box.toasts.at(-1)!, /^Whose\? Pokémon… › nickname /)
+})
+
 test('a scene is ready to draw before it is shown: Herdr stops a render that has more to work out', async t => {
   const { copy, until, view } = await open(claude(JSON.stringify({ save })))
   t.after(copy())
@@ -252,13 +288,16 @@ test('agents move the party and earn, looked at once a second, with the strip ou
   box.agents = [agent('a', 'done', false), agent('b', 'working', true)]
   await until(() => xp().length)
   assert.deepEqual(xp(), [2, 2], 'the whole party, once')
+  const friendship = () => LEDGERS(box.files).flatMap(l => Object.values(l.friendship ?? {}))
+  assert.deepEqual(friendship(), [], 'a turn alone builds none')
   await until(() => view())
   const at = Math.floor(box.later + Date.now()) / 1000
-  box.commit = `${'a'.repeat(40)} HEAD@{${Math.ceil(at)}} commit: text`
+  box.commit = `${'a'.repeat(40)} HEAD@{${Math.ceil(at)}} b commit: text`
   box.agents = [agent('a', 'done', false), agent('b', 'idle', true)]
   await until(() => state().mood === 'cheer')
   await until(() => xp()[0] === 14)
   assert.deepEqual(xp(), [14, 14])
+  assert.deepEqual(friendship(), [600_000, 600_000], 'work does')
   const { looks } = box
   await sleep(2000)
   assert.ok(box.looks - looks <= 2, `${box.looks - looks} looks in 2 s`)
@@ -307,7 +346,7 @@ test("what an agent's hook wrote down shows, is paid once, and its commit is not
   assert.equal(xp(), 0)
   add({ happenings: ['cheer'], tests: true, commit: id.slice(0, 7) })
   await until(() => xp() === 15)
-  box.commit = `${id} HEAD@{${Math.ceil((Date.now() + box.later) / 1000)}} commit: text`
+  box.commit = `${id} HEAD@{${Math.ceil((Date.now() + box.later) / 1000)}} b commit: text`
   box.agents = [{ ...box.agents[0]!, status: 'done' }]
   await until(() => xp() === 17)
   await sleep(2500)
@@ -349,4 +388,25 @@ test("a file of the hooks' that is a link, or not in this user's folder, is not 
   fs.rmSync(`${dir}/events.jsonl`)
   fs.writeFileSync(`${dir}/events.jsonl`, '')
   await until(shows)
+})
+
+test("a clock set back holds nothing up: the game's waits, the looks at the agents and a call to make again", async t => {
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  const close = copy()
+  t.after(close)
+  await until(() => view())
+  const ticks = () => (game.state() as { ticks: number }).ticks
+  box.later -= 60 * 60_000
+  const [at, { looks }] = [ticks(), box]
+  await until(() => ticks() > at + 5 && box.looks > looks + 1)
+  // Again between a copy's end and the next one's calls.
+  box.hold = true
+  let isAnswered = false
+  void game.command('pokemon', 'size small').then(() => (isAnswered = true))
+  await until(() => stored(box.files).save.size === 'small')
+  close()
+  box.hold = false
+  box.later -= 60 * 60_000
+  t.after(copy())
+  await until(() => isAnswered)
 })

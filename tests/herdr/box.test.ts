@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { MAX_ROWS, PLAY, POKEMON, suggest } from '../../src/game/commands'
+import { MAX_ROWS, outsideBox, PLAY, POKEMON, suggest } from '../../src/game/commands'
 import { SPECIES } from '../../src/game/species-data'
 import { fillIn, route, rowsFor } from '../../src/herdr/line'
 import { member } from '../game/world'
@@ -101,4 +101,14 @@ test('a row taken takes the place of the word at the cursor, and the line then m
   const { text } = await take('evo', 'evolve [style]')
   assert.equal(route(text).command, 'pokemon-play')
   assert.equal(route((await take('evo', 'evolve <name> [n]')).text).command, 'pokemon')
+})
+
+test('outside the box, a command is named by the palette entry that takes it', () => {
+  for (const [said, told] of [
+    ['Eevee is ready to evolve! /pokemon evolve eevee', 'Eevee is ready to evolve! Pokémon… › evolve eevee'],
+    ['Make room with /pokemon release <name>.', 'Make room with Pokémon… › release <name>.'],
+    ['Run /pokemon-play wild ditto or /pokedex ditto', 'Run Pokémon… › wild ditto or Pokémon… › dex ditto'],
+    ['kept as /a/data/pokemon/store.json', 'kept as /a/data/pokemon/store.json'],
+  ])
+    assert.equal(outsideBox(said!), told)
 })

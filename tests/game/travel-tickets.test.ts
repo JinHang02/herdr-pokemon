@@ -88,7 +88,7 @@ test(
     expect(p?.state.tab).toBe(TICKETS_TAB)
     expect(tickets(p).map(i => i.name)).toEqual(TRAVEL_REGIONS.map(r => `${r.name} ferry ticket`))
     expect(tickets(p).map(i => i.ticket?.state)).toEqual(['owned', 'buyable', ...Array(6).fill('unavailable')])
-    expect(tickets(p).map(i => i.ticket?.hint)).toEqual(TRAVEL_REGIONS.map(r => `/pokemon travel ${r.id}`))
+    expect(tickets(p).map(i => i.ticket?.hint)).toEqual(TRAVEL_REGIONS.map(r => `Pokémon… › travel ${r.id}`))
     expect(p?.region).toEqual({ text: 'KANTO', color: KANTO.color })
     expect(p?.icon?.length).toBeGreaterThan(0)
   },
@@ -132,7 +132,7 @@ test('₽160,000 and one click on Buy: owned, ₽10,000 left, and the title says
   expect(stateOf(p, 'johto')).toBe('owned')
   expect(p).toMatchObject({
     balance: 10_000,
-    message: 'Bought the Johto ferry ticket. Sail with /pokemon travel johto',
+    message: 'Bought the Johto ferry ticket. Sail with Pokémon… › travel johto',
     isError: false,
   })
   expect(w.saveNow().journey.tickets).toEqual(['johto'])
@@ -140,7 +140,7 @@ test('₽160,000 and one click on Buy: owned, ₽10,000 left, and the title says
   expect(martRows(p!).hits.some(h => h.act === 'buy')).toBe(false)
   await band.key({ key: 'return', in: 'mart' })
   await band.key({ key: 'return', in: 'mart' })
-  expect((await martOf(band))?.message).toBe('Bought the Johto ferry ticket. Sail with /pokemon travel johto')
+  expect((await martOf(band))?.message).toBe('Bought the Johto ferry ticket. Sail with Pokémon… › travel johto')
   expect(w.saveNow().spent).toBe(150_000)
 })
 
@@ -218,13 +218,13 @@ for (const money of [10_000_000, 100_000])
     const before = purchaseState(w.saveNow())
     await clickMart(band, 'buy')
     expect(await martOf(band)).toMatchObject({
-      message: 'Looks like you need more experience to access this.',
+      message: 'See more Pokémon first.',
       isError: true,
     })
     for (let i = JOHTO_TICKET_INDEX; i < GALAR_TICKET_INDEX; i++) await band.key({ key: 'down', in: 'mart' })
     expect((await martOf(band))?.state.sel).toBe(GALAR_TICKET_INDEX)
     await clickMart(band, 'buy')
-    expect((await martOf(band))?.message).toBe('Looks like you need more experience to access this.')
+    expect((await martOf(band))?.message).toBe('See more Pokémon first.')
     expect(purchaseState(w.saveNow())).toEqual(before)
   })
 
@@ -247,14 +247,9 @@ for (const args of ['Johto Ticket 1', '1 johto TICKET', 'johto ferry ticket'])
   })
 
 const REFUSALS: [string, Save, string, string][] = [
-  ['the gate not met', player(10_000_000, 90), 'johto ticket', 'Looks like you need more experience to access this.'],
-  [
-    'the gate not met on a short wallet',
-    player(100_000, 90),
-    'johto ticket',
-    'Looks like you need more experience to access this.',
-  ],
-  ['a later region', player(10_000_000), 'hoenn ticket', 'Looks like you need more experience to access this.'],
+  ['the gate not met', player(10_000_000, 90), 'johto ticket', 'See more Pokémon first.'],
+  ['the gate not met on a short wallet', player(100_000, 90), 'johto ticket', 'See more Pokémon first.'],
+  ['a later region', player(10_000_000), 'hoenn ticket', 'See more Pokémon first.'],
   ['too little ₽', player(100_000), 'johto ticket', 'Not enough ₽: ₽50,000 more to go.'],
   [
     'owned',

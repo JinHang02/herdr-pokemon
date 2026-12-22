@@ -1,5 +1,6 @@
 import { createClients, createEngine } from '../engine/claude-code'
 import type { ClientElement, ClientKeyEvent, ClientPointerEvent, Engine, Node } from '../engine/claude-code'
+import { outsideBox } from '../game/commands'
 import type { Suggestion } from '../game/commands'
 import Dialog from '../game/dialog'
 import type { DialogHit } from '../game/dialogs'
@@ -51,6 +52,18 @@ let lookedAt = -Infinity
 // twice, which does no harm: the game only reads, downloads and asks for the time, and a write lands once.
 const SETTLE_MS = 1000
 
+// The time. When the Mac's clock was set back, everything due comes back with it, or the game would stand still until
+// the clock has caught up.
+let toldAt = -Infinity
+function tellTime(now: number) {
+  const back = Math.max(0, toldAt - now)
+  toldAt = now
+  for (const wait of waits) wait.due -= back
+  lookedAt -= back
+  if (cutAt !== null) cutAt -= back
+  return now
+}
+
 function beat() {
   // Not started: the dialog that adds the strip waits for its yes.
   if (!host) return
@@ -92,11 +105,13 @@ const lastingIo = (outside: Outside): Io => ({
         if ((await outside.read(path).catch(() => null)) !== text) throw err
       }),
     ),
+  now: () => tellTime(outside.now()),
   after(ms, fn) {
-    const wait = { due: outside.now() + ms, fn }
+    const wait = { due: tellTime(outside.now()) + ms, fn }
     waits.add(wait)
     return { cancel: () => void waits.delete(wait) }
   },
+  toast: (text, ms) => outside.toast(outsideBox(text), ms),
   redraw: () => void redraw(),
 })
 

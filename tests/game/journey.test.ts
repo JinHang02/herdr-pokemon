@@ -80,7 +80,7 @@ test('the ledgers’ unfolded ₽ counts toward the price', () => {
 
 test('an unavailable ticket is refused before the wallet is checked (A34, A37)', () => {
   const rich = { ...emptySave(), earned: 1_000_000 - STARTING_MONEY }
-  const want = { text: 'Looks like you need more experience to access this.', isError: true }
+  const want = { text: 'See more Pokémon first.', isError: true }
   expect(buyTicket(rich, 0, JOHTO)).toEqual({ save: rich, ...want })
   expect(buyTicket({ ...rich, dex: ready(0).dex }, 0, HOENN)).toEqual({ save: { ...rich, dex: ready(0).dex }, ...want })
   expect(buyTicket(emptySave(), 0, JOHTO)).toEqual({ save: emptySave(), ...want })

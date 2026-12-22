@@ -31,6 +31,8 @@ const WATCH_MS = 50
 const KEYS_LATE_MS = 600
 const REST_MS = 600
 const UNTIL_MS = 5000
+// No yes takes this long: reading or writing a file hangs, and holds no one here.
+const STUCK_MS = 30_000
 const LINE = 17
 // Of the notes: how high a line is, about how many letters it takes, and the gap under it.
 const NOTE = { line: 21, letters: 80, gap: 12 }
@@ -117,6 +119,7 @@ export class ConnectView {
   // The button chosen: No, until the person moves on.
   at = 0
   shownAt = Infinity
+  yesAt = 0
   isDirty = false
   isShut = false
   waits                                                                   = []
@@ -184,7 +187,7 @@ export class ConnectView {
   }
 
   async yes(plan      ) {
-    Object.assign(this, { isBusy: true, isDirty: true })
+    Object.assign(this, { isBusy: true, isDirty: true, yesAt: Date.now() })
     const until        = check => new Promise(done => this.waits.push({ check, end: Date.now() + UNTIL_MS, done }))
     const said = await this.pages[this.page] .apply(this.io , plan, until).catch(
       err => `It didn't work: ${messageOf(err)}`,
@@ -210,7 +213,7 @@ export class ConnectView {
     const count = this.buttons().length
     // Closed while a yes is carried out, it could neither put a file back nor say what came of it.
     if (key === 'escape') {
-      if (!this.isBusy || !this.plan) closeOverlay(this.id)
+      if (!this.isBusy || !this.plan || Date.now() - this.yesAt >= STUCK_MS) closeOverlay(this.id)
     } else if (key === 'enter' || key === 'space') this.choose(this.at)
     else if (key === 'tab' || key === 'left' || key === 'right') this.at = count ? (this.at + 1) % count : 0
     else if (key === 'up' || key === 'down') {

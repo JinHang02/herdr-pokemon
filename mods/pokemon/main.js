@@ -267,7 +267,13 @@ export default class Pokemon extends View {
     if (trouble) return root.child(this.trouble(trouble))
     const drawn = this.view()
     if (drawn?.kind !== 'pixels')
-      return game.state().isOff ? root.child(this.notice('Your Pokémon are resting in their Poké Balls.', [])) : root
+      return game.state().isOff
+        ? root.child(
+            this.notice('Your Pokémon are resting in their Poké Balls.', [
+              ['Let them out', () => void game.command('pokemon', 'on')],
+            ]),
+          )
+        : root
     const from = Date.now()
     root.child(
       div()
@@ -383,7 +389,7 @@ export default class Pokemon extends View {
   switchSize() {
     const isSmall = (game.state()                     ).size === 'small'
     void game.command('pokemon', `size ${isSmall ? 'normal' : 'small'}`).then(answer => {
-      if (!leader) herdr.notify({ title: answer })
+      if (!leader) game.toast(answer)
     })
   }
 

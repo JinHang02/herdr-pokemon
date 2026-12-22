@@ -1,5 +1,5 @@
 // A Pokémon's nickname: what the rules allow, and why one is refused.
-import { POKEMON } from './commands.js'
+import { PLAY, POKEMON } from './commands.js'
 import { itemById } from './items.js'
 import { slug } from './lookup.js'
                                           
@@ -7,8 +7,9 @@ import { slug } from './lookup.js'
 export const NICK_MAX = 12
 
 // Words a query reads before any name (`id <id>`, `shiny`, `lv 30`) and the help words, so a nickname never hides one.
-const QUERY_WORDS = ['id', 'shiny', 'help', '-h', '--help']
-const SUBCOMMANDS = new Set([...POKEMON.map(s => s.word), ...QUERY_WORDS])
+// Nor one the command box reads before a name.
+const QUERY_WORDS = ['id', 'shiny', 'help', '-h', '--help', 'dex', 'about']
+const SUBCOMMANDS = new Set([...[...POKEMON, ...PLAY].map(s => s.word.split(' ')[0]), ...QUERY_WORDS])
 const plain = (text        ) => text.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 // Why `name` can't be `target`'s nickname, or null when it can; an empty name clears it. `species`: every species name.

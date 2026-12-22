@@ -779,6 +779,23 @@ test("/pokemon choose names only the pending region's starters; alone, it lists 
   expect(await dialogOf(band)).not.toBeNull()
 })
 
+for (const [name, saved] of [
+  ['KANTO', undefined],
+  ['JOHTO', player(JOHTO_DUE)],
+] as const)
+  test(`the ${name} starter put off is told once where to find it, and "choose" opens it`, SLOW, async ($, on) => {
+    const w = await play($, on, saved, net())
+    await cmd($, 'pokemon', 'party')
+    const band = await mount($)
+    expect(textOf(await dialogOf(band))).toContain(name)
+    await act(band, 'enter')
+    await act(band, 'close')
+    expect(await dialogOf(band)).toBeNull()
+    expect(w.toasts).toEqual(['Choose your partner later: Pokémon… in the palette, then choose.'])
+    expect(await cmd($, 'pokemon', 'choose')).toMatch(/^Choose your .* starter: /)
+    expect(textOf(await dialogOf(band))).toContain(name)
+  })
+
 test('/pokemon choose works with no band drawn: a new player takes Squirtle', SLOW, async ($, on) => {
   const w = await play($, on, undefined, net())
   await cmd($, 'pokemon', 'party')
@@ -791,6 +808,6 @@ test('the hint rows name the typed answers, not ctrl+x tab', SLOW, async ($, on)
   await play($, on, undefined, net())
   const band = await mount($)
   const text = textOf(await dialogOf(band))
-  expect(text).toContain('/pokemon choose')
+  expect(text).toContain('Pokémon… › choose')
   expect(text).not.toContain('ctrl+x')
 })

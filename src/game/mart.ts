@@ -250,7 +250,7 @@ export function martRows(p: MartProps, s: MartState = p.state): { lines: TextRun
   ]
   const ticketTiers = (ticket: NonNullable<MartItem['ticket']>): Action[][] => {
     if (ticket.state === 'owned') {
-      const hint: Action = [`> ${ticket.hint}`, BLUE, PAPER]
+      const hint: Action = [`Sail with ${ticket.hint}`, BLUE, PAPER]
       return [[['  ', INK, PAPER], hint], [hint]]
     }
     const buy = (label: string): Action => [label, WHITE, canBuy && ticket.state === 'buyable' ? RED : GREY, 'buy']

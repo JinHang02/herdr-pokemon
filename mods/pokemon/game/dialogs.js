@@ -47,7 +47,6 @@ const NAMES                    = ['left', 'right', 'enter', 'yes', 'no', 'close'
 const PAPER = '#f4f1e6'
 export const INK = '#222222'
 export const BLUE = '#3a6ea5'
-const GREY = '#888888'
 const WHITE = '#ffffff'
 export const BUTTON = '#d8d4c8'
 export const RED = '#b3261e'
@@ -122,11 +121,11 @@ const GLOW_SIZE = 16
 const GLOW_RING                   = [6.2, 7.6]
 
 const LOOK_HINT = '  ← → or hover to look · click or Enter on a ball to choose it'
-const TYPED_HINT = ' · /pokemon choose <name>'
+const TYPED_HINT = ' · Pokémon… › choose <name>'
 const SHORT_LOOK_HINT = '  click or Enter on a ball'
 const LOOK_MESSAGE = 'Three Poké Balls! Look at each, then choose one.'
-const CHOOSE_HINT = 'click, or /pokemon choose <name>'
-const KEEP_HINT = 'click, or /pokemon keep or fresh'
+const CHOOSE_HINT = 'click, or Pokémon… › choose <name>'
+const KEEP_HINT = 'click, or Pokémon… › keep or fresh'
 const ANSWER_HINT = 'Enter Yes · n No'
 
 const width = (text        ) => [...text].length
@@ -449,7 +448,7 @@ function overlay(cells           , x        , line      , limit        )       {
 
 // The question or the keys, for the list layout's last row.
 function starterFooter(d                                      , data            )       {
-  if (!d.isAsking) return [{ text: clip(` ${CHOOSE_HINT} · x later`, data.columns), fg: GREY, bg: PAPER }]
+  if (!d.isAsking) return [{ text: clip(` ${CHOOSE_HINT} · x later`, data.columns), fg: HINT_GREY, bg: PAPER }]
   const answers       = [
     { text: ' Yes ', fg: WHITE, bg: RED, act: 'yes' },
     { text: ' ', fg: INK, bg: PAPER },
@@ -458,7 +457,7 @@ function starterFooter(d                                      , data            
   return [
     { text: clip(` Take ${cardAt(data, d.sel).name}? `, data.columns - lineWidth(answers)), fg: INK, bg: PAPER },
     ...answers,
-    { text: `  ${ANSWER_HINT}`, fg: GREY, bg: PAPER },
+    { text: `  ${ANSWER_HINT}`, fg: HINT_GREY, bg: PAPER },
   ]
 }
 
@@ -622,7 +621,7 @@ function choiceView(d                                    , data            , col
     }
   }
   const hint        = {
-    first: [{ text: clip(` ${KEEP_HINT} · x later`, columns), fg: GREY, bg: PAPER }],
+    first: [{ text: clip(` ${KEEP_HINT} · x later`, columns), fg: HINT_GREY, bg: PAPER }],
     rest: [],
     isPinned: true,
   }
@@ -653,7 +652,7 @@ function confirmView(d                                    , columns        , row
   const isFull = lineWidth(warning ? fullButtons : fullButtons.slice(0, 2)) <= columns
   const buttons        = { first: isFull ? fullButtons : shortButtons, rest: [] }
   const hint        = {
-    first: [{ text: ` click, or /pokemon ${d.isRestart ? 'restart' : 'fresh'} yes or no`, fg: PINK, bg: RED }],
+    first: [{ text: ` click, or Pokémon… › ${d.isRestart ? 'restart' : 'fresh'} yes or no`, fg: PINK, bg: RED }],
     rest: [],
     isPinned: true,
   }

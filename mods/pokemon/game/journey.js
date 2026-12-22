@@ -32,7 +32,7 @@ export function buyTicket(save      , cash        , r              )         {
     return refuse(save, 'Choose to keep your save or start fresh first: /pokemon keep or /pokemon fresh.')
   const state = ticketState(save.journey, save.dex, r)
   if (state === 'owned') return refuse(save, `You already own the ${r.name} ferry ticket.`)
-  if (state === 'unavailable') return refuse(save, 'Looks like you need more experience to access this.')
+  if (state === 'unavailable') return refuse(save, 'See more Pokémon first.')
   const left = balanceOf(save, cash)
   if (left < TICKET_PRICE) return refuse(save, `Not enough ₽: ${formatMoney(TICKET_PRICE - left)} more to go.`)
   return {

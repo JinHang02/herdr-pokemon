@@ -314,7 +314,7 @@ const ticketItems = (states: TicketState[], regions: readonly TravelRegion[] = T
     price: TICKET_PRICE,
     color: r.color,
     text: `Sails you to ${r.name} and back, as often as you like.`,
-    ticket: { state: states[i] ?? 'unavailable', hint: `/pokemon travel ${r.id}` },
+    ticket: { state: states[i] ?? 'unavailable', hint: `Pokémon… › travel ${r.id}` },
   }))
 // The Mart open on the Tickets tab, Johto selected, its ticket `johto` and every later one unavailable.
 const ticketProps = (johto: TicketState, extra: Partial<MartProps> = {}): MartProps =>
@@ -366,7 +366,7 @@ test('a buyable ticket shows its price; Buy is red with the ₽ to pay for it, g
 test('an owned ticket says Owned and how to sail, and has no Buy', () => {
   const p = ticketProps('owned')
   expect(body(p)[0]?.slice(0, left)).toMatch(/^▶ Johto ferry ticket +Owned $/)
-  expect(lines(p)[10]?.slice(left)).toMatch(/^│ {2}> \/pokemon travel johto +$/)
+  expect(lines(p)[10]?.slice(left)).toMatch(/^│ {2}Sail with Pokémon… › travel johto +$/)
   expect(hitAt(p, p.state, 'buy')).toBeUndefined()
   expect(act(p, p.state, 'buy')).toEqual({ state: p.state })
   expect(act(p, p.state, 'enter')).toEqual({ state: p.state })
