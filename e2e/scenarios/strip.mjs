@@ -122,7 +122,9 @@ export default async function (box) {
   await till(s => s.screen === 'mart')
   shot('strip-mart')
   await say('pokemon mart', '')
-  await say('pokemon-play wild pidgey', 'Pidgey')
+  // Its picture is a download too, and what a person asked for isn't made again by itself.
+  const visit = () => (run('pokemon.run pokemon-play wild pidgey'), till(s => s.wild, 30_000))
+  await visit().catch(visit)
   // While it still rustles in the grass, a click throws nothing.
   for (let tries = 0; tries < 20 && !now().ball; tries++) {
     run('pokemon.click 100 10')
