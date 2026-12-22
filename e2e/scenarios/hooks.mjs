@@ -88,8 +88,8 @@ export const hooksOf = agent => async box => {
   assert.deepEqual([fs.statSync(events).mode & 0o777, fs.statSync(events.replace(/\/[^/]*$/, '')).mode & 0o777], [0o600, 0o700])
   await ran(a, 'failed')
   await mood(s => s.mood === 'faint')
-  // Shaken, then sunk.
-  await sleep(1000)
+  // Shaken, then sinking.
+  await sleep(700)
   shot(`hooks-${agent}-failed`)
   await earns('tests failed', 0)
   await mood(s => !s.mood)
