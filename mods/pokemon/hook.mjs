@@ -429,7 +429,8 @@ function outcomeOf(payload         , env                             , streak   
   // Still running in the background, how it went isn't known; stopped by the person, it says nothing either.
   if (input.run_in_background || result.backgroundTaskId || result.interrupted || e.is_interrupt)
     return isLong ? of(end) : null
-  const isUntold = typeof e.tool_response === 'string'
+  // Claude Code is known by its own field: whatever another agent gives, it has to prove.
+  const isUntold = !isFailure && typeof result.stdout !== 'string'
   const said = textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n')
   const output = isUntold ? judged(said) : said
   const verdict = isUntold && testVerdict(output)

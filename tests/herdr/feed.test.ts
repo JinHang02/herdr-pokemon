@@ -255,6 +255,40 @@ test('a checkout, a pull, a rebase and a merge earn nothing', async t => {
   assert.equal(await turn(() => run('merge', '--no-ff', '-m', 'commit: merged', 'main')), '+2')
 })
 
+test('a commit that changes nothing earns nothing, and one that takes a change back does', async t => {
+  const { run, commit, before, turn } = repository(t)
+  const empty = () => run('commit', '--allow-empty', '-m', 'start CI')
+  before(commit)
+  assert.equal(await turn(() => (empty(), empty(), empty())), '+2')
+  assert.equal(await turn(() => (empty(), commit(), empty())), '+2,cheer,+10 work')
+  assert.equal(await turn(() => run('revert', '--no-edit', 'HEAD~1')), '+2', 'git calls it a revert, not a commit')
+  assert.equal(
+    await turn(() => (commit(), run('revert', '--no-commit', 'HEAD'), run('commit', '-m', 'taken back'))),
+    '+2,cheer,+10 work,+10 work',
+  )
+})
+
+test('the commits of a turn that ends in an error earn and cheer, the turn itself does not', async t => {
+  const { folder, commit, at } = repository(t)
+  const see = (status: string, now = Date.now()) => at.feed.see([agent('a', status, { folder })], now)
+  await see('working')
+  commit()
+  await see('error')
+  await see('error', Date.now() + 1000)
+  assert.deepEqual(at.did.splice(0), ['turn-start', 'wake', 'cheer', '+10 work'])
+  await see('working')
+  await see('done')
+  await see('done', Date.now() + 1000)
+  assert.deepEqual(at.did, ['turn-start', 'turn-answer', '+2'], 'and not again by the next turn')
+})
+
+test('a list of names with no end holds nothing up', async t => {
+  const { run, commit, turn } = repository(t)
+  run('config', 'log.mailmap', 'true')
+  run('config', 'mailmap.file', '/dev/zero')
+  assert.equal(await turn(commit), '+2,cheer,+10 work')
+})
+
 test('two agents in one folder count a commit once, and one counted elsewhere is not counted again', async t => {
   const { folder, commit, turn, at } = repository(t)
   const two = [agent('a', '', { folder }), agent('b', '', { folder })]
@@ -302,10 +336,10 @@ test("a repository's own settings run nothing", async t => {
       run('config', 'log.showSignature', 'true')
       // As a signed one, for which `log.showSignature` runs the program above.
       const text = execFileSync('git', ['-C', folder, 'cat-file', 'commit', 'HEAD'], { encoding: 'utf8' })
-      const signed = text.replace(
-        '\n\n',
-        '\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\n',
-      )
+      // Its tree is git's empty one, as a commit has to change something.
+      const signed = text
+        .replace(/^tree .*/, 'tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904')
+        .replace('\n\n', '\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\n')
       const id = execFileSync('git', ['-C', folder, 'hash-object', '-t', 'commit', '-w', '--stdin'], {
         input: signed,
         encoding: 'utf8',

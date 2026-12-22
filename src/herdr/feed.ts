@@ -17,10 +17,11 @@ const SLEEP_MS = 5 * 60_000
 // looks at works.
 const STIR_MS = 4 * 60_000
 
-// The last things that moved HEAD, newest first: `<commit> HEAD@{<seconds>} <what it was>`.
-const LAST = ['log', '-g', '-50', '--no-show-signature', '--date=unix', '--format=%H %gd %gs', 'HEAD', '--']
-// An amend adds no work, and `commit (merge)` ends a merge.
-const COMMIT = /^([0-9a-f]{40,64}) HEAD@\{(\d+)\} commit(?: \(initial\))?: /gm
+// The last things that moved HEAD, newest first: `<commit> HEAD@{<seconds>} <tree> <what it was>`.
+const FORMAT = '--format=%H %gd %T %gs'
+const LAST = ['log', '-g', '-50', '--no-show-signature', '--no-mailmap', '--date=unix', FORMAT, 'HEAD', '--']
+// An amend adds no work, and `commit (merge)` ends a merge. Nor does an empty commit: its tree is the next line's.
+const COMMIT = /^([0-9a-f]{40,64}) HEAD@\{(\d+)\} (\w+) commit(?: \(initial\))?: .*$(?!\n\S+ \S+ \3 )/gm
 
 /** Git in a folder an agent works in: it changes nothing there, and runs nothing its settings name. */
 export function gitIn(exec: Outside['exec']) {
@@ -71,7 +72,7 @@ export function createFeed(out: {
 
   return {
     async see(agents: Seen[], now: number) {
-      const ended: { agent: Seen; startedAt: number }[] = []
+      const ended: { agent: Seen; startedAt: number; isFailed: boolean }[] = []
       for (const address of turns.keys()) if (!agents.some(a => a.address === address)) turns.delete(address)
       for (const agent of agents) {
         const { address, status } = agent
@@ -79,10 +80,9 @@ export function createFeed(out: {
         if (!turn) {
           if (status === 'working') turns.set(address, { startedAt: now, restsSince: null })
         } else if (status === 'working' || status === 'blocked') turn.restsSince = null
-        else if (status === 'error') turns.delete(address)
-        else if (now - (turn.restsSince ??= now) >= REST_MS) {
+        else if (status === 'error' || now - (turn.restsSince ??= now) >= REST_MS) {
           turns.delete(address)
-          ended.push({ agent, startedAt: turn.startedAt })
+          ended.push({ agent, startedAt: turn.startedAt, isFailed: status === 'error' })
         }
       }
 
@@ -96,7 +96,7 @@ export function createFeed(out: {
       else if (isBack || watched !== before) quietSince = now
       else quietSince ??= now
       let event: Mood | null = null
-      if (ended.some(e => e.agent === at)) event = 'turn-answer'
+      if (ended.some(e => e.agent === at && !e.isFailed)) event = 'turn-answer'
       else if (next !== shown || watched !== before)
         event = ({ idle: 'wake', working: 'turn-start', blocked: 'blocked' } as const)[next]
       else if (next === 'idle' && (isBack || (isBusy && (isAsleep || now - toldAt >= STIR_MS)))) event = 'wake'
@@ -109,7 +109,7 @@ export function createFeed(out: {
         out.mood(event, event === 'turn-start' ? turns.get(watched)!.startedAt : undefined)
       }
 
-      for (const _ of ended) out.earn(XP.reply, false)
+      for (const { isFailed } of ended) if (!isFailed) out.earn(XP.reply, false)
       await Promise.all(ended.map(e => commitsOf(e.agent, e.startedAt)))
     },
     /** The person sees the party again. */

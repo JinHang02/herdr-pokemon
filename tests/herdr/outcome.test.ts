@@ -231,8 +231,16 @@ test('whatever else comes in gives nothing', () => {
     assert.equal(outcomeOf(payload, env, 0), null)
   assert.deepEqual(
     of(event('claude', 'PostToolUse', { tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: null })),
-    { happenings: ['boulder-end', 'cheer'], tests: true },
+    { happenings: ['boulder-end'] },
   )
+})
+
+test('a result of a shape no agent has now proves nothing', () => {
+  const says = (command: string, output: string) =>
+    of(after('codex', { command, more: { tool_response: { output, exit_code: 1 } } }))
+  assert.deepEqual(says('npm test', 'Tests:       1 failed, 4 passed, 5 total'), { happenings: ['boulder-end'] })
+  assert.equal(says('git push', ' ! [rejected]        main -> main (fetch first)'), null)
+  assert.equal(says('git commit -m x', 'nothing to commit'), null)
 })
 
 // The file as a person has it, run as an agent runs it.

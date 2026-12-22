@@ -21,6 +21,8 @@ function open() {
     stored: undefined as unknown,
     isOurs: true,
     isFull: false,
+    // How many saves there is room for.
+    room: Infinity,
     now: NOW,
     reads: 0,
     saves: 0,
@@ -36,7 +38,7 @@ function open() {
       isOurs: async () => box.isOurs,
       load: async () => box.stored,
       async save(mark) {
-        if (box.isFull) throw new Error('No space left')
+        if (box.isFull || box.saves >= box.room) throw new Error('No space left')
         box.saves++
         box.stored = JSON.parse(JSON.stringify(mark))
       },
@@ -287,6 +289,11 @@ test('nothing is paid before the store has it, or a restart would pay it again',
   box.isFull = false
   assert.deepEqual(await see(60_000), ['+5'])
   assert.deepEqual(await see(), [])
+  // Room for how far it has read, and none for the commit's id.
+  box.room = box.saves + 1
+  add({ happenings: ['cheer'], commit: 'abcdef1' })
+  await assert.rejects(see(), /No space/)
+  assert.deepEqual(box.did, [])
 })
 
 test('a test or build still going after 30 s has the boulder until it ends, the time a question is up aside', async () => {
