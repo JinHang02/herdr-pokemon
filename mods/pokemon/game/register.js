@@ -3835,7 +3835,7 @@ export const register           = on => {
     feel('activity')
     replyColumns = columnsOf(e.presentation?.columns)
     return {
-      text: await promptly($, `/pokemon ${e.args}`.trim(), async () => {
+      text: await promptly($, `/pokemon ${e.args.replace(/^ask-/, '')}`.trim(), async () => {
         try {
           await ready
           await settled($)

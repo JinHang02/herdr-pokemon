@@ -383,6 +383,22 @@ test(
   },
 )
 
+test('a late "Which Eevee?" of a release names the line that was typed', SLOW, async ($, on) => {
+  const twins = [member('pikachu', { next: [] }), member('eevee', { id: 'a', next: [] }), member('eevee', { id: 'b', next: [] })]
+  let release = () => {}
+  const w = await begin($, on, { ...emptySave(), party: twins })
+  const stall = new Promise<void>(resolve => (release = resolve))
+  w.net.getStall = () => stall
+  const reply = asked(w, cmd($, 'pokemon', 'ask-release eevee'))
+  for (let t = 0; t < 100 && reply.text === undefined; t++) await w.clock.advance(100)
+  expect(reply.text).toBe(STILL_WORKING)
+  w.net.getStall = undefined
+  release()
+  const ready = 'Pokémon: /pokemon release eevee is ready. Run it again to see it.'
+  for (let i = 0; i < 100 && !w.toasts.includes(ready); i++) await w.clock.advance(100)
+  expect(w.toasts).toContain(ready)
+})
+
 test(
   'a list that comes back after the command has answered says it is ready to be asked for again',
   SLOW,

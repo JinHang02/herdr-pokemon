@@ -158,7 +158,6 @@ export class Box {
   pick(i: number) {
     const row = this.rows[i]
     if (!row) return
-    this.asked = null
     this.write(fillIn(this.typed.text, this.typed.cursor, row))
     this.look()
     this.input.focus()

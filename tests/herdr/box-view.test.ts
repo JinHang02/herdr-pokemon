@@ -135,6 +135,15 @@ test('a word that is no command and no Pokémon points to help', async () => {
   box.close()
 })
 
+test('the hidden ball is an outline in one grey, without a colour', () => {
+  const colours = (hidden: boolean) => {
+    const { child } = (ballButton({ id: 'pokemon', hidden }) as any).of
+    return new Set(child[0].of.children[0].map((block: any) => block.of.bg[0]))
+  }
+  assert.deepEqual([...colours(true)], ['#999999'])
+  assert.ok(colours(false).has('#e83a30'))
+})
+
 test('the ball hides and shows the strip; the keys go back to the terminal after a click, and stay after a key', () => {
   const press = (hidden: boolean, how: 'pointer' | 'key' | 'slip') => {
     herdr.ran.length = 0

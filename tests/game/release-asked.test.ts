@@ -30,6 +30,20 @@ test('a release asks about the one it names, and only its yes lets that one go',
   expect(ids()).toBe('pac')
 })
 
+test('the yes goes by id: a twin that has the name by then stays', KIT, async ($, on) => {
+  const w = await begin($, on, twins())
+  await cmd($, 'pokemon', 'ask-release eevee 2')
+  // Another session changes the two around between the look and the release.
+  let reads = 0
+  w.net.beforeGet = key => {
+    if (key !== 'save' || ++reads !== 2) return
+    const { party: [p, a, b], ...rest } = w.saveNow()
+    w.store.set('save', { ...rest, party: [p, b, a] })
+  }
+  expect(await cmd($, 'pokemon', 'ask-release eevee 2 yes')).toContain('Bye bye')
+  expect(w.saveNow().party.map(m => m.id).join('')).toBe('pa')
+})
+
 test('a release that names no one, several, or the last one says so and asks nothing', KIT, async ($, on) => {
   const w = await begin($, on, twins())
   expect(await cmd($, 'pokemon', 'ask-release')).toBe('Which one? /pokemon release <name>')

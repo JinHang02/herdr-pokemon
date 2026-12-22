@@ -28,6 +28,7 @@ test('/pokemon help and /pokemon-help list travel, restart and the typed answers
     expect(help).toMatch(/^ {2}fresh \[yes\|no\] /m)
     expect(help).toMatch(/^ {2}buy <region> ticket /m)
     expect(Math.max(...columns(help))).toBeLessThanOrEqual(60)
+    expect(help).toMatch(/^ {2}nickname <name> \[…\]  name one/m)
   }
 })
 
