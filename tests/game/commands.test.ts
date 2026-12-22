@@ -2746,12 +2746,12 @@ test('/pokemon mart opens it in the band and says so without one; /pokemon off c
   await begin($, on, { ...emptySave(), party: [member('pikachu')] })
   await cmd($, 'pokemon', 'party')
   expect(await cmd($, 'pokemon', 'mart')).toBe(
-    "The PokéMart opens in the Pokémon band above the prompt, and it isn't showing here. No mouse? /pokemon buy <item> [count] works too.",
+    "The PokéMart needs the Pokémon strip, and it isn't showing here. No mouse? /pokemon buy <item> [count] works too.",
   )
   const band = (await mountBand($)) as Band
   // Claude Code gives a band the keys only on a click: the reply says to click it.
   expect(await cmd($, 'pokemon', 'mart')).toBe(
-    'The PokéMart is open above the prompt. Click it to use the keys: ↑ ↓ choose, ← → change tabs, - + set how many, Enter buys, x closes. No mouse? /pokemon buy <item> [count] works too.',
+    'The PokéMart is open: ↑ ↓ choose, ← → change tabs, - + set how many, Enter buys, x closes. No mouse? /pokemon buy <item> [count] works too.',
   )
   expect(await martOf(band)).not.toBeNull()
   await cmd($, 'pokemon', 'off')

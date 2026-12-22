@@ -87,7 +87,7 @@ const ANIMATION_ABOUT                     = [
   ['faint', 'a faint, as when tests fail'],
   ['sleep', 'dozing, as after 5 idle minutes'],
   ['squash', 'squashed, as while compacting'],
-  ['work', 'busy, as while Claude works'],
+  ['work', 'busy, as while an agent works'],
   ['clones', 'clones, as for subagents'],
   ['push', 'a Pidgey flies off, as on git push'],
   ['boulder', 'Strength, as on a long test or build'],
@@ -206,8 +206,8 @@ export const ALL_HELP = [
   'Regions: ferry tickets in the PokéMart open new ones',
   'as you gain trainer experience.',
   '',
-  'Type /pokemon and a letter: the typeahead previews',
-  'each command, then your items and Pokémon.',
+  'Type a letter in the command box: it previews each',
+  'command, then your items and Pokémon.',
 ].join('\n')
 
 // What the typeahead knows of the save: the party, the PC box and the Bag, and a member's level now; the Pokédex,
@@ -335,9 +335,9 @@ function rowsFor(kind     , typed        , owned       , wordsBefore           =
     }
     case 'size':
       return fixed(lower, [
-        ['small', 'half the band'],
+        ['small', 'half the height'],
         ['normal', 'full size'],
-        ['auto', 'small on short terminals'],
+        ['auto', 'the same as normal'],
       ])
     case 'style':
       return fixed(

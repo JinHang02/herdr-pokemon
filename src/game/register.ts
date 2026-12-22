@@ -1432,7 +1432,7 @@ async function setOff($: EngineInterface, isOff: boolean): Promise<string> {
 
 async function setSize($: EngineInterface, size: string): Promise<string> {
   if (size !== 'auto' && size !== 'normal' && size !== 'small')
-    return 'Sizes: small, normal, auto (small on short terminals).'
+    return 'Sizes: small, normal, auto (the same as normal).'
   await mutate($, s => ({ ...s, size: size as Size }))
   $.ui.invalidate('ui.render')
   return `Pokémon size: ${size}.`
@@ -2593,10 +2593,10 @@ async function toPrompt($: EngineInterface, more: string, place: string) {
 
 // Why the Mart can't open now, or null when it can.
 function martRefusal(): string | null {
-  if (!band || save.isOff) return "The PokéMart opens in the Pokémon band above the prompt, and it isn't showing here."
+  if (!band || save.isOff) return "The PokéMart needs the Pokémon strip, and it isn't showing here."
   // The visitor would go on walking under the Mart, out of reach: no Mart while it's out (the button hides then too).
   if (isVisited()) return `A wild ${wild?.mon.name ?? 'Pokémon'} is out: catch it or let it go first.`
-  if (dialog) return 'A dialog is open in the band: answer it or close it (x) first.'
+  if (dialog) return 'A dialog is open: answer it or close it (x) first.'
   if (screen) return 'An evolution is on screen: the PokéMart opens once it ends.'
   return null
 }
@@ -2609,9 +2609,8 @@ function openMartCommand($: EngineInterface): string {
   const refusal = martRefusal()
   if (refusal) return `${refusal}${NO_MOUSE}`
   openMart($)
-  // Claude Code gives the band the keys only on a click: `$.ui.focus` is refused for a site the person hasn't focused.
   return (
-    'The PokéMart is open above the prompt. Click it to use the keys: ↑ ↓ choose, ← → change tabs, - + set how many, Enter buys, x closes.' +
+    'The PokéMart is open: ↑ ↓ choose, ← → change tabs, - + set how many, Enter buys, x closes.' +
     NO_MOUSE
   )
 }
@@ -2640,10 +2639,10 @@ async function restartCommand($: EngineInterface, answer: string): Promise<strin
   }
   if (word) return 'Answer with /pokemon restart yes or /pokemon restart no.'
   if (!band || save.isOff)
-    return "/pokemon restart asks in the Pokémon band above the prompt, and it isn't showing here."
+    return "/pokemon restart asks over the Pokémon strip, and it isn't showing here."
   closeMart($)
   showDialog($, { kind: 'fresh', isConfirming: true, isRestart: true })
-  return `The restart confirmation is open above the prompt. ${WIPED} /pokemon restart yes wipes it, /pokemon restart no keeps it.`
+  return `The restart confirmation is open. ${WIPED} /pokemon restart yes wipes it, /pokemon restart no keeps it.`
 }
 
 /**
@@ -2663,7 +2662,7 @@ async function freshCommand($: EngineInterface, answer: string): Promise<string>
     return 'Nothing changed: keep your save or start fresh.'
   }
   if (word) return 'Answer with /pokemon fresh yes or /pokemon fresh no.'
-  if (!band || save.isOff) return "/pokemon fresh asks in the Pokémon band above the prompt, and it isn't showing here."
+  if (!band || save.isOff) return "/pokemon fresh asks over the Pokémon strip, and it isn't showing here."
   closeMart($)
   showDialog($, { kind: 'fresh', isConfirming: true, isRestart: false })
   return `Start fresh? ${WIPED} /pokemon fresh yes wipes it, /pokemon fresh no goes back.`

@@ -454,7 +454,7 @@ test('/pokemon restart: the confirmation lists what is wiped; nothing changes ye
   await cmd($, 'pokemon', 'party')
   const before = stored(w)
   const band = await mount($)
-  expect(await cmd($, 'pokemon', 'restart')).toMatch(/confirmation is open above the prompt/)
+  expect(await cmd($, 'pokemon', 'restart')).toMatch(/confirmation is open/)
   const shown = flat(await dialogOf(band))
   expect(shown).toContain('Restart your journey from scratch?')
   expect(shown).toContain('party, box, Pokédex, ₽, items, XP, stats and ferry tickets')
@@ -599,7 +599,7 @@ test('restart is never read as a name, in any case, even with the species list s
     let reply: string | null = null
     void cmd($, 'pokemon', word).then(text => (reply = text))
     await w.clock.advance(500)
-    expect(reply).toMatch(/confirmation is open above the prompt/)
+    expect(reply).toMatch(/confirmation is open/)
     expect(flat(await dialogOf(band))).toContain('Restart your journey from scratch?')
     await act(band, 'close')
   }
