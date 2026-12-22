@@ -84,9 +84,18 @@ export default async function (box) {
   await sleep(300)
   assert.equal(now().connect.agent, 'claude', "the palette's Enter")
   shot('connect-claude')
-  for (let n = 0; n < 4; n++) key('down')
+  // Drawn for a capture only, it knows how tall it is after one.
+  key('down')
   await sleep(300)
   shot('connect-claude-scrolled')
+  await till(s => s.connect.scrolled > 0)
+  for (let n = 0; n < 40; n++) {
+    key('down')
+    if (n % 5 === 0) shot('connect-claude-end')
+  }
+  await sleep(300)
+  shot('connect-claude-end')
+  console.log(`the entries scroll to ${now().connect.scrolled} by the keys`)
   await enter()
   page = await at('codex')
   assert.equal(page.at, 0)

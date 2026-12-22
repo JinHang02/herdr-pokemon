@@ -4,13 +4,13 @@ import { registerHooks } from 'node:module'
 import { beforeEach, test } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 
-const herdr = { ran: [] as string[], closed: [] as string[], told: [] as string[] }
+const herdr = { ran: [] as string[], closed: [] as string[], told: [] as string[], rows: [] as number[] }
 Object.assign(globalThis, { herdrs: herdr })
 // An element keeps the last arguments of each call on it.
 const KIT = `
   const el = of => new Proxy(of, { get: (_, k) => (k === 'of' ? of : (...a) => ((of[k] = a), el(of))) })
   export const div = () => el({}), h_flex = div, v_flex = div, image = div, Button = { new: div }, Input = { new: div }, View = class {}
-  export const ScrollHandle = { new: () => ({ offset: () => ({ y: 0 }), viewport_size: () => ({ height: 90 }), scroll_to_item() {}, release() {} }) }
+  export const ScrollHandle = { new: () => ({ offset: () => ({ y: 0 }), viewport_size: () => ({ height: 90 }), scroll_to_item: i => void globalThis.herdrs.rows.push(i), release() {} }) }
   export const InputState = { new() {
     let text = '', range = { start: 0, end: 0 }
     const on = {}
@@ -195,7 +195,9 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   assert.deepEqual([connectState()!.buttons, connectState()!.at, connectState()!.file], [['No', 'Yes, connect'], 0, '/c/settings.json'])
   await press(view, 'right', 'enter')
   assert.deepEqual(wrote, [], 'the Enter that led here')
-  await press(view, 'left')
+  await press(view, 'left', 'down', 'up')
+  assert.ok(herdr.rows[0]! >= 90 / 17, 'the first press already reveals a row below the 90 points in sight')
+  assert.equal(herdr.rows[1], 0)
   clock += 700
   await press(view, 'enter')
   assert.deepEqual([wrote, connectState()!.file, connectState()!.at], [[], '/x/hooks.json', 0])

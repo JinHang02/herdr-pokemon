@@ -5,7 +5,7 @@ import { div } from 'gpui-kit'
 import type { AsyncContext, Element, FocusHandle, KeyEvent } from 'gpui-kit'
 import { closeOverlay, focused, openOverlay, run, settings, theme } from 'herdr'
 
-import { MOST } from './box'
+import { MOST, scrollRows } from './box'
 import { viewport, zoom } from './cells'
 import { apply, NAMES, planFor } from './connect'
 import type { Agent, How, Plan } from './connect'
@@ -18,6 +18,8 @@ const WATCH_MS = 50
 const KEYS_LATE_MS = 600
 const REST_MS = 600
 const LINE = 17
+// A row each, for the keys to scroll by: no line wraps by itself.
+const COLUMNS = 80
 // What of the window goes to all but the entries.
 const AROUND = 325
 
@@ -45,7 +47,7 @@ export function openConnect(how: How) {
 /** For the e2e tests. */
 export const connectKey = (key: string) => view?.press(key)
 export const connectState = () =>
-  view && { agent: AGENTS[view.page], file: view.plan?.file, entries: view.plan?.entries, text: view.text(), buttons: view.buttons(), at: view.at }
+  view && { agent: AGENTS[view.page], file: view.plan?.file, entries: view.plan?.entries, text: view.text(), buttons: view.buttons(), at: view.at, scrolled: view.scroll.offset().y }
 
 export class ConnectView {
   id: string
@@ -63,7 +65,6 @@ export class ConnectView {
   // The button chosen: No, until the person moves on.
   at = 0
   shownAt = Infinity
-  top = 0
   isDirty = false
   isShut = false
 
@@ -89,7 +90,7 @@ export class ConnectView {
   }
 
   rest(plan: Plan, said = '') {
-    Object.assign(this, { plan, said, isBusy: false, at: 0, top: 0, shownAt: Date.now(), isDirty: true })
+    Object.assign(this, { plan, said, isBusy: false, at: 0, shownAt: Date.now(), isDirty: true })
   }
 
   text() {
@@ -118,6 +119,10 @@ export class ConnectView {
     this.rest(plan, said)
   }
 
+  rows() {
+    return this.plan?.entries.split('\n').flatMap(line => line.match(new RegExp(`.{1,${COLUMNS}}`, 'g'))!) ?? []
+  }
+
   /** How tall the entries can be, with the buttons still in sight. */
   room() {
     return Math.max(LINE * 3, (viewport().height / zoom()) * MOST - AROUND)
@@ -126,13 +131,11 @@ export class ConnectView {
   /** Answers whether the key is the dialog's own. */
   press(key: string): boolean {
     const count = this.buttons().length
-    const lines = this.plan?.entries.split('\n').length ?? 0
     if (key === 'escape') closeOverlay(this.id)
     else if (key === 'enter' || key === 'space') this.choose(this.at)
     else if (key === 'tab' || key === 'left' || key === 'right') this.at = count ? (this.at + 1) % count : 0
     else if (key === 'up' || key === 'down') {
-      this.top = Math.max(0, Math.min(lines - 1, this.top + (key === 'up' ? -3 : 3)))
-      this.scroll.scroll_to_item(this.top)
+      scrollRows(this.scroll, key === 'up' ? -1 : 1, 3, this.rows().length, LINE)
     } else return false
     this.isDirty = true
     return true
@@ -209,7 +212,7 @@ export class ConnectView {
               .text_size(11.5)
               .line_height(`${LINE}px`)
               // Non-breaking, or the indent is lost.
-              .children(plan!.entries.split('\n').map(line => div().flex_none().min_h(LINE).child(line.replace(/^ +/, s => '\u00a0'.repeat(s.length))))),
+              .children(this.rows().map(line => div().flex_none().min_h(LINE).child(line.replace(/^ +/, s => '\u00a0'.repeat(s.length))))),
           )
           .children(NOTES[this.how].map(note => div().text_color(t.muted!).child(note))),
       )

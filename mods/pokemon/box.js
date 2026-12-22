@@ -37,6 +37,16 @@ An unofficial, free fan project. It's not affiliated with, endorsed or sponsored
 
 help lists every command.`
 
+/**
+ * Scrolls a list of `count` rows, each `line` points high, up (-1) or down (1): Herdr only brings a row into sight.
+ * @param step how many rows, 0 for a page.
+ */
+export function scrollRows(scroll              , by        , step        , count        , line        ) {
+  const [top, seen] = [scroll.offset().y, scroll.viewport_size().height].map(px => Math.round(px / zoom() / line))                    
+  const rows = step || seen - 1
+  scroll.scroll_to_item(Math.max(0, Math.min(count - 1, by < 0 ? top - rows : top + seen - 1 + rows)))
+}
+
 let box             = null
 // What the box that is opening starts with.
 let next = { text: '', isRun: false }
@@ -199,10 +209,7 @@ export class Box {
     else if (!by) return false
     else if (key.length < 5 && this.rows.length) this.move(by)
     else {
-      const lines = this.answer.split('\n').length
-      const [top, seen] = [this.scroll.offset().y, this.scroll.viewport_size().height].map(px => Math.round(px / zoom() / TEXT.line))                    
-      const step = key.length < 5 ? 1 : seen - 1
-      this.scroll.scroll_to_item(Math.max(0, Math.min(lines - 1, by < 0 ? top - step : top + seen - 1 + step)))
+      scrollRows(this.scroll, by, key.length < 5 ? 1 : 0, this.answer.split('\n').length, TEXT.line)
       this.isDirty = true
     }
     return true
