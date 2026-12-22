@@ -6,81 +6,12 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import type { Outside } from '../../src/herdr/host'
 import type { Seen } from '../../src/herdr/feed'
-import { emptySave } from '../../src/game/save'
 import { piecesOf } from '../../src/herdr/grid'
 import { runsOf } from '../../src/herdr/strip'
-import { ART, LIST, member } from '../game/world'
-import { NOON, pictureOf } from './scenes'
-
-const STORE = '/data/store.json'
-const CLAUDE = '/claude/plugins/store/pokemon_claude-code-pokemon-a.json'
-const save = { ...emptySave(), party: [member('pikachu'), member('eevee')] }
-
-let copies = 0
-// The game over files in memory, its copy of the module its own. `hold`: writes made while it is set never settle.
-async function open(files: Record<string, string>) {
-  const { game } = (await import(`../../src/herdr/game.ts?test=${++copies}`)) as typeof import('../../src/herdr/game')
-  const box = {
-    files,
-    hold: false,
-    full: false,
-    writes: 0,
-    lists: 0,
-    looks: 0,
-    later: NOON,
-    commit: '',
-    agents: [] as Seen[],
-    sh: null as null | ((args: string[]) => number),
-    toasts: [] as string[],
-  }
-  const outside: Outside = {
-    read: async path => box.files[path] ?? null,
-    async write(path, text, expected) {
-      box.writes++
-      if (box.full) throw new Error('No space left on device')
-      if ((box.files[path] ?? null) !== expected) throw new Error('The file changed outside Herdr')
-      box.files[path] = text
-      if (box.hold) await new Promise(() => {})
-    },
-    agents: () => (box.looks++, box.agents),
-    exec: async (cmd, args) =>
-      (cmd === 'sh' && box.lists++, cmd === 'sh' && box.sh)
-        ? { code: box.sh(args), stdout: '' }
-        : { code: 0, stdout: cmd === 'env' ? box.commit : cmd === 'sh' ? `${CLAUDE.split('/').at(-1)}\n` : '' },
-    fetch: async url => ({
-      status: 200,
-      text: url.endsWith('pokemon.json') ? JSON.stringify(LIST) : url.includes('colorscripts') ? ART : '{}',
-    }),
-    now: () => Date.now() + box.later,
-    toast: text => void box.toasts.push(text),
-    fill: () => {},
-    home: '/home',
-    dataDir: '/data',
-    claudeDir: '/claude',
-    codexDir: '/codex',
-    hook: '/hook.mjs',
-  }
-  // One copy of the mod: its timers end with it.
-  const copy = () => {
-    const timers: NodeJS.Timeout[] = []
-    game.start(outside)
-    timers.push(setInterval(game.beat, 50))
-    return () => {
-      timers.forEach(clearInterval)
-      game.cutOff()
-    }
-  }
-  const until = async (check: () => unknown) => {
-    for (let i = 0; i < 300 && !check(); i++) await sleep(20)
-    assert.ok(check(), `still not so: ${check}`)
-  }
-  const view = () => game.view('strip', 200, 14)
-  return { game, box, copy, until, view }
-}
-const claude = (text: string) => ({ [CLAUDE]: text })
-const stored = (files: Record<string, string>) => JSON.parse(files[STORE] ?? '{}')
+import { ART, member } from '../game/world'
+import { CLAUDE, claude, open, save, STORE, stored } from './opened'
+import { pictureOf } from './scenes'
 
 test('the party comes over, is drawn, and a click on it opens its menu on the screen', async t => {
   const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
@@ -409,4 +340,38 @@ test("a clock set back holds nothing up: the game's waits, the looks at the agen
   box.later -= 60 * 60_000
   t.after(copy())
   await until(() => isAnswered)
+})
+
+// In a Node of their own: a test's keeps count of its promises, and stops when one is ended.
+test('what Herdr cuts off is not left undone', () => {
+  const file = path.join(import.meta.dirname, 'cut.ts')
+  const loader = path.join(import.meta.dirname, '../loader.mjs')
+  const { stdout, stderr } = spawnSync(process.execPath, ['--import', loader, file], {
+    encoding: 'utf8',
+    timeout: 60_000,
+  })
+  assert.match(stdout, /all is done/, stderr)
+})
+
+test('a sprite is read once, however often the party changes', async t => {
+  let reads = 0
+  const { replace } = String.prototype
+  t.mock.method(String.prototype, 'replace', function (this: string, ...args: any) {
+    if (String(this) === ART) reads++
+    return Reflect.apply(replace, this, args)
+  })
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  const names = () => (game.state() as unknown as { party: { species: string }[] }).party.length
+  const before = reads
+  assert.equal(before, 2)
+  for (const [command, n] of [
+    ['deposit', 1],
+    ['add', 2],
+  ] as const) {
+    await game.command('pokemon', `${command} eevee`)
+    await until(() => names() === n)
+  }
+  assert.equal(reads, before)
 })

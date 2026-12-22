@@ -109,7 +109,7 @@ export function createEvents(out: {
   let mark: Mark | undefined
   let readAt = -Infinity
   let pause = READ_MS
-  let isReading = false
+  let readingUntil = -Infinity
   let unlisted: { o: Outcome; until: number }[] = []
 
   function begin(terminal: string) {
@@ -217,8 +217,9 @@ export function createEvents(out: {
   return {
     /** Once a second, one at a time. */
     async see(agents: Seen[], watched: string, now: number) {
-      if (isReading) return
-      isReading = true
+      if (now < readingUntil) return
+      // Herdr can cut a reading off, and then no `finally` runs.
+      readingUntil = now + RETRY_MS
       try {
         await work(agents, watched, now)
       } catch (err) {
@@ -226,7 +227,7 @@ export function createEvents(out: {
         pause = RETRY_MS
         throw err
       } finally {
-        isReading = false
+        readingUntil = -Infinity
       }
     },
   }

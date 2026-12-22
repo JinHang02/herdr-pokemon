@@ -153,7 +153,7 @@ export default class Pokemon extends View {
       if (!copies.includes(this)) return
       this.goOn(cx)
       tellStopped()
-      game.beat()
+      game.beat(work => cx.timer.after(0, work))
       pictures!.make()
       this.watch(cx)
     })

@@ -3781,8 +3781,17 @@ async function restore($: EngineInterface) {
   if (save.party.length) await refreshParty($)
 }
 
+// What a session does over and over.
+let beats: { cancel(): void }[] = []
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    // Started again after Herdr cut some of it off (see `recover` in src/herdr/game.ts): what was being waited for may
+    // never end. An evolution saved but not shown yet is shown as another session's would be.
+    saving = learning = evolutions = Promise.resolve()
+    retrying = speciesLoading = cardSpritesLoading = null
+    evolvedHere.clear()
+    for (const beat of beats) beat.cancel()
     for (const command of Object.values(COMMANDS)) await $.command.register(command)
     ready = load($)
     startupSettled = ready
@@ -3793,18 +3802,14 @@ export const register: Register = on => {
       })
     background($, $.ui.close({ id: 'pokemon' }))
     loopTicks($)
-    $.clock.every(SYNC_MS, () =>
-      background(
-        $,
-        startupSettled.then(() => retry($)),
-      ),
-    )
-    $.clock.every(TOGETHER_EVERY_MS, () =>
-      background(
-        $,
-        startupSettled.then(() => together($)),
-      ),
-    )
+    const every = (ms: number, work: ($: EngineInterface) => Promise<void>) =>
+      $.clock.every(ms, () =>
+        background(
+          $,
+          startupSettled.then(() => work($)),
+        ),
+      )
+    beats = [every(SYNC_MS, retry), every(TOGETHER_EVERY_MS, together)]
 
     return next(e)
   })

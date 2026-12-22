@@ -1,0 +1,96 @@
+// The whole game on files in memory, for the tests that play it.
+import assert from 'node:assert/strict'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import type { Outside } from '../../src/herdr/host'
+import type { Seen } from '../../src/herdr/feed'
+import { emptySave } from '../../src/game/save'
+import { ART, fox, LIST, member } from '../game/world'
+import { NOON } from './scenes'
+
+export const STORE = '/data/store.json'
+export const CLAUDE = '/claude/plugins/store/pokemon_claude-code-pokemon-a.json'
+export const save = { ...emptySave(), party: [member('pikachu'), member('eevee')] }
+
+let copies = 0
+// The game over files in memory, its copy of the module its own. `hold`: writes made while it is set never settle.
+export async function open(files: Record<string, string>) {
+  const { game } = (await import(`../../src/herdr/game.ts?test=${++copies}`)) as typeof import('../../src/herdr/game')
+  const box = {
+    files,
+    hold: false,
+    full: false,
+    writes: 0,
+    lists: 0,
+    looks: 0,
+    later: NOON,
+    commit: '',
+    agents: [] as Seen[],
+    sh: null as null | ((args: string[]) => number),
+    toasts: [] as string[],
+    // Has more to do than Herdr gives it time for.
+    isEndless: () => false as boolean,
+    // Until it is done, a file is not read.
+    wait: (): Promise<void> | null => null,
+  }
+  const outside: Outside = {
+    async read(path) {
+      await box.wait()
+      while (box.isEndless());
+      return box.files[path] ?? null
+    },
+    async write(path, text, expected) {
+      box.writes++
+      if (box.full) throw new Error('No space left on device')
+      if ((box.files[path] ?? null) !== expected) throw new Error('The file changed outside Herdr')
+      box.files[path] = text
+      if (box.hold) await new Promise(() => {})
+    },
+    agents: () => (box.looks++, box.agents),
+    exec: async (cmd, args) =>
+      (cmd === 'sh' && box.lists++, cmd === 'sh' && box.sh)
+        ? { code: box.sh(args), stdout: '' }
+        : { code: 0, stdout: cmd === 'env' ? box.commit : cmd === 'sh' ? `${CLAUDE.split('/').at(-1)}\n` : '' },
+    fetch: async url => ({
+      status: 200,
+      text: url.endsWith('pokemon.json')
+        ? JSON.stringify(LIST)
+        : url.includes('colorscripts')
+          ? ART
+          : url.endsWith('-species/eevee')
+            ? '{"evolution_chain":{"url":"https://pokeapi.co/chain/1"}}'
+            : url.endsWith('chain/1')
+              ? JSON.stringify({ chain: fox })
+              : '{}',
+    }),
+    now() {
+      while (box.isEndless());
+      return Date.now() + box.later
+    },
+    toast: text => void box.toasts.push(text),
+    fill: () => {},
+    home: '/home',
+    dataDir: '/data',
+    claudeDir: '/claude',
+    codexDir: '/codex',
+    hook: '/hook.mjs',
+  }
+  // One copy of the mod: its timers end with it.
+  const copy = () => {
+    const timers: NodeJS.Timeout[] = []
+    game.start(outside)
+    timers.push(setInterval(game.beat, 50))
+    return () => {
+      timers.forEach(clearInterval)
+      game.cutOff()
+    }
+  }
+  const until = async (check: () => unknown) => {
+    for (let i = 0; i < 300 && !check(); i++) await sleep(20)
+    assert.ok(check(), `still not so: ${check}`)
+  }
+  const view = () => game.view('strip', 200, 14)
+  return { game, box, copy, until, view }
+}
+export const claude = (text: string) => ({ [CLAUDE]: text })
+export const stored = (files: Record<string, string>) => JSON.parse(files[STORE] ?? '{}')
