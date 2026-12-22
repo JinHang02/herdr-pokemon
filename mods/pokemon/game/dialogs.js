@@ -2,6 +2,7 @@
 // STARTER_MIN_ROWS, WIPED; isDialogAct, dialogAct (the reducer), dialogView (the lines and hits), wipeWarning,
 // starterPicture and starterLayout.
                                                               
+import { commas as fmt } from './items.js'
 import { CLEAR, resample, textRows } from './sprite.js'
                                                
 
@@ -129,7 +130,6 @@ const KEEP_HINT = 'click, or /pokemon keep or fresh'
 const ANSWER_HINT = 'Enter Yes · n No'
 
 const width = (text        ) => [...text].length
-const fmt = (n        ) => n.toLocaleString('en-US')
 const capital = (word        ) => word.charAt(0).toUpperCase() + word.slice(1)
 
 // ── Posted data ──

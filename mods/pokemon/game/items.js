@@ -17,6 +17,8 @@
 
 export const TABS        = ['Stones', 'Hold items', 'Special', 'Other']
 export const MAX_BAG = 999
+// `1,234`: Herdr's own toLocaleString puts in no commas.
+export const commas = (n        ) => String(n).replace(/\B(?=(\d{3})+$)/g, ',')
 
 export const ITEMS         = [
   {

@@ -59,7 +59,7 @@ async function unawaited(work               ) {
   try {
     await work()
   } catch (err) {
-    console.log(`Pokémon: ${err}`)
+    console.error(`Pokémon: ${err}`)
   }
 }
 const UNAWAITED = ['ui.toast', 'ui.invalidate']

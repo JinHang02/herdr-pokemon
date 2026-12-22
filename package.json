@@ -7,6 +7,6 @@
   "scripts": {
     "build": "node --disable-warning=ExperimentalWarning build.mjs",
     "e2e": "node --disable-warning=ExperimentalWarning e2e/run.mjs",
-    "test": "node --disable-warning=ExperimentalWarning --import ./tests/loader.mjs --test --test-skip-pattern='the cost of a run never comes in under what the tree holds' 'tests/**/*.test.ts'"
+    "test": "node --disable-warning=ExperimentalWarning --import ./tests/loader.mjs --test --test-skip-pattern='the cost of a run never comes in under what the tree holds' --test-skip-pattern='the spinner keeps Claude Code.s own line with a Pokémon word' 'tests/**/*.test.ts'"
   }
 }

@@ -82,19 +82,19 @@ const herdr = {
     ),
   notify: ({ title }: { title: string }) => (toasts.push(title), 'n1'),
 }
-const cx = {
-  timer: {
-    after(ms: number, fn: () => void) {
-      const timer = setTimeout(fn, ms).unref()
-      return { cancel: () => clearTimeout(timer) }
-    },
+const mine = {
+  after(ms: number, fn: () => void) {
+    const timer = setTimeout(fn, ms).unref()
+    return { cancel: () => clearTimeout(timer) }
   },
+  redraw() {},
+  fill: () => false,
 }
 globalThis.fetch = (async (url: string) => ({
   status: url.includes('missing') ? 404 : 200,
   text: async () => (url.endsWith('pokemon.json') ? JSON.stringify(LIST) : url.includes('colorscripts') ? ART : '{}'),
 })) as any
-const open = (more = {}) => createIo({ ...herdr, ...more } as any, cx, { redraw() {}, fill: () => false })
+const open = async (more = {}) => ({ ...(await createIo({ ...herdr, ...more } as any)), ...mine })
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon-host-'))
@@ -445,15 +445,21 @@ describe('the rest of the host', () => {
     assert.deepEqual(await host.prompt.fill({ text: 'a' }), { isFilled: false })
   })
 
+  test('two downloads that fail alike say the same, so the game says it once', async t => {
+    t.mock.method(globalThis, 'fetch', async (url: string) => {
+      throw new Error(`fetching ${url} failed`)
+    })
+    const { http } = createHost(await open())
+    for (const url of ['https://x.org/a', 'https://x.org/b'])
+      await assert.rejects(http.fetch({ url }), { message: 'no answer from x.org' })
+  })
+
   test('a toast, a redraw or a timer Herdr refuses does not fail its caller', async t => {
-    const log = t.mock.method(console, 'log', () => {})
+    const log = t.mock.method(console, 'error', () => {})
     const refuse = () => {
       throw new Error('no window')
     }
-    const io = await createIo({ ...herdr, notify: refuse } as any, { timer: { after: refuse } }, {
-      redraw: refuse,
-      fill: refuse,
-    })
+    const io = { ...(await open({ notify: refuse })), after: refuse, redraw: refuse, fill: refuse }
     const { ui, clock } = createHost(io)
     await ui.toast({ text: 'a' })
     await ui.invalidate({})

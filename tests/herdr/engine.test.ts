@@ -195,7 +195,7 @@ const broken = async () => {
 }
 
 test('a write is kept and read back when the redraw it asks for fails', async t => {
-  const log = t.mock.method(console, 'log', () => {})
+  const log = t.mock.method(console, 'error', () => {})
   const count = atom({ plugin: 'pokemon', key: 'count' }, 1)
   const engine = createEngine(
     on => {
@@ -209,7 +209,7 @@ test('a write is kept and read back when the redraw it asks for fails', async t 
 })
 
 test('the game loads and draws its party on a host whose redraw fails', async t => {
-  t.mock.method(console, 'log', () => {})
+  t.mock.method(console, 'error', () => {})
   const store = new Map<string, unknown>([['save', { ...emptySave(), party: [member('pikachu', { next: [] })] }]])
   const files = new Map<string, string>()
   const ok = (text: string) => ({ status: 200, ok: true, headers: {}, text })
@@ -242,7 +242,7 @@ test('the game loads and draws its party on a host whose redraw fails', async t 
 })
 
 test('an interval goes on after its callback throws, and the error is logged', async t => {
-  const log = t.mock.method(console, 'log', () => {})
+  const log = t.mock.method(console, 'error', () => {})
   const waits: (() => void)[] = []
   let calls = 0
   const engine = createEngine(
@@ -266,7 +266,7 @@ test('an interval goes on after its callback throws, and the error is logged', a
 })
 
 test('a toast, a redraw or a client post that fails is logged, never an unhandled rejection', async t => {
-  const log = t.mock.method(console, 'log', () => {})
+  const log = t.mock.method(console, 'error', () => {})
   const engine = createEngine(
     on => {
       on('turn.start', async $ => {

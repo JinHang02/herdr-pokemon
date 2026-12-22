@@ -1,6 +1,7 @@
 import { h } from '../engine/claude-code.js'
                                                
 
+import { commas } from './items.js'
                                                     
 
 // A pill laid over a top corner of the band's scene: the wallet at the right, the region at the left.
@@ -20,7 +21,7 @@ const UNITS = [
 // The wallet as the button shows it, within its 13 columns (🛒 takes two): `₽ 99,999` in full, then `₽ 100k`,
 // `₽ 1.2M`, rounded down so it never shows more than there is.
 export function walletLabel(balance        )         {
-  if (balance < 100_000) return ` 🛒 ₽ ${balance.toLocaleString('en-US')} `
+  if (balance < 100_000) return ` 🛒 ₽ ${commas(balance)} `
   const [unit, size] = UNITS.find(([, size]) => balance >= size) ?? ['k', 1e3]
   // One decimal below 10 of a unit: `1.2M`, `100k`.
   const short = balance < 10 * size ? Math.floor((balance * 10) / size) / 10 : Math.floor(balance / size)

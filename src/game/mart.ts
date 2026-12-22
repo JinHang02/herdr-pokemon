@@ -2,6 +2,7 @@ import { h } from 'claude-code'
 import type { ClientModule } from 'claude-code'
 
 import type { TicketState } from './travel-regions'
+import { commas as fmt } from './items'
 import type { TextRun } from './sprite'
 import { isShifted, typedBy } from './typing'
 
@@ -82,7 +83,6 @@ const WHITE = '#ffffff'
 const DARK_BLUE = '#2a4f78'
 const NAMES = ['up', 'down', 'left', 'right', 'less', 'more', 'max', 'buy', 'enter', 'close']
 
-const fmt = (n: number) => n.toLocaleString('en-US')
 const width = (text: string) => [...text].length
 // Padded to `w`, or cut with … when longer.
 const fit = (text: string, w: number) =>

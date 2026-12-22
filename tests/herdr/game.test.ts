@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import type { Outside } from '../../src/herdr/host'
+import { emptySave } from '../../src/game/save'
+import { ART, LIST, member } from '../game/world'
+
+const STORE = '/data/store.json'
+const CLAUDE = '/claude/plugins/store/pokemon_claude-code-pokemon-a.json'
+const save = { ...emptySave(), party: [member('pikachu'), member('eevee')] }
+
+let copies = 0
+// The game over files in memory, its copy of the module its own. `hold`: writes made while it is set never settle.
+async function open(files: Record<string, string>) {
+  const { game } = (await import(`../../src/herdr/game.ts?test=${++copies}`)) as typeof import('../../src/herdr/game')
+  const box = { files, hold: false, full: false, writes: 0, toasts: [] as string[] }
+  const outside: Outside = {
+    read: async path => box.files[path] ?? null,
+    async write(path, text, expected) {
+      box.writes++
+      if (box.full) throw new Error('No space left on device')
+      if ((box.files[path] ?? null) !== expected) throw new Error('The file changed outside Herdr')
+      box.files[path] = text
+      if (box.hold) await new Promise(() => {})
+    },
+    exec: async cmd => ({ code: 0, stdout: cmd === 'sh' ? `${CLAUDE.split('/').at(-1)}\n` : '' }),
+    fetch: async url => ({
+      status: 200,
+      text: url.endsWith('pokemon.json') ? JSON.stringify(LIST) : url.includes('colorscripts') ? ART : '{}',
+    }),
+    now: () => Date.now(),
+    toast: text => void box.toasts.push(text),
+    home: '/home',
+    dataDir: '/data',
+    claudeDir: '/claude',
+  }
+  // One copy of the mod: its timers end with it.
+  const copy = () => {
+    const timers: NodeJS.Timeout[] = []
+    game.start({ timer: { every: (ms, fn) => timers.push(setInterval(fn, ms)) } }, outside)
+    return () => {
+      timers.forEach(clearInterval)
+      game.cutOff()
+    }
+  }
+  const until = async (check: () => unknown) => {
+    for (let i = 0; i < 300 && !check(); i++) await sleep(20)
+    assert.ok(check(), `still not so: ${check}`)
+  }
+  const view = () => game.view('strip', 200, 14)
+  return { game, box, copy, until, view }
+}
+const claude = (text: string) => ({ [CLAUDE]: text })
+const stored = (files: Record<string, string>) => JSON.parse(files[STORE] ?? '{}')
+
+test('the party comes over, is drawn, and a click on it opens its menu on the screen', async t => {
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  const red = () => {
+    const drawn = view()
+    return drawn?.kind === 'pixels' ? drawn.img.pixels.indexOf(0xff0000) : -1
+  }
+  await until(() => red() >= 0)
+  assert.equal(stored(box.files).imported, true)
+  const drawn = view()
+  assert.deepEqual(drawn?.kind === 'pixels' && drawn.pills.map(p => p.element), ['region', 'shop'])
+  const at = red()
+  game.input('strip', { x: (at % 200) + 0.5, y: Math.floor(at / 200) + 0.5 })
+  // Open before anything shows the screen, it waits for one.
+  await until(() => (game.state() as { menu: string }).menu)
+  await sleep(200)
+  assert.equal(game.view('screen', 100, 24), null)
+  await until(() => game.state().screen === 'menu')
+  const menu = game.view('screen', 100, 24)
+  assert.ok(menu?.kind === 'cells' && menu.lines.flat().some(([text]) => text.includes('SUMMARY')), 'its rows')
+  game.input('screen', { key: 'x' })
+  await until(() => game.state().screen === null)
+  game.input('strip', { press: 'shop' })
+  await until(() => game.state().screen === 'mart')
+  const mart = game.view('screen', 100, 24)
+  const close = mart?.kind === 'cells' && mart.hits.find(h => h.act === 'close')
+  assert.ok(close)
+  game.input('screen', { type: 'down', button: 'left', x: close.x0, y: close.y })
+  await until(() => game.state().screen === null)
+})
+
+test('a failed import starts nothing: Try again brings the party over once it can be read', async t => {
+  const { game, box, copy, until, view } = await open(claude('{"save":'))
+  t.after(copy())
+  await until(() => game.trouble())
+  assert.match(game.trouble()!.text, /damaged/)
+  assert.equal(view(), null)
+  assert.deepEqual(Object.keys(box.files), [CLAUDE])
+  box.files[CLAUDE] = JSON.stringify({ save })
+  game.tryAgain()
+  await until(() => view())
+  assert.equal(game.trouble(), null)
+  assert.equal(stored(box.files).save.party.length, 2)
+})
+
+test('Start new asks once more, says so when it is refused, and stays chosen', async t => {
+  const { game, box, copy, until } = await open(claude('{"save":'))
+  t.after(copy())
+  await until(() => game.trouble())
+  await game.startNew()
+  assert.equal(game.trouble()!.isAsking, true)
+  game.back()
+  assert.equal(game.trouble()!.isAsking, false)
+  assert.equal(box.writes, 0)
+  box.full = true
+  await game.startNew()
+  await game.startNew()
+  assert.match(game.trouble()!.text, /new game: No space left/)
+  box.full = false
+  await game.startNew()
+  await game.startNew()
+  assert.equal(game.trouble(), null)
+  assert.equal(stored(box.files).imported, true)
+  assert.ok('ticks' in game.state(), 'the game runs')
+})
+
+test('a copy closed in the middle of a save leaves the others a game that saves on', async t => {
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  const close = copy()
+  await until(() => view())
+  box.hold = true
+  const answer = game.command('pokemon', 'size small')
+  const isSmall = () => stored(box.files).save.size === 'small'
+  await until(isSmall)
+  close()
+  box.hold = false
+  t.after(copy())
+  await answer
+  await game.command('pokemon', 'size normal')
+  await until(() => !isSmall())
+  const { ticks } = game.state() as { ticks: number }
+  await until(() => (game.state() as { ticks: number }).ticks > ticks + 5)
+  assert.deepEqual(box.toasts.filter(text => text.startsWith('Pokémon')), [])
+})

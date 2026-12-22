@@ -2,6 +2,7 @@ import { h } from '../engine/claude-code.js'
                                                
 
                                                    
+import { commas as fmt } from './items.js'
                                        
 import { isShifted, typedBy } from './typing.js'
 
@@ -82,7 +83,6 @@ const WHITE = '#ffffff'
 const DARK_BLUE = '#2a4f78'
 const NAMES = ['up', 'down', 'left', 'right', 'less', 'more', 'max', 'buy', 'enter', 'close']
 
-const fmt = (n        ) => n.toLocaleString('en-US')
 const width = (text        ) => [...text].length
 // Padded to `w`, or cut with … when longer.
 const fit = (text        , w        ) =>

@@ -21,15 +21,14 @@ type Store = Record<string, unknown>
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
-/** @param cx the one `init` or a spawned task got: the timers end with its copy of the mod. */
+// What a copy of the mod can do for the game. The game brings the rest: it outlives the copy.
+export type Outside = Omit<Io, 'after' | 'redraw' | 'fill'>
+
 export async function createIo(
   herdr: Pick<typeof import('herdr'), 'readTextFile' | 'writeTextFile' | 'exec' | 'notify' | 'home' | 'appHome'>,
-  cx: { timer: { after(ms: number, fn: () => void): { cancel(): void } } },
-  view: Pick<Io, 'redraw' | 'fill'>,
-): Promise<Io> {
+): Promise<Outside> {
   const claudeDir = (await herdr.exec('printenv', ['CLAUDE_CONFIG_DIR'], { timeout: 5000 })).stdout.trim()
   return {
-    ...view,
     async read(path) {
       try {
         return await herdr.readTextFile(path)
@@ -40,11 +39,15 @@ export async function createIo(
     write: async (path, text, expected) => void (await herdr.writeTextFile(path, text, expected)),
     exec: (cmd, args, opts) => herdr.exec(cmd, args, opts),
     async fetch(url) {
-      const res = await fetch(url)
-      return { status: res.status, text: await res.text() }
+      try {
+        const res = await fetch(url)
+        return { status: res.status, text: await res.text() }
+      } catch {
+        // Herdr's own words name the whole address, so the game would tell each download's failure in a toast of its own.
+        throw new Error(`no answer from ${new URL(url).host}`)
+      }
     },
     now: () => Date.now(),
-    after: (ms, fn) => cx.timer.after(ms, () => fn()),
     toast: (title, timeout) => void herdr.notify({ title, timeout }),
     home: herdr.home(),
     dataDir: `${herdr.appHome()}/data/pokemon`,
@@ -69,12 +72,12 @@ function parse(text: string | null): Store | null {
 const hasSomeone = ({ save }: Store) =>
   isObject(save) && [save.party, save.box].some(list => Array.isArray(list) && list.length > 0)
 
-// What no one can answer for: logged, and its caller goes on.
+// What no one can answer for: logged as an error, which is all of it Herdr's log shows, and its caller goes on.
 function safely(work: () => unknown) {
   try {
     work()
   } catch (err) {
-    console.log(`Pokémon: ${err}`)
+    console.error(`Pokémon: ${err}`)
   }
 }
 const sleep = (io: Io, ms: number) => new Promise<void>(resolve => safely(() => io.after(ms, resolve)))

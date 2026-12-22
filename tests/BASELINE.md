@@ -73,6 +73,9 @@ Source: claude-code-pokemon at 476dafb, `claude plugin test plugin`: 1577 pass, 
   100,000 characters. Its trees drop a Text's `key` and hold the children beside the props; ours keep the key, so the
   same run is longer, and nothing here has that limit.
 
+- commands.test: "the spinner keeps Claude Code's own line with a Pokémon word; the closing line is all Pokémon" (so 150
+  here, not 151). Its hooks, `Spinner` and `TurnDuration`, are gone: Herdr draws no spinner and no closing line.
+
 ## Dice
 
 The game's `Math.random` is pinned per test (`src/engine/testing.ts`): four tests lose to an unlucky roll, in the source

@@ -4,7 +4,7 @@ import { DEFAULT_EVOLUTION_STYLE, isEvolutionStyle } from './evolution-style.js'
 import { isRegion } from './region.js'
                                       
                                                    
-import { isItemId, itemById, itemName, ITEMS, MAX_BAG, TABS, withArticle } from './items.js'
+import { commas, isItemId, itemById, itemName, ITEMS, MAX_BAG, TABS, withArticle } from './items.js'
                                    
 import { loadFriendship } from './friendship.js'
 import {
@@ -349,7 +349,7 @@ export function extraMoney(
 // The ₽ to spend: `cash` is extraMoney of the ledgers.
 export const balanceOf = (save      , cash        ) => STARTING_MONEY + (save.earned ?? 0) + cash - (save.spent ?? 0)
 
-export const formatMoney = (n        ) => `₽${n.toLocaleString('en-US')}`
+export const formatMoney = (n        ) => `₽${commas(n)}`
 
 // The save as the party stands: each member's XP with its ledger XP added. For showing and deciding, never storing.
 export const withExtra = (save      , extra                        )       => {

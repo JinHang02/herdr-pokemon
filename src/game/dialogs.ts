@@ -2,6 +2,7 @@
 // STARTER_MIN_ROWS, WIPED; isDialogAct, dialogAct (the reducer), dialogView (the lines and hits), wipeWarning,
 // starterPicture and starterLayout.
 import type { TravelRegion, RegionId } from './travel-regions'
+import { commas as fmt } from './items'
 import { CLEAR, resample, textRows } from './sprite'
 import type { Pixels, TextRun } from './sprite'
 
@@ -129,7 +130,6 @@ const KEEP_HINT = 'click, or /pokemon keep or fresh'
 const ANSWER_HINT = 'Enter Yes · n No'
 
 const width = (text: string) => [...text].length
-const fmt = (n: number) => n.toLocaleString('en-US')
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
 // ── Posted data ──

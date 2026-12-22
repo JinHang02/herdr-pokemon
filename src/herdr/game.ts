@@ -1,0 +1,269 @@
+import { createClients, createEngine } from '../engine/claude-code'
+import type { ClientElement, ClientKeyEvent, ClientPointerEvent, Engine, Host, Node } from '../engine/claude-code'
+import Dialog from '../game/dialog'
+import type { DialogHit } from '../game/dialogs'
+import Mart, { martRows } from '../game/mart'
+import { glance, register } from '../game/register'
+import Pill from '../game/shop'
+import type { Pixels, TextRun } from '../game/sprite'
+import { createHost, importSave } from './host'
+import type { Io, Outside } from './host'
+
+export type Place = 'strip' | 'screen'
+export type Drawn =
+  | { kind: 'pixels'; img: Pixels; pills: { element: string; lines: TextRun[][] }[] }
+  | { kind: 'cells'; element: string; lines: TextRun[][]; hits: DialogHit<unknown>[]; keys?: Record<string, unknown> }
+// Why the game hasn't started, and whether "Start new" waits for a second yes.
+export type Trouble = { text: string; isAsking: boolean }
+type Timers = { timer: { every(ms: number, fn: () => void): unknown } }
+
+// The game's own tick is 50 ms. A wait this close to its end is over, or a tick's work would cost it a whole beat.
+const BEAT_MS = 50
+const EARLY_MS = 15
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
+const logged = (err: unknown) => console.error(`Pokémon: ${messageOf(err)}`)
+
+let host: Host | undefined
+let io: Io
+let engine: Engine | undefined
+let trouble: Trouble | null = null
+// Counts what a view would show anew.
+let changes = 0
+
+// Every copy of the mod shares this game, and it outlives each of them. Herdr drops a closed copy's timers and never
+// settles the calls it was waiting for, so the waits are the game's own, looked at by whichever copy is there, and a
+// call cut off is made again by the next one.
+const waits = new Set<{ due: number; fn: () => void }>()
+const calls = new Map<() => void, number>()
+let cutAt: number | null = null
+// By then the calls of the copies still here have settled, so what is left is the closed copy's.
+const SETTLE_MS = 1000
+
+function beat() {
+  const now = io.now()
+  if (cutAt !== null && now - cutAt >= SETTLE_MS) {
+    const lost = [...calls].filter(([, at]) => at <= cutAt!)
+    cutAt = null
+    for (const [call] of lost) call()
+  }
+  for (const wait of [...waits].filter(w => w.due - EARLY_MS <= now).sort((a, b) => a.due - b.due)) {
+    waits.delete(wait)
+    wait.fn()
+  }
+}
+
+const lasting = <T>(make: () => Promise<T>) =>
+  new Promise<T>((resolve, reject) => {
+    const call = () => {
+      make().then(resolve, reject).finally(() => calls.delete(call))
+    }
+    calls.set(call, io.now())
+    call()
+  })
+
+const lastingIo = (outside: Outside): Io => ({
+  ...outside,
+  read: path => lasting(() => outside.read(path)),
+  exec: (cmd, args, opts) => lasting(() => outside.exec(cmd, args, opts)),
+  fetch: url => lasting(() => outside.fetch(url)),
+  write: (path, text, expected) =>
+    lasting(() =>
+      outside.write(path, text, expected).catch(async err => {
+        // Made a second time, a write that had landed is refused: its text is there already.
+        if ((await outside.read(path).catch(() => null)) !== text) throw err
+      }),
+    ),
+  after(ms, fn) {
+    const wait = { due: outside.now() + ms, fn }
+    waits.add(wait)
+    return { cancel: () => void waits.delete(wait) }
+  },
+  redraw: () => void redraw(),
+  fill: () => false,
+})
+
+const send = (element: string, data: unknown, place: Place = 'strip') =>
+  engine!.call('ui.message', { surface: 'terminal', component: 'AbovePrompt', place, element, data })
+const MODULES = { './dialog.tsx': Dialog, './mart.tsx': Mart, './shop.tsx': Pill }
+const clients = {
+  strip: createClients(MODULES, (c, data) => send(c.key, data)),
+  screen: createClients(MODULES, (c, data: any) =>
+    // Beside the menu's panel there is no scene to click, as there is on a band.
+    send(c.key, c.key === 'menu' && data.x !== undefined ? { act: 'close' } : data, 'screen'),
+  ),
+}
+
+const sizes = { strip: { columns: 0, rows: 0 }, screen: { columns: 0, rows: 0 } }
+const drawn: Record<Place, Drawn | null> = { strip: null, screen: null }
+
+const textIn = (node: any): string => (typeof node === 'string' ? node : node.props.children.map(textIn).join(''))
+// A client's rows of coloured text as runs.
+const linesIn = (tree: any): TextRun[][] =>
+  tree.props.children.map((row: any) => {
+    const { color = '', backgroundColor = '', children } = row.props
+    return children.map((run: any): TextRun =>
+      typeof run === 'string'
+        ? [run, color, backgroundColor]
+        : [textIn(run), run.props.color ?? color, run.props.backgroundColor ?? backgroundColor],
+    )
+  })
+
+// A Raster's cells (sprite.ts, toCells) as runs.
+function linesOf({ cells, columns }: { cells: string; columns: number }): TextRun[][] {
+  const words = new Uint32Array(Uint8Array.from(atob(cells), c => c.charCodeAt(0)).buffer)
+  const hex = (c = 0) => (c > 0xffffff ? '' : `#${c.toString(16).padStart(6, '0')}`)
+  const lines: TextRun[][] = []
+  for (let i = 0; i < words.length; i += 3) {
+    if (i % (columns * 3) === 0) lines.push([])
+    const line = lines.at(-1)!
+    const [text, fg, bg] = [String.fromCharCode(words[i]!), hex(words[i + 1]), hex(words[i + 2])]
+    const last = line.at(-1)
+    if (last && last[1] === fg && last[2] === bg) last[0] += text
+    else line.push([text, fg, bg])
+  }
+  return lines
+}
+
+const inPlace = (place: Place) =>
+  engine!.render(
+    'AbovePrompt',
+    { hasSurvey: false, maxRows: sizes[place].rows, bodyColumns: sizes[place].columns },
+    { surface: 'terminal', place },
+  )
+
+function stripIn(tree: Node | null): Drawn | null {
+  clients.strip.update(tree)
+  if (!tree) return null
+  const img = tree.props.children.find((c: Node) => c.type === 'Raster').props.img
+  const pills = clients.strip.keys().map(element => ({ element, lines: linesIn(clients.strip.get(element)!.tree) }))
+  return { kind: 'pixels', img, pills }
+}
+
+function screenIn(tree: Node | null): Drawn | null {
+  clients.screen.update(tree)
+  if (tree?.type === 'Raster') return { kind: 'cells', element: 'scene', lines: linesOf(tree.props as any), hits: [] }
+  if (!tree) return null
+  const { key, props } = tree.props as ClientElement & { props: any }
+  const hits = props.hits ?? martRows(props).hits
+  return { kind: 'cells', element: key, lines: linesIn(clients.screen.get(key)!.tree), hits, keys: props.keys }
+}
+
+function isSame(a: Drawn | null, b: Drawn | null) {
+  if (a?.kind !== 'pixels' || b?.kind !== 'pixels') return JSON.stringify(a) === JSON.stringify(b)
+  const [was, now] = [a.img.pixels, b.img.pixels]
+  if (was.length !== now.length || a.img.width !== b.img.width) return false
+  for (let i = 0; i < now.length; i++) if (was[i] !== now[i]) return false
+  return JSON.stringify(a.pills) === JSON.stringify(b.pills)
+}
+
+// One at a time; what is asked for meanwhile is drawn once, after it.
+let drawing: 'no' | 'yes' | 'again' = 'no'
+async function redraw() {
+  if (!engine) return
+  if (drawing !== 'no') return void (drawing = 'again')
+  do {
+    drawing = 'yes'
+    try {
+      // The strip first: a screen opens only over a strip that is in sight.
+      const next = { strip: stripIn(await inPlace('strip')), screen: sizes.screen.columns ? screenIn(await inPlace('screen')) : null }
+      for (const place of ['strip', 'screen'] as const) {
+        if (isSame(drawn[place], next[place])) continue
+        drawn[place] = next[place]
+        changes++
+      }
+    } catch (err) {
+      logged(err)
+    }
+  } while ((drawing as string) === 'again')
+  drawing = 'no'
+}
+
+const setTrouble = (next: Trouble | null) => {
+  trouble = next
+  changes++
+}
+
+// Told apart from a Claude Code with no party: starting then offers a starter, and nothing is ever brought over.
+async function bringOver() {
+  setTrouble(null)
+  let why = ''
+  try {
+    if ((await importSave(io, reason => (why = reason))) !== 'failed') return await play()
+  } catch (err) {
+    logged(err)
+    why = messageOf(err)
+  }
+  setTrouble({ text: `Couldn't bring your party over from Claude Code: ${why}`, isAsking: false })
+}
+
+async function play() {
+  setTrouble(null)
+  engine = createEngine(register, host!)
+  await engine.call('session.start', { surface: 'terminal', isInteractive: true })
+  await redraw()
+}
+
+export const game = {
+  // Once per app, whichever copy comes first; every copy's timer drives it, so it goes on when one closes.
+  start(cx: Timers, outside: Outside) {
+    if (!host) {
+      io = lastingIo(outside)
+      host = createHost(io)
+      void bringOver()
+    }
+    cx.timer.every(BEAT_MS, beat)
+  },
+  // A copy closed: what it was waiting for never comes.
+  cutOff: () => void (cutAt = io?.now() ?? null),
+  /** What the place shows, for a view `columns` by `rows` cells; 0 columns: it is out of sight, and rests. */
+  view(place: Place, columns: number, rows: number): Drawn | null {
+    const size = sizes[place]
+    if (size.columns !== columns || size.rows !== rows) {
+      sizes[place] = { columns, rows }
+      void redraw()
+    }
+    return drawn[place]
+  },
+  /**
+   * @param data on the strip `{ x, y }` in sprite pixels or `{ press }`, a pill's element; on the screen a client's own
+   *   key or pointer event, in cells.
+   */
+  input(place: Place, data: any) {
+    if (!engine) return
+    if (place === 'screen') {
+      const client = clients.screen.get(clients.screen.keys()[0] ?? '')
+      if ('key' in data) client?.key(data as ClientKeyEvent)
+      else client?.pointer(data as ClientPointerEvent)
+      return void redraw()
+    }
+    if (data.press) return clients.strip.get(data.press)?.pointer({ type: 'down', button: 'left', x: 0, y: 0 })
+    const [x, y] = [Math.floor(data.x), Math.floor(data.y / 2)]
+    send('aim', { x, y, fine: { x: data.x, y: data.y / 2 } }).catch(logged)
+  },
+  async command(command: string, args: string): Promise<string> {
+    if (!engine) return 'The Pokémon are not here yet.'
+    try {
+      return (await engine.call('command.run', { command, args })).text ?? ''
+    } catch (err) {
+      logged(err)
+      return `Couldn't do that: ${messageOf(err)}`
+    }
+  },
+  trouble: () => trouble,
+  tryAgain: () => void bringOver(),
+  back: () => setTrouble(trouble && { ...trouble, isAsking: false }),
+  /** Asks once more, then starts without Claude Code's party, for good. */
+  async startNew() {
+    if (!trouble) return
+    if (!trouble.isAsking) return setTrouble({ ...trouble, isAsking: true })
+    setTrouble(null)
+    try {
+      await host!.store.set({ key: 'imported', value: true })
+      await play()
+    } catch (err) {
+      setTrouble({ text: `Couldn't start a new game: ${messageOf(err)}`, isAsking: false })
+    }
+  },
+  changes: () => changes,
+  state: () => ({ ...(engine ? glance() : {}), trouble, screen: drawn.screen?.kind === 'cells' ? drawn.screen.element : null }),
+}
