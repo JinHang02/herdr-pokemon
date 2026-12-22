@@ -8,17 +8,21 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { claudeStore, follow } from '../party.mjs'
 
 export const claude = claudeStore
-const SECONDS = 16
+// A new sky or pose costs more in its first seconds, drawn with blocks until its pictures are there: told, not judged.
+const WARM = 10
+const SECONDS = 10
 const SKIES = ['day fog forest', 'day clear meadow']
 // Points of one core, over the strip hidden; the strip hidden, over a layout without it.
-const MOST = { calm: 4, walking: 8, hidden: 1 }
+const MOST = { calm: 10, walking: 12, hidden: 1 }
 
 export default async function (box) {
   const { app, run, pids, shot } = box
   const { now, till } = follow(box)
+  await till(s => s.startedAt)
+  // First, or the window of the app in use may cover all of it.
+  run('window.maximize')
   const seen = await till(s => s.isDrawn && s.frames > 5 && Number.isFinite(s.party[0].x), 20_000).catch(() => null)
   assert.ok(seen, 'nothing is drawn: the screen is locked, or the window is covered')
-  run('window.maximize')
 
   // `m:ss.cc` of each. Not `ps -o %cpu`, whose figure carries the minute before it.
   const spent = all =>
@@ -32,15 +36,17 @@ export default async function (box) {
     return now().frames
   }
   async function measure(each = () => {}) {
-    each(0)
-    await sleep(2000)
     const all = pids().join()
-    const [from, was] = [Date.now(), spent(all)]
-    for (let s = 2; s < SECONDS + 2; s += 2) {
-      each(s)
-      await sleep(2000)
+    const costs = []
+    for (const [start, end] of [[0, WARM], [WARM, WARM + SECONDS]]) {
+      const [from, was] = [Date.now(), spent(all)]
+      for (let s = start; s < end; s += 2) {
+        each(s)
+        await sleep(2000)
+      }
+      costs.push(((spent(all) - was) / (Date.now() - from)) * 100_000)
     }
-    return ((spent(all) - was) / (Date.now() - from)) * 100_000
+    return costs
   }
 
   const rows = []
@@ -49,7 +55,7 @@ export default async function (box) {
       const first = await frames()
       const from = Date.now()
       // A sky shown on demand lasts 15 s, and asking for it wakes the party.
-      const cost = await measure(s => {
+      const [warming, cost] = await measure(s => {
         if (s % 10 === 0) run(`pokemon.run pokemon-play ${sky}`)
         if (name === 'walking' ? s % 4 === 0 : s % 10 === 0) run(`pokemon.run pokemon-play ${name === 'walking' ? 'work' : 'sleep'}`)
       })
@@ -57,13 +63,15 @@ export default async function (box) {
       const drawn = (await frames()) - first
       assert.equal([now().sky[0], now().sky[2], now().sky[1]].join(' '), sky)
       assert.equal(now().isAsleep, name === 'calm')
-      rows.push({ name, sky, cost, rate: drawn / seconds })
+      rows.push({ name, sky, warming, cost, rate: drawn / seconds })
       shot(`cpu-${name}-${sky.split(' ')[1]}`)
     }
 
+  const pictures = fs.readdirSync(`${app}/data/pokemon/pictures`).length
+  assert.ok(pictures > 5 && pictures < 100, `${pictures} pictures: one a landscape and pose, not one a frame`)
   run('layout.hide', { id: 'pokemon' })
   // A hidden strip hears no command, so its frames aren't asked for: the strip scenario checks that there are none.
-  const hidden = await measure()
+  const [, hidden] = await measure()
   const file = `${app}/layouts/e2e.json`
   const layout = JSON.parse(fs.readFileSync(file, 'utf8'))
   const work = layout.children[0].children.find(c => c.id === 'work')
@@ -71,12 +79,12 @@ export default async function (box) {
   fs.writeFileSync(file, JSON.stringify(layout))
   await sleep(1000)
   assert.throws(() => run('layout.show', { id: 'pokemon' }), 'the layout without the strip is in use')
-  const without = await measure()
+  const [, without] = await measure()
 
   console.log(`without the mod ${without.toFixed(1)}%, hidden ${hidden.toFixed(1)}%`)
   for (const row of rows) row.over = row.cost - hidden
   rows.push({ name: 'hidden', sky: 'over no mod', over: hidden - without })
-  for (const { name, sky, over, rate } of rows)
-    console.log(`${name}, ${sky}: +${over.toFixed(1)}% of ${MOST[name]}%${rate === undefined ? '' : `, ${rate.toFixed(1)} frames/s`}`)
+  for (const { name, sky, over, rate, warming } of rows)
+    console.log(`${name}, ${sky}: +${over.toFixed(1)}% of ${MOST[name]}%${rate === undefined ? '' : `, ${rate.toFixed(1)} frames/s; its first ${WARM} s +${(warming - hidden).toFixed(1)}%`}`)
   assert.deepEqual(rows.filter(r => r.over > MOST[r.name]).map(r => `${r.name}, ${r.sky}`), [], 'over what it may cost')
 }

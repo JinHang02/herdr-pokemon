@@ -53,7 +53,8 @@ export default async function (box) {
   for (const [px, size, height] of [[100, 'small', 91], [80, 'small', 91], [133, 'normal', 141], [0, 'small', 91], [400, 'normal', 141]]) {
     run('layout.resize', { id: 'pokemon', px })
     await till(s => s.size === size && s.height === height)
-    await sleep(700)
+    // The state of before the drag can still say so.
+    await sleep(1200)
     assert.equal(now().height, height, 'it stays there')
     if (px === 100 || px === 400) shot(`strip-${size}`)
   }
@@ -74,7 +75,9 @@ export default async function (box) {
   shot('strip-hidden')
   const still = now()
   await sleep(1500)
-  assert.deepEqual([now().party, now().frames], [still.party, still.frames], 'no one moves out of sight')
+  // Not their names, which a download can still change.
+  const placed = s => [s.party.map(m => m.x), s.ticks, s.frames]
+  assert.deepEqual(placed(now()), placed(still), 'no one moves out of sight')
   run('layout.show', { id: 'pokemon' })
   await till(s => s.isDrawn)
   shot('strip-shown')
