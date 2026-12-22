@@ -69,7 +69,7 @@ export function openBox(text        , isRun = false) {
 }
 
 /** Asked for and not there yet; one that never came is no longer waited for. */
-export const isBoxDue = () => !box && Date.now() - dueAt < DUE_MS
+export const isBoxDue = () => !box && Math.abs(Date.now() - dueAt) < DUE_MS
 
 /**
  * Closes a box whose line has just been run, as the screen it asked for comes up.

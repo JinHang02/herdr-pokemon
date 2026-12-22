@@ -39,8 +39,9 @@ export const cells = () => {
 
 let open: { id: string; shows: string } | null = null
 let keysAt = 0
+const hadKeys = (ms: number) => Math.abs(Date.now() - keysAt) < ms
 // Its watch comes up to 100 ms late while an evolution is drawn.
-export const hasKeys = () => Date.now() - keysAt < 4 * WATCH_MS
+export const hasKeys = () => hadKeys(4 * WATCH_MS)
 export const overlay = () => open?.id || null
 
 /**
@@ -62,7 +63,7 @@ export function openScreen(click: Spot) {
   if (connectState()) return
   if (open?.id) closeOverlay(open.id)
   // What comes by itself, while the person may be typing to an agent, leaves the keys where they are.
-  const hasKeys = giveWay() ?? (isMenu || drawn.element === 'mart' || Date.now() - keysAt < KEYS_KEPT_MS)
+  const hasKeys = giveWay() ?? (isMenu || drawn.element === 'mart' || hadKeys(KEYS_KEPT_MS))
   const id = openOverlay({
     mod: 'pokemon',
     kind: 'window',

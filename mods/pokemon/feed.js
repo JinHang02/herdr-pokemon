@@ -80,7 +80,7 @@ export function createFeed(out
         if (!turn) {
           if (status === 'working') turns.set(address, { startedAt: now, restsSince: null })
         } else if (status === 'working' || status === 'blocked') turn.restsSince = null
-        else if (status === 'error' || now - (turn.restsSince ??= now) >= REST_MS) {
+        else if (status === 'error' || Math.abs(now - (turn.restsSince ??= now)) >= REST_MS) {
           turns.delete(address)
           ended.push({ agent, startedAt: turn.startedAt, isFailed: status === 'error' })
         }

@@ -394,7 +394,8 @@ test("a clock set back holds nothing up: the game's waits, the looks at the agen
   const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
   const close = copy()
   t.after(close)
-  await until(() => view())
+  // Looked at before the step too, or there is no last look to come back with it.
+  await until(() => view() && box.looks > 1)
   const ticks = () => (game.state() as { ticks: number }).ticks
   box.later -= 60 * 60_000
   const [at, { looks }] = [ticks(), box]

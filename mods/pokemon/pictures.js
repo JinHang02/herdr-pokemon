@@ -127,7 +127,7 @@ export function createPictures(
       if (!file?.isWritten) return null
       file.usedAt = ++uses
       if (!file.shownAt) fresh.push(file)
-      return { path: file.path, isLoaded: file.shownAt > 0 && now() - file.shownAt >= LOAD_MS }
+      return { path: file.path, isLoaded: file.shownAt > 0 && Math.abs(now() - file.shownAt) >= LOAD_MS }
     },
     shown() {
       for (const file of fresh) file.shownAt ||= now()

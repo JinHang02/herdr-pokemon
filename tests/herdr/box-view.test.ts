@@ -43,11 +43,11 @@ registerHooks({
       ? { url: `data:text/javascript,${encodeURIComponent(KIT)}`, format: 'module', shortCircuit: true }
       : next(name, context),
 })
-const { Box, giveWay } = await import('../../src/herdr/box')
+const { Box, giveWay, isBoxDue, openBox } = await import('../../src/herdr/box')
 const { agentPages, ConnectView, connectState, openConnect } = await import('../../src/herdr/connect-view')
 const { ballButton } = await import('../../src/herdr/button')
 const { default: Pokemon } = await import('../../src/herdr/main')
-const { closeScreen, openScreen } = await import('../../src/herdr/screen')
+const { closeScreen, hasKeys, openScreen, Screen } = await import('../../src/herdr/screen')
 const { game } = await import('../../src/herdr/game')
 
 let clock = 0
@@ -124,6 +124,20 @@ test('shut right after it opened, it asks for the keys no more', () => {
   tick()
   box.close()
   tick()
+})
+
+test('the clock set back, no box is waited for and no screen thought to have the keys until it has caught up', () => {
+  openBox('')
+  new Screen(
+    { overlay: null } as any,
+    {
+      focus_handle: () => ({ is_focused: () => true }),
+      timer: { every: (_: number, fn: any) => fn({ notify() {} }) },
+    } as any,
+  )
+  assert.deepEqual([isBoxDue(), hasKeys()], [true, true])
+  clock -= 3_600_000
+  assert.deepEqual([isBoxDue(), hasKeys()], [false, false])
 })
 
 test('a screen that comes by itself leaves the box, its answer and the keys alone', async () => {
@@ -443,5 +457,9 @@ test('a strip Herdr closed leads no more, though a timer of it that was due stil
   herdr.waiting.forEach(done => done('size'))
   await soon()
   assert.deepEqual(asked, ['pokemon size small'])
+  // Where it stands is looked at again at once when the clock was set back, not when it has caught up.
+  clock -= 3_600_000
+  next.beat()
+  assert.equal(next.view.lookedAt, clock)
   next.view.close()
 })

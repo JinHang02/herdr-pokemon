@@ -220,7 +220,7 @@ test('a picture is written once, and shown once it has had time to load', async 
   fs.mkdirSync(folder, { recursive: true })
   fs.writeFileSync(`${folder}/old.svg`, 'left by the last start')
   fs.writeFileSync(`${folder}/notes.txt`, 'not ours')
-  let now = 1000
+  let now = 1_000_000_000
   const draw = drawer(createPictures(herdr, () => now))
   const a = noisy(1)
   assert.equal(draw(a, 5, 9), null)
@@ -233,6 +233,8 @@ test('a picture is written once, and shown once it has had time to load', async 
   assert.equal(draw(a)!.isLoaded, false)
   now += 2000
   assert.equal(draw(a)!.isLoaded, true)
+  now -= 60 * 60_000
+  assert.equal(draw(a)!.isLoaded, true, 'the clock set back')
   assert.equal(draw(a, 7.5), null, 'another zoom has its own')
   await sleep(50)
   assert.equal(draw(a, 7.5)!.isLoaded, false)

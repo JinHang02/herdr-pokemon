@@ -181,7 +181,8 @@ export default class Pokemon extends View {
   watch(cx              ) {
     if (test && chief() === this) this.publish(test)
     if (this.isButton || this.box) return
-    if (this.dragged || Date.now() - this.lookedAt >= LOOK_MS || this.screenSeen !== game.changes('screen')) this.look()
+    if (this.dragged || Math.abs(Date.now() - this.lookedAt) >= LOOK_MS || this.screenSeen !== game.changes('screen'))
+      this.look()
     // Under an evolution or a crossing nothing moves, as when it covered the band.
     if (this.seen === game.changes('strip') || !this.isInSight || game.screen() === 'scene') return
     this.seen = game.changes('strip')

@@ -70,6 +70,13 @@ test('under a second of rest between two workings is one turn', async () => {
   assert.deepEqual(await see(1, agent('a', 'idle')), ['turn-answer', '+2'])
 })
 
+test('a turn that ends as the clock is set back is paid at the next look', async () => {
+  const { see } = open()
+  await see(0, agent('a', 'working'))
+  assert.deepEqual(await see(500, agent('a', 'done')), [])
+  assert.deepEqual(await see(-60 * MIN, agent('a', 'done')), ['turn-answer', '+2'])
+})
+
 test('an error earns nothing and stops the run, and the next turn earns again', async () => {
   const { says } = open()
   assert.deepEqual(await says('working', 'error', 'idle'), ['turn-start', 'wake'])
