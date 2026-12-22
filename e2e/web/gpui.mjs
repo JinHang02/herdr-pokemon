@@ -69,6 +69,7 @@ const STYLE = {
   cursor_pointer: set('cursor', 'pointer'),
   overflow_y_scroll: set('overflowY', 'auto'),
   truncate: el => Object.assign(el.style, { overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }),
+  whitespace_nowrap: set('whiteSpace', 'pre'),
   bg: (el, c) => void (el.style.background = c),
   text_color: (el, c) => void (el.style.color = c),
   border: (el, n) => void (el.style.border = `${n}px solid`),

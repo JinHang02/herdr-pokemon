@@ -6,10 +6,9 @@ import { FRIENDSHIP_MS } from '../../src/game/evolution'
 import { martRows } from '../../src/game/mart'
 import type { MartProps } from '../../src/game/mart'
 import { buyItem } from '../../src/game/register'
-import { CAUGHT_GREEN, displayName, emptySave, evolveLevel, level, xpForLevel } from '../../src/game/save'
+import { displayName, emptySave, evolveLevel, level, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
 import { walletPill } from '../../src/game/shop'
-import { BALL, COLORS, DONE, pickFor, WORKING } from '../../src/game/spinner'
 import {
   answerTools,
   ART,
@@ -885,7 +884,7 @@ test(
   },
 )
 
-// The engine's own drawing of a Spinner or TurnDuration, from the props the plugin handed down.
+// The engine's own drawing of a row, from the props the plugin handed down.
 function engineLines(on: On) {
   const props: Record<string, unknown>[] = []
   on('ui.render', async (_$, e) => {
@@ -894,102 +893,6 @@ function engineLines(on: On) {
   })
   return props
 }
-
-const SPINNER = { word: 'Drizzling', message: null, suffix: '…', mode: 'thinking' } as const
-const DURATION = { word: 'Baked', durationMs: 64_000 } as const
-
-test(
-  "the spinner keeps Claude Code's own line with a Pokémon word; the closing line is all Pokémon",
-  KIT,
-  async ($, on) => {
-    const engine = engineLines(on)
-    await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [lv('raichu', 30)] })] })
-    const spinner = await $.ui.mount({ plugin: 'pokemon', surface: 'terminal', component: 'Spinner', props: SPINNER })
-    // Drawn by the engine (tip, task list and token count included), from props with the word swapped.
-    expect(engine.at(-1)).toEqual({ ...SPINNER, word: pickFor(WORKING, 'Drizzling') })
-    expect((await spinner.find({ type: 'Text' }))?.text).toBe(JSON.stringify(engine.at(-1)))
-    const compacting = { ...SPINNER, message: 'Compacting conversation' }
-    await $.ui.mount({ plugin: 'pokemon', surface: 'terminal', component: 'Spinner', props: compacting })
-    expect(engine.at(-1)?.message).toBe('Compacting conversation')
-
-    const done = await $.ui.mount({
-      plugin: 'pokemon',
-      surface: 'terminal',
-      component: 'TurnDuration',
-      props: DURATION,
-    })
-    const line = await done.find({ type: 'Text' })
-    expect(line?.text).toMatch(new RegExp(`^${BALL} (${DONE.join('|')}) for 1m 4s$`))
-    expect((await done.find({ type: 'Box' }))?.props.marginTop).toBe(1)
-    expect((await done.find({ type: 'Text', text: new RegExp(`^${BALL}$`) }))?.props.color).toBe(COLORS.red)
-    expect((await done.find({ type: 'Text', text: /^for 1m 4s$/ }))?.props.color).toBe(COLORS.blue)
-    const verb = await done.findAll({ type: 'Text', text: new RegExp(`^(${DONE.join('|')})$`) })
-    expect(verb[0]?.props).toMatchObject({ color: COLORS.yellow, bold: true })
-  },
-)
-
-test('/pokemon off leaves the spinner and the closing line as the engine draws them', KIT, async ($, on) => {
-  const engine = engineLines(on)
-  await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [lv('raichu', 30)] })] })
-  await cmd($, 'pokemon', 'off')
-  await $.ui.mount({ plugin: 'pokemon', surface: 'terminal', component: 'Spinner', props: SPINNER })
-  expect(engine.at(-1)).toEqual(SPINNER)
-  const done = await $.ui.mount({ plugin: 'pokemon', surface: 'terminal', component: 'TurnDuration', props: DURATION })
-  expect(engine.at(-1)).toEqual(DURATION)
-  expect((await done.find({ type: 'Text' }))?.text).toBe(JSON.stringify(DURATION))
-})
-
-const DEX = {
-  command: 'pokedex',
-  args: '',
-  text: 'pokemon: Pokédex: 77 / 905 seen · 31 caught · 0 shiny\n  Gen 1  ██▓▓▓░░░░░  76/151 seen · 31 caught · 0 shiny\n\nYour party:',
-  isErrored: false,
-} as const
-
-test(
-  "the Pokédex draws each bar's caught cells green over the seen ones, under the engine's gutter",
-  KIT,
-  async ($, on) => {
-    const engine = engineLines(on)
-    await begin($, on, { ...emptySave(), party: [member('pikachu')] })
-    const row = await $.ui.mount({ plugin: 'pokemon', surface: 'terminal', component: 'CommandOutput', props: DEX })
-    expect(engine).toEqual([])
-    expect((await row.find({ type: 'Text', text: /⎿/ }))?.props.color).toBe('inactive')
-    const lines = (await row.findAll({ type: 'Text' })).map(t => t.text)
-    expect(lines).toContain('pokemon: Pokédex: 77 / 905 seen · 31 caught · 0 shiny')
-    expect(lines).toContain('  Gen 1  █████░░░░░  76/151 seen · 31 caught · 0 shiny')
-    // The blank line before the party keeps its row.
-    expect(lines).toContain(' ')
-    const green = await row.findAll({ type: 'Text', text: /^█+$/ })
-    expect(green.map(t => [t.text, t.props.color])).toEqual([['██', CAUGHT_GREEN]])
-
-    // Every generation seen in full leaves no unseen cell, and is drawn the same way.
-    const full = { ...DEX, text: 'pokemon: Pokédex\n  Gen 1  ████▓▓▓▓▓▓  151/151 seen · 60 caught · 0 shiny' }
-    const whole = await $.ui.mount({ plugin: 'pokemon', surface: 'terminal', component: 'CommandOutput', props: full })
-    expect(engine).toEqual([])
-    const filled = await whole.findAll({ type: 'Text', text: /^█+$/ })
-    expect(filled.map(t => [t.text, t.props.color])).toEqual([['████', CAUGHT_GREEN]])
-
-    for (const props of [
-      { ...DEX, command: 'pokemon' },
-      { ...DEX, isErrored: true },
-      { ...DEX, text: "Couldn't open the Pokédex: offline" },
-    ]) {
-      await $.ui.mount({ plugin: 'pokemon', surface: 'terminal', component: 'CommandOutput', props })
-      expect(engine.at(-1)).toEqual(props)
-    }
-    await $.ui.mount({ plugin: 'pokemon', surface: 'desktop', component: 'CommandOutput', props: DEX })
-    expect(engine.at(-1)).toEqual(DEX)
-  },
-)
-
-test("the desktop spinner keeps its own words: there it names the step it's on", KIT, async ($, on) => {
-  const engine = engineLines(on)
-  await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [lv('raichu', 30)] })] })
-  const props = { ...SPINNER, word: 'Creating notes.md', mode: 'tool-use' } as const
-  await $.ui.mount({ plugin: 'pokemon', surface: 'desktop', component: 'Spinner', props })
-  expect(engine.at(-1)).toEqual(props)
-})
 
 test('a name made only of symbols catches nothing, releases no one and holds no everstone', KIT, async ($, on) => {
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { xp: 400 }), member('eevee')] })

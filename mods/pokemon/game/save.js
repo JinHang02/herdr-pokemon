@@ -576,8 +576,8 @@ export const callOf = (m        ) => m.nickname ?? displayName(m.species, m.form
 
 export const nameOf = (m        ) => `${m.isShiny ? '✨ ' : ''}${callOf(m)}${signOf(m)}`
 
-// The Pokédex bar's cells: caught, seen but not caught, not seen yet. The terminal draws the caught ones green over
-// the seen ones (see register.tsx), so where colour can't show, the text tells them apart itself.
+// The Pokédex bar's cells: caught, seen but not caught, not seen yet. The command box draws the caught
+// ones green; the text tells them apart by itself too.
 export const DEX_CELL = { caught: '█', seen: '▓', unseen: '░' }         
 
 // The caught cells' green, a shade darker than the theme's own.

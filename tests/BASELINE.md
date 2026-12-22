@@ -51,7 +51,6 @@ Source: claude-code-pokemon at 476dafb, `claude plugin test plugin`: 1577 pass, 
 | regressions.test.tsx           | 20   |
 | save.test.ts                   | 48   |
 | scene.test.ts                  | 42   |
-| spinner.test.ts                | 3    |
 | sprite.test.ts                 | 9    |
 | timing.test.tsx                | 11   |
 | travel-copy.test.tsx           | 13   |
@@ -73,8 +72,10 @@ Source: claude-code-pokemon at 476dafb, `claude plugin test plugin`: 1577 pass, 
   100,000 characters. Its trees drop a Text's `key` and hold the children beside the props; ours keep the key, so the
   same run is longer, and nothing here has that limit.
 
-- commands.test: "the spinner keeps Claude Code's own line with a Pokémon word; the closing line is all Pokémon" (so 150
-  here, not 151). Its hooks, `Spinner` and `TurnDuration`, are gone: Herdr draws no spinner and no closing line.
+## Dropped
+
+- spinner.test (3) and four of commands.test (so 147 here, not 151): the words of Claude Code's spinner and closing line,
+  which Herdr doesn't draw, and the green of the Pokédex bars, which is now the command box's (`box-view.test.ts`).
 
 ## Dice
 

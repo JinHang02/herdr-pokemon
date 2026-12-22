@@ -5,7 +5,8 @@ import { div } from 'gpui-kit'
 import { closeOverlay, focused, run, settings } from 'herdr'
 
                                                   
-import { theme, viewport, zoom } from './cells.js'
+import { CAUGHT_GREEN, DEX_CELL } from './game/save.js'
+import { textLines, theme, viewport, zoom } from './cells.js'
 import { game } from './game.js'
 import { focusOf } from './grid.js'
 import { fillIn, route, rowsFor } from './line.js'
@@ -94,6 +95,13 @@ export const boxState = () =>
     answer: box.answer,
     scrolled: box.scroll.offset().y,
   }
+
+// A line, the caught part of a Pokédex bar in green.
+const BAR = new RegExp(`(${DEX_CELL.caught}+)`)
+const barred = (line        ) =>
+  BAR.test(line)
+    ? textLines([line.split(BAR).map(run => [run, run.startsWith(DEX_CELL.caught) ? CAUGHT_GREEN : '', ''])])[0] 
+    : line
 
 export class Box {
   id        
@@ -320,7 +328,7 @@ export class Box {
             .track_scroll(this.scroll)
             .font_family(font)
             .line_height(`${TEXT.line}px`)
-            .children(this.answer.split('\n').map(line => div().flex_none().min_h(TEXT.line).child(line))),
+            .children(this.answer.split('\n').map(line => div().flex_none().min_h(TEXT.line).child(barred(line)))),
         ),
       )
       .child(div().px(10).text_size(11.5).text_color(t.muted ).child(`${arrows}Enter runs   Esc closes`))
