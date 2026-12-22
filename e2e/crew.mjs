@@ -14,12 +14,15 @@ export const store = { save: { party: [member('a', 'pikachu', 400), member('b', 
 export function crew(box) {
   const { root, home, app, env, run } = box
   const w = person(box)
-  const { now, till, saved, isSaved } = w
+  const { now, till, isSaved } = w
   const text = () => fs.readFileSync(`${app}/data/pokemon/store.json`, 'utf8')
-  const ledgers = () => Object.entries(JSON.parse(text())).filter(([key]) => key.startsWith('xp:')).map(([, l]) => l)
+  const ledgersOf = store => Object.entries(store).filter(([key]) => key.startsWith('xp:')).map(([, l]) => l)
+  const ledgers = () => ledgersOf(JSON.parse(text()))
   // What each of the party earned since the start, in the save file: the same for all three.
   const earned = () => {
-    const sums = saved().party.map((m, i) => m.xp - [400, 100, 100][i] + ledgers().reduce((n, l) => n + (l.xp[m.id] ?? 0), 0))
+    // Of one reading: the game may save between two.
+    const store = JSON.parse(text())
+    const sums = store.save.party.map((m, i) => m.xp - [400, 100, 100][i] + ledgersOf(store).reduce((n, l) => n + (l.xp[m.id] ?? 0), 0))
     assert.equal(new Set(sums).size, 1, `each earns the same: ${sums}`)
     return sums[0]
   }
