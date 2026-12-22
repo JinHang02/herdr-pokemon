@@ -31,10 +31,11 @@ test('the mod builds the same twice, from its own files alone, and the game in i
   assert.ok('main.js' in first && 'game/register.js' in first && 'engine/claude-code.js' in first)
   for (const [name, text] of Object.entries(first)) {
     assert.ok(!text.includes("claude-code'"), `${name} asks for Claude Code`)
-    if (!name.startsWith('hook/')) assert.ok(!text.includes('node:'), `${name} asks for Node`)
+    if (name !== 'hook.mjs') assert.ok(!text.includes('node:'), `${name} asks for Node`)
   }
+  assert.deepEqual(first['hook.mjs']!.match(/^import .*/gm), ["import fs from 'node:fs'"], 'the hook is whole in one file')
   const committed = contents(path.join(import.meta.dirname, '../../mods/pokemon'))
-  const scripts = (files: Record<string, string>) => Object.entries(files).filter(([name]) => name.endsWith('.js'))
+  const scripts = (files: Record<string, string>) => Object.entries(files).filter(([name]) => /\.m?js$/.test(name))
   assert.ok(isDeepStrictEqual(scripts(committed), scripts(first)), 'mods/pokemon is out of date: npm run build')
   const game = await import(pathToFileURL(path.join(out, 'game/register.js')).href)
   assert.equal(typeof game.register, 'function')

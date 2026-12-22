@@ -1,15 +1,25 @@
-// Builds the mod: every file its two entries import, types stripped, into mods/pokemon/.
+// Builds the mod into mods/pokemon/: every file its entry imports, types stripped, and the agents' hook as one file.
 import fs from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
 
 const SRC = path.join(import.meta.dirname, 'src')
 const ENGINE = path.join(SRC, 'engine/claude-code.ts')
-const ENTRIES = ['herdr/main.ts', 'hook/outcome.ts'].map(f => path.join(SRC, f)).filter(f => fs.existsSync(f))
+const ENTRY = path.join(SRC, 'herdr/main.ts')
+const read = f => stripTypeScriptTypes(fs.readFileSync(path.join(SRC, f), 'utf8'))
+const IMPORT_LINE = /^import\b[^'"]*'[^']+'\n/gm
 const IMPORT = /^((?:import|export)\b[^'";]*?\bfrom |import )'([^']+)'/gm
 
 // A mod's main.js is at the top of its folder: src/herdr/ goes there, the other folders keep their names.
 const builtPath = file => path.relative(SRC, file).replace(/^herdr\//, '').replace(/\.ts$/, '.js')
+
+// One file, for an agent to run on its own: its parts one after another. Of the save's code it needs one line.
+function hook() {
+  const [xp] = /^export const XP = .*$/m.exec(read('game/save.ts'))
+  const parts = [xp, read('game/reactions.ts'), read('hook/outcome.ts'), read('hook/main.ts')]
+  const text = parts.join('\n').replace(IMPORT_LINE, all => (all.includes("'node:") ? all : '')).replace(/^export /gm, '')
+  return `// Built from src/hook/: see build.mjs.\n${text}`
+}
 
 export function build(out) {
   const files = new Map()
@@ -25,13 +35,14 @@ export function build(out) {
     })
     files.set(file, text)
   }
-  ENTRIES.forEach(add)
+  add(ENTRY)
   for (const f of fs.readdirSync(out, { recursive: true })) if (f.endsWith('.js')) fs.rmSync(path.join(out, f))
   for (const [file, text] of files) {
     const to = path.join(out, builtPath(file))
     fs.mkdirSync(path.dirname(to), { recursive: true })
     fs.writeFileSync(to, text)
   }
+  fs.writeFileSync(path.join(out, 'hook.mjs'), hook())
 }
 
 if (import.meta.main) build(path.join(import.meta.dirname, 'mods/pokemon'))

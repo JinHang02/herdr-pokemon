@@ -1,0 +1,252 @@
+import assert from 'node:assert/strict'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+import type { TestContext } from 'node:test'
+
+import { outcomeOf } from '../../src/hook/outcome'
+import { after, before, COMMIT, event, ID, RUNS } from './payloads'
+import type { Agent, Run } from './payloads'
+
+const AGENTS = ['claude', 'codex'] as const
+const env = { HC_TERMINAL_ID: 't7' }
+const of = (payload: unknown, streak = 0) => {
+  const outcome = outcomeOf(payload, env, streak)
+  if (!outcome) return null
+  const { t, terminal, ...rest } = outcome
+  assert.ok(Math.abs(Date.now() - t) < 1000)
+  assert.equal(terminal, 't7')
+  return rest
+}
+const ran = (agent: Agent, run: Run, streak?: number) => of(after(agent, run), streak)
+const says = (agent: Agent, command: string, output = '', fails = false) => ran(agent, { command, output, fails })?.happenings ?? []
+
+for (const agent of AGENTS) {
+  test(`${agent}: each happening comes from the payload of its command`, () => {
+    const got = Object.fromEntries(Object.entries(RUNS).map(([name, run]) => [name, ran(agent, run)]))
+    assert.deepEqual(got, {
+      passed: { happenings: ['boulder-end', 'cheer'], tests: true },
+      failed: { happenings: ['boulder-end', 'tool-error'] },
+      commit: { happenings: ['cheer'], commit: ID.slice(0, 7) },
+      push: { happenings: ['push'] },
+      boxes: { happenings: ['boxes'] },
+      // Claude Code says the merge failed: that is one of three that make a faint.
+      conflict: agent === 'claude' ? { happenings: ['confused'], streak: 1 } : { happenings: ['confused'] },
+      stash: { happenings: ['stash'] },
+      rebase: { happenings: ['rebase'] },
+      lint: { happenings: ['boulder-end', 'sparkle'] },
+      rm: { happenings: ['eyes'] },
+    })
+    assert.equal(ran(agent, { command: 'ls' }), null)
+    assert.equal(ran(agent, { command: 'cat report.txt', output: '3 passed' }), null)
+  })
+
+  test(`${agent}: a test or a build is told as it starts, any other command is not`, () => {
+    assert.deepEqual(of(before(agent, 'cd x && npm run build')), { happenings: ['boulder-start'] })
+    assert.deepEqual(of(before(agent, 'uv run pytest -q | tail')), { happenings: ['boulder-start'] })
+    assert.equal(of(before(agent, 'git push')), null)
+    assert.equal(of(before(agent, 'ls', { tool_name: 'Monitor' })), null)
+  })
+
+  test(`${agent}: compaction and subagents start and end, and what a subagent does gives nothing`, () => {
+    const at = (name: string, more?: object) => of(event(agent, name, more))?.happenings
+    assert.deepEqual(at('PreCompact', { trigger: 'auto' }), ['compact-start'])
+    assert.deepEqual(at('PostCompact', { trigger: 'auto', compact_summary: 'secret' }), ['compact-end'])
+    const sub = { agent_id: 'agent-1', agent_type: 'Explore' }
+    assert.deepEqual(at('SubagentStart', sub), ['clone-start'])
+    assert.deepEqual(at('SubagentStop', { ...sub, last_assistant_message: 'secret' }), ['clone-end'])
+    for (const run of Object.values(RUNS)) assert.equal(ran(agent, { ...run, more: sub }), null)
+    assert.equal(of(before(agent, 'npm test', sub)), null)
+    assert.equal(at('PreCompact', sub), undefined)
+    assert.equal(at('Stop'), undefined, 'a turn is paid by its state alone')
+    assert.equal(at('SessionStart', { source: 'compact' }), undefined)
+  })
+
+  test(`${agent}: a commit without its id is left to git, a test and a commit in one count both`, () => {
+    assert.equal(ran(agent, { command: 'git commit -qm x' }), null)
+    assert.equal(ran(agent, { command: 'git commit --amend', output: COMMIT }), null)
+    assert.deepEqual(ran(agent, { command: 'npm test && git commit -m x', output: `5 passed\n${COMMIT}` }), {
+      happenings: ['boulder-end', 'cheer'], tests: true, commit: ID.slice(0, 7),
+    })
+    assert.equal(ran(agent, { command: 'git commit -m x | tail -3', output: COMMIT })?.commit, ID.slice(0, 7))
+    assert.equal(ran(agent, { command: 'git commit -m x', output: `[main (root-commit) ${ID}] x` })?.commit, ID)
+    assert.equal(ran(agent, { command: `echo "${COMMIT}"`, output: COMMIT }), null)
+  })
+
+  test(`${agent}: without a terminal of Herdr's there is nothing to tell`, () => {
+    for (const id of [undefined, '', 'a b', 'x'.repeat(65), '"}\n{"t":1']) assert.equal(outcomeOf(after(agent, RUNS.passed!), { HC_TERMINAL_ID: id }, 0), null)
+  })
+}
+
+test('Claude Code: the third plain failure in a row faints, a success in between starts the count anew', () => {
+  const miss = { command: 'grep x y', fails: true }
+  assert.deepEqual(ran('claude', miss, 0), { happenings: [], streak: 1 })
+  assert.deepEqual(ran('claude', miss, 1), { happenings: [], streak: 2 })
+  assert.deepEqual(ran('claude', miss, 2), { happenings: ['tool-error'], streak: 0 })
+  assert.deepEqual(ran('claude', { command: 'ls' }, 2), { happenings: [], streak: 0 })
+  assert.deepEqual(of(event('claude', 'PostToolUseFailure', { tool_name: 'Edit', tool_input: {}, error: 'secret' }), 1), { happenings: ['tool-error'], streak: 1 })
+  assert.equal(of(event('claude', 'PostToolUseFailure', { tool_name: 'Read', tool_input: {}, error: 'secret' }), 1), null)
+})
+
+test('Claude Code: a run stopped or gone to the background says only that it no longer holds the boulder', () => {
+  const tests = { command: 'npm test', output: '5 passed' }
+  const ended = { happenings: ['boulder-end'] }
+  assert.deepEqual(ran('claude', { ...tests, more: { tool_response: { stdout: '5 passed', backgroundTaskId: 'b1' } } }), ended)
+  assert.deepEqual(ran('claude', { ...tests, more: { tool_input: { command: 'npm test', run_in_background: true } } }), ended)
+  assert.deepEqual(ran('claude', { ...tests, more: { tool_response: { stdout: '5 passed', interrupted: true } } }), ended)
+  assert.deepEqual(ran('claude', { ...tests, fails: true, more: { is_interrupt: true } }), ended)
+  assert.equal(ran('claude', { command: 'git push', more: { tool_response: { backgroundTaskId: 'b1' } } }), null)
+})
+
+test('Codex: what its output does not prove is left out, never guessed', () => {
+  assert.deepEqual(says('codex', 'npm test'), ['boulder-end'])
+  assert.deepEqual(says('codex', 'npm test', "Error: Cannot find module 'x'"), ['boulder-end'])
+  assert.deepEqual(says('codex', 'pytest; echo', '1 failed, 3 passed'), ['boulder-end', 'tool-error'])
+  assert.deepEqual(says('codex', 'npm run build', 'Found 3 errors.'), ['boulder-end', 'tool-error'])
+  for (const [command, output] of [
+    ['git push', ''],
+    ['git push', "fatal: unable to access 'https://x/': Could not resolve host"],
+    ['git push', ' ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs'],
+    ['npm install x', 'npm error code E404'],
+    ['npm install x', 'command not found: npm'],
+    ['git stash', 'No local changes to save'],
+    ['git stash', 'fatal: not a git repository'],
+    ['git rebase main', 'error: cannot rebase: You have unstaged changes.'],
+    ['grep -r x .', '2 errors'],
+  ] as const)
+    assert.deepEqual(says('codex', command, output), [], `${command}: ${output}`)
+  assert.deepEqual(says('codex', 'eslint .'), ['boulder-end', 'sparkle'], 'a linter with nothing to say')
+  assert.deepEqual(says('codex', 'eslint .', '/x/a.js\n  1:1  error  no-undef'), ['boulder-end'])
+})
+
+test('whatever else comes in gives nothing', () => {
+  for (const payload of [null, undefined, 1, 'x', [], {}, { hook_event_name: 'PostToolUse' }, event('claude', 'PostToolUse', { tool_name: 'Bash' }),
+    event('claude', 'PostToolUse', { tool_name: 'Bash', tool_input: { command: 7 } }), event('codex', 'PreToolUse', { tool_name: 'Bash', tool_input: 'npm test' }),
+    event('claude', 'PostToolUse', { tool_name: 'Write', tool_input: { file_path: '/secret' }, tool_response: {} })])
+    assert.equal(outcomeOf(payload, env, 0), null)
+  assert.deepEqual(of(event('claude', 'PostToolUse', { tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: null })), { happenings: ['boulder-end', 'cheer'], tests: true })
+})
+
+// The file as a person has it, run as an agent runs it.
+const HOOK = path.join(import.meta.dirname, '../../mods/pokemon/hook.mjs')
+function home(t: TestContext) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon hook '))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const dir = `${root}/.local/state/pokemon-herdr`
+  const file = `${dir}/events.jsonl`
+  const call = (input: unknown, more: NodeJS.ProcessEnv = {}) => {
+    const text = typeof input === 'string' || input instanceof Buffer ? input : JSON.stringify(input)
+    const { status, stdout, stderr } = spawnSync(process.execPath, [HOOK], { input: text, encoding: 'utf8', timeout: 10_000, env: { HOME: root, HC_TERMINAL_ID: 't7', ...more } })
+    assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: '', stderr: '' })
+  }
+  const text = () => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '')
+  return { root, dir, file, call, text, lines: () => text().split('\n').slice(0, -1).map(line => JSON.parse(line)) }
+}
+const mode = (file: string) => (fs.statSync(file).mode & 0o777).toString(8)
+
+test('the hook writes outcomes for this user alone, and counts failures from one call to the next', t => {
+  const { dir, file, call, lines } = home(t)
+  call(after('codex', RUNS.passed!))
+  assert.deepEqual([mode(dir), mode(file)], ['700', '600'])
+  const miss = after('claude', { command: 'grep x y', fails: true })
+  call(miss)
+  call(miss)
+  call(miss, { HC_TERMINAL_ID: 't8' })
+  call(miss)
+  assert.deepEqual(lines().map(({ terminal, happenings, streak }) => [terminal, happenings.join(), streak]), [
+    ['t7', 'boulder-end,cheer', undefined], ['t7', '', 1], ['t7', '', 2], ['t8', '', 1], ['t7', 'tool-error', 0],
+  ])
+  fs.chmodSync(file, 0o644)
+  fs.chmodSync(dir, 0o755)
+  call(miss)
+  assert.deepEqual([mode(dir), mode(file)], ['700', '600'], 'closed again')
+})
+
+test('nothing of the command, its output, a path or a prompt is in the line, whatever the call', t => {
+  const { call, text } = home(t)
+  const secret = 'ghp_s3cr3tT0ken'
+  for (const agent of AGENTS)
+    for (const { command, output = '', fails } of Object.values(RUNS)) {
+      const more = { cwd: `/${secret}`, prompt: secret, transcript_path: secret, session_id: secret, tool_use_id: secret }
+      call(after(agent, { command: `TOKEN=${secret} ${command}`, output: `${secret}\n${output}\n`, fails, more }))
+      call({ ...before(agent, `TOKEN=${secret} ${command}`), ...more })
+    }
+  const words = new Set(text().match(/[a-z_\d-]+/gi))
+  for (const word of [...words]) if (/^\d+$/.test(word)) words.delete(word)
+  const known = ['t', 'terminal', 'happenings', 'tests', 'true', 'commit', 'streak', 't7', ID.slice(0, 7), 'boulder-start', 'boulder-end', 'cheer', 'tool-error', 'push', 'boxes', 'confused', 'stash', 'rebase', 'sparkle', 'eyes']
+  assert.deepEqual([...words].filter(w => !known.includes(w)), [])
+  assert.ok(text().split('\n').length > 20)
+})
+
+test('malformed input, none, and no home or terminal: exit 0, not a word, not a file', t => {
+  const { call, text, root } = home(t)
+  for (const input of ['', '{', 'null', '[]', '"x"', '\0\u{1f600}', Buffer.from([0xff, 0xfe, 0x7b]), '{"hook_event_name":"PostToolUse","tool_name":"Bash"}', '['.repeat(200_000)]) call(input)
+  call(after('claude', RUNS.passed!), { HC_TERMINAL_ID: undefined })
+  call(after('claude', RUNS.passed!), { HOME: undefined })
+  call(after('claude', { command: 'npm test', output: 'x'.repeat(20 << 20) }))
+  assert.equal(text(), '')
+  assert.deepEqual(fs.readdirSync(root), [])
+})
+
+test('a link, a folder or a pipe in the place of the file is left alone, and so is a link for its folder', t => {
+  const { root, dir, file, call } = home(t)
+  const theirs = `${root}/theirs`
+  fs.writeFileSync(theirs, 'mine\n', { mode: 0o644 })
+  fs.mkdirSync(dir, { recursive: true })
+  const call1 = () => call(after('claude', RUNS.passed!))
+  fs.symlinkSync(theirs, file)
+  call1()
+  fs.rmSync(file)
+  fs.linkSync(theirs, file)
+  call1()
+  fs.rmSync(file)
+  execFileSync('mkfifo', [file])
+  call1()
+  fs.rmSync(file)
+  fs.mkdirSync(file)
+  call1()
+  assert.equal(fs.readFileSync(theirs, 'utf8'), 'mine\n')
+  assert.equal(mode(theirs), '644')
+  fs.rmSync(dir, { recursive: true })
+  fs.mkdirSync(`${root}/elsewhere`, { mode: 0o755 })
+  fs.symlinkSync(`${root}/elsewhere`, dir)
+  call1()
+  assert.deepEqual(fs.readdirSync(`${root}/elsewhere`), [])
+  assert.equal(mode(`${root}/elsewhere`), '755')
+})
+
+test('past 256 KiB the file is put aside, once, and a line cut short does not spoil the next', t => {
+  const { dir, file, call, lines, text } = home(t)
+  call(after('claude', RUNS.push!))
+  fs.appendFileSync(file, '{"t":1,"terminal":"t7","hap')
+  call(after('claude', RUNS.stash!))
+  assert.deepEqual(JSON.parse(text().trimEnd().split('\n').at(-1)!).happenings, ['stash'])
+  fs.writeFileSync(file, `${'x'.repeat(256 * 1024)}\n`)
+  call(after('claude', RUNS.push!))
+  assert.deepEqual(lines().map(l => l.happenings), [['push']])
+  assert.equal(fs.statSync(`${dir}/events.old.jsonl`).size, 256 * 1024 + 1)
+  assert.equal(mode(`${dir}/events.old.jsonl`), '600')
+})
+
+test('many at once each leave a whole line', async t => {
+  const { root, file, lines } = home(t)
+  await Promise.all(Array.from({ length: 24 }, () => new Promise(resolve => {
+    const child = spawn(process.execPath, [HOOK], { env: { HOME: root, HC_TERMINAL_ID: 't7' }, stdio: ['pipe', 'ignore', 'ignore'] })
+    child.on('close', resolve)
+    child.stdin.end(JSON.stringify(after('codex', RUNS.push!)))
+  })))
+  assert.equal(lines().length, 24)
+  assert.equal(mode(file), '600')
+})
+
+test('an agent that never closes the pipe is not waited for', async t => {
+  const { root } = home(t)
+  const child = spawn(process.execPath, [HOOK], { env: { HOME: root, HC_TERMINAL_ID: 't7' }, stdio: ['pipe', 'ignore', 'ignore'] })
+  t.after(() => child.kill())
+  child.stdin.write('{')
+  const from = Date.now()
+  assert.equal(await new Promise(resolve => child.on('close', resolve)), 0)
+  assert.ok(Date.now() - from < 7000)
+})
