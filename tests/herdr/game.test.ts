@@ -289,6 +289,35 @@ test("what an agent's hook wrote down shows, is paid once, and its commit is not
   })
 })
 
+test("a late answer from before the hooks' last mark does not get the next one refused", async t => {
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(() => view())
+  const file = '/home/.local/state/pokemon-herdr/events.jsonl'
+  const add = () =>
+    (box.files[file] = `${box.files[file] ?? ''}${JSON.stringify({ t: Date.now(), terminal: 'a', happenings: [] })}\n`)
+  const isMarked = () => stored(box.files).hooks?.offset === box.files[file]!.length
+  box.agents = [{ address: 'a', status: 'working', focused: true, folder: null, isLocal: true }]
+  add()
+  await until(isMarked)
+  let answer: (() => void) | undefined
+  box.answer = path => (path === STORE && !answer ? new Promise(resolve => (answer = resolve)) : null)
+  void game.command('pokemon', 'box')
+  await until(() => answer)
+  add()
+  await until(isMarked)
+  // It comes right before the next mark, and the game's own next read, which would put it right, only later.
+  let next: (() => void) | undefined
+  box.answer = path => {
+    if (path === file) return (answer!(), new Promise(setImmediate))
+    return path === STORE && !next ? new Promise(resolve => (next = resolve)) : null
+  }
+  add()
+  await until(isMarked)
+  assert.ok(next)
+  next()
+})
+
 test("a file of the hooks' that is a link, or not in this user's folder, is not read", async t => {
   const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
   t.after(copy())

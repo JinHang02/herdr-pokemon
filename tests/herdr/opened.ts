@@ -32,6 +32,8 @@ export async function open(files: Record<string, string>) {
     isEndless: () => false as boolean,
     // Until it is done, a file is not read.
     wait: (): Promise<void> | null => null,
+    // Until it is done, what a file held when it was read is not answered.
+    answer: (_path: string): Promise<void> | null => null,
     // The same for a write, `isIn` the file already or not yet, and for a download.
     landing: (_isIn: boolean): Promise<void> | null => null,
     download: (_url: string): Promise<void> | null => null,
@@ -40,7 +42,9 @@ export async function open(files: Record<string, string>) {
     async read(path) {
       await box.wait()
       while (box.isEndless());
-      return box.files[path] ?? null
+      const text = box.files[path] ?? null
+      await box.answer(path)
+      return text
     },
     async write(path, text, expected) {
       box.writes++

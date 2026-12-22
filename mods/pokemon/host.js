@@ -142,8 +142,8 @@ export function createHost(io    ) {
   async function write(key        , read               , edit                        ) {
     for (;;) {
       const { text, store: standing } = await load()
-      // Worked out from what the key held then: written now, it would undo what has come since. Only a command going on
-      // over a new start (`letGo`) meets that.
+      // Worked out from what the key held when last read: written now, it would undo what has come since. That is a
+      // command going on over a new start (`letGo`), another process's change, or a read answered after a newer write.
       if (read.text !== null && JSON.stringify(read.store[key]) !== JSON.stringify(standing[key]))
         throw new Error('it could not be saved: something else was saved first. Look before you do it again')
       const store = { ...standing }
