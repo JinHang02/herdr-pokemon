@@ -146,7 +146,7 @@ export function glintsAt(phase       , width        , height        , t        ,
       if (hash(i * 13) % 23 === 0) for (const dx of [0, 1]) put((i % columns) + dx, Math.floor(i / columns), 1)
   })
   const { water } = PALETTES[phase]
-  const shift = Math.floor(t / ticksPerSecond / 0.4) * 50
+  const shift = Math.floor(t / ticksPerSecond / 0.4) * 39
   return across(img, shift, width, { top: height - 2 - rows, clip: height - 3, tint: mix(water[0], water[1], 0.7) })
 }
 
