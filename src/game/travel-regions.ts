@@ -139,12 +139,14 @@ export const unlockedOf = (j: Journey): TravelRegion[] =>
 /** The latest unlocked region. */
 export const newestOf = (j: Journey): TravelRegion => unlockedOf(j).at(-1) ?? KANTO
 
+/** The region whose ticket comes next; none after the last. */
+export const nextOf = (j: Journey): TravelRegion | undefined => TRAVEL_REGIONS[TRAVEL_REGIONS.indexOf(newestOf(j)) + 1]
+
 /** The state of `r`'s ferry ticket for a player with this journey and dex; Kanto's is always owned. */
 export function ticketState(j: Journey, dex: Record<string, DexEntry>, r: TravelRegion): TicketState {
   if (r === KANTO || j.tickets.includes(r.id)) return 'owned'
   const newest = newestOf(j)
-  const isNext = TRAVEL_REGIONS.indexOf(r) === TRAVEL_REGIONS.indexOf(newest) + 1
-  return isNext && seenIn(dex, newest) >= requiredSeen(newest) ? 'buyable' : 'unavailable'
+  return r === nextOf(j) && seenIn(dex, newest) >= requiredSeen(newest) ? 'buyable' : 'unavailable'
 }
 
 /** Whether `r` was reached by ticket. */

@@ -224,7 +224,7 @@ for (const money of [10_000_000, 100_000])
     for (let i = JOHTO_TICKET_INDEX; i < GALAR_TICKET_INDEX; i++) await band.key({ key: 'down', in: 'mart' })
     expect((await martOf(band))?.state.sel).toBe(GALAR_TICKET_INDEX)
     await clickMart(band, 'buy')
-    expect((await martOf(band))?.message).toBe('See more Pokémon first.')
+    expect((await martOf(band))?.message).toBe('Get the Johto ferry ticket first.')
     expect(purchaseState(w.saveNow())).toEqual(before)
   })
 
@@ -249,7 +249,7 @@ for (const args of ['Johto Ticket 1', '1 johto TICKET', 'johto ferry ticket'])
 const REFUSALS: [string, Save, string, string][] = [
   ['the gate not met', player(10_000_000, 90), 'johto ticket', 'See more Pokémon first.'],
   ['the gate not met on a short wallet', player(100_000, 90), 'johto ticket', 'See more Pokémon first.'],
-  ['a later region', player(10_000_000), 'hoenn ticket', 'See more Pokémon first.'],
+  ['a later region', player(10_000_000), 'hoenn ticket', 'Get the Johto ferry ticket first.'],
   ['too little ₽', player(100_000), 'johto ticket', 'Not enough ₽: ₽50,000 more to go.'],
   [
     'owned',
