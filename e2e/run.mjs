@@ -178,8 +178,10 @@ async function main(names) {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => stop(new Error(`stopped by ${signal}`)))
   // Such as an `until` nobody awaits: Node would end here and leave the second Herdr running.
   process.on('uncaughtException', err => {
-    console.error('stray error:', err)
+    // Printing can fail too, once whoever read the output is gone: that error ends here, or it would come back for ever.
+    if (process.exitCode) return stop(err)
     process.exitCode = 1
+    console.error('stray error:', err)
     stop(err)
   })
   for (const name of names) {
