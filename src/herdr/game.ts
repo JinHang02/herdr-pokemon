@@ -38,6 +38,13 @@ let host: ReturnType<typeof createHost> | undefined
 let io: Io
 let engine: Engine | undefined
 let trouble: Trouble | null = null
+const PLACES = ['strip', 'screen'] as const
+// How often a redraw was asked for; up to which of them each place is drawn, and when it is drawn again though the last
+// drawing never ended.
+let asked = 0
+const drawings = { strip: { answered: 0, at: 0 }, screen: { answered: 0, at: 0 } }
+const redraw = () => void asked++
+const REDRAW_MS = 1000
 // Counts what a view of each place would show anew.
 const changes = { strip: 0, screen: 0 }
 
@@ -60,13 +67,51 @@ function tellTime(now: number) {
   toldAt = now
   for (const wait of waits) wait.due -= back
   lookedAt -= back
+  for (const place of PLACES) drawings[place].at -= back
   if (cutAt !== null) cutAt -= back
   return now
 }
 
-function beat() {
+// Herdr ends what a timer, a click or an answer sets off, with all the promises settled in it, once it has gone on for
+// 500 ms: with no error to catch, and what waited for it waits for ever.
+const CUT_MS = 500
+// Between two new starts, or a Mac too slow for one would do nothing else.
+const RECOVER_MS = 10_000
+let enteredAt = Infinity
+let recoveredAt = -Infinity
+let isCut = false
+// While one goes on nothing else runs, so the next comes late. It does after the Mac has slept, too, and then the start
+// is for nothing, but does no harm.
+function enter() {
+  isCut ||= Date.now() - enteredAt >= CUT_MS
+  enteredAt = Date.now()
+}
+// The party as it is drawn, and the like: a new start keeps it.
+const atoms = new Map()
+
+// Starts the session anew over the same save and party: whatever was still being waited for is let go.
+function recover() {
+  console.warn('Pokémon: Herdr was held up for so long that some of the game may be cut off: it starts again')
+  cutAt = io.now()
+  lane = Promise.resolve()
+  host = createHost(io)
+  begin().catch(logged)
+}
+const begin = () => {
+  engine = createEngine(register, host!, atoms)
+  return engine.call('session.start', { surface: 'terminal', isInteractive: true })
+}
+
+/** @param apart does work after this beat, on a time of its own: Herdr ends what takes too long in one. */
+function beat(apart = (work: () => void) => work()) {
   // Not started: the dialog that adds the strip waits for its yes.
   if (!host) return
+  enter()
+  if (engine && isCut && enteredAt - recoveredAt >= RECOVER_MS) {
+    isCut = false
+    recoveredAt = enteredAt
+    recover()
+  }
   const now = io.now()
   if (cutAt !== null && now - cutAt >= SETTLE_MS) {
     cutAt = null
@@ -75,6 +120,13 @@ function beat() {
   for (const wait of [...waits].filter(w => w.due - EARLY_MS <= now).sort((a, b) => a.due - b.due)) {
     waits.delete(wait)
     wait.fn()
+  }
+  // The strip first: a screen opens only over a strip that is in sight.
+  for (const place of engine ? PLACES : []) {
+    const it = drawings[place]
+    if (it.answered === asked || now < it.at) continue
+    it.at = now + REDRAW_MS
+    apart(() => (enter(), void draw(place)))
   }
   if (engine && now - lookedAt >= AGENTS_MS) {
     lookedAt = now
@@ -112,7 +164,7 @@ const lastingIo = (outside: Outside): Io => ({
     return { cancel: () => void waits.delete(wait) }
   },
   toast: (text, ms) => outside.toast(outsideBox(text), ms),
-  redraw: () => void redraw(),
+  redraw,
 })
 
 const tell = (event: string, e: object) => void engine!.call(event, e).catch(logged)
@@ -224,32 +276,21 @@ function isSame(a: Drawn | null, b: Drawn | null) {
   return isSameScene(a.scene, b.scene) && JSON.stringify(a.pills) === JSON.stringify(b.pills)
 }
 
-// One at a time; what is asked for meanwhile is drawn once, after it.
-let drawing: 'no' | 'yes' | 'again' = 'no'
-async function redraw() {
-  if (!engine) return
-  if (drawing !== 'no') return void (drawing = 'again')
-  do {
-    drawing = 'yes'
-    try {
-      // The strip first: a screen opens only over a strip that is in sight.
-      const next = {
-        strip: stripIn(await inPlace('strip')),
-        screen: sizes.screen.columns ? screenIn(await inPlace('screen')) : null,
-      }
-      for (const place of ['strip', 'screen'] as const) {
-        const it = next[place]
-        if (isSame(drawn[place], it)) continue
-        // Not in the render, as with the strip's `prepare`.
-        if (it?.kind === 'cells') it.lines.forEach(piecesOf)
-        drawn[place] = it
-        changes[place]++
-      }
-    } catch (err) {
-      logged(err)
+async function draw(place: Place) {
+  const turn = asked
+  try {
+    const it =
+      place === 'strip' ? stripIn(await inPlace(place)) : sizes.screen.columns ? screenIn(await inPlace(place)) : null
+    if (!isSame(drawn[place], it)) {
+      // Not in the render, as with the strip's `prepare`.
+      if (it?.kind === 'cells') it.lines.forEach(piecesOf)
+      drawn[place] = it
+      changes[place]++
     }
-  } while ((drawing as string) === 'again')
-  drawing = 'no'
+  } catch (err) {
+    logged(err)
+  }
+  Object.assign(drawings[place], { answered: turn, at: 0 })
 }
 
 const setTrouble = (next: Trouble | null) => {
@@ -272,9 +313,8 @@ async function bringOver() {
 
 async function play() {
   setTrouble(null)
-  engine = createEngine(register, host!)
-  await engine.call('session.start', { surface: 'terminal', isInteractive: true })
-  await redraw()
+  await begin()
+  redraw()
 }
 
 export const game = {
@@ -287,8 +327,11 @@ export const game = {
   },
   /** Every BEAT_MS, or seldom while the strip is out of sight and nothing moves: ends the waits that are over. */
   beat,
-  // A copy closed: what it was waiting for never comes.
-  cutOff: () => void (cutAt = io?.now() ?? null),
+  // A copy closed: what it was waiting for never comes, and the next one's first beat is not late.
+  cutOff() {
+    cutAt = io?.now() ?? null
+    enteredAt = Infinity
+  },
   /** What the place shows, for a view `columns` by `rows` cells; 0 columns: it is out of sight, and rests. */
   view(place: Place, columns: number, rows: number): Drawn | null {
     const size = sizes[place]
@@ -296,7 +339,7 @@ export const game = {
       sizes[place] = { columns, rows }
       // Out of sight till now: hidden, or behind a locked screen.
       if (place === 'strip' && !size.columns) feed.isBack()
-      void redraw()
+      redraw()
     }
     return drawn[place]
   },
@@ -316,7 +359,7 @@ export const game = {
           const text = typedBy(data)
           if (text) io.fill(text)
         }
-        void redraw()
+        redraw()
       })
     if (data.press) return clients.strip.get(data.press)?.pointer({ type: 'down', button: 'left', x: 0, y: 0 })
     const [x, y] = [Math.floor(data.x), Math.floor(data.y / 2)]
@@ -328,7 +371,7 @@ export const game = {
     if (!element) return
     isSceneShut = element === 'scene'
     io.after(0, () => {
-      if (element === 'scene') return void redraw()
+      if (element === 'scene') return redraw()
       send(
         element === 'menu' ? 'edge' : element,
         element === 'menu' ? { x: 0, y: 0 } : { act: 'close' },

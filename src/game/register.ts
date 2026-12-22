@@ -273,7 +273,7 @@ const LEDGER_STALE_MS = 24 * 60 * 60_000
 const FOLD_EVERY = 30
 let syncs = 0
 // Sprite art by file and shininess, for this session.
-const arts = new Map<string, string>()
+const arts = new Map<string, Pixels>()
 // Downloads are kept here between sessions; null where there is no home directory.
 let cacheDir: string | null = null
 
@@ -573,7 +573,7 @@ async function fetchArt(
   $: EngineInterface,
   file: string,
   isShiny: boolean,
-): Promise<{ art: string; isShiny: boolean }> {
+): Promise<{ art: Pixels; isShiny: boolean }> {
   for (const shiny of isShiny ? [true, false] : [false]) {
     const key = `${file}|${shiny}`
     const cached = arts.get(key)
@@ -581,8 +581,9 @@ async function fetchArt(
     const kind = shiny ? 'shiny' : 'regular'
     const res = await cachedFetch($, `${BASE}/colorscripts/small/${kind}/${file}`, `sprites/${kind}/${file}`, isArt)
     if (res.ok) {
-      arts.set(key, res.text)
-      return { art: res.text, isShiny: shiny }
+      const art = parseAnsi(res.text)
+      arts.set(key, art)
+      return { art, isShiny: shiny }
     }
   }
   throw new Error(`no sprite for ${file}`)
@@ -813,7 +814,7 @@ async function refreshParty($: EngineInterface) {
     const mons: Mon[] = []
     for (const m of save.party) {
       const { art } = await fetchArt($, fileOf(m), m.isShiny)
-      mons.push({ key: keyOf(m), name: displayName(m.species, m.form), isShiny: m.isShiny, ...parseAnsi(art) })
+      mons.push({ key: keyOf(m), name: displayName(m.species, m.form), isShiny: m.isShiny, ...art })
     }
     if (mine !== refreshes) return
     const was = await read($, party)
@@ -1531,7 +1532,7 @@ const regionNames = (regions: readonly TravelRegion[]) => regions.map(r => r.nam
 const cachedParty = (): Pixels[] =>
   save.party.flatMap(m => {
     const art = arts.get(`${fileOf(m)}|${m.isShiny}`) ?? arts.get(`${fileOf(m)}|false`)
-    return art ? [parseAnsi(art)] : []
+    return art ? [art] : []
   })
 
 /**
@@ -2087,7 +2088,7 @@ async function evolveNow(
     const { next: _, ...rest } = member
     const evolved: Member = { ...rest, species: next.species, form, isShiny, evolutions: member.evolutions + 1 }
     const newName = displayName(next.species, form)
-    const mon: Mon = { key: keyOf(evolved), name: newName, isShiny, ...parseAnsi(art) }
+    const mon: Mon = { key: keyOf(evolved), name: newName, isShiny, ...art }
     // Found by key in the party as drawn, which can lag the save (a download for another session's catch): its own
     // picture to start from, and never a second walker with its key.
     const drawnAt = fitted?.keys.indexOf(member.id) ?? -1
@@ -2319,7 +2320,7 @@ async function spawnWild($: EngineInterface, query = ''): Promise<string | null>
       wildAt = 0
       return null
     }
-    const mon: Mon = { key: 'wild', name: displayName(pick.species, pick.form), isShiny, ...parseAnsi(art) }
+    const mon: Mon = { key: 'wild', name: displayName(pick.species, pick.form), isShiny, ...art }
     wild = { mon, left: fitWild(mon), pick, isRandom }
     // The table has every listed species' rate; only one it doesn't know is downloaded.
     const known = SPECIES[pick.species]?.rate
@@ -2732,7 +2733,7 @@ async function fetchCardSprites($: EngineInterface, region: RegionId) {
       try {
         const { art } = await fetchArt($, card.species, false)
         if (dialog?.kind !== 'starter' || dialog.region !== region) return
-        dialogCards = dialogCards.map(c => (c.species === card.species ? { ...c, sprite: parseAnsi(art) } : c))
+        dialogCards = dialogCards.map(c => (c.species === card.species ? { ...c, sprite: art } : c))
         $.ui.invalidate('ui.render')
       } catch (err) {
         await report($, err)
@@ -3780,8 +3781,17 @@ async function restore($: EngineInterface) {
   if (save.party.length) await refreshParty($)
 }
 
+// What a session does over and over.
+let beats: { cancel(): void }[] = []
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    // Started again after Herdr cut some of it off (see `recover` in src/herdr/game.ts): what was being waited for may
+    // never end. An evolution saved but not shown yet is shown as another session's would be.
+    saving = learning = evolutions = Promise.resolve()
+    retrying = speciesLoading = cardSpritesLoading = null
+    evolvedHere.clear()
+    for (const beat of beats) beat.cancel()
     for (const command of Object.values(COMMANDS)) await $.command.register(command)
     ready = load($)
     startupSettled = ready
@@ -3792,18 +3802,14 @@ export const register: Register = on => {
       })
     background($, $.ui.close({ id: 'pokemon' }))
     loopTicks($)
-    $.clock.every(SYNC_MS, () =>
-      background(
-        $,
-        startupSettled.then(() => retry($)),
-      ),
-    )
-    $.clock.every(TOGETHER_EVERY_MS, () =>
-      background(
-        $,
-        startupSettled.then(() => together($)),
-      ),
-    )
+    const every = (ms: number, work: ($: EngineInterface) => Promise<void>) =>
+      $.clock.every(ms, () =>
+        background(
+          $,
+          startupSettled.then(() => work($)),
+        ),
+      )
+    beats = [every(SYNC_MS, retry), every(TOGETHER_EVERY_MS, together)]
 
     return next(e)
   })

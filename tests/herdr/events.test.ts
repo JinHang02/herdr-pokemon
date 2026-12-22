@@ -405,3 +405,15 @@ test('subagents are counted for the agent looked at, in the background too, and 
   box.agents = [agent('t2')]
   assert.deepEqual(await see(), ['clones 0'])
 })
+
+test('a reading that Herdr cut off, so that it never ends, holds up the next ones for a minute only', async () => {
+  const { box, see, add } = open()
+  box.wait = new Promise(() => {})
+  box.now += 2000
+  add(tests)
+  void see(0)
+  await new Promise(setImmediate)
+  box.wait = undefined
+  assert.deepEqual(await see(), [])
+  assert.deepEqual(await see(60_000), ['+5'])
+})

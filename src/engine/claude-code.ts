@@ -64,9 +64,13 @@ async function unawaited(work: () => unknown) {
 }
 const UNAWAITED = ['ui.toast', 'ui.invalidate']
 
-export function createEngine(register: Register, host: Host): Engine {
+/** @param state what the game keeps in it, for the engine that takes over from this one. */
+export function createEngine(
+  register: Register,
+  host: Host,
+  state = new Map<string, { value: unknown; version: number }>(),
+): Engine {
   const hooks: { event: string; matcher: object; hook: Hook }[] = []
-  const state = new Map<string, { value: unknown; version: number }>()
   const standing = (key: string) => state.get(key) ?? { value: undefined, version: 0 }
   const own: Record<string, (e: any) => Promise<any>> = {
     'state.get': async e => standing(e.key),

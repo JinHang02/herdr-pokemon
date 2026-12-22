@@ -74,7 +74,7 @@ export default async function (sandbox) {
   await w.ready()
 
   // By level, told, from its menu, in the rays style, to the end.
-  await told('Charmander is ready to evolve! /pokemon evolve charmander')
+  await told('Charmander is ready to evolve! Pokémon… › evolve charmander')
   await menuOf('charmander')
   await click('EVOLVE')
   await click('EVOLVE INTO CHARMELEON NOW')
