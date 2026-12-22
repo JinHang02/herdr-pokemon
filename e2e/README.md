@@ -14,13 +14,13 @@ It may export `mod` (a mod folder; the built game without it) `store` (the game'
 
 `crew.mjs` starts such agents, commits in their folders and adds up what the save says they earned: `agents` has their turns, `rest` their sleep, campfire, start and end. `commands` types every word the game knows into the box, `box` tries the box itself and the palette's entries, `button` the ball.
 
-`cpu` needs the screen unlocked and the window in sight for 3 minutes; it fails when the strip costs more than it may.
+`cpu`, and `cpu-more` for more skies, need the screen unlocked and the window in sight for 3 minutes; they fail when the strip costs more than it may.
 
 ## What it keeps apart
 
 One folder, `/private/tmp/herdr-e2e-*`, holds its Herdr home, OS home, Claude folder, core state and temporary files, and its core runs in a session of that name. Sounds, updates and telemetry are off. Programs that mods and terminals start get that home too, so an import never sees your save. The app and core programs are the installed ones, only run.
 
-It quits what it started and deletes the folder after success, failure, Ctrl+C or 3 minutes (`cpu`: 4), and fails if your own Herdr stopped, or your layouts, keys, settings or mods changed, meanwhile. Only `kill -9` leaves things behind.
+It quits what it started and deletes the folder after success, failure, Ctrl+C or 3 minutes (`cpu` and `cpu-more`: 4), and fails if your own Herdr stopped, or your layouts, keys, settings or mods changed, meanwhile. Only `kill -9` leaves things behind.
 
 ## What you see
 
