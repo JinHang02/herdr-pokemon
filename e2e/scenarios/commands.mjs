@@ -1,0 +1,117 @@
+// Every word the game knows, typed into the command box: its answer, what the save then holds, and holds after a restart.
+import assert from 'node:assert/strict'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import { PLAY, POKEMON } from '../../mods/pokemon/game/commands.js'
+import { journey, member } from '../party.mjs'
+import { person } from '../person.mjs'
+
+export const vars = { POKEMON_E2E: String(new Date().setHours(12, 0, 0, 0) - Date.now()) }
+export const store = {
+  save: {
+    party: [member('a', 'pikachu', 400), member('b', 'eevee', 100), member('c', 'charmander', 100)],
+    box: [member('p', 'pidgey', 100)],
+    earned: 20_000,
+    bag: { 'fire-stone': 1, 'rare-candy': 2 },
+    journey,
+  },
+}
+export const cap = 290_000
+
+const has = species => s => s.party.some(m => m.species === species)
+// What is typed, what it answers, and what the save holds then.
+const LINES = [
+  ['party', /^Your party:\n  Lead  Pikachu.*Lv 11/],
+  ['box', /^Your PC box \(1 \/ 960\):\n  #1  Pidgey/],
+  ['box pidgey', /^Pidgey in your PC box \(1 of 1\)/],
+  ['find eevee', /^1 Eevee in your party and PC box:/],
+  ['bag', /Fire Stone ×1\n.*Rare Candy ×2/],
+  ['give rare-candy eevee', /Eevee/, s => s.bag['rare-candy'] === 1 && s.party[1].xp > 100],
+  ['everstone charmander', /^Charmander holds an everstone/, s => JSON.stringify(s.party[2]).includes('verstone')],
+  ['take charmander', /Charmander/, s => !JSON.stringify(s.party[2]).includes('verstone')],
+  ['take pikachu', /^Pikachu isn't holding anything\.$/],
+  ['nickname pikachu Bolt', /^Pikachu is now called Bolt\.$/, s => s.party[0].nickname === 'Bolt'],
+  ['nickname pikachu', /^Pikachu has no nickname now\.$/, s => !s.party[0].nickname],
+  ['deposit eevee', /Eevee/, s => !has('eevee')(s) && s.box.length === 2],
+  ['add squirtle', /Squirtle/, has('squirtle')],
+  ['release squirtle', /Squirtle/, s => !has('squirtle')(s)],
+  ['add ditto', /Ditto/, has('ditto')],
+  ['remove ditto', /Ditto/, s => !has('ditto')(s)],
+  ['shiny ditto', /Ditto/, s => s.party[0].species === 'ditto' && s.party[0].isShiny],
+  ['/pokemon', /new lead/, s => s.party[0].species !== 'ditto'],
+  ['evolve', /^Evolution is manual\./],
+  ['evolve charmander', /Charmander/],
+  ['evolve auto', /^Evolution: auto\./],
+  ['evolve manual', /^Evolution: manual\./],
+  ['buy', /Rare Candy/],
+  ['buy water-stone 2', /Water Stone/, s => s.bag['water-stone'] === 2],
+  ['buy johto ticket', /^Looks like you need more experience to access this\.$/],
+  ['size small', /^Pokémon size: small\.$/, s => s.size === 'small'],
+  ['size auto', /^Pokémon size: auto\.$/, s => s.size === 'auto'],
+  ['size normal', /^Pokémon size: normal\.$/, s => s.size === 'normal'],
+  ['size huge', /^Sizes: small, normal, auto \(the same as normal\)\.$/],
+  ['evolution white', /^Evolution screen: white/],
+  ['region alola', /^Region: alola\./],
+  ['travel johto', /^You have no Johto ferry ticket\.$/],
+  ['choose totodile', /^There's no starter to choose right now\.$/],
+  ['keep', /^Your save was already chosen\.$/],
+  ['fresh', /^Your save was already chosen\.$/],
+  ['off', /^Your Pokémon are resting in their Poké Balls\./, s => s.isOff],
+  ['on', /^Your Pokémon are back in the meadow!$/, s => !s.isOff],
+  ['help', /every command\n\n\/pokemon …[^]*\/pokemon-play …[^]*it previews each\ncommand/],
+  ['/pokemon help', /^Pokémon Journey · \/pokemon …/],
+  ['dex', /^In Kanto · 1 of 8 regions open/],
+  ['dex pikachu', /^#25 Pikachu · Electric/],
+  ['/pokedex eevee', /^#133 Eevee · Normal/],
+  ['wild pidgey', /Pidgey/],
+  ...['hop', 'cheer', 'faint', 'sleep', 'squash', 'work', 'clones', 'push', 'boulder', 'boxes', 'confused'].map(word => [word, `Playing ${word}.`]),
+  ['dusk lake', 'Showing dusk lake for 15 seconds.'],
+  ['moon', /^Showing tonight's .* for 15 seconds\.$/],
+]
+// The rest of /pokemon-play's words are all answered alike.
+const SHOWN = PLAY.map(s => s.word).filter(word => !['evolve', 'wild'].includes(word) && !LINES.some(([line]) => line.split(' ').includes(word)))
+
+export default async function (box) {
+  const { run, shot, restart } = box
+  const w = person(box)
+  const { now, till, says, saved, isSaved, ask, write, enter, isBoxShut, isShut, key } = w
+  const known = new Set([...LINES.map(([line]) => line.split(' ')[0]), ...SHOWN, 'mart', 'restart', ''])
+  for (const { word } of [...POKEMON, ...PLAY]) assert.ok(known.has(word), `${word} is not tried`)
+  await w.ready()
+  for (const [line, answer, check] of LINES) {
+    const said = await ask(line)
+    if (typeof answer === 'string') assert.equal(said, answer, line)
+    else assert.match(said, answer, line)
+    if (check) await isSaved(check)
+    console.log(`${line}: ${said.split('\n')[0]}`)
+    if (line === 'help') shot('commands-help')
+    if (line === 'party') shot('commands-party')
+  }
+  for (const word of SHOWN) assert.match(await ask(word), /^Showing .* for 15 seconds\.$/, word)
+  console.log(`shown for 15 seconds each: ${SHOWN.join(', ')}`)
+
+  // Those a screen answers: the box makes way for it, and the screen has the keys.
+  const opens = async (line, ...words) => {
+    await write(line)
+    await enter()
+    await isBoxShut()
+    await says(...words)
+    await till(s => s.hasKeys)
+    await sleep(700)
+    assert.equal(now().hasKeys, true, `${line} keeps the keys`)
+  }
+  await opens('mart', 'POKé MART')
+  shot('commands-mart')
+  key('escape')
+  await isShut()
+  const party = saved().party.length
+  await opens('restart', 'Restart your journey')
+  key('escape')
+  await isShut()
+  assert.equal(saved().party.length, party)
+  assert.match(await ask('restart no'), /^No restart is waiting/)
+  const was = saved()
+  await w.again(restart)
+  for (const of of ['party', 'box', 'bag', 'size', 'earned']) assert.deepEqual(saved()[of], was[of], `${of} after a restart`)
+  assert.match(await ask('party'), /^Your party:/)
+}

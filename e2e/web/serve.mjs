@@ -15,6 +15,7 @@ const HOSTS = ['gitlab.com', 'pokeapi.co', 'raw.githubusercontent.com']
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript' }
 const fileOf = url =>
   url === '/' ? path.join(import.meta.dirname, 'index.html')
+  : url === '/gpui.mjs' ? path.join(import.meta.dirname, 'gpui.mjs')
   : url === '/party.mjs' ? path.join(import.meta.dirname, '../party.mjs')
   : url.startsWith('/cache/') ? path.join(import.meta.dirname, '..', '.cache', url.slice(7))
   : url.startsWith('/mod/') ? path.join(mod, url.slice(5))

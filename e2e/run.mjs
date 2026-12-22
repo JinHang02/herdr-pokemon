@@ -70,7 +70,10 @@ function sandbox({ mod, store, claude, vars, isCold }) {
   fs.copyFileSync(path.join(import.meta.dirname, 'agent.sh'), `${root}/agent.sh`)
   const put = (file, value) => fs.writeFileSync(`${app}/${file}`, JSON.stringify(value))
   const layout = fs.readFileSync(path.join(import.meta.dirname, 'layout.json'), 'utf8')
-  put('layouts/e2e.json', JSON.parse(layout.replace('"$MOD"', JSON.stringify(name))))
+  const tree = JSON.parse(layout.replaceAll('"$MOD"', JSON.stringify(name)))
+  // The button is the game's.
+  if (mod) tree.children.at(-1).children.pop()
+  put('layouts/e2e.json', tree)
   put('settings.json', { zoom: 1 })
   put('shared.json', { layout: 'e2e', 'frame.welcomed': 'skipped' })
   if (store) put('data/pokemon/store.json', store)

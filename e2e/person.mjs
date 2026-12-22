@@ -41,7 +41,38 @@ export function person(box) {
     }
     throw new Error(`no menu for ${species}: ${JSON.stringify(now().party)}`)
   }
+  const isBoxShut = () => till(s => !s.box)
+  const openBox = async () => {
+    if (now().box) return
+    run('mod.open', { name: 'pokemon' })
+    await till(s => s.box)
+  }
+  // Types a line into the command box, a letter at a time, over the one before it.
+  const write = async line => {
+    await openBox()
+    run(`pokemon.type ${line}`)
+    await till(s => s.box?.line === line)
+  }
+  let enteredAt = 0
+  const enter = async () => {
+    // For the same line, the box takes a quicker Enter for the last one held down.
+    await sleep(Math.max(0, 700 - (Date.now() - enteredAt)))
+    enteredAt = Date.now()
+    key('enter')
+  }
   return {
+    openBox, write, enter, isBoxShut,
+    // What the box answers to a line.
+    async ask(line) {
+      await write(line)
+      await enter()
+      return (await till(s => s.box?.asked === line && s.box.answer !== '…')).box.answer
+    },
+    async inBox(text) {
+      await till(s => s.box?.line === text)
+      key('escape')
+      await isBoxShut()
+    },
     now, till, words, says, told, key, saved, windows,
     click: text => point('down', text),
     doubleClick: text => point('down', text, 2),

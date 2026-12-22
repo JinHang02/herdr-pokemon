@@ -36,6 +36,14 @@
         }
       ]
     },
-    { "id": "status", "type": "block", "size": { "px": 28 }, "background": "chrome", "content": { "mod": "workspace-status" } }
+    {
+      "id": "bar",
+      "type": "row",
+      "size": { "px": 28 },
+      "children": [
+        { "id": "status", "type": "block", "background": "chrome", "content": { "mod": "workspace-status" } },
+        { "id": "ball", "type": "block", "size": { "px": 34 }, "content": { "mod": "$MOD", "props": { "view": "button" } } }
+      ]
+    }
   ]
 }

@@ -5,6 +5,8 @@
   :root { color-scheme: dark; background: #282c34; color: #abb2bf }
   :root.light { color-scheme: light; background: #fafafa; color: #383a42 }
   body { margin: 0; font: 13px/20px Menlo, monospace }
+  #bar { width: 34px; height: 28px }
+  #overlay { position: fixed; top: 60px; left: calc(50% - 320px); width: 640px; z-index: 1; box-shadow: 0 8px 30px #0008; border-radius: 10px; overflow: hidden }
   #strip { position: relative; margin-top: 40px }
   canvas { display: block }
   .pill { position: absolute; top: 6px; white-space: pre; border-radius: 4px; overflow: hidden; cursor: pointer }
@@ -15,10 +17,18 @@
   #screen span { flex: none; height: 16px }
   .pill span { display: inline-block; height: 20px }
 </style>
+<script type="importmap">{ "imports": { "gpui-kit": "./gpui.mjs", "gpui-base": "./gpui.mjs", "herdr": "./gpui.mjs" } }</script>
+<textarea id="terminal" rows="3" cols="60" aria-label="An agent's terminal"></textarea>
+<button id="palette">Pokémon…</button>
+<div id="bar"></div>
 <div id="strip"><canvas></canvas></div>
 <div id="trouble"></div>
 <div id="screen"></div>
+<div id="overlay"></div>
 <script type="module">
+  import { boxState, Box, openBox } from './mod/box.js'
+  import { ballButton } from './mod/button.js'
+  import { herdrs, strip as block } from './gpui.mjs'
   // Draws what the game gives Herdr's views, and hands it what a pointer or a key does to it. No game logic.
   import { BEAT_MS, game } from './mod/game.js'
   import { CELL, isStray, keyOf, piecesOf } from './mod/grid.js'
@@ -26,6 +36,32 @@
   import { CLAUDE_FILE, claudeStore } from './party.mjs'
 
   const P = 5
+  // The box's copy of the mod and the button's, drawn when they ask for it.
+  let box = null
+  let timer
+  // What had the keys has them still, drawn anew.
+  const shows = (id, draw) => {
+    const at = document.activeElement
+    const view = draw?.()
+    $(id).replaceChildren(...(view ? [view.node] : []))
+    const again = at.isConnected ? at : at.id && $(at.id)
+    again?.focus()
+  }
+  const cx = { bind_keys() {}, focus_handle: () => ({ focus() {}, is_focused: () => false }), notify: () => box && shows('overlay', () => box.render()) }
+  herdrs.open = () => {
+    if (box) return herdrs.close()
+    box = new Box('mod-pokemon', { ...cx, timer: { every: (ms, fn) => (timer = setInterval(() => fn(cx), ms)) } })
+    cx.notify()
+    box.input.focus()
+  }
+  herdrs.close = () => {
+    clearInterval(timer)
+    const was = box
+    box = null
+    was.close()
+    shows('overlay')
+  }
+  herdrs.changed = () => shows('bar', () => ballButton(block))
   const files = { [`/claude/plugins/store/${CLAUDE_FILE}`]: JSON.stringify(claudeStore) }
   const toasts = []
   const io = {
@@ -47,6 +83,7 @@
     agents: () => window.e2e.agents,
     now: () => Date.now(),
     toast: text => toasts.push(text),
+    fill: text => openBox(text),
     home: '/home', dataDir: '/data', claudeDir: '/claude',
   }
 
@@ -75,7 +112,7 @@
     }
     return out
   }
-  const strip = () => game.view('strip', Math.ceil(innerWidth / P), 14)
+  const strip = () => game.view('strip', block.hidden ? 0 : Math.ceil(innerWidth / P), 14)
   function draw() {
     const drawn = strip()
     for (const old of document.querySelectorAll('.pill')) old.remove()
@@ -112,8 +149,10 @@
     const key = keyOf(e, () => pasted)
     if (key) game.input('screen', key)
   }
+  $('palette').onclick = () => herdrs.open()
+  herdrs.changed()
   onkeydown = e => {
-    if (!game.state().screen) return
+    if (box || !game.state().screen) return
     if (e.key === 'Escape') return game.close()
     const modifiers = { shift: e.shiftKey, control: e.ctrlKey, alt: e.altKey, platform: e.metaKey, function: false }
     const isLetter = e.key.length === 1
@@ -121,7 +160,7 @@
   }
   document.onpaste = e => press({ key: 'v', modifiers: { platform: true } }, e.clipboardData.getData('text'))
 
-  window.e2e = { files, toasts, agents: [], state: () => game.state(), command: (command, args) => game.command(command, args) }
+  window.e2e = { files, herdrs, box: boxState, draw: () => (herdrs.changed(), cx.notify()), toasts, agents: [], state: () => game.state(), command: (command, args) => game.command(command, args) }
   game.start(io)
   setInterval(game.beat, BEAT_MS)
   let seen = -1

@@ -70,7 +70,7 @@ export default async function (box) {
   await click('✕')
   await isShut()
 
-  // By key: every tab, a tab's far end, a number, a buy, and x; a letter closes it and is told.
+  // By key: every tab, a tab's far end, a number, a buy, and x; a letter closes it and goes to the command box.
   await mart()
   const tabs = []
   for (let n = 0; n < 8; n++) {
@@ -97,8 +97,8 @@ export default async function (box) {
   key('enter')
   await isSaved(s => s.bag['water-stone'] === 1)
   key('q')
+  await w.inBox('q')
   await isShut()
-  await told('The Pokémon had the keyboard: "q"')
 
   // One buy in each other tab, and one there is no money for.
   await mart()

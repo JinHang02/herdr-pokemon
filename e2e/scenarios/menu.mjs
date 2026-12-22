@@ -233,7 +233,7 @@ export default async function (box) {
   await isSaved(s => s.party.length === 1 && !s.box.some(m => m.id === 'pc13'))
   await till(s => s.party.length === 1)
 
-  // The last one can't leave. CANCEL closes; a letter closes too, and is told, as nothing is typed to an agent.
+  // The last one can't leave. CANCEL closes; a letter closes too, and goes to the command box, never to an agent.
   await menuOf('charmander')
   assert.doesNotMatch(w.words(), /MOVE TO PC|RELEASE/)
   shot('menu-last')
@@ -241,8 +241,8 @@ export default async function (box) {
   await isShut()
   await menuOf('charmander')
   key('q')
+  await w.inBox('q')
   await isShut()
-  await told('The Pokémon had the keyboard: "q"')
 
   const was = saved()
   await w.again(restart)
