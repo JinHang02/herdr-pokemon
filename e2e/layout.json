@@ -1,0 +1,41 @@
+{
+  "id": "root",
+  "type": "column",
+  "titlebar": "none",
+  "traffic_lights": [10, 8],
+  "theme": "atom-one-dark",
+  "background": "background",
+  "terminal_padding": [6, 8],
+  "children": [
+    {
+      "id": "body",
+      "type": "row",
+      "divider": { "width": 1, "color": "border" },
+      "children": [
+        {
+          "id": "sidebar",
+          "type": "column",
+          "size": { "px": 300 },
+          "background": "chrome",
+          "padding": [32, 0],
+          "divider": { "width": 1, "color": "border" },
+          "children": [
+            { "id": "spaces", "type": "block", "content": { "mod": "spaces" } },
+            { "id": "agents", "type": "block", "content": { "mod": "agents" } }
+          ]
+        },
+        {
+          "id": "work",
+          "type": "column",
+          "divider": { "width": 1, "color": "border", "hover": "accent" },
+          "children": [
+            { "id": "tabs", "type": "block", "size": { "px": 34 }, "background": "chrome", "content": { "mod": "tabs" } },
+            { "id": "main", "type": "block", "content": { "tab": "active" } },
+            { "id": "pokemon", "type": "block", "size": { "px": 140 }, "content": { "mod": "$MOD" } }
+          ]
+        }
+      ]
+    },
+    { "id": "status", "type": "block", "size": { "px": 28 }, "background": "chrome", "content": { "mod": "workspace-status" } }
+  ]
+}

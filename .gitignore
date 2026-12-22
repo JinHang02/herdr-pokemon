@@ -5,3 +5,4 @@ node_modules/
 # Written into a mod by `herdr-app check`
 mods/pokemon/*.d.ts
 mods/pokemon/jsconfig.json
+e2e/captures/

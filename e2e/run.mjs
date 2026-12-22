@@ -1,0 +1,196 @@
+// Runs e2e scenarios in a second Herdr of their own, beside the owner's: see README.md.
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import { build } from '../build.mjs'
+
+const HERDR = path.join(os.homedir(), 'Applications/Herdr.app')
+const HERDR_BIN = `${HERDR}/Contents/MacOS/Herdr`
+// The core's own program, run where it is installed: nothing is installed or updated.
+const CORE = path.join(os.homedir(), '.local/share/herdr-core/current/Contents/MacOS')
+const CAP = 30_000
+const SCENARIO_CAP = 180_000
+
+const exec = (cmd, args, env = { PATH: '/usr/bin:/bin:/usr/sbin:/sbin' }, timeout = CAP) =>
+  execFileSync(cmd, args, { env, timeout, killSignal: 'SIGKILL', encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] })
+const quietly = work => {
+  try {
+    return work()
+  } catch {}
+}
+
+export async function until(check, ms = 10_000) {
+  for (const end = Date.now() + Math.min(ms, CAP); ; await sleep(100)) {
+    const value = await check()
+    if (value) return value
+    if (Date.now() > end) throw new Error(`still not so after ${Math.min(ms, CAP) / 1000} s: ${check}`)
+  }
+}
+
+// A throwaway Herdr: its folder, and what a scenario may do with it.
+function sandbox({ mod, store }) {
+  // Under /private/tmp, as a core's socket path must stay under 104 bytes.
+  const root = fs.mkdtempSync('/private/tmp/herdr-e2e-')
+  const home = `${root}/home`
+  const app = `${root}/app`
+  const env = {
+    HOME: home,
+    USER: os.userInfo().username,
+    LOGNAME: os.userInfo().username,
+    SHELL: '/bin/sh',
+    LANG: 'en_US.UTF-8',
+    PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
+    TMPDIR: `${root}/tmp`,
+    CLAUDE_CONFIG_DIR: `${home}/.claude`,
+    HERDR_APP_HOME: app,
+    HC_SESSION: path.basename(root),
+    XDG_STATE_HOME: `${root}/state`,
+    HERDR_CORE_DIRS: CORE,
+    HERDR_APP_NO_SOUND: '1',
+    HERDR_APP_NO_UPDATE: '1',
+    HERDR_TELEMETRY: '0',
+    POKEMON_E2E: '1',
+  }
+
+  for (const dir of [home, env.TMPDIR, `${app}/layouts`, `${app}/data/pokemon`]) fs.mkdirSync(dir, { recursive: true })
+  const name = mod ? path.basename(mod) : 'pokemon'
+  fs.cpSync(mod ?? path.join(import.meta.dirname, '../mods/pokemon'), `${app}/mods/${name}`, { recursive: true })
+  if (!mod) build(`${app}/mods/${name}`)
+  // A copy, so that no program of this Herdr asks macOS for the Documents folder.
+  fs.copyFileSync(path.join(import.meta.dirname, 'agent.sh'), `${root}/agent.sh`)
+  const put = (file, value) => fs.writeFileSync(`${app}/${file}`, JSON.stringify(value))
+  const layout = fs.readFileSync(path.join(import.meta.dirname, 'layout.json'), 'utf8')
+  put('layouts/e2e.json', JSON.parse(layout.replace('"$MOD"', JSON.stringify(name))))
+  put('settings.json', { zoom: 1 })
+  put('shared.json', { layout: 'e2e', 'frame.welcomed': 'skipped' })
+  if (store) put('data/pokemon/store.json', store)
+
+  // The only way a herdr-app or hc command leaves this file.
+  function herdr(bin, args, timeout) {
+    if (!env.HERDR_APP_HOME?.startsWith('/private/tmp/herdr-e2e-') || !env.HC_SESSION?.startsWith('herdr-e2e-'))
+      throw new Error('refused: this would reach the real Herdr')
+    return exec(bin, args, env, timeout)
+  }
+  // Or it covers a corner of the window with "Updated to …".
+  put('update-notes.json', { last_run: herdr(HERDR_BIN, ['--version']).trim().split(' ')[1], presented: [] })
+  const ask = (...args) => JSON.parse(herdr(HERDR_BIN, args))
+
+  // Whatever runs with the throwaway home in its environment, the core, which doesn't show its own, by its socket, and
+  // what these started: macOS hides the environment of its own programs, such as sh. A child outlives its parent here.
+  const started = new Map()
+  function ours() {
+    const core = quietly(() => exec('lsof', ['-t', `${env.XDG_STATE_HOME}/herdr-core/${env.HC_SESSION}/${env.HC_SESSION}.sock`])) ?? ''
+    const cores = core.split('\n').filter(Boolean).map(Number)
+    const all = exec('ps', ['-axEww', '-o', 'pid=,ppid=,command=']).trimEnd().split('\n').map(line => {
+      const [, pid, ppid, command] = line.match(/^ *(\d+) +(\d+) (.*)/)
+      return { pid: Number(pid), ppid: Number(ppid), command }
+    })
+    const alive = all.filter(p => started.get(p.pid) === p.command || cores.includes(p.pid) || p.command.includes(` HOME=${home} `))
+    for (const { pid } of alive) alive.push(...all.filter(p => p.ppid === pid && !alive.includes(p)))
+    for (const p of alive) started.set(p.pid, p.command)
+    return { window: alive.filter(p => p.command.startsWith(`${HERDR_BIN} `)), all: alive.map(p => p.pid) }
+  }
+
+  async function start() {
+    const vars = Object.entries(env).flatMap(([key, value]) => ['--env', `${key}=${value}`])
+    // -n: a second app; -g: behind the one in use.
+    exec('open', ['-n', '-g', ...vars, '--stdout', `${root}/log`, '--stderr', `${root}/log`, HERDR])
+    await until(function windowAnswers() {
+      return quietly(() => herdr(HERDR_BIN, ['status'], 5000))
+    }, CAP)
+  }
+  async function quit() {
+    const { errors } = ask('status')
+    ask('do', 'app.quit')
+    await until(function windowIsGone() {
+      return !ours().window.length
+    })
+    if (errors.length) throw new Error(`Herdr reports: ${errors.join('; ')}`)
+  }
+
+  return {
+    root,
+    home,
+    app,
+    env,
+    until,
+    run: (command, args = {}) => ask('do', command, JSON.stringify(args)),
+    state: () => quietly(() => JSON.parse(fs.readFileSync(`${app}/shared.json`, 'utf8'))) ?? {},
+    shot(name) {
+      herdr(HERDR_BIN, ['shot', `${root}/shot.png`])
+      const to = path.join(import.meta.dirname, 'captures', `${name}.png`)
+      fs.mkdirSync(path.dirname(to), { recursive: true })
+      fs.copyFileSync(`${root}/shot.png`, to)
+    },
+    start,
+    // Its terminals live on, as when a person quits Herdr and opens it again.
+    async restart() {
+      await quit()
+      await start()
+    },
+    quit,
+    log: () => quietly(() => fs.readFileSync(`${root}/log`, 'utf8')) ?? '',
+    async remove() {
+      if (ours().window.length) quietly(() => herdr(HERDR_BIN, ['do', 'app.quit'], 5000))
+      quietly(() => herdr(`${CORE}/herdr-core`, ['server', 'stop'], 10_000))
+      // Empty twice, a second apart: an app `open` was still starting shows up late.
+      for (let empty = 0, tries = 0; empty < 2; tries++) {
+        const { all } = ours()
+        empty = all.length ? 0 : empty + 1
+        if (tries > 15) throw new Error(`still running, folder kept: ${all} in ${root}`)
+        if (tries > 1) for (const pid of all) quietly(() => process.kill(pid, tries > 6 ? 'SIGKILL' : 'SIGTERM'))
+        await sleep(1000)
+      }
+      fs.rmSync(root, { recursive: true, force: true })
+    },
+  }
+}
+
+// The owner's Herdr, by process and by file time: nothing of it is opened.
+function owner() {
+  const herdrs = exec('ps', ['-axo', 'pid=,lstart=,command=']).split('\n').filter(l => /Herdr\.app\/|herdr-core serve/.test(l))
+  const files = {}
+  const list = file => (files[file] = quietly(() => fs.statSync(file).mtimeMs))
+  const config = path.join(os.homedir(), '.config/herdr-app')
+  for (const file of fs.readdirSync(config, { recursive: true })) list(path.join(config, file))
+  // Their spaces, tabs and splits.
+  list(path.join(os.homedir(), '.local/state/herdr-core/default/docs.json'))
+  return { herdrs, files }
+}
+
+async function main(names) {
+  let stop
+  const stopped = new Promise((_, reject) => (stop = reject))
+  stopped.catch(() => {})
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => stop(new Error(`stopped by ${signal}`)))
+  for (const name of names) {
+    const scenario = await import(`./scenarios/${name}.mjs`)
+    const before = owner()
+    const box = sandbox(scenario)
+    const cap = setTimeout(() => stop(new Error(`${name} took over ${SCENARIO_CAP / 1000} s`)), SCENARIO_CAP)
+    try {
+      await Promise.race([stopped, box.start().then(() => scenario.default(box)).then(() => box.quit())])
+      console.log(`ok ${name}`)
+    } catch (err) {
+      console.error(`FAILED ${name}: ${err.stack}\n${err.stderr ?? ''}\n--- Herdr's log\n${box.log().slice(-3000)}`)
+      process.exitCode = 1
+    } finally {
+      clearTimeout(cap)
+      await box.remove()
+    }
+    const after = owner()
+    const gone = before.herdrs.filter(line => !after.herdrs.includes(line))
+    if (gone.length) throw new Error(`the owner's Herdr is no longer running as it was: ${gone.join('\n')}`)
+    const touched = [...new Set([...Object.keys(before.files), ...Object.keys(after.files)])]
+    console.log('Owner’s files their own Herdr wrote meanwhile:', touched.filter(f => before.files[f] !== after.files[f]).join(' ') || 'none')
+    if (process.exitCode) break
+  }
+}
+
+const names = process.argv.slice(2)
+if (!names.length) throw new Error('which scenario? npm run e2e -- smoke')
+// Exits by itself: a scenario that was stopped may still be waiting for something.
+await main(names).then(() => process.exit(), err => (console.error(err.message), process.exit(1)))
