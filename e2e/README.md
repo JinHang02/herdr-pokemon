@@ -9,7 +9,9 @@ Runs scenarios from `scenarios/` in a second, throwaway Herdr beside your own. S
 - `until(check, ms)`: waits at most 30 s. `shot(name)`: a capture of the window, never of the desktop.
 - `restart()`, `quit()`, `start()`, and the paths `root`, `home`, `app`. The window must be open at the end: a crash fails the run, and so does an error in Herdr's log. That is where a mod's `console.error`, timers and `cx.spawn` errors go. Herdr drops the rejection of any other promise nobody awaits, so a mod must catch those and `console.error` them.
 
-It may export `mod` (a mod folder; the built game without it) and `store` (the game's `store.json`). `root/agent.sh working blocked done` stands in for an agent: one state per Enter.
+It may export `mod` (a mod folder; the built game without it) `store` (the game's `store.json`), `claude` (the store of the Claude Code mod), `vars` (more environment variables) and `isCold` (start without `.cache/`, the downloads of earlier runs). The game takes commands in place of clicks, `pokemon.click x y` in sprite pixels, `pokemon.press shop`, `pokemon.run pokemon size small` and more (`listen` in `src/herdr/main.ts`), and shares its state as `pokemon.state`. `pokemon.watched yes` keeps it going while no one can see the window. `root/agent.sh working blocked done` stands in for an agent: one state per Enter.
+
+`cpu` needs the screen unlocked and the window in sight for 2 minutes; it fails when the strip costs more than it may.
 
 ## What it keeps apart
 
@@ -20,3 +22,9 @@ It quits what it started and deletes the folder after success, failure, Ctrl+C o
 ## What you see
 
 A second Herdr window and Dock icon for a few seconds. It opens behind the app in use, but Herdr asks for the keyboard when it starts, and macOS may grant it: don't type meanwhile. While it is covered, or the screen is locked, `window().visible` is false and mods render only for a capture; their timers go on.
+
+## In a browser
+
+    node e2e/web/serve.mjs
+
+The built game on a page at http://127.0.0.1:8123, for real clicks and keys, which nothing can send to a mod in Herdr. It draws what the game gives Herdr's views. `window.e2e` has its state, files, toasts and commands.

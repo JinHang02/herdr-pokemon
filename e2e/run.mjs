@@ -7,12 +7,15 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
 
 import { build } from '../build.mjs'
+import { CLAUDE_FILE } from './party.mjs'
 
 const HERDR = path.join(os.homedir(), 'Applications/Herdr.app')
 const HERDR_BIN = `${HERDR}/Contents/MacOS/Herdr`
 // The core's own program, run where it is installed: nothing is installed or updated.
 const CORE = path.join(os.homedir(), '.local/share/herdr-core/current/Contents/MacOS')
 const CAPTURES = path.join(import.meta.dirname, 'captures')
+// What the game downloaded in earlier runs: their hosts refuse a Mac that asks for the same files again and again.
+const CACHE = path.join(import.meta.dirname, '.cache')
 const CAP = 30_000
 const SCENARIO_CAP = 180_000
 
@@ -33,7 +36,7 @@ export async function until(check, ms = 10_000) {
 }
 
 // A throwaway Herdr: its folder, and what a scenario may do with it.
-function sandbox({ mod, store }) {
+function sandbox({ mod, store, claude, vars, isCold }) {
   // Under /private/tmp, as a core's socket path must stay under 104 bytes.
   const root = fs.mkdtempSync('/private/tmp/herdr-e2e-')
   const home = `${root}/home`
@@ -55,6 +58,7 @@ function sandbox({ mod, store }) {
     HERDR_APP_NO_UPDATE: '1',
     HERDR_TELEMETRY: '0',
     POKEMON_E2E: '1',
+    ...vars,
   }
 
   for (const dir of [home, env.TMPDIR, `${app}/layouts`, `${app}/data/pokemon`]) fs.mkdirSync(dir, { recursive: true })
@@ -69,6 +73,12 @@ function sandbox({ mod, store }) {
   put('settings.json', { zoom: 1 })
   put('shared.json', { layout: 'e2e', 'frame.welcomed': 'skipped' })
   if (store) put('data/pokemon/store.json', store)
+  const downloads = `${app}/data/pokemon/claude-code-pokemon`
+  if (!isCold && fs.existsSync(CACHE)) fs.cpSync(CACHE, downloads, { recursive: true })
+  if (claude) {
+    fs.mkdirSync(`${home}/.claude/plugins/store`, { recursive: true })
+    fs.writeFileSync(`${home}/.claude/plugins/store/${CLAUDE_FILE}`, JSON.stringify(claude))
+  }
 
   // The only way a herdr-app or hc command leaves this file.
   function herdr(bin, args, timeout) {
@@ -138,6 +148,8 @@ function sandbox({ mod, store }) {
       await start()
     },
     quit,
+    // The window's and its core's.
+    pids: () => ours().all,
     log,
     async remove() {
       removing = true
@@ -151,6 +163,7 @@ function sandbox({ mod, store }) {
         if (tries > 1) for (const pid of all) quietly(() => process.kill(pid, tries > 6 ? 'SIGKILL' : 'SIGTERM'))
         await sleep(1000)
       }
+      if (fs.existsSync(downloads)) fs.cpSync(downloads, CACHE, { recursive: true })
       fs.rmSync(root, { recursive: true, force: true })
     },
   }

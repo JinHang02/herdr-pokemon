@@ -6,3 +6,4 @@ node_modules/
 mods/pokemon/*.d.ts
 mods/pokemon/jsconfig.json
 e2e/captures/
+e2e/.cache/
