@@ -7,7 +7,7 @@ Runs scenarios from `scenarios/` in a second, throwaway Herdr beside your own. S
 - `run(command, args)`: `herdr-app do`. `<mod>.<command>` reaches the mod's `nextCommand()`.
 - `state()`: what mods published with `setShared`.
 - `until(check, ms)`: waits at most 30 s. `shot(name)`: a capture of the window, never of the desktop.
-- `restart()`, `quit()`, `start()`, and the paths `root`, `home`, `app`.
+- `restart()`, `quit()`, `start()`, and the paths `root`, `home`, `app`. The window must be open at the end: a crash fails the run.
 
 It may export `mod` (a mod folder; the built game without it) and `store` (the game's `store.json`). `root/agent.sh working blocked done` stands in for an agent: one state per Enter.
 
