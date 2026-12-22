@@ -22,6 +22,8 @@
 <button id="palette">Pokémon…</button>
 <button id="open-connect">Pokémon: connect agents</button>
 <button id="open-disconnect">Pokémon: disconnect agents</button>
+<button id="open-add">Pokémon: add to my layout</button>
+<button id="open-remove">Pokémon: remove from my layout</button>
 <div id="bar"></div>
 <div id="strip"><canvas></canvas></div>
 <div id="trouble"></div>
@@ -29,7 +31,8 @@
 <div id="overlay"></div>
 <script type="module">
   import { boxState, Box, openBox } from './mod/box.js'
-  import { connectState, ConnectView, openConnect } from './mod/connect-view.js'
+  import { agentPages, connectState, ConnectView } from './mod/connect-view.js'
+  import { layoutPage } from './mod/install.js'
   import { ballButton } from './mod/button.js'
   import { herdrs, strip as block } from './gpui.mjs'
   // Draws what the game gives Herdr's views, and hands it what a pointer or a key does to it. No game logic.
@@ -55,7 +58,8 @@
   herdrs.open = props => {
     if (box) return herdrs.close()
     const own = { ...cx, timer: { every: (ms, fn) => (timer = setInterval(() => fn(cx), ms)) } }
-    box = props ? new ConnectView('mod-pokemon', props.how, own) : new Box('mod-pokemon', own)
+    const pages = props && (/add|remove/.test(props.how) ? [layoutPage(props.how, desk, async () => {})] : agentPages(props.how))
+    box = props ? new ConnectView('mod-pokemon', pages, own) : new Box('mod-pokemon', own)
     if (props) void box.show(io)
     cx.notify()
     box.input?.focus()
@@ -69,6 +73,19 @@
   }
   herdrs.changed = () => shows('bar', () => ballButton(block))
   const files = { [`/claude/plugins/store/${CLAUDE_FILE}`]: JSON.stringify(claudeStore) }
+  // A personal layout, and the one Herdr ships, whose copy it makes.
+  const tree = { id: 'root', type: 'column', children: [{ id: 'main', type: 'block', content: { tab: 'active' } }, { id: 'status', type: 'row', size: { px: 28 }, children: [{ id: 'status-main', type: 'block', content: { mod: 'workspace-status' } }] }] }
+  files['/app/installed.json'] = '{"layout:main":{}}'
+  for (const name of ['main', 'mine']) files[`/app/layouts/${name}.json`] = `${JSON.stringify(tree, null, 2)}\n`
+  const desk = {
+    shown: 'mine',
+    appHome: () => '/app',
+    shared: () => desk.shown,
+    layout: () => JSON.parse(files[`/app/layouts/${desk.shown}.json`]),
+    run(command, { name }) {
+      if (command === 'layout.clone') (files[`/app/layouts/${name}-copy.json`] = files[`/app/layouts/${name}.json`]), (desk.shown = `${name}-copy`)
+    },
+  }
   const toasts = []
   const io = {
     // Its downloads: what the scenarios keep of theirs, as their hosts refuse a Mac that asks again and again.
@@ -156,7 +173,7 @@
     if (key) game.input('screen', key)
   }
   $('palette').onclick = () => herdrs.open()
-  for (const how of ['connect', 'disconnect']) $(`open-${how}`).onclick = () => openConnect(how)
+  for (const how of ['connect', 'disconnect', 'add', 'remove']) $(`open-${how}`).onclick = () => herdrs.open({ how })
   herdrs.changed()
   onkeydown = e => {
     if (box || !game.state().screen) return
@@ -167,7 +184,7 @@
   }
   document.onpaste = e => press({ key: 'v', modifiers: { platform: true } }, e.clipboardData.getData('text'))
 
-  window.e2e = { files, herdrs, box: boxState, connect: connectState, node: 'v22.18.0', draw: () => (herdrs.changed(), cx.notify()), toasts, agents: [], state: () => game.state(), command: (command, args) => game.command(command, args) }
+  window.e2e = { files, desk, herdrs, box: boxState, connect: connectState, node: 'v22.18.0', draw: () => (herdrs.changed(), cx.notify()), toasts, agents: [], state: () => game.state(), command: (command, args) => game.command(command, args) }
   game.start(io)
   setInterval(game.beat, BEAT_MS)
   let seen = -1

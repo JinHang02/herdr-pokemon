@@ -6,7 +6,7 @@ import { beforeEach, test } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 import { runInThisContext } from 'node:vm'
 
-const herdr = { ran: [] as string[], closed: [] as string[], told: [] as string[], rows: [] as number[] }
+const herdr = { ran: [] as string[], closed: [] as string[], told: [] as string[], rows: [] as number[], waiting: [] as ((command: string) => void)[] }
 Object.assign(globalThis, { herdrs: herdr })
 // An element keeps the last arguments of each call on it.
 const KIT = `
@@ -27,15 +27,16 @@ const KIT = `
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push([name, args?.id ?? args?.pane].filter(Boolean).join(' '))
   export const notify = ({ title }) => void h.told.push(title), closeOverlay = id => void h.closed.push(id)
   export const openOverlay = ({ props }) => (h.ran.push('open ' + props.how), 'o1')
-  // What the strip's file asks for besides, unused here.
-  export const checking = () => false, props = () => null, window = () => null, layout = () => ({})
-  export const exec = async () => ({}), nextCommand = async () => '', setShared = () => {}`
+  export const checking = () => false, props = () => ({}), window = () => ({ visible: true }), setShared = () => {}
+  export const exec = async () => ({ code: 0, stdout: '' }), home = () => '/home', appHome = () => '/app'
+  export const layout = () => ({ children: [{ id: 'pokemon', size: { px: 141 }, content: { mod: 'pokemon' } }] })
+  export const nextCommand = () => new Promise(done => h.waiting.push(done))`
 registerHooks({
   resolve: (name, context, next) =>
     /^gpui-|^herdr$/.test(name) ? { url: `data:text/javascript,${encodeURIComponent(KIT)}`, format: 'module', shortCircuit: true } : next(name, context),
 })
 const { Box, giveWay } = await import('../../src/herdr/box')
-const { ConnectView, connectState, openConnect } = await import('../../src/herdr/connect-view')
+const { agentPages, ConnectView, connectState, openConnect } = await import('../../src/herdr/connect-view')
 const { ballButton } = await import('../../src/herdr/button')
 const { default: Pokemon } = await import('../../src/herdr/main')
 const { game } = await import('../../src/herdr/game')
@@ -182,7 +183,7 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   const show = async (how: 'connect' | 'disconnect') => {
     const handle = { focus: () => (focuses++, assert.ok(!isReleased)), release: () => (isReleased = true) }
     isReleased = false
-    const view = new ConnectView('mod-connect', how, { focus_handle: () => handle, timer: { every() {} } } as any)
+    const view = new ConnectView('mod-connect', agentPages(how as any), { focus_handle: () => handle, timer: { every() {} } } as any)
     void view.show(io as any)
     assert.deepEqual(connectState()!.buttons, [])
     view.press('enter')
@@ -222,6 +223,7 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   clock += 700
   await press(view, 'enter')
   assert.deepEqual(herdr.closed, ['mod-connect'])
+  view.render()
   view.close()
   assert.equal(connectState(), null)
   assert.equal(herdr.ran.at(-1), 'pane.focus p1')
@@ -239,8 +241,9 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   view.close()
 })
 
-test('the entries leave room for the buttons under them in the 85% of the window that Herdr gives a dialog', () => {
-  const view = new ConnectView('mod-connect', 'connect', { focus_handle: () => ({ focus() {}, release() {} }), timer: { every() {} } } as any)
+test('the entries leave room for the buttons under them in the 85% of the window that Herdr gives a dialog', async () => {
+  const view = new ConnectView('mod-connect', agentPages('connect'), { focus_handle: () => ({ focus() {}, release() {} }), timer: { every() {} } } as any)
+  await view.show({ exec: async () => ({ code: 0, stdout: 'absent' }), hook: '/hook.mjs' } as any)
   const { window } = globalThis
   try {
     for (const height of [600, 820, 1400]) {
@@ -273,4 +276,32 @@ test('a render that Herdr stopped is told of at the next one, and one that threw
   assert.match(told[0]!, /Herdr stopped a render/)
   draws(() => null)
   assert.equal(told.length, 1, 'once')
+})
+
+test('a strip Herdr closed leads no more, though a timer of it that was due still runs', async t => {
+  t.mock.method(game, 'start', () => {})
+  t.mock.method(game, 'beat', () => {})
+  t.mock.method(game, 'cutOff', () => {})
+  const { window } = globalThis
+  Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
+  t.after(() => Object.assign(globalThis, { window }))
+  const strip = async () => {
+    const view = new (Pokemon as any)()
+    let due = () => {}
+    const cx: any = { spawn: (work: any) => void work(cx), notify() {}, timer: { after: (_: number, fn: any) => (due = () => fn(cx)) } }
+    view.init({}, cx)
+    for (let i = 0; i < 20; i++) await soon()
+    return { view, beat: () => ((clock += 1000), due()) }
+  }
+  const old = await strip()
+  old.beat()
+  old.view.close()
+  old.beat()
+  herdr.waiting.length = 0
+  const next = await strip()
+  next.beat()
+  herdr.waiting.forEach(done => done('size'))
+  await soon()
+  assert.deepEqual(asked, ['pokemon size small'])
+  next.view.close()
 })

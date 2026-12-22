@@ -8,6 +8,7 @@
     { "title": "Pokémon: switch size", "command": "pokemon.size", "words": "strip small normal" },
     { "title": "Pokémon: connect agents", "command": "pokemon.connect", "words": "claude code codex hooks tests commits" },
     { "title": "Pokémon: disconnect agents", "command": "pokemon.disconnect", "words": "claude code codex hooks remove" },
+    { "title": "Pokémon: remove from my layout", "command": "pokemon.remove", "words": "uninstall strip button" },
     { "title": "Pokémon: about", "command": "pokemon.about", "words": "credits help" }
   ]
 }

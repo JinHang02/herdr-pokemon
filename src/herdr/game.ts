@@ -52,6 +52,8 @@ let lookedAt = -Infinity
 const SETTLE_MS = 1000
 
 function beat() {
+  // Not started: the dialog that adds the strip waits for its yes.
+  if (!host) return
   const now = io.now()
   if (cutAt !== null && now - cutAt >= SETTLE_MS) {
     cutAt = null

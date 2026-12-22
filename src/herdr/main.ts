@@ -8,12 +8,13 @@ import type { Layers } from '../game/scene'
 import { boxState, Box, openBox, pickRow, typeKey } from './box'
 import { ballButton, labelOf, pressBall } from './button'
 import { scene, textLines, viewport, zoom } from './cells'
-import { connectKey, connectState, ConnectView, openConnect } from './connect-view'
+import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view'
 import { BEAT_MS, game } from './game'
 import type { Drawn } from './game'
 import { createIo } from './host'
 import type { Outside } from './host'
 import { CELL } from './grid'
+import { layoutPage } from './install'
 import { createPictures } from './pictures'
 import type { Pictures } from './pictures'
 import type { Spot } from './grid'
@@ -78,6 +79,8 @@ export default class Pokemon extends View {
   // This copy is the command box or the dialog of the agents, or the button.
   box: Box | ConnectView | null = null
   isButton = false
+  // Before the yes to adding the strip nothing is brought over or saved.
+  isAdding = false
   seen = -1
   lookedAt = 0
   screenSeen = -1
@@ -93,8 +96,12 @@ export default class Pokemon extends View {
     const given: Props = props() ?? {}
     if (given.view === 'screen') return void (this.screen = new Screen(given, cx))
     this.isButton = given.view === 'button'
-    if (given.view === 'connect') this.box = new ConnectView(given.overlay!, given.how!, cx)
-    else if (given.overlay) this.box = new Box(given.overlay, cx)
+    if (given.view === 'connect') {
+      const { how } = given
+      const pages = how === 'add' || how === 'remove' ? [layoutPage(how, herdr, async () => pictures?.clear())] : agentPages(how!)
+      this.isAdding = how === 'add'
+      this.box = new ConnectView(given.overlay!, pages, cx)
+    } else if (given.overlay) this.box = new Box(given.overlay, cx)
     if (this.isButton || this.box) copies.unshift(this)
     else copies.push(this)
     this.listen(cx)
@@ -107,7 +114,7 @@ export default class Pokemon extends View {
       const later = Number((await exec('printenv', ['POKEMON_E2E'], { timeout: 5000 })).stdout)
       if (later && !test) this.follow(io, later)
       pictures ??= createPictures(herdr)
-      game.start(io)
+      if (!this.isAdding) game.start(io)
       if (this.box instanceof ConnectView) void this.box.show(io)
       this.goOn(cx)
     } catch (err) {
@@ -119,6 +126,8 @@ export default class Pokemon extends View {
 
   goOn(cx: AsyncContext) {
     cx.timer.after(leader && !this.isButton ? BEAT_MS : LOOK_MS, cx => {
+      // Herdr runs a timer that was due when it closed the copy, which must not lead again.
+      if (!copies.includes(this)) return
       this.goOn(cx)
       tellStopped()
       game.beat()
@@ -363,7 +372,7 @@ export default class Pokemon extends View {
         if (chief() !== this) continue
         if (name === 'size') this.switchSize()
         else if (name === 'about') openBox('about', true)
-        else if (name === 'connect' || name === 'disconnect') openConnect(name)
+        else if (name === 'connect' || name === 'disconnect' || name === 'remove') openConnect(name)
         else if (test) await this.play(test, name, args)
       }
     })

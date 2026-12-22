@@ -11,9 +11,10 @@ import { game } from './game.js'
                                    
 import { CELL, focusOf, isStray, keyOf, placeOf, wordsOf } from './grid.js'
                                   
+                                          
 
                                               
-                                                                                                                                 
+                                                                                                                                             
 
 const WATCH_MS = 50
 // The most cells a screen gets, fewer in a window too small for them.

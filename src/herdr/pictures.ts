@@ -32,6 +32,8 @@ export type Pictures = {
   shown(): void
   /** Makes the next picture asked for. Never in a render: Herdr stops one that takes too long. */
   make(): void
+  /** Deletes them all with their folder. What is drawn after it makes new ones. */
+  clear(): Promise<void>
 }
 type File = { path: string; bytes: number; isWritten: boolean; isGone: boolean; shownAt: number; usedAt: number }
 
@@ -132,6 +134,10 @@ export function createPictures(
       // Those a stopped render asked for.
       fresh = []
       wanted.shift()?.()
+    },
+    async clear() {
+      for (const [svg, file] of files) drop(svg, file)
+      await remove('rm -f "$1"/*.svg; rmdir "$1"', `${appHome()}/${FOLDER}`)
     },
   }
 }

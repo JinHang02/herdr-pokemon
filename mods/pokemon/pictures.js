@@ -32,6 +32,8 @@ const SLOW_MS = 60 * 60_000
                
                                                                                                   
               
+                                                                                   
+                        
  
                                                                                                                  
 
@@ -132,6 +134,10 @@ export function createPictures(
       // Those a stopped render asked for.
       fresh = []
       wanted.shift()?.()
+    },
+    async clear() {
+      for (const [svg, file] of files) drop(svg, file)
+      await remove('rm -f "$1"/*.svg; rmdir "$1"', `${appHome()}/${FOLDER}`)
     },
   }
 }

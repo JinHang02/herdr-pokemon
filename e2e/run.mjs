@@ -37,7 +37,7 @@ export async function until(check, ms = 10_000) {
 }
 
 // A throwaway Herdr: its folder, and what a scenario may do with it.
-function sandbox({ mod, store, claude, vars, isCold }) {
+function sandbox({ mod, store, claude, vars, isCold, isEmpty }) {
   // Under /private/tmp, as a core's socket path must stay under 104 bytes.
   const root = fs.mkdtempSync('/private/tmp/herdr-e2e-')
   const home = `${root}/home`
@@ -64,10 +64,10 @@ function sandbox({ mod, store, claude, vars, isCold }) {
     ...vars,
   }
 
-  for (const dir of [home, env.TMPDIR, `${app}/layouts`, `${app}/data/pokemon`]) fs.mkdirSync(dir, { recursive: true })
+  for (const dir of [home, env.TMPDIR, ...(isEmpty ? [app] : [`${app}/layouts`, `${app}/data/pokemon`])]) fs.mkdirSync(dir, { recursive: true })
   const name = mod ? path.basename(mod) : 'pokemon'
-  fs.cpSync(mod ?? path.join(import.meta.dirname, '../mods/pokemon'), `${app}/mods/${name}`, { recursive: true })
-  if (!mod) build(`${app}/mods/${name}`)
+  if (!isEmpty) fs.cpSync(mod ?? path.join(import.meta.dirname, '../mods/pokemon'), `${app}/mods/${name}`, { recursive: true })
+  if (!mod && !isEmpty) build(`${app}/mods/${name}`)
   // A copy, so that no program of this Herdr asks macOS for the Documents folder.
   fs.copyFileSync(path.join(import.meta.dirname, 'agent.sh'), `${root}/agent.sh`)
   const put = (file, value) => fs.writeFileSync(`${app}/${file}`, JSON.stringify(value))
@@ -75,9 +75,11 @@ function sandbox({ mod, store, claude, vars, isCold }) {
   const tree = JSON.parse(layout.replaceAll('"$MOD"', JSON.stringify(name)))
   // The button is the game's.
   if (mod) tree.children.at(-1).children.pop()
-  put('layouts/e2e.json', tree)
-  put('settings.json', { zoom: 1 })
-  put('shared.json', { layout: 'e2e', 'frame.welcomed': 'skipped' })
+  if (!isEmpty) {
+    put('layouts/e2e.json', tree)
+    put('settings.json', { zoom: 1 })
+  }
+  put('shared.json', { ...(isEmpty ? {} : { layout: 'e2e' }), 'frame.welcomed': 'skipped' })
   if (store) put('data/pokemon/store.json', store)
   const downloads = `${app}/data/pokemon/claude-code-pokemon`
   if (!isCold && fs.existsSync(CACHE)) fs.cpSync(CACHE, downloads, { recursive: true })
