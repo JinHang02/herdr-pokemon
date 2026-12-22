@@ -1,8 +1,10 @@
-// The command box, the dialog of the agents and the ball themselves, on a stand-in for Herdr that remembers what was asked of it.
+// The command box, the dialog of the agents, the ball and the strip's render themselves, on a stand-in for Herdr that remembers
+// what was asked of it.
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { beforeEach, test } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
+import { runInThisContext } from 'node:vm'
 
 const herdr = { ran: [] as string[], closed: [] as string[], told: [] as string[], rows: [] as number[] }
 Object.assign(globalThis, { herdrs: herdr })
@@ -24,7 +26,10 @@ const KIT = `
   export const settings = () => ({ zoom: 1, font_family: 'Menlo' }), theme = () => ({ background: '#101010', foreground: '#eeeeee', muted: '#999999' })
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push([name, args?.id ?? args?.pane].filter(Boolean).join(' '))
   export const notify = ({ title }) => void h.told.push(title), closeOverlay = id => void h.closed.push(id)
-  export const openOverlay = ({ props }) => void h.ran.push('open ' + props.how)`
+  export const openOverlay = ({ props }) => (h.ran.push('open ' + props.how), 'o1')
+  // What the strip's file asks for besides, unused here.
+  export const checking = () => false, props = () => null, window = () => null, layout = () => ({})
+  export const exec = async () => ({}), nextCommand = async () => '', setShared = () => {}`
 registerHooks({
   resolve: (name, context, next) =>
     /^gpui-|^herdr$/.test(name) ? { url: `data:text/javascript,${encodeURIComponent(KIT)}`, format: 'module', shortCircuit: true } : next(name, context),
@@ -32,6 +37,7 @@ registerHooks({
 const { Box, giveWay } = await import('../../src/herdr/box')
 const { ConnectView, connectState, openConnect } = await import('../../src/herdr/connect-view')
 const { ballButton } = await import('../../src/herdr/button')
+const { default: Pokemon } = await import('../../src/herdr/main')
 const { game } = await import('../../src/herdr/game')
 
 let clock = 0
@@ -246,4 +252,25 @@ test('the entries leave room for the buttons under them in the 85% of the window
     Object.assign(globalThis, { window })
     view.close()
   }
+})
+
+test('a render that Herdr stopped is told of at the next one, and one that threw is not called stopped', t => {
+  const told: string[] = []
+  t.mock.method(console, 'error', (text: string) => void told.push(text))
+  const view = new Pokemon()
+  const draws = (draw: () => unknown) => (Object.assign(view, { draw }), view.render(null as any))
+  draws(() => null)
+  assert.throws(() => draws(() => assert.fail('no such colour')), /no such colour/)
+  draws(() => null)
+  assert.ok(told.every(text => !text.includes('stopped')), told.join())
+  told.length = 0
+  // Node ends it as Herdr does: no `catch` and no `finally` runs.
+  Object.assign(globalThis, { stopped: () => draws(() => { for (;;); }) })
+  assert.throws(() => runInThisContext('stopped()', { timeout: 50 }), /timed out/)
+  assert.deepEqual(told, [])
+  draws(() => null)
+  assert.equal(told.length, 1)
+  assert.match(told[0]!, /Herdr stopped a render/)
+  draws(() => null)
+  assert.equal(told.length, 1, 'once')
 })

@@ -5,7 +5,9 @@ import { colourOf, runsOf, sideOf } from './strip'
 // Under mods/, where alone Herdr lets go of a picture when its file is deleted, and beside the mod's own folder, where
 // a file saved would start the mod again. A hidden folder will not do: Herdr doesn't see its files change.
 const FOLDER = 'mods/pokemon-pictures'
-// The most memory they may take, in bytes. What a window shows at once takes less, even at a zoom of 300%.
+// The most memory they may take, in bytes. shortcut: rain on the lake needs more on a window of 3840 points at a zoom of
+// 300%: its pictures are then made anew without end, and some of the rain and glints comes and goes. Raise it should
+// anyone work at that size.
 const MOST = 64 * 2 ** 20
 // A pixel's four bytes, on a screen of two pixels a point each way.
 const BYTES = 16

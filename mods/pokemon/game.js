@@ -11,9 +11,10 @@ import Pill from './game/shop.js'
 import { typedBy } from './game/typing.js'
 import { createEvents } from './events.js'
 import { createFeed, gitIn } from './feed.js'
+import { piecesOf } from './grid.js'
 import { createHost, importSave } from './host.js'
                                          
-import { isSameScene } from './strip.js'
+import { isSameScene, prepare } from './strip.js'
 
                                       
                    
@@ -182,6 +183,7 @@ function stripIn(tree             )               {
   clients.strip.update(tree)
   if (!tree) return null
   const { scene } = tree.props.children.find((c      ) => c.type === 'Raster').props
+  prepare(scene)
   const pills = clients.strip.keys().map(element => ({ element, lines: linesIn(clients.strip.get(element) .tree) }))
   return { kind: 'pixels', scene, pills }
 }
@@ -213,8 +215,11 @@ async function redraw() {
       // The strip first: a screen opens only over a strip that is in sight.
       const next = { strip: stripIn(await inPlace('strip')), screen: sizes.screen.columns ? screenIn(await inPlace('screen')) : null }
       for (const place of ['strip', 'screen']         ) {
-        if (isSame(drawn[place], next[place])) continue
-        drawn[place] = next[place]
+        const it = next[place]
+        if (isSame(drawn[place], it)) continue
+        // Not in the render, as with the strip's `prepare`.
+        if (it?.kind === 'cells') it.lines.forEach(piecesOf)
+        drawn[place] = it
         changes[place]++
       }
     } catch (err) {

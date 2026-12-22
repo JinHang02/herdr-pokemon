@@ -12,11 +12,11 @@ export const cap = 240_000
 // A new sky or pose costs more in its first seconds, drawn with blocks until its pictures are there: told, not judged.
 const WARM = 10
 const SECONDS = 10
-const SKIES = ['day fog forest', 'night rain mountains', 'day clear meadow']
+const SKIES = ['day fog forest', 'night rain meadow', 'day clear meadow']
 // Points of one core, over the strip hidden; the strip hidden, over a layout without it.
 const MOST = { calm: 10, walking: 12, hidden: 1 }
 
-export default async function (box) {
+export default async function (box, skies = SKIES) {
   const { app, run, pids, shot } = box
   const { now, till } = follow(box)
   await till(s => s.startedAt)
@@ -51,7 +51,7 @@ export default async function (box) {
   }
 
   const rows = []
-  for (const sky of SKIES)
+  for (const sky of skies)
     for (const name of ['calm', 'walking']) {
       const first = await frames()
       const from = Date.now()
@@ -65,7 +65,7 @@ export default async function (box) {
       assert.equal([now().sky[0], now().sky[2], now().sky[1]].join(' '), sky)
       assert.equal(now().isAsleep, name === 'calm')
       rows.push({ name, sky, warming, cost, rate: drawn / seconds })
-      shot(`cpu-${name}-${sky.split(' ')[1]}`)
+      shot(`cpu-${name}-${sky.replaceAll(' ', '-')}`)
     }
 
   const pictures = fs.readdirSync(`${app}/mods/pokemon-pictures`).length
@@ -77,9 +77,16 @@ export default async function (box) {
   const layout = JSON.parse(fs.readFileSync(file, 'utf8'))
   const work = layout.children[0].children.find(c => c.id === 'work')
   work.children = work.children.filter(c => c.id !== 'pokemon')
+  const bar = layout.children.at(-1)
+  bar.children = bar.children.filter(c => c.id !== 'ball')
   fs.writeFileSync(file, JSON.stringify(layout))
-  await sleep(1000)
-  assert.throws(() => run('layout.show', { id: 'pokemon' }), 'the layout without the strip is in use')
+  await box.until(function layoutWithoutStripIsInUse() {
+    try {
+      run('layout.show', { id: 'pokemon' })
+    } catch {
+      return true
+    }
+  })
   const [, without] = await measure()
 
   console.log(`without the mod ${without.toFixed(1)}%, hidden ${hidden.toFixed(1)}%`)

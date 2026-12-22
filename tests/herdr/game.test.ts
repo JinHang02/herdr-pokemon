@@ -9,6 +9,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { Outside } from '../../src/herdr/host'
 import type { Seen } from '../../src/herdr/feed'
 import { emptySave } from '../../src/game/save'
+import { piecesOf } from '../../src/herdr/grid'
+import { runsOf } from '../../src/herdr/strip'
 import { ART, LIST, member } from '../game/world'
 import { NOON, pictureOf } from './scenes'
 
@@ -92,6 +94,34 @@ test('the party comes over, is drawn, and a click on it opens its menu on the sc
   assert.ok(close)
   game.input('screen', { type: 'down', button: 'left', x: close.x0, y: close.y })
   await until(() => game.state().screen === null)
+})
+
+test('a scene is ready to draw before it is shown: Herdr stops a render that has more to work out', async t => {
+  const { copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  const drawn = view()
+  assert.ok(drawn?.kind === 'pixels')
+  for (const { img } of drawn.scene.layers) {
+    Object.defineProperty(img, 'pixels', { get: () => assert.fail('worked out in the render') })
+    assert.ok(runsOf(img))
+  }
+})
+
+test("a screen's lines are cut up before it is shown, too", async t => {
+  const { game, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  game.view('screen', 100, 24)
+  game.input('strip', { press: 'shop' })
+  await until(() => game.view('screen', 100, 24))
+  const drawn = game.view('screen', 100, 24)
+  assert.ok(drawn?.kind === 'cells')
+  for (const line of drawn.lines) {
+    // Nothing to cut any more: what is there was cut before.
+    line.length = 0
+    assert.ok(piecesOf(line).length, 'cut up in the render')
+  }
 })
 
 test('a failed import starts nothing: Try again brings the party over once it can be read', async t => {

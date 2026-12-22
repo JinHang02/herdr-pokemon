@@ -1,7 +1,7 @@
 // Weather over the landscape: rain, snow or fog some hours, the same in every window. It's only for the eye: no
 // Pokémon evolves, appears or levels differently for it.
-import { LIGHT, SKY, WATER } from './backdrop'
-import type { Landscape, Phase } from './backdrop'
+import { across, drawSheets, LIGHT, sheetOf, SKY, WATER } from './backdrop'
+import type { Landscape, Phase, Sheet } from './backdrop'
 // Only types from the scene: it draws the weather, so a value from it here would make the two load each other.
 import type { Status } from './scene'
 import { SPECIES } from './species-data'
@@ -54,7 +54,7 @@ export function drawWeather(
   ticksPerSecond = 20,
 ) {
   drawOvercast(out, kind, weather, phase, out.pixels.keys())
-  drawFalling(out, kind, weather, phase, t, ticksPerSecond)
+  drawSheets(out, kind, fallingAt(out, kind, weather, phase, t, ticksPerSecond))
   if (weather === 'snow') layDown(out, phase)
   if (weather !== 'fog') return
   const { width, height, pixels } = out
@@ -93,65 +93,62 @@ export function layDown({ width, height, pixels }: Pixels, phase: Phase) {
   }
 }
 
-/** The rain and its splashes, or the snowflakes. */
-export function drawFalling(
-  out: Pixels,
-  kind: Uint8Array,
-  weather: Weather,
-  phase: Phase,
-  t: number,
-  ticksPerSecond = 20,
-) {
-  const { width, height, pixels } = out
-  const seconds = t / ticksPerSecond
-  const shade = SHADES[phase]
-  const ground = height - 2
-  const at = (x: number, y: number) => y * width + (((x % width) + width) % width)
-  if (weather === 'rain') {
-    // Streaks three pixels long, slanting a little, falling 25 to 36 pixels a second through sky and land alike.
-    const drops = Math.round((width * height) / 50)
-    const span = height + 3
+// Rain and snow fall in sheets, each as one at a speed of its own, so that a sheet can be a picture. In pixels a second.
+const SPEEDS = { rain: [26.5, 30.5, 34.5], snow: [2.5, 3.5, 4.5] }
+
+// Streaks of rain three pixels long, slanting a little, one to 50 pixels in all, or flakes, one to 55. The widths
+// differ, so that the sheets together repeat nowhere in sight.
+function sheet(weather: 'rain' | 'snow', s: number, height: number) {
+  const [long, first, more, every, share] = weather === 'rain' ? [3, 12, 2, 50, 0.6] : [1, 20, 1, 55, 1]
+  const drops = first + s * more
+  const { length } = SPEEDS[weather]
+  // A streak is out of sight before it comes again.
+  const span = weather === 'rain' ? height + long : height
+  return sheetOf(`${weather} ${s} ${height}`, Math.round((drops * every * length) / height), span, put => {
     for (let d = 0; d < drops; d++) {
-      const seed = hash(d * 131 + 7)
-      const fall = Math.floor((seed % span) + seconds * (25 + (seed % 12)))
-      const y = (fall % span) - 3
-      const x = (seed >> 4) + Math.floor(fall / 3)
-      for (let dy = 0; dy < 3; dy++) {
-        const row = y + dy
-        if (row < 0 || row >= height - 1) continue
-        const i = at(x + (dy >> 1), row)
-        if (kind[i] !== LIGHT) pixels[i] = mix(pixels[i] ?? 0, shade.rain, 0.6)
-      }
+      const seed = hash((d * length + s) * 131 + 7)
+      for (let dy = 0; dy < long; dy++) put((seed >> 4) + (dy >> 1), (seed % span) + dy, share)
     }
-    // Splashes: a drop lands, a little crown on the grass or a ring on the lake, a new spot each half second.
-    const splashes = Math.max(2, Math.round(width / 9))
-    for (let s = 0; s < splashes; s++) {
-      const beat = Math.floor(seconds * 2 + (s % 3) / 3)
-      const spot = hash(s * 977 + beat * 31)
-      const x = spot % width
-      // On a lake, every other one falls on the water, somewhere in its rows.
-      const wy = ground - 1 - ((spot >> 8) % Math.max(1, Math.round(ground / 4)))
-      if (s % 2 === 0 && kind[at(x, wy)] === WATER) {
-        for (let dx = -1; dx <= 1; dx += 2) if (kind[at(x + dx, wy)] === WATER) pixels[at(x + dx, wy)] = shade.rain
-        continue
-      }
-      for (let dx = -1; dx <= 1; dx += 2) {
-        const i = at(x + dx, ground)
-        if (kind[i] !== LIGHT) pixels[i] = shade.rain
-      }
+  })
+}
+
+// A drop lands: a little crown on the grass or, every other one on a lake, a ring on the water.
+function splashes(ground: number, isLake: boolean) {
+  const rows = isLake ? Math.max(1, Math.round(ground / 4)) : 0
+  return sheetOf(`splashes ${rows}`, 11 * 27, rows + 1, put => {
+    for (let d = 0; d < 11; d++) {
+      const spot = hash(d * 977)
+      for (const dx of [0, 2]) put(spot + dx, rows && d % 2 === 0 ? (spot >> 8) % rows : rows, 1)
     }
-  }
-  if (weather === 'snow') {
-    // Flakes drifting down a few pixels a second, swaying side to side.
-    const flakes = Math.round((width * height) / 55)
-    for (let f = 0; f < flakes; f++) {
-      const seed = hash(f * 389 + 11)
-      const y = Math.floor((seed % height) + seconds * (2 + (seed % 4))) % height
-      const x = (seed >> 3) + Math.round(1.5 * Math.sin(seconds * 0.9 + f))
-      const i = at(x, y)
-      if (kind[i] !== LIGHT) pixels[i] = shade.flake
-    }
-  }
+  })
+}
+
+// Where a sheet is laid the `n`th time. One `hash` alone would move it by the same step again and again.
+const anywhere = (n: number) => hash(hash(n) * 7)
+
+/** Where the sheets of rain and its splashes, or of snow, lie at tick `t`. */
+export function fallingAt({ width, height }: Pixels, kind: Uint8Array, weather: Weather, phase: Phase, t: number, ticksPerSecond = 20): Sheet[] {
+  if (weather !== 'rain' && weather !== 'snow') return []
+  const seconds = t / ticksPerSecond
+  const isRain = weather === 'rain'
+  // No rain on the last row, the grass.
+  const [tint, clip] = isRain ? [SHADES[phase].rain, height - 2] : [SHADES[phase].flake, height - 1]
+  const out = SPEEDS[weather].flatMap((speed, s) => {
+    const img = sheet(weather, s, height)
+    const fall = Math.floor(seconds * speed)
+    const top = fall % img.height
+    return [top - img.height, top].flatMap(top => {
+      if (top > clip || top + img.height <= 0) return []
+      if (isRain) return across(img, Math.floor(fall / 3), width, { top, clip, tint })
+      // Each copy of a sheet of snow sways by itself, 1 column to the left to 2 to the right: together it would show.
+      return across(img, 2, width + 3, { top, clip, tint }).map((copy, k) => ({ ...copy, left: copy.left - 2 + Math.round(1.5 * Math.sin(seconds * 0.9 + s * 0.1 + k * 2.1)) }))
+    })
+  })
+  if (!isRain) return out
+  // One splash to 9 columns, a third of them elsewhere every sixth of a second.
+  const img = splashes(height - 2, kind.includes(WATER))
+  for (let s = 0; s < 3; s++) out.push(...across(img, anywhere(Math.floor(seconds * 2 + s / 3) * 3 + s), width, { top: height - 1 - img.height, clip, tint }))
+  return out
 }
 
 // How often a Pokémon that loves the weather hops for joy in it, on average, while the party is awake: in ticks of

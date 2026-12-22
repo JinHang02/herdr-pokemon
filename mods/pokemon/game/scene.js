@@ -1,11 +1,11 @@
-import { backdrop, drawMoving, LIGHT, stillOf } from './backdrop.js'
+import { backdrop, drawMoving, glintsAt, LIGHT, stillOf } from './backdrop.js'
 import { SCREEN_MS } from './evolution-screen.js'
-                                                  
+                                                         
 import { BIG_BOULDER, BOULDER, BOX, CONFUSED, FLAMES, LETTER, LOGS, MOUND, PIDGEY, SQUINT, STASH_BALL } from './moments.js'
 import * as sprite from './sprite.js'
 import { CLEAR } from './sprite.js'
                                       
-import { drawFalling, drawOvercast, drawWeather, FOG_ROLL, fogAt, fogDrift, fogTop, layDown, SHADES } from './weather.js'
+import { drawOvercast, drawWeather, fallingAt, FOG_ROLL, fogAt, fogDrift, fogTop, layDown, SHADES } from './weather.js'
                                         
 
 export const TICK_MS = 50
@@ -834,7 +834,8 @@ export function wildPlacement(w      , img        , height        )         {
 // One thing drawn: a picture with its upper left corner at (left, top), its rows below `clip` left out (sunk into the
 // grass). With a `tint` its pixels say how much of that colour covers what is under them, 0 to 1. `who`: what a click
 // on it meets.
-                                                                                                        
+// `isLate`: rain, snow, fog or glints, which may come a moment after their landscape.
+                                                                                                                          
 // A picture made of layers, the last on top.
                                                                        
 
@@ -1023,10 +1024,13 @@ function land(width        , rows        , look      , t        , scene        )
     settled = { key, still: img, light }
   }
   const moving = { pixels: glassOver(settled.still.pixels), width, height }
-  drawMoving(moving, still, phase, landscape, t, 1000 / TICK_MS)
+  drawMoving(moving, still, phase, t, 1000 / TICK_MS)
   drawOvercast(moving, still.kind, weather, phase, Object.keys(moving.pixels).map(Number))
-  drawFalling(moving, still.kind, weather, phase, t, 1000 / TICK_MS)
-  const out = [layerOf(settled.still), layerOf(moving)]
+  const glints = landscape === 'lake' ? glintsAt(phase, width, height, t, 1000 / TICK_MS) : []
+  const falling = fallingAt(moving, still.kind, weather, phase, t, 1000 / TICK_MS)
+  const late = (sheet       ) => layerOf(sheet.img, { ...sheet, isLate: true })
+  const out = [layerOf(settled.still), ...glints.map(late), layerOf(moving), ...falling.map(late)]
+  if (falling.length) return [...out, layerOf(settled.light)]
   if (weather !== 'fog') return out
   const columns = width + Math.ceil(FOG_ROLL)
   if (fog?.width !== columns || fog.height !== height) {
@@ -1037,7 +1041,7 @@ function land(width        , rows        , look      , t        , scene        )
   }
   // To a whole pixel, as the rest: at most 1.5 of 255 off the fog between two.
   const drift = Math.round(fogDrift(t, 1000 / TICK_MS) % FOG_ROLL)
-  return [...out, layerOf(fog, { left: -drift, tint: SHADES[phase].fog }), layerOf(settled.light)]
+  return [...out, layerOf(fog, { left: -drift, tint: SHADES[phase].fog, isLate: true }), layerOf(settled.light)]
 }
 
 // The band's picture: the meadow, clones trailing the lead, a wild visitor, the party in their poses with
