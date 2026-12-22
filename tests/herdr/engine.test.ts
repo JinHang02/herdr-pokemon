@@ -3,6 +3,10 @@ import { test } from 'node:test'
 
 import { atom, createClients, createEngine, h, read, update } from 'claude-code'
 
+import { register } from '../../src/game/register'
+import { emptySave } from '../../src/game/save'
+import { ART, LIST, member } from '../game/world'
+
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
 test('hooks run in the order registered, each passing its own event down to the host', async () => {
@@ -184,4 +188,103 @@ test('a Client keeps its state while its key is drawn, and takes the props its p
   assert.equal(clients.get('c'), undefined)
   draw('a')
   assert.equal(shown(), 'a0')
+})
+
+const broken = async () => {
+  throw new Error('no window')
+}
+
+test('a write is kept and read back when the redraw it asks for fails', async t => {
+  const log = t.mock.method(console, 'log', () => {})
+  const count = atom({ plugin: 'pokemon', key: 'count' }, 1)
+  const engine = createEngine(
+    on => {
+      on('command.run', async $ => [await update($, count, (n: number) => n + 1), await read($, count)])
+    },
+    { ui: { invalidate: broken } },
+  )
+  assert.deepEqual(await engine.call('command.run', {}), [2, 2])
+  await tick()
+  assert.match(String(log.mock.calls[0]?.arguments), /no window/)
+})
+
+test('the game loads and draws its party on a host whose redraw fails', async t => {
+  t.mock.method(console, 'log', () => {})
+  const store = new Map<string, unknown>([['save', { ...emptySave(), party: [member('pikachu', { next: [] })] }]])
+  const files = new Map<string, string>()
+  const ok = (text: string) => ({ status: 200, ok: true, headers: {}, text })
+  const engine = createEngine(register, {
+    session: { start: async () => ({}) },
+    command: { register: async () => {} },
+    ui: { invalidate: broken, toast: broken, close: async () => {}, blit: async () => ({}) },
+    clock: { now: async () => 0, sleep: () => new Promise(() => {}) },
+    env: { get: async () => '/home/ash' },
+    fs: {
+      exists: async e => files.has(e.path),
+      stat: async () => ({ mtimeMs: Date.now() }),
+      read: async e => files.get(e.path),
+      write: async e => void files.set(e.path, e.text),
+    },
+    process: { run: async () => ({ stdout: '+0800' }) },
+    http: { fetch: async e => ok(e.url.endsWith('/pokemon.json') ? JSON.stringify(LIST) : ART) },
+    store: {
+      get: async e => store.get(e.key),
+      set: async e => void store.set(e.key, e.value),
+      keys: async () => [...store.keys()],
+      delete: async e => void store.delete(e.key),
+    },
+  })
+  await engine.call('session.start', { cwd: '/tmp' })
+  await tick()
+  const props = { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 80 }
+  const drawn = await engine.render('AbovePrompt', props, { surface: 'terminal' })
+  assert.match(JSON.stringify(drawn), /"key":"scene"/)
+})
+
+test('an interval goes on after its callback throws, and the error is logged', async t => {
+  const log = t.mock.method(console, 'log', () => {})
+  const waits: (() => void)[] = []
+  let calls = 0
+  const engine = createEngine(
+    on => {
+      on('session.start', async $ => {
+        $.clock.every(5, () => {
+          calls++
+          throw new Error('bad tick')
+        })
+      })
+    },
+    { clock: { sleep: () => new Promise<void>(resolve => waits.push(resolve)) } },
+  )
+  await engine.call('session.start', {})
+  for (let i = 0; i < 3; i++) {
+    for (const wake of waits.splice(0)) wake()
+    await tick()
+  }
+  assert.equal(calls, 3)
+  assert.equal(log.mock.callCount(), 3)
+})
+
+test('a toast, a redraw or a client post that fails is logged, never an unhandled rejection', async t => {
+  const log = t.mock.method(console, 'log', () => {})
+  const engine = createEngine(
+    on => {
+      on('turn.start', async $ => {
+        $.ui.toast('hi')
+        $.ui.invalidate('ui.render')
+        return 'went on'
+      })
+    },
+    { ui: { toast: broken, invalidate: broken } },
+  )
+  assert.equal(await engine.call('turn.start', {}), 'went on')
+  const Poster = (_: unknown, s: any) => {
+    s.onKey((e: any) => s.post(e.key))
+    return null
+  }
+  const clients = createClients({ './poster.tsx': Poster }, broken)
+  clients.update(h('Client', { key: 'c', module: './poster.tsx' }))
+  clients.get('c')?.key({ key: 'up' })
+  await tick()
+  assert.equal(log.mock.callCount(), 3)
 })

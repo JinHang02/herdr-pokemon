@@ -54,6 +54,16 @@ const CALLS: Record<string, string[]> = {
 }
 const ELEMENTS = { Box: 'Box', Text: 'Text', Client: 'Client', Raster: 'Raster' }
 
+// Work no one waits for: what it fails with is logged and goes no further.
+async function unawaited(work: () => unknown) {
+  try {
+    await work()
+  } catch (err) {
+    console.log(`Pokémon: ${err}`)
+  }
+}
+const UNAWAITED = ['ui.toast', 'ui.invalidate']
+
 export function createEngine(register: Register, host: Host): Engine {
   const hooks: { event: string; matcher: object; hook: Hook }[] = []
   const state = new Map<string, { value: unknown; version: number }>()
@@ -65,7 +75,7 @@ export function createEngine(register: Register, host: Host): Engine {
       if (ifVersion !== undefined && ifVersion !== version) return { isSet: false, version }
       state.set(key, { value, version: version + 1 })
       // The band is drawn from the state: a write redraws it, without the game asking.
-      await host.ui?.invalidate?.({ event: 'ui.render' })
+      void unawaited(() => host.ui?.invalidate?.({ event: 'ui.render' }))
       return { isSet: true, version: version + 1 }
     },
     'ui.render': async () => null,
@@ -91,12 +101,13 @@ export function createEngine(register: Register, host: Host): Engine {
   for (const [name, params] of Object.entries(CALLS)) {
     const [noun, verb] = name.split('.')
     $[noun] ??= {}
-    $[noun][verb] = async (...args: any[]) => {
+    const call = async (...args: any[]) => {
       const e = Object.assign({}, ...params.map((p, i) => (p === '...' ? args[i] : { [p]: args[i] })))
       const answer = await dispatch(name, e, async lower => ({ value: await answerer(name)(lower) }))
       if (answer.deny) throw new Error(answer.deny)
       return 'value' in answer ? answer.value : answer
     }
+    $[noun][verb] = UNAWAITED.includes(name) ? (...args: any[]) => unawaited(() => call(...args)) : call
   }
   $.ui.resolve = () => ELEMENTS
   const timer = (ms: number, fn: () => void, isRepeating: boolean) => {
@@ -104,10 +115,10 @@ export function createEngine(register: Register, host: Host): Engine {
     const wait = async () => {
       do {
         await $.clock.sleep(ms)
-        if (isOn) fn()
+        if (isOn) void unawaited(fn)
       } while (isOn && isRepeating)
     }
-    void wait()
+    void unawaited(wait)
     return { cancel: () => void (isOn = false) }
   }
   $.clock.after = (ms: number, fn: () => void) => timer(ms, fn, false)
@@ -179,7 +190,7 @@ function createClient(module: ClientModule, props: unknown, send: Post): Client 
     },
     onKey: fn => (onKey = fn),
     onPointer: fn => (onPointer = fn),
-    post: data => void client.post(data),
+    post: data => void unawaited(() => client.post(data)),
   }
   const redraw = () => {
     // A state set while drawing draws once more; one set on every draw would never end.
