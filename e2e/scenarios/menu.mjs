@@ -72,7 +72,9 @@ export default async function (box) {
   await says('What will you do')
 
   // ITEM: its pages, one refused, one held, one taken back.
-  await hover('ITEM')
+  await hover('PET')
+  await says('▸ PET')
+  key('up')
   await says('▸ ITEM')
   key('enter')
   await says('BAG: give to PIKACHU', '1/2', 'Fire Stone ×1')
@@ -259,6 +261,11 @@ export default async function (box) {
   await menuOf('charmander')
   key('q')
   await w.inBox('q')
+  await isShut()
+
+  // Left alone for a minute it closes by itself.
+  await menuOf('charmander')
+  run('pokemon.later 61000')
   await isShut()
 
   const was = saved()

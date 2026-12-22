@@ -12,6 +12,9 @@ export default async function (box) {
   const { w, now, till, text, ledgers, earns, later, git, repository, commit, agent, agents, mood } = crew(box)
 
   await w.ready()
+  // Held from the start, for the time together at the end.
+  w.say('pokemon give soothe-bell eevee')
+  await w.isSaved(s => s.party[1].heldItem === 'soothe-bell')
   const work = repository('work folder')
   const plain = `${home}/plain`
   fs.mkdirSync(plain)
@@ -62,6 +65,7 @@ export default async function (box) {
   await earns('a question', 0)
   await a.says('working')
   await mood(s => s.isWorking && !s.isBlocked)
+  await till(s => s.party.every((m, i) => m.x !== spots[i]), 30_000)
   await a.says('done')
   await earns('the turn with a question in it', 2)
   await a.says('working')
@@ -76,7 +80,7 @@ export default async function (box) {
 
   // Two more, in the tabs behind.
   const b = await agent('b', work, 'working blocked working done working done working blocked')
-  const c = await agent('c', work, 'working done working done working')
+  const c = await agent('c', work, 'working done working done working done')
   await agents('idle* working working')
   await sleep(1500)
   assert.equal(now().isWorking, false, 'the party is with the one looked at')
@@ -215,6 +219,23 @@ export default async function (box) {
   assert.equal(now().isWorking, false)
 
   assert.deepEqual(now().toasts, [])
+  assert.equal(now().party[0].level, 12, 'the work brought a level')
+
+  // With a Lucky Egg half as much again, with a Soothe Bell friends half as fast again: by work, and by the time
+  // together, first counted two minutes after the start.
+  w.say('pokemon give lucky-egg pikachu')
+  await w.isSaved(s => s.party[0].heldItem === 'lucky-egg')
+  const [before] = ledgers()
+  const gained = of => ['a', 'b', 'c'].map(id => ledgers()[0][of][id] - before[of][id])
+  commit(work)
+  await c.says('done')
+  await w.isSaved(() => gained('xp')[2] === 12)
+  assert.deepEqual(gained('xp'), [18, 12, 12])
+  assert.deepEqual(gained('friendship'), [600_000, 900_000, 600_000])
+  const together = () => JSON.parse(text()).together?.ms ?? {}
+  await box.until(() => together().a > 0, 30_000)
+  const share = together().b / together().a
+  assert.ok(Math.abs(share - 1.5) < 0.01, `${share} times as long`)
   for (const secret of ['work folder', 'secret text', home]) {
     assert.ok(!text().includes(secret), `the save holds ${secret}`)
     assert.ok(!JSON.stringify(now()).includes(secret), `the state shared holds ${secret}`)

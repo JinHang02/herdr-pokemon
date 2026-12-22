@@ -2,11 +2,16 @@
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { journey, member } from '../party.mjs'
+import { SPECIES } from '../../src/game/species-data.ts'
+import { member } from '../party.mjs'
 import { person } from '../person.mjs'
 
 const MAX_BOX = 960
 const stored = Array.from({ length: MAX_BOX - 1 }, (_, i) => member(`pc${i}`, 'eevee', 100))
+// With every ticket, each region's starter long chosen.
+const REGIONS = ['johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'kanto']
+const starters = Object.fromEntries(REGIONS.map(id => [id, { species: 'charmander' }]))
+const journey = { current: 'kanto', tickets: REGIONS.slice(0, -1), starters }
 export const store = {
   save: { party: [member('a', 'pikachu', 400), member('b', 'charmander', 100)], box: stored, earned: 12_345, journey },
 }
@@ -37,6 +42,29 @@ export default async function (box) {
   }
   const isBack = () => till(s => s.wild && !s.ball)
   await w.ready()
+
+  // No one calls this one: ten minutes bring it, one of Kanto's, and it runs off when the party sails.
+  // The same one in every run, so that its sprite is downloaded once. The party dozes off meanwhile: the scene wakes it.
+  run('pokemon.dice 0.5')
+  run('pokemon.later 600000')
+  await sleep(1500)
+  say('pokemon-play day clear meadow')
+  await till(s => s.wild && s.toasts.at(-1)?.includes('appeared!'), 20_000)
+  run('pokemon.dice')
+  const [met] = Object.keys(saved().dex)
+  assert.ok(Object.keys(SPECIES).indexOf(met) < 151, `${met} is not from Kanto`)
+  say('pokemon travel johto')
+  await told("ran off: you're in Johto now.")
+  for (const id of REGIONS) {
+    say(`pokemon travel ${id}`)
+    await till(s => s.region === id)
+  }
+  await till(s => !s.wild && s.screen === 'scene')
+  await till(s => !s.screen, 20_000)
+
+  say('pokemon box 2')
+  await till(s => s.answer.includes('page 2 of 32'))
+  assert.equal(now().answer.match(/^ +#\d+/gm).length, 30)
 
   // It closes an open menu.
   await w.menuOf('pikachu')
@@ -82,10 +110,10 @@ export default async function (box) {
   shot('catch-party')
   await isSaved(s => s.party[2]?.species === 'pidgey' && s.party[2].isCaught && s.dex.pidgey.caught === 1)
   await till(s => s.party.length === 3 && !s.wild)
-  await comes('squirtle')
+  await comes('shiny squirtle')
   await hit('0.1')
   await told('Squirtle was caught! It was sent to the PC box.')
-  await isSaved(s => s.box.length === MAX_BOX && s.box.at(-1).species === 'squirtle')
+  await isSaved(s => s.box.length === MAX_BOX && s.box.at(-1).species === 'squirtle' && s.box.at(-1).isShiny)
   shot('catch-box')
 
   // Full: no ball flies, and it can be aimed at again once there is room.

@@ -100,7 +100,11 @@ export const hooksOf = agent => async box => {
   await hook(a, after(agent, { command: 'npm run build', output: 'Found 3 errors.', fails: true }))
   await mood(s => s.mood === 'faint')
   await mood(s => !s.mood)
-  if (!isClaude) {
+  if (isClaude) {
+    await hook(a, event(agent, 'PostToolUseFailure', { tool_name: 'Edit', tool_input: {}, error: 'No match found.' }))
+    await mood(s => s.mood === 'faint')
+    await mood(s => !s.mood)
+  } else {
     await hook(a, after(agent, { command: 'tsc', output: "x.ts(1,1): error TS2304: Cannot find name 'x'." }))
     await still("Codex's failed tsc: its output counts nothing")
     // A shape it doesn't have today.

@@ -138,8 +138,8 @@ export default async function (box) {
   // A ticket, the crossing, and the starter at the other side. No ticket, no crossing.
   say('pokemon travel johto')
   await till(s => s.answer.includes('You have no Johto ferry ticket'))
-  await mart()
-  await click('Tickets')
+  // From the region's name at the top left.
+  run('pokemon.press region')
   await says('Johto ferry ticket')
   shot('screens-tickets')
   await click('Hoenn ferry ticket')
