@@ -7,7 +7,7 @@ import { closeOverlay, openOverlay, settings } from 'herdr'
 import { grid } from './cells'
 import { game } from './game'
 import type { Drawn } from './game'
-import { CELL, keyOf, wordsOf } from './grid'
+import { CELL, keyOf, placeOf, wordsOf } from './grid'
 
 type Cells = Extract<Drawn, { kind: 'cells' }>
 export type Props = { view?: 'screen'; overlay?: string; hasKeys?: boolean; isRight?: boolean }
@@ -47,9 +47,7 @@ export function openScreen(click: Point & { top: number }) {
   const isMenu = drawn.element === 'menu'
   const size = isMenu ? MENU : { columns: drawn.lines[0]!.reduce((n, [text]) => n + [...text].length, 0), rows: drawn.lines.length }
   const [width, height] = [size.columns * CELL.width, size.rows * CELL.height]
-  const { width: across } = viewport()
-  const isRight = click.x > across / 2
-  const left = isRight ? click.x - width * zoom() : click.x
+  const isRight = click.x > viewport().width / 2
   // What comes by itself, while the person may be typing to an agent, leaves the keys where they are.
   const hasKeys = isMenu || drawn.element === 'mart' || (drawn.element === 'dialog' && Date.now() - keysAt < KEYS_KEPT_MS)
   const id = openOverlay({
@@ -58,7 +56,7 @@ export function openScreen(click: Point & { top: number }) {
     frame: 'none',
     width,
     height,
-    ...(isMenu ? { at: { x: Math.max(0, Math.min(across - width * zoom(), left)), y: Math.max(0, click.top - height * zoom()) } } : {}),
+    at: placeOf({ width, height }, viewport(), zoom(), isMenu ? click : undefined),
     props: { view: 'screen', hasKeys, isRight } satisfies Props,
   })
   open = { id, shows: shows! }

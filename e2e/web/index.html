@@ -112,7 +112,7 @@
     const isLetter = e.key.length === 1
     press({ key: e.key.toLowerCase().replace('arrow', ''), key_char: isLetter ? e.key : undefined, modifiers, is_held: e.repeat })
   }
-  onpaste = e => press({ key: 'v', modifiers: { platform: true } }, e.clipboardData.getData('text'))
+  document.onpaste = e => press({ key: 'v', modifiers: { platform: true } }, e.clipboardData.getData('text'))
 
   window.e2e = { files, toasts, state: () => game.state(), command: (command, args) => game.command(command, args) }
   game.start({ timer: { every: (ms, fn) => setInterval(fn, ms) } }, io)

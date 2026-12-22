@@ -1,0 +1,182 @@
+// The party menu, as a person uses it: each of its ten rows, by click or by key, with its no's and its limits.
+import assert from 'node:assert/strict'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import { journey, LV16, member, person } from '../party.mjs'
+
+const stored = Array.from({ length: 14 }, (_, i) => member(`pc${i}`, i === 13 ? 'pikachu' : 'eevee', 100 + i * 60))
+const bag = { 'fire-stone': 1, 'water-stone': 2, 'leaf-stone': 1, 'metal-coat': 1, 'rare-candy': 2, 'soothe-bell': 1, 'lucky-egg': 1 }
+export const store = {
+  save: { party: [member('a', 'pikachu', 400), member('b', 'eevee', 100), member('c', 'charmander', LV16)], box: stored, bag, earned: 12_345, journey },
+}
+
+export default async function (box) {
+  const { run, shot, restart } = box
+  const w = person(box)
+  const { now, till, says, told, key, click, hover, type, saved, isSaved, isShut, menuOf } = w
+  const of = (s, id) => s.party.find(m => m.id === id)
+  await w.ready()
+
+  await menuOf('pikachu')
+  await till(s => s.hasKeys)
+  assert.doesNotMatch(w.words(), /LEAD/, 'the lead has no such row')
+  shot('menu-rows')
+  const { draws } = now()
+  await sleep(1500)
+  assert.ok(now().draws > 0)
+  assert.equal(now().draws, draws, 'a menu that stands still is not drawn again')
+
+  // SUMMARY, by key.
+  key('enter')
+  await says('Lv 11', 'friendship', '#25')
+  shot('menu-summary')
+  key('enter')
+  await says('What will you do')
+
+  // ITEM: its pages, one refused, one held, one taken back.
+  await hover('ITEM')
+  await says('▸ ITEM')
+  key('enter')
+  await says('BAG: give to PIKACHU', '1/2', 'Fire Stone ×1')
+  shot('menu-items')
+  await click('▸ ')
+  await says('2/2', 'Soothe Bell ×1')
+  shot('menu-items-2')
+  key(',')
+  await says('1/2')
+  await click('Water Stone')
+  await told("can't use")
+  shot('menu-item-refused')
+  assert.equal(saved().bag['water-stone'], 2)
+  await isShut()
+  await menuOf('pikachu')
+  await click('ITEM')
+  key('>')
+  await click('Soothe Bell')
+  await isSaved(s => of(s, 'a').heldItem === 'soothe-bell' && !s.bag['soothe-bell'])
+  await menuOf('pikachu')
+  await click('ITEM')
+  await says('TAKE Soothe Bell')
+  shot('menu-take')
+  await click('TAKE')
+  await isSaved(s => !of(s, 'a').heldItem && s.bag['soothe-bell'] === 1)
+
+  // PET writes nothing.
+  await menuOf('eevee')
+  const before = saved()
+  await click('PET')
+  await told('looks happy')
+  shot('menu-pet')
+  assert.deepEqual(saved(), before)
+
+  // EVOLVE: ready, kept from it, and let again. Evolving itself is the scenario evolve's.
+  await menuOf('charmander')
+  await click('EVOLVE')
+  await says('EVOLVE INTO CHARMELEON NOW')
+  shot('menu-evolve')
+  await click('STOP EVOLVING')
+  await isSaved(s => of(s, 'c').heldItem === 'everstone')
+  await menuOf('charmander')
+  await click('EVOLVE')
+  await says("Won't evolve while it holds the everstone")
+  shot('menu-evolve-stopped')
+  await click('LET IT EVOLVE AGAIN')
+  await isSaved(s => !of(s, 'c').heldItem)
+
+  // LEAD
+  await menuOf('eevee')
+  await click('LEAD')
+  await isSaved(s => s.party[0].id === 'b')
+  await till(s => s.party[0].id === 'b')
+  shot('menu-lead')
+
+  // SWAP W/ PC: pages, a search with no one, a search with one.
+  await menuOf('pikachu')
+  await click('SWAP')
+  await says('1/3')
+  key('left')
+  await says('3/3')
+  shot('menu-swap')
+  type('zz')
+  await says('Find: zz')
+  assert.doesNotMatch(w.words(), /Lv\d+ /)
+  shot('menu-swap-none')
+  key('backspace')
+  key('backspace')
+  type('pika')
+  await says('Find: pika', '▸ Pikachu')
+  key('enter')
+  await isSaved(s => s.party.some(m => m.id === 'pc13') && s.box.some(m => m.id === 'a') && s.box.length === 14)
+
+  // NICKNAME: a species' name refused with the field still open, corrected, pasted, saved; and cancelled.
+  await menuOf('charmander')
+  await click('NICKNAME')
+  await says('Up to 12')
+  type('Eevee')
+  await says('Eevee▏')
+  key('enter')
+  await told('is a species name')
+  shot('menu-nickname-refused')
+  await says('Eevee▏')
+  for (let i = 0; i < 5; i++) key('backspace')
+  type('Mr')
+  key('v', '')
+  type('LongerThanItMayBe')
+  await says('MrPasteLonge▏')
+  shot('menu-nickname')
+  key('enter')
+  await isSaved(s => of(s, 'c').nickname === 'MrPasteLonge')
+  await menuOf('charmander')
+  await click('NICKNAME')
+  await says('Up to 12')
+  type('Q')
+  key('backspace')
+  await says('MrPasteLong▏')
+  await click('CANCEL')
+  await says('What will you do')
+  key('escape')
+  await isShut()
+  assert.equal(of(saved(), 'c').nickname, 'MrPasteLonge')
+
+  // MOVE TO PC, RELEASE: no, then yes. Enter alone says no.
+  await menuOf('eevee')
+  await click('MOVE TO PC')
+  await says('TO THE PC?')
+  shot('menu-move')
+  key('enter')
+  await says('What will you do')
+  await click('MOVE TO PC')
+  await click('YES')
+  await isSaved(s => !of(s, 'b') && s.box.some(m => m.id === 'b'))
+  await isShut()
+  await till(s => s.party.length === 2)
+  await menuOf('pikachu')
+  await click('RELEASE')
+  await says("This can't be undone.")
+  shot('menu-release')
+  key('escape')
+  await isShut()
+  assert.equal(saved().party.length, 2, 'Escape releases no one')
+  await menuOf('pikachu')
+  await click('RELEASE')
+  await click('YES')
+  await isSaved(s => s.party.length === 1 && !s.box.some(m => m.id === 'pc13'))
+  await till(s => s.party.length === 1)
+
+  // The last one can't leave. CANCEL closes; a letter closes too, and is told, as nothing is typed to an agent.
+  await menuOf('charmander')
+  assert.doesNotMatch(w.words(), /MOVE TO PC|RELEASE/)
+  shot('menu-last')
+  await click('CANCEL')
+  await isShut()
+  await menuOf('charmander')
+  key('q')
+  await isShut()
+  await told('"q"')
+
+  const was = saved()
+  await w.again(restart)
+  assert.deepEqual([saved().party, saved().box, saved().bag], [was.party, was.box, was.bag])
+  await till(s => s.party.length === 1 && s.party[0].name.includes('MrPasteLonge'))
+  shot('menu-restarted')
+}

@@ -42,3 +42,18 @@ export function keyOf(e: KeyEvent, pasted: () => string | undefined): ClientKeyE
   const key = e.key.length > 1 ? e.key : (e.key_char ?? (alt ? null : e.key))
   return key === null ? null : { key, ...(shift ? { shift } : {}) }
 }
+
+type Size = { width: number; height: number }
+// Herdr's notifications pile up in this much of the window's right side.
+const TOASTS = 360
+
+/**
+ * Where a screen's window opens, in the app window's pixels: above the scene by the click, or in the middle.
+ * @param size of the screen, before the zoom.
+ */
+export function placeOf({ width, height }: Size, app: Size, zoom: number, click?: { x: number; top: number }) {
+  const [across, down] = [width * zoom, height * zoom]
+  const x = !click ? (app.width - across) / 2 : click.x > app.width / 2 ? click.x - across : click.x
+  const y = click ? click.top - down : (app.height - down) / 2
+  return { x: Math.max(0, Math.min(app.width - TOASTS * zoom - across, x)), y: Math.max(0, y) }
+}

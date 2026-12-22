@@ -6,7 +6,7 @@ import type { KeyEvent } from 'gpui-kit'
 
 import { emptySave } from '../../src/game/save'
 import type { Drawn } from '../../src/herdr/game'
-import { keyOf, piecesOf, wordsOf } from '../../src/herdr/grid'
+import { keyOf, piecesOf, wordsOf, placeOf } from '../../src/herdr/grid'
 import type { Outside } from '../../src/herdr/host'
 import { ART, CHAINS, LIST, member } from '../game/world'
 
@@ -27,6 +27,19 @@ test('every word starts on its own cell, whatever is drawn before it', () => {
   assert.deepEqual(startsOf([['✨ Eevee', '', '']]), [['✨', 0], [' ', 2], ['Eevee', 3]], 'the game gives ✨ two cells')
   assert.deepEqual(startsOf([['▀▀▄', '#1', '']]), [['▀▀', 0], ['▄', 2]])
   assert.equal(wordsOf([[[' ▀▀ ', '', '']], [[' What? ', '', ''], ['▄', '', '']]]), 'What?')
+})
+
+test('a screen stays clear of the notifications at the lower right, and inside a window too narrow for that', () => {
+  const app = { width: 1280, height: 820 }
+  const menu = { width: 480, height: 224 }
+  assert.deepEqual(placeOf(menu, app, 1, { x: 400, top: 666 }), { x: 400, y: 442 })
+  assert.deepEqual(placeOf(menu, app, 1, { x: 900, top: 666 }), { x: 420, y: 442 }, 'on the right half it ends at the click')
+  assert.deepEqual(placeOf(menu, app, 1, { x: 1200, top: 666 }), { x: 440, y: 442 })
+  assert.deepEqual(placeOf(menu, app, 1, { x: 600, top: 100 }), { x: 440, y: 0 })
+  assert.deepEqual(placeOf({ width: 800, height: 384 }, app, 1), { x: 120, y: 218 })
+  assert.deepEqual(placeOf({ width: 320, height: 160 }, app, 1), { x: 480, y: 330 }, 'a small one is in the middle')
+  assert.deepEqual(placeOf(menu, { width: 600, height: 400 }, 1, { x: 500, top: 300 }), { x: 0, y: 76 })
+  assert.deepEqual(placeOf(menu, { width: 2560, height: 1640 }, 2, { x: 2400, top: 1332 }), { x: 880, y: 884 })
 })
 
 test('a key reaches the game under the name its screens know, and a shortcut never does', () => {
