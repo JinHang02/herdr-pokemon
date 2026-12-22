@@ -10,6 +10,7 @@ import { game } from './game.js'
 import { createIo } from './host.js'
                                      
 import { CELL } from './grid.js'
+                                  
 import { cells, closeScreen, hasKeys, openScreen, overlay, point, pressKey, Screen, viewport, zoom } from './screen.js'
                                      
 import { SIZES, snapTo } from './strip.js'
@@ -34,6 +35,8 @@ function blockIn(node       , isHidden = false)                    {
 
 // The game draws one strip. Should there be several copies, the first in sight gives it its width and its height.
 let leader                 = null
+// Where the scene was last clicked, in whichever copy.
+let clicked       = { x: 0, bottom: 0 }
 // Set by the e2e tests: the window counts as in sight, as nothing can uncover it on a locked screen.
 let isWatched = false
 const toasts           = []
@@ -44,13 +47,12 @@ export default class Pokemon extends View {
   error = ''
   // This copy is the window over the chat, not the strip.
   screen                = null
-  clicked = { x: 0, y: 0, top: 0 }
   seen = -1
   // The height last asked for, and one the person dragged to: how long it has stayed.
   height = 0
   dragged                                       = null
   // What the e2e tests follow, in a test's Herdr only.
-  test                                                                                                        = null
+  test                                                                                                                       = null
 
   init(_props         , cx              ) {
     if (checking()) return
@@ -63,7 +65,8 @@ export default class Pokemon extends View {
   async start(cx              ) {
     try {
       const io = await createIo(herdr)
-      if ((await exec('printenv', ['POKEMON_E2E'], { timeout: 5000 })).stdout.trim()) this.listen(cx, io)
+      const later = Number((await exec('printenv', ['POKEMON_E2E'], { timeout: 5000 })).stdout)
+      if (later) this.listen(cx, io, later)
       game.start(cx, io)
     } catch (err) {
       console.error(`Pokémon: ${err}`)
@@ -81,7 +84,10 @@ export default class Pokemon extends View {
 
   close() {
     if (this.screen) return this.screen.close()
-    if (leader === this) leader = null
+    if (leader === this) {
+      leader = null
+      closeScreen()
+    }
     game.cutOff()
   }
 
@@ -94,11 +100,13 @@ export default class Pokemon extends View {
     if (leader === this) {
       this.view()
       if (block?.size?.px !== undefined) this.fit(block.id , block.size.px)
-      openScreen(this.clicked)
+      openScreen(clicked)
     } else if (!leader) closeScreen()
     if (this.test && (leader ?? this) === this) this.publish(this.test, block)
-    if (this.seen === game.changes('strip') || !isInSight) return
+    // Under an evolution or a crossing nothing moves, as when it covered the band.
+    if (this.seen === game.changes('strip') || !isInSight || game.state().screen === 'scene') return
     this.seen = game.changes('strip')
+    if (this.test) this.test.asked++
     cx.notify()
   }
 
@@ -164,7 +172,8 @@ export default class Pokemon extends View {
 
   click({ position, local_position: at }                                                       ) {
     if (!at) return
-    this.clicked = { x: position.x, y: position.y, top: position.y - at.y }
+    const { width, height } = viewport()
+    clicked = { x: position.x / width, bottom: (height - position.y + at.y) / zoom() }
     game.input('strip', { x: at.x / zoom() / P, y: at.y / zoom() / P })
   }
 
@@ -240,14 +249,16 @@ export default class Pokemon extends View {
   }
 
   // For the e2e tests, as nothing outside can click a mod: `pokemon.<command>` does what the click would.
-  listen(cx              , io         ) {
+  // `later`: the game's clock is this many ms ahead, for what depends on the hour.
+  listen(cx              , io         , later        ) {
     const { random } = Math
     const { toast } = io
+    io.now = () => Date.now() + later
     io.toast = (text, ms) => {
       toasts.push(text)
       toast(text, ms)
     }
-    const test = (this.test = { frames: 0, drawMs: 0, isQuiet: false, answer: '', at: 0, last: '' })
+    const test = (this.test = { asked: 0, frames: 0, drawMs: 0, isQuiet: false, answer: '', at: 0, last: '' })
     cx.spawn(async () => {
       for (;;) {
         const [name = '', ...args] = (await nextCommand()).split(' ')
@@ -257,7 +268,7 @@ export default class Pokemon extends View {
         else if (name === 'click') this.click(this.eventAt(Number(args[0]), Number(args[1])))
         else if (name === 'down' || name === 'move') {
           const [x, y] = args.map(n => (Number(n) + 0.5) * zoom())
-          point(name, { x: x  * CELL.width, y: y  * CELL.height })
+          point(name, { x: x  * CELL.width, y: y  * CELL.height }, Number(args[2] ?? 1))
         } else if (name === 'key') {
           const [key = '', key_char] = args
           const modifiers = { shift: false, control: false, alt: false, platform: key === 'v' && !key_char, function: false }
@@ -278,10 +289,10 @@ export default class Pokemon extends View {
 
   publish(test                              , block                   ) {
     if (test.isQuiet || Date.now() - test.at < 200) return
-    const { frames, drawMs, answer } = test
+    const { asked, frames, drawMs, answer } = test
     const shown = cells()
     const lines = shown?.lines.map(runs => runs.map(([text]) => text).join('')) ?? []
-    const state = { ...game.state(), lines, hits: shown?.hits ?? [], draws: game.changes('screen'), hasKeys: hasKeys(), overlay: overlay(), frames, drawMs, answer, toasts, startedAt, height: block?.size?.px, width: this.width }
+    const state = { ...game.state(), lines, hits: shown?.hits ?? [], draws: game.changes('screen'), hasKeys: hasKeys(), overlay: overlay(), asked, frames, drawMs, answer, toasts, startedAt, height: block?.size?.px, width: this.width }
     const text = JSON.stringify(state)
     if (text === test.last) return
     Object.assign(test, { at: Date.now(), last: text })

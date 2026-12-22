@@ -81,7 +81,11 @@ const lastingIo = (outside         )     => ({
     return { cancel: () => void waits.delete(wait) }
   },
   redraw: () => void redraw(),
-  fill: () => false,
+  // Herdr's terminals take no text from the game, so it isn't lost without a word.
+  fill: text => {
+    outside.toast(`The Pokémon had the keyboard: "${text}" was not typed anywhere.`, 6000)
+    return true
+  },
 })
 
 const send = (element        , data         , place        = 'strip') =>
@@ -98,6 +102,7 @@ const clients = {
 const sizes = { strip: { columns: 0, rows: 0 }, screen: { columns: 0, rows: 0 } }
 const drawn                              = { strip: null, screen: null }
 // The person closed the crossing or evolution playing: it plays to its end unseen.
+// shortcut: a second evolution right behind it stays unseen too, until the game tells its scenes apart.
 let isSceneShut = false
 
 const textIn = (node     )         => (typeof node === 'string' ? node : node.props.children.map(textIn).join(''))

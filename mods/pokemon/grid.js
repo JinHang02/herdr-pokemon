@@ -43,17 +43,35 @@ export function keyOf(e          , pasted                          )            
   return key === null ? null : { key, ...(shift ? { shift } : {}) }
 }
 
+// The screen the last click of its own met.
+let met = ''
+/**
+ * Whether a press is a double click's second one, on a screen its first has opened: meant for the screen before.
+ * @param clicks how many presses in a row this is, as Herdr counts them.
+ */
+export function isStray(clicks        , { element, lines }                                         ) {
+  // The Mart is one screen, whatever its title bar says; the others are told apart by their titles.
+  const shown = element === 'mart' ? element : wordsOf(lines).split('\n')[0] 
+  if (clicks < 2) met = shown
+  return shown !== met
+}
+
                                              
 // Herdr's notifications pile up in this much of the window's right side.
 const TOASTS = 360
+
+// A click on the scene: its share of the app window's width, and the scene's top in points from the window's bottom.
+// It names the same spot after the window or its zoom has changed.
+                                                
 
 /**
  * Where a screen's window opens, in the app window's pixels: above the scene by the click, or in the middle.
  * @param size of the screen, before the zoom.
  */
-export function placeOf({ width, height }      , app      , zoom        , click                             ) {
+export function placeOf({ width, height }      , app      , zoom        , click       ) {
   const [across, down] = [width * zoom, height * zoom]
-  const x = !click ? (app.width - across) / 2 : click.x > app.width / 2 ? click.x - across : click.x
-  const y = click ? click.top - down : (app.height - down) / 2
+  const at = click && click.x * app.width
+  const x = at === undefined ? (app.width - across) / 2 : click .x > 0.5 ? at - across : at
+  const y = click ? app.height - click.bottom * zoom - down : (app.height - down) / 2
   return { x: Math.max(0, Math.min(app.width - TOASTS * zoom - across, x)), y: Math.max(0, y) }
 }

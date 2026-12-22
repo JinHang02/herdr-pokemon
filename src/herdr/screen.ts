@@ -2,12 +2,13 @@
 // the Mart, a dialog, an evolution or a crossing in the middle.
 import { div } from 'gpui-kit'
 import type { AsyncContext, Element, FocusHandle, KeyEvent, Point } from 'gpui-kit'
-import { closeOverlay, openOverlay, settings } from 'herdr'
+import { closeOverlay, focused, openOverlay, run, settings } from 'herdr'
 
 import { grid } from './cells'
 import { game } from './game'
 import type { Drawn } from './game'
-import { CELL, keyOf, placeOf, wordsOf } from './grid'
+import { CELL, isStray, keyOf, placeOf, wordsOf } from './grid'
+import type { Spot } from './grid'
 
 type Cells = Extract<Drawn, { kind: 'cells' }>
 export type Props = { view?: 'screen'; overlay?: string; hasKeys?: boolean; isRight?: boolean }
@@ -33,40 +34,44 @@ export const cells = () => {
 let open: { id: string; shows: string } | null = null
 let keysAt = 0
 export const hasKeys = () => Date.now() - keysAt < 2 * WATCH_MS
-export const overlay = () => open?.id ?? null
+export const overlay = () => open?.id || null
 
 /**
  * Opens, moves or closes the window as the game asks.
- * @param click where the person clicked the scene, and the top of the scene, in the app window's pixels.
+ * @param click where the person last clicked the scene.
  */
-export function openScreen(click: Point & { top: number }) {
+export function openScreen(click: Spot) {
   const drawn = cells()
-  const shows = drawn && (drawn.element === 'menu' ? `menu ${click.x}` : `${drawn.element} ${drawn.lines.length}`)
-  if (shows === (open?.shows ?? null)) return
-  closeScreen()
-  if (!drawn) return
+  if (!drawn) return closeScreen()
+  const app = viewport()
   const isMenu = drawn.element === 'menu'
   const size = isMenu ? MENU : { columns: drawn.lines[0]!.reduce((n, [text]) => n + [...text].length, 0), rows: drawn.lines.length }
   const [width, height] = [size.columns * CELL.width, size.rows * CELL.height]
-  const isRight = click.x > viewport().width / 2
+  const shows = [isMenu ? game.state().menu : drawn.element, width, height, app.width, app.height, zoom()].join()
+  if (shows === open?.shows) return
+  if (open?.id) closeOverlay(open.id)
   // What comes by itself, while the person may be typing to an agent, leaves the keys where they are.
-  const hasKeys = isMenu || drawn.element === 'mart' || (drawn.element === 'dialog' && Date.now() - keysAt < KEYS_KEPT_MS)
+  const hasKeys = isMenu || drawn.element === 'mart' || Date.now() - keysAt < KEYS_KEPT_MS
   const id = openOverlay({
     mod: 'pokemon',
     kind: 'window',
     frame: 'none',
     width,
     height,
-    at: placeOf({ width, height }, viewport(), zoom(), isMenu ? click : undefined),
-    props: { view: 'screen', hasKeys, isRight } satisfies Props,
+    at: placeOf({ width, height }, app, zoom(), isMenu ? click : undefined),
+    props: { view: 'screen', hasKeys, isRight: click.x > 0.5 } satisfies Props,
   })
-  open = { id, shows: shows! }
+  open = { id, shows }
 }
 
 export function closeScreen() {
-  const id = open?.id
+  const id = overlay()
   open = null
-  if (id) closeOverlay(id)
+  if (!id) return
+  closeOverlay(id)
+  // Herdr promises the keys back only to a text field's pane.
+  const at = hasKeys() && focused()
+  if (at) run('pane.focus', at.terminal ? { terminal: at.terminal } : { pane: at.pane })
 }
 
 /** A key pressed in the window. Answers whether it is left to the app: a shortcut. */
@@ -77,8 +82,13 @@ export function pressKey(e: KeyEvent, pasted: () => string | undefined): boolean
   return !key
 }
 
-/** The pointer at a point of the screen's cells, in the app window's pixels. */
-export function point(type: 'down' | 'move', at: Point) {
+/**
+ * The pointer at a point of the screen's cells, in the app window's pixels.
+ * @param clicks how many presses in a row this is.
+ */
+export function point(type: 'down' | 'move', at: Point, clicks = 1) {
+  const drawn = type === 'down' && cells()
+  if (drawn && isStray(clicks, drawn)) return
   const [x, y] = [Math.floor(at.x / zoom() / CELL.width), Math.floor(at.y / zoom() / CELL.height)]
   game.input('screen', { type, button: 'left', x, y })
 }
@@ -94,6 +104,8 @@ export class Screen {
     this.handle = cx.focus_handle()
     if (props.hasKeys) this.handle.focus()
     cx.timer.every(WATCH_MS, cx => {
+      // Its strip has gone, or the mod was loaded again: no one else is left to close it.
+      if (overlay() !== this.props.overlay) return void closeOverlay(this.props.overlay!)
       if (this.handle.is_focused()) keysAt = Date.now()
       if (this.seen === game.changes('screen')) return
       this.seen = game.changes('screen')
@@ -104,7 +116,8 @@ export class Screen {
   // Closed by Herdr and not by the game, it answers no to what it asked.
   close() {
     if (open?.id !== this.props.overlay) return
-    open = null
+    // Until the game has closed it too, or it would open again.
+    open!.id = ''
     game.close()
   }
 
@@ -129,10 +142,10 @@ export class Screen {
       .text_size(CELL.width / 0.6)
       .line_height(`${CELL.height}px`)
       .font_family(String(settings().font_family))
-      .on_mouse_down('left', ({ local_position: at }, cx) => {
+      .on_mouse_down('left', ({ local_position: at, click_count }, cx) => {
         cx.stop_propagation()
         this.handle.focus()
-        if (at) point('down', at)
+        if (at) point('down', at, click_count)
       })
       .on_mouse_move(({ local_position: at }) => {
         const over = `${Math.floor(at.x / zoom() / CELL.width)} ${Math.floor(at.y / zoom() / CELL.height)}`

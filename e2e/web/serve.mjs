@@ -31,7 +31,9 @@ const server = http.createServer(async (req, res) => {
       return res.writeHead(from.status).end(await from.text())
     }
     const file = fileOf(pathname)
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'text/plain' }).end(fs.readFileSync(file))
+    // Read first: a missing one must still be able to answer 404.
+    const body = fs.readFileSync(file)
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'text/plain' }).end(body)
   } catch (err) {
     res.writeHead(404).end(String(err))
   }

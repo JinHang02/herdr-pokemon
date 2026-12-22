@@ -21,7 +21,7 @@
 <script type="module">
   // Draws what the game gives Herdr's views, and hands it what a pointer or a key does to it. No game logic.
   import { game } from './mod/game.js'
-  import { CELL, keyOf, piecesOf } from './mod/grid.js'
+  import { CELL, isStray, keyOf, piecesOf } from './mod/grid.js'
   import { CLAUDE_FILE, claudeStore } from './party.mjs'
 
   const P = 5
@@ -101,7 +101,8 @@
 
   canvas.onpointerdown = e => game.input('strip', { x: e.offsetX / P, y: e.offsetY / P })
   for (const type of ['down', 'move'])
-    $('screen').addEventListener(`pointer${type}`, e => {
+    $('screen').addEventListener(`mouse${type}`, e => {
+      if (type === 'down' && isStray(e.detail, game.view('screen', 100, 24))) return
       const box = $('screen').getBoundingClientRect()
       const [x, y] = [Math.floor((e.clientX - box.left) / CELL.width), Math.floor((e.clientY - box.top) / CELL.height)]
       game.input('screen', { type, button: 'left', x, y })

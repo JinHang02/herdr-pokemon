@@ -6,7 +6,7 @@ import type { KeyEvent } from 'gpui-kit'
 
 import { emptySave } from '../../src/game/save'
 import type { Drawn } from '../../src/herdr/game'
-import { keyOf, piecesOf, wordsOf, placeOf } from '../../src/herdr/grid'
+import { isStray, keyOf, piecesOf, placeOf, wordsOf } from '../../src/herdr/grid'
 import type { Outside } from '../../src/herdr/host'
 import { ART, CHAINS, LIST, member } from '../game/world'
 
@@ -32,14 +32,30 @@ test('every word starts on its own cell, whatever is drawn before it', () => {
 test('a screen stays clear of the notifications at the lower right, and inside a window too narrow for that', () => {
   const app = { width: 1280, height: 820 }
   const menu = { width: 480, height: 224 }
-  assert.deepEqual(placeOf(menu, app, 1, { x: 400, top: 666 }), { x: 400, y: 442 })
-  assert.deepEqual(placeOf(menu, app, 1, { x: 900, top: 666 }), { x: 420, y: 442 }, 'on the right half it ends at the click')
-  assert.deepEqual(placeOf(menu, app, 1, { x: 1200, top: 666 }), { x: 440, y: 442 })
-  assert.deepEqual(placeOf(menu, app, 1, { x: 600, top: 100 }), { x: 440, y: 0 })
+  // A click in shares of the window's width, over a scene whose top is so many points from the window's bottom.
+  const at = (x: number, bottom = 154) => ({ x: x / app.width, bottom })
+  assert.deepEqual(placeOf(menu, app, 1, at(400)), { x: 400, y: 442 })
+  assert.deepEqual(placeOf(menu, app, 1, at(900)), { x: 420, y: 442 }, 'on the right half it ends at the click')
+  assert.deepEqual(placeOf(menu, app, 1, at(1200)), { x: 440, y: 442 })
+  assert.deepEqual(placeOf(menu, app, 1, at(600, 720)), { x: 440, y: 0 })
   assert.deepEqual(placeOf({ width: 800, height: 384 }, app, 1), { x: 120, y: 218 })
   assert.deepEqual(placeOf({ width: 320, height: 160 }, app, 1), { x: 480, y: 330 }, 'a small one is in the middle')
-  assert.deepEqual(placeOf(menu, { width: 600, height: 400 }, 1, { x: 500, top: 300 }), { x: 0, y: 76 })
-  assert.deepEqual(placeOf(menu, { width: 2560, height: 1640 }, 2, { x: 2400, top: 1332 }), { x: 880, y: 884 })
+  assert.deepEqual(placeOf(menu, { width: 600, height: 400 }, 1, at(1200)), { x: 0, y: 22 }, 'the window made smaller')
+  assert.deepEqual(placeOf(menu, app, 1.5, at(400)), { x: 20, y: 253 }, 'zoomed')
+})
+
+test('the second press of a double click acts only on the screen the first one met', async t => {
+  const w = await open()
+  t.after(w.stop)
+  await w.menu()
+  assert.equal(isStray(1, w.screen()!), false)
+  // Whose menu it is, the walking party decides.
+  w.click('ITEM')
+  await w.says('BAG: give to')
+  assert.equal(isStray(2, w.screen()!), true, 'it would give what lies under the pointer')
+  assert.equal(isStray(3, w.screen()!), true)
+  assert.equal(isStray(1, w.screen()!), false, 'a click of its own')
+  assert.equal(isStray(2, w.screen()!), false, 'twice on the same screen, as on the arrows of a long list')
 })
 
 test('a key reaches the game under the name its screens know, and a shortcut never does', () => {
@@ -204,4 +220,17 @@ test('a screen that stands still asks for no new drawing while the party walks o
   await sleep(1500)
   assert.equal(w.game.changes('screen'), screen)
   assert.ok(w.game.changes('strip') > strip)
+})
+
+test('a letter typed where the Mart had the keys is told in words that are true here', async t => {
+  const w = await open()
+  t.after(w.stop)
+  await w.menu()
+  w.game.close()
+  await w.isShut()
+  w.game.input('strip', { press: 'shop' })
+  await w.says('MART')
+  w.key(pressed('q'))
+  await w.isShut()
+  await w.until(() => w.toasts.at(-1) === 'The Pokémon had the keyboard: "q" was not typed anywhere.')
 })
