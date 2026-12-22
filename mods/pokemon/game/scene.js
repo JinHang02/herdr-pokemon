@@ -1,11 +1,11 @@
-import { backdrop, drawMoving, LIGHT, stillOf } from './backdrop.js'
+import { backdrop, drawMoving, glintsAt, LIGHT, stillOf } from './backdrop.js'
 import { SCREEN_MS } from './evolution-screen.js'
                                                   
 import { BIG_BOULDER, BOULDER, BOX, CONFUSED, FLAMES, LETTER, LOGS, MOUND, PIDGEY, SQUINT, STASH_BALL } from './moments.js'
 import * as sprite from './sprite.js'
 import { CLEAR } from './sprite.js'
                                       
-import { drawFalling, drawOvercast, drawWeather, FOG_ROLL, fogAt, fogDrift, fogTop, layDown, SHADES } from './weather.js'
+import { drawOvercast, drawWeather, fallingAt, FOG_ROLL, fogAt, fogDrift, fogTop, layDown, SHADES } from './weather.js'
                                         
 
 export const TICK_MS = 50
@@ -1023,10 +1023,12 @@ function land(width        , rows        , look      , t        , scene        )
     settled = { key, still: img, light }
   }
   const moving = { pixels: glassOver(settled.still.pixels), width, height }
-  drawMoving(moving, still, phase, landscape, t, 1000 / TICK_MS)
+  drawMoving(moving, still, phase, t, 1000 / TICK_MS)
   drawOvercast(moving, still.kind, weather, phase, Object.keys(moving.pixels).map(Number))
-  drawFalling(moving, still.kind, weather, phase, t, 1000 / TICK_MS)
-  const out = [layerOf(settled.still), layerOf(moving)]
+  const glints = landscape === 'lake' ? glintsAt(phase, width, height, t, 1000 / TICK_MS) : []
+  const falling = fallingAt(moving, still.kind, weather, phase, t, 1000 / TICK_MS)
+  const out = [layerOf(settled.still), ...glints.map(sheet => layerOf(sheet.img, sheet)), layerOf(moving), ...falling.map(sheet => layerOf(sheet.img, sheet))]
+  if (falling.length) return [...out, layerOf(settled.light)]
   if (weather !== 'fog') return out
   const columns = width + Math.ceil(FOG_ROLL)
   if (fog?.width !== columns || fog.height !== height) {

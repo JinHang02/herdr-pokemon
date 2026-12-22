@@ -97,13 +97,60 @@ export const LAND = 2
 export const LIGHT = 3
 
 // `stars`: where they are, each with its seed and the sky behind it: the picture has them all lit.
-// `glints`: the lake's, picked anew every few frames.
                      
                   
                   
                                                    
-                                          
  
+
+// A pattern that is the same picture from frame to frame, wherever it lies: how much of `tint` each pixel takes, 0 to 1.
+// Nothing of it shows below row `clip`.
+                                                                                          
+const kept = new Map                ()
+/** The sheet named `key`, made once: `put` says how much of the colour a pixel takes, past an edge going on at the other. */
+export function sheetOf(key        , width        , height        , draw                                                          ) {
+  const known = kept.get(key)
+  if (known) return known
+  const pixels = Array        (width * height).fill(CLEAR)
+  draw((x, y, p) => (pixels[(y % height) * width + (x % width)] = p))
+  const img = { pixels, width, height }
+  kept.set(key, img)
+  return img
+}
+
+/** A sheet side by side with itself, as often as it takes to fill `width` columns, begun `shift` columns to the right. */
+export function across(img        , shift        , width        , at                             )          {
+  const out          = []
+  for (let left = (shift % img.width) - img.width; left < width; left += img.width) if (left + img.width > 0) out.push({ img, left, ...at })
+  return out
+}
+
+/** Paints sheets over a landscape, but never over the sun or moon. */
+export function drawSheets({ width, pixels }        , kind            , sheets         ) {
+  for (const { img, left, top, clip, tint } of sheets)
+    img.pixels.forEach((p, k) => {
+      const [x, y] = [left + (k % img.width), top + Math.floor(k / img.width)]
+      const i = y * width + x
+      if (p !== CLEAR && x >= 0 && x < width && y >= 0 && y <= clip && kind[i] !== LIGHT) pixels[i] = mix(pixels[i] ?? 0, tint, p)
+    })
+}
+
+/** A number for each `n`, for a sheet laid somewhere else each time: one of `hash` alone moves by the same step again and again. */
+export const anywhere = (n        ) => hash(hash(n) * 7)
+
+const waterRows = (ground        ) => Math.max(3, Math.round(ground * 0.3))
+// The glints on the lake, two pixels each, elsewhere every 0.4 s.
+export function glintsAt(phase       , width        , height        , t        , ticksPerSecond = 20)          {
+  const rows = waterRows(height - 2)
+  const columns = 110
+  const img = sheetOf(`glints ${rows}`, columns, rows, put => {
+    for (let i = 0; i < columns * rows; i++)
+      if (hash(i * 13) % 23 === 0) for (const dx of [0, 1]) put((i % columns) + dx, Math.floor(i / columns), 1)
+  })
+  const { water } = PALETTES[phase]
+  const shift = anywhere(Math.floor(t / ticksPerSecond / 0.4))
+  return across(img, shift, width, { top: height - 2 - rows, clip: height - 3, tint: mix(water[0], water[1], 0.7) })
+}
 
 function set(still       , width        , x        , y        , c        , kind = LAND) {
   if (x < 0 || x >= width || y < 0 || y * width + x >= still.pixels.length) return
@@ -198,7 +245,7 @@ function mountains(still       , width        , ground        , p         ) {
 }
 
 function lake(still       , width        , ground        , p         , phase       , scene        ) {
-  const top = ground - Math.max(3, Math.round(ground * 0.3))
+  const top = ground - waterRows(ground)
   for (let x = 0; x < width; x++) {
     const shore = top - (1 + 1.5 * (1 + Math.sin(x / 7 + 0.8)))
     fill(still, width, x, shore, top - 1, p.far)
@@ -289,12 +336,13 @@ export function backdrop(
 ) {
   const layer = stillOf(out.width, out.height, phase, landscape, scene, moon)
   for (let i = 0; i < layer.pixels.length; i++) out.pixels[i] = layer.pixels[i] ?? CLEAR
-  drawMoving(out, layer, phase, landscape, t, ticksPerSecond)
+  if (landscape === 'lake') drawSheets(out, layer.kind, glintsAt(phase, out.width, out.height, t, ticksPerSecond))
+  drawMoving(out, layer, phase, t, ticksPerSecond)
   return layer.kind
 }
 
-/** Paints what moves in a landscape over `out`, which shows `layer`. */
-export function drawMoving(out        , layer       , phase       , landscape           , t        , ticksPerSecond = 20) {
+/** Paints the clouds, stars and fireflies over `out`, which shows `layer`. */
+export function drawMoving(out        , layer       , phase       , t        , ticksPerSecond = 20) {
   const { width, height } = out
   const { kind } = layer
   const p = PALETTES[phase]
@@ -317,19 +365,6 @@ export function drawMoving(out        , layer       , phase       , landscape   
         }
       })
     }
-
-  if (landscape === 'lake') {
-    const frame = Math.floor(seconds / 0.4)
-    if (layer.glints?.frame !== frame) {
-      layer.glints = { frame, at: [] }
-      for (let i = kind.indexOf(WATER), end = kind.lastIndexOf(WATER); i >= 0 && i <= end; i++)
-        if (kind[i] === WATER && hash(i * 13 + frame * 7) % 23 === 0) {
-          layer.glints.at.push(i)
-          if (i % width < width - 1 && kind[i + 1] === WATER) layer.glints.at.push(i + 1)
-        }
-    }
-    for (const i of layer.glints.at) out.pixels[i] = mix(p.water[0], p.water[1], 0.7)
-  }
 
   if (phase === 'night')
     for (let i = 0; i < Math.max(1, Math.floor(width / 25)); i++) {

@@ -8,7 +8,7 @@ import { ALL_HELP, PLAY, suggest } from '../../src/game/commands'
 import { emptySave, level } from '../../src/game/save'
 import { frame, initialStatus, newScene, pose, SLEEP_TICKS, step } from '../../src/game/scene'
 import type { Status } from '../../src/game/scene'
-import { drawWeather, SHADES, SNOWY, stir, weatherAt, WEATHERS } from '../../src/game/weather'
+import { drawWeather, fallingAt, SHADES, SNOWY, stir, weatherAt, WEATHERS } from '../../src/game/weather'
 import type { Weather } from '../../src/game/weather'
 import { begin, cmd, KIT, LIST, member, mountBand } from './world'
 
@@ -61,6 +61,32 @@ test('rain falls in streaks that move, splashes on the grass, and never covers t
   }
   const sun = clear.kind.filter(k => k === LIGHT).length
   expect(sun).toBeGreaterThan(5)
+})
+
+test('each drop falls on in step with its sheet, past the edges and past where a sheet begins anew', () => {
+  const [width, height] = [324, 28]
+  const dry = { pixels: [], width, height }
+  // Where the drops of sheet `s` are: the splashes come after the rain's three.
+  const drops = (s: number, t: number) => {
+    const all = fallingAt(dry, new Uint8Array(0), 'rain', 'day', t)
+    const img = [...new Set(all.map(sheet => sheet.img))][s]!
+    const at = new Set<string>()
+    for (const { left, top } of all.filter(sheet => sheet.img === img))
+      img.pixels.forEach((p, i) => p > 0 && at.add(`${left + (i % img.width)},${top + Math.floor(i / img.width)}`))
+    return at
+  }
+  // None falls on the last row, the grass.
+  const isIn = (x: number, y: number) => x >= 0 && x < width && y >= 0 && y < height - 1
+  for (const [s, speed] of [26.5, 30.5, 34.5].entries())
+    for (let t = 0; t < 1000; t += 2) {
+      const [was, now] = [t, t + 2].map(at => Math.floor((at / 20) * speed))
+      const [down, right] = [now! - was!, Math.floor(now! / 3) - Math.floor(was! / 3)]
+      const next = drops(s, t + 2)
+      for (const drop of drops(s, t)) {
+        const [x, y] = drop.split(',').map(Number)
+        if (isIn(x!, y!) && isIn(x! + right, y! + down)) expect([t, drop, next.has(`${x! + right},${y! + down}`)]).toEqual([t, drop, true])
+      }
+    }
 })
 
 test('rain rings the lake, snow drifts down and settles, fog washes out the far landscape', () => {

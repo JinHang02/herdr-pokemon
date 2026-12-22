@@ -20,7 +20,7 @@ import { creature, digests, dice, pictureOf, shots, SIZES, TOTAL, WIDTH } from '
 const allPictures: PictureOf = (img, tint) => ({ path: svgOf(img, 5, tint), isLoaded: true })
 
 for (const size of SIZES) {
-  // frames.json was made by the game before it knew of layers.
+  // frames.json was made by the game before it knew of layers; rain, snow and the lake since they are drawn in sheets.
   test(`every pixel of the ${size.name} strip, and whose it is to a click, is as it always was`, () => {
     const now = digests(size)
     assert.deepEqual(now, Object.fromEntries(Object.entries(before).filter(([scene]) => scene.startsWith(size.name))))
@@ -53,9 +53,9 @@ const at = (t: number, weather: 'clear' | 'fog' = 'clear') => {
 
 test('what stays the same from frame to frame is the same picture, and only a change is drawn again', () => {
   const [a, b] = [at(100, 'fog'), at(101, 'fog')]
-  const kept = a.layers.filter(l => b.layers.some(m => m.img === l.img))
-  // The landscape, the fog, the sun and the three of the party.
-  assert.equal(kept.length, 6)
+  const kept = new Set(a.layers.filter(l => b.layers.some(m => m.img === l.img)).map(l => l.img))
+  // The landscape, the glints on the lake, the fog, the sun and the three of the party.
+  assert.equal(kept.size, 7)
   assert.ok(isSameScene(at(100), at(101)))
   assert.ok(!isSameScene(at(100), at(140)), 'the lake glints')
 })
@@ -70,9 +70,25 @@ test('no scene takes more than 5500 blocks, on a window as wide as they come at 
     }
 })
 
+test('no weather and no landscape takes many boxes a frame, in both sizes and on a wide window', () => {
+  for (const { rows, lefts } of SIZES)
+    for (const [total, most] of [[324, 110], [1024, 230]] as const)
+      for (const { name, status, look } of shots(SIZES[0]!)) {
+        if (!name.endsWith(' 137')) continue
+        const counts = [0, 7, 14].map(more => {
+          const scene = layersOf({ ...status, t: status.t + more }, lefts, total - 24, rows, look, total)
+          const later = layersOf({ ...status, t: status.t + more + 40 }, lefts, total - 24, rows, look, total)
+          // Only what is there again later can be a picture.
+          const isKept = (img: Pixels) => runsOf(img).length >= 20 && later.layers.some(l => l.img === img)
+          return boxesOf(scene, img => (isKept(img) ? { path: 'a.svg', isLoaded: true } : null)).length
+        })
+        assert.ok(Math.max(...counts) <= most, `${name}, ${total} columns: ${counts} boxes`)
+      }
+})
+
 test('a picture still loading lies under the landscape, which is drawn with blocks', () => {
   const scene = at(100, 'fog')
-  const boxes = boxesOf(scene, (_, tint) => (tint === undefined ? null : { path: 'fog.svg', isLoaded: false }))
+  const boxes = boxesOf(scene, img => (img.width > TOTAL ? { path: 'fog.svg', isLoaded: false } : null))
   assert.equal(boxes[0]!.picture!.path, 'fog.svg')
   assert.equal(boxes.length, boxesOf(scene).length + 1)
 })

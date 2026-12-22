@@ -67,7 +67,7 @@ export const sideOf = (n        ) => n + (n % 2)
  * The scene as boxes, from the bottom up: a layer is its picture, or a block per run of a colour while it has none to show.
  * @param isSlow a large layer without its picture is a block a row, and what moves in the landscape waits for that one's.
  */
-export function boxesOf({ layers }                        , shown            , isSlow = false)        {
+export function boxesOf({ layers, width }                                  , shown            , isSlow = false)        {
   const loading        = []
   const out        = []
   let hasLand = false
@@ -82,9 +82,10 @@ export function boxesOf({ layers }                        , shown            , i
       if (picture) loading.push({ x: 0, y: 0, w: picture.w, h: picture.h, picture })
       const isLarge = isSlow && runsOf(img).length > 400
       const isMoving = i > 0 && tint === undefined
-      if (isLarge && isMoving && !hasLand) continue
+      // A sheet of rain, snow or glints is small and tinted, the fog large and tinted: that one is drawn.
+      if (isSlow && !hasLand && i > 0 && isLarge === isMoving) continue
       for (const [x, y, w, c] of isLarge && !isMoving ? rowsOf(img) : runsOf(tint === undefined ? img : roughOf(img)))
-        if (y < height) out.push({ x: left + x, y: top + y, w, h: 1, colour: colourOf(c, tint) })
+        if (y < height && top + y >= 0 && left + x < width && left + x + w > 0) out.push({ x: left + x, y: top + y, w, h: 1, colour: colourOf(c, tint) })
     }
   }
   return [...loading, ...out]
