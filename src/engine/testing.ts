@@ -41,10 +41,10 @@ function equals(actual: any, expected: any, isPart = false): boolean {
       expected.every((v, i) => equals(actual[i], v, isPart))
     )
   if (Array.isArray(actual)) return false
-  if ([actual, expected].some(v => v instanceof Map || v instanceof Set || v instanceof Date || ArrayBuffer.isView(v)))
+  if ([actual, expected].some(v => v instanceof Map || v instanceof Set || v instanceof Date || v instanceof RegExp || ArrayBuffer.isView(v)))
     return isDeepStrictEqual(actual, expected)
   const keys = Object.keys(isPart ? expected : { ...actual, ...expected })
-  return keys.every(k => equals(actual[k], expected[k], isPart))
+  return keys.every(k => (!isPart || k in actual) && equals(actual[k], expected[k], isPart))
 }
 
 // A matcher given something it can't judge fails under `.not` too.

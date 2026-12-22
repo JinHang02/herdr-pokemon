@@ -13,6 +13,8 @@ const CASES: [string, unknown, unknown[], unknown][] = [
   ['toEqual', [1, 2], [expect.arrayContaining([2])], [1]],
   ['toEqual', 1, [expect.any(Number)], '1'],
   ['toMatchObject', { a: 1, b: [{ c: 2, d: 3 }] }, [{ b: [{ c: 2 }] }], { b: [] }],
+  ['toMatchObject', { a: undefined }, [{ a: undefined }], {}],
+  ['toEqual', /a/, [/a/], /b/],
   ['toBeNull', null, [], undefined],
   ['toBeUndefined', undefined, [], null],
   ['toBeDefined', null, [], undefined],

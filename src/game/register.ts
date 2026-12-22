@@ -4113,7 +4113,7 @@ export const register: Register = on => {
     return h(
       Box,
       { flexDirection: 'row' },
-      h(Text, { color: 'inactive' }, '  ⎿  '),
+      h(Text, { color: 'inactive' }, '  ⎿ \u00a0'),
       h(
         Box,
         { flexDirection: 'column' },
