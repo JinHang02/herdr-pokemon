@@ -139,7 +139,7 @@ const waterRows = (ground: number) => Math.max(3, Math.round(ground * 0.3))
 // The glints on the lake, two pixels each, elsewhere every 0.4 s.
 export function glintsAt(phase: Phase, width: number, height: number, t: number, ticksPerSecond = 20): Sheet[] {
   const rows = waterRows(height - 2)
-  // At this width no two glints touch and they stand in no lines, and by this step the lake never seems to slide.
+  // At this width no two glints make a square, and by the step below the lake never seems to slide. Other widths do.
   const columns = 107
   const img = sheetOf(`glints ${rows}`, columns, rows, put => {
     for (let i = 0; i < columns * rows; i++)
