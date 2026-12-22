@@ -53,11 +53,19 @@ let clicked: Spot = { x: 0, bottom: 0 }
 let isWatched = false
 let pictures: Pictures | undefined
 // What the e2e tests follow, in a test's Herdr only.
-type Test = { asked: number; frames: number; drawMs: number; balls: number; isQuiet: boolean; answer: string; agents: string; looks: number; gits: number; at: number; last: string }
+type Test = { asked: number; frames: number; drawMs: number; balls: number; isQuiet: boolean; answer: string; agents: string; command: string; looks: number; gits: number; at: number; last: string }
 let test: Test | null = null
 const toasts: string[] = []
 let later = 0
 const { random } = Math
+// Left so by a render that Herdr stopped for taking too long: it tells the person, in red over the strip, and no one else.
+let isRendering = false
+function tellStopped() {
+  if (!isRendering) return
+  isRendering = false
+  const { sky, mood } = game.state() as { sky?: unknown[]; mood?: string }
+  console.error(`Pokémon: Herdr stopped a render${test ? ` after "${test.command}"` : ''}, ${sky?.join(' ')} ${mood ?? ''}`)
+}
 const startedAt = Date.now()
 
 export default class Pokemon extends View {
@@ -108,6 +116,7 @@ export default class Pokemon extends View {
   goOn(cx: AsyncContext) {
     cx.timer.after(leader && !this.isButton ? BEAT_MS : LOOK_MS, cx => {
       this.goOn(cx)
+      tellStopped()
       game.beat()
       pictures!.make()
       this.watch(cx)
@@ -186,6 +195,14 @@ export default class Pokemon extends View {
   }
 
   render(_cx: Context): Element {
+    tellStopped()
+    isRendering = true
+    const element = this.draw()
+    isRendering = false
+    return element
+  }
+
+  draw(): Element {
     if (this.screen) return this.screen.render()
     if (this.box) return this.box.render()
     if (this.isButton) {
@@ -329,6 +346,7 @@ export default class Pokemon extends View {
 
   // For the e2e tests, as nothing outside can click a mod: `pokemon.<command>` does what the click would.
   async play(test: Test, name: string, args: string[]) {
+    test.command = [name, ...args].join(' ')
     if (name === 'watched') isWatched = args[0] === 'yes'
     else if (name === 'click') this.click(this.eventAt(Number(args[0]), Number(args[1])))
     else if (name === 'down' || name === 'move') {
@@ -365,7 +383,7 @@ export default class Pokemon extends View {
       toasts.push(text)
       toast(text, ms)
     }
-    const all = (test = { asked: 0, frames: 0, drawMs: 0, balls: 0, isQuiet: false, answer: '', agents: '', looks: 0, gits: 0, at: 0, last: '' })
+    const all = (test = { asked: 0, frames: 0, drawMs: 0, balls: 0, isQuiet: false, answer: '', agents: '', command: '', looks: 0, gits: 0, at: 0, last: '' })
     io.agents = () => {
       const seen = agents()
       all.agents = seen.map(a => a.status + (a.focused ? '*' : '')).join(' ')
