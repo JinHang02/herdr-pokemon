@@ -581,8 +581,9 @@ async function fetchArt(
     const kind = shiny ? 'shiny' : 'regular'
     const res = await cachedFetch($, `${BASE}/colorscripts/small/${kind}/${file}`, `sprites/${kind}/${file}`, isArt)
     if (res.ok) {
-      arts.set(key, res.text)
-      return { art: res.text, isShiny: shiny }
+      const art = parseAnsi(res.text)
+      arts.set(key, art)
+      return { art, isShiny: shiny }
     }
   }
   throw new Error(`no sprite for ${file}`)
@@ -813,7 +814,7 @@ async function refreshParty($                 ) {
     const mons        = []
     for (const m of save.party) {
       const { art } = await fetchArt($, fileOf(m), m.isShiny)
-      mons.push({ key: keyOf(m), name: displayName(m.species, m.form), isShiny: m.isShiny, ...parseAnsi(art) })
+      mons.push({ key: keyOf(m), name: displayName(m.species, m.form), isShiny: m.isShiny, ...art })
     }
     if (mine !== refreshes) return
     const was = await read($, party)
@@ -1531,7 +1532,7 @@ const regionNames = (regions                         ) => regions.map(r => r.nam
 const cachedParty = ()           =>
   save.party.flatMap(m => {
     const art = arts.get(`${fileOf(m)}|${m.isShiny}`) ?? arts.get(`${fileOf(m)}|false`)
-    return art ? [parseAnsi(art)] : []
+    return art ? [art] : []
   })
 
 /**
@@ -2087,7 +2088,7 @@ async function evolveNow(
     const { next: _, ...rest } = member
     const evolved         = { ...rest, species: next.species, form, isShiny, evolutions: member.evolutions + 1 }
     const newName = displayName(next.species, form)
-    const mon      = { key: keyOf(evolved), name: newName, isShiny, ...parseAnsi(art) }
+    const mon      = { key: keyOf(evolved), name: newName, isShiny, ...art }
     // Found by key in the party as drawn, which can lag the save (a download for another session's catch): its own
     // picture to start from, and never a second walker with its key.
     const drawnAt = fitted?.keys.indexOf(member.id) ?? -1
@@ -2319,7 +2320,7 @@ async function spawnWild($                 , query = '')                        
       wildAt = 0
       return null
     }
-    const mon      = { key: 'wild', name: displayName(pick.species, pick.form), isShiny, ...parseAnsi(art) }
+    const mon      = { key: 'wild', name: displayName(pick.species, pick.form), isShiny, ...art }
     wild = { mon, left: fitWild(mon), pick, isRandom }
     // The table has every listed species' rate; only one it doesn't know is downloaded.
     const known = SPECIES[pick.species]?.rate
@@ -2732,7 +2733,7 @@ async function fetchCardSprites($                 , region          ) {
       try {
         const { art } = await fetchArt($, card.species, false)
         if (dialog?.kind !== 'starter' || dialog.region !== region) return
-        dialogCards = dialogCards.map(c => (c.species === card.species ? { ...c, sprite: parseAnsi(art) } : c))
+        dialogCards = dialogCards.map(c => (c.species === card.species ? { ...c, sprite: art } : c))
         $.ui.invalidate('ui.render')
       } catch (err) {
         await report($, err)
