@@ -17,20 +17,30 @@ const SLEEP_MS = 5 * 60_000
 // looks at works.
 const STIR_MS = 4 * 60_000
 
-// The last thing that moved HEAD: `<commit> HEAD@{<seconds>} <what it was>`.
-const LAST = ['log', '-g', '-1', '--no-show-signature', '--date=unix', '--format=%H %gd %gs', 'HEAD', '--']
+// The last things that moved HEAD, newest first: `<commit> HEAD@{<seconds>} <what it was>`.
+const LAST = ['log', '-g', '-50', '--no-show-signature', '--date=unix', '--format=%H %gd %gs', 'HEAD', '--']
 // An amend adds no work, and `commit (merge)` ends a merge.
-const COMMIT = /^([0-9a-f]{40,64}) HEAD@\{(\d+)\} commit(?: \(initial\))?: /
+const COMMIT = /^([0-9a-f]{40,64}) HEAD@\{(\d+)\} commit(?: \(initial\))?: /gm
 
 /** Git in a folder an agent works in: it changes nothing there, and runs nothing its settings name. */
-export const gitIn = (exec                 ) => async (folder        , args          ) => {
-  const safe = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '--no-pager', '-C', folder]
-  return (await exec('env', ['GIT_OPTIONAL_LOCKS=0', 'GIT_NO_LAZY_FETCH=1', 'git', ...safe, ...args], { timeout: 5000 })).stdout
+export function gitIn(exec                 ) {
+  // Without Apple's developer tools each `git` opens a window that offers to install them: one is enough.
+  let isMissing = false
+  return async (folder        , args          ) => {
+    if (isMissing) return ''
+    // No fetch for a commit that is missing, and no way to make one: a remote's address can name a program.
+    const env = ['GIT_OPTIONAL_LOCKS=0', 'GIT_NO_LAZY_FETCH=1', 'GIT_ALLOW_PROTOCOL=']
+    const safe = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '--no-pager', '-C', folder]
+    const { stdout, stderr = '' } = await exec('env', [...env, 'git', ...safe, ...args], { timeout: 5000 })
+    isMissing ||= /^(xcode-select|xcrun): /m.test(stderr)
+    return stdout
+  }
 }
 
 /** Turns what the agents report into what the game knows: turns and commits earn, the one looked at moves the party. */
 export function createFeed(out   
-                         
+                                                            
+                                         
                                          
                
                                                       
@@ -42,16 +52,19 @@ export function createFeed(out
   let toldAt = -Infinity
   let quietSince                = null
   let isAsleep = false
+  let isBack = false
 
-  async function commitOf({ folder, isLocal }      , startedAt        ) {
+  async function commitsOf({ folder, isLocal }      , startedAt        ) {
     if (!isLocal || !folder) return
     // Not a repository, no git, too slow: there is just no commit to see.
-    const [, id, at] = (await out.git(folder, LAST).catch(() => '')).match(COMMIT) ?? []
+    const moves = [...(await out.git(folder, LAST).catch(() => '')).matchAll(COMMIT)]
     // Git's times are whole seconds.
-    if (!id || Number(at) < Math.floor(startedAt / 1000) || counted.has(id)) return
-    counted.add(id)
-    out.cheer()
-    out.earn(XP.commit, true)
+    const made = moves.filter(([, id, at]) => Number(at) >= Math.floor(startedAt / 1000) && !counted.has(id ))
+    if (made.length) out.cheer()
+    for (const [, id] of made) {
+      counted.add(id )
+      out.earn(XP.commit, true)
+    }
   }
 
   return {
@@ -72,26 +85,32 @@ export function createFeed(out
       }
 
       // With the keyboard elsewhere, in a shell or in the game, it is still the one looked at last.
+      const before = watched
       watched = agents.find(a => a.focused)?.address ?? watched
       const at = agents.find(a => a.address === watched)
       const next = at?.status === 'blocked' ? 'blocked' : turns.has(watched) ? 'working' : 'idle'
-      const isBusy = turns.size > 0 || agents.some(a => a.status === 'blocked')
-      quietSince = isBusy ? null : (quietSince ?? now)
+      const isBusy = agents.some(a => a.status === 'working') || next === 'blocked'
+      if (isBusy) quietSince = null
+      else if (isBack || watched !== before) quietSince = now
+      else quietSince ??= now
       let event              = null
       if (ended.some(e => e.agent === at)) event = 'turn-answer'
-      else if (next !== shown) event = ({ idle: 'wake', working: 'turn-start', blocked: 'blocked' }         )[next]
-      else if (isBusy && next === 'idle' && (isAsleep || now - toldAt >= STIR_MS)) event = 'wake'
+      else if (next !== shown || watched !== before) event = ({ idle: 'wake', working: 'turn-start', blocked: 'blocked' }         )[next]
+      else if (next === 'idle' && (isBack || (isBusy && (isAsleep || now - toldAt >= STIR_MS)))) event = 'wake'
       else if (quietSince !== null && !isAsleep && now - quietSince >= SLEEP_MS) event = 'sleep'
       shown = next
+      isBack = false
       if (event) {
         isAsleep = event === 'sleep'
         toldAt = now
-        out.mood(event)
+        out.mood(event, event === 'turn-start' ? turns.get(watched) .startedAt : undefined)
       }
 
       for (const _ of ended) out.earn(XP.reply, false)
-      await Promise.all(ended.map(e => commitOf(e.agent, e.startedAt)))
+      await Promise.all(ended.map(e => commitsOf(e.agent, e.startedAt)))
     },
+    /** The person sees the party again. */
+    isBack: () => void (isBack = true),
     /** A commit already paid for. */
     counted: (commit        ) => void counted.add(commit),
   }

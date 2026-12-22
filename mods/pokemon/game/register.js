@@ -3305,6 +3305,7 @@ export const glance = () => ({
   mood: status.mood?.kind ?? null,
   isWorking: status.isWorking,
   isBlocked: Boolean(status.isBlocked),
+  isCamping: Boolean(status.camp),
   isAsleep: isAsleep(status),
   isOff: Boolean(save.isOff),
   size: save.size,
@@ -3852,9 +3853,10 @@ export const register           = on => {
   // looked at moves the party.
   on('agent.earn', async ($, e) => background($, earn($, e.xp, e.isWork)))
   on('agent.cheer', async () => feel('cheer'))
-  on('agent.mood', async ($, e) => {
-    turnSince = e.mood === 'turn-start' ? await $.clock.now() : null
-    if (e.mood !== 'turn-start') feel('camp-end')
+  on('agent.mood', async (_$, e) => {
+    // The camp is the turn's that is looked at: one past 10 minutes has it at once.
+    turnSince = e.since ?? null
+    feel('camp-end')
     feel(e.mood === 'wake' ? 'turn-end' : e.mood)
   })
 

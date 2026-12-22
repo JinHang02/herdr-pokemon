@@ -100,10 +100,10 @@ const lastingIo = (outside         )     => ({
 
 const tell = (event        , e        ) => void engine .call(event, e).catch(logged)
 const feed = createFeed({
-  mood: mood => tell('agent.mood', { mood }),
+  mood: (mood, since) => tell('agent.mood', { mood, since }),
   earn: (xp, isWork) => tell('agent.earn', { xp, isWork }),
   cheer: () => tell('agent.cheer', {}),
-  git: (folder, args) => gitIn(io.exec)(folder, args),
+  git: gitIn((...all) => io.exec(...all)),
 })
 const look = async (now        ) => feed.see(io.agents(), now)
 
@@ -253,6 +253,8 @@ export const game = {
     const size = sizes[place]
     if (size.columns !== columns || size.rows !== rows) {
       sizes[place] = { columns, rows }
+      // Out of sight till now: hidden, or behind a locked screen.
+      if (place === 'strip' && !size.columns) feed.isBack()
       void redraw()
     }
     return drawn[place]

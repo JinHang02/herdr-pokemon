@@ -200,5 +200,22 @@ test('agents move the party and earn, looked at once a second, with the strip ou
   assert.ok(box.looks - looks <= 2, `${box.looks - looks} looks in 2 s`)
   box.later += 5 * 60_000
   await until(() => state().isAsleep)
+  game.view('strip', 0, 14)
+  view()
+  await until(() => !state().isAsleep)
+  // The fire is of the turn looked at, from its own start.
+  box.agents = [agent('a', 'working', true), agent('b', 'idle', false)]
+  await until(() => state().isWorking)
+  await sleep(300)
+  assert.equal(state().isCamping, false)
+  box.later += 10 * 60_000
+  await until(() => state().isCamping)
+  box.agents = [agent('a', 'working', false), agent('b', 'working', true)]
+  await until(() => !state().isCamping)
+  assert.equal(state().isWorking, true)
+  box.agents = [agent('a', 'working', true), agent('b', 'working', false)]
+  await until(() => state().isCamping)
+  box.agents = [agent('a', 'done', true), agent('b', 'working', false)]
+  await until(() => !state().isCamping && !state().isWorking)
   assert.deepEqual(box.toasts.filter(text => text.startsWith('Pokémon')), [])
 })

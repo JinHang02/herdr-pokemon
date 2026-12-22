@@ -7,7 +7,7 @@ export type Io = {
   read(path: string): Promise<string | null>
   // Only over the text `expected` (null: no file there yet), in one step; the folders are made.
   write(path: string, text: string, expected: string | null): Promise<void>
-  exec(cmd: string, args: string[], opts?: { timeout?: number }): Promise<{ code: number; stdout: string }>
+  exec(cmd: string, args: string[], opts?: { timeout?: number }): Promise<{ code: number; stdout: string; stderr?: string }>
   fetch(url: string): Promise<{ status: number; text: string }>
   agents(): Seen[]
   now(): number

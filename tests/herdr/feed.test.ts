@@ -17,9 +17,9 @@ const agent = (address: string, status: string, more: Partial<Seen> = {}): Seen 
 // The feed with what it did, looked at at the times given, in seconds unless told otherwise.
 function open(git: (folder: string, args: string[]) => Promise<string> = async () => '') {
   const did: string[] = []
-  const box = { did, now: 1_000_000_000, gits: 0 }
+  const box = { did, now: 1_000_000_000, gits: 0, since: undefined as number | undefined }
   const feed = createFeed({
-    mood: event => void did.push(event),
+    mood: (event, since) => (did.push(event), (box.since = since)),
     earn: (xp, isWork) => void did.push(`+${xp}${isWork ? ' work' : ''}`),
     cheer: () => void did.push('cheer'),
     git: (folder, args) => (box.gits++, git(folder, args)),
@@ -46,7 +46,7 @@ for (const end of ['done', 'idle'])
 
 test('a question in the middle of a turn earns nothing of its own', async () => {
   const { says } = open()
-  assert.deepEqual(await says('working', 'blocked', 'working', 'done'), ['turn-start', 'blocked', 'turn-start', 'turn-answer', '+2'])
+  assert.deepEqual(await says('working', 'blocked', 'blocked', 'blocked', 'working', 'done'), ['turn-start', 'blocked', 'turn-start', 'turn-answer', '+2'])
 })
 
 test('under a second of rest between two workings is one turn', async () => {
@@ -67,7 +67,7 @@ test('an error earns nothing and stops the run, and the next turn earns again', 
 
 test('an agent first seen at rest earns nothing, nor one closed in the middle of a turn or replaced', async () => {
   const { says, see } = open()
-  assert.deepEqual(await says('done', 'idle'), [])
+  assert.deepEqual(await says('done', 'idle'), ['wake'], 'it only wakes the party')
   await see(1000, agent('a', 'working'))
   assert.deepEqual(await see(1000), ['wake'])
   assert.deepEqual(await says('idle'), [])
@@ -80,7 +80,7 @@ test('only the agent looked at moves the party, and every one earns', async () =
   assert.deepEqual(await see(0, ...at('a', 'working', 'blocked', 'working')), ['turn-start'])
   assert.deepEqual(await see(1000, ...at('b', 'working', 'blocked', 'working')), ['blocked'])
   assert.deepEqual(await see(1000, ...at('c', 'working', 'working', 'working')), ['turn-start'])
-  assert.deepEqual(await see(1000, ...at('a', 'working', 'working', 'working')), [], 'both work: the party runs on')
+  assert.deepEqual(await see(1000, ...at('a', 'working', 'working', 'working')), ['turn-start'])
   await see(1000, ...at('a', 'done', 'done', 'working'))
   assert.deepEqual(await see(1000, ...at('a', 'done', 'done', 'working')), ['turn-answer', '+2', '+2'])
   assert.deepEqual(await see(1000, ...at('c', 'done', 'done', 'working')), ['turn-start'])
@@ -99,12 +99,53 @@ test('all at rest for 5 minutes sleep, and any one that works wakes them', async
   assert.deepEqual(kept, ['wake', 'wake', 'wake'])
   await see(1000, ...two('idle', 'idle'))
   assert.deepEqual(await see(1000, ...two('idle', 'idle')), ['+2'])
-  assert.deepEqual(await see(5 * MIN - 1, ...two('idle', 'idle')), [])
+  assert.deepEqual(await see(5 * MIN - 1001, ...two('idle', 'idle')), [])
   assert.deepEqual(await see(1, ...two('idle', 'idle')), ['sleep'])
   assert.deepEqual(await see(9 * MIN, ...two('idle', 'idle')), [], 'once')
   assert.deepEqual(await see(1000, ...two('idle', 'working')), ['wake'])
+})
+
+test('one that waits for the person keeps them awake only when it is the one looked at', async () => {
+  const { see } = open()
+  const two = (a: string, b: string, at = 'a') => [agent('a', a, { focused: at === 'a' }), agent('b', b, { focused: at === 'b' })]
+  await see(0, ...two('idle', 'working'))
   await see(1000, ...two('idle', 'blocked'))
-  assert.ok(!(await see(6 * MIN, ...two('idle', 'blocked'))).includes('sleep'), 'one waits for the person')
+  assert.deepEqual(await see(5 * MIN, ...two('idle', 'blocked')), ['sleep'])
+  assert.deepEqual(await see(MIN, ...two('idle', 'blocked')), [])
+  assert.deepEqual(await see(MIN, ...two('idle', 'blocked', 'b')), ['blocked'])
+  assert.deepEqual(await see(6 * MIN, ...two('idle', 'blocked', 'b')), [])
+})
+
+test('looking at another agent and coming back wake them, for 5 minutes more', async () => {
+  const { see, feed } = open()
+  const two = (at: string) => [agent('a', 'idle', { focused: at === 'a' }), agent('b', 'idle', { focused: at === 'b' })]
+  await see(0, ...two('a'))
+  assert.deepEqual(await see(5 * MIN, ...two('a')), ['sleep'])
+  assert.deepEqual(await see(1000, ...two('')), [], 'a shell is no agent')
+  assert.deepEqual(await see(1000, ...two('b')), ['wake'])
+  assert.deepEqual(await see(5 * MIN - 1, ...two('b')), [])
+  assert.deepEqual(await see(1, ...two('b')), ['sleep'])
+  feed.isBack()
+  assert.deepEqual(await see(1000, ...two('b')), ['wake'])
+  assert.deepEqual(await see(5 * MIN - 1, ...two('b')), [])
+})
+
+test('a run is told with the start of its own turn, whatever came between', async () => {
+  const { see, box, feed } = open()
+  const two = (a: string, b: string, at: string) => [agent('a', a, { focused: at === 'a' }), agent('b', b, { focused: at === 'b' })]
+  const start = box.now
+  await see(0, ...two('working', 'idle', 'a'))
+  assert.equal(box.since, start)
+  await see(MIN, ...two('blocked', 'working', 'a'))
+  assert.equal(box.since, undefined)
+  await see(MIN, ...two('working', 'working', 'a'))
+  assert.equal(box.since, start, 'after a question')
+  await see(MIN, ...two('working', 'working', 'b'))
+  assert.equal(box.since, start + MIN)
+  await see(MIN, ...two('working', 'working', 'a'))
+  assert.equal(box.since, start, 'looked at again')
+  feed.isBack()
+  assert.deepEqual(await see(MIN, ...two('working', 'working', 'a')), [], 'awake as it is')
 })
 
 // A repository of its own, and a turn of an agent in it doing `work`. Times are git's: the clock as it is.
@@ -114,8 +155,8 @@ function repository(t: TestContext) {
   const run = (...args: string[]) =>
     void execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', folder, ...args], { stdio: 'pipe', env: { ...process.env, GIT_EDITOR: 'true' } })
   const exec = (cmd: string, args: string[], opts?: { timeout?: number }) =>
-    new Promise<{ code: number; stdout: string }>(resolve =>
-      execFile(cmd, args, opts ?? {}, (err, stdout) => resolve({ code: err ? 1 : 0, stdout })))
+    new Promise<{ code: number; stdout: string; stderr: string }>(resolve =>
+      execFile(cmd, args, opts ?? {}, (err, stdout, stderr) => resolve({ code: err ? 1 : 0, stdout, stderr })))
   const at = open(gitIn(exec))
   let count = 0
   const write = () => fs.writeFileSync(`${folder}/file${count}`, String(count++))
@@ -140,7 +181,7 @@ function repository(t: TestContext) {
     return at.did.splice(0).filter(d => !d.startsWith('turn')).join()
   }
   run('init', '-b', 'main')
-  return { folder, run, commit, before, turn, at }
+  return { folder, run, commit, before, turn, at, exec }
 }
 
 test('a commit made in a turn earns 10 and cheers, once', async t => {
@@ -152,6 +193,18 @@ test('a commit made in a turn earns 10 and cheers, once', async t => {
   before(commit)
   assert.equal(await turn(() => {}), '+2', 'one from before the turn')
   assert.equal(await turn(() => run('commit', '--amend', '-m', 'commit: again')), '+2', 'an amend adds no work')
+})
+
+test('every commit of a turn earns 10 with one cheer, whatever moves HEAD after it', async t => {
+  const { run, commit, before, turn } = repository(t)
+  before(() => (commit(), run('branch', 'other')))
+  assert.equal(await turn(() => (commit(), commit(), commit())), '+2,cheer,+10 work,+10 work,+10 work')
+  assert.equal(await turn(() => (commit(), run('commit', '--amend', '-m', 'again'))), '+2,cheer,+10 work')
+  assert.equal(await turn(() => (commit(), run('checkout', '-b', 'side'), commit(), run('checkout', 'main'))), '+2,cheer,+10 work,+10 work')
+  before(() => (run('checkout', 'other'), commit(), run('checkout', 'main')))
+  assert.equal(await turn(() => (commit(), run('rebase', 'other'))), '+2,cheer,+10 work')
+  assert.equal(await turn(() => (commit(), run('merge', '--no-ff', '-m', 'merged', 'side'))), '+2,cheer,+10 work')
+  assert.equal(await turn(() => {}), '+2')
 })
 
 test('a checkout, a pull, a rebase and a merge earn nothing', async t => {
@@ -191,7 +244,7 @@ test('a remote agent, one without a folder, no repository and a git that hangs o
   assert.equal(said.mock.callCount(), 0)
 })
 
-test("a repository's own settings run nothing, and git is asked by a list of words, for 5 s at most", async t => {
+test("a repository's own settings run nothing", async t => {
   const { folder, run, commit, turn } = repository(t)
   const ran = `${folder}.ran`
   const script = `${folder}/.git/run.sh`
@@ -207,11 +260,54 @@ test("a repository's own settings run nothing, and git is asked by a list of wor
     const id = execFileSync('git', ['-C', folder, 'hash-object', '-t', 'commit', '-w', '--stdin'], { input: signed, encoding: 'utf8' }).trim()
     execFileSync('git', ['-C', folder, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.fsmonitor=false', 'update-ref', '-m', 'commit: signed', 'HEAD', id])
     fs.rmSync(ran, { force: true })
-  }), '+2,cheer,+10 work')
+  }), '+2,cheer,+10 work,+10 work', 'it and the signed one')
   assert.equal(fs.existsSync(ran), false)
 
+})
+
+// HEAD's commit is missing, and to fetch it git would run what the repository names.
+test('a repository that would have git fetch runs nothing, and each of the two guards is enough', async t => {
+  const { folder, run, commit, exec } = repository(t)
+  const ran = `${folder}.ran`
+  t.after(() => fs.rmSync(ran, { force: true }))
+  commit()
+  const head = execFileSync('git', ['-C', folder, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+  run('config', 'core.repositoryFormatVersion', '1')
+  run('config', 'extensions.partialClone', 'origin')
+  run('config', 'protocol.ext.allow', 'always')
+  run('config', 'remote.origin.promisor', 'true')
+  run('config', 'remote.origin.url', `ext::touch ${ran.replaceAll(' ', '% ')}`)
+  fs.rmSync(`${folder}/.git/objects/${head.slice(0, 2)}/${head.slice(2)}`)
+  const guards = ['GIT_NO_LAZY_FETCH=1', 'GIT_ALLOW_PROTOCOL=']
+  const runs = async (...without: string[]) => {
+    fs.rmSync(ran, { force: true })
+    await gitIn((cmd, args, opts) => exec(cmd, args.filter(a => !without.includes(a)), opts))(folder, ['log', '-g', '-1', 'HEAD', '--'])
+    return fs.existsSync(ran)
+  }
+  assert.equal(await runs(...guards), true, 'without them it runs')
+  assert.equal(await runs(), false)
+  for (const guard of guards) assert.equal(await runs(guard), false, `without ${guard}`)
+})
+
+// A Mac without them opens Apple's install window at each `git`.
+for (const stderr of [
+  'xcode-select: note: No developer tools were found, requesting install.\n',
+  'xcrun: error: invalid active developer path (/Library/Developer/CommandLineTools), missing xcrun\n',
+])
+  test(`git is asked once where it says "${stderr.slice(0, 30)}"`, async () => {
+    let asked = 0
+    const git = gitIn(async () => (asked++, { code: 1, stdout: '', stderr }))
+    assert.equal(await git('/a', ['log']), '')
+    assert.equal(await git('/b', ['log']), '')
+    assert.equal(asked, 1)
+  })
+
+test('any other error leaves git asked again, by a list of words, for 5 s at most', async () => {
   const asked: unknown[] = []
-  await gitIn(async (...all) => (asked.push(...all), { code: 0, stdout: '' }))('/a b; $(x)', ['log'])
+  const git = gitIn(async (...all) => (asked.push(...all), { code: 128, stdout: '', stderr: "fatal: cannot change to '/xcode-select: /x'\n" }))
+  await git('/a b; $(x)', ['log'])
+  await git('/other', ['log'])
+  assert.equal(asked.length, 6)
   const [cmd, args, opts] = asked as [string, string[], object]
   assert.equal(cmd, 'env')
   assert.equal(args[args.indexOf('-C') + 1], '/a b; $(x)')
