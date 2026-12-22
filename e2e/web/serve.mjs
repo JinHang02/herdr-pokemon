@@ -11,6 +11,7 @@ process.on('exit', () => fs.rmSync(mod, { recursive: true, force: true }))
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit())
 build(mod)
 
+const HOSTS = ['gitlab.com', 'pokeapi.co', 'raw.githubusercontent.com']
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript' }
 const fileOf = url =>
   url === '/' ? path.join(import.meta.dirname, 'index.html')
@@ -23,7 +24,9 @@ const server = http.createServer(async (req, res) => {
   try {
     // The sprites' own hosts allow no page to read them.
     if (pathname === '/fetch') {
-      const from = await fetch(searchParams.get('url'), { signal: AbortSignal.timeout(20_000) })
+      const url = new URL(searchParams.get('url'))
+      if (url.protocol !== 'https:' || !HOSTS.includes(url.host)) return res.writeHead(403).end()
+      const from = await fetch(url, { signal: AbortSignal.timeout(20_000) })
       return res.writeHead(from.status).end(await from.text())
     }
     const file = fileOf(pathname)

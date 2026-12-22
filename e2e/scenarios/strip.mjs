@@ -44,13 +44,13 @@ export default async function (box) {
   shot('strip-offline')
   assert.deepEqual(toasts.slice(1), ['Pokémon: no answer from gitlab.com'])
   isOnline = true
-  await till(s => s.party.every(m => m.x !== null), 30_000)
+  await till(s => s.party.every(m => Number.isFinite(m.x)), 30_000)
   await sleep(6000)
   assert.deepEqual(now().toasts, toasts)
   shot('strip-party')
 
   // The person drags the divider and lets go.
-  for (const [px, size, height] of [[100, 'small', 91], [80, 'small', 91], [133, 'normal', 141], [400, 'normal', 141]]) {
+  for (const [px, size, height] of [[100, 'small', 91], [80, 'small', 91], [133, 'normal', 141], [0, 'small', 91], [400, 'normal', 141]]) {
     run('layout.resize', { id: 'pokemon', px })
     await till(s => s.size === size && s.height === height)
     await sleep(700)
@@ -58,11 +58,12 @@ export default async function (box) {
     if (px === 100 || px === 400) shot(`strip-${size}`)
   }
 
-  for (const [play, i, value] of [
-    ['day', 0], ['dusk', 0], ['night', 0], ['dawn', 0], ['rain', 2], ['mountains', 1], ['lake', 1], ['meadow', 1], ['full moon', 3, 4],
+  const FULL = 4
+  for (const [play, i, value = play] of [
+    ['day', 0], ['dusk', 0], ['night', 0], ['dawn', 0], ['rain', 2], ['mountains', 1], ['lake', 1], ['meadow', 1], ['full moon', 3, FULL],
   ]) {
     await say(`pokemon-play ${play}`, 'Showing')
-    if (value === undefined) await till(s => s.sky[i] === play)
+    await till(s => s.sky[i] === value)
     await sleep(900)
     console.log(play, JSON.stringify(now().sky))
     shot(`strip-${play.replace(' ', '-')}`)
@@ -85,11 +86,10 @@ export default async function (box) {
   await say('pokemon on', '')
   await till(s => !s.isOff && s.isDrawn)
 
-  // A click on one with no one in front of it: it walks on meanwhile, so a click can miss.
-  const alone = s => s.party.find(m => s.party.every(o => o === m || Math.abs(o.x - m.x) > 24))
+  // A click on the lead, drawn in front of the others: it walks on meanwhile, so a click can miss.
   let clicked
   for (let tries = 0; tries < 8 && !now().menu; tries++) {
-    clicked = alone(await till(alone, 30_000))
+    clicked = now().party[0]
     run(`pokemon.click ${Math.round(clicked.x) + 11} 18`)
     await sleep(500)
   }

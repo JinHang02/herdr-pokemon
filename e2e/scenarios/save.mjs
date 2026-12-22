@@ -13,6 +13,8 @@ export default async function (box) {
   const theirs = `${home}/.claude/plugins/store/${CLAUDE_FILE}`
   const store = `${app}/data/pokemon/store.json`
   const given = fs.readFileSync(theirs)
+  const damaged = Buffer.from('{"save":')
+  const untouched = was => assert.deepEqual(fs.readFileSync(theirs), was, "Claude Code's file is as it was")
   const saved = () => JSON.parse(fs.readFileSync(store, 'utf8'))
   // What the last window shared is still there when the next one opens.
   const fresh = async begin => {
@@ -27,7 +29,7 @@ export default async function (box) {
 
   await till(s => s.startedAt)
   run('pokemon.watched yes')
-  await till(s => names(s) === ALL && s.party[0].x !== null && s.isDrawn, 30_000)
+  await till(s => names(s) === ALL && Number.isFinite(s.party[0].x) && s.isDrawn, 30_000)
   assert.equal(saved().imported, true)
   assert.equal(now().balance, 15_345)
   say('pokemon nickname pikachu Sparky')
@@ -36,16 +38,16 @@ export default async function (box) {
   await till(s => s.height === 91)
   shot('save-changed')
 
-  // A second copy, closed while what it is asked to save is on its way.
+  // A second copy opens and closes, and the game saves on. A write cut off half way is the unit test's.
   run('space.new', { name: 'e2e', folder: home })
   run('tab.new', { name: 'two', mod: 'pokemon' })
   await sleep(1500)
   shot('save-two-copies')
-  for (const size of ['normal', 'small']) say(`pokemon size ${size}`)
+  say('pokemon size normal')
   run('tab.close')
   await sleep(2500)
-  say('pokemon size normal')
-  await until(() => saved().save.size === 'normal')
+  say('pokemon nickname eevee Later')
+  await until(() => saved().save.party[1].nickname === 'Later' && saved().save.size === 'normal')
 
   await fresh(restart)
   await till(s => s.party?.[0].name.includes('Sparky') && s.size === 'normal' && s.isDrawn)
@@ -63,10 +65,11 @@ export default async function (box) {
 
   await quit()
   fs.rmSync(store)
-  fs.writeFileSync(theirs, '{"save":')
+  untouched(given)
+  fs.writeFileSync(theirs, damaged)
   await fresh(start)
   await till(s => s.trouble && !s.party)
-  assert.match(now().trouble.text, /is damaged/)
+  assert.match(now().trouble.text, /is damaged: \//)
   shot('save-failed')
   run('pokemon.new')
   await till(s => s.trouble?.isAsking)
@@ -74,6 +77,7 @@ export default async function (box) {
   run('pokemon.back')
   await till(s => s.trouble && !s.trouble.isAsking)
   assert.equal(fs.existsSync(store), false, 'nothing is written before the second yes')
+  untouched(damaged)
   fs.writeFileSync(theirs, given)
   run('pokemon.again')
   await till(s => names(s) === ALL && s.isDrawn)
@@ -81,20 +85,22 @@ export default async function (box) {
 
   await quit()
   fs.rmSync(store)
-  fs.writeFileSync(theirs, '{"save":')
+  untouched(given)
+  fs.writeFileSync(theirs, damaged)
   await fresh(start)
   await till(s => s.trouble && !s.party)
   run('pokemon.new')
   await till(s => s.trouble?.isAsking)
-  run('pokemon.new')
+  run('pokemon.yes')
   await till(s => s.party?.length === 0 && s.isDrawn)
   assert.equal(saved().imported, true)
   await sleep(500)
   shot('save-new')
+  untouched(damaged)
   fs.writeFileSync(theirs, given)
   await fresh(restart)
   await till(s => s.party?.length === 0)
   await sleep(1000)
   assert.equal(names(now()), '', 'the new game stays chosen')
-  assert.deepEqual(fs.readFileSync(theirs), given)
+  untouched(given)
 }

@@ -1,42 +1,83 @@
-// What the strip costs, on a large window with the screen unlocked: Herdr's CPU with the party asleep and at work, over
-// what it takes with the strip hidden.
+// What the strip costs, on a large window with the screen unlocked: the CPU time of Herdr's window and core, asleep and
+// at work, under the sky that is dearest to draw and under the cheapest.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { claudeStore, follow } from '../party.mjs'
 
 export const claude = claudeStore
-const SECONDS = 30
-const MOST = { calm: 4, walking: 8 }
+const SECONDS = 16
+const SKIES = ['day fog forest', 'day clear meadow']
+// Points of one core, over the strip hidden; the strip hidden, over a layout without it.
+const MOST = { calm: 4, walking: 8, hidden: 1 }
 
 export default async function (box) {
-  const { run, pids, shot } = box
-  const { till } = follow(box)
-  await till(s => s.party?.[0].x !== null && s.isDrawn, 20_000).catch(err => {
-    throw new Error(`nothing is drawn: is the screen locked, or the window covered? ${err.message}`)
-  })
+  const { app, run, pids, shot } = box
+  const { now, till } = follow(box)
+  const seen = await till(s => s.isDrawn && s.frames > 5 && Number.isFinite(s.party[0].x), 20_000).catch(() => null)
+  assert.ok(seen, 'nothing is drawn: the screen is locked, or the window is covered')
   run('window.maximize')
-  await sleep(8000)
-  shot('cpu')
-  async function measure(name) {
-    const all = pids().join()
-    let sum = 0
-    for (let i = 0; i < SECONDS; i++) {
-      if (name === 'walking' && i % 4 === 0) run('pokemon.run pokemon-play work')
-      sum += execFileSync('ps', ['-o', '%cpu=', '-p', all], { encoding: 'utf8' }).split('\n').reduce((n, s) => n + Number(s), 0)
-      await sleep(1000)
-    }
-    return sum / SECONDS
+
+  // `m:ss.cc` of each. Not `ps -o %cpu`, whose figure carries the minute before it.
+  const spent = all =>
+    execFileSync('ps', ['-o', 'time=', '-p', all], { encoding: 'utf8' }).trim().split('\n')
+      .reduce((sum, t) => sum + t.split(':').reduce((n, part) => n * 60 + Number(part), 0), 0)
+  // Shared only between two measurements, as sharing repaints the window.
+  async function frames() {
+    run('pokemon.quiet no')
+    await sleep(500)
+    run('pokemon.quiet yes')
+    return now().frames
   }
-  // Whoever strolls is walking: only a party asleep is calm.
-  run('pokemon.run pokemon-play sleep')
-  await till(s => s.isAsleep)
-  run('pokemon.quiet yes')
-  const cost = { calm: await measure('calm'), walking: await measure('walking') }
+  async function measure(each = () => {}) {
+    each(0)
+    await sleep(2000)
+    const all = pids().join()
+    const [from, was] = [Date.now(), spent(all)]
+    for (let s = 2; s < SECONDS + 2; s += 2) {
+      each(s)
+      await sleep(2000)
+    }
+    return ((spent(all) - was) / (Date.now() - from)) * 100_000
+  }
+
+  const rows = []
+  for (const sky of SKIES)
+    for (const name of ['calm', 'walking']) {
+      const first = await frames()
+      const from = Date.now()
+      // A sky shown on demand lasts 15 s, and asking for it wakes the party.
+      const cost = await measure(s => {
+        if (s % 10 === 0) run(`pokemon.run pokemon-play ${sky}`)
+        if (name === 'walking' ? s % 4 === 0 : s % 10 === 0) run(`pokemon.run pokemon-play ${name === 'walking' ? 'work' : 'sleep'}`)
+      })
+      const seconds = (Date.now() - from) / 1000
+      const drawn = (await frames()) - first
+      assert.equal([now().sky[0], now().sky[2], now().sky[1]].join(' '), sky)
+      assert.equal(now().isAsleep, name === 'calm')
+      rows.push({ name, sky, cost, rate: drawn / seconds })
+      shot(`cpu-${name}-${sky.split(' ')[1]}`)
+    }
+
   run('layout.hide', { id: 'pokemon' })
-  await sleep(3000)
-  const hidden = await measure('hidden')
-  console.log(`hidden ${hidden.toFixed(1)}%`, Object.entries(cost).map(([k, v]) => `${k} +${(v - hidden).toFixed(1)}%`).join(', '))
-  for (const [name, most] of Object.entries(MOST)) assert.ok(cost[name] - hidden <= most, `${name} costs over +${most}%`)
+  const first = await frames()
+  const hidden = await measure()
+  assert.equal(await frames(), first, 'nothing is drawn while hidden')
+  const file = `${app}/layouts/e2e.json`
+  const layout = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const work = layout.children[0].children.find(c => c.id === 'work')
+  work.children = work.children.filter(c => c.id !== 'pokemon')
+  fs.writeFileSync(file, JSON.stringify(layout))
+  await sleep(1000)
+  assert.throws(() => run('layout.show', { id: 'pokemon' }), 'the layout without the strip is in use')
+  const without = await measure()
+
+  console.log(`without the mod ${without.toFixed(1)}%, hidden ${hidden.toFixed(1)}%`)
+  for (const row of rows) row.over = row.cost - hidden
+  rows.push({ name: 'hidden', sky: 'over no mod', over: hidden - without, rate: 0 })
+  for (const { name, sky, over, rate } of rows)
+    console.log(`${name}, ${sky}: +${over.toFixed(1)}% of ${MOST[name]}%, ${rate.toFixed(1)} frames/s`)
+  assert.deepEqual(rows.filter(r => r.over > MOST[r.name]).map(r => `${r.name}, ${r.sky}`), [], 'over what it may cost')
 }
