@@ -33,7 +33,8 @@ export const cells = () => {
 
 let open                                       = null
 let keysAt = 0
-export const hasKeys = () => Date.now() - keysAt < 2 * WATCH_MS
+// Its watch comes up to 100 ms late while an evolution is drawn.
+export const hasKeys = () => Date.now() - keysAt < 4 * WATCH_MS
 export const overlay = () => open?.id || null
 
 /**
