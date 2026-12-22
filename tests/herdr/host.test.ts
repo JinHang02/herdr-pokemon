@@ -473,6 +473,25 @@ describe('the copy of the last good save', () => {
     assert.equal(speciesOf(copy()), 'eevee')
   })
 
+  test('is made once an hour too, whichever way the clock was set, for a Herdr open for weeks', async () => {
+    put(file(), brought('raichu'))
+    let now = 1_000_000_000
+    const io = { ...(await open()), now: () => now }
+    await importSave(io)
+    const { store } = createHost(io)
+    const save = (species: string) => store.set({ key: 'save', value: { party: [member(species)] } })
+    for (const [species, after, kept] of [
+      ['eevee', 3_599_999, 'raichu'],
+      ['mew', 1, 'mew'],
+      ['ditto', 3_599_999, 'mew'],
+      ['abra', -7_200_000, 'abra'],
+    ] as const) {
+      now += after
+      await save(species)
+      assert.equal(speciesOf(copy()), kept, species)
+    }
+  })
+
   test('damaged too, or not there, leaves the party to Claude Code', async () => {
     for (const content of [null, '', '[]']) {
       fs.rmSync(lastFile(), { force: true })

@@ -68,7 +68,7 @@ Claude Code was tried in one short live session (2.1.355: a test run and a commi
 
 - For any agent on this Mac, the mod runs `git log` in its folder when a turn ends, to find new commits. The save keeps the ids of the last 200, and nothing else of them.
 - A connected agent also tells a script on your Mac each shell command and its result, subagents and compactions; Claude Code tells it failed edits too. The script keeps none of the text, only what happened (such as "tests passed"), when, in which terminal, failures in a row and a commit's short id.
-- The notes are in `~/.local/state/pokemon-herdr`, your save in `~/.config/herdr-app/data/pokemon`. Beside it is a copy from the last start (`store.json.last`): should the save ever be damaged, the game goes on from that and tells you.
+- The notes are in `~/.local/state/pokemon-herdr`, your save in `~/.config/herdr-app/data/pokemon`. Beside it is a copy (`store.json.last`), made at each start and once an hour: should the save ever be damaged, the game goes on from that and tells you.
 - The mod sends nothing about you or your work. It downloads sprites and Pokémon data from gitlab.com and pokeapi.co.
 
 ## Remove it

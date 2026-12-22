@@ -115,6 +115,7 @@ function safely(work: () => unknown) {
 }
 // The last good save, for a start that finds the save damaged: a power cut can leave an empty file. The copy is not worth
 // failing a start or a save for.
+const COPY_MS = 60 * 60_000
 const copyPath = (io: Io) => `${storePath(io)}.last`
 async function keepCopy(io: Io, text: string) {
   try {
@@ -137,6 +138,7 @@ export function createHost(io: Io) {
     if (!store) throw new Error(`${path} is damaged: restart Herdr to set it aside`)
     return (loaded = { text, store })
   }
+  let copiedAt = io.now()
   async function write(edit: (store: Store) => void) {
     for (;;) {
       const { text, store: standing } = await load()
@@ -146,7 +148,11 @@ export function createHost(io: Io) {
       try {
         await io.write(path, next, text)
         // Started over, or a first party chosen: an older copy would undo that.
-        if (hasSomeone(store) !== hasSomeone(standing) || store.imported !== standing.imported) await keepCopy(io, next)
+        const isOther = hasSomeone(store) !== hasSomeone(standing) || store.imported !== standing.imported
+        if (isOther || Math.abs(io.now() - copiedAt) >= COPY_MS) {
+          copiedAt = io.now()
+          await keepCopy(io, next)
+        }
         return
       } catch (err) {
         // Another write landed first: made again on what it left. With the file as it was, the write itself failed.
