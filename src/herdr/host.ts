@@ -19,6 +19,9 @@ export type Io = {
   home: string
   dataDir: string
   claudeDir: string
+  codexDir: string
+  // The script the agents' hooks run.
+  hook: string
 }
 type Store = Record<string, unknown>
 
@@ -31,7 +34,8 @@ export async function createIo(
   herdr: Pick<typeof import('herdr'), 'readTextFile' | 'writeTextFile' | 'exec' | 'notify' | 'agents' | 'panes' | 'terminals' | 'home' | 'appHome'>,
   fill: Io['fill'],
 ): Promise<Outside> {
-  const claudeDir = (await herdr.exec('printenv', ['CLAUDE_CONFIG_DIR'], { timeout: 5000 })).stdout.trim()
+  const env = async (name: string) => (await herdr.exec('printenv', [name], { timeout: 5000 })).stdout.trim()
+  const [claudeDir, codexDir] = [await env('CLAUDE_CONFIG_DIR'), await env('CODEX_HOME')]
   return {
     async read(path) {
       try {
@@ -69,6 +73,8 @@ export async function createIo(
     home: herdr.home(),
     dataDir: `${herdr.appHome()}/data/pokemon`,
     claudeDir: claudeDir || `${herdr.home()}/.claude`,
+    codexDir: codexDir || `${herdr.home()}/.codex`,
+    hook: `${herdr.appHome()}/mods/pokemon/hook.mjs`,
   }
 }
 

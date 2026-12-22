@@ -6,13 +6,14 @@ import { closeOverlay, focused, openOverlay, run, settings } from 'herdr'
 
 import { boxState, giveWay, isBoxDue } from './box'
 import { grid, viewport, zoom } from './cells'
+import type { How } from './connect'
 import { game } from './game'
 import type { Drawn } from './game'
 import { CELL, focusOf, isStray, keyOf, placeOf, wordsOf } from './grid'
 import type { Spot } from './grid'
 
 type Cells = Extract<Drawn, { kind: 'cells' }>
-export type Props = { view?: 'screen' | 'button'; overlay?: string; hasKeys?: boolean; isRight?: boolean }
+export type Props = { view?: 'screen' | 'button' | 'connect'; how?: How; overlay?: string; hasKeys?: boolean; isRight?: boolean }
 
 const WATCH_MS = 50
 // The most cells a screen gets, fewer in a window too small for them.

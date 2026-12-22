@@ -24,7 +24,7 @@ const COLUMNS = 74
 const TEXT = { size: 13, line: 18 }
 const ROW = 24
 // How much of the window Herdr lets a dialog fill, and what of it goes to all but the rows and the answer.
-const MOST = 0.85
+export const MOST = 0.85
 const AROUND = 130
 
 const ABOUT = `Pokémon Journey for Herdr

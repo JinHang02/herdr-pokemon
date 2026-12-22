@@ -6,13 +6,14 @@ import { closeOverlay, focused, openOverlay, run, settings } from 'herdr'
 
 import { boxState, giveWay, isBoxDue } from './box.js'
 import { grid, viewport, zoom } from './cells.js'
+                                    
 import { game } from './game.js'
                                    
 import { CELL, focusOf, isStray, keyOf, placeOf, wordsOf } from './grid.js'
                                   
 
                                               
-                                                                                                          
+                                                                                                                                 
 
 const WATCH_MS = 50
 // The most cells a screen gets, fewer in a window too small for them.

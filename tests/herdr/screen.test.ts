@@ -101,7 +101,7 @@ async function open(save: object = {}) {
     fill: text => void (filled += text),
     home: '/home',
     dataDir: '/data',
-    claudeDir: '/claude',
+    claudeDir: '/claude', codexDir: '/codex', hook: '/hook.mjs',
   }
   const timers: NodeJS.Timeout[] = []
   game.start(outside)

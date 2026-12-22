@@ -1,0 +1,219 @@
+// The entries that make Claude Code and Codex run the mod's hook, put into the person's own file and taken out again as
+// text: whatever else is in it keeps every byte.
+import type { Io } from './host'
+
+export type Agent = 'claude' | 'codex'
+export type How = 'connect' | 'disconnect'
+export const NAMES = { claude: 'Claude Code', codex: 'Codex' }
+
+// What each event is asked for; without a matcher all of it. Claude Code tells of a failure by an event of its own.
+const EVENTS: Record<Agent, Record<string, string | undefined>> = {
+  claude: { PreToolUse: 'Bash', PostToolUse: 'Bash', PostToolUseFailure: 'Bash|Edit|Write|NotebookEdit' },
+  codex: { PreToolUse: '^Bash$', PostToolUse: '^Bash$' },
+}
+const BOTH = { PreCompact: undefined, PostCompact: undefined, SubagentStart: undefined, SubagentStop: undefined }
+
+const quoted = (script: string) => `'${script.replaceAll("'", "'\\''")}'`
+// Silent and never a failure: outside Herdr, with the mod or Node gone, or whatever the hook does.
+const commandOf = (script: string) =>
+  `[ -n "$HC_TERMINAL_ID" ] && [ -f ${quoted(script)} ] && node ${quoted(script)} >/dev/null 2>&1 || :`
+const entriesOf = (agent: Agent, script: string) =>
+  Object.entries({ ...EVENTS[agent], ...BOTH }).map(([event, matcher]) => ({
+    event,
+    group: { matcher, hooks: [{ type: 'command', command: commandOf(script), async: true, timeout: 10 }] },
+  }))
+
+// A value of the text: where it stands, and what is in it. `at`: where an item begins, its key included.
+type Span = { at: number; start: number; end: number; key?: string; items: Span[]; isList: boolean }
+
+function scan(text: string): Span {
+  let i = 0
+  const skip = () => {
+    while (/\s/.test(text[i] ?? '')) i++
+  }
+  const word = () => {
+    const token = /"[^"\\]*(?:\\.[^"\\]*)*"|[^\s,:\]}]+/y
+    token.lastIndex = i
+    const [found] = token.exec(text)!
+    i += found.length
+    return found
+  }
+  const value = (at: number, key?: string): Span => {
+    skip()
+    const span: Span = { at, start: i, end: 0, key, items: [], isList: text[i] === '[' }
+    if (text[i] !== '{' && !span.isList) word()
+    else {
+      i++
+      for (skip(); !']}'.includes(text[i]!); skip()) {
+        if (text[i] === ',') i++, skip()
+        const from = i
+        if (span.isList) span.items.push(value(from))
+        else {
+          const name = JSON.parse(word())
+          skip()
+          i++
+          span.items.push(value(from, name))
+        }
+      }
+      i++
+    }
+    span.end = i
+    return span
+  }
+  return value(0)
+}
+
+// The last of a name counts, as for JSON.parse.
+const field = (span: Span | undefined, key: string) => span?.items.findLast(item => item.key === key)
+
+function check(config: string) {
+  try {
+    return JSON.parse(config)
+  } catch {
+    throw new Error("isn't valid JSON (a comment or a comma too many is enough)")
+  }
+}
+
+const newlineOf = (text: string) => (text.includes('\r\n') ? '\r\n' : '\n')
+const isObject = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+function add(text: string, event: string, group: object): string {
+  const root = scan(text)
+  const hooks = field(root, 'hooks')
+  const list = field(hooks, event)
+  const isOneLine = root.items.length > 0 && !text.trim().includes('\n')
+  const unit = /\n([ \t]+)\S/.exec(text)?.[1] ?? '  '
+  const pad = (depth: number) => (isOneLine ? '' : newlineOf(text) + unit.repeat(depth))
+  const json = (value: object, depth: number) =>
+    isOneLine ? JSON.stringify(value) : JSON.stringify(value, null, unit).replaceAll('\n', pad(depth))
+  // What is made here ends in a space of some kind, as no container that stood empty before does: see `take`.
+  const list1 = (depth: number) => `[${pad(depth + 1)}${json(group, depth + 1)}${pad(depth) || ' '}]`
+  const named = (key: string, value: string) => `${JSON.stringify(key)}:${isOneLine ? '' : ' '}${value}`
+  const [into, depth, item] = list
+    ? [list, 2, json(group, 3)]
+    : hooks
+      ? [hooks, 1, named(event, list1(2))]
+      : [root, 0, named('hooks', `{${pad(2)}${named(event, list1(2))}${pad(1) || ' '}}`)]
+  const last = into.items.at(-1)
+  const cut = last ? last.end : into.end - 1
+  return `${text.slice(0, cut)}${last ? ',' : ''}${pad(depth + 1)}${item}${text.slice(cut)}`
+}
+
+// Takes one item out, with what `add` put before it.
+function take(text: string, from: Span, item: Span): string {
+  const i = from.items.indexOf(item)
+  const next = from.items[i + 1]
+  if (i > 0) return text.slice(0, from.items[i - 1]!.end) + text.slice(item.end)
+  if (next) return text.slice(0, item.at) + text.slice(next.at)
+  const before = text.slice(from.start + 1, item.at)
+  const line = before.search(/\r?\n[^\n]*$/)
+  return text.slice(0, line < 0 ? item.at : from.start + 1 + line) + text.slice(item.end)
+}
+const isMade = (text: string, span: Span) => span.items.length === 1 && text.slice(span.items[0]!.end, span.end - 1) !== ''
+
+/** The text with the entries in it: the same text if it has them. Throws, in words for the person, what it can't take. */
+export function connect(config: string, agent: Agent, script: string): string {
+  const isEmpty = !config.trim()
+  const { hooks, ...rest } = isEmpty ? {} : (check(config) ?? { hooks: null })
+  const entries = entriesOf(agent, script)
+  const lists = isObject(hooks) ? entries.map(({ event }) => hooks[event]).filter(list => list !== undefined) : []
+  if ((!isEmpty && !isObject(check(config))) || (hooks !== undefined && !isObject(hooks)) || !lists.every(Array.isArray))
+    throw new Error("is valid JSON, but its hooks aren't written as the agent's own documentation has them")
+  const ours = isEmpty ? [] : oursIn(config, script)
+  if (JSON.stringify(ours) === JSON.stringify(entries.map(({ event, group }) => [event, group]))) return config
+  let text = isEmpty ? '{}' : disconnect(config, agent, script)
+  for (const { event, group } of entries) text = add(text, event, group)
+  return isEmpty ? `${text.slice(0, -1)}\n}\n` : text
+}
+
+/** The text without them. */
+export function disconnect(config: string, _agent: Agent, script: string): string {
+  if (!config.trim()) return config
+  check(config)
+  for (let text = config; ; ) {
+    const spot = find(text, script)
+    if (!spot) return text
+    const { root, hooks, list, group, handlers, handler } = spot
+    text =
+      handlers.items.length > 1 ? take(text, handlers, handler)
+      : !isMade(text, list) ? take(text, list, group)
+      : !isMade(text, hooks) ? take(text, hooks, list)
+      : take(text, root, hooks)
+  }
+}
+
+function* handlersIn(text: string) {
+  const root = scan(text)
+  const hooks = field(root, 'hooks')
+  for (const list of hooks?.items ?? [])
+    for (const group of list.isList ? list.items : []) {
+      const handlers = field(group, 'hooks')
+      for (const handler of handlers?.items ?? []) yield { root, hooks: hooks!, list, group, handlers: handlers!, handler }
+    }
+}
+const read = (text: string, { start, end }: Span) => JSON.parse(text.slice(start, end))
+const isOurs = (text: string, handler: Span, script: string) => String(read(text, handler)?.command).includes(` ${quoted(script)} `)
+const find = (text: string, script: string) => [...handlersIn(text)].find(spot => isOurs(text, spot.handler, script))
+const oursIn = (text: string, script: string) =>
+  [...handlersIn(text)].filter(spot => isOurs(text, spot.handler, script)).map(({ list, group }) => [list.key, read(text, group)])
+
+export type Plan = {
+  agent: Agent
+  how: How
+  file: string
+  /** The entries, as they go in or out. */
+  entries: string
+  /** Why nothing can be done. */
+  refusal?: string
+  text: string | null
+  next: string
+}
+type Mac = Pick<Io, 'read' | 'write' | 'exec' | 'claudeDir' | 'codexDir' | 'hook'>
+
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
+// Herdr puts a new file in the old one's place: a link would become a plain file, and one closed to writing would open.
+const LOOK = `f=$1 d=\${1%/*}
+if [ ! -d "$d" ]; then echo absent
+elif [ -L "$f" ]; then echo link
+elif [ ! -w "$d" ]; then echo closed
+elif [ ! -e "$f" ]; then echo new
+elif [ -f "$f" ] && [ -O "$f" ] && [ -r "$f" ] && [ -w "$f" ]; then echo ok
+else echo closed; fi`
+
+async function nodeRefusal(io: Mac) {
+  const said = await io.exec('node', ['--version'], { timeout: 5000 }).catch(() => null)
+  const [version, major, minor] = /^v(\d+)\.(\d+)\S*/.exec(said?.stdout ?? '') ?? []
+  if (Number(major) > 22 || (Number(major) === 22 && Number(minor) >= 18)) return
+  return `The hook runs on Node.js 22.18 or newer, and there is ${version ? `an older one: here is ${version}` : 'none here'}. Install it, then try again.`
+}
+
+/** What a yes would do to the agent's file. Writes nothing. */
+export async function planFor(io: Mac, agent: Agent, how: How): Promise<Plan> {
+  const name = NAMES[agent]
+  const file = agent === 'claude' ? `${io.claudeDir}/settings.json` : `${io.codexDir}/hooks.json`
+  const hooks = Object.fromEntries(entriesOf(agent, io.hook).map(({ event, group }) => [event, [group]]))
+  const plan: Plan = { agent, how, file, entries: JSON.stringify({ hooks }, null, 2), text: null, next: '' }
+  const no = (refusal: string) => ({ ...plan, refusal })
+  try {
+    const at = (await io.exec('sh', ['-c', LOOK, 'sh', file], { timeout: 5000 })).stdout.trim()
+    const isOut = how === 'disconnect'
+    if (at === 'absent') return no(isOut ? `${name} isn't connected.` : `There is no folder ${file.replace(/\/[^/]*$/, '')}. Start ${name} once, then try again.`)
+    if (at === 'link') return no('The file is a link to another one, and is left alone.')
+    if (at !== 'new' && at !== 'ok') return no("The file can't be changed: it, or its folder, is closed to writing.")
+    const text = await io.read(file)
+    const next = (isOut ? disconnect : connect)(text ?? '', agent, io.hook)
+    if (next === (text ?? '')) return no(`${name} ${isOut ? "isn't" : 'is already'} connected.`)
+    const refusal = isOut ? undefined : await nodeRefusal(io)
+    return refusal ? no(refusal) : { ...plan, text, next }
+  } catch (err) {
+    return no(`The file ${messageOf(err)}. Nothing was written.`)
+  }
+}
+
+/** The yes to a plan. Throws, with nothing written, when the file isn't what the plan was made on. */
+export async function apply(io: Mac, plan: Plan): Promise<void> {
+  const now = await planFor(io, plan.agent, plan.how)
+  if (now.refusal) throw new Error(now.refusal)
+  if (now.text !== plan.text || now.next !== plan.next) throw new Error('The file has changed meanwhile. Nothing was written.')
+  await io.write(plan.file, plan.next, plan.text)
+}

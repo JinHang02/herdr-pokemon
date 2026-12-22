@@ -1,0 +1,262 @@
+import assert from 'node:assert/strict'
+import { execFile, execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+import type { TestContext } from 'node:test'
+
+import { apply, connect, disconnect, planFor } from '../../src/herdr/connect'
+import type { Agent, How } from '../../src/herdr/connect'
+
+const SCRIPT = '/Users/nobody/.config/herdr-app/mods/pokemon/hook.mjs'
+const AGENTS = ['claude', 'codex'] as const
+const on = (text: string, agent: Agent = 'claude') => connect(text, agent, SCRIPT)
+const off = (text: string, agent: Agent = 'claude') => disconnect(text, agent, SCRIPT)
+
+const theirs = { type: 'command', command: "echo '}],[{\"' && ./x.sh", timeout: 5 }
+const full = {
+  $schema: 'https://json.schemastore.org/claude-code-settings.json',
+  env: { TOKEN: 'secret "quoted" \\ \u{1f600}', PATH: '{[,]}' },
+  hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [theirs] }, { matcher: 'Edit', hooks: [theirs, theirs] }], Stop: [{ hooks: [theirs] }], PostToolUse: [] },
+  permissions: { allow: ['Bash(ls)'], deny: [] },
+}
+// Files as people and tools leave them.
+const CONFIGS: Record<string, string> = {
+  'two spaces': `${JSON.stringify(full, null, 2)}\n`,
+  'four spaces, no newline at the end': JSON.stringify(full, null, 4),
+  tabs: `${JSON.stringify(full, null, '\t')}\n\n`,
+  'one line': JSON.stringify(full),
+  'Windows newlines': JSON.stringify(full, null, 2).replaceAll('\n', '\r\n'),
+  'nothing in it': '{}',
+  'nothing in it but spaces': ' { \n } \n',
+  'no hooks': '{\n  "model": "opus"\n}\n',
+  'empty hooks': '{"model":"opus","hooks":{}}',
+  'empty hooks over two lines': '{\n  "hooks": {\n  }\n}\n',
+  'empty hooks with the lines of ours': '{\n  "hooks": {\n    "PreToolUse": [\n    ],\n    "PostToolUse": [ ]\n  }\n}\n',
+  'by hand': '{ "hooks":\n{"PreToolUse" : [ {"matcher":"Bash", "hooks":[ {"type":"command","command":"a"} ] } ]  , "Stop":[]}\n   ,"a" :1 }',
+  'numbers and words': '{"a":-1.5e+10,"b":true,"c":null,"d":[1,2,[3,{"e":[]}]],"hooks":{"PreToolUse":[]}}',
+  'a key twice': '{"hooks":{"Stop":[]},"hooks":{"PreToolUse":[]}}',
+}
+
+for (const agent of AGENTS)
+  for (const [name, text] of Object.entries(CONFIGS))
+    test(`${agent}, ${name}: connected keeps all there was, twice adds nothing, and disconnected is the file it was`, () => {
+      const connected = on(text, agent)
+      assert.notEqual(connected, text)
+      const [was, is] = [JSON.parse(text), JSON.parse(connected)]
+      for (const [event, groups] of Object.entries(is.hooks) as [string, unknown[]][]) {
+        const before = was.hooks?.[event] ?? []
+        assert.deepEqual(groups.slice(0, before.length), before, `${event}: theirs first, in order`)
+        assert.ok(groups.length - before.length <= 1)
+      }
+      assert.deepEqual({ ...is, hooks: 0 }, { ...was, hooks: 0 })
+      assert.equal(on(connected, agent), connected)
+      assert.equal(off(connected, agent), text)
+      assert.equal(off(text, agent), text)
+    })
+
+test('the entries: each event the game needs and no other, in the background, silent without the mod or Herdr', () => {
+  const { hooks } = JSON.parse(on('{}'))
+  assert.deepEqual(Object.entries(hooks).map(([event, [group]]: any) => [event, group.matcher, group.hooks.length]), [
+    ['PreToolUse', 'Bash', 1], ['PostToolUse', 'Bash', 1], ['PostToolUseFailure', 'Bash|Edit|Write|NotebookEdit', 1],
+    ['PreCompact', undefined, 1], ['PostCompact', undefined, 1], ['SubagentStart', undefined, 1], ['SubagentStop', undefined, 1],
+  ])
+  const codex = JSON.parse(on('{}', 'codex')).hooks
+  assert.deepEqual(Object.entries(codex).map(([event, [group]]: any) => [event, group.matcher]), [
+    ['PreToolUse', '^Bash$'], ['PostToolUse', '^Bash$'], ['PreCompact', undefined], ['PostCompact', undefined], ['SubagentStart', undefined], ['SubagentStop', undefined],
+  ])
+  for (const group of [...Object.values(hooks), ...Object.values(codex)] as any[]) {
+    const { command, ...rest } = group[0].hooks[0]
+    assert.deepEqual(rest, { type: 'command', async: true, timeout: 10 })
+  }
+  const { command } = hooks.PreToolUse[0].hooks[0]
+  const run = (env: NodeJS.ProcessEnv) => execFileSync('/bin/sh', ['-c', `${command}; echo "$?"`], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  assert.equal(run({}), '0\n')
+  assert.equal(run({ HC_TERMINAL_ID: 't1' }), '0\n')
+})
+
+test('a folder with a quote in its name is one word to the shell', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "it's $(touch x) "))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const script = `${root}/hook.mjs`
+  fs.writeFileSync(script, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(`${root}/ran`)}, '')`)
+  const text = connect('{}', 'claude', script)
+  execFileSync('/bin/sh', ['-c', JSON.parse(text).hooks.PreToolUse[0].hooks[0].command], { cwd: root, env: { ...process.env, HC_TERMINAL_ID: 't1' } })
+  assert.deepEqual(fs.readdirSync(root).sort(), ['hook.mjs', 'ran'])
+  assert.equal(disconnect(text, 'claude', script), '{}')
+})
+
+test('entries of an earlier version are changed for the ones of now, and what a person added beside ours stays', () => {
+  const connected = JSON.parse(on(CONFIGS['two spaces']!))
+  const own = connected.hooks.PreToolUse.pop()
+  connected.hooks.PreToolUse.unshift({ ...own, matcher: 'Bash|Read' })
+  connected.hooks.Notification = [own]
+  connected.hooks.PreCompact[0].hooks.push(theirs)
+  const text = JSON.stringify(connected, null, 2)
+  const again = JSON.parse(on(text))
+  assert.deepEqual(again.hooks.PreToolUse, [...full.hooks.PreToolUse, own])
+  assert.equal(again.hooks.PreCompact.length, 2)
+  assert.deepEqual(again.hooks.PreCompact[0].hooks, [theirs])
+  assert.ok(!JSON.stringify(again.hooks.Notification ?? '').includes(SCRIPT))
+  const left = JSON.parse(off(text)).hooks
+  assert.ok(!JSON.stringify(left).includes(SCRIPT))
+  assert.deepEqual(left.PreCompact, [{ hooks: [theirs] }])
+})
+
+test("a script of another folder is not ours", () => {
+  const other = connect('{}', 'claude', '/elsewhere/hook.mjs')
+  assert.equal(off(other), other)
+  assert.equal(off(on(other)), other)
+})
+
+test('a file that is not what it should be is refused, not mended', () => {
+  for (const text of ['{', '{"a":1,}', '{"a":1} // mine', '/* mine */ {}', '\ufeff{}', 'hooks = 1', '{"a":1}{"b":2}', "{'a':1}"])
+    for (const work of [on, off]) assert.throws(() => work(text), /isn't valid JSON/, text)
+  for (const text of ['[]', 'null', '1', '"x"', '{"hooks":[]}', '{"hooks":null}', '{"hooks":{"PreToolUse":{}}}', '{"hooks":{"PreToolUse":"x"}}'])
+    assert.throws(() => on(text), /hooks aren't written as/, text)
+})
+
+// A Mac as Herdr has it, over a folder of its own.
+function mac(t: TestContext) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon connect '))
+  t.after(() => (execFileSync('chmod', ['-R', 'u+rwx', root]), fs.rmSync(root, { recursive: true, force: true })))
+  const box = { node: 'v22.18.0' as string | null, before: () => {} }
+  const io = {
+    async read(file: string) {
+      return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
+    },
+    async write(file: string, text: string, expected: string | null) {
+      box.before()
+      if ((await io.read(file)) !== expected) throw new Error('The file changed outside Herdr. Reload before saving')
+      fs.writeFileSync(file, text)
+    },
+    exec: (cmd: string, args: string[]) =>
+      cmd === 'node'
+        ? box.node === null ? Promise.reject(new Error('No such file or directory')) : Promise.resolve({ code: 0, stdout: `${box.node}\n` })
+        : new Promise<{ code: number; stdout: string }>(resolve => execFile(cmd, args, (err, stdout) => resolve({ code: err ? 1 : 0, stdout }))),
+    claudeDir: `${root}/claude`, codexDir: `${root}/codex`, hook: SCRIPT,
+  }
+  const files = { claude: `${root}/claude/settings.json`, codex: `${root}/codex/hooks.json` }
+  for (const dir of [io.claudeDir, io.codexDir]) fs.mkdirSync(dir)
+  const plan = (agent: Agent = 'claude', how: How = 'connect') => planFor(io, agent, how)
+  return { root, box, io, files, plan }
+}
+
+for (const agent of AGENTS)
+  test(`${agent}: a plan names the file and the entries; its yes writes them, disconnect gives the file back`, async t => {
+    const { io, files, plan } = mac(t)
+    const file = files[agent]
+    fs.writeFileSync(file, CONFIGS['two spaces']!)
+    const first = await plan(agent)
+    assert.equal(first.file, file)
+    assert.equal(first.refusal, undefined)
+    assert.deepEqual(Object.keys(JSON.parse(first.entries).hooks), Object.keys(JSON.parse(connect('{}', agent, SCRIPT)).hooks))
+    assert.equal(fs.readFileSync(file, 'utf8'), CONFIGS['two spaces'], 'a plan writes nothing')
+    await apply(io, first)
+    assert.equal(fs.readFileSync(file, 'utf8'), connect(CONFIGS['two spaces']!, agent, SCRIPT))
+    assert.match((await plan(agent)).refusal!, /already connected/)
+    await apply(io, await plan(agent, 'disconnect'))
+    assert.equal(fs.readFileSync(file, 'utf8'), CONFIGS['two spaces'])
+    assert.match((await plan(agent, 'disconnect')).refusal!, /isn't connected/)
+  })
+
+test('a missing file is made and one with nothing in it filled; without the folder the agent was never here', async t => {
+  const { io, files, plan } = mac(t)
+  await apply(io, await plan())
+  assert.ok(JSON.parse(fs.readFileSync(files.claude, 'utf8')).hooks.PreToolUse)
+  await apply(io, await plan('claude', 'disconnect'))
+  assert.deepEqual(JSON.parse(fs.readFileSync(files.claude, 'utf8')), {})
+  fs.writeFileSync(files.codex, ' \n')
+  await apply(io, await plan('codex'))
+  assert.ok(JSON.parse(fs.readFileSync(files.codex, 'utf8')).hooks.PreToolUse)
+  fs.rmSync(io.codexDir, { recursive: true })
+  assert.match((await plan('codex')).refusal!, /no folder .*codex/)
+  assert.match((await plan('codex', 'disconnect')).refusal!, /isn't connected/)
+  assert.ok(!fs.existsSync(io.codexDir))
+})
+
+test('a link, a file or folder closed to writing, a folder in its place and bad JSON are refused with nothing written', async t => {
+  const { root, files, plan } = mac(t)
+  const refused = async (why: RegExp, how: How = 'connect') => {
+    const { refusal, file } = await plan('claude', how)
+    assert.match(refusal!, why)
+    assert.equal(file, files.claude)
+  }
+  fs.writeFileSync(`${root}/real.json`, '{}')
+  fs.symlinkSync(`${root}/real.json`, files.claude)
+  await refused(/is a link/)
+  await refused(/is a link/, 'disconnect')
+  fs.rmSync(files.claude)
+  fs.symlinkSync(`${root}/nowhere`, files.claude)
+  await refused(/is a link/)
+  fs.rmSync(files.claude)
+  fs.writeFileSync(files.claude, '{}', { mode: 0o444 })
+  await refused(/can't be changed/)
+  fs.chmodSync(files.claude, 0o644)
+  fs.chmodSync(path.dirname(files.claude), 0o555)
+  await refused(/can't be changed/)
+  fs.chmodSync(path.dirname(files.claude), 0o755)
+  fs.rmSync(files.claude)
+  fs.mkdirSync(files.claude)
+  await refused(/can't be changed/)
+  fs.rmdirSync(files.claude)
+  fs.writeFileSync(files.claude, '{"a":1} // mine')
+  await refused(/isn't valid JSON/)
+  await refused(/isn't valid JSON/, 'disconnect')
+  assert.equal(fs.readFileSync(files.claude, 'utf8'), '{"a":1} // mine')
+  assert.equal(fs.readFileSync(`${root}/real.json`, 'utf8'), '{}')
+})
+
+test('a file changed, or turned into a link, since the plan was shown is left as it is', async t => {
+  const { root, box, io, files, plan } = mac(t)
+  fs.writeFileSync(files.claude, '{}')
+  const first = await plan()
+  fs.writeFileSync(files.claude, '{"a":1}')
+  await assert.rejects(apply(io, first), /changed meanwhile/)
+  assert.equal(fs.readFileSync(files.claude, 'utf8'), '{"a":1}')
+  const second = await plan()
+  box.before = () => fs.writeFileSync(files.claude, '{"b":1}')
+  await assert.rejects(apply(io, second), /changed/)
+  assert.equal(fs.readFileSync(files.claude, 'utf8'), '{"b":1}')
+  box.before = () => {}
+  const third = await plan()
+  fs.renameSync(files.claude, `${root}/real.json`)
+  fs.symlinkSync(`${root}/real.json`, files.claude)
+  await assert.rejects(apply(io, third), /is a link/)
+  assert.equal(fs.readFileSync(`${root}/real.json`, 'utf8'), '{"b":1}')
+})
+
+test('Node missing or older than 22.18 is said, to connect only', async t => {
+  const { box, files, plan } = mac(t)
+  fs.writeFileSync(files.claude, on('{}'))
+  for (const [version, why] of [[null, /Node.js 22.18 or newer.*none here/], ['v22.17.1', /here is v22.17.1/], ['v18.20.0', /here is v18/], ['what?', /none here/]] as const) {
+    box.node = version
+    assert.match((await plan('codex')).refusal!, why)
+    assert.equal((await plan('claude', 'disconnect')).refusal, undefined)
+  }
+  for (const version of ['v22.18.0', 'v24.0.0', 'v100.1.0']) {
+    box.node = version
+    assert.equal((await plan('codex')).refusal, undefined, version)
+  }
+})
+
+test('any formatting comes back to the letter', () => {
+  // Every mix of what stands around the four places an entry can go to.
+  const gaps = ['', ' ', '\n', '\n  ', '\t']
+  const groups = ['', '{"hooks":[]}', '{"matcher":"x","hooks":[{"type":"command","command":"y"}]}']
+  let count = 0
+  for (const a of gaps) for (const b of gaps) for (const c of gaps) for (const group of groups)
+    for (const text of [
+      `{${a}"hooks"${b}:${c}{${a}"PreToolUse":${b}[${c}${group}${a}]${b}}${c}}${a}`,
+      `{${a}"hooks":{${b}}${c},${a}"x":[${b}${group}]${c}}`,
+      `{${a}"x":1${b},"hooks":{"Stop":[${c}${group}${a}]${b}}}`,
+      `{${a}}${b}`,
+    ])
+      for (const agent of AGENTS) {
+        assert.equal(off(on(text, agent), agent), text, JSON.stringify(text))
+        assert.equal(on(on(text, agent), agent), on(text, agent))
+        count++
+      }
+  assert.ok(count > 2000)
+})

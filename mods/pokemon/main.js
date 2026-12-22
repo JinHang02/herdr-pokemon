@@ -7,6 +7,7 @@ import { checking, exec, layout, nextCommand, props, run, setShared, settings, t
 import { boxState, Box, openBox, pickRow, typeKey } from './box.js'
 import { ballButton, labelOf, pressBall } from './button.js'
 import { scene, textLines, viewport, zoom } from './cells.js'
+import { connectKey, connectState, ConnectView, openConnect } from './connect-view.js'
 import { BEAT_MS, game } from './game.js'
                                    
 import { createIo } from './host.js'
@@ -65,8 +66,8 @@ export default class Pokemon extends View {
   error = ''
   // This copy is the window over the chat, not the strip.
   screen                = null
-  // This copy is the command box, or the button.
-  box             = null
+  // This copy is the command box or the dialog of the agents, or the button.
+  box                           = null
   isButton = false
   seen = -1
   lookedAt = 0
@@ -83,7 +84,8 @@ export default class Pokemon extends View {
     const given        = props() ?? {}
     if (given.view === 'screen') return void (this.screen = new Screen(given, cx))
     this.isButton = given.view === 'button'
-    if (given.overlay) this.box = new Box(given.overlay, cx)
+    if (given.view === 'connect') this.box = new ConnectView(given.overlay , given.how , cx)
+    else if (given.overlay) this.box = new Box(given.overlay, cx)
     if (this.isButton || this.box) copies.unshift(this)
     else copies.push(this)
     this.listen(cx)
@@ -97,6 +99,7 @@ export default class Pokemon extends View {
       if (later && !test) this.follow(io, later)
       pictures ??= createPictures(herdr)
       game.start(io)
+      if (this.box instanceof ConnectView) void this.box.show(io)
       this.goOn(cx)
     } catch (err) {
       console.error(`Pokémon: ${err}`)
@@ -322,6 +325,7 @@ export default class Pokemon extends View {
         if (chief() !== this) continue
         if (name === 'size') this.switchSize()
         else if (name === 'about') openBox('about', true)
+        else if (name === 'connect' || name === 'disconnect') openConnect(name)
         else if (test) await this.play(test, name, args)
       }
     })
@@ -337,7 +341,8 @@ export default class Pokemon extends View {
     } else if (name === 'key') {
       const [key = '', key_char] = args
       const modifiers = { shift: false, control: false, alt: false, platform: key === 'v' && !key_char, function: false }
-      if (boxState()) typeKey(key, key_char ?? '')
+      if (connectState()) connectKey(key)
+      else if (boxState()) typeKey(key, key_char ?? '')
       else pressKey({ key, keystroke: key, key_char, modifiers }, () => 'Paste')
     }
     // A line as a person types it, a letter at a time.
@@ -387,7 +392,7 @@ export default class Pokemon extends View {
     const state = {
       ...game.state(), lines, hits: shown?.hits ?? [], draws: game.changes('screen'), hasKeys: hasKeys(), overlay: overlay(),
       asked, frames, drawMs, answer, agents, looks, gits, toasts, startedAt, height: strip?.block?.size?.px, width: strip?.width,
-      box: boxState(), balls, label: labelOf(blockIn(layout()         )),
+      box: boxState(), connect: connectState(), balls, label: labelOf(blockIn(layout()         )),
     }
     const text = JSON.stringify(state)
     if (text === test.last) return

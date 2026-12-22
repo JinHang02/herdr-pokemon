@@ -1,4 +1,4 @@
-// The command box and the ball themselves, on a stand-in for Herdr that remembers what was asked of it.
+// The command box, the dialog of the agents and the ball themselves, on a stand-in for Herdr that remembers what was asked of it.
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { beforeEach, test } from 'node:test'
@@ -23,12 +23,14 @@ const KIT = `
   const h = globalThis.herdrs
   export const settings = () => ({ zoom: 1, font_family: 'Menlo' }), theme = () => ({ background: '#101010', foreground: '#eeeeee', muted: '#999999' })
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push([name, args?.id ?? args?.pane].filter(Boolean).join(' '))
-  export const notify = ({ title }) => void h.told.push(title), closeOverlay = id => void h.closed.push(id)`
+  export const notify = ({ title }) => void h.told.push(title), closeOverlay = id => void h.closed.push(id)
+  export const openOverlay = ({ props }) => void h.ran.push('open ' + props.how)`
 registerHooks({
   resolve: (name, context, next) =>
     /^gpui-|^herdr$/.test(name) ? { url: `data:text/javascript,${encodeURIComponent(KIT)}`, format: 'module', shortCircuit: true } : next(name, context),
 })
 const { Box, giveWay } = await import('../../src/herdr/box')
+const { ConnectView, connectState, openConnect } = await import('../../src/herdr/connect-view')
 const { ballButton } = await import('../../src/herdr/button')
 const { game } = await import('../../src/herdr/game')
 
@@ -156,4 +158,83 @@ test('the ball hides and shows the strip; the keys go back to the terminal after
   assert.deepEqual(press(false, 'pointer'), ['layout.hide pokemon', 'pane.focus p1'])
   assert.deepEqual(press(true, 'key'), ['layout.show pokemon'])
   assert.deepEqual(press(false, 'slip'), ['layout.hide pokemon'], 'a press let go elsewhere is forgotten')
+})
+
+test('the dialog of the agents: No comes first and writes nothing, a yes writes its one file, once', async () => {
+  const wrote: string[] = []
+  const files: Record<string, string> = { '/c/settings.json': '{}', '/x/hooks.json': '{}' }
+  const io = {
+    claudeDir: '/c', codexDir: '/x', hook: '/hook.mjs',
+    read: async (file: string) => files[file],
+    write: async (file: string, text: string) => (wrote.push(file), void (files[file] = text)),
+    exec: async (cmd: string) => ({ code: 0, stdout: cmd === 'node' ? 'v22.18.0' : 'ok' }),
+  }
+  const settle = async () => {
+    for (let n = 0; n < 20; n++) await soon()
+  }
+  let isReleased = false
+  const show = async (how: 'connect' | 'disconnect') => {
+    const handle = { focus: () => assert.ok(!isReleased), release: () => (isReleased = true) }
+    isReleased = false
+    const view = new ConnectView('mod-connect', how, { focus_handle: () => handle, timer: { every() {} } } as any)
+    void view.show(io as any)
+    assert.deepEqual(connectState()!.buttons, [])
+    view.press('enter')
+    await settle()
+    return view
+  }
+  const press = async (view: InstanceType<typeof ConnectView>, ...keys: string[]) => {
+    for (const key of keys) view.press(key)
+    await settle()
+  }
+  openConnect('connect')
+  assert.deepEqual(herdr.ran, ['open connect'])
+  let view = await show('connect')
+  openConnect('connect')
+  assert.equal(herdr.ran.length, 1, 'one at a time')
+  assert.deepEqual([connectState()!.buttons, connectState()!.at, connectState()!.file], [['No', 'Yes, connect'], 0, '/c/settings.json'])
+  await press(view, 'right', 'enter')
+  assert.deepEqual(wrote, [], 'the Enter that led here')
+  await press(view, 'left')
+  clock += 700
+  await press(view, 'enter')
+  assert.deepEqual([wrote, connectState()!.file, connectState()!.at], [[], '/x/hooks.json', 0])
+  clock += 700
+  await press(view, 'right', 'enter', 'enter', 'enter')
+  assert.deepEqual(wrote, ['/x/hooks.json'])
+  assert.match(connectState()!.text, /type \/hooks there and trust/)
+  view.render()
+  clock += 700
+  await press(view, 'enter')
+  assert.deepEqual(herdr.closed, ['mod-connect'])
+  view.close()
+  assert.equal(connectState(), null)
+  assert.equal(herdr.ran.at(-1), 'pane.focus p1')
+
+  view = await show('disconnect')
+  view.render()
+  assert.match(connectState()!.text, /Claude Code isn't connected/)
+  clock += 700
+  await press(view, 'enter')
+  files['/x/hooks.json'] += ' '
+  clock += 700
+  await press(view, 'right', 'enter')
+  assert.match(connectState()!.text, /It didn't work: The file has changed meanwhile/)
+  assert.equal(wrote.length, 1)
+  view.close()
+})
+
+test('the entries leave room for the buttons under them in the 85% of the window that Herdr gives a dialog', () => {
+  const view = new ConnectView('mod-connect', 'connect', { focus_handle: () => ({ focus() {}, release() {} }), timer: { every() {} } } as any)
+  const { window } = globalThis
+  try {
+    for (const height of [600, 820, 1400]) {
+      Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height }) } })
+      // Title, file, notes, buttons and keys take 284, by a capture.
+      assert.ok(view.room() + 284 <= height * 0.85, `${height}: ${view.room()}`)
+    }
+  } finally {
+    Object.assign(globalThis, { window })
+    view.close()
+  }
 })
