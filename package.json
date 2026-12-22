@@ -1,0 +1,9 @@
+{
+  "name": "herdr-pokemon",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --import ./tests/loader.mjs --test 'tests/**/*.test.ts'"
+  }
+}

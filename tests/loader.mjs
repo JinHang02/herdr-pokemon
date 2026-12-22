@@ -1,0 +1,15 @@
+import { registerHooks } from 'node:module'
+
+const ENGINE = {
+  'claude-code': new URL('../src/engine/claude-code.ts', import.meta.url).href,
+  'claude-code/testing': new URL('../src/engine/testing.ts', import.meta.url).href,
+}
+
+registerHooks({
+  resolve(specifier, context, next) {
+    if (Object.hasOwn(ENGINE, specifier)) return { url: ENGINE[specifier], shortCircuit: true }
+    // The game imports its own files without the extension.
+    const isBare = /^\.\.?\//.test(specifier) && !/\.\w+$/.test(specifier)
+    return next(isBare ? `${specifier}.ts` : specifier, context)
+  },
+})
