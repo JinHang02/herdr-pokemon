@@ -75,3 +75,7 @@ export function placeOf({ width, height }: Size, app: Size, zoom: number, click?
   const y = click ? app.height - click.bottom * zoom - down : (app.height - down) / 2
   return { x: Math.max(0, Math.min(app.width - TOASTS * zoom - across, x)), y: Math.max(0, y) }
 }
+
+/** What `pane.focus` takes to give the keyboard back to what `focused()` told of; null for nothing. */
+export const focusOf = (at: { pane: string | null; terminal: string | null } | null) =>
+  at?.pane ? { pane: at.pane } : at?.terminal ? { terminal: at.terminal } : null

@@ -6,6 +6,7 @@ import Mart, { martRows } from './game/mart.js'
 import { glance, register } from './game/register.js'
 import Pill from './game/shop.js'
                                                      
+import { typedBy } from './game/typing.js'
 import { createHost, importSave } from './host.js'
                                          
 
@@ -90,13 +91,17 @@ const lastingIo = (outside         )     => ({
 
 const send = (element        , data         , place        = 'strip') =>
   engine .call('ui.message', { surface: 'terminal', component: 'AbovePrompt', place, element, data })
+// One after another: Enter right behind a letter would be judged on the name before that letter.
+let lane                   = Promise.resolve()
 const MODULES = { './dialog.tsx': Dialog, './mart.tsx': Mart, './shop.tsx': Pill }
 const clients = {
   strip: createClients(MODULES, (c, data) => send(c.key, data)),
-  screen: createClients(MODULES, (c, data     ) =>
+  screen: createClients(MODULES, (c, data     ) => {
     // Beside the menu's panel there is no scene to click, as there is on a band: only its empty edge.
-    send(c.key === 'menu' && data.x !== undefined ? 'edge' : c.key, data, 'screen'),
-  ),
+    const sent = lane.then(() => send(c.key === 'menu' && data.x !== undefined ? 'edge' : c.key, data, 'screen'))
+    lane = sent.catch(() => {})
+    return sent
+  }),
 }
 
 const sizes = { strip: { columns: 0, rows: 0 }, screen: { columns: 0, rows: 0 } }
@@ -104,6 +109,8 @@ const drawn                              = { strip: null, screen: null }
 // The person closed the crossing or evolution playing: it plays to its end unseen.
 // shortcut: a second evolution right behind it stays unseen too, until the game tells its scenes apart.
 let isSceneShut = false
+// Told once a scene that what is typed goes nowhere.
+let isTold = false
 
 const textIn = (node     )         => (typeof node === 'string' ? node : node.props.children.map(textIn).join(''))
 // A client's rows of coloured text as runs.
@@ -152,7 +159,7 @@ function screenIn(tree             )               {
   clients.screen.update(tree)
   if (tree?.type === 'Raster')
     return isSceneShut ? null : { kind: 'cells', element: 'scene', lines: linesOf(tree.props       ), hits: [] }
-  isSceneShut = false
+  isSceneShut = isTold = false
   if (!tree) return null
   const { key, props } = tree.props                                  
   const hits = props.hits ?? martRows(props).hits
@@ -245,8 +252,12 @@ export const game = {
     if (place === 'screen')
       return void io.after(0, () => {
         const client = clients.screen.get(clients.screen.keys()[0] ?? '')
-        if ('key' in data) client?.key(data                  )
-        else client?.pointer(data                      )
+        if (!('key' in data)) client?.pointer(data                      )
+        else if (client) client.key(data                  )
+        else {
+          const text = !isTold && typedBy(data)
+          if (text) isTold = io.fill(text)
+        }
         void redraw()
       })
     if (data.press) return clients.strip.get(data.press)?.pointer({ type: 'down', button: 'left', x: 0, y: 0 })

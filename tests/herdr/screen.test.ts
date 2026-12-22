@@ -6,7 +6,7 @@ import type { KeyEvent } from 'gpui-kit'
 
 import { emptySave } from '../../src/game/save'
 import type { Drawn } from '../../src/herdr/game'
-import { isStray, keyOf, piecesOf, placeOf, wordsOf } from '../../src/herdr/grid'
+import { focusOf, isStray, keyOf, piecesOf, placeOf, wordsOf } from '../../src/herdr/grid'
 import type { Outside } from '../../src/herdr/host'
 import { ART, CHAINS, LIST, member } from '../game/world'
 
@@ -233,4 +233,35 @@ test('a letter typed where the Mart had the keys is told in words that are true 
   w.key(pressed('q'))
   await w.isShut()
   await w.until(() => w.toasts.at(-1) === 'The Pokémon had the keyboard: "q" was not typed anywhere.')
+})
+
+test('letters typed to an evolution that took the keys are told of once, and its other keys not at all', async t => {
+  const w = await open()
+  t.after(w.stop)
+  await w.menu()
+  await w.game.command('pokemon-play', 'evolve white')
+  await w.until(() => w.screen()?.element === 'scene')
+  w.toasts.length = 0
+  for (const key of ['enter', 'up', 'l', 's']) w.key(pressed(key))
+  await sleep(200)
+  assert.deepEqual(w.toasts, ['The Pokémon had the keyboard: "l" was not typed anywhere.'])
+})
+
+test('Backspace and Enter in the same moment save the cleared name', async t => {
+  const w = await open({ party: party.map(m => ({ ...m, nickname: 'X' })) })
+  t.after(w.stop)
+  await w.menu()
+  w.click('NICKNAME')
+  await w.says('X▏')
+  w.key(pressed('backspace'))
+  w.key(pressed('enter'))
+  await w.isShut()
+  assert.equal(w.saved().party.filter((m: any) => m.nickname).length, 2)
+})
+
+test('the keyboard goes back to the pane it came from, a terminal alone only where there is no pane', () => {
+  assert.deepEqual(focusOf({ pane: 'p', terminal: 't' }), { pane: 'p' })
+  assert.deepEqual(focusOf({ pane: null, terminal: 't' }), { terminal: 't' })
+  assert.equal(focusOf({ pane: null, terminal: null }), null)
+  assert.equal(focusOf(null), null)
 })

@@ -7,7 +7,7 @@ import { closeOverlay, focused, openOverlay, run, settings } from 'herdr'
 import { grid } from './cells'
 import { game } from './game'
 import type { Drawn } from './game'
-import { CELL, isStray, keyOf, placeOf, wordsOf } from './grid'
+import { CELL, focusOf, isStray, keyOf, placeOf, wordsOf } from './grid'
 import type { Spot } from './grid'
 
 type Cells = Extract<Drawn, { kind: 'cells' }>
@@ -70,8 +70,8 @@ export function closeScreen() {
   if (!id) return
   closeOverlay(id)
   // Herdr promises the keys back only to a text field's pane.
-  const at = hasKeys() && focused()
-  if (at) run('pane.focus', at.terminal ? { terminal: at.terminal } : { pane: at.pane })
+  const at = hasKeys() && focusOf(focused())
+  if (at) run('pane.focus', at)
 }
 
 /** A key pressed in the window. Answers whether it is left to the app: a shortcut. */
