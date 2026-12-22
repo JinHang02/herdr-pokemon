@@ -9,16 +9,18 @@ export { store, vars } from '../crew.mjs'
 
 export default async function (box) {
   const { home, app, run, shot, restart } = box
-  const { w, now, till, earned, earns, later, agent, agents, mood, total } = crew(box)
+  const { w, now, till, earned, earns, later, repository, commit, agent, agents, mood, total } = crew(box)
 
   await w.ready()
   const plain = `${home}/plain`
   fs.mkdirSync(plain)
+  // No other agent's: after the restart the clock is back at noon, and the commit would be newer than their turns.
+  const work = repository('work')
   run('space.new', { name: 'e2e', folder: home })
   const a = await agent('a', plain, 'idle working done working')
   a.look()
   const b = await agent('b', plain, 'working blocked')
-  const c = await agent('c', plain, 'idle working done working blocked done')
+  const c = await agent('c', work, 'idle working done working blocked done')
   await b.says('blocked')
 
   // 5 minutes without work, `b` waiting for the person out of sight.
@@ -70,11 +72,12 @@ export default async function (box) {
   fs.writeFileSync(file, JSON.stringify(without))
   await sleep(1000)
   assert.throws(() => run('layout.show', { id: 'pokemon' }), 'the layout without the strip is in use')
+  commit(work)
   c.next()
   await sleep(3000)
   assert.equal(earned(), total())
   fs.writeFileSync(file, layout)
-  await earns('a turn that ended while the strip was in no layout, once it is back', 2)
+  await earns('a turn with a commit that ended while the strip was in no layout, once it is back', 12)
 
   // Started anew with one at work and one waiting.
   // The copy that is back shares no list of the agents: what they say is seen after the start.

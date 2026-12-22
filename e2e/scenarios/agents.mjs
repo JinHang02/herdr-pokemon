@@ -179,6 +179,7 @@ export default async function (box) {
   await mood(s => !s.isAsleep)
   assert.equal(now().isWorking, false)
 
+  assert.deepEqual(now().toasts, [])
   for (const secret of ['work folder', 'secret text', home]) {
     assert.ok(!text().includes(secret), `the save holds ${secret}`)
     assert.ok(!JSON.stringify(now()).includes(secret), `the state shared holds ${secret}`)
