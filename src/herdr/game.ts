@@ -301,6 +301,7 @@ export const game = {
     if (!engine) return []
     return (await engine.call('prompt.autocomplete', { text, cursor: text.length, token: text.slice(start), start })).suggestions
   },
+  toast: (text: string) => io.toast(text),
   trouble: () => trouble,
   tryAgain: () => void (trouble && bringOver()),
   back: () => setTrouble(trouble && { ...trouble, isAsking: false }),

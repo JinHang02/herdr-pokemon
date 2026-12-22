@@ -1081,6 +1081,28 @@ async function addFromBox($: EngineInterface, query: string): Promise<string | n
   return text || null
 }
 
+// The one a release was last asked about: only its own yes lets it go.
+let releasing: string | null = null
+
+// `release` as the command box types it: asked first, then answered with `yes` or `no` after the same words.
+async function askRelease($: EngineInterface, typed: string): Promise<string> {
+  const [, query = '', answer = ''] = /^(.*?)(?:\s+(yes|no))?$/i.exec(typed)!
+  if (!query) return 'Which one? /pokemon release <name>'
+  const asked = releasing
+  releasing = null
+  await sync($)
+  const spot = pickIn(save, query, ['party', 'box'], 'release ')
+  if (typeof spot === 'string') return spot
+  const isParty = spot.place === 'party'
+  const m = (isParty ? save.party : (save.box ?? []))[spot.at]!
+  if (isParty && save.party.length === 1) return 'Pick a new lead first.'
+  if (/no/i.test(answer)) return `Nothing changed: ${nameOf(m)} stays with you.`
+  if (answer && asked === m.id) return releaseOne($, memberQuery(m), 'release')
+  releasing = m.id
+  const where = `Lv ${levelWithLedger(m)}, ${isParty ? 'party' : 'PC box'}`
+  return `Release ${nameOf(m)} (${where}) back to the wild? This can't be undone. /pokemon release ${query} yes lets it go, /pokemon release ${query} no keeps it.`
+}
+
 // `/pokemon release <name> [n]` (or `remove`): that one, from the party or the PC box, goes back to the wild, with no
 // confirmation; what it held goes back to the Bag. Looked up in the save as it is now, so a member another session
 // released is simply not found.
@@ -2591,9 +2613,14 @@ async function toPrompt($: EngineInterface, more: string, place: string) {
   }
 }
 
+const notShowing = () =>
+  save.isOff
+    ? 'your Pokémon are resting: /pokemon on brings them back.'
+    : "it isn't showing here. Show it with the Poké Ball in the bar, or with Pokémon: hide / show in the palette."
+
 // Why the Mart can't open now, or null when it can.
 function martRefusal(): string | null {
-  if (!band || save.isOff) return "The PokéMart needs the Pokémon strip, and it isn't showing here."
+  if (!band || save.isOff) return `The PokéMart needs the Pokémon strip, and ${notShowing()}`
   // The visitor would go on walking under the Mart, out of reach: no Mart while it's out (the button hides then too).
   if (isVisited()) return `A wild ${wild?.mon.name ?? 'Pokémon'} is out: catch it or let it go first.`
   if (dialog) return 'A dialog is open: answer it or close it (x) first.'
@@ -2601,17 +2628,16 @@ function martRefusal(): string | null {
   return null
 }
 
-// Claude Code passes the band clicks only in its fullscreen mode, and the hook can't tell which mode it is in.
-const NO_MOUSE = ' No mouse? /pokemon buy <item> [count] works too.'
+const OR_BUY = ' /pokemon buy <item> [count] works too.'
 
 // `/pokemon mart`: the Mart opens in the band, when there is one.
 function openMartCommand($: EngineInterface): string {
   const refusal = martRefusal()
-  if (refusal) return `${refusal}${NO_MOUSE}`
+  if (refusal) return `${refusal}${OR_BUY}`
   openMart($)
   return (
     'The PokéMart is open: ↑ ↓ choose, ← → change tabs, - + set how many, Enter buys, x closes.' +
-    NO_MOUSE
+    OR_BUY
   )
 }
 
@@ -2639,7 +2665,7 @@ async function restartCommand($: EngineInterface, answer: string): Promise<strin
   }
   if (word) return 'Answer with /pokemon restart yes or /pokemon restart no.'
   if (!band || save.isOff)
-    return "/pokemon restart asks over the Pokémon strip, and it isn't showing here."
+    return `/pokemon restart asks over the Pokémon strip, and ${notShowing()}`
   closeMart($)
   showDialog($, { kind: 'fresh', isConfirming: true, isRestart: true })
   return `The restart confirmation is open. ${WIPED} /pokemon restart yes wipes it, /pokemon restart no keeps it.`
@@ -2662,7 +2688,7 @@ async function freshCommand($: EngineInterface, answer: string): Promise<string>
     return 'Nothing changed: keep your save or start fresh.'
   }
   if (word) return 'Answer with /pokemon fresh yes or /pokemon fresh no.'
-  if (!band || save.isOff) return "/pokemon fresh asks over the Pokémon strip, and it isn't showing here."
+  if (!band || save.isOff) return `/pokemon fresh asks over the Pokémon strip, and ${notShowing()}`
   closeMart($)
   showDialog($, { kind: 'fresh', isConfirming: true, isRestart: false })
   return `Start fresh? ${WIPED} /pokemon fresh yes wipes it, /pokemon fresh no goes back.`
@@ -3563,6 +3589,10 @@ async function pokemon($: EngineInterface, typed: string): Promise<string> {
       return depositMember($, tail)
     case 'nickname':
       return nicknameCommand($, tail)
+    case 'random':
+      return setLead($, '')
+    case 'ask-release':
+      return askRelease($, tail)
     case 'remove':
     case 'release':
       return releaseOne($, tail, head.toLowerCase())

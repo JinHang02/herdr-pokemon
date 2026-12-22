@@ -2,7 +2,7 @@
 import { h_flex, Input, InputState, ScrollHandle, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
 import type { AsyncContext, Context, Element, FocusHandle, KeyEvent } from 'gpui-kit'
-import { closeOverlay, focused, notify, run, settings, theme } from 'herdr'
+import { closeOverlay, focused, run, settings, theme } from 'herdr'
 
 import type { Suggestion } from '../game/commands'
 import { viewport, zoom } from './cells'
@@ -13,10 +13,11 @@ import { fillIn, route, rowsFor } from './line'
 const WATCH_MS = 50
 // Herdr gives the keys back to the terminal a moment after its palette has closed, as its own dialogs know too.
 const KEYS_LATE_MS = 600
-// Held down, Enter comes again and again, from the palette too: the same line runs again only after this rest.
+// The Enter that chose the box in the palette may still be held: on an empty line it counts only after this rest.
 const ENTER_MS = 600
 const DUE_MS = 1000
-// A screen that comes later came by itself, and the answer is still being read.
+// The lines a screen can answer, and how long it takes to come. Any other came by itself: the answer is still being read.
+const OPENS = /^(mart|restart|fresh|keep|choose|travel|give|evolve)\b/i
 const SCREEN_MS = 3000
 // What fits in the width mod.json gives the box.
 const COLUMNS = 74
@@ -61,7 +62,7 @@ export const isBoxDue = () => !box && Date.now() - dueAt < DUE_MS
  */
 export function giveWay(): boolean | null {
   if (!box) return null
-  if (box.asked !== box.input.value() || Date.now() - box.enteredAt > SCREEN_MS) return false
+  if (box.asked === null || !OPENS.test(route(box.asked).args) || Date.now() - box.enteredAt > SCREEN_MS) return false
   box.hasGivenWay = true
   closeOverlay(box.id)
   return true
@@ -84,6 +85,7 @@ export class Box {
   // The row chosen, which the line shows, and the line as it was typed.
   at = -1
   typed = { text: '', cursor: 0 }
+  // What has run, until something is typed.
   asked: string | null = null
   answer = ''
   // Counts what was asked for: an answer that comes late is another line's.
@@ -101,7 +103,10 @@ export class Box {
     isBound = true
     this.handle = cx.focus_handle()
     this.input = InputState.new({ placeholder: 'party, give, mart, dex pikachu, wild… or help' })
-    this.input.on('change', () => this.look())
+    this.input.on('change', () => {
+      this.asked = null
+      this.look()
+    })
     this.input.on('submit', () => this.enter())
     this.input.focus()
     const { text, isRun } = next
@@ -117,6 +122,7 @@ export class Box {
 
   take(text: string, isRun: boolean) {
     const line = this.input.value()
+    if (!isRun) this.asked = null
     this.write(isRun ? { text, cursor: text.length } : { text: line + text, cursor: line.length + text.length })
     if (isRun) void this.run(text)
     else this.look()
@@ -151,16 +157,18 @@ export class Box {
   pick(i: number) {
     const row = this.rows[i]
     if (!row) return
+    this.asked = null
     this.write(fillIn(this.typed.text, this.typed.cursor, row))
     this.look()
     this.input.focus()
   }
 
   enter() {
-    const since = Date.now() - this.enteredAt
-    this.enteredAt = Date.now()
     const line = this.input.value()
-    if (since >= ENTER_MS || line !== (this.asked ?? '')) void this.run(line)
+    const isHeld = !line && Date.now() - this.enteredAt < ENTER_MS
+    this.enteredAt = Date.now()
+    // Pressed again to be rid of the answer, it must not buy or give away once more.
+    if (line !== this.asked && !isHeld) void this.run(line)
   }
 
   async run(line: string) {
@@ -176,11 +184,11 @@ export class Box {
     const { command, args } = route(line)
     const answer = args.toLowerCase() === 'about' ? ABOUT : await game.command(command, args, COLUMNS)
     if (!this.isShut && turn === this.runs) {
-      this.answer = answer
+      this.answer = answer.startsWith('No Pokémon called') ? `${answer}\nhelp lists every command.` : answer
       this.isDirty = true
       this.scroll.scroll_to_item(0)
       // What a line did is told even when no one waited for it; a list was only to be read.
-    } else if (!this.hasGivenWay && answer && !answer.includes('\n')) notify({ title: answer })
+    } else if (!this.hasGivenWay && answer && !answer.includes('\n')) game.toast(answer)
   }
 
   /** Answers whether the key is the box's own, and not the line's. */
@@ -222,7 +230,8 @@ export class Box {
     const t = theme()
     const font = String(settings().font_family)
     const room = Math.max(TEXT.line * 6, (viewport().height / zoom()) * MOST - AROUND - this.rows.length * ROW)
-    const arrows = this.rows.length ? '↑ ↓ choose   ' : this.answer.split('\n').length * TEXT.line > room ? '↑ ↓ scroll   ' : ''
+    const lines = this.answer.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / COLUMNS)), 0)
+    const arrows = this.rows.length ? '↑ ↓ choose   Tab completes   ' : lines * TEXT.line > room ? '↑ ↓ scroll   ' : ''
     const press = (key: string, cx: Context) => {
       if (this.press(key)) cx.stop_propagation()
     }
@@ -243,7 +252,7 @@ export class Box {
         .hover(s => s.bg(t.hover!))
         .on_click(() => this.pick(i))
         .child(div().flex_none().w(200).truncate().font_family(font).child(label))
-        .child(div().flex_1().min_w(0).truncate().text_color(t.muted!).child(description))
+        .child(div().flex_1().min_w(0).truncate().text_color(isChosen ? t.foreground! : t.muted!).child(description))
     }
     return v_flex()
       .id('box')
@@ -279,6 +288,6 @@ export class Box {
             .children(this.answer.split('\n').map(line => div().flex_none().min_h(TEXT.line).child(line))),
         ),
       )
-      .child(div().px(10).text_size(11.5).text_color(t.muted!).child(`${arrows}Tab completes   Enter runs   Esc closes`))
+      .child(div().px(10).text_size(11.5).text_color(t.muted!).child(`${arrows}Enter runs   Esc closes`))
   }
 }

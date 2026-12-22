@@ -42,8 +42,8 @@ function blockIn(node       , isHidden = false)                    {
 
 // The game draws one strip. Should there be several copies, the first in sight gives it its width and its height.
 let leader                 = null
-// Every copy but the screen's, the button first: it is in sight when the strip is not, and Herdr sends a command only
-// to the copies in sight.
+// Every copy but the screen's, the button and the box first: they are in sight when the strip is not, and Herdr sends a
+// command only to the copies in sight.
 const copies            = []
 // The one that answers a command, which each of them hears.
 const chief = () => leader ?? copies[0]
@@ -84,7 +84,7 @@ export default class Pokemon extends View {
     if (given.view === 'screen') return void (this.screen = new Screen(given, cx))
     this.isButton = given.view === 'button'
     if (given.overlay) this.box = new Box(given.overlay, cx)
-    if (this.isButton) copies.unshift(this)
+    if (this.isButton || this.box) copies.unshift(this)
     else copies.push(this)
     this.listen(cx)
     cx.spawn(cx => this.start(cx))

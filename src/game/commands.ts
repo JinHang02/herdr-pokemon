@@ -36,7 +36,7 @@ type Arg =
   | 'answer'
 
 type Sub = {
-  // The word typed after the command; `''` for one that is the whole command (`/pokemon` alone, `/pokemon <name>`).
+  // The word typed after the command; `''` for one that is the whole command (`/pokemon <name>`).
   word: string
   // As the help and the typeahead's row write it.
   usage: string
@@ -48,7 +48,7 @@ type Sub = {
 }
 
 export const POKEMON: Sub[] = [
-  { word: '', usage: '(nothing)', about: 'a random new lead; old to PC box' },
+  { word: 'random', usage: 'random', about: 'a random new lead; old to PC box' },
   { word: '', usage: '<name>', about: 'lead with it; shiny <name>' },
   { word: 'add', usage: 'add [name]', about: 'join the party', args: ['species'] },
   { word: 'release', usage: 'release <name> [n]', about: 'back to the wild; or remove', args: ['owned'] },
@@ -64,7 +64,7 @@ export const POKEMON: Sub[] = [
   { word: 'everstone', usage: 'everstone <name>', about: 'stop it evolving, or not', args: ['party'] },
   { word: 'evolve', usage: 'evolve <name> [n]', about: "evolve one that's ready", args: ['party'] },
   { word: 'evolve', usage: 'evolve manual, auto', about: 'by /pokemon evolve, or by itself', args: ['mode'] },
-  { word: 'mart', usage: 'mart', about: 'the PokéMart, by mouse' },
+  { word: 'mart', usage: 'mart', about: 'the PokéMart' },
   { word: 'buy', usage: 'buy <item> [count]', about: 'the PokéMart, by typing', args: ['sale'] },
   { word: 'buy', usage: 'buy <region> ticket', about: 'a ferry ticket, by typing', only: 'help' },
   { word: 'size', usage: 'size <size>', about: 'small, normal or auto', args: ['size'] },

@@ -12,7 +12,7 @@ test('a line goes to the command that knows its first word, with the slash or wi
   is('party', 'pokemon', 'party')
   is('  give  fire stone eevee ', 'pokemon', 'give  fire stone eevee')
   is('/pokemon party', 'pokemon', 'party')
-  is('pokemon release eevee 2', 'pokemon', 'release eevee 2')
+  is('pokemon deposit eevee', 'pokemon', 'deposit eevee')
   is('/party', 'pokemon', 'party')
   is('evolve', 'pokemon', 'evolve')
   is('/pokemon-play evolve white', 'pokemon-play', 'evolve white')
@@ -33,10 +33,15 @@ test('a line goes to the command that knows its first word, with the slash or wi
   is('pokemonx', 'pokemon', 'pokemonx')
 })
 
-test('an empty line shows the party; only the command itself, typed out, takes a new lead', () => {
-  is('', 'pokemon', 'party')
-  is(' / ', 'pokemon', 'party')
-  is('/pokemon', 'pokemon', '')
+test('an empty line shows the party, and so does the command alone: only `random` takes a new lead', () => {
+  for (const line of ['', ' / ', '/pokemon', 'pokemon', ' Pokemon ']) is(line, 'pokemon', 'party')
+  is('random', 'pokemon', 'random')
+})
+
+test('a release is asked about first, however it is typed', () => {
+  is('release eevee 2', 'pokemon', 'ask-release eevee 2')
+  is('/pokemon Remove eevee yes', 'pokemon', 'ask-release eevee yes')
+  is('release', 'pokemon', 'ask-release')
 })
 
 test("every word of the commands' own list reaches its command, and no Pokémon's name is taken for one", () => {
@@ -53,7 +58,12 @@ const ask = async (text: string) => {
 const labels = async (line: string) => (await rowsFor(line, ask)).map(r => r.label ?? r.text)
 
 test('what can be typed next is offered for a line as for the command it stands for', async () => {
-  assert.equal((await labels('')).length, MAX_ROWS)
+  const first = ['party', 'bag', 'mart', 'give <item> <name>', 'box [name] [page]', 'add [name]', 'dex [name]', 'help']
+  for (const line of ['', '/', '/pokemon', 'pokemon']) assert.deepEqual(await labels(line), first)
+  assert.deepEqual(await labels('/pokemon '), first.filter(l => l !== 'dex [name]'))
+  assert.equal((await labels('/pokemon-play')).length, MAX_ROWS)
+  assert.equal((await labels('ran'))[0], 'random')
+  assert.ok((await labels('ho')).includes('hop'), 'though more than eight names start so')
   assert.deepEqual((await labels('par'))[0], 'party')
   assert.ok((await labels('wi')).includes('wild [name]'), 'though many species start so too')
   assert.deepEqual(await labels('de'), ['dex [name]', ...(await labels('/pokemon de')).slice(0, MAX_ROWS - 1)])
@@ -75,7 +85,8 @@ test('a row taken takes the place of the word at the cursor, and the line then m
   assert.deepEqual(await take('par', 'party'), { text: 'party', cursor: 5 })
   assert.deepEqual(await take('give fi', 'fire-stone'), { text: 'give fire-stone ', cursor: 16 })
   assert.deepEqual(await take('/par', 'party'), { text: 'party', cursor: 5 })
-  assert.deepEqual(await take('/pokemon', 'add [name]'), { text: '/pokemon add ', cursor: 13 })
+  assert.deepEqual(await take('/pokemon', 'add [name]'), { text: 'add ', cursor: 4 })
+  assert.deepEqual(await take('/pokemon ', 'party'), { text: '/pokemon party', cursor: 14 })
   assert.deepEqual(await take('give fi pikachu', 'fire-stone', 7), { text: 'give fire-stone  pikachu', cursor: 16 })
   // The one word both commands have: each row runs what it says.
   const { text } = await take('evo', 'evolve [style]')

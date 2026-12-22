@@ -2746,12 +2746,12 @@ test('/pokemon mart opens it in the band and says so without one; /pokemon off c
   await begin($, on, { ...emptySave(), party: [member('pikachu')] })
   await cmd($, 'pokemon', 'party')
   expect(await cmd($, 'pokemon', 'mart')).toBe(
-    "The PokéMart needs the Pokémon strip, and it isn't showing here. No mouse? /pokemon buy <item> [count] works too.",
+    "The PokéMart needs the Pokémon strip, and it isn't showing here. Show it with the Poké Ball in the bar, or with Pokémon: hide / show in the palette. /pokemon buy <item> [count] works too.",
   )
   const band = (await mountBand($)) as Band
   // Claude Code gives a band the keys only on a click: the reply says to click it.
   expect(await cmd($, 'pokemon', 'mart')).toBe(
-    'The PokéMart is open: ↑ ↓ choose, ← → change tabs, - + set how many, Enter buys, x closes. No mouse? /pokemon buy <item> [count] works too.',
+    'The PokéMart is open: ↑ ↓ choose, ← → change tabs, - + set how many, Enter buys, x closes. /pokemon buy <item> [count] works too.',
   )
   expect(await martOf(band)).not.toBeNull()
   await cmd($, 'pokemon', 'off')
@@ -2768,7 +2768,7 @@ test('a wild Pokémon closes the Mart, and /pokemon mart waits until it has gone
   expect(await cmd($, 'pokemon-play', 'wild caterpie')).toMatch(/wanders by/)
   expect(await martOf(band)).toBeNull()
   expect(await cmd($, 'pokemon', 'mart')).toBe(
-    'A wild Caterpie is out: catch it or let it go first. No mouse? /pokemon buy <item> [count] works too.',
+    'A wild Caterpie is out: catch it or let it go first. /pokemon buy <item> [count] works too.',
   )
   expect(await martOf(band)).toBeNull()
 })
