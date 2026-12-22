@@ -1,7 +1,7 @@
 // The window over the chat that shows what covered the band in Claude Code: the party menu by the Pokémon clicked, and
 // the Mart, a dialog, an evolution or a crossing in the middle.
 import { div } from 'gpui-kit'
-                                                                                            
+                                                                                   
 import { closeOverlay, openOverlay, settings } from 'herdr'
 
 import { grid } from './cells.js'

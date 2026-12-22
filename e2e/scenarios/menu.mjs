@@ -40,7 +40,7 @@ export default async function (box) {
   key('enter')
   await says('BAG: give to PIKACHU', '1/2', 'Fire Stone ×1')
   shot('menu-items')
-  await click('▸ ')
+  await click('▸')
   await says('2/2', 'Soothe Bell ×1')
   shot('menu-items-2')
   key(',')
