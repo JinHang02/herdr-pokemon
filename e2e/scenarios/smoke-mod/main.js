@@ -6,9 +6,9 @@ import { agents, appHome, exec, home, readTextFile, setShared, shared, theme, wi
 export default class Smoke extends View {
   init(_props, cx) {
     this.count = (shared('smoke.starts') ?? 0) + 1
-    setShared('smoke.starts', this.count)
     this.agents = ''
     setShared('smoke.agents', '')
+    setShared('smoke.starts', this.count)
     // From a timer: a window that isn't on screen renders nothing.
     cx.timer.every(200, cx => {
       const seen = agents().map(a => a.status).join(' ')

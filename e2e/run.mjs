@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { stripVTControlCharacters } from 'node:util'
 
 import { build } from '../build.mjs'
 
@@ -11,6 +12,7 @@ const HERDR = path.join(os.homedir(), 'Applications/Herdr.app')
 const HERDR_BIN = `${HERDR}/Contents/MacOS/Herdr`
 // The core's own program, run where it is installed: nothing is installed or updated.
 const CORE = path.join(os.homedir(), '.local/share/herdr-core/current/Contents/MacOS')
+const CAPTURES = path.join(import.meta.dirname, 'captures')
 const CAP = 30_000
 const SCENARIO_CAP = 180_000
 
@@ -84,17 +86,19 @@ function sandbox({ mod, store }) {
   function ours() {
     const core = quietly(() => exec('lsof', ['-t', `${env.XDG_STATE_HOME}/herdr-core/${env.HC_SESSION}/${env.HC_SESSION}.sock`])) ?? ''
     const cores = core.split('\n').filter(Boolean).map(Number)
-    const all = exec('ps', ['-axEww', '-o', 'pid=,ppid=,command=']).trimEnd().split('\n').map(line => {
-      const [, pid, ppid, command] = line.match(/^ *(\d+) +(\d+) (.*)/)
-      return { pid: Number(pid), ppid: Number(ppid), command }
+    const all = exec('ps', ['-axEww', '-o', 'pid=,ppid=,lstart=,command=']).trimEnd().split('\n').map(line => {
+      const [, pid, ppid, born, command] = line.match(/^ *(\d+) +(\d+) +(.{24}) +(.*)/)
+      return { pid: Number(pid), ppid: Number(ppid), born, command }
     })
-    const alive = all.filter(p => started.get(p.pid) === p.command || cores.includes(p.pid) || p.command.includes(` HOME=${home} `))
+    const alive = all.filter(p => started.get(p.pid) === p.born || cores.includes(p.pid) || p.command.includes(` HOME=${home} `))
     for (const { pid } of alive) alive.push(...all.filter(p => p.ppid === pid && !alive.includes(p)))
-    for (const p of alive) started.set(p.pid, p.command)
+    for (const p of alive) started.set(p.pid, p.born)
     return { window: alive.filter(p => p.command.startsWith(`${HERDR_BIN} `)), all: alive.map(p => p.pid) }
   }
 
+  let removing = false
   async function start() {
+    if (removing) throw new Error('refused: this Herdr is being removed')
     const vars = Object.entries(env).flatMap(([key, value]) => ['--env', `${key}=${value}`])
     // -n: a second app; -g: behind the one in use.
     exec('open', ['-n', '-g', ...vars, '--stdout', `${root}/log`, '--stderr', `${root}/log`, HERDR])
@@ -102,12 +106,15 @@ function sandbox({ mod, store }) {
       return quietly(() => herdr(HERDR_BIN, ['status'], 5000))
     }, CAP)
   }
+  const log = () => stripVTControlCharacters(quietly(() => fs.readFileSync(`${root}/log`, 'utf8')) ?? '')
   async function quit() {
     const { errors } = ask('status')
     ask('do', 'app.quit')
     await until(function windowIsGone() {
       return !ours().window.length
     })
+    // What a mod's timers and cx.spawn throw shows up only here. A plain promise nobody awaits: nowhere.
+    errors.push(...log().split('\n').filter(line => /^\S+ +ERROR /.test(line)))
     if (errors.length) throw new Error(`Herdr reports: ${errors.join('; ')}`)
   }
 
@@ -121,9 +128,8 @@ function sandbox({ mod, store }) {
     state: () => quietly(() => JSON.parse(fs.readFileSync(`${app}/shared.json`, 'utf8'))) ?? {},
     shot(name) {
       herdr(HERDR_BIN, ['shot', `${root}/shot.png`])
-      const to = path.join(import.meta.dirname, 'captures', `${name}.png`)
-      fs.mkdirSync(path.dirname(to), { recursive: true })
-      fs.copyFileSync(`${root}/shot.png`, to)
+      fs.mkdirSync(CAPTURES, { recursive: true })
+      fs.copyFileSync(`${root}/shot.png`, path.join(CAPTURES, `${name}.png`))
     },
     start,
     // Its terminals live on, as when a person quits Herdr and opens it again.
@@ -132,8 +138,9 @@ function sandbox({ mod, store }) {
       await start()
     },
     quit,
-    log: () => quietly(() => fs.readFileSync(`${root}/log`, 'utf8')) ?? '',
+    log,
     async remove() {
+      removing = true
       if (ours().window.length) quietly(() => herdr(HERDR_BIN, ['do', 'app.quit'], 5000))
       quietly(() => herdr(`${CORE}/herdr-core`, ['server', 'stop'], 10_000))
       // Empty twice, a second apart: an app `open` was still starting shows up late.
@@ -151,7 +158,9 @@ function sandbox({ mod, store }) {
 
 // The owner's Herdr, by process and by file time: nothing of it is opened.
 function owner() {
-  const herdrs = exec('ps', ['-axo', 'pid=,lstart=,command=']).split('\n').filter(l => /Herdr\.app\/|herdr-core serve/.test(l))
+  // The app, the core (named either way) and the holders, which keep their terminals alive.
+  const program = /^ *\d+ .{24} +(\/\S*\/Herdr$|\/\S*( Core\.app\/\S*)?\/herdr-core (serve|hold|--hc-launchd)\b)/
+  const herdrs = exec('ps', ['-axo', 'pid=,lstart=,command=']).split('\n').filter(line => program.test(line))
   const files = {}
   const list = file => (files[file] = quietly(() => fs.statSync(file).mtimeMs))
   const config = path.join(os.homedir(), '.config/herdr-app')
@@ -162,10 +171,17 @@ function owner() {
 }
 
 async function main(names) {
+  fs.rmSync(CAPTURES, { recursive: true, force: true })
   let stop
   const stopped = new Promise((_, reject) => (stop = reject))
   stopped.catch(() => {})
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => stop(new Error(`stopped by ${signal}`)))
+  // Such as an `until` nobody awaits: Node would end here and leave the second Herdr running.
+  process.on('uncaughtException', err => {
+    console.error('stray error:', err)
+    process.exitCode = 1
+    stop(err)
+  })
   for (const name of names) {
     const scenario = await import(`./scenarios/${name}.mjs`)
     const before = owner()
@@ -184,8 +200,11 @@ async function main(names) {
     const after = owner()
     const gone = before.herdrs.filter(line => !after.herdrs.includes(line))
     if (gone.length) throw new Error(`the owner's Herdr is no longer running as it was: ${gone.join('\n')}`)
-    const touched = [...new Set([...Object.keys(before.files), ...Object.keys(after.files)])]
-    console.log('Owner’s files their own Herdr wrote meanwhile:', touched.filter(f => before.files[f] !== after.files[f]).join(' ') || 'none')
+    const changed = [...new Set([...Object.keys(before.files), ...Object.keys(after.files)])].filter(f => before.files[f] !== after.files[f])
+    console.log('Owner’s files changed meanwhile:', changed.join(' ') || 'none')
+    // Herdr keeps clicks in layouts/.state; the rest of these only a person or their agents write.
+    const theirs = changed.filter(f => /\/herdr-app\/((layouts|mods)(\/(?!\.state)|$)|(keys|settings)\.json$)/.test(f))
+    if (theirs.length) throw new Error(`the owner's own files changed during the run: ${theirs.join(' ')}`)
     if (process.exitCode) break
   }
 }
