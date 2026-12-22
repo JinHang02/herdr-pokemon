@@ -9,7 +9,7 @@ const LONGEST = 8 << 20
 const FULL = 256 << 10
 // Of the end of the file: some 50 lines, among which the terminal's last count of failures is looked for.
 const TAIL = 4096
-const { O_APPEND, O_CREAT, O_NOFOLLOW, O_NONBLOCK, O_RDWR } = fs.constants
+const { O_APPEND, O_CREAT, O_NOFOLLOW, O_RDWR } = fs.constants
 
 async function input() {
   let text = ''
@@ -26,8 +26,7 @@ function open(dir: string, file: string) {
   const folder = fs.lstatSync(dir)
   if (!folder.isDirectory() || !isMine(folder)) throw new Error('not ours')
   if (folder.mode & 0o77) fs.chmodSync(dir, 0o700)
-  // Non-blocking, or a pipe in its place would hold the hook.
-  const fd = fs.openSync(file, O_RDWR | O_APPEND | O_CREAT | O_NOFOLLOW | O_NONBLOCK, 0o600)
+  const fd = fs.openSync(file, O_RDWR | O_APPEND | O_CREAT | O_NOFOLLOW, 0o600)
   const at = fs.fstatSync(fd)
   if (!at.isFile() || !isMine(at) || at.nlink !== 1) throw new Error('not ours')
   if (at.mode & 0o77) fs.fchmodSync(fd, 0o600)

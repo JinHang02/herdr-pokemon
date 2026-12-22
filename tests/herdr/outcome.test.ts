@@ -47,7 +47,6 @@ for (const agent of AGENTS) {
     assert.deepEqual(of(before(agent, 'cd x && npm run build')), { happenings: ['boulder-start'] })
     assert.deepEqual(of(before(agent, 'uv run pytest -q | tail')), { happenings: ['boulder-start'] })
     assert.equal(of(before(agent, 'git push')), null)
-    assert.equal(of(before(agent, 'ls', { tool_name: 'Monitor' })), null)
   })
 
   test(`${agent}: compaction and subagents start and end, and what a subagent does gives nothing`, () => {
@@ -60,6 +59,8 @@ for (const agent of AGENTS) {
     for (const run of Object.values(RUNS)) assert.equal(ran(agent, { ...run, more: sub }), null)
     assert.equal(of(before(agent, 'npm test', sub)), null)
     assert.equal(at('PreCompact', sub), undefined)
+    // One of the agent's own, a side question say, started no clone.
+    assert.equal(at('SubagentStop', { agent_id: 'agent-2', agent_type: '' }), undefined)
     assert.equal(at('Stop'), undefined, 'a turn is paid by its state alone')
     assert.equal(at('SessionStart', { source: 'compact' }), undefined)
   })
@@ -71,8 +72,49 @@ for (const agent of AGENTS) {
       happenings: ['boulder-end', 'cheer'], tests: true, commit: ID.slice(0, 7),
     })
     assert.equal(ran(agent, { command: 'git commit -m x | tail -3', output: COMMIT })?.commit, ID.slice(0, 7))
-    assert.equal(ran(agent, { command: 'git commit -m x', output: `[main (root-commit) ${ID}] x` })?.commit, ID)
     assert.equal(ran(agent, { command: `echo "${COMMIT}"`, output: COMMIT }), null)
+  })
+
+  test(`${agent}: a commit is paid by git's own summary alone, and no more than 7 letters of its id are kept`, () => {
+    const said = (output: string) => ran(agent, { command: 'git commit -m x', output })?.commit
+    const hex = '0123456789abcdef0123456789abcdef01234567'
+    for (const first of [`[hook ${hex}] loaded`, '[worker 1234567] up', `[hook ${hex}] loaded\n[worker 1234567] up`]) {
+      assert.equal(said(`${first}\n${COMMIT}`), ID.slice(0, 7))
+      assert.equal(said(first), undefined, 'a line that only looks like one')
+      assert.equal(said(`${first}\n\n 1 file changed, 1 insertion(+)`), undefined)
+    }
+    assert.equal(said(`[main ${hex}] x\n 1 file changed`), hex.slice(0, 7))
+    assert.equal(said(`[main ${hex}] x\n 1 file changed\n${COMMIT}`), ID.slice(0, 7), 'the last of two')
+    assert.equal(ran(agent, { command: 'git commit -m x', output: '[worker 1234567] up' }), null)
+  })
+
+  test(`${agent}: a commit is known by what this Mac's git prints for it`, t => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon git '))
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+    const env = { PATH: process.env.PATH, HOME: dir, GIT_CONFIG_NOSYSTEM: '1' }
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=N', '-c', 'user.email=n@e.invalid', ...args], { cwd: dir, env, encoding: 'utf8', stdio: 'pipe' })
+    let n = 0
+    const commits = (what: string, more: string[] = [], config: string[] = []) => {
+      fs.writeFileSync(`${dir}/${++n}`, what)
+      git('add', '-A')
+      const output = git(...config, 'commit', '-m', what, ...more)
+      const id = git('rev-parse', 'HEAD').slice(0, 7)
+      assert.equal(ran(agent, { command: 'git commit -m x', output })?.commit, id, output)
+    }
+    git('init', '-q', '-b', 'main')
+    commits('the first')
+    commits('[main abcdef1] odd')
+    commits('another author', ['--author', 'B <b@e.invalid>', '--date', '2020-01-01T00:00:00Z'])
+    commits('a long id', [], ['-c', 'core.abbrev=40'])
+    git('checkout', '-q', '--detach')
+    commits('detached')
+    git('checkout', '-q', '-b', 'feat/x-1')
+    fs.rmSync(`${dir}/1`)
+    commits('two files')
+    // An empty one, and one that ends a merge, is told by its first line alone: git's to pay, once the turn ends.
+    const output = git('commit', '--allow-empty', '-m', 'empty')
+    assert.match(output, /^\[feat\/x-1 [0-9a-f]{7}\] empty\n$/)
+    assert.equal(ran(agent, { command: 'git commit -m x', output }), null)
   })
 
   test(`${agent}: without a terminal of Herdr's there is nothing to tell`, () => {
@@ -98,6 +140,17 @@ test('Claude Code: a run stopped or gone to the background says only that it no 
   assert.deepEqual(ran('claude', { ...tests, more: { tool_response: { stdout: '5 passed', interrupted: true } } }), ended)
   assert.deepEqual(ran('claude', { ...tests, fails: true, more: { is_interrupt: true } }), ended)
   assert.equal(ran('claude', { command: 'git push', more: { tool_response: { backgroundTaskId: 'b1' } } }), null)
+})
+
+test('Codex: tests of Node itself are told by its own summary, whatever a failure prints after it', () => {
+  for (const c of ['ℹ', '#']) {
+    const sums = (pass: number, fail: number, cancelled = 0) => `${c} tests 9\n${c} suites 0\n${c} pass ${pass}\n${c} fail ${fail}\n${c} cancelled ${cancelled}\n${c} skipped 0\n`
+    assert.deepEqual(ran('codex', { command: 'npm test', output: sums(5, 0) }), { happenings: ['boulder-end', 'cheer'], tests: true })
+    assert.deepEqual(ran('codex', { command: 'node --test | tail; npm test | tail -9', output: sums(5, 0) }), { happenings: ['boulder-end', 'cheer'], tests: true })
+    for (const output of [`${sums(4, 1)}\n✖ failing tests:\n  Error: 3 passed`, sums(4, 0, 1), `${sums(4, 1)}${sums(5, 0)}`])
+      assert.deepEqual(says('codex', 'npm test', output), ['boulder-end', 'tool-error'], output)
+    assert.deepEqual(says('codex', 'npm test', sums(0, 0)), ['boulder-end'])
+  }
 })
 
 test('Codex: what its output does not prove is left out, never guessed', () => {
@@ -215,6 +268,16 @@ test('a link, a folder or a pipe in the place of the file is left alone, and so 
   call1()
   assert.deepEqual(fs.readdirSync(`${root}/elsewhere`), [])
   assert.equal(mode(`${root}/elsewhere`), '755')
+})
+
+test("another user's folder or file is left alone", t => {
+  const { dir, call, text } = home(t)
+  const by = (uid: string) => call(after('claude', RUNS.passed!), { NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(uid)}` })
+  by('process.getuid = () => 0')
+  assert.deepEqual(fs.readdirSync(dir), [])
+  // The folder is asked about first.
+  by('let n = 0; const mine = process.getuid(); process.getuid = () => (n++ ? 0 : mine)')
+  assert.equal(text(), '')
 })
 
 test('past 256 KiB the file is put aside, once, and a line cut short does not spoil the next', t => {

@@ -21,8 +21,11 @@ const PLAIN: Record<string, Shown> = {
   SubagentStart: 'clone-start',
   SubagentStop: 'clone-end',
 }
-// `[main 1a2b3c4] message`
-const COMMIT_ID = /^\[[^\]\n]+ ([0-9a-f]{7,40})\] /m
+// What git prints for a commit: `[main 1a2b3c4] message`, then what changed. The first line alone could be anyone's, and
+// of its id no more is taken than tells it apart.
+const COMMIT_ID = /^\[(?:detached HEAD|\S+)(?: \(root-commit\))? ([0-9a-f]{7})[0-9a-f]{0,33}\] .*\n(?: (?:Author|Date): .*\n)* \d+ files? changed\b/gm
+// The summary of Node's own test runner, which the game doesn't know. More may come after it.
+const NODE_TESTS = /^[ℹ#] pass (\d+)\n[ℹ#] fail (\d+)\n[ℹ#] cancelled (\d+)$/gm
 // Codex gives a command's output and not whether it failed: these show only when the output proves them.
 const PROOF: Partial<Record<Shown, RegExp>> = {
   push: /^\s.*\S -> \S/m,
@@ -35,6 +38,13 @@ const PROOF: Partial<Record<Shown, RegExp>> = {
 const recordOf = (value: unknown) => (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 
+// The output with a last line the game can judge by, where Node ran the tests.
+function judged(output: string) {
+  const runs = [...output.matchAll(NODE_TESTS)].map(([, ...counts]) => counts.map(Number))
+  if (runs.some(([, failed, cancelled]) => failed || cancelled)) return `${output}\n1 failed`
+  return runs.some(([passed]) => passed) ? `${output}\n1 passed` : output
+}
+
 /** @param streak plain commands of this terminal failed in a row before this call. */
 export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, streak: number): Outcome | null {
   const terminal = env.HC_TERMINAL_ID ?? ''
@@ -42,6 +52,8 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
   const e = recordOf(payload)
   const event = textOf(e.hook_event_name)
   const of = (happenings: Shown[], more?: Partial<Outcome>): Outcome => ({ t: Date.now(), terminal, happenings, ...more })
+  // The agent's own helpers, a side question say, have no type: they end and never started.
+  if (event === 'SubagentStop' && e.agent_type === '') return null
   if (event.startsWith('Subagent') && PLAIN[event]) return of([PLAIN[event]])
   // What a subagent does is its own.
   if (e.agent_id) return null
@@ -61,13 +73,14 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
   // Still running in the background, how it went isn't known; stopped by the person, it says nothing either.
   if (input.run_in_background || result.backgroundTaskId || result.interrupted || e.is_interrupt) return isLong ? of(end) : null
   const isUntold = typeof e.tool_response === 'string'
-  const output = textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n')
+  const said = textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n')
+  const output = isUntold ? judged(said) : said
   const verdict = isUntold && testVerdict(output)
-  const outcome = classify(tool, command, isFailure || verdict === 'failed', isUntold ? 0 : streak, output)
+  const outcome = classify(tool, command, isFailure || verdict === 'failed', streak, output)
 
   const isTests = outcome.xp % XP.commit === XP.tests && (!isUntold || verdict === 'passed')
   // One that prints no id is git's to see once the turn ends.
-  const commit = outcome.xp >= XP.commit ? COMMIT_ID.exec(output)?.[1] : undefined
+  const commit = outcome.xp >= XP.commit ? [...output.matchAll(COMMIT_ID)].at(-1)?.[1] : undefined
   const happenings = outcome.happenings.filter(h => (h === 'cheer' ? isTests || commit : !isUntold || (PROOF[h]?.test(output) ?? true)))
   const isCounted = !isUntold && (streak > 0 || outcome.streak > 0)
   if (!happenings.length && !isLong && !(isCounted && outcome.streak !== streak)) return null
