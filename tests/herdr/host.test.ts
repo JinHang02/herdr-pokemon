@@ -42,6 +42,7 @@ let written: string[] = []
 // What the machine does next: runs just before a write lands, or refuses it.
 let beforeWrite: (file: string) => void = () => {}
 const file = () => path.join(root, 'app/data/pokemon/store.json')
+const lastFile = () => `${file()}.last`
 const claude = (name: string) => path.join(root, 'claude/plugins/store', name)
 
 function put(target: string, content: unknown, ageMinutes = 0) {
@@ -250,7 +251,7 @@ describe('the first start', () => {
     assert.deepEqual(stored(), brought('eevee'))
     assert.equal(toasts.length, 1)
     assert.equal(before, JSON.stringify(claudeStore('eevee')))
-    assert.deepEqual(written, [file()])
+    assert.deepEqual(written, [file(), lastFile()])
   })
 
   test('without CLAUDE_CONFIG_DIR, the store is looked for in ~/.claude', async () => {
@@ -369,14 +370,6 @@ describe('the first start', () => {
     assert.deepEqual(stored(), { imported: true })
   })
 
-  test('a store damaged after an import brings the party over again', async () => {
-    put(claude('pokemon_claude-code-pokemon-a.json'), claudeStore('eevee'))
-    assert.equal(await importSave(await open()), 'imported')
-    put(file(), fs.readFileSync(file(), 'utf8').slice(0, -20))
-    assert.equal(await importSave(await open()), 'imported')
-    assert.deepEqual(stored(), brought('eevee'))
-  })
-
   test('a party only in the PC box is a save', async () => {
     put(claude('pokemon_claude-code-pokemon-a.json'), claudeStore('eevee'))
     put(file(), { save: { party: [], box: [member('pikachu')] } })
@@ -446,6 +439,136 @@ describe('a damaged store.json', () => {
     assert.equal(await createHost(await open()).store.get({ key: 'save' }), undefined)
     put(claude('pokemon_claude-code-pokemon-a.json'), claudeStore('eevee'))
     assert.equal(await importSave(await open()), 'imported')
+  })
+})
+
+describe('the copy of the last good save', () => {
+  const speciesOf = (store: any) => store.save.party.map((m: any) => m.species).join()
+  const copy = () => JSON.parse(fs.readFileSync(lastFile(), 'utf8'))
+  const damage = (content = '') => put(file(), content)
+  beforeEach(() => put(claude('pokemon_claude-code-pokemon-a.json'), claudeStore('pikachu')))
+
+  test('stands in for a damaged save before the party of Claude Code does, which is told once', async () => {
+    put(file(), brought('raichu'))
+    assert.equal(await importSave(await open()), 'kept')
+    assert.deepEqual([copy(), toasts], [brought('raichu'), []])
+    for (const content of ['', '{"save":{"par']) {
+      damage(content)
+      toasts = []
+      assert.equal(await importSave(await open()), 'kept')
+      assert.deepEqual(stored(), brought('raichu'))
+      assert.equal(toasts.length, 1)
+      assert.match(toasts[0]!, /damaged.*earlier copy.*kept as .*store\.json\.bad-\d+$/)
+    }
+    assert.equal(fs.readFileSync(path.join(path.dirname(file()), setAside()[0]!), 'utf8'), '')
+  })
+
+  test('is made at each start, and not again where nothing changed', async () => {
+    put(file(), brought('raichu'))
+    await importSave(await open())
+    await importSave(await open())
+    assert.deepEqual(written, [lastFile()])
+    put(file(), brought('eevee'))
+    await importSave(await open())
+    assert.equal(speciesOf(copy()), 'eevee')
+  })
+
+  test('damaged too, or not there, leaves the party to Claude Code', async () => {
+    for (const content of [null, '', '[]']) {
+      fs.rmSync(lastFile(), { force: true })
+      if (content !== null) put(lastFile(), content)
+      damage()
+      assert.equal(await importSave(await open()), 'imported')
+      assert.deepEqual([stored(), copy()], [brought('pikachu'), brought('pikachu')])
+    }
+  })
+
+  test('that cannot be read just now is told of, and nothing older takes its place', async () => {
+    put(file(), brought('raichu'))
+    await importSave(await open())
+    damage()
+    const readTextFile = async (p: string) => {
+      if (p === lastFile()) throw new Error('Too many open files')
+      return herdr.readTextFile(p)
+    }
+    assert.equal(await importSave(await open({ readTextFile })), 'failed')
+    assert.match(reasons[0]!, /Too many open files.*store\.json\.last$/)
+    assert.equal(fs.readFileSync(file(), 'utf8'), '')
+    assert.equal(await importSave(await open()), 'kept')
+    assert.deepEqual(stored(), brought('raichu'))
+  })
+
+  test('that the disk has no room for stops no start, and the older one stays whole', async t => {
+    t.mock.method(console, 'error', () => {})
+    put(file(), brought('raichu'))
+    await importSave(await open())
+    put(file(), brought('eevee'))
+    beforeWrite = target => {
+      if (target === lastFile()) throw new Error('No space left on device')
+    }
+    assert.equal(await importSave(await open()), 'kept')
+    assert.equal(speciesOf(copy()), 'raichu')
+  })
+
+  test('on a full disk, a damaged save and its copy both stay until there is room', async () => {
+    put(file(), brought('raichu'))
+    await importSave(await open())
+    damage()
+    beforeWrite = target => {
+      if (target === file()) throw new Error('No space left on device')
+    }
+    assert.equal(await importSave(await open()), 'failed')
+    beforeWrite = () => {}
+    assert.equal(await importSave(await open()), 'kept')
+    assert.deepEqual(stored(), brought('raichu'))
+  })
+
+  test('never undoes a restart, nor the new party after it', async () => {
+    put(file(), brought('raichu'))
+    const io = await open()
+    await importSave(io)
+    const { store } = createHost(io)
+    const restarted = startFresh(loadSave(await store.get({ key: 'save' })), {}).save
+    await store.set({ key: 'save', value: restarted })
+    const before = fs.readFileSync(file(), 'utf8')
+    damage()
+    assert.equal(await importSave(await open()), 'kept')
+    assert.equal(fs.readFileSync(file(), 'utf8'), before)
+    await createHost(await open()).store.set({ key: 'save', value: { ...restarted, party: [member('mew')] } })
+    damage()
+    assert.equal(await importSave(await open()), 'kept')
+    assert.equal(speciesOf(stored()), 'mew')
+  })
+
+  test('never undoes a new game chosen after a failed import', async () => {
+    const io = await open()
+    put(claude('pokemon_claude-code-pokemon-a.json'), '{"save":')
+    assert.equal(await importSave(io), 'failed')
+    await createHost(io).store.set({ key: 'imported', value: true })
+    put(claude('pokemon_claude-code-pokemon-a.json'), claudeStore('pikachu'))
+    damage()
+    assert.equal(await importSave(await open()), 'kept')
+    assert.deepEqual(stored(), { imported: true })
+  })
+
+  test('of a save without a mark of its own holds the first partner a new player chose', async () => {
+    fs.rmSync(claude('pokemon_claude-code-pokemon-a.json'))
+    assert.equal(await importSave(await open()), 'none')
+    assert.equal(fs.existsSync(lastFile()), false)
+    const { store } = createHost(await open())
+    await store.set({ key: 'together', value: { ms: {} } })
+    await store.set({ key: 'save', value: { party: [member('squirtle')] } })
+    damage()
+    assert.equal(await importSave(await open()), 'kept')
+    assert.equal(speciesOf(stored()), 'squirtle')
+  })
+
+  test('is not used for a save the person deleted', async () => {
+    put(file(), brought('raichu'))
+    await importSave(await open())
+    fs.rmSync(file())
+    assert.equal(await importSave(await open()), 'imported')
+    assert.deepEqual([stored(), copy()], [brought('pikachu'), brought('pikachu')])
   })
 })
 
@@ -534,7 +657,7 @@ describe('the rest of the host', () => {
     assert.deepEqual(await engine.call('prompt.autocomplete', { text: '', cursor: 0, token: '', start: 0 }), {
       suggestions: [],
     })
-    const cached = written.filter(f => f !== file())
+    const cached = written.filter(f => f !== file() && f !== lastFile())
     assert.ok(cached.some(f => f.endsWith('sprites/regular/eevee')))
     assert.ok(cached.every(f => f.startsWith(path.dirname(file()))))
     assert.equal(stored().save.party[0].species, 'eevee')

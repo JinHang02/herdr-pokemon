@@ -113,6 +113,17 @@ function safely(work               ) {
     console.error(`Pokémon: ${err}`)
   }
 }
+// The last good save, for a start that finds the save damaged: a power cut can leave an empty file. The copy is not worth
+// failing a start or a save for.
+const copyPath = (io    ) => `${storePath(io)}.last`
+async function keepCopy(io    , text        ) {
+  try {
+    const was = await io.read(copyPath(io))
+    if (was !== text) await io.write(copyPath(io), text, was)
+  } catch (err) {
+    console.error(`Pokémon: no copy of the save: ${messageOf(err)}`)
+  }
+}
 const sleep = (io    , ms        ) => new Promise      (resolve => safely(() => io.after(ms, resolve)))
 
 export function createHost(io    ) {
@@ -131,8 +142,12 @@ export function createHost(io    ) {
       const { text, store: standing } = await load()
       const store = { ...standing }
       edit(store)
+      const next = JSON.stringify(store)
       try {
-        return await io.write(path, JSON.stringify(store), text)
+        await io.write(path, next, text)
+        // Started over, or a first party chosen: an older copy would undo that.
+        if (hasSomeone(store) !== hasSomeone(standing) || store.imported !== standing.imported) await keepCopy(io, next)
+        return
       } catch (err) {
         // Another write landed first: made again on what it left. With the file as it was, the write itself failed.
         if ((await io.read(path)) === text) throw err
@@ -227,10 +242,11 @@ async function claudeStore(io    )                        {
  * only read.
  * A store marked `imported` is never imported into again: starting over leaves no party for a while, by choice. A new
  * game chosen after a failed import is marked the same way, with the host's `store.set`.
+ * A damaged store.json is set aside, and the copy of the last good one comes before Claude Code's.
  * @param onFail told why, in words for the person, when the answer is 'failed'.
  * @returns 'kept': there is a party or that mark here already, or a store.json that can't be read now and may hold one;
- *   'failed': there may be a party to bring over, and it couldn't be. Starting the game then offers a starter, and
- *   once one is chosen nothing is brought over.
+ *   'failed': there may be a party to bring over or in the copy, and it couldn't be read. Starting the game then offers a
+ *   starter, and once one is chosen nothing is brought over.
  */
 export async function importSave(
   io    ,
@@ -239,19 +255,28 @@ export async function importSave(
   const path = storePath(io)
   let text = await io.read(path).catch(() => undefined)
   if (text === undefined) return 'kept'
-  const own = parse(text)
-  if (own && (hasSomeone(own) || own.imported)) return 'kept'
+  let own = parse(text)
   try {
     if (text !== null && !own) {
+      const copy = await io.read(copyPath(io))
+      own = parse(copy)
       const bad = `${path}.bad-${io.now()}`
       await io.write(bad, text, null)
-      await io.write(path, '{}', text)
-      text = '{}'
-      safely(() => io.toast(`Pokémon: your save was damaged. It is kept as ${bad}`, 10_000))
+      const next = own ? copy  : '{}'
+      await io.write(path, next, text)
+      text = next
+      const used = own ? ', so an earlier copy of it is used. The damaged one' : '. It'
+      safely(() => io.toast(`Pokémon: your save was damaged${used} is kept as ${bad}`, 10_000))
+    }
+    if (own && (hasSomeone(own) || own.imported)) {
+      await keepCopy(io, text )
+      return 'kept'
     }
     const theirs = await claudeStore(io)
     if (!theirs) return 'none'
-    await io.write(path, JSON.stringify(withEarned(theirs, own ?? {})), text)
+    const next = JSON.stringify(withEarned(theirs, own ?? {}))
+    await io.write(path, next, text)
+    await keepCopy(io, next)
     safely(() => io.toast('Brought your party over from Claude Code. The two saves are separate from now on.'))
     return 'imported'
   } catch (err) {
