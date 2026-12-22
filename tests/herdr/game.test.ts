@@ -343,17 +343,6 @@ test("a clock set back holds nothing up: the game's waits, the looks at the agen
   await until(() => isAnswered)
 })
 
-// In a Node of their own: a test's keeps count of its promises, and stops when one is ended.
-test('what Herdr cuts off is not left undone', () => {
-  const file = path.join(import.meta.dirname, 'cut.ts')
-  const loader = path.join(import.meta.dirname, '../loader.mjs')
-  const { stdout, stderr } = spawnSync(process.execPath, ['--import', loader, file], {
-    encoding: 'utf8',
-    timeout: 60_000,
-  })
-  assert.match(stdout, /all is done/, stderr)
-})
-
 test('a sprite is read once, however often the party changes', async t => {
   let reads = 0
   const { replace } = String.prototype

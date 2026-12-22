@@ -1,9 +1,11 @@
-// Run by game.test.ts.
+// Run by cut.test.ts: without a name it lists its cases.
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { setFlagsFromString } from 'node:v8'
 import { runInThisContext } from 'node:vm'
 
+import type { Seen } from '../../src/herdr/feed'
+import type { Save } from '../../src/game/save'
 import { member } from '../game/world'
 import { claude, open, save, stored } from './opened'
 
@@ -72,19 +74,233 @@ async function evolves() {
   close()
 }
 
-// A tick, once it is due.
-await goesOn(
-  async ({ game, box }) =>
-    () => ((box.later += 50), game.beat()),
-)
-// A drawing, which has a time of its own.
-await goesOn(async ({ game, until }, redraw) => {
-  let draws: (() => void) | undefined
-  await until(() => (redraw(), game.beat(work => (draws ??= work)), draws))
-  return draws!
-})
-// The middle of a save, which the next ones wait for.
-await goesOn(opened => held(opened, () => void opened.game.command('pokemon', 'deposit eevee')))
-await evolves()
-console.log('all is done')
+// What asks `ask` first is held until the answer is called.
+function hold<A extends unknown[]>(
+  ask: (hook: (...args: A) => Promise<void> | null) => void,
+  isIt: (...args: A) => boolean,
+) {
+  const at = { goOn: undefined as (() => void) | undefined }
+  ask((...args) => (!at.goOn && isIt(...args) ? new Promise(resolve => (at.goOn = resolve)) : null))
+  return at
+}
+const write = ({ box }: Opened, isIn: boolean) =>
+  hold(
+    fn => (box.landing = fn),
+    is => is === isIn,
+  )
+const download = ({ box }: Opened, name: string) =>
+  hold(
+    fn => (box.download = fn),
+    url => url.endsWith(name),
+  )
+const start = async (more: object = {}) => {
+  const opened = await open(claude(JSON.stringify({ save: { ...save, ...more } })))
+  opened.copy()
+  await opened.until(opened.view)
+  opened.game.view('screen', 100, 24)
+  await sleep(500)
+  return { ...opened, saved: () => stored(opened.box.files).save as Save }
+}
+const DUE = { party: [], journey: { current: 'kanto', tickets: [], starters: { kanto: 'due' } } }
+// Whose a layer is, as scene.ts has it.
+const VISITOR = 1
+const names = (list: { species: string }[] = []) => list.map(m => m.species).sort()
+
+// Long enough without a beat for a new start, but nothing is cut off: whatever was going on goes on beside it.
+let starts = 0
+console.warn = () => void starts++
+async function stall({ until }: Opened) {
+  const were = starts
+  await sleep(10)
+  for (const end = Date.now() + 600; Date.now() < end;);
+  await until(() => starts > were)
+  await sleep(300)
+}
+
+const cases: Record<string, () => Promise<unknown>> = {
+  'a tick, once it is due': () =>
+    goesOn(
+      async ({ game, box }) =>
+        () => ((box.later += 50), game.beat()),
+    ),
+  'a drawing, which has a time of its own': () =>
+    goesOn(async ({ game, until }, redraw) => {
+      let draws: (() => void) | undefined
+      await until(() => (redraw(), game.beat(work => (draws ??= work)), draws))
+      return draws!
+    }),
+  'the middle of a save, which the next ones wait for': () =>
+    goesOn(opened => held(opened, () => void opened.game.command('pokemon', 'deposit eevee'))),
+  'the last steps of an evolution': evolves,
+
+  async 'a write, and an older command saves after the new start'() {
+    const opened = await start()
+    const { game, until, saved } = opened
+    const [picture, landed] = [download(opened, 'raichu'), write(opened, true)]
+    void game.command('pokemon', 'add raichu')
+    await until(() => picture.goOn)
+    void game.command('pokemon', 'nickname eevee Bo')
+    await until(() => landed.goOn)
+    await cut(opened, landed.goOn!)
+    await sleep(1500)
+    picture.goOn!()
+    await until(() => names(saved().party).includes('raichu'))
+    void game.command('pokemon', 'size small')
+    await until(() => saved().size === 'small')
+  },
+
+  async 'nothing, and an older write comes after a newer one'() {
+    const opened = await start()
+    const { game, until, saved } = opened
+    const landing = write(opened, false)
+    const first = game.command('pokemon', 'nickname eevee Bo')
+    await until(() => landing.goOn)
+    await stall(opened)
+    assert.match(await game.command('pokemon', 'nickname pikachu Zap'), /Zap/)
+    landing.goOn!()
+    assert.match(await first, /^Couldn't .*not be saved/)
+    const called = () => saved().party.map(m => m.nickname)
+    assert.deepEqual(called(), ['Zap', undefined])
+    await game.command('pokemon', 'nickname eevee Bo')
+    assert.deepEqual(called(), ['Zap', 'Bo'])
+  },
+
+  async 'nothing, and a starter choice was put off'() {
+    const opened = await start(DUE)
+    const { game, until } = opened
+    await until(() => game.state().screen === 'dialog')
+    game.close()
+    await until(() => !game.state().screen)
+    await stall(opened)
+    await sleep(1000)
+    assert.equal(game.state().screen, null)
+  },
+
+  async 'nothing, and a starter was chosen that never reaches the save'() {
+    const opened = await start(DUE)
+    const { game, box, until, saved } = opened
+    await until(() => game.state().screen === 'dialog')
+    let isChosen = false
+    box.landing = () => ((isChosen = true), new Promise(() => {}))
+    game.input('screen', { key: 'return' })
+    await sleep(300)
+    game.input('screen', { key: 'return' })
+    await until(() => isChosen && !game.state().screen)
+    await stall(opened)
+    await until(() => game.state().screen === 'dialog')
+    assert.ok(!saved()?.party.length)
+  },
+
+  async 'nothing, and an evolution was being saved'() {
+    const opened = await start({ party: [member('eevee')], bag: { 'water-stone': 1 } })
+    const { game, box, until, saved } = opened
+    await until(() => saved().party[0]!.next)
+    const has = hold(
+      fn => (box.landing = fn),
+      isIn => isIn && saved().party[0]!.species === 'vaporeon',
+    )
+    void game.command('pokemon', 'give water-stone eevee')
+    await until(() => has.goOn)
+    await stall(opened)
+    has.goOn!()
+    let scenes = 0
+    for (let i = 0, was = false; i < 480; i++) {
+      const is = game.state().screen === 'scene'
+      if (is && !was) scenes++
+      was = is
+      await sleep(25)
+    }
+    assert.equal(scenes, 1)
+    assert.equal(box.toasts.filter(t => t.includes('evolved into Vaporeon')).length, 1, box.toasts.join())
+  },
+
+  ...Object.fromEntries(
+    [false, true].flatMap(isIn => [
+      [
+        `a release, its write ${isIn ? 'done' : 'not done'}`,
+        async () => {
+          const opened = await start({ party: [member('pikachu'), member('eevee'), member('raichu')] })
+          const { game, until, saved } = opened
+          const landing = write(opened, isIn)
+          void game.command('pokemon', 'release eevee')
+          await until(() => landing.goOn)
+          await cut(opened, landing.goOn!)
+          await sleep(2500)
+          // Not in yet, it is made again a second later: done, and once.
+          const left = ['pikachu', 'raichu']
+          assert.deepEqual([names(saved().party), names(saved().box)], [left, []])
+          assert.deepEqual(names(partyOf(opened)), left)
+        },
+      ],
+      [
+        `a catch, its write ${isIn ? 'done' : 'not done'}`,
+        async () => {
+          const opened = await start()
+          const { game, until, saved } = opened
+          await game.command('pokemon-play', 'wild raichu')
+          const landing = write(opened, isIn)
+          for (let i = 0; i < 200 && !landing.goOn; i++) {
+            const drawn = opened.view()
+            const at = drawn?.kind === 'pixels' && drawn.scene.layers.find(l => l.who === VISITOR)
+            // Every ball that hits catches.
+            const { random } = Math
+            Math.random = () => 0
+            if (at && !(game.state() as { ball?: string }).ball)
+              game.input('strip', { x: at.left + 0.5, y: at.top + 0.5 + (i % at.img.height) })
+            await new Promise(setImmediate)
+            Math.random = random
+            await sleep(50)
+          }
+          assert.ok(landing.goOn, 'caught')
+          await cut(opened, landing.goOn)
+          await until(() => names(partyOf(opened)).length === 3)
+          await sleep(1500)
+          const has = ['eevee', 'pikachu', 'raichu']
+          assert.deepEqual([names(saved().party), names(saved().box)], [has, []])
+          assert.deepEqual(names(partyOf(opened)), has)
+        },
+      ],
+    ]),
+  ),
+
+  async 'nothing, and a visitor was on its way'() {
+    const opened = await start()
+    const { game, box, until } = opened
+    const picture = download(opened, 'raichu')
+    void game.command('pokemon-play', 'wild raichu')
+    await until(() => picture.goOn)
+    await stall(opened)
+    await game.command('pokemon-play', 'wild caterpie')
+    picture.goOn!()
+    await sleep(1000)
+    assert.equal((game.state() as unknown as { wild: { name: string } }).wild.name, 'Caterpie')
+    assert.deepEqual(box.toasts.filter(t => t.includes('appeared')).length, 1, box.toasts.join())
+  },
+
+  async 'nothing, and the party camps'() {
+    const opened = await start()
+    const { game, box, until } = opened
+    const isCamping = () => (game.state() as { isCamping: boolean }).isCamping
+    const agent = (status: string) =>
+      (box.agents = [{ address: 'a', status, focused: true, folder: null, isLocal: true }] as Seen[])
+    agent('working')
+    await sleep(2500)
+    box.later += 11 * 60_000
+    await until(isCamping)
+    await stall(opened)
+    await sleep(1000)
+    assert.ok(isCamping())
+    agent('done')
+    await until(() => !isCamping())
+    for (let i = 0; i < 40; i++) {
+      await sleep(50)
+      assert.ok(!isCamping())
+    }
+  },
+}
+const partyOf = ({ game }: Opened) => (game.state() as unknown as { party: { species: string }[] }).party
+
+const name = process.argv[2]
+if (name) await cases[name]!()
+console.log(name ? 'all is done' : Object.keys(cases).join('\n'))
 process.exit()

@@ -408,6 +408,8 @@ let ready: Promise<void> = Promise.resolve()
 let startupSettled: Promise<void> = Promise.resolve()
 let isSaveLoaded = false
 let isDueOffered = false
+// Whether the person closed the last dialog with nothing chosen.
+let isPutOff = false
 // The party couldn't be drawn (offline, a missing sprite): the next sync after start-up tries again.
 let isPartyStale = false
 // Each party refresh's number: only the latest one publishes.
@@ -2756,6 +2758,7 @@ function loadCardSprites($: EngineInterface): Promise<void> {
 
 function showDialog($: EngineInterface, d: Dialog, cards: StarterCard[] = []) {
   dialog = d
+  isPutOff = false
   dialogCards = cards
   dialogTyped = 0
   lastCells = ''
@@ -2787,6 +2790,7 @@ function closeDialog($: EngineInterface) {
 // Closed by the person with nothing chosen. It comes by itself only once.
 function putOff($: EngineInterface) {
   const isStarter = dialog?.kind === 'starter'
+  isPutOff = true
   closeDialog($)
   if (isStarter) $.ui.toast('Choose your partner later: Pokémon… in the palette, then choose.')
 }
@@ -2961,6 +2965,8 @@ function noticeEvolutions($: EngineInterface, was: Mon[], drawn: Mon[], now: num
 // preview never changes what it starts from, as it saves nothing.
 function queueScreen($: EngineInterface, next: Screen) {
   const last = [screen, ...screensDue].filter(d => d && !d.isPreview && d.key === next.key).pop()
+  // Shown already by a new start, before the evolution itself came to it.
+  if (last && !next.isPreview && last.to.name === next.to.name) return void (last.said ??= next.said)
   screensDue.push(last ? { ...next, from: last.to } : next)
   startScreen($)
 }
@@ -3767,10 +3773,10 @@ async function promptly($: EngineInterface, line: string, work: () => Promise<st
 const START_WAIT_MS = 5000
 const settled = ($: EngineInterface) => Promise.race([startupSettled, $.clock.sleep(START_WAIT_MS)])
 
-async function start($: EngineInterface) {
+async function start($: EngineInterface, isAgain = false) {
   tzOffsetMin = await readTimeZone($)
   if (save.party.length) await refreshParty($)
-  if (isSaveLoaded) offerDue($)
+  if (isSaveLoaded && !(isAgain && isPutOff)) offerDue($)
   await learnEvolutions($)
 }
 
@@ -3795,7 +3801,7 @@ export const register: Register = on => {
     for (const command of Object.values(COMMANDS)) await $.command.register(command)
     ready = load($)
     startupSettled = ready
-      .then(() => start($))
+      .then(() => start($, e.isAgain))
       .catch(err => report($, err))
       .catch(() => {
         // Nowhere left to report it: the session is closing.

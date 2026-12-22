@@ -95,11 +95,11 @@ function recover() {
   cutAt = io.now()
   lane = Promise.resolve()
   void host!.store.letGo()
-  begin().catch(logged)
+  begin(true).catch(logged)
 }
-const begin = () => {
+const begin = (isAgain = false) => {
   engine = createEngine(register, host!, atoms)
-  return engine.call('session.start', { surface: 'terminal', isInteractive: true })
+  return engine.call('session.start', { surface: 'terminal', isInteractive: true, isAgain })
 }
 
 /** @param apart does work after this beat, on a time of its own: Herdr ends what takes too long in one. */

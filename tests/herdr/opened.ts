@@ -32,6 +32,9 @@ export async function open(files: Record<string, string>) {
     isEndless: () => false as boolean,
     // Until it is done, a file is not read.
     wait: (): Promise<void> | null => null,
+    // The same for a write, `isIn` the file already or not yet, and for a download.
+    landing: (_isIn: boolean): Promise<void> | null => null,
+    download: (_url: string): Promise<void> | null => null,
   }
   const outside: Outside = {
     async read(path) {
@@ -41,9 +44,12 @@ export async function open(files: Record<string, string>) {
     },
     async write(path, text, expected) {
       box.writes++
+      await box.landing(false)
+      while (box.isEndless());
       if (box.full) throw new Error('No space left on device')
       if ((box.files[path] ?? null) !== expected) throw new Error('The file changed outside Herdr')
       box.files[path] = text
+      await box.landing(true)
       if (box.hold) await new Promise(() => {})
     },
     agents: () => (box.looks++, box.agents),
@@ -51,18 +57,21 @@ export async function open(files: Record<string, string>) {
       (cmd === 'sh' && box.lists++, cmd === 'sh' && box.sh)
         ? { code: box.sh(args), stdout: '' }
         : { code: 0, stdout: cmd === 'env' ? box.commit : cmd === 'sh' ? `${CLAUDE.split('/').at(-1)}\n` : '' },
-    fetch: async url => ({
-      status: 200,
-      text: url.endsWith('pokemon.json')
-        ? JSON.stringify(LIST)
-        : url.includes('colorscripts')
-          ? ART
-          : url.endsWith('-species/eevee')
-            ? '{"evolution_chain":{"url":"https://pokeapi.co/chain/1"}}'
-            : url.endsWith('chain/1')
-              ? JSON.stringify({ chain: fox })
-              : '{}',
-    }),
+    fetch: async url => (
+      await box.download(url),
+      {
+        status: 200,
+        text: url.endsWith('pokemon.json')
+          ? JSON.stringify(LIST)
+          : url.includes('colorscripts')
+            ? ART
+            : url.endsWith('-species/eevee')
+              ? '{"evolution_chain":{"url":"https://pokeapi.co/chain/1"}}'
+              : url.endsWith('chain/1')
+                ? JSON.stringify({ chain: fox })
+                : '{}',
+      }
+    ),
     now() {
       while (box.isEndless());
       return Date.now() + box.later
