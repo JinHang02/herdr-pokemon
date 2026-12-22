@@ -142,6 +142,10 @@ test('Claude Code: a run stopped or gone to the background says only that it no 
   assert.equal(ran('claude', { command: 'git push', more: { tool_response: { backgroundTaskId: 'b1' } } }), null)
 })
 
+test("Codex: another agent's failures in the same terminal are none of its own", () => {
+  assert.equal(ran('codex', { command: 'grep errors log.txt', output: 'the build had 2 errors' }, 2), null)
+})
+
 test('Codex: tests of Node itself are told by its own summary, whatever a failure prints after it', () => {
   for (const c of ['ℹ', '#']) {
     const sums = (pass: number, fail: number, cancelled = 0) => `${c} tests 9\n${c} suites 0\n${c} pass ${pass}\n${c} fail ${fail}\n${c} cancelled ${cancelled}\n${c} skipped 0\n`

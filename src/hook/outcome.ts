@@ -76,7 +76,8 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
   const said = textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n')
   const output = isUntold ? judged(said) : said
   const verdict = isUntold && testVerdict(output)
-  const outcome = classify(tool, command, isFailure || verdict === 'failed', streak, output)
+  // The count in this terminal may be another agent's.
+  const outcome = classify(tool, command, isFailure || verdict === 'failed', isUntold ? 0 : streak, output)
 
   const isTests = outcome.xp % XP.commit === XP.tests && (!isUntold || verdict === 'passed')
   // One that prints no id is git's to see once the turn ends.

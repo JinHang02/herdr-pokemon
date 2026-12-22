@@ -34,13 +34,13 @@ const DONE = {
 }
 const NOTES = {
   connect: [
-    'Your Pokémon react to tests, commits, pushes and more. For that a Node.js script reads each shell command and its result on this Mac, and keeps nothing of them.',
-    "It notes in ~/.local/state/pokemon-herdr what happened, when, in which terminal, failures in a row, and a commit's short id.",
+    'Your Pokémon react to tests, commits, pushes and more. For that a Node.js script on this Mac is told each shell command and its result, failed edits, subagents and compactions.',
+    "It keeps only what happened, when, in which terminal, failures in a row and, from the result, a commit's short id, in ~/.local/state/pokemon-herdr. The game's save keeps the last 200 of those ids.",
     'These entries are added to the file; the rest stays, and no copy is kept. For agents on this Mac, inside Herdr. Disconnect before you remove the mod.',
   ],
-  disconnect: ['These entries are taken out of the file; the rest stays, and no copy is kept. The notes in ~/.local/state/pokemon-herdr stay too: delete that folder if you like.'],
+  disconnect: ['These entries are taken out of the file; the rest stays, and no copy is kept. The notes in ~/.local/state/pokemon-herdr stay too: delete that folder if you like. The last 200 commit ids stay in the game\'s save.'],
 }
-const CODEX = "Codex runs nothing new until you trust it in /hooks. It doesn't say whether a command failed, so some tests, builds and linters go unnoticed."
+const CODEX = "Codex runs nothing new until you trust it in /hooks. It doesn't say whether a command failed, so some tests, builds and linters go unnoticed. Hooks in config.toml are left as they are."
 
 let view                     = null
 
