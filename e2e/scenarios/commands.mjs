@@ -63,19 +63,21 @@ const LINES = [
   ['dex', /^In Kanto · 1 of 8 regions open/],
   ['dex pikachu', /^#25 Pikachu · Electric/],
   ['/pokedex eevee', /^#133 Eevee · Normal/],
-  ['wild pidgey', /Pidgey/],
   ...['hop', 'cheer', 'faint', 'sleep', 'squash', 'work', 'clones', 'push', 'boulder', 'boxes', 'confused'].map(word => [word, `Playing ${word}.`]),
   ['dusk lake', 'Showing dusk lake for 15 seconds.'],
   ['moon', /^Showing tonight's .* for 15 seconds\.$/],
 ]
+const MOONS = {
+  'full moon': 'a full moon', 'new moon': 'a new moon', 'crescent moon': 'a waxing crescent', 'half moon': 'a first quarter', 'gibbous moon': 'a waxing gibbous',
+}
 // The rest of /pokemon-play's words are all answered alike.
-const SHOWN = PLAY.map(s => s.word).filter(word => !['evolve', 'wild'].includes(word) && !LINES.some(([line]) => line.split(' ').includes(word)))
+const SHOWN = PLAY.map(s => s.word).filter(word => !['evolve', 'wild'].includes(word) && !LINES.some(([line]) => `${line} `.startsWith(`${word} `)))
 
 export default async function (box) {
   const { run, shot, restart } = box
   const w = person(box)
   const { now, till, says, saved, isSaved, ask, write, enter, isBoxShut, isShut, key } = w
-  const known = new Set([...LINES.map(([line]) => line.split(' ')[0]), ...SHOWN, 'mart', 'restart', ''])
+  const known = new Set([...LINES.map(([line]) => line.split(' ')[0]), ...SHOWN, 'mart', 'restart', 'wild', ''])
   for (const { word } of [...POKEMON, ...PLAY]) assert.ok(known.has(word), `${word} is not tried`)
   await w.ready()
   for (const [line, answer, check] of LINES) {
@@ -87,8 +89,11 @@ export default async function (box) {
     if (line === 'help') shot('commands-help')
     if (line === 'party') shot('commands-party')
   }
-  for (const word of SHOWN) assert.match(await ask(word), /^Showing .* for 15 seconds\.$/, word)
-  console.log(`shown for 15 seconds each: ${SHOWN.join(', ')}`)
+  for (const word of SHOWN) {
+    const said = await ask(word)
+    assert.ok([`Playing ${word}.`, `Showing ${MOONS[word] ?? word} for 15 seconds.`].includes(said), said)
+  }
+  console.log(`and ${SHOWN.join(', ')}`)
 
   // Those a screen answers: the box makes way for it, and the screen has the keys.
   const opens = async (line, ...words) => {
@@ -110,6 +115,9 @@ export default async function (box) {
   await isShut()
   assert.equal(saved().party.length, party)
   assert.match(await ask('restart no'), /^No restart is waiting/)
+  assert.equal(await ask('wild pidgey'), 'A wild Pidgey wanders by.')
+  await till(s => s.wild)
+  assert.match(await ask('mart'), /^A wild Pidgey is out: catch it or let it go first\./)
   const was = saved()
   await w.again(restart)
   for (const of of ['party', 'box', 'bag', 'size', 'earned']) assert.deepEqual(saved()[of], was[of], `${of} after a restart`)
