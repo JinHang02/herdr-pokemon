@@ -5,6 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { Outside } from '../../src/herdr/host'
 import { emptySave } from '../../src/game/save'
 import { ART, LIST, member } from '../game/world'
+import { pictureOf } from './scenes'
 
 const STORE = '/data/store.json'
 const CLAUDE = '/claude/plugins/store/pokemon_claude-code-pokemon-a.json'
@@ -38,7 +39,8 @@ async function open(files: Record<string, string>) {
   // One copy of the mod: its timers end with it.
   const copy = () => {
     const timers: NodeJS.Timeout[] = []
-    game.start({ timer: { every: (ms, fn) => timers.push(setInterval(fn, ms)) } }, outside)
+    game.start(outside)
+    timers.push(setInterval(game.beat, 50))
     return () => {
       timers.forEach(clearInterval)
       game.cutOff()
@@ -59,7 +61,7 @@ test('the party comes over, is drawn, and a click on it opens its menu on the sc
   t.after(copy())
   const red = () => {
     const drawn = view()
-    return drawn?.kind === 'pixels' ? drawn.img.pixels.indexOf(0xff0000) : -1
+    return drawn?.kind === 'pixels' ? pictureOf(drawn.scene).pixels.indexOf(0xff0000) : -1
   }
   await until(() => red() >= 0)
   assert.equal(stored(box.files).imported, true)

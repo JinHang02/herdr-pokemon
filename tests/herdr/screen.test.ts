@@ -9,6 +9,7 @@ import type { Drawn } from '../../src/herdr/game'
 import { focusOf, isStray, keyOf, piecesOf, placeOf, wordsOf } from '../../src/herdr/grid'
 import type { Outside } from '../../src/herdr/host'
 import { ART, CHAINS, LIST, member } from '../game/world'
+import { pictureOf } from './scenes'
 
 const NONE = { shift: false, control: false, alt: false, platform: false, function: false }
 const pressed = (key: string, more: Partial<KeyEvent> = {}): KeyEvent => ({ key, keystroke: key, modifiers: NONE, ...more })
@@ -100,7 +101,8 @@ async function open(save: object = {}) {
     claudeDir: '/claude',
   }
   const timers: NodeJS.Timeout[] = []
-  game.start({ timer: { every: (ms, fn) => timers.push(setInterval(fn, ms)) } }, outside)
+  game.start(outside)
+  timers.push(setInterval(game.beat, 50))
   const until = async (check: () => unknown) => {
     for (let i = 0; i < 300 && !check(); i++) await sleep(20)
     assert.ok(check(), `still not so: ${check}\n${toasts.join('\n')}\n${JSON.stringify(game.state())}\n${screen() && wordsOf(screen()!.lines)}`)
@@ -118,8 +120,9 @@ async function open(save: object = {}) {
     game.input('screen', { type: 'down', button: 'left', x: (hit.x0 + hit.x1) >> 1, y: hit.y })
   }
   const menu = async () => {
-    await until(() => (strip() as any)?.img.pixels.includes(0xff0000))
-    const at = (strip() as any).img.pixels.indexOf(0xff0000)
+    const red = () => (strip() ? pictureOf((strip() as any).scene).pixels.indexOf(0xff0000) : -1)
+    await until(() => red() >= 0)
+    const at = red()
     game.input('strip', { x: (at % 200) + 0.5, y: Math.floor(at / 200) + 0.5 })
     await says('SUMMARY')
   }

@@ -5,23 +5,24 @@ import type { DialogHit } from '../game/dialogs'
 import Mart, { martRows } from '../game/mart'
 import { glance, register } from '../game/register'
 import Pill from '../game/shop'
-import type { Pixels, TextRun } from '../game/sprite'
+import type { Layers } from '../game/scene'
+import type { TextRun } from '../game/sprite'
 import { typedBy } from '../game/typing'
 import { createHost, importSave } from './host'
 import type { Io, Outside } from './host'
+import { isSameScene } from './strip'
 
 export type Place = 'strip' | 'screen'
 export type Drawn =
-  | { kind: 'pixels'; img: Pixels; pills: { element: string; lines: TextRun[][] }[] }
+  | { kind: 'pixels'; scene: Layers; pills: { element: string; lines: TextRun[][] }[] }
   | { kind: 'cells'; element: string; lines: TextRun[][]; hits: DialogHit<unknown>[]; box?: Box }
 // The menu's panel among its empty cells, its ends left out.
 type Box = { x0: number; y0: number; x1: number; y1: number }
 // Why the game hasn't started, and whether "Start new" waits for a second yes.
 export type Trouble = { text: string; isAsking: boolean }
-type Timers = { timer: { every(ms: number, fn: () => void): unknown } }
 
 // The game's own tick is 50 ms. A wait this close to its end is over, or a tick's work would cost it a whole beat.
-const BEAT_MS = 50
+export const BEAT_MS = 50
 const EARLY_MS = 15
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
 const logged = (err: unknown) => console.error(`Pokémon: ${messageOf(err)}`)
@@ -150,9 +151,9 @@ const inPlace = (place: Place) =>
 function stripIn(tree: Node | null): Drawn | null {
   clients.strip.update(tree)
   if (!tree) return null
-  const img = tree.props.children.find((c: Node) => c.type === 'Raster').props.img
+  const { scene } = tree.props.children.find((c: Node) => c.type === 'Raster').props
   const pills = clients.strip.keys().map(element => ({ element, lines: linesIn(clients.strip.get(element)!.tree) }))
-  return { kind: 'pixels', img, pills }
+  return { kind: 'pixels', scene, pills }
 }
 
 function screenIn(tree: Node | null): Drawn | null {
@@ -168,10 +169,7 @@ function screenIn(tree: Node | null): Drawn | null {
 
 function isSame(a: Drawn | null, b: Drawn | null) {
   if (a?.kind !== 'pixels' || b?.kind !== 'pixels') return JSON.stringify(a) === JSON.stringify(b)
-  const [was, now] = [a.img.pixels, b.img.pixels]
-  if (was.length !== now.length || a.img.width !== b.img.width) return false
-  for (let i = 0; i < now.length; i++) if (was[i] !== now[i]) return false
-  return JSON.stringify(a.pills) === JSON.stringify(b.pills)
+  return isSameScene(a.scene, b.scene) && JSON.stringify(a.pills) === JSON.stringify(b.pills)
 }
 
 // One at a time; what is asked for meanwhile is drawn once, after it.
@@ -222,15 +220,15 @@ async function play() {
 }
 
 export const game = {
-  // Once per app, whichever copy comes first; every copy's timer drives it, so it goes on when one closes.
-  start(cx: Timers, outside: Outside) {
-    if (!host) {
-      io = lastingIo(outside)
-      host = createHost(io)
-      void bringOver()
-    }
-    cx.timer.every(BEAT_MS, beat)
+  // Once per app, whichever copy comes first; every copy then calls `beat`, so it goes on when one closes.
+  start(outside: Outside) {
+    if (host) return
+    io = lastingIo(outside)
+    host = createHost(io)
+    void bringOver()
   },
+  /** Every BEAT_MS, or seldom while the strip is out of sight and nothing moves: ends the waits that are over. */
+  beat,
   // A copy closed: what it was waiting for never comes.
   cutOff: () => void (cutAt = io?.now() ?? null),
   /** What the place shows, for a view `columns` by `rows` cells; 0 columns: it is out of sight, and rests. */
@@ -299,5 +297,7 @@ export const game = {
     }
   },
   changes: (place: Place) => changes[place],
-  state: () => ({ ...(engine ? glance() : {}), trouble, screen: drawn.screen?.kind === 'cells' ? drawn.screen.element : null }),
+  /** The element the screen shows. */
+  screen: () => (drawn.screen?.kind === 'cells' ? drawn.screen.element : null),
+  state: () => ({ ...(engine ? glance() : {}), trouble, screen: game.screen() }),
 }

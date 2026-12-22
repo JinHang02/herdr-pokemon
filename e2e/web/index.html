@@ -20,8 +20,9 @@
 <div id="screen"></div>
 <script type="module">
   // Draws what the game gives Herdr's views, and hands it what a pointer or a key does to it. No game logic.
-  import { game } from './mod/game.js'
+  import { BEAT_MS, game } from './mod/game.js'
   import { CELL, isStray, keyOf, piecesOf } from './mod/grid.js'
+  import { colourOf, runsOf } from './mod/strip.js'
   import { CLAUDE_FILE, claudeStore } from './party.mjs'
 
   const P = 5
@@ -79,14 +80,15 @@
     for (const old of document.querySelectorAll('.pill')) old.remove()
     canvas.hidden = !drawn
     if (drawn) {
-      const { pixels, width, height } = drawn.img
+      const { layers, width, height } = drawn.scene
       canvas.width = width * P
       canvas.height = height * P
-      pixels.forEach((c, i) => {
-        if (c < 0) return
-        paint.fillStyle = `#${c.toString(16).padStart(6, '0')}`
-        paint.fillRect((i % width) * P, Math.floor(i / width) * P, P, P)
-      })
+      for (const { img, left, top, clip, tint } of layers)
+        for (const [x, y, w, c] of runsOf(img)) {
+          if (top + y > clip) continue
+          paint.fillStyle = colourOf(c, tint)
+          paint.fillRect((left + x) * P, (top + y) * P, w * P, P)
+        }
       for (const { element, lines } of drawn.pills) {
         const pill = document.createElement('div')
         Object.assign(pill, { id: element, className: 'pill', onpointerdown: () => game.input('strip', { press: element }) })
@@ -121,7 +123,8 @@
   document.onpaste = e => press({ key: 'v', modifiers: { platform: true } }, e.clipboardData.getData('text'))
 
   window.e2e = { files, toasts, state: () => game.state(), command: (command, args) => game.command(command, args) }
-  game.start({ timer: { every: (ms, fn) => setInterval(fn, ms) } }, io)
+  game.start(io)
+  setInterval(game.beat, BEAT_MS)
   let seen = -1
   setInterval(() => {
     strip()

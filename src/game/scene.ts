@@ -1,10 +1,11 @@
-import { backdrop } from './backdrop'
+import { backdrop, drawMoving, LIGHT, stillOf } from './backdrop'
 import { SCREEN_MS } from './evolution-screen'
 import type { Landscape, Phase } from './backdrop'
 import { BIG_BOULDER, BOULDER, BOX, CONFUSED, FLAMES, LETTER, LOGS, MOUND, PIDGEY, SQUINT, STASH_BALL } from './moments'
-import { CLEAR, mirror, shrink } from './sprite'
+import * as sprite from './sprite'
+import { CLEAR } from './sprite'
 import type { Pixels } from './sprite'
-import { drawWeather } from './weather'
+import { drawFalling, drawOvercast, drawWeather, FOG_ROLL, fogAt, fogDrift, fogTop, layDown, SHADES } from './weather'
 import type { Weather } from './weather'
 
 export const TICK_MS = 50
@@ -694,8 +695,24 @@ export const isCalm = (s: Status) =>
   s.fx.every(p => p.kind === 'z') &&
   s.clones.every(born => s.t - born > EMERGE)
 
-function scaleY(img: Pixels, f: number): Pixels {
-  const height = Math.max(1, Math.min(img.height + HEADROOM, Math.round(img.height * f)))
+// The same picture for the same pose, not only an equal one: whoever draws it can keep what it made of it.
+function kept(make: (img: Pixels, by: number) => Pixels) {
+  const made = new WeakMap<Pixels, Map<number, Pixels>>()
+  return (img: Pixels, by = 0): Pixels => {
+    const known = made.get(img) ?? new Map<number, Pixels>()
+    made.set(img, known)
+    const out = known.get(by) ?? make(img, by)
+    known.set(by, out)
+    return out
+  }
+}
+const mirror = kept(sprite.mirror)
+const shrink = kept(sprite.shrink)
+
+const heightAt = (img: Pixels, f: number) =>
+  Math.max(1, Math.min(img.height + HEADROOM, Math.round(img.height * f)))
+const scaleY = (img: Pixels, f: number) => tall(img, heightAt(img, f))
+const tall = kept((img, height) => {
   if (height === img.height) return img
   const pixels: number[] = []
   for (let y = 0; y < height; y++) {
@@ -703,20 +720,16 @@ function scaleY(img: Pixels, f: number): Pixels {
     pixels.push(...img.pixels.slice(src * img.width, (src + 1) * img.width))
   }
   return { pixels, width: img.width, height }
-}
+})
 
 const channel = (c: number, shift: number, k: number) => Math.min(255, Math.round(((c >> shift) & 0xff) * k)) << shift
 const tint = (c: number, [r = 1, g = 1, b = 1]: number[]) => channel(c, 16, r) | channel(c, 8, g) | channel(c, 0, b)
 
-function dim(img: Pixels, k: number): Pixels {
-  if (k >= 1) return img
-  return { ...img, pixels: img.pixels.map(c => (c === CLEAR ? c : tint(c, [k, k, k]))) }
-}
+const dim = kept((img, k) =>
+  k >= 1 ? img : { ...img, pixels: img.pixels.map(c => (c === CLEAR ? c : tint(c, [k, k, k]))) },
+)
 
-export const silhouette = (img: Pixels): Pixels => ({
-  ...img,
-  pixels: img.pixels.map(c => (c === CLEAR ? c : 0xffffff)),
-})
+export const silhouette = kept(img => ({ ...img, pixels: img.pixels.map(c => (c === CLEAR ? c : 0xffffff)) }))
 
 const easeOut = (p: number) => 1 - (1 - p) ** 2
 const easeIn = (p: number) => p * p
@@ -810,41 +823,68 @@ export function wildPlacement(w: Wild, img: Pixels, height: number): Placed {
   return { img: w.facing === 1 ? mirror(img) : img, left: Math.round(w.x), floor: height - 2 - bob - hop }
 }
 
-// Who covers each pixel of the frame last drawn: the wild Pokémon, or party member i as PARTY + i. A clone is no one's.
+// One thing drawn: a picture with its upper left corner at (left, top), its rows below `clip` left out (sunk into the
+// grass). With a `tint` its pixels say how much of that colour covers what is under them, 0 to 1. `who`: what a click
+// on it meets.
+export type Layer = { img: Pixels; left: number; top: number; clip: number; tint?: number; who: number }
+// A picture made of layers, the last on top.
+export type Layers = { layers: Layer[]; width: number; height: number }
+
+// The wild Pokémon, or party member i as PARTY + i. A clone and all else are no one's, and hide who is under them; a
+// mote, a shimmer and the landscape hide no one.
+const NOBODY = 0
 const WILD_BODY = 1
 const PARTY = 2
-let body = new Uint8Array(0)
-let bodyWidth = 0
+const HIDES_NONE = -1
+let figures: Layers = { layers: [], width: 0, height: 0 }
+
+const bodyAt = ({ layers }: Layers, x: number, y: number) => {
+  for (let k = layers.length - 1; k >= 0; k--) {
+    const { img, left, top, clip, who } = layers[k]!
+    if (who === HIDES_NONE || x < left || x >= left + img.width || y < top || y > clip) continue
+    if ((img.pixels[(y - top) * img.width + x - left] ?? CLEAR) !== CLEAR) return who
+  }
+  return NOBODY
+}
 
 // Whose pixel (x, y) of the last frame is, the topmost Pokémon painted there.
 export function paintedBy(x: number, y: number): 'wild' | { party: number } | null {
-  if (x < 0 || x >= bodyWidth || y < 0) return null
-  const who = body[y * bodyWidth + x] ?? 0
+  if (x < 0 || x >= figures.width || y < 0) return null
+  const who = bodyAt(figures, x, y)
   return who === WILD_BODY ? 'wild' : who >= PARTY ? { party: who - PARTY } : null
 }
 
-// Paints `img` with its feet on row `floor`, rows below `clip` left out (sunk into the grass);
-// `avoidBodies` leaves any Pokémon in the frame untouched; `who` marks what it paints as a Pokémon's, and
-// anything else painted over a Pokémon (a "!", a ball) hides it there.
+// Puts `img` over the rest with its feet on row `floor`; `avoidBodies` leaves any Pokémon in the frame untouched.
 function paint(
-  into: Pixels,
+  into: Layers,
   img: Pixels,
   left: number,
   floor: number,
-  clip = into.height,
+  clip = into.height - 1,
   avoidBodies = false,
-  who = 0,
+  who = NOBODY,
 ) {
   const top = floor + 1 - img.height
-  for (let y = 0; y < img.height; y++)
-    for (let x = 0; x < img.width; x++) {
-      const c = img.pixels[y * img.width + x] ?? CLEAR
-      const [px, py] = [left + x, top + y]
-      if (c === CLEAR || px < 0 || px >= into.width || py < 0 || py >= into.height || py > clip) continue
-      if (avoidBodies && body[py * into.width + px]) continue
-      into.pixels[py * into.width + px] = c
-      body[py * into.width + px] = who
+  if (avoidBodies) {
+    const isOver = (i: number) => bodyAt(into, left + (i % img.width), top + Math.floor(i / img.width)) !== NOBODY
+    img = { ...img, pixels: img.pixels.map((c, i) => (c !== CLEAR && isOver(i) ? CLEAR : c)) }
+  }
+  into.layers.push({ img, left, top, clip, who })
+}
+
+/** Paints layers over a picture. */
+export function flatten({ layers }: Pick<Layers, 'layers'>, out: Pixels) {
+  for (const { img, left, top, clip, tint } of layers)
+    // Its own pixels alone, whether it has them all or few (`glassOver`).
+    for (const key of Object.keys(img.pixels)) {
+      const i = Number(key)
+      const c = img.pixels[i] ?? CLEAR
+      const [x, y] = [left + (i % img.width), top + Math.floor(i / img.width)]
+      if (c === CLEAR || x < 0 || x >= out.width || y < 0 || y >= out.height || y > clip) continue
+      const at = y * out.width + x
+      out.pixels[at] = tint === undefined ? c : blend(out.pixels[at] ?? 0, tint, c)
     }
+  return out
 }
 
 // The first and last columns the lower half of a picture fills: a Pokémon's body near the ground, which a boulder
@@ -870,7 +910,7 @@ const RUSTLE_COLUMNS = 9
 const RUSTLE_GRASS = [0x8fe36a, 0x6fcf4f, 0x4fa845]
 
 // Tall grass blades thrashing at the edge a wild Pokémon is about to step out of.
-function rustle(out: Pixels, from: number, t: number) {
+function rustle(out: Layers, from: number, t: number) {
   const ground = out.height - 2
   const phase = Math.floor(t / 2) % 3
   for (let k = 0; k < RUSTLE_COLUMNS; k++) {
@@ -884,7 +924,7 @@ function rustle(out: Pixels, from: number, t: number) {
 }
 
 // A thought bubble behind the lead's head while Claude works; its dots count up one, two, three.
-function thoughtBubble(out: Pixels, lead: Scene, width: number, top: number, t: number) {
+function thoughtBubble(out: Layers, lead: Scene, width: number, top: number, t: number) {
   const dots = Math.floor(t / ticks(350)) % 4
   const pixels = BUBBLE_GLYPH.map((on, i) => {
     const isDot = i >= 18 && i < 27 && [20, 22, 24].indexOf(i) >= 0
@@ -903,7 +943,7 @@ function thoughtBubble(out: Pixels, lead: Scene, width: number, top: number, t: 
 
 // Gold motes drifting up from a Pokémon's feet and twinkling out above its head: it's ready to evolve.
 // They stay left of `right`, in the party's part of the band (never in the ₽ button's corner).
-function motes(out: Pixels, { img, left, floor }: Placed, clip: number, t: number, seed: number, right: number) {
+function motes(out: Layers, { img, left, floor }: Placed, clip: number, t: number, seed: number, right: number) {
   const top = floor + 1 - img.height
   for (let j = 0; j < MOTES; j++) {
     const offset = Math.floor(((j * 0.618 + seed * 0.37) % 1) * MOTE_LIFE)
@@ -916,7 +956,7 @@ function motes(out: Pixels, { img, left, floor }: Placed, clip: number, t: numbe
     const y = floor - Math.round(p * (img.height + 4))
     const color = p > 0.55 && (t + j) % 6 < 2 ? MOTE[2] : p < 0.25 ? MOTE[0] : MOTE[1]
     if (x >= 0 && x < Math.min(right, out.width) && y >= Math.max(0, top - 6) && y <= clip)
-      out.pixels[y * out.width + x] = color ?? CLEAR
+      paint(out, dot(color ?? CLEAR), x, y, clip, false, HIDES_NONE)
   }
 }
 
@@ -952,6 +992,45 @@ export function scenery(total: number, rows: number, look: Look, t: number, scen
   return out
 }
 
+// A sheet to paint on that shows `pixels` where nothing is painted, and has as its own only what is.
+const glassOver = (pixels: number[]): number[] => Object.create(pixels)
+
+// What a landscape's layers keep from one frame to the next: its still picture, the sun or moon, and the fog.
+let settled: { key: string; still: Pixels; light: Pixels } | null = null
+let fog: Pixels | null = null
+
+// The landscape in layers. Its still parts and the fog are the same pictures from frame to frame.
+function land(width: number, rows: number, look: Look, t: number, scene: number): Layer[] {
+  const { phase, landscape = 'meadow', weather = 'clear', moon } = look
+  const height = rows * 2
+  const layerOf = (img: Pixels, more?: object): Layer => ({ img, left: 0, top: 0, clip: height - 1, who: HIDES_NONE, ...more })
+  const still = stillOf(width, height, phase, landscape, scene, moon)
+  const key = [width, rows, phase, landscape, weather, moon, scene].join()
+  if (settled?.key !== key) {
+    const img = { pixels: still.pixels.slice(), width, height }
+    drawOvercast(img, still.kind, weather, phase, img.pixels.keys())
+    if (weather === 'snow') layDown(img, phase)
+    const light = { pixels: glassOver([]), width, height }
+    img.pixels.forEach((c, i) => still.kind[i] === LIGHT && (light.pixels[i] = c))
+    settled = { key, still: img, light }
+  }
+  const moving = { pixels: glassOver(settled.still.pixels), width, height }
+  drawMoving(moving, still, phase, landscape, t, 1000 / TICK_MS)
+  drawOvercast(moving, still.kind, weather, phase, Object.keys(moving.pixels).map(Number))
+  drawFalling(moving, still.kind, weather, phase, t, 1000 / TICK_MS)
+  const out = [layerOf(settled.still), layerOf(moving)]
+  if (weather !== 'fog') return out
+  const columns = width + Math.ceil(FOG_ROLL)
+  if (fog?.width !== columns || fog.height !== height) {
+    fog = { pixels: [], width: columns, height }
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < columns; x++) fog.pixels.push(y < fogTop(height) || y > height - 3 ? CLEAR : Math.round(fogAt(x, y, height) * 255) / 255)
+  }
+  // To a whole pixel, as the rest: at most 1.5 of 255 off the fog between two.
+  const drift = Math.round(fogDrift(t, 1000 / TICK_MS) % FOG_ROLL)
+  return [...out, layerOf(fog, { left: -drift, tint: SHADES[phase].fog }), layerOf(settled.light)]
+}
+
 // Columns `from` to `from + count` of a picture.
 export function slice(img: Pixels, from: number, count: number): Pixels {
   if (from === 0 && count === img.width) return img
@@ -973,11 +1052,19 @@ export function frame(
   look: Look = { phase: 'day' },
   total = width,
 ): Pixels {
-  const land = scenery(total, rows, look, s.t, width)
-  const out = slice(land, 0, total)
+  return flatten(figuresOf(s, lefts, width, rows, look, total), scenery(total, rows, look, s.t, width))
+}
+
+/** The same picture in layers. */
+export function layersOf(s: Status, lefts: Pixels[], width: number, rows: number, look: Look, total: number): Layers {
+  const { layers, ...size } = figuresOf(s, lefts, width, rows, look, total)
+  return { ...size, layers: [...land(total, rows, look, s.t, width), ...layers] }
+}
+
+// What stands, flies and falls over the landscape.
+function figuresOf(s: Status, lefts: Pixels[], width: number, rows: number, look: Look, total: number): Layers {
+  const out: Layers = (figures = { layers: [], width: total, height: rows * 2 })
   const ground = out.height - 2
-  body = new Uint8Array(total * out.height)
-  bodyWidth = total
   if (s.wild && s.wild.rustle > 0) rustle(out, s.wild.facing === 1 ? 0 : total - RUSTLE_COLUMNS, s.t)
   const night = look.phase === 'night' ? 0.85 : 1
   const lead = s.actors[0] ?? newScene()
@@ -1148,20 +1235,19 @@ export function frame(
 }
 
 // A rebase rewinding time: a band of pale light sweeps right to left, twice, over a faint lavender wash.
-function shimmer(out: Pixels, p: number) {
+function shimmer(out: Layers, p: number) {
+  const { width, height } = out
   const sweep = (p * 2) % 1
   const band = 10
-  const at = Math.round(out.width - sweep * (out.width + band))
+  const at = Math.round(width - sweep * (width + band))
   const wash = 0.18 * Math.sin(p * Math.PI)
-  for (let y = 0; y < out.height; y++)
-    for (let x = 0; x < out.width; x++) {
-      const i = y * out.width + x
-      const c = out.pixels[i] ?? CLEAR
-      if (c === CLEAR) continue
-      const d = x - at
-      const k = wash + (d >= 0 && d < band ? 0.55 * Math.sin((Math.PI * (d + 0.5)) / band) : 0)
-      if (k > 0) out.pixels[i] = blend(c, WARP_TINT, Math.min(1, k))
-    }
+  const row = Array.from({ length: width }, (_, x) => {
+    const d = x - at
+    const k = wash + (d >= 0 && d < band ? 0.55 * Math.sin((Math.PI * (d + 0.5)) / band) : 0)
+    return k > 0 ? Math.min(1, k) : CLEAR
+  })
+  const img = { pixels: Array.from({ length: height }, () => row).flat(), width, height }
+  out.layers.push({ img, left: 0, top: 0, clip: height - 1, tint: WARP_TINT, who: HIDES_NONE })
 }
 
 const blend = (a: number, b: number, k: number) =>

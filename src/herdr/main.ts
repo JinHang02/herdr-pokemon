@@ -4,12 +4,14 @@ import type { AsyncContext, Context, Element, MouseButtonEvent } from 'gpui-kit'
 import * as herdr from 'herdr'
 import { checking, exec, layout, nextCommand, props, run, setShared, settings, theme, window } from 'herdr'
 
-import { rows, textLines } from './cells'
-import { game } from './game'
+import { scene, textLines } from './cells'
+import { BEAT_MS, game } from './game'
 import type { Drawn } from './game'
 import { createIo } from './host'
 import type { Outside } from './host'
 import { CELL } from './grid'
+import { createPictures } from './pictures'
+import type { Pictures } from './pictures'
 import type { Spot } from './grid'
 import { cells, closeScreen, hasKeys, openScreen, overlay, point, pressKey, Screen, viewport, zoom } from './screen'
 import type { Props } from './screen'
@@ -19,7 +21,9 @@ import { SIZES, snapTo } from './strip'
 const P = 5
 // Cells at the normal size; the small one is the game's to know.
 const ROWS = (SIZES.normal - 1) / P / 2
-const WATCH_MS = 50
+// How often it looks where it stands and whether it is in sight, but for a drag, which it follows on every beat:
+// Herdr's answers cost more than the rest of a beat.
+const LOOK_MS = 250
 const SNAP_MS = 400
 
 type Block = { id?: string; content?: { mod?: string }; hidden?: boolean; size?: { px?: number }; children?: Block[] }
@@ -39,6 +43,7 @@ let leader: Pokemon | null = null
 let clicked: Spot = { x: 0, bottom: 0 }
 // Set by the e2e tests: the window counts as in sight, as nothing can uncover it on a locked screen.
 let isWatched = false
+let pictures: Pictures | undefined
 const toasts: string[] = []
 const startedAt = Date.now()
 
@@ -48,6 +53,11 @@ export default class Pokemon extends View {
   // This copy is the window over the chat, not the strip.
   screen: Screen | null = null
   seen = -1
+  lookedAt = 0
+  screenSeen = -1
+  isInSight = false
+  font = ''
+  block: Block | undefined
   // The height last asked for, and one the person dragged to: how long it has stayed.
   height = 0
   dragged: { px: number; since: number } | null = null
@@ -59,7 +69,6 @@ export default class Pokemon extends View {
     const given: Props = props() ?? {}
     if (given.view === 'screen') return void (this.screen = new Screen(given, cx))
     cx.spawn(cx => this.start(cx))
-    cx.timer.every(WATCH_MS, cx => this.watch(cx))
   }
 
   async start(cx: AsyncContext) {
@@ -67,12 +76,23 @@ export default class Pokemon extends View {
       const io = await createIo(herdr)
       const later = Number((await exec('printenv', ['POKEMON_E2E'], { timeout: 5000 })).stdout)
       if (later) this.listen(cx, io, later)
-      game.start(cx, io)
+      pictures ??= createPictures(herdr)
+      game.start(io)
+      this.goOn(cx)
     } catch (err) {
       console.error(`Pokémon: ${err}`)
       this.error = `The Pokémon can't start: ${err instanceof Error ? err.message : err}`
       cx.notify()
     }
+  }
+
+  goOn(cx: AsyncContext) {
+    cx.timer.after(leader ? BEAT_MS : LOOK_MS, cx => {
+      this.goOn(cx)
+      game.beat()
+      pictures!.make()
+      this.watch(cx)
+    })
   }
 
   startAgain(cx: Context) {
@@ -92,9 +112,22 @@ export default class Pokemon extends View {
   }
 
   watch(cx: AsyncContext) {
-    const block = blockIn(layout() as Block)
-    const isInSight = !block?.hidden && (isWatched || Boolean(window()?.visible))
-    if (isInSight) leader ??= this
+    if (this.dragged || Date.now() - this.lookedAt >= LOOK_MS || this.screenSeen !== game.changes('screen')) this.look()
+    if (this.test && (leader ?? this) === this) this.publish(this.test, this.block)
+    // Under an evolution or a crossing nothing moves, as when it covered the band.
+    if (this.seen === game.changes('strip') || !this.isInSight || game.screen() === 'scene') return
+    this.seen = game.changes('strip')
+    if (this.test) this.test.asked++
+    cx.notify()
+  }
+
+  look() {
+    this.lookedAt = Date.now()
+    this.screenSeen = game.changes('screen')
+    this.font = String(settings().font_family)
+    const block = (this.block = blockIn(layout() as Block))
+    this.isInSight = !block?.hidden && (isWatched || Boolean(window()?.visible))
+    if (this.isInSight) leader ??= this
     else if (leader === this) leader = null
     if (!leader) game.view('strip', 0, ROWS)
     if (leader === this) {
@@ -102,12 +135,6 @@ export default class Pokemon extends View {
       if (block?.size?.px !== undefined) this.fit(block.id!, block.size.px)
       openScreen(clicked)
     } else if (!leader) closeScreen()
-    if (this.test && (leader ?? this) === this) this.publish(this.test, block)
-    // Under an evolution or a crossing nothing moves, as when it covered the band.
-    if (this.seen === game.changes('strip') || !isInSight || game.state().screen === 'scene') return
-    this.seen = game.changes('strip')
-    if (this.test) this.test.asked++
-    cx.notify()
   }
 
   view(): Drawn | null {
@@ -118,7 +145,7 @@ export default class Pokemon extends View {
   fit(id: string, px: number) {
     const drawn = this.view()
     if (drawn?.kind !== 'pixels') return
-    const height = drawn.img.height * P + 1
+    const height = drawn.scene.height * P + 1
     if (height !== this.height) {
       this.height = height
       this.dragged = null
@@ -146,6 +173,7 @@ export default class Pokemon extends View {
       .bg(t.background!)
       .on_size_change(size => {
         this.width = size.width
+        this.lookedAt = 0
       })
     if (this.error) return root.child(this.notice(this.error, [['Try again', cx => this.startAgain(cx)]]))
     const trouble = game.trouble()
@@ -155,13 +183,16 @@ export default class Pokemon extends View {
       return game.state().isOff ? root.child(this.notice('Your Pokémon are resting in their Poké Balls.', [])) : root
     const from = Date.now()
     root.child(
-      v_flex()
+      div()
         .id('scene')
         .absolute()
         .left(0)
         .bottom(0)
+        .w(drawn.scene.width * P)
+        .h(drawn.scene.height * P)
+        .overflow_hidden()
         .on_mouse_down('left', e => this.click(e))
-        .children(rows(drawn.img, P)),
+        .children(scene(drawn.scene, P, P * zoom(), pictures)),
     )
     if (this.test) {
       this.test.frames++
@@ -189,7 +220,7 @@ export default class Pokemon extends View {
       .top(6)
       .text_size(13)
       .line_height('20px')
-      .font_family(String(settings().font_family))
+      .font_family(this.font)
       .cursor_pointer()
       .focus(s => s.border(1).border_color(theme().accent!))
       // Or the press would reach the scene under it as well.

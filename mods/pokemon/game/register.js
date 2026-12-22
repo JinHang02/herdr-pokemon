@@ -142,6 +142,7 @@ import {
   initialStatus,
   isAsleep,
   isCalm,
+  layersOf,
   keepRustleAtEdge,
   newScene,
   phaseAt,
@@ -4068,7 +4069,6 @@ export const register           = on => {
     // What covers the band: no scene frame is made under it.
     const cover = isStrip ? null : coverOf($.ui.resolve(e), band)
     if (cover) return cover
-    const img = frame(status, fitted.lefts, columns, rows, lookNow(), total)
     const wallet = walletProps()
     const region = regionProps(total)
     const pills = [
@@ -4078,7 +4078,11 @@ export const register           = on => {
       const { columns, rows } = shopSize(props)
       return h(Client, { key, module: './shop.tsx', width: columns, height: rows, props })
     })
-    if (isStrip) return h(Box, null, h(Raster, { key: 'scene', columns: total, rows, img }), !isButtonHidden && pills)
+    if (isStrip) {
+      const scene = layersOf(status, fitted.lefts, columns, rows, lookNow(), total)
+      return h(Box, null, h(Raster, { key: 'scene', columns: total, rows, scene }), !isButtonHidden && pills)
+    }
+    const img = frame(status, fitted.lefts, columns, rows, lookNow(), total)
     const { cells } = toCells(img)
     lastCells = cells
     // The whole band is one picture, the landscape running on under the button; only a wild visitor walks there, and

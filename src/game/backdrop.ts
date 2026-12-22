@@ -96,7 +96,14 @@ export const WATER = 1
 export const LAND = 2
 export const LIGHT = 3
 
-type Still = { pixels: number[]; kind: Uint8Array }
+// `stars`: where they are, each with its seed and the sky behind it: the picture has them all lit.
+// `glints`: the lake's, picked anew every few frames.
+export type Still = {
+  pixels: number[]
+  kind: Uint8Array
+  stars: { i: number; seed: number; sky: number }[]
+  glints?: { frame: number; at: number[] }
+}
 
 function set(still: Still, width: number, x: number, y: number, c: number, kind = LAND) {
   if (x < 0 || x >= width || y < 0 || y * width + x >= still.pixels.length) return
@@ -237,7 +244,7 @@ function grass(still: Still, width: number, height: number, p: Palette, landscap
 
 // The parts of a landscape that never move, built once per size, time of day and landscape.
 function still(width: number, height: number, phase: Phase, landscape: Landscape, scene: number, moon: number): Still {
-  const out: Still = { pixels: Array<number>(width * height).fill(CLEAR), kind: new Uint8Array(width * height) }
+  const out: Still = { pixels: Array<number>(width * height).fill(CLEAR), kind: new Uint8Array(width * height), stars: [] }
   const p = PALETTES[phase]
   const ground = height - 2
   sky(out, width, ground, p, phase, scene, moon)
@@ -246,10 +253,26 @@ function still(width: number, height: number, phase: Phase, landscape: Landscape
   if (landscape === 'lake') lake(out, width, ground, p, phase, scene)
   if (landscape === 'forest') forest(out, width, ground, p)
   grass(out, width, height, p, landscape, phase)
+  if (phase === 'night')
+    for (let y = 0; y < ground - 2; y++)
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x
+        const seed = hash(x * 131 + y * 7919)
+        if (seed % 61 !== 0 || out.kind[i] !== SKY) continue
+        out.stars.push({ i, seed, sky: out.pixels[i] ?? CLEAR })
+        out.pixels[i] = STAR[(seed >> 9) % 2] ?? CLEAR
+      }
   return out
 }
 
 let cached: { key: string; layer: Still } | null = null
+
+/** What never moves in a landscape. The sun and moon stay within the left `scene` columns. */
+export function stillOf(width: number, height: number, phase: Phase, landscape: Landscape, scene = width, moon = FULL_MOON) {
+  const key = `${width}x${height}|${scene}|${phase}|${landscape}|${phase === 'night' ? moon : ''}`
+  if (cached?.key !== key) cached = { key, layer: still(width, height, phase, landscape, scene, moon) }
+  return cached.layer
+}
 
 // Paints the landscape into `out` (sized to the band): the still layer, then drifting clouds, twinkling
 // stars, shimmering water and fireflies at tick `t`. The sun and moon stay within the left `scene` columns; `moon`
@@ -264,23 +287,23 @@ export function backdrop(
   scene = out.width,
   moon = FULL_MOON,
 ) {
+  const layer = stillOf(out.width, out.height, phase, landscape, scene, moon)
+  for (let i = 0; i < layer.pixels.length; i++) out.pixels[i] = layer.pixels[i] ?? CLEAR
+  drawMoving(out, layer, phase, landscape, t, ticksPerSecond)
+  return layer.kind
+}
+
+/** Paints what moves in a landscape over `out`, which shows `layer`. */
+export function drawMoving(out: Pixels, layer: Still, phase: Phase, landscape: Landscape, t: number, ticksPerSecond = 20) {
   const { width, height } = out
-  const key = `${width}x${height}|${scene}|${phase}|${landscape}|${phase === 'night' ? moon : ''}`
-  if (cached?.key !== key) cached = { key, layer: still(width, height, phase, landscape, scene, moon) }
-  const { pixels, kind } = cached.layer
-  for (let i = 0; i < pixels.length; i++) out.pixels[i] = pixels[i] ?? CLEAR
+  const { kind } = layer
   const p = PALETTES[phase]
   const ground = height - 2
   const seconds = t / ticksPerSecond
   const onSky = (x: number, y: number) => x >= 0 && x < width && y >= 0 && kind[y * width + x] === SKY
 
   if (phase === 'night') {
-    for (let y = 0; y < ground - 2; y++)
-      for (let x = 0; x < width; x++) {
-        const h = hash(x * 131 + y * 7919)
-        if (h % 61 === 0 && onSky(x, y) && ((h >> 4) + Math.floor(seconds / 0.7)) % 6 !== 0)
-          out.pixels[y * width + x] = STAR[(h >> 9) % 2] ?? CLEAR
-      }
+    for (const { i, seed, sky } of layer.stars) if (((seed >> 4) + Math.floor(seconds / 0.7)) % 6 === 0) out.pixels[i] = sky
   } else
     for (let i = 0; i < 3; i++) {
       const span = width + 16
@@ -297,12 +320,15 @@ export function backdrop(
 
   if (landscape === 'lake') {
     const frame = Math.floor(seconds / 0.4)
-    for (let i = 0; i < pixels.length; i++)
-      if (kind[i] === WATER && hash(i * 13 + frame * 7) % 23 === 0) {
-        const glint = mix(p.water[0], p.water[1], 0.7)
-        out.pixels[i] = glint
-        if (i % width < width - 1 && kind[i + 1] === WATER) out.pixels[i + 1] = glint
-      }
+    if (layer.glints?.frame !== frame) {
+      layer.glints = { frame, at: [] }
+      for (let i = kind.indexOf(WATER), end = kind.lastIndexOf(WATER); i >= 0 && i <= end; i++)
+        if (kind[i] === WATER && hash(i * 13 + frame * 7) % 23 === 0) {
+          layer.glints.at.push(i)
+          if (i % width < width - 1 && kind[i + 1] === WATER) layer.glints.at.push(i + 1)
+        }
+    }
+    for (const i of layer.glints.at) out.pixels[i] = mix(p.water[0], p.water[1], 0.7)
   }
 
   if (phase === 'night')
@@ -312,5 +338,4 @@ export function backdrop(
       const y = ground - 2 - Math.round(2 + 2 * Math.sin(seconds / 1.3 + i * 2))
       if (x >= 0 && x < width && y >= 0 && y < ground) out.pixels[y * width + x] = FIREFLY
     }
-  return kind
 }

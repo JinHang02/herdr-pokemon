@@ -5,23 +5,24 @@ import Dialog from './game/dialog.js'
 import Mart, { martRows } from './game/mart.js'
 import { glance, register } from './game/register.js'
 import Pill from './game/shop.js'
-                                                     
+                                           
+                                             
 import { typedBy } from './game/typing.js'
 import { createHost, importSave } from './host.js'
                                          
+import { isSameScene } from './strip.js'
 
                                       
                    
-                                                                                     
+                                                                                       
                                                                                                  
 // The menu's panel among its empty cells, its ends left out.
                                                              
 // Why the game hasn't started, and whether "Start new" waits for a second yes.
                                                          
-                                                                       
 
 // The game's own tick is 50 ms. A wait this close to its end is over, or a tick's work would cost it a whole beat.
-const BEAT_MS = 50
+export const BEAT_MS = 50
 const EARLY_MS = 15
 const messageOf = (err         ) => (err instanceof Error ? err.message : String(err))
 const logged = (err         ) => console.error(`Pokémon: ${messageOf(err)}`)
@@ -150,9 +151,9 @@ const inPlace = (place       ) =>
 function stripIn(tree             )               {
   clients.strip.update(tree)
   if (!tree) return null
-  const img = tree.props.children.find((c      ) => c.type === 'Raster').props.img
+  const { scene } = tree.props.children.find((c      ) => c.type === 'Raster').props
   const pills = clients.strip.keys().map(element => ({ element, lines: linesIn(clients.strip.get(element) .tree) }))
-  return { kind: 'pixels', img, pills }
+  return { kind: 'pixels', scene, pills }
 }
 
 function screenIn(tree             )               {
@@ -168,10 +169,7 @@ function screenIn(tree             )               {
 
 function isSame(a              , b              ) {
   if (a?.kind !== 'pixels' || b?.kind !== 'pixels') return JSON.stringify(a) === JSON.stringify(b)
-  const [was, now] = [a.img.pixels, b.img.pixels]
-  if (was.length !== now.length || a.img.width !== b.img.width) return false
-  for (let i = 0; i < now.length; i++) if (was[i] !== now[i]) return false
-  return JSON.stringify(a.pills) === JSON.stringify(b.pills)
+  return isSameScene(a.scene, b.scene) && JSON.stringify(a.pills) === JSON.stringify(b.pills)
 }
 
 // One at a time; what is asked for meanwhile is drawn once, after it.
@@ -222,15 +220,15 @@ async function play() {
 }
 
 export const game = {
-  // Once per app, whichever copy comes first; every copy's timer drives it, so it goes on when one closes.
-  start(cx        , outside         ) {
-    if (!host) {
-      io = lastingIo(outside)
-      host = createHost(io)
-      void bringOver()
-    }
-    cx.timer.every(BEAT_MS, beat)
+  // Once per app, whichever copy comes first; every copy then calls `beat`, so it goes on when one closes.
+  start(outside         ) {
+    if (host) return
+    io = lastingIo(outside)
+    host = createHost(io)
+    void bringOver()
   },
+  /** Every BEAT_MS, or seldom while the strip is out of sight and nothing moves: ends the waits that are over. */
+  beat,
   // A copy closed: what it was waiting for never comes.
   cutOff: () => void (cutAt = io?.now() ?? null),
   /** What the place shows, for a view `columns` by `rows` cells; 0 columns: it is out of sight, and rests. */
@@ -299,5 +297,7 @@ export const game = {
     }
   },
   changes: (place       ) => changes[place],
-  state: () => ({ ...(engine ? glance() : {}), trouble, screen: drawn.screen?.kind === 'cells' ? drawn.screen.element : null }),
+  /** The element the screen shows. */
+  screen: () => (drawn.screen?.kind === 'cells' ? drawn.screen.element : null),
+  state: () => ({ ...(engine ? glance() : {}), trouble, screen: game.screen() }),
 }

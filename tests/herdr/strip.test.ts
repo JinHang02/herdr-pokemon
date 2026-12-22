@@ -5,6 +5,7 @@ import { emptySave } from '../../src/game/save'
 import type { Pixels } from '../../src/game/sprite'
 import { SIZES, snapTo } from '../../src/herdr/strip'
 import { begin, cmd, KIT, member } from '../game/world'
+import { pictureOf } from './scenes'
 
 const RED = 0xff0000
 const BALL = 0xe3350d
@@ -19,7 +20,7 @@ async function open($: any, on: On, size: 'small' | 'normal' = 'normal', party =
   const screen = await mount('screen', { maxRows: 24, bodyColumns: 100 })
   const picture = async (): Promise<Pixels> => {
     await strip.redraw()
-    return (await strip.find({ type: 'Raster' })).props.img
+    return pictureOf((await strip.find({ type: 'Raster' })).props.scene)
   }
   // The first pixel of a colour, as a click on it is reported: a cell is two pixels tall.
   const click = async (colour: number) => {

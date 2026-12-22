@@ -53,17 +53,60 @@ export function drawWeather(
   t        ,
   ticksPerSecond = 20,
 ) {
-  if (weather === 'clear') return
+  drawOvercast(out, kind, weather, phase, out.pixels.keys())
+  drawFalling(out, kind, weather, phase, t, ticksPerSecond)
+  if (weather === 'snow') layDown(out, phase)
+  if (weather !== 'fog') return
+  const { width, height, pixels } = out
+  const top = fogTop(height)
+  for (let x = 0; x < width; x++)
+    for (let y = top; y < height - 2; y++) {
+      const i = y * width + x
+      if (kind[i] !== LIGHT) pixels[i] = mix(pixels[i] ?? 0, SHADES[phase].fog, fogAt(x + fogDrift(t, ticksPerSecond), y, height))
+    }
+}
+
+// A pale bank lying low over the far landscape, thickest a little above the grass and slowly rolling: how much of it
+// covers a pixel, at most, 0 to 1. The roll is one pattern, FOG_ROLL columns wide, drifting `fogDrift` columns.
+export const FOG_ROLL = 2 * Math.PI * 7
+export const fogTop = (height        ) => Math.floor((height - 2) * 0.2)
+export const fogDrift = (t        , ticksPerSecond = 20) => (t / ticksPerSecond) * 0.4 * 7
+export function fogAt(x        , y        , height        ) {
+  const ground = height - 2
+  return Math.min(0.75, Math.max(0, 0.62 - Math.abs(y - ground * 0.65) / (ground * 0.9) + 0.1 * Math.sin(x / 7)))
+}
+
+/** The grey sky of rain and snow, rain clouds heavier than snow ones, over the pixels `which` of `out`. */
+export function drawOvercast(out        , kind            , weather         , phase       , which                  ) {
+  if (weather !== 'rain' && weather !== 'snow') return
+  const { width, height, pixels } = out
+  const k = weather === 'rain' ? 0.4 : 0.25
+  for (const i of which)
+    if (kind[i] === SKY && i < width * (height - 2)) pixels[i] = mix(pixels[i] ?? 0, SHADES[phase].overcast, k)
+}
+
+/** Snow lying on the grass. */
+export function layDown({ width, height, pixels }        , phase       ) {
+  for (let x = 0; x < width; x++) {
+    const i = (height - 1) * width + x
+    pixels[i] = mix(pixels[i] ?? 0, SHADES[phase].flake, x % 3 === 0 ? 0.35 : 0.6)
+  }
+}
+
+/** The rain and its splashes, or the snowflakes. */
+export function drawFalling(
+  out        ,
+  kind            ,
+  weather         ,
+  phase       ,
+  t        ,
+  ticksPerSecond = 20,
+) {
   const { width, height, pixels } = out
   const seconds = t / ticksPerSecond
   const shade = SHADES[phase]
   const ground = height - 2
   const at = (x        , y        ) => y * width + (((x % width) + width) % width)
-  if (weather === 'rain' || weather === 'snow') {
-    // A grey sky: rain clouds heavier than snow ones.
-    const k = weather === 'rain' ? 0.4 : 0.25
-    for (let i = 0; i < width * ground; i++) if (kind[i] === SKY) pixels[i] = mix(pixels[i] ?? 0, shade.overcast, k)
-  }
   if (weather === 'rain') {
     // Streaks three pixels long, slanting a little, falling 25 to 36 pixels a second through sky and land alike.
     const drops = Math.round((width * height) / 50)
@@ -107,25 +150,6 @@ export function drawWeather(
       const x = (seed >> 3) + Math.round(1.5 * Math.sin(seconds * 0.9 + f))
       const i = at(x, y)
       if (kind[i] !== LIGHT) pixels[i] = shade.flake
-    }
-    // Snow lying on the grass.
-    for (let x = 0; x < width; x++) {
-      const i = (height - 1) * width + x
-      pixels[i] = mix(pixels[i] ?? 0, shade.flake, x % 3 === 0 ? 0.35 : 0.6)
-    }
-  }
-  if (weather === 'fog') {
-    // A pale bank lying low over the far landscape, thickest a little above the grass and slowly rolling.
-    const top = Math.floor(ground * 0.2)
-    const mid = ground * 0.65
-    for (let x = 0; x < width; x++) {
-      const roll = 0.1 * Math.sin(x / 7 + seconds * 0.4)
-      for (let y = top; y < ground; y++) {
-        const i = y * width + x
-        if (kind[i] === LIGHT) continue
-        const k = Math.max(0, 0.62 - Math.abs(y - mid) / (ground * 0.9) + roll)
-        pixels[i] = mix(pixels[i] ?? 0, shade.fog, Math.min(0.75, k))
-      }
     }
   }
 }

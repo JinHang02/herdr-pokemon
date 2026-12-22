@@ -1,27 +1,36 @@
 import { h_flex, v_flex } from 'gpui-base'
-import { div } from 'gpui-kit'
+import { div, image } from 'gpui-kit'
 import type { Element } from 'gpui-kit'
 
-import type { Pixels, TextRun } from '../game/sprite'
+import type { Layers } from '../game/scene'
+import type { TextRun } from '../game/sprite'
 import { CELL, piecesOf } from './grid'
+import { sideOf } from './pictures'
+import type { Pictures } from './pictures'
+import { colourOf, roughOf, runsOf } from './strip'
 
-const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`
-
-/** The picture, a row of blocks per row of pixels, one block per run of a colour, `p` points a pixel. */
-export function rows({ pixels, width, height }: Pixels, p: number): Element[] {
+/**
+ * The scene from the bottom up, `p` points a pixel: a layer is its picture, or a block per run of a colour while it
+ * has none that can be shown.
+ * @param scale the points of the screen a pixel takes, the zoom included.
+ */
+export function scene({ layers }: Layers, p: number, scale: number, pictures?: Pictures): Element[] {
+  const loading: Element[] = []
   const out: Element[] = []
-  for (let y = 0; y < height; y++) {
-    const blocks: Element[] = []
-    const end = (y + 1) * width
-    for (let i = y * width, from = i; i < end; from = i) {
-      const c = pixels[i]!
-      while (i < end && pixels[i] === c) i++
-      const block = div().w((i - from) * p).h(p)
-      blocks.push(c < 0 ? block : block.bg(hex(c)))
+  for (const { img, left, top, clip, tint } of layers) {
+    const height = Math.min(img.height, clip + 1 - top)
+    const box = (x: number, y: number, w: number, h: number) =>
+      div().absolute().left((left + x) * p).top((top + y) * p).w(w * p).h(h * p)
+    const file = pictures?.of(img, scale, tint)
+    const picture = file && image(file.path).absolute().left(0).top(0).w(sideOf(img.width) * p).h(sideOf(img.height) * p)
+    if (picture && file.isLoaded) out.push(box(0, 0, img.width, Math.max(0, height)).overflow_hidden().child(picture))
+    else {
+      // Under the landscape, where it loads unseen.
+      if (picture) loading.push(picture)
+      for (const [x, y, w, c] of runsOf(tint === undefined ? img : roughOf(img))) if (y < height) out.push(box(x, y, w, 1).bg(colourOf(c, tint)))
     }
-    out.push(h_flex().children(blocks))
   }
-  return out
+  return [...loading, ...out]
 }
 
 /** Coloured text, a row of runs per line. */
