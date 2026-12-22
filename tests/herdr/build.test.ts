@@ -35,7 +35,7 @@ test('the mod builds the same twice, from its own files alone, and the game in i
   }
   assert.deepEqual(first['hook.mjs']!.match(/^import .*/gm), ["import fs from 'node:fs'"], 'the hook is whole in one file')
   const committed = contents(path.join(import.meta.dirname, '../../mods/pokemon'))
-  const scripts = (files: Record<string, string>) => Object.entries(files).filter(([name]) => /\.m?js$/.test(name))
+  const scripts = (files: Record<string, string>) => Object.entries(files).filter(([name]) => /\.(m?js|sh)$/.test(name))
   assert.ok(isDeepStrictEqual(scripts(committed), scripts(first)), 'mods/pokemon is out of date: npm run build')
   const game = await import(pathToFileURL(path.join(out, 'game/register.js')).href)
   assert.equal(typeof game.register, 'function')

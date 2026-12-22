@@ -14,19 +14,16 @@ const EVENTS                                                    = {
 const BOTH = { PreCompact: undefined, PostCompact: undefined, SubagentStart: undefined, SubagentStop: undefined }
 
 const quoted = (script        ) => `'${script.replaceAll("'", "'\\''")}'`
-// One of these is in every test and build the game knows: before any other command Node needn't start.
-const WORDS = 'test build lint typecheck tsc ruff mypy pyright make gradle mvn cargo jest mocha rspec phpunit tox nox npm yarn bun vet'
-// Silent and never a failure: outside Herdr, with the mod or Node gone, or whatever the hook does. Claude Code has \`sh\`
-// run it; Codex the person's own shell, which may not know \`case\`.
-function commandOf(script        , hasFilter         ) {
-  const node = `node ${quoted(script)} >/dev/null 2>&1`
-  const run = hasFilter ? `i=$(cat) && case "$i" in ${WORDS.split(' ').map(w => `*${w}*`).join('|')}) printf %s "$i" | ${node};; esac` : node
-  return `[ -n "$HC_TERMINAL_ID" ] && [ -f ${quoted(script)} ] && ${run} || :`
-}
+// Silent and never a failure: outside Herdr, with the mod or Node gone, or whatever the hook does.
+const commandOf = (program        , script        ) =>
+  `[ -n "$HC_TERMINAL_ID" ] && [ -f ${quoted(script)} ] && ${program} ${quoted(script)} >/dev/null 2>&1 || :`
+// Before a command, a look in the shell saves most of Node's starts.
+const runOf = (event        , script        ) =>
+  event === 'PreToolUse' ? commandOf('sh', script.replace(/hook\.mjs$/, 'before.sh')) : commandOf('node', script)
 const entriesOf = (agent       , script        ) =>
   Object.entries({ ...EVENTS[agent], ...BOTH }).map(([event, matcher]) => ({
     event,
-    group: { matcher, hooks: [{ type: 'command', command: commandOf(script, agent === 'claude' && event === 'PreToolUse'), async: true, timeout: 10 }] },
+    group: { matcher, hooks: [{ type: 'command', command: runOf(event, script), async: true, timeout: 10 }] },
   }))
 
 // A value of the text: where it stands, and what is in it. `at`: where an item begins, its key included.
@@ -160,7 +157,7 @@ function* handlersIn(text        ) {
 }
 const read = (text        , { start, end }      ) => JSON.parse(text.slice(start, end))
 // By the end of its path: the mod may have moved, or be in another Herdr's home, and one entry is enough.
-const isOurs = (text        , handler      ) => String(read(text, handler)?.command).includes("/mods/pokemon/hook.mjs' ")
+const isOurs = (text        , handler      ) => /\/mods\/pokemon\/(hook\.mjs|before\.sh)' /.test(read(text, handler)?.command)
 const find = (text        ) => [...handlersIn(text)].find(spot => isOurs(text, spot.handler))
 const oursIn = (text        ) =>
   [...handlersIn(text)].filter(spot => isOurs(text, spot.handler)).map(({ list, group }) => [list.key, read(text, group)])

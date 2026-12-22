@@ -43,6 +43,7 @@ export function build(out) {
     fs.writeFileSync(to, text)
   }
   fs.writeFileSync(path.join(out, 'hook.mjs'), hook())
+  fs.copyFileSync(path.join(SRC, 'hook/before.sh'), path.join(out, 'before.sh'))
 }
 
 if (import.meta.main) build(path.join(import.meta.dirname, 'mods/pokemon'))

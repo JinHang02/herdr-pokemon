@@ -52,7 +52,7 @@ for (const agent of AGENTS)
         assert.ok(groups.length - before.length <= 1)
       }
       assert.deepEqual({ ...is, hooks: 0 }, { ...was, hooks: 0 })
-      const ours = JSON.stringify(is.hooks).split(`node '${SCRIPT}' `).length - 1
+      const ours = JSON.stringify(is.hooks).match(/\/mods\/pokemon\/(hook\.mjs|before\.sh)' >/g)!.length
       assert.equal(ours, agent === 'claude' ? 7 : 6, 'in the object that counts')
       assert.equal(on(connected, agent), connected)
       assert.equal(off(connected, agent), text)
@@ -106,15 +106,17 @@ function commandsOf(name: string): string[] {
   return parts.flatMap(each)
 }
 
-test('Claude Code: before a command Node starts only for a test or a build, and for each of them', t => {
+for (const agent of AGENTS) test(`${agent}: before a command Node starts only for a test or a build, and for each of them`, t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon case '))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
   const script = `${root}/mods/pokemon/hook.mjs`
   fs.mkdirSync(path.dirname(script), { recursive: true })
   fs.writeFileSync(script, '')
+  fs.copyFileSync(path.join(import.meta.dirname, '../../mods/pokemon/before.sh'), `${path.dirname(script)}/before.sh`)
   // It keeps what it is given, and says something on both of its outputs.
   fs.writeFileSync(`${root}/node`, `#!/bin/sh\ncat > '${root}/given'\necho out; echo err >&2\n`, { mode: 0o755 })
-  const { hooks } = JSON.parse(connect('{}', 'claude', script))
+  const { hooks } = JSON.parse(connect('{}', agent, script))
+  assert.ok(hooks.PreToolUse[0].hooks[0].command.length < 100 + 2 * script.length, 'short enough to read')
   const given = (event: string, payload: object, env: NodeJS.ProcessEnv = { HC_TERMINAL_ID: 't1' }) => {
     const input = JSON.stringify(payload)
     fs.rmSync(`${root}/given`, { force: true })
