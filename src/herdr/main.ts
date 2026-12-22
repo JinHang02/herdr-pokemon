@@ -192,7 +192,7 @@ export default class Pokemon extends View {
         .h(drawn.scene.height * P)
         .overflow_hidden()
         .on_mouse_down('left', e => this.click(e))
-        .children(scene(drawn.scene, P, P * zoom(), pictures)),
+        .children(scene(drawn.scene, P, P * zoom(), pictures!)),
     )
     if (this.test) {
       this.test.frames++

@@ -22,7 +22,7 @@
   // Draws what the game gives Herdr's views, and hands it what a pointer or a key does to it. No game logic.
   import { BEAT_MS, game } from './mod/game.js'
   import { CELL, isStray, keyOf, piecesOf } from './mod/grid.js'
-  import { colourOf, runsOf } from './mod/strip.js'
+  import { boxesOf } from './mod/strip.js'
   import { CLAUDE_FILE, claudeStore } from './party.mjs'
 
   const P = 5
@@ -80,15 +80,13 @@
     for (const old of document.querySelectorAll('.pill')) old.remove()
     canvas.hidden = !drawn
     if (drawn) {
-      const { layers, width, height } = drawn.scene
+      const { width, height } = drawn.scene
       canvas.width = width * P
       canvas.height = height * P
-      for (const { img, left, top, clip, tint } of layers)
-        for (const [x, y, w, c] of runsOf(img)) {
-          if (top + y > clip) continue
-          paint.fillStyle = colourOf(c, tint)
-          paint.fillRect((left + x) * P, (top + y) * P, w * P, P)
-        }
+      for (const { x, y, w, h, colour } of boxesOf(drawn.scene)) {
+        paint.fillStyle = colour
+        paint.fillRect(x * P, y * P, w * P, h * P)
+      }
       for (const { element, lines } of drawn.pills) {
         const pill = document.createElement('div')
         Object.assign(pill, { id: element, className: 'pill', onpointerdown: () => game.input('strip', { press: element }) })

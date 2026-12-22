@@ -23,7 +23,6 @@ import {
   pose,
   react,
   scenery,
-  slice,
   SLEEP_TICKS,
   startWild,
   step,
@@ -33,6 +32,9 @@ import {
 import type { Scene, Status } from '../../src/game/scene'
 
 type Img = { pixels: number[]; width: number; height: number }
+// Columns `from` to `from + width` of a picture.
+const slice = (img: Img, from: number, width: number): Img =>
+  ({ pixels: img.pixels.filter((_, i) => i % img.width >= from && i % img.width < from + width), width, height: img.height })
 
 const SPRITE = { pixels: Array<number>(16).fill(0xabcdef), width: 4, height: 4 }
 const OTHER = { pixels: Array<number>(16).fill(0x123456), width: 4, height: 4 }

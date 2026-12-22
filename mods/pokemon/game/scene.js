@@ -1022,22 +1022,14 @@ function land(width        , rows        , look      , t        , scene        )
   if (weather !== 'fog') return out
   const columns = width + Math.ceil(FOG_ROLL)
   if (fog?.width !== columns || fog.height !== height) {
-    fog = { pixels: [], width: columns, height }
+    const pixels           = []
     for (let y = 0; y < height; y++)
-      for (let x = 0; x < columns; x++) fog.pixels.push(y < fogTop(height) || y > height - 3 ? CLEAR : Math.round(fogAt(x, y, height) * 255) / 255)
+      for (let x = 0; x < columns; x++) pixels.push(y < fogTop(height) || y > height - 3 ? CLEAR : Math.round(fogAt(x, y, height) * 255) / 255)
+    fog = { pixels, width: columns, height }
   }
   // To a whole pixel, as the rest: at most 1.5 of 255 off the fog between two.
   const drift = Math.round(fogDrift(t, 1000 / TICK_MS) % FOG_ROLL)
   return [...out, layerOf(fog, { left: -drift, tint: SHADES[phase].fog }), layerOf(settled.light)]
-}
-
-// Columns `from` to `from + count` of a picture.
-export function slice(img        , from        , count        )         {
-  if (from === 0 && count === img.width) return img
-  const pixels           = []
-  for (let y = 0; y < img.height; y++)
-    pixels.push(...img.pixels.slice(y * img.width + from, y * img.width + from + count))
-  return { pixels, width: count, height: img.height }
 }
 
 // The band's picture: the meadow, clones trailing the lead, a wild visitor, the party in their poses with

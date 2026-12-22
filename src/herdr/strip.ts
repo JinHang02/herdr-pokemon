@@ -12,9 +12,9 @@ export const snapTo = (px: number): keyof typeof SIZES =>
 export type Run = [x: number, y: number, w: number, c: number]
 const known = new WeakMap<Pixels, Run[]>()
 export function runsOf(img: Pixels): Run[] {
-  const runs: Run[] = known.get(img) ?? []
-  if (known.has(img)) return runs
-  known.set(img, runs)
+  const kept = known.get(img)
+  if (kept) return kept
+  const runs: Run[] = []
   // Only the pixels that are its own, in order: a layer of dots has few.
   for (const key of Object.keys(img.pixels)) {
     const i = Number(key)
@@ -24,12 +24,19 @@ export function runsOf(img: Pixels): Run[] {
     if (last && last[1] === y && last[0] + last[2] === x && last[3] === c) last[2]++
     else runs.push([x, y, 1, c])
   }
+  // Kept once whole: Herdr can stop a render anywhere.
+  known.set(img, runs)
   return runs
 }
 
-/** A see-through layer in fewer steps, so in far fewer blocks: its own are too many for one render. */
-export function roughOf(img: Pixels): Pixels {
-  const steps = 255 / 8
+/**
+ * Fog in fewer steps, so in 600 to 2700 blocks: all of its own are too many for one render, which Herdr stops at some
+ * 60 ms. In fewer still on a window wider than usual, whose landscape takes more.
+ */
+function roughOf(img: Pixels): Pixels {
+  const runs = runsOf(img).length
+  if (runs < 2700) return img
+  const steps = 255 / (8 * Math.ceil(runs / 9000) ** 2)
   const rough = roughs.get(img) ?? { ...img, pixels: img.pixels.map(c => (c === CLEAR ? c : Math.round(c * steps) / steps)) }
   roughs.set(img, rough)
   return rough
@@ -40,6 +47,36 @@ const hex = (c: number, digits = 6) => c.toString(16).padStart(digits, '0')
 /** A pixel's colour, or how much of `tint` it is, 0 to 1. */
 export const colourOf = (c: number, tint?: number) =>
   tint === undefined ? `#${hex(c)}` : `#${hex(tint)}${hex(Math.round(c * 255), 2)}`
+
+/**
+ * A picture's side, in pixels. Herdr blurs the edges of one that isn't a whole number of points: an odd one at a zoom of
+ * 130%, or one made with that zoom as Herdr gives it, 1.2999999523.
+ */
+export const sideOf = (n: number) => n + (n % 2)
+
+/** How a layer's picture is shown, or null while it has to be drawn. */
+export type PictureOf = (img: Pixels, tint?: number) => { path: string; isLoaded: boolean } | null
+/** A block of one colour, or a picture from its upper left corner, cut off at the box. In pixels. */
+export type Box = { x: number; y: number; w: number; h: number; colour?: string; picture?: { path: string; w: number; h: number } }
+
+/** The scene as boxes, from the bottom up: a layer is its picture, or a block per run of a colour while it has none to show. */
+export function boxesOf({ layers }: Pick<Layers, 'layers'>, shown?: PictureOf): Box[] {
+  const loading: Box[] = []
+  const out: Box[] = []
+  for (const { img, left, top, clip, tint } of layers) {
+    const height = Math.min(img.height, clip + 1 - top)
+    const file = shown?.(img, tint)
+    const picture = file && { path: file.path, w: sideOf(img.width), h: sideOf(img.height) }
+    if (picture && file.isLoaded) out.push({ x: left, y: top, w: img.width, h: Math.max(0, height), picture })
+    else {
+      // Under the landscape, where it loads unseen.
+      if (picture) loading.push({ x: 0, y: 0, w: picture.w, h: picture.h, picture })
+      for (const [x, y, w, c] of runsOf(tint === undefined ? img : roughOf(img)))
+        if (y < height) out.push({ x: left + x, y: top + y, w, h: 1, colour: colourOf(c, tint) })
+    }
+  }
+  return [...loading, ...out]
+}
 
 const isSameImg = (a: Pixels, b: Pixels) => {
   if (a === b) return true

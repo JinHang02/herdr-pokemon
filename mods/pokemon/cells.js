@@ -5,32 +5,21 @@ import { div, image } from 'gpui-kit'
                                            
                                              
 import { CELL, piecesOf } from './grid.js'
-import { sideOf } from './pictures.js'
                                           
-import { colourOf, roughOf, runsOf } from './strip.js'
+import { boxesOf } from './strip.js'
 
 /**
- * The scene from the bottom up, `p` points a pixel: a layer is its picture, or a block per run of a colour while it
- * has none that can be shown.
+ * The scene, `p` points a pixel.
  * @param scale the points of the screen a pixel takes, the zoom included.
  */
-export function scene({ layers }        , p        , scale        , pictures           )            {
-  const loading            = []
-  const out            = []
-  for (const { img, left, top, clip, tint } of layers) {
-    const height = Math.min(img.height, clip + 1 - top)
-    const box = (x        , y        , w        , h        ) =>
-      div().absolute().left((left + x) * p).top((top + y) * p).w(w * p).h(h * p)
-    const file = pictures?.of(img, scale, tint)
-    const picture = file && image(file.path).absolute().left(0).top(0).w(sideOf(img.width) * p).h(sideOf(img.height) * p)
-    if (picture && file.isLoaded) out.push(box(0, 0, img.width, Math.max(0, height)).overflow_hidden().child(picture))
-    else {
-      // Under the landscape, where it loads unseen.
-      if (picture) loading.push(picture)
-      for (const [x, y, w, c] of runsOf(tint === undefined ? img : roughOf(img))) if (y < height) out.push(box(x, y, w, 1).bg(colourOf(c, tint)))
-    }
-  }
-  return [...loading, ...out]
+export function scene(layers        , p        , scale        , pictures          )            {
+  const out = boxesOf(layers, (img, tint) => pictures.of(img, scale, tint)).map(({ x, y, w, h, colour, picture }) => {
+    const box = div().absolute().left(x * p).top(y * p).w(w * p).h(h * p)
+    if (!picture) return box.bg(colour )
+    return box.overflow_hidden().child(image(picture.path).absolute().left(0).top(0).w(picture.w * p).h(picture.h * p))
+  })
+  pictures.shown()
+  return out
 }
 
 /** Coloured text, a row of runs per line. */

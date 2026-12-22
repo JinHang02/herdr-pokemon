@@ -1,10 +1,12 @@
 // Every scene the strip can show, the same on every run: each hour, landscape and weather, and each mood and happening.
 import { LANDSCAPES, PHASES } from '../../src/game/backdrop'
-import { evolve, flatten, frame, initialStatus, newScene, paintedBy, pet, react, SLEEP_TICKS, startWild, step } from '../../src/game/scene'
+import { evolve, frame, initialStatus, newScene, paintedBy, pet, react, SLEEP_TICKS, startWild, step } from '../../src/game/scene'
 import type { Happening, Layers, Look, Status } from '../../src/game/scene'
 import { CLEAR } from '../../src/game/sprite'
 import type { Pixels } from '../../src/game/sprite'
 import { WEATHERS } from '../../src/game/weather'
+import { boxesOf } from '../../src/herdr/strip'
+import type { PictureOf } from '../../src/herdr/strip'
 
 export const TOTAL = 160
 export const WIDTH = 136
@@ -14,12 +16,28 @@ export function dice(seed = 1) {
   return () => (seed = (seed * 48271) % 2147483647) / 2147483647
 }
 
-/** The picture the layers make. */
-export const pictureOf = (scene: Layers): Pixels =>
-  flatten(scene, { pixels: Array<number>(scene.width * scene.height).fill(CLEAR), width: scene.width, height: scene.height })
+/** What is seen of the scene, painted box by box; with `shown`, a layer it gives a picture is that picture. */
+export function pictureOf(scene: Layers, shown?: PictureOf): Pixels {
+  const { width, height } = scene
+  const out = { pixels: Array<number>(width * height).fill(CLEAR), width, height }
+  const paint = (x: number, y: number, colour: string) => {
+    if (x < 0 || x >= width || y < 0 || y >= height) return
+    const [c, k] = [parseInt(colour.slice(1, 7), 16), colour.length > 7 ? parseInt(colour.slice(7), 16) / 255 : 1]
+    const under = out.pixels[y * width + x]!
+    out.pixels[y * width + x] = [16, 8, 0].reduce((sum, s) => sum | (Math.round(((under >> s) & 255) * (1 - k) + ((c >> s) & 255) * k) << s), 0)
+  }
+  for (const { x, y, w, h, colour, picture } of boxesOf(scene, shown)) {
+    if (colour) for (let i = 0; i < w * h; i++) paint(x + (i % w), y + Math.floor(i / w), colour)
+    // A picture as svgOf writes it, cut off at its box.
+    for (const [, fill, d] of picture?.path.matchAll(/fill="(#\w+)" d="([^"]+)"/g) ?? [])
+      for (const [, px, py, pw] of d!.matchAll(/M(\d+) (\d+)h(\d+)/g))
+        for (let i = 0; i < Number(pw); i++) if (Number(px) + i < w && Number(py) < h) paint(x + Number(px) + i, y + Number(py), fill!)
+  }
+  return out
+}
 
 // A made-up Pokémon: an oval of patches of colour, clear around it.
-function creature(width: number, height: number, seed: number): Pixels {
+export function creature(width: number, height: number, seed: number): Pixels {
   const rand = dice(seed)
   const colours = Array.from({ length: 6 }, () => Math.floor(rand() * 0x1000000))
   const pixels = Array.from({ length: width * height }, (_, i) => {

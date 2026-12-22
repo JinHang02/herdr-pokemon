@@ -1,31 +1,33 @@
 // The strip's pictures, as SVG files for Herdr to show: a scene made of blocks alone costs too much to draw.
                                             
-import { colourOf, runsOf } from './strip.js'
+import { colourOf, runsOf, sideOf } from './strip.js'
 
-// Not under mods/, where every file written makes Herdr load mods again.
-// shortcut: Herdr keeps a picture in memory until it quits (4 MB for a landscape on a large window), at most some 50
-// landscapes a window width. Draw them in parts should that ever show.
-const FOLDER = 'data/pokemon/pictures'
+// Under mods/, where alone Herdr lets go of a picture when its file is deleted, and beside the mod's own folder, where
+// a file saved would start the mod again. A hidden folder will not do: Herdr doesn't see its files change.
+const FOLDER = 'mods/pokemon-pictures'
+// The most memory they may take, in bytes. What a window shows at once takes less, even at a zoom of 300%.
+const MOST = 64 * 2 ** 20
+// A pixel's four bytes, on a screen of two pixels a point each way.
+const BYTES = 16
 // Fewer blocks than this are cheap enough.
 const BLOCKS = 20
-// Drawn this often, it is no passing pose, nor a width the window has only while it is dragged.
+// Drawn this often, it is worth a picture.
 const DRAWS = 10
-// Herdr doesn't say when it has loaded one, and shows nothing until then.
-const LOAD_MS = 1000
+// Herdr doesn't say when it has loaded one, and shows nothing until then: 1.2 s at most on a Mac with twice as much to
+// do as it has cores.
+const LOAD_MS = 2000
+// After a write that failed, for want of room perhaps.
+const RETRY_MS = 60_000
 
                         
                                                                                                                     
                                                                                            
+                                                                                          
+               
                                                                                                   
               
  
-                                                                 
-
-/**
- * A picture's side, in pixels. Herdr blurs the edges of one that isn't a whole number of points: an odd one at a zoom of
- * 130%, or one made with that zoom as Herdr gives it, 1.2999999523.
- */
-export const sideOf = (n        ) => n + (n % 2)
+                                                                                                                 
 
 export function svgOf(img        , scale        , tint         ) {
   const [width, height] = [sideOf(img.width), sideOf(img.height)]
@@ -38,7 +40,7 @@ export function svgOf(img        , scale        , tint         ) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(width * scale)}" height="${Math.round(height * scale)}" viewBox="0 0 ${width} ${height}" shape-rendering="crispEdges">${paths}</svg>`
 }
 
-/** Keeps the pictures in a folder of their own, emptied first. When it can't be written, all is drawn with blocks. */
+/** Keeps the pictures in a folder of their own, emptied first, and deletes those drawn longest ago when they are too many. */
 export function createPictures(
   { exec, writeTextFile, appHome }                                                                    ,
   now = () => Date.now(),
@@ -48,36 +50,72 @@ export function createPictures(
   // No name is used twice, or Herdr could still show what it was.
   const born = now().toString(36)
   const wanted                 = []
-  let count = 0
-  let isBroken = false
-  const failed = (err         ) => {
-    if (!isBroken) console.error(`Pokémon: drawn without pictures: ${err}`)
-    isBroken = true
-  }
-  const emptied = exec('sh', ['-c', 'rm -f "$1"/*.svg', 'sh', `${appHome()}/${FOLDER}`], { timeout: 5000 })
-  emptied.catch(failed)
+  let fresh         = []
+  let [count, uses, retryAt] = [0, 0, 0]
+  // A file that can't be removed costs its memory, no more.
+  const remove = (script        , ...args          ) => exec('sh', ['-c', script, 'sh', ...args], { timeout: 5000 }).catch(() => {})
+  const emptied = remove('rm -f "$1"/*.svg', `${appHome()}/${FOLDER}`)
 
-  function fileOf(svg        )       {
+  const drop = (svg        , file      ) => {
+    files.delete(svg)
+    file.isGone = true
+  }
+
+  function fileOf(svg        , bytes        )       {
     const known = files.get(svg)
     if (known) return known
-    const file       = { path: `${FOLDER}/${born}-${count++}.svg`, isWritten: false, shownAt: 0 }
+    const file       = { path: `${FOLDER}/${born}-${count++}.svg`, bytes, isWritten: false, isGone: false, shownAt: 0, usedAt: uses }
     files.set(svg, file)
-    emptied.then(() => writeTextFile(`${appHome()}/${file.path}`, svg, null)).then(() => (file.isWritten = true), failed)
+    const old           = []
+    let sum = [...files.values()].reduce((n, f) => n + f.bytes, 0)
+    for (const [key, f] of [...files].sort(([, a], [, b]) => a.usedAt - b.usedAt)) {
+      if (sum <= MOST) break
+      sum -= f.bytes
+      drop(key, f)
+      old.push(`${appHome()}/${f.path}`)
+    }
+    const room = old.length ? remove('rm -f "$@"', ...old) : emptied
+    room
+      .then(() => (file.isGone ? null : writeTextFile(`${appHome()}/${file.path}`, svg, null)))
+      .then(
+        () => (file.isWritten = true),
+        err => {
+          if (!retryAt) console.error(`Pokémon: drawn without new pictures: ${err}`)
+          retryAt = now() + RETRY_MS
+          drop(svg, file)
+        },
+      )
     return file
   }
 
   return {
-    make: () => wanted.shift()?.(),
     of(img, scale, tint) {
-      if (isBroken || runsOf(img).length < BLOCKS) return null
+      if (runsOf(img).length < BLOCKS) return null
       const key = `${scale} ${tint}`
-      let known = seen.get(img)
-      if (known?.key !== key) seen.set(img, (known = { key, draws: 0 }))
-      const it = known
-      if (++it.draws === DRAWS) wanted.push(() => (it.file = fileOf(svgOf(img, scale, tint))))
-      if (!it.file?.isWritten) return null
-      it.file.shownAt ||= now()
-      return { path: it.file.path, isLoaded: now() - it.file.shownAt >= LOAD_MS }
+      let it = seen.get(img)
+      if (it?.key !== key || it.file?.isGone) seen.set(img, (it = { key, draws: 0 }))
+      const mine = it
+      if (!mine.file && now() >= retryAt && ++mine.draws === DRAWS)
+        wanted.push(() => {
+          // Herdr can stop this too: then it is asked for again.
+          mine.draws = 0
+          const svg = svgOf(img, scale, tint)
+          mine.file = fileOf(svg, sideOf(img.width) * sideOf(img.height) * scale ** 2 * BYTES)
+        })
+      const { file } = mine
+      if (!file?.isWritten) return null
+      file.usedAt = ++uses
+      if (!file.shownAt) fresh.push(file)
+      return { path: file.path, isLoaded: file.shownAt > 0 && now() - file.shownAt >= LOAD_MS }
+    },
+    shown() {
+      for (const file of fresh) file.shownAt ||= now()
+      fresh = []
+    },
+    make() {
+      // Those a stopped render asked for.
+      fresh = []
+      wanted.shift()?.()
     },
   }
 }
