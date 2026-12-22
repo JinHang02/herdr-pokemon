@@ -3308,7 +3308,7 @@ export const glance = () => ({
   region: save.journey.current,
   sky: [phaseNow(), landscapeNow(), weatherNow(), moonNow()],
   wild: wild && { name: wild.mon.name, x: status.wild?.x },
-  isThrown: pitch !== null,
+  ball: pitch?.phase ?? null,
   menu: menu?.id ?? null,
   isDrawn: band !== null,
   ticks: tickNo,

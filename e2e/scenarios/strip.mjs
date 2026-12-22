@@ -105,11 +105,11 @@ export default async function (box) {
   await say('pokemon mart', '')
   await say('pokemon-play wild pidgey', 'Pidgey')
   // While it still rustles in the grass, a click throws nothing.
-  for (let tries = 0; tries < 20 && !now().isThrown; tries++) {
+  for (let tries = 0; tries < 20 && !now().ball; tries++) {
     run('pokemon.click 100 10')
     await sleep(400)
   }
-  await till(s => s.isThrown)
+  await till(s => s.ball)
   shot('strip-throw')
   assert.equal(now().menu, null)
   proxy.close()

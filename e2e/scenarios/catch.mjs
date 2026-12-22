@@ -1,0 +1,102 @@
+// A wild Pokémon: it comes, a click throws a ball, it breaks free, runs away or is caught, and there is room or not.
+import assert from 'node:assert/strict'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import { journey, member, person } from '../party.mjs'
+
+const MAX_BOX = 960
+const stored = Array.from({ length: MAX_BOX - 1 }, (_, i) => member(`pc${i}`, 'eevee', 100))
+export const store = {
+  save: { party: [member('a', 'pikachu', 400), member('b', 'charmander', 100)], box: stored, earned: 12_345, journey },
+}
+
+export default async function (box) {
+  const { run, shot, restart } = box
+  const w = person(box)
+  const { now, till, told, say, saved, isSaved } = w
+  const comes = async name => {
+    await till(s => !s.ball && !s.wild)
+    say(`pokemon-play wild ${name}`)
+    await till(s => s.wild && s.toasts.at(-1)?.includes('appeared!'), 20_000)
+  }
+  // It walks in, and the party can stand in front of it: some balls miss. A throw takes its chances as it starts; all
+  // else keeps its own.
+  const hit = async rolls => {
+    for (let tries = 0; tries < 30; tries++) {
+      const { wild } = await till(s => !s.ball)
+      run(`pokemon.dice ${rolls}`)
+      run(`pokemon.click ${Math.round(wild.x) + 5 + (tries % 3) * 3} ${20 + (tries % 2) * 3}`)
+      await sleep(300)
+      run('pokemon.dice')
+      if (!now().ball) continue
+      const { ball } = await till(s => s.ball !== 'fly')
+      if (ball && ball !== 'miss') return
+    }
+    throw new Error(`no ball hit: ${JSON.stringify(now())}`)
+  }
+  const isBack = () => till(s => s.wild && !s.ball)
+  await w.ready()
+
+  // Refused while it is out: the Mart. A ball beside it catches no one.
+  await comes('eevee')
+  shot('catch-visitor')
+  assert.equal(saved().dex.eevee.seen, 1)
+  say('pokemon mart')
+  await till(s => s.answer.includes('catch it or let it go first'))
+  assert.equal(now().screen, null)
+  for (let tries = 0; tries < 20 && !now().ball; tries++) {
+    run('pokemon.click 100 4')
+    await sleep(400)
+  }
+  await till(s => s.ball === 'miss')
+  shot('catch-missed')
+  await isBack()
+
+  // It breaks free, stays, and runs away from the next one.
+  await hit('0.6')
+  await till(s => s.ball === 'burst')
+  shot('catch-broke-free')
+  await isBack()
+  assert.equal(now().wild.name, 'Eevee')
+  await hit('0.6 0.05')
+  await till(s => !s.wild, 20_000)
+  shot('catch-fled')
+  assert.equal(saved().party.length, 2)
+  assert.equal(saved().box.length, MAX_BOX - 1)
+
+  // Caught: into the party while it has room, then into the last place of the box.
+  await comes('pidgey')
+  await hit('0.1')
+  await told('Pidgey was caught! It joined your party.')
+  shot('catch-party')
+  await isSaved(s => s.party[2]?.species === 'pidgey' && s.party[2].isCaught && s.dex.pidgey.caught === 1)
+  await till(s => s.party.length === 3 && !s.wild)
+  await comes('squirtle')
+  await hit('0.1')
+  await told('Squirtle was caught! It was sent to the PC box.')
+  await isSaved(s => s.box.length === MAX_BOX && s.box.at(-1).species === 'squirtle')
+  shot('catch-box')
+
+  // Full: no ball flies, and it can be aimed at again once there is room.
+  await comes('bulbasaur')
+  for (let tries = 0; tries < 20 && !now().toasts.at(-1).includes('full too'); tries++) {
+    run('pokemon.click 100 20')
+    await sleep(400)
+  }
+  await told('Your party is full too')
+  assert.equal(now().ball, null)
+  shot('catch-full')
+  say('pokemon deposit pidgey')
+  await till(s => s.answer.includes('stays in your party'))
+  say('pokemon release pidgey')
+  await isSaved(s => s.party.length === 2)
+  await hit('0.1')
+  await told('Bulbasaur was caught! It joined your party.')
+  await isSaved(s => s.party[2]?.species === 'bulbasaur')
+
+  const was = saved()
+  await w.again(restart)
+  assert.deepEqual([saved().party, saved().box, saved().dex], [was.party, was.box, was.dex])
+  await till(s => s.party[2]?.species === 'bulbasaur')
+  shot('catch-restarted')
+}

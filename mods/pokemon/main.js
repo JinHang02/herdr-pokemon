@@ -241,6 +241,7 @@ export default class Pokemon extends View {
 
   // For the e2e tests, as nothing outside can click a mod: `pokemon.<command>` does what the click would.
   listen(cx              , io         ) {
+    const { random } = Math
     const { toast } = io
     io.toast = (text, ms) => {
       toasts.push(text)
@@ -264,6 +265,8 @@ export default class Pokemon extends View {
         }
         else if (name === 'press') this.press(args[0] )
         else if (name === 'run') test.answer = await game.command(args[0] , args.slice(1).join(' '))
+        // Every chance the game takes until `dice` alone gives them back: a throw catches, breaks free or flees as asked.
+        else if (name === 'dice') Math.random = args.length ? () => (args.push(args.shift() ), Number(args.at(-1))) : random
         else if (name === 'quiet') test.isQuiet = args[0] === 'yes'
         else if (name === 'again') game.tryAgain()
         else if (name === 'new') game.startNew()

@@ -52,7 +52,7 @@ export function person(box) {
     click: text => point('down', text),
     hover: text => point('move', text),
     type: text => [...text].forEach(c => key(c.toLowerCase(), c)),
-    isSaved: check => box.until(() => check(saved())).catch(err => {
+    isSaved: check => box.until(() => check(saved()), 20_000).catch(err => {
       throw new Error(`${err.message}\n${JSON.stringify(saved())}\n${JSON.stringify(now().toasts)}`)
     }),
     isShut: () => till(s => !s.screen && !s.menu),
