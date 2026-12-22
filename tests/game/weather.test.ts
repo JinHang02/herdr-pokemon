@@ -2,7 +2,7 @@
 // /pokemon-play previews, and that none of it costs the sleeping band a frame.
 import { expect, test } from 'claude-code/testing'
 
-import { backdrop, landscapeAt, LANDSCAPES, LIGHT } from '../../src/game/backdrop'
+import { backdrop, glintsAt, landscapeAt, LANDSCAPES, LIGHT } from '../../src/game/backdrop'
 import type { Landscape, Phase } from '../../src/game/backdrop'
 import { ALL_HELP, PLAY, suggest } from '../../src/game/commands'
 import { emptySave, level } from '../../src/game/save'
@@ -87,6 +87,59 @@ test('each drop falls on in step with its sheet, past the edges and past where a
         if (isIn(x!, y!) && isIn(x! + right, y! + down)) expect([t, drop, next.has(`${x! + right},${y! + down}`)]).toEqual([t, drop, true])
       }
     }
+})
+
+test('snow falls, and sways a part at a time: never do more than a fifth of the flakes step aside together', () => {
+  for (const [width, height] of [[324, 28], [324, 18], [1024, 28]] as const) {
+    const at = (t: number) => {
+      const all = fallingAt({ pixels: [], width, height }, new Uint8Array(0), 'snow', 'day', t)
+      return [...new Set(all.map(copy => copy.img))].map(img => {
+        const copies = all.filter(copy => copy.img === img)
+        const top = Math.max(...copies.map(copy => copy.top))
+        return { img, top, lefts: copies.filter(copy => copy.top === top).map(copy => copy.left) }
+      })
+    }
+    const fell = [0, 0, 0]
+    const swayed = new Set<string>()
+    for (let t = 0; t < 1200; t += 2) {
+      const [was, now] = [at(t), at(t + 2)]
+      let [aside, flakes] = [0, 0]
+      for (const [s, { img, top, lefts }] of was.entries()) {
+        fell[s]! += (now[s]!.top - top + img.height) % img.height
+        for (const [k, left] of lefts.entries()) {
+          const seen = Math.max(0, Math.min(width, left + img.width) - Math.max(0, left)) / img.width
+          flakes += seen
+          if ((now[s]!.lefts[k]! - left) % img.width === 0) continue
+          aside += seen
+          swayed.add(`${s} ${k}`)
+        }
+      }
+      expect([width, height, t, aside / flakes > 0.2]).toEqual([width, height, t, false])
+    }
+    // At 2.5, 3.5 and 4.5 pixels a second, for a minute.
+    expect(fell).toEqual([150, 210, 270])
+    expect(swayed.size).toBe(at(0).reduce((n, { lefts }) => n + lefts.length, 0))
+  }
+})
+
+test('the lake glints: no two glints touch, and what comes next is never the last lot slid along', () => {
+  for (const height of [28, 18]) {
+    const lit = (n: number) => {
+      const at = new Set<number>()
+      for (const { img, left, top } of glintsAt('day', 324, height, n * 8 + 1))
+        img.pixels.forEach((p, i) => {
+          const x = left + (i % img.width)
+          if (p > 0 && x >= 0 && x < 324) at.add((top + Math.floor(i / img.width)) * 1000 + x)
+        })
+      return at
+    }
+    for (let n = 0; n < 300; n++) {
+      const [was, now] = [lit(n), lit(n + 1)]
+      expect(was.size).toBeGreaterThan(height * 4)
+      expect([n, [...was].some(i => was.has(i + 1) && was.has(i + 1000) && was.has(i + 1001))]).toEqual([n, false])
+      for (let dx = -6; dx <= 6; dx++) expect([n, dx, [...was].filter(i => now.has(i + dx)).length < was.size * 0.7]).toEqual([n, dx, true])
+    }
+  }
 })
 
 test('rain rings the lake, snow drifts down and settles, fog washes out the far landscape', () => {

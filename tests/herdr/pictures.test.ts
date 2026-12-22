@@ -57,7 +57,7 @@ test('what stays the same from frame to frame is the same picture, and only a ch
   // The landscape, the glints on the lake, the fog, the sun and the three of the party.
   assert.equal(kept.size, 7)
   assert.ok(isSameScene(at(100), at(101)))
-  assert.ok(!isSameScene(at(100), at(140)), 'the lake glints')
+  assert.ok(!isSameScene(at(100), at(140)))
 })
 
 // Herdr stops a render of some 60 ms, and says so on the strip: 7000 blocks can take that, on a Mac with little else to do.
@@ -65,8 +65,9 @@ test('no scene takes more than 5500 blocks, on a window as wide as they come at 
   for (const total of [324, 688, 1024])
     for (const { name, status, look } of shots(SIZES[0]!)) {
       if (total === 1024 && look.weather !== 'fog') continue
-      const blocks = boxesOf(layersOf(status, lefts, total - 24, 14, look, total)).length
-      assert.ok(blocks <= 5500, `${name}, ${total} columns: ${blocks} blocks`)
+      const boxes = boxesOf(layersOf(status, lefts, total - 24, 14, look, total))
+      assert.ok(boxes.length <= 5500, `${name}, ${total} columns: ${boxes.length} blocks`)
+      assert.ok(boxes.every(({ x, y, w }) => y >= 0 && x < total && x + w > 0), `${name}, ${total} columns: blocks out of sight`)
     }
 })
 

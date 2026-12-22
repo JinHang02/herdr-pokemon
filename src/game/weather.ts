@@ -1,6 +1,6 @@
 // Weather over the landscape: rain, snow or fog some hours, the same in every window. It's only for the eye: no
 // Pokémon evolves, appears or levels differently for it.
-import { across, anywhere, drawSheets, LIGHT, sheetOf, SKY, WATER } from './backdrop'
+import { across, drawSheets, LIGHT, sheetOf, SKY, WATER } from './backdrop'
 import type { Landscape, Phase, Sheet } from './backdrop'
 // Only types from the scene: it draws the weather, so a value from it here would make the two load each other.
 import type { Status } from './scene'
@@ -123,6 +123,9 @@ function splashes(ground: number, isLake: boolean) {
   })
 }
 
+// Where a sheet is laid the `n`th time. One `hash` alone would move it by the same step again and again.
+const anywhere = (n: number) => hash(hash(n) * 7)
+
 /** Where the sheets of rain and its splashes, or of snow, lie at tick `t`. */
 export function fallingAt({ width, height }: Pixels, kind: Uint8Array, weather: Weather, phase: Phase, t: number, ticksPerSecond = 20): Sheet[] {
   if (weather !== 'rain' && weather !== 'snow') return []
@@ -133,10 +136,13 @@ export function fallingAt({ width, height }: Pixels, kind: Uint8Array, weather: 
   const out = SPEEDS[weather].flatMap((speed, s) => {
     const img = sheet(weather, s, height)
     const fall = Math.floor(seconds * speed)
-    // Snow sways from side to side.
-    const right = isRain ? Math.floor(fall / 3) : Math.round(1.5 * Math.sin(seconds * 0.9 + s * 2))
     const top = fall % img.height
-    return [top - img.height, top].flatMap(top => (top > clip || top + img.height <= 0 ? [] : across(img, right, width, { top, clip, tint })))
+    return [top - img.height, top].flatMap(top => {
+      if (top > clip || top + img.height <= 0) return []
+      if (isRain) return across(img, Math.floor(fall / 3), width, { top, clip, tint })
+      // Each copy of a sheet of snow sways by itself, 1 column to the left to 2 to the right: together it would show.
+      return across(img, 2, width + 3, { top, clip, tint }).map((copy, k) => ({ ...copy, left: copy.left - 2 + Math.round(1.5 * Math.sin(seconds * 0.9 + s * 0.1 + k * 2.1)) }))
+    })
   })
   if (!isRain) return out
   // One splash to 9 columns, a third of them elsewhere every sixth of a second.

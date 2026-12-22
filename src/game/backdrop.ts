@@ -135,20 +135,18 @@ export function drawSheets({ width, pixels }: Pixels, kind: Uint8Array, sheets: 
     })
 }
 
-/** A number for each `n`, for a sheet laid somewhere else each time: one of `hash` alone moves by the same step again and again. */
-export const anywhere = (n: number) => hash(hash(n) * 7)
-
 const waterRows = (ground: number) => Math.max(3, Math.round(ground * 0.3))
 // The glints on the lake, two pixels each, elsewhere every 0.4 s.
 export function glintsAt(phase: Phase, width: number, height: number, t: number, ticksPerSecond = 20): Sheet[] {
   const rows = waterRows(height - 2)
-  const columns = 110
+  // At this width no two glints touch and they stand in no lines, and by this step the lake never seems to slide.
+  const columns = 107
   const img = sheetOf(`glints ${rows}`, columns, rows, put => {
     for (let i = 0; i < columns * rows; i++)
       if (hash(i * 13) % 23 === 0) for (const dx of [0, 1]) put((i % columns) + dx, Math.floor(i / columns), 1)
   })
   const { water } = PALETTES[phase]
-  const shift = anywhere(Math.floor(t / ticksPerSecond / 0.4))
+  const shift = Math.floor(t / ticksPerSecond / 0.4) * 50
   return across(img, shift, width, { top: height - 2 - rows, clip: height - 3, tint: mix(water[0], water[1], 0.7) })
 }
 
