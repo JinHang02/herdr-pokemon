@@ -28,7 +28,7 @@ To update, copy the two folders again.
 ### Your party
 
 - **You have the Claude Code mod:** your party comes along by itself the first time the game starts. Its save is only read. From then on the two are separate.
-- **You start fresh:** choose your partner in the strip.
+- **You start fresh:** the game asks you to choose your first partner: Bulbasaur, Charmander or Squirtle.
 
 ## Play
 
