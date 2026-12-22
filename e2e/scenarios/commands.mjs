@@ -34,15 +34,18 @@ const LINES = [
   ['nickname pikachu', /^Pikachu has no nickname now\.$/, s => !s.party[0].nickname],
   ['deposit eevee', /Eevee/, s => !has('eevee')(s) && s.box.length === 2],
   ['add squirtle', /Squirtle/, has('squirtle')],
-  ['release squirtle', /Squirtle/, s => !has('squirtle')(s)],
+  ['release squirtle', /^Release Squirtle \(Lv \d+, party\) back to the wild\? This can't be undone\./, has('squirtle')],
+  ['release squirtle no', /^Nothing changed: Squirtle stays with you\.$/, has('squirtle')],
   ['add ditto', /Ditto/, has('ditto')],
-  ['remove ditto', /Ditto/, s => !has('ditto')(s)],
+  ['remove ditto', /^Release Ditto /, has('ditto')],
+  ['remove ditto yes', /^Bye bye, Ditto/, s => !has('ditto')(s)],
   ['shiny ditto', /Ditto/, s => s.party[0].species === 'ditto' && s.party[0].isShiny],
-  ['/pokemon', /new lead/, s => s.party[0].species !== 'ditto'],
+  ['/pokemon', /^Your party:\n  Lead  Ditto/, s => s.party[0].species === 'ditto'],
+  ['random', /new lead/, s => s.party[0].species !== 'ditto'],
   ['evolve', /^Evolution is manual\./],
-  ['evolve charmander', /Charmander/],
-  ['evolve auto', /^Evolution: auto\./],
-  ['evolve manual', /^Evolution: manual\./],
+  ['evolve charmander', /Lv 16/],
+  ['evolve auto', /^Evolution: auto\./, s => s.evolution === 'auto'],
+  ['evolve manual', /^Evolution: manual\./, s => s.evolution === 'manual'],
   ['buy', /Rare Candy/],
   ['buy water-stone 2', /Water Stone/, s => s.bag['water-stone'] === 2],
   ['buy johto ticket', /^Looks like you need more experience to access this\.$/],
@@ -50,8 +53,8 @@ const LINES = [
   ['size auto', /^Pokémon size: auto\.$/, s => s.size === 'auto'],
   ['size normal', /^Pokémon size: normal\.$/, s => s.size === 'normal'],
   ['size huge', /^Sizes: small, normal, auto \(the same as normal\)\.$/],
-  ['evolution white', /^Evolution screen: white/],
-  ['region alola', /^Region: alola\./],
+  ['evolution white', /^Evolution screen: white/, s => s.evolutionStyle === 'white'],
+  ['region alola', /^Region: alola\./, s => s.region === 'alola'],
   ['travel johto', /^You have no Johto ferry ticket\.$/],
   ['choose totodile', /^There's no starter to choose right now\.$/],
   ['keep', /^Your save was already chosen\.$/],
@@ -120,6 +123,6 @@ export default async function (box) {
   assert.match(await ask('mart'), /^A wild Pidgey is out: catch it or let it go first\./)
   const was = saved()
   await w.again(restart)
-  for (const of of ['party', 'box', 'bag', 'size', 'earned']) assert.deepEqual(saved()[of], was[of], `${of} after a restart`)
+  for (const of of ['party', 'box', 'bag', 'size', 'earned', 'evolution', 'evolutionStyle', 'region']) assert.deepEqual(saved()[of], was[of], `${of} after a restart`)
   assert.match(await ask('party'), /^Your party:/)
 }

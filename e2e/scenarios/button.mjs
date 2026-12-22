@@ -11,6 +11,7 @@ export default async function (box) {
   const { home, app, run, shot, restart } = box
   const { w, now, till, earned, earns, agent, agents, total } = crew(box)
   await w.ready()
+  const { key } = w
   const file = `${app}/layouts/e2e.json`
   const plain = `${home}/plain`
   fs.mkdirSync(plain)
@@ -21,10 +22,17 @@ export default async function (box) {
   const main = () => box.status().focused_pane
   const pane = main()
 
+  // A strip that has just come into sight is told how wide it is by a capture, and drawn for the next.
+  const drawn = async name => {
+    shot(name)
+    await sleep(1500)
+    shot(name)
+  }
+
   // By the button, and by the palette, whichever way round.
   await is(true)
   await sleep(300)
-  shot('button-shown-dark')
+  await drawn('button-shown-dark')
   run('pokemon.ball')
   await is(false)
   await sleep(300)
@@ -68,9 +76,8 @@ export default async function (box) {
   a.next()
   await earns('a turn while hidden, after a restart', 2)
   run('pokemon.ball')
-  // A mod behind another window is first drawn, and told how wide it is, for a capture.
   await sleep(500)
-  shot('button-shown-again')
+  await drawn('button-shown-again')
   await is(true)
 
   // The strip in no layout at all: the button is a copy too, and the game goes on.
@@ -92,8 +99,20 @@ export default async function (box) {
   await till(s => s.label === 'Hide Pokémon')
   // Herdr's own toast about the missing block goes first.
   await sleep(8000)
-  shot('button-shown-light')
+  await drawn('button-shown-light')
   await is(true)
+  await w.write('gi')
+  key('down')
+  await till(s => s.box.at === 0)
+  await sleep(300)
+  shot('box-light')
+  key('escape')
+  await w.isBoxShut()
+  await w.ask('party')
+  await sleep(300)
+  shot('box-light-answer')
+  key('escape')
+  await w.isBoxShut()
   run('pokemon.ball')
   await is(false)
   await sleep(300)
@@ -104,7 +123,7 @@ export default async function (box) {
   run('pokemon.ball')
   await is(true)
   await sleep(500)
-  shot('button-shown-zoomed')
+  await drawn('button-shown-zoomed')
   fs.writeFileSync(file, JSON.stringify(without))
   await is(false)
   run('pokemon.ball')

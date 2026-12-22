@@ -11,7 +11,7 @@ export { store, vars }
 export default async function (box) {
   const { app, run, shot } = box
   const w = person(box)
-  const { now, till, says, saved, isSaved, isShut, ask, write, enter, openBox, isBoxShut, key, windows } = w
+  const { now, till, says, saved, isSaved, isShut, told, ask, write, enter, openBox, isBoxShut, key, windows } = w
   const { palette } = JSON.parse(fs.readFileSync(`${app}/mods/pokemon/mod.json`, 'utf8'))
   const pick = title => {
     const { command, args } = palette.find(p => p.title === title)
@@ -29,8 +29,16 @@ export default async function (box) {
   // From the palette, and the same again closes it.
   pick('Pokémon…')
   await till(s => s.box?.rows.length === 8)
+  assert.equal(now().box.rows.map(row => row.split(' ')[0]).join(), 'party,bag,mart,give,box,add,dex,help')
   await sleep(300)
   shot('box-open')
+  await write('/pokemon')
+  await till(s => s.box.rows.length === 8)
+  await sleep(300)
+  shot('box-slash-pokemon')
+  key('escape')
+  await isBoxShut()
+  await openBox()
   pick('Pokémon…')
   await isBoxShut()
   assert.equal(box.status().focused_pane, pane)
@@ -73,13 +81,22 @@ export default async function (box) {
   await till(s => s.box.asked === '' && s.box.answer.startsWith('Your party:'))
   await sleep(700)
   assert.equal(saved().party[0].species, 'pikachu')
+  // Enter again, to be rid of an answer, does nothing more; the same typed again does.
+  const bought = n => s => s.bag['water-stone'] === n
+  assert.match(await ask('buy water-stone'), /Water Stone/)
+  await isSaved(bought(1))
+  for (let n = 0; n < 3; n++) await enter()
+  await sleep(1000)
+  assert.ok(bought(1)(saved()), 'bought once')
+  await ask('buy water-stone')
+  await isSaved(bought(2))
   key('escape')
   await isBoxShut()
 
   // Lines that mean nothing, and what must stay text.
   const before = fs.readFileSync(file, 'utf8')
-  assert.equal(await ask('zzz'), 'No Pokémon called "zzz".')
-  assert.equal(await ask(`"quotes" 'and' \\`), `No Pokémon called ""quotes" 'and' \\".`)
+  assert.equal(await ask('zzz'), 'No Pokémon called "zzz".\nhelp lists every command.')
+  assert.equal(await ask(`"quotes" 'and' \\`), `No Pokémon called ""quotes" 'and' \\".\nhelp lists every command.`)
   for (const line of ['🎉', '$(touch pwned); `touch pwned` | sh', '; rm -rf x', '--help', '{"a":1}']) {
     const answer = await ask(line)
     assert.ok(answer, line)
@@ -129,11 +146,17 @@ export default async function (box) {
   await isShut()
 
   // An answer that comes once the box is shut is told.
-  await write('size small')
+  fs.rmSync(`${app}/data/pokemon/claude-code-pokemon/sprites`, { recursive: true })
+  await write('shiny mewtwo')
   await enter()
   key('escape')
   await isBoxShut()
+  await isSaved(s => s.party[0].species === 'mewtwo')
+  await told("Mewtwo appeared! It's your new lead.")
+  await ask('size small')
   await isSaved(s => s.size === 'small')
+  key('escape')
+  await isBoxShut()
 
   // The palette's other entries, the strip hidden: they reach the button's copy.
   pick('Pokémon: hide / show')
@@ -143,8 +166,8 @@ export default async function (box) {
   pick('Pokémon: about')
   await till(s => s.box?.answer.includes('PokeAPI'))
   assert.match(await ask('party'), /^Your party:/)
-  assert.match(await ask('mart'), /^The PokéMart needs the Pokémon strip, and it isn't showing here\. No mouse\? \/pokemon buy/)
-  assert.match(await ask('restart'), /isn't showing here\.$/)
+  assert.match(await ask('mart'), /^The PokéMart needs the Pokémon strip, and it isn't showing here\. Show it with the Poké Ball in the bar, .* \/pokemon buy/)
+  assert.match(await ask('restart'), /isn't showing here\. Show it with the Poké Ball/)
   shot('box-strip-hidden')
   key('escape')
   await isBoxShut()

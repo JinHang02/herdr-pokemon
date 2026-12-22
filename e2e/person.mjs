@@ -55,7 +55,7 @@ export function person(box) {
   }
   let enteredAt = 0
   const enter = async () => {
-    // For the same line, the box takes a quicker Enter for the last one held down.
+    // On an empty line, the box takes a quicker Enter for the last one held down.
     await sleep(Math.max(0, 700 - (Date.now() - enteredAt)))
     enteredAt = Date.now()
     key('enter')

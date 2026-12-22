@@ -20,7 +20,7 @@ const sheet = document.head.appendChild(document.createElement('style')).sheet
 const add = (el, child) => el.append(child?.node ?? child)
 const STYLE = {
   w: css('width'), h: css('height'), size: css('width', 'height'), min_w: css('minWidth'), min_h: css('minHeight'), max_h: css('maxHeight'),
-  p: css('padding'), px: css('paddingLeft', 'paddingRight'), gap: css('gap'), left: css('left'), top: css('top'), rounded: css('borderRadius'),
+  p: css('padding'), pb: css('paddingBottom'), px: css('paddingLeft', 'paddingRight'), gap: css('gap'), left: css('left'), top: css('top'), rounded: css('borderRadius'),
   text_size: css('fontSize'), line_height: css('lineHeight'), font_family: (el, f) => void (el.style.fontFamily = `${f}, Menlo, monospace`),
   w_full: set('width', '100%'), size_full: el => css('width', 'height')(el, '100%'), flex: set('display', 'flex'), relative: set('position', 'relative'), absolute: set('position', 'absolute'),
   flex_none: set('flex', 'none'), flex_1: set('flex', '1'), items_center: set('alignItems', 'center'), justify_center: set('justifyContent', 'center'),
