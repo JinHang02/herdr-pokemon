@@ -222,9 +222,9 @@ const LONG_TURN_MS = 10 * 60_000
 let turnSince: number | null = null
 const PHASES: Phase[] = ['day', 'dusk', 'night', 'dawn']
 
-const party = atom({ plugin: 'pokemon', key: 'party' } as const, [])
+const party = atom<Mon[]>({ plugin: 'pokemon', key: 'party' } as const, [])
 const error = atom({ plugin: 'pokemon', key: 'error' } as const, null)
-const ledger = atom({ plugin: 'pokemon', key: 'ledger' } as const, null)
+const ledger = atom<string | null>({ plugin: 'pokemon', key: 'ledger' } as const, null)
 
 let species: Species[] | null = null
 let save: Save = emptySave()
@@ -466,7 +466,7 @@ const isOtherParty = (next: Save, was: Save) => next.party.map(lookOf).join() !=
 // The engine's clock as last read (each tick and each band drawn): the band reads the hour while it draws, which
 // can't wait on the clock, and the engine's clock is the one a test sets.
 let clockMs: number | null = null
-const readClock = async ($: EngineInterface) => (clockMs = await $.clock.now())
+const readClock = async ($: EngineInterface): Promise<number> => (clockMs = await $.clock.now())
 
 // Hours since the epoch in local time.
 const localHour = (ms = clockMs ?? Date.now()) => localHourOf(ms, -new Date().getTimezoneOffset(), tzOffsetMin)
@@ -4235,7 +4235,7 @@ export const register: Register = on => {
         Box,
         { flexDirection: 'column' },
         // An empty Text would take no row.
-        text.split('\n').map((line, y) => h(Text, { key: `r${y}` }, line ? runs(line) : ' ')),
+        text.split('\n').map((line: string, y: number) => h(Text, { key: `r${y}` }, line ? runs(line) : ' ')),
       ),
     )
   })

@@ -3,10 +3,10 @@
 import { Button, h_flex, ScrollHandle, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
 import type { AsyncContext, Element, FocusHandle, KeyEvent } from 'gpui-kit'
-import { closeOverlay, focused, openOverlay, run, settings, theme } from 'herdr'
+import { closeOverlay, focused, openOverlay, run, settings } from 'herdr'
 
 import { MOST, scrollRows } from './box'
-import { viewport, zoom } from './cells'
+import { theme, viewport, zoom } from './cells'
 import { apply, NAMES, planFor } from './connect'
 import type { Agent, How, Plan as AgentPlan } from './connect'
 import { focusOf } from './grid'
@@ -71,7 +71,10 @@ export const agentPages = (how: How): Page[] =>
     verb: how,
     look: async io => ({
       ...(await planFor(io, agent, how)),
-      notes: how === 'connect' && agent === 'codex' ? [...NOTES[how], CODEX] : NOTES[how],
+      notes:
+        how === 'connect' && agent === 'codex'
+          ? [...NOTES[how].map(note => note.replace('failed edits, ', '')), CODEX]
+          : NOTES[how],
     }),
     apply: (io, plan) => apply(io, plan as Plan & AgentPlan).then(() => DONE[how][agent]),
   }))

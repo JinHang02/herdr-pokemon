@@ -2,10 +2,10 @@
 import { h_flex, Input, InputState, ScrollHandle, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
 import type { AsyncContext, Context, Element, FocusHandle, KeyEvent } from 'gpui-kit'
-import { closeOverlay, focused, run, settings, theme } from 'herdr'
+import { closeOverlay, focused, run, settings } from 'herdr'
 
 import type { Suggestion } from '../game/commands'
-import { viewport, zoom } from './cells'
+import { theme, viewport, zoom } from './cells'
 import { game } from './game'
 import { focusOf } from './grid'
 import { fillIn, route, rowsFor } from './line'

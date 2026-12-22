@@ -1,7 +1,7 @@
 import { h_flex, v_flex } from 'gpui-base'
 import { div, image } from 'gpui-kit'
-import type { Element } from 'gpui-kit'
-import { settings } from 'herdr'
+import type { Color, Element } from 'gpui-kit'
+import { settings, theme as herdrTheme } from 'herdr'
 
 import type { Layers } from '../game/scene'
 import type { TextRun } from '../game/sprite'
@@ -13,6 +13,10 @@ import { boxesOf } from './strip'
 export const viewport = () =>
   (globalThis.window as unknown as { viewport_size(): { width: number; height: number } }).viewport_size()
 export const zoom = () => Number(settings().zoom) || 1
+
+// Herdr's `theme()` and the game call their colours plain strings, but its elements take `#…` alone.
+const ink = (colour: string) => colour as Color
+export const theme = () => herdrTheme() as Record<string, Color>
 
 /**
  * The scene, `p` points a pixel.
@@ -48,8 +52,8 @@ export const textLines = (lines: TextRun[][]): Element[] =>
     h_flex().children(
       runs.map(([text, fg, bg]) => {
         const run = div().whitespace_nowrap().child(text)
-        if (fg) run.text_color(fg)
-        return bg ? run.bg(bg) : run
+        if (fg) run.text_color(ink(fg))
+        return bg ? run.bg(ink(bg)) : run
       }),
     ),
   )
@@ -64,15 +68,15 @@ export const grid = (lines: TextRun[][]): Element[] =>
           .w(cells * CELL.width)
           .h(CELL.height)
           .whitespace_nowrap()
-        if (bg) piece.bg(bg)
+        if (bg) piece.bg(ink(bg))
         if (/^[▀▄]/.test(text))
           return (text[0] === '▄' ? piece.justify_end() : piece).child(
             div()
               .w_full()
               .h(CELL.height / 2)
-              .bg(fg),
+              .bg(ink(fg)),
           )
-        if (fg) piece.text_color(fg)
+        if (fg) piece.text_color(ink(fg))
         return text.trim() ? piece.child(text) : piece
       }),
     ),

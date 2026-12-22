@@ -56,7 +56,7 @@ async function kit() {
     (engine ??= createEngine(
       add => {
         register(add)
-        for (const hook of beneath) add(...hook)
+        for (const [event, ...rest] of beneath) add(event, ...rest)
       },
       { ui: { invalidate: async () => void redraws.forEach(redraw => void redraw()) } },
     ))
@@ -76,7 +76,7 @@ async function kit() {
     }
     const client = (key?: string) => {
       const keys = clients.keys()
-      const found = clients.get(key ?? (keys.length === 1 ? keys[0] : ''))
+      const found = clients.get(key ?? (keys.length === 1 ? keys[0]! : ''))
       if (!found) throw new Error(`no Client ${key ?? 'by itself'} is drawn, only: ${keys.join(', ')}`)
       return found
     }
@@ -84,7 +84,7 @@ async function kit() {
       if (Object.keys(unknown).length) throw new Error(`find takes type and text, not ${Object.keys(unknown)}`)
       await settled()
       return elementsIn(tree).filter(
-        n => (!type || n.type === type) && (text === undefined || MATCHERS.toMatch(n.text, text)),
+        n => (!type || n.type === type) && (text === undefined || MATCHERS.toMatch!(n.text, text)),
       )
     }
     redraws.push(draw)

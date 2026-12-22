@@ -2,10 +2,10 @@
 import { h_flex, Input, InputState, ScrollHandle, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
                                                                                      
-import { closeOverlay, focused, run, settings, theme } from 'herdr'
+import { closeOverlay, focused, run, settings } from 'herdr'
 
                                                   
-import { viewport, zoom } from './cells.js'
+import { theme, viewport, zoom } from './cells.js'
 import { game } from './game.js'
 import { focusOf } from './grid.js'
 import { fillIn, route, rowsFor } from './line.js'

@@ -115,7 +115,7 @@ function safely(work: () => unknown) {
 }
 const sleep = (io: Io, ms: number) => new Promise<void>(resolve => safely(() => io.after(ms, resolve)))
 
-export function createHost(io: Io): Host {
+export function createHost(io: Io) {
   const path = storePath(io)
   // Parsed again only when the file differs: the game reads every key in turn, every few seconds. Never changed.
   let loaded: { text: string | null; store: Store } = { text: null, store: {} }
@@ -199,7 +199,7 @@ export function createHost(io: Io): Host {
       autocomplete: async () => ({ suggestions: [] }),
       fill: async e => (io.fill(e.text), { isFilled: true }),
     },
-  }
+  } satisfies Host
 }
 
 // The newest store of the released Claude Code mod that holds a party, or null. One that can't be read is an error, not

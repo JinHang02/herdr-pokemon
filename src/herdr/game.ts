@@ -1,5 +1,5 @@
 import { createClients, createEngine } from '../engine/claude-code'
-import type { ClientElement, ClientKeyEvent, ClientPointerEvent, Engine, Host, Node } from '../engine/claude-code'
+import type { ClientElement, ClientKeyEvent, ClientPointerEvent, Engine, Node } from '../engine/claude-code'
 import type { Suggestion } from '../game/commands'
 import Dialog from '../game/dialog'
 import type { DialogHit } from '../game/dialogs'
@@ -33,7 +33,7 @@ const AGENTS_MS = 1000
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
 const logged = (err: unknown) => console.error(`Pokémon: ${messageOf(err)}`)
 
-let host: Host | undefined
+let host: ReturnType<typeof createHost> | undefined
 let io: Io
 let engine: Engine | undefined
 let trouble: Trouble | null = null
@@ -113,8 +113,8 @@ const events = createEvents({
   read: name => io.read(`${noted()}/${name}`),
   isOurs: async () =>
     !(await io.exec('sh', ['-c', OURS, 'sh', noted(), `${noted()}/events.jsonl`], { timeout: 5000 })).code,
-  load: () => host!.store.get!({ key: 'hooks' }),
-  save: value => host!.store.set!({ key: 'hooks', value }),
+  load: () => host!.store.get({ key: 'hooks' }),
+  save: value => host!.store.set({ key: 'hooks', value }),
   count: feed.count,
   paid: feed.paid,
   feel: (happening, isQuiet) => tell('agent.feel', { happening, isQuiet }),

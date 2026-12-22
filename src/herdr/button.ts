@@ -1,10 +1,10 @@
 // The Poké Ball that hides the strip and shows it again: a block of its own, in sight either way.
 import { Button } from 'gpui-base'
 import { div } from 'gpui-kit'
-import type { Element } from 'gpui-kit'
-import { focused, notify, run, theme } from 'herdr'
+import type { Color, Element } from 'gpui-kit'
+import { focused, notify, run } from 'herdr'
 
-import { zoom } from './cells'
+import { theme, zoom } from './cells'
 import { focusOf } from './grid'
 
 // `o` is the outline, all there is of it while the strip is hidden.
@@ -26,7 +26,7 @@ const ART = [
   '...ooowwWWooo...',
   '.....oooooo.....',
 ]
-const PALETTE: Record<string, string> = { r: '#e83a30', h: '#ff9a8c', w: '#f6f6f6', W: '#c4c8d0' }
+const PALETTE: Record<string, Color> = { r: '#e83a30', h: '#ff9a8c', w: '#f6f6f6', W: '#c4c8d0' }
 // Its rows as blocks of one colour: `[x, y, width, letter]`.
 const BLOCKS = ART.flatMap((row, y) =>
   [...row.matchAll(/([^.])\1*/g)].map((m): [number, number, number, string] => [m.index, y, m[0].length, m[1]!]),

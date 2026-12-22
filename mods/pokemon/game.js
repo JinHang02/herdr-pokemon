@@ -1,5 +1,5 @@
 import { createClients, createEngine } from './engine/claude-code.js'
-                                                                                                                  
+                                                                                                            
                                                   
 import Dialog from './game/dialog.js'
                                                 
@@ -33,7 +33,7 @@ const AGENTS_MS = 1000
 const messageOf = (err         ) => (err instanceof Error ? err.message : String(err))
 const logged = (err         ) => console.error(`Pokémon: ${messageOf(err)}`)
 
-let host                  
+let host                                           
 let io    
 let engine                    
 let trouble                 = null
@@ -113,8 +113,8 @@ const events = createEvents({
   read: name => io.read(`${noted()}/${name}`),
   isOurs: async () =>
     !(await io.exec('sh', ['-c', OURS, 'sh', noted(), `${noted()}/events.jsonl`], { timeout: 5000 })).code,
-  load: () => host .store.get ({ key: 'hooks' }),
-  save: value => host .store.set ({ key: 'hooks', value }),
+  load: () => host .store.get({ key: 'hooks' }),
+  save: value => host .store.set({ key: 'hooks', value }),
   count: feed.count,
   paid: feed.paid,
   feel: (happening, isQuiet) => tell('agent.feel', { happening, isQuiet }),

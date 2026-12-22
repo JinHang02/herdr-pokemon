@@ -1,3 +1,5 @@
+                                     
+
                                            
 import { CLEAR } from './game/sprite.js'
                                             
@@ -55,7 +57,7 @@ export function prepare({ layers }                        ) {
 
 const hex = (c        , digits = 6) => c.toString(16).padStart(digits, '0')
 /** A pixel's colour, or how much of `tint` it is, 0 to 1. */
-export const colourOf = (c        , tint         ) =>
+export const colourOf = (c        , tint         )        =>
   tint === undefined ? `#${hex(c)}` : `#${hex(tint)}${hex(Math.round(c * 255), 2)}`
 
 /**
@@ -72,7 +74,7 @@ export const sideOf = (n        ) => n + (n % 2)
            
            
            
-                 
+                
                                                   
  
 

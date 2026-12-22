@@ -81,7 +81,7 @@ export function createEngine(register: Register, host: Host): Engine {
     'ui.render': async () => null,
   }
   const answerer = (event: string) => {
-    const [noun, verb] = event.split('.')
+    const [noun, verb] = event.split('.') as [string, string]
     const answer = host[noun]?.[verb] ?? own[event]
     if (!answer) throw new Error(`nothing answers ${event}`)
     return answer
@@ -92,14 +92,14 @@ export function createEngine(register: Register, host: Host): Engine {
       const at = hooks.findIndex(
         (h, i) => i >= from && h.event === event && Object.entries(h.matcher).every(([k, v]) => e[k] === v),
       )
-      return at < 0 ? bottom(e) : hooks[at].hook($, e, lower => run(at + 1, lower))
+      return at < 0 ? bottom(e) : hooks[at]!.hook($, e, lower => run(at + 1, lower))
     }
     return run(0, input)
   }
 
   const $: EngineInterface = {}
   for (const [name, params] of Object.entries(CALLS)) {
-    const [noun, verb] = name.split('.')
+    const [noun, verb] = name.split('.') as [string, string]
     $[noun] ??= {}
     const call = async (...args: any[]) => {
       const e = Object.assign({}, ...params.map((p, i) => (p === '...' ? args[i] : { [p]: args[i] })))
@@ -249,7 +249,7 @@ export function createClients(
         else
           live.set(
             c.key,
-            createClient(modules[c.module], c.props, data => send(c, data)),
+            createClient(modules[c.module]!, c.props, data => send(c, data)),
           )
       }
     },

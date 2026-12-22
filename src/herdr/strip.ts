@@ -1,3 +1,5 @@
+import type { Color } from 'gpui-kit'
+
 import type { Layers } from '../game/scene'
 import { CLEAR } from '../game/sprite'
 import type { Pixels } from '../game/sprite'
@@ -55,7 +57,7 @@ export function prepare({ layers }: Pick<Layers, 'layers'>) {
 
 const hex = (c: number, digits = 6) => c.toString(16).padStart(digits, '0')
 /** A pixel's colour, or how much of `tint` it is, 0 to 1. */
-export const colourOf = (c: number, tint?: number) =>
+export const colourOf = (c: number, tint?: number): Color =>
   tint === undefined ? `#${hex(c)}` : `#${hex(tint)}${hex(Math.round(c * 255), 2)}`
 
 /**
@@ -72,7 +74,7 @@ export type Box = {
   y: number
   w: number
   h: number
-  colour?: string
+  colour?: Color
   picture?: { path: string; w: number; h: number }
 }
 

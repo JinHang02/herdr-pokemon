@@ -60,7 +60,7 @@ Every agent that Herdr lists feeds the party, with nothing to set up: 2 XP for a
 
 **Pokémon: connect agents** adds more for Claude Code and Codex. The party cheers when tests pass (5 XP), faints when they fail, and reacts to pushes, installs, conflicts and more. It needs Node.js 22.18 or newer. The dialog shows the entries it adds to the agent's own file, and asks for each agent. Codex also has to trust them: type `/hooks` in Codex.
 
-This was tried with the messages the agents' documentation describes, not yet in a live session of either agent.
+Claude Code was tried in one live session (2.1.355: a test run and a commit, both noted rightly). Codex was tried only with the messages its documentation describes, not yet in a live session.
 
 ### What is recorded
 

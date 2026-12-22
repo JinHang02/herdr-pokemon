@@ -2,12 +2,12 @@ import { Button, h_flex, v_flex } from 'gpui-base'
 import { div, View } from 'gpui-kit'
                                                                                 
 import * as herdr from 'herdr'
-import { checking, exec, layout, nextCommand, props, run, setShared, settings, theme, window } from 'herdr'
+import { checking, exec, layout, nextCommand, props, run, setShared, settings, window } from 'herdr'
 
                                            
 import { boxState, Box, openBox, pickRow, typeKey } from './box.js'
 import { ballButton, labelOf, pressBall } from './button.js'
-import { scene, textLines, viewport, zoom } from './cells.js'
+import { scene, textLines, theme, viewport, zoom } from './cells.js'
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view.js'
 import { BEAT_MS, game } from './game.js'
                                    
