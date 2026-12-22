@@ -62,9 +62,8 @@ export default async function (box) {
     }
 
   run('layout.hide', { id: 'pokemon' })
-  const first = await frames()
+  // A hidden strip hears no command, so its frames aren't asked for: the strip scenario checks that there are none.
   const hidden = await measure()
-  assert.equal(await frames(), first, 'nothing is drawn while hidden')
   const file = `${app}/layouts/e2e.json`
   const layout = JSON.parse(fs.readFileSync(file, 'utf8'))
   const work = layout.children[0].children.find(c => c.id === 'work')
@@ -76,8 +75,8 @@ export default async function (box) {
 
   console.log(`without the mod ${without.toFixed(1)}%, hidden ${hidden.toFixed(1)}%`)
   for (const row of rows) row.over = row.cost - hidden
-  rows.push({ name: 'hidden', sky: 'over no mod', over: hidden - without, rate: 0 })
+  rows.push({ name: 'hidden', sky: 'over no mod', over: hidden - without })
   for (const { name, sky, over, rate } of rows)
-    console.log(`${name}, ${sky}: +${over.toFixed(1)}% of ${MOST[name]}%, ${rate.toFixed(1)} frames/s`)
+    console.log(`${name}, ${sky}: +${over.toFixed(1)}% of ${MOST[name]}%${rate === undefined ? '' : `, ${rate.toFixed(1)} frames/s`}`)
   assert.deepEqual(rows.filter(r => r.over > MOST[r.name]).map(r => `${r.name}, ${r.sky}`), [], 'over what it may cost')
 }
