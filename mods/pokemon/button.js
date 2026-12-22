@@ -4,25 +4,31 @@ import { div } from 'gpui-kit'
                                        
 import { focused, notify, run, theme } from 'herdr'
 
-import { BALL } from './game/catch.js'
 import { zoom } from './cells.js'
 import { focusOf } from './grid.js'
-import { colourOf, runsOf } from './strip.js'
 
-// The line around the game's ball, in a grey that shows on a dark bar, a light one and the ball's white: alone, with the
-// ball's button, it is an empty one.
-const RING = ['.####.', '##..##', '#....#', '#....#', '##..##', '.####.']
-const BUTTON = '#.##.#'
-const POINTS = 3
-
-/** The ball's blocks, `[x, y, colour]` a pixel; the line's colour is ''. */
-export function ballOf(isFull         )                                           {
-  const line = RING.flatMap((row, y) =>
-    [...(isFull || y !== 2 ? row : BUTTON)].flatMap((c, x)                             => (c === '#' ? [[x, y, '']] : [])),
-  )
-  if (!isFull) return line
-  return [...line, ...runsOf(BALL).flatMap(([x, y, w, c]) => Array.from({ length: w }, (_, i)                           => [x + i + 1, y + 1, colourOf(c)]))]
-}
+// `o` is the outline, all there is of it while the strip is hidden.
+const ART = [
+  '.....oooooo.....',
+  '...ooorrrrooo...',
+  '..oorrrrrrrroo..',
+  '.oorhhrrrrrrroo.',
+  '.orhhrrrrrrrrro.',
+  'oorrrroooorrrroo',
+  'orrrroowwoorrrro',
+  'oooooowwwwoooooo',
+  'oooooowwwwoooooo',
+  'owwwwoowwoowwWWo',
+  'oowwwwoooowwWWoo',
+  '.owwwwwwwwwWWWo.',
+  '.oowwwwwwwWWWoo.',
+  '..oowwwwwWWWoo..',
+  '...ooowwWWooo...',
+  '.....oooooo.....',
+]
+const PALETTE                         = { r: '#e83a30', h: '#ff9a8c', w: '#f6f6f6', W: '#c4c8d0' }
+// Its rows as blocks of one colour: `[x, y, width, letter]`.
+const BLOCKS = ART.flatMap((row, y) => [...row.matchAll(/([^.])\1*/g)].map((m)                                   => [m.index, y, m[0].length, m[1] ]))
 
                                                                  
 export const labelOf = (strip       ) => (strip && !strip.hidden ? 'Hide Pokémon' : 'Show Pokémon')
@@ -32,12 +38,16 @@ export function pressBall(strip       ) {
   else notify({ title: 'There is no Pokémon strip in this layout.' })
 }
 
+const redOf = (colour        ) => parseInt(colour.slice(1, 3), 16)
+
 let isPointer = false
 export function ballButton(strip       )          {
   const t = theme()
   const isShown = Boolean(strip && !strip.hidden)
+  // Around the colours the darker of the theme's two, as a Poké Ball's band is dark; alone, the grey of the bar's icons.
+  const line = !isShown ? t.muted  : redOf(t.background ) < redOf(t.foreground ) ? t.background  : t.foreground 
   // A whole number of the screen's points at every zoom, or its edges would blur.
-  const p = Math.round(POINTS * zoom()) / zoom()
+  const p = Math.round(zoom()) / zoom()
   return Button.new('ball')
     .accessibility_label(labelOf(strip))
     .tooltip(labelOf(strip))
@@ -48,11 +58,15 @@ export function ballButton(strip       )          {
     .justify_center()
     .bg(t.chrome )
     .border_t(1)
+    // As much as the line above, or the middle would fall between two points.
+    .pb(1)
     .border_color(t.border )
     .cursor_pointer()
     .hover(s => s.bg(t.hover ))
-    .focus(s => s.border(1).border_color(t.accent ))
+    .focus(s => s.border(1).pb(0).border_color(t.accent ))
     .on_mouse_down('left', () => void (isPointer = true))
+    // A press that was let go elsewhere is over.
+    .on_key_down(() => void (isPointer = false))
     .on_click(() => {
       pressBall(strip)
       // Pressed by pointer, it leaves the keys where the person was typing.
@@ -63,7 +77,11 @@ export function ballButton(strip       )          {
     .child(
       div()
         .relative()
-        .size(6 * p)
-        .children(ballOf(isShown).map(([x, y, colour]) => div().absolute().left(x * p).top(y * p).size(p).bg(colour || t.muted ))),
+        .size(ART.length * p)
+        .children(
+          BLOCKS.filter(([, , , c]) => isShown || c === 'o').map(([x, y, w, c]) =>
+            div().absolute().left(x * p).top(y * p).w(w * p).h(p).bg(PALETTE[c] ?? line),
+          ),
+        ),
     )
 }
