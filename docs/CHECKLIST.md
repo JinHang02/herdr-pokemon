@@ -1,0 +1,341 @@
+# Feature checklist
+
+Every feature the game has in Claude Code, and what checks it in Herdr. It is the gate for a release.
+
+- **Check** is `scenario:line` in `e2e/scenarios/`, run in a real Herdr. The line named fails when the feature is gone: it reads the game's state, its screen's text or the save. A capture alone counts for nothing.
+- **ok**: such a line is there, and its last run passed.
+- **unit only**: only `npm test` checks it: `file:line` in `tests/game/`, or in `tests/herdr/` where it says so.
+- **Capture** is a picture in `e2e/captures/`, without its `.png`. A state can't tell how something is drawn, so what is drawn over the scene is "unit only" with its capture beside it.
+- **to measure**: needs an unlocked screen.
+
+Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
+
+## 1. The party in the strip
+
+| Feature                                                | Check                     | Capture                          | Result    |
+| ------------------------------------------------------ | ------------------------- | -------------------------------- | --------- |
+| Up to three, the lead first                            | save:32, menu:163         | save-changed, menu-lead          | ok        |
+| They walk about by themselves                          | agents:68                 | agents-idle                      | ok        |
+| The lead is drawn in front; they keep inside the strip | scene.test:103, 95        | agents-idle                      | unit only |
+| An agent works: they run                               | agents:34                 | agents-working                   | ok        |
+| The thought bubble and its counting dots               | scene.test:364            | agents-working, agents-working-2 | unit only |
+| A turn ends: a hop                                     | agents:46                 | agents-done                      | ok        |
+| A commit: a cheer                                      | agents:118                | agents-commit                    | ok        |
+| The confetti of a cheer                                | scene.test:156            | plays-normal-cheer-2             | unit only |
+| An agent waits for the person: all stand still         | agents:52, 57             | agents-blocked                   | ok        |
+| The "!" over them                                      | scene.test:481            | agents-blocked                   | unit only |
+| An error stops the run                                 | agents:75                 | agents-error                     | ok        |
+| Asleep after 5 minutes at rest, not before             | rest:32, 34               | agents-asleep                    | ok        |
+| The Zs over a sleeper                                  | scene.test:192            | agents-asleep                    | unit only |
+| Woken by work, by another tab, by coming back in sight | agents:197, rest:41, 118  |                                  | ok        |
+| The party is with the agent looked at                  | agents:86, 88, 93, 97     | agents-three-blocked             | ok        |
+| It goes on while hidden and in no layout               | agents:188, button:66, 95 | button-hidden-dark               | ok        |
+| Gold motes round one that is ready to evolve           | scene.test:669            | evolve-rays                      | unit only |
+
+## 2. The party menu
+
+| Feature                                                      | Check                    | Capture                      | Result    |
+| ------------------------------------------------------------ | ------------------------ | ---------------------------- | --------- |
+| A click on a Pokémon opens its menu, on another one moves it | menu:35, 46              | menu-rows, menu-moved        | ok        |
+| A click on the sky closes it, on its own one it stays        | menu:52, 63              |                              | ok        |
+| The clicked one stands still, facing front                   | party-menu-flow.test:197 | menu-rows                    | unit only |
+| SUMMARY                                                      | menu:69                  | menu-summary                 | ok        |
+| ITEM: its pages, by mouse and by key                         | menu:80, 83, 86          | menu-items, menu-items-2     | ok        |
+| ITEM: one it can't use is refused, and kept                  | menu:88, 90              | menu-item-refused            | ok        |
+| ITEM: give, take, swap for the one held                      | menu:96, 102, 121        | menu-take, menu-item-swapped | ok        |
+| ITEM: a Rare Candy is a level                                | menu:130                 | menu-rare-candy              | ok        |
+| PET, which writes nothing                                    | menu:137, 139            | menu-pet                     | ok        |
+| The hop and the heart of a PET                               | scene.test:763           | menu-pet                     | unit only |
+| EVOLVE: now                                                  | evolve:80, 97            | menu-evolve                  | ok        |
+| EVOLVE: stop it, let it again                                | menu:151, 157            | menu-evolve-stopped          | ok        |
+| EVOLVE: why not yet                                          | hours:73                 | hours-refused                | ok        |
+| LEAD, which the lead has not                                 | menu:37, 162             | menu-lead                    | ok        |
+| SWAP W/ PC: pages, search, no match                          | menu:169, 174, 182       | menu-swap, menu-swap-none    | ok        |
+| NICKNAME: typed, pasted, refused, cancelled, cleared         | menu:191, 201, 212, 228  | menu-nickname                | ok        |
+| MOVE TO PC: no and yes                                       | menu:236, 239            | menu-move                    | ok        |
+| RELEASE: no and yes                                          | menu:248, 252            | menu-release                 | ok        |
+| CANCEL, Escape, and a letter that goes to the command box    | menu:260, 247, 263       |                              | ok        |
+| The last one can't leave                                     | menu:257                 | menu-last                    | ok        |
+| Arrow keys and Enter                                         | menu:78, 171, 80         |                              | ok        |
+| Left alone for a minute it closes                            | menu:269                 |                              | ok        |
+| Its Pokémon gone meanwhile: it says so and closes            | party-menu-flow.test:582 |                              | unit only |
+
+## 3. Wild visitors
+
+| Feature                                                       | Check                                      | Capture                    | Result    |
+| ------------------------------------------------------------- | ------------------------------------------ | -------------------------- | --------- |
+| One comes by itself, 10 minutes on at the earliest            | catch:52                                   |                            | ok        |
+| It is of the region the party is in                           | catch:55                                   |                            | ok        |
+| It runs off when the party sails                              | catch:57                                   |                            | ok        |
+| `/pokemon-play wild <name>`, shiny too                        | catch:80, 113, 116                         | catch-visitor              | ok        |
+| It is told, and closes an open menu                           | catch:52, 74                               | catch-menu-gone            | ok        |
+| The rustle before it, the "!" of the party                    | scene.test:329                             | plays-normal-wild-pidgey-2 | unit only |
+| A throw by click, and a miss                                  | catch:76, 90                               | catch-missed               | ok        |
+| It breaks free and stays                                      | catch:96, 99                               | catch-broke-free           | ok        |
+| It flees                                                      | catch:101, 103                             | catch-fled                 | ok        |
+| Caught: into the party, else the PC box                       | catch:111, 116                             | catch-party, catch-box     | ok        |
+| No room: no ball flies                                        | catch:125, 126                             | catch-full                 | ok        |
+| Seen and caught in the Pokédex                                | catch:82, 111                              |                            | ok        |
+| The odds by species                                           | catch.test:71                              |                            | unit only |
+| Rarity, and who comes at dusk, at the lake, under a full moon | encounter.test:83, 143; moon.test:157, 182 |                            | unit only |
+
+## 4. Progress
+
+| Feature                                                   | Check                 | Capture             | Result    |
+| --------------------------------------------------------- | --------------------- | ------------------- | --------- |
+| +2 XP for a turn, +10 for a commit, once                  | agents:48, 121        |                     | ok        |
+| +5 XP for tests that pass                                 | hooks:87, hooks-codex |                     | ok        |
+| ₽10 for each XP                                           | agents:49             |                     | ok        |
+| A level by work                                           | agents:201            |                     | ok        |
+| Lucky Egg: half as much again                             | agents:212            |                     | ok        |
+| Friendship by work, half as much again with a Soothe Bell | agents:213            |                     | ok        |
+| Time together, half as much again with a Soothe Bell      | agents:215, 217       |                     | ok        |
+| All of it is there after a restart                        | rest:91, 92           |                     | ok        |
+| The `+₽` by the wallet                                    | commands.test:2861    | hooks-claude-passed | unit only |
+
+## 5. Evolution
+
+| Feature                                                         | Check                          | Capture                        | Result    |
+| --------------------------------------------------------------- | ------------------------------ | ------------------------------ | --------- |
+| By level                                                        | evolve:97                      | evolve-rays-after              | ok        |
+| A level of at least 30, for a way of the games that is not here | evolution.test:129             |                                | unit only |
+| By a stone                                                      | evolve:109                     | evolve-white                   | ok        |
+| By a trade: the Linking Cord                                    | evolve:133                     | evolve-cord                    | ok        |
+| By a trade with an item                                         | evolve:138                     | evolve-trade                   | ok        |
+| By friendship                                                   | evolve:118                     | evolve-gradient                | ok        |
+| By friendship at night: Umbreon                                 | hours:54, 106                  | hours-umbreon                  | ok        |
+| By friendship by day: Espeon                                    | commands.test:2387             |                                | unit only |
+| By an item held at night, by day                                | hours:54, called at 83, 107    | hours-weavile, hours-chansey   | ok        |
+| Refused at the wrong time of day, told why                      | hours:69, 82                   | hours-refused                  | ok        |
+| Under a full moon: Ursaluna                                     | hours:54, called at 99         | hours-ursaluna                 | ok        |
+| Beside a species, beside a type in the party                    | evolve:148, hours:54           | evolve-party, hours-pangoro    | ok        |
+| By gender                                                       | commands.test:1331, 1408       |                                | unit only |
+| One that brings another along: Shedinja                         | evolve:157                     | evolve-shed                    | ok        |
+| The form of the time of day: Midnight Lycanroc                  | hours:101                      | hours-lycanroc                 | ok        |
+| The form of the region chosen: Alola                            | evolve:126                     | evolve-alola                   | ok        |
+| The form of the region chosen: Hisui                            | region.test:132                |                                | unit only |
+| Everstone                                                       | menu:151, commands:104         | menu-evolve-stopped            | ok        |
+| Manual: told when it is ready                                   | evolve:77                      | evolve-rays                    | ok        |
+| Auto                                                            | evolve:172, journey:124        | evolve-auto, journey-by-itself | ok        |
+| Two ready at once: one after the other                          | evolution-screen-band.test:375 |                                | unit only |
+| The evolution screen, to its end and closed early               | evolve:94, 49                  | evolve-rays-end                | ok        |
+| Style: rays                                                     | evolve:87                      | evolve-rays                    | ok        |
+| Style: white                                                    | evolve:42, called at 108       | evolve-white                   | ok        |
+| Style: gradient                                                 | evolve:42, called at 117       | evolve-gradient                | ok        |
+| `/pokemon-play evolve`, which changes nothing                   | evolve:179                     | evolve-preview-white-end       | ok        |
+
+## 6. Items and the Bag
+
+| Feature                                                 | Check                | Capture               | Result |
+| ------------------------------------------------------- | -------------------- | --------------------- | ------ |
+| `bag`, `give`, `take`, `everstone`                      | commands:103, 104    |                       | ok     |
+| Give and take by the menu                               | menu:96, 102         | menu-items, menu-take | ok     |
+| What is used up leaves the Bag, what is held comes back | evolve:110, menu:121 |                       | ok     |
+| All of it is there after a restart                      | menu:273             | menu-restarted        | ok     |
+
+## 7. The PokéMart
+
+| Feature                                  | Check                          | Capture                                      | Result |
+| ---------------------------------------- | ------------------------------ | -------------------------------------------- | ------ |
+| Opened by the wallet's pill, by `mart`   | screens:54, commands:125       | screens-mart, commands-mart                  | ok     |
+| Tab Stones                               | screens:66                     | screens-mart-tab-1                           | ok     |
+| Tab Hold items                           | screens:123                    | screens-mart-metal-coat                      | ok     |
+| Tab Special                              | screens:123                    | screens-mart-linking-cord                    | ok     |
+| Tab Other                                | screens:123                    | screens-mart-lucky-egg                       | ok     |
+| Tab Tickets, opened by the region's pill | screens:143                    | screens-tickets                              | ok     |
+| How many, Max, the buy, by mouse         | screens:64, 72, 66             | screens-mart-bought                          | ok     |
+| Tabs, rows, how many, the buy, x, by key | screens:91, 102, 104, 107, 156 | screens-mart-scrolled                        | ok     |
+| Not enough ₽; no more than 999           | screens:133, 77                | screens-mart-too-dear, screens-mart-bag-full | ok     |
+| By typing: `buy`                         | commands:104                   |                                              | ok     |
+| Shut while a visitor is out              | catch:84                       |                                              | ok     |
+
+## 8. Regions
+
+| Feature                                                             | Check                   | Capture                                       | Result |
+| ------------------------------------------------------------------- | ----------------------- | --------------------------------------------- | ------ |
+| A ticket: refused, bought, owned                                    | screens:147, 152, 153   | screens-ticket-refused, screens-ticket-bought | ok     |
+| No ticket, no crossing                                              | screens:140             |                                               | ok     |
+| `travel` to Kanto, Johto, Hoenn, Sinnoh, Unova, Kalos, Alola, Galar | catch:60                |                                               | ok     |
+| The ferry's screen, to its end and closed early                     | screens:158, 167, 195   | screens-ferry, screens-ferry-late             | ok     |
+| The region's name in the strip                                      | screens:142 (its click) | screens-johto                                 | ok     |
+| There after a restart                                               | screens:174             |                                               | ok     |
+
+## 9. Land, sky and weather
+
+| Feature                             | Check                             | Capture                      | Result    |
+| ----------------------------------- | --------------------------------- | ---------------------------- | --------- |
+| Day                                 | plays:61, word at 17              | plays-normal-day-2           | ok        |
+| Dusk                                | plays:61, word at 17              | plays-normal-dusk-2          | ok        |
+| Night                               | plays:61, word at 17              | plays-normal-night-2         | ok        |
+| Dawn                                | plays:61, word at 17              | plays-normal-dawn-2          | ok        |
+| Meadow                              | plays:61, word at 18              | plays-normal-meadow-2        | ok        |
+| Hills                               | plays:61, word at 18              | plays-normal-hills-2         | ok        |
+| Mountains                           | plays:61, word at 18              | plays-normal-mountains-2     | ok        |
+| Lake                                | plays:61, word at 18              | plays-normal-lake-2          | ok        |
+| Forest                              | plays:61, word at 18              | plays-normal-forest-2        | ok        |
+| Rain                                | plays:61, word at 19, drawn at 73 | plays-normal-rain-2          | ok        |
+| Snow                                | plays:61, word at 19, drawn at 73 | plays-normal-snow-2          | ok        |
+| Fog                                 | plays:61, word at 19, drawn at 73 | plays-normal-fog-2           | ok        |
+| Clear                               | plays:61, word at 19              | plays-normal-clear-2         | ok        |
+| Full moon                           | plays:61, word at 21              | plays-normal-full-moon-2     | ok        |
+| New moon                            | plays:61, word at 22              | plays-normal-new-moon-2      | ok        |
+| Crescent moon                       | plays:61, word at 23              | plays-normal-crescent-moon-2 | ok        |
+| Half moon                           | plays:61, word at 24              | plays-normal-half-moon-2     | ok        |
+| Gibbous moon                        | plays:61, word at 25              | plays-normal-gibbous-moon-2  | ok        |
+| `<time> <place>` together           | plays:61, word at 26              | plays-normal-dusk-lake-2     | ok        |
+| Time of day by the clock            | hours:115                         |                              | ok        |
+| The real moon                       | hours:81                          |                              | ok        |
+| Land and weather change by the hour | hours:120                         |                              | ok        |
+| Clouds, shimmer, stars, fireflies   | backdrop.test:47, scene.test:296  | plays-normal-night-2         | unit only |
+| A Water type hops in the rain       | weather.test:181                  |                              | unit only |
+
+## 10. The PC box
+
+| Feature                                            | Check                       | Capture               | Result |
+| -------------------------------------------------- | --------------------------- | --------------------- | ------ |
+| `box`, `box <name>`                                | commands:103                |                       | ok     |
+| 30 to a page                                       | catch:66, 67                |                       | ok     |
+| `find`                                             | commands:103                |                       | ok     |
+| `add`, `deposit`                                   | commands:104, evolve:62, 72 |                       | ok     |
+| `release`: asked first, the right one of two, once | journey:92, 101, 104        | journey-release-asked | ok     |
+| `nickname`                                         | commands:104                |                       | ok     |
+| There after a restart                              | commands:141, catch:138     |                       | ok     |
+
+## 11. Starting out
+
+| Feature                                           | Check                                            | Capture                                | Result    |
+| ------------------------------------------------- | ------------------------------------------------ | -------------------------------------- | --------- |
+| The party comes over from Claude Code, once       | save:32, 54                                      | save-changed                           | ok        |
+| A damaged save is set aside and told              | save:62, 63                                      | save-damaged                           | ok        |
+| Nothing to bring over: try again, start new       | save:83, 95, 104                                 | save-failed, save-asking, save-new     | ok        |
+| Keep or fresh, for a save from before the regions | screens:49, 237                                  | screens-keep-or-fresh, screens-fresh   | ok        |
+| `keep`, `fresh`                                   | journey:79, 172                                  |                                        | ok        |
+| The starter screen, by mouse and by key           | screens:228, 187                                 | screens-starter, screens-starter-asked | ok        |
+| `choose`                                          | journey:159                                      |                                        | ok        |
+| The starters of Kanto and Johto                   | screens:219, 187                                 |                                        | ok        |
+| The starters of the six other regions             | region-starters.test:482, travel-regions.test:41 |                                        | unit only |
+| `restart`: no and yes                             | screens:208, 211; journey:150, 156               | screens-restart                        | ok        |
+
+## 12. Settings
+
+| Feature                                            | Check                    | Capture                               | Result |
+| -------------------------------------------------- | ------------------------ | ------------------------------------- | ------ |
+| `off`, `on`                                        | commands:104             |                                       | ok     |
+| `size small`, `normal`, `auto`                     | commands:104, save:38    | save-changed                          | ok     |
+| `evolution <style>`                                | commands:104, evolve:103 |                                       | ok     |
+| `region <name>`                                    | commands:104, evolve:122 |                                       | ok     |
+| `evolve auto`, `evolve manual`                     | commands:104             |                                       | ok     |
+| Palette: Pokémon…, about, hide / show, switch size | box:31, 124, 172, 174    | box-open, box-about                   | ok     |
+| The Poké Ball in the bar                           | button:37, 45, 71        | button-shown-dark, button-hidden-dark | ok     |
+
+## 13. What the hooks tell
+
+Each with the payloads of Claude Code (`hooks`) and of Codex (`hooks-codex`, which runs the same lines).
+
+| Feature                                                            | Check               | Capture                           | Result |
+| ------------------------------------------------------------------ | ------------------- | --------------------------------- | ------ |
+| Tests pass: a cheer                                                | hooks:84            | hooks-claude-passed               | ok     |
+| Tests or a build fail: a faint                                     | hooks:93, 101       | hooks-claude-failed               | ok     |
+| An edit that fails: a faint (Claude Code; Codex doesn't tell)      | hooks:105           |                                   | ok     |
+| Three failures in a row: a faint (Claude Code; Codex doesn't tell) | hooks:125           |                                   | ok     |
+| Push: Pidgey with a letter                                         | hooks:136           | hooks-claude-push                 | ok     |
+| Install: boxes                                                     | hooks:136           | hooks-claude-boxes                | ok     |
+| Stash: dug in                                                      | hooks:136           | hooks-claude-stash                | ok     |
+| Rebase: a warp                                                     | hooks:136           | hooks-claude-rebase               | ok     |
+| Lint passes: a sparkle                                             | hooks:136           | hooks-claude-lint                 | ok     |
+| Conflict: confused                                                 | hooks:146           | hooks-claude-conflict             | ok     |
+| `rm -rf`: eyes covered                                             | hooks:146           | hooks-claude-rm                   | ok     |
+| A test or build of 30 s: Strength, until it ends                   | hooks:182, 189      | hooks-claude-strength             | ok     |
+| Compaction, and the spring at its end                              | hooks:156, 165      | hooks-claude-compacting           | ok     |
+| Subagents                                                          | hooks:168, 180      | hooks-claude-subagent             | ok     |
+| A turn of 10 minutes: the campfire                                 | hooks:191, rest:55  | hooks-claude-camp, agents-camp    | ok     |
+| A commit: a cheer, paid once with git                              | hooks:203, 206, 214 |                                   | ok     |
+| `/pokemon-play` for each of them                                   | plays:61            | plays-normal-push-2 …             | ok     |
+| Connecting and disconnecting                                       | connect:137, 170    | connect-claude, disconnect-claude | ok     |
+
+## 14. Commands
+
+`commands:98` fails when the game knows a word the scenario doesn't try. Each is typed into the command box; the line given holds what it must answer and what the save must hold then, compared at 102 to 104.
+
+| Feature                                                   | Check                          | Capture                    | Result |
+| --------------------------------------------------------- | ------------------------------ | -------------------------- | ------ |
+| `/pokemon` alone                                          | commands:49                    |                            | ok     |
+| `<name>`, `shiny <name>`                                  | commands:48, box:88            |                            | ok     |
+| `random`                                                  | commands:50, journey:130       |                            | ok     |
+| `party`                                                   | commands:24                    | commands-party             | ok     |
+| `box`                                                     | commands:25, 26                |                            | ok     |
+| `find`                                                    | commands:27                    |                            | ok     |
+| `bag`                                                     | commands:28                    |                            | ok     |
+| `give`                                                    | commands:29                    |                            | ok     |
+| `take`                                                    | commands:31, 32                |                            | ok     |
+| `everstone`                                               | commands:30                    |                            | ok     |
+| `nickname`                                                | commands:33, 34                |                            | ok     |
+| `deposit`                                                 | commands:35                    |                            | ok     |
+| `add`                                                     | commands:36                    |                            | ok     |
+| `release`, asked first                                    | commands:38, 42, 44            | journey-release-asked      | ok     |
+| `remove`, the same                                        | commands:46, 47                |                            | ok     |
+| `evolve`, `auto`, `manual`                                | commands:51, 53, 54            |                            | ok     |
+| `evolution`                                               | commands:62                    |                            | ok     |
+| `region`                                                  | commands:63                    |                            | ok     |
+| `size`                                                    | commands:58, 59, 60, 61        |                            | ok     |
+| `off`                                                     | commands:68                    |                            | ok     |
+| `on`                                                      | commands:69                    |                            | ok     |
+| `mart`                                                    | commands:125                   | commands-mart              | ok     |
+| `buy`                                                     | commands:55, 56                |                            | ok     |
+| `travel`                                                  | commands:64, journey:139       |                            | ok     |
+| `choose`                                                  | commands:65, journey:159       |                            | ok     |
+| `keep`                                                    | commands:66, journey:79        |                            | ok     |
+| `fresh`                                                   | commands:67, journey:172       |                            | ok     |
+| `restart`                                                 | commands:130, 134, journey:156 | screens-restart            | ok     |
+| `help`                                                    | commands:70, 71                | commands-help              | ok     |
+| `dex`, `/pokedex`                                         | commands:72, 73, 74            |                            | ok     |
+| `/pokemon-play hop`                                       | plays:61, word at 27           | plays-normal-hop-2         | ok     |
+| `/pokemon-play cheer`                                     | plays:61, word at 28           | plays-normal-cheer-2       | ok     |
+| `/pokemon-play faint`                                     | plays:61, word at 29           | plays-normal-faint-2       | ok     |
+| `/pokemon-play sleep`                                     | plays:61, word at 30           | plays-normal-sleep-2       | ok     |
+| `/pokemon-play squash`                                    | plays:61, word at 31           | plays-normal-squash-2      | ok     |
+| `/pokemon-play work`                                      | plays:61, word at 32           | plays-normal-work-2        | ok     |
+| `/pokemon-play clones`                                    | plays:61, word at 33           | plays-normal-clones-2      | ok     |
+| `/pokemon-play push`                                      | plays:61, word at 34           | plays-normal-push-2        | ok     |
+| `/pokemon-play boulder`                                   | plays:61, word at 35           | plays-normal-boulder-2     | ok     |
+| `/pokemon-play boxes`                                     | plays:61, word at 36           | plays-normal-boxes-2       | ok     |
+| `/pokemon-play confused`                                  | plays:61, word at 37           | plays-normal-confused-2    | ok     |
+| `/pokemon-play stash`                                     | plays:61, word at 38           | plays-normal-stash-2       | ok     |
+| `/pokemon-play rebase`                                    | plays:61, word at 39           | plays-normal-rebase-2      | ok     |
+| `/pokemon-play camp`                                      | plays:61, word at 40           | plays-normal-camp-2        | ok     |
+| `/pokemon-play sparkle`                                   | plays:61, word at 41           | plays-normal-sparkle-2     | ok     |
+| `/pokemon-play eyes`                                      | plays:61, word at 42           | plays-normal-eyes-2        | ok     |
+| `/pokemon-play` with a time, a place, a weather or a moon | plays:61                       | see 9                      | ok     |
+| `/pokemon-play moon`, its answer only                     | commands:79                    |                            | ok     |
+| `/pokemon-play wild`                                      | plays:61, word at 45, catch:80 | plays-normal-wild-pidgey-2 | ok     |
+| `/pokemon-play evolve`                                    | evolve:178                     | evolve-preview-white-end   | ok     |
+| Typeahead: ↑ ↓, Tab, a click, what follows                | box:57, 66, 70, 73             | box-typing, box-members    | ok     |
+| Words that mean nothing point to `help`                   | box:103                        |                            | ok     |
+
+## 15. Toasts and sounds
+
+`told` waits for the toast's text in the game's state, which is written just before Herdr is asked to show it. That Herdr is asked is `tests/herdr/host.test:481`; that it shows is in the captures.
+
+| Feature                                          | Check                       | Capture      | Result            |
+| ------------------------------------------------ | --------------------------- | ------------ | ----------------- |
+| A visitor, one caught, no room, one that ran off | catch:52, 109, 115, 125, 57 | catch-party  | ok                |
+| Ready to evolve                                  | evolve:77                   | evolve-rays  | ok                |
+| An evolution that has happened                   | evolve:98                   | evolve-white | ok                |
+| The menu's: refused, petted, named               | menu:88, 137, 191, 227      | menu-pet     | ok                |
+| A starter, a save kept                           | screens:186, 48             |              | ok                |
+| An answer that comes with the box shut           | box:164                     |              | ok                |
+| A damaged save                                   | save:63                     | save-damaged | ok                |
+| None at rest, none twice                         | agents:200, save:54         |              | ok                |
+| Sounds                                           |                             |              | the game has none |
+
+## Speed
+
+| Feature                                                 | Check                  | Capture | Result     |
+| ------------------------------------------------------- | ---------------------- | ------- | ---------- |
+| CPU: calm, walking, hidden, covered                     | cpu, cpu-more          |         | to measure |
+| A screen that stands still is not drawn again           | menu:42, screens:59    |         | ok         |
+| An evolution and the ferry: 10 redraws a second at most | evolve:92, screens:166 |         | ok         |
+
+## Left behind on purpose
+
+Standing still under the pointer, the spinner's words and tips, and the status line: Herdr has no place for them.
