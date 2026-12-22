@@ -15,8 +15,9 @@ const box = [
   member('remoraid', 'remoraid', 100),
   member('nincada', 'nincada', LV20),
   member('onix', 'onix', 100),
+  member('haunter', 'haunter', 100),
 ]
-const bag = { 'fire-stone': 1, 'metal-coat': 1, 'rare-candy': 1 }
+const bag = { 'fire-stone': 1, 'thunder-stone': 1, 'metal-coat': 1, 'linking-cord': 1, 'rare-candy': 1 }
 export const store = {
   save: { party: [member('a', 'charmander', LV16), member('b', 'eevee', 100)], box, bag, evolution: 'manual', journey },
 }
@@ -26,12 +27,19 @@ export default async function (sandbox) {
   const w = person(sandbox)
   const { now, till, says, told, key, click, say, saved, isSaved, isShut, menuOf } = w
   const is = (id, species) => isSaved(s => [...s.party, ...s.box].some(m => m.id === id && m.species === species))
+  // At its far left no one stands: one colour in white, another on every row in gradient, some edges in rays.
+  const isIn = style => {
+    const cells = [...now().lines.slice(0, -4)].flatMap(line => [...line].slice(0, 20))
+    const edges = cells.filter(c => c !== ' ').length / cells.length
+    assert.equal(edges === 0 ? 'white' : edges === 1 ? 'gradient' : 'rays', style)
+  }
   // Its screen, looked at and closed: the evolution goes on.
   // It has the keys only right behind a screen that had them.
-  const begins = async (name, hasKeys = false) => {
+  const begins = async (name, hasKeys = false, style = saved().evolutionStyle) => {
     await till(s => s.screen === 'scene' && s.overlay, 30_000)
     await sleep(1200)
     shot(`evolve-${name}`)
+    isIn(style)
     console.log(`${name}: has the keys: ${now().hasKeys}`)
     if (hasKeys !== 'either') assert.equal(now().hasKeys, hasKeys)
   }
@@ -41,8 +49,8 @@ export default async function (sandbox) {
     await isShut()
   }
   // To its last second, where the new form stands.
-  const ends = async (name, hasKeys) => {
-    await begins(name, hasKeys)
+  const ends = async (name, style) => {
+    await begins(name, false, style)
     await till(s => s.lines.join().includes('evolved into'), 20_000)
     shot(`evolve-${name}-end`)
     await isOver()
@@ -65,7 +73,8 @@ export default async function (sandbox) {
   }
   await w.ready()
 
-  // By level, from its menu, in the rays style, to the end.
+  // By level, told, from its menu, in the rays style, to the end.
+  await told('Charmander is ready to evolve! /pokemon evolve charmander')
   await menuOf('charmander')
   await click('EVOLVE')
   await click('EVOLVE INTO CHARMELEON NOW')
@@ -75,6 +84,7 @@ export default async function (sandbox) {
   const [{ draws, asked }, from] = [now(), Date.now()]
   await sleep(1500)
   shot('evolve-rays')
+  isIn('rays')
   await sleep(4000)
   const strip = now().asked - asked
   const rate = ((now().draws - draws + strip) * 1000) / (Date.now() - from)
@@ -85,6 +95,7 @@ export default async function (sandbox) {
   shot('evolve-rays-end')
   await isOver()
   await is('a', 'charmeleon')
+  await told('Charmander evolved into Charmeleon!')
   shot('evolve-rays-after')
 
   // By a stone from the Bag, in the white style; closed early, it happens all the same.
@@ -106,8 +117,21 @@ export default async function (sandbox) {
   await ends('gradient')
   await is('pichu', 'pikachu')
 
-  // By an item traded.
-  await away('pikachu')
+  // Into the form of the region chosen.
+  say('pokemon region alola')
+  await isSaved(s => s.region === 'alola')
+  await isOver()
+  say('pokemon give thunder-stone pikachu')
+  await plays('alola')
+  await isSaved(s => s.party.some(m => m.species === 'raichu' && m.form === 'alola'))
+
+  // By a trade, and by one with an item.
+  await away('raichu')
+  await out('haunter')
+  say('pokemon give linking-cord haunter')
+  await plays('cord')
+  await is('haunter', 'gengar')
+  await away('gengar')
   await out('onix')
   say('pokemon give metal-coat onix')
   await plays('trade')
@@ -151,7 +175,7 @@ export default async function (sandbox) {
   // Tried out only: nothing changes.
   const was = saved()
   say('pokemon-play evolve white')
-  await ends('preview-white')
+  await ends('preview-white', 'white')
   assert.deepEqual(saved().party, was.party)
 
   await w.again(restart)
