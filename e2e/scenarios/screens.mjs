@@ -22,6 +22,7 @@ export default async function (box) {
 
   // Keep or fresh. It comes by itself, so it takes no keys; put off, it comes back with the next window.
   await says('Regions are here.', 'Start fresh', 'Keep my save')
+  await sleep(500)
   assert.equal(now().hasKeys, false)
   shot('screens-keep-or-fresh')
   key('escape')
@@ -71,14 +72,15 @@ export default async function (box) {
 
   // By key: every tab, a tab's far end, a number, a buy, and x; a letter closes it and is told.
   await mart()
-  const tabs = new Set()
+  const tabs = []
   for (let n = 0; n < 8; n++) {
-    tabs.add(words().split('\n').slice(2, 4).join())
-    if (n < 3) shot(`screens-mart-tab-${n + 1}`)
+    tabs.push(words().split('\n').slice(2, 4).join())
+    if (n < 5) shot(`screens-mart-tab-${n + 1}`)
     key('right')
     await sleep(350)
   }
-  assert.ok(tabs.size >= 3, [...tabs].join('\n'))
+  assert.equal(new Set(tabs).size, 5, tabs.join('\n'))
+  assert.equal(tabs[5], tabs[0], 'round again')
   await click('✕')
   await isShut()
   await mart()
@@ -96,7 +98,29 @@ export default async function (box) {
   await isSaved(s => s.bag['water-stone'] === 1)
   key('q')
   await isShut()
-  await told('"q"')
+  await told('The Pokémon had the keyboard: "q"')
+
+  // One buy in each other tab, and one there is no money for.
+  await mart()
+  for (const [tab, name, id] of [['Hold items', 'Metal Coat', 'metal-coat'], ['Special', 'Linking Cord', 'linking-cord'], ['Other', 'Lucky Egg', 'lucky-egg']]) {
+    await click(tab)
+    await click(name)
+    await says(`${name} · in bag: 0`)
+    await click('Buy ₽')
+    await isSaved(s => s.bag[id] === 1)
+    await says(`${name} · in bag: 1`)
+    shot(`screens-mart-${id}`)
+  }
+  const [wallet, was] = [now().balance, saved()]
+  await click('Max')
+  await sleep(300)
+  await click('▶')
+  await sleep(300)
+  await click('Buy ₽')
+  await says('Not enough ₽')
+  shot('screens-mart-too-dear')
+  assert.equal(now().balance, wallet)
+  assert.deepEqual(saved().bag, was.bag)
 
   // A ticket, the crossing, and the starter at the other side. No ticket, no crossing.
   say('pokemon travel johto')
@@ -119,14 +143,14 @@ export default async function (box) {
   await isShut()
   say('pokemon travel johto')
   await till(s => s.screen === 'scene')
-  const [from, at] = [now().draws, Date.now()]
+  const [from, at] = [now().draws + now().asked, Date.now()]
   await sleep(2500)
   shot('screens-ferry')
   await sleep(2500)
   shot('screens-ferry-late')
-  const rate = ((now().draws - from) * 1000) / (Date.now() - at)
+  const rate = ((now().draws + now().asked - from) * 1000) / (Date.now() - at)
   console.log(`ferry: ${rate.toFixed(1)} redraws a second`)
-  assert.ok(rate > 1 && rate <= 11, `${rate} redraws a second`)
+  assert.ok(rate > 1 && rate <= 10, `${rate} redraws a second`)
   await says('JOHTO · NEW PARTNER')
   await isSaved(s => s.journey.current === 'johto' && s.journey.starters.johto === 'due')
   await sleep(2500)

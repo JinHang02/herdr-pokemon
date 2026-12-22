@@ -38,6 +38,16 @@ export default async function (box) {
   const isBack = () => till(s => s.wild && !s.ball)
   await w.ready()
 
+  // It closes an open menu.
+  await w.menuOf('pikachu')
+  await sleep(300)
+  say('pokemon-play wild squirtle')
+  await till(s => s.wild, 20_000)
+  await w.isShut()
+  shot('catch-menu-gone')
+  await hit('0.6 0.05')
+  await till(s => !s.wild, 20_000)
+
   // Refused while it is out: the Mart. A ball beside it catches no one.
   await comes('eevee')
   shot('catch-visitor')
@@ -93,7 +103,7 @@ export default async function (box) {
   await isSaved(s => s.party.length === 2)
   await hit('0.1')
   await told('Bulbasaur was caught! It joined your party.')
-  await isSaved(s => s.party[2]?.species === 'bulbasaur')
+  await isSaved(s => s.party[2]?.species === 'bulbasaur' && s.party[2].next)
 
   const was = saved()
   await w.again(restart)

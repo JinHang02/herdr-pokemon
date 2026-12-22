@@ -135,6 +135,7 @@ function sandbox({ mod, store, claude, vars, isCold }) {
     env,
     until,
     run: (command, args = {}) => ask('do', command, JSON.stringify(args)),
+    status: () => ask('status'),
     state: () => quietly(() => JSON.parse(fs.readFileSync(`${app}/shared.json`, 'utf8'))) ?? {},
     shot(name) {
       herdr(HERDR_BIN, ['shot', `${root}/shot.png`])

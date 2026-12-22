@@ -1,4 +1,4 @@
-// Evolutions: each way one comes about, each style of its screen, closed early, refused, and kept in the save.
+// Evolutions: each way one comes about (by the hour: hours.mjs), each style of its screen, closed early, refused, and kept in the save.
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -11,14 +11,12 @@ const FRIENDS = 11 * 60 * 60_000
 const box = [
   member('pichu', 'pichu', 100, { togetherMs: FRIENDS }),
   member('squirtle', 'squirtle', LV15),
-  member('sneasel', 'sneasel', 100),
-  member('happiny', 'happiny', 100),
   member('mantyke', 'mantyke', 100),
   member('remoraid', 'remoraid', 100),
   member('nincada', 'nincada', LV20),
   member('onix', 'onix', 100),
 ]
-const bag = { 'fire-stone': 1, 'metal-coat': 1, 'razor-claw': 1, 'oval-stone': 1, 'rare-candy': 1 }
+const bag = { 'fire-stone': 1, 'metal-coat': 1, 'rare-candy': 1 }
 export const store = {
   save: { party: [member('a', 'charmander', LV16), member('b', 'eevee', 100)], box, bag, evolution: 'manual', journey },
 }
@@ -26,15 +24,29 @@ export const store = {
 export default async function (sandbox) {
   const { run, shot, restart } = sandbox
   const w = person(sandbox)
-  const { now, till, says, told, key, click, say, saved, isSaved, menuOf } = w
+  const { now, till, says, told, key, click, say, saved, isSaved, isShut, menuOf } = w
   const is = (id, species) => isSaved(s => [...s.party, ...s.box].some(m => m.id === id && m.species === species))
   // Its screen, looked at and closed: the evolution goes on.
-  const plays = async name => {
-    await till(s => s.screen === 'scene', 30_000)
+  // It has the keys only right behind a screen that had them.
+  const begins = async (name, hasKeys = false) => {
+    await till(s => s.screen === 'scene' && s.overlay, 30_000)
     await sleep(1200)
     shot(`evolve-${name}`)
+    console.log(`${name}: has the keys: ${now().hasKeys}`)
+    if (hasKeys !== 'either') assert.equal(now().hasKeys, hasKeys)
+  }
+  const plays = async (name, hasKeys) => {
+    await begins(name, hasKeys)
     key('escape')
-    await till(s => !s.lines.length)
+    await isShut()
+  }
+  // To its last second, where the new form stands.
+  const ends = async (name, hasKeys) => {
+    await begins(name, hasKeys)
+    await till(s => s.lines.join().includes('evolved into'), 20_000)
+    shot(`evolve-${name}-end`)
+    await isOver()
+    await isShut()
   }
   const out = async (...names) => {
     for (const name of names) {
@@ -57,16 +69,20 @@ export default async function (sandbox) {
   await menuOf('charmander')
   await click('EVOLVE')
   await click('EVOLVE INTO CHARMELEON NOW')
-  await till(s => s.screen === 'scene', 30_000)
-  assert.equal(now().hasKeys, false, 'what the person types still goes to the agent')
-  const [{ draws }, from] = [now(), Date.now()]
-  await sleep(2000)
+  await till(s => s.screen === 'scene' && s.overlay, 30_000)
+  await sleep(500)
+  assert.equal(now().hasKeys, true, 'after the menu the next key would reach an agent')
+  const [{ draws, asked }, from] = [now(), Date.now()]
+  await sleep(1500)
   shot('evolve-rays')
   await sleep(4000)
-  const rate = ((now().draws - draws) * 1000) / (Date.now() - from)
-  console.log(`evolution: ${rate.toFixed(1)} redraws a second`)
-  assert.ok(rate > 3 && rate <= 11, `${rate} redraws a second`)
+  const strip = now().asked - asked
+  const rate = ((now().draws - draws + strip) * 1000) / (Date.now() - from)
+  console.log(`evolution: ${rate.toFixed(1)} redraws a second, ${strip} of them the strip's in 6 s`)
+  assert.ok(rate > 3 && rate <= 10, `${rate} redraws a second`)
   shot('evolve-rays-late')
+  await till(s => s.lines.join().includes('evolved into'), 20_000)
+  shot('evolve-rays-end')
   await isOver()
   await is('a', 'charmeleon')
   shot('evolve-rays-after')
@@ -77,7 +93,8 @@ export default async function (sandbox) {
   await menuOf('eevee')
   await click('ITEM')
   await click('Fire Stone')
-  await plays('white')
+  // How long its art takes to load decides whether the menu's keys are still kept.
+  await plays('white', 'either')
   await is('b', 'flareon')
   assert.equal(saved().bag['fire-stone'], undefined)
 
@@ -86,7 +103,7 @@ export default async function (sandbox) {
   say('pokemon evolution gradient')
   await out('pichu')
   say('pokemon evolve pichu')
-  await plays('gradient')
+  await ends('gradient')
   await is('pichu', 'pikachu')
 
   // By an item traded.
@@ -96,29 +113,7 @@ export default async function (sandbox) {
   await plays('trade')
   await is('onix', 'steelix')
 
-  // By an item held at its time of day, on this Mac's own clock: the other one is told when. At dusk both are.
   await away('steelix')
-  const DAY = ['happiny', 'oval-stone', 'day', 'chansey']
-  const NIGHT = ['sneasel', 'razor-claw', 'night', 'weavile']
-  const [phase] = now().sky
-  const [due, later] = phase === 'night' ? [NIGHT, DAY] : [DAY, NIGHT]
-  console.log(`held item: ${phase}`)
-  for (const [name, item, when, into] of [later, due]) {
-    await out(name)
-    say(`pokemon give ${item} ${name}`)
-    await isSaved(s => s.party.find(m => m.id === name)?.heldItem === item)
-    say(`pokemon evolve ${name}`)
-    if (name === later[0] || phase === 'dusk') {
-      await answers(when === 'day' ? 'by day' : 'at night')
-      assert.equal(now().screen, null)
-      await away(name)
-    } else {
-      await plays('held')
-      await is(name, into)
-      await away(into)
-    }
-  }
-
   // Beside a species in the party.
   await out('mantyke')
   say('pokemon evolve mantyke')
@@ -144,16 +139,19 @@ export default async function (sandbox) {
   say('pokemon evolve auto')
   await isSaved(s => s.evolution === 'auto')
   await out('squirtle')
+  // It takes the place of the Mart, and keeps its keys.
+  run('pokemon.press shop')
+  await says('POKé MART')
+  await till(s => s.hasKeys)
   say('pokemon give rare-candy squirtle')
-  await plays('auto')
+  await plays('auto', true)
   await is('squirtle', 'wartortle')
   await isOver()
 
   // Tried out only: nothing changes.
   const was = saved()
-  say('pokemon-play evolve rays')
-  await plays('preview')
-  await isOver()
+  say('pokemon-play evolve white')
+  await ends('preview-white')
   assert.deepEqual(saved().party, was.party)
 
   await w.again(restart)

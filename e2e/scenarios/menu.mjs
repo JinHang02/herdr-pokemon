@@ -6,7 +6,7 @@ import { journey, LV16, member } from '../party.mjs'
 import { person } from '../person.mjs'
 
 const stored = Array.from({ length: 14 }, (_, i) => member(`pc${i}`, i === 13 ? 'pikachu' : 'eevee', 100 + i * 60))
-const bag = { 'fire-stone': 1, 'water-stone': 2, 'leaf-stone': 1, 'metal-coat': 1, 'rare-candy': 2, 'soothe-bell': 1, 'lucky-egg': 1 }
+const bag = { 'fire-stone': 1, 'water-stone': 2, 'leaf-stone': 1, 'metal-coat': 1, 'rare-candy': 2, 'soothe-bell': 1, 'lucky-egg': 2 }
 export const store = {
   save: { party: [member('a', 'pikachu', 400), member('b', 'eevee', 100), member('c', 'charmander', LV16)], box: stored, bag, earned: 12_345, journey },
 }
@@ -14,7 +14,7 @@ export const store = {
 export default async function (box) {
   const { run, shot, restart } = box
   const w = person(box)
-  const { now, till, says, told, key, click, hover, type, saved, isSaved, isShut, menuOf } = w
+  const { now, till, says, told, key, click, hover, type, saved, isSaved, isShut, menuOf, doubleClick } = w
   const of = (s, id) => s.party.find(m => m.id === id)
   await w.ready()
 
@@ -26,6 +26,29 @@ export default async function (box) {
   await sleep(1500)
   assert.ok(now().draws > 0)
   assert.equal(now().draws, draws, 'a menu that stands still is not drawn again')
+
+  // A click elsewhere: on another one the menu moves there, on the sky it closes. On its own one it stays.
+  const { overlay } = now()
+  await w.menuNow('eevee')
+  await says('EEVEE')
+  assert.notEqual(now().overlay, overlay)
+  assert.equal(w.windows(), 1, 'the one before it is gone')
+  shot('menu-moved')
+  run('pokemon.click 5 1')
+  await isShut()
+  for (let tries = 0; ; tries++) {
+    assert.ok(tries < 10, 'no click met the same one twice')
+    await menuOf('pikachu')
+    const { overlay, party } = now()
+    run(`pokemon.click ${Math.round(party.find(m => m.species === 'pikachu').x) + 9} 20`)
+    await sleep(500)
+    if (now().menu !== 'a') {
+      run('pokemon.click 5 1')
+      continue
+    }
+    assert.equal(now().overlay, overlay)
+    break
+  }
 
   // SUMMARY, by key.
   key('enter')
@@ -62,6 +85,32 @@ export default async function (box) {
   await click('TAKE')
   await isSaved(s => !of(s, 'a').heldItem && s.bag['soothe-bell'] === 1)
 
+  const onItsPage = async item => {
+    if (!w.words().includes(item)) key('>')
+    await says(item)
+  }
+  // Holding one thing, given another: the first goes back into the Bag. A Rare Candy is used up.
+  for (const [item, back] of [['Lucky Egg', 'lucky-egg'], ['Soothe Bell', 'soothe-bell']]) {
+    await menuOf('pikachu')
+    await click('ITEM')
+    await says('1/2')
+    await onItsPage(item)
+    await click(item)
+    await isSaved(s => of(s, 'a').heldItem === back)
+    if (back === 'lucky-egg') continue
+    shot('menu-item-swapped')
+    assert.deepEqual([saved().bag['lucky-egg'], saved().bag['soothe-bell']], [2, undefined])
+  }
+  await menuOf('pikachu')
+  const { level } = of(now(), 'a')
+  await click('ITEM')
+  await says('1/2')
+  await onItsPage('Rare Candy')
+  await click('Rare Candy')
+  await isSaved(s => s.bag['rare-candy'] === 1)
+  await till(s => of(s, 'a').level === level + 1)
+  shot('menu-rare-candy')
+
   // PET writes nothing.
   await menuOf('eevee')
   const before = saved()
@@ -71,9 +120,13 @@ export default async function (box) {
   assert.deepEqual(saved(), before)
 
   // EVOLVE: ready, kept from it, and let again. Evolving itself is the scenario evolve's.
+  // The second press of a double click would stop it from evolving.
   await menuOf('charmander')
-  await click('EVOLVE')
+  await doubleClick('EVOLVE')
   await says('EVOLVE INTO CHARMELEON NOW')
+  await sleep(700)
+  await says('EVOLVE INTO CHARMELEON NOW')
+  assert.ok(!of(saved(), 'c').heldItem)
   shot('menu-evolve')
   await click('STOP EVOLVING')
   await isSaved(s => of(s, 'c').heldItem === 'everstone')
@@ -138,6 +191,22 @@ export default async function (box) {
   key('escape')
   await isShut()
   assert.equal(of(saved(), 'c').nickname, 'MrPasteLonge')
+  // Emptied, another one loses its nickname.
+  await menuOf('eevee')
+  await click('NICKNAME')
+  await says('Up to 12')
+  type('Vee')
+  await says('Vee▏')
+  key('enter')
+  await isSaved(s => of(s, 'b').nickname === 'Vee')
+  await menuOf('eevee')
+  await click('NICKNAME')
+  await says('Vee▏')
+  for (let i = 0; i < 3; i++) key('backspace')
+  await says('│  ▏')
+  key('enter')
+  await told('has no nickname now.')
+  await isSaved(s => of(s, 'b').nickname === undefined)
 
   // MOVE TO PC, RELEASE: no, then yes. Enter alone says no.
   await menuOf('eevee')
@@ -173,7 +242,7 @@ export default async function (box) {
   await menuOf('charmander')
   key('q')
   await isShut()
-  await told('"q"')
+  await told('The Pokémon had the keyboard: "q"')
 
   const was = saved()
   await w.again(restart)

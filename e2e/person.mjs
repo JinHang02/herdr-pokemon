@@ -5,48 +5,58 @@ import { follow } from './party.mjs'
 
 // What a person does: looks for words on the screen, clicks them, types; and what the save file holds after it.
 export function person(box) {
-  const { run, app } = box
+  const { run, app, status, until } = box
   const { now, till } = follow(box)
   const words = () => (now().lines ?? []).join('\n')
-  const says = (...texts) => till(s => texts.every(t => s.lines?.join('\n').includes(t))).catch(err => {
+  const says = (...texts) => till(s => s.overlay && texts.every(t => s.lines?.join('\n').includes(t))).catch(err => {
     throw new Error(`the screen does not say ${texts}\n${err.message}`)
   })
   const told = text => till(s => s.toasts.at(-1)?.includes(text)).catch(err => {
     throw new Error(`no toast says ${text}\n${err.message}`)
   })
   // On the middle of the control these words are on.
-  const point = async (how, text) => {
+  const point = async (how, text, clicks = 1) => {
     await says(text)
     const { lines, hits } = now()
     const said = h => [...lines[h.y]].slice(h.x0, h.x1).join('').trim()
     const hit = hits.find(h => said(h) === text) ?? hits.find(h => said(h).includes(text))
     if (!hit) throw new Error(`nothing to click says ${text}\n${words()}`)
-    run(`pokemon.${how} ${(hit.x0 + hit.x1) >> 1} ${hit.y}`)
+    for (let n = 1; n <= clicks; n++) run(`pokemon.${how} ${(hit.x0 + hit.x1) >> 1} ${hit.y} ${n}`)
   }
   const key = (name, char = name.length === 1 ? name : '') => run(`pokemon.key ${name} ${char}`.trim())
   const saved = () => JSON.parse(fs.readFileSync(`${app}/data/pokemon/store.json`, 'utf8')).save
+  // How many of the mod's windows Herdr itself says are open.
+  const windows = () => status().overlays.filter(name => name === 'pokemon').length
+  const isShut = async () => {
+    await till(s => !s.screen && !s.menu && !s.overlay)
+    await until(() => !windows())
+  }
+  // Also with another one's menu open. The party walks: a click can miss, or land on one in front.
+  const menuNow = async species => {
+    for (let tries = 0; tries < 20; tries++) {
+      const at = now().party.find(m => m.species === species)
+      if (now().menu === at.id) return says('What will you do')
+      run(`pokemon.click ${Math.round(at.x) + 7 + (tries % 3) * 4} ${18 + (tries % 2) * 4}`)
+      await sleep(400)
+    }
+    throw new Error(`no menu for ${species}: ${JSON.stringify(now().party)}`)
+  }
   return {
-    now, till, words, says, told, key, saved,
+    now, till, words, says, told, key, saved, windows,
     click: text => point('down', text),
+    doubleClick: text => point('down', text, 2),
     hover: text => point('move', text),
     type: text => [...text].forEach(c => key(c.toLowerCase(), c)),
     isSaved: check => box.until(() => check(saved()), 20_000).catch(err => {
       throw new Error(`${err.message}\n${JSON.stringify(saved())}\n${JSON.stringify(now().toasts)}`)
     }),
-    isShut: () => till(s => !s.screen && !s.menu),
+    isShut, menuNow,
     say: command => run(`pokemon.run ${command}`),
-    // The party walks: a click can miss, or land on one in front.
     async menuOf(species) {
       // The state shared may still be the one from before the last answer.
       await sleep(300)
-      await till(s => !s.screen && !s.menu)
-      for (let tries = 0; tries < 20; tries++) {
-        const at = now().party.find(m => m.species === species)
-        if (now().menu === at.id) return says('What will you do')
-        run(`pokemon.click ${Math.round(at.x) + 7 + (tries % 3) * 4} ${18 + (tries % 2) * 4}`)
-        await sleep(400)
-      }
-      throw new Error(`no menu for ${species}: ${JSON.stringify(now().party)}`)
+      await isShut()
+      return menuNow(species)
     },
     async ready() {
       await till(s => s.startedAt)
