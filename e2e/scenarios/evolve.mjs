@@ -108,7 +108,7 @@ export default async function (sandbox) {
     await isSaved(s => s.party.find(m => m.id === name)?.heldItem === item)
     say(`pokemon evolve ${name}`)
     if (name === later[0] || phase === 'dusk') {
-      await answers(when === 'day' ? 'during the day' : 'at night')
+      await answers(when === 'day' ? 'by day' : 'at night')
       assert.equal(now().screen, null)
       await away(name)
     } else {

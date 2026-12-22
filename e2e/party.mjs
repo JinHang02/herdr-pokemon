@@ -41,7 +41,8 @@ export function person(box) {
   const point = async (how, text) => {
     await says(text)
     const { lines, hits } = now()
-    const hit = hits.find(h => [...lines[h.y]].slice(h.x0, h.x1).join('').includes(text))
+    const said = h => [...lines[h.y]].slice(h.x0, h.x1).join('').trim()
+    const hit = hits.find(h => said(h) === text) ?? hits.find(h => said(h).includes(text))
     if (!hit) throw new Error(`nothing to click says ${text}\n${words()}`)
     run(`pokemon.${how} ${(hit.x0 + hit.x1) >> 1} ${hit.y}`)
   }
