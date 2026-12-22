@@ -1,5 +1,5 @@
-// The dialog that connects the agents to the mod, or takes that back: one after the other, each with its file, the
-// entries and a yes of its own.
+// The dialog that asks before the mod changes a file of the person's: a page each, with the file, what goes in or out
+// and a yes of its own. Here the pages of the agents; install.ts has the layout's.
 import { Button, h_flex, ScrollHandle, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
 import type { AsyncContext, Element, FocusHandle, KeyEvent } from 'gpui-kit'
@@ -8,15 +8,29 @@ import { closeOverlay, focused, openOverlay, run, settings, theme } from 'herdr'
 import { MOST, scrollRows } from './box'
 import { viewport, zoom } from './cells'
 import { apply, NAMES, planFor } from './connect'
-import type { Agent, How, Plan } from './connect'
+import type { Agent, How, Plan as AgentPlan } from './connect'
 import { focusOf } from './grid'
 import type { Outside } from './host'
 
 const AGENTS: Agent[] = ['claude', 'codex']
+type Plan = { file: string; entries: string; notes: string[]; refusal?: string }
+// What a page waits for, for some seconds at most: answers whether it came.
+type Until = (check: () => boolean) => Promise<boolean>
+export type Page = {
+  id: string
+  name: string
+  title: string
+  verb: string
+  /** What a yes would do. Writes nothing. */
+  look(io: Outside): Promise<Plan>
+  /** The yes: answers what came of it, or throws, in words for the person. */
+  apply(io: Outside, plan: Plan, until: Until): Promise<string>
+}
 const WATCH_MS = 50
 // As for the command box: the keys come late, and the Enter or click that led here may not be over.
 const KEYS_LATE_MS = 600
 const REST_MS = 600
+const UNTIL_MS = 5000
 const LINE = 17
 // Of the notes: how high a line is, about how many letters it takes, and the gap under it.
 const NOTE = { line: 21, letters: 80, gap: 12 }
@@ -42,20 +56,31 @@ const NOTES = {
 }
 const CODEX = "Codex runs nothing new until you trust it in /hooks. It doesn't say whether a command failed, so some tests, builds and linters go unnoticed."
 
+export const agentPages = (how: How): Page[] =>
+  AGENTS.map(agent => ({
+    id: agent,
+    name: NAMES[agent],
+    title: `${how === 'connect' ? 'Connect' : 'Disconnect'} ${NAMES[agent]}`,
+    verb: how,
+    look: async io => ({ ...(await planFor(io, agent, how)), notes: how === 'connect' && agent === 'codex' ? [...NOTES[how], CODEX] : NOTES[how] }),
+    apply: (io, plan) => apply(io, plan as Plan & AgentPlan).then(() => DONE[how][agent]),
+  }))
+
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
 let view: ConnectView | null = null
 
-export function openConnect(how: How) {
+export function openConnect(how: How | 'remove') {
   if (!view) openOverlay({ mod: 'pokemon', kind: 'dialog', width: 640, props: { view: 'connect', how } })
 }
 
 /** For the e2e tests. */
 export const connectKey = (key: string) => view?.press(key)
 export const connectState = () =>
-  view && { agent: AGENTS[view.page], file: view.plan?.file, entries: view.plan?.entries, notes: view.notes(), text: view.text(), buttons: view.buttons(), at: view.at, scrolled: view.scroll.offset().y }
+  view && { openedAt: view.openedAt, agent: view.pages[view.page]!.id, file: view.plan?.file, entries: view.plan?.entries, notes: view.notes(), text: view.text(), buttons: view.buttons(), at: view.at, scrolled: view.scroll.offset().y }
 
 export class ConnectView {
   id: string
-  how: How
+  pages: Page[]
   handle: FocusHandle
   scroll = ScrollHandle.new()
   io: Outside | null = null
@@ -71,16 +96,22 @@ export class ConnectView {
   shownAt = Infinity
   isDirty = false
   isShut = false
+  waits: { check: () => boolean; end: number; done(is: boolean): void }[] = []
 
-  constructor(id: string, how: How, cx: AsyncContext) {
+  constructor(id: string, pages: Page[], cx: AsyncContext) {
     this.id = id
-    this.how = how
+    this.pages = pages
     view = this
     this.handle = cx.focus_handle()
     this.handle.focus()
     cx.timer.every(WATCH_MS, cx => {
       if (this.isShut) return
       if (Date.now() - this.openedAt < KEYS_LATE_MS) this.handle.focus()
+      this.waits = this.waits.filter(({ check, end, done }) => {
+        const is = check()
+        if (is || Date.now() > end) done(is)
+        else return true
+      })
       if (!this.isDirty) return
       this.isDirty = false
       cx.notify()
@@ -90,7 +121,7 @@ export class ConnectView {
   async show(io: Outside) {
     this.io = io
     Object.assign(this, { plan: null, isBusy: true, said: '', isDirty: true })
-    const plan = await planFor(io, AGENTS[this.page]!, this.how)
+    const plan = await this.pages[this.page]!.look(io).catch(err => ({ file: '', entries: '', notes: [], refusal: `It didn't work: ${messageOf(err)}` }))
     if (!this.isShut) this.rest(plan)
   }
 
@@ -102,7 +133,7 @@ export class ConnectView {
   }
 
   notes() {
-    return this.how === 'connect' && AGENTS[this.page] === 'codex' ? [...NOTES.connect, CODEX] : NOTES[this.how]
+    return this.plan?.notes ?? []
   }
 
   text() {
@@ -111,23 +142,23 @@ export class ConnectView {
 
   buttons(): string[] {
     if (this.isBusy) return []
-    if (!this.text()) return ['No', `Yes, ${this.how}`]
-    return [this.page + 1 < AGENTS.length ? `Next: ${NAMES[AGENTS[this.page + 1]!]}` : 'Close']
+    if (!this.text()) return ['No', `Yes, ${this.pages[this.page]!.verb}`]
+    return [this.page + 1 < this.pages.length ? `Next: ${this.pages[this.page + 1]!.name}` : 'Close']
   }
 
   choose(i: number) {
     if (this.isBusy || Date.now() - this.shownAt < REST_MS) return
     if (i === 1) return void this.yes(this.plan!)
-    if (++this.page < AGENTS.length) void this.show(this.io!)
-    else closeOverlay(this.id)
+    // Drawn once more before it is gone, the last page stays the page.
+    if (this.page + 1 === this.pages.length) return closeOverlay(this.id)
+    this.page++
+    void this.show(this.io!)
   }
 
   async yes(plan: Plan) {
     Object.assign(this, { isBusy: true, isDirty: true })
-    const said = await apply(this.io!, plan).then(
-      () => DONE[plan.how][plan.agent],
-      err => `It didn't work: ${err instanceof Error ? err.message : err}`,
-    )
+    const until: Until = check => new Promise(done => this.waits.push({ check, end: Date.now() + UNTIL_MS, done }))
+    const said = await this.pages[this.page]!.apply(this.io!, plan, until).catch(err => `It didn't work: ${messageOf(err)}`)
     if (!this.isShut) this.rest(plan, said)
   }
 
@@ -169,7 +200,7 @@ export class ConnectView {
     const { plan } = this
     const text = this.text()
     const font = String(settings().font_family)
-    const title = `${this.how === 'connect' ? 'Connect' : 'Disconnect'} ${NAMES[AGENTS[this.page]!]}`
+    const { title } = this.pages[this.page]!
     const button = (label: string, i: number) =>
       Button.new(`choice-${i}`)
         .accessibility_label(label)
@@ -203,7 +234,7 @@ export class ConnectView {
         h_flex()
           .gap(12)
           .child(div().flex_1().text_size(15).child(title))
-          .child(div().flex_none().text_color(t.muted!).child(`${this.page + 1} of ${AGENTS.length}`)),
+          .when(this.pages.length > 1, el => el.child(div().flex_none().text_color(t.muted!).child(`${this.page + 1} of ${this.pages.length}`))),
       )
       .when(plan !== null, el => el.child(div().font_family(font).child(plan!.file)))
       .when(!text && plan !== null, el =>

@@ -1,0 +1,13 @@
+{
+  "place": "none",
+  "title": "Pokémon Journey: add",
+  "overlay": { "kind": "dialog", "width": 640 },
+  "palette": [
+    {
+      "title": "Pokémon: add to my layout",
+      "command": "mod.open",
+      "args": { "name": "pokemon-add" },
+      "words": "install strip button"
+    }
+  ]
+}

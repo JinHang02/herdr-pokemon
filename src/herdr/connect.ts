@@ -186,6 +186,10 @@ elif [ ! -e "$f" ]; then echo new
 elif [ -f "$f" ] && [ -O "$f" ] && [ -r "$f" ] && [ -w "$f" ]; then echo ok
 else echo closed; fi`
 
+/** What stands at the path: 'ok', 'new', 'link', 'closed' to writing, or 'absent' with its folder. */
+export const stateOf = async (io: Pick<Io, 'exec'>, file: string) =>
+  (await io.exec('sh', ['-c', LOOK, 'sh', file], { timeout: 5000 })).stdout.trim()
+
 async function nodeRefusal(io: Mac) {
   const said = await io.exec('node', ['--version'], { timeout: 5000 }).catch(() => null)
   const [version, major, minor] = /^v(\d+)\.(\d+)\S*/.exec(said?.stdout ?? '') ?? []
@@ -201,7 +205,7 @@ export async function planFor(io: Mac, agent: Agent, how: How): Promise<Plan> {
   const plan: Plan = { agent, how, file, entries: JSON.stringify({ hooks }, null, 2), text: null, next: '' }
   const no = (refusal: string) => ({ ...plan, refusal })
   try {
-    const at = (await io.exec('sh', ['-c', LOOK, 'sh', file], { timeout: 5000 })).stdout.trim()
+    const at = await stateOf(io, file)
     const isOut = how === 'disconnect'
     if (at === 'absent') return no(isOut ? `${name} isn't connected.` : `There is no folder ${file.replace(/\/[^/]*$/, '')}. Start ${name} once, then try again.`)
     if (at === 'link') return no(`The file is a link to another one, and is left alone. Put the file itself in its place, ${how}, then link it again.`)

@@ -183,6 +183,22 @@ test('a picture is written once, and shown once it has had time to load', async 
   assert.equal(draw({ width: 2, height: 1, pixels: [1, 2] }), null, 'a few blocks need no picture')
 })
 
+test('cleared, the pictures and their folder are gone, and what is drawn after it makes new ones', async t => {
+  const { herdr, files } = home(t)
+  const pictures = createPictures(herdr)
+  const draw = drawer(pictures)
+  const a = noisy(1)
+  draw(a)
+  await sleep(50)
+  assert.equal(files().filter(f => f.endsWith('.svg')).length, 1)
+  await pictures.clear()
+  assert.deepEqual(files().filter(f => f.endsWith('.svg')), [])
+  assert.equal(pictures.of(a, 5), null)
+  draw(a)
+  await sleep(50)
+  assert.equal(files().filter(f => f.endsWith('.svg')).length, 1)
+})
+
 test('a picture has begun to load only in a render that was not stopped', async t => {
   const { herdr } = home(t)
   let now = 1000
