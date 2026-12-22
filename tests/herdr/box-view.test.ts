@@ -249,11 +249,16 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   assert.ok(!connectState()!.notes.join().includes('failed edits'), 'Codex never reports one')
   clock += 700
   focuses = 0
-  await press(view, 'right', 'enter', 'enter', 'enter')
+  await press(view, 'right', 'enter', 'escape', 'enter', 'enter')
+  assert.deepEqual(herdr.closed, [], 'what a yes does is seen to its end')
   assert.ok(focuses > 0, 'the button a click had is gone, and the keys with it')
   assert.deepEqual(wrote, ['/x/hooks.json'])
   assert.match(connectState()!.text, /type \/hooks there and trust/)
-  view.render()
+  assert.doesNotMatch(
+    (view.render() as any).of.accessibility_label[0],
+    /hooks\.json/,
+    'which file is no longer the question',
+  )
   clock += 700
   await press(view, 'enter')
   assert.deepEqual(herdr.closed, ['mod-connect'])
@@ -272,6 +277,9 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   await press(view, 'right', 'enter')
   assert.match(connectState()!.text, /It didn't work: The file has changed meanwhile.*then /)
   assert.equal(wrote.length, 1)
+  herdr.closed.length = 0
+  await press(view, 'escape')
+  assert.deepEqual(herdr.closed, ['mod-connect'])
   view.close()
 })
 

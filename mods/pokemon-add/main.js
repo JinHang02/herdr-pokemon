@@ -6,7 +6,7 @@ import { checking, closeOverlay, openOverlay, props } from 'herdr'
 export default class Add extends View {
   init() {
     if (checking()) return
-    openOverlay({ mod: 'pokemon', kind: 'dialog', width: 640, props: { view: 'connect', how: 'add' } })
+    openOverlay({ mod: 'pokemon', kind: 'dialog', modal: true, width: 640, props: { view: 'connect', how: 'add' } })
     closeOverlay(props().overlay)
   }
 

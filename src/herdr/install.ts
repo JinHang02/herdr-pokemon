@@ -16,6 +16,7 @@ export type Node = {
   resizable?: boolean
   content?: { mod?: string; tab?: unknown; props?: { view?: string } }
   children?: Node[]
+  floating?: Node[]
   [more: string]: unknown
 }
 
@@ -36,7 +37,9 @@ const spotsIn = (node: Node, parents: Node[] = []): Spot[] => [
   { node, parents },
   ...(node.children ?? []).flatMap(child => spotsIn(child, [node, ...parents])),
 ]
-const nodesIn = (tree: Node) => spotsIn(tree).map(spot => spot.node)
+// With the blocks that float over them.
+const nodesIn = (tree: Node): Node[] =>
+  spotsIn(tree).flatMap(({ node }) => [node, ...(node.floating ?? []).flatMap(nodesIn)])
 const isBall = ({ content }: Node) => content?.mod === 'pokemon' && content.props?.view === 'button'
 const isStrip = ({ content }: Node) => content?.mod === 'pokemon' && !content.props?.view
 const isOurs = (node: Node) => (node.id === STRIP.id && isStrip(node)) || (node.id === BALL.id && isBall(node))
@@ -47,8 +50,8 @@ const isBar = (node?: Node) =>
 /** The layout with the strip under the terminals, and its button where there is a row for it; null without a place. */
 export function addTo(layout: Node): Node | null {
   const tree = copyOf(layout)
-  const spots = spotsIn(tree)
-  if (spots.some(({ node }) => isStrip(node))) return tree
+  if (nodesIn(tree).some(isStrip)) return tree
+  const spots = spotsIn(tree).filter(({ node, parents }) => ![node, ...parents].some(n => n.hidden))
   const chat = spots.find(({ node }) => node.content?.tab === 'active')
   if (!chat) return null
   let [place, parents] = [chat.node, chat.parents]
@@ -63,7 +66,7 @@ export function addTo(layout: Node): Node | null {
     parent.children![at] = copyOf({ ...COLUMN, size, min, max, children: [rest, STRIP] })
   }
   const bar = spots.find(({ node }) => node.type === 'column' && isBar(node.children?.at(-1)))?.node.children!.at(-1)
-  if (!spots.some(({ node }) => isBall(node))) bar?.children!.push(copyOf(BALL))
+  if (!nodesIn(tree).some(isBall)) bar?.children!.push(copyOf(BALL))
   return tree
 }
 
@@ -71,14 +74,7 @@ export function addTo(layout: Node): Node | null {
 function unwrapped(node: Node): Node {
   const { size, min, max, children, ...rest } = node
   const isPlain = children?.length === 1 && JSON.stringify(rest) === JSON.stringify(COLUMN)
-  return isPlain
-    ? copyOf({
-        ...children[0],
-        size: size ?? children[0]!.size,
-        min: min ?? children[0]!.min,
-        max: max ?? children[0]!.max,
-      })
-    : node
+  return isPlain ? copyOf({ ...children[0], size, min, max }) : node
 }
 
 /** The layout without them. */
@@ -111,7 +107,7 @@ async function planFor(io: Mac, herdr: Desk, how: LayoutHow) {
     )
   if (at !== 'ok' && !isShipped)
     return no(
-      "The file can't be changed: it isn't there, or it or its folder is closed to writing. Allow it, then try again.",
+      "The file can't be changed: it isn't there, or it or its folder is closed to writing. In Finder choose Get Info on it and set “Read & Write”, then try again.",
     )
   const text = (await io.read(file)) ?? ''
   let tree: Node
@@ -121,42 +117,49 @@ async function planFor(io: Mac, herdr: Desk, how: LayoutHow) {
     return no("The file isn't valid JSON, and Herdr shows an earlier version of it. Correct it, then try again.")
   }
   const nodes = nodesIn(tree)
-  const own = nodes.find(isStrip)
   if (how === 'remove') {
     const ours = nodes.filter(isOurs)
     const next = removeFrom(tree)
-    if (JSON.stringify(next) === JSON.stringify(tree))
+    const left = nodesIn(next).find(node => isStrip(node) || isBall(node))
+    if (left)
       return no(
-        own
-          ? `The strip is in a block you placed yourself (“${own.id ?? 'without an id'}”): take that out of the file by hand.`
-          : "The strip isn't in this layout.",
+        `The block “${left.id ?? 'without an id'}” shows Pokémon too, and you placed or renamed it yourself: take it out of the file by hand first.`,
       )
+    if (!ours.length)
+      return no("The strip isn't in this layout. Switch to the layout that has it with Ctrl+Shift+L, then try again.")
     const notes = [
-      `These blocks go out of the file. ${stays(tree, text)}`,
+      `What goes out of the file is shown below. ${stays(tree, text)}`,
       'The pictures the mod drew, in mods/pokemon-pictures, go too. Your party stays, in data/pokemon.',
     ]
     return { ...plan, entries: JSON.stringify(ours, null, 2), notes, text, next: write(next, text) }
   }
-  if (own) return no('The strip is already in this layout. If you don’t see it, “Pokémon: hide / show” brings it back.')
-  const taken = nodes.find(node => (node.id === STRIP.id || node.id === BALL.id) && !isOurs(node))
-  if (taken)
+  if (nodes.some(isStrip))
     return no(
-      `This layout has another block called “${taken.id}” (“${taken.content?.mod ?? taken.type}”). Give it another id or take it out, then try again.`,
+      'The strip is already in this layout. If you don’t see it, “Pokémon: hide / show” brings it back. To take it out, show it, then choose “Pokémon: remove from my layout”.',
     )
   const next = addTo(tree)
   if (!next)
     return no(
-      "This layout has no block that shows the tabs' terminals beside others, so there is no place for the strip. Try another layout.",
+      "This layout doesn't show terminals in a place the strip can go under. Switch to another with Ctrl+Shift+L, then try again.",
+    )
+  // An id is there once: of the blocks that go in, one of the person's own may have it.
+  const ids = nodesIn(next).map(node => node.id)
+  const taken = nodes.find(
+    ({ id }) => [STRIP.id, BALL.id, COLUMN.id].includes(id) && ids.indexOf(id) !== ids.lastIndexOf(id),
+  )
+  if (taken)
+    return no(
+      `This layout has another block called “${taken.id}” (“${taken.content?.mod ?? taken.type}”). Give it another id or take it out, then try again.`,
     )
   const blocks = nodesIn(next).filter(node => isOurs(node) && !nodes.some(old => old.id === node.id))
   const notes = [
+    isShipped
+      ? "This is Herdr's own layout, and this file stays as it is. Yes makes a copy, shows the copy, and adds to it what is shown below."
+      : `What goes into the file is shown below. ${stays(tree, text)}`,
     blocks.length > 1 || nodes.some(isBall)
       ? 'Your Pokémon walk in a strip under the terminals. The Poké Ball at the right end of the status row hides and shows it.'
       : 'Your Pokémon walk in a strip under the terminals. This layout has no status row for the Poké Ball that hides it: “Pokémon: hide / show” in the palette does that.',
-    isShipped
-      ? `This layout is Herdr's own and stays as it is. Yes makes a copy of it, as “Duplicate layout” does, shows the copy, and adds these blocks there.`
-      : `These blocks go into the file. ${stays(tree, text)}`,
-    '“Pokémon: remove from my layout” takes them out again.',
+    `“Pokémon: remove from my layout” takes it out again${isShipped ? ', and Ctrl+Shift+L steps back to this layout' : ''}.`,
   ]
   return { ...plan, entries: JSON.stringify(blocks, null, 2), notes, text, next: write(next, text), isShipped }
 }
@@ -173,7 +176,10 @@ export function layoutPage(how: LayoutHow, herdr: Desk, clear: () => Promise<voi
     async apply(io, seen, until) {
       let plan = await planFor(io, herdr, how)
       if (plan.file !== seen.file || plan.text !== (seen as typeof plan).text)
-        throw new Error('The layout has changed meanwhile. Nothing was written. Close this, then choose it again.')
+        throw new Error(
+          'The layout file changed while this was open. Nothing was written. Close this and choose it again.',
+        )
+      const { name } = plan
       if (plan.isShipped) {
         herdr.run('layout.clone', { name: plan.name })
         if (!(await until(() => herdr.shared('layout') !== plan.name)))
@@ -181,6 +187,8 @@ export function layoutPage(how: LayoutHow, herdr: Desk, clear: () => Promise<voi
         plan = await planFor(io, herdr, how)
       }
       if ('refusal' in plan) throw new Error(String(plan.refusal))
+      if (plan.name !== name && JSON.parse(plan.text).cloned_from?.name !== name)
+        throw new Error('Another layout was shown meanwhile. Nothing was written. Close this and choose it again.')
       await io.write(plan.file, plan.next, plan.text)
       if (!(await until(() => Boolean(strip()) === (how === 'add')))) {
         await io.write(plan.file, plan.text, plan.next)
@@ -189,7 +197,9 @@ export function layoutPage(how: LayoutHow, herdr: Desk, clear: () => Promise<voi
       if (how === 'remove') return clear().then(() => `Removed from “${plan.name}”. Your party is kept.`)
       // Hidden by a click when it was last in this layout.
       if (strip()!.hidden) herdr.run('layout.show', { id: STRIP.id })
-      return `Added to “${plan.name}”. Your Pokémon are under the terminals.`
+      return plan.name === name
+        ? `Added to “${name}”. Look under the terminals.`
+        : `Added to “${plan.name}” (layouts/${plan.name}.json), which is shown now. “${name}” is unchanged: Ctrl+Shift+L steps back to it.`
     },
   }
 }

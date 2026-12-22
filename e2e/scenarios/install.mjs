@@ -128,6 +128,7 @@ export default async function (box) {
   assert.equal(shown(), 'main-copy')
   assert.equal(read('main'), main, "Herdr's own layout")
   const copy = JSON.parse(read('main-copy'))
+  assert.equal(copy.cloned_from?.name, 'main', 'by which a copy of it is told from another layout')
   assert.deepEqual(
     find(copy, 'pokemon-column').children.map(c => c.id),
     ['main', 'pokemon'],
@@ -260,7 +261,7 @@ export default async function (box) {
   await show('zed', zed)
   await add()
   fs.writeFileSync(file('zed'), JSON.stringify({ ...zed, 'their own': 2 }))
-  assert.match(await yes(), /changed meanwhile/)
+  assert.match(await yes(), /changed while this was open/)
   shot('install-changed')
   await shut()
   assert.equal(read('zed'), JSON.stringify({ ...zed, 'their own': 2 }))
@@ -310,7 +311,7 @@ export default async function (box) {
   await refused(
     'no-chat',
     { ...zed, children: [{ id: 'spaces', type: 'block', content: { mod: 'spaces' } }] },
-    /no place for the strip/,
+    /doesn't show terminals/,
   )
   await refused('read-only', zed, /can't be changed/, () => fs.chmodSync(file('read-only'), 0o444))
   await refused('a-link', zed, /is a link/, () => {
@@ -318,19 +319,20 @@ export default async function (box) {
     fs.symlinkSync(`${app}/real.json`, file('a-link'))
   })
 
-  // 11. A person with no party anywhere chooses a first Pokémon, and has it after a restart.
+  // 11. A new player, with no party anywhere: the first Pokémon is asked for once the dialog is closed, and is there
+  // after a restart.
   await show('zed', zed)
-  await add()
-  assert.match(await yes(), /^Added/)
-  await close()
-  const { startedAt } = now()
   await box.quit()
   fs.rmSync(theirs)
   fs.rmSync(`${app}/data/pokemon/store.json`)
   await box.start()
-  await till(s => s.startedAt && s.startedAt !== startedAt)
+  await add()
   run('pokemon.watched yes')
-  await drawn('install-fresh')
+  assert.match(await yes(), /^Added/)
+  await drawn('install-fresh-added')
+  await sleep(1000)
+  assert.deepEqual([now().overlay, now().connect.buttons], [null, ['Close']], 'nothing lies over what the dialog says')
+  await close()
   await w.says('KANTO · NEW PARTNER', 'BULBASAUR')
   await sleep(500)
   shot('install-fresh')

@@ -7,6 +7,7 @@ import { closeOverlay, focused, openOverlay, run, settings } from 'herdr'
 import { boxState, giveWay, isBoxDue } from './box.js'
 import { grid, viewport, zoom } from './cells.js'
                                     
+import { connectState } from './connect-view.js'
 import { game } from './game.js'
                                    
 import { CELL, focusOf, isStray, keyOf, placeOf, wordsOf } from './grid.js'
@@ -57,6 +58,8 @@ export function openScreen(click      ) {
   const [width, height] = [size.columns * CELL.width, size.rows * CELL.height]
   const shows = [isMenu ? game.state().menu : drawn.element, width, height, app.width, app.height, zoom()].join()
   if (shows === open?.shows) return
+  // It would lie over the dialog and what that says: it comes once the dialog is closed.
+  if (connectState()) return
   if (open?.id) closeOverlay(open.id)
   // What comes by itself, while the person may be typing to an agent, leaves the keys where they are.
   const hasKeys = giveWay() ?? (isMenu || drawn.element === 'mart' || Date.now() - keysAt < KEYS_KEPT_MS)

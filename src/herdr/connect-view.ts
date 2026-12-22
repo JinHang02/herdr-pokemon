@@ -46,8 +46,8 @@ const DONE = {
       'Connected. Now start Codex again, type /hooks there and trust these entries: until then it runs none of them.',
   },
   disconnect: {
-    claude: 'Disconnected. The rest of the file is as it was.',
-    codex: 'Disconnected. The rest of the file is as it was.',
+    claude: 'Disconnected. The rest of its settings.json is as it was.',
+    codex: 'Disconnected. The rest of its hooks.json is as it was.',
   },
 }
 const NOTES = {
@@ -83,7 +83,7 @@ const messageOf = (err: unknown) => (err instanceof Error ? err.message : String
 let view: ConnectView | null = null
 
 export function openConnect(how: How | 'remove') {
-  if (!view) openOverlay({ mod: 'pokemon', kind: 'dialog', width: 640, props: { view: 'connect', how } })
+  if (!view) openOverlay({ mod: 'pokemon', kind: 'dialog', modal: true, width: 640, props: { view: 'connect', how } })
 }
 
 /** For the e2e tests. */
@@ -208,8 +208,10 @@ export class ConnectView {
   /** Answers whether the key is the dialog's own. */
   press(key: string): boolean {
     const count = this.buttons().length
-    if (key === 'escape') closeOverlay(this.id)
-    else if (key === 'enter' || key === 'space') this.choose(this.at)
+    // Closed while a yes is carried out, it could neither put a file back nor say what came of it.
+    if (key === 'escape') {
+      if (!this.isBusy || !this.plan) closeOverlay(this.id)
+    } else if (key === 'enter' || key === 'space') this.choose(this.at)
     else if (key === 'tab' || key === 'left' || key === 'right') this.at = count ? (this.at + 1) % count : 0
     else if (key === 'up' || key === 'down') {
       scrollRows(this.scroll, key === 'up' ? -1 : 1, 3, this.rows().length, LINE)
@@ -232,6 +234,8 @@ export class ConnectView {
     const t = theme()
     const { plan } = this
     const text = this.text()
+    // What came of a yes names its own: it may be a copy.
+    const file = this.said ? '' : (plan?.file ?? '')
     const font = String(settings().font_family)
     const { title } = this.pages[this.page]!
     const button = (label: string, i: number) =>
@@ -251,7 +255,7 @@ export class ConnectView {
     return v_flex()
       .id('connect')
       .role('dialog')
-      .accessibility_label([title, plan?.file, text].filter(Boolean).join('. '))
+      .accessibility_label([title, file, text].filter(Boolean).join('. '))
       .track_focus(this.handle)
       .on_key_down((e: KeyEvent, cx) => {
         if (e.is_held && (e.key === 'enter' || e.key === 'space')) return cx.stop_propagation()
@@ -276,7 +280,7 @@ export class ConnectView {
             ),
           ),
       )
-      .when(plan !== null, el => el.child(div().font_family(font).child(plan!.file)))
+      .when(Boolean(file), el => el.child(div().font_family(font).child(file)))
       .when(!text && plan !== null, el =>
         el
           .children(this.notes().map(note => div().text_color(t.muted!).line_height(`${NOTE.line}px`).child(note)))

@@ -31,9 +31,10 @@ const ABOUT = `Pokémon Journey for Herdr
 Your party levels up while your coding agents work.
 
 Sprites: pokemon-colorscripts by phoneybadger (MIT), built from PokéSprite.
+Item pictures: PokeAPI/sprites, PokéSprite and, changed, PokéRogue assets (CC BY-NC-SA 4.0).
 Evolutions: PokeAPI.
 
-An unofficial, free fan project. It's not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures Inc. or The Pokémon Company. Pokémon and all related names are trademarks of their respective owners.
+An unofficial, free fan project. It's not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures Inc. or The Pokémon Company. Pokémon and all related names are trademarks of their respective owners. Images of Pokémon and items are © Nintendo, Creatures Inc. and GAME FREAK Inc.
 
 help lists every command.`
 
