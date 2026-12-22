@@ -1,4 +1,5 @@
 import type { Host } from '../engine/claude-code'
+import { LEDGER, loadSave } from '../game/save'
 
 export type Io = {
   // null for a missing file; anything else in the way is an error.
@@ -18,6 +19,8 @@ export type Io = {
 }
 type Store = Record<string, unknown>
 
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
+
 /** @param cx the one `init` or a spawned task got: the timers end with its copy of the mod. */
 export async function createIo(
   herdr: Pick<typeof import('herdr'), 'readTextFile' | 'writeTextFile' | 'exec' | 'notify' | 'home' | 'appHome'>,
@@ -31,7 +34,7 @@ export async function createIo(
       try {
         return await herdr.readTextFile(path)
       } catch (err) {
-        throw new Error(`can't read ${path}: ${err}`)
+        throw new Error(`can't read ${path}: ${messageOf(err)}`)
       }
     },
     write: async (path, text, expected) => void (await herdr.writeTextFile(path, text, expected)),
@@ -62,6 +65,10 @@ function parse(text: string | null): Store | null {
   }
 }
 
+// The game stores a save before anyone is in it (a setting, folded ₽): only one with a party or a PC box is progress.
+const hasSomeone = ({ save }: Store) =>
+  isObject(save) && [save.party, save.box].some(list => Array.isArray(list) && list.length > 0)
+
 // What no one can answer for: logged, and its caller goes on.
 function safely(work: () => unknown) {
   try {
@@ -74,15 +81,19 @@ const sleep = (io: Io, ms: number) => new Promise<void>(resolve => safely(() => 
 
 export function createHost(io: Io): Host {
   const path = storePath(io)
+  // Parsed again only when the file differs: the game reads every key in turn, every few seconds. Never changed.
+  let loaded: { text: string | null; store: Store } = { text: null, store: {} }
   async function load() {
     const text = await io.read(path)
+    if (text === loaded.text) return loaded
     const store = text === null ? {} : parse(text)
     if (!store) throw new Error(`${path} is damaged: restart Herdr to set it aside`)
-    return { text, store }
+    return (loaded = { text, store })
   }
   async function write(edit: (store: Store) => void) {
     for (;;) {
-      const { text, store } = await load()
+      const { text, store: standing } = await load()
+      const store = { ...standing }
       edit(store)
       try {
         return await io.write(path, JSON.stringify(store), text)
@@ -109,7 +120,10 @@ export function createHost(io: Io): Host {
       message: pass,
     },
     store: {
-      get: async e => (await load()).store[e.key],
+      async get(e) {
+        const value = (await load()).store[e.key]
+        return value === undefined ? undefined : JSON.parse(JSON.stringify(value))
+      },
       keys: async () => Object.keys((await load()).store),
       set: e => change(store => void (store[e.key] = e.value)),
       delete: e => change(store => void delete store[e.key]),
@@ -152,7 +166,7 @@ export function createHost(io: Io): Host {
   }
 }
 
-// The newest store of the released Claude Code mod that holds a save, or null. One that can't be read is an error, not
+// The newest store of the released Claude Code mod that holds a party, or null. One that can't be read is an error, not
 // a reason to take an older one: its progress would be gone for good once the game saves over the import.
 async function claudeStore(io: Io): Promise<Store | null> {
   const dir = `${io.claudeDir}/plugins/store`
@@ -167,22 +181,28 @@ async function claudeStore(io: Io): Promise<Store | null> {
       store = parse(await io.read(path))
     }
     if (!store) throw new Error(`${path} is damaged`)
-    if (store.save) return store
+    if (hasSomeone(store)) return store
   }
   return null
 }
 
 /**
- * Brings the party over from Claude Code while there is no save here, before the game starts. Claude Code's files are
+ * Brings the party over from Claude Code while there is none here, before the game starts. Claude Code's files are
  * only read.
- * @returns 'kept': there is a save here already, or a store.json that can't be read now and may hold one.
+ * @param onFail told why, in words for the person, when the answer is 'failed'.
+ * @returns 'kept': there is a party here already, or a store.json that can't be read now and may hold one;
+ *   'failed': there may be a party to bring over, and it couldn't be. Starting the game then offers a starter, and
+ *   once one is chosen nothing is brought over.
  */
-export async function importSave(io: Io): Promise<'imported' | 'none' | 'kept'> {
+export async function importSave(
+  io: Io,
+  onFail: (reason: string) => void,
+): Promise<'imported' | 'none' | 'kept' | 'failed'> {
   const path = storePath(io)
   let text = await io.read(path).catch(() => undefined)
   if (text === undefined) return 'kept'
   const own = parse(text)
-  if (own?.save) return 'kept'
+  if (own && hasSomeone(own)) return 'kept'
   try {
     if (text !== null && !own) {
       const bad = `${path}.bad-${io.now()}`
@@ -193,14 +213,23 @@ export async function importSave(io: Io): Promise<'imported' | 'none' | 'kept'> 
     }
     const theirs = await claudeStore(io)
     if (!theirs) return 'none'
-    // Earned here before there was a party: only that is kept. Another key of ours would hide what an old save holds.
-    const earned = Object.entries(own ?? {}).filter(([key]) => key.startsWith('xp:'))
-    await io.write(path, JSON.stringify({ ...Object.fromEntries(earned), ...theirs }), text)
-    safely(() => io.toast('Brought your party over from Claude Code'))
+    await io.write(path, JSON.stringify(withEarned(theirs, own ?? {})), text)
+    safely(() => io.toast('Brought your party over from Claude Code. The two saves are separate from now on.'))
     return 'imported'
   } catch (err) {
-    const help = 'Your Claude Code save is untouched: restart Herdr to try again before you pick a starter.'
-    safely(() => io.toast(`Pokémon: couldn't load your party. ${err}. ${help}`, 15_000))
-    return 'none'
+    onFail(messageOf(err))
+    return 'failed'
   }
+}
+
+// `theirs` with the ₽ agents earned here before the party came. Our ledgers come along, and count anew in a save that
+// doesn't mark them folded; what our save holds from ledgers since gone is added to theirs. Our other keys would only
+// hide theirs.
+function withEarned(theirs: Store, own: Store): Store {
+  const ledgers = Object.entries(own).filter(([key]) => key.startsWith(LEDGER))
+  const { earned = 0, foldedMoney = {} } = loadSave(own.save)
+  const gone = ledgers.reduce((left, [key]) => left - (foldedMoney[key] ?? 0), earned)
+  const store = { ...Object.fromEntries(ledgers), ...theirs }
+  if (gone > 0) store.save = { ...(theirs.save as Store), earned: (loadSave(theirs.save).earned ?? 0) + gone }
+  return store
 }

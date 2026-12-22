@@ -7,7 +7,9 @@ import { afterEach, beforeEach, describe, test } from 'node:test'
 
 import { createEngine } from '../../src/engine/claude-code'
 import { register } from '../../src/game/register'
-import { createHost, createIo, importSave } from '../../src/herdr/host'
+import { emptySave, extraMoney, foldLedger } from '../../src/game/save'
+import { createHost, createIo, importSave as importInto } from '../../src/herdr/host'
+import type { Io } from '../../src/herdr/host'
 import { ART, LIST } from '../game/world'
 
 const MIB = 1024 * 1024
@@ -26,11 +28,14 @@ const claudeStore = (species: string) => ({
   journey: { current: 'kanto', tickets: [], starters: { kanto: { species } } },
   together: { at: 5, ms: { [`${species}-1`]: 60_000 } },
   work: { ms: {} },
-  'xp:session-1': { at: 1, xp: { [`${species}-1`]: 7 } },
+  'xp:session-1': { at: 1, xp: { [`${species}-1`]: 7 }, money: 0 },
 })
 
 let root = ''
 let toasts: string[] = []
+let reasons: string[] = []
+const importSave = (io: Io) => importInto(io, reason => void reasons.push(reason))
+const BROUGHT = 'Brought your party over from Claude Code. The two saves are separate from now on.'
 let written: string[] = []
 // What the machine does next: runs just before a write lands, or refuses it.
 let beforeWrite: (file: string) => void = () => {}
@@ -93,6 +98,7 @@ beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon-host-'))
   process.env.CLAUDE_CONFIG_DIR = path.join(root, 'claude')
   toasts = []
+  reasons = []
   written = []
   beforeWrite = () => {}
 })
@@ -113,6 +119,26 @@ describe('the store', () => {
     assert.deepEqual(await second.store.get({ key: 'save' }), { party: [] })
     assert.deepEqual(await second.store.keys({}), ['save', 'work'])
     assert.deepEqual(stored(), { save: { party: [] }, work: {} })
+  })
+
+  test('an unchanged store is parsed once, and what a caller does to a value stays with the caller', async t => {
+    put(file(), { save: { party: ['a'] } })
+    const { store } = createHost(await open())
+    const whole = fs.readFileSync(file(), 'utf8')
+    const parse = t.mock.method(JSON, 'parse')
+    const parsed = () => parse.mock.calls.filter(c => c.arguments[0] === whole).length
+    const got = await store.get({ key: 'save' })
+    got.party.push('b')
+    assert.deepEqual(await store.get({ key: 'save' }), { party: ['a'] })
+    await store.keys({})
+    assert.equal(parsed(), 1)
+    beforeWrite = () => {
+      throw new Error('No space left on device')
+    }
+    await assert.rejects(store.set({ key: 'save', value: {} }))
+    assert.deepEqual(await store.get({ key: 'save' }), { party: ['a'] })
+    put(file(), { save: { party: ['c'] } })
+    assert.deepEqual(await store.get({ key: 'save' }), { party: ['c'] })
   })
 
   test('writes made at once all land, also after one that fails', async () => {
@@ -174,7 +200,7 @@ describe('the first start', () => {
     const io = await open()
     assert.equal(await importSave(io), 'imported')
     assert.deepEqual(stored(), claudeStore('eevee'))
-    assert.deepEqual(toasts, ['Brought your party over from Claude Code'])
+    assert.deepEqual(toasts, [BROUGHT])
     // Still playing in Claude Code: what it saves later is its own.
     put(claude('pokemon_claude-code-pokemon-new.json'), claudeStore('pikachu'))
     assert.equal(await importSave(await open()), 'kept')
@@ -210,10 +236,10 @@ describe('the first start', () => {
     put(claude('pokemon_claude-code-pokemon-old.json'), claudeStore('pikachu'), 60)
     for (const content of ['{"save":{"par', 'x'.repeat(MIB + 1)]) {
       put(newest, content)
-      assert.equal(await importSave(await open()), 'none')
-      assert.match(toasts.pop()!, /couldn't load your party.*pokemon-new\.json/)
+      assert.equal(await importSave(await open()), 'failed')
+      assert.match(reasons.pop()!, /^(can't read )?\/.*pokemon-new\.json/)
     }
-    assert.deepEqual(written, [])
+    assert.deepEqual([written, toasts], [[], []])
     // The game writes its other keys before there is a save.
     const { store } = createHost(await open())
     await store.set({ key: 'together', value: { ms: {} } })
@@ -243,8 +269,8 @@ describe('the first start', () => {
     beforeWrite = () => {
       throw new Error('No space left on device')
     }
-    assert.equal(await importSave(await open()), 'none')
-    assert.match(toasts[0], /No space left/)
+    assert.equal(await importSave(await open()), 'failed')
+    assert.deepEqual(reasons, ['No space left on device'])
     assert.equal(fs.existsSync(file()), false)
     beforeWrite = () => {}
     assert.equal(await importSave(await open()), 'imported')
@@ -253,7 +279,60 @@ describe('the first start', () => {
   test('a save written while the import was reading is never replaced', async () => {
     put(claude('pokemon_claude-code-pokemon-a.json'), claudeStore('eevee'))
     beforeWrite = () => put(file(), claudeStore('pikachu'))
-    await importSave(await open())
+    assert.equal(await importSave(await open()), 'failed')
+    assert.deepEqual(stored(), claudeStore('pikachu'))
+    beforeWrite = () => {}
+    assert.equal(await importSave(await open()), 'kept')
+  })
+
+  test('a save with no one in it is no save: a setting changed after a failed import does not end the import', async () => {
+    const newest = claude('pokemon_claude-code-pokemon-a.json')
+    put(newest, '{"save":{"par')
+    const io = await open()
+    assert.equal(await importSave(io), 'failed')
+    const engine = createEngine(register, createHost(io))
+    await engine.call('session.start', { source: 'startup' })
+    await engine.call('command.run', { command: 'pokemon', args: 'size small' })
+    assert.equal(stored().save.size, 'small')
+    put(newest, claudeStore('eevee'))
+    assert.equal(await importSave(await open()), 'imported')
+    assert.deepEqual(stored().save, claudeStore('eevee').save)
+  })
+
+  test('a party only in the PC box is a save', async () => {
+    put(claude('pokemon_claude-code-pokemon-a.json'), claudeStore('eevee'))
+    put(file(), { save: { party: [], box: [member('pikachu')] } })
+    assert.equal(await importSave(await open()), 'kept')
+  })
+
+  test('money earned here before the party came is kept once, whether or not its ledger was folded', async () => {
+    const mine = {
+      'xp:gone': { at: 1, xp: {}, money: 50 },
+      'xp:folded': { at: 1, xp: {}, money: 20 },
+      'xp:grown': { at: 1, xp: {}, money: 35 },
+      'xp:open': { at: 1, xp: {}, money: 7 },
+    }
+    const ledgers = (s: object) => Object.fromEntries(Object.entries(s).filter(([k]) => k.startsWith('xp:'))) as any
+    // Folded as the game folds them; one ledger has gone since, another has earned more.
+    let save = emptySave()
+    for (const key of ['xp:gone', 'xp:folded', 'xp:grown'] as const)
+      save = foldLedger(save, key, { ...mine[key], money: key === 'xp:grown' ? 30 : mine[key].money })
+    const { 'xp:gone': _, ...left } = mine
+    put(file(), { save, together: { at: 0, ms: {} }, ...left })
+    const theirs = claudeStore('eevee')
+    put(claude('pokemon_claude-code-pokemon-a.json'), { ...theirs, save: { ...theirs.save, earned: 1000 } })
+    assert.equal(await importSave(await open()), 'imported')
+    const now = stored()
+    const { earned, folded, foldedMoney } = now.save
+    assert.equal(earned + extraMoney(ledgers(now), folded, foldedMoney), 1000 + 50 + 20 + 35 + 7)
+    assert.deepEqual(now.together, theirs.together)
+  })
+
+  test('a newest store with no one in it is passed over for an older one with a party', async () => {
+    put(claude('pokemon_claude-code-pokemon-new.json'), { save: { party: [], size: 'small' } })
+    assert.equal(await importSave(await open()), 'none')
+    put(claude('pokemon_claude-code-pokemon-old.json'), claudeStore('pikachu'), 60)
+    assert.equal(await importSave(await open()), 'imported')
     assert.deepEqual(stored(), claudeStore('pikachu'))
   })
 })
@@ -269,7 +348,7 @@ describe('a damaged store.json', () => {
     assert.equal(fs.readFileSync(path.join(path.dirname(file()), aside), 'utf8'), '{"save":{"par')
     assert.deepEqual(stored(), claudeStore('eevee'))
     assert.ok(toasts[0].includes(aside))
-    assert.equal(toasts[1], 'Brought your party over from Claude Code')
+    assert.equal(toasts[1], BROUGHT)
   })
 
   test('stays where it is when it cannot be set aside', async () => {
@@ -277,9 +356,9 @@ describe('a damaged store.json', () => {
     beforeWrite = () => {
       throw new Error('No space left on device')
     }
-    await importSave(await open())
+    assert.equal(await importSave(await open()), 'failed')
     assert.equal(fs.readFileSync(file(), 'utf8'), '[]')
-    assert.match(toasts[0], /No space left/)
+    assert.deepEqual([reasons, toasts], [['No space left on device'], []])
   })
 
   test('with nothing to bring over, the game can start anew; a later start still brings a party over', async () => {

@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 
 import { build } from '../../build.mjs'
 
@@ -32,6 +33,9 @@ test('the mod builds the same twice, from its own files alone, and the game in i
     assert.ok(!text.includes("claude-code'"), `${name} asks for Claude Code`)
     if (!name.startsWith('hook/')) assert.ok(!text.includes('node:'), `${name} asks for Node`)
   }
+  const committed = contents(path.join(import.meta.dirname, '../../mods/pokemon'))
+  const scripts = (files: Record<string, string>) => Object.entries(files).filter(([name]) => name.endsWith('.js'))
+  assert.ok(isDeepStrictEqual(scripts(committed), scripts(first)), 'mods/pokemon is out of date: npm run build')
   const game = await import(pathToFileURL(path.join(out, 'game/register.js')).href)
   assert.equal(typeof game.register, 'function')
 })
