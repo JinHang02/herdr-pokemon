@@ -12,7 +12,7 @@ export const cap = 240_000
 // A new sky or pose costs more in its first seconds, drawn with blocks until its pictures are there: told, not judged.
 const WARM = 10
 const SECONDS = 10
-const SKIES = ['day fog forest', 'night rain mountains', 'day clear meadow']
+const SKIES = ['day fog forest', 'night rain meadow', 'day clear meadow']
 // Points of one core, over the strip hidden; the strip hidden, over a layout without it.
 const MOST = { calm: 10, walking: 12, hidden: 1 }
 
@@ -65,7 +65,7 @@ export default async function (box, skies = SKIES) {
       assert.equal([now().sky[0], now().sky[2], now().sky[1]].join(' '), sky)
       assert.equal(now().isAsleep, name === 'calm')
       rows.push({ name, sky, warming, cost, rate: drawn / seconds })
-      shot(`cpu-${name}-${sky.split(' ')[1]}`)
+      shot(`cpu-${name}-${sky.replaceAll(' ', '-')}`)
     }
 
   const pictures = fs.readdirSync(`${app}/mods/pokemon-pictures`).length
