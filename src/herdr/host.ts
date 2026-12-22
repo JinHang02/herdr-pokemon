@@ -139,14 +139,19 @@ export function createHost(io: Io) {
     return (loaded = { text, store })
   }
   let copiedAt = io.now()
-  async function write(edit: (store: Store) => void) {
+  async function write(key: string, read: typeof loaded, edit: (store: Store) => void) {
     for (;;) {
       const { text, store: standing } = await load()
+      // Worked out from what the key held then: written now, it would undo what has come since. Only a command going on
+      // over a new start (`letGo`) meets that.
+      if (read.text !== null && JSON.stringify(read.store[key]) !== JSON.stringify(standing[key]))
+        throw new Error('it could not be saved: something else was saved first. Look before you do it again')
       const store = { ...standing }
       edit(store)
       const next = JSON.stringify(store)
       try {
         await io.write(path, next, text)
+        loaded = { text: next, store: JSON.parse(next) }
         // Started over, or a first party chosen: an older copy would undo that.
         const isOther = hasSomeone(store) !== hasSomeone(standing) || store.imported !== standing.imported
         if (isOther || Math.abs(io.now() - copiedAt) >= COPY_MS) {
@@ -162,8 +167,9 @@ export function createHost(io: Io) {
   }
   // One at a time: whether Herdr's compare and its write are one step for two writes at once isn't promised.
   let last: Promise<unknown> = Promise.resolve()
-  function change(edit: (store: Store) => void) {
-    const run = last.catch(() => {}).then(() => write(edit))
+  function change(key: string, edit: (store: Store) => void) {
+    const read = loaded
+    const run = last.catch(() => {}).then(() => write(key, read, edit))
     last = run
     return run
   }
@@ -182,8 +188,10 @@ export function createHost(io: Io) {
         return value === undefined ? undefined : JSON.parse(JSON.stringify(value))
       },
       keys: async () => Object.keys((await load()).store),
-      set: e => change(store => void (store[e.key] = e.value)),
-      delete: e => change(store => void delete store[e.key]),
+      set: e => change(e.key, store => void (store[e.key] = e.value)),
+      delete: e => change(e.key, store => void delete store[e.key]),
+      // For a new start: one of the writes may never end.
+      letGo: async () => void (last = Promise.resolve()),
     },
     clock: { now: async () => io.now(), sleep: e => sleep(io, e.ms) },
     // The game keeps its downloads in the cache folder these name.

@@ -94,7 +94,7 @@ function recover() {
   console.warn('Pokémon: Herdr was held up for so long that some of the game may be cut off: it starts again')
   cutAt = io.now()
   lane = Promise.resolve()
-  host = createHost(io)
+  void host .store.letGo()
   begin().catch(logged)
 }
 const begin = () => {
