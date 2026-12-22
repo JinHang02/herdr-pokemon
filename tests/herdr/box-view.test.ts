@@ -164,7 +164,7 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   const wrote: string[] = []
   const files: Record<string, string> = { '/c/settings.json': '{}', '/x/hooks.json': '{}' }
   const io = {
-    claudeDir: '/c', codexDir: '/x', hook: '/hook.mjs',
+    claudeDir: '/c', codexDir: '/x', hook: '/app/mods/pokemon/hook.mjs',
     read: async (file: string) => files[file],
     write: async (file: string, text: string) => (wrote.push(file), void (files[file] = text)),
     exec: async (cmd: string) => ({ code: 0, stdout: cmd === 'node' ? 'v22.18.0' : 'ok' }),
@@ -172,9 +172,9 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   const settle = async () => {
     for (let n = 0; n < 20; n++) await soon()
   }
-  let isReleased = false
+  let [isReleased, focuses] = [false, 0]
   const show = async (how: 'connect' | 'disconnect') => {
-    const handle = { focus: () => assert.ok(!isReleased), release: () => (isReleased = true) }
+    const handle = { focus: () => (focuses++, assert.ok(!isReleased)), release: () => (isReleased = true) }
     isReleased = false
     const view = new ConnectView('mod-connect', how, { focus_handle: () => handle, timer: { every() {} } } as any)
     void view.show(io as any)
@@ -195,14 +195,21 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   assert.deepEqual([connectState()!.buttons, connectState()!.at, connectState()!.file], [['No', 'Yes, connect'], 0, '/c/settings.json'])
   await press(view, 'right', 'enter')
   assert.deepEqual(wrote, [], 'the Enter that led here')
+  herdr.rows.length = 0
   await press(view, 'left', 'down', 'up')
   assert.ok(herdr.rows[0]! >= 90 / 17, 'the first press already reveals a row below the 90 points in sight')
   assert.equal(herdr.rows[1], 0)
+  assert.ok(!connectState()!.notes.join().includes('Codex'))
   clock += 700
+  herdr.rows.length = 0
   await press(view, 'enter')
   assert.deepEqual([wrote, connectState()!.file, connectState()!.at], [[], '/x/hooks.json', 0])
+  assert.deepEqual(herdr.rows, [0], 'its entries from the first')
+  assert.match(connectState()!.notes.join(), /trust it in \/hooks.*doesn't say whether a command failed/, 'before the yes')
   clock += 700
+  focuses = 0
   await press(view, 'right', 'enter', 'enter', 'enter')
+  assert.ok(focuses > 0, 'the button a click had is gone, and the keys with it')
   assert.deepEqual(wrote, ['/x/hooks.json'])
   assert.match(connectState()!.text, /type \/hooks there and trust/)
   view.render()
@@ -221,7 +228,7 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   files['/x/hooks.json'] += ' '
   clock += 700
   await press(view, 'right', 'enter')
-  assert.match(connectState()!.text, /It didn't work: The file has changed meanwhile/)
+  assert.match(connectState()!.text, /It didn't work: The file has changed meanwhile.*then /)
   assert.equal(wrote.length, 1)
   view.close()
 })

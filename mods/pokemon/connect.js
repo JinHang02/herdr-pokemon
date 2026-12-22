@@ -14,13 +14,19 @@ const EVENTS                                                    = {
 const BOTH = { PreCompact: undefined, PostCompact: undefined, SubagentStart: undefined, SubagentStop: undefined }
 
 const quoted = (script        ) => `'${script.replaceAll("'", "'\\''")}'`
-// Silent and never a failure: outside Herdr, with the mod or Node gone, or whatever the hook does.
-const commandOf = (script        ) =>
-  `[ -n "$HC_TERMINAL_ID" ] && [ -f ${quoted(script)} ] && node ${quoted(script)} >/dev/null 2>&1 || :`
+// One of these is in every test and build the game knows: before any other command Node needn't start.
+const WORDS = 'test build lint typecheck tsc ruff mypy pyright make gradle mvn cargo jest mocha rspec phpunit tox nox npm yarn bun vet'
+// Silent and never a failure: outside Herdr, with the mod or Node gone, or whatever the hook does. Claude Code has \`sh\`
+// run it; Codex the person's own shell, which may not know \`case\`.
+function commandOf(script        , hasFilter         ) {
+  const node = `node ${quoted(script)} >/dev/null 2>&1`
+  const run = hasFilter ? `i=$(cat) && case "$i" in ${WORDS.split(' ').map(w => `*${w}*`).join('|')}) printf %s "$i" | ${node};; esac` : node
+  return `[ -n "$HC_TERMINAL_ID" ] && [ -f ${quoted(script)} ] && ${run} || :`
+}
 const entriesOf = (agent       , script        ) =>
   Object.entries({ ...EVENTS[agent], ...BOTH }).map(([event, matcher]) => ({
     event,
-    group: { matcher, hooks: [{ type: 'command', command: commandOf(script), async: true, timeout: 10 }] },
+    group: { matcher, hooks: [{ type: 'command', command: commandOf(script, agent === 'claude' && event === 'PreToolUse'), async: true, timeout: 10 }] },
   }))
 
 // A value of the text: where it stands, and what is in it. `at`: where an item begins, its key included.
@@ -67,10 +73,11 @@ function scan(text        )       {
 const field = (span                  , key        ) => span?.items.findLast(item => item.key === key)
 
 function check(config        ) {
+  if (config.startsWith('\ufeff')) throw new Error('starts with a byte order mark. Save it as plain UTF-8, then try again')
   try {
     return JSON.parse(config)
   } catch {
-    throw new Error("isn't valid JSON (a comment or a comma too many is enough)")
+    throw new Error("isn't valid JSON (a comment or a comma too many is enough). Correct it, then try again")
   }
 }
 
@@ -114,24 +121,24 @@ const isMade = (text        , span      ) => span.items.length === 1 && text.sli
 /** The text with the entries in it: the same text if it has them. Throws, in words for the person, what it can't take. */
 export function connect(config        , agent       , script        )         {
   const isEmpty = !config.trim()
-  const { hooks, ...rest } = isEmpty ? {} : (check(config) ?? { hooks: null })
+  const { hooks } = isEmpty ? {} : (check(config) ?? { hooks: null })
   const entries = entriesOf(agent, script)
   const lists = isObject(hooks) ? entries.map(({ event }) => hooks[event]).filter(list => list !== undefined) : []
   if ((!isEmpty && !isObject(check(config))) || (hooks !== undefined && !isObject(hooks)) || !lists.every(Array.isArray))
-    throw new Error("is valid JSON, but its hooks aren't written as the agent's own documentation has them")
-  const ours = isEmpty ? [] : oursIn(config, script)
+    throw new Error("is valid JSON, but its hooks aren't written as the agent's own documentation has them. Correct or remove them, then try again")
+  const ours = isEmpty ? [] : oursIn(config)
   if (JSON.stringify(ours) === JSON.stringify(entries.map(({ event, group }) => [event, group]))) return config
-  let text = isEmpty ? '{}' : disconnect(config, agent, script)
+  let text = isEmpty ? '{}' : disconnect(config)
   for (const { event, group } of entries) text = add(text, event, group)
   return isEmpty ? `${text.slice(0, -1)}\n}\n` : text
 }
 
 /** The text without them. */
-export function disconnect(config        , _agent       , script        )         {
+export function disconnect(config        )         {
   if (!config.trim()) return config
   check(config)
   for (let text = config; ; ) {
-    const spot = find(text, script)
+    const spot = find(text)
     if (!spot) return text
     const { root, hooks, list, group, handlers, handler } = spot
     text =
@@ -152,11 +159,13 @@ function* handlersIn(text        ) {
     }
 }
 const read = (text        , { start, end }      ) => JSON.parse(text.slice(start, end))
-const isOurs = (text        , handler      , script        ) => String(read(text, handler)?.command).includes(` ${quoted(script)} `)
-const find = (text        , script        ) => [...handlersIn(text)].find(spot => isOurs(text, spot.handler, script))
-const oursIn = (text        , script        ) =>
-  [...handlersIn(text)].filter(spot => isOurs(text, spot.handler, script)).map(({ list, group }) => [list.key, read(text, group)])
+// By the end of its path: the mod may have moved, or be in another Herdr's home, and one entry is enough.
+const isOurs = (text        , handler      ) => String(read(text, handler)?.command).includes("/mods/pokemon/hook.mjs' ")
+const find = (text        ) => [...handlersIn(text)].find(spot => isOurs(text, spot.handler))
+const oursIn = (text        ) =>
+  [...handlersIn(text)].filter(spot => isOurs(text, spot.handler)).map(({ list, group }) => [list.key, read(text, group)])
 
+export const TRUST = 'If nothing happens, trust it: start Codex again, type /hooks there and trust these entries.'
                     
               
           
@@ -184,7 +193,7 @@ async function nodeRefusal(io     ) {
   const said = await io.exec('node', ['--version'], { timeout: 5000 }).catch(() => null)
   const [version, major, minor] = /^v(\d+)\.(\d+)\S*/.exec(said?.stdout ?? '') ?? []
   if (Number(major) > 22 || (Number(major) === 22 && Number(minor) >= 18)) return
-  return `The hook runs on Node.js 22.18 or newer, and there is ${version ? `an older one: here is ${version}` : 'none here'}. Install it, then try again.`
+  return `The hook runs on Node.js 22.18 or newer, and ${version ? `this Mac has ${version}` : 'Herdr finds none on this Mac'}. Install it, then try again.`
 }
 
 /** What a yes would do to the agent's file. Writes nothing. */
@@ -198,11 +207,11 @@ export async function planFor(io     , agent       , how     )                {
     const at = (await io.exec('sh', ['-c', LOOK, 'sh', file], { timeout: 5000 })).stdout.trim()
     const isOut = how === 'disconnect'
     if (at === 'absent') return no(isOut ? `${name} isn't connected.` : `There is no folder ${file.replace(/\/[^/]*$/, '')}. Start ${name} once, then try again.`)
-    if (at === 'link') return no('The file is a link to another one, and is left alone.')
-    if (at !== 'new' && at !== 'ok') return no("The file can't be changed: it, or its folder, is closed to writing.")
+    if (at === 'link') return no(`The file is a link to another one, and is left alone. Put the file itself in its place, ${how}, then link it again.`)
+    if (at !== 'new' && at !== 'ok') return no("The file can't be changed: it, or its folder, is closed to writing. Allow it, then try again.")
     const text = await io.read(file)
-    const next = (isOut ? disconnect : connect)(text ?? '', agent, io.hook)
-    if (next === (text ?? '')) return no(`${name} ${isOut ? "isn't" : 'is already'} connected.`)
+    const next = isOut ? disconnect(text ?? '') : connect(text ?? '', agent, io.hook)
+    if (next === (text ?? '')) return no(`${name} ${isOut ? "isn't" : 'is already'} connected.${!isOut && agent === 'codex' ? ` ${TRUST}` : ''}`)
     const refusal = isOut ? undefined : await nodeRefusal(io)
     return refusal ? no(refusal) : { ...plan, text, next }
   } catch (err) {
@@ -214,6 +223,6 @@ export async function planFor(io     , agent       , how     )                {
 export async function apply(io     , plan      )                {
   const now = await planFor(io, plan.agent, plan.how)
   if (now.refusal) throw new Error(now.refusal)
-  if (now.text !== plan.text || now.next !== plan.next) throw new Error('The file has changed meanwhile. Nothing was written.')
+  if (now.text !== plan.text || now.next !== plan.next) throw new Error(`The file has changed meanwhile. Nothing was written. Close this, then choose "${plan.how} agents" again.`)
   await io.write(plan.file, plan.next, plan.text)
 }

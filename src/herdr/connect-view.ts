@@ -18,25 +18,29 @@ const WATCH_MS = 50
 const KEYS_LATE_MS = 600
 const REST_MS = 600
 const LINE = 17
+// Of the notes: how high a line is, about how many letters it takes, and the gap under it.
+const NOTE = { line: 21, letters: 80, gap: 12 }
 // A row each, for the keys to scroll by: no line wraps by itself.
 const COLUMNS = 80
-// What of the window goes to all but the entries.
-const AROUND = 325
+// What of the window goes to all but the notes and the entries.
+const AROUND = 195
 
 const DONE = {
   connect: {
-    claude: 'Connected. Claude Code picks it up by itself; a session that does not, once it is started again.',
-    codex: 'Connected. Codex runs a new hook only once you trust it: start Codex again, type /hooks there and trust these.',
+    claude: "Connected. Open sessions pick it up by themselves. If one doesn't, restart it.",
+    codex: 'Connected. Now start Codex again, type /hooks there and trust these entries: until then it runs none of them.',
   },
   disconnect: { claude: 'Disconnected. The rest of the file is as it was.', codex: 'Disconnected. The rest of the file is as it was.' },
 }
 const NOTES = {
   connect: [
-    'Your Pokémon then react to tests, commits, pushes and more. Only what happened is noted, in ~/.local/state/pokemon-herdr: never a command, its output, a path or a prompt.',
-    'For agents on this Mac only, inside Herdr. These entries are added to the file; the rest of it stays, and no copy is kept. "Disconnect agents" takes them out again: do that before you remove the mod.',
+    'Your Pokémon react to tests, commits, pushes and more. For that a Node.js script reads each shell command and its result on this Mac, and keeps nothing of them.',
+    "It notes in ~/.local/state/pokemon-herdr what happened, when, in which terminal, failures in a row, and a commit's short id.",
+    'These entries are added to the file; the rest stays, and no copy is kept. For agents on this Mac, inside Herdr. Disconnect before you remove the mod.',
   ],
-  disconnect: ['These entries are taken out of the file. The rest of it stays, and no copy is kept.'],
+  disconnect: ['These entries are taken out of the file; the rest stays, and no copy is kept. The notes in ~/.local/state/pokemon-herdr stay too: delete that folder if you like.'],
 }
+const CODEX = "Codex runs nothing new until you trust it in /hooks. It doesn't say whether a command failed, so some tests, builds and linters go unnoticed."
 
 let view: ConnectView | null = null
 
@@ -47,7 +51,7 @@ export function openConnect(how: How) {
 /** For the e2e tests. */
 export const connectKey = (key: string) => view?.press(key)
 export const connectState = () =>
-  view && { agent: AGENTS[view.page], file: view.plan?.file, entries: view.plan?.entries, text: view.text(), buttons: view.buttons(), at: view.at, scrolled: view.scroll.offset().y }
+  view && { agent: AGENTS[view.page], file: view.plan?.file, entries: view.plan?.entries, notes: view.notes(), text: view.text(), buttons: view.buttons(), at: view.at, scrolled: view.scroll.offset().y }
 
 export class ConnectView {
   id: string
@@ -86,11 +90,19 @@ export class ConnectView {
   async show(io: Outside) {
     this.io = io
     Object.assign(this, { plan: null, isBusy: true, said: '', isDirty: true })
-    this.rest(await planFor(io, AGENTS[this.page]!, this.how))
+    const plan = await planFor(io, AGENTS[this.page]!, this.how)
+    if (!this.isShut) this.rest(plan)
   }
 
   rest(plan: Plan, said = '') {
     Object.assign(this, { plan, said, isBusy: false, at: 0, shownAt: Date.now(), isDirty: true })
+    this.scroll.scroll_to_item(0)
+    // A click gave them to a button that is gone.
+    this.handle.focus()
+  }
+
+  notes() {
+    return this.how === 'connect' && AGENTS[this.page] === 'codex' ? [...NOTES.connect, CODEX] : NOTES[this.how]
   }
 
   text() {
@@ -116,7 +128,7 @@ export class ConnectView {
       () => DONE[plan.how][plan.agent],
       err => `It didn't work: ${err instanceof Error ? err.message : err}`,
     )
-    this.rest(plan, said)
+    if (!this.isShut) this.rest(plan, said)
   }
 
   rows() {
@@ -125,7 +137,8 @@ export class ConnectView {
 
   /** How tall the entries can be, with the buttons still in sight. */
   room() {
-    return Math.max(LINE * 3, (viewport().height / zoom()) * MOST - AROUND)
+    const notes = this.notes().reduce((sum, note) => sum + Math.ceil(note.length / NOTE.letters) * NOTE.line + NOTE.gap, 0)
+    return Math.max(LINE * 3, (viewport().height / zoom()) * MOST - AROUND - notes)
   }
 
   /** Answers whether the key is the dialog's own. */
@@ -195,6 +208,7 @@ export class ConnectView {
       .when(plan !== null, el => el.child(div().font_family(font).child(plan!.file)))
       .when(!text && plan !== null, el =>
         el
+          .children(this.notes().map(note => div().text_color(t.muted!).line_height(`${NOTE.line}px`).child(note)))
           .child(
             v_flex()
               .id('entries')
@@ -213,8 +227,7 @@ export class ConnectView {
               .line_height(`${LINE}px`)
               // Non-breaking, or the indent is lost.
               .children(this.rows().map(line => div().flex_none().min_h(LINE).child(line.replace(/^ +/, s => '\u00a0'.repeat(s.length))))),
-          )
-          .children(NOTES[this.how].map(note => div().text_color(t.muted!).child(note))),
+          ),
       )
       .when(text !== '', el => el.child(div().id('said').role('status').accessibility_label(text).child(text)))
       .child(h_flex().gap(8).justify_end().children(this.buttons().map(button)))

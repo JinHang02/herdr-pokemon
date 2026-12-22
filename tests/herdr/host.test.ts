@@ -109,6 +109,15 @@ afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true })
 })
 
+test("the agents' folders are where their own variables say, or in the home folder", async t => {
+  t.after(() => delete process.env.CODEX_HOME)
+  process.env.CODEX_HOME = '/somewhere/codex'
+  assert.equal((await open()).codexDir, '/somewhere/codex')
+  delete process.env.CODEX_HOME
+  const { codexDir, hook } = await open()
+  assert.deepEqual([codexDir, hook], [`${root}/.codex`, `${root}/app/mods/pokemon/hook.mjs`])
+})
+
 test('an agent is what Herdr says of it, its folder asked for only when wanted', async () => {
   let asked = 0
   const panes = () => (asked++, [{ pane: 'p1', cwd: '/work' }, { pane: 'p2', cwd: null }])

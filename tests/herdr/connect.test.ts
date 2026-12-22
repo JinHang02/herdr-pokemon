@@ -1,18 +1,19 @@
 import assert from 'node:assert/strict'
-import { execFile, execFileSync } from 'node:child_process'
+import { execFile, execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import type { TestContext } from 'node:test'
 
+import { isTestOrBuild } from '../../src/game/reactions'
 import { apply, connect, disconnect, planFor } from '../../src/herdr/connect'
 import type { Agent, How } from '../../src/herdr/connect'
 
 const SCRIPT = '/Users/nobody/.config/herdr-app/mods/pokemon/hook.mjs'
 const AGENTS = ['claude', 'codex'] as const
 const on = (text: string, agent: Agent = 'claude') => connect(text, agent, SCRIPT)
-const off = (text: string, agent: Agent = 'claude') => disconnect(text, agent, SCRIPT)
+const off = (text: string, _agent?: Agent) => disconnect(text)
 
 const theirs = { type: 'command', command: "echo '}],[{\"' && ./x.sh", timeout: 5 }
 const full = {
@@ -51,10 +52,20 @@ for (const agent of AGENTS)
         assert.ok(groups.length - before.length <= 1)
       }
       assert.deepEqual({ ...is, hooks: 0 }, { ...was, hooks: 0 })
+      const ours = JSON.stringify(is.hooks).split(`node '${SCRIPT}' `).length - 1
+      assert.equal(ours, agent === 'claude' ? 7 : 6, 'in the object that counts')
       assert.equal(on(connected, agent), connected)
       assert.equal(off(connected, agent), text)
       assert.equal(off(text, agent), text)
     })
+
+test("the entries are written as the rest of the file is", () => {
+  for (const [indent, newline] of [[4, '\n'], ['\t', '\n'], [2, '\r\n']] as const) {
+    const write = (value: object) => JSON.stringify(value, null, indent).replaceAll('\n', newline)
+    const connected = on(write({ model: 'opus' }))
+    assert.equal(connected, write(JSON.parse(connected)))
+  }
+})
 
 test('the entries: each event the game needs and no other, in the background, silent without the mod or Herdr', () => {
   const { hooks } = JSON.parse(on('{}'))
@@ -70,21 +81,71 @@ test('the entries: each event the game needs and no other, in the background, si
     const { command, ...rest } = group[0].hooks[0]
     assert.deepEqual(rest, { type: 'command', async: true, timeout: 10 })
   }
-  const { command } = hooks.PreToolUse[0].hooks[0]
+  const { command } = hooks.PostToolUse[0].hooks[0]
   const run = (env: NodeJS.ProcessEnv) => execFileSync('/bin/sh', ['-c', `${command}; echo "$?"`], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   assert.equal(run({}), '0\n')
   assert.equal(run({ HC_TERMINAL_ID: 't1' }), '0\n')
 })
 
+// Every command the game's own TEST and BUILD take, from the words of their patterns.
+function commandsOf(name: string): string[] {
+  const text = fs.readFileSync(path.join(import.meta.dirname, '../../src/game/reactions.ts'), 'utf8')
+  const pattern = new RegExp(`^const ${name} =\\s+/\\^\\((.*)\\)\\(\\\\s\\|\\$\\)/$`, 'm').exec(text)![1]!
+  const plain = pattern.replace('(?:[:.-][\\w:.-]*)?', '').replaceAll('\\', '')
+  const parts = ['']
+  let depth = 0
+  for (const c of plain) {
+    depth += c === '(' ? 1 : c === ')' ? -1 : 0
+    if (c === '|' && !depth) parts.push('')
+    else parts.push(parts.pop() + c)
+  }
+  const each = (part: string): string[] => {
+    const [group, words, isOptional] = /\(([^()]*)\)(\?)?/.exec(part) ?? []
+    return group ? [...words!.split('|'), ...(isOptional ? [''] : [])].flatMap(word => each(part.replace(group, word))) : [part]
+  }
+  return parts.flatMap(each)
+}
+
+test('Claude Code: before a command Node starts only for a test or a build, and for each of them', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon case '))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const script = `${root}/mods/pokemon/hook.mjs`
+  fs.mkdirSync(path.dirname(script), { recursive: true })
+  fs.writeFileSync(script, '')
+  // It keeps what it is given, and says something on both of its outputs.
+  fs.writeFileSync(`${root}/node`, `#!/bin/sh\ncat > '${root}/given'\necho out; echo err >&2\n`, { mode: 0o755 })
+  const { hooks } = JSON.parse(connect('{}', 'claude', script))
+  const given = (event: string, payload: object, env: NodeJS.ProcessEnv = { HC_TERMINAL_ID: 't1' }) => {
+    const input = JSON.stringify(payload)
+    fs.rmSync(`${root}/given`, { force: true })
+    const { status, stdout, stderr } = spawnSync('/bin/sh', ['-c', hooks[event][0].hooks[0].command], { input, encoding: 'utf8', env: { PATH: `${root}:/usr/bin:/bin`, ...env } })
+    assert.deepEqual([status, stdout, stderr], [0, '', ''])
+    if (!fs.existsSync(`${root}/given`)) return false
+    assert.equal(fs.readFileSync(`${root}/given`, 'utf8'), input)
+    return true
+  }
+  const commands = [...commandsOf('TEST'), ...commandsOf('BUILD')]
+  assert.ok(commands.length > 60, `${commands.length}`)
+  for (const command of commands) {
+    assert.ok(isTestOrBuild(command), command)
+    assert.ok(given('PreToolUse', { tool_input: { command } }), command)
+  }
+  for (const command of ['ls -la', 'git push', 'rg "x" src', 'cat "a\\b" \'%s\' $HOME'])
+    assert.equal(given('PreToolUse', { tool_input: { command } }), false, command)
+  assert.ok(given('PostToolUse', { tool_input: { command: 'ls "%s" \\n' } }))
+  for (const event of ['PreToolUse', 'PostToolUse']) assert.equal(given(event, { tool_input: { command: 'npm test' } }, {}), false, 'outside Herdr')
+})
+
 test('a folder with a quote in its name is one word to the shell', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "it's $(touch x) "))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
-  const script = `${root}/hook.mjs`
+  const script = `${root}/mods/pokemon/hook.mjs`
+  fs.mkdirSync(path.dirname(script), { recursive: true })
   fs.writeFileSync(script, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(`${root}/ran`)}, '')`)
   const text = connect('{}', 'claude', script)
-  execFileSync('/bin/sh', ['-c', JSON.parse(text).hooks.PreToolUse[0].hooks[0].command], { cwd: root, env: { ...process.env, HC_TERMINAL_ID: 't1' } })
-  assert.deepEqual(fs.readdirSync(root).sort(), ['hook.mjs', 'ran'])
-  assert.equal(disconnect(text, 'claude', script), '{}')
+  execFileSync('/bin/sh', ['-c', JSON.parse(text).hooks.PostToolUse[0].hooks[0].command], { cwd: root, env: { ...process.env, HC_TERMINAL_ID: 't1' } })
+  assert.deepEqual(fs.readdirSync(root).sort(), ['mods', 'ran'])
+  assert.equal(disconnect(text), '{}')
 })
 
 test('entries of an earlier version are changed for the ones of now, and what a person added beside ours stays', () => {
@@ -104,15 +165,19 @@ test('entries of an earlier version are changed for the ones of now, and what a 
   assert.deepEqual(left.PreCompact, [{ hooks: [theirs] }])
 })
 
-test("a script of another folder is not ours", () => {
-  const other = connect('{}', 'claude', '/elsewhere/hook.mjs')
-  assert.equal(off(other), other)
-  assert.equal(off(on(other)), other)
+test('the mod of another Herdr home, or of one since moved, is ours: its entries are changed for these, or taken out', () => {
+  const other = connect('{}', 'claude', '/elsewhere/mods/pokemon/hook.mjs')
+  assert.equal(off(other), '{}')
+  assert.equal(on(other), on('{}'))
+  const theirs = other.replaceAll('/mods/pokemon/', '/mods/other/')
+  assert.equal(off(theirs), theirs)
+  assert.equal(off(on(theirs)), theirs)
+  assert.equal(off(''), '')
 })
 
 test('a file that is not what it should be is refused, not mended', () => {
   for (const text of ['{', '{"a":1,}', '{"a":1} // mine', '/* mine */ {}', '\ufeff{}', 'hooks = 1', '{"a":1}{"b":2}', "{'a':1}"])
-    for (const work of [on, off]) assert.throws(() => work(text), /isn't valid JSON/, text)
+    for (const work of [on, off]) assert.throws(() => work(text), text[0] === '\ufeff' ? /byte order mark/ : /isn't valid JSON/, text)
   for (const text of ['[]', 'null', '1', '"x"', '{"hooks":[]}', '{"hooks":null}', '{"hooks":{"PreToolUse":{}}}', '{"hooks":{"PreToolUse":"x"}}'])
     assert.throws(() => on(text), /hooks aren't written as/, text)
 })
@@ -155,7 +220,9 @@ for (const agent of AGENTS)
     assert.equal(fs.readFileSync(file, 'utf8'), CONFIGS['two spaces'], 'a plan writes nothing')
     await apply(io, first)
     assert.equal(fs.readFileSync(file, 'utf8'), connect(CONFIGS['two spaces']!, agent, SCRIPT))
-    assert.match((await plan(agent)).refusal!, /already connected/)
+    const { refusal } = await plan(agent)
+    assert.match(refusal!, /already connected/)
+    assert.equal(/trust.*\/hooks/.test(refusal!), agent === 'codex')
     await apply(io, await plan(agent, 'disconnect'))
     assert.equal(fs.readFileSync(file, 'utf8'), CONFIGS['two spaces'])
     assert.match((await plan(agent, 'disconnect')).refusal!, /isn't connected/)
@@ -181,6 +248,7 @@ test('a link, a file or folder closed to writing, a folder in its place and bad 
   const refused = async (why: RegExp, how: How = 'connect') => {
     const { refusal, file } = await plan('claude', how)
     assert.match(refusal!, why)
+    assert.match(refusal!, /, then |try again/, 'what to do next')
     assert.equal(file, files.claude)
   }
   fs.writeFileSync(`${root}/real.json`, '{}')
@@ -230,7 +298,7 @@ test('a file changed, or turned into a link, since the plan was shown is left as
 test('Node missing or older than 22.18 is said, to connect only', async t => {
   const { box, files, plan } = mac(t)
   fs.writeFileSync(files.claude, on('{}'))
-  for (const [version, why] of [[null, /Node.js 22.18 or newer.*none here/], ['v22.17.1', /here is v22.17.1/], ['v18.20.0', /here is v18/], ['what?', /none here/]] as const) {
+  for (const [version, why] of [[null, /Node.js 22.18 or newer.*finds none/], ['v22.17.1', /this Mac has v22.17.1/], ['v18.20.0', /this Mac has v18/], ['what?', /finds none/]] as const) {
     box.node = version
     assert.match((await plan('codex')).refusal!, why)
     assert.equal((await plan('claude', 'disconnect')).refusal, undefined)
