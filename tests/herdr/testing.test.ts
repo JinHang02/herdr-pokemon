@@ -1,8 +1,8 @@
 import assert from 'node:assert'
 import { test } from 'node:test'
 
-import { h } from 'claude-code'
-import { expect } from 'claude-code/testing'
+import { createEngine, h } from 'claude-code'
+import { expect, mock } from 'claude-code/testing'
 
 // [matcher, received that matches, its arguments, received that doesn't]
 const CASES: [string, unknown, unknown[], unknown][] = [
@@ -55,4 +55,32 @@ test("h draws as the engine's JSX does", () => {
     props: { children: ['a', '0', ''] },
   })
   assert.deepStrictEqual(h(Tag, { key: 'k' }, 'x'), { tag: { key: 'k', children: ['x'] } })
+})
+
+test('mock.clock resolves waits in the order due, each at its own time and run out before the next', async () => {
+  const told: [string, number][] = []
+  let $: any
+  let clock: any
+  const engine = createEngine(
+    on => {
+      on('session.start', async engineCalls => void ($ = engineCalls))
+      clock = mock.clock(on, { now: 100 })
+    },
+    {},
+  )
+  await engine.call('session.start', {})
+  const tell = async (what: string) => told.push([what, await $.clock.now()])
+  $.clock.after(30, () => void tell('late'))
+  $.clock.after(10, () => {
+    void tell('early')
+    $.clock.after(10, () => void tell('started on the way'))
+  })
+  $.clock.after(31, () => void tell('past the end'))
+  await clock.advance(30)
+  assert.deepEqual(told, [
+    ['early', 110],
+    ['started on the way', 120],
+    ['late', 130],
+  ])
+  assert.equal(clock.now(), 130)
 })

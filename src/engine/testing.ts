@@ -1,7 +1,10 @@
-// The part of 'claude-code/testing' the game's tests use, on node:test and node:assert.
+// The part of 'claude-code/testing' the game's tests use, on node:test and node:assert. Node only.
 import { AssertionError } from 'node:assert'
 import { test as nodeTest } from 'node:test'
 import { inspect, isDeepStrictEqual } from 'node:util'
+
+import { createClients, createEngine } from './claude-code'
+import type { ClientKeyEvent, ClientModule, ClientPointerEvent, Engine, Node, On } from './claude-code'
 
 export { describe } from 'node:test'
 
@@ -10,11 +13,138 @@ type Body = (...args: any[]) => unknown
 export function test(name: string, options: { timeoutMs?: number } | Body, body?: Body) {
   const run = typeof options === 'function' ? options : body!
   const timeout = (typeof options === 'function' ? undefined : options.timeoutMs) ?? 5000
-  nodeTest(name, { timeout }, () => run())
+  // A body that takes no `$` tests plain functions: no game to load.
+  nodeTest(name, { timeout }, async () => {
+    const world = run.length ? await kit() : []
+    pinDice()
+    await run(...world)
+  })
 }
 
-// The world's mocks arrive with the engine: nothing that runs without it calls one.
-export const mock: any = {}
+// The game rolls dice (a shiny, who wanders by, where a party member stands), and a few of its tests lose to a rare
+// roll. Every test plays the same rolls, so the suite answers the same each time.
+function pinDice() {
+  let seed = 123456789
+  Math.random = () => {
+    seed = (seed * 48271) % 2147483647
+    return seed / 2147483647
+  }
+}
+
+// Everything beneath the game answers from memory, so all that is under way is promises: the event loop turns only once
+// every one of them has run as far as it can.
+const settled = () => new Promise<void>(resolve => setImmediate(resolve))
+
+const CLIENTS = ['aim', 'dialog', 'mart', 'shop']
+let loads = 0
+
+// One test's world: `on` puts its hooks beneath the game's, and the first call on `$` loads the game over them.
+async function kit() {
+  // `register` keeps its state in module variables: each test plays its own copy, apart from the one its file imports.
+  const copy = `?test=${++loads}`
+  const { register } = await import(`../game/register.ts${copy}`)
+  const modules: Record<string, ClientModule> = {}
+  for (const name of CLIENTS) modules[`./${name}.tsx`] = (await import(`../game/${name}.ts${copy}`)).default
+  const beneath: Parameters<On>[] = []
+  const redraws: (() => Promise<void>)[] = []
+  let engine: Engine | undefined
+  const on: On = (...hook) => {
+    if (engine) throw new TypeError(`on('${hook[0]}') after the first call on $`)
+    beneath.push(hook)
+  }
+  const load = () =>
+    (engine ??= createEngine(
+      add => {
+        register(add)
+        for (const hook of beneath) add(...hook)
+      },
+      { ui: { invalidate: async () => void redraws.forEach(redraw => void redraw()) } },
+    ))
+
+  async function mount({ component, props, ...where }: any) {
+    const extra = { requestId: `mount-${redraws.length + 1}`, ...where }
+    let tree: Node | null = null
+    const clients = createClients(modules, ({ key, module }, data) =>
+      load().call('ui.message', { ...extra, component, element: key, module, data }),
+    )
+    const draw = async () => {
+      tree = await load().render(component, props, extra)
+      clients.update(tree)
+    }
+    const client = (key?: string) => {
+      const keys = clients.keys()
+      const found = clients.get(key ?? (keys.length === 1 ? keys[0] : ''))
+      if (!found) throw new Error(`no Client ${key ?? 'by itself'} is drawn, only: ${keys.join(', ')}`)
+      return found
+    }
+    const findAll = async ({ type, text }: { type?: string; text?: string | RegExp }) => {
+      await settled()
+      return elementsIn(tree).filter(
+        n => (!type || n.type === type) && (text === undefined || MATCHERS.toMatch(n.text, text)),
+      )
+    }
+    redraws.push(draw)
+    await draw()
+    await settled()
+    // Each act resolves once the work it started has gone as far as it can.
+    return {
+      redraw: async (next = props) => {
+        props = next
+        await draw()
+        await settled()
+      },
+      drawn: async () => (await settled(), tree),
+      findAll,
+      find: async (query: object) => (await findAll(query))[0],
+      key: async ({ in: key, ...e }: ClientKeyEvent & { in?: string }) => (client(key).key(e), settled()),
+      pointer: async ({ in: key, ...e }: ClientPointerEvent & { in?: string }) => (client(key).pointer(e), settled()),
+      post: async (data: unknown, scope?: { in?: string }) => (void client(scope?.in).post(data), settled()),
+    }
+  }
+
+  const nouns: ProxyHandler<object> = {
+    get: (_, noun) =>
+      new Proxy({}, {
+        get: (_, verb) => {
+          const event = `${String(noun)}.${String(verb)}`
+          return event === 'ui.mount' ? mount : (e: object) => load().call(event, e)
+        },
+      }),
+  }
+  const $ = new Proxy({}, nouns)
+  return [$, on]
+}
+
+// A tree a test's own hook answers has Claude Code's shape: the children beside the props.
+const childrenOf = (node: any): unknown[] => node?.props?.children ?? node?.children ?? []
+const textOf = (node: any): string => (typeof node === 'string' ? node : childrenOf(node).map(textOf).join(''))
+const elementsIn = (node: any): (Node & { text: string })[] =>
+  node?.type ? [{ ...node, text: textOf(node) }, ...childrenOf(node).flatMap(elementsIn)] : []
+
+export const mock = {
+  // A clock that moves only when the test moves it: each wait resolves, in the order due, as an advance crosses it.
+  clock(on: On, { now = 0 } = {}) {
+    let waits: { due: number; wake: () => void }[] = []
+    const sleep = (ms: number) => new Promise<void>(wake => waits.push({ due: now + ms, wake }))
+    on('clock.now', async () => ({ value: now }))
+    on('clock.sleep', async (_$, e) => ({ value: await sleep(e.ms) }))
+    const advance = async (ms: number) => {
+      const end = now + ms
+      await settled()
+      for (;;) {
+        const due = Math.min(...waits.map(w => w.due))
+        if (due > end) break
+        const next = waits.find(w => w.due === due)!
+        waits = waits.filter(w => w !== next)
+        now = due
+        next.wake()
+        await settled()
+      }
+      now = end
+    }
+    return { now: () => now, sleep, advance, settle: () => advance(0) }
+  },
+}
 
 class Matcher {
   matches: (value: unknown) => boolean

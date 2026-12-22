@@ -63,3 +63,18 @@ Source: claude-code-pokemon at 476dafb, `claude plugin test plugin`: 1577 pass, 
 | typing.test.ts | 7 |
 | wake.test.tsx | 10 |
 | weather.test.tsx | 8 |
+
+## Not ported
+
+`npm test` skips these by name; the copied files keep them as they were.
+
+- aim-strips.test: "the cost of a run never comes in under what the tree holds" (so 4 here, not 5). It checks Claude
+  Code itself: that `runCost` never underestimates the JSON of the tree Claude Code builds, which it unmounts past
+  100,000 characters. Its trees drop a Text's `key` and hold the children beside the props; ours keep the key, so the
+  same run is longer, and nothing here has that limit.
+
+## Dice
+
+The game's `Math.random` is pinned per test (`src/engine/testing.ts`). In the source suite a few tests lose to a rare
+roll (`claude plugin test`: 3 of 30 runs of "a random Kanto visitor out at travel…" meet a Pikachu the test doesn't
+expect, 1 of 30 of "the timer's visitor due during the voyage…" a shiny one).

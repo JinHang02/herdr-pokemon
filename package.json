@@ -5,6 +5,6 @@
   "license": "MIT",
   "engines": { "node": ">=26" },
   "scripts": {
-    "test": "node --import ./tests/loader.mjs --test 'tests/**/*.test.ts'"
+    "test": "node --import ./tests/loader.mjs --test --test-skip-pattern='the cost of a run never comes in under what the tree holds' 'tests/**/*.test.ts'"
   }
 }
