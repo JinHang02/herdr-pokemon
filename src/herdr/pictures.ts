@@ -6,7 +6,8 @@ import { colourOf, runsOf, sideOf } from './strip'
 // a file saved would start the mod again. A hidden folder will not do: Herdr doesn't see its files change.
 const FOLDER = 'mods/pokemon-pictures'
 // The most memory they may take, in bytes. shortcut: rain on the lake needs more on a window of 3840 points at a zoom of
-// 300%, whose pictures are then made anew without end. Raise it should anyone work at that size.
+// 300%: its pictures are then made anew without end, and some of the rain and glints comes and goes. Raise it should
+// anyone work at that size.
 const MOST = 64 * 2 ** 20
 // A pixel's four bytes, on a screen of two pixels a point each way.
 const BYTES = 16

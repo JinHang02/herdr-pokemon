@@ -9,14 +9,21 @@ export const CELL = { width: 8, height: 16 }
 // The most a paste gives: a name or a search, never a document.
 const PASTE_MAX = 200
 
+                                                                    
+const cut = new WeakMap                    ()
 /**
  * A line cut into pieces that each start on their own cell, whatever width the font gives a letter: words, spaces,
- * blocks of a picture, and every other character alone.
+ * blocks of a picture, and every other character alone. Worked out once a line.
  */
-export const piecesOf = (runs           ) =>
-  runs.flatMap(([text, fg, bg]) =>
-    (text.match(/▀+|▄+| +|[!-~]+|./gu) ?? []).map(piece => ({ text: piece, cells: widthOf(piece), fg, bg })),
-  )
+export function piecesOf(runs           )          {
+  const pieces =
+    cut.get(runs) ??
+    runs.flatMap(([text, fg, bg]) =>
+      (text.match(/▀+|▄+| +|[!-~]+|./gu) ?? []).map(piece => ({ text: piece, cells: widthOf(piece), fg, bg })),
+    )
+  cut.set(runs, pieces)
+  return pieces
+}
 
 /** What a screen says, its pictures left out. */
 export const wordsOf = (lines             ) =>

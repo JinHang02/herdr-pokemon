@@ -10,6 +10,7 @@ import type { Layers } from '../game/scene'
 import type { TextRun } from '../game/sprite'
 import { typedBy } from '../game/typing'
 import { createFeed, gitIn } from './feed'
+import { piecesOf } from './grid'
 import { createHost, importSave } from './host'
 import type { Io, Outside } from './host'
 import { isSameScene, prepare } from './strip'
@@ -195,8 +196,11 @@ async function redraw() {
       // The strip first: a screen opens only over a strip that is in sight.
       const next = { strip: stripIn(await inPlace('strip')), screen: sizes.screen.columns ? screenIn(await inPlace('screen')) : null }
       for (const place of ['strip', 'screen'] as const) {
-        if (isSame(drawn[place], next[place])) continue
-        drawn[place] = next[place]
+        const it = next[place]
+        if (isSame(drawn[place], it)) continue
+        // Not in the render, as with the strip's `prepare`.
+        if (it?.kind === 'cells') it.lines.forEach(piecesOf)
+        drawn[place] = it
         changes[place]++
       }
     } catch (err) {

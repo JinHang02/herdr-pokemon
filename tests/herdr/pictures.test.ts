@@ -97,6 +97,8 @@ test('rain, snow, glints and fog come after their landscape, the fog with its ow
   }
   const scene = at(100, 'fog')
   const fogIs = (isLoaded: boolean) => boxesOf(scene, img => (img.width > TOTAL ? { path: 'fog.svg', isLoaded } : null))
+  const overLand = boxesOf(scene, img => (img === scene.layers[0]!.img ? { path: 'land.svg', isLoaded: true } : null))
+  assert.ok(overLand.length < 1000, `${overLand.length} blocks once the landscape has its picture: the fog's own are too many`)
   assert.equal(fogIs(false)[0]!.picture!.path, 'fog.svg')
   assert.deepEqual(fogIs(false).slice(1), boxesOf(scene))
   assert.equal(fogIs(true).filter(box => box.picture?.path === 'fog.svg').length, 1)

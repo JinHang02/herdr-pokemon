@@ -68,7 +68,7 @@ export const sideOf = (n        ) => n + (n % 2)
 
 /**
  * The scene as boxes, from the bottom up: a layer is its picture, or a block per run of a colour while it has none to show.
- * What may be late waits for the landscape's picture, the fog for its own: in blocks they would take too long.
+ * What may be late waits for the landscape's picture or its own, the fog for its own alone: in blocks they would take too long.
  * @param isSlow a landscape without its picture is a block a row.
  */
 export function boxesOf({ layers, width }                                  , shown            , isSlow = false)        {

@@ -4,6 +4,7 @@ import { div, View } from 'gpui-kit'
 import * as herdr from 'herdr'
 import { checking, exec, layout, nextCommand, props, run, setShared, settings, theme, window } from 'herdr'
 
+                                           
 import { boxState, Box, openBox, pickRow, typeKey } from './box.js'
 import { ballButton, labelOf, pressBall } from './button.js'
 import { scene, textLines, viewport, zoom } from './cells.js'
@@ -53,7 +54,7 @@ let clicked       = { x: 0, bottom: 0 }
 let isWatched = false
 let pictures                      
 // What the e2e tests follow, in a test's Herdr only.
-                                                                                                                                                                                                      
+                                                                                                                                                                                                                              
 let test              = null
 const toasts           = []
 let later = 0
@@ -197,9 +198,15 @@ export default class Pokemon extends View {
   render(_cx         )          {
     tellStopped()
     isRendering = true
-    const element = this.draw()
-    isRendering = false
-    return element
+    try {
+      return this.draw()
+    } catch (err) {
+      console.error(`Pokémon: a render failed: ${err}`)
+      throw err
+    } finally {
+      // Not reached by a stop, which no code can catch.
+      isRendering = false
+    }
   }
 
   draw()          {
@@ -237,13 +244,27 @@ export default class Pokemon extends View {
         .h(drawn.scene.height * P)
         .overflow_hidden()
         .on_mouse_down('left', e => this.click(e))
-        .children(scene(drawn.scene, P, P * zoom(), pictures )),
+        .children(scene(drawn.scene, P, P * zoom(), test ? this.counted(test, drawn.scene) : pictures )),
     )
     if (test) {
       test.frames++
       test.drawMs += Date.now() - from
     }
     return root.children(drawn.pills.map((pill, i) => this.pill(pill, i > 0)))
+  }
+
+  // How many of the rain's, snow's, fog's and glints' pictures are to be seen, of how many: `late`.
+  counted(test      , { layers }        )           {
+    const late = new Set(layers.filter(l => l.isLate).map(l => l.img))
+    test.late = [0, late.size]
+    return {
+      ...pictures ,
+      of(img, scale, tint) {
+        const file = pictures .of(img, scale, tint)
+        if (file?.isLoaded && late.delete(img)) test.late[0]++
+        return file
+      },
+    }
   }
 
   click({ position, local_position: at }                                                       ) {
@@ -383,7 +404,7 @@ export default class Pokemon extends View {
       toasts.push(text)
       toast(text, ms)
     }
-    const all = (test = { asked: 0, frames: 0, drawMs: 0, balls: 0, isQuiet: false, answer: '', agents: '', command: '', looks: 0, gits: 0, at: 0, last: '' })
+    const all = (test = { asked: 0, frames: 0, drawMs: 0, balls: 0, isQuiet: false, answer: '', agents: '', command: '', late: [0, 0], looks: 0, gits: 0, at: 0, last: '' })
     io.agents = () => {
       const seen = agents()
       all.agents = seen.map(a => a.status + (a.focused ? '*' : '')).join(' ')
@@ -398,13 +419,13 @@ export default class Pokemon extends View {
 
   publish(test      ) {
     if (test.isQuiet || Date.now() - test.at < 200) return
-    const { asked, frames, drawMs, balls, answer, agents, looks, gits } = test
+    const { asked, frames, drawMs, balls, answer, late, agents, looks, gits } = test
     const shown = cells()
     const lines = shown?.lines.map(runs => runs.map(([text]) => text).join('')) ?? []
     const strip = leader ?? copies.find(c => !c.isButton && !c.box)
     const state = {
       ...game.state(), lines, hits: shown?.hits ?? [], draws: game.changes('screen'), hasKeys: hasKeys(), overlay: overlay(),
-      asked, frames, drawMs, answer, agents, looks, gits, toasts, startedAt, height: strip?.block?.size?.px, width: strip?.width,
+      asked, frames, drawMs, answer, late, agents, looks, gits, toasts, startedAt, height: strip?.block?.size?.px, width: strip?.width,
       box: boxState(), balls, label: labelOf(blockIn(layout()         )),
     }
     const text = JSON.stringify(state)
