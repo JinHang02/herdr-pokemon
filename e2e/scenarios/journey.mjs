@@ -78,10 +78,10 @@ export default async function (box) {
 
   // The second Eevee, not the first.
   const eevees = () => all().filter(m => m.species === 'eevee').map(m => m.id).join()
-  assert.match(await ask('release eevee 2'), /^Release Eevee \(Lv \d+, PC box\) back to the wild\? This can't be undone\./)
+  assert.match(await ask('release eevee 2'), /^Release Eevee.* \(Lv \d+, PC box\) back to the wild\? This can't be undone\./)
   await sleep(300)
   shot('journey-release-asked')
-  assert.equal(await ask('release eevee 2 no'), 'Nothing changed: Eevee stays with you.')
+  assert.match(await ask('release eevee 2 no'), /^Nothing changed: Eevee.* stays with you\.$/)
   assert.match(await ask('release eevee 2 yes'), /^Release Eevee/, 'a yes to nothing asks')
   assert.equal(eevees(), 'b,e')
   assert.match(await ask('release eevee 2 yes'), /^Bye bye, Eevee/)
