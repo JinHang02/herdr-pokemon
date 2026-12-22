@@ -11,7 +11,9 @@ export default class Smoke extends View {
     setShared('smoke.starts', this.count)
     // From a timer: a window that isn't on screen renders nothing.
     cx.timer.every(200, cx => {
-      const seen = agents().map(a => a.status).join(' ')
+      const seen = agents()
+        .map(a => a.status)
+        .join(' ')
       if (seen === this.agents) return
       setShared('smoke.agents', (this.agents = seen))
       cx.notify()

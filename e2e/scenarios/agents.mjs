@@ -18,7 +18,11 @@ export default async function (box) {
   run('space.new', { name: 'e2e', folder: home })
 
   // One agent, looked at.
-  const a = await agent('a', plain, 'idle working idle working done working blocked working done working error idle working done working done')
+  const a = await agent(
+    'a',
+    plain,
+    'idle working idle working done working blocked working done working error idle working done working done',
+  )
   a.look()
   await agents('idle*')
   await earns('first seen at rest', 0)
@@ -47,8 +51,14 @@ export default async function (box) {
   shot('agents-blocked')
   const [still, spots] = [now(), now().party.map(m => m.x)]
   await sleep(3000)
-  assert.deepEqual(now().party.map(m => m.x), spots, 'all stand still')
-  console.log(`3 s blocked: ${now().looks - still.looks} looks at the agents, ${now().asked - still.asked} redraws, ${now().gits - still.gits} gits`)
+  assert.deepEqual(
+    now().party.map(m => m.x),
+    spots,
+    'all stand still',
+  )
+  console.log(
+    `3 s blocked: ${now().looks - still.looks} looks at the agents, ${now().asked - still.asked} redraws, ${now().gits - still.gits} gits`,
+  )
   await earns('a question', 0)
   await a.says('working')
   await mood(s => s.isWorking && !s.isBlocked)
@@ -105,7 +115,11 @@ export default async function (box) {
   await sleep(300)
   shot('agents-commit')
   await earns('a commit, two agents in its folder', 2 + 2 + 10)
-  assert.equal(Object.values(ledgers()[0].friendship ?? {}).filter(ms => ms > 0).length, 3, 'good work builds friendship')
+  assert.equal(
+    Object.values(ledgers()[0].friendship ?? {}).filter(ms => ms > 0).length,
+    3,
+    'good work builds friendship',
+  )
 
   const d = await agent('d', work, `${Array(10).fill('working done').join(' ')} working idle working`)
   const turn = async (what, does, xp) => {

@@ -108,7 +108,12 @@ export type Still = {
 export type Sheet = { img: Pixels; left: number; top: number; clip: number; tint: number }
 const kept = new Map<string, Pixels>()
 /** The sheet named `key`, made once: `put` says how much of the colour a pixel takes, past an edge going on at the other. */
-export function sheetOf(key: string, width: number, height: number, draw: (put: (x: number, y: number, p: number) => void) => void) {
+export function sheetOf(
+  key: string,
+  width: number,
+  height: number,
+  draw: (put: (x: number, y: number, p: number) => void) => void,
+) {
   const known = kept.get(key)
   if (known) return known
   const pixels = Array<number>(width * height).fill(CLEAR)
@@ -121,7 +126,8 @@ export function sheetOf(key: string, width: number, height: number, draw: (put: 
 /** A sheet side by side with itself, as often as it takes to fill `width` columns, begun `shift` columns to the right. */
 export function across(img: Pixels, shift: number, width: number, at: Omit<Sheet, 'img' | 'left'>): Sheet[] {
   const out: Sheet[] = []
-  for (let left = (shift % img.width) - img.width; left < width; left += img.width) if (left + img.width > 0) out.push({ img, left, ...at })
+  for (let left = (shift % img.width) - img.width; left < width; left += img.width)
+    if (left + img.width > 0) out.push({ img, left, ...at })
   return out
 }
 
@@ -131,7 +137,8 @@ export function drawSheets({ width, pixels }: Pixels, kind: Uint8Array, sheets: 
     img.pixels.forEach((p, k) => {
       const [x, y] = [left + (k % img.width), top + Math.floor(k / img.width)]
       const i = y * width + x
-      if (p !== CLEAR && x >= 0 && x < width && y >= 0 && y <= clip && kind[i] !== LIGHT) pixels[i] = mix(pixels[i] ?? 0, tint, p)
+      if (p !== CLEAR && x >= 0 && x < width && y >= 0 && y <= clip && kind[i] !== LIGHT)
+        pixels[i] = mix(pixels[i] ?? 0, tint, p)
     })
 }
 
@@ -289,7 +296,11 @@ function grass(still: Still, width: number, height: number, p: Palette, landscap
 
 // The parts of a landscape that never move, built once per size, time of day and landscape.
 function still(width: number, height: number, phase: Phase, landscape: Landscape, scene: number, moon: number): Still {
-  const out: Still = { pixels: Array<number>(width * height).fill(CLEAR), kind: new Uint8Array(width * height), stars: [] }
+  const out: Still = {
+    pixels: Array<number>(width * height).fill(CLEAR),
+    kind: new Uint8Array(width * height),
+    stars: [],
+  }
   const p = PALETTES[phase]
   const ground = height - 2
   sky(out, width, ground, p, phase, scene, moon)
@@ -313,7 +324,14 @@ function still(width: number, height: number, phase: Phase, landscape: Landscape
 let cached: { key: string; layer: Still } | null = null
 
 /** What never moves in a landscape. The sun and moon stay within the left `scene` columns. */
-export function stillOf(width: number, height: number, phase: Phase, landscape: Landscape, scene = width, moon = FULL_MOON) {
+export function stillOf(
+  width: number,
+  height: number,
+  phase: Phase,
+  landscape: Landscape,
+  scene = width,
+  moon = FULL_MOON,
+) {
   const key = `${width}x${height}|${scene}|${phase}|${landscape}|${phase === 'night' ? moon : ''}`
   if (cached?.key !== key) cached = { key, layer: still(width, height, phase, landscape, scene, moon) }
   return cached.layer
@@ -349,7 +367,8 @@ export function drawMoving(out: Pixels, layer: Still, phase: Phase, t: number, t
   const onSky = (x: number, y: number) => x >= 0 && x < width && y >= 0 && kind[y * width + x] === SKY
 
   if (phase === 'night') {
-    for (const { i, seed, sky } of layer.stars) if (((seed >> 4) + Math.floor(seconds / 0.7)) % 6 === 0) out.pixels[i] = sky
+    for (const { i, seed, sky } of layer.stars)
+      if (((seed >> 4) + Math.floor(seconds / 0.7)) % 6 === 0) out.pixels[i] = sky
   } else
     for (let i = 0; i < 3; i++) {
       const span = width + 16

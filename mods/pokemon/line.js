@@ -49,7 +49,9 @@ export async function rowsFor(typed        , ask                                
   if (/\s/.test(bare)) return ask(`/${route(bare).command} ${bare}`)
   const [own, played] = await Promise.all([ask(`/pokemon ${bare}`), ask(`/pokemon-play ${bare}`)])
   const first = 'dex'.startsWith(bare.toLowerCase()) ? [DEX, ...own ] : own 
-  const play = played .map(row => (isPlay(row.text.split(' ')[0] ) ? row : { ...row, text: `/pokemon-play ${row.text}` }))
+  const play = played .map(row =>
+    isPlay(row.text.split(' ')[0] ) ? row : { ...row, text: `/pokemon-play ${row.text}` },
+  )
   return [...first.slice(0, MAX_ROWS - Math.min(play.length, PLAY_ROWS)), ...play].slice(0, MAX_ROWS)
 }
 

@@ -34,7 +34,11 @@ const LINES = [
   ['nickname pikachu', /^Pikachu has no nickname now\.$/, s => !s.party[0].nickname],
   ['deposit eevee', /Eevee/, s => !has('eevee')(s) && s.box.length === 2],
   ['add squirtle', /Squirtle/, has('squirtle')],
-  ['release squirtle', /^Release Squirtle.* \(Lv \d+, party\) back to the wild\? This can't be undone\./, has('squirtle')],
+  [
+    'release squirtle',
+    /^Release Squirtle.* \(Lv \d+, party\) back to the wild\? This can't be undone\./,
+    has('squirtle'),
+  ],
   ['release squirtle no', /^Nothing changed: Squirtle.* stays with you\.$/, has('squirtle')],
   ['release squirtle', /^Release Squirtle/, has('squirtle')],
   ['release squirtle yes', /^Bye bye, Squirtle/, s => !has('squirtle')(s)],
@@ -68,15 +72,23 @@ const LINES = [
   ['dex', /^In Kanto · 1 of 8 regions open/],
   ['dex pikachu', /^#25 Pikachu · Electric/],
   ['/pokedex eevee', /^#133 Eevee · Normal/],
-  ...['hop', 'cheer', 'faint', 'sleep', 'squash', 'work', 'clones', 'push', 'boulder', 'boxes', 'confused'].map(word => [word, `Playing ${word}.`]),
+  ...['hop', 'cheer', 'faint', 'sleep', 'squash', 'work', 'clones', 'push', 'boulder', 'boxes', 'confused'].map(
+    word => [word, `Playing ${word}.`],
+  ),
   ['dusk lake', 'Showing dusk lake for 15 seconds.'],
   ['moon', /^Showing tonight's .* for 15 seconds\.$/],
 ]
 const MOONS = {
-  'full moon': 'a full moon', 'new moon': 'a new moon', 'crescent moon': 'a waxing crescent', 'half moon': 'a first quarter', 'gibbous moon': 'a waxing gibbous',
+  'full moon': 'a full moon',
+  'new moon': 'a new moon',
+  'crescent moon': 'a waxing crescent',
+  'half moon': 'a first quarter',
+  'gibbous moon': 'a waxing gibbous',
 }
 // The rest of /pokemon-play's words are all answered alike.
-const SHOWN = PLAY.map(s => s.word).filter(word => !['evolve', 'wild'].includes(word) && !LINES.some(([line]) => `${line} `.startsWith(`${word} `)))
+const SHOWN = PLAY.map(s => s.word).filter(
+  word => !['evolve', 'wild'].includes(word) && !LINES.some(([line]) => `${line} `.startsWith(`${word} `)),
+)
 
 export default async function (box) {
   const { run, shot, restart } = box
@@ -125,6 +137,7 @@ export default async function (box) {
   assert.match(await ask('mart'), /^A wild Pidgey is out: catch it or let it go first\./)
   const was = saved()
   await w.again(restart)
-  for (const of of ['party', 'box', 'bag', 'size', 'earned', 'evolution', 'evolutionStyle', 'region']) assert.deepEqual(saved()[of], was[of], `${of} after a restart`)
+  for (const of of ['party', 'box', 'bag', 'size', 'earned', 'evolution', 'evolutionStyle', 'region'])
+    assert.deepEqual(saved()[of], was[of], `${of} after a restart`)
   assert.match(await ask('party'), /^Your party:/)
 }

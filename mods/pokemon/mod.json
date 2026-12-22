@@ -3,11 +3,24 @@
   "title": "Pokémon Journey",
   "overlay": { "kind": "dialog", "width": 640 },
   "palette": [
-    { "title": "Pokémon…", "command": "mod.open", "args": { "name": "pokemon" }, "words": "command party mart pokedex" },
+    {
+      "title": "Pokémon…",
+      "command": "mod.open",
+      "args": { "name": "pokemon" },
+      "words": "command party mart pokedex"
+    },
     { "title": "Pokémon: hide / show", "command": "layout.toggle", "args": { "id": "pokemon" }, "words": "strip" },
     { "title": "Pokémon: switch size", "command": "pokemon.size", "words": "strip small normal" },
-    { "title": "Pokémon: connect agents", "command": "pokemon.connect", "words": "claude code codex hooks tests commits" },
-    { "title": "Pokémon: disconnect agents", "command": "pokemon.disconnect", "words": "claude code codex hooks remove" },
+    {
+      "title": "Pokémon: connect agents",
+      "command": "pokemon.connect",
+      "words": "claude code codex hooks tests commits"
+    },
+    {
+      "title": "Pokémon: disconnect agents",
+      "command": "pokemon.disconnect",
+      "words": "claude code codex hooks remove"
+    },
     { "title": "Pokémon: remove from my layout", "command": "pokemon.remove", "words": "uninstall strip button" },
     { "title": "Pokémon: about", "command": "pokemon.about", "words": "credits help" }
   ]

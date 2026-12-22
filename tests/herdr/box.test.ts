@@ -45,7 +45,8 @@ test('a release is asked about first, however it is typed', () => {
 })
 
 test("every word of the commands' own list reaches its command, and no Pokémon's name is taken for one", () => {
-  for (const { word } of POKEMON) if (word) assert.equal(route(word).command, word === 'help' ? 'pokemon-help' : 'pokemon', word)
+  for (const { word } of POKEMON)
+    if (word) assert.equal(route(word).command, word === 'help' ? 'pokemon-help' : 'pokemon', word)
   for (const { word } of PLAY) if (word !== 'evolve') is(word, 'pokemon-play', word)
   for (const name of Object.keys(SPECIES)) assert.equal(route(name).command, 'pokemon', name)
 })
@@ -53,14 +54,22 @@ test("every word of the commands' own list reaches its command, and no Pokémon'
 const [a, b] = [member('pikachu'), member('eevee')]
 const ask = async (text: string) => {
   const start = text.search(/\S*$/)
-  return suggest(text, text.length, text.slice(start), start, { party: [a, b], box: [], bag: { 'fire-stone': 1 }, levelOf: () => 5 })
+  return suggest(text, text.length, text.slice(start), start, {
+    party: [a, b],
+    box: [],
+    bag: { 'fire-stone': 1 },
+    levelOf: () => 5,
+  })
 }
 const labels = async (line: string) => (await rowsFor(line, ask)).map(r => r.label ?? r.text)
 
 test('what can be typed next is offered for a line as for the command it stands for', async () => {
   const first = ['party', 'bag', 'mart', 'give <item> <name>', 'box [name] [page]', 'add [name]', 'dex [name]', 'help']
   for (const line of ['', '/', '/pokemon', 'pokemon']) assert.deepEqual(await labels(line), first)
-  assert.deepEqual(await labels('/pokemon '), first.filter(l => l !== 'dex [name]'))
+  assert.deepEqual(
+    await labels('/pokemon '),
+    first.filter(l => l !== 'dex [name]'),
+  )
   assert.equal((await labels('/pokemon-play')).length, MAX_ROWS)
   assert.equal((await labels('ran'))[0], 'random')
   assert.ok((await labels('ho')).includes('hop'), 'though more than eight names start so')

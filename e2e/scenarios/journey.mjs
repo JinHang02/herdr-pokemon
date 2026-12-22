@@ -52,7 +52,13 @@ export default async function (box) {
   }
   // Not what each evolves into, which is looked up when there is time.
   const kept = ({ party, box = [], bag, journey, evolution, evolutionStyle, region }) => ({
-    party: party.map(m => [m.id, m.species, m.xp]), box: box.map(m => [m.id, m.species, m.xp]), bag, journey, evolution, evolutionStyle, region,
+    party: party.map(m => [m.id, m.species, m.xp]),
+    box: box.map(m => [m.id, m.species, m.xp]),
+    bag,
+    journey,
+    evolution,
+    evolutionStyle,
+    region,
   })
   const again = async () => {
     const was = kept(saved())
@@ -77,8 +83,15 @@ export default async function (box) {
   await isBoxShut()
 
   // The second Eevee, not the first.
-  const eevees = () => all().filter(m => m.species === 'eevee').map(m => m.id).join()
-  assert.match(await ask('release eevee 2'), /^Release Eevee.* \(Lv \d+, PC box\) back to the wild\? This can't be undone\./)
+  const eevees = () =>
+    all()
+      .filter(m => m.species === 'eevee')
+      .map(m => m.id)
+      .join()
+  assert.match(
+    await ask('release eevee 2'),
+    /^Release Eevee.* \(Lv \d+, PC box\) back to the wild\? This can't be undone\./,
+  )
   await sleep(300)
   shot('journey-release-asked')
   assert.match(await ask('release eevee 2 no'), /^Nothing changed: Eevee.* stays with you\.$/)
@@ -143,7 +156,9 @@ export default async function (box) {
   await isSaved(s => !s.party.length && !s.box?.length && s.journey.starters.kanto === 'due')
   await write('choose bulbasaur')
   await enter()
-  await isSaved(s => s.party.length === 1 && s.party[0].species === 'bulbasaur' && s.journey.starters.kanto.species === 'bulbasaur')
+  await isSaved(
+    s => s.party.length === 1 && s.party[0].species === 'bulbasaur' && s.journey.starters.kanto.species === 'bulbasaur',
+  )
   await again()
 
   await quit()

@@ -155,6 +155,9 @@ export default async function (sandbox) {
   assert.deepEqual(saved().party, was.party)
 
   await w.again(restart)
-  assert.deepEqual([saved().party, saved().box, saved().evolution, saved().evolutionStyle], [was.party, was.box, 'auto', 'gradient'])
+  assert.deepEqual(
+    [saved().party, saved().box, saved().evolution, saved().evolutionStyle],
+    [was.party, was.box, 'auto', 'gradient'],
+  )
   shot('evolve-restarted')
 }

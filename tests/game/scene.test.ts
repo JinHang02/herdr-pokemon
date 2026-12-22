@@ -33,8 +33,11 @@ import type { Scene, Status } from '../../src/game/scene'
 
 type Img = { pixels: number[]; width: number; height: number }
 // Columns `from` to `from + width` of a picture.
-const slice = (img: Img, from: number, width: number): Img =>
-  ({ pixels: img.pixels.filter((_, i) => i % img.width >= from && i % img.width < from + width), width, height: img.height })
+const slice = (img: Img, from: number, width: number): Img => ({
+  pixels: img.pixels.filter((_, i) => i % img.width >= from && i % img.width < from + width),
+  width,
+  height: img.height,
+})
 
 const SPRITE = { pixels: Array<number>(16).fill(0xabcdef), width: 4, height: 4 }
 const OTHER = { pixels: Array<number>(16).fill(0x123456), width: 4, height: 4 }
@@ -487,7 +490,8 @@ test('while an agent waits for the person all stand still under a "!", awake, un
     expect(isAsleep(s)).toBe(false)
     expect(isCalm(s)).toBe(true)
     expect(Math.abs(lead(s).x - 10)).toBeLessThan(1)
-    for (const next of ['turn-start', 'turn-answer', 'turn-end'] as const) expect(marks(run(react(s, next), 60))).toBe(0)
+    for (const next of ['turn-start', 'turn-answer', 'turn-end'] as const)
+      expect(marks(run(react(s, next), 60))).toBe(0)
   }
   expect(isAsleep(react(still, 'sleep'))).toBe(true)
 })

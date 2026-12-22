@@ -29,7 +29,13 @@
           "type": "column",
           "divider": { "width": 1, "color": "border", "hover": "accent" },
           "children": [
-            { "id": "tabs", "type": "block", "size": { "px": 34 }, "background": "chrome", "content": { "mod": "tabs" } },
+            {
+              "id": "tabs",
+              "type": "block",
+              "size": { "px": 34 },
+              "background": "chrome",
+              "content": { "mod": "tabs" }
+            },
             { "id": "main", "type": "block", "content": { "tab": "active" } },
             { "id": "pokemon", "type": "block", "size": { "px": 140 }, "content": { "mod": "$MOD" } }
           ]
@@ -42,7 +48,12 @@
       "size": { "px": 28 },
       "children": [
         { "id": "status", "type": "block", "background": "chrome", "content": { "mod": "workspace-status" } },
-        { "id": "ball", "type": "block", "size": { "px": 34 }, "content": { "mod": "$MOD", "props": { "view": "button" } } }
+        {
+          "id": "ball",
+          "type": "block",
+          "size": { "px": 34 },
+          "content": { "mod": "$MOD", "props": { "view": "button" } }
+        }
       ]
     }
   ]

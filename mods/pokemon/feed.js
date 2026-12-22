@@ -97,7 +97,8 @@ export function createFeed(out
       else quietSince ??= now
       let event              = null
       if (ended.some(e => e.agent === at)) event = 'turn-answer'
-      else if (next !== shown || watched !== before) event = ({ idle: 'wake', working: 'turn-start', blocked: 'blocked' }         )[next]
+      else if (next !== shown || watched !== before)
+        event = ({ idle: 'wake', working: 'turn-start', blocked: 'blocked' }         )[next]
       else if (next === 'idle' && (isBack || (isBusy && (isAsleep || now - toldAt >= STIR_MS)))) event = 'wake'
       else if (quietSince !== null && !isAsleep && now - quietSince >= SLEEP_MS) event = 'sleep'
       shown = next

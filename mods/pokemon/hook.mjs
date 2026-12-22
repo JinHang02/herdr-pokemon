@@ -371,19 +371,22 @@ const PLAIN                        = {
 }
 // What git prints for a commit: `[main 1a2b3c4] message`, then what changed. The first line alone could be anyone's, and
 // of its id no more is taken than tells it apart.
-const COMMIT_ID = /^\[(?:detached HEAD|\S+)(?: \(root-commit\))? ([0-9a-f]{7})[0-9a-f]{0,33}\] .*\n(?: (?:Author|Date): .*\n)* \d+ files? changed\b/gm
+const COMMIT_ID =
+  /^\[(?:detached HEAD|\S+)(?: \(root-commit\))? ([0-9a-f]{7})[0-9a-f]{0,33}\] .*\n(?: (?:Author|Date): .*\n)* \d+ files? changed\b/gm
 // The summary of Node's own test runner, which the game doesn't know. More may come after it.
 const NODE_TESTS = /^[ℹ#] pass (\d+)\n[ℹ#] fail (\d+)\n[ℹ#] cancelled (\d+)$/gm
 // Codex gives a command's output and not whether it failed: these show only when the output proves them.
 const PROOF                                 = {
   push: /^\s.*\S -> \S/m,
-  boxes: /\badded \d+ package|\bup to date\b|Successfully installed|already satisfied|\bInstalled \d+|^Done in |Bundle complete/m,
+  boxes:
+    /\badded \d+ package|\bup to date\b|Successfully installed|already satisfied|\bInstalled \d+|^Done in |Bundle complete/m,
   stash: /^Saved working directory/m,
   rebase: /^Successfully rebased/m,
   sparkle: /^\s*$|All checks passed|no issues found/,
 }
 
-const recordOf = (value         ) => (typeof value === 'object' && value !== null ? value : {})                           
+const recordOf = (value         ) =>
+  (typeof value === 'object' && value !== null ? value : {})                           
 const textOf = (value         ) => (typeof value === 'string' ? value : '')
 
 // The output with a last line the game can judge by, where Node ran the tests.
@@ -399,7 +402,12 @@ function outcomeOf(payload         , env                             , streak   
   if (!/^[\w:.-]{1,64}$/.test(terminal)) return null
   const e = recordOf(payload)
   const event = textOf(e.hook_event_name)
-  const of = (happenings         , more                   )          => ({ t: Date.now(), terminal, happenings, ...more })
+  const of = (happenings         , more                   )          => ({
+    t: Date.now(),
+    terminal,
+    happenings,
+    ...more,
+  })
   // The agent's own helpers, a side question say, have no type: they end and never started.
   if (event === 'SubagentStop' && e.agent_type === '') return null
   if (event.startsWith('Subagent') && PLAIN[event]) return of([PLAIN[event]])
@@ -419,7 +427,8 @@ function outcomeOf(payload         , env                             , streak   
 
   const result = recordOf(e.tool_response)
   // Still running in the background, how it went isn't known; stopped by the person, it says nothing either.
-  if (input.run_in_background || result.backgroundTaskId || result.interrupted || e.is_interrupt) return isLong ? of(end) : null
+  if (input.run_in_background || result.backgroundTaskId || result.interrupted || e.is_interrupt)
+    return isLong ? of(end) : null
   const isUntold = typeof e.tool_response === 'string'
   const said = textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n')
   const output = isUntold ? judged(said) : said
@@ -430,10 +439,16 @@ function outcomeOf(payload         , env                             , streak   
   const isTests = outcome.xp % XP.commit === XP.tests && (!isUntold || verdict === 'passed')
   // One that prints no id is git's to see once the turn ends.
   const commit = outcome.xp >= XP.commit ? [...output.matchAll(COMMIT_ID)].at(-1)?.[1] : undefined
-  const happenings = outcome.happenings.filter(h => (h === 'cheer' ? isTests || commit : !isUntold || (PROOF[h]?.test(output) ?? true)))
+  const happenings = outcome.happenings.filter(h =>
+    h === 'cheer' ? isTests || commit : !isUntold || (PROOF[h]?.test(output) ?? true),
+  )
   const isCounted = !isUntold && (streak > 0 || outcome.streak > 0)
   if (!happenings.length && !isLong && !(isCounted && outcome.streak !== streak)) return null
-  return of([...end, ...happenings], { ...(isTests && { tests: true }), ...(commit && { commit }), ...(isCounted && { streak: outcome.streak }) })
+  return of([...end, ...happenings], {
+    ...(isTests && { tests: true }),
+    ...(commit && { commit }),
+    ...(isCounted && { streak: outcome.streak }),
+  })
 }
 
 // The hook of Claude Code and Codex: one JSON payload in, at most one line appended to the events file. Whatever comes
@@ -502,4 +517,6 @@ async function main() {
 }
 
 setTimeout(() => process.exit(), 5000)
-main().catch(() => {}).finally(() => process.exit())
+main()
+  .catch(() => {})
+  .finally(() => process.exit())

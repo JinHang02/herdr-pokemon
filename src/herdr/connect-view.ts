@@ -42,9 +42,13 @@ const AROUND = 195
 const DONE = {
   connect: {
     claude: "Connected. Open sessions pick it up by themselves. If one doesn't, restart it.",
-    codex: 'Connected. Now start Codex again, type /hooks there and trust these entries: until then it runs none of them.',
+    codex:
+      'Connected. Now start Codex again, type /hooks there and trust these entries: until then it runs none of them.',
   },
-  disconnect: { claude: 'Disconnected. The rest of the file is as it was.', codex: 'Disconnected. The rest of the file is as it was.' },
+  disconnect: {
+    claude: 'Disconnected. The rest of the file is as it was.',
+    codex: 'Disconnected. The rest of the file is as it was.',
+  },
 }
 const NOTES = {
   connect: [
@@ -52,9 +56,12 @@ const NOTES = {
     "It keeps only what happened, when, in which terminal, failures in a row and, from the result, a commit's short id, in ~/.local/state/pokemon-herdr. The game's save keeps the last 200 of those ids.",
     'These entries are added to the file; the rest stays, and no copy is kept. For agents on this Mac, inside Herdr. Disconnect before you remove the mod.',
   ],
-  disconnect: ['These entries are taken out of the file; the rest stays, and no copy is kept. The notes in ~/.local/state/pokemon-herdr stay too: delete that folder if you like. The last 200 commit ids stay in the game\'s save.'],
+  disconnect: [
+    "These entries are taken out of the file; the rest stays, and no copy is kept. The notes in ~/.local/state/pokemon-herdr stay too: delete that folder if you like. The last 200 commit ids stay in the game's save.",
+  ],
 }
-const CODEX = "Codex runs nothing new until you trust it in /hooks. It doesn't say whether a command failed, so some tests, builds and linters go unnoticed. Hooks in config.toml are left as they are."
+const CODEX =
+  "Codex runs nothing new until you trust it in /hooks. It doesn't say whether a command failed, so some tests, builds and linters go unnoticed. Hooks in config.toml are left as they are."
 
 export const agentPages = (how: How): Page[] =>
   AGENTS.map(agent => ({
@@ -62,7 +69,10 @@ export const agentPages = (how: How): Page[] =>
     name: NAMES[agent],
     title: `${how === 'connect' ? 'Connect' : 'Disconnect'} ${NAMES[agent]}`,
     verb: how,
-    look: async io => ({ ...(await planFor(io, agent, how)), notes: how === 'connect' && agent === 'codex' ? [...NOTES[how], CODEX] : NOTES[how] }),
+    look: async io => ({
+      ...(await planFor(io, agent, how)),
+      notes: how === 'connect' && agent === 'codex' ? [...NOTES[how], CODEX] : NOTES[how],
+    }),
     apply: (io, plan) => apply(io, plan as Plan & AgentPlan).then(() => DONE[how][agent]),
   }))
 
@@ -76,7 +86,17 @@ export function openConnect(how: How | 'remove') {
 /** For the e2e tests. */
 export const connectKey = (key: string) => view?.press(key)
 export const connectState = () =>
-  view && { openedAt: view.openedAt, agent: view.pages[view.page]!.id, file: view.plan?.file, entries: view.plan?.entries, notes: view.notes(), text: view.text(), buttons: view.buttons(), at: view.at, scrolled: view.scroll.offset().y }
+  view && {
+    openedAt: view.openedAt,
+    agent: view.pages[view.page]!.id,
+    file: view.plan?.file,
+    entries: view.plan?.entries,
+    notes: view.notes(),
+    text: view.text(),
+    buttons: view.buttons(),
+    at: view.at,
+    scrolled: view.scroll.offset().y,
+  }
 
 export class ConnectView {
   id: string
@@ -121,7 +141,12 @@ export class ConnectView {
   async show(io: Outside) {
     this.io = io
     Object.assign(this, { plan: null, isBusy: true, said: '', isDirty: true })
-    const plan = await this.pages[this.page]!.look(io).catch(err => ({ file: '', entries: '', notes: [], refusal: `It didn't work: ${messageOf(err)}` }))
+    const plan = await this.pages[this.page]!.look(io).catch(err => ({
+      file: '',
+      entries: '',
+      notes: [],
+      refusal: `It didn't work: ${messageOf(err)}`,
+    }))
     if (!this.isShut) this.rest(plan)
   }
 
@@ -158,7 +183,9 @@ export class ConnectView {
   async yes(plan: Plan) {
     Object.assign(this, { isBusy: true, isDirty: true })
     const until: Until = check => new Promise(done => this.waits.push({ check, end: Date.now() + UNTIL_MS, done }))
-    const said = await this.pages[this.page]!.apply(this.io!, plan, until).catch(err => `It didn't work: ${messageOf(err)}`)
+    const said = await this.pages[this.page]!.apply(this.io!, plan, until).catch(
+      err => `It didn't work: ${messageOf(err)}`,
+    )
     if (!this.isShut) this.rest(plan, said)
   }
 
@@ -168,7 +195,10 @@ export class ConnectView {
 
   /** How tall the entries can be, with the buttons still in sight. */
   room() {
-    const notes = this.notes().reduce((sum, note) => sum + Math.ceil(note.length / NOTE.letters) * NOTE.line + NOTE.gap, 0)
+    const notes = this.notes().reduce(
+      (sum, note) => sum + Math.ceil(note.length / NOTE.letters) * NOTE.line + NOTE.gap,
+      0,
+    )
     return Math.max(LINE * 3, (viewport().height / zoom()) * MOST - AROUND - notes)
   }
 
@@ -234,7 +264,14 @@ export class ConnectView {
         h_flex()
           .gap(12)
           .child(div().flex_1().text_size(15).child(title))
-          .when(this.pages.length > 1, el => el.child(div().flex_none().text_color(t.muted!).child(`${this.page + 1} of ${this.pages.length}`))),
+          .when(this.pages.length > 1, el =>
+            el.child(
+              div()
+                .flex_none()
+                .text_color(t.muted!)
+                .child(`${this.page + 1} of ${this.pages.length}`),
+            ),
+          ),
       )
       .when(plan !== null, el => el.child(div().font_family(font).child(plan!.file)))
       .when(!text && plan !== null, el =>
@@ -257,11 +294,23 @@ export class ConnectView {
               .text_size(11.5)
               .line_height(`${LINE}px`)
               // Non-breaking, or the indent is lost.
-              .children(this.rows().map(line => div().flex_none().min_h(LINE).child(line.replace(/^ +/, s => '\u00a0'.repeat(s.length))))),
+              .children(
+                this.rows().map(line =>
+                  div()
+                    .flex_none()
+                    .min_h(LINE)
+                    .child(line.replace(/^ +/, s => '\u00a0'.repeat(s.length))),
+                ),
+              ),
           ),
       )
       .when(text !== '', el => el.child(div().id('said').role('status').accessibility_label(text).child(text)))
       .child(h_flex().gap(8).justify_end().children(this.buttons().map(button)))
-      .child(div().text_size(11.5).text_color(t.muted!).child(`${text ? '' : '← → choose   ↑ ↓ scroll   '}Enter presses   Esc closes`))
+      .child(
+        div()
+          .text_size(11.5)
+          .text_color(t.muted!)
+          .child(`${text ? '' : '← → choose   ↑ ↓ scroll   '}Enter presses   Esc closes`),
+      )
   }
 }

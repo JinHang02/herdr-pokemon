@@ -5,40 +5,58 @@ import { createEvents, readNew } from '../../src/herdr/events'
 import type { Seen } from '../../src/herdr/feed'
 
 const agent = (address: string, status = 'working', more: Partial<Seen> = {}): Seen => ({
-  address, status: status as Seen['status'], focused: address === 't1', folder: null, isLocal: true, ...more,
+  address,
+  status: status as Seen['status'],
+  focused: address === 't1',
+  folder: null,
+  isLocal: true,
+  ...more,
 })
 const NOW = 1_800_000_000_000
 
 // The reader over a file in memory, looked at every 2 s; what the store keeps outlives `again`.
 function open() {
   const box = {
-    files: {} as Record<string, string>, stored: undefined as unknown, isOurs: true, isFull: false, now: NOW, reads: 0, saves: 0,
-    did: [] as string[], paid: [] as string[], agents: [agent('t1'), agent('t2')], watched: 't1', wait: undefined as unknown,
+    files: {} as Record<string, string>,
+    stored: undefined as unknown,
+    isOurs: true,
+    isFull: false,
+    now: NOW,
+    reads: 0,
+    saves: 0,
+    did: [] as string[],
+    paid: [] as string[],
+    agents: [agent('t1'), agent('t2')],
+    watched: 't1',
+    wait: undefined as unknown,
   }
-  const start = () => createEvents({
-    read: async name => (box.reads++, await box.wait, box.files[name] ?? null),
-    isOurs: async () => box.isOurs,
-    load: async () => box.stored,
-    async save(mark) {
-      if (box.isFull) throw new Error('No space left')
-      box.saves++
-      box.stored = JSON.parse(JSON.stringify(mark))
-    },
-    count: id => !box.paid.includes(id) && Boolean(box.paid.push(id)),
-    paid: () => box.paid,
-    feel: (h, isQuiet) => void box.did.push(isQuiet ? `${h} quietly` : h),
-    clones: n => void box.did.push(`clones ${n}`),
-    earn: xp => void box.did.push(`+${xp}`),
-  })
+  const start = () =>
+    createEvents({
+      read: async name => (box.reads++, await box.wait, box.files[name] ?? null),
+      isOurs: async () => box.isOurs,
+      load: async () => box.stored,
+      async save(mark) {
+        if (box.isFull) throw new Error('No space left')
+        box.saves++
+        box.stored = JSON.parse(JSON.stringify(mark))
+      },
+      count: id => !box.paid.includes(id) && Boolean(box.paid.push(id)),
+      paid: () => box.paid,
+      feel: (h, isQuiet) => void box.did.push(isQuiet ? `${h} quietly` : h),
+      clones: n => void box.did.push(`clones ${n}`),
+      earn: xp => void box.did.push(`+${xp}`),
+    })
   let events = start()
   const see = async (after = 2000) => {
     box.now += after
     await events.see(box.agents, box.watched, box.now)
     return box.did.splice(0)
   }
-  const line = (more: object = {}) => `${JSON.stringify({ t: box.now + 1000, terminal: 't1', happenings: [], ...more })}\n`
+  const line = (more: object = {}) =>
+    `${JSON.stringify({ t: box.now + 1000, terminal: 't1', happenings: [], ...more })}\n`
   const add = (...lines: (object | string)[]) => {
-    box.files['events.jsonl'] = (box.files['events.jsonl'] ?? '') + lines.map(l => (typeof l === 'string' ? l : line(l))).join('')
+    box.files['events.jsonl'] =
+      (box.files['events.jsonl'] ?? '') + lines.map(l => (typeof l === 'string' ? l : line(l))).join('')
   }
   return { box, see, add, line, again: () => void (events = start()) }
 }
@@ -48,17 +66,44 @@ test('a line half written waits for the rest, and is read once', () => {
   const [a, b] = ['{"t":1,"terminal":"t1","happenings":["push"]}\n', '{"t":2,"terminal":"t2","happenings":[]}\n']
   const first = readNew(a + b.slice(0, 10), 0)
   assert.deepEqual(first, { outcomes: [{ t: 1, terminal: 't1', happenings: ['push'] }], offset: a.length })
-  assert.deepEqual(readNew(a + b, first.offset), { outcomes: [{ t: 2, terminal: 't2', happenings: [] }], offset: (a + b).length })
+  assert.deepEqual(readNew(a + b, first.offset), {
+    outcomes: [{ t: 2, terminal: 't2', happenings: [] }],
+    offset: (a + b).length,
+  })
   assert.deepEqual(readNew(a + b, (a + b).length), { outcomes: [], offset: (a + b).length })
 })
 
 test('lines that are no outcome are passed over, and take nothing with them', () => {
   const good = { t: 5, terminal: 't1', happenings: ['push'] }
-  const lines = ['', '{', 'null', '7', '[]', '{}', '\0', '{"t":"1","terminal":"t1","happenings":[]}', '{"t":1,"terminal":1,"happenings":[]}', '{"t":1,"terminal":"t1"}',
-    '{"t":1e999,"terminal":"t1","happenings":[]}', '{"t":-1,"terminal":"t1","happenings":[]}', '{"t":1.5,"terminal":"t1","happenings":[]}', '{"t":NaN,"terminal":"t1","happenings":[]}',
-    `{"t":1,"terminal":"t1","happenings":[],"x":"${'x'.repeat(5000)}"}`, `${'['.repeat(400)}`, JSON.stringify(good)]
+  const lines = [
+    '',
+    '{',
+    'null',
+    '7',
+    '[]',
+    '{}',
+    '\0',
+    '{"t":"1","terminal":"t1","happenings":[]}',
+    '{"t":1,"terminal":1,"happenings":[]}',
+    '{"t":1,"terminal":"t1"}',
+    '{"t":1e999,"terminal":"t1","happenings":[]}',
+    '{"t":-1,"terminal":"t1","happenings":[]}',
+    '{"t":1.5,"terminal":"t1","happenings":[]}',
+    '{"t":NaN,"terminal":"t1","happenings":[]}',
+    `{"t":1,"terminal":"t1","happenings":[],"x":"${'x'.repeat(5000)}"}`,
+    `${'['.repeat(400)}`,
+    JSON.stringify(good),
+  ]
   assert.deepEqual(readNew(`${lines.join('\n')}\n`, 0).outcomes, [good])
-  const odd = { t: 5, terminal: 't1', happenings: ['evolve', 'push', 7, 'push', null, 'turn-answer', '__proto__'], xp: 1e9, tests: 'yes', commit: '; rm', streak: -1 }
+  const odd = {
+    t: 5,
+    terminal: 't1',
+    happenings: ['evolve', 'push', 7, 'push', null, 'turn-answer', '__proto__'],
+    xp: 1e9,
+    tests: 'yes',
+    commit: '; rm',
+    streak: -1,
+  }
   assert.deepEqual(readNew(`${JSON.stringify(odd)}\n`, 0).outcomes, [good])
 })
 
@@ -117,7 +162,11 @@ test('after a restart nothing is read twice, what came meanwhile is paid but not
   // Git's own, with no line of a hook behind it, is kept at the next look.
   box.paid.push('ccccccc')
   await see(1000)
-  add({ ...tests, t: NOW + 3000 }, { happenings: ['cheer'], commit: 'ccccccc' }, { happenings: ['boulder-start'], t: NOW + 3000 })
+  add(
+    { ...tests, t: NOW + 3000 },
+    { happenings: ['cheer'], commit: 'ccccccc' },
+    { happenings: ['boulder-start'], t: NOW + 3000 },
+  )
   box.paid = []
   again()
   assert.deepEqual(await see(60_000), ['+5'])
@@ -161,7 +210,7 @@ test('a clock set back is no reason to wait an hour', async () => {
   assert.deepEqual(await see(), ['+5', 'cheer'])
 })
 
-test("what an agent did before Herdr lists it is paid once it does, for a minute", async () => {
+test('what an agent did before Herdr lists it is paid once it does, for a minute', async () => {
   const { box, see, add } = open()
   await see()
   add({ ...tests, terminal: 't3' }, { ...tests, terminal: 't4' })
@@ -195,7 +244,15 @@ test('the place in the file survives a rotation, and what was left in the old on
 })
 
 test('a place in the store that makes no sense, and a file cut short, pay nothing twice', async () => {
-  for (const stored of [7, 'x', [], { offset: -1 }, { offset: 1e9 }, { offset: 'x', head: 7, paid: 'x' }, { offset: 0.5, paid: [7, 'zzz', null] }]) {
+  for (const stored of [
+    7,
+    'x',
+    [],
+    { offset: -1 },
+    { offset: 1e9 },
+    { offset: 'x', head: 7, paid: 'x' },
+    { offset: 0.5, paid: [7, 'zzz', null] },
+  ]) {
     const { box, see, add } = open()
     box.stored = stored
     await see()
@@ -259,7 +316,7 @@ test('a test or build still going after 30 s has the boulder until it ends, the 
   box.agents[0]!.status = 'working'
   assert.deepEqual(await see(1000), [])
   box.agents[0]!.status = 'idle'
-  await see(1000), await see(1000)
+  ;(await see(1000), await see(1000))
   assert.deepEqual(await see(1000), ['boulder-end'])
 })
 
@@ -322,12 +379,17 @@ test('compaction shows from its start to its end, or for 5 minutes', async () =>
 test('subagents are counted for the agent looked at, in the background too, and none 10 minutes into a rest', async () => {
   const { box, see, add } = open()
   await see()
-  add({ happenings: ['clone-end'] }, { happenings: ['clone-start'] }, { happenings: ['clone-start'] }, { happenings: ['clone-start'], terminal: 't2' })
+  add(
+    { happenings: ['clone-end'] },
+    { happenings: ['clone-start'] },
+    { happenings: ['clone-start'] },
+    { happenings: ['clone-start'], terminal: 't2' },
+  )
   assert.deepEqual(await see(), ['clones 2'])
   add({ happenings: ['clone-end'] })
   assert.deepEqual(await see(), ['clones 1'])
   box.agents[0]!.status = 'done'
-  await see(1000), await see(1000)
+  ;(await see(1000), await see(1000))
   assert.deepEqual(await see(1000), [], 'one in the background goes on')
   assert.deepEqual(await see(600_000), ['clones 0'])
   box.agents[0]!.status = 'working'

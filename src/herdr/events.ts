@@ -34,8 +34,21 @@ const KEPT = 200
 
 // In the order the party acts them out, whatever the line's: a conflict's confusion over the faint of the failed merge.
 const SHOWN: Shown[] = [
-  'boulder-end', 'boulder-start', 'compact-end', 'compact-start', 'clone-end', 'clone-start',
-  'cheer', 'tool-error', 'push', 'boxes', 'stash', 'rebase', 'sparkle', 'eyes', 'confused',
+  'boulder-end',
+  'boulder-start',
+  'compact-end',
+  'compact-start',
+  'clone-end',
+  'clone-start',
+  'cheer',
+  'tool-error',
+  'push',
+  'boxes',
+  'stash',
+  'rebase',
+  'sparkle',
+  'eyes',
+  'confused',
 ]
 const LASTING = new Set<Shown>(SHOWN.slice(0, 6))
 
@@ -68,7 +81,9 @@ type Mark = { head: string; offset: number; paid: string[] }
 function markOf(stored: any): Mark {
   const { head, offset, paid } = stored ?? {}
   return {
-    ...(typeof head === 'string' && Number.isSafeInteger(offset) && offset >= 0 ? { head, offset } : { head: '', offset: 0 }),
+    ...(typeof head === 'string' && Number.isSafeInteger(offset) && offset >= 0
+      ? { head, offset }
+      : { head: '', offset: 0 }),
     paid: Array.isArray(paid) ? paid.filter(id => /^[0-9a-f]{7,64}$/.test(id)) : [],
   }
 }
@@ -126,7 +141,8 @@ export function createEvents(out: {
     const isCompacting = Boolean(g && now - g.compactsSince < COMPACT_MS)
     const clones = g?.clones.length ?? 0
     if (isLong !== shown.isLong) out.feel(isLong ? 'boulder-start' : 'boulder-end')
-    if (isCompacting !== shown.isCompacting) out.feel(isCompacting ? 'compact-start' : 'compact-end', !isCompacting && watched !== shown.watched)
+    if (isCompacting !== shown.isCompacting)
+      out.feel(isCompacting ? 'compact-start' : 'compact-end', !isCompacting && watched !== shown.watched)
     if (clones !== shown.clones) out.clones(clones)
     Object.assign(shown, { watched, isLong, isCompacting, clones })
   }

@@ -441,8 +441,18 @@ test('a link with no way at all is no evolution: PokeAPI ties Phione to Manaphy,
 // PokeAPI's chains 109, 104 and 51 as they are: Legends: Arceus uses on it what the other games let it hold.
 test('an item the Mart sells to be held is held, also where PokeAPI has a game that uses it up', () => {
   const both = (item: string, time_of_day: string, form?: string): ChainLink['evolution_details'] => [
-    { trigger: named('level-up'), held_item: named(item), time_of_day, ...(form === 'sneasel-hisui' ? { required_pokemon_form: named(form) } : {}) },
-    { trigger: named('use-item'), item: named(item), time_of_day, ...(form ? { required_pokemon_form: named(form) } : {}) },
+    {
+      trigger: named('level-up'),
+      held_item: named(item),
+      time_of_day,
+      ...(form === 'sneasel-hisui' ? { required_pokemon_form: named(form) } : {}),
+    },
+    {
+      trigger: named('use-item'),
+      item: named(item),
+      time_of_day,
+      ...(form ? { required_pokemon_form: named(form) } : {}),
+    },
   ]
   const hold = (species: string, item: string, time: string) => [{ species, way: { kind: 'hold', item, time } }]
   const sneasel = link(
@@ -459,5 +469,7 @@ test('an item the Mart sells to be held is held, also where PokeAPI has a game t
   expect(nextStages(happiny, 'happiny')).toEqual(hold('chansey', 'oval-stone', 'day'))
   // Every item there is to hold, not only those three.
   for (const { id } of ITEMS.filter(i => i.kind === 'hold'))
-    expect(wayOf({ trigger: named('use-item'), item: named(id) })?.kind ?? 'none').toBe(id === 'everstone' ? 'none' : 'hold')
+    expect(wayOf({ trigger: named('use-item'), item: named(id) })?.kind ?? 'none').toBe(
+      id === 'everstone' ? 'none' : 'hold',
+    )
 })

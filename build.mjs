@@ -11,13 +11,20 @@ const IMPORT_LINE = /^import\b[^'"]*'[^']+'\n/gm
 const IMPORT = /^((?:import|export)\b[^'";]*?\bfrom |import )'([^']+)'/gm
 
 // A mod's main.js is at the top of its folder: src/herdr/ goes there, the other folders keep their names.
-const builtPath = file => path.relative(SRC, file).replace(/^herdr\//, '').replace(/\.ts$/, '.js')
+const builtPath = file =>
+  path
+    .relative(SRC, file)
+    .replace(/^herdr\//, '')
+    .replace(/\.ts$/, '.js')
 
 // One file, for an agent to run on its own: its parts one after another. Of the save's code it needs one line.
 function hook() {
   const [xp] = /^export const XP = .*$/m.exec(read('game/save.ts'))
   const parts = [xp, read('game/reactions.ts'), read('hook/outcome.ts'), read('hook/main.ts')]
-  const text = parts.join('\n').replace(IMPORT_LINE, all => (all.includes("'node:") ? all : '')).replace(/^export /gm, '')
+  const text = parts
+    .join('\n')
+    .replace(IMPORT_LINE, all => (all.includes("'node:") ? all : ''))
+    .replace(/^export /gm, '')
   return `// Built from src/hook/: see build.mjs.\n${text}`
 }
 

@@ -717,8 +717,7 @@ function kept(make: (img: Pixels, by: number) => Pixels) {
 const mirror = kept(sprite.mirror)
 const shrink = kept(sprite.shrink)
 
-const heightAt = (img: Pixels, f: number) =>
-  Math.max(1, Math.min(img.height + HEADROOM, Math.round(img.height * f)))
+const heightAt = (img: Pixels, f: number) => Math.max(1, Math.min(img.height + HEADROOM, Math.round(img.height * f)))
 const scaleY = (img: Pixels, f: number) => tall(img, heightAt(img, f))
 const tall = kept((img, height) => {
   if (height === img.height) return img
@@ -835,7 +834,15 @@ export function wildPlacement(w: Wild, img: Pixels, height: number): Placed {
 // grass). With a `tint` its pixels say how much of that colour covers what is under them, 0 to 1. `who`: what a click
 // on it meets.
 // `isLate`: rain, snow, fog or glints, which may come a moment after their landscape.
-export type Layer = { img: Pixels; left: number; top: number; clip: number; tint?: number; who: number; isLate?: boolean }
+export type Layer = {
+  img: Pixels
+  left: number
+  top: number
+  clip: number
+  tint?: number
+  who: number
+  isLate?: boolean
+}
 // A picture made of layers, the last on top.
 export type Layers = { layers: Layer[]; width: number; height: number }
 
@@ -1012,7 +1019,14 @@ let fog: Pixels | null = null
 function land(width: number, rows: number, look: Look, t: number, scene: number): Layer[] {
   const { phase, landscape = 'meadow', weather = 'clear', moon } = look
   const height = rows * 2
-  const layerOf = (img: Pixels, more?: object): Layer => ({ img, left: 0, top: 0, clip: height - 1, who: HIDES_NONE, ...more })
+  const layerOf = (img: Pixels, more?: object): Layer => ({
+    img,
+    left: 0,
+    top: 0,
+    clip: height - 1,
+    who: HIDES_NONE,
+    ...more,
+  })
   const still = stillOf(width, height, phase, landscape, scene, moon)
   const key = [width, rows, phase, landscape, weather, moon, scene].join()
   if (settled?.key !== key) {
@@ -1036,7 +1050,8 @@ function land(width: number, rows: number, look: Look, t: number, scene: number)
   if (fog?.width !== columns || fog.height !== height) {
     const pixels: number[] = []
     for (let y = 0; y < height; y++)
-      for (let x = 0; x < columns; x++) pixels.push(y < fogTop(height) || y > height - 3 ? CLEAR : Math.round(fogAt(x, y, height) * 255) / 255)
+      for (let x = 0; x < columns; x++)
+        pixels.push(y < fogTop(height) || y > height - 3 ? CLEAR : Math.round(fogAt(x, y, height) * 255) / 255)
     fog = { pixels, width: columns, height }
   }
   // To a whole pixel, as the rest: at most 1.5 of 255 off the fog between two.

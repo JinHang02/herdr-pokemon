@@ -62,13 +62,10 @@ test('mock.clock resolves waits in the order due, each at its own time and run o
   const told: [string, number][] = []
   let $: any
   let clock: any
-  const engine = createEngine(
-    on => {
-      on('session.start', async engineCalls => void ($ = engineCalls))
-      clock = mock.clock(on, { now: 100 })
-    },
-    {},
-  )
+  const engine = createEngine(on => {
+    on('session.start', async engineCalls => void ($ = engineCalls))
+    clock = mock.clock(on, { now: 100 })
+  }, {})
   await engine.call('session.start', {})
   const tell = async (what: string) => told.push([what, await $.clock.now()])
   $.clock.after(30, () => void tell('late'))

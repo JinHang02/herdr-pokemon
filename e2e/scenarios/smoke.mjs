@@ -16,14 +16,21 @@ export default async function ({ root, home, app, env, run, state, shot, until, 
   const modEnv = parseEnv(sees.env)
   for (const key of ['HOME', 'CLAUDE_CONFIG_DIR', 'HERDR_APP_HOME', 'HC_SESSION', 'XDG_STATE_HOME', 'POKEMON_E2E'])
     assert.equal(modEnv[key], env[key], `a mod's exec sees its own ${key}`)
-  assert.deepEqual(Object.keys(modEnv).filter(k => /^(HC_SCOPE|HC_TERMINAL|CLAUDE_CODE|CLAUDECODE)/.test(k)), [])
+  assert.deepEqual(
+    Object.keys(modEnv).filter(k => /^(HC_SCOPE|HC_TERMINAL|CLAUDE_CODE|CLAUDECODE)/.test(k)),
+    [],
+  )
 
   const size = await until(() => state()['smoke.size'])
   assert.ok(size.width > 900 && size.height === 140, JSON.stringify(size))
 
   // In a tab behind the shown one: a finished agent someone looks at is idle, not done.
   run('space.new', { name: 'e2e', folder: home })
-  const tab = run('tab.new', { name: 'agent', focus: false, argv: ['/bin/sh', '-c', `env > "$HOME/terminal.env"; exec ${root}/agent.sh working blocked done`] })
+  const tab = run('tab.new', {
+    name: 'agent',
+    focus: false,
+    argv: ['/bin/sh', '-c', `env > "$HOME/terminal.env"; exec ${root}/agent.sh working blocked done`],
+  })
   await until(() => state()['smoke.agents'] === 'working', 20_000)
   const terminalEnv = parseEnv(fs.readFileSync(`${home}/terminal.env`, 'utf8'))
   assert.equal(terminalEnv.HOME, home)

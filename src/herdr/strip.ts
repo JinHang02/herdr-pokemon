@@ -18,7 +18,7 @@ export function runsOf(img: Pixels): Run[] {
   const runs: Run[] = []
   // Only the pixels that are its own, in order: a layer of dots has few.
   const own = Array.isArray(pixels) ? null : Object.keys(pixels).map(Number)
-  for (let n = 0; n < (own ?? pixels).length; ) {
+  for (let n = 0; n < (own ?? pixels).length;) {
     const i = own ? own[n]! : n
     const [c, x] = [pixels[i]!, i % width]
     let w = 1
@@ -39,7 +39,10 @@ function coverOf(img: Pixels): Run[] {
   const rows: Map<number, number>[] = []
   for (const [, y, , c] of runsOf(img)) (rows[y] ??= new Map()).set(c, (rows[y]!.get(c) ?? 0) + 1)
   const common = rows.map(counts => [...counts].reduce((a, b) => (b[1] > a[1] ? b : a))[0])
-  const cover = [...common.map((c, y): Run => [0, y, img.width, c]), ...runsOf(img).filter(([, y, , c]) => c !== common[y])]
+  const cover = [
+    ...common.map((c, y): Run => [0, y, img.width, c]),
+    ...runsOf(img).filter(([, y, , c]) => c !== common[y]),
+  ]
   covers.set(img, cover)
   return cover
 }
@@ -64,7 +67,14 @@ export const sideOf = (n: number) => n + (n % 2)
 /** How a layer's picture is shown, or null while it has to be drawn. */
 export type PictureOf = (img: Pixels, tint?: number) => { path: string; isLoaded: boolean } | null
 /** A block of one colour, or a picture from its upper left corner, cut off at the box. In pixels. */
-export type Box = { x: number; y: number; w: number; h: number; colour?: string; picture?: { path: string; w: number; h: number } }
+export type Box = {
+  x: number
+  y: number
+  w: number
+  h: number
+  colour?: string
+  picture?: { path: string; w: number; h: number }
+}
 
 /**
  * The scene as boxes, from the bottom up: a layer is its picture, or a block per run of a colour while it has none to show.
@@ -86,7 +96,8 @@ export function boxesOf({ layers, width }: Pick<Layers, 'layers' | 'width'>, sho
       if (picture) loading.push({ x: 0, y: 0, w: picture.w, h: picture.h, picture })
       if (isLate && (!hasLand || runsOf(img).length > 400)) continue
       for (const [x, y, w, c] of i > 0 ? runsOf(img) : isSlow ? coverOf(img).slice(0, img.height) : coverOf(img))
-        if (y < height && top + y >= 0 && left + x < width && left + x + w > 0) out.push({ x: left + x, y: top + y, w, h: 1, colour: colourOf(c, tint) })
+        if (y < height && top + y >= 0 && left + x < width && left + x + w > 0)
+          out.push({ x: left + x, y: top + y, w, h: 1, colour: colourOf(c, tint) })
     }
   }
   return [...loading, ...out]
@@ -95,7 +106,9 @@ export function boxesOf({ layers, width }: Pick<Layers, 'layers' | 'width'>, sho
 const isSameImg = (a: Pixels, b: Pixels) => {
   if (a === b) return true
   const [was, now] = [runsOf(a), runsOf(b)]
-  return a.width === b.width && was.length === now.length && was.every((run, i) => run.every((n, k) => n === now[i]![k]))
+  return (
+    a.width === b.width && was.length === now.length && was.every((run, i) => run.every((n, k) => n === now[i]![k]))
+  )
 }
 export const isSameScene = (a: Layers, b: Layers) =>
   a.width === b.width &&

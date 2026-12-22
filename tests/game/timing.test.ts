@@ -384,7 +384,11 @@ test(
 )
 
 test('a late "Which Eevee?" of a release names the line that was typed', SLOW, async ($, on) => {
-  const twins = [member('pikachu', { next: [] }), member('eevee', { id: 'a', next: [] }), member('eevee', { id: 'b', next: [] })]
+  const twins = [
+    member('pikachu', { next: [] }),
+    member('eevee', { id: 'a', next: [] }),
+    member('eevee', { id: 'b', next: [] }),
+  ]
   let release = () => {}
   const w = await begin($, on, { ...emptySave(), party: twins })
   const stall = new Promise<void>(resolve => (release = resolve))

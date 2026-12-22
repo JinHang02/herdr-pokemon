@@ -12,7 +12,12 @@ import { ART, CHAINS, LIST, member } from '../game/world'
 import { NOON, pictureOf } from './scenes'
 
 const NONE = { shift: false, control: false, alt: false, platform: false, function: false }
-const pressed = (key: string, more: Partial<KeyEvent> = {}): KeyEvent => ({ key, keystroke: key, modifiers: NONE, ...more })
+const pressed = (key: string, more: Partial<KeyEvent> = {}): KeyEvent => ({
+  key,
+  keystroke: key,
+  modifiers: NONE,
+  ...more,
+})
 const noPaste = () => undefined
 
 // The cell each piece starts on.
@@ -22,12 +27,48 @@ const startsOf = (line: Parameters<typeof piecesOf>[0]) => {
 }
 
 test('every word starts on its own cell, whatever is drawn before it', () => {
-  assert.deepEqual(startsOf([['│ ₽ 99 ─┐', '#1', '#2'], ['go on', '', '']]), [
-    ['│', 0], [' ', 1], ['₽', 2], [' ', 3], ['99', 4], [' ', 6], ['─', 7], ['┐', 8], ['go', 9], [' ', 11], ['on', 12],
+  assert.deepEqual(
+    startsOf([
+      ['│ ₽ 99 ─┐', '#1', '#2'],
+      ['go on', '', ''],
+    ]),
+    [
+      ['│', 0],
+      [' ', 1],
+      ['₽', 2],
+      [' ', 3],
+      ['99', 4],
+      [' ', 6],
+      ['─', 7],
+      ['┐', 8],
+      ['go', 9],
+      [' ', 11],
+      ['on', 12],
+    ],
+  )
+  assert.deepEqual(
+    startsOf([['✨ Eevee', '', '']]),
+    [
+      ['✨', 0],
+      [' ', 2],
+      ['Eevee', 3],
+    ],
+    'the game gives ✨ two cells',
+  )
+  assert.deepEqual(startsOf([['▀▀▄', '#1', '']]), [
+    ['▀▀', 0],
+    ['▄', 2],
   ])
-  assert.deepEqual(startsOf([['✨ Eevee', '', '']]), [['✨', 0], [' ', 2], ['Eevee', 3]], 'the game gives ✨ two cells')
-  assert.deepEqual(startsOf([['▀▀▄', '#1', '']]), [['▀▀', 0], ['▄', 2]])
-  assert.equal(wordsOf([[[' ▀▀ ', '', '']], [[' What? ', '', ''], ['▄', '', '']]]), 'What?')
+  assert.equal(
+    wordsOf([
+      [[' ▀▀ ', '', '']],
+      [
+        [' What? ', '', ''],
+        ['▄', '', ''],
+      ],
+    ]),
+    'What?',
+  )
 })
 
 test('a screen stays clear of the notifications at the lower right, and inside a window too narrow for that', () => {
@@ -101,19 +142,28 @@ async function open(save: object = {}) {
     fill: text => void (filled += text),
     home: '/home',
     dataDir: '/data',
-    claudeDir: '/claude', codexDir: '/codex', hook: '/hook.mjs',
+    claudeDir: '/claude',
+    codexDir: '/codex',
+    hook: '/hook.mjs',
   }
   const timers: NodeJS.Timeout[] = []
   game.start(outside)
   timers.push(setInterval(game.beat, 50))
   const until = async (check: () => unknown) => {
     for (let i = 0; i < 300 && !check(); i++) await sleep(20)
-    assert.ok(check(), `still not so: ${check}\n${toasts.join('\n')}\n${JSON.stringify(game.state())}\n${screen() && wordsOf(screen()!.lines)}`)
+    assert.ok(
+      check(),
+      `still not so: ${check}\n${toasts.join('\n')}\n${JSON.stringify(game.state())}\n${screen() && wordsOf(screen()!.lines)}`,
+    )
   }
   const strip = () => game.view('strip', 200, 14)
   const screen = () => game.view('screen', 100, 24) as Extract<Drawn, { kind: 'cells' }> | null
   const says = (text: string) => until(() => screen() && wordsOf(screen()!.lines).includes(text))
-  const key = (e: KeyEvent, pasted = '') => game.input('screen', keyOf(e, () => pasted))
+  const key = (e: KeyEvent, pasted = '') =>
+    game.input(
+      'screen',
+      keyOf(e, () => pasted),
+    )
   // As a pointer does: on the middle of the first control that has this text on it.
   const click = (text: string) => {
     const { lines, hits } = screen()!
@@ -131,7 +181,20 @@ async function open(save: object = {}) {
   }
   const saved = () => JSON.parse(files['/data/store.json']!).save
   const isShut = () => until(() => screen() === null && !(game.state() as any).menu)
-  return { game, toasts, filled: () => filled, until, screen, says, key, click, menu, saved, isShut, stop: () => timers.forEach(clearInterval) }
+  return {
+    game,
+    toasts,
+    filled: () => filled,
+    until,
+    screen,
+    says,
+    key,
+    click,
+    menu,
+    saved,
+    isShut,
+    stop: () => timers.forEach(clearInterval),
+  }
 }
 
 test('the menu by pointer: a row opens its screen, a question takes its answer', async t => {
@@ -191,7 +254,10 @@ test('closing the window closes what it shows, from any depth, and changes nothi
   w.game.close()
   await w.isShut()
   assert.equal(w.saved().party.length, 3)
-  assert.deepEqual(w.toasts.filter(text => text.startsWith('Pokémon')), [])
+  assert.deepEqual(
+    w.toasts.filter(text => text.startsWith('Pokémon')),
+    [],
+  )
 })
 
 test('a click beside the panel closes the menu, however deep it is', async t => {

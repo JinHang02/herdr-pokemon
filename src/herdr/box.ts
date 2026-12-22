@@ -42,7 +42,10 @@ help lists every command.`
  * @param step how many rows, 0 for a page.
  */
 export function scrollRows(scroll: ScrollHandle, by: number, step: number, count: number, line: number) {
-  const [top, seen] = [scroll.offset().y, scroll.viewport_size().height].map(px => Math.round(px / zoom() / line)) as [number, number]
+  const [top, seen] = [scroll.offset().y, scroll.viewport_size().height].map(px => Math.round(px / zoom() / line)) as [
+    number,
+    number,
+  ]
   const rows = step || seen - 1
   scroll.scroll_to_item(Math.max(0, Math.min(count - 1, by < 0 ? top - rows : top + seen - 1 + rows)))
 }
@@ -82,7 +85,14 @@ export function giveWay(): boolean | null {
 export const typeKey = (key: string, char: string) => box?.type(key, char)
 export const pickRow = (i: number) => box?.pick(i)
 export const boxState = () =>
-  box && { line: box.input.value(), asked: box.asked, rows: box.rows.map(r => r.label ?? r.text), at: box.at, answer: box.answer, scrolled: box.scroll.offset().y }
+  box && {
+    line: box.input.value(),
+    asked: box.asked,
+    rows: box.rows.map(r => r.label ?? r.text),
+    at: box.at,
+    answer: box.answer,
+    scrolled: box.scroll.offset().y,
+  }
 
 export class Box {
   id: string
@@ -259,7 +269,14 @@ export class Box {
         .hover(s => s.bg(t.hover!))
         .on_click(() => this.pick(i))
         .child(div().flex_none().w(200).truncate().font_family(font).child(label))
-        .child(div().flex_1().min_w(0).truncate().text_color(isChosen ? t.foreground! : t.muted!).child(description))
+        .child(
+          div()
+            .flex_1()
+            .min_w(0)
+            .truncate()
+            .text_color(isChosen ? t.foreground! : t.muted!)
+            .child(description),
+        )
     }
     return v_flex()
       .id('box')
@@ -276,9 +293,19 @@ export class Box {
       .text_size(TEXT.size)
       .text_color(t.foreground!)
       .child(
-        Input.new(this.input).h(36).flex_none().px(10).rounded(9).border(1).border_color(t.accent!).bg(t.background!).font_family(font),
+        Input.new(this.input)
+          .h(36)
+          .flex_none()
+          .px(10)
+          .rounded(9)
+          .border(1)
+          .border_color(t.accent!)
+          .bg(t.background!)
+          .font_family(font),
       )
-      .when(this.rows.length > 0, el => el.child(v_flex().id('rows').role('list_box').accessibility_label('Commands').children(this.rows.map(row))))
+      .when(this.rows.length > 0, el =>
+        el.child(v_flex().id('rows').role('list_box').accessibility_label('Commands').children(this.rows.map(row))),
+      )
       .when(this.answer !== '', el =>
         el.child(
           v_flex()

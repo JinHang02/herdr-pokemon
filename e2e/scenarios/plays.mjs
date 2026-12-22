@@ -8,8 +8,45 @@ import { claudeStore, follow } from '../party.mjs'
 export const claude = claudeStore
 export const cap = 240_000
 
-const SKIES = ['day', 'dusk', 'night', 'dawn', 'meadow', 'hills', 'mountains', 'lake', 'forest', 'rain', 'snow', 'fog', 'clear', 'full moon', 'new moon', 'crescent moon', 'half moon', 'gibbous moon']
-const MOODS = ['hop', 'cheer', 'faint', 'sleep', 'squash', 'work', 'clones', 'push', 'boulder', 'boxes', 'confused', 'stash', 'rebase', 'camp', 'sparkle', 'eyes', 'wild pidgey']
+const SKIES = [
+  'day',
+  'dusk',
+  'night',
+  'dawn',
+  'meadow',
+  'hills',
+  'mountains',
+  'lake',
+  'forest',
+  'rain',
+  'snow',
+  'fog',
+  'clear',
+  'full moon',
+  'new moon',
+  'crescent moon',
+  'half moon',
+  'gibbous moon',
+]
+const MOODS = [
+  'hop',
+  'cheer',
+  'faint',
+  'sleep',
+  'squash',
+  'work',
+  'clones',
+  'push',
+  'boulder',
+  'boxes',
+  'confused',
+  'stash',
+  'rebase',
+  'camp',
+  'sparkle',
+  'eyes',
+  'wild pidgey',
+]
 
 const arrived = ({ sky, late: [seen, all] }, word) => sky[2] === word && all > 0 && seen === all
 

@@ -31,7 +31,13 @@ const ROWS = (SIZES.normal - 1) / P / 2
 const LOOK_MS = 250
 const SNAP_MS = 400
 
-                                                                                                                                     
+              
+             
+                                           
+                  
+                        
+                    
+ 
 // The strip's own block, hidden when anything around it is; undefined when the layout has none.
 function blockIn(node       , isHidden = false)                    {
   isHidden ||= Boolean(node.hidden)
@@ -56,7 +62,21 @@ let clicked       = { x: 0, bottom: 0 }
 let isWatched = false
 let pictures                      
 // What the e2e tests follow, in a test's Herdr only.
-                                                                                                                                                                                                                              
+             
+               
+                
+                
+               
+                  
+                
+                
+                 
+                        
+               
+              
+            
+              
+ 
 let test              = null
 const toasts           = []
 let later = 0
@@ -67,7 +87,9 @@ function tellStopped() {
   if (!isRendering) return
   isRendering = false
   const { sky, mood } = game.state()                                      
-  console.error(`Pokémon: Herdr stopped a render${test ? ` after "${test.command}"` : ''}, ${sky?.join(' ')} ${mood ?? ''}`)
+  console.error(
+    `Pokémon: Herdr stopped a render${test ? ` after "${test.command}"` : ''}, ${sky?.join(' ')} ${mood ?? ''}`,
+  )
 }
 const startedAt = Date.now()
 
@@ -98,7 +120,8 @@ export default class Pokemon extends View {
     this.isButton = given.view === 'button'
     if (given.view === 'connect') {
       const { how } = given
-      const pages = how === 'add' || how === 'remove' ? [layoutPage(how, herdr, async () => pictures?.clear())] : agentPages(how )
+      const pages =
+        how === 'add' || how === 'remove' ? [layoutPage(how, herdr, async () => pictures?.clear())] : agentPages(how )
       this.isAdding = how === 'add'
       this.box = new ConnectView(given.overlay , pages, cx)
     } else if (given.overlay) this.box = new Box(given.overlay, cx)
@@ -388,7 +411,13 @@ export default class Pokemon extends View {
       point(name, { x: x  * CELL.width, y: y  * CELL.height }, Number(args[2] ?? 1))
     } else if (name === 'key') {
       const [key = '', key_char] = args
-      const modifiers = { shift: false, control: false, alt: false, platform: key === 'v' && !key_char, function: false }
+      const modifiers = {
+        shift: false,
+        control: false,
+        alt: false,
+        platform: key === 'v' && !key_char,
+        function: false,
+      }
       if (connectState()) connectKey(key)
       else if (boxState()) typeKey(key, key_char ?? '')
       else pressKey({ key, keystroke: key, key_char, modifiers }, () => 'Paste')
@@ -418,7 +447,21 @@ export default class Pokemon extends View {
       toasts.push(text)
       toast(text, ms)
     }
-    const all = (test = { asked: 0, frames: 0, drawMs: 0, balls: 0, isQuiet: false, answer: '', agents: '', command: '', late: [0, 0], looks: 0, gits: 0, at: 0, last: '' })
+    const all = (test = {
+      asked: 0,
+      frames: 0,
+      drawMs: 0,
+      balls: 0,
+      isQuiet: false,
+      answer: '',
+      agents: '',
+      command: '',
+      late: [0, 0],
+      looks: 0,
+      gits: 0,
+      at: 0,
+      last: '',
+    })
     io.agents = () => {
       const seen = agents()
       all.agents = seen.map(a => a.status + (a.focused ? '*' : '')).join(' ')
@@ -438,9 +481,28 @@ export default class Pokemon extends View {
     const lines = shown?.lines.map(runs => runs.map(([text]) => text).join('')) ?? []
     const strip = leader ?? copies.find(c => !c.isButton && !c.box)
     const state = {
-      ...game.state(), lines, hits: shown?.hits ?? [], draws: game.changes('screen'), hasKeys: hasKeys(), overlay: overlay(),
-      asked, frames, drawMs, answer, late, agents, looks, gits, toasts, startedAt, height: strip?.block?.size?.px, width: strip?.width,
-      box: boxState(), connect: connectState(), balls, label: labelOf(blockIn(layout()         )),
+      ...game.state(),
+      lines,
+      hits: shown?.hits ?? [],
+      draws: game.changes('screen'),
+      hasKeys: hasKeys(),
+      overlay: overlay(),
+      asked,
+      frames,
+      drawMs,
+      answer,
+      late,
+      agents,
+      looks,
+      gits,
+      toasts,
+      startedAt,
+      height: strip?.block?.size?.px,
+      width: strip?.width,
+      box: boxState(),
+      connect: connectState(),
+      balls,
+      label: labelOf(blockIn(layout()         )),
     }
     const text = JSON.stringify(state)
     if (text === test.last) return

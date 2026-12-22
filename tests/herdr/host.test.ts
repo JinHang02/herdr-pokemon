@@ -94,7 +94,10 @@ globalThis.fetch = (async (url: string) => ({
   text: async () => (url.endsWith('pokemon.json') ? JSON.stringify(LIST) : url.includes('colorscripts') ? ART : '{}'),
 })) as any
 const filled: string[] = []
-const open = async (more = {}) => ({ ...(await createIo({ ...herdr, ...more } as any, text => void filled.push(text))), ...mine })
+const open = async (more = {}) => ({
+  ...(await createIo({ ...herdr, ...more } as any, text => void filled.push(text))),
+  ...mine,
+})
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon-host-'))
@@ -120,19 +123,31 @@ test("the agents' folders are where their own variables say, or in the home fold
 
 test('an agent is what Herdr says of it, its folder asked for only when wanted', async () => {
   let asked = 0
-  const panes = () => (asked++, [{ pane: 'p1', cwd: '/work' }, { pane: 'p2', cwd: null }])
+  const panes = () => (
+    asked++,
+    [
+      { pane: 'p1', cwd: '/work' },
+      { pane: 'p2', cwd: null },
+    ]
+  )
   const agents = () => [
     { address: 't1', pane: 'p1', status: 'working', focused: true, title: 'secret' },
     { address: 'vps/t1', pane: 'vps/p1', status: 'done', focused: false },
     { address: 't2', pane: 'p2', status: 'blocked', focused: false },
     { address: 't3', pane: 'p2', status: 'blocked', focused: false },
   ]
-  const terminals = () => [{ address: 't2', status: 'blocked' }, { address: 't3', status: 'error' }]
+  const terminals = () => [
+    { address: 't2', status: 'blocked' },
+    { address: 't3', status: 'error' },
+  ]
   const [here, there, ...rest] = (await open({ agents, panes, terminals })).agents()
   assert.equal(asked, 0)
   assert.deepEqual({ ...here }, { address: 't1', status: 'working', focused: true, isLocal: true, folder: '/work' })
   assert.deepEqual({ ...there }, { address: 'vps/t1', status: 'done', focused: false, isLocal: false, folder: null })
-  assert.deepEqual(rest.map(a => a.status), ['blocked', 'error'])
+  assert.deepEqual(
+    rest.map(a => a.status),
+    ['blocked', 'error'],
+  )
 })
 
 describe('the store', () => {
@@ -504,7 +519,14 @@ describe('the rest of the host', () => {
     await engine.call('session.start', { source: 'startup' })
     const { text } = await engine.call('command.run', { command: 'pokemon', args: 'party' })
     assert.match(text, /Eevee/)
-    for (const event of ['turn.start', 'turn.complete', 'session.compact', 'prompt.submit', 'prompt.edit', 'command.run'])
+    for (const event of [
+      'turn.start',
+      'turn.complete',
+      'session.compact',
+      'prompt.submit',
+      'prompt.edit',
+      'command.run',
+    ])
       await engine.call(event, {})
     await engine.call('classic.SessionStart', { source: 'startup' })
     await engine.call('tool.call', { tool: 'Read' })

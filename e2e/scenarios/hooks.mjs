@@ -85,7 +85,10 @@ export const hooksOf = agent => async box => {
   await sleep(300)
   shot(`hooks-${agent}-passed`)
   await earns('tests passed', 5)
-  assert.deepEqual([fs.statSync(events).mode & 0o777, fs.statSync(events.replace(/\/[^/]*$/, '')).mode & 0o777], [0o600, 0o700])
+  assert.deepEqual(
+    [fs.statSync(events).mode & 0o777, fs.statSync(events.replace(/\/[^/]*$/, '')).mode & 0o777],
+    [0o600, 0o700],
+  )
   await ran(a, 'failed')
   await mood(s => s.mood === 'faint')
   // Shaken, then sinking.
@@ -101,7 +104,13 @@ export const hooksOf = agent => async box => {
     await hook(a, after(agent, { command: 'tsc', output: "x.ts(1,1): error TS2304: Cannot find name 'x'." }))
     await still("Codex's failed tsc: its output counts nothing")
   }
-  await hook(a, after(agent, { command: 'node x && npm test', output: 'ℹ tests 5\nℹ suites 0\nℹ pass 5\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0' }))
+  await hook(
+    a,
+    after(agent, {
+      command: 'node x && npm test',
+      output: 'ℹ tests 5\nℹ suites 0\nℹ pass 5\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0',
+    }),
+  )
   await mood(s => s.mood === 'cheer')
   await earns("Node's own tests passed", 5)
   const miss = after(agent, { command: `grep ${SECRET} x`, fails: true })
@@ -112,14 +121,23 @@ export const hooksOf = agent => async box => {
   if (isClaude) await mood(s => s.mood === 'faint')
   else await still("Codex's third: it doesn't say that a command failed")
   await sleep(3000)
-  for (const [name, shows] of [['push', 'flight'], ['boxes', 'boxes'], ['stash', 'stash'], ['rebase', 'warp'], ['lint', 'sparkle']]) {
+  for (const [name, shows] of [
+    ['push', 'flight'],
+    ['boxes', 'boxes'],
+    ['stash', 'stash'],
+    ['rebase', 'warp'],
+    ['lint', 'sparkle'],
+  ]) {
     await ran(a, name)
     await mood(s => s.shows.includes(shows))
     await sleep(name === 'stash' ? 1000 : 400)
     shot(`hooks-${agent}-${name}`)
     await till(s => !s.shows.length)
   }
-  for (const [name, kind] of [['conflict', 'confused'], ['rm', 'cringe']]) {
+  for (const [name, kind] of [
+    ['conflict', 'confused'],
+    ['rm', 'cringe'],
+  ]) {
     await ran(a, name)
     await mood(s => s.mood === kind)
     shot(`hooks-${agent}-${name}`)
@@ -194,19 +212,39 @@ export const hooksOf = agent => async box => {
   // Another agent, not looked at: paid, not shown.
   await ran(b, 'passed')
   await ran(b, 'push')
-  for (let n = 0; n < 12; n++, await sleep(250)) assert.ok(now().mood !== 'cheer' && !now().shows.length, 'out of sight')
+  for (let n = 0; n < 12; n++, await sleep(250))
+    assert.ok(now().mood !== 'cheer' && !now().shows.length, 'out of sight')
   await earns('tests of an agent not looked at', 5)
 
   // Lines no hook wrote.
   await mood(s => !s.mood && !s.shows.length)
-  const line = more => JSON.stringify({ t: Date.now(), terminal: a.terminal, happenings: ['cheer', 'push'], tests: true, ...more })
-  fs.appendFileSync(events, `${[line({ terminal: 'nobody' }), line({ t: Date.now() + 9e6 }), line({ t: -1 }), line({ x: 'x'.repeat(9999) }), '{"t":NaN}', 'x', '[[[',
-    JSON.stringify({ t: Date.now(), terminal: a.terminal, happenings: ['evolve', 7], xp: 1e9 })].join('\n')}\n`)
+  const line = more =>
+    JSON.stringify({ t: Date.now(), terminal: a.terminal, happenings: ['cheer', 'push'], tests: true, ...more })
+  fs.appendFileSync(
+    events,
+    `${[
+      line({ terminal: 'nobody' }),
+      line({ t: Date.now() + 9e6 }),
+      line({ t: -1 }),
+      line({ x: 'x'.repeat(9999) }),
+      '{"t":NaN}',
+      'x',
+      '[[[',
+      JSON.stringify({ t: Date.now(), terminal: a.terminal, happenings: ['evolve', 7], xp: 1e9 }),
+    ].join('\n')}\n`,
+  )
   await still('lines of others, odd or from a time to come')
 
   // While Herdr is closed: paid once after it, and nothing of before is paid again.
   const outside = payload =>
-    assert.equal(execFileSync('/bin/sh', ['-c', `${commandOf(payload)} 2>&1`], { env: { ...env, HC_TERMINAL_ID: a.terminal }, input: JSON.stringify(payload), encoding: 'utf8' }), '')
+    assert.equal(
+      execFileSync('/bin/sh', ['-c', `${commandOf(payload)} 2>&1`], {
+        env: { ...env, HC_TERMINAL_ID: a.terminal },
+        input: JSON.stringify(payload),
+        encoding: 'utf8',
+      }),
+      '',
+    )
   await w.again(async () => {
     await box.quit()
     outside(after(agent, RUNS.passed))
@@ -227,14 +265,23 @@ export const hooksOf = agent => async box => {
   fs.appendFileSync(`${root}/theirs`, `${line({ happenings: ['push'] })}\n`)
   await still('a link in the place of the file')
   assert.equal(fs.readFileSync(`${root}/theirs`, 'utf8').startsWith(kept), true)
-  assert.equal(fs.readFileSync(`${root}/theirs`, 'utf8').split('\n').length, kept.split('\n').length + 1, 'the hook wrote nothing through it')
+  assert.equal(
+    fs.readFileSync(`${root}/theirs`, 'utf8').split('\n').length,
+    kept.split('\n').length + 1,
+    'the hook wrote nothing through it',
+  )
   fs.rmSync(events)
   fs.renameSync(`${app}/mods/pokemon/hook.mjs`, `${root}/hook.mjs`)
   await ran(a, 'passed')
   await still('the mod removed')
   assert.ok(!fs.existsSync(events))
 
-  for (const text of [kept, fs.readFileSync(`${app}/shared.json`, 'utf8'), fs.readFileSync(`${app}/data/pokemon/store.json`, 'utf8'), box.log()])
+  for (const text of [
+    kept,
+    fs.readFileSync(`${app}/shared.json`, 'utf8'),
+    fs.readFileSync(`${app}/data/pokemon/store.json`, 'utf8'),
+    box.log(),
+  ])
     assert.ok(!text.includes(SECRET), 'no word of the calls is kept')
   assert.ok(!kept.includes(home) && !kept.includes('npm'))
   console.log(kept.split('\n').slice(0, 4).join('\n'))

@@ -246,7 +246,11 @@ export function createClients(
       for (const c of drawn) {
         const client = live.get(c.key)
         if (client) client.draw(c.props)
-        else live.set(c.key, createClient(modules[c.module], c.props, data => send(c, data)))
+        else
+          live.set(
+            c.key,
+            createClient(modules[c.module], c.props, data => send(c, data)),
+          )
       }
     },
   }

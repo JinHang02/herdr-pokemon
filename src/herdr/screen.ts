@@ -14,7 +14,13 @@ import type { Spot } from './grid'
 import type { LayoutHow } from './install'
 
 type Cells = Extract<Drawn, { kind: 'cells' }>
-export type Props = { view?: 'screen' | 'button' | 'connect'; how?: How | LayoutHow; overlay?: string; hasKeys?: boolean; isRight?: boolean }
+export type Props = {
+  view?: 'screen' | 'button' | 'connect'
+  how?: How | LayoutHow
+  overlay?: string
+  hasKeys?: boolean
+  isRight?: boolean
+}
 
 const WATCH_MS = 50
 // The most cells a screen gets, fewer in a window too small for them.
@@ -45,7 +51,9 @@ export function openScreen(click: Spot) {
   if (!drawn) return closeScreen()
   const app = viewport()
   const isMenu = drawn.element === 'menu'
-  const size = isMenu ? MENU : { columns: drawn.lines[0]!.reduce((n, [text]) => n + [...text].length, 0), rows: drawn.lines.length }
+  const size = isMenu
+    ? MENU
+    : { columns: drawn.lines[0]!.reduce((n, [text]) => n + [...text].length, 0), rows: drawn.lines.length }
   const [width, height] = [size.columns * CELL.width, size.rows * CELL.height]
   const shows = [isMenu ? game.state().menu : drawn.element, width, height, app.width, app.height, zoom()].join()
   if (shows === open?.shows) return
@@ -78,7 +86,7 @@ export function closeScreen() {
 
 /** A key pressed in the window. Answers whether it is left to the app: a shortcut. */
 export function pressKey(e: KeyEvent, pasted: () => string | undefined): boolean {
-  if (e.key === 'escape') return game.close(), false
+  if (e.key === 'escape') return (game.close(), false)
   const key = keyOf(e, pasted)
   if (key) game.input('screen', key)
   return !key

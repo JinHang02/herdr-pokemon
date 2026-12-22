@@ -3,7 +3,16 @@ import { expect, test } from 'claude-code/testing'
 import { buyTicket, chooseStarter, keepSave, startFresh, startFreshIfUndecided, travelTo } from '../../src/game/journey'
 import { keptJourney, newJourney, TRAVEL_REGIONS, speciesIn, unlockedOf } from '../../src/game/travel-regions'
 import type { Journey, TravelRegion, RegionId } from '../../src/game/travel-regions'
-import { balanceOf, emptySave, extraMoney, extraXp, loadSave, MAX_BOX, MAX_PARTY, STARTING_MONEY } from '../../src/game/save'
+import {
+  balanceOf,
+  emptySave,
+  extraMoney,
+  extraXp,
+  loadSave,
+  MAX_BOX,
+  MAX_PARTY,
+  STARTING_MONEY,
+} from '../../src/game/save'
 import type { DexEntry, Ledger, Member, Save } from '../../src/game/save'
 import { REGIONS } from '../../src/game/region'
 

@@ -8,12 +8,14 @@ export function person(box) {
   const { run, app, status, until } = box
   const { now, till } = follow(box)
   const words = () => (now().lines ?? []).join('\n')
-  const says = (...texts) => till(s => s.overlay && texts.every(t => s.lines?.join('\n').includes(t))).catch(err => {
-    throw new Error(`the screen does not say ${texts}\n${err.message}`)
-  })
-  const told = text => till(s => s.toasts.at(-1)?.includes(text)).catch(err => {
-    throw new Error(`no toast says ${text}\n${err.message}`)
-  })
+  const says = (...texts) =>
+    till(s => s.overlay && texts.every(t => s.lines?.join('\n').includes(t))).catch(err => {
+      throw new Error(`the screen does not say ${texts}\n${err.message}`)
+    })
+  const told = text =>
+    till(s => s.toasts.at(-1)?.includes(text)).catch(err => {
+      throw new Error(`no toast says ${text}\n${err.message}`)
+    })
   // On the middle of the control these words are on.
   const point = async (how, text, clicks = 1) => {
     await says(text)
@@ -61,7 +63,10 @@ export function person(box) {
     key('enter')
   }
   return {
-    openBox, write, enter, isBoxShut,
+    openBox,
+    write,
+    enter,
+    isBoxShut,
     // What the box answers to a line.
     async ask(line) {
       await write(line)
@@ -73,15 +78,26 @@ export function person(box) {
       key('escape')
       await isBoxShut()
     },
-    now, till, words, says, told, key, saved, windows,
+    now,
+    till,
+    words,
+    says,
+    told,
+    key,
+    saved,
+    windows,
     click: text => point('down', text),
     doubleClick: text => point('down', text, 2),
     hover: text => point('move', text),
     type: text => [...text].forEach(c => key(c.toLowerCase(), c)),
-    isSaved: check => box.until(() => check(saved()), 20_000).catch(err => {
-      throw new Error(`${err.message}\n${JSON.stringify(saved())}\n${JSON.stringify(now().toasts)}`)
-    }),
-    isShut, menuNow,
+    isSaved: check =>
+      box
+        .until(() => check(saved()), 20_000)
+        .catch(err => {
+          throw new Error(`${err.message}\n${JSON.stringify(saved())}\n${JSON.stringify(now().toasts)}`)
+        }),
+    isShut,
+    menuNow,
     say: command => run(`pokemon.run ${command}`),
     async menuOf(species) {
       // The state shared may still be the one from before the last answer.

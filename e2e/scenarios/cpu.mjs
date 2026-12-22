@@ -27,7 +27,9 @@ export default async function (box, skies = SKIES) {
 
   // `m:ss.cc` of each. Not `ps -o %cpu`, whose figure carries the minute before it.
   const spent = all =>
-    execFileSync('ps', ['-o', 'time=', '-p', all], { encoding: 'utf8' }).trim().split('\n')
+    execFileSync('ps', ['-o', 'time=', '-p', all], { encoding: 'utf8' })
+      .trim()
+      .split('\n')
       .reduce((sum, t) => sum + t.split(':').reduce((n, part) => n * 60 + Number(part), 0), 0)
   // Shared only between two measurements, as sharing repaints the window.
   async function frames() {
@@ -39,7 +41,10 @@ export default async function (box, skies = SKIES) {
   async function measure(each = () => {}) {
     const all = pids().join()
     const costs = []
-    for (const [start, end] of [[0, WARM], [WARM, WARM + SECONDS]]) {
+    for (const [start, end] of [
+      [0, WARM],
+      [WARM, WARM + SECONDS],
+    ]) {
       const [from, was] = [Date.now(), spent(all)]
       for (let s = start; s < end; s += 2) {
         each(s)
@@ -58,7 +63,8 @@ export default async function (box, skies = SKIES) {
       // A sky shown on demand lasts 15 s, and asking for it wakes the party.
       const [warming, cost] = await measure(s => {
         if (s % 10 === 0) run(`pokemon.run pokemon-play ${sky}`)
-        if (name === 'walking' ? s % 4 === 0 : s % 10 === 0) run(`pokemon.run pokemon-play ${name === 'walking' ? 'work' : 'sleep'}`)
+        if (name === 'walking' ? s % 4 === 0 : s % 10 === 0)
+          run(`pokemon.run pokemon-play ${name === 'walking' ? 'work' : 'sleep'}`)
       })
       const seconds = (Date.now() - from) / 1000
       const drawn = (await frames()) - first
@@ -93,6 +99,12 @@ export default async function (box, skies = SKIES) {
   for (const row of rows) row.over = row.cost - hidden
   rows.push({ name: 'hidden', sky: 'over no mod', over: hidden - without })
   for (const { name, sky, over, rate, warming } of rows)
-    console.log(`${name}, ${sky}: +${over.toFixed(1)}% of ${MOST[name]}%${rate === undefined ? '' : `, ${rate.toFixed(1)} frames/s; its first ${WARM} s +${(warming - hidden).toFixed(1)}%`}`)
-  assert.deepEqual(rows.filter(r => r.over > MOST[r.name]).map(r => `${r.name}, ${r.sky}`), [], 'over what it may cost')
+    console.log(
+      `${name}, ${sky}: +${over.toFixed(1)}% of ${MOST[name]}%${rate === undefined ? '' : `, ${rate.toFixed(1)} frames/s; its first ${WARM} s +${(warming - hidden).toFixed(1)}%`}`,
+    )
+  assert.deepEqual(
+    rows.filter(r => r.over > MOST[r.name]).map(r => `${r.name}, ${r.sky}`),
+    [],
+    'over what it may cost',
+  )
 }

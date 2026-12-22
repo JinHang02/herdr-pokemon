@@ -72,7 +72,9 @@ function beat() {
 const lasting =    (make                  ) =>
   new Promise   ((resolve, reject) => {
     const call = () => {
-      make().then(resolve, reject).finally(() => calls.delete(call))
+      make()
+        .then(resolve, reject)
+        .finally(() => calls.delete(call))
     }
     calls.add(call)
     call()
@@ -109,7 +111,8 @@ const noted = () => `${io.home}/.local/state/pokemon-herdr`
 const OURS = 'for f; do [ -O "$f" ] && [ ! -L "$f" ] || exit 1; done'
 const events = createEvents({
   read: name => io.read(`${noted()}/${name}`),
-  isOurs: async () => !(await io.exec('sh', ['-c', OURS, 'sh', noted(), `${noted()}/events.jsonl`], { timeout: 5000 })).code,
+  isOurs: async () =>
+    !(await io.exec('sh', ['-c', OURS, 'sh', noted(), `${noted()}/events.jsonl`], { timeout: 5000 })).code,
   load: () => host .store.get ({ key: 'hooks' }),
   save: value => host .store.set ({ key: 'hooks', value }),
   count: feed.count,
@@ -215,7 +218,10 @@ async function redraw() {
     drawing = 'yes'
     try {
       // The strip first: a screen opens only over a strip that is in sight.
-      const next = { strip: stripIn(await inPlace('strip')), screen: sizes.screen.columns ? screenIn(await inPlace('screen')) : null }
+      const next = {
+        strip: stripIn(await inPlace('strip')),
+        screen: sizes.screen.columns ? screenIn(await inPlace('screen')) : null,
+      }
       for (const place of ['strip', 'screen']         ) {
         const it = next[place]
         if (isSame(drawn[place], it)) continue
@@ -308,7 +314,11 @@ export const game = {
     isSceneShut = element === 'scene'
     io.after(0, () => {
       if (element === 'scene') return void redraw()
-      send(element === 'menu' ? 'edge' : element, element === 'menu' ? { x: 0, y: 0 } : { act: 'close' }, 'screen').catch(logged)
+      send(
+        element === 'menu' ? 'edge' : element,
+        element === 'menu' ? { x: 0, y: 0 } : { act: 'close' },
+        'screen',
+      ).catch(logged)
     })
   },
   /** @param columns how wide the answer may be; any width without it. */
@@ -325,7 +335,8 @@ export const game = {
   async suggest(text        )                        {
     const start = text.search(/\S*$/)
     if (!engine) return []
-    return (await engine.call('prompt.autocomplete', { text, cursor: text.length, token: text.slice(start), start })).suggestions
+    return (await engine.call('prompt.autocomplete', { text, cursor: text.length, token: text.slice(start), start }))
+      .suggestions
   },
   toast: (text        ) => io.toast(text),
   trouble: () => trouble,

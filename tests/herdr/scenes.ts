@@ -1,6 +1,17 @@
 // Every scene the strip can show, the same on every run: each hour, landscape and weather, and each mood and happening.
 import { LANDSCAPES, PHASES } from '../../src/game/backdrop'
-import { evolve, frame, initialStatus, newScene, paintedBy, pet, react, SLEEP_TICKS, startWild, step } from '../../src/game/scene'
+import {
+  evolve,
+  frame,
+  initialStatus,
+  newScene,
+  paintedBy,
+  pet,
+  react,
+  SLEEP_TICKS,
+  startWild,
+  step,
+} from '../../src/game/scene'
 import type { Happening, Layers, Look, Status } from '../../src/game/scene'
 import { CLEAR } from '../../src/game/sprite'
 import type { Pixels } from '../../src/game/sprite'
@@ -24,14 +35,18 @@ export function pictureOf(scene: Layers, shown?: PictureOf): Pixels {
     if (x < 0 || x >= width || y < 0 || y >= height) return
     const [c, k] = [parseInt(colour.slice(1, 7), 16), colour.length > 7 ? parseInt(colour.slice(7), 16) / 255 : 1]
     const under = out.pixels[y * width + x]!
-    out.pixels[y * width + x] = [16, 8, 0].reduce((sum, s) => sum | (Math.round(((under >> s) & 255) * (1 - k) + ((c >> s) & 255) * k) << s), 0)
+    out.pixels[y * width + x] = [16, 8, 0].reduce(
+      (sum, s) => sum | (Math.round(((under >> s) & 255) * (1 - k) + ((c >> s) & 255) * k) << s),
+      0,
+    )
   }
   for (const { x, y, w, h, colour, picture } of boxesOf(scene, shown)) {
     if (colour) for (let i = 0; i < w * h; i++) paint(x + (i % w), y + Math.floor(i / w), colour)
     // A picture as svgOf writes it, cut off at its box.
     for (const [, fill, d] of picture?.path.matchAll(/fill="(#\w+)" d="([^"]+)"/g) ?? [])
       for (const [, px, py, pw] of d!.matchAll(/M(\d+) (\d+)h(\d+)/g))
-        for (let i = 0; i < Number(pw); i++) if (Number(px) + i < w && Number(py) < h) paint(x + Number(px) + i, y + Number(py), fill!)
+        for (let i = 0; i < Number(pw); i++)
+          if (Number(px) + i < w && Number(py) < h) paint(x + Number(px) + i, y + Number(py), fill!)
   }
   return out
 }
@@ -56,8 +71,21 @@ export type Shot = { name: string; status: Status; look: Look }
 
 const party = (xs: number[]): Status => ({ ...initialStatus(), actors: xs.map(x => newScene(x)) })
 const HAPPENINGS: Happening[] = [
-  'turn-start', 'turn-answer', 'tool-error', 'cheer', 'compact-start', 'compact-end', 'push', 'boxes', 'confused',
-  'boulder-start', 'stash', 'rebase', 'sparkle', 'eyes', 'camp-start',
+  'turn-start',
+  'turn-answer',
+  'tool-error',
+  'cheer',
+  'compact-start',
+  'compact-end',
+  'push',
+  'boxes',
+  'confused',
+  'boulder-start',
+  'stash',
+  'rebase',
+  'sparkle',
+  'eyes',
+  'camp-start',
 ]
 
 export function* shots({ lefts }: Size): Generator<Shot> {
@@ -71,7 +99,11 @@ export function* shots({ lefts }: Size): Generator<Shot> {
     for (const landscape of LANDSCAPES)
       for (const weather of WEATHERS)
         for (const t of [0, 137, 5000])
-          yield { name: `${phase} ${landscape} ${weather} ${t}`, status: { ...walking, t }, look: { phase, landscape, weather, moon: t % 8 } }
+          yield {
+            name: `${phase} ${landscape} ${weather} ${t}`,
+            status: { ...walking, t },
+            look: { phase, landscape, weather, moon: t % 8 },
+          }
 
   const starts: [string, Status, Partial<Look>?][] = [
     ...HAPPENINGS.map((h): [string, Status] => [h, react(walking, h)]),
@@ -85,10 +117,23 @@ export function* shots({ lefts }: Size): Generator<Shot> {
     ['ready', party([10, 50, 120]), { ready: [true, false, true] }],
     ['clones', { ...walking, agents: 3 }],
     ['wild', startWild(party([10, 50, 90]), TOTAL, widths[1]!, dice(2)), { wild: lefts[1]! }],
-    ['ball', party([10, 50, 90]), { overlays: [{ img: lefts[0]!, left: -4, floor: 6 }, { img: lefts[1]!, left: 60, floor: 14 }] }],
+    [
+      'ball',
+      party([10, 50, 90]),
+      {
+        overlays: [
+          { img: lefts[0]!, left: -4, floor: 6 },
+          { img: lefts[1]!, left: 60, floor: 14 },
+        ],
+      },
+    ],
   ]
   for (const [name, start, more] of starts)
-    for (const [phase, weather] of [['day', 'clear'], ['night', 'fog'], ['dusk', 'rain']] as const) {
+    for (const [phase, weather] of [
+      ['day', 'clear'],
+      ['night', 'fog'],
+      ['dusk', 'rain'],
+    ] as const) {
       let status = start
       const rand = dice(9)
       for (let n = 0; n < 24; n++) {

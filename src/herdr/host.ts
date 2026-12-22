@@ -7,7 +7,11 @@ export type Io = {
   read(path: string): Promise<string | null>
   // Only over the text `expected` (null: no file there yet), in one step; the folders are made.
   write(path: string, text: string, expected: string | null): Promise<void>
-  exec(cmd: string, args: string[], opts?: { timeout?: number }): Promise<{ code: number; stdout: string; stderr?: string }>
+  exec(
+    cmd: string,
+    args: string[],
+    opts?: { timeout?: number },
+  ): Promise<{ code: number; stdout: string; stderr?: string }>
   fetch(url: string): Promise<{ status: number; text: string }>
   agents(): Seen[]
   now(): number
@@ -31,7 +35,10 @@ const messageOf = (err: unknown) => (err instanceof Error ? err.message : String
 export type Outside = Omit<Io, 'after' | 'redraw'>
 
 export async function createIo(
-  herdr: Pick<typeof import('herdr'), 'readTextFile' | 'writeTextFile' | 'exec' | 'notify' | 'agents' | 'panes' | 'terminals' | 'home' | 'appHome'>,
+  herdr: Pick<
+    typeof import('herdr'),
+    'readTextFile' | 'writeTextFile' | 'exec' | 'notify' | 'agents' | 'panes' | 'terminals' | 'home' | 'appHome'
+  >,
   fill: Io['fill'],
 ): Promise<Outside> {
   const env = async (name: string) => (await herdr.exec('printenv', [name], { timeout: 5000 })).stdout.trim()
@@ -59,7 +66,10 @@ export async function createIo(
       herdr.agents().map(({ address, pane, status, focused }) => ({
         address,
         // Herdr counts an agent that failed as one that needs the person: only its terminal tells the two apart.
-        status: status === 'blocked' && herdr.terminals().find(t => t.address === address)?.status === 'error' ? 'error' : status,
+        status:
+          status === 'blocked' && herdr.terminals().find(t => t.address === address)?.status === 'error'
+            ? 'error'
+            : status,
         focused,
         // Another machine's: `machine/t1`.
         isLocal: !address.includes('/'),

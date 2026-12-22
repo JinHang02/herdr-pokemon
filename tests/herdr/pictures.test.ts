@@ -34,7 +34,10 @@ for (const size of SIZES) {
       const overLand: PictureOf = (img, tint) => (img === layers.layers[0]!.img ? allPictures(img, tint) : null)
       const isLate = layers.layers.some(l => l.isLate)
       const least = name.startsWith('rebase') ? 1 : 0
-      for (const [how, shown, most] of [['blocks', isLate ? overLand : undefined, least], ['pictures', allPictures, isFog ? 2 : least]] as const) {
+      for (const [how, shown, most] of [
+        ['blocks', isLate ? overLand : undefined, least],
+        ['pictures', allPictures, isFog ? 2 : least],
+      ] as const) {
         // The pictures of a pose take long to paint: one of each three moments will do.
         if (how === 'pictures' ? Number(name.split(' ').at(-1)) % 3 : isFog) continue
         const seen = pictureOf(layers, shown).pixels
@@ -64,17 +67,26 @@ test('what stays the same from frame to frame is the same picture, and only a ch
 
 // Herdr stops a render of some 60 ms, and says so on the strip: a block takes some 10 µs, twice that on a Mac that saves power.
 test('no scene takes more than 1700 blocks, nor 2700 on a window as wide as they come at half the zoom', () => {
-  for (const [total, most] of [[324, 1700], [688, 2700]] as const)
+  for (const [total, most] of [
+    [324, 1700],
+    [688, 2700],
+  ] as const)
     for (const { name, status, look } of shots(SIZES[0]!)) {
       const boxes = boxesOf(layersOf(status, lefts, total - 24, 14, look, total))
       assert.ok(boxes.length <= most, `${name}, ${total} columns: ${boxes.length} blocks`)
-      assert.ok(boxes.every(({ x, y, w }) => y >= 0 && x < total && x + w > 0), `${name}, ${total} columns: blocks out of sight`)
+      assert.ok(
+        boxes.every(({ x, y, w }) => y >= 0 && x < total && x + w > 0),
+        `${name}, ${total} columns: blocks out of sight`,
+      )
     }
 })
 
 test('no weather and no landscape takes many boxes a frame, in both sizes and on a wide window', () => {
   for (const { rows, lefts } of SIZES)
-    for (const [total, most] of [[324, 110], [1024, 230]] as const)
+    for (const [total, most] of [
+      [324, 110],
+      [1024, 230],
+    ] as const)
       for (const { name, status, look } of shots(SIZES[0]!)) {
         if (!name.endsWith(' 137')) continue
         const counts = [0, 7, 14].map(more => {
@@ -98,7 +110,10 @@ test('rain, snow, glints and fog come after their landscape, the fog with its ow
   const scene = at(100, 'fog')
   const fogIs = (isLoaded: boolean) => boxesOf(scene, img => (img.width > TOTAL ? { path: 'fog.svg', isLoaded } : null))
   const overLand = boxesOf(scene, img => (img === scene.layers[0]!.img ? { path: 'land.svg', isLoaded: true } : null))
-  assert.ok(overLand.length < 1000, `${overLand.length} blocks once the landscape has its picture: the fog's own are too many`)
+  assert.ok(
+    overLand.length < 1000,
+    `${overLand.length} blocks once the landscape has its picture: the fog's own are too many`,
+  )
   assert.equal(fogIs(false)[0]!.picture!.path, 'fog.svg')
   assert.deepEqual(fogIs(false).slice(1), boxesOf(scene))
   assert.equal(fogIs(true).filter(box => box.picture?.path === 'fog.svg').length, 1)
@@ -121,12 +136,19 @@ function stopAt(name: 'sin' | 'round', n: number, work: () => void) {
 test('a render stopped midway leaves nothing cut off for good', () => {
   let left = 20
   const { width, height, pixels } = noisy(5)
-  const stopping = { width, height, pixels: new Proxy([...pixels], { get: (all, k) => (k === '40' && left-- === 20 ? assert.fail('interrupted') : Reflect.get(all, k)) }) }
+  const stopping = {
+    width,
+    height,
+    pixels: new Proxy([...pixels], {
+      get: (all, k) => (k === '40' && left-- === 20 ? assert.fail('interrupted') : Reflect.get(all, k)),
+    }),
+  }
   assert.throws(() => runsOf(stopping), /interrupted/)
   assert.deepEqual(runsOf(stopping), runsOf(noisy(5)))
 
   const { status } = shots(SIZES[0]!).next().value!
-  const foggy = (columns: number) => layersOf({ ...status, t: 5 }, lefts, WIDTH, 14, { phase: 'day', landscape: 'lake', weather: 'fog' }, columns)
+  const foggy = (columns: number) =>
+    layersOf({ ...status, t: 5 }, lefts, WIDTH, 14, { phase: 'day', landscape: 'lake', weather: 'fog' }, columns)
   const whole = pictureOf(foggy(TOTAL)).pixels
   foggy(TOTAL + 1)
   stopAt('sin', 2000, () => foggy(TOTAL))
@@ -135,7 +157,11 @@ test('a render stopped midway leaves nothing cut off for good', () => {
 
 test('blocks and pictures give each pixel the colour it has', () => {
   const img: Pixels = { width: 3, height: 2, pixels: [0xff0000, 0xff0000, -1, 0x00000a, 0xff0000, -1] }
-  assert.deepEqual(runsOf(img), [[0, 0, 2, 0xff0000], [0, 1, 1, 10], [1, 1, 1, 0xff0000]])
+  assert.deepEqual(runsOf(img), [
+    [0, 0, 2, 0xff0000],
+    [0, 1, 1, 10],
+    [1, 1, 1, 0xff0000],
+  ])
   assert.equal(
     svgOf(img, 5 * 1.5000000238418579),
     '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="15" viewBox="0 0 4 2" shape-rendering="crispEdges">' +
@@ -152,7 +178,11 @@ function home(t: { after(fn: () => void): void }) {
   // Herdr's calls, on this folder.
   const herdr = {
     appHome: () => dir,
-    exec: async (cmd: string, args: string[] = []) => ({ code: 0, stdout: execFileSync(cmd, args, { encoding: 'utf8' }), stderr: '' }),
+    exec: async (cmd: string, args: string[] = []) => ({
+      code: 0,
+      stdout: execFileSync(cmd, args, { encoding: 'utf8' }),
+      stderr: '',
+    }),
     async writeTextFile(file: string, text: string) {
       fs.mkdirSync(path.dirname(file), { recursive: true })
       fs.writeFileSync(file, text)
@@ -219,7 +249,10 @@ test('cleared, the pictures and their folder are gone, and what is drawn after i
   await sleep(50)
   assert.equal(files().filter(f => f.endsWith('.svg')).length, 1)
   await pictures.clear()
-  assert.deepEqual(files().filter(f => f.endsWith('.svg')), [])
+  assert.deepEqual(
+    files().filter(f => f.endsWith('.svg')),
+    [],
+  )
   assert.equal(pictures.of(a, 5), null)
   draw(a)
   await sleep(50)
@@ -266,12 +299,22 @@ for (const [total, phase, landscape, weather, limit] of [
 ] as const)
   test(`where Herdr stops a render at ${limit} blocks, ${weather} over a ${phase} ${landscape} on ${total} columns is simpler, then right, and never empty`, async () => {
     let now = 1000
-    const pictures = createPictures({ appHome: () => '', exec: async () => ({ code: 0, stdout: '', stderr: '' }), writeTextFile: async () => null }, () => now)
+    const pictures = createPictures(
+      { appHome: () => '', exec: async () => ({ code: 0, stdout: '', stderr: '' }), writeTextFile: async () => null },
+      () => now,
+    )
     const { status } = shots(SIZES[0]!).next().value!
     let [stopped, loadsFrom, isRight] = [0, Infinity, false]
     for (let i = 0; i < 60; i++) {
       now += 100
-      const scene = layersOf({ ...status, t: 100 + i * 2 }, lefts, total - 24, 14, { phase, landscape, weather, moon: 4 }, total)
+      const scene = layersOf(
+        { ...status, t: 100 + i * 2 },
+        lefts,
+        total - 24,
+        14,
+        { phase, landscape, weather, moon: 4 },
+        total,
+      )
       let land: ReturnType<Pictures['of']> = null
       const shown: PictureOf = (img, tint) => {
         const file = pictures.of(img, 5, tint)
@@ -285,7 +328,8 @@ for (const [total, phase, landscape, weather, limit] of [
         if (land) loadsFrom = Math.min(loadsFrom, now)
         // The slowest load measured took 1.2 s.
         if (isLoaded) assert.ok(now - loadsFrom >= 1200, `render ${i} shows a landscape not loaded yet`)
-        else assert.equal(new Set(boxes.filter(box => box.colour).map(box => box.y)).size, 28, `render ${i} has bare rows`)
+        else
+          assert.equal(new Set(boxes.filter(box => box.colour).map(box => box.y)).size, 28, `render ${i} has bare rows`)
         isRight = isLoaded && boxes.length === boxesOf(scene, shown).length
         pictures.shown()
       }
@@ -311,13 +355,26 @@ test('the strip puts each box where it belongs, in points', async () => {
   const kit = `const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : v => ((of[k] = v), el(of)) })
     export const div = () => el({}), h_flex = div, v_flex = div, image = path => el({ path })
     export const settings = () => ({})`
-  registerHooks({ resolve: (name, context, next) => (/^gpui-|^herdr$/.test(name) ? { url: `data:text/javascript,${encodeURIComponent(kit)}`, format: 'module', shortCircuit: true } : next(name, context)) })
+  registerHooks({
+    resolve: (name, context, next) =>
+      /^gpui-|^herdr$/.test(name)
+        ? { url: `data:text/javascript,${encodeURIComponent(kit)}`, format: 'module', shortCircuit: true }
+        : next(name, context),
+  })
   const { scene } = await import('../../src/herdr/cells')
   const [img, other] = [noisy(1), { width: 1, height: 1, pixels: [0xff0000] }]
-  const layers = [{ img, left: 2, top: 3, clip: 6, who: 0 }, { img: other, left: 4, top: 1, clip: 9, who: 0 }]
+  const layers = [
+    { img, left: 2, top: 3, clip: 6, who: 0 },
+    { img: other, left: 4, top: 1, clip: 9, who: 0 },
+  ]
   let isSlow = false
   let shown = 0
-  const pictures = { of: (it: Pixels) => (it === img ? { path: 'a.svg', isLoaded: true } : null), isSlow: () => isSlow, shown: () => void shown++, make() {} }
+  const pictures = {
+    of: (it: Pixels) => (it === img ? { path: 'a.svg', isLoaded: true } : null),
+    isSlow: () => isSlow,
+    shown: () => void shown++,
+    make() {},
+  }
   const [picture, block] = scene({ layers, width: 20, height: 10 }, 5, 5, pictures).map(e => (e as any).of)
   const { child, ...box } = picture
   assert.deepEqual(box, { absolute: undefined, left: 10, top: 15, w: 40, h: 20, overflow_hidden: undefined })
@@ -326,7 +383,12 @@ test('the strip puts each box where it belongs, in points', async () => {
   assert.equal(shown, 1, 'the pictures are told that the render got to its end')
   isSlow = true
   const large = { width: 40, height: 40, pixels: Array.from({ length: 1600 }, (_, i) => i) }
-  assert.equal(scene({ layers: [{ img: large, left: 0, top: 0, clip: 40, who: 0 }], width: 40, height: 40 }, 5, 5, pictures).length, 40, 'drawn simpler on a slow Mac')
+  assert.equal(
+    scene({ layers: [{ img: large, left: 0, top: 0, clip: 40, who: 0 }], width: 40, height: 40 }, 5, 5, pictures)
+      .length,
+    40,
+    'drawn simpler on a slow Mac',
+  )
 })
 
 test('a picture whose making was stopped is made later, whole', async t => {
@@ -336,7 +398,10 @@ test('a picture whose making was stopped is made later, whole', async t => {
   stopAt('round', 1, () => pictures.make())
   drawer(pictures)(first)
   await sleep(50)
-  assert.deepEqual(files().map(f => fs.readFileSync(`${folder}/${f}`, 'utf8')), [svgOf(first, 5)])
+  assert.deepEqual(
+    files().map(f => fs.readFileSync(`${folder}/${f}`, 'utf8')),
+    [svgOf(first, 5)],
+  )
 })
 
 test('a write that fails stops new pictures for a minute, not those there are, and is said once', async t => {
@@ -388,14 +453,18 @@ test('through a week of hours, on several widths and zooms and with a new party 
   const herdr = {
     appHome: () => '/home',
     async exec(_: string, args: string[] = []) {
-      if (!args[1]!.includes('*')) for (const f of args.slice(3)) assert.ok(held.delete(f), `${f} is removed once, after it was written`)
+      if (!args[1]!.includes('*'))
+        for (const f of args.slice(3)) assert.ok(held.delete(f), `${f} is removed once, after it was written`)
       return { code: 0, stdout: '', stderr: '' }
     },
     async writeTextFile(file: string, text: string) {
       const [, w, h] = /width="(\d+)" height="(\d+)"/.exec(text)!
       held.set(file, Number(w) * Number(h) * 16)
       written++
-      most = Math.max(most, [...held.values()].reduce((sum, n) => sum + n, 0))
+      most = Math.max(
+        most,
+        [...held.values()].reduce((sum, n) => sum + n, 0),
+      )
       return null
     },
   }
@@ -409,14 +478,27 @@ test('through a week of hours, on several widths and zooms and with a new party 
     // Windows of 1200 to 3000 points: 80 to 1200 columns.
     const scale = 5 * [1, 1.2999999523, 1, 0.5, 3][hour % 5]!
     const total = Math.ceil([1620, 1200, 1620, 3000][Math.floor(hour / 6) % 4]! / scale)
-    const look = { phase: phaseAt(hour % 24), landscape: landscapes[(day + hour) % 5]!, weather: weathers[Math.floor(hour / 3) % 4]!, moon: day }
+    const look = {
+      phase: phaseAt(hour % 24),
+      landscape: landscapes[(day + hour) % 5]!,
+      weather: weathers[Math.floor(hour / 3) % 4]!,
+      moon: day,
+    }
     const status = { ...initialStatus(), actors: party.map((_, i) => newScene(10 + i * 40)) }
     for (let i = 0; i < 24; i++) {
       now += 200
       const actors = status.actors.map((a, k) => ({ ...a, facing: (Math.floor(i / 12) + k) % 2 ? 1 : -1 }) as typeof a)
-      const boxes = boxesOf(layersOf({ ...status, actors, t: hour * 72_000 + i }, party, total - 24, 14, look, total), (img, tint) => pictures.of(img, scale, tint))
-      for (const { picture } of boxes) assert.ok(!picture || held.has(`/home/${picture.path}`), 'no picture is drawn whose file is gone')
-      if (i === 23) assert.ok(boxes.some(b => b.picture && b.w === total), `the landscape of hour ${hour} is a picture`)
+      const boxes = boxesOf(
+        layersOf({ ...status, actors, t: hour * 72_000 + i }, party, total - 24, 14, look, total),
+        (img, tint) => pictures.of(img, scale, tint),
+      )
+      for (const { picture } of boxes)
+        assert.ok(!picture || held.has(`/home/${picture.path}`), 'no picture is drawn whose file is gone')
+      if (i === 23)
+        assert.ok(
+          boxes.some(b => b.picture && b.w === total),
+          `the landscape of hour ${hour} is a picture`,
+        )
       pictures.shown()
       pictures.make()
       await new Promise(setImmediate)

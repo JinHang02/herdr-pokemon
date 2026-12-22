@@ -1,5 +1,13 @@
 // The fixture party, as the store of the Claude Code mod holds it.
-export const member = (id, species, xp, more) => ({ id, species, form: 'regular', isShiny: false, xp, evolutions: 0, ...more })
+export const member = (id, species, xp, more) => ({
+  id,
+  species,
+  form: 'regular',
+  isShiny: false,
+  xp,
+  evolutions: 0,
+  ...more,
+})
 export const CLAUDE_FILE = 'pokemon_claude-code-pokemon-fixture.json'
 export const claudeStore = {
   save: {

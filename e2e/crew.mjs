@@ -9,20 +9,27 @@ import { person } from './person.mjs'
 
 // At noon, when no one is hard to see on a capture.
 export const vars = { POKEMON_E2E: String(new Date().setHours(12, 0, 0, 0) - Date.now()) }
-export const store = { save: { party: [member('a', 'pikachu', 400), member('b', 'eevee', 100), member('c', 'charmander', 100)], journey } }
+export const store = {
+  save: { party: [member('a', 'pikachu', 400), member('b', 'eevee', 100), member('c', 'charmander', 100)], journey },
+}
 
 export function crew(box) {
   const { root, home, app, env, run } = box
   const w = person(box)
   const { now, till, isSaved } = w
   const text = () => fs.readFileSync(`${app}/data/pokemon/store.json`, 'utf8')
-  const ledgersOf = store => Object.entries(store).filter(([key]) => key.startsWith('xp:')).map(([, l]) => l)
+  const ledgersOf = store =>
+    Object.entries(store)
+      .filter(([key]) => key.startsWith('xp:'))
+      .map(([, l]) => l)
   const ledgers = () => ledgersOf(JSON.parse(text()))
   // What each of the party earned since the start, in the save file: the same for all three.
   const earned = () => {
     // Of one reading: the game may save between two.
     const store = JSON.parse(text())
-    const sums = store.save.party.map((m, i) => m.xp - [400, 100, 100][i] + ledgersOf(store).reduce((n, l) => n + (l.xp[m.id] ?? 0), 0))
+    const sums = store.save.party.map(
+      (m, i) => m.xp - [400, 100, 100][i] + ledgersOf(store).reduce((n, l) => n + (l.xp[m.id] ?? 0), 0),
+    )
     assert.equal(new Set(sums).size, 1, `each earns the same: ${sums}`)
     return sums[0]
   }
@@ -30,7 +37,9 @@ export function crew(box) {
   // `what` earns `xp`, and nothing more comes after it.
   const earns = async (what, xp) => {
     sum += xp
-    await isSaved(() => earned() >= sum).catch(err => { throw new Error(`${what}: ${earned()} of ${sum}\n${err.message}`) })
+    await isSaved(() => earned() >= sum).catch(err => {
+      throw new Error(`${what}: ${earned()} of ${sum}\n${err.message}`)
+    })
     await sleep(1500)
     assert.equal(earned(), sum, what)
     console.log(`${what}: +${xp}, ${sum} in the save`)
@@ -66,7 +75,12 @@ export function crew(box) {
   // An agent in a tab of its own, which says the next of `states` at each `next`.
   const agent = async (name, folder, states) => {
     const before = now().agents.split(' ').filter(Boolean).length
-    const { terminal } = run('tab.new', { name, folder, focus: false, argv: ['/bin/sh', `${root}/agent.sh`, ...states.split(' ')] })
+    const { terminal } = run('tab.new', {
+      name,
+      folder,
+      focus: false,
+      argv: ['/bin/sh', `${root}/agent.sh`, ...states.split(' ')],
+    })
     const all = states.split(' ')
     await till(s => s.agents.split(' ').filter(Boolean).length > before)
     return {
@@ -76,7 +90,9 @@ export function crew(box) {
         assert.equal(all[1], state, 'the scenario lost count')
         this.next()
         // Done, one that is looked at can be idle at once.
-        await till(s => s.agents.split(' ').some(a => a.replace('*', '') === state || (state === 'done' && a === 'idle*')))
+        await till(s =>
+          s.agents.split(' ').some(a => a.replace('*', '') === state || (state === 'done' && a === 'idle*')),
+        )
       },
       // Runs the lines of `script` in the agent's terminal, and answers what they printed.
       async calls(script) {
@@ -94,5 +110,21 @@ export function crew(box) {
   // Herdr has not seen one looked at done while its window is behind another.
   const agents = list => till(s => s.agents.replace('done*', 'idle*') === list)
   const mood = check => till(s => check(s))
-  return { w, now, till, text, ledgers, earned, earns, later, git, repository, commit, agent, agents, mood, total: () => sum }
+  return {
+    w,
+    now,
+    till,
+    text,
+    ledgers,
+    earned,
+    earns,
+    later,
+    git,
+    repository,
+    commit,
+    agent,
+    agents,
+    mood,
+    total: () => sum,
+  }
 }

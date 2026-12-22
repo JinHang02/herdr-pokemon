@@ -11,7 +11,10 @@ export { store, vars }
 
 const THEIRS = {
   model: 'opus',
-  hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: './theirs.sh' }] }], Stop: [{ hooks: [{ type: 'command', command: 'say "done"' }] }] },
+  hooks: {
+    PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: './theirs.sh' }] }],
+    Stop: [{ hooks: [{ type: 'command', command: 'say "done"' }] }],
+  },
 }
 
 export default async function (box) {
@@ -21,7 +24,12 @@ export default async function (box) {
   const files = { claude: `${home}/.claude/settings.json`, codex: `${home}/.codex/hooks.json` }
   const folders = [`${home}/.claude`, `${home}/.codex`]
   // The only folders the dialog can reach.
-  for (const [name, folder] of [['CLAUDE_CONFIG_DIR', folders[0]], ['CODEX_HOME', folders[1]], ['HOME', home]]) assert.equal(env[name], folder)
+  for (const [name, folder] of [
+    ['CLAUDE_CONFIG_DIR', folders[0]],
+    ['CODEX_HOME', folders[1]],
+    ['HOME', home],
+  ])
+    assert.equal(env[name], folder)
   assert.ok(home.startsWith('/private/tmp/herdr-e2e-'))
   const { palette } = JSON.parse(fs.readFileSync(`${app}/mods/pokemon/mod.json`, 'utf8'))
   const open = async how => {
@@ -68,9 +76,15 @@ export default async function (box) {
   assert.match((await at('codex')).text, /There is no folder .*\/\.codex/)
   await enter()
   await till(s => !s.connect)
-  assert.deepEqual(folders.map(f => fs.existsSync(f)), [false, false])
+  assert.deepEqual(
+    folders.map(f => fs.existsSync(f)),
+    [false, false],
+  )
 
-  const originals = { claude: `${JSON.stringify(THEIRS, null, 4)}\n`, codex: `${JSON.stringify({ hooks: THEIRS.hooks })}` }
+  const originals = {
+    claude: `${JSON.stringify(THEIRS, null, 4)}\n`,
+    codex: `${JSON.stringify({ hooks: THEIRS.hooks })}`,
+  }
   for (const folder of folders) fs.mkdirSync(folder)
   for (const agent of ['claude', 'codex']) fs.writeFileSync(files[agent], originals[agent], { mode: 0o640 })
   const untouched = () => assert.deepEqual([read(files.claude), read(files.codex)], [originals.claude, originals.codex])

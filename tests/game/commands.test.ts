@@ -1658,7 +1658,7 @@ test('twins walk as two: each keeps its own place when the party changes', KIT, 
     String((await nodeIn(band, n => n.type === 'Raster' && n.props?.key === 'scene'))?.props?.cells)
   // Moves the clock on, a step at a time and drawing afresh at each, until `find` finds something. Walkers that
   // start side by side may take a while to wander apart.
-  const waitFor = async <T,>(find: (cells: string) => T | null, step = 250) => {
+  const waitFor = async <T>(find: (cells: string) => T | null, step = 250) => {
     for (let i = 0; i < 120_000 / step; i++) {
       const found = find(await now())
       if (found) return found

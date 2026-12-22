@@ -45,7 +45,11 @@ export default async function (box) {
   await w.ready()
   assert.equal(now().sky[0], 'day')
   await isSaved(s => of(s, 's').next[0].way.kind === 'hold')
-  for (const [species, item, id] of [['sneasel', 'Razor Claw', 's'], ['gligar', 'Razor Fang', 'g'], ['happiny', 'Oval Stone', 'h']]) {
+  for (const [species, item, id] of [
+    ['sneasel', 'Razor Claw', 's'],
+    ['gligar', 'Razor Fang', 'g'],
+    ['happiny', 'Oval Stone', 'h'],
+  ]) {
     await menuOf(species)
     await click('ITEM')
     await click(item)

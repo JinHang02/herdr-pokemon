@@ -66,4 +66,6 @@ async function main() {
 }
 
 setTimeout(() => process.exit(), 5000)
-main().catch(() => {}).finally(() => process.exit())
+main()
+  .catch(() => {})
+  .finally(() => process.exit())

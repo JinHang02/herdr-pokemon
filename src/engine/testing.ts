@@ -108,12 +108,15 @@ async function kit() {
 
   const nouns: ProxyHandler<object> = {
     get: (_, noun) =>
-      new Proxy({}, {
-        get: (_, verb) => {
-          const event = `${String(noun)}.${String(verb)}`
-          return event === 'ui.mount' ? mount : (e: object) => load().call(event, e)
+      new Proxy(
+        {},
+        {
+          get: (_, verb) => {
+            const event = `${String(noun)}.${String(verb)}`
+            return event === 'ui.mount' ? mount : (e: object) => load().call(event, e)
+          },
         },
-      }),
+      ),
   }
   const $ = new Proxy({}, nouns)
   return [$, on]
@@ -175,7 +178,11 @@ function equals(actual: any, expected: any, isPart = false): boolean {
       expected.every((v, i) => equals(actual[i], v, isPart))
     )
   if (Array.isArray(actual)) return false
-  if ([actual, expected].some(v => v instanceof Map || v instanceof Set || v instanceof Date || v instanceof RegExp || ArrayBuffer.isView(v)))
+  if (
+    [actual, expected].some(
+      v => v instanceof Map || v instanceof Set || v instanceof Date || v instanceof RegExp || ArrayBuffer.isView(v),
+    )
+  )
     return isDeepStrictEqual(actual, expected)
   const keys = Object.keys(isPart ? expected : { ...actual, ...expected })
   return keys.every(k => (!isPart || k in actual) && equals(actual[k], expected[k], isPart))

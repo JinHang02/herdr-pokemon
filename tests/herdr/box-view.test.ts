@@ -6,7 +6,13 @@ import { beforeEach, test } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 import { runInThisContext } from 'node:vm'
 
-const herdr = { ran: [] as string[], closed: [] as string[], told: [] as string[], rows: [] as number[], waiting: [] as ((command: string) => void)[] }
+const herdr = {
+  ran: [] as string[],
+  closed: [] as string[],
+  told: [] as string[],
+  rows: [] as number[],
+  waiting: [] as ((command: string) => void)[],
+}
 Object.assign(globalThis, { herdrs: herdr })
 // An element keeps the last arguments of each call on it.
 const KIT = `
@@ -33,7 +39,9 @@ const KIT = `
   export const nextCommand = () => new Promise(done => h.waiting.push(done))`
 registerHooks({
   resolve: (name, context, next) =>
-    /^gpui-|^herdr$/.test(name) ? { url: `data:text/javascript,${encodeURIComponent(KIT)}`, format: 'module', shortCircuit: true } : next(name, context),
+    /^gpui-|^herdr$/.test(name)
+      ? { url: `data:text/javascript,${encodeURIComponent(KIT)}`, format: 'module', shortCircuit: true }
+      : next(name, context),
 })
 const { Box, giveWay } = await import('../../src/herdr/box')
 const { agentPages, ConnectView, connectState, openConnect } = await import('../../src/herdr/connect-view')
@@ -53,10 +61,19 @@ beforeEach(t => {
   mock.method(Date, 'now', () => clock)
   mock.method(game, 'suggest', async () => [])
   mock.method(game, 'toast', (text: string) => void herdr.told.push(text))
-  mock.method(game, 'command', async (command: string, args: string) => (asked.push(`${command} ${args}`), answer(args)))
+  mock.method(
+    game,
+    'command',
+    async (command: string, args: string) => (asked.push(`${command} ${args}`), answer(args)),
+  )
 })
 let tick = () => {}
-const open = () => new Box('mod-pokemon', { bind_keys() {}, focus_handle() {}, timer: { every: (_: number, fn: any) => (tick = () => fn({ notify() {} })) } } as any)
+const open = () =>
+  new Box('mod-pokemon', {
+    bind_keys() {},
+    focus_handle() {},
+    timer: { every: (_: number, fn: any) => (tick = () => fn({ notify() {} })) },
+  } as any)
 const enter = async (box: InstanceType<typeof Box>, line = '') => {
   if (line) box.type('', line)
   box.type('enter', '')
@@ -123,7 +140,10 @@ test('a screen that comes by itself leaves the box, its answer and the keys alon
 })
 
 test('an answer that comes once the box is shut is told, a list is not', async () => {
-  for (const [text, told] of [['Bo it is.', ['Bo it is.']], ['Your party:\n  Pikachu', []]] as const) {
+  for (const [text, told] of [
+    ['Bo it is.', ['Bo it is.']],
+    ['Your party:\n  Pikachu', []],
+  ] as const) {
     herdr.told.length = 0
     let done = (_: string) => {}
     answer = () => new Promise<string>(resolve => (done = resolve))
@@ -171,7 +191,9 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   const wrote: string[] = []
   const files: Record<string, string> = { '/c/settings.json': '{}', '/x/hooks.json': '{}' }
   const io = {
-    claudeDir: '/c', codexDir: '/x', hook: '/app/mods/pokemon/hook.mjs',
+    claudeDir: '/c',
+    codexDir: '/x',
+    hook: '/app/mods/pokemon/hook.mjs',
     read: async (file: string) => files[file],
     write: async (file: string, text: string) => (wrote.push(file), void (files[file] = text)),
     exec: async (cmd: string) => ({ code: 0, stdout: cmd === 'node' ? 'v22.18.0' : 'ok' }),
@@ -183,7 +205,10 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   const show = async (how: 'connect' | 'disconnect') => {
     const handle = { focus: () => (focuses++, assert.ok(!isReleased)), release: () => (isReleased = true) }
     isReleased = false
-    const view = new ConnectView('mod-connect', agentPages(how as any), { focus_handle: () => handle, timer: { every() {} } } as any)
+    const view = new ConnectView('mod-connect', agentPages(how as any), {
+      focus_handle: () => handle,
+      timer: { every() {} },
+    } as any)
     void view.show(io as any)
     assert.deepEqual(connectState()!.buttons, [])
     view.press('enter')
@@ -199,7 +224,10 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   let view = await show('connect')
   openConnect('connect')
   assert.equal(herdr.ran.length, 1, 'one at a time')
-  assert.deepEqual([connectState()!.buttons, connectState()!.at, connectState()!.file], [['No', 'Yes, connect'], 0, '/c/settings.json'])
+  assert.deepEqual(
+    [connectState()!.buttons, connectState()!.at, connectState()!.file],
+    [['No', 'Yes, connect'], 0, '/c/settings.json'],
+  )
   await press(view, 'right', 'enter')
   assert.deepEqual(wrote, [], 'the Enter that led here')
   herdr.rows.length = 0
@@ -212,7 +240,11 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   await press(view, 'enter')
   assert.deepEqual([wrote, connectState()!.file, connectState()!.at], [[], '/x/hooks.json', 0])
   assert.deepEqual(herdr.rows, [0], 'its entries from the first')
-  assert.match(connectState()!.notes.join(), /trust it in \/hooks.*doesn't say whether a command failed/, 'before the yes')
+  assert.match(
+    connectState()!.notes.join(),
+    /trust it in \/hooks.*doesn't say whether a command failed/,
+    'before the yes',
+  )
   clock += 700
   focuses = 0
   await press(view, 'right', 'enter', 'enter', 'enter')
@@ -242,7 +274,10 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
 })
 
 test('the entries leave room for the buttons under them in the 85% of the window that Herdr gives a dialog', async () => {
-  const view = new ConnectView('mod-connect', agentPages('connect'), { focus_handle: () => ({ focus() {}, release() {} }), timer: { every() {} } } as any)
+  const view = new ConnectView('mod-connect', agentPages('connect'), {
+    focus_handle: () => ({ focus() {}, release() {} }),
+    timer: { every() {} },
+  } as any)
   await view.show({ exec: async () => ({ code: 0, stdout: 'absent' }), hook: '/hook.mjs' } as any)
   const { window } = globalThis
   try {
@@ -265,10 +300,18 @@ test('a render that Herdr stopped is told of at the next one, and one that threw
   draws(() => null)
   assert.throws(() => draws(() => assert.fail('no such colour')), /no such colour/)
   draws(() => null)
-  assert.ok(told.every(text => !text.includes('stopped')), told.join())
+  assert.ok(
+    told.every(text => !text.includes('stopped')),
+    told.join(),
+  )
   told.length = 0
   // Node ends it as Herdr does: no `catch` and no `finally` runs.
-  Object.assign(globalThis, { stopped: () => draws(() => { for (;;); }) })
+  Object.assign(globalThis, {
+    stopped: () =>
+      draws(() => {
+        for (;;);
+      }),
+  })
   assert.throws(() => runInThisContext('stopped()', { timeout: 50 }), /timed out/)
   assert.deepEqual(told, [])
   draws(() => null)
@@ -288,7 +331,11 @@ test('a strip Herdr closed leads no more, though a timer of it that was due stil
   const strip = async () => {
     const view = new (Pokemon as any)()
     let due = () => {}
-    const cx: any = { spawn: (work: any) => void work(cx), notify() {}, timer: { after: (_: number, fn: any) => (due = () => fn(cx)) } }
+    const cx: any = {
+      spawn: (work: any) => void work(cx),
+      notify() {},
+      timer: { after: (_: number, fn: any) => (due = () => fn(cx)) },
+    }
     view.init({}, cx)
     for (let i = 0; i < 20; i++) await soon()
     return { view, beat: () => ((clock += 1000), due()) }

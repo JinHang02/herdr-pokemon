@@ -10,7 +10,8 @@ import { CELL, piecesOf } from './grid.js'
 import { boxesOf } from './strip.js'
 
 // The app's window, in its own pixels: `window` from 'herdr' has no size.
-export const viewport = () => (globalThis.window                                                                     ).viewport_size()
+export const viewport = () =>
+  (globalThis.window                                                                     ).viewport_size()
 export const zoom = () => Number(settings().zoom) || 1
 
 /**
@@ -18,11 +19,25 @@ export const zoom = () => Number(settings().zoom) || 1
  * @param scale the points of the screen a pixel takes, the zoom included.
  */
 export function scene(layers        , p        , scale        , pictures          )            {
-  const out = boxesOf(layers, (img, tint) => pictures.of(img, scale, tint), pictures.isSlow()).map(({ x, y, w, h, colour, picture }) => {
-    const box = div().absolute().left(x * p).top(y * p).w(w * p).h(h * p)
-    if (!picture) return box.bg(colour )
-    return box.overflow_hidden().child(image(picture.path).absolute().left(0).top(0).w(picture.w * p).h(picture.h * p))
-  })
+  const out = boxesOf(layers, (img, tint) => pictures.of(img, scale, tint), pictures.isSlow()).map(
+    ({ x, y, w, h, colour, picture }) => {
+      const box = div()
+        .absolute()
+        .left(x * p)
+        .top(y * p)
+        .w(w * p)
+        .h(h * p)
+      if (!picture) return box.bg(colour )
+      return box.overflow_hidden().child(
+        image(picture.path)
+          .absolute()
+          .left(0)
+          .top(0)
+          .w(picture.w * p)
+          .h(picture.h * p),
+      )
+    },
+  )
   pictures.shown()
   return out
 }
@@ -44,9 +59,19 @@ export const grid = (lines             )            =>
   lines.map(runs =>
     h_flex().children(
       piecesOf(runs).map(({ text, cells, fg, bg }) => {
-        const piece = v_flex().flex_none().w(cells * CELL.width).h(CELL.height).whitespace_nowrap()
+        const piece = v_flex()
+          .flex_none()
+          .w(cells * CELL.width)
+          .h(CELL.height)
+          .whitespace_nowrap()
         if (bg) piece.bg(bg)
-        if (/^[▀▄]/.test(text)) return (text[0] === '▄' ? piece.justify_end() : piece).child(div().w_full().h(CELL.height / 2).bg(fg))
+        if (/^[▀▄]/.test(text))
+          return (text[0] === '▄' ? piece.justify_end() : piece).child(
+            div()
+              .w_full()
+              .h(CELL.height / 2)
+              .bg(fg),
+          )
         if (fg) piece.text_color(fg)
         return text.trim() ? piece.child(text) : piece
       }),

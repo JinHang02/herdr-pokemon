@@ -62,7 +62,8 @@ export function drawWeather(
   for (let x = 0; x < width; x++)
     for (let y = top; y < height - 2; y++) {
       const i = y * width + x
-      if (kind[i] !== LIGHT) pixels[i] = mix(pixels[i] ?? 0, SHADES[phase].fog, fogAt(x + fogDrift(t, ticksPerSecond), y, height))
+      if (kind[i] !== LIGHT)
+        pixels[i] = mix(pixels[i] ?? 0, SHADES[phase].fog, fogAt(x + fogDrift(t, ticksPerSecond), y, height))
     }
 }
 
@@ -127,7 +128,14 @@ function splashes(ground        , isLake         ) {
 const anywhere = (n        ) => hash(hash(n) * 7)
 
 /** Where the sheets of rain and its splashes, or of snow, lie at tick `t`. */
-export function fallingAt({ width, height }        , kind            , weather         , phase       , t        , ticksPerSecond = 20)          {
+export function fallingAt(
+  { width, height }        ,
+  kind            ,
+  weather         ,
+  phase       ,
+  t        ,
+  ticksPerSecond = 20,
+)          {
   if (weather !== 'rain' && weather !== 'snow') return []
   const seconds = t / ticksPerSecond
   const isRain = weather === 'rain'
@@ -141,13 +149,23 @@ export function fallingAt({ width, height }        , kind            , weather  
       if (top > clip || top + img.height <= 0) return []
       if (isRain) return across(img, Math.floor(fall / 3), width, { top, clip, tint })
       // Each copy of a sheet of snow sways by itself, 1 column to the left to 2 to the right: together it would show.
-      return across(img, 2, width + 3, { top, clip, tint }).map((copy, k) => ({ ...copy, left: copy.left - 2 + Math.round(1.5 * Math.sin(seconds * 0.9 + s * 0.1 + k * 2.1)) }))
+      return across(img, 2, width + 3, { top, clip, tint }).map((copy, k) => ({
+        ...copy,
+        left: copy.left - 2 + Math.round(1.5 * Math.sin(seconds * 0.9 + s * 0.1 + k * 2.1)),
+      }))
     })
   })
   if (!isRain) return out
   // One splash to 9 columns, a third of them elsewhere every sixth of a second.
   const img = splashes(height - 2, kind.includes(WATER))
-  for (let s = 0; s < 3; s++) out.push(...across(img, anywhere(Math.floor(seconds * 2 + s / 3) * 3 + s), width, { top: height - 1 - img.height, clip, tint }))
+  for (let s = 0; s < 3; s++)
+    out.push(
+      ...across(img, anywhere(Math.floor(seconds * 2 + s / 3) * 3 + s), width, {
+        top: height - 1 - img.height,
+        clip,
+        tint,
+      }),
+    )
   return out
 }
 

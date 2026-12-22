@@ -21,7 +21,8 @@ const of = (payload: unknown, streak = 0) => {
   return rest
 }
 const ran = (agent: Agent, run: Run, streak?: number) => of(after(agent, run), streak)
-const says = (agent: Agent, command: string, output = '', fails = false) => ran(agent, { command, output, fails })?.happenings ?? []
+const says = (agent: Agent, command: string, output = '', fails = false) =>
+  ran(agent, { command, output, fails })?.happenings ?? []
 
 for (const agent of AGENTS) {
   test(`${agent}: each happening comes from the payload of its command`, () => {
@@ -69,7 +70,9 @@ for (const agent of AGENTS) {
     assert.equal(ran(agent, { command: 'git commit -qm x' }), null)
     assert.equal(ran(agent, { command: 'git commit --amend', output: COMMIT }), null)
     assert.deepEqual(ran(agent, { command: 'npm test && git commit -m x', output: `5 passed\n${COMMIT}` }), {
-      happenings: ['boulder-end', 'cheer'], tests: true, commit: ID.slice(0, 7),
+      happenings: ['boulder-end', 'cheer'],
+      tests: true,
+      commit: ID.slice(0, 7),
     })
     assert.equal(ran(agent, { command: 'git commit -m x | tail -3', output: COMMIT })?.commit, ID.slice(0, 7))
     assert.equal(ran(agent, { command: `echo "${COMMIT}"`, output: COMMIT }), null)
@@ -92,7 +95,13 @@ for (const agent of AGENTS) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon git '))
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
     const env = { PATH: process.env.PATH, HOME: dir, GIT_CONFIG_NOSYSTEM: '1' }
-    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=N', '-c', 'user.email=n@e.invalid', ...args], { cwd: dir, env, encoding: 'utf8', stdio: 'pipe' })
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=N', '-c', 'user.email=n@e.invalid', ...args], {
+        cwd: dir,
+        env,
+        encoding: 'utf8',
+        stdio: 'pipe',
+      })
     let n = 0
     const commits = (what: string, more: string[] = [], config: string[] = []) => {
       fs.writeFileSync(`${dir}/${++n}`, what)
@@ -118,7 +127,8 @@ for (const agent of AGENTS) {
   })
 
   test(`${agent}: without a terminal of Herdr's there is nothing to tell`, () => {
-    for (const id of [undefined, '', 'a b', 'x'.repeat(65), '"}\n{"t":1']) assert.equal(outcomeOf(after(agent, RUNS.passed!), { HC_TERMINAL_ID: id }, 0), null)
+    for (const id of [undefined, '', 'a b', 'x'.repeat(65), '"}\n{"t":1'])
+      assert.equal(outcomeOf(after(agent, RUNS.passed!), { HC_TERMINAL_ID: id }, 0), null)
   })
 }
 
@@ -128,16 +138,31 @@ test('Claude Code: the third plain failure in a row faints, a success in between
   assert.deepEqual(ran('claude', miss, 1), { happenings: [], streak: 2 })
   assert.deepEqual(ran('claude', miss, 2), { happenings: ['tool-error'], streak: 0 })
   assert.deepEqual(ran('claude', { command: 'ls' }, 2), { happenings: [], streak: 0 })
-  assert.deepEqual(of(event('claude', 'PostToolUseFailure', { tool_name: 'Edit', tool_input: {}, error: 'secret' }), 1), { happenings: ['tool-error'], streak: 1 })
-  assert.equal(of(event('claude', 'PostToolUseFailure', { tool_name: 'Read', tool_input: {}, error: 'secret' }), 1), null)
+  assert.deepEqual(
+    of(event('claude', 'PostToolUseFailure', { tool_name: 'Edit', tool_input: {}, error: 'secret' }), 1),
+    { happenings: ['tool-error'], streak: 1 },
+  )
+  assert.equal(
+    of(event('claude', 'PostToolUseFailure', { tool_name: 'Read', tool_input: {}, error: 'secret' }), 1),
+    null,
+  )
 })
 
 test('Claude Code: a run stopped or gone to the background says only that it no longer holds the boulder', () => {
   const tests = { command: 'npm test', output: '5 passed' }
   const ended = { happenings: ['boulder-end'] }
-  assert.deepEqual(ran('claude', { ...tests, more: { tool_response: { stdout: '5 passed', backgroundTaskId: 'b1' } } }), ended)
-  assert.deepEqual(ran('claude', { ...tests, more: { tool_input: { command: 'npm test', run_in_background: true } } }), ended)
-  assert.deepEqual(ran('claude', { ...tests, more: { tool_response: { stdout: '5 passed', interrupted: true } } }), ended)
+  assert.deepEqual(
+    ran('claude', { ...tests, more: { tool_response: { stdout: '5 passed', backgroundTaskId: 'b1' } } }),
+    ended,
+  )
+  assert.deepEqual(
+    ran('claude', { ...tests, more: { tool_input: { command: 'npm test', run_in_background: true } } }),
+    ended,
+  )
+  assert.deepEqual(
+    ran('claude', { ...tests, more: { tool_response: { stdout: '5 passed', interrupted: true } } }),
+    ended,
+  )
   assert.deepEqual(ran('claude', { ...tests, fails: true, more: { is_interrupt: true } }), ended)
   assert.equal(ran('claude', { command: 'git push', more: { tool_response: { backgroundTaskId: 'b1' } } }), null)
 })
@@ -148,10 +173,21 @@ test("Codex: another agent's failures in the same terminal are none of its own",
 
 test('Codex: tests of Node itself are told by its own summary, whatever a failure prints after it', () => {
   for (const c of ['ℹ', '#']) {
-    const sums = (pass: number, fail: number, cancelled = 0) => `${c} tests 9\n${c} suites 0\n${c} pass ${pass}\n${c} fail ${fail}\n${c} cancelled ${cancelled}\n${c} skipped 0\n`
-    assert.deepEqual(ran('codex', { command: 'npm test', output: sums(5, 0) }), { happenings: ['boulder-end', 'cheer'], tests: true })
-    assert.deepEqual(ran('codex', { command: 'node --test | tail; npm test | tail -9', output: sums(5, 0) }), { happenings: ['boulder-end', 'cheer'], tests: true })
-    for (const output of [`${sums(4, 1)}\n✖ failing tests:\n  Error: 3 passed`, sums(4, 0, 1), `${sums(4, 1)}${sums(5, 0)}`])
+    const sums = (pass: number, fail: number, cancelled = 0) =>
+      `${c} tests 9\n${c} suites 0\n${c} pass ${pass}\n${c} fail ${fail}\n${c} cancelled ${cancelled}\n${c} skipped 0\n`
+    assert.deepEqual(ran('codex', { command: 'npm test', output: sums(5, 0) }), {
+      happenings: ['boulder-end', 'cheer'],
+      tests: true,
+    })
+    assert.deepEqual(ran('codex', { command: 'node --test | tail; npm test | tail -9', output: sums(5, 0) }), {
+      happenings: ['boulder-end', 'cheer'],
+      tests: true,
+    })
+    for (const output of [
+      `${sums(4, 1)}\n✖ failing tests:\n  Error: 3 passed`,
+      sums(4, 0, 1),
+      `${sums(4, 1)}${sums(5, 0)}`,
+    ])
       assert.deepEqual(says('codex', 'npm test', output), ['boulder-end', 'tool-error'], output)
     assert.deepEqual(says('codex', 'npm test', sums(0, 0)), ['boulder-end'])
   }
@@ -179,11 +215,24 @@ test('Codex: what its output does not prove is left out, never guessed', () => {
 })
 
 test('whatever else comes in gives nothing', () => {
-  for (const payload of [null, undefined, 1, 'x', [], {}, { hook_event_name: 'PostToolUse' }, event('claude', 'PostToolUse', { tool_name: 'Bash' }),
-    event('claude', 'PostToolUse', { tool_name: 'Bash', tool_input: { command: 7 } }), event('codex', 'PreToolUse', { tool_name: 'Bash', tool_input: 'npm test' }),
-    event('claude', 'PostToolUse', { tool_name: 'Write', tool_input: { file_path: '/secret' }, tool_response: {} })])
+  for (const payload of [
+    null,
+    undefined,
+    1,
+    'x',
+    [],
+    {},
+    { hook_event_name: 'PostToolUse' },
+    event('claude', 'PostToolUse', { tool_name: 'Bash' }),
+    event('claude', 'PostToolUse', { tool_name: 'Bash', tool_input: { command: 7 } }),
+    event('codex', 'PreToolUse', { tool_name: 'Bash', tool_input: 'npm test' }),
+    event('claude', 'PostToolUse', { tool_name: 'Write', tool_input: { file_path: '/secret' }, tool_response: {} }),
+  ])
     assert.equal(outcomeOf(payload, env, 0), null)
-  assert.deepEqual(of(event('claude', 'PostToolUse', { tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: null })), { happenings: ['boulder-end', 'cheer'], tests: true })
+  assert.deepEqual(
+    of(event('claude', 'PostToolUse', { tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: null })),
+    { happenings: ['boulder-end', 'cheer'], tests: true },
+  )
 })
 
 // The file as a person has it, run as an agent runs it.
@@ -195,11 +244,27 @@ function home(t: TestContext) {
   const file = `${dir}/events.jsonl`
   const call = (input: unknown, more: NodeJS.ProcessEnv = {}) => {
     const text = typeof input === 'string' || input instanceof Buffer ? input : JSON.stringify(input)
-    const { status, stdout, stderr } = spawnSync(process.execPath, [HOOK], { input: text, encoding: 'utf8', timeout: 10_000, env: { HOME: root, HC_TERMINAL_ID: 't7', ...more } })
+    const { status, stdout, stderr } = spawnSync(process.execPath, [HOOK], {
+      input: text,
+      encoding: 'utf8',
+      timeout: 10_000,
+      env: { HOME: root, HC_TERMINAL_ID: 't7', ...more },
+    })
     assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: '', stderr: '' })
   }
   const text = () => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '')
-  return { root, dir, file, call, text, lines: () => text().split('\n').slice(0, -1).map(line => JSON.parse(line)) }
+  return {
+    root,
+    dir,
+    file,
+    call,
+    text,
+    lines: () =>
+      text()
+        .split('\n')
+        .slice(0, -1)
+        .map(line => JSON.parse(line)),
+  }
 }
 const mode = (file: string) => (fs.statSync(file).mode & 0o777).toString(8)
 
@@ -212,9 +277,16 @@ test('the hook writes outcomes for this user alone, and counts failures from one
   call(miss)
   call(miss, { HC_TERMINAL_ID: 't8' })
   call(miss)
-  assert.deepEqual(lines().map(({ terminal, happenings, streak }) => [terminal, happenings.join(), streak]), [
-    ['t7', 'boulder-end,cheer', undefined], ['t7', '', 1], ['t7', '', 2], ['t8', '', 1], ['t7', 'tool-error', 0],
-  ])
+  assert.deepEqual(
+    lines().map(({ terminal, happenings, streak }) => [terminal, happenings.join(), streak]),
+    [
+      ['t7', 'boulder-end,cheer', undefined],
+      ['t7', '', 1],
+      ['t7', '', 2],
+      ['t8', '', 1],
+      ['t7', 'tool-error', 0],
+    ],
+  )
   fs.chmodSync(file, 0o644)
   fs.chmodSync(dir, 0o755)
   call(miss)
@@ -226,20 +298,61 @@ test('nothing of the command, its output, a path or a prompt is in the line, wha
   const secret = 'ghp_s3cr3tT0ken'
   for (const agent of AGENTS)
     for (const { command, output = '', fails } of Object.values(RUNS)) {
-      const more = { cwd: `/${secret}`, prompt: secret, transcript_path: secret, session_id: secret, tool_use_id: secret }
+      const more = {
+        cwd: `/${secret}`,
+        prompt: secret,
+        transcript_path: secret,
+        session_id: secret,
+        tool_use_id: secret,
+      }
       call(after(agent, { command: `TOKEN=${secret} ${command}`, output: `${secret}\n${output}\n`, fails, more }))
       call({ ...before(agent, `TOKEN=${secret} ${command}`), ...more })
     }
   const words = new Set(text().match(/[a-z_\d-]+/gi))
   for (const word of [...words]) if (/^\d+$/.test(word)) words.delete(word)
-  const known = ['t', 'terminal', 'happenings', 'tests', 'true', 'commit', 'streak', 't7', ID.slice(0, 7), 'boulder-start', 'boulder-end', 'cheer', 'tool-error', 'push', 'boxes', 'confused', 'stash', 'rebase', 'sparkle', 'eyes']
-  assert.deepEqual([...words].filter(w => !known.includes(w)), [])
+  const known = [
+    't',
+    'terminal',
+    'happenings',
+    'tests',
+    'true',
+    'commit',
+    'streak',
+    't7',
+    ID.slice(0, 7),
+    'boulder-start',
+    'boulder-end',
+    'cheer',
+    'tool-error',
+    'push',
+    'boxes',
+    'confused',
+    'stash',
+    'rebase',
+    'sparkle',
+    'eyes',
+  ]
+  assert.deepEqual(
+    [...words].filter(w => !known.includes(w)),
+    [],
+  )
   assert.ok(text().split('\n').length > 20)
 })
 
 test('malformed input, none, and no home or terminal: exit 0, not a word, not a file', t => {
   const { call, text, root } = home(t)
-  for (const input of ['', '{', 'null', '[]', '"x"', '\0\u{1f600}', Buffer.from([0xff, 0xfe, 0x7b]), '{"hook_event_name":"PostToolUse","tool_name":"Bash"}', '['.repeat(200_000)]) call(input)
+  for (const input of [
+    '',
+    '{',
+    'null',
+    '[]',
+    '"x"',
+    '\0\u{1f600}',
+    Buffer.from([0xff, 0xfe, 0x7b]),
+    '{"hook_event_name":"PostToolUse","tool_name":"Bash"}',
+    '['.repeat(200_000),
+  ])
+    call(input)
   call(after('claude', RUNS.passed!), { HC_TERMINAL_ID: undefined })
   call(after('claude', RUNS.passed!), { HOME: undefined })
   call(after('claude', { command: 'npm test', output: 'x'.repeat(20 << 20) }))
@@ -276,7 +389,8 @@ test('a link, a folder or a pipe in the place of the file is left alone, and so 
 
 test("another user's folder or file is left alone", t => {
   const { dir, call, text } = home(t)
-  const by = (uid: string) => call(after('claude', RUNS.passed!), { NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(uid)}` })
+  const by = (uid: string) =>
+    call(after('claude', RUNS.passed!), { NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(uid)}` })
   by('process.getuid = () => 0')
   assert.deepEqual(fs.readdirSync(dir), [])
   // The folder is asked about first.
@@ -292,25 +406,40 @@ test('past 256 KiB the file is put aside, once, and a line cut short does not sp
   assert.deepEqual(JSON.parse(text().trimEnd().split('\n').at(-1)!).happenings, ['stash'])
   fs.writeFileSync(file, `${'x'.repeat(256 * 1024)}\n`)
   call(after('claude', RUNS.push!))
-  assert.deepEqual(lines().map(l => l.happenings), [['push']])
+  assert.deepEqual(
+    lines().map(l => l.happenings),
+    [['push']],
+  )
   assert.equal(fs.statSync(`${dir}/events.old.jsonl`).size, 256 * 1024 + 1)
   assert.equal(mode(`${dir}/events.old.jsonl`), '600')
 })
 
 test('many at once each leave a whole line', async t => {
   const { root, file, lines } = home(t)
-  await Promise.all(Array.from({ length: 24 }, () => new Promise(resolve => {
-    const child = spawn(process.execPath, [HOOK], { env: { HOME: root, HC_TERMINAL_ID: 't7' }, stdio: ['pipe', 'ignore', 'ignore'] })
-    child.on('close', resolve)
-    child.stdin.end(JSON.stringify(after('codex', RUNS.push!)))
-  })))
+  await Promise.all(
+    Array.from(
+      { length: 24 },
+      () =>
+        new Promise(resolve => {
+          const child = spawn(process.execPath, [HOOK], {
+            env: { HOME: root, HC_TERMINAL_ID: 't7' },
+            stdio: ['pipe', 'ignore', 'ignore'],
+          })
+          child.on('close', resolve)
+          child.stdin.end(JSON.stringify(after('codex', RUNS.push!)))
+        }),
+    ),
+  )
   assert.equal(lines().length, 24)
   assert.equal(mode(file), '600')
 })
 
 test('an agent that never closes the pipe is not waited for', async t => {
   const { root } = home(t)
-  const child = spawn(process.execPath, [HOOK], { env: { HOME: root, HC_TERMINAL_ID: 't7' }, stdio: ['pipe', 'ignore', 'ignore'] })
+  const child = spawn(process.execPath, [HOOK], {
+    env: { HOME: root, HC_TERMINAL_ID: 't7' },
+    stdio: ['pipe', 'ignore', 'ignore'],
+  })
   t.after(() => child.kill())
   child.stdin.write('{')
   const from = Date.now()

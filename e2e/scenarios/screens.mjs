@@ -8,9 +8,18 @@ import { member } from '../party.mjs'
 import { person } from '../person.mjs'
 
 // As a save from before the regions: no journey, and enough of Kanto seen for the first ticket.
-const seen = Object.fromEntries(Object.keys(SPECIES).slice(0, 120).map(name => [name, { seen: 1, caught: 0, firstSeen: 1 }]))
+const seen = Object.fromEntries(
+  Object.keys(SPECIES)
+    .slice(0, 120)
+    .map(name => [name, { seen: 1, caught: 0, firstSeen: 1 }]),
+)
 export const store = {
-  save: { party: [member('a', 'pikachu', 400), member('b', 'eevee', 100)], bag: { 'fire-stone': 998 }, earned: 200_000, dex: seen },
+  save: {
+    party: [member('a', 'pikachu', 400), member('b', 'eevee', 100)],
+    bag: { 'fire-stone': 998 },
+    earned: 200_000,
+    dex: seen,
+  },
 }
 
 export default async function (box) {
@@ -50,7 +59,7 @@ export default async function (box) {
   assert.equal(now().draws, draws, 'a Mart that stands still is not drawn again')
   await click('Thunder Stone')
   await says('Thunder Stone · in bag: 0')
-  for (let n = 0; n < 3; n++) await click('▶'), await says(`×${n + 2}`)
+  for (let n = 0; n < 3; n++) (await click('▶'), await says(`×${n + 2}`))
   await click('◀')
   await says('×3')
   await click('Buy ₽')
@@ -102,7 +111,11 @@ export default async function (box) {
 
   // One buy in each other tab, and one there is no money for.
   await mart()
-  for (const [tab, name, id] of [['Hold items', 'Metal Coat', 'metal-coat'], ['Special', 'Linking Cord', 'linking-cord'], ['Other', 'Lucky Egg', 'lucky-egg']]) {
+  for (const [tab, name, id] of [
+    ['Hold items', 'Metal Coat', 'metal-coat'],
+    ['Special', 'Linking Cord', 'linking-cord'],
+    ['Other', 'Lucky Egg', 'lucky-egg'],
+  ]) {
     await click(tab)
     await click(name)
     await says(`${name} · in bag: 0`)
@@ -195,7 +208,9 @@ export default async function (box) {
   assert.deepEqual(saved(), kept)
   say('pokemon restart')
   await click('Yes, wipe it')
-  await isSaved(s => !s.party.length && !s.box?.length && !s.journey.tickets.length && s.journey.starters.kanto === 'due')
+  await isSaved(
+    s => !s.party.length && !s.box?.length && !s.journey.tickets.length && s.journey.starters.kanto === 'due',
+  )
   await says('KANTO · NEW PARTNER')
   await till(s => s.balance === 3000)
   await sleep(1000)
@@ -203,7 +218,9 @@ export default async function (box) {
   say('pokemon choose pikachu')
   await till(s => s.answer.includes("isn't one of Kanto's starters"))
   await says('BULBASAUR')
-  const ball = now().hits.filter(h => h.act.pick === 1).at(-2)
+  const ball = now()
+    .hits.filter(h => h.act.pick === 1)
+    .at(-2)
   run(`pokemon.move ${ball.x0 + 4} ${ball.y}`)
   await says('CHARMANDER')
   run(`pokemon.down ${ball.x0 + 4} ${ball.y}`)

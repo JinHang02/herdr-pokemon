@@ -22,7 +22,19 @@ let copies = 0
 // The game over files in memory, its copy of the module its own. `hold`: writes made while it is set never settle.
 async function open(files: Record<string, string>) {
   const { game } = (await import(`../../src/herdr/game.ts?test=${++copies}`)) as typeof import('../../src/herdr/game')
-  const box = { files, hold: false, full: false, writes: 0, lists: 0, looks: 0, later: NOON, commit: '', agents: [] as Seen[], sh: null as null | ((args: string[]) => number), toasts: [] as string[] }
+  const box = {
+    files,
+    hold: false,
+    full: false,
+    writes: 0,
+    lists: 0,
+    looks: 0,
+    later: NOON,
+    commit: '',
+    agents: [] as Seen[],
+    sh: null as null | ((args: string[]) => number),
+    toasts: [] as string[],
+  }
   const outside: Outside = {
     read: async path => box.files[path] ?? null,
     async write(path, text, expected) {
@@ -33,7 +45,10 @@ async function open(files: Record<string, string>) {
       if (box.hold) await new Promise(() => {})
     },
     agents: () => (box.looks++, box.agents),
-    exec: async (cmd, args) => (cmd === 'sh' && box.lists++, cmd === 'sh' && box.sh) ? { code: box.sh(args), stdout: '' } : ({ code: 0, stdout: cmd === 'env' ? box.commit : cmd === 'sh' ? `${CLAUDE.split('/').at(-1)}\n` : '' }),
+    exec: async (cmd, args) =>
+      (cmd === 'sh' && box.lists++, cmd === 'sh' && box.sh)
+        ? { code: box.sh(args), stdout: '' }
+        : { code: 0, stdout: cmd === 'env' ? box.commit : cmd === 'sh' ? `${CLAUDE.split('/').at(-1)}\n` : '' },
     fetch: async url => ({
       status: 200,
       text: url.endsWith('pokemon.json') ? JSON.stringify(LIST) : url.includes('colorscripts') ? ART : '{}',
@@ -43,7 +58,9 @@ async function open(files: Record<string, string>) {
     fill: () => {},
     home: '/home',
     dataDir: '/data',
-    claudeDir: '/claude', codexDir: '/codex', hook: '/hook.mjs',
+    claudeDir: '/claude',
+    codexDir: '/codex',
+    hook: '/hook.mjs',
   }
   // One copy of the mod: its timers end with it.
   const copy = () => {
@@ -183,7 +200,10 @@ test('a copy closed in the middle of a save leaves the others a game that saves 
   await until(() => !isSmall())
   const { ticks } = game.state() as { ticks: number }
   await until(() => (game.state() as { ticks: number }).ticks > ticks + 5)
-  assert.deepEqual(box.toasts.filter(text => text.startsWith('Pokémon')), [])
+  assert.deepEqual(
+    box.toasts.filter(text => text.startsWith('Pokémon')),
+    [],
+  )
 })
 
 test('a write the closing copy still made after it was cut off is made again too', async t => {
@@ -212,8 +232,17 @@ test('agents move the party and earn, looked at once a second, with the strip ou
   t.after(copy())
   await until(() => view())
   const state = () => game.state() as any
-  const agent = (address: string, status: Seen['status'], focused: boolean): Seen => ({ address, status, focused, folder: '/work', isLocal: true })
-  const xp = () => LEDGERS(box.files).map(l => Object.values(l.xp)).flat()
+  const agent = (address: string, status: Seen['status'], focused: boolean): Seen => ({
+    address,
+    status,
+    focused,
+    folder: '/work',
+    isLocal: true,
+  })
+  const xp = () =>
+    LEDGERS(box.files)
+      .map(l => Object.values(l.xp))
+      .flat()
   box.agents = [agent('a', 'working', true), agent('b', 'blocked', false)]
   await until(() => state().isWorking)
   box.agents = [agent('a', 'working', false), agent('b', 'blocked', true)]
@@ -252,7 +281,10 @@ test('agents move the party and earn, looked at once a second, with the strip ou
   await until(() => state().isCamping)
   box.agents = [agent('a', 'done', true), agent('b', 'working', false)]
   await until(() => !state().isCamping && !state().isWorking)
-  assert.deepEqual(box.toasts.filter(text => text.startsWith('Pokémon')), [])
+  assert.deepEqual(
+    box.toasts.filter(text => text.startsWith('Pokémon')),
+    [],
+  )
 })
 
 test("what an agent's hook wrote down shows, is paid once, and its commit is not paid again by git", async t => {
@@ -260,9 +292,13 @@ test("what an agent's hook wrote down shows, is paid once, and its commit is not
   t.after(copy())
   await until(() => view())
   const state = () => game.state() as any
-  const xp = () => LEDGERS(box.files).map(l => Object.values(l.xp)[0] as number).reduce((a, b) => a + b, 0)
+  const xp = () =>
+    LEDGERS(box.files)
+      .map(l => Object.values(l.xp)[0] as number)
+      .reduce((a, b) => a + b, 0)
   const file = '/home/.local/state/pokemon-herdr/events.jsonl'
-  const add = (more: object) => (box.files[file] = `${box.files[file] ?? ''}${JSON.stringify({ t: Date.now(), terminal: 'a', ...more })}\n`)
+  const add = (more: object) =>
+    (box.files[file] = `${box.files[file] ?? ''}${JSON.stringify({ t: Date.now(), terminal: 'a', ...more })}\n`)
   const id = 'abcdef1'.padEnd(40, '0')
   box.agents = [{ address: 'a', status: 'working', focused: true, folder: '/work', isLocal: true }]
   await until(() => state().isWorking)
@@ -276,7 +312,11 @@ test("what an agent's hook wrote down shows, is paid once, and its commit is not
   await until(() => xp() === 17)
   await sleep(2500)
   assert.equal(xp(), 17, 'the turn, and no second 10')
-  assert.deepEqual(stored(box.files).hooks, { head: box.files[file]!.slice(0, 80), offset: box.files[file]!.length, paid: [id.slice(0, 7)] })
+  assert.deepEqual(stored(box.files).hooks, {
+    head: box.files[file]!.slice(0, 80),
+    offset: box.files[file]!.length,
+    paid: [id.slice(0, 7)],
+  })
 })
 
 test("a file of the hooks' that is a link, or not in this user's folder, is not read", async t => {
@@ -289,7 +329,15 @@ test("a file of the hooks' that is a link, or not in this user's folder, is not 
   const dir = `${root}/.local/state/pokemon-herdr`
   fs.mkdirSync(dir, { recursive: true })
   let asked = 0
-  box.sh = args => (asked++, Number(spawnSync('/bin/sh', args.map(a => a.replace(/^\/home/, root))).status))
+  box.sh = args => (
+    asked++,
+    Number(
+      spawnSync(
+        '/bin/sh',
+        args.map(a => a.replace(/^\/home/, root)),
+      ).status,
+    )
+  )
   box.agents = [{ address: 'a', status: 'working', focused: true, folder: null, isLocal: true }]
   const file = '/home/.local/state/pokemon-herdr/events.jsonl'
   const shows = () => (game.state() as any).shows.includes('flight')

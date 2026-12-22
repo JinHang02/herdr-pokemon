@@ -62,7 +62,8 @@ export function createPictures(
   let isDrawing = false
   let [count, uses, retryAt, slowUntil] = [0, 0, 0, 0]
   // A file that can't be removed costs its memory, no more.
-  const remove = (script: string, ...args: string[]) => exec('sh', ['-c', script, 'sh', ...args], { timeout: 5000 }).catch(() => {})
+  const remove = (script: string, ...args: string[]) =>
+    exec('sh', ['-c', script, 'sh', ...args], { timeout: 5000 }).catch(() => {})
   // shortcut: a second Herdr on this home, or a person, that empties the folder blanks what this one shows until the next
   // sky or pose. Look whether the files are there should two ever share a home.
   const emptied = remove('rm -f "$1"/*.svg', `${appHome()}/${FOLDER}`)
@@ -75,7 +76,14 @@ export function createPictures(
   function fileOf(svg: string, bytes: number): File {
     const known = files.get(svg)
     if (known) return known
-    const file: File = { path: `${FOLDER}/${born}-${count++}.svg`, bytes, isWritten: false, isGone: false, shownAt: 0, usedAt: uses }
+    const file: File = {
+      path: `${FOLDER}/${born}-${count++}.svg`,
+      bytes,
+      isWritten: false,
+      isGone: false,
+      shownAt: 0,
+      usedAt: uses,
+    }
     files.set(svg, file)
     const old: string[] = []
     let sum = [...files.values()].reduce((n, f) => n + f.bytes, 0)

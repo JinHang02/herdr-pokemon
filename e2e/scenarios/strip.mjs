@@ -11,7 +11,7 @@ let isOnline = false
 let refused = 0
 const proxy = http.createServer().on('connect', (req, client) => {
   client.on('error', () => {})
-  if (!isOnline) return refused++, client.end('HTTP/1.1 503 Offline\r\n\r\n')
+  if (!isOnline) return (refused++, client.end('HTTP/1.1 503 Offline\r\n\r\n'))
   const [host, port] = req.url.split(':')
   const server = net.connect(port, host, () => {
     client.write('HTTP/1.1 200 OK\r\n\r\n')
@@ -50,7 +50,13 @@ export default async function (box) {
   shot('strip-party')
 
   // The person drags the divider and lets go.
-  for (const [px, size, height] of [[100, 'small', 91], [80, 'small', 91], [133, 'normal', 141], [0, 'small', 91], [400, 'normal', 141]]) {
+  for (const [px, size, height] of [
+    [100, 'small', 91],
+    [80, 'small', 91],
+    [133, 'normal', 141],
+    [0, 'small', 91],
+    [400, 'normal', 141],
+  ]) {
     run('layout.resize', { id: 'pokemon', px })
     await till(s => s.size === size && s.height === height)
     // The state of before the drag can still say so.
@@ -61,7 +67,15 @@ export default async function (box) {
 
   const FULL = 4
   for (const [play, i, value = play] of [
-    ['day', 0], ['dusk', 0], ['night', 0], ['dawn', 0], ['rain', 2], ['mountains', 1], ['lake', 1], ['meadow', 1], ['full moon', 3, FULL],
+    ['day', 0],
+    ['dusk', 0],
+    ['night', 0],
+    ['dawn', 0],
+    ['rain', 2],
+    ['mountains', 1],
+    ['lake', 1],
+    ['meadow', 1],
+    ['full moon', 3, FULL],
   ]) {
     await say(`pokemon-play ${play}`, 'Showing')
     await till(s => s.sky[i] === value)

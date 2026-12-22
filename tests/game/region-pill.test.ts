@@ -165,7 +165,7 @@ async function nodeIn(band: Band, is: (n: Node) => boolean): Promise<Node | null
   }
   return find(await band.drawn())
 }
-const clientOf = async <T,>(band: Band, key: string): Promise<T | null> =>
+const clientOf = async <T>(band: Band, key: string): Promise<T | null> =>
   ((await nodeIn(band, n => n.type === 'Client' && n.props?.key === key))?.props?.props as T | undefined) ?? null
 const martOf = (band: Band) => clientOf<MartProps>(band, 'mart')
 // The absolute Box laid over the band that holds the Client keyed `key`.

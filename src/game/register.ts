@@ -5,7 +5,16 @@ import type { Mon } from '../types'
 import { ballOverlays, clickPixels, DEFAULT_RATE, readClick, restSpot, startThrow, stepThrow, wildLook } from './catch'
 import type { Click, Throw, ThrowEvent } from './catch'
 import { drawWild } from './encounter'
-import { chooseStage, dueStages, evolvedForm, genderOf, isHoldItem, nextStages, pokeapiForm, timeMatches } from './evolution'
+import {
+  chooseStage,
+  dueStages,
+  evolvedForm,
+  genderOf,
+  isHoldItem,
+  nextStages,
+  pokeapiForm,
+  timeMatches,
+} from './evolution'
 import type { ChainLink, Gender, Stage } from './evolution'
 import { ALL_HELP, COMMANDS, POKEMON_HELP, suggest } from './commands'
 import { formatDexEntry, readDexQuery } from './dex-entry'
@@ -720,7 +729,7 @@ async function foldLedgers($: EngineInterface) {
     await mutate($, s => {
       const folded = toFold.reduce((acc, [key, l]) => foldLedger(acc, key, l), s)
       if (!gone.length) return folded
-      const keep = <T,>(o: Record<string, T> | undefined) =>
+      const keep = <T>(o: Record<string, T> | undefined) =>
         Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => !gone.includes(k)))
       const marks = (folded.folded ?? []).filter(k => !gone.includes(k))
       const foldedXp = keep(folded.foldedXp)
@@ -2635,10 +2644,7 @@ function openMartCommand($: EngineInterface): string {
   const refusal = martRefusal()
   if (refusal) return `${refusal}${OR_BUY}`
   openMart($)
-  return (
-    'The PokéMart is open: ↑ ↓ choose, ← → change tabs, - + set how many, Enter buys, x closes.' +
-    OR_BUY
-  )
+  return 'The PokéMart is open: ↑ ↓ choose, ← → change tabs, - + set how many, Enter buys, x closes.' + OR_BUY
 }
 
 type FreshDialog = Extract<Dialog, { kind: 'fresh' }>
@@ -2664,8 +2670,7 @@ async function restartCommand($: EngineInterface, answer: string): Promise<strin
     return 'Nothing changed: your journey goes on.'
   }
   if (word) return 'Answer with /pokemon restart yes or /pokemon restart no.'
-  if (!band || save.isOff)
-    return `/pokemon restart asks over the Pokémon strip, and ${notShowing()}`
+  if (!band || save.isOff) return `/pokemon restart asks over the Pokémon strip, and ${notShowing()}`
   closeMart($)
   showDialog($, { kind: 'fresh', isConfirming: true, isRestart: true })
   return `The restart confirmation is open. ${WIPED} /pokemon restart yes wipes it, /pokemon restart no keeps it.`
@@ -3326,7 +3331,13 @@ function screenTree($: EngineInterface, e: any) {
 
 // The game as it stands, for a test to follow: nothing here changes it.
 export const glance = () => ({
-  party: view().party.map((m, i) => ({ id: m.id, species: m.species, name: nameOf(m), level: level(m.xp), x: status.actors[i]?.x })),
+  party: view().party.map((m, i) => ({
+    id: m.id,
+    species: m.species,
+    name: nameOf(m),
+    level: level(m.xp),
+    x: status.actors[i]?.x,
+  })),
   mood: status.mood?.kind ?? null,
   isWorking: status.isWorking,
   isBlocked: Boolean(status.isBlocked),
@@ -3359,7 +3370,16 @@ async function tick($: EngineInterface) {
   // A menu left alone closes by itself, so it can't keep the band awake (and dear) for good.
   if (menu && now - menu.at > MENU_IDLE_MS) closeMenu($)
   // A visitor due while a screen plays (or a menu is open) comes once it has ended.
-  if (now >= wildAt && !status.wild && !isAsleep(status) && !screen && !voyage && !dialog && !menu && save.party.length) {
+  if (
+    now >= wildAt &&
+    !status.wild &&
+    !isAsleep(status) &&
+    !screen &&
+    !voyage &&
+    !dialog &&
+    !menu &&
+    save.party.length
+  ) {
     wildAt = now + between(...WILD_EVERY)
     background($, spawnWild($))
   }
@@ -4198,13 +4218,15 @@ export const register: Register = on => {
     const { Box, Text } = $.ui.resolve(e)
     // A line's caught cells green, its seen ones as solid as before.
     const runs = (line: string) =>
-      line.split(new RegExp(`(${DEX_CELL.caught}+|${DEX_CELL.seen}+)`)).map((run, i) =>
-        run.startsWith(DEX_CELL.caught)
-          ? h(Text, { key: `c${i}`, color: CAUGHT_GREEN }, run)
-          : run.startsWith(DEX_CELL.seen)
-            ? DEX_CELL.caught.repeat(run.length)
-            : run,
-      )
+      line
+        .split(new RegExp(`(${DEX_CELL.caught}+|${DEX_CELL.seen}+)`))
+        .map((run, i) =>
+          run.startsWith(DEX_CELL.caught)
+            ? h(Text, { key: `c${i}`, color: CAUGHT_GREEN }, run)
+            : run.startsWith(DEX_CELL.seen)
+              ? DEX_CELL.caught.repeat(run.length)
+              : run,
+        )
     return h(
       Box,
       { flexDirection: 'row' },

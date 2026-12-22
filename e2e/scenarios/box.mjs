@@ -29,7 +29,12 @@ export default async function (box) {
   // From the palette, and the same again closes it.
   pick('Pokémon…')
   await till(s => s.box?.rows.length === 8)
-  assert.equal(now().box.rows.map(row => row.split(' ')[0]).join(), 'party,bag,mart,give,box,add,dex,help')
+  assert.equal(
+    now()
+      .box.rows.map(row => row.split(' ')[0])
+      .join(),
+    'party,bag,mart,give,box,add,dex,help',
+  )
   await sleep(300)
   shot('box-open')
   await write('/pokemon')
@@ -108,7 +113,11 @@ export default async function (box) {
   await sleep(300)
   shot('box-long-line')
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).save.party, JSON.parse(before).save.party)
-  assert.ok(!fs.existsSync(`${box.home}/pwned`) && !fs.existsSync(`${app}/pwned`) && !fs.existsSync(`${app}/mods/pokemon/pwned`))
+  assert.ok(
+    !fs.existsSync(`${box.home}/pwned`) &&
+      !fs.existsSync(`${app}/pwned`) &&
+      !fs.existsSync(`${app}/mods/pokemon/pwned`),
+  )
 
   // About, in the box there is; a long answer keeps to the window, and its rows scroll.
   pick('Pokémon: about')
@@ -166,7 +175,10 @@ export default async function (box) {
   pick('Pokémon: about')
   await till(s => s.box?.answer.includes('PokeAPI'))
   assert.match(await ask('party'), /^Your party:/)
-  assert.match(await ask('mart'), /^The PokéMart needs the Pokémon strip, and it isn't showing here\. Show it with the Poké Ball in the bar, .* \/pokemon buy/)
+  assert.match(
+    await ask('mart'),
+    /^The PokéMart needs the Pokémon strip, and it isn't showing here\. Show it with the Poké Ball in the bar, .* \/pokemon buy/,
+  )
   assert.match(await ask('restart'), /isn't showing here\. Show it with the Poké Ball/)
   shot('box-strip-hidden')
   key('escape')

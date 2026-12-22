@@ -28,7 +28,9 @@ const ART = [
 ]
 const PALETTE                         = { r: '#e83a30', h: '#ff9a8c', w: '#f6f6f6', W: '#c4c8d0' }
 // Its rows as blocks of one colour: `[x, y, width, letter]`.
-const BLOCKS = ART.flatMap((row, y) => [...row.matchAll(/([^.])\1*/g)].map((m)                                   => [m.index, y, m[0].length, m[1] ]))
+const BLOCKS = ART.flatMap((row, y) =>
+  [...row.matchAll(/([^.])\1*/g)].map((m)                                   => [m.index, y, m[0].length, m[1] ]),
+)
 
                                                                  
 export const labelOf = (strip       ) => (strip && !strip.hidden ? 'Hide Pokémon' : 'Show Pokémon')
@@ -48,40 +50,48 @@ export function ballButton(strip       )          {
   const line = !isShown ? t.muted  : redOf(t.background ) < redOf(t.foreground ) ? t.background  : t.foreground 
   // A whole number of the screen's points at every zoom, or its edges would blur.
   const p = Math.round(zoom()) / zoom()
-  return Button.new('ball')
-    .accessibility_label(labelOf(strip))
-    .tooltip(labelOf(strip))
-    .tab_index(0)
-    .size_full()
-    .flex()
-    .items_center()
-    .justify_center()
-    .bg(t.chrome )
-    .border_t(1)
-    // As much as the line above, or the middle would fall between two points.
-    .pb(1)
-    .border_color(t.border )
-    .cursor_pointer()
-    .hover(s => s.bg(t.hover ))
-    .focus(s => s.border(1).pb(0).border_color(t.accent ))
-    .on_mouse_down('left', () => void (isPointer = true))
-    // A press that was let go elsewhere is over.
-    .on_key_down(() => void (isPointer = false))
-    .on_click(() => {
-      pressBall(strip)
-      // Pressed by pointer, it leaves the keys where the person was typing.
-      const at = isPointer && focusOf(focused())
-      isPointer = false
-      if (at) run('pane.focus', at)
-    })
-    .child(
-      div()
-        .relative()
-        .size(ART.length * p)
-        .children(
-          BLOCKS.filter(([, , , c]) => isShown || c === 'o').map(([x, y, w, c]) =>
-            div().absolute().left(x * p).top(y * p).w(w * p).h(p).bg(PALETTE[c] ?? line),
+  return (
+    Button.new('ball')
+      .accessibility_label(labelOf(strip))
+      .tooltip(labelOf(strip))
+      .tab_index(0)
+      .size_full()
+      .flex()
+      .items_center()
+      .justify_center()
+      .bg(t.chrome )
+      .border_t(1)
+      // As much as the line above, or the middle would fall between two points.
+      .pb(1)
+      .border_color(t.border )
+      .cursor_pointer()
+      .hover(s => s.bg(t.hover ))
+      .focus(s => s.border(1).pb(0).border_color(t.accent ))
+      .on_mouse_down('left', () => void (isPointer = true))
+      // A press that was let go elsewhere is over.
+      .on_key_down(() => void (isPointer = false))
+      .on_click(() => {
+        pressBall(strip)
+        // Pressed by pointer, it leaves the keys where the person was typing.
+        const at = isPointer && focusOf(focused())
+        isPointer = false
+        if (at) run('pane.focus', at)
+      })
+      .child(
+        div()
+          .relative()
+          .size(ART.length * p)
+          .children(
+            BLOCKS.filter(([, , , c]) => isShown || c === 'o').map(([x, y, w, c]) =>
+              div()
+                .absolute()
+                .left(x * p)
+                .top(y * p)
+                .w(w * p)
+                .h(p)
+                .bg(PALETTE[c] ?? line),
+            ),
           ),
-        ),
-    )
+      )
+  )
 }

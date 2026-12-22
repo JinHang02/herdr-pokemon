@@ -1,6 +1,16 @@
 import { expect, test } from 'claude-code/testing'
 
-import { forSale, isItemId, itemById, itemName, ITEMS, MAX_BAG, splitGive, TABS, withArticle } from '../../src/game/items'
+import {
+  forSale,
+  isItemId,
+  itemById,
+  itemName,
+  ITEMS,
+  MAX_BAG,
+  splitGive,
+  TABS,
+  withArticle,
+} from '../../src/game/items'
 
 test('the Mart sells 42 items in four tabs, at the prices the spec sets', () => {
   expect(MAX_BAG).toBe(999)

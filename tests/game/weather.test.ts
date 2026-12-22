@@ -84,13 +84,18 @@ test('each drop falls on in step with its sheet, past the edges and past where a
       const next = drops(s, t + 2)
       for (const drop of drops(s, t)) {
         const [x, y] = drop.split(',').map(Number)
-        if (isIn(x!, y!) && isIn(x! + right, y! + down)) expect([t, drop, next.has(`${x! + right},${y! + down}`)]).toEqual([t, drop, true])
+        if (isIn(x!, y!) && isIn(x! + right, y! + down))
+          expect([t, drop, next.has(`${x! + right},${y! + down}`)]).toEqual([t, drop, true])
       }
     }
 })
 
 test('snow falls, and sways a part at a time: never do more than a fifth of the flakes step aside together', () => {
-  for (const [width, height] of [[324, 28], [324, 18], [1024, 28]] as const) {
+  for (const [width, height] of [
+    [324, 28],
+    [324, 18],
+    [1024, 28],
+  ] as const) {
     const at = (t: number) => {
       const all = fallingAt({ pixels: [], width, height }, new Uint8Array(0), 'snow', 'day', t)
       return [...new Set(all.map(copy => copy.img))].map(img => {
@@ -137,7 +142,8 @@ test('the lake glints: no two glints touch, and what comes next is never the las
       const [was, now] = [lit(n), lit(n + 1)]
       expect(was.size).toBeGreaterThan(height * 4)
       expect([n, [...was].some(i => was.has(i + 1) && was.has(i + 1000) && was.has(i + 1001))]).toEqual([n, false])
-      for (let dx = -6; dx <= 6; dx++) expect([n, dx, [...was].filter(i => now.has(i + dx)).length < was.size * 0.7]).toEqual([n, dx, true])
+      for (let dx = -6; dx <= 6; dx++)
+        expect([n, dx, [...was].filter(i => now.has(i + dx)).length < was.size * 0.7]).toEqual([n, dx, true])
     }
   }
 })

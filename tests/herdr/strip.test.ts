@@ -59,14 +59,18 @@ test('under an open Mart the strip still shows the party, and only the screen sh
   expect((await picture()).pixels).not.toEqual(before.pixels)
 })
 
-test('a click on a party member opens its menu, on the screen only; one beside it closes the menu', KIT, async ($, on) => {
-  const { picture, click, covering } = await open($, on)
-  await click(RED)
-  expect((await picture()).pixels).toContain(RED)
-  expect(await covering()).toBe('menu')
-  await $.ui.message({ element: 'aim', data: { x: 199, y: 0 } })
-  expect(await covering()).toBe(null)
-})
+test(
+  'a click on a party member opens its menu, on the screen only; one beside it closes the menu',
+  KIT,
+  async ($, on) => {
+    const { picture, click, covering } = await open($, on)
+    await click(RED)
+    expect((await picture()).pixels).toContain(RED)
+    expect(await covering()).toBe('menu')
+    await $.ui.message({ element: 'aim', data: { x: 199, y: 0 } })
+    expect(await covering()).toBe(null)
+  },
+)
 
 test('with a visitor out, the same click throws a ball and opens no menu', KIT, async ($, on) => {
   const { w, picture, click, covering } = await open($, on)

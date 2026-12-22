@@ -11,7 +11,12 @@ import type { Seen } from '../../src/herdr/feed'
 
 const MIN = 60_000
 const agent = (address: string, status: string, more: Partial<Seen> = {}): Seen => ({
-  address, status: status as Seen['status'], focused: address === 'a', folder: null, isLocal: true, ...more,
+  address,
+  status: status as Seen['status'],
+  focused: address === 'a',
+  folder: null,
+  isLocal: true,
+  ...more,
 })
 
 // The feed with what it did, looked at at the times given, in seconds unless told otherwise.
@@ -46,7 +51,13 @@ for (const end of ['done', 'idle'])
 
 test('a question in the middle of a turn earns nothing of its own', async () => {
   const { says } = open()
-  assert.deepEqual(await says('working', 'blocked', 'blocked', 'blocked', 'working', 'done'), ['turn-start', 'blocked', 'turn-start', 'turn-answer', '+2'])
+  assert.deepEqual(await says('working', 'blocked', 'blocked', 'blocked', 'working', 'done'), [
+    'turn-start',
+    'blocked',
+    'turn-start',
+    'turn-answer',
+    '+2',
+  ])
 })
 
 test('under a second of rest between two workings is one turn', async () => {
@@ -107,7 +118,10 @@ test('all at rest for 5 minutes sleep, and any one that works wakes them', async
 
 test('one that waits for the person keeps them awake only when it is the one looked at', async () => {
   const { see } = open()
-  const two = (a: string, b: string, at = 'a') => [agent('a', a, { focused: at === 'a' }), agent('b', b, { focused: at === 'b' })]
+  const two = (a: string, b: string, at = 'a') => [
+    agent('a', a, { focused: at === 'a' }),
+    agent('b', b, { focused: at === 'b' }),
+  ]
   await see(0, ...two('idle', 'working'))
   await see(1000, ...two('idle', 'blocked'))
   assert.deepEqual(await see(5 * MIN, ...two('idle', 'blocked')), ['sleep'])
@@ -132,7 +146,10 @@ test('looking at another agent and coming back wake them, for 5 minutes more', a
 
 test('a run is told with the start of its own turn, whatever came between', async () => {
   const { see, box, feed } = open()
-  const two = (a: string, b: string, at: string) => [agent('a', a, { focused: at === 'a' }), agent('b', b, { focused: at === 'b' })]
+  const two = (a: string, b: string, at: string) => [
+    agent('a', a, { focused: at === 'a' }),
+    agent('b', b, { focused: at === 'b' }),
+  ]
   const start = box.now
   await see(0, ...two('working', 'idle', 'a'))
   assert.equal(box.since, start)
@@ -153,10 +170,14 @@ function repository(t: TestContext) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon feed '))
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }))
   const run = (...args: string[]) =>
-    void execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', folder, ...args], { stdio: 'pipe', env: { ...process.env, GIT_EDITOR: 'true' } })
+    void execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', folder, ...args], {
+      stdio: 'pipe',
+      env: { ...process.env, GIT_EDITOR: 'true' },
+    })
   const exec = (cmd: string, args: string[], opts?: { timeout?: number }) =>
     new Promise<{ code: number; stdout: string; stderr: string }>(resolve =>
-      execFile(cmd, args, opts ?? {}, (err, stdout, stderr) => resolve({ code: err ? 1 : 0, stdout, stderr })))
+      execFile(cmd, args, opts ?? {}, (err, stdout, stderr) => resolve({ code: err ? 1 : 0, stdout, stderr })),
+    )
   const at = open(gitIn(exec))
   let count = 0
   const write = () => fs.writeFileSync(`${folder}/file${count}`, String(count++))
@@ -173,12 +194,19 @@ function repository(t: TestContext) {
   }
   const turn = async (work: () => void, ...agents: Seen[]) => {
     const all = agents.length ? agents : [agent('a', '', { folder })]
-    const see = (status: Seen['status'], now: number) => at.feed.see(all.map(a => ({ ...a, status })), now)
+    const see = (status: Seen['status'], now: number) =>
+      at.feed.see(
+        all.map(a => ({ ...a, status })),
+        now,
+      )
     await see('working', Date.now())
     work()
     await see('done', Date.now())
     await see('done', Date.now() + 1000)
-    return at.did.splice(0).filter(d => !d.startsWith('turn')).join()
+    return at.did
+      .splice(0)
+      .filter(d => !d.startsWith('turn'))
+      .join()
   }
   run('init', '-b', 'main')
   return { folder, run, commit, before, turn, at, exec }
@@ -200,7 +228,10 @@ test('every commit of a turn earns 10 with one cheer, whatever moves HEAD after 
   before(() => (commit(), run('branch', 'other')))
   assert.equal(await turn(() => (commit(), commit(), commit())), '+2,cheer,+10 work,+10 work,+10 work')
   assert.equal(await turn(() => (commit(), run('commit', '--amend', '-m', 'again'))), '+2,cheer,+10 work')
-  assert.equal(await turn(() => (commit(), run('checkout', '-b', 'side'), commit(), run('checkout', 'main'))), '+2,cheer,+10 work,+10 work')
+  assert.equal(
+    await turn(() => (commit(), run('checkout', '-b', 'side'), commit(), run('checkout', 'main'))),
+    '+2,cheer,+10 work,+10 work',
+  )
   before(() => (run('checkout', 'other'), commit(), run('checkout', 'main')))
   assert.equal(await turn(() => (commit(), run('rebase', 'other'))), '+2,cheer,+10 work')
   assert.equal(await turn(() => (commit(), run('merge', '--no-ff', '-m', 'merged', 'side'))), '+2,cheer,+10 work')
@@ -256,19 +287,50 @@ test("a repository's own settings run nothing", async t => {
   const script = `${folder}/.git/run.sh`
   fs.writeFileSync(script, `#!/bin/sh\ntouch '${ran}'\ncat\n`, { mode: 0o755 })
   t.after(() => fs.rmSync(ran, { force: true }))
-  assert.equal(await turn(() => {
-    commit()
-    for (const key of ['core.pager', 'core.fsmonitor', 'diff.external', 'gpg.program', 'core.sshCommand', 'pager.log']) run('config', key, script)
-    run('config', 'log.showSignature', 'true')
-    // As a signed one, for which `log.showSignature` runs the program above.
-    const text = execFileSync('git', ['-C', folder, 'cat-file', 'commit', 'HEAD'], { encoding: 'utf8' })
-    const signed = text.replace('\n\n', '\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\n')
-    const id = execFileSync('git', ['-C', folder, 'hash-object', '-t', 'commit', '-w', '--stdin'], { input: signed, encoding: 'utf8' }).trim()
-    execFileSync('git', ['-C', folder, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.fsmonitor=false', 'update-ref', '-m', 'commit: signed', 'HEAD', id])
-    fs.rmSync(ran, { force: true })
-  }), '+2,cheer,+10 work,+10 work', 'it and the signed one')
+  assert.equal(
+    await turn(() => {
+      commit()
+      for (const key of [
+        'core.pager',
+        'core.fsmonitor',
+        'diff.external',
+        'gpg.program',
+        'core.sshCommand',
+        'pager.log',
+      ])
+        run('config', key, script)
+      run('config', 'log.showSignature', 'true')
+      // As a signed one, for which `log.showSignature` runs the program above.
+      const text = execFileSync('git', ['-C', folder, 'cat-file', 'commit', 'HEAD'], { encoding: 'utf8' })
+      const signed = text.replace(
+        '\n\n',
+        '\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\n',
+      )
+      const id = execFileSync('git', ['-C', folder, 'hash-object', '-t', 'commit', '-w', '--stdin'], {
+        input: signed,
+        encoding: 'utf8',
+      }).trim()
+      execFileSync('git', [
+        '-C',
+        folder,
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@t',
+        '-c',
+        'core.fsmonitor=false',
+        'update-ref',
+        '-m',
+        'commit: signed',
+        'HEAD',
+        id,
+      ])
+      fs.rmSync(ran, { force: true })
+    }),
+    '+2,cheer,+10 work,+10 work',
+    'it and the signed one',
+  )
   assert.equal(fs.existsSync(ran), false)
-
 })
 
 // HEAD's commit is missing, and to fetch it git would run what the repository names.
@@ -287,7 +349,13 @@ test('a repository that would have git fetch runs nothing, and each of the two g
   const guards = ['GIT_NO_LAZY_FETCH=1', 'GIT_ALLOW_PROTOCOL=']
   const runs = async (...without: string[]) => {
     fs.rmSync(ran, { force: true })
-    await gitIn((cmd, args, opts) => exec(cmd, args.filter(a => !without.includes(a)), opts))(folder, ['log', '-g', '-1', 'HEAD', '--'])
+    await gitIn((cmd, args, opts) =>
+      exec(
+        cmd,
+        args.filter(a => !without.includes(a)),
+        opts,
+      ),
+    )(folder, ['log', '-g', '-1', 'HEAD', '--'])
     return fs.existsSync(ran)
   }
   assert.equal(await runs(...guards), true, 'without them it runs')
@@ -310,7 +378,12 @@ for (const stderr of [
 
 test('any other error leaves git asked again, by a list of words, for 5 s at most', async () => {
   const asked: unknown[] = []
-  const git = gitIn(async (...all) => (asked.push(...all), { code: 128, stdout: '', stderr: "fatal: cannot change to '/xcode-select: /x'\n" }))
+  const git = gitIn(
+    async (...all) => (
+      asked.push(...all),
+      { code: 128, stdout: '', stderr: "fatal: cannot change to '/xcode-select: /x'\n" }
+    ),
+  )
   await git('/a b; $(x)', ['log'])
   await git('/other', ['log'])
   assert.equal(asked.length, 6)

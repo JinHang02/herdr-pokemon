@@ -48,7 +48,7 @@ function scan(text: string): Span {
     else {
       i++
       for (skip(); !']}'.includes(text[i]!); skip()) {
-        if (text[i] === ',') i++, skip()
+        if (text[i] === ',') (i++, skip())
         const from = i
         if (span.isList) span.items.push(value(from))
         else {
@@ -70,7 +70,8 @@ function scan(text: string): Span {
 const field = (span: Span | undefined, key: string) => span?.items.findLast(item => item.key === key)
 
 function check(config: string) {
-  if (config.startsWith('\ufeff')) throw new Error('starts with a byte order mark. Save it as plain UTF-8, then try again')
+  if (config.startsWith('\ufeff'))
+    throw new Error('starts with a byte order mark. Save it as plain UTF-8, then try again')
   try {
     return JSON.parse(config)
   } catch {
@@ -113,7 +114,8 @@ function take(text: string, from: Span, item: Span): string {
   const line = before.search(/\r?\n[^\n]*$/)
   return text.slice(0, line < 0 ? item.at : from.start + 1 + line) + text.slice(item.end)
 }
-const isMade = (text: string, span: Span) => span.items.length === 1 && text.slice(span.items[0]!.end, span.end - 1) !== ''
+const isMade = (text: string, span: Span) =>
+  span.items.length === 1 && text.slice(span.items[0]!.end, span.end - 1) !== ''
 
 /** The text with the entries in it: the same text if it has them. Throws, in words for the person, what it can't take. */
 export function connect(config: string, agent: Agent, script: string): string {
@@ -121,8 +123,14 @@ export function connect(config: string, agent: Agent, script: string): string {
   const { hooks } = isEmpty ? {} : (check(config) ?? { hooks: null })
   const entries = entriesOf(agent, script)
   const lists = isObject(hooks) ? entries.map(({ event }) => hooks[event]).filter(list => list !== undefined) : []
-  if ((!isEmpty && !isObject(check(config))) || (hooks !== undefined && !isObject(hooks)) || !lists.every(Array.isArray))
-    throw new Error("is valid JSON, but its hooks aren't written as the agent's own documentation has them. Correct or remove them, then try again")
+  if (
+    (!isEmpty && !isObject(check(config))) ||
+    (hooks !== undefined && !isObject(hooks)) ||
+    !lists.every(Array.isArray)
+  )
+    throw new Error(
+      "is valid JSON, but its hooks aren't written as the agent's own documentation has them. Correct or remove them, then try again",
+    )
   const ours = isEmpty ? [] : oursIn(config)
   if (JSON.stringify(ours) === JSON.stringify(entries.map(({ event, group }) => [event, group]))) return config
   let text = isEmpty ? '{}' : disconnect(config)
@@ -134,15 +142,18 @@ export function connect(config: string, agent: Agent, script: string): string {
 export function disconnect(config: string): string {
   if (!config.trim()) return config
   check(config)
-  for (let text = config; ; ) {
+  for (let text = config; ;) {
     const spot = find(text)
     if (!spot) return text
     const { root, hooks, list, group, handlers, handler } = spot
     text =
-      handlers.items.length > 1 ? take(text, handlers, handler)
-      : !isMade(text, list) ? take(text, list, group)
-      : !isMade(text, hooks) ? take(text, hooks, list)
-      : take(text, root, hooks)
+      handlers.items.length > 1
+        ? take(text, handlers, handler)
+        : !isMade(text, list)
+          ? take(text, list, group)
+          : !isMade(text, hooks)
+            ? take(text, hooks, list)
+            : take(text, root, hooks)
   }
 }
 
@@ -152,15 +163,19 @@ function* handlersIn(text: string) {
   for (const list of hooks?.items ?? [])
     for (const group of list.isList ? list.items : []) {
       const handlers = field(group, 'hooks')
-      for (const handler of handlers?.items ?? []) yield { root, hooks: hooks!, list, group, handlers: handlers!, handler }
+      for (const handler of handlers?.items ?? [])
+        yield { root, hooks: hooks!, list, group, handlers: handlers!, handler }
     }
 }
 const read = (text: string, { start, end }: Span) => JSON.parse(text.slice(start, end))
 // By the end of its path: the mod may have moved, or be in another Herdr's home, and one entry is enough.
-const isOurs = (text: string, handler: Span) => /\/mods\/pokemon\/(hook\.mjs|before\.sh)' /.test(read(text, handler)?.command)
+const isOurs = (text: string, handler: Span) =>
+  /\/mods\/pokemon\/(hook\.mjs|before\.sh)' /.test(read(text, handler)?.command)
 const find = (text: string) => [...handlersIn(text)].find(spot => isOurs(text, spot.handler))
 const oursIn = (text: string) =>
-  [...handlersIn(text)].filter(spot => isOurs(text, spot.handler)).map(({ list, group }) => [list.key, read(text, group)])
+  [...handlersIn(text)]
+    .filter(spot => isOurs(text, spot.handler))
+    .map(({ list, group }) => [list.key, read(text, group)])
 
 export const TRUST = 'If nothing happens, trust it: start Codex again, type /hooks there and trust these entries.'
 export type Plan = {
@@ -207,12 +222,22 @@ export async function planFor(io: Mac, agent: Agent, how: How): Promise<Plan> {
   try {
     const at = await stateOf(io, file)
     const isOut = how === 'disconnect'
-    if (at === 'absent') return no(isOut ? `${name} isn't connected.` : `There is no folder ${file.replace(/\/[^/]*$/, '')}. Start ${name} once, then try again.`)
-    if (at === 'link') return no(`The file is a link to another one, and is left alone. Put the file itself in its place, ${how}, then link it again.`)
-    if (at !== 'new' && at !== 'ok') return no("The file can't be changed: it, or its folder, is closed to writing. Allow it, then try again.")
+    if (at === 'absent')
+      return no(
+        isOut
+          ? `${name} isn't connected.`
+          : `There is no folder ${file.replace(/\/[^/]*$/, '')}. Start ${name} once, then try again.`,
+      )
+    if (at === 'link')
+      return no(
+        `The file is a link to another one, and is left alone. Put the file itself in its place, ${how}, then link it again.`,
+      )
+    if (at !== 'new' && at !== 'ok')
+      return no("The file can't be changed: it, or its folder, is closed to writing. Allow it, then try again.")
     const text = await io.read(file)
     const next = isOut ? disconnect(text ?? '') : connect(text ?? '', agent, io.hook)
-    if (next === (text ?? '')) return no(`${name} ${isOut ? "isn't" : 'is already'} connected.${!isOut && agent === 'codex' ? ` ${TRUST}` : ''}`)
+    if (next === (text ?? ''))
+      return no(`${name} ${isOut ? "isn't" : 'is already'} connected.${!isOut && agent === 'codex' ? ` ${TRUST}` : ''}`)
     const refusal = isOut ? undefined : await nodeRefusal(io)
     return refusal ? no(refusal) : { ...plan, text, next }
   } catch (err) {
@@ -224,6 +249,9 @@ export async function planFor(io: Mac, agent: Agent, how: How): Promise<Plan> {
 export async function apply(io: Mac, plan: Plan): Promise<void> {
   const now = await planFor(io, plan.agent, plan.how)
   if (now.refusal) throw new Error(now.refusal)
-  if (now.text !== plan.text || now.next !== plan.next) throw new Error(`The file has changed meanwhile. Nothing was written. Close this, then choose "${plan.how} agents" again.`)
+  if (now.text !== plan.text || now.next !== plan.next)
+    throw new Error(
+      `The file has changed meanwhile. Nothing was written. Close this, then choose "${plan.how} agents" again.`,
+    )
   await io.write(plan.file, plan.next, plan.text)
 }

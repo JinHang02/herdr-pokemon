@@ -10,7 +10,8 @@ const twins = (): Save => ({
   party: [member('pikachu', { id: 'p' }), member('eevee', { id: 'a' }), member('eevee', { id: 'b' })],
   box: [member('charmander', { id: 'c' })],
 })
-const ASKED = "Release Eevee (Lv 1, party) back to the wild? This can't be undone. release eevee 2 yes lets it go, release eevee 2 no keeps it."
+const ASKED =
+  "Release Eevee (Lv 1, party) back to the wild? This can't be undone. release eevee 2 yes lets it go, release eevee 2 no keeps it."
 
 test('a release asks about the one it names, and only its yes lets that one go', KIT, async ($, on) => {
   const w = await begin($, on, twins())
@@ -37,11 +38,19 @@ test('the yes goes by id: a twin that has the name by then stays', KIT, async ($
   let reads = 0
   w.net.beforeGet = key => {
     if (key !== 'save' || ++reads !== 2) return
-    const { party: [p, a, b], ...rest } = w.saveNow()
+    const {
+      party: [p, a, b],
+      ...rest
+    } = w.saveNow()
     w.store.set('save', { ...rest, party: [p, b, a] })
   }
   expect(await cmd($, 'pokemon', 'ask-release eevee 2 yes')).toContain('Bye bye')
-  expect(w.saveNow().party.map(m => m.id).join('')).toBe('pa')
+  expect(
+    w
+      .saveNow()
+      .party.map(m => m.id)
+      .join(''),
+  ).toBe('pa')
 })
 
 test('a release that names no one, several, or the last one says so and asks nothing', KIT, async ($, on) => {

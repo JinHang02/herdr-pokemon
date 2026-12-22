@@ -28,7 +28,13 @@ export function piecesOf(runs: TextRun[]): Piece[] {
 /** What a screen says, its pictures left out. */
 export const wordsOf = (lines: TextRun[][]) =>
   lines
-    .map(runs => runs.map(([text]) => text).join('').replace(/[▀▄]/g, ' ').trim())
+    .map(runs =>
+      runs
+        .map(([text]) => text)
+        .join('')
+        .replace(/[▀▄]/g, ' ')
+        .trim(),
+    )
     .filter(Boolean)
     .join('\n')
 

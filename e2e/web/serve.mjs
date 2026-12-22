@@ -14,12 +14,17 @@ build(mod)
 const HOSTS = ['gitlab.com', 'pokeapi.co', 'raw.githubusercontent.com']
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript' }
 const fileOf = url =>
-  url === '/' ? path.join(import.meta.dirname, 'index.html')
-  : url === '/gpui.mjs' ? path.join(import.meta.dirname, 'gpui.mjs')
-  : url === '/party.mjs' ? path.join(import.meta.dirname, '../party.mjs')
-  : url.startsWith('/cache/') ? path.join(import.meta.dirname, '..', '.cache', url.slice(7))
-  : url.startsWith('/mod/') ? path.join(mod, url.slice(5))
-  : null
+  url === '/'
+    ? path.join(import.meta.dirname, 'index.html')
+    : url === '/gpui.mjs'
+      ? path.join(import.meta.dirname, 'gpui.mjs')
+      : url === '/party.mjs'
+        ? path.join(import.meta.dirname, '../party.mjs')
+        : url.startsWith('/cache/')
+          ? path.join(import.meta.dirname, '..', '.cache', url.slice(7))
+          : url.startsWith('/mod/')
+            ? path.join(mod, url.slice(5))
+            : null
 
 const server = http.createServer(async (req, res) => {
   const { pathname, searchParams } = new URL(req.url, 'http://localhost')
@@ -39,4 +44,6 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(404).end(String(err))
   }
 })
-server.listen(Number(process.argv[2] ?? 8123), '127.0.0.1', () => console.log(`http://127.0.0.1:${server.address().port}/`))
+server.listen(Number(process.argv[2] ?? 8123), '127.0.0.1', () =>
+  console.log(`http://127.0.0.1:${server.address().port}/`),
+)

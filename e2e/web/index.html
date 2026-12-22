@@ -1,23 +1,82 @@
 <!doctype html>
-<meta charset="utf-8">
+<meta charset="utf-8" />
 <title>The Pokémon strip</title>
 <style>
-  :root { color-scheme: dark; background: #282c34; color: #abb2bf }
-  :root.light { color-scheme: light; background: #fafafa; color: #383a42 }
-  body { margin: 0; font: 13px/20px Menlo, monospace }
-  #bar { width: 34px; height: 28px }
-  #overlay { position: fixed; top: 60px; left: calc(50% - 320px); width: 640px; z-index: 1; box-shadow: 0 8px 30px #0008; border-radius: 10px; overflow: hidden }
-  #strip { position: relative; margin-top: 40px }
-  canvas { display: block }
-  .pill { position: absolute; top: 6px; white-space: pre; border-radius: 4px; overflow: hidden; cursor: pointer }
-  #region { left: 6px }
-  #shop { right: 6px }
-  #screen { position: absolute; top: 200px; left: 20px; white-space: pre; font-size: 13.33px; line-height: 16px }
-  #screen > div { display: flex; height: 16px }
-  #screen span { flex: none; height: 16px }
-  .pill span { display: inline-block; height: 20px }
+  :root {
+    color-scheme: dark;
+    background: #282c34;
+    color: #abb2bf;
+  }
+  :root.light {
+    color-scheme: light;
+    background: #fafafa;
+    color: #383a42;
+  }
+  body {
+    margin: 0;
+    font:
+      13px/20px Menlo,
+      monospace;
+  }
+  #bar {
+    width: 34px;
+    height: 28px;
+  }
+  #overlay {
+    position: fixed;
+    top: 60px;
+    left: calc(50% - 320px);
+    width: 640px;
+    z-index: 1;
+    box-shadow: 0 8px 30px #0008;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  #strip {
+    position: relative;
+    margin-top: 40px;
+  }
+  canvas {
+    display: block;
+  }
+  .pill {
+    position: absolute;
+    top: 6px;
+    white-space: pre;
+    border-radius: 4px;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  #region {
+    left: 6px;
+  }
+  #shop {
+    right: 6px;
+  }
+  #screen {
+    position: absolute;
+    top: 200px;
+    left: 20px;
+    white-space: pre;
+    font-size: 13.33px;
+    line-height: 16px;
+  }
+  #screen > div {
+    display: flex;
+    height: 16px;
+  }
+  #screen span {
+    flex: none;
+    height: 16px;
+  }
+  .pill span {
+    display: inline-block;
+    height: 20px;
+  }
 </style>
-<script type="importmap">{ "imports": { "gpui-kit": "./gpui.mjs", "gpui-base": "./gpui.mjs", "herdr": "./gpui.mjs" } }</script>
+<script type="importmap">
+  { "imports": { "gpui-kit": "./gpui.mjs", "gpui-base": "./gpui.mjs", "herdr": "./gpui.mjs" } }
+</script>
 <textarea id="terminal" rows="3" cols="60" aria-label="An agent's terminal"></textarea>
 <button id="palette">Pokémon…</button>
 <button id="open-connect">Pokémon: connect agents</button>
@@ -58,7 +117,8 @@
   herdrs.open = props => {
     if (box) return herdrs.close()
     const own = { ...cx, timer: { every: (ms, fn) => (timer = setInterval(() => fn(cx), ms)) } }
-    const pages = props && (/add|remove/.test(props.how) ? [layoutPage(props.how, desk, async () => {})] : agentPages(props.how))
+    const pages =
+      props && (/add|remove/.test(props.how) ? [layoutPage(props.how, desk, async () => {})] : agentPages(props.how))
     box = props ? new ConnectView('mod-pokemon', pages, own) : new Box('mod-pokemon', own)
     if (props) void box.show(io)
     cx.notify()
@@ -74,7 +134,19 @@
   herdrs.changed = () => shows('bar', () => ballButton(block))
   const files = { [`/claude/plugins/store/${CLAUDE_FILE}`]: JSON.stringify(claudeStore) }
   // A personal layout, and the one Herdr ships, whose copy it makes.
-  const tree = { id: 'root', type: 'column', children: [{ id: 'main', type: 'block', content: { tab: 'active' } }, { id: 'status', type: 'row', size: { px: 28 }, children: [{ id: 'status-main', type: 'block', content: { mod: 'workspace-status' } }] }] }
+  const tree = {
+    id: 'root',
+    type: 'column',
+    children: [
+      { id: 'main', type: 'block', content: { tab: 'active' } },
+      {
+        id: 'status',
+        type: 'row',
+        size: { px: 28 },
+        children: [{ id: 'status-main', type: 'block', content: { mod: 'workspace-status' } }],
+      },
+    ],
+  }
   files['/app/installed.json'] = '{"layout:main":{}}'
   for (const name of ['main', 'mine']) files[`/app/layouts/${name}.json`] = `${JSON.stringify(tree, null, 2)}\n`
   const desk = {
@@ -83,14 +155,18 @@
     shared: () => desk.shown,
     layout: () => JSON.parse(files[`/app/layouts/${desk.shown}.json`]),
     run(command, { name }) {
-      if (command === 'layout.clone') (files[`/app/layouts/${name}-copy.json`] = files[`/app/layouts/${name}.json`]), (desk.shown = `${name}-copy`)
+      if (command === 'layout.clone')
+        ((files[`/app/layouts/${name}-copy.json`] = files[`/app/layouts/${name}.json`]), (desk.shown = `${name}-copy`))
     },
   }
   const toasts = []
   const io = {
     // Its downloads: what the scenarios keep of theirs, as their hosts refuse a Mac that asks again and again.
     async read(path) {
-      const res = path in files || !path.startsWith('/data/claude-code-pokemon/') ? null : await fetch(path.replace('/data/claude-code-pokemon', '/cache'))
+      const res =
+        path in files || !path.startsWith('/data/claude-code-pokemon/')
+          ? null
+          : await fetch(path.replace('/data/claude-code-pokemon', '/cache'))
       if (res?.ok) files[path] = await res.text()
       return files[path] ?? null
     },
@@ -98,7 +174,10 @@
       if ((files[path] ?? null) !== expected) throw new Error('The file changed')
       files[path] = text
     },
-    exec: async (cmd, args) => ({ code: 0, stdout: cmd === 'node' ? window.e2e.node : cmd !== 'sh' ? '' : args[1].includes('absent') ? 'ok' : CLAUDE_FILE }),
+    exec: async (cmd, args) => ({
+      code: 0,
+      stdout: cmd === 'node' ? window.e2e.node : cmd !== 'sh' ? '' : args[1].includes('absent') ? 'ok' : CLAUDE_FILE,
+    }),
     async fetch(url) {
       const res = await fetch(`/fetch?url=${encodeURIComponent(url)}`)
       return { status: res.status, text: await res.text() }
@@ -107,7 +186,11 @@
     now: () => Date.now(),
     toast: text => toasts.push(text),
     fill: text => openBox(text),
-    home: '/home', dataDir: '/data', claudeDir: '/claude', codexDir: '/codex', hook: '/app/mods/pokemon/hook.mjs',
+    home: '/home',
+    dataDir: '/data',
+    claudeDir: '/claude',
+    codexDir: '/codex',
+    hook: '/app/mods/pokemon/hook.mjs',
   }
 
   const $ = id => document.getElementById(id)
@@ -129,7 +212,11 @@
     for (const { text, cells, fg, bg } of piecesOf(runs)) {
       const piece = document.createElement('span')
       const half = { '▀': 'bottom', '▄': 'top' }[text[0]]
-      Object.assign(piece.style, { width: `${cells * CELL.width}px`, color: fg, background: half ? `linear-gradient(to ${half}, ${fg} 50%, ${bg || 'transparent'} 50%)` : bg })
+      Object.assign(piece.style, {
+        width: `${cells * CELL.width}px`,
+        color: fg,
+        background: half ? `linear-gradient(to ${half}, ${fg} 50%, ${bg || 'transparent'} 50%)` : bg,
+      })
       if (!half) piece.textContent = text
       out.append(piece)
     }
@@ -150,7 +237,11 @@
       }
       for (const { element, lines } of drawn.pills) {
         const pill = document.createElement('div')
-        Object.assign(pill, { id: element, className: 'pill', onpointerdown: () => game.input('strip', { press: element }) })
+        Object.assign(pill, {
+          id: element,
+          className: 'pill',
+          onpointerdown: () => game.input('strip', { press: element }),
+        })
         pill.append(...lines.map(row))
         $('strip').append(pill)
       }
@@ -180,17 +271,34 @@
     if (e.key === 'Escape') return game.close()
     const modifiers = { shift: e.shiftKey, control: e.ctrlKey, alt: e.altKey, platform: e.metaKey, function: false }
     const isLetter = e.key.length === 1
-    press({ key: e.key.toLowerCase().replace('arrow', ''), key_char: isLetter ? e.key : undefined, modifiers, is_held: e.repeat })
+    press({
+      key: e.key.toLowerCase().replace('arrow', ''),
+      key_char: isLetter ? e.key : undefined,
+      modifiers,
+      is_held: e.repeat,
+    })
   }
   document.onpaste = e => press({ key: 'v', modifiers: { platform: true } }, e.clipboardData.getData('text'))
 
-  window.e2e = { files, desk, herdrs, box: boxState, connect: connectState, node: 'v22.18.0', draw: () => (herdrs.changed(), cx.notify()), toasts, agents: [], state: () => game.state(), command: (command, args) => game.command(command, args) }
+  window.e2e = {
+    files,
+    desk,
+    herdrs,
+    box: boxState,
+    connect: connectState,
+    node: 'v22.18.0',
+    draw: () => (herdrs.changed(), cx.notify()),
+    toasts,
+    agents: [],
+    state: () => game.state(),
+    command: (command, args) => game.command(command, args),
+  }
   game.start(io)
   setInterval(game.beat, BEAT_MS)
   let seen = -1
   setInterval(() => {
     strip()
     const now = game.changes('strip') + game.changes('screen')
-    if (seen !== now) draw(seen = now)
+    if (seen !== now) draw((seen = now))
   }, 50)
 </script>

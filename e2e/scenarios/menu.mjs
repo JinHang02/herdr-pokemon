@@ -6,9 +6,23 @@ import { journey, LV16, member } from '../party.mjs'
 import { person } from '../person.mjs'
 
 const stored = Array.from({ length: 14 }, (_, i) => member(`pc${i}`, i === 13 ? 'pikachu' : 'eevee', 100 + i * 60))
-const bag = { 'fire-stone': 1, 'water-stone': 2, 'leaf-stone': 1, 'metal-coat': 1, 'rare-candy': 2, 'soothe-bell': 1, 'lucky-egg': 2 }
+const bag = {
+  'fire-stone': 1,
+  'water-stone': 2,
+  'leaf-stone': 1,
+  'metal-coat': 1,
+  'rare-candy': 2,
+  'soothe-bell': 1,
+  'lucky-egg': 2,
+}
 export const store = {
-  save: { party: [member('a', 'pikachu', 400), member('b', 'eevee', 100), member('c', 'charmander', LV16)], box: stored, bag, earned: 12_345, journey },
+  save: {
+    party: [member('a', 'pikachu', 400), member('b', 'eevee', 100), member('c', 'charmander', LV16)],
+    box: stored,
+    bag,
+    earned: 12_345,
+    journey,
+  },
 }
 
 export default async function (box) {
@@ -90,7 +104,10 @@ export default async function (box) {
     await says(item)
   }
   // Holding one thing, given another: the first goes back into the Bag. A Rare Candy is used up.
-  for (const [item, back] of [['Lucky Egg', 'lucky-egg'], ['Soothe Bell', 'soothe-bell']]) {
+  for (const [item, back] of [
+    ['Lucky Egg', 'lucky-egg'],
+    ['Soothe Bell', 'soothe-bell'],
+  ]) {
     await menuOf('pikachu')
     await click('ITEM')
     await says('1/2')
