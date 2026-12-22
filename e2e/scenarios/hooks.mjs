@@ -82,14 +82,28 @@ export const hooksOf = agent => async box => {
   // What a call did, by its output.
   await ran(a, 'passed')
   await mood(s => s.mood === 'cheer')
+  await sleep(300)
   shot(`hooks-${agent}-passed`)
   await earns('tests passed', 5)
   assert.deepEqual([fs.statSync(events).mode & 0o777, fs.statSync(events.replace(/\/[^/]*$/, '')).mode & 0o777], [0o600, 0o700])
   await ran(a, 'failed')
   await mood(s => s.mood === 'faint')
-  await sleep(600)
+  // Shaken, then sunk.
+  await sleep(1000)
   shot(`hooks-${agent}-failed`)
   await earns('tests failed', 0)
+  await mood(s => !s.mood)
+  // Codex tells a build that failed only by what it printed.
+  await hook(a, after(agent, { command: 'npm run build', output: 'Found 3 errors.', fails: true }))
+  await mood(s => s.mood === 'faint')
+  await mood(s => !s.mood)
+  if (!isClaude) {
+    await hook(a, after(agent, { command: 'tsc', output: "x.ts(1,1): error TS2304: Cannot find name 'x'." }))
+    await still("Codex's failed tsc: its output counts nothing")
+  }
+  await hook(a, after(agent, { command: 'node x && npm test', output: 'ℹ tests 5\nℹ suites 0\nℹ pass 5\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0' }))
+  await mood(s => s.mood === 'cheer')
+  await earns("Node's own tests passed", 5)
   const miss = after(agent, { command: `grep ${SECRET} x`, fails: true })
   await sleep(3000)
   await hook(a, miss, miss)
@@ -101,7 +115,7 @@ export const hooksOf = agent => async box => {
   for (const [name, shows] of [['push', 'flight'], ['boxes', 'boxes'], ['stash', 'stash'], ['rebase', 'warp'], ['lint', 'sparkle']]) {
     await ran(a, name)
     await mood(s => s.shows.includes(shows))
-    await sleep(400)
+    await sleep(name === 'stash' ? 1000 : 400)
     shot(`hooks-${agent}-${name}`)
     await till(s => !s.shows.length)
   }
@@ -120,6 +134,11 @@ export const hooksOf = agent => async box => {
   await mood(s => s.isCompacting)
   await sleep(700)
   shot(`hooks-${agent}-compacting`)
+  b.look()
+  await mood(s => !s.isCompacting)
+  assert.notEqual(now().mood, 'spring', 'another tab is not the end of it')
+  a.look()
+  await mood(s => s.isCompacting)
   await hook(a, event(agent, 'PostCompact', { trigger: 'auto', compact_summary: SECRET }))
   await mood(s => !s.isCompacting && s.mood === 'spring')
   const sub = { agent_id: 'agent-1', agent_type: 'Explore' }
@@ -132,6 +151,9 @@ export const hooksOf = agent => async box => {
   await sleep(4500)
   assert.deepEqual(now().shows, [])
   await earns("a subagent's own tests and push", 0)
+  await hook(a, event(agent, 'SubagentStop', { agent_id: 'agent-2', agent_type: '' }))
+  await sleep(2500)
+  assert.equal(now().clones, 1, 'a side question is none of them')
   await hook(a, event(agent, 'SubagentStop', { ...sub, last_assistant_message: SECRET }))
   await mood(s => s.clones === 0)
   assert.ok(Date.now() - startedAt < 29_000, 'the 30 s are not over yet')

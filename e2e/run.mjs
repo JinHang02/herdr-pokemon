@@ -88,7 +88,9 @@ function sandbox({ mod, store, claude, vars, isCold }) {
 
   // The only way a herdr-app or hc command leaves this file.
   function herdr(bin, args, timeout) {
-    if (!env.HERDR_APP_HOME?.startsWith('/private/tmp/herdr-e2e-') || !env.HC_SESSION?.startsWith('herdr-e2e-'))
+    // Its `vars` come after the folders above.
+    const isOurs = ['HERDR_APP_HOME', 'HOME', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME'].every(name => env[name]?.startsWith(`${root}/`))
+    if (!isOurs || !env.HC_SESSION?.startsWith('herdr-e2e-'))
       throw new Error('refused: this would reach the real Herdr')
     return exec(bin, args, env, timeout)
   }
