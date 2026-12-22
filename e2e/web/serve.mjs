@@ -1,0 +1,35 @@
+// node e2e/web/serve.mjs: the built game on a page, for real clicks and keys. Only this Mac can reach it.
+import fs from 'node:fs'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+
+import { build } from '../../build.mjs'
+
+const mod = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon-web-'))
+process.on('exit', () => fs.rmSync(mod, { recursive: true, force: true }))
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit())
+build(mod)
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript' }
+const fileOf = url =>
+  url === '/' ? path.join(import.meta.dirname, 'index.html')
+  : url === '/party.mjs' ? path.join(import.meta.dirname, '../party.mjs')
+  : url.startsWith('/mod/') ? path.join(mod, url.slice(5))
+  : null
+
+const server = http.createServer(async (req, res) => {
+  const { pathname, searchParams } = new URL(req.url, 'http://localhost')
+  try {
+    // The sprites' own hosts allow no page to read them.
+    if (pathname === '/fetch') {
+      const from = await fetch(searchParams.get('url'), { signal: AbortSignal.timeout(20_000) })
+      return res.writeHead(from.status).end(await from.text())
+    }
+    const file = fileOf(pathname)
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] }).end(fs.readFileSync(file))
+  } catch (err) {
+    res.writeHead(404).end(String(err))
+  }
+})
+server.listen(Number(process.argv[2] ?? 8123), '127.0.0.1', () => console.log(`http://127.0.0.1:${server.address().port}/`))
