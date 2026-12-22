@@ -2,3 +2,6 @@ node_modules/
 .DS_Store
 .superpowers
 .playwright-mcp
+# Written into a mod by `herdr-app check`
+mods/pokemon/*.d.ts
+mods/pokemon/jsconfig.json

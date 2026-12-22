@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+import { pathToFileURL } from 'node:url'
+
+import { build } from '../../build.mjs'
+
+const contents = (dir: string) =>
+  Object.fromEntries(
+    fs
+      .readdirSync(dir, { recursive: true, encoding: 'utf8' })
+      .filter(f => fs.statSync(path.join(dir, f)).isFile())
+      .sort()
+      .map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')]),
+  )
+
+test('the mod builds the same twice, from its own files alone, and the game in it loads', async t => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon-build-'))
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }))
+  fs.writeFileSync(path.join(out, 'mod.json'), '{}')
+  build(out)
+  const first = contents(out)
+  // A module no longer imported goes; what the build didn't make stays.
+  fs.writeFileSync(path.join(out, 'game/gone.js'), '')
+  build(out)
+  assert.deepEqual(contents(out), first)
+  assert.equal(first['mod.json'], '{}')
+  assert.ok('main.js' in first && 'game/register.js' in first && 'engine/claude-code.js' in first)
+  for (const [name, text] of Object.entries(first)) {
+    assert.ok(!text.includes("claude-code'"), `${name} asks for Claude Code`)
+    if (!name.startsWith('hook/')) assert.ok(!text.includes('node:'), `${name} asks for Node`)
+  }
+  const game = await import(pathToFileURL(path.join(out, 'game/register.js')).href)
+  assert.equal(typeof game.register, 'function')
+})
