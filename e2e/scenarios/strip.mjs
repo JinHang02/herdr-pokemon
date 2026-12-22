@@ -44,7 +44,9 @@ export default async function (box) {
   shot('strip-offline')
   assert.deepEqual(toasts.slice(1), ['Pokémon: no answer from gitlab.com'])
   isOnline = true
-  await till(s => s.party.every(m => Number.isFinite(m.x)), 30_000)
+  // A download that stalls is given up after 20 s and made again 10 s later: time for one more.
+  const isThere = s => s.party.every(m => Number.isFinite(m.x))
+  await till(isThere, 30_000).catch(() => till(isThere, 30_000))
   await sleep(6000)
   assert.deepEqual(now().toasts, toasts)
   shot('strip-party')
