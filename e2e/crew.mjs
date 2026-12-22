@@ -10,7 +10,11 @@ import { person } from './person.mjs'
 // At noon, when no one is hard to see on a capture.
 export const vars = { POKEMON_E2E: String(new Date().setHours(12, 0, 0, 0) - Date.now()) }
 export const store = {
-  save: { party: [member('a', 'pikachu', 400), member('b', 'eevee', 100), member('c', 'charmander', 100)], journey },
+  save: {
+    party: [member('a', 'pikachu', 400), member('b', 'eevee', 100), member('c', 'charmander', 100)],
+    bag: { 'lucky-egg': 1, 'soothe-bell': 1 },
+    journey,
+  },
 }
 
 export function crew(box) {
