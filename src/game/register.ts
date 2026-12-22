@@ -2309,7 +2309,7 @@ async function spawnWild($: EngineInterface, query = ''): Promise<string | null>
     wake()
     closeMart($)
     closeMenu($)
-    $.ui.toast(`${isShiny ? '✨ ' : ''}A wild ${mon.name} appeared!`, { timeoutMs: 6000 })
+    $.ui.toast(`${isShiny ? '✨ ' : ''}A wild ${mon.name} appeared!`, { timeoutMs: placed ? 3000 : 6000 })
     await mutate($, s => recordSeen(s, pick.species, isShiny, Date.now()))
   } catch (err) {
     await report($, err)

@@ -34,17 +34,17 @@ let changes = 0
 // settles the calls it was waiting for, so the waits are the game's own, looked at by whichever copy is there, and a
 // call cut off is made again by the next one.
 const waits = new Set                                 ()
-const calls = new Map                    ()
+const calls = new Set            ()
 let cutAt                = null
-// By then the calls of the copies still here have settled, so what is left is the closed copy's.
+// By then the closed copy has made its last call, and most of the others' have settled. One that is only slow is made
+// twice, which does no harm: the game only reads, downloads and asks for the time, and a write lands once.
 const SETTLE_MS = 1000
 
 function beat() {
   const now = io.now()
   if (cutAt !== null && now - cutAt >= SETTLE_MS) {
-    const lost = [...calls].filter(([, at]) => at <= cutAt )
     cutAt = null
-    for (const [call] of lost) call()
+    for (const call of [...calls]) call()
   }
   for (const wait of [...waits].filter(w => w.due - EARLY_MS <= now).sort((a, b) => a.due - b.due)) {
     waits.delete(wait)
@@ -57,7 +57,7 @@ const lasting =    (make                  ) =>
     const call = () => {
       make().then(resolve, reject).finally(() => calls.delete(call))
     }
-    calls.set(call, io.now())
+    calls.add(call)
     call()
   })
 
@@ -250,12 +250,12 @@ export const game = {
     }
   },
   trouble: () => trouble,
-  tryAgain: () => void bringOver(),
+  tryAgain: () => void (trouble && bringOver()),
   back: () => setTrouble(trouble && { ...trouble, isAsking: false }),
-  /** Asks once more, then starts without Claude Code's party, for good. */
-  async startNew() {
-    if (!trouble) return
-    if (!trouble.isAsking) return setTrouble({ ...trouble, isAsking: true })
+  startNew: () => setTrouble(trouble && { ...trouble, isAsking: true }),
+  /** The yes to what `startNew` asks: starts without Claude Code's party, for good. */
+  async confirmNew() {
+    if (!trouble?.isAsking) return
     setTrouble(null)
     try {
       await host .store.set({ key: 'imported', value: true })

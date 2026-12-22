@@ -55,7 +55,6 @@ export default class Pokemon extends View {
   }
 
   async start(cx              ) {
-    this.error = ''
     try {
       const io = await createIo(herdr)
       if ((await exec('printenv', ['POKEMON_E2E'], { timeout: 5000 })).stdout.trim()) this.listen(cx, io)
@@ -65,6 +64,13 @@ export default class Pokemon extends View {
       this.error = `The Pokémon can't start: ${err instanceof Error ? err.message : err}`
       cx.notify()
     }
+  }
+
+  startAgain(cx         ) {
+    // Pressed twice before the repaint, it starts once.
+    if (!this.error) return
+    this.error = ''
+    cx.spawn(cx => this.start(cx))
   }
 
   close() {
@@ -80,7 +86,7 @@ export default class Pokemon extends View {
     if (!leader) game.view('strip', 0, ROWS)
     if (leader === this) {
       this.view()
-      if (block?.size?.px) this.fit(block.id , block.size.px)
+      if (block?.size?.px !== undefined) this.fit(block.id , block.size.px)
     }
     if (this.test && (leader ?? this) === this) this.publish(this.test, block)
     if (this.seen === game.changes() || !isInSight) return
@@ -124,7 +130,7 @@ export default class Pokemon extends View {
       .on_size_change(size => {
         this.width = size.width
       })
-    if (this.error) return root.child(this.notice(this.error, [['Try again', cx => cx.spawn(cx => this.start(cx))]]))
+    if (this.error) return root.child(this.notice(this.error, [['Try again', cx => this.startAgain(cx)]]))
     const trouble = game.trouble()
     if (trouble) return root.child(this.trouble(trouble))
     const drawn = this.view()
@@ -158,21 +164,20 @@ export default class Pokemon extends View {
   }
 
   pill({ element, lines }                                 , isRight         ) {
-    const pill = v_flex()
-      .id(element)
+    const pill = Button.new(element)
+      .accessibility_label(element === 'region' ? 'Open the ticket shop' : 'Open the PokéMart')
+      .tab_index(0)
       .absolute()
       .top(6)
-      .rounded(4)
-      .overflow_hidden()
       .text_size(13)
       .line_height('20px')
       .font_family(String(settings().font_family))
       .cursor_pointer()
-      .on_mouse_down('left', (_e, cx) => {
-        cx.stop_propagation()
-        this.press(element)
-      })
-      .children(textLines(lines))
+      .focus(s => s.border(1).border_color(theme().accent ))
+      // Or the press would reach the scene under it as well.
+      .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
+      .on_click(() => this.press(element))
+      .child(v_flex().children(textLines(lines)))
     return isRight ? pill.right(6) : pill.left(6)
   }
 
@@ -198,6 +203,7 @@ export default class Pokemon extends View {
             .border_color(t.input )
             .cursor_pointer()
             .hover(s => s.bg(t.hover ))
+            .focus(s => s.border_color(t.accent ))
             .on_click((_e, cx) => act(cx))
             .child(label),
         ),
@@ -207,12 +213,12 @@ export default class Pokemon extends View {
   trouble({ text, isAsking }                                     ) {
     return isAsking
       ? this.notice("Start a new game? Your party stays in Claude Code and won't be brought over later.", [
-          ['Yes, start new', () => void game.startNew()],
+          ['Yes, start new', () => void game.confirmNew()],
           ['Back', () => game.back()],
         ])
       : this.notice(text, [
           ['Try again', () => game.tryAgain()],
-          ['Start new', () => void game.startNew()],
+          ['Start new', () => game.startNew()],
         ])
   }
 
@@ -235,7 +241,8 @@ export default class Pokemon extends View {
         else if (name === 'run') test.answer = await game.command(args[0] , args.slice(1).join(' '))
         else if (name === 'quiet') test.isQuiet = args[0] === 'yes'
         else if (name === 'again') game.tryAgain()
-        else if (name === 'new') void game.startNew()
+        else if (name === 'new') game.startNew()
+        else if (name === 'yes') void game.confirmNew()
         else if (name === 'back') game.back()
       }
     })

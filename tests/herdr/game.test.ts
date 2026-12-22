@@ -14,7 +14,7 @@ let copies = 0
 // The game over files in memory, its copy of the module its own. `hold`: writes made while it is set never settle.
 async function open(files: Record<string, string>) {
   const { game } = (await import(`../../src/herdr/game.ts?test=${++copies}`)) as typeof import('../../src/herdr/game')
-  const box = { files, hold: false, full: false, writes: 0, toasts: [] as string[] }
+  const box = { files, hold: false, full: false, writes: 0, lists: 0, toasts: [] as string[] }
   const outside: Outside = {
     read: async path => box.files[path] ?? null,
     async write(path, text, expected) {
@@ -24,7 +24,7 @@ async function open(files: Record<string, string>) {
       box.files[path] = text
       if (box.hold) await new Promise(() => {})
     },
-    exec: async cmd => ({ code: 0, stdout: cmd === 'sh' ? `${CLAUDE.split('/').at(-1)}\n` : '' }),
+    exec: async cmd => (cmd === 'sh' && box.lists++, { code: 0, stdout: cmd === 'sh' ? `${CLAUDE.split('/').at(-1)}\n` : '' }),
     fetch: async url => ({
       status: 200,
       text: url.endsWith('pokemon.json') ? JSON.stringify(LIST) : url.includes('colorscripts') ? ART : '{}',
@@ -93,28 +93,36 @@ test('a failed import starts nothing: Try again brings the party over once it ca
   assert.equal(view(), null)
   assert.deepEqual(Object.keys(box.files), [CLAUDE])
   box.files[CLAUDE] = JSON.stringify({ save })
+  // Pressed twice before the view shows that the first one counted.
+  const before = box.lists
+  game.tryAgain()
   game.tryAgain()
   await until(() => view())
+  assert.equal(box.lists, before + 1)
   assert.equal(game.trouble(), null)
   assert.equal(stored(box.files).save.party.length, 2)
 })
 
-test('Start new asks once more, says so when it is refused, and stays chosen', async t => {
+test('Start new asks, however often it is pressed; only the yes starts, says so when refused, and stays chosen', async t => {
   const { game, box, copy, until } = await open(claude('{"save":'))
   t.after(copy())
   await until(() => game.trouble())
-  await game.startNew()
+  await game.confirmNew()
+  assert.equal(game.trouble()!.isAsking, false, 'a yes to nothing')
+  game.startNew()
+  game.startNew()
   assert.equal(game.trouble()!.isAsking, true)
+  await sleep(100)
   game.back()
   assert.equal(game.trouble()!.isAsking, false)
   assert.equal(box.writes, 0)
   box.full = true
-  await game.startNew()
-  await game.startNew()
+  game.startNew()
+  await game.confirmNew()
   assert.match(game.trouble()!.text, /new game: No space left/)
   box.full = false
-  await game.startNew()
-  await game.startNew()
+  game.startNew()
+  await Promise.all([game.confirmNew(), game.confirmNew()])
   assert.equal(game.trouble(), null)
   assert.equal(stored(box.files).imported, true)
   assert.ok('ticks' in game.state(), 'the game runs')
@@ -137,4 +145,22 @@ test('a copy closed in the middle of a save leaves the others a game that saves 
   const { ticks } = game.state() as { ticks: number }
   await until(() => (game.state() as { ticks: number }).ticks > ticks + 5)
   assert.deepEqual(box.toasts.filter(text => text.startsWith('Pokémon')), [])
+})
+
+test('a write the closing copy still made after it was cut off is made again too', async t => {
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  const close = copy()
+  await until(() => view())
+  // The copy is closing, and its last beats are still to come.
+  game.cutOff()
+  await sleep(20)
+  box.hold = true
+  const answer = game.command('pokemon', 'size small')
+  const isSmall = () => stored(box.files).save.size === 'small'
+  await until(isSmall)
+  box.hold = false
+  t.after(close)
+  await answer
+  await game.command('pokemon', 'size normal')
+  await until(() => !isSmall())
 })

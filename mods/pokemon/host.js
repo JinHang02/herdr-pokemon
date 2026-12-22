@@ -33,7 +33,7 @@ export async function createIo(
       try {
         return await herdr.readTextFile(path)
       } catch (err) {
-        throw new Error(`can't read ${path}: ${messageOf(err)}`)
+        throw new Error(`can't read it (${messageOf(err)}): ${path}`)
       }
     },
     write: async (path, text, expected) => void (await herdr.writeTextFile(path, text, expected)),
@@ -174,7 +174,7 @@ export function createHost(io    )       {
 async function claudeStore(io    )                        {
   const dir = `${io.claudeDir}/plugins/store`
   const list = await io.exec('sh', ['-c', '[ ! -e "$1" ] || ls -t "$1"', 'sh', dir], { timeout: 5000 })
-  if (list.code) throw new Error(`can't list ${dir}`)
+  if (list.code) throw new Error(`can't list the folder: ${dir}`)
   for (const name of list.stdout.split('\n').filter(n => /^pokemon_claude-code-pokemon-.*\.json$/.test(n))) {
     const path = `${dir}/${name}`
     let store = parse(await io.read(path))
@@ -183,7 +183,7 @@ async function claudeStore(io    )                        {
       await sleep(io, 200)
       store = parse(await io.read(path))
     }
-    if (!store) throw new Error(`${path} is damaged`)
+    if (!store) throw new Error(`the save there is damaged: ${path}`)
     if (hasSomeone(store)) return store
   }
   return null

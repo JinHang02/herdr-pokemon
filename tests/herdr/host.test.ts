@@ -239,7 +239,7 @@ describe('the first start', () => {
     for (const content of ['{"save":{"par', 'x'.repeat(MIB + 1)]) {
       put(newest, content)
       assert.equal(await importSave(await open()), 'failed')
-      assert.match(reasons.pop()!, /^(can't read )?\/.*pokemon-new\.json/)
+      assert.match(reasons.pop()!, /^[^/]+: \/.*pokemon-new\.json$/)
     }
     assert.deepEqual([written, toasts], [[], []])
     // The game writes its other keys before there is a save.
