@@ -12,6 +12,8 @@ Runs scenarios from `scenarios/` in a second, throwaway Herdr beside your own. S
 
 It may export `mod` (a mod folder; the built game without it) `store` (the game's `store.json`), `claude` (the store of the Claude Code mod), `vars` (more environment variables; `POKEMON_E2E` is how many ms ahead the game's clock runs) and `cap` (how many ms it may take, if not 3 minutes) and `isCold` (start without `.cache/`, the downloads of earlier runs). The game takes commands in place of clicks and keys, `pokemon.click x y` in sprite pixels, `pokemon.press shop`, `pokemon.down x y` and `pokemon.key enter` in the screen over the chat, `pokemon.run pokemon size small` and more (`listen` in `src/herdr/main.ts`), and shares its state as `pokemon.state`, with the screen's `lines` and `hits`. `pokemon.dice 0.1` fixes every chance the game takes until `pokemon.dice`. `person.mjs` finds words on the screen, clicks them, types, and reads the save. `pokemon.later 300000` puts its clock 5 minutes on. `pokemon.watched yes` keeps it going while no one can see the window. `root/agent.sh working blocked done` stands in for an agent: one state per Enter.
 
+`crew.mjs` starts such agents, commits in their folders and adds up what the save says they earned: `agents` has their turns, `rest` their sleep, campfire, start and end.
+
 `cpu` needs the screen unlocked and the window in sight for 3 minutes; it fails when the strip costs more than it may.
 
 ## What it keeps apart
