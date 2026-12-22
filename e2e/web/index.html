@@ -28,7 +28,12 @@
   const files = { [`/claude/plugins/store/${CLAUDE_FILE}`]: JSON.stringify(claudeStore) }
   const toasts = []
   const io = {
-    read: async path => files[path] ?? null,
+    // Its downloads: what the scenarios keep of theirs, as their hosts refuse a Mac that asks again and again.
+    async read(path) {
+      const res = path in files || !path.startsWith('/data/claude-code-pokemon/') ? null : await fetch(path.replace('/data/claude-code-pokemon', '/cache'))
+      if (res?.ok) files[path] = await res.text()
+      return files[path] ?? null
+    },
     async write(path, text, expected) {
       if ((files[path] ?? null) !== expected) throw new Error('The file changed')
       files[path] = text

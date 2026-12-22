@@ -10,7 +10,7 @@ import type { Drawn } from './game'
 import { createIo } from './host'
 import type { Outside } from './host'
 import { CELL } from './grid'
-import { cells, closeScreen, hasKeys, openScreen, point, pressKey, Screen, viewport, zoom } from './screen'
+import { cells, closeScreen, hasKeys, openScreen, overlay, point, pressKey, Screen, viewport, zoom } from './screen'
 import type { Props } from './screen'
 import { SIZES, snapTo } from './strip'
 
@@ -281,7 +281,7 @@ export default class Pokemon extends View {
     const { frames, drawMs, answer } = test
     const shown = cells()
     const lines = shown?.lines.map(runs => runs.map(([text]) => text).join('')) ?? []
-    const state = { ...game.state(), lines, hits: shown?.hits ?? [], draws: game.changes('screen'), hasKeys: hasKeys(), frames, drawMs, answer, toasts, startedAt, height: block?.size?.px, width: this.width }
+    const state = { ...game.state(), lines, hits: shown?.hits ?? [], draws: game.changes('screen'), hasKeys: hasKeys(), overlay: overlay(), frames, drawMs, answer, toasts, startedAt, height: block?.size?.px, width: this.width }
     const text = JSON.stringify(state)
     if (text === test.last) return
     Object.assign(test, { at: Date.now(), last: text })

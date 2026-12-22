@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { journey, member, person } from '../party.mjs'
+import { journey, member } from '../party.mjs'
+import { person } from '../person.mjs'
 
 const MAX_BOX = 960
 const stored = Array.from({ length: MAX_BOX - 1 }, (_, i) => member(`pc${i}`, 'eevee', 100))

@@ -16,6 +16,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 const fileOf = url =>
   url === '/' ? path.join(import.meta.dirname, 'index.html')
   : url === '/party.mjs' ? path.join(import.meta.dirname, '../party.mjs')
+  : url.startsWith('/cache/') ? path.join(import.meta.dirname, '..', '.cache', url.slice(7))
   : url.startsWith('/mod/') ? path.join(mod, url.slice(5))
   : null
 
@@ -30,7 +31,7 @@ const server = http.createServer(async (req, res) => {
       return res.writeHead(from.status).end(await from.text())
     }
     const file = fileOf(pathname)
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] }).end(fs.readFileSync(file))
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'text/plain' }).end(fs.readFileSync(file))
   } catch (err) {
     res.writeHead(404).end(String(err))
   }

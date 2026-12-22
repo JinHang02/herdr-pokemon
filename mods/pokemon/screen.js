@@ -33,6 +33,7 @@ export const cells = () => {
 let open                                       = null
 let keysAt = 0
 export const hasKeys = () => Date.now() - keysAt < 2 * WATCH_MS
+export const overlay = () => open?.id ?? null
 
 /**
  * Opens, moves or closes the window as the game asks.

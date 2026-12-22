@@ -4,7 +4,8 @@ import fs from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { SPECIES } from '../../src/game/species-data.ts'
-import { member, person } from '../party.mjs'
+import { member } from '../party.mjs'
+import { person } from '../person.mjs'
 
 // As a save from before the regions: no journey, and enough of Kanto seen for the first ticket.
 const seen = Object.fromEntries(Object.keys(SPECIES).slice(0, 120).map(name => [name, { seen: 1, caught: 0, firstSeen: 1 }]))
