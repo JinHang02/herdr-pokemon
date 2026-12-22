@@ -10,7 +10,7 @@ const twins = (): Save => ({
   party: [member('pikachu', { id: 'p' }), member('eevee', { id: 'a' }), member('eevee', { id: 'b' })],
   box: [member('charmander', { id: 'c' })],
 })
-const ASKED = "Release Eevee (Lv 1, party) back to the wild? This can't be undone. /pokemon release eevee 2 yes lets it go, /pokemon release eevee 2 no keeps it."
+const ASKED = "Release Eevee (Lv 1, party) back to the wild? This can't be undone. release eevee 2 yes lets it go, release eevee 2 no keeps it."
 
 test('a release asks about the one it names, and only its yes lets that one go', KIT, async ($, on) => {
   const w = await begin($, on, twins())

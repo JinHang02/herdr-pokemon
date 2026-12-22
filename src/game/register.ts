@@ -1100,7 +1100,7 @@ async function askRelease($: EngineInterface, typed: string): Promise<string> {
   if (answer && asked === m.id) return releaseOne($, memberQuery(m), 'release')
   releasing = m.id
   const where = `Lv ${levelWithLedger(m)}, ${isParty ? 'party' : 'PC box'}`
-  return `Release ${nameOf(m)} (${where}) back to the wild? This can't be undone. /pokemon release ${query} yes lets it go, /pokemon release ${query} no keeps it.`
+  return `Release ${nameOf(m)} (${where}) back to the wild? This can't be undone. release ${query} yes lets it go, release ${query} no keeps it.`
 }
 
 // `/pokemon release <name> [n]` (or `remove`): that one, from the party or the PC box, goes back to the wild, with no

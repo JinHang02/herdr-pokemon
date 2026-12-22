@@ -17,7 +17,7 @@ const KEYS_LATE_MS = 600
 const ENTER_MS = 600
 const DUE_MS = 1000
 // The lines a screen can answer, and how long it takes to come. Any other came by itself: the answer is still being read.
-const OPENS = /^(mart|restart|fresh|keep|choose|travel|give|evolve)\b/i
+const OPENS = /^(mart|restart|fresh|keep|choose|travel|give|evolve(?!\s+(auto|manual)))\b/i
 const SCREEN_MS = 3000
 // What fits in the width mod.json gives the box.
 const COLUMNS = 74
@@ -113,6 +113,7 @@ export class Box {
     next = { text: '', isRun: false }
     this.take(text, isRun)
     cx.timer.every(WATCH_MS, cx => {
+      if (this.isShut) return
       if (Date.now() - this.openedAt < KEYS_LATE_MS) this.input.focus()
       if (!this.isDirty) return
       this.isDirty = false

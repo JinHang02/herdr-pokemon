@@ -15,7 +15,7 @@ const KIT = `
     let text = '', range = { start: 0, end: 0 }
     const on = {}
     return {
-      on: (e, fn) => (on[e] = fn), focus() {}, release() {}, value: () => text, set_value: t => void (text = t),
+      on: (e, fn) => (on[e] = fn), focus() { if (on.gone) throw new Error('released') }, release() { on.gone = true }, value: () => text, set_value: t => void (text = t),
       selected_range: () => range, set_selected_range: r => void (range = r),
       replace(t) { text = text.slice(0, range.start) + t + text.slice(range.end); range = { start: range.start + t.length, end: range.start + t.length }; on.change() },
     }
@@ -46,7 +46,8 @@ beforeEach(t => {
   mock.method(game, 'toast', (text: string) => void herdr.told.push(text))
   mock.method(game, 'command', async (command: string, args: string) => (asked.push(`${command} ${args}`), answer(args)))
 })
-const open = () => new Box('mod-pokemon', { bind_keys() {}, focus_handle() {}, timer: { every() {} } } as any)
+let tick = () => {}
+const open = () => new Box('mod-pokemon', { bind_keys() {}, focus_handle() {}, timer: { every: (_: number, fn: any) => (tick = () => fn({ notify() {} })) } } as any)
 const enter = async (box: InstanceType<typeof Box>, line = '') => {
   if (line) box.type('', line)
   box.type('enter', '')
@@ -91,9 +92,16 @@ test('closed, it gives the keys back to the terminal; to a screen its own line o
   assert.deepEqual(herdr.ran, [])
 })
 
+test('shut right after it opened, it asks for the keys no more', () => {
+  const box = open()
+  tick()
+  box.close()
+  tick()
+})
+
 test('a screen that comes by itself leaves the box, its answer and the keys alone', async () => {
   const box = open()
-  for (const line of ['party', 'nickname eevee Bo', 'release eevee']) {
+  for (const line of ['party', 'nickname eevee Bo', 'release eevee', 'evolve auto']) {
     await enter(box, line)
     assert.equal(giveWay(), false, line)
   }
