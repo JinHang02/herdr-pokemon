@@ -7,3 +7,5 @@ mods/pokemon/*.d.ts
 mods/pokemon/jsconfig.json
 e2e/captures/
 e2e/.cache/
+# Herdr's own types, fetched for a type check: see .github/workflows/ci.yml
+src/types/herdr/

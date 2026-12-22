@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # The mod is for the Mac app, and some tests run its shell commands.
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Run the tests
+        run: npm test
+      # Installing is a copy of mods/, so what is committed there must be what src/ builds.
+      - name: Check that a build changes nothing
+        run: |
+          npm run build
+          git status --porcelain
+          test -z "$(git status --porcelain)"
+
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Check formatting
+        run: npx --yes prettier@3.9.9 --check .
+
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Fetch Herdr's own types
+        run: |
+          mkdir -p src/types/herdr
+          for name in herdr gpui-kit; do
+            curl -fsS --max-time 20 -o "src/types/herdr/$name.d.ts" "https://raw.githubusercontent.com/herdrdev/herdr-app/v0.1.21/api/$name.d.ts"
+          done
+      - name: Check the types
+        run: npx --yes -p typescript@7.1.2 -p @types/node@26.6.12 -c 'tsc --typeRoots "$(dirname "$(command -v tsc)")/../@types"'
