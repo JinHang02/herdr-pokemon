@@ -14,7 +14,8 @@ import { LEDGER, loadSave } from './game/save.js'
                                                        
                                         
                 
-                             
+                                                                          
+                          
               
                  
                    
@@ -24,10 +25,11 @@ import { LEDGER, loadSave } from './game/save.js'
 const messageOf = (err         ) => (err instanceof Error ? err.message : String(err))
 
 // What a copy of the mod can do for the game. The game brings the rest: it outlives the copy.
-                                                           
+                                                  
 
 export async function createIo(
   herdr                                                                                                                                            ,
+  fill            ,
 )                   {
   const claudeDir = (await herdr.exec('printenv', ['CLAUDE_CONFIG_DIR'], { timeout: 5000 })).stdout.trim()
   return {
@@ -63,6 +65,7 @@ export async function createIo(
       })),
     now: () => Date.now(),
     toast: (title, timeout) => void herdr.notify({ title, timeout }),
+    fill,
     home: herdr.home(),
     dataDir: `${herdr.appHome()}/data/pokemon`,
     claudeDir: claudeDir || `${herdr.home()}/.claude`,
@@ -178,7 +181,7 @@ export function createHost(io    )       {
       submit: pass,
       edit: pass,
       autocomplete: async () => ({ suggestions: [] }),
-      fill: async e => ({ isFilled: io.fill(e.text) }),
+      fill: async e => (io.fill(e.text), { isFilled: true }),
     },
   }
 }

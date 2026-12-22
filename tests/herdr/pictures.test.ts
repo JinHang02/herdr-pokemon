@@ -266,8 +266,9 @@ test('where Herdr stops even the simpler renders, the pictures show all the same
 test('the strip puts each box where it belongs, in points', async () => {
   // Elements that keep what they are given.
   const kit = `const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : v => ((of[k] = v), el(of)) })
-    export const div = () => el({}), h_flex = div, v_flex = div, image = path => el({ path })`
-  registerHooks({ resolve: (name, context, next) => (/^gpui-/.test(name) ? { url: `data:text/javascript,${encodeURIComponent(kit)}`, format: 'module', shortCircuit: true } : next(name, context)) })
+    export const div = () => el({}), h_flex = div, v_flex = div, image = path => el({ path })
+    export const settings = () => ({})`
+  registerHooks({ resolve: (name, context, next) => (/^gpui-|^herdr$/.test(name) ? { url: `data:text/javascript,${encodeURIComponent(kit)}`, format: 'module', shortCircuit: true } : next(name, context)) })
   const { scene } = await import('../../src/herdr/cells')
   const [img, other] = [noisy(1), { width: 1, height: 1, pixels: [0xff0000] }]
   const layers = [{ img, left: 2, top: 3, clip: 6, who: 0 }, { img: other, left: 4, top: 1, clip: 9, who: 0 }]

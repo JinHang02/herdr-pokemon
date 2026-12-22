@@ -81,6 +81,7 @@ async function open(save: object = {}) {
   const { game } = (await import(`../../src/herdr/game.ts?test=${++copies}`)) as typeof import('../../src/herdr/game')
   const files: Record<string, string> = { [CLAUDE]: JSON.stringify({ save: { ...emptySave(), party, ...save } }) }
   const toasts: string[] = []
+  let filled = ''
   const outside: Outside = {
     read: async path => files[path] ?? null,
     write: async (path, text) => void (files[path] = text),
@@ -97,6 +98,7 @@ async function open(save: object = {}) {
     agents: () => [],
     now: () => Date.now() + NOON,
     toast: text => void toasts.push(text),
+    fill: text => void (filled += text),
     home: '/home',
     dataDir: '/data',
     claudeDir: '/claude',
@@ -129,7 +131,7 @@ async function open(save: object = {}) {
   }
   const saved = () => JSON.parse(files['/data/store.json']!).save
   const isShut = () => until(() => screen() === null && !(game.state() as any).menu)
-  return { game, toasts, until, screen, says, key, click, menu, saved, isShut, stop: () => timers.forEach(clearInterval) }
+  return { game, toasts, filled: () => filled, until, screen, says, key, click, menu, saved, isShut, stop: () => timers.forEach(clearInterval) }
 }
 
 test('the menu by pointer: a row opens its screen, a question takes its answer', async t => {
@@ -226,7 +228,7 @@ test('a screen that stands still asks for no new drawing while the party walks o
   assert.ok(w.game.changes('strip') > strip)
 })
 
-test('a letter typed where the Mart had the keys is told in words that are true here', async t => {
+test('a letter typed where the Mart had the keys goes to the command box', async t => {
   const w = await open()
   t.after(w.stop)
   await w.menu()
@@ -236,19 +238,19 @@ test('a letter typed where the Mart had the keys is told in words that are true 
   await w.says('MART')
   w.key(pressed('q'))
   await w.isShut()
-  await w.until(() => w.toasts.at(-1) === 'The Pokémon had the keyboard: "q" was not typed anywhere.')
+  await w.until(() => w.filled() === 'q')
+  assert.deepEqual(w.toasts, ['Brought your party over from Claude Code. The two saves are separate from now on.'])
 })
 
-test('letters typed to an evolution that took the keys are told of once, and its other keys not at all', async t => {
+test('letters typed to an evolution that took the keys go to the command box, and its other keys nowhere', async t => {
   const w = await open()
   t.after(w.stop)
   await w.menu()
   await w.game.command('pokemon-play', 'evolve white')
   await w.until(() => w.screen()?.element === 'scene')
-  w.toasts.length = 0
   for (const key of ['enter', 'up', 'l', 's']) w.key(pressed(key))
   await sleep(200)
-  assert.deepEqual(w.toasts, ['The Pokémon had the keyboard: "l" was not typed anywhere.'])
+  assert.equal(w.filled(), 'ls')
 })
 
 test('Backspace and Enter in the same moment save the cleared name', async t => {

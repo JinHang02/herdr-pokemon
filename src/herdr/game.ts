@@ -1,5 +1,6 @@
 import { createClients, createEngine } from '../engine/claude-code'
 import type { ClientElement, ClientKeyEvent, ClientPointerEvent, Engine, Host, Node } from '../engine/claude-code'
+import type { Suggestion } from '../game/commands'
 import Dialog from '../game/dialog'
 import type { DialogHit } from '../game/dialogs'
 import Mart, { martRows } from '../game/mart'
@@ -91,11 +92,6 @@ const lastingIo = (outside: Outside): Io => ({
     return { cancel: () => void waits.delete(wait) }
   },
   redraw: () => void redraw(),
-  // Herdr's terminals take no text from the game, so it isn't lost without a word.
-  fill: text => {
-    outside.toast(`The Pokémon had the keyboard: "${text}" was not typed anywhere.`, 6000)
-    return true
-  },
 })
 
 const tell = (event: string, e: object) => void engine!.call(event, e).catch(logged)
@@ -127,8 +123,6 @@ const drawn: Record<Place, Drawn | null> = { strip: null, screen: null }
 // The person closed the crossing or evolution playing: it plays to its end unseen.
 // shortcut: a second evolution right behind it stays unseen too, until the game tells its scenes apart.
 let isSceneShut = false
-// Told once a scene that what is typed goes nowhere.
-let isTold = false
 
 const textIn = (node: any): string => (typeof node === 'string' ? node : node.props.children.map(textIn).join(''))
 // A client's rows of coloured text as runs.
@@ -177,7 +171,7 @@ function screenIn(tree: Node | null): Drawn | null {
   clients.screen.update(tree)
   if (tree?.type === 'Raster')
     return isSceneShut ? null : { kind: 'cells', element: 'scene', lines: linesOf(tree.props as any), hits: [] }
-  isSceneShut = isTold = false
+  isSceneShut = false
   if (!tree) return null
   const { key, props } = tree.props as ClientElement & { props: any }
   const hits = props.hits ?? martRows(props).hits
@@ -272,8 +266,8 @@ export const game = {
         if (!('key' in data)) client?.pointer(data as ClientPointerEvent)
         else if (client) client.key(data as ClientKeyEvent)
         else {
-          const text = !isTold && typedBy(data)
-          if (text) isTold = io.fill(text)
+          const text = typedBy(data)
+          if (text) io.fill(text)
         }
         void redraw()
       })
@@ -291,14 +285,21 @@ export const game = {
       send(element === 'menu' ? 'edge' : element, element === 'menu' ? { x: 0, y: 0 } : { act: 'close' }, 'screen').catch(logged)
     })
   },
-  async command(command: string, args: string): Promise<string> {
-    if (!engine) return 'The Pokémon are not here yet.'
+  /** @param columns how wide the answer may be; any width without it. */
+  async command(command: string, args: string, columns?: number): Promise<string> {
+    if (!engine) return trouble?.text ?? 'The Pokémon are not here yet.'
     try {
-      return (await engine.call('command.run', { command, args })).text ?? ''
+      return (await engine.call('command.run', { command, args, presentation: { columns } })).text ?? ''
     } catch (err) {
       logged(err)
       return `Couldn't do that: ${messageOf(err)}`
     }
+  },
+  /** What can take the place of the last word of a command. */
+  async suggest(text: string): Promise<Suggestion[]> {
+    const start = text.search(/\S*$/)
+    if (!engine) return []
+    return (await engine.call('prompt.autocomplete', { text, cursor: text.length, token: text.slice(start), start })).suggestions
   },
   trouble: () => trouble,
   tryAgain: () => void (trouble && bringOver()),

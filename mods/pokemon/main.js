@@ -4,7 +4,9 @@ import { div, View } from 'gpui-kit'
 import * as herdr from 'herdr'
 import { checking, exec, layout, nextCommand, props, run, setShared, settings, theme, window } from 'herdr'
 
-import { scene, textLines } from './cells.js'
+import { boxState, Box, openBox, pickRow, typeKey } from './box.js'
+import { ballButton, labelOf, pressBall } from './button.js'
+import { scene, textLines, viewport, zoom } from './cells.js'
 import { BEAT_MS, game } from './game.js'
                                    
 import { createIo } from './host.js'
@@ -13,7 +15,7 @@ import { CELL } from './grid.js'
 import { createPictures } from './pictures.js'
                                           
                                   
-import { cells, closeScreen, hasKeys, openScreen, overlay, point, pressKey, Screen, viewport, zoom } from './screen.js'
+import { cells, closeScreen, hasKeys, openScreen, overlay, point, pressKey, Screen } from './screen.js'
                                      
 import { SIZES, snapTo } from './strip.js'
 
@@ -26,11 +28,12 @@ const ROWS = (SIZES.normal - 1) / P / 2
 const LOOK_MS = 250
 const SNAP_MS = 400
 
-                                                                                                                      
+                                                                                                                                     
 // The strip's own block, hidden when anything around it is; undefined when the layout has none.
 function blockIn(node       , isHidden = false)                    {
   isHidden ||= Boolean(node.hidden)
-  if (node.content?.mod === 'pokemon') return { ...node, hidden: isHidden }
+  // The button is a copy too, told apart by its props.
+  if (node.content?.mod === 'pokemon' && !node.content.props?.view) return { ...node, hidden: isHidden }
   for (const child of node.children ?? []) {
     const found = blockIn(child, isHidden)
     if (found) return found
@@ -39,12 +42,22 @@ function blockIn(node       , isHidden = false)                    {
 
 // The game draws one strip. Should there be several copies, the first in sight gives it its width and its height.
 let leader                 = null
+// Every copy but the screen's, the button first: it is in sight when the strip is not, and Herdr sends a command only
+// to the copies in sight.
+const copies            = []
+// The one that answers a command, which each of them hears.
+const chief = () => leader ?? copies[0]
 // Where the scene was last clicked, in whichever copy.
 let clicked       = { x: 0, bottom: 0 }
 // Set by the e2e tests: the window counts as in sight, as nothing can uncover it on a locked screen.
 let isWatched = false
 let pictures                      
+// What the e2e tests follow, in a test's Herdr only.
+                                                                                                                                                                                     
+let test              = null
 const toasts           = []
+let later = 0
+const { random } = Math
 const startedAt = Date.now()
 
 export default class Pokemon extends View {
@@ -52,6 +65,9 @@ export default class Pokemon extends View {
   error = ''
   // This copy is the window over the chat, not the strip.
   screen                = null
+  // This copy is the command box, or the button.
+  box             = null
+  isButton = false
   seen = -1
   lookedAt = 0
   screenSeen = -1
@@ -61,21 +77,24 @@ export default class Pokemon extends View {
   // The height last asked for, and one the person dragged to: how long it has stayed.
   height = 0
   dragged                                       = null
-  // What the e2e tests follow, in a test's Herdr only.
-  test                                                                                                                                                                    = null
 
   init(_props         , cx              ) {
     if (checking()) return
     const given        = props() ?? {}
     if (given.view === 'screen') return void (this.screen = new Screen(given, cx))
+    this.isButton = given.view === 'button'
+    if (given.overlay) this.box = new Box(given.overlay, cx)
+    if (this.isButton) copies.unshift(this)
+    else copies.push(this)
+    this.listen(cx)
     cx.spawn(cx => this.start(cx))
   }
 
   async start(cx              ) {
     try {
-      const io = await createIo(herdr)
+      const io = await createIo(herdr, openBox)
       const later = Number((await exec('printenv', ['POKEMON_E2E'], { timeout: 5000 })).stdout)
-      if (later) this.listen(cx, io, later)
+      if (later && !test) this.follow(io, later)
       pictures ??= createPictures(herdr)
       game.start(io)
       this.goOn(cx)
@@ -87,7 +106,7 @@ export default class Pokemon extends View {
   }
 
   goOn(cx              ) {
-    cx.timer.after(leader ? BEAT_MS : LOOK_MS, cx => {
+    cx.timer.after(leader && !this.isButton ? BEAT_MS : LOOK_MS, cx => {
       this.goOn(cx)
       game.beat()
       pictures .make()
@@ -104,20 +123,24 @@ export default class Pokemon extends View {
 
   close() {
     if (this.screen) return this.screen.close()
+    this.box?.close()
+    copies.splice(copies.indexOf(this), 1)
     if (leader === this) {
       leader = null
+      game.view('strip', 0, ROWS)
       closeScreen()
     }
     game.cutOff()
   }
 
   watch(cx              ) {
+    if (test && chief() === this) this.publish(test)
+    if (this.isButton || this.box) return
     if (this.dragged || Date.now() - this.lookedAt >= LOOK_MS || this.screenSeen !== game.changes('screen')) this.look()
-    if (this.test && (leader ?? this) === this) this.publish(this.test, this.block)
     // Under an evolution or a crossing nothing moves, as when it covered the band.
     if (this.seen === game.changes('strip') || !this.isInSight || game.screen() === 'scene') return
     this.seen = game.changes('strip')
-    if (this.test) this.test.asked++
+    if (test) test.asked++
     cx.notify()
   }
 
@@ -164,6 +187,11 @@ export default class Pokemon extends View {
 
   render(_cx         )          {
     if (this.screen) return this.screen.render()
+    if (this.box) return this.box.render()
+    if (this.isButton) {
+      if (test) test.balls++
+      return ballButton(blockIn(layout()         ))
+    }
     const t = theme()
     const root = div()
       .id('root')
@@ -194,9 +222,9 @@ export default class Pokemon extends View {
         .on_mouse_down('left', e => this.click(e))
         .children(scene(drawn.scene, P, P * zoom(), pictures )),
     )
-    if (this.test) {
-      this.test.frames++
-      this.test.drawMs += Date.now() - from
+    if (test) {
+      test.frames++
+      test.drawMs += Date.now() - from
     }
     return root.children(drawn.pills.map((pill, i) => this.pill(pill, i > 0)))
   }
@@ -279,62 +307,88 @@ export default class Pokemon extends View {
     return { position: { x: width - this.width + at.x, y: top + at.y }, local_position: at }
   }
 
+  switchSize() {
+    const isSmall = (game.state()                     ).size === 'small'
+    void game.command('pokemon', `size ${isSmall ? 'normal' : 'small'}`).then(answer => {
+      if (!leader) herdr.notify({ title: answer })
+    })
+  }
+
+  // `pokemon.<command>`, from the palette or a key the person bound.
+  listen(cx              ) {
+    cx.spawn(async () => {
+      for (;;) {
+        const [name = '', ...args] = (await nextCommand()).split(' ')
+        if (chief() !== this) continue
+        if (name === 'size') this.switchSize()
+        else if (name === 'about') openBox('about', true)
+        else if (test) await this.play(test, name, args)
+      }
+    })
+  }
+
   // For the e2e tests, as nothing outside can click a mod: `pokemon.<command>` does what the click would.
-  // `later`: the game's clock is this many ms ahead, for what depends on the hour.
-  listen(cx              , io         , later        ) {
-    const { random } = Math
+  async play(test      , name        , args          ) {
+    if (name === 'watched') isWatched = args[0] === 'yes'
+    else if (name === 'click') this.click(this.eventAt(Number(args[0]), Number(args[1])))
+    else if (name === 'down' || name === 'move') {
+      const [x, y] = args.map(n => (Number(n) + 0.5) * zoom())
+      point(name, { x: x  * CELL.width, y: y  * CELL.height }, Number(args[2] ?? 1))
+    } else if (name === 'key') {
+      const [key = '', key_char] = args
+      const modifiers = { shift: false, control: false, alt: false, platform: key === 'v' && !key_char, function: false }
+      if (boxState()) typeKey(key, key_char ?? '')
+      else pressKey({ key, keystroke: key, key_char, modifiers }, () => 'Paste')
+    }
+    // A line as a person types it, a letter at a time.
+    else if (name === 'type') for (const c of args.join(' ')) typeKey('', c)
+    else if (name === 'row') pickRow(Number(args[0]))
+    else if (name === 'ball') pressBall(blockIn(layout()         ))
+    else if (name === 'press') this.press(args[0] )
+    else if (name === 'run') test.answer = await game.command(args[0] , args.slice(1).join(' '))
+    // Every chance the game takes until `dice` alone gives them back: a throw catches, breaks free or flees as asked.
+    else if (name === 'dice') Math.random = args.length ? () => (args.push(args.shift() ), Number(args.at(-1))) : random
+    else if (name === 'later') later += Number(args[0])
+    else if (name === 'quiet') test.isQuiet = args[0] === 'yes'
+    else if (name === 'again') game.tryAgain()
+    else if (name === 'new') game.startNew()
+    else if (name === 'yes') void game.confirmNew()
+    else if (name === 'back') game.back()
+  }
+
+  // `ahead`: the game's clock is this many ms ahead, for what depends on the hour.
+  follow(io         , ahead        ) {
     const { toast, agents, exec } = io
+    later = ahead
     io.now = () => Date.now() + later
     io.toast = (text, ms) => {
       toasts.push(text)
       toast(text, ms)
     }
-    const test = (this.test = { asked: 0, frames: 0, drawMs: 0, isQuiet: false, answer: '', agents: '', looks: 0, gits: 0, at: 0, last: '' })
+    const all = (test = { asked: 0, frames: 0, drawMs: 0, balls: 0, isQuiet: false, answer: '', agents: '', looks: 0, gits: 0, at: 0, last: '' })
     io.agents = () => {
-      const all = agents()
-      test.agents = all.map(a => a.status + (a.focused ? '*' : '')).join(' ')
-      test.looks++
-      return all
+      const seen = agents()
+      all.agents = seen.map(a => a.status + (a.focused ? '*' : '')).join(' ')
+      all.looks++
+      return seen
     }
     io.exec = (cmd, args, opts) => {
-      if (args.includes('git')) test.gits++
+      if (args.includes('git')) all.gits++
       return exec(cmd, args, opts)
     }
-    cx.spawn(async () => {
-      for (;;) {
-        const [name = '', ...args] = (await nextCommand()).split(' ')
-        if (name === 'watched') isWatched = args[0] === 'yes'
-        // Every copy hears a command.
-        else if (leader !== this) continue
-        else if (name === 'click') this.click(this.eventAt(Number(args[0]), Number(args[1])))
-        else if (name === 'down' || name === 'move') {
-          const [x, y] = args.map(n => (Number(n) + 0.5) * zoom())
-          point(name, { x: x  * CELL.width, y: y  * CELL.height }, Number(args[2] ?? 1))
-        } else if (name === 'key') {
-          const [key = '', key_char] = args
-          const modifiers = { shift: false, control: false, alt: false, platform: key === 'v' && !key_char, function: false }
-          pressKey({ key, keystroke: key, key_char, modifiers }, () => 'Paste')
-        }
-        else if (name === 'press') this.press(args[0] )
-        else if (name === 'run') test.answer = await game.command(args[0] , args.slice(1).join(' '))
-        // Every chance the game takes until `dice` alone gives them back: a throw catches, breaks free or flees as asked.
-        else if (name === 'dice') Math.random = args.length ? () => (args.push(args.shift() ), Number(args.at(-1))) : random
-        else if (name === 'later') later += Number(args[0])
-        else if (name === 'quiet') test.isQuiet = args[0] === 'yes'
-        else if (name === 'again') game.tryAgain()
-        else if (name === 'new') game.startNew()
-        else if (name === 'yes') void game.confirmNew()
-        else if (name === 'back') game.back()
-      }
-    })
   }
 
-  publish(test                              , block                   ) {
+  publish(test      ) {
     if (test.isQuiet || Date.now() - test.at < 200) return
-    const { asked, frames, drawMs, answer, agents, looks, gits } = test
+    const { asked, frames, drawMs, balls, answer, agents, looks, gits } = test
     const shown = cells()
     const lines = shown?.lines.map(runs => runs.map(([text]) => text).join('')) ?? []
-    const state = { ...game.state(), lines, hits: shown?.hits ?? [], draws: game.changes('screen'), hasKeys: hasKeys(), overlay: overlay(), asked, frames, drawMs, answer, agents, looks, gits, toasts, startedAt, height: block?.size?.px, width: this.width }
+    const strip = leader ?? copies.find(c => !c.isButton && !c.box)
+    const state = {
+      ...game.state(), lines, hits: shown?.hits ?? [], draws: game.changes('screen'), hasKeys: hasKeys(), overlay: overlay(),
+      asked, frames, drawMs, answer, agents, looks, gits, toasts, startedAt, height: strip?.block?.size?.px, width: strip?.width,
+      box: boxState(), balls, label: labelOf(blockIn(layout()         )),
+    }
     const text = JSON.stringify(state)
     if (text === test.last) return
     Object.assign(test, { at: Date.now(), last: text })

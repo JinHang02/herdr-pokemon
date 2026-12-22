@@ -1,0 +1,49 @@
+// A line of the command box: which of the game's commands it is, and what can be typed next.
+import { MAX_ROWS, PLAY, POKEMON } from '../game/commands'
+import type { Suggestion } from '../game/commands'
+
+type Route = { command: 'pokemon' | 'pokedex' | 'pokemon-play' | 'pokemon-help'; args: string }
+
+const WRITTEN = /^\/?(pokemon-play|pokemon-help|pokedex|pokemon)(?=\s|$)/i
+// The Pokédex has no word of its own in the game's lists.
+const DEX: Suggestion = { text: 'dex ', label: 'dex [name]', description: 'all you have seen, or one species' }
+// The rows kept for /pokemon-play's words, which names of species would crowd out.
+const PLAY_ROWS = 3
+
+const isPlay = (head: string) => !POKEMON.some(s => s.word === head) && PLAY.some(s => s.word.split(' ')[0] === head)
+
+export function route(line: string): Route {
+  // Full-width letters are plain ones, as in the game.
+  const text = line.normalize('NFKC').trim()
+  const written = WRITTEN.exec(text)
+  if (written) return { command: written[1]!.toLowerCase() as Route['command'], args: text.slice(written[0].length).trim() }
+  const args = text.replace(/^\//, '')
+  const head = args.split(/\s/)[0]!.toLowerCase()
+  // Enter alone must not do what `/pokemon` does: put a random Pokémon in the lead's place.
+  if (!head) return { command: 'pokemon', args: 'party' }
+  if (head === 'dex') return { command: 'pokedex', args: args.slice(3).trim() }
+  if (head === 'help') return { command: 'pokemon-help', args: '' }
+  return { command: isPlay(head) ? 'pokemon-play' : 'pokemon', args }
+}
+
+/**
+ * What can take the place of the word being typed.
+ * @param typed the line up to the cursor.
+ * @param ask the game's own suggestions for a whole command.
+ */
+export async function rowsFor(typed: string, ask: (text: string) => Promise<Suggestion[]>): Promise<Suggestion[]> {
+  const bare = typed.replace(/^\s*\/?/, '')
+  if (WRITTEN.test(bare)) return ask(`/${bare}`)
+  if (/^dex\s/i.test(bare)) return ask(`/pokedex ${bare.slice(4)}`)
+  if (/\s/.test(bare)) return ask(`/${route(bare).command} ${bare}`)
+  const [own, played] = await Promise.all([ask(`/pokemon ${bare}`), ask(`/pokemon-play ${bare}`)])
+  const first = 'dex'.startsWith(bare.toLowerCase()) && bare ? [DEX, ...own!] : own!
+  const play = played!.map(row => (isPlay(row.text.split(' ')[0]!) ? row : { ...row, text: `/pokemon-play ${row.text}` }))
+  return [...first.slice(0, MAX_ROWS - Math.min(play.length, PLAY_ROWS)), ...play].slice(0, MAX_ROWS)
+}
+
+/** The line with a row in the place of the word at the cursor. */
+export function fillIn(line: string, cursor: number, row: Suggestion) {
+  const head = line.slice(0, cursor).replace(/\S*$/, '') + row.text
+  return { text: head + line.slice(cursor), cursor: head.length }
+}

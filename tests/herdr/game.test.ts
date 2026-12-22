@@ -34,6 +34,7 @@ async function open(files: Record<string, string>) {
     }),
     now: () => Date.now() + box.later,
     toast: text => void box.toasts.push(text),
+    fill: () => {},
     home: '/home',
     dataDir: '/data',
     claudeDir: '/claude',

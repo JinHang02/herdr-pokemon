@@ -88,13 +88,13 @@ const mine = {
     return { cancel: () => clearTimeout(timer) }
   },
   redraw() {},
-  fill: () => false,
 }
 globalThis.fetch = (async (url: string) => ({
   status: url.includes('missing') ? 404 : 200,
   text: async () => (url.endsWith('pokemon.json') ? JSON.stringify(LIST) : url.includes('colorscripts') ? ART : '{}'),
 })) as any
-const open = async (more = {}) => ({ ...(await createIo({ ...herdr, ...more } as any)), ...mine })
+const filled: string[] = []
+const open = async (more = {}) => ({ ...(await createIo({ ...herdr, ...more } as any, text => void filled.push(text))), ...mine })
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon-host-'))
@@ -454,12 +454,13 @@ describe('the rest of the host', () => {
     assert.deepEqual(await files.stat({ path: target }), { mtimeMs: 1_700_000_000_000 })
   })
 
-  test('a fetch says whether it went well, a program gives its output, the prompt says it took nothing', async () => {
+  test('a fetch says whether it went well, a program gives its output, what the prompt would take goes to the box', async () => {
     const host = createHost(await open())
     assert.deepEqual(await host.http.fetch({ url: 'https://x/colorscripts/a' }), { ok: true, status: 200, text: ART })
     assert.equal((await host.http.fetch({ url: 'https://x/missing' })).ok, false)
     assert.equal((await host.process.run({ argv: ['echo', 'hi'], init: { timeoutMs: 5000 } })).stdout, 'hi\n')
-    assert.deepEqual(await host.prompt.fill({ text: 'a' }), { isFilled: false })
+    assert.deepEqual(await host.prompt.fill({ text: 'a' }), { isFilled: true })
+    assert.deepEqual(filled, ['a'])
   })
 
   test('two downloads that fail alike say the same, so the game says it once', async t => {
@@ -476,7 +477,7 @@ describe('the rest of the host', () => {
     const refuse = () => {
       throw new Error('no window')
     }
-    const io = { ...(await open({ notify: refuse })), after: refuse, redraw: refuse, fill: refuse }
+    const io = { ...(await open({ notify: refuse })), after: refuse, redraw: refuse }
     const { ui, clock } = createHost(io)
     await ui.toast({ text: 'a' })
     await ui.invalidate({})

@@ -1,12 +1,17 @@
 import { h_flex, v_flex } from 'gpui-base'
 import { div, image } from 'gpui-kit'
                                        
+import { settings } from 'herdr'
 
                                            
                                              
 import { CELL, piecesOf } from './grid.js'
                                           
 import { boxesOf } from './strip.js'
+
+// The app's window, in its own pixels: `window` from 'herdr' has no size.
+export const viewport = () => (globalThis.window                                                                     ).viewport_size()
+export const zoom = () => Number(settings().zoom) || 1
 
 /**
  * The scene, `p` points a pixel.

@@ -1,1 +1,11 @@
-{ "place": "none", "title": "Pokémon Journey" }
+{
+  "place": "none",
+  "title": "Pokémon Journey",
+  "overlay": { "kind": "dialog", "width": 640 },
+  "palette": [
+    { "title": "Pokémon…", "command": "mod.open", "args": { "name": "pokemon" }, "words": "command party mart pokedex" },
+    { "title": "Pokémon: hide / show", "command": "layout.toggle", "args": { "id": "pokemon" }, "words": "strip" },
+    { "title": "Pokémon: switch size", "command": "pokemon.size", "words": "strip small normal" },
+    { "title": "Pokémon: about", "command": "pokemon.about", "words": "credits help" }
+  ]
+}

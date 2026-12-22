@@ -4,14 +4,15 @@ import { div } from 'gpui-kit'
 import type { AsyncContext, Element, FocusHandle, KeyEvent, Point } from 'gpui-kit'
 import { closeOverlay, focused, openOverlay, run, settings } from 'herdr'
 
-import { grid } from './cells'
+import { boxState, giveWay, isBoxDue } from './box'
+import { grid, viewport, zoom } from './cells'
 import { game } from './game'
 import type { Drawn } from './game'
 import { CELL, focusOf, isStray, keyOf, placeOf, wordsOf } from './grid'
 import type { Spot } from './grid'
 
 type Cells = Extract<Drawn, { kind: 'cells' }>
-export type Props = { view?: 'screen'; overlay?: string; hasKeys?: boolean; isRight?: boolean }
+export type Props = { view?: 'screen' | 'button'; overlay?: string; hasKeys?: boolean; isRight?: boolean }
 
 const WATCH_MS = 50
 // The most cells a screen gets, fewer in a window too small for them.
@@ -20,10 +21,6 @@ const MOST = { columns: 100, rows: 24 }
 const MENU = { columns: 60, rows: 14 }
 // Once a person is typing in a screen, the one that follows it takes over the keys.
 const KEYS_KEPT_MS = 1000
-
-// The app's window, in its own pixels: `window` from 'herdr' has no size.
-export const viewport = () => (globalThis.window as unknown as { viewport_size(): { width: number; height: number } }).viewport_size()
-export const zoom = () => Number(settings().zoom) || 1
 
 export const cells = () => {
   const { width, height } = viewport()
@@ -52,7 +49,7 @@ export function openScreen(click: Spot) {
   if (shows === open?.shows) return
   if (open?.id) closeOverlay(open.id)
   // What comes by itself, while the person may be typing to an agent, leaves the keys where they are.
-  const hasKeys = isMenu || drawn.element === 'mart' || Date.now() - keysAt < KEYS_KEPT_MS
+  const hasKeys = giveWay() ?? (isMenu || drawn.element === 'mart' || Date.now() - keysAt < KEYS_KEPT_MS)
   const id = openOverlay({
     mod: 'pokemon',
     kind: 'window',
@@ -67,11 +64,13 @@ export function openScreen(click: Spot) {
 
 export function closeScreen() {
   const id = overlay()
+  // What is typed until the box is there still goes to it, through the window that had the keys.
+  if (id && isBoxDue()) return
   open = null
   if (!id) return
   closeOverlay(id)
   // Herdr promises the keys back only to a text field's pane.
-  const at = hasKeys() && focusOf(focused())
+  const at = !boxState() && hasKeys() && focusOf(focused())
   if (at) run('pane.focus', at)
 }
 

@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { MAX_ROWS, PLAY, POKEMON, suggest } from '../../src/game/commands'
+import { SPECIES } from '../../src/game/species-data'
+import { fillIn, route, rowsFor } from '../../src/herdr/line'
+import { member } from '../game/world'
+
+const is = (line: string, command: string, args: string) => assert.deepEqual(route(line), { command, args }, line)
+
+test('a line goes to the command that knows its first word, with the slash or without', () => {
+  is('party', 'pokemon', 'party')
+  is('  give  fire stone eevee ', 'pokemon', 'give  fire stone eevee')
+  is('/pokemon party', 'pokemon', 'party')
+  is('pokemon release eevee 2', 'pokemon', 'release eevee 2')
+  is('/party', 'pokemon', 'party')
+  is('evolve', 'pokemon', 'evolve')
+  is('/pokemon-play evolve white', 'pokemon-play', 'evolve white')
+  is('wild', 'pokemon-play', 'wild')
+  is('moon', 'pokemon-play', 'moon')
+  is('full moon lake', 'pokemon-play', 'full moon lake')
+  is('dusk lake', 'pokemon-play', 'dusk lake')
+  is('dex pikachu', 'pokedex', 'pikachu')
+  is('dex', 'pokedex', '')
+  is('/pokedex pikachu', 'pokedex', 'pikachu')
+  is('help', 'pokemon-help', '')
+  is('/pokemon-help', 'pokemon-help', '')
+  is('/pokemon help', 'pokemon', 'help')
+  is('Party', 'pokemon', 'Party')
+  is('DEX Pikachu', 'pokedex', 'Pikachu')
+  is('ｄｅｘ　ｅｅｖｅｅ', 'pokedex', 'eevee')
+  is('／ｐｏｋｅｍｏｎ ｐａｒｔｙ', 'pokemon', 'party')
+  is('pokemonx', 'pokemon', 'pokemonx')
+})
+
+test('an empty line shows the party; only the command itself, typed out, takes a new lead', () => {
+  is('', 'pokemon', 'party')
+  is(' / ', 'pokemon', 'party')
+  is('/pokemon', 'pokemon', '')
+})
+
+test("every word of the commands' own list reaches its command, and no Pokémon's name is taken for one", () => {
+  for (const { word } of POKEMON) if (word) assert.equal(route(word).command, word === 'help' ? 'pokemon-help' : 'pokemon', word)
+  for (const { word } of PLAY) if (word !== 'evolve') is(word, 'pokemon-play', word)
+  for (const name of Object.keys(SPECIES)) assert.equal(route(name).command, 'pokemon', name)
+})
+
+const [a, b] = [member('pikachu'), member('eevee')]
+const ask = async (text: string) => {
+  const start = text.search(/\S*$/)
+  return suggest(text, text.length, text.slice(start), start, { party: [a, b], box: [], bag: { 'fire-stone': 1 }, levelOf: () => 5 })
+}
+const labels = async (line: string) => (await rowsFor(line, ask)).map(r => r.label ?? r.text)
+
+test('what can be typed next is offered for a line as for the command it stands for', async () => {
+  assert.equal((await labels('')).length, MAX_ROWS)
+  assert.deepEqual((await labels('par'))[0], 'party')
+  assert.ok((await labels('wi')).includes('wild [name]'), 'though many species start so too')
+  assert.deepEqual(await labels('de'), ['dex [name]', ...(await labels('/pokemon de')).slice(0, MAX_ROWS - 1)])
+  assert.deepEqual(await labels('give fi'), ['fire-stone'])
+  assert.deepEqual(await labels('/pokemon give fi'), ['fire-stone'])
+  assert.deepEqual(await labels('pokemon give fire-stone p'), ['pikachu'])
+  assert.deepEqual(await labels('dex pikac'), await labels('/pokedex pikac'))
+  assert.ok((await labels('dex pikac')).length)
+  assert.deepEqual(await labels('dusk la'), ['lake'])
+  assert.deepEqual(await labels('zzz'), [])
+})
+
+test('a row taken takes the place of the word at the cursor, and the line then means what the row said', async () => {
+  const take = async (line: string, label: string, cursor = line.length) => {
+    const row = (await rowsFor(line.slice(0, cursor), ask)).find(r => (r.label ?? r.text) === label)
+    assert.ok(row, `${label} is not offered for ${line}`)
+    return fillIn(line, cursor, row)
+  }
+  assert.deepEqual(await take('par', 'party'), { text: 'party', cursor: 5 })
+  assert.deepEqual(await take('give fi', 'fire-stone'), { text: 'give fire-stone ', cursor: 16 })
+  assert.deepEqual(await take('/par', 'party'), { text: 'party', cursor: 5 })
+  assert.deepEqual(await take('/pokemon', 'add [name]'), { text: '/pokemon add ', cursor: 13 })
+  assert.deepEqual(await take('give fi pikachu', 'fire-stone', 7), { text: 'give fire-stone  pikachu', cursor: 16 })
+  // The one word both commands have: each row runs what it says.
+  const { text } = await take('evo', 'evolve [style]')
+  assert.equal(route(text).command, 'pokemon-play')
+  assert.equal(route((await take('evo', 'evolve <name> [n]')).text).command, 'pokemon')
+})

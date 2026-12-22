@@ -14,7 +14,8 @@ export type Io = {
   after(ms: number, fn: () => void): { cancel(): void }
   toast(text: string, ms?: number): void
   redraw(): void
-  fill(text: string): boolean
+  // Takes what was typed where it means nothing: never an agent's prompt.
+  fill(text: string): void
   home: string
   dataDir: string
   claudeDir: string
@@ -24,10 +25,11 @@ type Store = Record<string, unknown>
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
 // What a copy of the mod can do for the game. The game brings the rest: it outlives the copy.
-export type Outside = Omit<Io, 'after' | 'redraw' | 'fill'>
+export type Outside = Omit<Io, 'after' | 'redraw'>
 
 export async function createIo(
   herdr: Pick<typeof import('herdr'), 'readTextFile' | 'writeTextFile' | 'exec' | 'notify' | 'agents' | 'panes' | 'terminals' | 'home' | 'appHome'>,
+  fill: Io['fill'],
 ): Promise<Outside> {
   const claudeDir = (await herdr.exec('printenv', ['CLAUDE_CONFIG_DIR'], { timeout: 5000 })).stdout.trim()
   return {
@@ -63,6 +65,7 @@ export async function createIo(
       })),
     now: () => Date.now(),
     toast: (title, timeout) => void herdr.notify({ title, timeout }),
+    fill,
     home: herdr.home(),
     dataDir: `${herdr.appHome()}/data/pokemon`,
     claudeDir: claudeDir || `${herdr.home()}/.claude`,
@@ -178,7 +181,7 @@ export function createHost(io: Io): Host {
       submit: pass,
       edit: pass,
       autocomplete: async () => ({ suggestions: [] }),
-      fill: async e => ({ isFilled: io.fill(e.text) }),
+      fill: async e => (io.fill(e.text), { isFilled: true }),
     },
   }
 }

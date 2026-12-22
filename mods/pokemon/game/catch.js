@@ -42,7 +42,7 @@ const art = (rows          )         => ({
   height: rows.length,
   pixels: [...rows.join('')].map(ch => PALETTE[ch] ?? CLEAR),
 })
-const BALL = art(['.rr.', 'kbbk', 'wwww', '.ww.'])
+export const BALL = art(['.rr.', 'kbbk', 'wwww', '.ww.'])
 // Spinning in flight: upright, on its side, upside down, on its other side.
 export const BALL_SPIN = [
   BALL,
