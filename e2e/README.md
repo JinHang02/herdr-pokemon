@@ -10,15 +10,15 @@ Runs scenarios from `scenarios/` in a second, throwaway Herdr beside your own. S
 - `status()`: what Herdr says of itself, with the names of its open windows in `overlays`.
 - `restart()`, `quit()`, `start()`, and the paths `root`, `home`, `app`. The window must be open at the end: a crash fails the run, and so does an error in Herdr's log. That is where a mod's `console.error`, timers and `cx.spawn` errors go. Herdr drops the rejection of any other promise nobody awaits, so a mod must catch those and `console.error` them.
 
-It may export `mod` (a mod folder; the built game without it) `store` (the game's `store.json`), `claude` (the store of the Claude Code mod), `vars` (more environment variables; `POKEMON_E2E` is how many ms ahead the game's clock runs) and `isCold` (start without `.cache/`, the downloads of earlier runs). The game takes commands in place of clicks and keys, `pokemon.click x y` in sprite pixels, `pokemon.press shop`, `pokemon.down x y` and `pokemon.key enter` in the screen over the chat, `pokemon.run pokemon size small` and more (`listen` in `src/herdr/main.ts`), and shares its state as `pokemon.state`, with the screen's `lines` and `hits`. `pokemon.dice 0.1` fixes every chance the game takes until `pokemon.dice`. `person.mjs` finds words on the screen, clicks them, types, and reads the save. `pokemon.watched yes` keeps it going while no one can see the window. `root/agent.sh working blocked done` stands in for an agent: one state per Enter.
+It may export `mod` (a mod folder; the built game without it) `store` (the game's `store.json`), `claude` (the store of the Claude Code mod), `vars` (more environment variables; `POKEMON_E2E` is how many ms ahead the game's clock runs) and `cap` (how many ms it may take, if not 3 minutes) and `isCold` (start without `.cache/`, the downloads of earlier runs). The game takes commands in place of clicks and keys, `pokemon.click x y` in sprite pixels, `pokemon.press shop`, `pokemon.down x y` and `pokemon.key enter` in the screen over the chat, `pokemon.run pokemon size small` and more (`listen` in `src/herdr/main.ts`), and shares its state as `pokemon.state`, with the screen's `lines` and `hits`. `pokemon.dice 0.1` fixes every chance the game takes until `pokemon.dice`. `person.mjs` finds words on the screen, clicks them, types, and reads the save. `pokemon.watched yes` keeps it going while no one can see the window. `root/agent.sh working blocked done` stands in for an agent: one state per Enter.
 
-`cpu` needs the screen unlocked and the window in sight for 2 minutes; it fails when the strip costs more than it may.
+`cpu` needs the screen unlocked and the window in sight for 3 minutes; it fails when the strip costs more than it may.
 
 ## What it keeps apart
 
 One folder, `/private/tmp/herdr-e2e-*`, holds its Herdr home, OS home, Claude folder, core state and temporary files, and its core runs in a session of that name. Sounds, updates and telemetry are off. Programs that mods and terminals start get that home too, so an import never sees your save. The app and core programs are the installed ones, only run.
 
-It quits what it started and deletes the folder after success, failure, Ctrl+C or 3 minutes, and fails if your own Herdr stopped, or your layouts, keys, settings or mods changed, meanwhile. Only `kill -9` leaves things behind.
+It quits what it started and deletes the folder after success, failure, Ctrl+C or 3 minutes (`cpu`: 4), and fails if your own Herdr stopped, or your layouts, keys, settings or mods changed, meanwhile. Only `kill -9` leaves things behind.
 
 ## What you see
 

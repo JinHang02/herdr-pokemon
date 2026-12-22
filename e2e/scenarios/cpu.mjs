@@ -1,5 +1,5 @@
 // What the strip costs, on a large window with the screen unlocked: the CPU time of Herdr's window and core, asleep and
-// at work, under the sky that is dearest to draw and under the cheapest.
+// at work, under the skies that are dearest to draw and under the cheapest.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -8,10 +8,11 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { claudeStore, follow } from '../party.mjs'
 
 export const claude = claudeStore
+export const cap = 240_000
 // A new sky or pose costs more in its first seconds, drawn with blocks until its pictures are there: told, not judged.
 const WARM = 10
 const SECONDS = 10
-const SKIES = ['day fog forest', 'day clear meadow']
+const SKIES = ['day fog forest', 'night rain mountains', 'day clear meadow']
 // Points of one core, over the strip hidden; the strip hidden, over a layout without it.
 const MOST = { calm: 10, walking: 12, hidden: 1 }
 
@@ -67,7 +68,7 @@ export default async function (box) {
       shot(`cpu-${name}-${sky.split(' ')[1]}`)
     }
 
-  const pictures = fs.readdirSync(`${app}/data/pokemon/pictures`).length
+  const pictures = fs.readdirSync(`${app}/mods/pokemon-pictures`).length
   assert.ok(pictures > 5 && pictures < 100, `${pictures} pictures: one a landscape and pose, not one a frame`)
   run('layout.hide', { id: 'pokemon' })
   // A hidden strip hears no command, so its frames aren't asked for: the strip scenario checks that there are none.

@@ -17,6 +17,7 @@ const CAPTURES = path.join(import.meta.dirname, 'captures')
 // What the game downloaded in earlier runs: their hosts refuse a Mac that asks for the same files again and again.
 const CACHE = path.join(import.meta.dirname, '.cache')
 const CAP = 30_000
+// Unless a scenario has a `cap` of its own.
 const SCENARIO_CAP = 180_000
 
 const exec = (cmd, args, env = { PATH: '/usr/bin:/bin:/usr/sbin:/sbin' }, timeout = CAP) =>
@@ -202,7 +203,8 @@ async function main(names) {
     const scenario = await import(`./scenarios/${name}.mjs`)
     const before = owner()
     const box = sandbox(scenario)
-    const cap = setTimeout(() => stop(new Error(`${name} took over ${SCENARIO_CAP / 1000} s`)), SCENARIO_CAP)
+    const { cap: ms = SCENARIO_CAP } = scenario
+    const cap = setTimeout(() => stop(new Error(`${name} took over ${ms / 1000} s`)), ms)
     try {
       await Promise.race([stopped, box.start().then(() => scenario.default(box)).then(() => box.quit())])
       console.log(`ok ${name}`)
