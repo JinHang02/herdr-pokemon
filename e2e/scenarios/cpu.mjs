@@ -1,4 +1,4 @@
-// What the strip costs, on a large window with the screen unlocked: Herdr's CPU with the party calm and at work, over
+// What the strip costs, on a large window with the screen unlocked: Herdr's CPU with the party asleep and at work, over
 // what it takes with the strip hidden.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -29,6 +29,9 @@ export default async function (box) {
     }
     return sum / SECONDS
   }
+  // Whoever strolls is walking: only a party asleep is calm.
+  run('pokemon.run pokemon-play sleep')
+  await till(s => s.isAsleep)
   run('pokemon.quiet yes')
   const cost = { calm: await measure('calm'), walking: await measure('walking') }
   run('layout.hide', { id: 'pokemon' })
