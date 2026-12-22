@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -16,7 +20,7 @@ let copies = 0
 // The game over files in memory, its copy of the module its own. `hold`: writes made while it is set never settle.
 async function open(files: Record<string, string>) {
   const { game } = (await import(`../../src/herdr/game.ts?test=${++copies}`)) as typeof import('../../src/herdr/game')
-  const box = { files, hold: false, full: false, writes: 0, lists: 0, looks: 0, later: NOON, commit: '', agents: [] as Seen[], toasts: [] as string[] }
+  const box = { files, hold: false, full: false, writes: 0, lists: 0, looks: 0, later: NOON, commit: '', agents: [] as Seen[], sh: null as null | ((args: string[]) => number), toasts: [] as string[] }
   const outside: Outside = {
     read: async path => box.files[path] ?? null,
     async write(path, text, expected) {
@@ -27,7 +31,7 @@ async function open(files: Record<string, string>) {
       if (box.hold) await new Promise(() => {})
     },
     agents: () => (box.looks++, box.agents),
-    exec: async cmd => (cmd === 'sh' && box.lists++, { code: 0, stdout: cmd === 'env' ? box.commit : cmd === 'sh' ? `${CLAUDE.split('/').at(-1)}\n` : '' }),
+    exec: async (cmd, args) => (cmd === 'sh' && box.lists++, cmd === 'sh' && box.sh) ? { code: box.sh(args), stdout: '' } : ({ code: 0, stdout: cmd === 'env' ? box.commit : cmd === 'sh' ? `${CLAUDE.split('/').at(-1)}\n` : '' }),
     fetch: async url => ({
       status: 200,
       text: url.endsWith('pokemon.json') ? JSON.stringify(LIST) : url.includes('colorscripts') ? ART : '{}',
@@ -243,4 +247,28 @@ test("what an agent's hook wrote down shows, is paid once, and its commit is not
   await sleep(2500)
   assert.equal(xp(), 17, 'the turn, and no second 10')
   assert.deepEqual(stored(box.files).hooks, { head: box.files[file]!.slice(0, 80), offset: box.files[file]!.length, paid: [id.slice(0, 7)] })
+})
+
+test("a file of the hooks' that is a link, or not in this user's folder, is not read", async t => {
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(() => view())
+  // What the game asks the shell, asked of a folder that is there.
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon game '))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const dir = `${root}/.local/state/pokemon-herdr`
+  fs.mkdirSync(dir, { recursive: true })
+  let asked = 0
+  box.sh = args => (asked++, Number(spawnSync('/bin/sh', args.map(a => a.replace(/^\/home/, root))).status))
+  box.agents = [{ address: 'a', status: 'working', focused: true, folder: null, isLocal: true }]
+  const file = '/home/.local/state/pokemon-herdr/events.jsonl'
+  const shows = () => (game.state() as any).shows.includes('flight')
+  box.files[file] = `${JSON.stringify({ t: Date.now(), terminal: 'a', happenings: ['push'] })}\n`
+  fs.writeFileSync(`${root}/theirs`, '')
+  fs.symlinkSync(`${root}/theirs`, `${dir}/events.jsonl`)
+  await until(() => asked > 1)
+  assert.ok(!shows())
+  fs.rmSync(`${dir}/events.jsonl`)
+  fs.writeFileSync(`${dir}/events.jsonl`, '')
+  await until(shows)
 })

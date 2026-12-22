@@ -17,12 +17,18 @@ const NEWS_MS = 10_000
 const AHEAD_MS = 60_000
 // A test or build going on for longer needs Strength.
 const LONG_RUN_MS = 30_000
+// One that was refused, or that Claude Code watches from the background, never says it ended.
+const RUN_MS = 10 * 60_000
 // A compaction that failed never says it ended.
 const COMPACT_MS = 5 * 60_000
 // Each call is a process of its own: the end of a quick one can be written before its start.
 const SWAPPED_MS = 1000
 // Looks, a second apart, at an agent at rest before its turn is over.
 const RESTED = 3
+// A subagent in the background goes on after the turn; one stopped by the person never says so.
+const CLONE_MS = 10 * 60_000
+// Herdr lists an agent a while after it is there.
+const UNLISTED_MS = 60_000
 const HEAD = 80
 const KEPT = 200
 
@@ -77,19 +83,22 @@ export function createEvents(out: {
   /** Answers false for a commit already paid. */
   count(commit: string): boolean
   paid(): string[]
-  feel(happening: Happening): void
+  /** @param isQuiet it isn't over, only out of sight. */
+  feel(happening: Happening, isQuiet?: boolean): void
   clones(count: number): void
   earn(xp: number): void
 }) {
-  type Going = { runs: number[]; endedAt: number; compactsSince: number; clones: number; rests: number }
+  type Going = { runs: number[]; endedAt: number; compactsSince: number; clones: number[]; rests: number }
   const going = new Map<string, Going>()
-  const shown = { isLong: false, isCompacting: false, clones: 0 }
+  const shown = { watched: '', isLong: false, isCompacting: false, clones: 0 }
   let mark: Mark | undefined
   let readAt = -Infinity
+  let pause = READ_MS
   let isReading = false
+  let unlisted: { o: Outcome; until: number }[] = []
 
   function begin(terminal: string) {
-    const fresh: Going = { runs: [], endedAt: -Infinity, compactsSince: -Infinity, clones: 0, rests: 0 }
+    const fresh: Going = { runs: [], endedAt: -Infinity, compactsSince: -Infinity, clones: [], rests: 0 }
     return going.get(terminal) ?? (going.set(terminal, fresh), fresh)
   }
 
@@ -100,26 +109,26 @@ export function createEvents(out: {
         // The last one begun: which of several it was isn't known, and the boulder stays until none is left.
         if (g.runs.pop() === undefined) g.endedAt = t
       } else if (h === 'compact-end') g.compactsSince = -Infinity
-      else if (h === 'clone-end') g.clones = Math.max(0, g.clones - 1)
+      else if (h === 'clone-end') g.clones.shift()
       else if (!isNews) continue
       else if (h === 'boulder-start') {
         if (t - g.endedAt < SWAPPED_MS) g.endedAt = -Infinity
         else g.runs.push(t)
       } else if (h === 'compact-start') g.compactsSince = t
-      else if (h === 'clone-start') g.clones++
+      else if (h === 'clone-start') g.clones.push(t)
     }
   }
 
   // What lasts, as it stands for the agent looked at.
   function show(watched: string, now: number) {
     const g = going.get(watched)
-    const isLong = Boolean(g?.runs.some(since => now - since >= LONG_RUN_MS))
+    const isLong = Boolean(g?.runs.some(since => now - since >= LONG_RUN_MS && now - since < RUN_MS))
     const isCompacting = Boolean(g && now - g.compactsSince < COMPACT_MS)
-    const clones = g?.clones ?? 0
+    const clones = g?.clones.length ?? 0
     if (isLong !== shown.isLong) out.feel(isLong ? 'boulder-start' : 'boulder-end')
-    if (isCompacting !== shown.isCompacting) out.feel(isCompacting ? 'compact-start' : 'compact-end')
+    if (isCompacting !== shown.isCompacting) out.feel(isCompacting ? 'compact-start' : 'compact-end', !isCompacting && watched !== shown.watched)
     if (clones !== shown.clones) out.clones(clones)
-    Object.assign(shown, { isLong, isCompacting, clones })
+    Object.assign(shown, { watched, isLong, isCompacting, clones })
   }
 
   async function read(): Promise<Outcome[]> {
@@ -160,9 +169,13 @@ export function createEvents(out: {
     const isKnown = (terminal: string) => agents.some(a => a.isLocal && a.address === terminal)
     let news: Outcome[] = []
     let xp = 0
-    if (agents.length && now - readAt >= READ_MS) {
+    // Either way: the clock may be set back.
+    if (agents.length && Math.abs(now - readAt) >= pause) {
       readAt = now
-      const all = (await read()).filter(o => isKnown(o.terminal) && o.t < now + AHEAD_MS)
+      pause = READ_MS
+      const found = [...unlisted, ...(await read()).map(o => ({ o, until: now + UNLISTED_MS }))]
+      unlisted = found.filter(({ o, until }) => !isKnown(o.terminal) && now < until)
+      const all = found.map(({ o }) => o).filter(o => isKnown(o.terminal) && o.t < now + AHEAD_MS)
       xp = pay(all)
       for (const o of all) follow(o, now - o.t < NEWS_MS)
       news = all.filter(o => o.terminal === watched && now - o.t < NEWS_MS)
@@ -179,7 +192,7 @@ export function createEvents(out: {
       if (status === 'blocked') g.runs = g.runs.map(() => now)
       g.rests = status === 'working' || status === 'blocked' ? 0 : g.rests + 1
       // Whatever was stopped by the person never says so.
-      if (g.rests >= RESTED) Object.assign(g, { runs: [], clones: 0 })
+      if (g.rests >= RESTED) Object.assign(g, { runs: [], clones: g.clones.filter(t => now - t < CLONE_MS) })
     }
     show(watched, now)
     for (const h of news.flatMap(o => o.happenings)) if (!LASTING.has(h)) out.feel(h as Happening)
@@ -193,7 +206,8 @@ export function createEvents(out: {
       try {
         await work(agents, watched, now)
       } catch (err) {
-        readAt = now + RETRY_MS - READ_MS
+        readAt = now
+        pause = RETRY_MS
         throw err
       } finally {
         isReading = false

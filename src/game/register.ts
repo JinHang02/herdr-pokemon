@@ -3884,7 +3884,10 @@ export const register: Register = on => {
   // Herdr's agents (src/herdr/feed.ts). A turn's pay and its hop come apart there: every agent earns, and only the one
   // looked at moves the party.
   on('agent.earn', async ($, e) => background($, earn($, e.xp, e.isWork)))
-  on('agent.feel', async (_$, e) => feel(e.happening))
+  on('agent.feel', async (_$, e) => {
+    if (e.isQuiet && e.happening === 'compact-end') status = { ...status, isCompacting: false }
+    else feel(e.happening)
+  })
   on('agent.clones', async (_$, e) => {
     agents.clear()
     for (let n = 0; n < e.count; n++) agents.add(`herdr-${n}`)

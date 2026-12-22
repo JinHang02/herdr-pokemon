@@ -13,10 +13,10 @@ const NOW = 1_800_000_000_000
 function open() {
   const box = {
     files: {} as Record<string, string>, stored: undefined as unknown, isOurs: true, isFull: false, now: NOW, reads: 0, saves: 0,
-    did: [] as string[], paid: [] as string[], agents: [agent('t1'), agent('t2')], watched: 't1',
+    did: [] as string[], paid: [] as string[], agents: [agent('t1'), agent('t2')], watched: 't1', wait: undefined as unknown,
   }
   const start = () => createEvents({
-    read: async name => (box.reads++, box.files[name] ?? null),
+    read: async name => (box.reads++, await box.wait, box.files[name] ?? null),
     isOurs: async () => box.isOurs,
     load: async () => box.stored,
     async save(mark) {
@@ -26,7 +26,7 @@ function open() {
     },
     count: id => !box.paid.includes(id) && Boolean(box.paid.push(id)),
     paid: () => box.paid,
-    feel: h => void box.did.push(h),
+    feel: (h, isQuiet) => void box.did.push(isQuiet ? `${h} quietly` : h),
     clones: n => void box.did.push(`clones ${n}`),
     earn: xp => void box.did.push(`+${xp}`),
   })
@@ -127,6 +127,53 @@ test('after a restart nothing is read twice, what came meanwhile is paid but not
   assert.deepEqual(await see(), [])
 })
 
+test('every commit paid is still known after a restart, up to the last 200', async () => {
+  const { box, see, add, again } = open()
+  await see()
+  const ids = Array.from({ length: 205 }, (_, n) => (0xa000000 + n).toString(16))
+  add(...ids.map(commit => ({ happenings: ['cheer'], commit })))
+  await see()
+  box.paid = []
+  again()
+  await see()
+  assert.deepEqual(box.paid, ids.slice(5))
+})
+
+test('a look that comes while the last one still reads is passed over', async () => {
+  const { box, see, add } = open()
+  await see()
+  add(tests)
+  let go = () => {}
+  box.wait = new Promise<void>(resolve => (go = resolve))
+  const { reads } = box
+  const first = see()
+  assert.deepEqual(await see(), [])
+  assert.equal(box.reads, reads + 1)
+  go()
+  await first
+})
+
+test('a clock set back is no reason to wait an hour', async () => {
+  const { see, add } = open()
+  await see()
+  await see(-3_600_000)
+  add(tests)
+  assert.deepEqual(await see(), ['+5', 'cheer'])
+})
+
+test("what an agent did before Herdr lists it is paid once it does, for a minute", async () => {
+  const { box, see, add } = open()
+  await see()
+  add({ ...tests, terminal: 't3' }, { ...tests, terminal: 't4' })
+  assert.deepEqual(await see(), [])
+  box.agents.push(agent('t3'))
+  assert.deepEqual(await see(), ['+5'])
+  assert.deepEqual(await see(), [])
+  await see(60_000)
+  box.agents.push(agent('t4'))
+  assert.deepEqual(await see(), [])
+})
+
 test('the place in the file survives a rotation, and what was left in the old one is read', async () => {
   const { box, see, add, again } = open()
   add(tests)
@@ -216,6 +263,16 @@ test('a test or build still going after 30 s has the boulder until it ends, the 
   assert.deepEqual(await see(1000), ['boulder-end'])
 })
 
+test('a run whose end is never told, a test refused or handed to Monitor, lets go of the boulder after 10 minutes', async () => {
+  const { see, add } = open()
+  await see()
+  add({ happenings: ['boulder-start'] })
+  await see()
+  assert.deepEqual(await see(31_000), ['boulder-start'])
+  assert.deepEqual(await see(560_000), [])
+  assert.deepEqual(await see(10_000), ['boulder-end'])
+})
+
 test('two long runs side by side hold the boulder until both have ended; an end told first cancels its start', async () => {
   const { see, add } = open()
   await see()
@@ -233,10 +290,17 @@ test('two long runs side by side hold the boulder until both have ended; an end 
   add({ happenings: ['boulder-start'] })
   await see()
   assert.deepEqual(await see(31_000), ['boulder-start'], 'the next one counts')
+  add({ happenings: ['boulder-end'] }, { happenings: ['boulder-end'] })
+  await see()
+  await see()
+  // An end with no start, long before this one, is not its end.
+  add({ happenings: ['boulder-start'] })
+  await see()
+  assert.deepEqual(await see(31_000), ['boulder-start'])
 })
 
 test('compaction shows from its start to its end, or for 5 minutes', async () => {
-  const { see, add } = open()
+  const { box, see, add } = open()
   await see()
   add({ happenings: ['compact-start'] })
   assert.deepEqual(await see(), ['compact-start'])
@@ -246,9 +310,16 @@ test('compaction shows from its start to its end, or for 5 minutes', async () =>
   await see()
   assert.deepEqual(await see(298_000), [])
   assert.deepEqual(await see(3000), ['compact-end'])
+  // Another tab looked at is not the end of it.
+  add({ happenings: ['compact-start'] })
+  await see()
+  box.watched = 't2'
+  assert.deepEqual(await see(1000), ['compact-end quietly'])
+  box.watched = 't1'
+  assert.deepEqual(await see(1000), ['compact-start'])
 })
 
-test('subagents are counted for the agent looked at, and none once its turn is over', async () => {
+test('subagents are counted for the agent looked at, in the background too, and none 10 minutes into a rest', async () => {
   const { box, see, add } = open()
   await see()
   add({ happenings: ['clone-end'] }, { happenings: ['clone-start'] }, { happenings: ['clone-start'] }, { happenings: ['clone-start'], terminal: 't2' })
@@ -257,7 +328,8 @@ test('subagents are counted for the agent looked at, and none once its turn is o
   assert.deepEqual(await see(), ['clones 1'])
   box.agents[0]!.status = 'done'
   await see(1000), await see(1000)
-  assert.deepEqual(await see(1000), ['clones 0'])
+  assert.deepEqual(await see(1000), [], 'one in the background goes on')
+  assert.deepEqual(await see(600_000), ['clones 0'])
   box.agents[0]!.status = 'working'
   add({ happenings: ['clone-start'] })
   assert.deepEqual(await see(), ['clones 1'])

@@ -111,7 +111,7 @@ const events = createEvents({
   save: value => host!.store.set!({ key: 'hooks', value }),
   count: feed.count,
   paid: feed.paid,
-  feel: happening => tell('agent.feel', { happening }),
+  feel: (happening, isQuiet) => tell('agent.feel', { happening, isQuiet }),
   clones: count => tell('agent.clones', { count }),
   earn: xp => tell('agent.earn', { xp, isWork: true }),
 })
