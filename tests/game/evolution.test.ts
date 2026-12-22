@@ -12,6 +12,7 @@ import {
   wayOf,
 } from '../../src/game/evolution'
 import type { ChainLink, Stage } from '../../src/game/evolution'
+import { ITEMS } from '../../src/game/items'
 
 const link = (name: string, details: ChainLink['evolution_details'], ...evolves_to: ChainLink[]): ChainLink => ({
   species: { name },
@@ -435,4 +436,28 @@ test('a link with no way at all is no evolution: PokeAPI ties Phione to Manaphy,
     evolves_to: [{ species: { name: 'manaphy' }, evolves_to: [] }],
   }
   expect(nextStages(phione, 'phione', 'phione', null, [])).toEqual([])
+})
+
+// PokeAPI's chains 109, 104 and 51 as they are: Legends: Arceus uses on it what the other games let it hold.
+test('an item the Mart sells to be held is held, also where PokeAPI has a game that uses it up', () => {
+  const both = (item: string, time_of_day: string, form?: string): ChainLink['evolution_details'] => [
+    { trigger: named('level-up'), held_item: named(item), time_of_day, ...(form === 'sneasel-hisui' ? { required_pokemon_form: named(form) } : {}) },
+    { trigger: named('use-item'), item: named(item), time_of_day, ...(form ? { required_pokemon_form: named(form) } : {}) },
+  ]
+  const hold = (species: string, item: string, time: string) => [{ species, way: { kind: 'hold', item, time } }]
+  const sneasel = link(
+    'sneasel',
+    [],
+    link('weavile', both('razor-claw', 'night', 'sneasel')),
+    link('sneasler', both('razor-claw', 'day', 'sneasel-hisui')),
+  )
+  expect(nextStages(sneasel, 'sneasel')).toEqual(hold('weavile', 'razor-claw', 'night'))
+  expect(nextStages(sneasel, 'sneasel', 'sneasel-hisui')).toEqual(hold('sneasler', 'razor-claw', 'day'))
+  const gligar = link('gligar', [], link('gliscor', both('razor-fang', 'night')))
+  expect(nextStages(gligar, 'gligar')).toEqual(hold('gliscor', 'razor-fang', 'night'))
+  const happiny = link('happiny', [], link('chansey', both('oval-stone', 'day')))
+  expect(nextStages(happiny, 'happiny')).toEqual(hold('chansey', 'oval-stone', 'day'))
+  // Every item there is to hold, not only those three.
+  for (const { id } of ITEMS.filter(i => i.kind === 'hold'))
+    expect(wayOf({ trigger: named('use-item'), item: named(id) })?.kind ?? 'none').toBe(id === 'everstone' ? 'none' : 'hold')
 })

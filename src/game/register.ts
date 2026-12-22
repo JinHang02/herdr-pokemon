@@ -5,7 +5,7 @@ import type { Mon } from '../types'
 import { ballOverlays, clickPixels, DEFAULT_RATE, readClick, restSpot, startThrow, stepThrow, wildLook } from './catch'
 import type { Click, Throw, ThrowEvent } from './catch'
 import { drawWild } from './encounter'
-import { chooseStage, dueStages, evolvedForm, genderOf, nextStages, pokeapiForm, timeMatches } from './evolution'
+import { chooseStage, dueStages, evolvedForm, genderOf, isHoldItem, nextStages, pokeapiForm, timeMatches } from './evolution'
 import type { ChainLink, Gender, Stage } from './evolution'
 import { ALL_HELP, COMMANDS, POKEMON_HELP, suggest } from './commands'
 import { formatDexEntry, readDexQuery } from './dex-entry'
@@ -1711,7 +1711,9 @@ async function checkEvolutions($: EngineInterface) {
   // One member's lookup failing (offline, nothing cached) doesn't keep the others from being checked; it is reported
   // after them.
   let failed: unknown
-  for (const member of save.party.filter(m => m.next === undefined || m.gender === undefined)) {
+  // Kept from when such an item was thought to be used up: looked up again.
+  const isWrong = ({ way }: Stage) => way.kind === 'item' && isHoldItem(way.item)
+  for (const member of save.party.filter(m => m.next === undefined || m.gender === undefined || m.next.some(isWrong))) {
     try {
       const gender = await settleGender($, member)
       const { stages } = await evolutionsOf($, { ...member, gender })

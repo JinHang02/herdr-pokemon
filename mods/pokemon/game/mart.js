@@ -198,7 +198,7 @@ export function martRows(p           , s            = p.state)                  
   title.put(' POKé MART ', WHITE, BLUE)
   title.put(
     fit(` ${p.message}`, Math.max(0, p.columns - 2 - width(region) - width(' POKé MART ') - width(wallet) - 2)),
-    p.isError ? '#ffd0c8' : '#d8ffd8',
+    p.isError ? WHITE : '#d8ffd8',
     BLUE,
   )
   title.put(wallet, WHITE, BLUE)

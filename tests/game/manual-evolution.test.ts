@@ -698,3 +698,14 @@ test('a look named that comes only at night waits by day, and no other look take
   )
   expect(w.saveNow().party[0]).toMatchObject({ species: 'milcery', heldItem: 'strawberry-sweet' })
 })
+
+test('a Sneasel saved when its claw was thought to be used up is looked up again', async ($, on) => {
+  answerTools(on)
+  const claw = { name: 'razor-claw' }
+  const details = [{ trigger: { name: 'use-item' }, item: claw, time_of_day: 'night' }]
+  const net = { ...branching, list: JSON.stringify(REAL_LIST), chains: { sneasel: { species: { name: 'sneasel' }, evolves_to: [end('weavile', details)] } } }
+  const wrong = { species: 'weavile', way: { kind: 'item' as const, item: 'razor-claw', time: 'night' as const } }
+  const w = await begin($, on, { ...emptySave(), party: [member('sneasel', { next: [wrong], gender: 'male', heldItem: 'razor-claw' })] }, ART, undefined, net)
+  await until($, () => w.saveNow().party[0]?.next?.[0]?.way.kind === 'hold')
+  expect(w.saveNow().party[0]?.next).toEqual([{ species: 'weavile', way: { ...wrong.way, kind: 'hold' } }])
+})

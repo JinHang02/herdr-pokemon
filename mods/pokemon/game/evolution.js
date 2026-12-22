@@ -60,6 +60,7 @@ const TIME_FORMS                                                = {
 }
 
 const sold = (item                          ) => (item && isForSale(itemById(item.name)) ? item.name : null)
+export const isHoldItem = (item        ) => itemById(item)?.kind === 'hold'
 // Needs an item the Mart doesn't sell (another Sweet, a Gen 9 item): another detail covers the species.
 const isUnsold = (d                 ) => Boolean((d.item && !sold(d.item)) || (d.held_item && !sold(d.held_item)))
 
@@ -73,7 +74,8 @@ export function wayOf(d                 )             {
     return { kind: 'level', level: d.min_level, ...at, ...(d.party_type ? { partyType: d.party_type.name } : {}) }
   if (trigger === 'use-item') {
     const item = sold(d.item)
-    return item ? { kind: 'item', item, ...at } : null
+    // The Mart sells some of them to be held only, as the other games have it.
+    return item ? { kind: isHoldItem(item) ? 'hold' : 'item', item, ...at } : null
   }
   if (trigger === 'trade') {
     const item = d.held_item ? sold(d.held_item) : 'linking-cord'

@@ -165,7 +165,7 @@ test('₽100,000: the click is refused in the error colour, and nothing changes'
   const p = await martOf(band)
   expect(p).toMatchObject({ message: 'Not enough ₽: ₽50,000 more to go.', isError: true, balance: 100_000 })
   expect(stateOf(p, 'johto')).toBe('buyable')
-  expect(martRows(p!).lines[0]?.find(r => r[0].includes('Not enough'))?.[1]).toBe('#ffd0c8')
+  expect(martRows(p!).lines[0]?.find(r => r[0].includes('Not enough'))?.[1]).toBe('#ffffff')
   expect(purchaseState(w.saveNow())).toEqual(before)
 })
 

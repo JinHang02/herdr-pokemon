@@ -5,7 +5,7 @@ import { atom, h, read, update } from '../engine/claude-code.js'
 import { ballOverlays, clickPixels, DEFAULT_RATE, readClick, restSpot, startThrow, stepThrow, wildLook } from './catch.js'
                                                        
 import { drawWild } from './encounter.js'
-import { chooseStage, dueStages, evolvedForm, genderOf, nextStages, pokeapiForm, timeMatches } from './evolution.js'
+import { chooseStage, dueStages, evolvedForm, genderOf, isHoldItem, nextStages, pokeapiForm, timeMatches } from './evolution.js'
                                                            
 import { ALL_HELP, COMMANDS, POKEMON_HELP, suggest } from './commands.js'
 import { formatDexEntry, readDexQuery } from './dex-entry.js'
@@ -1711,7 +1711,9 @@ async function checkEvolutions($                 ) {
   // One member's lookup failing (offline, nothing cached) doesn't keep the others from being checked; it is reported
   // after them.
   let failed         
-  for (const member of save.party.filter(m => m.next === undefined || m.gender === undefined)) {
+  // Kept from when such an item was thought to be used up: looked up again.
+  const isWrong = ({ way }       ) => way.kind === 'item' && isHoldItem(way.item)
+  for (const member of save.party.filter(m => m.next === undefined || m.gender === undefined || m.next.some(isWrong))) {
     try {
       const gender = await settleGender($, member)
       const { stages } = await evolutionsOf($, { ...member, gender })
