@@ -2,26 +2,24 @@
 
 Your Pokémon walk in a strip under your terminals in the [Herdr](https://herdr.dev) desktop app. They run while your coding agents work, earn XP for finished turns and commits, evolve, and meet wild Pokémon on the way.
 
-![Pikachu, Eevee and Charmander in a strip under a terminal in Herdr, with a Poké Ball at the right end of the status row](preview.png)
+![Pikachu, Charmander and Eevee in a strip under a terminal in Herdr, with a Poké Ball at the right end of the status row](preview.png)
 
 Tried with Herdr 0.1.21 on a Mac.
 
 ## Install
 
-In a copy of this repository:
+Copy both folders, from a copy of this repository:
 
 ```sh
 cp -R mods/pokemon mods/pokemon-add ~/.config/herdr-app/mods/
 ```
 
-Then, in Herdr:
+Herdr sees them at once; no restart. Then, in Herdr:
 
 1. Open the command palette (⇧⌘P) and choose **Pokémon: add to my layout**.
 2. Read what goes into which file, and choose **Yes, add**. No is chosen first, and nothing is written before a yes.
 
 Herdr's own layouts can't be changed. If you use one, the dialog makes a copy of it, shows the copy and adds the strip there.
-
-`pokemon-add` is a small helper: Herdr can't send a command to a mod that is in no layout yet, so it opens the dialog.
 
 To update, copy the two folders again.
 
@@ -41,13 +39,15 @@ To update, copy the two folders again.
 | Drag the strip's upper edge           | it snaps to small or normal                                   |
 | Click the Poké Ball in the status row | the strip hides or shows; the game goes on                    |
 
-In the menus the arrow keys choose, Enter presses and Escape closes.
+The status row is the thin row at the bottom of the window or the sidebar, if your layout has one.
+
+In the menus the arrow keys choose, Enter presses and Escape closes. XP brings ₽ too (10 for each XP), to spend in the PokéMart. Wild Pokémon turn up by themselves.
 
 ### Commands
 
-The palette has:
+Start with **Pokémon: add to my layout**. The palette has:
 
-- **Pokémon…**: a box for commands. Try `party`, `bag`, `mart`, `dex pikachu`, `box`, `give rare-candy pikachu`. `help` lists them all.
+- **Pokémon…**: a box for commands. Try `party`, `bag`, `mart`, `dex pikachu`, `box`, `buy rare-candy`, then `give rare-candy pikachu`. `help` lists them all.
 - **Pokémon: hide / show**, **switch size**, **about**
 - **Pokémon: connect agents**, **disconnect agents**
 - **Pokémon: add to my layout**, **remove from my layout**
@@ -60,15 +60,18 @@ Every agent that Herdr lists feeds the party, with nothing to set up: 2 XP for a
 
 **Pokémon: connect agents** adds more for Claude Code and Codex. The party cheers when tests pass (5 XP), faints when they fail, and reacts to pushes, installs, conflicts and more. It needs Node.js 22.18 or newer. The dialog shows the entries it adds to the agent's own file, and asks for each agent. Codex also has to trust them: type `/hooks` in Codex.
 
-Claude Code was tried in one live session (2.1.355: a test run and a commit, both noted rightly). Codex was tried only with the messages its documentation describes, not yet in a live session.
+Claude Code was tried in one short live session (2.1.355: a test run and a commit). Codex was tried only with the messages its documentation describes.
 
 ### What is recorded
 
-- A connected agent runs a script on your Mac that reads each shell command and its result. It keeps neither. It notes what happened (such as "tests passed"), when, in which terminal, failures in a row, and a commit's short id.
+- For any agent on this Mac, the mod runs `git log` in its folder when a turn ends, to find new commits. The save keeps the ids of the last 200, and nothing else of them.
+- A connected agent also tells a script on your Mac each shell command and its result, subagents and compactions; Claude Code tells it failed edits too. The script keeps none of the text, only what happened (such as "tests passed"), when, in which terminal, failures in a row and a commit's short id.
 - The notes are in `~/.local/state/pokemon-herdr`, your save in `~/.config/herdr-app/data/pokemon`.
 - The mod sends nothing about you or your work. It downloads sprites and Pokémon data from gitlab.com and pokeapi.co.
 
 ## Remove it
+
+Show the strip first (**Pokémon: hide / show**): with neither it nor the Poké Ball in sight, Herdr doesn't pass these commands on, and nothing happens.
 
 1. **Pokémon: disconnect agents**, if you connected any. Do this first: only the mod can take its entries out for you.
 2. **Pokémon: remove from my layout**, in each layout that has the strip. This also deletes the pictures the mod drew.
@@ -82,19 +85,19 @@ Your save and the notes stay. Delete `~/.config/herdr-app/data/pokemon` and `~/.
 
 ## Limits
 
+- The strip is in the layouts you added it to. While another layout is shown, the game stands still and earns nothing.
 - Commits and connected agents count on this Mac only. Agents on your other machines earn XP for their turns.
 - Codex doesn't say whether a command failed, so some failed tests, builds and linters go unnoticed.
-- Herdr sends a mod's commands only to its parts in sight. "Switch size", "about", "connect", "disconnect" and "remove from my layout" need the strip or the Poké Ball in sight. "Hide / show" always works.
+- Herdr sends a mod's commands only to its parts in sight. "Switch size", "about", "connect", "disconnect" and "remove from my layout" need the strip or the Poké Ball in sight. "Hide / show" works whenever the strip is in the layout.
 - The Poké Ball needs a row at the bottom of the window or the sidebar. Herdr's own layouts have none: use "hide / show" there.
 - If the strip is inside a column you hid, "show" can't bring it into sight. Show the column first.
-- The dialog leaves alone a layout file that is read-only, a link, or not valid JSON, and one with another block called `pokemon`. It says so.
-- CPU: TO MEASURE
 
 ## Credits
 
 - Sprites: [pokemon-colorscripts](https://gitlab.com/phoneybadger/pokemon-colorscripts) by phoneybadger (MIT), built from [PokéSprite](https://github.com/msikma/pokesprite)
+- Item pictures: [PokeAPI/sprites](https://github.com/PokeAPI/sprites), PokéSprite, and [PokéRogue assets](https://github.com/pagefaultgames/pokerogue-assets) by Pagefault Games ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)), changed
 - Evolutions: [PokeAPI](https://pokeapi.co)
 
-This is an unofficial, free fan project. It's not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures Inc. or The Pokémon Company. Pokémon and all related names are trademarks of their respective owners. The mod contains no sprites: it downloads them while it runs.
+This is an unofficial, free fan project. It's not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures Inc. or The Pokémon Company. Pokémon and all related names are trademarks of their respective owners. The Pokémon sprites are not in the mod: it downloads them while it runs. The small item pictures are in it. Images of Pokémon and items are © Nintendo, Creatures Inc. and GAME FREAK Inc.
 
-The code is under the [MIT license](LICENSE). The tests are described in [e2e/README.md](e2e/README.md).
+The [MIT license](LICENSE) covers the code only, not the pictures. The tests are described in [e2e/README.md](e2e/README.md).

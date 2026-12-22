@@ -30,7 +30,9 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 - **`mods/pokemon-add`:** opens the dialog that adds the strip, for the palette.
 - **From `herdr`:** `agents`, `panes`, `terminals`, `layout`, `shared`, `settings`, `theme`, `window`, `openOverlay`, `closeOverlay`, `notify`, `nextCommand`, `exec`, `readTextFile`, `writeTextFile`; commands `layout.clone`, `layout.resize`, `layout.show`, `layout.hide`, `layout.toggle`, `mod.open`, `pane.focus`.
 - **Programs:** `git log` in the agents' folders, `sh`, `date`, `ls`, `printenv`. Node.js 22.18 or newer for the agents' hooks only.
-- **Art:** sprites downloaded from pokemon-colorscripts and kept in `data/pokemon`. Landscapes are drawn by the code.
+- **Art:** sprites downloaded from pokemon-colorscripts and kept in `data/pokemon`. Small item pictures are in the mod, from PokeAPI/sprites, PokéSprite and PokéRogue assets. Landscapes are drawn by the code.
+- **Hosts it asks:** gitlab.com and pokeapi.co. It sends nothing about the person.
+- **Outside its own folders it reads** the Claude Code mod's save in `~/.claude/plugins/store`, once, to take the party over. It never writes there.
 
 ## Watch out
 
@@ -45,7 +47,7 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 ## Done when
 
 - From an empty Herdr home, the palette's "Pokémon: add to my layout" asks, with No chosen first, and after a yes the party walks in the strip.
-- "Pokémon: remove from my layout" leaves the layout file as it was, and the save where it was.
+- "Pokémon: remove from my layout" leaves a layout file with the same contents as before (the order of keys can differ), and the save where it was.
 - An agent's finished turn adds 2 XP to each of the party in the save, and a commit 10, also with the strip hidden and after a restart.
 - The ball and the palette's "hide / show" stay in step.
 - `npm test` passes, and `npm run e2e -- install connect button smoke` prints `ok` for each.
