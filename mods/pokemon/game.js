@@ -9,6 +9,7 @@ import Pill from './game/shop.js'
                                            
                                              
 import { typedBy } from './game/typing.js'
+import { createEvents } from './events.js'
 import { createFeed, gitIn } from './feed.js'
 import { createHost, importSave } from './host.js'
                                          
@@ -98,10 +99,28 @@ const tell = (event        , e        ) => void engine .call(event, e).catch(log
 const feed = createFeed({
   mood: (mood, since) => tell('agent.mood', { mood, since }),
   earn: (xp, isWork) => tell('agent.earn', { xp, isWork }),
-  cheer: () => tell('agent.cheer', {}),
+  cheer: () => tell('agent.feel', { happening: 'cheer' }),
   git: gitIn((...all) => io.exec(...all)),
 })
-const look = async (now        ) => feed.see(io.agents(), now)
+const noted = () => `${io.home}/.local/state/pokemon-herdr`
+const OURS = 'for f; do [ -O "$f" ] && [ ! -L "$f" ] || exit 1; done'
+const events = createEvents({
+  read: name => io.read(`${noted()}/${name}`),
+  isOurs: async () => !(await io.exec('sh', ['-c', OURS, 'sh', noted(), `${noted()}/events.jsonl`], { timeout: 5000 })).code,
+  load: () => host .store.get ({ key: 'hooks' }),
+  save: value => host .store.set ({ key: 'hooks', value }),
+  count: feed.count,
+  paid: feed.paid,
+  feel: happening => tell('agent.feel', { happening }),
+  clones: count => tell('agent.clones', { count }),
+  earn: xp => tell('agent.earn', { xp, isWork: true }),
+})
+async function look(now        ) {
+  const agents = io.agents()
+  await feed.see(agents, now)
+  // By the Mac's own clock, as the hooks write it.
+  await events.see(agents, feed.watched(), Date.now())
+}
 
 const send = (element        , data         , place        = 'strip') =>
   engine .call('ui.message', { surface: 'terminal', component: 'AbovePrompt', place, element, data })

@@ -37,7 +37,7 @@ async function open(files: Record<string, string>) {
     fill: () => {},
     home: '/home',
     dataDir: '/data',
-    claudeDir: '/claude',
+    claudeDir: '/claude', codexDir: '/codex', hook: '/hook.mjs',
   }
   // One copy of the mod: its timers end with it.
   const copy = () => {
@@ -219,4 +219,28 @@ test('agents move the party and earn, looked at once a second, with the strip ou
   box.agents = [agent('a', 'done', true), agent('b', 'working', false)]
   await until(() => !state().isCamping && !state().isWorking)
   assert.deepEqual(box.toasts.filter(text => text.startsWith('Pokémon')), [])
+})
+
+test("what an agent's hook wrote down shows, is paid once, and its commit is not paid again by git", async t => {
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(() => view())
+  const state = () => game.state() as any
+  const xp = () => LEDGERS(box.files).map(l => Object.values(l.xp)[0] as number).reduce((a, b) => a + b, 0)
+  const file = '/home/.local/state/pokemon-herdr/events.jsonl'
+  const add = (more: object) => (box.files[file] = `${box.files[file] ?? ''}${JSON.stringify({ t: Date.now(), terminal: 'a', ...more })}\n`)
+  const id = 'abcdef1'.padEnd(40, '0')
+  box.agents = [{ address: 'a', status: 'working', focused: true, folder: '/work', isLocal: true }]
+  await until(() => state().isWorking)
+  add({ happenings: ['push', 'clone-start'] })
+  await until(() => state().shows.includes('flight') && state().clones === 1)
+  assert.equal(xp(), 0)
+  add({ happenings: ['cheer'], tests: true, commit: id.slice(0, 7) })
+  await until(() => xp() === 15)
+  box.commit = `${id} HEAD@{${Math.ceil((Date.now() + box.later) / 1000)}} commit: text`
+  box.agents = [{ ...box.agents[0]!, status: 'done' }]
+  await until(() => xp() === 17)
+  await sleep(2500)
+  assert.equal(xp(), 17, 'the turn, and no second 10')
+  assert.deepEqual(stored(box.files).hooks, { head: box.files[file]!.slice(0, 80), offset: box.files[file]!.length, paid: [id.slice(0, 7)] })
 })

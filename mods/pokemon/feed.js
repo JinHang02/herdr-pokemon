@@ -46,7 +46,9 @@ export function createFeed(out
                                                       
  ) {
   const turns = new Map                                                          ()
-  const counted = new Set        ()
+  const counted           = []
+  // A hook knows only the first letters of an id.
+  const isCounted = (id        ) => counted.some(c => c.startsWith(id) || id.startsWith(c))
   let watched = ''
   let shown                                 = 'idle'
   let toldAt = -Infinity
@@ -59,10 +61,10 @@ export function createFeed(out
     // Not a repository, no git, too slow: there is just no commit to see.
     const moves = [...(await out.git(folder, LAST).catch(() => '')).matchAll(COMMIT)]
     // Git's times are whole seconds.
-    const made = moves.filter(([, id, at]) => Number(at) >= Math.floor(startedAt / 1000) && !counted.has(id ))
+    const made = moves.filter(([, id, at]) => Number(at) >= Math.floor(startedAt / 1000) && !isCounted(id ))
     if (made.length) out.cheer()
     for (const [, id] of made) {
-      counted.add(id )
+      counted.push(id )
       out.earn(XP.commit, true)
     }
   }
@@ -111,7 +113,10 @@ export function createFeed(out
     },
     /** The person sees the party again. */
     isBack: () => void (isBack = true),
-    /** A commit already paid for. */
-    counted: (commit        ) => void counted.add(commit),
+    /** The agent the party is with. */
+    watched: () => watched,
+    /** A commit paid for elsewhere. Answers false for one already paid. */
+    count: (commit        ) => !isCounted(commit) && Boolean(counted.push(commit)),
+    paid: () => counted,
   }
 }

@@ -1,0 +1,203 @@
+// What the agents' hooks (src/hook/) wrote down, read for the game. The file is input from outside: a line says what
+// happened, never what it is worth.
+                                              
+import { XP } from './game/save.js'
+                                                     
+                                  
+
+const FILE = 'events.jsonl'
+// Where a hook puts the full one.
+const OLD = 'events.old.jsonl'
+const READ_MS = 2000
+// Something that failed, a full disk say, is not tried again at once.
+const RETRY_MS = 60_000
+const LONGEST = 400
+// Shown while it is news; it is paid however late it is read.
+const NEWS_MS = 10_000
+const AHEAD_MS = 60_000
+// A test or build going on for longer needs Strength.
+const LONG_RUN_MS = 30_000
+// A compaction that failed never says it ended.
+const COMPACT_MS = 5 * 60_000
+// Each call is a process of its own: the end of a quick one can be written before its start.
+const SWAPPED_MS = 1000
+// Looks, a second apart, at an agent at rest before its turn is over.
+const RESTED = 3
+const HEAD = 80
+const KEPT = 200
+
+// In the order the party acts them out, whatever the line's: a conflict's confusion over the faint of the failed merge.
+const SHOWN          = [
+  'boulder-end', 'boulder-start', 'compact-end', 'compact-start', 'clone-end', 'clone-start',
+  'cheer', 'tool-error', 'push', 'boxes', 'stash', 'rebase', 'sparkle', 'eyes', 'confused',
+]
+const LASTING = new Set       (SHOWN.slice(0, 6))
+
+function outcomeIn(line        )                 {
+  if (!line || line.length > LONGEST) return null
+  try {
+    const { t, terminal, happenings, tests, commit } = JSON.parse(line)
+    if (!Number.isSafeInteger(t) || t < 0 || typeof terminal !== 'string' || !Array.isArray(happenings)) return null
+    return {
+      t,
+      terminal,
+      happenings: SHOWN.filter(h => happenings.includes(h)),
+      ...(tests === true && { tests }),
+      ...(typeof commit === 'string' && /^[0-9a-f]{7,40}$/.test(commit) && { commit }),
+    }
+  } catch {
+    return null
+  }
+}
+
+/** The outcomes after `offset`, and where the next ones will start: a last line still being written waits. */
+export function readNew(text        , offset        )                                          {
+  const end = text.lastIndexOf('\n') + 1
+  const lines = end > offset ? text.slice(offset, end).split('\n') : []
+  return { outcomes: lines.map(outcomeIn).filter(o => o !== null), offset: Math.max(offset, end) }
+}
+
+// How far it has read, by the first words of the file it was, and the commits paid by whichever saw them first.
+                                                            
+function markOf(stored     )       {
+  const { head, offset, paid } = stored ?? {}
+  return {
+    ...(typeof head === 'string' && Number.isSafeInteger(offset) && offset >= 0 ? { head, offset } : { head: '', offset: 0 }),
+    paid: Array.isArray(paid) ? paid.filter(id => /^[0-9a-f]{7,64}$/.test(id)) : [],
+  }
+}
+
+export function createEvents(out   
+                             
+                                            
+                                                                           
+                            
+                          
+                                 
+                                                 
+                                
+                  
+                                  
+                             
+                        
+ ) {
+                                                                                                        
+  const going = new Map               ()
+  const shown = { isLong: false, isCompacting: false, clones: 0 }
+  let mark                  
+  let readAt = -Infinity
+  let isReading = false
+
+  function begin(terminal        ) {
+    const fresh        = { runs: [], endedAt: -Infinity, compactsSince: -Infinity, clones: 0, rests: 0 }
+    return going.get(terminal) ?? (going.set(terminal, fresh), fresh)
+  }
+
+  function follow({ t, terminal, happenings }         , isNews         ) {
+    const g = begin(terminal)
+    for (const h of happenings) {
+      if (h === 'boulder-end') {
+        // The last one begun: which of several it was isn't known, and the boulder stays until none is left.
+        if (g.runs.pop() === undefined) g.endedAt = t
+      } else if (h === 'compact-end') g.compactsSince = -Infinity
+      else if (h === 'clone-end') g.clones = Math.max(0, g.clones - 1)
+      else if (!isNews) continue
+      else if (h === 'boulder-start') {
+        if (t - g.endedAt < SWAPPED_MS) g.endedAt = -Infinity
+        else g.runs.push(t)
+      } else if (h === 'compact-start') g.compactsSince = t
+      else if (h === 'clone-start') g.clones++
+    }
+  }
+
+  // What lasts, as it stands for the agent looked at.
+  function show(watched        , now        ) {
+    const g = going.get(watched)
+    const isLong = Boolean(g?.runs.some(since => now - since >= LONG_RUN_MS))
+    const isCompacting = Boolean(g && now - g.compactsSince < COMPACT_MS)
+    const clones = g?.clones ?? 0
+    if (isLong !== shown.isLong) out.feel(isLong ? 'boulder-start' : 'boulder-end')
+    if (isCompacting !== shown.isCompacting) out.feel(isCompacting ? 'compact-start' : 'compact-end')
+    if (clones !== shown.clones) out.clones(clones)
+    Object.assign(shown, { isLong, isCompacting, clones })
+  }
+
+  async function read()                     {
+    if (!mark) {
+      mark = markOf(await out.load())
+      mark.paid.forEach(out.count)
+    }
+    // Too large to be read, or not a file at all: a hook puts it aside, or leaves it.
+    const textOf = async (name        ) => (await out.read(name).catch(() => null)) ?? ''
+    const text = await textOf(FILE)
+    const isSame = text.startsWith(mark.head)
+    if (!text || (isSame && text.lastIndexOf('\n') < mark.offset) || !(await out.isOurs())) return []
+    const old = isSame ? '' : await textOf(OLD)
+    const left = old && old.startsWith(mark.head) ? readNew(old, mark.offset).outcomes : []
+    const { outcomes, offset } = readNew(text, isSame ? mark.offset : 0)
+    await keep({ ...mark, head: text.slice(0, Math.min(HEAD, offset)), offset })
+    return [...left, ...outcomes]
+  }
+
+  async function keep(next      ) {
+    await out.save(next)
+    mark = next
+  }
+
+  function pay(outcomes           ) {
+    let xp = 0
+    for (const o of outcomes) {
+      if (o.tests) xp += XP.tests
+      const isNew = o.commit && out.count(o.commit)
+      if (isNew) xp += XP.commit
+      // Git has cheered for it.
+      if (o.commit && !isNew && !o.tests) o.happenings = o.happenings.filter(h => h !== 'cheer')
+    }
+    return xp
+  }
+
+  async function work(agents        , watched        , now        ) {
+    const isKnown = (terminal        ) => agents.some(a => a.isLocal && a.address === terminal)
+    let news            = []
+    let xp = 0
+    if (agents.length && now - readAt >= READ_MS) {
+      readAt = now
+      const all = (await read()).filter(o => isKnown(o.terminal) && o.t < now + AHEAD_MS)
+      xp = pay(all)
+      for (const o of all) follow(o, now - o.t < NEWS_MS)
+      news = all.filter(o => o.terminal === watched && now - o.t < NEWS_MS)
+    }
+    // Before it is paid: lost if Herdr ends right here, and never paid twice.
+    const paid = out.paid().slice(-KEPT)
+    if (mark && paid.at(-1) !== mark.paid.at(-1)) await keep({ ...mark, paid })
+    if (xp) out.earn(xp)
+
+    for (const terminal of going.keys()) if (!isKnown(terminal)) going.delete(terminal)
+    for (const { address, status } of agents) {
+      const g = going.get(address)
+      if (!g) continue
+      if (status === 'blocked') g.runs = g.runs.map(() => now)
+      g.rests = status === 'working' || status === 'blocked' ? 0 : g.rests + 1
+      // Whatever was stopped by the person never says so.
+      if (g.rests >= RESTED) Object.assign(g, { runs: [], clones: 0 })
+    }
+    show(watched, now)
+    for (const h of news.flatMap(o => o.happenings)) if (!LASTING.has(h)) out.feel(h             )
+  }
+
+  return {
+    /** Once a second, one at a time. */
+    async see(agents        , watched        , now        ) {
+      if (isReading) return
+      isReading = true
+      try {
+        await work(agents, watched, now)
+      } catch (err) {
+        readAt = now + RETRY_MS - READ_MS
+        throw err
+      } finally {
+        isReading = false
+      }
+    },
+  }
+}

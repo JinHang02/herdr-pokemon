@@ -1,0 +1,266 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { createEvents, readNew } from '../../src/herdr/events'
+import type { Seen } from '../../src/herdr/feed'
+
+const agent = (address: string, status = 'working', more: Partial<Seen> = {}): Seen => ({
+  address, status: status as Seen['status'], focused: address === 't1', folder: null, isLocal: true, ...more,
+})
+const NOW = 1_800_000_000_000
+
+// The reader over a file in memory, looked at every 2 s; what the store keeps outlives `again`.
+function open() {
+  const box = {
+    files: {} as Record<string, string>, stored: undefined as unknown, isOurs: true, isFull: false, now: NOW, reads: 0, saves: 0,
+    did: [] as string[], paid: [] as string[], agents: [agent('t1'), agent('t2')], watched: 't1',
+  }
+  const start = () => createEvents({
+    read: async name => (box.reads++, box.files[name] ?? null),
+    isOurs: async () => box.isOurs,
+    load: async () => box.stored,
+    async save(mark) {
+      if (box.isFull) throw new Error('No space left')
+      box.saves++
+      box.stored = JSON.parse(JSON.stringify(mark))
+    },
+    count: id => !box.paid.includes(id) && Boolean(box.paid.push(id)),
+    paid: () => box.paid,
+    feel: h => void box.did.push(h),
+    clones: n => void box.did.push(`clones ${n}`),
+    earn: xp => void box.did.push(`+${xp}`),
+  })
+  let events = start()
+  const see = async (after = 2000) => {
+    box.now += after
+    await events.see(box.agents, box.watched, box.now)
+    return box.did.splice(0)
+  }
+  const line = (more: object = {}) => `${JSON.stringify({ t: box.now + 1000, terminal: 't1', happenings: [], ...more })}\n`
+  const add = (...lines: (object | string)[]) => {
+    box.files['events.jsonl'] = (box.files['events.jsonl'] ?? '') + lines.map(l => (typeof l === 'string' ? l : line(l))).join('')
+  }
+  return { box, see, add, line, again: () => void (events = start()) }
+}
+const tests = { happenings: ['cheer'], tests: true }
+
+test('a line half written waits for the rest, and is read once', () => {
+  const [a, b] = ['{"t":1,"terminal":"t1","happenings":["push"]}\n', '{"t":2,"terminal":"t2","happenings":[]}\n']
+  const first = readNew(a + b.slice(0, 10), 0)
+  assert.deepEqual(first, { outcomes: [{ t: 1, terminal: 't1', happenings: ['push'] }], offset: a.length })
+  assert.deepEqual(readNew(a + b, first.offset), { outcomes: [{ t: 2, terminal: 't2', happenings: [] }], offset: (a + b).length })
+  assert.deepEqual(readNew(a + b, (a + b).length), { outcomes: [], offset: (a + b).length })
+})
+
+test('lines that are no outcome are passed over, and take nothing with them', () => {
+  const good = { t: 5, terminal: 't1', happenings: ['push'] }
+  const lines = ['', '{', 'null', '7', '[]', '{}', '\0', '{"t":"1","terminal":"t1","happenings":[]}', '{"t":1,"terminal":1,"happenings":[]}', '{"t":1,"terminal":"t1"}',
+    '{"t":1e999,"terminal":"t1","happenings":[]}', '{"t":-1,"terminal":"t1","happenings":[]}', '{"t":1.5,"terminal":"t1","happenings":[]}', '{"t":NaN,"terminal":"t1","happenings":[]}',
+    `{"t":1,"terminal":"t1","happenings":[],"x":"${'x'.repeat(5000)}"}`, `${'['.repeat(400)}`, JSON.stringify(good)]
+  assert.deepEqual(readNew(`${lines.join('\n')}\n`, 0).outcomes, [good])
+  const odd = { t: 5, terminal: 't1', happenings: ['evolve', 'push', 7, 'push', null, 'turn-answer', '__proto__'], xp: 1e9, tests: 'yes', commit: '; rm', streak: -1 }
+  assert.deepEqual(readNew(`${JSON.stringify(odd)}\n`, 0).outcomes, [good])
+})
+
+test('what a call did shows for the agent looked at, and is paid for every agent', async () => {
+  const { box, see, add } = open()
+  assert.deepEqual(await see(), [])
+  add(tests)
+  assert.deepEqual(await see(), ['+5', 'cheer'])
+  add({ ...tests, terminal: 't2' }, { happenings: ['push'], terminal: 't2' })
+  assert.deepEqual(await see(), ['+5'])
+  add({ happenings: ['tool-error', 'confused'] })
+  assert.deepEqual(await see(), ['tool-error', 'confused'])
+  box.watched = 't2'
+  add({ happenings: ['stash'], terminal: 't2' })
+  assert.deepEqual(await see(), ['stash'])
+  assert.deepEqual(await see(), [])
+})
+
+test('the file is read every 2 s at most, and not without an agent', async () => {
+  const { box, see } = open()
+  await see()
+  for (let i = 0; i < 10; i++) await see(1000)
+  assert.equal(box.reads, 6)
+  box.agents = []
+  await see()
+  assert.equal(box.reads, 6)
+})
+
+test('an unknown terminal, another machine, a number in the line and a time to come give nothing', async () => {
+  const { box, see, add } = open()
+  box.agents.push(agent('box/t9', 'working', { isLocal: false }))
+  await see()
+  add({ ...tests, terminal: 't7' }, { ...tests, terminal: 'box/t9' }, { ...tests, t: box.now + 3_600_000 })
+  add({ happenings: [], xp: 1e9 }, { happenings: [], xp: -5 })
+  assert.deepEqual(await see(), [])
+  add({ ...tests, xp: 1e9 })
+  assert.deepEqual(await see(), ['+5'].concat('cheer'))
+})
+
+test('a commit is paid once: not when git was first, and not twice from two lines', async () => {
+  const { box, see, add } = open()
+  await see()
+  add({ happenings: ['cheer'], commit: 'aaaaaaa' })
+  assert.deepEqual(await see(), ['+10', 'cheer'])
+  add({ happenings: ['cheer'], commit: 'aaaaaaa' })
+  assert.deepEqual(await see(), [])
+  box.paid.push('bbbbbbb')
+  add({ happenings: ['cheer'], commit: 'bbbbbbb' }, { ...tests, commit: 'bbbbbbb' })
+  assert.deepEqual(await see(), ['+5', 'cheer'])
+})
+
+test('after a restart nothing is read twice, what came meanwhile is paid but not shown, and commits stay counted', async () => {
+  const { box, see, add, again } = open()
+  add(tests)
+  await see()
+  // Git's own, with no line of a hook behind it, is kept at the next look.
+  box.paid.push('ccccccc')
+  await see(1000)
+  add({ ...tests, t: NOW + 3000 }, { happenings: ['cheer'], commit: 'ccccccc' }, { happenings: ['boulder-start'], t: NOW + 3000 })
+  box.paid = []
+  again()
+  assert.deepEqual(await see(60_000), ['+5'])
+  assert.deepEqual(box.paid, ['ccccccc'])
+  assert.deepEqual(await see(60_000), [], 'no boulder of a run long gone')
+  again()
+  assert.deepEqual(await see(), [])
+})
+
+test('the place in the file survives a rotation, and what was left in the old one is read', async () => {
+  const { box, see, add, again } = open()
+  add(tests)
+  await see()
+  add({ happenings: ['push'] })
+  box.files['events.old.jsonl'] = box.files['events.jsonl']!
+  box.files['events.jsonl'] = ''
+  add({ happenings: ['stash'] }, ...Array(20).fill({ happenings: [] }))
+  assert.deepEqual(await see(), ['push', 'stash'])
+  again()
+  assert.deepEqual(await see(), [])
+  add(tests)
+  assert.deepEqual(await see(), ['+5', 'cheer'])
+  // Rotated twice since the last look: what is gone is gone.
+  box.files['events.old.jsonl'] = 'x\n'
+  box.files['events.jsonl'] = ''
+  add({ happenings: ['rebase'] })
+  assert.deepEqual(await see(), ['rebase'])
+})
+
+test('a place in the store that makes no sense, and a file cut short, pay nothing twice', async () => {
+  for (const stored of [7, 'x', [], { offset: -1 }, { offset: 1e9 }, { offset: 'x', head: 7, paid: 'x' }, { offset: 0.5, paid: [7, 'zzz', null] }]) {
+    const { box, see, add } = open()
+    box.stored = stored
+    await see()
+    add(tests)
+    assert.ok((await see()).includes('+5'), JSON.stringify(stored))
+  }
+  const { box, see, add } = open()
+  add(tests, tests)
+  await see()
+  box.files['events.jsonl'] = box.files['events.jsonl']!.slice(0, 80)
+  assert.deepEqual(await see(), [])
+})
+
+test("a file that is a link or someone else's is not used, one that can't be read is let be", async () => {
+  const { box, see, add } = open()
+  box.isOurs = false
+  add(tests)
+  assert.deepEqual(await see(), [])
+  assert.equal(box.saves, 0)
+  box.isOurs = true
+  assert.deepEqual(await see(), ['+5', 'cheer'])
+})
+
+test('nothing is paid before the store has it, or a restart would pay it again', async () => {
+  const { box, see, add } = open()
+  await see()
+  box.isFull = true
+  add(tests)
+  await assert.rejects(see(), /No space/)
+  assert.deepEqual(box.did, [])
+  assert.deepEqual(await see(), [], 'not tried again at once')
+  box.isFull = false
+  assert.deepEqual(await see(60_000), ['+5'])
+  assert.deepEqual(await see(), [])
+})
+
+test('a test or build still going after 30 s has the boulder until it ends, the time a question is up aside', async () => {
+  const { box, see, add } = open()
+  await see()
+  add({ happenings: ['boulder-start'] })
+  assert.deepEqual(await see(), [])
+  assert.deepEqual(await see(28_000), [])
+  assert.deepEqual(await see(3000), ['boulder-start'])
+  box.watched = 't2'
+  assert.deepEqual(await see(1000), ['boulder-end'])
+  box.watched = 't1'
+  assert.deepEqual(await see(1000), ['boulder-start'])
+  add({ happenings: ['boulder-end', 'cheer'], tests: true })
+  assert.deepEqual(await see(), ['+5', 'boulder-end', 'cheer'])
+  // Waiting for a yes is no work.
+  add({ happenings: ['boulder-start'] })
+  await see()
+  box.agents[0]!.status = 'blocked'
+  assert.deepEqual(await see(60_000), [])
+  box.agents[0]!.status = 'working'
+  assert.deepEqual(await see(29_000), [])
+  assert.deepEqual(await see(2000), ['boulder-start'])
+  // Stopped by the person, its end is never told: the turn's is enough, a blink is not.
+  box.agents[0]!.status = 'idle'
+  assert.deepEqual(await see(1000), [])
+  box.agents[0]!.status = 'working'
+  assert.deepEqual(await see(1000), [])
+  box.agents[0]!.status = 'idle'
+  await see(1000), await see(1000)
+  assert.deepEqual(await see(1000), ['boulder-end'])
+})
+
+test('two long runs side by side hold the boulder until both have ended; an end told first cancels its start', async () => {
+  const { see, add } = open()
+  await see()
+  add({ happenings: ['boulder-start'] }, { happenings: ['boulder-start'] })
+  await see()
+  assert.deepEqual(await see(31_000), ['boulder-start'])
+  add({ happenings: ['boulder-end'] })
+  assert.deepEqual(await see(), [])
+  add({ happenings: ['boulder-end'] })
+  assert.deepEqual(await see(), ['boulder-end'])
+  await see()
+  add({ happenings: ['boulder-end', 'sparkle'] }, { happenings: ['boulder-start'] })
+  assert.deepEqual(await see(), ['sparkle'])
+  assert.deepEqual(await see(31_000), [])
+  add({ happenings: ['boulder-start'] })
+  await see()
+  assert.deepEqual(await see(31_000), ['boulder-start'], 'the next one counts')
+})
+
+test('compaction shows from its start to its end, or for 5 minutes', async () => {
+  const { see, add } = open()
+  await see()
+  add({ happenings: ['compact-start'] })
+  assert.deepEqual(await see(), ['compact-start'])
+  add({ happenings: ['compact-end'] })
+  assert.deepEqual(await see(), ['compact-end'])
+  add({ happenings: ['compact-start'] })
+  await see()
+  assert.deepEqual(await see(298_000), [])
+  assert.deepEqual(await see(3000), ['compact-end'])
+})
+
+test('subagents are counted for the agent looked at, and none once its turn is over', async () => {
+  const { box, see, add } = open()
+  await see()
+  add({ happenings: ['clone-end'] }, { happenings: ['clone-start'] }, { happenings: ['clone-start'] }, { happenings: ['clone-start'], terminal: 't2' })
+  assert.deepEqual(await see(), ['clones 2'])
+  add({ happenings: ['clone-end'] })
+  assert.deepEqual(await see(), ['clones 1'])
+  box.agents[0]!.status = 'done'
+  await see(1000), await see(1000)
+  assert.deepEqual(await see(1000), ['clones 0'])
+  box.agents[0]!.status = 'working'
+  add({ happenings: ['clone-start'] })
+  assert.deepEqual(await see(), ['clones 1'])
+  box.agents = [agent('t2')]
+  assert.deepEqual(await see(), ['clones 0'])
+})

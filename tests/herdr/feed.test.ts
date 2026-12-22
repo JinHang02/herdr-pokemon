@@ -229,7 +229,13 @@ test('two agents in one folder count a commit once, and one counted elsewhere is
   const two = [agent('a', '', { folder }), agent('b', '', { folder })]
   assert.equal(await turn(commit, ...two), '+2,+2,cheer,+10 work')
   const head = () => execFileSync('git', ['-C', folder, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
-  assert.equal(await turn(() => (commit(), at.feed.counted(head()))), '+2')
+  assert.equal(await turn(() => (commit(), at.feed.count(head()))), '+2')
+  // A hook knows its first letters alone.
+  assert.equal(await turn(() => (commit(), at.feed.count(head().slice(0, 7)))), '+2')
+  assert.equal(at.feed.count(head()), false)
+  assert.equal(await turn(commit), '+2,cheer,+10 work')
+  assert.equal(at.feed.count(head().slice(0, 7)), false, 'nor by a hook after git')
+  assert.equal(at.feed.paid().at(-1), head())
 })
 
 test('a remote agent, one without a folder, no repository and a git that hangs or is missing earn the turn alone', async t => {

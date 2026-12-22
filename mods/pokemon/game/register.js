@@ -3332,6 +3332,9 @@ export const glance = () => ({
   isBlocked: Boolean(status.isBlocked),
   isCamping: Boolean(status.camp),
   isAsleep: isAsleep(status),
+  isCompacting: status.isCompacting,
+  clones: status.agents,
+  shows: (['strength', 'flight', 'boxes', 'stash', 'warp', 'sparkle']         ).filter(k => status[k]),
   isOff: Boolean(save.isOff),
   size: save.size,
   balance: balanceOf(save, cash),
@@ -3881,7 +3884,12 @@ export const register           = on => {
   // Herdr's agents (src/herdr/feed.ts). A turn's pay and its hop come apart there: every agent earns, and only the one
   // looked at moves the party.
   on('agent.earn', async ($, e) => background($, earn($, e.xp, e.isWork)))
-  on('agent.cheer', async () => feel('cheer'))
+  on('agent.feel', async (_$, e) => feel(e.happening))
+  on('agent.clones', async (_$, e) => {
+    agents.clear()
+    for (let n = 0; n < e.count; n++) agents.add(`herdr-${n}`)
+    countAgents()
+  })
   on('agent.mood', async (_$, e) => {
     // The camp is the turn's that is looked at: one past 10 minutes has it at once.
     turnSince = e.since ?? null
