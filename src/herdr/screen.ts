@@ -1,0 +1,153 @@
+// The window over the chat that shows what covered the band in Claude Code: the party menu by the Pokémon clicked, and
+// the Mart, a dialog, an evolution or a crossing in the middle.
+import { div } from 'gpui-kit'
+import type { AsyncContext, Context, Element, FocusHandle, KeyEvent, Point } from 'gpui-kit'
+import { closeOverlay, openOverlay, settings } from 'herdr'
+
+import { grid } from './cells'
+import { game } from './game'
+import type { Drawn } from './game'
+import { CELL, keyOf, wordsOf } from './grid'
+
+type Cells = Extract<Drawn, { kind: 'cells' }>
+export type Props = { view?: 'screen'; overlay?: string; hasKeys?: boolean; isRight?: boolean }
+
+const WATCH_MS = 50
+// The most cells a screen gets, fewer in a window too small for them.
+const MOST = { columns: 100, rows: 24 }
+// The widest and tallest the menu gets, whichever of its screens shows: the window stays as it opened.
+const MENU = { columns: 60, rows: 14 }
+// Once a person is typing in a screen, the one that follows it takes over the keys.
+const KEYS_KEPT_MS = 1000
+
+// The app's window, in its own pixels: `window` from 'herdr' has no size.
+export const viewport = () => (globalThis.window as unknown as { viewport_size(): { width: number; height: number } }).viewport_size()
+export const zoom = () => Number(settings().zoom) || 1
+
+export const cells = () => {
+  const { width, height } = viewport()
+  const [columns, rows] = [Math.floor(width / zoom() / CELL.width) - 2, Math.floor(height / zoom() / CELL.height) - 4]
+  return game.view('screen', Math.min(MOST.columns, columns), Math.min(MOST.rows, rows)) as Cells | null
+}
+
+let open: { id: string; shows: string } | null = null
+let keysAt = 0
+export const hasKeys = () => Date.now() - keysAt < 2 * WATCH_MS
+
+/**
+ * Opens, moves or closes the window as the game asks.
+ * @param click where the person clicked the scene, and the top of the scene, in the app window's pixels.
+ */
+export function openScreen(click: Point & { top: number }) {
+  const drawn = cells()
+  const shows = drawn && (drawn.element === 'menu' ? `menu ${click.x}` : `${drawn.element} ${drawn.lines.length}`)
+  if (shows === (open?.shows ?? null)) return
+  closeScreen()
+  if (!drawn) return
+  const isMenu = drawn.element === 'menu'
+  const size = isMenu ? MENU : { columns: drawn.lines[0]!.reduce((n, [text]) => n + [...text].length, 0), rows: drawn.lines.length }
+  const [width, height] = [size.columns * CELL.width, size.rows * CELL.height]
+  const { width: across } = viewport()
+  const isRight = click.x > across / 2
+  const left = isRight ? click.x - width * zoom() : click.x
+  // What comes by itself, while the person may be typing to an agent, leaves the keys where they are.
+  const hasKeys = isMenu || drawn.element === 'mart' || (drawn.element === 'dialog' && Date.now() - keysAt < KEYS_KEPT_MS)
+  const id = openOverlay({
+    mod: 'pokemon',
+    kind: 'window',
+    frame: 'none',
+    width,
+    height,
+    ...(isMenu ? { at: { x: Math.max(0, Math.min(across - width * zoom(), left)), y: Math.max(0, click.top - height * zoom()) } } : {}),
+    props: { view: 'screen', hasKeys, isRight } satisfies Props,
+  })
+  open = { id, shows: shows! }
+}
+
+export function closeScreen() {
+  const id = open?.id
+  open = null
+  if (id) closeOverlay(id)
+}
+
+/** A key pressed in the window. Answers whether it is left to the app: a shortcut. */
+export function pressKey(e: KeyEvent, pasted: () => string | undefined): boolean {
+  if (e.key === 'escape') return game.close(), false
+  const key = keyOf(e, pasted)
+  if (key) game.input('screen', key)
+  return !key
+}
+
+/** The pointer at a point of the screen's cells, in the app window's pixels. */
+export function point(type: 'down' | 'move', at: Point) {
+  const [x, y] = [Math.floor(at.x / zoom() / CELL.width), Math.floor(at.y / zoom() / CELL.height)]
+  game.input('screen', { type, button: 'left', x, y })
+}
+
+export class Screen {
+  handle: FocusHandle
+  props: Props
+  seen = -1
+  over = ''
+
+  constructor(props: Props, cx: AsyncContext) {
+    this.props = props
+    this.handle = cx.focus_handle()
+    if (props.hasKeys) this.handle.focus()
+    cx.timer.every(WATCH_MS, cx => {
+      if (this.handle.is_focused()) keysAt = Date.now()
+      if (this.seen === game.changes('screen')) return
+      this.seen = game.changes('screen')
+      cx.notify()
+    })
+  }
+
+  // Closed by Herdr and not by the game, it answers no to what it asked.
+  close() {
+    if (open?.id !== this.props.overlay) return
+    open = null
+    game.close()
+  }
+
+  render(): Element {
+    const root = div()
+      .id('screen')
+      .track_focus(this.handle)
+      .size_full()
+      .relative()
+      .overflow_hidden()
+      // A press the mod lets by would drag the window.
+      .on_mouse_down('left', (_e, cx) => (cx.stop_propagation(), game.close()))
+      .on_key_down((e, cx) => {
+        if (!pressKey(e, () => cx.read_from_clipboard())) cx.stop_propagation()
+      })
+    const drawn = cells()
+    if (!drawn) return root
+    const { lines, box } = drawn
+    const text = div()
+      .id('cells')
+      .absolute()
+      .text_size(CELL.width / 0.6)
+      .line_height(`${CELL.height}px`)
+      .font_family(String(settings().font_family))
+      .on_mouse_down('left', ({ local_position: at }, cx) => {
+        cx.stop_propagation()
+        this.handle.focus()
+        if (at) point('down', at)
+      })
+      .on_mouse_move(({ local_position: at }) => {
+        const over = `${Math.floor(at.x / zoom() / CELL.width)} ${Math.floor(at.y / zoom() / CELL.height)}`
+        if (over === this.over) return
+        this.over = over
+        point('move', at)
+      })
+      .children(grid(lines))
+    // The menu's panel stands on its empty cells one in from the left, with one blank row under it.
+    if (box) {
+      text.bottom(-CELL.height)
+      if (this.props.isRight) text.left((MENU.columns - box.x1) * CELL.width)
+      else text.left(-box.x0 * CELL.width)
+    } else text.top(0).left(0)
+    return root.role('dialog').accessibility_label(wordsOf(lines)).child(text)
+  }
+}

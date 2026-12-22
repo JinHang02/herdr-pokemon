@@ -12,7 +12,9 @@ import type { Io, Outside } from './host'
 export type Place = 'strip' | 'screen'
 export type Drawn =
   | { kind: 'pixels'; img: Pixels; pills: { element: string; lines: TextRun[][] }[] }
-  | { kind: 'cells'; element: string; lines: TextRun[][]; hits: DialogHit<unknown>[]; keys?: Record<string, unknown> }
+  | { kind: 'cells'; element: string; lines: TextRun[][]; hits: DialogHit<unknown>[]; box?: Box }
+// The menu's panel among its empty cells, its ends left out.
+type Box = { x0: number; y0: number; x1: number; y1: number }
 // Why the game hasn't started, and whether "Start new" waits for a second yes.
 export type Trouble = { text: string; isAsking: boolean }
 type Timers = { timer: { every(ms: number, fn: () => void): unknown } }
@@ -27,8 +29,8 @@ let host: Host | undefined
 let io: Io
 let engine: Engine | undefined
 let trouble: Trouble | null = null
-// Counts what a view would show anew.
-let changes = 0
+// Counts what a view of each place would show anew.
+const changes = { strip: 0, screen: 0 }
 
 // Every copy of the mod shares this game, and it outlives each of them. Herdr drops a closed copy's timers and never
 // settles the calls it was waiting for, so the waits are the game's own, looked at by whichever copy is there, and a
@@ -88,13 +90,15 @@ const MODULES = { './dialog.tsx': Dialog, './mart.tsx': Mart, './shop.tsx': Pill
 const clients = {
   strip: createClients(MODULES, (c, data) => send(c.key, data)),
   screen: createClients(MODULES, (c, data: any) =>
-    // Beside the menu's panel there is no scene to click, as there is on a band.
-    send(c.key, c.key === 'menu' && data.x !== undefined ? { act: 'close' } : data, 'screen'),
+    // Beside the menu's panel there is no scene to click, as there is on a band: only its empty edge.
+    send(c.key === 'menu' && data.x !== undefined ? 'edge' : c.key, data, 'screen'),
   ),
 }
 
 const sizes = { strip: { columns: 0, rows: 0 }, screen: { columns: 0, rows: 0 } }
 const drawn: Record<Place, Drawn | null> = { strip: null, screen: null }
+// The person closed the crossing or evolution playing: it plays to its end unseen.
+let isSceneShut = false
 
 const textIn = (node: any): string => (typeof node === 'string' ? node : node.props.children.map(textIn).join(''))
 // A client's rows of coloured text as runs.
@@ -141,11 +145,13 @@ function stripIn(tree: Node | null): Drawn | null {
 
 function screenIn(tree: Node | null): Drawn | null {
   clients.screen.update(tree)
-  if (tree?.type === 'Raster') return { kind: 'cells', element: 'scene', lines: linesOf(tree.props as any), hits: [] }
+  if (tree?.type === 'Raster')
+    return isSceneShut ? null : { kind: 'cells', element: 'scene', lines: linesOf(tree.props as any), hits: [] }
+  isSceneShut = false
   if (!tree) return null
   const { key, props } = tree.props as ClientElement & { props: any }
   const hits = props.hits ?? martRows(props).hits
-  return { kind: 'cells', element: key, lines: linesIn(clients.screen.get(key)!.tree), hits, keys: props.keys }
+  return { kind: 'cells', element: key, lines: linesIn(clients.screen.get(key)!.tree), hits, box: props.box }
 }
 
 function isSame(a: Drawn | null, b: Drawn | null) {
@@ -169,7 +175,7 @@ async function redraw() {
       for (const place of ['strip', 'screen'] as const) {
         if (isSame(drawn[place], next[place])) continue
         drawn[place] = next[place]
-        changes++
+        changes[place]++
       }
     } catch (err) {
       logged(err)
@@ -180,7 +186,7 @@ async function redraw() {
 
 const setTrouble = (next: Trouble | null) => {
   trouble = next
-  changes++
+  changes.strip++
 }
 
 // Told apart from a Claude Code with no party: starting then offers a starter, and nothing is ever brought over.
@@ -230,15 +236,27 @@ export const game = {
    */
   input(place: Place, data: any) {
     if (!engine) return
-    if (place === 'screen') {
-      const client = clients.screen.get(clients.screen.keys()[0] ?? '')
-      if ('key' in data) client?.key(data as ClientKeyEvent)
-      else client?.pointer(data as ClientPointerEvent)
-      return void redraw()
-    }
+    // On the game's own beat: what a key starts must outlive the copy it was pressed in, which it may close.
+    if (place === 'screen')
+      return void io.after(0, () => {
+        const client = clients.screen.get(clients.screen.keys()[0] ?? '')
+        if ('key' in data) client?.key(data as ClientKeyEvent)
+        else client?.pointer(data as ClientPointerEvent)
+        void redraw()
+      })
     if (data.press) return clients.strip.get(data.press)?.pointer({ type: 'down', button: 'left', x: 0, y: 0 })
     const [x, y] = [Math.floor(data.x), Math.floor(data.y / 2)]
     send('aim', { x, y, fine: { x: data.x, y: data.y / 2 } }).catch(logged)
+  },
+  /** Closes what the screen shows, whatever it asks: the answer is no. */
+  close() {
+    const element = drawn.screen?.kind === 'cells' && drawn.screen.element
+    if (!element) return
+    isSceneShut = element === 'scene'
+    io.after(0, () => {
+      if (element === 'scene') return void redraw()
+      send(element === 'menu' ? 'edge' : element, element === 'menu' ? { x: 0, y: 0 } : { act: 'close' }, 'screen').catch(logged)
+    })
   },
   async command(command: string, args: string): Promise<string> {
     if (!engine) return 'The Pokémon are not here yet.'
@@ -264,6 +282,6 @@ export const game = {
       setTrouble({ text: `Couldn't start a new game: ${messageOf(err)}`, isAsking: false })
     }
   },
-  changes: () => changes,
+  changes: (place: Place) => changes[place],
   state: () => ({ ...(engine ? glance() : {}), trouble, screen: drawn.screen?.kind === 'cells' ? drawn.screen.element : null }),
 }

@@ -10,16 +10,18 @@
   .pill { position: absolute; top: 6px; white-space: pre; border-radius: 4px; overflow: hidden; cursor: pointer }
   #region { left: 6px }
   #shop { right: 6px }
-  #screen { white-space: pre; margin-top: 20px; width: max-content; outline: 0 }
-  #screen div { height: 20px }
-  span { display: inline-block; height: 20px }
+  #screen { position: absolute; top: 200px; left: 20px; white-space: pre; font-size: 13.33px; line-height: 16px }
+  #screen > div { display: flex; height: 16px }
+  #screen span { flex: none; height: 16px }
+  .pill span { display: inline-block; height: 20px }
 </style>
 <div id="strip"><canvas></canvas></div>
 <div id="trouble"></div>
-<div id="screen" tabindex="0"></div>
+<div id="screen"></div>
 <script type="module">
   // Draws what the game gives Herdr's views, and hands it what a pointer or a key does to it. No game logic.
   import { game } from './mod/game.js'
+  import { CELL, keyOf, piecesOf } from './mod/grid.js'
   import { CLAUDE_FILE, claudeStore } from './party.mjs'
 
   const P = 5
@@ -54,6 +56,18 @@
     }
     return line
   }
+  // As cells.ts draws it.
+  const line = runs => {
+    const out = document.createElement('div')
+    for (const { text, cells, fg, bg } of piecesOf(runs)) {
+      const piece = document.createElement('span')
+      const half = { '▀': 'bottom', '▄': 'top' }[text[0]]
+      Object.assign(piece.style, { width: `${cells * CELL.width}px`, color: fg, background: half ? `linear-gradient(to ${half}, ${fg} 50%, ${bg || 'transparent'} 50%)` : bg })
+      if (!half) piece.textContent = text
+      out.append(piece)
+    }
+    return out
+  }
   const strip = () => game.view('strip', Math.ceil(innerWidth / P), 14)
   function draw() {
     const drawn = strip()
@@ -76,26 +90,36 @@
       }
     }
     const screen = game.view('screen', 100, 24)
-    $('screen').replaceChildren(...(screen?.lines ?? []).map(row))
+    $('screen').replaceChildren(...(screen?.lines ?? []).map(line))
     $('trouble').textContent = game.trouble()?.text ?? ''
   }
 
   canvas.onpointerdown = e => game.input('strip', { x: e.offsetX / P, y: e.offsetY / P })
-  const probe = Object.assign(document.createElement('canvas').getContext('2d'), { font: '13px Menlo' })
-  const cell = probe.measureText('0').width
   for (const type of ['down', 'move'])
     $('screen').addEventListener(`pointer${type}`, e => {
       const box = $('screen').getBoundingClientRect()
-      game.input('screen', { type, button: 'left', x: Math.floor((e.clientX - box.left) / cell), y: Math.floor((e.clientY - box.top) / 20) })
+      const [x, y] = [Math.floor((e.clientX - box.left) / CELL.width), Math.floor((e.clientY - box.top) / CELL.height)]
+      game.input('screen', { type, button: 'left', x, y })
     })
-  const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'return', Escape: 'escape', Backspace: 'backspace', Tab: 'tab' }
-  onkeydown = e => game.input('screen', { key: KEYS[e.key] ?? e.key })
+  const press = (e, pasted) => {
+    const key = keyOf(e, () => pasted)
+    if (key) game.input('screen', key)
+  }
+  onkeydown = e => {
+    if (!game.state().screen) return
+    if (e.key === 'Escape') return game.close()
+    const modifiers = { shift: e.shiftKey, control: e.ctrlKey, alt: e.altKey, platform: e.metaKey, function: false }
+    const isLetter = e.key.length === 1
+    press({ key: e.key.toLowerCase().replace('arrow', ''), key_char: isLetter ? e.key : undefined, modifiers, is_held: e.repeat })
+  }
+  onpaste = e => press({ key: 'v', modifiers: { platform: true } }, e.clipboardData.getData('text'))
 
   window.e2e = { files, toasts, state: () => game.state(), command: (command, args) => game.command(command, args) }
   game.start({ timer: { every: (ms, fn) => setInterval(fn, ms) } }, io)
   let seen = -1
   setInterval(() => {
     strip()
-    if (seen !== game.changes()) draw(seen = game.changes())
+    const now = game.changes('strip') + game.changes('screen')
+    if (seen !== now) draw(seen = now)
   }, 50)
 </script>

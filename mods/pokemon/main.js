@@ -1,13 +1,16 @@
 import { Button, h_flex, v_flex } from 'gpui-base'
 import { div, View } from 'gpui-kit'
-                                                              
+                                                                                
 import * as herdr from 'herdr'
-import { checking, exec, layout, nextCommand, run, setShared, settings, theme, window } from 'herdr'
+import { checking, exec, layout, nextCommand, props, run, setShared, settings, theme, window } from 'herdr'
 
 import { rows, textLines } from './cells.js'
 import { game } from './game.js'
                                    
 import { createIo } from './host.js'
+                                     
+import { CELL } from './grid.js'
+import { cells, closeScreen, hasKeys, openScreen, point, pressKey, Screen, viewport, zoom } from './screen.js'
                                      
 import { SIZES, snapTo } from './strip.js'
 
@@ -29,8 +32,6 @@ function blockIn(node       , isHidden = false)                    {
   }
 }
 
-const zoom = () => Number(settings().zoom) || 1
-
 // The game draws one strip. Should there be several copies, the first in sight gives it its width and its height.
 let leader                 = null
 // Set by the e2e tests: the window counts as in sight, as nothing can uncover it on a locked screen.
@@ -41,6 +42,9 @@ const startedAt = Date.now()
 export default class Pokemon extends View {
   width = 0
   error = ''
+  // This copy is the window over the chat, not the strip.
+  screen                = null
+  clicked = { x: 0, y: 0, top: 0 }
   seen = -1
   // The height last asked for, and one the person dragged to: how long it has stayed.
   height = 0
@@ -50,6 +54,8 @@ export default class Pokemon extends View {
 
   init(_props         , cx              ) {
     if (checking()) return
+    const given        = props() ?? {}
+    if (given.view === 'screen') return void (this.screen = new Screen(given, cx))
     cx.spawn(cx => this.start(cx))
     cx.timer.every(WATCH_MS, cx => this.watch(cx))
   }
@@ -74,6 +80,7 @@ export default class Pokemon extends View {
   }
 
   close() {
+    if (this.screen) return this.screen.close()
     if (leader === this) leader = null
     game.cutOff()
   }
@@ -87,10 +94,11 @@ export default class Pokemon extends View {
     if (leader === this) {
       this.view()
       if (block?.size?.px !== undefined) this.fit(block.id , block.size.px)
-    }
+      openScreen(this.clicked)
+    } else if (!leader) closeScreen()
     if (this.test && (leader ?? this) === this) this.publish(this.test, block)
-    if (this.seen === game.changes() || !isInSight) return
-    this.seen = game.changes()
+    if (this.seen === game.changes('strip') || !isInSight) return
+    this.seen = game.changes('strip')
     cx.notify()
   }
 
@@ -120,6 +128,7 @@ export default class Pokemon extends View {
   }
 
   render(_cx         )          {
+    if (this.screen) return this.screen.render()
     const t = theme()
     const root = div()
       .id('root')
@@ -143,9 +152,7 @@ export default class Pokemon extends View {
         .absolute()
         .left(0)
         .bottom(0)
-        .on_mouse_down('left', ({ local_position: at }) => {
-          if (at) this.click(at.x / zoom() / P, at.y / zoom() / P)
-        })
+        .on_mouse_down('left', e => this.click(e))
         .children(rows(drawn.img, P)),
     )
     if (this.test) {
@@ -155,8 +162,10 @@ export default class Pokemon extends View {
     return root.children(drawn.pills.map((pill, i) => this.pill(pill, i > 0)))
   }
 
-  click(x        , y        ) {
-    game.input('strip', { x, y })
+  click({ position, local_position: at }                                                       ) {
+    if (!at) return
+    this.clicked = { x: position.x, y: position.y, top: position.y - at.y }
+    game.input('strip', { x: at.x / zoom() / P, y: at.y / zoom() / P })
   }
 
   press(element        ) {
@@ -222,6 +231,14 @@ export default class Pokemon extends View {
         ])
   }
 
+  // A click on the scene as Herdr reports it: at the right of the window, over the 28 points of the tests' status bar.
+  eventAt(x        , y        ) {
+    const { width, height } = viewport()
+    const at = { x: x * P * zoom(), y: y * P * zoom() }
+    const top = height - (28 + this.height - 1) * zoom()
+    return { position: { x: width - this.width + at.x, y: top + at.y }, local_position: at }
+  }
+
   // For the e2e tests, as nothing outside can click a mod: `pokemon.<command>` does what the click would.
   listen(cx              , io         ) {
     const { toast } = io
@@ -236,7 +253,15 @@ export default class Pokemon extends View {
         if (name === 'watched') isWatched = args[0] === 'yes'
         // Every copy hears a command.
         else if (leader !== this) continue
-        else if (name === 'click') this.click(Number(args[0]), Number(args[1]))
+        else if (name === 'click') this.click(this.eventAt(Number(args[0]), Number(args[1])))
+        else if (name === 'down' || name === 'move') {
+          const [x, y] = args.map(n => (Number(n) + 0.5) * zoom())
+          point(name, { x: x  * CELL.width, y: y  * CELL.height })
+        } else if (name === 'key') {
+          const [key = '', key_char] = args
+          const modifiers = { shift: false, control: false, alt: false, platform: key === 'v' && !key_char, function: false }
+          pressKey({ key, keystroke: key, key_char, modifiers }, () => 'Paste')
+        }
         else if (name === 'press') this.press(args[0] )
         else if (name === 'run') test.answer = await game.command(args[0] , args.slice(1).join(' '))
         else if (name === 'quiet') test.isQuiet = args[0] === 'yes'
@@ -250,10 +275,10 @@ export default class Pokemon extends View {
 
   publish(test                              , block                   ) {
     if (test.isQuiet || Date.now() - test.at < 200) return
-    // Nothing in Herdr shows the screen yet: this is its size, for the state to tell what is on it.
-    game.view('screen', 100, 24)
     const { frames, drawMs, answer } = test
-    const state = { ...game.state(), frames, drawMs, answer, toasts, startedAt, height: block?.size?.px, width: this.width }
+    const shown = cells()
+    const lines = shown?.lines.map(runs => runs.map(([text]) => text).join('')) ?? []
+    const state = { ...game.state(), lines, hits: shown?.hits ?? [], draws: game.changes('screen'), hasKeys: hasKeys(), frames, drawMs, answer, toasts, startedAt, height: block?.size?.px, width: this.width }
     const text = JSON.stringify(state)
     if (text === test.last) return
     Object.assign(test, { at: Date.now(), last: text })

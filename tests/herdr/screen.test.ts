@@ -1,0 +1,194 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import type { KeyEvent } from 'gpui-kit'
+
+import { emptySave } from '../../src/game/save'
+import type { Drawn } from '../../src/herdr/game'
+import { keyOf, piecesOf, wordsOf } from '../../src/herdr/grid'
+import type { Outside } from '../../src/herdr/host'
+import { ART, CHAINS, LIST, member } from '../game/world'
+
+const NONE = { shift: false, control: false, alt: false, platform: false, function: false }
+const pressed = (key: string, more: Partial<KeyEvent> = {}): KeyEvent => ({ key, keystroke: key, modifiers: NONE, ...more })
+const noPaste = () => undefined
+
+// The cell each piece starts on.
+const startsOf = (line: Parameters<typeof piecesOf>[0]) => {
+  let x = 0
+  return piecesOf(line).map(({ text, cells }) => [text, (x += cells) - cells])
+}
+
+test('every word starts on its own cell, whatever is drawn before it', () => {
+  assert.deepEqual(startsOf([['│ ₽ 99 ─┐', '#1', '#2'], ['go on', '', '']]), [
+    ['│', 0], [' ', 1], ['₽', 2], [' ', 3], ['99', 4], [' ', 6], ['─', 7], ['┐', 8], ['go', 9], [' ', 11], ['on', 12],
+  ])
+  assert.deepEqual(startsOf([['✨ Eevee', '', '']]), [['✨', 0], [' ', 2], ['Eevee', 3]], 'the game gives ✨ two cells')
+  assert.deepEqual(startsOf([['▀▀▄', '#1', '']]), [['▀▀', 0], ['▄', 2]])
+  assert.equal(wordsOf([[[' ▀▀ ', '', '']], [[' What? ', '', ''], ['▄', '', '']]]), 'What?')
+})
+
+test('a key reaches the game under the name its screens know, and a shortcut never does', () => {
+  const got = (e: KeyEvent, pasted = noPaste as () => string | undefined) => keyOf(e, pasted)
+  assert.deepEqual(got(pressed('enter', { key_char: '\n' })), { key: 'return' })
+  assert.equal(got(pressed('enter', { is_held: true })), null)
+  for (const key of ['up', 'down', 'left', 'right', 'backspace', 'space']) assert.deepEqual(got(pressed(key)), { key })
+  assert.deepEqual(got(pressed('s', { key_char: 'S', modifiers: { ...NONE, shift: true } })), { key: 'S', shift: true })
+  assert.deepEqual(got(pressed(',', { key_char: '<', modifiers: { ...NONE, shift: true } })), { key: '<', shift: true })
+  assert.equal(got(pressed('e', { modifiers: { ...NONE, alt: true } })), null, 'an accent waiting for its letter')
+  const cmd = { modifiers: { ...NONE, platform: true } }
+  assert.equal(got(pressed('q', cmd)), null)
+  assert.equal(got(pressed('v', cmd)), null, 'nothing to paste')
+  assert.equal(got(pressed('v', cmd), () => 'x'.repeat(999))!.key.length, 201)
+})
+
+const CLAUDE = '/claude/plugins/store/pokemon_claude-code-pokemon-a.json'
+const party = [member('pikachu'), member('eevee'), member('charmander')]
+// Each test's own copy of the game.
+let copies = 0
+async function open(save: object = {}) {
+  const { game } = (await import(`../../src/herdr/game.ts?test=${++copies}`)) as typeof import('../../src/herdr/game')
+  const files: Record<string, string> = { [CLAUDE]: JSON.stringify({ save: { ...emptySave(), party, ...save } }) }
+  const toasts: string[] = []
+  const outside: Outside = {
+    read: async path => files[path] ?? null,
+    write: async (path, text) => void (files[path] = text),
+    exec: async cmd => ({ code: 0, stdout: cmd === 'sh' ? CLAUDE.split('/').at(-1)! : '' }),
+    async fetch(url) {
+      const name = url.split('/').at(-1)!
+      const answer = url.endsWith('pokemon.json')
+        ? LIST
+        : url.includes('pokemon-species')
+          ? { evolution_chain: { url: `https://pokeapi.co/chain/${name}` } }
+          : { chain: CHAINS[name] }
+      return { status: 200, text: url.includes('/colorscripts/') ? ART : JSON.stringify(answer) }
+    },
+    now: () => Date.now(),
+    toast: text => void toasts.push(text),
+    home: '/home',
+    dataDir: '/data',
+    claudeDir: '/claude',
+  }
+  const timers: NodeJS.Timeout[] = []
+  game.start({ timer: { every: (ms, fn) => timers.push(setInterval(fn, ms)) } }, outside)
+  const until = async (check: () => unknown) => {
+    for (let i = 0; i < 300 && !check(); i++) await sleep(20)
+    assert.ok(check(), `still not so: ${check}\n${toasts.join('\n')}\n${JSON.stringify(game.state())}\n${screen() && wordsOf(screen()!.lines)}`)
+  }
+  const strip = () => game.view('strip', 200, 14)
+  const screen = () => game.view('screen', 100, 24) as Extract<Drawn, { kind: 'cells' }> | null
+  const says = (text: string) => until(() => screen() && wordsOf(screen()!.lines).includes(text))
+  const key = (e: KeyEvent, pasted = '') => game.input('screen', keyOf(e, () => pasted))
+  // As a pointer does: on the middle of the first control that has this text on it.
+  const click = (text: string) => {
+    const { lines, hits } = screen()!
+    const at = lines.map(runs => runs.map(([t]) => t).join(''))
+    const hit = hits.find(h => at[h.y]!.slice(h.x0, h.x1).includes(text))
+    assert.ok(hit, `no ${text} among\n${at.join('\n')}`)
+    game.input('screen', { type: 'down', button: 'left', x: (hit.x0 + hit.x1) >> 1, y: hit.y })
+  }
+  const menu = async () => {
+    await until(() => (strip() as any)?.img.pixels.includes(0xff0000))
+    const at = (strip() as any).img.pixels.indexOf(0xff0000)
+    game.input('strip', { x: (at % 200) + 0.5, y: Math.floor(at / 200) + 0.5 })
+    await says('SUMMARY')
+  }
+  const saved = () => JSON.parse(files['/data/store.json']!).save
+  const isShut = () => until(() => screen() === null && !(game.state() as any).menu)
+  return { game, toasts, until, screen, says, key, click, menu, saved, isShut, stop: () => timers.forEach(clearInterval) }
+}
+
+test('the menu by pointer: a row opens its screen, a question takes its answer', async t => {
+  const w = await open()
+  t.after(w.stop)
+  await w.menu()
+  w.click('MOVE TO PC')
+  await w.says('TO THE PC?')
+  w.click('NO')
+  await w.says('SUMMARY')
+  w.click('MOVE TO PC')
+  await w.says('TO THE PC?')
+  w.click('YES')
+  await w.until(() => w.saved().party.length === 2 && w.saved().box?.length === 1)
+  await w.isShut()
+})
+
+test('a name typed, corrected, pasted into and saved; a key after a letter in the same moment is not lost', async t => {
+  const w = await open()
+  t.after(w.stop)
+  await w.menu()
+  w.click('NICKNAME')
+  await w.says('Up to 12')
+  for (const c of 'Sparx') w.key(pressed(c.toLowerCase(), { key_char: c }))
+  w.key(pressed('backspace'))
+  await w.says('Spar▏')
+  w.key(pressed('v', { modifiers: { ...NONE, platform: true } }), 'ky')
+  w.key(pressed('enter'))
+  await w.until(() => w.saved().party.some((m: any) => m.nickname === 'Sparky'))
+  await w.isShut()
+})
+
+test('a pasted word is text, even one that names a key', async t => {
+  const w = await open()
+  t.after(w.stop)
+  await w.menu()
+  w.click('NICKNAME')
+  await w.says('Up to 12')
+  w.key(pressed('v', { modifiers: { ...NONE, platform: true } }), 'up')
+  await w.says('up▏')
+})
+
+test('closing the window closes what it shows, from any depth, and changes nothing', async t => {
+  const w = await open()
+  t.after(w.stop)
+  await w.menu()
+  w.click('RELEASE')
+  await w.says("can't be undone")
+  w.game.close()
+  await w.isShut()
+  w.game.input('strip', { press: 'shop' })
+  await w.says('MART')
+  w.game.close()
+  await w.isShut()
+  assert.match(await w.game.command('pokemon', 'restart'), /confirmation is open/)
+  await w.says('Restart your journey')
+  w.game.close()
+  await w.isShut()
+  assert.equal(w.saved().party.length, 3)
+  assert.deepEqual(w.toasts.filter(text => text.startsWith('Pokémon')), [])
+})
+
+test('a click beside the panel closes the menu, however deep it is', async t => {
+  const w = await open()
+  t.after(w.stop)
+  await w.menu()
+  w.click('SUMMARY')
+  await w.says('friendship')
+  const { x1 } = w.screen()!.box!
+  w.game.input('screen', { type: 'down', button: 'left', x: x1 + 3, y: 2 })
+  await w.isShut()
+})
+
+test('an evolution closed while it plays stays away', async t => {
+  const w = await open()
+  t.after(w.stop)
+  await w.menu()
+  await w.game.command('pokemon-play', 'evolve white')
+  await w.until(() => w.screen()?.element === 'scene')
+  w.game.close()
+  await w.until(() => w.screen() === null)
+  await sleep(500)
+  assert.equal(w.screen(), null)
+})
+
+test('a screen that stands still asks for no new drawing while the party walks on', async t => {
+  const w = await open()
+  t.after(w.stop)
+  await w.menu()
+  await sleep(300)
+  const [screen, strip] = [w.game.changes('screen'), w.game.changes('strip')]
+  await sleep(1500)
+  assert.equal(w.game.changes('screen'), screen)
+  assert.ok(w.game.changes('strip') > strip)
+})

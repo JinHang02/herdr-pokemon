@@ -1,8 +1,9 @@
-import { h_flex } from 'gpui-base'
+import { h_flex, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
 import type { Element } from 'gpui-kit'
 
 import type { Pixels, TextRun } from '../game/sprite'
+import { CELL, piecesOf } from './grid'
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`
 
@@ -31,6 +32,20 @@ export const textLines = (lines: TextRun[][]): Element[] =>
         const run = div().whitespace_nowrap().child(text)
         if (fg) run.text_color(fg)
         return bg ? run.bg(bg) : run
+      }),
+    ),
+  )
+
+/** Coloured text on a grid of cells, as a terminal shows it. Half blocks are drawn, not written: a font leaves gaps. */
+export const grid = (lines: TextRun[][]): Element[] =>
+  lines.map(runs =>
+    h_flex().children(
+      piecesOf(runs).map(({ text, cells, fg, bg }) => {
+        const piece = v_flex().flex_none().w(cells * CELL.width).h(CELL.height).whitespace_nowrap()
+        if (bg) piece.bg(bg)
+        if (/^[▀▄]/.test(text)) return (text[0] === '▄' ? piece.justify_end() : piece).child(div().w_full().h(CELL.height / 2).bg(fg))
+        if (fg) piece.text_color(fg)
+        return text.trim() ? piece.child(text) : piece
       }),
     ),
   )
