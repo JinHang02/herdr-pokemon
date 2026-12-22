@@ -23,6 +23,7 @@ const PLAYS = [
   moon('crescent', 1),
   moon('half', 2),
   moon('gibbous', 3),
+  ['dusk lake', s => s.sky[0] === 'dusk' && s.sky[1] === 'lake'],
   mood('hop'),
   mood('cheer'),
   mood('faint'),
