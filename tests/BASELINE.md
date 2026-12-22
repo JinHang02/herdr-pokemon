@@ -75,6 +75,14 @@ Source: claude-code-pokemon at 476dafb, `claude plugin test plugin`: 1577 pass, 
 
 ## Dice
 
-The game's `Math.random` is pinned per test (`src/engine/testing.ts`). In the source suite a few tests lose to a rare
-roll (`claude plugin test`: 3 of 30 runs of "a random Kanto visitor out at travel…" meet a Pikachu the test doesn't
-expect, 1 of 30 of "the timer's visitor due during the voyage…" a shiny one).
+The game's `Math.random` is pinned per test (`src/engine/testing.ts`): four tests lose to an unlucky roll, in the source
+suite under `claude plugin test` too.
+
+- timing.test, "a command held up by a stalled download…": the caught Eevee is shiny (1 in 32).
+- travel-voyage.test, "the timer's visitor due during the voyage…": the visitor is shiny (1 in 32).
+- travel-voyage.test, "a random Kanto visitor out at travel…": a Pikachu, which its pattern leaves out (3 of 30 runs).
+- evolution-screen-band.test, "the timer's visitor still downloading…": an Eevee, whose sprite needs no download (5% to
+  14% of visitors by day, by landscape).
+
+camp.test loses to one too, when the walker stands in front of the fire as it is looked for (about 1 in 20 here; not
+seen in 30 runs of the source suite's own test, but its fire is hidden about as often).

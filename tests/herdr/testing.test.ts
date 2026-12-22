@@ -1,8 +1,9 @@
 import assert from 'node:assert'
+import { registerHooks } from 'node:module'
 import { test } from 'node:test'
 
 import { createEngine, h } from 'claude-code'
-import { expect, mock } from 'claude-code/testing'
+import { expect, mock, test as gameTest } from 'claude-code/testing'
 
 // [matcher, received that matches, its arguments, received that doesn't]
 const CASES: [string, unknown, unknown[], unknown][] = [
@@ -83,4 +84,27 @@ test('mock.clock resolves waits in the order due, each at its own time and run o
     ['late', 130],
   ])
   assert.equal(clock.now(), 130)
+})
+
+test("a test's copy of the game shares no module with another", async () => {
+  const loaded: string[] = []
+  const hooks = registerHooks({
+    load(url, context, next) {
+      if (url.includes('/src/game/')) loaded.push(url)
+      return next(url, context)
+    },
+  })
+  for (const n of [901, 902]) await import(`../../src/game/register.ts?test=${n}`)
+  hooks.deregister()
+  const of = (n: number) => loaded.filter(url => url.endsWith(`.ts?test=${n}`)).length
+  assert.ok(of(901) > 30, `only ${of(901)} modules of its own`)
+  assert.equal(of(902), of(901))
+  assert.equal(loaded.length, 2 * of(901))
+})
+
+gameTest('find refuses a field it does not know', async ($, on) => {
+  on('ui.render', async () => ({ type: 'Text', children: ['engine'] }))
+  const drawn = await $.ui.mount({ surface: 'terminal', component: 'Spinner', props: { word: 'Baking' } })
+  assert.equal((await drawn.find({ type: 'Text' })).text, 'engine')
+  await assert.rejects(drawn.find({ key: 'x' }), /find/)
 })

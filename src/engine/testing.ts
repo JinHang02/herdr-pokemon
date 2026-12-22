@@ -64,9 +64,12 @@ async function kit() {
   async function mount({ component, props, ...where }: any) {
     const extra = { requestId: `mount-${redraws.length + 1}`, ...where }
     let tree: Node | null = null
-    const clients = createClients(modules, ({ key, module }, data) =>
-      load().call('ui.message', { ...extra, component, element: key, module, data }),
-    )
+    const clients = createClients(modules, ({ key, module }, data) => {
+      const answer = load().call('ui.message', { ...extra, component, element: key, module, data })
+      // The engine only logs a post that fails: left unhandled here too, it fails the test.
+      void answer.then(() => {})
+      return answer
+    })
     const draw = async () => {
       tree = await load().render(component, props, extra)
       clients.update(tree)
@@ -77,7 +80,8 @@ async function kit() {
       if (!found) throw new Error(`no Client ${key ?? 'by itself'} is drawn, only: ${keys.join(', ')}`)
       return found
     }
-    const findAll = async ({ type, text }: { type?: string; text?: string | RegExp }) => {
+    const findAll = async ({ type, text, ...unknown }: { type?: string; text?: string | RegExp }) => {
+      if (Object.keys(unknown).length) throw new Error(`find takes type and text, not ${Object.keys(unknown)}`)
       await settled()
       return elementsIn(tree).filter(
         n => (!type || n.type === type) && (text === undefined || MATCHERS.toMatch(n.text, text)),
