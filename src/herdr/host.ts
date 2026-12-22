@@ -189,8 +189,10 @@ async function claudeStore(io: Io): Promise<Store | null> {
 /**
  * Brings the party over from Claude Code while there is none here, before the game starts. Claude Code's files are
  * only read.
+ * A store marked `imported` is never imported into again: starting over leaves no party for a while, by choice. A new
+ * game chosen after a failed import is marked the same way, with the host's `store.set`.
  * @param onFail told why, in words for the person, when the answer is 'failed'.
- * @returns 'kept': there is a party here already, or a store.json that can't be read now and may hold one;
+ * @returns 'kept': there is a party or that mark here already, or a store.json that can't be read now and may hold one;
  *   'failed': there may be a party to bring over, and it couldn't be. Starting the game then offers a starter, and
  *   once one is chosen nothing is brought over.
  */
@@ -202,7 +204,7 @@ export async function importSave(
   let text = await io.read(path).catch(() => undefined)
   if (text === undefined) return 'kept'
   const own = parse(text)
-  if (own && hasSomeone(own)) return 'kept'
+  if (own && (hasSomeone(own) || own.imported)) return 'kept'
   try {
     if (text !== null && !own) {
       const bad = `${path}.bad-${io.now()}`
@@ -229,7 +231,7 @@ function withEarned(theirs: Store, own: Store): Store {
   const ledgers = Object.entries(own).filter(([key]) => key.startsWith(LEDGER))
   const { earned = 0, foldedMoney = {} } = loadSave(own.save)
   const gone = ledgers.reduce((left, [key]) => left - (foldedMoney[key] ?? 0), earned)
-  const store = { ...Object.fromEntries(ledgers), ...theirs }
+  const store: Store = { ...Object.fromEntries(ledgers), ...theirs, imported: true }
   if (gone > 0) store.save = { ...(theirs.save as Store), earned: (loadSave(theirs.save).earned ?? 0) + gone }
   return store
 }
