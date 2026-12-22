@@ -1,6 +1,6 @@
 import { backdrop, drawMoving, glintsAt, LIGHT, stillOf } from './backdrop'
 import { SCREEN_MS } from './evolution-screen'
-import type { Landscape, Phase } from './backdrop'
+import type { Landscape, Phase, Sheet } from './backdrop'
 import { BIG_BOULDER, BOULDER, BOX, CONFUSED, FLAMES, LETTER, LOGS, MOUND, PIDGEY, SQUINT, STASH_BALL } from './moments'
 import * as sprite from './sprite'
 import { CLEAR } from './sprite'
@@ -834,7 +834,8 @@ export function wildPlacement(w: Wild, img: Pixels, height: number): Placed {
 // One thing drawn: a picture with its upper left corner at (left, top), its rows below `clip` left out (sunk into the
 // grass). With a `tint` its pixels say how much of that colour covers what is under them, 0 to 1. `who`: what a click
 // on it meets.
-export type Layer = { img: Pixels; left: number; top: number; clip: number; tint?: number; who: number }
+// `isLate`: rain, snow, fog or glints, which may come a moment after their landscape.
+export type Layer = { img: Pixels; left: number; top: number; clip: number; tint?: number; who: number; isLate?: boolean }
 // A picture made of layers, the last on top.
 export type Layers = { layers: Layer[]; width: number; height: number }
 
@@ -1027,7 +1028,8 @@ function land(width: number, rows: number, look: Look, t: number, scene: number)
   drawOvercast(moving, still.kind, weather, phase, Object.keys(moving.pixels).map(Number))
   const glints = landscape === 'lake' ? glintsAt(phase, width, height, t, 1000 / TICK_MS) : []
   const falling = fallingAt(moving, still.kind, weather, phase, t, 1000 / TICK_MS)
-  const out = [layerOf(settled.still), ...glints.map(sheet => layerOf(sheet.img, sheet)), layerOf(moving), ...falling.map(sheet => layerOf(sheet.img, sheet))]
+  const late = (sheet: Sheet) => layerOf(sheet.img, { ...sheet, isLate: true })
+  const out = [layerOf(settled.still), ...glints.map(late), layerOf(moving), ...falling.map(late)]
   if (falling.length) return [...out, layerOf(settled.light)]
   if (weather !== 'fog') return out
   const columns = width + Math.ceil(FOG_ROLL)
@@ -1039,7 +1041,7 @@ function land(width: number, rows: number, look: Look, t: number, scene: number)
   }
   // To a whole pixel, as the rest: at most 1.5 of 255 off the fog between two.
   const drift = Math.round(fogDrift(t, 1000 / TICK_MS) % FOG_ROLL)
-  return [...out, layerOf(fog, { left: -drift, tint: SHADES[phase].fog }), layerOf(settled.light)]
+  return [...out, layerOf(fog, { left: -drift, tint: SHADES[phase].fog, isLate: true }), layerOf(settled.light)]
 }
 
 // The band's picture: the meadow, clones trailing the lead, a wild visitor, the party in their poses with

@@ -12,7 +12,7 @@ import { typedBy } from './game/typing.js'
 import { createFeed, gitIn } from './feed.js'
 import { createHost, importSave } from './host.js'
                                          
-import { isSameScene } from './strip.js'
+import { isSameScene, prepare } from './strip.js'
 
                                       
                    
@@ -163,6 +163,7 @@ function stripIn(tree             )               {
   clients.strip.update(tree)
   if (!tree) return null
   const { scene } = tree.props.children.find((c      ) => c.type === 'Raster').props
+  prepare(scene)
   const pills = clients.strip.keys().map(element => ({ element, lines: linesIn(clients.strip.get(element) .tree) }))
   return { kind: 'pixels', scene, pills }
 }

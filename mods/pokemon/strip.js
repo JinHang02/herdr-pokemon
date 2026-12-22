@@ -14,38 +14,41 @@ const known = new WeakMap               ()
 export function runsOf(img        )        {
   const kept = known.get(img)
   if (kept) return kept
+  const { pixels, width } = img
   const runs        = []
   // Only the pixels that are its own, in order: a layer of dots has few.
-  for (const key of Object.keys(img.pixels)) {
-    const i = Number(key)
-    const [x, y, c] = [i % img.width, Math.floor(i / img.width), img.pixels[i] ]
-    if (c === CLEAR) continue
-    const last = runs.at(-1)
-    if (last && last[1] === y && last[0] + last[2] === x && last[3] === c) last[2]++
-    else runs.push([x, y, 1, c])
+  const own = Array.isArray(pixels) ? null : Object.keys(pixels).map(Number)
+  for (let n = 0; n < (own ?? pixels).length; ) {
+    const i = own ? own[n]  : n
+    const [c, x] = [pixels[i] , i % width]
+    let w = 1
+    while (x + w < width && pixels[i + w] === c && (!own || own[n + w] === i + w)) w++
+    if (c !== CLEAR) runs.push([x, Math.floor(i / width), w, c])
+    n += w
   }
   // Kept once whole: Herdr can stop a render anywhere.
   known.set(img, runs)
   return runs
 }
 
-/**
- * Fog in fewer steps, so in 600 to 2700 blocks: all of its own are too many for one render, which Herdr stops at some
- * 60 ms. In fewer still on a window wider than usual, whose landscape takes more.
- */
-function roughOf(img        )         {
-  const runs = runsOf(img).length
-  if (runs < 2700) return img
-  const steps = 255 / (8 * Math.ceil(runs / 9000) ** 2)
-  const rough = roughs.get(img) ?? { ...img, pixels: img.pixels.map(c => (c === CLEAR ? c : Math.round(c * steps) / steps)) }
-  roughs.set(img, rough)
-  return rough
+const covers = new WeakMap               ()
+/** A picture without holes in fewer blocks: a row each in its commonest colour first, then the runs of the others. */
+function coverOf(img        )        {
+  const kept = covers.get(img)
+  if (kept) return kept
+  const rows                        = []
+  for (const [, y, , c] of runsOf(img)) (rows[y] ??= new Map()).set(c, (rows[y] .get(c) ?? 0) + 1)
+  const common = rows.map(counts => [...counts].reduce((a, b) => (b[1] > a[1] ? b : a))[0])
+  const cover = [...common.map((c, y)      => [0, y, img.width, c]), ...runsOf(img).filter(([, y, , c]) => c !== common[y])]
+  covers.set(img, cover)
+  return cover
 }
-const roughs = new WeakMap                ()
 
-/** Each row in the colour it begins with. */
-const rowsOf = (img        )        =>
-  runsOf(img).filter(([, y], i, all) => y !== all[i - 1]?.[1]).map(([, y, , c]) => [0, y, img.width, c])
+/** Works out what drawing a scene takes. Not in the render, which Herdr stops at some 60 ms: a task has 500. */
+export function prepare({ layers }                        ) {
+  for (const { img } of layers) runsOf(img)
+  if (layers[0]) coverOf(layers[0].img)
+}
 
 const hex = (c        , digits = 6) => c.toString(16).padStart(digits, '0')
 /** A pixel's colour, or how much of `tint` it is, 0 to 1. */
@@ -65,13 +68,14 @@ export const sideOf = (n        ) => n + (n % 2)
 
 /**
  * The scene as boxes, from the bottom up: a layer is its picture, or a block per run of a colour while it has none to show.
- * @param isSlow a large layer without its picture is a block a row, and what moves in the landscape waits for that one's.
+ * What may be late waits for the landscape's picture, the fog for its own: in blocks they would take too long.
+ * @param isSlow a landscape without its picture is a block a row.
  */
 export function boxesOf({ layers, width }                                  , shown            , isSlow = false)        {
   const loading        = []
   const out        = []
   let hasLand = false
-  for (const [i, { img, left, top, clip, tint }] of layers.entries()) {
+  for (const [i, { img, left, top, clip, tint, isLate }] of layers.entries()) {
     const height = Math.min(img.height, clip + 1 - top)
     const file = shown?.(img, tint)
     const picture = file && { path: file.path, w: sideOf(img.width), h: sideOf(img.height) }
@@ -80,11 +84,8 @@ export function boxesOf({ layers, width }                                  , sho
     else {
       // Under the landscape, where it loads unseen.
       if (picture) loading.push({ x: 0, y: 0, w: picture.w, h: picture.h, picture })
-      const isLarge = isSlow && runsOf(img).length > 400
-      const isMoving = i > 0 && tint === undefined
-      // A sheet of rain, snow or glints is small and tinted, the fog large and tinted: that one is drawn.
-      if (isSlow && !hasLand && i > 0 && isLarge === isMoving) continue
-      for (const [x, y, w, c] of isLarge && !isMoving ? rowsOf(img) : runsOf(tint === undefined ? img : roughOf(img)))
+      if (isLate && (!hasLand || runsOf(img).length > 400)) continue
+      for (const [x, y, w, c] of i > 0 ? runsOf(img) : isSlow ? coverOf(img).slice(0, img.height) : coverOf(img))
         if (y < height && top + y >= 0 && left + x < width && left + x + w > 0) out.push({ x: left + x, y: top + y, w, h: 1, colour: colourOf(c, tint) })
     }
   }

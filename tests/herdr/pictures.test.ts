@@ -26,15 +26,17 @@ for (const size of SIZES) {
     assert.deepEqual(now, Object.fromEntries(Object.entries(before).filter(([scene]) => scene.startsWith(size.name))))
   })
 
-  test(`the ${size.name} strip, in blocks or in pictures, shows what the game draws, the fog within 2 of 255 and in blocks within 5, a rebase within 1`, () => {
+  test(`the ${size.name} strip, in blocks or in pictures, shows what the game draws, the fog within 2 of 255 and in pictures alone, what may be late over the landscape's picture alone, a rebase within 1`, () => {
     for (const { name, status, look } of shots(size)) {
       const drawn = frame(status, size.lefts, WIDTH, size.rows, look, TOTAL).pixels
       const layers = layersOf(status, size.lefts, WIDTH, size.rows, look, TOTAL)
       const isFog = look.weather === 'fog'
+      const overLand: PictureOf = (img, tint) => (img === layers.layers[0]!.img ? allPictures(img, tint) : null)
+      const isLate = layers.layers.some(l => l.isLate)
       const least = name.startsWith('rebase') ? 1 : 0
-      for (const [how, shown, most] of [['blocks', undefined, isFog ? 5 : least], ['pictures', allPictures, isFog ? 2 : least]] as const) {
+      for (const [how, shown, most] of [['blocks', isLate ? overLand : undefined, least], ['pictures', allPictures, isFog ? 2 : least]] as const) {
         // The pictures of a pose take long to paint: one of each three moments will do.
-        if (shown && Number(name.split(' ').at(-1)) % 3) continue
+        if (how === 'pictures' ? Number(name.split(' ').at(-1)) % 3 : isFog) continue
         const seen = pictureOf(layers, shown).pixels
         drawn.forEach((c, i) => {
           const off = Math.max(...[16, 8, 0].map(s => Math.abs(((c >> s) & 255) - ((seen[i]! >> s) & 255))))
@@ -46,7 +48,7 @@ for (const size of SIZES) {
 }
 
 const lefts = SIZES[0]!.lefts
-const at = (t: number, weather: 'clear' | 'fog' = 'clear') => {
+const at = (t: number, weather: 'clear' | 'rain' | 'snow' | 'fog' = 'clear') => {
   const { status } = shots(SIZES[0]!).next().value!
   return layersOf({ ...status, t }, lefts, WIDTH, 14, { phase: 'day', landscape: 'lake', weather }, TOTAL)
 }
@@ -60,13 +62,12 @@ test('what stays the same from frame to frame is the same picture, and only a ch
   assert.ok(!isSameScene(at(100), at(140)))
 })
 
-// Herdr stops a render of some 60 ms, and says so on the strip: 7000 blocks can take that, on a Mac with little else to do.
-test('no scene takes more than 5500 blocks, on a window as wide as they come at half the zoom, nor does any fog on a wider one', () => {
-  for (const total of [324, 688, 1024])
+// Herdr stops a render of some 60 ms, and says so on the strip: a block takes some 10 µs, twice that on a Mac that saves power.
+test('no scene takes more than 1700 blocks, nor 2700 on a window as wide as they come at half the zoom', () => {
+  for (const [total, most] of [[324, 1700], [688, 2700]] as const)
     for (const { name, status, look } of shots(SIZES[0]!)) {
-      if (total === 1024 && look.weather !== 'fog') continue
       const boxes = boxesOf(layersOf(status, lefts, total - 24, 14, look, total))
-      assert.ok(boxes.length <= 5500, `${name}, ${total} columns: ${boxes.length} blocks`)
+      assert.ok(boxes.length <= most, `${name}, ${total} columns: ${boxes.length} blocks`)
       assert.ok(boxes.every(({ x, y, w }) => y >= 0 && x < total && x + w > 0), `${name}, ${total} columns: blocks out of sight`)
     }
 })
@@ -87,11 +88,18 @@ test('no weather and no landscape takes many boxes a frame, in both sizes and on
       }
 })
 
-test('a picture still loading lies under the landscape, which is drawn with blocks', () => {
+test('rain, snow, glints and fog come after their landscape, the fog with its own picture, which loads under the landscape', () => {
+  for (const weather of ['clear', 'rain', 'snow', 'fog'] as const) {
+    const scene = at(100, weather)
+    const early = scene.layers.filter(l => !l.isLate)
+    assert.ok(early.length < scene.layers.length)
+    assert.deepEqual(boxesOf(scene), boxesOf({ ...scene, layers: early }))
+  }
   const scene = at(100, 'fog')
-  const boxes = boxesOf(scene, img => (img.width > TOTAL ? { path: 'fog.svg', isLoaded: false } : null))
-  assert.equal(boxes[0]!.picture!.path, 'fog.svg')
-  assert.equal(boxes.length, boxesOf(scene).length + 1)
+  const fogIs = (isLoaded: boolean) => boxesOf(scene, img => (img.width > TOTAL ? { path: 'fog.svg', isLoaded } : null))
+  assert.equal(fogIs(false)[0]!.picture!.path, 'fog.svg')
+  assert.deepEqual(fogIs(false).slice(1), boxesOf(scene))
+  assert.equal(fogIs(true).filter(box => box.picture?.path === 'fog.svg').length, 1)
 })
 
 // Throws once, at the `n`th call from now, as Herdr stops a render that takes too long.
