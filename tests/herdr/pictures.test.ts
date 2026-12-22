@@ -253,6 +253,16 @@ for (const [total, phase, landscape, weather, limit] of [
     assert.ok(isRight, 'the last is as on a fast Mac')
   })
 
+test('where Herdr stops even the simpler renders, the pictures show all the same', async t => {
+  const pictures = createPictures(home(t).herdr)
+  for (let i = 0; i < 12; i++) {
+    pictures.of(first, 5)
+    pictures.make()
+    await sleep(20)
+  }
+  assert.equal(pictures.of(first, 5)?.isLoaded, true)
+})
+
 test('the strip puts each box where it belongs, in points', async () => {
   // Elements that keep what they are given.
   const kit = `const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : v => ((of[k] = v), el(of)) })
@@ -261,12 +271,18 @@ test('the strip puts each box where it belongs, in points', async () => {
   const { scene } = await import('../../src/herdr/cells')
   const [img, other] = [noisy(1), { width: 1, height: 1, pixels: [0xff0000] }]
   const layers = [{ img, left: 2, top: 3, clip: 6, who: 0 }, { img: other, left: 4, top: 1, clip: 9, who: 0 }]
-  const pictures = { of: (it: Pixels) => (it === img ? { path: 'a.svg', isLoaded: true } : null), isSlow: () => false, shown() {}, make() {} }
+  let isSlow = false
+  let shown = 0
+  const pictures = { of: (it: Pixels) => (it === img ? { path: 'a.svg', isLoaded: true } : null), isSlow: () => isSlow, shown: () => void shown++, make() {} }
   const [picture, block] = scene({ layers, width: 20, height: 10 }, 5, 5, pictures).map(e => (e as any).of)
   const { child, ...box } = picture
   assert.deepEqual(box, { absolute: undefined, left: 10, top: 15, w: 40, h: 20, overflow_hidden: undefined })
   assert.deepEqual(child.of, { path: 'a.svg', absolute: undefined, left: 0, top: 0, w: 40, h: 40 })
   assert.deepEqual(block, { absolute: undefined, left: 20, top: 5, w: 5, h: 5, bg: '#ff0000' })
+  assert.equal(shown, 1, 'the pictures are told that the render got to its end')
+  isSlow = true
+  const large = { width: 40, height: 40, pixels: Array.from({ length: 1600 }, (_, i) => i) }
+  assert.equal(scene({ layers: [{ img: large, left: 0, top: 0, clip: 40, who: 0 }], width: 40, height: 40 }, 5, 5, pictures).length, 40, 'drawn simpler on a slow Mac')
 })
 
 test('a picture whose making was stopped is made later, whole', async t => {

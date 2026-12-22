@@ -123,6 +123,8 @@ export function createPictures(
       isDrawing = false
     },
     make() {
+      // Stopped though drawn simpler, so the blocks alone are too many: shown unloaded, a hole for a moment, they are none.
+      if (isDrawing && now() < slowUntil) for (const file of fresh) file.shownAt ||= now() - LOAD_MS
       if (isDrawing) slowUntil = now() + SLOW_MS
       isDrawing = false
       // Those a stopped render asked for.
