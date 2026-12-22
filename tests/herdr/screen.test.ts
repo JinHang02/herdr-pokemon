@@ -9,7 +9,7 @@ import type { Drawn } from '../../src/herdr/game'
 import { focusOf, isStray, keyOf, piecesOf, placeOf, wordsOf } from '../../src/herdr/grid'
 import type { Outside } from '../../src/herdr/host'
 import { ART, CHAINS, LIST, member } from '../game/world'
-import { pictureOf } from './scenes'
+import { NOON, pictureOf } from './scenes'
 
 const NONE = { shift: false, control: false, alt: false, platform: false, function: false }
 const pressed = (key: string, more: Partial<KeyEvent> = {}): KeyEvent => ({ key, keystroke: key, modifiers: NONE, ...more })
@@ -94,7 +94,8 @@ async function open(save: object = {}) {
           : { chain: CHAINS[name] }
       return { status: 200, text: url.includes('/colorscripts/') ? ART : JSON.stringify(answer) }
     },
-    now: () => Date.now(),
+    agents: () => [],
+    now: () => Date.now() + NOON,
     toast: text => void toasts.push(text),
     home: '/home',
     dataDir: '/data',

@@ -115,3 +115,6 @@ export function digests(size: Size) {
   }
   return digests
 }
+
+/** How far noon is from now, for a game whose colours a test looks for: at night they are others. */
+export const NOON = new Date().setHours(12, 0, 0, 0) - Date.now()

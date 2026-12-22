@@ -6,14 +6,12 @@ import type { Outside } from '../../src/herdr/host'
 import type { Seen } from '../../src/herdr/feed'
 import { emptySave } from '../../src/game/save'
 import { ART, LIST, member } from '../game/world'
-import { pictureOf } from './scenes'
+import { NOON, pictureOf } from './scenes'
 
 const STORE = '/data/store.json'
 const CLAUDE = '/claude/plugins/store/pokemon_claude-code-pokemon-a.json'
 const save = { ...emptySave(), party: [member('pikachu'), member('eevee')] }
 
-// At night every colour is another.
-const NOON = new Date().setHours(12, 0, 0, 0) - Date.now()
 let copies = 0
 // The game over files in memory, its copy of the module its own. `hold`: writes made while it is set never settle.
 async function open(files: Record<string, string>) {
