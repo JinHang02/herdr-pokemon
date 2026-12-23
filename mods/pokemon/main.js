@@ -71,6 +71,8 @@ let pictures
                 
                 
                
+                                           
+              
                   
                 
                 
@@ -472,6 +474,7 @@ export default class Pokemon extends View {
       frames: 0,
       drawMs: 0,
       balls: 0,
+      told: 0,
       isQuiet: false,
       answer: '',
       agents: '',
@@ -527,6 +530,6 @@ export default class Pokemon extends View {
     const text = JSON.stringify(state)
     if (text === test.last) return
     Object.assign(test, { at: Date.now(), last: text })
-    setShared('pokemon.state', state)
+    setShared('pokemon.state', { ...state, told: test.told++ })
   }
 }

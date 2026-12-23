@@ -8,14 +8,12 @@ import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { build } from '../../build.mjs'
-import { claudeStore, follow } from '../party.mjs'
+import { bench, claudeStore, follow } from '../party.mjs'
 
 export const mod = path.join(import.meta.dirname, 'cost-mod')
+export { vars } from '../party.mjs'
 export const claude = claudeStore
 export const cap = 290_000
-// Herdr's own count of its frames and of the time they take, a line a second.
-const BENCH = '/private/tmp/herdr-cost.jsonl'
-export const vars = { HERDR_APP_BENCH: BENCH }
 const WAYS = ['still', 'empty', 'boxed', 'bare', 'tall', 'wide', 'frames', 'timers']
 const SETTLE = 3000
 const JUDGED = 9000
@@ -33,8 +31,7 @@ const svg = (w, h, inside) =>
 
 export default async function (box) {
   const { app, run, pids, state, until } = box
-  // Also when the run is cut short at its cap, which no `finally` here would see.
-  process.once('exit', () => fs.rmSync(BENCH, { force: true }))
+  const count = bench()
   fs.mkdirSync(`${app}/mods/cost-pictures`)
   const files = {
     land: svg(324, 28, '<path fill="#203050" d="M0 0h324v20h-324z"/><path fill="#205030" d="M0 20h324v8h-324z"/>'),
@@ -52,22 +49,13 @@ export default async function (box) {
       .trim()
       .split('\n')
       .reduce((sum, t) => sum + t.split(':').reduce((n, part) => n * 60 + Number(part), 0), 0)
-  // Herdr may be in the middle of the last one.
-  const lines = () =>
-    fs
-      .readFileSync(BENCH, 'utf8')
-      .split('\n')
-      .slice(0, -1)
-      .map(line => JSON.parse(line))
-  const told = ['window', 'script_ms', 'materialize_ms', 'frame_ms']
   async function sample() {
     await sleep(SETTLE)
     const all = pids().join()
-    const [from, was, first] = [Date.now(), spent(all), lines().length]
+    const [from, was, told] = [Date.now(), spent(all), count()]
     await sleep(JUDGED)
     const cpu = ((spent(all) - was) / (Date.now() - from)) * 100_000
-    const bench = lines().slice(first)
-    return [cpu, ...told.map(key => bench.reduce((sum, line) => sum + line[key], 0) / bench.length)]
+    return [cpu, ...told()]
   }
   const rows = Object.fromEntries(WAYS.map(way => [way, []]))
   for (const way of [...WAYS, ...WAYS.toReversed()]) {

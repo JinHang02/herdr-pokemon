@@ -45,13 +45,16 @@ export default async function (box) {
   await is(true)
   assert.equal(main(), pane, 'the pane in use stays')
 
-  // At rest it is not drawn again, shown or hidden, while the party walks and while it's away.
+  // At rest it is not drawn again, shown or hidden, while the party walks and while it's away, but for what the game tells
+  // this test: whatever a mod shares makes Herdr draw every mod in sight anew.
   const rests = async what => {
     await sleep(1000)
-    const { balls, asked } = now()
+    const was = now()
     await sleep(10_000)
-    console.log(`10 s ${what}: the button drawn ${now().balls - balls} times, the strip ${now().asked - asked}`)
-    assert.equal(now().balls, balls, what)
+    const end = now()
+    const [balls, told, asked] = ['balls', 'told', 'asked'].map(key => end[key] - was[key])
+    console.log(`10 s ${what}: the button drawn ${balls} times, the state told ${told}, the strip drawn ${asked}`)
+    assert.ok(balls <= told, what)
   }
   await rests('shown')
   run('pokemon.ball')

@@ -6,8 +6,9 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { claudeStore, follow } from '../party.mjs'
+import { bench, claudeStore, follow } from '../party.mjs'
 
+export { vars } from '../party.mjs'
 export const claude = claudeStore
 export const cap = 290_000
 // A new sky or pose costs more in its first seconds, drawn with blocks until its pictures are there: told, not judged.
@@ -26,6 +27,7 @@ const WORK = 6
 export default async function (box, skies = SKIES) {
   const { app, run, pids, shot } = box
   const { now, till } = follow(box)
+  const count = bench()
   await till(s => s.startedAt)
   // First, or the window of the app in use may cover all of it.
   run('window.maximize')
@@ -75,7 +77,9 @@ export default async function (box, skies = SKIES) {
     await frames()
     const warming = await measure(0, WARM, each)
     const first = await frames()
+    const told = count()
     const cost = await measure(WARM, WARM + SECONDS, each)
+    const times = told()
     const last = await frames()
     assert.equal([now().sky[0], now().sky[2], now().sky[1]].join(' '), sky)
     assert.equal(now().isAsleep, name === 'calm')
@@ -87,12 +91,16 @@ export default async function (box, skies = SKIES) {
     const share = 1 - Math.max(0, again - began - WORK * 1000) / (last.at - first.at)
     if (name === 'walking') assert.ok(share > 0.85, `at work in ${share} of the judged half`)
     shot(`cpu-${name}-${sky.replaceAll(' ', '-')}`)
-    return { warming, cost, rate }
+    return { warming, cost, rate, times }
   }
   const rows = skies.flatMap(sky => ['calm', 'walking'].map(name => ({ name, sky, samples: [] })))
   for (const row of [...rows, ...rows.toReversed()]) row.samples.push(await judge(row))
 
   const pictures = fs.readdirSync(`${app}/mods/pokemon-pictures`).length
+  const memory = execFileSync('ps', ['-o', 'rss=', '-p', pids().join()], { encoding: 'utf8' }).trim().split('\n')
+  console.log(
+    `${pictures} pictures; memory of Herdr's programs: ${memory.map(kb => Math.round(kb / 1024)).join(' + ')} MB`,
+  )
   assert.ok(pictures > 5 && pictures < 100, `${pictures} pictures: one a landscape and pose, not one a frame`)
 
   const file = `${app}/layouts/e2e.json`
@@ -129,6 +137,7 @@ export default async function (box, skies = SKIES) {
   const mean = all => all.reduce((sum, n) => sum + n, 0) / all.length
   const [hides, none] = [mean(hidden), mean(without)]
   const told = (all, digits = 1) => all.map(n => n.toFixed(digits)).join(' and ')
+  const ms = all => all.map(n => n.toFixed(1)).join(', ')
   console.log(`without the mod ${told(without)}%, hidden ${told(hidden)}%`)
   rows.push({ name: 'hidden', sky: 'over no mod', samples: hidden.map(cost => ({ cost: cost - none + hides })) })
   for (const row of rows) {
@@ -138,6 +147,8 @@ export default async function (box, skies = SKIES) {
     console.log(
       `${name}, ${sky}: +${over.toFixed(1)}% of ${MOST[name]}% (${told(costs)})${name === 'hidden' ? '' : `, ${told(samples.map(s => s.rate))} frames/s; its first ${WARM} s ${told(samples.map(s => s.warming - hides))}%`}`,
     )
+    if (name !== 'hidden')
+      console.log(`  frames, script ms, element ms, frame ms a second: ${samples.map(s => ms(s.times)).join(' and ')}`)
   }
   assert.deepEqual(
     rows.filter(r => r.over > MOST[r.name]).map(r => `${r.name}, ${r.sky}`),
