@@ -87,9 +87,10 @@ export default async function (sandbox) {
   isIn('rays')
   await sleep(4000)
   const strip = now().asked - asked
-  const rate = ((now().draws - draws + strip) * 1000) / (Date.now() - from)
-  console.log(`evolution: ${rate.toFixed(1)} redraws a second, ${strip} of them the strip's in 6 s`)
-  assert.ok(rate > 3 && rate <= 10, `${rate} redraws a second`)
+  const [frames, seconds] = [now().draws - draws + strip, (Date.now() - from) / 1000]
+  console.log(`evolution: ${(frames / seconds).toFixed(1)} redraws a second, ${strip} of them the strip's in 6 s`)
+  // Both ends of the time can have a frame.
+  assert.ok(frames > 3 * seconds && frames <= 10 * seconds + 1, `${frames} redraws in ${seconds} s`)
   shot('evolve-rays-late')
   await till(s => s.lines.join().includes('evolved into'), 20_000)
   shot('evolve-rays-end')
