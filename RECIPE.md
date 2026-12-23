@@ -9,7 +9,7 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 - **The strip:** a block as wide as the terminals, 197 px high (small: 127 px). Its top line is 1 px; the rest is a scene of sprite pixels, each exactly 7 px, standing on the block's lower edge. Behind the party: five landscapes at four times of day, weather, and the real phase of the moon.
 - **Two signs on it:** top left the region, top right the money (`₽ 15,345`), 13 px text on a dark pill, 6 px from the edges.
 - **The Poké Ball:** a block of 34 px at the right end of a bottom row, a 16-pixel picture. In colour while the strip is shown, its outline alone while it is hidden.
-- **Screens over the chat:** the party menu beside the Pokémon clicked; the PokéMart, starter choice, evolution and ferry in the middle, at most 100 by 24 character cells.
+- **Screens over the chat:** the party menu beside the Pokémon clicked; the PokéMart, starter choice, evolution and ferry in the middle, left of the notifications, at most 100 by 24 character cells.
 - **The command box and the dialogs:** 640 px wide, in the theme's colours.
 
 ## How it behaves
@@ -29,13 +29,18 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 - **`mods/pokemon`**, `"place": "none"`. One mod whose `props().view` says which part a copy is: none (strip, or the command box as an overlay), `button`, `screen`, `connect`. All copies share one game in module scope. Built from TypeScript in `src/` by `build.mjs`.
 - **`mods/pokemon-add`:** opens the dialog that adds the strip, for the palette.
 - **From `herdr`:** `agents`, `panes`, `terminals`, `layout`, `shared`, `settings`, `theme`, `window`, `openOverlay`, `closeOverlay`, `notify`, `nextCommand`, `exec`, `readTextFile`, `writeTextFile`; commands `layout.clone`, `layout.resize`, `layout.show`, `layout.hide`, `layout.toggle`, `mod.open`, `pane.focus`.
-- **Programs:** `git log` in the agents' folders, `sh`, `date`, `ls`, `printenv`. Node.js 22.18 or newer for the agents' hooks only.
+- **Programs:** `git log` in the agents' folders, started through `env`; `sh`, `date`, `ls`, `printenv`. For the agents' hooks only: Node.js 22.18 or newer, which `node --version` checks first.
 - **Art:** sprites downloaded from pokemon-colorscripts and kept in `data/pokemon`. Small item pictures are in the mod, from PokeAPI/sprites, PokéSprite and PokéRogue assets. Landscapes are drawn by the code.
 - **Hosts it asks:** gitlab.com and pokeapi.co. It sends nothing about the person.
-- **Outside its own folders it reads** the Claude Code mod's save in `~/.claude/plugins/store`, once, to take the party over. It never writes there.
+- **Outside its own folders** (`mods/pokemon`, `mods/pokemon-add`, `mods/pokemon-pictures`, `data/pokemon`):
+  - It reads the Claude Code mod's save in `~/.claude/plugins/store` while there is no party here, to take that one over. It never writes there.
+  - It reads Herdr's `installed.json` and the shown layout, `layouts/*.json`, and writes the layout, or a copy of Herdr's own, after a yes.
+  - It reads `~/.claude/settings.json` and `~/.codex/hooks.json` for the dialogs that connect and disconnect agents, and writes them after a yes. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are used in place of `~/.claude` and `~/.codex` where they are set.
+  - The agents' hooks write their notes in `~/.local/state/pokemon-herdr`, and the mod reads them.
 
 ## Watch out
 
+- The folders must be called `pokemon` and `pokemon-add`: the layout's blocks, the palette's commands and the agents' hooks name them. If a name is taken, stop and ask.
 - Every redraw of a mod redraws the window: at most 10 frames a second, 5 when calm, none while hidden or when nothing changed.
 - Hundreds of small blocks a frame cost too much. Big still parts become SVG files, in `mods/pokemon-pictures`: Herdr frees a picture's memory only when a file under `mods/` is deleted, and a file saved in the mod's own folder would reload it.
 - The save must not be in `mods/`, for the same reason: it is `data/pokemon/store.json`.

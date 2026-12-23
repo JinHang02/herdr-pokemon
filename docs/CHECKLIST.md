@@ -6,8 +6,7 @@ Every feature the game has in Claude Code, and what checks it in Herdr. It is th
 - **ok**: such a line is there, and its last run passed.
 - **unit only**: only `npm test` checks it: `file:line` in `tests/game/`, or in `tests/herdr/` where it says so.
 - **Capture** is a picture in `e2e/captures/`, without its `.png`. A state can't tell how something is drawn, so what is drawn over the scene is "unit only" with its capture beside it.
-- **not in Herdr**: its test passes on Claude Code's band alone. On the strip the clicked one walks on, as the owner chose (`tests/herdr/strip.test`).
-- **to measure**: needs an unlocked screen.
+- **not in Herdr**: its test passes on Claude Code's band alone. On the strip the clicked one walks on, on purpose (`tests/herdr/strip.test`).
 
 **The guard**: while the code gets smaller, these keep their expected values: the scenarios and tests this list names, `tests/herdr/guard.test` (what each command answers to one list of lines; `choose`, `keep` and `fresh yes` are only refused there and `restart yes` is not asked, which `journey` runs; each screen cell by cell, saves of every age, the Mart's stock), `tests/herdr/pictures.test` (every pixel of the strip), `every-evolution.test`, `save.test`, and in `tests/herdr/` host, cut, connect, install, outcome, events and feed. An import or a call in them may change, in a commit of its own.
 
@@ -361,11 +360,13 @@ Each with the payloads of Claude Code (`hooks`) and of Codex (`hooks-codex`, whi
 
 ## Speed
 
-| Feature                                                 | Check                           | Capture | Result     |
-| ------------------------------------------------------- | ------------------------------- | ------- | ---------- |
-| CPU: calm, walking, hidden, covered                     | cpu, cpu-lake, cpu-forest, cost |         | to measure |
-| A screen that stands still is not drawn again           | menu:42, screens:59             |         | ok         |
-| An evolution and the ferry: 10 redraws a second at most | evolve:92, screens:170          |         | ok         |
+| Feature                                                 | Check                           | Capture | Result |
+| ------------------------------------------------------- | ------------------------------- | ------- | ------ |
+| CPU: calm, walking, hidden, covered                     | cpu, cpu-lake, cpu-forest, cost |         | ok     |
+| A screen that stands still is not drawn again           | menu:42, screens:59             |         | ok     |
+| An evolution and the ferry: 10 redraws a second at most | evolve:92, screens:170          |         | ok     |
+
+`cpu`, measured on 2026-12-23 on an M2 Pro, in points of one core. Over the hidden strip: walking in rain +11.1, in clear weather +9.0, calm +6.4 and +5.5. Hidden, over a layout without it: +0.7. `cpu-lake` and `cpu-forest` last ran before the clean-up of the code.
 
 ## Left behind on purpose
 

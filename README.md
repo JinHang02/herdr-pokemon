@@ -54,6 +54,12 @@ git pull
 cp -R mods/pokemon mods/pokemon-add ~/.config/herdr-app/mods/
 ```
 
+Installed by an agent? Paste this to one:
+
+```text
+Update the Pokémon mod from https://github.com/JinHang02/herdr-pokemon: replace the folders pokemon and pokemon-add in ~/.config/herdr-app/mods with the new ones from its mods folder. Don't rename them.
+```
+
 Your party stays. It isn't in these folders.
 
 ### Your party
@@ -76,13 +82,15 @@ The status row is the thin row at the bottom of the window or the sidebar, if yo
 
 In the menus the arrow keys choose, Enter presses and Escape closes. XP brings ₽ too (10 for each XP), to spend in the PokéMart. Wild Pokémon turn up by themselves.
 
+When a Pokémon glows gold, it is ready to evolve: click it and choose EVOLVE. With `evolve auto` in the command box they evolve by themselves.
+
 While the strip can't be seen (hidden, behind another window, or on a locked screen), XP and time together go on, and wild Pokémon wait. Hiding the strip, or `off` in the command box, stops all motion; `on` brings your Pokémon back.
 
 ### Commands
 
-Start with **Pokémon: add to my layout**. The palette has:
+The palette has:
 
-- **Pokémon…**: a box for commands. Try `party`, `bag`, `mart`, `dex pikachu`, `box`, `buy rare-candy`, then `give rare-candy pikachu`. `help` lists them all.
+- **Pokémon…**: a box for commands. Try `party`, `bag`, `mart`, `dex pikachu` and `box`. `add pikachu`, or any other name, brings that Pokémon into the party while it has fewer than three. Then `buy thunder-stone` and `give thunder-stone pikachu`. `help` lists them all.
 - **Pokémon: hide / show**, **switch size**, **about**
 - **Pokémon: connect agents**, **disconnect agents**
 - **Pokémon: add to my layout**, **remove from my layout**
@@ -95,8 +103,6 @@ Every agent that Herdr lists feeds the party, with nothing to set up: 2 XP for a
 
 **Pokémon: connect agents** adds more for Claude Code and Codex. The party cheers when tests pass (5 XP), faints when they fail, and reacts to pushes, installs, conflicts and more. Claude Code's turns are then paid at each finished reply, while it has background jobs too. It needs Node.js 22.18 or newer. The dialog shows the entries it adds to the agent's own file, and asks for each agent. Codex also has to trust them: type `/hooks` in Codex.
 
-If you connected Claude Code with a version of the mod that didn't pay for replies, run **connect agents** once more: it adds the entry that is missing.
-
 Claude Code was tried in one short live session (2.1.355: a test run and a commit). Codex was tried only with the messages its documentation describes.
 
 ### What is recorded
@@ -104,7 +110,7 @@ Claude Code was tried in one short live session (2.1.355: a test run and a commi
 - For any agent on this Mac, the mod runs `git log` in its folder when a turn ends, and once a minute while one goes on, to find new commits. The save keeps the ids of the last 200, and nothing else of them.
 - A connected agent also tells a script on your Mac each shell command and its result, subagents and compactions; Claude Code tells it failed edits and each finished reply too. The script keeps none of the text, only what happened (such as "tests passed" or a finished reply), when, in which terminal, failures in a row and a commit's short id.
 - The notes are in `~/.local/state/pokemon-herdr`, your save in `~/.config/herdr-app/data/pokemon`. Beside it is a copy (`store.json.last`), made at each start and once an hour: should the save ever be damaged, the game goes on from that and tells you.
-- The mod sends nothing about you or your work. It downloads sprites and Pokémon data from gitlab.com and pokeapi.co.
+- The mod sends nothing about you or your work. It downloads sprites and Pokémon data from gitlab.com and pokeapi.co. The two sites see which Pokémon are asked for.
 
 ## Remove it
 
@@ -133,10 +139,14 @@ Your save and the notes stay. Delete `~/.config/herdr-app/data/pokemon` and `~/.
 - The Poké Ball needs a row at the bottom of the window or the sidebar. Herdr's own layouts have none: use "hide / show" there.
 - If the strip is inside a column you hid, "show" can't bring it into sight. Show the column first.
 
+## Contribute
+
+Change `src/`, never `mods/`: it is built from `src/`. With Node.js 26, run `npm run build` and `npm test`, then commit both folders.
+
 ## Credits
 
 - Sprites: [pokemon-colorscripts](https://gitlab.com/phoneybadger/pokemon-colorscripts) by phoneybadger (MIT), built from [PokéSprite](https://github.com/msikma/pokesprite)
-- Item pictures: [PokeAPI/sprites](https://github.com/PokeAPI/sprites), PokéSprite, and [PokéRogue assets](https://github.com/pagefaultgames/pokerogue-assets) by Pagefault Games ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)), changed
+- Item pictures: [PokeAPI/sprites](https://github.com/PokeAPI/sprites), PokéSprite, and [PokéRogue assets](https://github.com/pagefaultgames/pokerogue-assets) by Pagefault Games ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). Linking Cord, Black Augurite, Peat Block, Scroll of Darkness and Scroll of Waters are changed from PokéRogue assets and stay under CC BY-NC-SA 4.0.
 - Evolutions: [PokeAPI](https://pokeapi.co)
 
 This is an unofficial, free fan project. It's not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures Inc. or The Pokémon Company. Pokémon and all related names are trademarks of their respective owners. The Pokémon sprites are not in the mod: it downloads them while it runs. The small item pictures are in it. Images of Pokémon and items are © Nintendo, Creatures Inc. and GAME FREAK Inc.

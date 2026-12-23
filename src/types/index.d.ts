@@ -9,10 +9,3 @@ export type Mon = {
   width: number
   height: number
 }
-
-declare module 'claude-code' {
-  interface PluginState {
-    // `ledger`: this session's XP ledger key in the store, kept across hot reloads.
-    pokemon: { party: Mon[]; error: string | null; ledger: string | null }
-  }
-}
