@@ -33,7 +33,6 @@ import { act as menuAct, isMenuAct, MENU_IDLE_MS, menuHeight, menuView, openMenu
 import { distance, guessItem, lookup, randomPick, readName, slug, spell, typedRest } from './lookup.js'
                                              
 import { isFrom, readRegion, REGION_TEXT, REGIONAL, REGION_WORDS, regionPool } from './region.js'
-                                      
 import { befriend, foldWork, loadWork, pruneWork, timesOf, WORK, WORK_MS } from './friendship.js'
                                         
 import {
@@ -1444,50 +1443,41 @@ const STYLE_TEXT                                 = {
   gradient: 'a blue-to-purple glow with rising sparkles (Gen 3)',
 }
 
-// The evolution screen styles, one line each, with the one in use marked.
-function styleChoices(current                )         {
-  return EVOLUTION_STYLES.map(s => `  ${s}: ${STYLE_TEXT[s]}${s === current ? ' (current)' : ''}`).join('\n')
+// The words to choose from, one a line, the one in use marked.
+const choices =                   (words              , text                   , current   ) =>
+  words.map(w => `  ${w}: ${text[w]}${w === current ? ' (current)' : ''}`).join('\n')
+// The one `word` is a near typo of, as the start of an answer.
+function guessAmong(word        , words                   )         {
+  const far = (w        ) => distance(word, w, 2)
+  const [guess] = words.filter(w => far(w) <= 2).sort((a, b) => far(a) - far(b))
+  return guess ? `Did you mean ${guess}? ` : ''
 }
 
-// Letters to change, add or drop to turn `a` into `b`.
-// What to answer a word that isn't a style: the choices, led by a guess when it is a near typo.
-function unknownStyle(word        , current                )         {
-  const [guess] = EVOLUTION_STYLES.filter(s => distance(word, s, 2) <= 2).sort(
-    (a, b) => distance(word, a, 2) - distance(word, b, 2),
-  )
-  return `${guess ? `Did you mean ${guess}? ` : ''}Evolution screen styles:\n${styleChoices(current)}`
-}
+const styleChoices = () => choices(EVOLUTION_STYLES, STYLE_TEXT, styleOf(save))
+const unknownStyle = (word        ) =>
+  `${guessAmong(word, EVOLUTION_STYLES)}Evolution screen styles:\n${styleChoices()}`
 
 async function setEvolutionStyle($                 , word        )                  {
   if (!word) {
     await sync($)
-    return `Evolution screen: ${styleOf(save)}.\n${styleChoices(styleOf(save))}`
+    return `Evolution screen: ${styleOf(save)}.\n${styleChoices()}`
   }
-  if (!isEvolutionStyle(word)) return unknownStyle(word, styleOf(save))
+  if (!isEvolutionStyle(word)) return unknownStyle(word)
   await mutate($, s => ({ ...s, evolutionStyle: word }))
   return `Evolution screen: ${word}, ${STYLE_TEXT[word]}.`
-}
-
-// Each region word, one a line, with the one in use marked.
-function regionChoices(current                    )         {
-  return REGION_WORDS.map(r => `  ${r}: ${REGION_TEXT[r]}${r === (current ?? 'kanto') ? ' (current)' : ''}`).join('\n')
 }
 
 // `/pokemon region`: shows the region whose forms evolutions take, or sets it (`kanto`, `none` or `off` for each
 // Pokémon's own). Only evolutions with no form named follow it; wild Pokémon come in every form.
 async function setRegion($                 , word        )                  {
   const footer = 'Or name one: /pokemon evolve koffing galarian weezing'
+  const regions = () => choices(REGION_WORDS, REGION_TEXT, save.region ?? 'kanto')
   if (!word) {
     await sync($)
-    return `Region: ${save.region ?? 'kanto'}.\n${regionChoices(save.region)}\n${footer}`
+    return `Region: ${save.region ?? 'kanto'}.\n${regions()}\n${footer}`
   }
   const region = readRegion(word)
-  if (region === undefined) {
-    const [guess] = REGION_WORDS.filter(r => distance(word, r, 2) <= 2).sort(
-      (a, b) => distance(word, a, 2) - distance(word, b, 2),
-    )
-    return `${guess ? `Did you mean ${guess}? ` : ''}Regions:\n${regionChoices(save.region)}`
-  }
+  if (region === undefined) return `${guessAmong(word, REGION_WORDS)}Regions:\n${regions()}`
   await mutate($, s => {
     const { region: _, ...rest } = s
     return region ? { ...rest, region } : rest
@@ -3399,7 +3389,7 @@ async function play($                 , args        )                  {
     })
   } else if (words[0] === 'evolve') {
     const style = words[1]
-    if (words.length > 2 || (style && !isEvolutionStyle(style))) return unknownStyle(style ?? '', styleOf(save))
+    if (words.length > 2 || (style && !isEvolutionStyle(style))) return unknownStyle(style ?? '')
     if (save.isOff)
       return 'Your Pokémon are resting in their Poké Balls: there is nothing to show. /pokemon on brings them back.'
     const lead = save.party[0]
