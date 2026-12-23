@@ -35,7 +35,7 @@ const KIT = `
   export const openOverlay = ({ props }) => (h.ran.push('open ' + props.how), 'o1')
   export const checking = () => false, props = () => ({}), window = () => ({ visible: true }), setShared = () => {}
   export const exec = async () => ({ code: 0, stdout: '' }), home = () => '/home', appHome = () => '/app'
-  export const layout = () => ({ children: [{ id: 'pokemon', size: { px: 141 }, content: { mod: 'pokemon' } }] })
+  export const layout = () => ({ children: [{ id: 'pokemon', size: { px: 197 }, content: { mod: 'pokemon' } }] })
   export const nextCommand = () => new Promise(done => h.waiting.push(done))`
 registerHooks({
   resolve: (name, context, next) =>

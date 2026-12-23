@@ -23,7 +23,7 @@ const KIT = `
   export const div = () => ({}), h_flex = div, v_flex = div, image = div, Button = {}, Input = {}, InputState = {}, ScrollHandle = {}, View = class {}
   export const settings = () => (h.reads++, { zoom: h.zoom }), theme = () => (h.reads++, {}), window = () => ({ visible: h.isVisible }), props = () => h.given
   export const checking = () => false, nextCommand = () => new Promise(() => {}), focused = () => null, closeOverlay = () => {}, openOverlay = () => (h.opened++, 'o1'), run = () => {}, notify = () => {}, setShared = () => {}
-  export const layout = () => ({ children: [{ id: 'pokemon', size: { px: 141 }, content: { mod: 'pokemon' } }] })
+  export const layout = () => ({ children: [{ id: 'pokemon', size: { px: 197 }, content: { mod: 'pokemon' } }] })
   export const agents = () => [], panes = agents, terminals = agents, home = () => '/home', appHome = () => '/app'
   export const exec = async () => ({ code: 0, stdout: '' }), readTextFile = async name => h.files[name] ?? null
   export const writeTextFile = async (name, text) => void (h.files[name] = text)`
@@ -132,7 +132,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
           const { left, top, img } = scene.layers.find((l: any) => l.who === LEAD)
           const [x, y] = runsOf(img)[0]!
           // In the strip's pixels, 5 to one of the game's.
-          const spot = { x: (left + x + 0.5) * 5, y: (top + y + 0.5) * 5 }
+          const spot = { x: (left + x + 0.5) * 7, y: (top + y + 0.5) * 7 }
           strip.click({ position: spot, local_position: spot })
         }
         // Its promises are done within the click, before any timer.
@@ -187,7 +187,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     herdr.zoom = zoom
     play('night rain meadow')
     await pass(2000)
-    const { scene } = game.view('strip', Math.ceil(1620 / zoom / 5), 14) as any
+    const { scene } = game.view('strip', Math.ceil(1620 / zoom / 7), 14) as any
     return Math.max(...scene.layers.filter((l: any) => l.isLate).map((l: any) => l.img.height))
   }
   assert.equal(await rain(1), 62, 'a sheet there twice')

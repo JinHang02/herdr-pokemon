@@ -35,7 +35,7 @@ export default async function (box) {
   say('pokemon nickname pikachu Sparky')
   await till(s => s.answer.includes('Sparky'))
   say('pokemon size small')
-  await till(s => s.height === 91)
+  await till(s => s.height === 127)
   shot('save-changed')
 
   // A second copy opens and closes, and the game saves on. A write cut off half way is the unit test's.

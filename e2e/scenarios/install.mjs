@@ -219,9 +219,9 @@ export default async function (box) {
   run('layout.toggle', { id: 'pokemon' })
   await is(true)
   run('pokemon.size')
-  await till(s => s.height === 91)
+  await till(s => s.height === 127)
   run('pokemon.size')
-  await till(s => s.height === 141)
+  await till(s => s.height === 197)
   assert.match(await w.ask('party'), /Pikachu/)
   key('escape')
   await w.isBoxShut()
@@ -244,7 +244,7 @@ export default async function (box) {
   // 8. Edited by hand meanwhile: their edits stay, and what of ours is left goes.
   const edited = JSON.parse(read('zed'))
   edited['their own'] = { note: 1 }
-  find(edited, 'pokemon').size = { px: 91 }
+  find(edited, 'pokemon').size = { px: 127 }
   find(edited, 'status').children.unshift({
     id: 'mine',
     type: 'block',

@@ -21,10 +21,8 @@ import type { Pictures } from './pictures'
 import type { Spot } from './grid'
 import { cells, closeScreen, hasKeys, openScreen, overlay, point, pressKey, Screen } from './screen'
 import type { Props } from './screen'
-import { SIZES, snapTo } from './strip'
+import { P, SIZES, snapTo } from './strip'
 
-// Points a sprite pixel takes: the scene is never stretched.
-const P = 5
 // Cells at the normal size; the small one is the game's to know.
 const ROWS = (SIZES.normal - 1) / P / 2
 // How often it looks where it stands and whether it is in sight, but for a drag, which it follows on every beat:

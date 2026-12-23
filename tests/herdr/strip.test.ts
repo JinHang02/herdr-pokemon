@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { emptySave } from '../../src/game/save'
 import type { Pixels } from '../../src/game/sprite'
-import { SIZES, snapTo } from '../../src/herdr/strip'
+import { P, SIZES, snapTo } from '../../src/herdr/strip'
 import { begin, cmd, KIT, member } from '../game/world'
 import { pictureOf } from './scenes'
 
@@ -37,14 +37,14 @@ async function open($: any, on: On, size: 'small' | 'normal' = 'normal', party =
 }
 
 test('a drag snaps to the nearer size, and to no other', () => {
-  expect([0, 91, 115, 117, 141, 900].map(snapTo)).toEqual(['small', 'small', 'small', 'normal', 'normal', 'normal'])
+  expect([0, 127, 161, 163, 197, 900].map(snapTo)).toEqual(['small', 'small', 'small', 'normal', 'normal', 'normal'])
 })
 
 for (const size of ['small', 'normal'] as const)
   test(`the ${size} strip draws exactly as tall as its size, whatever the party`, KIT, async ($, on) => {
     const { picture } = await open($, on, size)
     const img = await picture()
-    expect([img.width, img.height * 5 + 1]).toEqual([200, SIZES[size]])
+    expect([img.width, img.height * P + 1]).toEqual([200, SIZES[size]])
   })
 
 test('under an open Mart the strip still shows the party, and only the screen shows the Mart', KIT, async ($, on) => {

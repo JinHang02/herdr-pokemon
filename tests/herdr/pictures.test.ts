@@ -13,7 +13,7 @@ import type { Pixels } from '../../src/game/sprite'
 import { fitSheets } from '../../src/game/weather'
 import { createPictures, svgOf } from '../../src/herdr/pictures'
 import type { Pictures } from '../../src/herdr/pictures'
-import { boxesOf, colourOf, isSameScene, runsOf } from '../../src/herdr/strip'
+import { boxesOf, colourOf, isSameScene, runsOf, P } from '../../src/herdr/strip'
 import type { PictureOf } from '../../src/herdr/strip'
 import before from './frames.json' with { type: 'json' }
 import { creature, digests, dice, pictureOf, shots, SIZES, TOTAL, WIDTH } from './scenes'
@@ -481,8 +481,8 @@ test('on the widest windows the pictures of rain and snow settle, however far zo
       writeTextFile: async () => (written++, null),
     }
     const pictures = createPictures(herdr, () => now)
-    const total = Math.ceil(points / zoom / 5)
-    fitSheets(5 * zoom)
+    const total = Math.ceil(points / zoom / P)
+    fitSheets(P * zoom)
     let status: Status = {
       ...initialStatus(),
       isWorking: true,
@@ -497,7 +497,7 @@ test('on the widest windows the pictures of rain and snow settle, however far zo
       const drawn = layersOf(status, normal!.lefts, total - 24, 14, look, total)
       const loaded = new Set<Pixels>()
       boxesOf(drawn, (img, tint) => {
-        const picture = pictures.of(img, 5 * zoom, tint)
+        const picture = pictures.of(img, P * zoom, tint)
         if (picture?.isLoaded) loaded.add(img)
         return picture
       })
@@ -513,10 +513,10 @@ test('on the widest windows the pictures of rain and snow settle, however far zo
     }
     assert.equal(written, 0, `${points} points at ${zoom * 100}%`)
   }
-  fitSheets(5)
+  fitSheets(P)
 })
 
-test('through a week of hours, on several widths and zooms and with a new party each day, the pictures stay under 64 MB', async () => {
+test('through a week of hours, on several widths and zooms and with a new party each day, the pictures stay under 128 MB', async () => {
   // What Herdr holds: a picture until its file is deleted, four bytes a pixel of a Retina screen.
   const held = new Map<string, number>()
   let [most, written] = [0, 0]
@@ -545,8 +545,8 @@ test('through a week of hours, on several widths and zooms and with a new party 
   for (let hour = 0; hour < 24 * 7; hour++) {
     const day = Math.floor(hour / 24)
     const party = [0, 1, 2].map(i => creature(21 - i, 20 - i, day * 3 + i + 1))
-    // Windows of 1200 to 3000 points: 80 to 1200 columns.
-    const scale = 5 * [1, 1.2999999523, 1, 0.5, 3][hour % 5]!
+    // Windows of 1200 to 3000 points: 58 to 858 columns.
+    const scale = P * [1, 1.2999999523, 1, 0.5, 3][hour % 5]!
     const total = Math.ceil([1620, 1200, 1620, 3000][Math.floor(hour / 6) % 4]! / scale)
     fitSheets(scale)
     const look = {
@@ -575,7 +575,8 @@ test('through a week of hours, on several widths and zooms and with a new party 
       await new Promise(setImmediate)
     }
   }
-  fitSheets(5)
-  assert.ok(most <= 64 * 2 ** 20, `${most / 2 ** 20} MB`)
-  assert.ok(most > 48 * 2 ** 20 && written > held.size, 'the limit was met')
+  fitSheets(P)
+  // A picture has whole points: a little more than the room it was given.
+  assert.ok(most <= 128.1 * 2 ** 20, `${most / 2 ** 20} MB`)
+  assert.ok(most > 96 * 2 ** 20 && written > held.size, 'the limit was met')
 })

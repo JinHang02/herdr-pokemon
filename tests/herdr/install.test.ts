@@ -29,7 +29,7 @@ const main: Node = {
   ],
 }
 const column = (...children: Node[]): Node => ({ id: 'root', type: 'column', 'their own': 1, children })
-const strip = { id: 'pokemon', type: 'block', size: { px: 141 }, content: { mod: 'pokemon' } }
+const strip = { id: 'pokemon', type: 'block', size: { px: 197 }, content: { mod: 'pokemon' } }
 const ball = {
   id: 'pokemon-ball',
   type: 'block',
@@ -125,7 +125,7 @@ test('without a block of the terminals there is no place for it', () => {
 
 test("what the person changed since stays, and only the mod's own blocks go", () => {
   const added = addTo(main)!
-  find(added, 'pokemon')!.size = { px: 91 }
+  find(added, 'pokemon')!.size = { px: 127 }
   find(added, 'pokemon-column')!.children!.push(files)
   const left = removeFrom(added)
   assert.deepEqual(idsIn(left, 'pokemon-column'), ['main', 'files'], 'a column with something of theirs in it')

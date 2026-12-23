@@ -53,11 +53,11 @@ export default async function (box) {
 
   // The person drags the divider and lets go.
   for (const [px, size, height] of [
-    [100, 'small', 91],
-    [80, 'small', 91],
-    [133, 'normal', 141],
-    [0, 'small', 91],
-    [400, 'normal', 141],
+    [100, 'small', 127],
+    [80, 'small', 127],
+    [175, 'normal', 197],
+    [0, 'small', 127],
+    [400, 'normal', 197],
   ]) {
     run('layout.resize', { id: 'pokemon', px })
     await till(s => s.size === size && s.height === height)

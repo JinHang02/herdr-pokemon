@@ -8,7 +8,7 @@ const FOLDER = 'mods/pokemon-pictures'
 // The most memory they may take, in bytes. shortcut: rain and snow need more on a window of 3840 points or wider at a
 // zoom of 300%: their pictures are then made anew without end, and some of them come and go. Raise it should anyone work
 // at that size.
-const MOST = 64 * 2 ** 20
+const MOST = 128 * 2 ** 20
 // A pixel's four bytes, on a screen of two pixels a point each way.
 const BYTES = 16
 // Fewer blocks than this are cheap enough.

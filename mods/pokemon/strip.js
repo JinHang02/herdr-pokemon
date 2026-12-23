@@ -4,8 +4,10 @@
 import { CLEAR } from './game/sprite.js'
                                             
 
-// The strip's two heights in points, a line for the drag above it included: 9 and 14 rows of 2 pixels, 5 points each.
-export const SIZES = { small: 91, normal: 141 }
+/** Points a sprite pixel takes: the scene is never stretched. */
+export const P = 7
+// The strip's two heights in points, a line for the drag above it included: 9 and 14 rows of 2 pixels.
+export const SIZES = { small: 18 * P + 1, normal: 28 * P + 1 }
 
 export const snapTo = (px        )                     =>
   Math.abs(px - SIZES.small) < Math.abs(px - SIZES.normal) ? 'small' : 'normal'
