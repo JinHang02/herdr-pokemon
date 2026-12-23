@@ -584,22 +584,40 @@ function queued   (work                  )             {
   return run
 }
 
-// Inside the queue: `change` made on the store's latest save and stored. The store has no compare-and-set, so the save
-// is read again just before the write: when another window wrote meanwhile, `change` is made again on what it wrote
-// (twice more at most). Two windows writing within one store round trip can still lose one of the changes; none is
-// ever made twice. Nothing is written when nothing changes. Resolves the save read and the save as it now stands.
+// Another machine's write came first, and nothing was written (see src/herdr/host.ts).
+const isConflict = (err         ) => err instanceof Error && err.name === 'Conflict'
+// `work`, done again on what stands now after a conflict.
+async function again   (work                  )             {
+  for (let tries = 1; ; tries++)
+    try {
+      return await work()
+    } catch (err) {
+      if (!isConflict(err) || tries > 5) throw err
+    }
+}
+// A conflict in what the next round does anyway is let go.
+function leave(err         ) {
+  if (!isConflict(err)) throw err
+}
+
+// Inside the queue: `change` made on the store's latest save and stored. The save is read again just before the write:
+// when another window wrote meanwhile, `change` is made again on what it wrote (twice more at most), and so it is when
+// the store refuses the write for that. None is ever made twice. Nothing is written when nothing changes. Resolves the
+// save read and the save as it now stands.
 async function writeSave($                 , change                   ) {
-  for (let tries = 1; ; tries++) {
-    const { raw, latest } = await readSave($)
-    if (versionOf(raw) > SAVE_VERSION) throw new Error(TOO_NEW)
-    await seedTogether($, raw)
-    const next = change(latest)
-    if (next === latest || JSON.stringify(next) === JSON.stringify(latest)) return { latest, next: latest }
-    if (tries < 3 && JSON.stringify(await $.store.get('save')) !== JSON.stringify(raw)) continue
-    await $.store.set('save', { ...next, version: SAVE_VERSION })
-    await copyJourney($, next.journey, latest.journey)
-    return { latest, next }
-  }
+  return again(async () => {
+    for (let tries = 1; ; tries++) {
+      const { raw, latest } = await readSave($)
+      if (versionOf(raw) > SAVE_VERSION) throw new Error(TOO_NEW)
+      await seedTogether($, raw)
+      const next = change(latest)
+      if (next === latest || JSON.stringify(next) === JSON.stringify(latest)) return { latest, next: latest }
+      if (tries < 3 && JSON.stringify(await $.store.get('save')) !== JSON.stringify(raw)) continue
+      await $.store.set('save', { ...next, version: SAVE_VERSION })
+      await copyJourney($, next.journey, latest.journey)
+      return { latest, next }
+    }
+  })
 }
 
 const hasLostJourney = (raw         )          => isObject(raw) && !Object.hasOwn(raw, 'journey')
@@ -702,16 +720,22 @@ async function readLedgers($                 )                                  
 // ledger is removed only on a later round, once its fold has been in the save for a whole sync: no write that
 // read the save before the fold can still land and undo it. One written to meanwhile is left for the next round.
 async function foldLedgers($                 ) {
-  const ledgers = await readLedgers($)
+  // The ledgers after the save: while that save stands, no other machine has folded one of them and removed it, which
+  // would count it again. This one may have slept for days in the middle.
+  const { stood, ledgers } = await queued(async () => ({
+    stood: (await readSave($)).latest,
+    ledgers: await readLedgers($),
+  }))
   const now = Date.now()
   const stale = Object.entries(ledgers).filter(([key, l]) => key !== ledgerKey && now - l.at >= LEDGER_STALE_MS)
   // XP a ledger gained after an earlier fold is folded too, before it can go.
-  const toFold = stale.filter(([key, l]) => foldLedger(save, key, l) !== save)
+  const toFold = stale.filter(([key, l]) => foldLedger(stood, key, l) !== stood)
   // Marks of ledgers gone from the store are dropped.
-  const gone = (save.folded ?? []).filter(k => !(k in ledgers))
+  const gone = (stood.folded ?? []).filter(k => !(k in ledgers))
   // One write for the whole round, however many sessions ended: each window runs it on its own timer.
   if (toFold.length || gone.length)
     await mutate($, s => {
+      if (JSON.stringify(s) !== JSON.stringify(stood)) return s
       const folded = toFold.reduce((acc, [key, l]) => foldLedger(acc, key, l), s)
       if (!gone.length) return folded
       const keep =    (o                               ) =>
@@ -726,25 +750,29 @@ async function foldLedgers($                 ) {
         ...(Object.keys(foldedXp).length ? { foldedXp } : {}),
         ...(Object.keys(foldedMoney).length ? { foldedMoney } : {}),
       }
-    })
+    }).catch(leave)
   // Their friendship from good work goes under its own key, marked there (see friendship.ts); marks of ledgers gone
   // are dropped, and the credit of members released.
   const toBefriend = stale.filter(([key, l]) => foldWork(seen.work, key, l) !== seen.work)
   if (toBefriend.length || pruneWork(seen.work, Object.keys(ledgers), keptIds(save)) !== seen.work)
     await queued(async () => {
       const latest = loadWork(await $.store.get(WORK))
-      const folded = toBefriend.reduce((w, [key, l]) => foldWork(w, key, l), latest)
+      // After it, as above.
+      const standing = await readLedgers($)
+      const folded = toBefriend.reduce((w, [key]) => (standing[key] ? foldWork(w, key, standing[key]) : w), latest)
       // Released by the save as it is now: a member caught in another window since this one synced is kept.
-      const next = pruneWork(folded, Object.keys(ledgers), keptIds(loadSave(await $.store.get('save'))))
+      const next = pruneWork(folded, Object.keys(standing), keptIds(loadSave(await $.store.get('save'))))
       if (next !== latest) await $.store.set(WORK, next)
       countTimes({ work: next })
-    })
+    }).catch(leave)
   // Folded on an earlier round (into the save and the work key) and unchanged since: removed.
   for (const [key, l] of stale) {
     if (toFold.some(([k]) => k === key) || toBefriend.some(([k]) => k === key)) continue
-    const latest = loadLedger(await $.store.get(key))
-    const work = loadWork(await $.store.get(WORK))
-    if (latest.at === l.at && foldWork(work, key, latest) === work) await $.store.delete(key)
+    await queued(async () => {
+      const latest = loadLedger(await $.store.get(key))
+      const work = loadWork(await $.store.get(WORK))
+      if (latest.at === l.at && foldWork(work, key, latest) === work) await $.store.delete(key)
+    }).catch(leave)
   }
 }
 
@@ -788,7 +816,7 @@ async function together($                 ) {
     await $.store.set(TOGETHER, added)
     countTimes({ together: added })
     isBeat = true
-  })
+  }).catch(leave)
   if (isBeat) await learnEvolutions($)
 }
 
@@ -2203,28 +2231,30 @@ async function earn($                 , amount        , isWork = false) {
   let isBefriended = false
   let isPaid = false
   let isRedrawn = false
-  await queued(async () => {
-    const latest = loadSave(await $.store.get('save'))
-    // Off in another session since this one last synced: no XP either.
-    if (latest.isOff) return
-    const before = withExtra(latest, extra).party.map(m => level(m.xp))
-    // This session's ledger was folded while it sat idle a day: its XP goes to a fresh one.
-    if (latest.folded?.includes(ledgerKey)) {
-      const fresh = `${LEDGER}${newId()}${newId()}`
-      await update($, ledger, () => fresh)
-      ledgerKey = fresh
-    }
-    const own = loadLedger(await $.store.get(ledgerKey))
-    const paid = earnInto(own, latest.party, amount, Date.now())
-    await $.store.set(ledgerKey, befriend(paid, own.friendship, latest.party, isWork ? WORK_MS : 0))
-    isPaid = true
-    // Only a friendship evolver needs an evolution check for it.
-    isBefriended = isWork && latest.party.some(m => m.next?.some(s => s.way.kind === 'friendship'))
-    isRedrawn = isOtherParty(latest, save)
-    save = latest
-    countLedgers(await readLedgers($))
-    leveledUp = view().party.some((m, i) => level(m.xp) > (before[i] ?? 0))
-  })
+  await queued(() =>
+    again(async () => {
+      const latest = loadSave(await $.store.get('save'))
+      // Off in another session since this one last synced: no XP either.
+      if (latest.isOff) return
+      const before = withExtra(latest, extra).party.map(m => level(m.xp))
+      // This session's ledger was folded while it sat idle a day: its XP goes to a fresh one.
+      if (latest.folded?.includes(ledgerKey)) {
+        const fresh = `${LEDGER}${newId()}${newId()}`
+        await update($, ledger, () => fresh)
+        ledgerKey = fresh
+      }
+      const own = loadLedger(await $.store.get(ledgerKey))
+      const paid = earnInto(own, latest.party, amount, Date.now())
+      await $.store.set(ledgerKey, befriend(paid, own.friendship, latest.party, isWork ? WORK_MS : 0))
+      isPaid = true
+      // Only a friendship evolver needs an evolution check for it.
+      isBefriended = isWork && latest.party.some(m => m.next?.some(s => s.way.kind === 'friendship'))
+      isRedrawn = isOtherParty(latest, save)
+      save = latest
+      countLedgers(await readLedgers($))
+      leveledUp = view().party.some((m, i) => level(m.xp) > (before[i] ?? 0))
+    }),
+  )
   if (isPaid) {
     const mine = ++earnings
     plus = amount * MONEY_PER_XP

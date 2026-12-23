@@ -28,7 +28,20 @@ import { isObject } from './game/travel-regions.js'
                                       
               
  
-                                    
+                                           
+
+// The key changed since the game read it. The game knows it by its name: it imports nothing from here.
+export class Conflict extends Error {
+  name = 'Conflict'
+}
+// `mark`: what a write over it is compared with.
+                                                  
+                      
+                                                                  
+                                        
+                                                                                                         
+                                                  
+ 
 
 export const messageOf = (err         ) => (err instanceof Error ? err.message : String(err))
 
@@ -125,51 +138,84 @@ async function keepCopy(io    , text        ) {
     console.error(`Pokémon: no copy of the save: ${messageOf(err)}`)
   }
 }
-const sleep = (io    , ms        ) => new Promise      (resolve => safely(() => io.after(ms, resolve)))
+export const sleep = (io    , ms        ) => new Promise      (resolve => safely(() => io.after(ms, resolve)))
 
-export function createHost(io    ) {
+// A value as text, whatever order its fields came back in.
+export const told = (value         ) =>
+  JSON.stringify(value, (_, v) =>
+    isObject(v)
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .map(key => [key, v[key]]),
+        )
+      : v,
+  )
+
+export function fileKeeper(io    )         {
   const path = storePath(io)
   // Parsed again only when the file differs: the game reads every key in turn, every few seconds. Never changed.
-  let loaded                                        = { text: null, store: {} }
-  async function load() {
-    const text = await io.read(path)
-    if (text === loaded.text) return loaded
-    const store = text === null ? {} : parse(text)
-    if (!store) throw new Error(`${path} is damaged: restart Herdr to set it aside`)
-    return (loaded = { text, store })
-  }
+  let loaded       = { store: {}, mark: null }
   let copiedAt = io.now()
-  async function write(key        , read               , edit                        ) {
-    for (;;) {
-      const { text, store: standing } = await load()
-      // Worked out from what the key held when last read: written now, it would undo what has come since. That is a
-      // command going on over a new start (`letGo`), another process's change, or a read answered after a newer write.
-      if (read.text !== null && JSON.stringify(read.store[key]) !== JSON.stringify(standing[key]))
-        throw new Error('it could not be saved: something else was saved first. Look before you do it again')
-      const store = { ...standing }
-      edit(store)
+  return {
+    async load() {
+      const text = await io.read(path)
+      if (text === loaded.mark) return loaded
+      const store = text === null ? {} : parse(text)
+      if (!store) throw new Error(`${path} is damaged: restart Herdr to set it aside`)
+      return (loaded = { store, mark: text })
+    },
+    async write(store, over) {
       const next = JSON.stringify(store)
       try {
-        await io.write(path, next, text)
-        loaded = { text: next, store: JSON.parse(next) }
-        // Started over, or a first party chosen: an older copy would undo that.
-        const isOther = hasSomeone(store) !== hasSomeone(standing) || store.imported !== standing.imported
-        if (isOther || Math.abs(io.now() - copiedAt) >= COPY_MS) {
-          copiedAt = io.now()
-          await keepCopy(io, next)
-        }
-        return
+        await io.write(path, next, over.mark                 )
       } catch (err) {
-        // Another write landed first: made again on what it left. With the file as it was, the write itself failed.
-        if ((await io.read(path)) === text) throw err
+        // With the file as it was, the write itself failed.
+        if ((await io.read(path)) === over.mark) throw err
+        return false
       }
+      loaded = { store, mark: next }
+      // Started over, or a first party chosen: an older copy would undo that.
+      const isOther = hasSomeone(store) !== hasSomeone(over.store) || store.imported !== over.store.imported
+      if (isOther || Math.abs(io.now() - copiedAt) >= COPY_MS) {
+        copiedAt = io.now()
+        await keepCopy(io, next)
+      }
+      return true
+    },
+  }
+}
+
+const WRITES = 5
+
+/** @param keeper where the store is kept: in store.json without one. */
+export function createHost(io    , keeper = fileKeeper(io)) {
+  let latest                   
+  // What `get` last answered for each key, until it is written.
+  const seen = new Map               ()
+  let starts = 0
+  async function write(key        , value         , read                   , start        ) {
+    for (let tries = 1; ; tries++) {
+      const kept = await keeper.load()
+      // Worked out from what the key held when last read: written now, it would undo what has come since. That is a
+      // command going on over a new start (`letGo`), another machine's or process's change, or a read answered after a
+      // newer write.
+      if (tries > WRITES || (read && told(read[key]) !== told(kept.store[key]))) {
+        const why = 'it could not be saved: something else was saved first. Look before you do it again'
+        // From before a new start, it may be its own write that it finds: the game must not make that one again.
+        throw start === starts ? new Conflict(why) : new Error(why)
+      }
+      const store = { ...kept.store, [key]: value }
+      if (value === undefined) delete store[key]
+      if (await keeper.write(store, kept)) return void (latest = store)
     }
   }
   // One at a time: whether Herdr's compare and its write are one step for two writes at once isn't promised.
   let last                   = Promise.resolve()
-  function change(key        , edit                        ) {
-    const read = loaded
-    const run = last.catch(() => {}).then(() => write(key, read, edit))
+  function change(key        , value          ) {
+    const [read, start] = [seen.get(key) ?? latest, starts]
+    seen.delete(key)
+    const run = last.catch(() => {}).then(() => write(key, value, read, start))
     last = run
     return run
   }
@@ -182,14 +228,20 @@ export function createHost(io    ) {
     },
     store: {
       async get(e) {
-        const value = (await load()).store[e.key]
+        latest = (await keeper.load()).store
+        const value = latest[e.key]
+        seen.set(e.key, { [e.key]: value })
         return value === undefined ? undefined : JSON.parse(JSON.stringify(value))
       },
-      keys: async () => Object.keys((await load()).store),
-      set: e => change(e.key, store => void (store[e.key] = e.value)),
-      delete: e => change(e.key, store => void delete store[e.key]),
+      keys: async () => Object.keys((latest = (await keeper.load()).store)),
+      // As it is now: it may wait its turn.
+      set: e => change(e.key, JSON.parse(JSON.stringify(e.value))),
+      delete: e => change(e.key),
       // For a new start: one of the writes may never end.
-      letGo: async () => void (last = Promise.resolve()),
+      async letGo() {
+        last = Promise.resolve()
+        starts++
+      },
     },
     clock: { now: async () => io.now(), sleep: e => sleep(io, e.ms) },
     // The game keeps its downloads in the cache folder these name.
