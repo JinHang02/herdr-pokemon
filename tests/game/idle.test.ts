@@ -54,18 +54,17 @@ test('a Pokémon that fell asleep mid-skip lets the band draw at its calm rate',
 })
 
 test('asleep, the band still draws its Zs at the calm rate and wakes for a turn within a tick', KIT, async ($, on) => {
-  on('turn.start', async (_$, e) => ({ turnId: (e as { turnId: string }).turnId }))
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [] })] })
   await cmd($, 'pokemon', 'party')
   const band = (await mountBand($)) as { drawn: () => Promise<unknown> }
   await band.drawn()
   for (let i = 0; i < 360; i++) await w.clock.advance(1000)
-  const before = w.band.frames
+  const before = w.band.invalidated
   for (let i = 0; i < 20; i++) await w.clock.advance(1000)
   // Asleep: the Zs and the sky still move, at the calm rate.
-  const asleep = (w.band.frames - before) / 20
+  const asleep = (w.band.invalidated - before) / 20
   expect(asleep > 2 && asleep <= 5).toBe(true)
-  await $.turn.start({ text: 'hi', turnId: 't1' } as never)
+  await $.agent.mood({ mood: 'turn-start' })
   await w.clock.advance(100)
   expect(decode(w.band.cells).some((v, i) => i % 3 !== 0 && v === BUBBLE)).toBe(true)
 })

@@ -111,7 +111,6 @@ test('the strip asks for at most 10 frames a second, and none while hidden', KIT
   await w.clock.advance(5000)
   expect(w.band.invalidated).toBeGreaterThan(30)
   expect(w.band.invalidated).toBeLessThanOrEqual(55)
-  expect(w.band.frames).toBe(0)
   await strip.redraw({ hasSurvey: false, maxRows: 14, bodyColumns: 0 })
   expect(await strip.drawn()).toBe(null)
   w.band.invalidated = 0

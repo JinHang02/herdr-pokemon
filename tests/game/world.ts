@@ -5,7 +5,10 @@ import { expect, mock } from 'claude-code/testing'
 import type { Stage } from '../../src/game/evolution'
 import { XP } from '../../src/game/save'
 import type { Member, Save, Together } from '../../src/game/save'
+import type { Layers } from '../../src/game/scene'
+import { CLEAR, toCells } from '../../src/game/sprite'
 import type { Pixels } from '../../src/game/sprite'
+import { flatten } from '../herdr/flat'
 import { pictureOf } from '../herdr/scenes'
 
 // A test that starts a session: its first in a file pays for the bundle and the session's start, and on a busy machine
@@ -233,6 +236,9 @@ export type Net = {
   missing?: string[]
 }
 
+// The cells of the bands mounted in this test, as last drawn.
+let cellsNow: (() => Promise<string>) | null = null
+
 // The engine around the plugin: a fake network, store, clock zone and UI calls; resolves the store and toasts.
 export function world(
   on: On,
@@ -242,17 +248,14 @@ export function world(
   net: Net = { isOnline: true, list: JSON.stringify(LIST) },
 ) {
   const clock = mock.clock(on, { now: net.now ?? 0 })
-  // The band's state as the terminal reports it: a hidden band refuses frames.
-  const band = { isHidden: false, frames: 0, refused: 0, cells: '', invalidated: 0 }
-  on('ui.blit', async (_$, e) => {
-    if (band.isHidden) {
-      band.refused++
-      return { value: { deny: 'not mounted' } }
-    }
-    band.frames++
-    band.cells = (e as { cells?: string }).cells ?? ''
-    return { value: {} }
-  })
+  cellsNow = null
+  // `cells`: the evolution or crossing on the screen, else the strip, as the last advance of the clock left it.
+  const band = { cells: '', invalidated: 0 }
+  const { advance } = clock
+  clock.advance = async ms => {
+    await advance(ms)
+    if (cellsNow) band.cells = await cellsNow()
+  }
   on('env.get', async (_$, e) => ({ value: e.name === 'HOME' ? '/home/ash' : undefined }))
   on('fs.exists', async (_$, e) => ({ value: files.has(e.path) }))
   on('fs.stat', async () => ({
@@ -366,28 +369,17 @@ export const cmd = async (
   args = '',
 ) => (await $.command.run({ command, args } as never)).text ?? ''
 
-export const bash = (command: string, isError = false) => ({
-  tool: 'Bash',
-  command,
-  tool_use_id: `t-${Math.random()}`,
-  isError,
-})
-
 // Waits, a command at a time, for background work (an evolution's fetches) to land.
 export async function until($: Parameters<typeof cmd>[0], done: () => boolean) {
   for (let i = 0; i < 50 && !done(); i++) await cmd($, 'pokemon', 'party')
   expect(done()).toBe(true)
 }
 
-export function answerTools(on: On) {
-  on('tool.call', async (_$, e) => {
-    const failed = (e as unknown as { isError?: boolean }).isError
-    return failed ? { isError: true, result: 'exit 1' } : { result: { stdout: '', stderr: '', interrupted: false } }
-  })
-}
-
 // An agent's commit, as Herdr's agents earn (src/herdr/feed.ts); its own `cheer` comes apart.
 export const commit = ($: any) => $.agent.earn({ xp: XP.commit, isWork: true })
+
+// And its passing test run.
+export const testsPassed = ($: any) => $.agent.earn({ xp: XP.tests, isWork: true })
 
 type Size = { columns?: number; screenColumns?: number; maxRows?: number }
 // The strip and the screen beside it as Herdr draws them, in one: a key, a click or a post goes to the place that
@@ -428,7 +420,6 @@ export async function mount($: any, { columns = 200, screenColumns = 100, maxRow
 }
 export type Band = Awaited<ReturnType<typeof mount>>
 
-type Mountable = { ui: { mount: (t: never) => Promise<unknown> } }
 export type Node = { type?: string; props?: Record<string, unknown> }
 export type TextBand = {
   pointer: (e: object) => Promise<void>
@@ -437,14 +428,26 @@ export type TextBand = {
   drawn: () => Promise<unknown>
   redraw: () => Promise<void>
 }
-// The band in the terminal, as Claude Code drew it: for the tests that still read its text.
-export const mountBand = ($: Mountable, maxRows = 30, bodyColumns = 80) =>
-  $.ui.mount({
-    plugin: 'pokemon',
-    surface: 'terminal',
-    component: 'AbovePrompt',
-    props: { hasSurvey: false, isWorking: false, maxRows, bodyColumns },
-  } as never) as Promise<TextBand>
+// A scene whole, with the rain and glints that the strip shows only once their pictures are loaded.
+const pixelsOf = (scene: Layers) =>
+  flatten(scene, { ...scene, pixels: Array<number>(scene.width * scene.height).fill(CLEAR) })
+// Both places as one tree to look things up in, what covers the screen first, and the strip's scene in packed cells too.
+export async function mountBand($: any, maxRows = 24, columns = 80) {
+  const band = await mount($, { columns, screenColumns: columns, maxRows })
+  const drawn = async () => {
+    const [screen, strip] = await band.drawn()
+    const raster = findNode(strip, n => n.type === 'Raster')
+    const cells = raster && toCells(pixelsOf((raster.props as { scene: Layers }).scene)).cells
+    return [screen, raster ? { ...raster, props: { ...raster.props, scene: undefined, cells } } : null, strip]
+  }
+  cellsNow = async () => {
+    await band.redraw()
+    return String(findNode(await drawn(), n => n.type === 'Raster')?.props?.cells ?? '')
+  }
+  const pointer = ({ x, y, ...e }: any) =>
+    e.in ? band.pointer({ x, y, ...e }) : band.post({ x, y, fine: e.fine }, { in: 'aim' })
+  return { ...band, drawn, pointer }
+}
 
 export function findNode(node: unknown, is: (n: Node) => boolean): Node | null {
   if (typeof node !== 'object' || node === null) return null
@@ -465,6 +468,21 @@ export const clientOf = async <T>(band: Drawn, key: string) =>
   ((await nodeIn(band, n => n.type === 'Client' && n.props?.key === key))?.props?.props as T | undefined) ?? null
 // The words of a Raster's packed cells, three a cell: its character, its colour, its background.
 export const decode = (cells: string) => [...new Uint32Array(Uint8Array.from(atob(cells), c => c.charCodeAt(0)).buffer)]
+// The first cell of the strip, drawn afresh, that is wholly of one colour, as a click on it counts cells; or null.
+export async function cellIn(band: Pick<Band, 'picture'>, colour: number) {
+  const { pixels, width } = await band.picture()
+  const at = pixels.findIndex((c, i) => (Math.floor(i / width) & 1) === 0 && c === colour && pixels[i + width] === c)
+  return at < 0 ? null : { x: at % width, y: Math.floor(at / width) >> 1 }
+}
+// Moves the clock on until the strip shows one.
+export async function seenIn(w: Pick<ReturnType<typeof world>, 'clock'>, band: Pick<Band, 'picture'>, colour: number) {
+  for (let i = 0; i < 200; i++) {
+    const cell = await cellIn(band, colour)
+    if (cell) return cell
+    await w.clock.advance(50)
+  }
+  throw new Error('never showed up')
+}
 // A sprite of one colour, `rgb` as '1;2;3' or a number: `size` rows of `width` columns.
 export const solid = (rgb: string | number, size: number, width = size) => {
   const c = typeof rgb === 'string' ? rgb : `${rgb >> 16};${(rgb >> 8) & 255};${rgb & 255}`

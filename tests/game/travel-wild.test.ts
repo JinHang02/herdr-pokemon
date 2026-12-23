@@ -9,9 +9,7 @@ import { FRIENDSHIP_MS } from '../../src/game/evolution'
 import { emptySave, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
 import {
-  answerTools,
   ART,
-  bash,
   begin,
   CHAINS,
   cmd,
@@ -26,6 +24,8 @@ import {
   preFeature,
   solid,
   until,
+  cellIn,
+  seenIn,
 } from './world'
 import type { Net } from './world'
 
@@ -40,7 +40,7 @@ const IN_JOHTO: Journey = { current: 'johto', tickets: ['johto'], starters: { jo
 
 const TALL = solid('9;9;9', 12)
 const CYAN_VISITOR_SPRITE = solid('0;255;255', 8)
-const CYAN = '#00ffff'
+const CYAN = 0x00ffff
 const CACHE = '/home/ash/.cache/claude-code-pokemon'
 
 const MIXED = ['caterpie', 'weedle', 'pidgey', 'rattata', 'chikorita']
@@ -60,58 +60,24 @@ const pikachuAndChikorita = () =>
     { name: 'chikorita', forms: ['regular'] },
   ])
 
-type Aim = {
-  pointer: (e: { type: 'down'; x: number; y: number; button: 'left' }) => Promise<void>
-  drawn: () => Promise<unknown>
-  redraw: () => Promise<void>
-}
-type Line = [string, string, string][]
 type World = Awaited<ReturnType<typeof begin>>
 
-/** @returns the band's text lines while the click layer draws it; null when it is pixel art. */
-async function aimLines(aim: Aim): Promise<Line[] | null> {
-  await aim.redraw()
-  const find = (node: unknown): Line[] | null => {
-    if (typeof node !== 'object' || node === null) return null
-    const n = node as { type?: string; props?: { key?: string; props?: { lines?: Line[] } } }
-    if (n.type === 'Client' && n.props?.key === 'aim') return n.props.props?.lines ?? null
-    for (const child of Object.values(node)) {
-      const found = find(child)
-      if (found) return found
-    }
-    return null
-  }
-  return find(await aim.drawn())
-}
-function cellIn(lines: Line[] | null, hex: string) {
-  for (const [y, runs] of (lines ?? []).entries()) {
-    let x = 0
-    for (const [text, , bg] of runs) {
-      if (text.startsWith(' ') && bg === hex) return { x, y }
-      x += text.length
-    }
-  }
-  return null
-}
-async function aimable(w: World, aim: Aim) {
-  for (let i = 0; i < 200; i++) {
-    const cell = cellIn(await aimLines(aim), CYAN)
-    if (cell) return cell
-    await w.clock.advance(50)
-  }
-  throw new Error('never showed up')
-}
 async function banded($: Parameters<typeof cmd>[0]) {
   await cmd($, 'pokemon', 'party')
-  const aim = (await mountBand($ as never)) as Aim
+  const aim = await mountBand($)
   await cmd($, 'pokemon-play', 'day')
   return aim
 }
 const gotcha = (w: World) => w.toasts.filter(t => t.startsWith('Gotcha'))
-async function catchByName($: Parameters<typeof cmd>[0], w: World, aim: Aim, name: string) {
+async function catchByName(
+  $: Parameters<typeof cmd>[0],
+  w: World,
+  aim: Awaited<ReturnType<typeof mountBand>>,
+  name: string,
+) {
   for (let i = 0; i < 60 && !gotcha(w).length; i++) {
     await cmd($, 'pokemon-play', `wild ${name}`)
-    const cell = cellIn(await aimLines(aim), CYAN)
+    const cell = await cellIn(aim, CYAN)
     if (cell) await aim.pointer({ type: 'down', ...cell, button: 'left' })
     for (let t = 0; t < 20 && !gotcha(w).length; t++) await w.clock.advance(250)
   }
@@ -223,7 +189,7 @@ test(
     const w = await begin($, on, { ...emptySave(), party: [member('eevee')] }, TALL, undefined, mixedNet())
     const aim = await banded($)
     expect(await cmd($, 'pokemon-play', 'wild')).toMatch(/^A wild (Caterpie|Weedle|Pidgey|Rattata) wanders by\.$/)
-    await aimable(w, aim)
+    await seenIn(w, aim, CYAN)
     otherWindowTravels(w, IN_JOHTO)
     await w.clock.advance(11_000)
     expect(w.toasts.filter(t => /ran off: you're in Johto now\.$/.test(t))).toHaveLength(1)
@@ -253,11 +219,11 @@ test(
     const said = await cmd($, 'pokemon-play', 'wild')
     expect(said).toMatch(/^A wild (Caterpie|Weedle|Pidgey|Rattata) wanders by\.$/)
     const name = said.replace(/^A wild (.+) wanders by\.$/, '$1')
-    const cell = await aimable(w, aim)
+    const cell = await seenIn(w, aim, CYAN)
     const before = caught(w.saveNow())
     otherWindowTravels(w, IN_JOHTO)
     for (let i = 0; i < 10 && !w.toasts.some(t => t.includes('ran off')); i++) {
-      const at = cellIn(await aimLines(aim), CYAN) ?? cell
+      const at = (await cellIn(aim, CYAN)) ?? cell
       await aim.pointer({ type: 'down', ...at, button: 'left' })
       for (let t = 0; t < 20 && !w.toasts.some(x => x.includes('ran off')); t++) await w.clock.advance(250)
     }
@@ -277,7 +243,6 @@ test(
     timeoutMs: 120_000,
   },
   async ($, on) => {
-    answerTools(on)
     const files = new Map([[`${CACHE}/sprites/regular/eevee`, TALL]])
     const w = await begin($, on, { ...emptySave(), party: [member('eevee', { next: [] })] }, TALL, files, {
       ...mixedNet(),
@@ -286,7 +251,7 @@ test(
     await cmd($, 'pokemon', 'party')
     await mountBand($ as never)
     for (let i = 0; i < 45; i++) {
-      await $.tool.call(bash('pytest -q') as never)
+      await $.agent.feel({ happening: 'cheer' })
       await w.clock.advance(60_000)
     }
     expect(w.toasts.filter(t => /appeared!$/.test(t))).toEqual([])

@@ -81,12 +81,7 @@ async function restartIn($: Parameters<typeof cmd>[0], band: TextBand): Promise<
   await band.redraw()
   return reply
 }
-const endSession = ($: { session: { end: (e: never) => Promise<unknown> } }) =>
-  $.session.end({ reason: 'other', sessionId: 'before' } as never)
-const newSession = async ($: {
-  session: { start: (e: never) => Promise<unknown>; end: (e: never) => Promise<unknown> }
-}) => {
-  await endSession($)
+const newSession = async ($: { session: { start: (e: never) => Promise<unknown> } }) => {
   await $.session.start({ cwd: '/tmp', surface: 'terminal', isInteractive: true } as never)
 }
 
@@ -98,7 +93,6 @@ function play(
   n: Net = net(),
 ) {
   on('ui.render', async () => ({ type: 'Text', children: ['engine'] }) as never)
-  on('session.end', async (_$, e) => ({ sessionId: e.sessionId }))
   return begin($, on, saved, ART, undefined, n)
 }
 
@@ -293,7 +287,6 @@ test('a session ended with the screen open: another window opens it', SLOW, asyn
   const w = await play($, on, veteran())
   await cmd($, 'pokemon', 'party')
   await mount($)
-  await endSession($)
   const other = await otherWindow(w.store)
   await other.act({ pick: 1 })
   expect((w.store.get('save') as Save).journey).toEqual(KEPT)

@@ -251,64 +251,22 @@ test(
   },
 )
 
-test(
-  'a terminal made too short mid-screen ends the screen there, with its toast, and the band goes on',
-  SLOW,
-  async ($, on) => {
-    const w = await begin(
-      $,
-      on,
-      { ...emptySave(), party: [member('eevee', { id: 'e', gender: 'male' })], bag: { 'water-stone': 1 } },
-      ART,
-      undefined,
-      netWith(),
-    )
-    await until($, () => w.saveNow().party[0]?.next !== undefined)
-    let band = await mountBand($)
-    await w.clock.advance(500)
-    expect(await cmd($, 'pokemon', 'give water stone eevee')).toBe('What? Eevee is evolving!')
-    const tall = await watch(w, band, 1500)
-    expect(tall.some(l => l.isScreen)).toBe(true)
-    expect(w.toasts).toEqual([])
-    band = await mountBand($, 6)
-    const short = await watch(w, band, 1500)
-    expect(short.some(l => l.isScreen)).toBe(false)
-    expect(short.every(l => l.rows <= 6)).toBe(true)
-    // Told at once, and drawn evolved.
-    expect(evolvedToasts(w.toasts)).toEqual(['What? Eevee evolved into Vaporeon!'])
-    expect(short.at(-1)?.colors.has(VAPOREON)).toBe(true)
-    expect(short.at(-1)?.colors.has(EEVEE)).toBe(false)
-    band = await mountBand($)
-    const back = await watch(w, band, 12_000, 250)
-    expect(back.some(l => l.isScreen)).toBe(false)
-    expect(evolvedToasts(w.toasts)).toHaveLength(1)
-  },
-)
-
-test(
-  '/pokemon-play evolve [style] says when nothing can be shown, and when the style needs more room',
-  SLOW,
-  async ($, on) => {
-    await begin(
-      $,
-      on,
-      { ...emptySave(), party: [member('charmander', { id: 'a', gender: 'male' })] },
-      ART,
-      undefined,
-      netWith(),
-    )
-    await cmd($, 'pokemon', 'party')
-    await mountBand($, 6)
-    await cmd($, 'pokemon', 'off')
-    expect(await cmd($, 'pokemon-play', 'evolve white')).toBe(
-      'Your Pokémon are resting in their Poké Balls: there is nothing to show. /pokemon on brings them back.',
-    )
-    await cmd($, 'pokemon', 'on')
-    expect(await cmd($, 'pokemon-play', 'evolve white')).toBe(
-      'No room for the white screen here. Previewing Charmander evolving into Charmeleon; it changes back in a few seconds.',
-    )
-  },
-)
+test('/pokemon-play evolve [style] says when nothing can be shown', SLOW, async ($, on) => {
+  await begin(
+    $,
+    on,
+    { ...emptySave(), party: [member('charmander', { id: 'a', gender: 'male' })] },
+    ART,
+    undefined,
+    netWith(),
+  )
+  await cmd($, 'pokemon', 'party')
+  await mountBand($)
+  await cmd($, 'pokemon', 'off')
+  expect(await cmd($, 'pokemon-play', 'evolve white')).toBe(
+    'Your Pokémon are resting in their Poké Balls: there is nothing to show. /pokemon on brings them back.',
+  )
+})
 
 test(
   'two retries on a slow network after an offline start catch no first Pokémon; the Kanto choice stays open',

@@ -5,7 +5,7 @@ import { memberQuery } from '../../src/game/members'
 import { swapMember } from '../../src/game/register'
 import { emptySave, MAX_BOX, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
-import { answerTools, begin, cmd, engineOver, KIT, member } from './world'
+import { begin, cmd, engineOver, KIT, member } from './world'
 
 const twins = () => {
   const [a, b] = [member('eevee'), member('eevee')]
@@ -36,7 +36,6 @@ test('everstone, give and take by id act on that twin only', KIT, async ($, on) 
 })
 
 test('evolve by id evolves that twin only', KIT, async ($, on) => {
-  answerTools(on)
   const [a, b] = [member('charmander', { xp: xpForLevel(16) }), member('charmander', { xp: xpForLevel(16) })]
   const w = await begin($, on, { ...emptySave(), evolution: 'manual', party: [a, b] })
   expect(await cmd($, 'pokemon', `evolve ${memberQuery(b)}`)).toBe('Charmander evolved into Charmeleon!')

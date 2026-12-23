@@ -41,7 +41,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | ------------------------------------------------------------ | ------------------------ | ---------------------------- | ------------ |
 | A click on a Pokémon opens its menu, on another one moves it | menu:35, 46              | menu-rows, menu-moved        | ok           |
 | A click on the sky closes it, on its own one it stays        | menu:52, 63              |                              | ok           |
-| The clicked one stands still, facing front                   | party-menu-flow.test:168 | menu-rows                    | not in Herdr |
+| The clicked one stands still, facing front                   | strip.test:91            | menu-rows                    | not in Herdr |
 | SUMMARY                                                      | menu:69                  | menu-summary                 | ok           |
 | ITEM: its pages, by mouse and by key                         | menu:80, 83, 86          | menu-items, menu-items-2     | ok           |
 | ITEM: one it can't use is refused, and kept                  | menu:88, 90              | menu-item-refused            | ok           |
@@ -61,7 +61,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | The last one can't leave                                     | menu:257                 | menu-last                    | ok           |
 | Arrow keys and Enter                                         | menu:78, 171, 80         |                              | ok           |
 | Left alone for a minute it closes                            | menu:269                 |                              | ok           |
-| Its Pokémon gone meanwhile: it says so and closes            | party-menu-flow.test:530 |                              | unit only    |
+| Its Pokémon gone meanwhile: it says so and closes            | party-menu-flow.test:420 |                              | unit only    |
 
 ## 3. Wild visitors
 
@@ -96,7 +96,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Friendship by work, half as much again with a Soothe Bell | agents:234            |                     | ok        |
 | Time together, half as much again with a Soothe Bell      | agents:236, 238       |                     | ok        |
 | All of it is there after a restart                        | rest:91, 92           |                     | ok        |
-| The `+₽` by the wallet                                    | commands.test:2412    | hooks-claude-passed | unit only |
+| The `+₽` by the wallet                                    | commands.test:2269    | hooks-claude-passed | unit only |
 
 ## 5. Evolution
 
@@ -109,12 +109,12 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | By a trade with an item                                         | evolve:138                     | evolve-trade                   | ok        |
 | By friendship                                                   | evolve:118                     | evolve-gradient                | ok        |
 | By friendship at night: Umbreon                                 | hours:54, 106                  | hours-umbreon                  | ok        |
-| By friendship by day: Espeon                                    | commands.test:2012             |                                | unit only |
+| By friendship by day: Espeon                                    | commands.test:1870             |                                | unit only |
 | By an item held at night, by day                                | hours:54, called at 83, 107    | hours-weavile, hours-chansey   | ok        |
 | Refused at the wrong time of day, told why                      | hours:69, 82                   | hours-refused                  | ok        |
 | Under a full moon: Ursaluna                                     | hours:54, called at 99         | hours-ursaluna                 | ok        |
 | Beside a species, beside a type in the party                    | evolve:148, hours:54           | evolve-party, hours-pangoro    | ok        |
-| By gender                                                       | commands.test:1061, 1137       |                                | unit only |
+| By gender                                                       | commands.test:973, 1049        |                                | unit only |
 | One that brings another along: Shedinja                         | evolve:157                     | evolve-shed                    | ok        |
 | The form of the time of day: Midnight Lycanroc                  | hours:101                      | hours-lycanroc                 | ok        |
 | The form of the region chosen: Alola                            | evolve:126                     | evolve-alola                   | ok        |
@@ -122,7 +122,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Everstone                                                       | menu:151, commands:111         | menu-evolve-stopped            | ok        |
 | Manual: told when it is ready                                   | evolve:77                      | evolve-rays                    | ok        |
 | Auto                                                            | evolve:172, journey:124        | evolve-auto, journey-by-itself | ok        |
-| Two ready at once: one after the other                          | evolution-screen-band.test:353 |                                | unit only |
+| Two ready at once: one after the other                          | evolution-screen-band.test:340 |                                | unit only |
 | The evolution screen, to its end and closed early               | evolve:94, 49                  | evolve-rays-end                | ok        |
 | Style: rays                                                     | evolve:87                      | evolve-rays                    | ok        |
 | Style: white                                                    | evolve:42, called at 108       | evolve-white                   | ok        |
@@ -225,7 +225,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | `choose` for a starter put off: told once, then opened again, with the keys         | screens:180, 186, 187                            | screens-starter-later                  | ok        |
 | `choose` for the first partner of a new player, put off                             | install:348                                      | install-fresh-later                    | ok        |
 | The starters of Kanto and Johto                                                     | screens:241, 208                                 |                                        | ok        |
-| The starters of the six other regions                                               | region-starters.test:379, travel-regions.test:41 |                                        | unit only |
+| The starters of the six other regions                                               | region-starters.test:375, travel-regions.test:41 |                                        | unit only |
 | `restart`: no and yes                                                               | screens:230, 233; journey:150, 156               | screens-restart                        | ok        |
 
 ## 12. Settings

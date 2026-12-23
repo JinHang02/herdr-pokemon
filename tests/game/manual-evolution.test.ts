@@ -5,23 +5,7 @@ import { expect, test } from 'claude-code/testing'
 import { SCREEN_MS } from '../../src/game/evolution-screen'
 import { emptySave, xpForLevel } from '../../src/game/save'
 import { CHAIN_OF, CHAINS as REAL_CHAINS, LIST as REAL_LIST } from './fixtures/evolutions'
-import {
-  answerTools,
-  ART,
-  bash,
-  begin,
-  CHAINS,
-  cmd,
-  commit,
-  end,
-  fire,
-  hourAt,
-  LIST,
-  lv,
-  member,
-  mountBand,
-  until,
-} from './world'
+import { ART, begin, CHAINS, cmd, commit, end, fire, hourAt, LIST, lv, member, mountBand, until } from './world'
 
 // Eevee with two branches that both come at Lv 30, so the person picks.
 const eevees = {
@@ -31,7 +15,6 @@ const eevees = {
 const branching = { isOnline: true, list: JSON.stringify(LIST), chains: { ...CHAINS, eevee: eevees } }
 
 test('a Pokémon that can evolve waits, is announced once, and evolves when asked', async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, { ...emptySave(), party: [member('charmander', { xp: xpForLevel(16) - 5 })] })
   await commit($)
   await until($, () => w.toasts.length > 0)
@@ -40,7 +23,7 @@ test('a Pokémon that can evolve waits, is announced once, and evolves when aske
   const party = await cmd($, 'pokemon', 'party')
   expect(party).toContain('· ready to evolve')
   expect(party).toContain("/pokemon evolve <name> evolves a Pokémon that's ready.")
-  await $.tool.call(bash('git commit -m y') as never)
+  await commit($)
   for (let i = 0; i < 5; i++) await cmd($, 'pokemon', 'party')
   expect(w.toasts.length).toBe(1)
   expect(w.saveNow().party[0]?.species).toBe('charmander')
@@ -163,9 +146,9 @@ test('switching to manual during one automatic evolution stops the next', async 
   await cmd($, 'pokemon', 'party')
   await mountBand($)
   await commit($)
-  await until($, () => w.toasts.includes('What? Charmander evolved into Charmeleon!'))
+  await until($, () => w.saveNow().party[0]?.species === 'charmeleon')
   await cmd($, 'pokemon', 'evolve manual')
-  for (let i = 0; i < 20; i++) await w.clock.advance(500)
+  for (let i = 0; i < 60; i++) await w.clock.advance(500)
   expect(w.saveNow().party.map(m => m.species)).toEqual(['charmeleon', 'pikachu'])
 })
 
@@ -487,11 +470,12 @@ test('the next stage is told about once the evolution has played', async ($, on)
   const w = await begin($, on, { ...emptySave(), party: [member('charmander', { xp: xpForLevel(40) })] })
   await until($, () => w.toasts.length > 0)
   await mountBand($)
-  expect(await cmd($, 'pokemon', 'evolve charmander')).toBe('Charmander evolved into Charmeleon!')
-  for (let i = 0; i < 5; i++) await cmd($, 'pokemon', 'party')
-  expect(w.toasts.at(-1)).toBe('What? Charmander evolved into Charmeleon!')
-  for (let i = 0; i < 20 && w.toasts.length < 3; i++) await w.clock.advance(500)
-  expect(w.toasts.at(-1)).toBe('Charmeleon is ready to evolve! /pokemon evolve charmeleon')
+  expect(await cmd($, 'pokemon', 'evolve charmander')).toBe('What? Charmander is evolving!')
+  for (let i = 0; i < 60 && w.toasts.length < 3; i++) await w.clock.advance(500)
+  expect(w.toasts.slice(1)).toEqual([
+    'What? Charmander evolved into Charmeleon!',
+    'Charmeleon is ready to evolve! /pokemon evolve charmeleon',
+  ])
 })
 
 // Sprites 12 pixels tall: a band of 9 rows, room for the evolution screen.

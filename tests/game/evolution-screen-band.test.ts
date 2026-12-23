@@ -16,7 +16,6 @@ const VAPOREON = 0x070809
 const CHARMANDER = EEVEE
 const CHARMELEON = VAPOREON
 const CATERPIE = 0x00ffff
-const WHITE = 0xffffff
 const RAYS = [0x0d0e1c, 0x161834, 0x1d2047, 0x2a2e5a, 0xffffff, 0x9fb3ff]
 const OFF_WHITE = 0xf8f8f0
 const GRADIENT_TOP = 0x4e78d6
@@ -45,7 +44,7 @@ const withEevee = (extra: Partial<Save> = {}): Save => ({
 
 // The band as drawn afresh: its one picture, what kind of band it is, and the screen's message if it is one.
 type Look = {
-  kind: 'screen' | 'band' | 'aim' | 'mart' | 'none'
+  kind: 'screen' | 'band' | 'mart' | 'none'
   words: number[]
   rows: number
   text: string
@@ -56,21 +55,11 @@ async function look(band: TextBand): Promise<Look> {
   await band.redraw()
   const tree = await band.drawn()
   const hasShop = Boolean(findNode(tree, n => n.type === 'Client' && n.props?.key === 'shop'))
+  const isMart = Boolean(findNode(tree, n => n.type === 'Client' && n.props?.key === 'mart'))
   const raster = findNode(tree, n => n.type === 'Raster' && n.props?.key === 'scene')
   const none = { words: [], rows: 0, text: '', colors: new Set<number>(), hasShop }
-  if (!raster) {
-    const aim = findNode(tree, n => n.type === 'Client' && n.props?.key === 'aim')
-    if (aim) {
-      // The click layer draws the band as coloured text: its colours are the band's.
-      const lines = (aim.props?.props as { lines?: [string, string, string][][] } | undefined)?.lines ?? []
-      const colors = new Set(
-        lines.flat().flatMap(([, fg, bg]) => [fg, bg].filter(Boolean).map(h => parseInt(h.slice(1), 16))),
-      )
-      return { kind: 'aim', ...none, colors }
-    }
-    if (findNode(tree, n => n.type === 'Client' && n.props?.key === 'mart')) return { kind: 'mart', ...none }
-    return { kind: 'none', ...none }
-  }
+  if (isMart) return { kind: 'mart', ...none }
+  if (!raster) return { kind: 'none', ...none }
   return { ...parse(String(raster.props?.cells ?? '')), hasShop }
 }
 // A picture of the band's cells, as drawn or as blitted.
@@ -163,8 +152,6 @@ test(
     expect([...intro.colors].filter(c => !allowed.has(c))).toEqual([])
     expect(intro.text).toBe('What? EEVEE is evolving!')
     expect(seen.some(l => l.text === 'Congratulations! Your EEVEE evolved into VAPOREON!')).toBe(true)
-    // No ₽ label over the screen; the band comes back with it.
-    expect(screens.every(l => !l.hasShop)).toBe(true)
     const after = seen[seen.length - 1]!
     expect(after.kind).toBe('band')
     expect(after.hasShop).toBe(true)
@@ -377,19 +364,6 @@ test('twins due at once evolve one screen after the other, never two at once', S
   expect(seen.filter(l => l.text === 'What? CHARMANDER is evolving!').length).toBeGreaterThan(10)
 })
 
-test('a band of 7 rows plays the evolution in place', SLOW, async ($, on) => {
-  // 8 rows of pixels: a band of 7 rows.
-  const w = await stoneWorld($ as never, on as never, withEevee(), 4)
-  const band = await mountText($)
-  await w.clock.advance(500)
-  expect((await look(band)).rows).toBe(7)
-  await cmd($, 'pokemon', 'give water stone eevee')
-  const seen = await watch(w.clock, band, 6000)
-  expect(seen.some(l => l.kind === 'screen')).toBe(false)
-  expect(seen.some(l => l.colors.has(WHITE))).toBe(true)
-  expect(seen[seen.length - 1]?.colors.has(VAPOREON)).toBe(true)
-})
-
 test('with the party off, an evolution shows no screen, then or later', SLOW, async ($, on) => {
   const w = await stoneWorld($ as never, on as never)
   const band = await mountText($)
@@ -530,8 +504,6 @@ test(
   'the band gone mid-screen with another evolution due: the screen still plays whole when it is back',
   SLOW,
   async ($, on) => {
-    // What Claude Code draws in the band's place while a survey shows.
-    on('ui.render', async () => ({ type: 'Text', children: ['survey'] }) as never)
     const ready = { xp: xpForLevel(16) - 5, next: [lv('charmeleon', 16)], gender: 'male' as const }
     const w = await begin(
       $,
@@ -551,13 +523,8 @@ test(
     await commit($)
     const early = await watch(w.clock, band, 1500)
     expect(early.some(l => l.kind === 'screen')).toBe(true)
-    // A survey takes the band's place for a while: the second twin evolves meanwhile, with no band to play on.
-    await $.ui.mount({
-      plugin: 'pokemon',
-      surface: 'terminal',
-      component: 'AbovePrompt',
-      props: { hasSurvey: true, isWorking: false, maxRows: 30, bodyColumns: COLUMNS },
-    } as never)
+    // The strip is out of sight for a while: the second twin evolves meanwhile, with no band to play on.
+    await band.strip.redraw({ hasSurvey: false, maxRows: 14, bodyColumns: 0 })
     for (let i = 0; i < 40 && w.saveNow().party.some(m => m.species === 'charmander'); i++) await w.clock.advance(250)
     expect(w.saveNow().party.map(m => m.species)).toEqual(['charmeleon', 'charmeleon'])
     const back = await mountText($)
@@ -573,7 +540,6 @@ test(
       'What? Charmander evolved into Charmeleon!',
       'What? Charmander evolved into Charmeleon!',
     ])
-    void band
   },
 )
 

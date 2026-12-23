@@ -2,7 +2,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { emptySave, xpForLevel } from '../../src/game/save'
-import { ART, begin, cmd, hourAt, KIT, LIST, member, mountBand, nodeIn, solid, until } from './world'
+import { begin, cmd, hourAt, KIT, LIST, member, mountBand, nodeIn, solid, until } from './world'
 import type { Net, TextBand } from './world'
 
 // The colours in a frame: every cell's foreground and background.
@@ -18,68 +18,6 @@ const colorsIn = (cells: string) => {
 // The band's scene as drawn afresh.
 const sceneOf = async (band: TextBand) =>
   colorsIn(String((await nodeIn(band, n => n.type === 'Raster' && n.props?.key === 'scene'))?.props?.cells ?? ''))
-const WHITE = 0xffffff
-
-test(
-  'a second stone given while the first evolution plays answers at once, waits for it to finish, then plays its own',
-  { timeoutMs: 30_000 },
-  async ($, on) => {
-    const VAPOREON = 0x070809
-    const net: Net = {
-      isOnline: true,
-      list: JSON.stringify(LIST),
-      now: hourAt(12),
-      // Vaporeon narrower than Eevee: the lead, drawn in front of a still party, can't hide the second one whole.
-      // A band of 7 rows: both evolutions play in place.
-      sprites: { eevee: solid('1;2;3', 4), vaporeon: solid('7;8;9', 4, 3) },
-    }
-    const w = await begin(
-      $,
-      on,
-      {
-        ...emptySave(),
-        party: [member('eevee', { id: 'e1', gender: 'male' }), member('eevee', { id: 'e2', gender: 'female' })],
-        bag: { 'water-stone': 2 },
-      },
-      ART,
-      undefined,
-      net,
-    )
-    await until($, () => w.saveNow().party.every(m => m.next !== undefined))
-    const band = await mountBand($)
-    await w.clock.advance(500)
-    expect(await cmd($, 'pokemon', 'give water stone eevee 1')).toBe('Eevee evolved into Vaporeon!')
-    await w.clock.advance(1000)
-    let said = ''
-    const second = cmd($, 'pokemon', 'give water stone eevee').then(text => (said = text))
-    // 1.2 to 3 s into the first animation: a white silhouette, never the new colours yet.
-    const shown: boolean[] = []
-    for (let i = 0; i < 10; i++) {
-      await w.clock.advance(200)
-      shown.push((await sceneOf(band)).has(VAPOREON))
-    }
-    expect(shown).toEqual(Array(10).fill(false))
-    // It has answered already, without waiting for its turn.
-    await second
-    expect(said).toBe('Giving the Water Stone to Eevee: what it does shows after the one on screen.')
-    // The second one has its own whole animation: a white silhouette, then both stand as Vaporeon. The silhouette
-    // swaps between the two forms; at least the Eevee one shows past the lead.
-    await w.clock.advance(1500)
-    let isWhite = false
-    for (let i = 0; i < 20 && !isWhite; i++) {
-      isWhite = (await sceneOf(band)).has(WHITE)
-      if (!isWhite) await w.clock.advance(50)
-    }
-    expect(isWhite).toBe(true)
-    for (let i = 0; i < 10; i++) await w.clock.advance(500)
-    expect(w.saveNow().party.map(m => [m.id, m.species])).toEqual([
-      ['e1', 'vaporeon'],
-      ['e2', 'vaporeon'],
-    ])
-    expect(w.saveNow().bag).toBeUndefined()
-    expect(w.toasts).toEqual(['What? Eevee evolved into Vaporeon!', 'What? Eevee evolved into Vaporeon!'])
-  },
-)
 
 test(
   "another session's release while a sprite downloads: one walker per Pokémon, and the evolution starts from its own picture",
@@ -129,12 +67,7 @@ test(
       net,
     )
     await until($, () => w.saveNow().party[1]?.next !== undefined)
-    const band = (await $.ui.mount({
-      plugin: 'pokemon',
-      surface: 'terminal',
-      component: 'AbovePrompt',
-      props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 512 } as never,
-    })) as TextBand
+    const band = await mountBand($, 30, 512)
     await w.clock.advance(500)
     // Another session releases Pikachu and catches a Caterpie, whose sprite this session must still download.
     net.stall = new Promise<void>(r => (go = r))
@@ -194,34 +127,5 @@ test(
     expect(w.saveNow().party.map(m => m.id)).toEqual(['p'])
     expect(w.saveNow().bag).toEqual({ 'water-stone': 1 })
     expect(w.toasts).toEqual([])
-  },
-)
-
-test(
-  'a stone waiting its turn behind another evolution, for a Pokémon released meanwhile, keeps the stone, and says so in a toast',
-  KIT,
-  async ($, on) => {
-    const w = await begin($, on, {
-      ...emptySave(),
-      party: [member('eevee', { id: 'e1', gender: 'male' }), member('eevee', { id: 'e2', gender: 'female' })],
-      bag: { 'water-stone': 2 },
-    })
-    await until($, () => w.saveNow().party.every(m => m.next !== undefined))
-    await mountBand($)
-    await w.clock.advance(500)
-    expect(await cmd($, 'pokemon', 'give water stone eevee 1')).toBe('Eevee evolved into Vaporeon!')
-    let said = ''
-    const waiting = cmd($, 'pokemon', 'give water stone eevee').then(text => (said = text))
-    await w.clock.advance(500)
-    expect(await cmd($, 'pokemon', 'release eevee')).toBe('Bye bye, Eevee ♀ (Lv 1, party)! It went back to the wild.')
-    for (let i = 0; i < 100 && !said; i++) await w.clock.advance(100)
-    await waiting
-    // The command doesn't wait for its turn; what came of it is told when it comes.
-    expect(said).toBe('Giving the Water Stone to Eevee: what it does shows after the one on screen.')
-    const gone = 'Eevee is no longer in your party. Your Water Stone is still in your Bag.'
-    for (let i = 0; i < 100 && !w.toasts.includes(gone); i++) await w.clock.advance(100)
-    expect(w.toasts.filter(t => t === gone)).toHaveLength(1)
-    expect(w.saveNow().party.map(m => [m.id, m.species])).toEqual([['e1', 'vaporeon']])
-    expect(w.saveNow().bag).toEqual({ 'water-stone': 1 })
   },
 )

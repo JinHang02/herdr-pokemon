@@ -6,7 +6,7 @@ import { nicknameError } from '../../src/game/nickname'
 import { setNickname, swapMember } from '../../src/game/register'
 import { emptySave, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
-import { answerTools, begin, cmd, engineOver, KIT, member } from './world'
+import { begin, cmd, engineOver, KIT, member } from './world'
 
 test('with the species list not loaded, a nickname is refused until it is', KIT, async () => {
   const store = new Map<string, unknown>()
@@ -19,7 +19,6 @@ test(
   'a nickname shows in /pokemon party as Sparky (Pikachu) and survives evolving, deposit and swap',
   KIT,
   async ($, on) => {
-    answerTools(on)
     const sparky = member('charmander', { nickname: 'Sparky', xp: xpForLevel(16) })
     const boxed = member('mew')
     const w = await begin($, on, {

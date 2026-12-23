@@ -255,9 +255,9 @@ test('asleep in the rain, the band still draws at most five frames a second', KI
   // Dozing at once, as after five idle minutes (the minutes themselves are idle.test.tsx's).
   expect(await cmd($, 'pokemon-play', 'sleep')).toBe('Playing sleep.')
   await w.clock.advance(2000)
-  const before = w.band.frames
+  const before = w.band.invalidated
   for (let i = 0; i < 20; i++) await w.clock.advance(1000)
-  const asleep = (w.band.frames - before) / 20
+  const asleep = (w.band.invalidated - before) / 20
   expect(asleep > 2 && asleep <= 5).toBe(true)
   // The rain is still falling on the sleeping band.
   const cells = decode(w.band.cells)

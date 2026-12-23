@@ -6,7 +6,7 @@ import { keptJourney, newJourney } from '../../src/game/travel-regions'
 import type { Journey } from '../../src/game/travel-regions'
 import { emptySave } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
-import { answerTools, bash, begin, cmd, KIT, LIST, member, mountBand, preFeature, until } from './world'
+import { begin, cmd, KIT, LIST, member, mountBand, preFeature, testsPassed, until } from './world'
 import type { Net } from './world'
 
 const JOHTO: Journey = { current: 'johto', tickets: ['johto'], starters: { johto: { species: 'chikorita' } } }
@@ -35,7 +35,6 @@ test(
   'the first save write in a session copies the journey once; catches, sizes and XP never touch it',
   KIT,
   async ($, on) => {
-    answerTools(on)
     const { calls, net } = counted()
     const w = await begin($, on, seeded(), undefined, undefined, net)
     expect(await cmd($, 'pokemon', 'add caterpie')).toMatch(/Caterpie joined your party!/)
@@ -43,7 +42,7 @@ test(
     expect(w.store.get('journey')).toEqual(w.saveNow().journey)
     expect(await cmd($, 'pokemon', 'add pichu')).toMatch(/Pichu joined your party!/)
     expect(await cmd($, 'pokemon', 'size small')).toBe('Pokémon size: small.')
-    await $.tool.call(bash('pytest -q') as never)
+    await testsPassed($)
     await until($, () => (w.partyNow()[0]?.xp ?? 0) > 0)
     expect(calls).toEqual({ gets: 0, sets: 1 })
   },

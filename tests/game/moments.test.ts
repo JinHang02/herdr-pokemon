@@ -343,8 +343,8 @@ test('after them the party still falls asleep, drawing at the calm rate', { time
   for (const word of ['push', 'boxes', 'confused', 'boulder', 'stash', 'rebase', 'sparkle', 'eyes', 'camp'])
     await cmd($, 'pokemon-play', word)
   for (let i = 0; i < 360; i++) await w.clock.advance(1000)
-  const before = w.band.frames
+  const before = w.band.invalidated
   for (let i = 0; i < 20; i++) await w.clock.advance(1000)
-  const rate = (w.band.frames - before) / 20
+  const rate = (w.band.invalidated - before) / 20
   expect(rate > 2 && rate <= 5).toBe(true)
 })

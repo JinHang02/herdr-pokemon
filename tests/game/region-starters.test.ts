@@ -79,10 +79,7 @@ async function untilDialog(w: World, band: TextBand, maxMs: number): Promise<{ b
 const stored = (w: World): Save | undefined => w.store.get('save') as Save | undefined
 const owned = (s: Save | undefined) => [...(s?.party ?? []), ...(s?.box ?? [])]
 const startersOwned = (s: Save | undefined) => owned(s).filter(m => ALL_STARTERS.includes(m.species))
-const restart = async ($: {
-  session: { start: (e: never) => Promise<unknown>; end: (e: never) => Promise<unknown> }
-}) => {
-  await $.session.end({ reason: 'other', sessionId: 'before' } as never)
+const restart = async ($: { session: { start: (e: never) => Promise<unknown> } }) => {
   await $.session.start({ cwd: '/tmp', surface: 'terminal', isInteractive: true } as never)
 }
 
@@ -281,7 +278,6 @@ test(
   'dismissed: the party stays empty, no Pokémon arrives, and the next session opens it again',
   SLOW,
   async ($, on) => {
-    on('session.end', async (_$, e) => ({ sessionId: e.sessionId }))
     const w = await play($, on, undefined, net())
     await cmd($, 'pokemon', 'party')
     const band = await mountBand($)
@@ -437,7 +433,6 @@ test(
   'the Johto choice dismissed: Johto current, the ticket owned, ₽ as it was; the next session opens it again',
   SLOW,
   async ($, on) => {
-    on('session.end', async (_$, e) => ({ sessionId: e.sessionId }))
     const w = await play($, on, player(TO_JOHTO, { earned: 200_000 }), net())
     await cmd($, 'pokemon', 'party')
     const band = await mountBand($, 9)
@@ -457,13 +452,11 @@ test(
 )
 
 test('a session ended with the Johto choice open: it opens in another window', SLOW, async ($, on) => {
-  on('session.end', async (_$, e) => ({ sessionId: e.sessionId }))
   const w = await play($, on, player(TO_JOHTO), net())
   await cmd($, 'pokemon', 'party')
   const band = await mountBand($, 9)
   await cmd($, 'pokemon', 'travel johto')
   await untilDialog(w, band, SAILED_MS + 2000)
-  await $.session.end({ reason: 'other', sessionId: 'before' } as never)
   const other = await otherWindow(w.store)
   await other.act({ pick: 1 })
   await other.act('yes')
@@ -475,14 +468,12 @@ test(
   'a session ended mid-voyage on the first arrival: Johto current, its choice open at the next start',
   SLOW,
   async ($, on) => {
-    on('session.end', async (_$, e) => ({ sessionId: e.sessionId }))
     const w = await play($, on, player(TO_JOHTO), net())
     await cmd($, 'pokemon', 'party')
     const band = await mountBand($)
     await cmd($, 'pokemon', 'travel johto')
     await w.clock.advance(2000)
     expect(await dialogOf(band)).toBeNull()
-    await $.session.end({ reason: 'other', sessionId: 'before' } as never)
     expect(stored(w)?.journey.current).toBe('johto')
     const other = await otherWindow(w.store)
     await other.act({ pick: 2 })

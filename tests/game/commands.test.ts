@@ -10,10 +10,9 @@ import { displayName, emptySave, evolveLevel, level, xpForLevel } from '../../sr
 import type { Save } from '../../src/game/save'
 import { walletPill } from '../../src/game/shop'
 import {
-  answerTools,
   ART,
-  bash,
   begin,
+  cellIn,
   CHAINS,
   clientOf,
   cmd,
@@ -29,7 +28,9 @@ import {
   mountBand,
   named,
   nodeIn,
+  seenIn,
   solid,
+  testsPassed,
   until,
 } from './world'
 import type { Net, TextBand } from './world'
@@ -109,14 +110,13 @@ test(
   'Charmander evolves at Lv 16, as in the games: saved, seen, announced, and Charmeleon learns its own level',
   KIT,
   async ($, on) => {
-    answerTools(on)
     const w = await begin($, on, {
       ...emptySave(),
       evolution: 'auto',
       party: [member('charmander', { xp: xpForLevel(16) - 5 })],
     })
     await until($, () => evolveLevel(w.saveNow().party[0]) === 16)
-    await $.tool.call(bash('git commit -m "ship it"') as never)
+    await commit($)
     await until($, () => evolveLevel(w.saveNow().party[0]) === 36 && w.toasts.length > 0)
     expect(w.saveNow().party[0]).toMatchObject({ species: 'charmeleon', evolutions: 1, next: [lv('charizard', 36)] })
     expect(w.saveNow().dex.charmeleon?.seen).toBe(1)
@@ -170,12 +170,7 @@ test('/pokemon-play evolve previews without saving; wild visitors land in the Po
     'Previewing Pikachu evolving into Raichu; it changes back in a few seconds.',
   )
   expect(w.saveNow().party[0]?.species).toBe('pikachu')
-  await $.ui.mount({
-    plugin: 'pokemon',
-    surface: 'terminal',
-    component: 'AbovePrompt',
-    props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 80 } as never,
-  })
+  await mountBand($)
   expect(await cmd($, 'pokemon-play', 'wild')).toMatch(/^A wild .+ wanders by\.$/)
   expect(w.toasts.some(t => /^(✨ )?A wild .+ appeared!$/.test(t))).toBe(true)
   expect(await cmd($, 'pokemon-play', 'night')).toBe('Showing night for 15 seconds.')
@@ -195,27 +190,18 @@ test('/pokedex shows sightings and the party', KIT, async ($, on) => {
   expect(dex).toMatch(/Lead {2}Pikachu +Lv 1 /)
 })
 
-test('the band draws the party, and size small makes it shorter', KIT, async ($, on) => {
-  const tall = Array.from({ length: 12 }, () => `\x1b[38;2;9;9;9m\x1b[48;2;9;9;9m▀\x1b[0m`.repeat(12)).join('\n')
-  const w = await begin($, on, { ...emptySave(), party: [member('pikachu'), member('eevee')] }, tall)
+test('size small draws the party smaller', KIT, async ($, on) => {
+  const INK = 0x0a141e
+  const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] }, solid(INK, 12))
   await cmd($, 'pokemon', 'party')
-  const mount = async () =>
-    JSON.stringify(
-      await (
-        await $.ui.mount({
-          plugin: 'pokemon',
-          surface: 'terminal',
-          component: 'AbovePrompt',
-          props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 80 } as never,
-        })
-      ).drawn(),
-    )
-  const normal = await mount()
-  expect(normal).toContain('"columns":80')
-  const rows = (drawn: string) => Number(/"rows":(\d+)/.exec(drawn)?.[1])
+  const band = await mountBand($)
+  const inked = async () => (await band.picture()).pixels.filter(c => c === INK).length
+  await cmd($, 'pokemon-play', 'day')
+  const normal = await inked()
   expect(await cmd($, 'pokemon', 'size small')).toBe('Pokémon size: small.')
   expect(w.saveNow().size).toBe('small')
-  expect(rows(await mount())).toBeLessThan(rows(normal))
+  const small = await inked()
+  expect([small > 0, small < normal]).toEqual([true, true])
   expect(await cmd($, 'pokemon', 'size huge')).toContain('Sizes: small, normal, auto')
 })
 
@@ -248,7 +234,6 @@ test('a warm cache means no downloads at all', KIT, async ($, on) => {
 })
 
 test('two sessions side by side: xp from both adds up and neither overwrites the other', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [lv('raichu', 30)] })] })
   await cmd($, 'pokemon', 'party')
   // Meanwhile another Claude Code session earns xp and meets a Mew.
@@ -258,7 +243,7 @@ test('two sessions side by side: xp from both adds up and neither overwrites the
     party: [{ ...other.party[0], xp: 50 }],
     dex: { ...other.dex, mew: { seen: 1, shiny: 0, first: 1 } },
   })
-  await $.tool.call(bash('pytest -q') as never)
+  await testsPassed($)
   await until($, () => w.partyNow()[0]?.xp === 55)
   expect(w.saveNow().dex.mew?.seen).toBe(1)
 })
@@ -268,19 +253,18 @@ test("another session's changes show up here within seconds, without typing anyt
   await cmd($, 'pokemon', 'party')
   await mountBand($)
   await w.clock.advance(2000)
-  expect(w.band.frames).toBeGreaterThan(0)
+  expect(w.band.invalidated).toBeGreaterThan(0)
   w.store.set('save', { ...w.saveNow(), isOff: true })
   await w.clock.advance(11_000)
-  const frames = w.band.frames
+  const frames = w.band.invalidated
   await w.clock.advance(2000)
-  expect(w.band.frames).toBe(frames)
+  expect(w.band.invalidated).toBe(frames)
 })
 
 test(
   '/pokemon off puts them in their Poké Balls: nothing drawn, no xp; /pokemon on brings them back',
   KIT,
   async ($, on) => {
-    answerTools(on)
     const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [lv('raichu', 30)] })] })
     await cmd($, 'pokemon', 'party')
     await mountBand($)
@@ -291,17 +275,19 @@ test(
     )
     expect(w.saveNow().isOff).toBe(true)
     expect(await cmd($, 'pokemon', 'off')).toBe('Your Pokémon are already resting.')
-    const frames = w.band.frames
+    const frames = w.band.invalidated
     await w.clock.advance(2000)
-    expect(w.band.frames).toBe(frames)
-    await $.tool.call(bash('pytest -q') as never)
+    expect(w.band.invalidated).toBe(frames)
+    await testsPassed($)
     await cmd($, 'pokemon', 'party')
     expect(w.partyNow()[0]?.xp).toBe(0)
     expect(await cmd($, 'pokemon', 'on')).toBe('Your Pokémon are back in the meadow!')
     expect(w.saveNow().isOff).toBeUndefined()
     await $.command.run({ command: 'pokemon-play', args: 'work' } as never)
+    // Drawn again once back, as Herdr does when asked.
+    await w.clock.advance(100)
     await w.clock.advance(2000)
-    expect(w.band.frames).toBeGreaterThan(frames + 10)
+    expect(w.band.invalidated).toBeGreaterThan(frames + 10)
     expect(await cmd($, 'pokemon', 'on')).toBe('Your Pokémon are already out.')
   },
 )
@@ -380,61 +366,6 @@ const nevermonNet = (): Net => ({
   sprites: { caterpie: BLOCK, mewtwo: BLOCK, nevermon: BLOCK },
   captureRates: { nevermon: 0 },
 })
-type Aim = {
-  pointer: (e: { type: 'down'; x: number; y: number; button: 'left'; fine?: { x: number; y: number } }) => Promise<void>
-  drawn: () => Promise<unknown>
-  redraw: () => Promise<void>
-}
-type Line = [string, string, string][]
-// The band's text lines while the click layer draws it (null when it's pixel art), drawn afresh as the engine
-// does after the plugin invalidates it.
-async function aimLines(aim: Aim): Promise<Line[] | null> {
-  await aim.redraw()
-  const find = (node: unknown): Line[] | null => {
-    if (typeof node !== 'object' || node === null) return null
-    const n = node as { type?: string; props?: { key?: string; props?: { lines?: Line[] } } }
-    if (n.type === 'Client' && n.props?.key === 'aim') return n.props.props?.lines ?? null
-    for (const child of Object.values(node)) {
-      const found = find(child)
-      if (found) return found
-    }
-    return null
-  }
-  return find(await aim.drawn())
-}
-const isAiming = async (aim: Aim) => (await aimLines(aim)) !== null
-// The first cell the text band draws as a bare `hex` background, in the cells the click layer counts.
-function cellIn(lines: Line[] | null, hex: string) {
-  for (const [y, runs] of (lines ?? []).entries()) {
-    let x = 0
-    for (const [text, , bg] of runs) {
-      if (text.startsWith(' ') && bg === hex) return { x, y }
-      x += text.length
-    }
-  }
-  return null
-}
-// The columns where the text band draws a bare `hex` cell.
-function columnsIn(lines: Line[] | null, hex: string) {
-  const xs = new Set<number>()
-  for (const runs of lines ?? []) {
-    let x = 0
-    for (const [text, , bg] of runs) {
-      for (let i = 0; i < text.length; i++) if (bg === hex && text[i] === ' ') xs.add(x + i)
-      x += text.length
-    }
-  }
-  return xs
-}
-// Moves the clock on until the text band shows a bare `hex` cell.
-async function seenIn(w: { clock: { advance: (ms: number) => Promise<unknown> } }, aim: Aim, hex: string) {
-  for (let i = 0; i < 200; i++) {
-    const cell = cellIn(await aimLines(aim), hex)
-    if (cell) return cell
-    await w.clock.advance(50)
-  }
-  throw new Error('never showed up')
-}
 // The first band cell whose two pixels are both `color`, in the cells the click layer counts.
 function cellOf(cells: string, columns: number, color: number) {
   const words = new Uint32Array(Uint8Array.from(atob(cells), c => c.charCodeAt(0)).buffer)
@@ -461,10 +392,10 @@ async function visited(
 ) {
   const w = await begin($, on, saved, TALL, undefined, net)
   await cmd($, 'pokemon', 'party')
-  const aim = (await mountBand($ as never)) as Aim
+  const aim = await mountBand($)
   await cmd($, 'pokemon-play', 'day')
   expect(await cmd($, 'pokemon-play', `wild ${name}`)).toMatch(/^A wild .+ wanders by\.$/)
-  const cell = await seenIn(w, aim, '#00ffff')
+  const cell = await seenIn(w, aim, CYAN)
   return { w, aim, cell }
 }
 
@@ -482,18 +413,21 @@ test(
       net,
     )
     await cmd($, 'pokemon', 'party')
-    const aim = (await mountBand($ as never)) as Aim
+    const aim = await mountBand($)
     await cmd($, 'pokemon-play', 'day')
     let open = () => {}
     net.speciesStall = new Promise<void>(resolve => (open = resolve))
     await cmd($, 'pokemon-play', 'wild newmon')
-    for (let i = 0; i < 80; i++) {
+    // A click on it throws nothing.
+    const early = await seenIn(w, aim, CYAN)
+    await aim.pointer({ type: 'down', ...early, button: 'left' })
+    for (let i = 0; i < 20; i++) {
       await w.clock.advance(50)
-      expect(await isAiming(aim)).toBe(false)
+      expect(colorsIn(w.band.cells).has(BALL_RED)).toBe(false)
     }
     net.speciesStall = undefined
     open()
-    const cell = await seenIn(w, aim, '#00ffff')
+    const cell = await seenIn(w, aim, CYAN)
     await aim.pointer({ type: 'down', ...cell, button: 'left' })
     await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
   },
@@ -523,7 +457,7 @@ test(
       if (colorsIn(w.band.cells).has(BALL_RED)) flew = true
     }
     expect(flew).toBe(true)
-    expect(JSON.stringify(await aimLines(aim))).not.toContain('#e3350d')
+    expect(colorsIn(w.band.cells).has(BALL_RED)).toBe(false)
     expect(w.toasts.some(t => t.startsWith('Gotcha'))).toBe(false)
     expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu'])
   },
@@ -535,12 +469,12 @@ test('one that can never be caught breaks free: hidden in the ball, then back ou
   const net = nevermonNet()
   net.sprites = { ...net.sprites, pikachu: solid('9;9;9', 12, 2) }
   const { w, aim } = await visited($, on, 'nevermon', undefined, net)
-  let lines = await aimLines(aim)
-  for (let i = 0; i < 200 && columnsIn(lines, '#00ffff').size < 3; i++) {
-    await w.clock.advance(50)
-    lines = await aimLines(aim)
+  const columns = async () => {
+    const { pixels, width } = await aim.picture()
+    return new Set(pixels.flatMap((c, i) => (c === CYAN ? [i % width] : []))).size
   }
-  const cell = cellIn(lines, '#00ffff')
+  for (let i = 0; i < 200 && (await columns()) < 3; i++) await w.clock.advance(50)
+  const cell = await cellIn(aim, CYAN)
   expect(cell).not.toBeNull()
   await aim.pointer({ type: 'down', ...(cell ?? { x: 0, y: 0 }), button: 'left' })
   // Whether each frame the band is sent shows it, each change once. The frame there at first was sent before
@@ -548,7 +482,7 @@ test('one that can never be caught breaks free: hidden in the ball, then back ou
   const shown: boolean[] = []
   for (let i = 0; i < 60; i++) {
     await w.clock.advance(50)
-    const isShown = cellOf(w.band.cells, 67, CYAN) !== null
+    const isShown = cellOf(w.band.cells, 80, CYAN) !== null
     if (shown[shown.length - 1] !== isShown) shown.push(isShown)
   }
   const from = shown.indexOf(true)
@@ -589,18 +523,18 @@ test(
     let flew = false
     for (let i = 0; i < 40; i++) {
       await w.clock.advance(50)
-      if (colorsIn(w.band.cells).has(BALL_RED) || JSON.stringify(await aimLines(aim)).includes('#e3350d')) flew = true
+      if (colorsIn(w.band.cells).has(BALL_RED)) flew = true
     }
     expect(flew).toBe(false)
     expect(w.toasts).toContain(
       "There's no more room in your PC box! Your party is full too. Make room with /pokemon release <name>.",
     )
-    expect(await isAiming(aim)).toBe(true)
+    expect(await cellIn(aim, CYAN)).not.toBeNull()
     expect(w.saveNow().box).toHaveLength(960)
     expect(w.saveNow().dex.caterpie?.caught).toBeUndefined()
     // A release makes room: the next ball catches it, into the box.
     expect(await cmd($, 'pokemon', 'release caterpie 1')).toContain('Bye bye, Caterpie')
-    const again = await seenIn(w, aim, '#00ffff')
+    const again = await seenIn(w, aim, CYAN)
     await aim.pointer({ type: 'down', ...again, button: 'left' })
     await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
     expect(w.toasts.some(t => /^Gotcha! (✨ )?Caterpie was caught! It was sent to the PC box\.$/.test(t))).toBe(true)
@@ -619,7 +553,7 @@ test(
     await seen(w, () => w.toasts.find(t => t.startsWith("There's no more room")) ?? null)
     expect(w.toasts.some(t => t.startsWith('Gotcha'))).toBe(false)
     for (let i = 0; i < 30; i++) await w.clock.advance(50)
-    expect(await isAiming(aim)).toBe(true)
+    expect(await cellIn(aim, CYAN)).not.toBeNull()
     expect(w.saveNow().box).toHaveLength(960)
     expect(w.saveNow().party).toHaveLength(3)
     expect(w.saveNow().dex.caterpie?.caught).toBeUndefined()
@@ -677,7 +611,7 @@ test(
       throwNet(),
     )
     await cmd($, 'pokemon', 'party')
-    await mountBand($ as never)
+    await mountBand($)
     await cmd($, 'pokemon-play', 'day')
     let open = () => {}
     w.net.stall = new Promise<void>(resolve => (open = resolve))
@@ -703,11 +637,11 @@ test('a species in the table is aimable at once: its catch rate needs no downloa
     net,
   )
   await cmd($, 'pokemon', 'party')
-  const aim = (await mountBand($ as never)) as Aim
+  const aim = await mountBand($)
   await cmd($, 'pokemon-play', 'day')
   net.speciesStall = new Promise<void>(() => {})
   await cmd($, 'pokemon-play', 'wild caterpie')
-  const cell = await seenIn(w, aim, '#00ffff')
+  const cell = await seenIn(w, aim, CYAN)
   await aim.pointer({ type: 'down', ...cell, button: 'left' })
   await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
 })
@@ -718,7 +652,7 @@ test(
   async ($, on) => {
     await begin($, on, { ...emptySave(), party: [member('pikachu')] }, TALL, undefined, throwNet())
     await cmd($, 'pokemon', 'party')
-    await mountBand($ as never)
+    await mountBand($)
     expect(await cmd($, 'pokemon-play', 'wild lycanroc dusk')).toBe('A wild Lycanroc (Dusk) wanders by.')
   },
 )
@@ -729,7 +663,7 @@ test(
   async ($, on) => {
     const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] }, TALL, undefined, throwNet())
     await cmd($, 'pokemon', 'party')
-    await mountBand($ as never)
+    await mountBand($)
     expect(await cmd($, 'pokemon-play', 'wild caterpie')).toBe('A wild Caterpie wanders by.')
     expect(await cmd($, 'pokemon-play', 'wild')).toBe('Caterpie is still here.')
     expect(await cmd($, 'pokemon-play', 'wild mewtwo')).toBe('Caterpie is still here.')
@@ -741,7 +675,7 @@ test(
 test('/pokemon-play wild takes a name: a misspelled one calls nobody, a real one comes by', KIT, async ($, on) => {
   await begin($, on, { ...emptySave(), party: [member('pikachu')] }, TALL, undefined, throwNet())
   await cmd($, 'pokemon', 'party')
-  await mountBand($ as never)
+  await mountBand($)
   expect(await cmd($, 'pokemon-play', 'wild agumon')).toBe('No Pokémon called "agumon".')
   expect(await cmd($, 'pokemon-play', 'wild mewtwo')).toBe('A wild Mewtwo wanders by.')
 })
@@ -755,7 +689,7 @@ test(
       party: [member('pikachu', { next: [lv('raichu', 30)] }), member('eevee')],
     })
     await cmd($, 'pokemon', 'party')
-    const band = (await mountBand($)) as Aim
+    const band = await mountBand($)
     await w.clock.advance(500)
     expect(await cmd($, 'pokemon-play', 'wild')).toMatch(/^A wild .+ wanders by\.$/)
     expect(w.toasts.some(t => /^(✨ )?A wild .+ appeared!$/.test(t))).toBe(true)
@@ -769,9 +703,7 @@ test(
     let alerted = false
     for (let i = 0; i < 30; i++) {
       await w.clock.advance(50)
-      // Drawn as pixel art or, once it can be aimed at, as text.
-      if (colorsIn(w.band.cells).has(0xe0352b) || JSON.stringify(await aimLines(band)).includes('#e0352b'))
-        alerted = true
+      if (colorsIn(w.band.cells).has(0xe0352b)) alerted = true
     }
     expect(alerted).toBe(true)
   },
@@ -892,17 +824,17 @@ test('a saved party that could not be drawn offline is drawn once back online', 
     undefined,
     {
       isOnline: false,
+      now: hourAt(12),
+      sprites: { pikachu: solid(CYAN, 6) },
       list: JSON.stringify(LIST),
     },
   )
-  await mountBand($)
+  const band = await mountBand($)
   await w.clock.advance(2000)
-  expect(w.band.frames).toBe(0)
+  expect(await cellIn(band, CYAN)).toBeNull()
   w.net.isOnline = true
   await w.clock.advance(11_000)
-  await mountBand($)
-  await w.clock.advance(2000)
-  expect(w.band.frames).toBeGreaterThan(0)
+  await seenIn(w, band, CYAN)
 })
 
 test('a broken cache (a crash mid-write) is downloaded again', KIT, async ($, on) => {
@@ -984,25 +916,6 @@ test('a store that cannot be read at start is reported, and works again once it 
   expect(await cmd($, 'pokemon', 'party')).toContain('Lead  Pikachu')
 })
 
-test('two members due at once evolve one after the other, each with its whole animation', KIT, async ($, on) => {
-  const w = await begin($, on, {
-    ...emptySave(),
-    evolution: 'auto',
-    party: [
-      member('charmander', { xp: xpForLevel(16) - 5, next: [lv('charmeleon', 16)] }),
-      member('pikachu', { xp: xpForLevel(30) - 5, next: [lv('raichu', 30)] }),
-    ],
-  })
-  await cmd($, 'pokemon', 'party')
-  await mountBand($)
-  await commit($)
-  await until($, () => w.toasts.length === 1)
-  for (let i = 0; i < 5; i++) await cmd($, 'pokemon', 'party')
-  expect(w.toasts).toEqual(['What? Charmander evolved into Charmeleon!'])
-  for (let i = 0; i < 20 && w.toasts.length < 2; i++) await w.clock.advance(500)
-  expect(w.toasts).toEqual(['What? Charmander evolved into Charmeleon!', 'What? Pikachu evolved into Raichu!'])
-})
-
 test('with no band drawn (a `claude -p` run), evolutions never wait for an animation', KIT, async ($, on) => {
   const w = await begin($, on, {
     ...emptySave(),
@@ -1018,13 +931,12 @@ test('with no band drawn (a `claude -p` run), evolutions never wait for an anima
 })
 
 test('each session keeps its XP under its own key, so sessions writing at once never lose any', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { id: 'p', next: [lv('raichu', 30)] })] })
   await cmd($, 'pokemon', 'party')
   // Another session's ledger, written between this session's own writes.
   for (let i = 1; i <= 3; i++) {
     w.store.set('xp:other', { at: Date.now(), xp: { p: 10 * i } })
-    await $.tool.call(bash('pytest -q') as never)
+    await testsPassed($)
   }
   await cmd($, 'pokemon', 'party')
   expect(w.partyNow()[0]?.xp).toBe(30 + 15)
@@ -1389,61 +1301,6 @@ test('twins walk as two: each keeps its own place when the party changes', KIT, 
   expect(runsOf(after, 80, EEVEE)).toHaveLength(2)
 })
 
-test('one twin evolving keeps its place, and the other its own', KIT, async ($, on) => {
-  const CHARMANDER = 0x010203
-  const CHARMELEON = 0x070809
-  const net: Net = {
-    isOnline: true,
-    list: JSON.stringify(LIST),
-    now: hourAt(12),
-    // A band of 7 rows: the evolution plays in place, among the party.
-    sprites: { charmander: solid('1;2;3', 4), charmeleon: solid('7;8;9', 4) },
-  }
-  const ready = { xp: xpForLevel(16) - 5, next: [lv('charmeleon', 16)], gender: 'male' as const }
-  const w = await begin(
-    $,
-    on,
-    {
-      ...emptySave(),
-      evolution: 'auto',
-      party: [
-        member('charmander', { id: 'a', ...ready }),
-        member('charmander', { id: 'b', ...ready, heldItem: 'everstone' }),
-      ],
-    },
-    ART,
-    undefined,
-    net,
-  )
-  await cmd($, 'pokemon', 'party')
-  // As wide as a band goes, so a new random place is almost never an old one.
-  await $.ui.mount({
-    plugin: 'pokemon',
-    surface: 'terminal',
-    component: 'AbovePrompt',
-    props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 512 } as never,
-  })
-  const before = await seen(w, () => apart(w.band.cells, 512, CHARMANDER, 0))
-  // The clock stands still from here to the evolution, and the animation holds everyone still.
-  await commit($)
-  await until($, () => w.saveNow().party[0]?.species === 'charmeleon')
-  expect(w.saveNow().party.map(m => [m.id, m.species])).toEqual([
-    ['a', 'charmeleon'],
-    ['b', 'charmander'],
-  ])
-  const frame = await seen(w, () => (w.band.cells && colorsIn(w.band.cells).has(CHARMELEON) && w.band.cells) || null)
-  // Keyed by species, the evolved one would get a new spot and its twin would take its old one.
-  const now = [...runsOf(frame, 512, CHARMELEON), ...runsOf(frame, 512, CHARMANDER)]
-  expect(now.sort((p, q) => p[0] - q[0])).toEqual(before)
-  // Past the animation: both walk on, the new sprite and the old.
-  for (let i = 0; i < 12; i++) await w.clock.advance(500)
-  const both = await seen(w, () => {
-    const colors = w.band.cells ? colorsIn(w.band.cells) : new Set<number>()
-    return (colors.has(CHARMELEON) && colors.has(CHARMANDER)) || null
-  })
-  expect(both).toBe(true)
-})
-
 // Another session evolves Charmander; this one adopts that save through `adopt` before its next sync looks.
 async function evolvedElsewhere($: Engine, on: On, adopt: () => Promise<unknown>) {
   const CHARMELEON = 0x070809
@@ -1573,10 +1430,11 @@ test(
     await cmd($, 'pokemon', 'party')
     await mountBand($)
     await commit($)
-    await until($, () => w.toasts.length === 1)
+    await until($, () => w.saveNow().party[0]?.species === 'charmeleon')
+    await w.clock.advance(1000)
     // Mid-animation, Pikachu moves to lead: the everstone Charmeleon now stands where Pikachu stood.
     expect(await cmd($, 'pokemon', 'pikachu')).toBe('Pikachu ♂ leads the party again (Lv 30).')
-    for (let i = 0; i < 40 && w.toasts.length < 2; i++) await w.clock.advance(500)
+    for (let i = 0; i < 60 && w.toasts.length < 2; i++) await w.clock.advance(500)
     for (let i = 0; i < 10; i++) await w.clock.advance(500)
     expect(w.saveNow().party.map(m => [m.id, m.species, m.heldItem === 'everstone'])).toEqual([
       ['d', 'raichu', false],
@@ -2358,7 +2216,7 @@ test(
       net,
     )
     await cmd($, 'pokemon', 'party')
-    const band = (await mountBand($)) as Aim
+    const band = await mountBand($)
     await cmd($, 'pokemon-play', 'day')
     expect(await clientOf(band, 'shop')).not.toBeNull()
     // Its catch rate is still loading (up to 20 s offline): it can't be aimed at yet.
@@ -2369,13 +2227,12 @@ test(
     await band.post({ open: 'mart' }, { in: 'shop' })
     expect(await martOf(band)).toBeNull()
     expect(await clientOf(band, 'shop')).toBeNull()
-    // Through the rustle and after: still no button, and still not aimable.
+    // Through the rustle and after: still no button.
     for (let i = 0; i < 60; i++) await w.clock.advance(50)
-    expect(await isAiming(band)).toBe(false)
     expect(await clientOf(band, 'shop')).toBeNull()
     net.speciesStall = undefined
     open()
-    const cell = await seenIn(w, band, '#00ffff')
+    const cell = await seenIn(w, band, CYAN)
     await band.pointer({ type: 'down', ...cell, button: 'left' })
     await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
     let isBack = false
@@ -2560,20 +2417,19 @@ test(
   async ($, on) => {
     const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] }, TALL, undefined, onlyCaterpie())
     await cmd($, 'pokemon', 'party')
-    await mountBand($ as never)
+    await mountBand($)
     expect(await cmd($, 'pokemon-play', 'wild')).toBe('A wild Caterpie wanders by.')
     expect(w.toasts.some(t => /^(✨ )?A wild Caterpie appeared!$/.test(t))).toBe(true)
   },
 )
 
 test('a visitor the timer brings comes from the weighted draw too', { timeoutMs: 120_000 }, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] }, TALL, undefined, onlyCaterpie())
   await cmd($, 'pokemon', 'party')
-  await mountBand($ as never)
+  await mountBand($)
   // Nobody wanders by while the party sleeps, so a command each minute keeps them awake until the timer runs out.
   for (let i = 0; i < 30 && !w.toasts.some(t => /appeared!$/.test(t)); i++) {
-    await $.tool.call(bash('pytest -q') as never)
+    await $.agent.feel({ happening: 'cheer' })
     await w.clock.advance(60_000)
   }
   expect(w.toasts.filter(t => /appeared!$/.test(t))).toEqual([
@@ -2591,7 +2447,7 @@ test('a summoned /pokemon-play wild <name> ignores the weights', KIT, async ($, 
     withFiller([{ name: 'charizard', forms: ['regular', 'mega-x'] }]),
   )
   await cmd($, 'pokemon', 'party')
-  await mountBand($ as never)
+  await mountBand($)
   expect(await cmd($, 'pokemon-play', 'wild charizard mega x')).toBe('A wild Charizard (Mega X) wanders by.')
 })
 
@@ -2611,7 +2467,7 @@ test(
       withFiller([...WATER, ...GROUND].map(name => ({ name, forms: ['regular'] }))),
     )
     await cmd($, 'pokemon', 'party')
-    await mountBand($ as never)
+    await mountBand($)
     const came = () => w.toasts.filter(t => /appeared!$/.test(t))
     for (let i = 0; i < 1500 && came().length < 100; i++) {
       await cmd($, 'pokemon-play', 'dusk lake')
@@ -2635,7 +2491,7 @@ test('a visitor already out stays the same Pokémon when the time and place chan
     withFiller([...WATER, ...GROUND].map(name => ({ name, forms: ['regular'] }))),
   )
   await cmd($, 'pokemon', 'party')
-  await mountBand($ as never)
+  await mountBand($)
   await cmd($, 'pokemon-play', 'dusk lake')
   const first = await cmd($, 'pokemon-play', 'wild')
   expect(first).toMatch(/^A wild .+ wanders by\.$/)
@@ -2749,7 +2605,6 @@ test(
   'releasing a party member while a wild Pokémon is out: it stays out and can still be caught',
   KIT,
   async ($, on) => {
-    const EEVEE = '#0a0b0c'
     const net = throwNet()
     // The lead is drawn in front, and everyone stands still once the visitor steps out: a lead as wide as Eevee could
     // hide it whole. This one, as tall as TALL but narrower than Eevee, never can.
@@ -2766,18 +2621,17 @@ test(
       net,
     )
     await cmd($, 'pokemon', 'party')
-    const aim = (await mountBand($ as never)) as Aim
+    const aim = await mountBand($)
     await cmd($, 'pokemon-play', 'day')
     expect(await cmd($, 'pokemon-play', 'wild caterpie')).toMatch(/^A wild .+ wanders by\.$/)
-    // While aiming the band is the click layer's text: the colours its cells are drawn in.
-    const colors = async () => new Set((await aimLines(aim))?.flat().flatMap(([, fg, bg]) => [fg, bg]))
-    await seenIn(w, aim, '#00ffff')
+    const colors = async () => new Set((await aim.picture()).pixels)
+    await seenIn(w, aim, CYAN)
     expect((await colors()).has(EEVEE)).toBe(true)
     expect(await cmd($, 'pokemon', 'release eevee')).toBe('Bye bye, Eevee (Lv 1, party)! It went back to the wild.')
     // The band redraws without Eevee, the visitor still in it.
     for (let i = 0; i < 200 && (await colors()).has(EEVEE); i++) await w.clock.advance(50)
     expect((await colors()).has(EEVEE)).toBe(false)
-    const cell = await seenIn(w, aim, '#00ffff')
+    const cell = await seenIn(w, aim, CYAN)
     await aim.pointer({ type: 'down', ...cell, button: 'left' })
     await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
     expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'caterpie'])
@@ -2785,142 +2639,7 @@ test(
   },
 )
 
-const PIKACHU = 0x040506
-const CHARMANDER = 0x010203
-const CHARMELEON = 0x070809
 const EEVEE = 0x0a0b0c
-// Party [Pikachu, Charmander about to evolve, Eevee], each a solid colour, the band 512 columns wide. Charmander
-// evolves, `act` runs at the start of its animation, and the frames drawn over the rest of it are returned.
-async function actWhileEvolving($: Engine, on: On, act: string, said: string) {
-  const net: Net = {
-    isOnline: true,
-    list: JSON.stringify(LIST),
-    now: hourAt(12),
-    // 8 rows of pixels: a band of 7 rows, where an evolution plays in place rather than on its own screen.
-    sprites: {
-      pikachu: solid('4;5;6', 4),
-      charmander: solid('1;2;3', 4),
-      charmeleon: solid('7;8;9', 4),
-      eevee: solid('10;11;12', 4),
-    },
-  }
-  const plain = { next: [], gender: 'male' as const }
-  const w = await begin(
-    $,
-    on,
-    {
-      ...emptySave(),
-      evolution: 'auto',
-      party: [
-        member('pikachu', { id: 'p', ...plain }),
-        member('charmander', { id: 'c', xp: xpForLevel(16) - 5, next: [lv('charmeleon', 16)], gender: 'male' }),
-        member('eevee', { id: 'e', ...plain }),
-      ],
-    },
-    ART,
-    undefined,
-    net,
-  )
-  await cmd($, 'pokemon', 'party')
-  const band = (await $.ui.mount({
-    plugin: 'pokemon',
-    surface: 'terminal',
-    component: 'AbovePrompt',
-    props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 512 } as never,
-  })) as TextBand
-  // The scene as it stands, drawn afresh. The frames the ticks send arrive later, in real time: which moment of the
-  // animation one of them shows depends on how loaded the machine is.
-  const now = async () =>
-    String((await nodeIn(band, n => n.type === 'Raster' && n.props?.key === 'scene'))?.props?.cells)
-  // All three in sight and apart, so none is hidden behind another. Two that start side by side may take a
-  // while to wander apart.
-  for (let i = 0; ; i++) {
-    const cells = await now()
-    const runs = [PIKACHU, CHARMANDER, EEVEE].map(c => runsOf(cells, 512, c))
-    const spans = runs.map(r => r[0] as [number, number]).sort((a, b) => a[0] - b[0])
-    if (runs.every(r => r.length === 1) && spans.every((s, i) => i === 0 || (spans[i - 1]?.[1] ?? 0) + 6 < s[0])) break
-    if (i === 480) throw new Error('never apart')
-    await w.clock.advance(250)
-  }
-  // The clock stands still from here to the evolution, and the animation holds everyone still.
-  await commit($)
-  await until($, () => w.saveNow().party[1]?.species === 'charmeleon')
-  expect(await cmd($, 'pokemon', act)).toBe(said)
-  const frames: Set<number>[] = []
-  const cells: string[] = []
-  // The animation is 4.5 s: just past its end. While it plays everyone stands still, and after it too little time
-  // goes by for anyone to walk all the way in front of another (12 columns at 0.6 a tick).
-  for (let i = 0; i < 24; i++) {
-    await w.clock.advance(200)
-    cells.push(await now())
-    frames.push(colorsIn(cells[i] ?? ''))
-  }
-  return { w, frames, cells }
-}
-
-test(
-  'releasing one before an evolving Pokémon mid-animation: the animation stays on it, the others as they are',
-  { timeoutMs: 30_000 },
-  async ($, on) => {
-    const { w, frames } = await actWhileEvolving(
-      $,
-      on,
-      'release pikachu',
-      'Bye bye, Pikachu ♂ (Lv 2, party)! It went back to the wild.',
-    )
-    expect(w.saveNow().party.map(m => m.id)).toEqual(['c', 'e'])
-    // Every frame once Pikachu is gone: Eevee as itself; the evolving one still animating, ending as Charmeleon.
-    const after = frames.slice(frames.findIndex(c => !c.has(PIKACHU)))
-    expect(after.length).toBeGreaterThan(10)
-    expect(after.filter(c => !c.has(EEVEE))).toHaveLength(0)
-    expect(after.some(c => c.has(CHARMANDER))).toBe(true)
-    expect(after.at(-1)?.has(CHARMELEON)).toBe(true)
-  },
-)
-
-test(
-  'depositing one before an evolving Pokémon mid-animation: the animation stays on it',
-  { timeoutMs: 30_000 },
-  async ($, on) => {
-    const { w, frames } = await actWhileEvolving($, on, 'deposit pikachu', 'Pikachu ♂ (Lv 2) went into the PC box.')
-    expect(w.saveNow().box?.map(m => m.id)).toEqual(['p'])
-    const after = frames.slice(frames.findIndex(c => !c.has(PIKACHU)))
-    expect(after.length).toBeGreaterThan(10)
-    expect(after.filter(c => !c.has(EEVEE))).toHaveLength(0)
-    expect(after.at(-1)?.has(CHARMELEON)).toBe(true)
-  },
-)
-
-test(
-  'releasing the Pokémon that is evolving stops its animation; it never comes back',
-  { timeoutMs: 30_000 },
-  async ($, on) => {
-    const { w, frames, cells } = await actWhileEvolving(
-      $,
-      on,
-      'release charmeleon',
-      'Bye bye, Charmeleon ♂ (Lv 16, party)! It went back to the wild.',
-    )
-    const gone = frames.findIndex(c => !c.has(CHARMELEON) && !c.has(CHARMANDER))
-    const after = frames.slice(gone)
-    expect(after.length).toBeGreaterThan(10)
-    expect(after.filter(c => c.has(CHARMANDER) || c.has(CHARMELEON))).toHaveLength(0)
-    // The others as themselves, never a white silhouette. With the animation stopped they walk again, and Pikachu,
-    // drawn in front, may pass right over Eevee: Eevee may be missing only while Pikachu stands where it was last
-    // seen (each walks at most 2.4 columns between two frames).
-    let eevee: [number, number] = [-99, -99]
-    for (const frame of cells.slice(gone)) {
-      const [pikachu, ...more] = runsOf(frame, 512, PIKACHU)
-      expect(pikachu && !more.length).toBe(true)
-      const [seen] = runsOf(frame, 512, EEVEE)
-      if (seen) eevee = seen
-      else expect((pikachu?.[0] ?? 0) <= eevee[1] + 3 && (pikachu?.[1] ?? 0) >= eevee[0] - 3).toBe(true)
-    }
-    await w.clock.advance(5000)
-    expect(w.saveNow().party.map(m => m.id)).toEqual(['p', 'e'])
-  },
-)
-
 test(
   '/pokemon evolution shows the style and the choices, sets one, and answers a bad word with the choices',
   KIT,

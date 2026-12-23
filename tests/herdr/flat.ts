@@ -70,7 +70,7 @@ export function drawWeather(
 }
 
 /** Paints layers over a picture. */
-function flatten({ layers }: Pick<Layers, 'layers'>, out: Pixels) {
+export function flatten({ layers }: Pick<Layers, 'layers'>, out: Pixels) {
   for (const { img, left, top, clip, tint } of layers)
     // Its own pixels alone, whether it has them all or few (`glassOver`).
     for (const key of Object.keys(img.pixels)) {

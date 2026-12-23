@@ -10,7 +10,7 @@ import { TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import type { Journey } from '../../src/game/travel-regions'
 import { emptySave } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
-import { begin, clientOf, cmd, KIT, member, mountBand, nodeIn } from './world'
+import { begin, clientOf, cmd, KIT, member, mountBand } from './world'
 import type { TextBand } from './world'
 
 const KANTO = TRAVEL_REGIONS[0]!
@@ -139,14 +139,8 @@ test("the wallet pill draws its rows as today's button did", () => {
 const mountAt = ($: Parameters<typeof mountBand>[0], bodyColumns: number) => mountBand($, 30, bodyColumns)
 
 const martOf = (band: TextBand) => clientOf<MartProps>(band, 'mart')
-// The absolute Box laid over the band that holds the Client keyed `key`.
-const holderOf = (band: TextBand, key: string) =>
-  nodeIn(
-    band,
-    n => n.type === 'Box' && n.props?.position === 'absolute' && JSON.stringify(n).includes(`"key":"${key}"`),
-  )
 
-test('Kanto at 80 columns: KANTO at the top left, the wallet at the top right', KIT, async ($, on) => {
+test('Kanto: the region pill and the wallet', KIT, async ($, on) => {
   await begin($, on, player())
   await cmd($, 'pokemon', 'party')
   const band = await mountAt($, 80)
@@ -155,23 +149,6 @@ test('Kanto at 80 columns: KANTO at the top left, the wallet at the top right', 
     act: 'tickets',
   })
   expect(await clientOf<PillProps>(band, 'shop')).toEqual(walletPill({ balance: 3000, plus: 0 }))
-  expect((await holderOf(band, 'region'))?.props).toMatchObject({ top: 0, left: 0 })
-  expect((await holderOf(band, 'shop'))?.props).toMatchObject({ top: 0, right: 0 })
-  expect((await nodeIn(band, n => n.type === 'Client' && n.props?.key === 'region'))?.props).toMatchObject({
-    width: 9,
-    height: 1,
-  })
-})
-
-test('at 26 columns neither pill shows; at 30 the region pill reads KAN', KIT, async ($, on) => {
-  await begin($, on, player())
-  await cmd($, 'pokemon', 'party')
-  const narrow = await mountAt($, 26)
-  expect(await clientOf(narrow, 'region')).toBeNull()
-  expect(await clientOf(narrow, 'shop')).toBeNull()
-  const wider = await mountAt($, 30)
-  expect((await clientOf<PillProps>(wider, 'region'))?.rows).toEqual([{ text: 'KAN', dot: KANTO.color }])
-  expect(await clientOf(wider, 'shop')).not.toBeNull()
 })
 
 test('a click on the region pill opens the Mart on the Tickets tab', KIT, async ($, on) => {

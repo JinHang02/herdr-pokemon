@@ -5,10 +5,10 @@ import { expect, test } from 'claude-code/testing'
 import { FRIENDSHIP_MS } from '../../src/game/evolution'
 import { WORK, WORK_MS } from '../../src/game/friendship'
 import type { Work } from '../../src/game/friendship'
-import { emptySave, formatSpan } from '../../src/game/save'
+import { emptySave, formatSpan, XP } from '../../src/game/save'
 import type { Ledger, Save } from '../../src/game/save'
 import { otherWindow } from './other-window'
-import { answerTools, ART, bash, begin, cmd, commit, KIT, LIST, member, until } from './world'
+import { ART, begin, cmd, commit, KIT, LIST, member, testsPassed, until } from './world'
 import type { Net } from './world'
 
 // Work credit in every session ledger of the store, by member id.
@@ -29,21 +29,18 @@ const pair = (): Save => ({
 })
 
 test(
-  'a passing test run and a commit each add 10 minutes to every party member; a Soothe Bell 1.5 times; failures nothing',
+  'a passing test run and a commit each add 10 minutes to every party member; a Soothe Bell 1.5 times; a reply nothing',
   KIT,
   async ($, on) => {
-    answerTools(on)
     const w = await begin($, on, pair())
     await cmd($, 'pokemon', 'party')
-    await $.tool.call(bash('pytest -q') as never)
+    await testsPassed($)
     await until($, () => credit(w.store).p === WORK_MS)
     expect(credit(w.store)).toEqual({ p: WORK_MS, e: 1.5 * WORK_MS })
     await commit($)
     await until($, () => credit(w.store).p === 2 * WORK_MS)
-    // Failures take nothing away, and add nothing.
-    await $.tool.call(bash('pytest -q', true) as never)
-    await $.tool.call(bash('git commit -m y', true) as never)
-    await $.tool.call(bash('grep -rn nothing .', true) as never)
+    // A reply pays XP, and adds no time.
+    await $.agent.earn({ xp: XP.reply, isWork: false })
     await cmd($, 'pokemon', 'party')
     expect(credit(w.store)).toEqual({ p: 2 * WORK_MS, e: 3 * WORK_MS })
     const party = await cmd($, 'pokemon', 'party')
@@ -55,7 +52,6 @@ test(
 )
 
 test('the party line shows time together with how much came from work', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { id: 'p', next: [] })] }, ART, undefined, {
     isOnline: true,
     list: JSON.stringify(LIST),
@@ -65,7 +61,7 @@ test('the party line shows time together with how much came from work', KIT, asy
     },
   })
   expect(await cmd($, 'pokemon', 'party')).toMatch(/Pikachu .*together 6h \(2h from work\)/)
-  await $.tool.call(bash('pytest -q') as never)
+  await testsPassed($)
   await until($, () => (credit(w.store).p ?? 0) > 7_200_000)
   expect(await cmd($, 'pokemon', 'party')).toMatch(/together 6h 10m \(2h 10m from work\)/)
 })
@@ -76,23 +72,21 @@ const pichu = (evolution: 'auto' | 'manual', ms: number): [Save, Net] => [
 ]
 
 test('a Pichu 5 minutes short evolves after one passing test run (auto)', KIT, async ($, on) => {
-  answerTools(on)
   const [s, net] = pichu('auto', FRIENDSHIP_MS - 5 * 60_000)
   const w = await begin($, on, s, ART, undefined, net)
   await until($, () => w.saveNow().party[0]?.next !== undefined)
   expect(await cmd($, 'pokemon', 'party')).toContain('evolves with friendship (♥ 99%, 5m to go)')
-  await $.tool.call(bash('pytest -q') as never)
+  await testsPassed($)
   await until($, () => w.saveNow().party[0]?.species === 'pikachu')
   expect(w.toasts).toEqual(['What? Pichu evolved into Pikachu!'])
 })
 
 test('a Pichu 5 minutes short becomes ready after one passing test run (manual)', KIT, async ($, on) => {
-  answerTools(on)
   const [s, net] = pichu('manual', FRIENDSHIP_MS - 5 * 60_000)
   const w = await begin($, on, s, ART, undefined, net)
   await until($, () => w.saveNow().party[0]?.next !== undefined)
   expect(await cmd($, 'pokemon', 'party')).not.toContain('ready to evolve')
-  await $.tool.call(bash('pytest -q') as never)
+  await testsPassed($)
   await until($, () => w.toasts.length > 0)
   expect(w.toasts).toEqual(['Pichu is ready to evolve! /pokemon evolve pichu'])
   expect(await cmd($, 'pokemon', 'party')).toContain('· ready to evolve')
@@ -104,7 +98,6 @@ test(
   'two windows: each one’s work counts once, and a folded ledger’s credit moves to its own key without counting twice',
   { timeoutMs: 120_000 },
   async ($, on) => {
-    answerTools(on)
     const w = await begin($, on, pair(), ART, undefined, {
       isOnline: true,
       list: JSON.stringify(LIST),
@@ -127,7 +120,7 @@ test(
     const expected = (work: number) =>
       `together ${formatSpan((w.togetherNow().p ?? 0) + work)} (${formatSpan(work)} from work)`
     // A test run here and a commit there, at the same moment.
-    await Promise.all([$.tool.call(bash('pytest -q') as never), other.earn()])
+    await Promise.all([testsPassed($), other.earn()])
     await until($, () => credit(w.store).p === 3 * WORK_MS)
     for (const line of await lines()) expect(line).toContain(expected(3 * WORK_MS))
     // At rest while the clock runs: folding goes on, and the band draws nothing (so the test runs light).
