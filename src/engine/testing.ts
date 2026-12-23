@@ -35,7 +35,7 @@ function pinDice() {
 // every one of them has run as far as it can.
 const settled = () => new Promise<void>(resolve => setImmediate(resolve))
 
-const CLIENTS = ['aim', 'dialog', 'mart', 'shop']
+const CLIENTS = ['dialog', 'mart', 'shop']
 let loads = 0
 
 // One test's world: `on` puts its hooks beneath the game's, and the first call on `$` loads the game over them.

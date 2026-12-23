@@ -94,7 +94,7 @@ for (const columns of [26, 47])
     KIT,
     async ($, on) => {
       const { w, picture, strip } = await open($, on, 'normal', [member('pikachu')])
-      await strip.redraw({ hasSurvey: false, maxRows: 14, bodyColumns: columns })
+      await strip.redraw({ maxRows: 14, bodyColumns: columns })
       const sign = (await strip.findAll({ type: 'Client' })).find((c: any) => c.props.key === 'region')
       expect(sign?.props.props.rows[0].text).toBe('KAN')
       const reds = async () => (await picture()).pixels.flatMap((c, i) => (c === RED ? [i % columns] : []))
@@ -132,7 +132,7 @@ test('the strip asks for at most 10 frames a second, and none while hidden', KIT
   await w.clock.advance(5000)
   expect(w.band.invalidated).toBeGreaterThan(30)
   expect(w.band.invalidated).toBeLessThanOrEqual(55)
-  await strip.redraw({ hasSurvey: false, maxRows: 14, bodyColumns: 0 })
+  await strip.redraw({ maxRows: 14, bodyColumns: 0 })
   expect(await strip.drawn()).toBe(null)
   w.band.invalidated = 0
   await w.clock.advance(5000)

@@ -15,15 +15,14 @@ import { CLEAR, resample, textRows } from './sprite.js'
                                                                                     
 // `keys`: the key map in place of KEYS; with it, mapped keys act even after typing, and Backspace edits the text.
 // `typed`: the text field's text when the client opens or `field` (which screen's text it is) changes, `max` the most
-// letters it takes. `top`: the band row this strip starts on, for a click past the hits, which a client with `keys`
-// reports in the band's rows unless it falls in `box` (band rows too, x1 and y1 exclusive), the panel itself.
+// letters it takes. A client with `keys` reports a click past the hits, unless it falls in `box` (x1 and y1 exclusive),
+// the panel itself.
                                           
                     
                       
                           
                 
                 
-              
               
                                                           
  

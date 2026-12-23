@@ -2,7 +2,6 @@
 import { h } from '../engine/claude-code.js'
                                                
 
-import { bandClick } from './aim.js'
                                                                   
                                            
 import { isShifted, typedBy } from './typing.js'
@@ -52,10 +51,9 @@ const Dialog                             = (p, s) => {
     if (hit) s.post({ act: hit.act })
     // The menu's band past its panel: a click there closes it, or opens another Pokémon's menu.
     else if (p.keys) {
-      const top = p.top ?? 0
       const b = p.box
-      if (b && e.x >= b.x0 && e.x < b.x1 && e.y + top >= b.y0 && e.y + top < b.y1) return
-      s.post(bandClick(e, top))
+      if (b && e.x >= b.x0 && e.x < b.x1 && e.y >= b.y0 && e.y < b.y1) return
+      s.post({ x: e.x, y: e.y })
     }
   })
   s.onKey(e => {

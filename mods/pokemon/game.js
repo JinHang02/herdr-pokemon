@@ -257,7 +257,7 @@ function linesOf({ cells, columns }                                    )        
 const inPlace = (place       ) =>
   engine .render(
     'AbovePrompt',
-    { hasSurvey: false, maxRows: sizes[place].rows, bodyColumns: sizes[place].columns },
+    { maxRows: sizes[place].rows, bodyColumns: sizes[place].columns },
     { surface: 'terminal', place },
   )
 

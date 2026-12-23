@@ -123,7 +123,6 @@ import { EVOLUTION_STYLES, isEvolutionStyle } from './evolution-style.js'
 import { BOX, evolutionFrame, SCREEN_MS, TEXT_COLUMN } from './evolution-screen.js'
 import { dialogAct, dialogView, isDialogAct, STARTER_ROWS, STARTER_SCENE_ROWS, wipeWarning, WIPED } from './dialogs.js'
                                                                             
-import { HOVER_EVERY, isAwake } from './wake.js'
 import {
   FERRY_MIN_COLUMNS,
   FERRY_MIN_ROWS,
@@ -164,7 +163,7 @@ import { SPECIES } from './species-data.js'
 import { landscapeAt, LANDSCAPES, localHourOf } from './backdrop.js'
                                            
 import { FULL_MOON, isFullMoonAt, MOON_PHASES, MOON_WORDS, moonAge, moonPhaseAt, SYNODIC_DAYS } from './moon.js'
-import { fit, parseAnsi, strips, textRows, toCells } from './sprite.js'
+import { fit, parseAnsi, textRows, toCells } from './sprite.js'
                                                
 import { regionLabelText, shopSize, walletPill } from './shop.js'
                                        
@@ -272,19 +271,14 @@ let cacheDir                = null
 
 // `columns`: where the party may go; `total`: the band's picture, the button's corner beyond `columns` included,
 // where only a wild visitor may go.
-let band                                                                             = null
-// Set once a host draws the scene and what covers it in two places of their own (`e.place`, 'strip' and 'screen')
-// instead of one band: the screen's size, for what opens there.
+let band                                                          = null
+// The scene and what covers it are drawn in two places of their own (`e.place`, 'strip' and 'screen'): the screen's
+// size, for what opens there.
 let placed                                         = null
-const board = () => placed ?? band
 // `keys` carry each walker over a party change; `looks` also changes when one evolves (same key, new sprite).
 let fitted                                                                            = null
 let status         = initialStatus()
 let tickNo = 0
-let lastCells = ''
-// The band refused the last frame (hidden or collapsed): frames are offered again once in a while.
-let isHidden = false
-const RETRY_TICKS = ticks(1000)
 // `isRandom`: drawn for the current region, not named.
                                                                         
 let wild                 = null
@@ -292,9 +286,8 @@ let wild                 = null
 let wildRate                = DEFAULT_RATE
 // A Poké Ball in flight or playing out, at most one.
 let pitch               = null
-// The ₽ button's corner: the band's right this many columns, landscape only, the button's label laid over its top.
-const BUTTON_COLUMNS = 13
-// The same corner in the strip, whose label is as large as the text around it: a sprite pixel there is under a letter.
+// The ₽ button's corner: the strip's right this many columns, landscape only, the button's label laid over its top. The
+// label is as large as the text around the strip: a sprite pixel there is under a letter.
 const STRIP_BUTTON_COLUMNS = 24
 // The PokéMart: open in the band, the last thing it said, and what is selected in it. `isBought`: the last thing done
 // in it was a buy, so Enter asks before buying again (`isAsked` once it has). `typed`: how much of what the person typed
@@ -318,20 +311,14 @@ const shut = ()           => ({
   typed: 0,
 })
 let mart = shut()
-// While a wild Pokémon can be aimed at, the band is drawn as text by a click layer (a full-band click layer over
-// pixel art stalls the terminal), redrawn every AIM_EVERY ticks: text costs more to draw than pixel art.
+// The strip is drawn anew at most this often, in ticks.
 const AIM_EVERY = 2
-let isAiming = false
 // A wild Pokémon is out (rustling, aimable or in a ball): no ₽ button and no Mart then, as the Mart would cover it.
 const isVisited = () => Boolean(status.wild || pitch)
 // The band was last drawn without its button for a visitor; it is drawn again when the visitor comes or goes.
 let isButtonHidden = false
 const isWildAimable = () =>
   Boolean(wild && wildRate !== null && status.wild && status.wild.rustle === 0 && !status.wild.isFleeing && !pitch)
-// The clock time of the last pointer event from the fullscreen band, and whether the band was last drawn fullscreen
-// (only there does a pointer reach it).
-let bandEventAt = -Infinity
-let isFullscreen = false
 // The party menu open on one of the party (party-menu.ts).
 let menu              = null
 // The open menu's Pokémon by name, as last seen: the menu says who left when it leaves the party under it.
@@ -339,22 +326,14 @@ let menuName = ''
 // How much of the menu client's text has gone to the prompt since typing closed the menu: keys that reach the client
 // before it is gone follow.
 let menuPassed = 0
-// The menu's compact layout, decided once from the scene's own height (not the band grown for the panel), so the band's
-// height, the panel and a page turn all use the same one.
-let isMenuNarrow = false
-// Text while a wild Pokémon can be aimed at, or while the pointer is over the fullscreen band (or a menu is open on
-// it) with no visitor out. Never in places: the pixels take the clicks there, so the party walks on.
-const canAim = () =>
-  !placed && (isWildAimable() || (isFullscreen && !isVisited() && isAwake(bandEventAt, clockMs ?? 0, menu !== null)))
 // The clock time the next visitor is due.
 let wildAt                = null
 // The timer's visitor whose downloads ended under an evolution's screen: it comes as soon as the screen is over.
 let wildHeld                                          = null
 // An evolution shown on its own screen over the whole band, `from` and `to` at their downloaded size. `said`: the
-// toast telling what it became, held back until the screen has shown it (or plays none after all). `rows`: the
-// band's height when it started, kept while it plays.
+// toast telling what it became, held back until the screen has shown it (or plays none after all).
                                                                                                            
-let screen                                     = null
+let screen                = null
 // Screens waiting their turn: one at a time, and none while a wild Pokémon is out.
 let screensDue           = []
                                                                                                             
@@ -1555,7 +1534,6 @@ async function travelCommand($                 , word        )                  
   }
   const isShort = lastRenderedMaxRows < FERRY_MIN_ROWS || lastRenderedColumns < FERRY_MIN_COLUMNS
   voyage = { from, to, party: cachedParty(), startTick: tickNo, isShort }
-  lastCells = ''
   wake()
   $.ui.invalidate('ui.render')
   return isShort ? `Sailed to ${to.name}.` : change.text
@@ -2323,7 +2301,7 @@ async function spawnWild($                 , query = '')                        
     wake()
     closeMart($)
     closeMenu($)
-    $.ui.toast(`${isShiny ? '✨ ' : ''}A wild ${mon.name} appeared!`, { timeoutMs: placed ? 3000 : 6000 })
+    $.ui.toast(`${isShiny ? '✨ ' : ''}A wild ${mon.name} appeared!`, { timeoutMs: 3000 })
     await mutate($, s => recordSeen(s, pick.species, isShiny, Date.now()))
   } catch (err) {
     await report($, err)
@@ -2494,7 +2472,7 @@ function martProps()            {
   const selected = items.filter(i => i.tab === MART_TABS[mart.view.tab])[mart.view.sel]
   const icon = selected && (selected.ticket ? TICKET_ICON : ICONS[selected.id])
   const region = currentRegion()
-  const columns = board()?.total ?? 80
+  const columns = placed?.total ?? 80
   return {
     items,
     tabs: MART_TABS,
@@ -2503,7 +2481,7 @@ function martProps()            {
     message: outsideBox(mart.message),
     isError: mart.isError,
     columns,
-    rows: board()?.rows ?? 9,
+    rows: placed?.rows ?? 9,
     state: mart.view,
     ...(icon ? { icon: textRows(icon) } : {}),
     region: { text: regionLabelText(region, columns, MART_REGION_WHOLE_COLUMNS), color: region.color },
@@ -2740,7 +2718,6 @@ function showDialog($                 , d        , cards                = []) {
   isPutOff = false
   dialogCards = cards
   dialogTyped = 0
-  lastCells = ''
   $.ui.invalidate('ui.render')
 }
 
@@ -2761,7 +2738,6 @@ function offerDue($                 ) {
 function closeDialog($                 ) {
   if (!dialog) return
   dialog = null
-  lastCells = ''
   $.ui.invalidate('ui.render')
   startScreen($)
 }
@@ -2808,7 +2784,7 @@ async function dialogActOn($                 , a           ) {
   if (!was) return
   const { dialog: next, post } = dialogAct(was, a, was.kind === 'starter' ? regionById(was.region).starters : [])
   if (!next) return putOff($)
-  const size = board()
+  const size = placed
   const isWipeUnseen =
     a === 'yes' && was.kind === 'fresh' && was.isConfirming && size && !wipeWarning(size.total, size.rows)
   if (isWipeUnseen) return
@@ -2835,7 +2811,6 @@ async function applyChoice(
 )                   {
   if (asked && dialog === asked) {
     dialog = null
-    lastCells = ''
     $.ui.invalidate('ui.render')
   }
   let made         = { save, text: '', isError: true }
@@ -2967,9 +2942,8 @@ function startScreen($                 ) {
     }
     closeMart($)
     closeMenu($)
-    screen = { ...next, rows: band.rows }
+    screen = next
     status = evolve(status, Math.max(0, fitted.keys.indexOf(next.key)))
-    lastCells = ''
     $.ui.invalidate('ui.render')
   }
 }
@@ -2980,7 +2954,6 @@ async function endScreen($                 ) {
   const done = screen
   if (!done) return
   screen = null
-  lastCells = ''
   if (!done.isPreview) {
     const list = await update($, party, all => all.map(m => (m.key === done.key ? done.to : m)))
     // Drawn in its new form from this very frame, not only once the band is next laid out.
@@ -3055,13 +3028,12 @@ function voyageCells(v        , b                                               
 function endVoyage($                 ) {
   const to = voyage?.to
   voyage = null
-  lastCells = ''
   $.ui.invalidate('ui.render')
   if (to) openDueDialog($, to.id)
   startScreen($)
 }
 
-// The frame loop, one tick at a time, so a slow blit holds back the ticks behind it instead of piling frames up.
+// The frame loop, one tick at a time, so a slow one holds back the ticks behind it instead of piling them up.
 // Asleep, the band draws one tick in CALM_EVERY: the loop then wakes once per drawn tick and runs the ticks before it
 // together, the same frames at the same moments, without waking the plugin 20 times a second for hours. Anything
 // that stirs the party (`wake`) brings it back to every tick at once.
@@ -3109,17 +3081,11 @@ function wake() {
   if (pending?.isLong) pending.rearm()
 }
 
-// Every pointer event from the band (a move, a click) keeps it awake; the first one redraws it as text at once.
-async function touchBand($                 ) {
-  bandEventAt = await readClock($)
-  if (!isAiming && canAim()) $.ui.invalidate('ui.render')
-}
-
-// A left click on the band. With a wild Pokémon out it throws a ball, as ever; else, fullscreen, a click on one of the
+// A left click on the band. With a wild Pokémon out it throws a ball, as ever; else a click on one of the
 // party opens its menu (any open one gives way), and anywhere else closes the open one. Any click is the person's
 // activity, as before the menu: it wakes a dozing party.
 async function clickBand($                 , click       ) {
-  if (isVisited() || !isFullscreen) return throwAt($, click)
+  if (isVisited()) return throwAt($, click)
   feel('activity')
   const { x, ys } = clickPixels(click)
   const at = ys.map(y => paintedBy(x, y)).find(p => typeof p === 'object' && p !== null)
@@ -3137,8 +3103,6 @@ async function clickBand($                 , click       ) {
 function closeMenu($                 ) {
   if (!menu) return
   menu = null
-  // Awake WAKE_MS more, as after any band event, then back to the pixel art.
-  bandEventAt = clockMs ?? bandEventAt
   $.ui.invalidate('ui.render')
 }
 
@@ -3189,13 +3153,6 @@ function menuData(m        )           {
   }
 }
 
-// The clicked Pokémon's columns on the band, for the panel to stand beside it.
-function anchorOf(id        ) {
-  const i = fitted?.keys.indexOf(id) ?? -1
-  const a = status.actors[i]
-  return a ? { x: Math.round(a.x), width: fitted?.lefts[i]?.width ?? 0 } : { x: 0, width: 0 }
-}
-
 // A key, click or typing in the menu: its next screen, and what to run.
 async function menuActOn($                 , a         ) {
   // The wait first: the menu is read after it, so an act that came meanwhile has moved it already.
@@ -3208,7 +3165,7 @@ async function menuActOn($                 , a         ) {
   const m = menu && menuOf(menu)
   if (!menu || !m || !band) return
   const id = menu.id
-  const next = menuAct(menu, a, menuData(m), isMenuNarrow, now)
+  const next = menuAct(menu, a, menuData(m), now)
   if (next.menu) {
     menu = next.menu
     $.ui.invalidate('ui.render')
@@ -3261,21 +3218,17 @@ async function runMenu($                 , run         , id        )            
 function coverOf({ Client, Raster }     , b                                                  ) {
   const { rows, total } = b
   if (mart.isOpen) {
-    lastCells = ''
     return h(Client, { key: 'mart', module: './mart.tsx', width: total, height: rows, props: martProps() })
   }
   if (voyage) {
-    lastCells = voyageCells(voyage, b)
-    return h(Raster, { key: 'scene', columns: total, rows, cells: lastCells })
+    return h(Raster, { key: 'scene', columns: total, rows, cells: voyageCells(voyage, b) })
   }
   if (dialog) {
-    lastCells = ''
     const props = dialogProps(dialog, total, rows)
     return h(Client, { key: 'dialog', module: './dialog.tsx', width: total, height: rows, props })
   }
   if (screen) {
-    lastCells = screenCells(screen, total, rows)
-    return h(Raster, { key: 'scene', columns: total, rows, cells: lastCells })
+    return h(Raster, { key: 'scene', columns: total, rows, cells: screenCells(screen, total, rows) })
   }
   return null
 }
@@ -3298,9 +3251,9 @@ function screenTree($                 , e     ) {
   const member = menu && menuOf(menu)
   if (cover || !menu || !member || isVisited()) return cover
   const data = menuData(member)
-  const rows = Math.min(e.props.maxRows, menuHeight(menu, data, total, STARTER_ROWS))
+  const rows = Math.min(e.props.maxRows, menuHeight(menu, data, total))
   const empty = Array.from({ length: rows }, ()            => [[' '.repeat(total), '', '']])
-  const panel = menuView(menu, data, empty, { x: 0, width: 0 }, isMenuNarrow)
+  const panel = menuView(menu, data, empty)
   if (!panel) {
     closeMenu($)
     return null
@@ -3363,9 +3316,6 @@ async function tick($                 ) {
     wildAt = now + between(...WILD_EVERY)
     background($, spawnWild($))
   }
-  // Awake with no visitor, the party stands still: walking at the awake band's 2.5 fps looked laggy.
-  const held = isAiming && !status.wild
-  if (Boolean(status.held) !== held) status = { ...status, held }
   status = step(
     status,
     band.columns,
@@ -3391,44 +3341,12 @@ async function tick($                 ) {
     isButtonHidden = !isButtonHidden
     $.ui.invalidate('ui.render')
   }
-  if (canAim() !== isAiming) {
-    isAiming = !isAiming
-    $.ui.invalidate('ui.render')
-    return
-  }
-  if (!placed && (mart.isOpen || dialog)) return
   const isDue = isStirred || tickNo % CALM_EVERY === 0
   isStirred = false
-  // In the places the sky moves too: awake, a Pokémon that stops for a moment must not make the rain stutter.
-  if (!voyage && !pitch && isCalm(status) && !isDue && !(placed && !isAsleep(status))) return
-  if (placed) {
-    // The places draw the frame themselves, at most every other tick.
-    if (isDue || tickNo % AIM_EVERY === 0) $.ui.invalidate('ui.render')
-    return
-  }
-  if (isHidden && tickNo % RETRY_TICKS !== 0) return
-  // Aiming, frames are only made on redraw ticks: each one rewrites the map clicks are judged on.
-  if (isAiming && tickNo % (isWildAimable() ? AIM_EVERY : HOVER_EVERY) !== 0) return
-  const cells = voyage
-    ? voyageCells(voyage, band)
-    : screen
-      ? screenCells(screen, band.total, band.rows)
-      : toCells(frame(status, fitted.lefts, band.columns, band.rows, lookNow(), band.total)).cells
-  if (cells === lastCells && !isHidden) return
-  if (isAiming) {
-    // The redraw makes this frame again and records it as drawn.
-    $.ui.invalidate('ui.render')
-    return
-  }
-  const res = await $.ui.blit({
-    requestId: band.requestId,
-    key: 'scene',
-    cells,
-    columns: band.total,
-    rows: band.rows,
-  })
-  isHidden = Boolean(res.deny)
-  lastCells = isHidden ? '' : cells
+  // Awake, the sky moves too: a Pokémon that stops for a moment must not make the rain stutter.
+  if (!voyage && !pitch && isCalm(status) && !isDue && isAsleep(status)) return
+  // The places draw the frame themselves, at most every other tick.
+  if (isDue || tickNo % AIM_EVERY === 0) $.ui.invalidate('ui.render')
 }
 
 // Plays one animation on demand, for trying them out.
@@ -3846,13 +3764,11 @@ export const register           = on => {
 
   on('ui.message', async ($, e, next) => {
     const element = String(e.element)
-    if (/^(aim|edge|menu)\d*$/.test(element)) await touchBand($)
-    // The band's click layer or the menu over it, or one strip of either: each reports clicks in the band's own rows.
-    const click = /^(aim|menu)\d*$/.test(element) ? readClick(e.data) : null
-    if (click) await clickBand($, click)
-    // A strip above or below the scene is empty band too.
-    else if (/^edge\d*$/.test(element) && readClick(e.data)) closeMenu($)
-    if (/^menu\d*$/.test(element)) {
+    const click = readClick(e.data)
+    if (element === 'aim' && click) await clickBand($, click)
+    // Beside the menu's panel.
+    if (element === 'edge' && click) closeMenu($)
+    if (element === 'menu') {
       const data = e.data                                                              
       const typed = typeof data?.typed === 'string' ? data.typed : undefined
       // A key's act carries the text typed on its screen before it, in case the letter's own post was replaced: that
@@ -3885,46 +3801,36 @@ export const register           = on => {
     return next(e)
   })
 
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e) => {
     const mons = await read($, party)
     await readClock($)
-    // Another surface drawing at the same time leaves the terminal's band alone.
-    if (e.surface !== 'terminal') return next(e)
-    const isStrip = e.place === 'strip'
-    if (e.place === 'screen' || (isStrip && !placed))
+    if (e.place === 'screen' || !placed)
       placed = { total: Math.min(512, e.props.bodyColumns), rows: Math.min(e.props.maxRows, STARTER_ROWS) }
-    isFullscreen = Boolean(e.place) || e.viewport?.isFullscreen === true
-    if (!isStrip) {
+    if (e.place === 'screen') {
       lastRenderedMaxRows = e.props.maxRows
-      lastRenderedColumns = Math.min(512, e.props.bodyColumns)
+      lastRenderedColumns = placed.total
+      return band && !save.isOff ? screenTree($, e) : null
     }
-    if (e.place === 'screen') return band && !save.isOff ? screenTree($, e) : null
-    // The strip keeps its meadow while no one is in it: no party yet, or its sprites can't be fetched.
-    if ((!mons.length && !voyage && !dialog && !isStrip) || save.isOff || e.props.hasSurvey) {
+    // Off, maybe from another session: the Mart doesn't come back with the party, nor an evolution's screen.
+    if (save.isOff) {
       band = null
-      // Off, maybe from another session: the Mart doesn't come back with the party, nor an evolution's screen.
-      if (save.isOff) {
-        mart = { ...mart, isOpen: false }
-        dropScreens($)
-      }
-      return next(e)
+      mart = { ...mart, isOpen: false }
+      dropScreens($)
+      return null
     }
-    if (isStrip && !e.props.bodyColumns) {
+    if (!e.props.bodyColumns) {
       // The strip is out of sight: nothing moves until it is back.
       band = null
       return null
     }
     const { Box, Client, Raster } = $.ui.resolve(e)
-    // As wide as a Raster can be, the party kept out of the button's corner (none on a band too narrow for both).
-    const total = isStrip ? e.props.bodyColumns : Math.min(512, e.props.bodyColumns)
-    const corner = isStrip ? STRIP_BUTTON_COLUMNS : BUTTON_COLUMNS
-    const button = total > 2 * corner ? corner : 0
+    // The party kept out of the button's corner (none on a strip too narrow for both).
+    const total = e.props.bodyColumns
+    const button = total > 2 * STRIP_BUTTON_COLUMNS ? STRIP_BUTTON_COLUMNS : 0
     const columns = total - button
     const headroom = Math.ceil(HEADROOM / 2)
     // The strip's height is its size's own, so its sprites are what fits in `maxRows` at the normal size, or half that.
-    const budget = isStrip
-      ? spriteBudget(save.size, Infinity, headroom, e.props.maxRows - headroom)
-      : spriteBudget(save.size, e.props.maxRows, headroom)
+    const budget = spriteBudget(save.size, Infinity, headroom, e.props.maxRows - headroom)
     const keys = mons.map(m => m.key)
     const looks = looksOf(mons)
     if (!fitted || fitted.budget !== budget || looks !== fitted.looks) {
@@ -3938,13 +3844,6 @@ export const register           = on => {
       fitted = { budget, keys, looks, lefts }
       if (wild) wild = { ...wild, left: fitWild(wild.mon) }
     }
-    const fits = isStrip
-      ? budget + headroom
-      : Math.ceil((Math.max(0, ...fitted.lefts.map(l => l.height)) + 1 + HEADROOM) / 2)
-    // Fullscreen, a strip row above and below the picture hears the pointer (wake.ts); the Mart and an evolution's
-    // screen fill those rows too, so the prompt stays put as they come and go.
-    const edges = isFullscreen && !isStrip && fits + 2 <= e.props.maxRows ? 2 : 0
-    // A menu open on the band, and the rows its panel wants: a short band grows for it, as for the starter dialog.
     const member = menu && menuOf(menu)
     if (member) menuName = callOf(member)
     // Gone from the party (another window released or boxed it, and this one has caught up): it closes, saying so.
@@ -3952,32 +3851,8 @@ export const register           = on => {
       closeMenu($)
       $.ui.toast(`${menuName} left the party, so the menu closed.`)
     }
-    const opened = member && isFullscreen && !isVisited() ? member : null
-    const data = opened && menuData(opened)
-    isMenuNarrow = !isStrip && fits < 11
-    const shown = menu && data ? { menu, data, rows: menuHeight(menu, data, total, fits) } : null
-    // Out of fullscreen there is no menu: it closes rather than hold its Pokémon still out of sight.
-    if (!shown) closeMenu($)
-    // A screen keeps the band's height while it plays, however the party changes under it.
-    const rows = isStrip
-      ? fits
-      : voyage && !voyage.isShort
-        ? Math.min(e.props.maxRows, FERRY_ROWS)
-        : dialog && !voyage
-          ? Math.min(e.props.maxRows, dialog.kind === 'starter' ? STARTER_SCENE_ROWS : STARTER_ROWS)
-          : screen
-            ? Math.min(e.props.maxRows, Math.max(fits + edges, screen.rows))
-            : mart.isOpen
-              ? fits + edges
-              : shown
-                ? Math.min(e.props.maxRows - edges, Math.max(fits, shown.rows), STARTER_ROWS - edges)
-                : fits
-    // Too short a space for even the smallest band: Claude Code's own row instead of a scrolling one.
-    if (rows > e.props.maxRows) {
-      band = null
-      if (voyage) endVoyage($)
-      return next(e)
-    }
+    if (isVisited()) closeMenu($)
+    const rows = budget + headroom
     status = {
       ...status,
       actors: status.actors.map((a, i) => ({
@@ -3986,13 +3861,8 @@ export const register           = on => {
       })),
     }
     status = keepRustleAtEdge(status, total)
-    band = { requestId: e.requestId, columns, rows, total }
-    isHidden = false
-    isAiming = canAim()
+    band = { columns, rows, total }
     isButtonHidden = isVisited()
-    // What covers the band: no scene frame is made under it.
-    const cover = isStrip ? null : coverOf($.ui.resolve(e), band)
-    if (cover) return cover
     const wallet = walletProps()
     const region = regionProps(total)
     const pills = [
@@ -4002,61 +3872,7 @@ export const register           = on => {
       const { columns, rows } = shopSize(props)
       return h(Client, { key, module: './shop.tsx', width: columns, height: rows, props })
     })
-    if (isStrip) {
-      const scene = layersOf(status, fitted.lefts, columns, rows, lookNow(), total)
-      return h(Box, null, h(Raster, { key: 'scene', columns: total, rows, scene }), !isButtonHidden && pills)
-    }
-    const img = frame(status, fitted.lefts, columns, rows, lookNow(), total)
-    const { cells } = toCells(img)
-    lastCells = cells
-    // The whole band is one picture, the landscape running on under the button; only a wild visitor walks there, and
-    // then the button is gone.
-    const scene = h(Raster, { key: 'scene', columns: total, rows, cells })
-    // The menu's panel over the text band, beside its Pokémon; a band that can't hold it closes it.
-    const panel =
-      isAiming && shown ? menuView(shown.menu, shown.data, textRows(img), anchorOf(shown.menu.id), isMenuNarrow) : null
-    if (shown && !panel) closeMenu($)
-    // The click layer is the whole picture, the button's corner included: anything narrower leaves that corner blank,
-    // and a click there is a throw like any other.
-    const layer = panel
-      ? strips(panel.lines).map((strip, i) => {
-          const end = strip.top + strip.lines.length
-          const hits = panel.hits.filter(h => h.y >= strip.top && h.y < end).map(h => ({ ...h, y: h.y - strip.top }))
-          return h(Client, {
-            key: i ? `menu${i}` : 'menu',
-            module: './dialog.tsx',
-            width: total,
-            height: strip.lines.length,
-            props: { ...panel, lines: strip.lines, hits, top: strip.top },
-          })
-        })
-      : isAiming
-        ? strips(textRows(img)).map((strip, i) =>
-            h(Client, {
-              key: i ? `aim${i}` : 'aim',
-              module: './aim.tsx',
-              width: total,
-              height: strip.lines.length,
-              props: { lines: strip.lines, top: strip.top },
-            }),
-          )
-        : scene
-    // A blank row above and below the picture that only hears the pointer, outside it so they never freeze its feet.
-    // Blank: an edge row of the scene repeated read as a second layer and stretched the sun, flowers and feet.
-    const hasEdges = edges > 0
-    const blank = { lines: [[[' '.repeat(total), '', '']]] }
-    // No button while a wild Pokémon is out, aimable or not: the Mart would hold up the catch.
-    const hasPills = Boolean(button) && !isButtonHidden
-    if (!hasEdges && !hasPills) return isAiming ? h(Box, { flexDirection: 'column' }, layer) : scene
-    const top = hasEdges ? 1 : 0
-    return h(
-      Box,
-      { flexDirection: 'column' },
-      hasEdges && h(Client, { key: 'edge0', module: './aim.tsx', width: total, height: 1, props: blank }),
-      layer,
-      hasEdges && h(Client, { key: 'edge1', module: './aim.tsx', width: total, height: 1, props: blank }),
-      hasPills && h(Box, { position: 'absolute', top, left: 0 }, pills[0]),
-      hasPills && h(Box, { position: 'absolute', top, right: 0 }, pills[1]),
-    )
+    const scene = layersOf(status, fitted.lefts, columns, rows, lookNow(), total)
+    return h(Box, null, h(Raster, { key: 'scene', columns: total, rows, scene }), !isButtonHidden && pills)
   })
 }

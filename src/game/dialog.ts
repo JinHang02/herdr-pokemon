@@ -2,7 +2,6 @@
 import { h } from 'claude-code'
 import type { ClientModule } from 'claude-code'
 
-import { bandClick } from './aim'
 import type { DialogAct, DialogHit, DialogProps } from './dialogs'
 import type { MenuAct } from './party-menu'
 import { isShifted, typedBy } from './typing'
@@ -52,10 +51,9 @@ const Dialog: ClientModule<Props, State> = (p, s) => {
     if (hit) s.post({ act: hit.act })
     // The menu's band past its panel: a click there closes it, or opens another Pokémon's menu.
     else if (p.keys) {
-      const top = p.top ?? 0
       const b = p.box
-      if (b && e.x >= b.x0 && e.x < b.x1 && e.y + top >= b.y0 && e.y + top < b.y1) return
-      s.post(bandClick(e, top))
+      if (b && e.x >= b.x0 && e.x < b.x1 && e.y >= b.y0 && e.y < b.y1) return
+      s.post({ x: e.x, y: e.y })
     }
   })
   s.onKey(e => {

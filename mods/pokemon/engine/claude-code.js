@@ -32,7 +32,6 @@ export function h(tag         , props                                , ...childr
 const CALLS                           = {
   'ui.toast': ['text', '...'],
   'ui.invalidate': ['event'],
-  'ui.blit': ['...'],
   'state.get': ['...'],
   'state.set': ['...', 'value', '...'],
   'store.get': ['key'],

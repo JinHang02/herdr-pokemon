@@ -384,7 +384,7 @@ type Size = { columns?: number; screenColumns?: number; maxRows?: number }
 // draws the client it is `in`, and one on the scene (`aim`) or beside a panel (`edge`) straight to the game.
 export async function mount($: any, { columns = 200, screenColumns = 100, maxRows = 24 }: Size = {}) {
   const at = (place: string, props: object) =>
-    $.ui.mount({ surface: 'terminal', component: 'AbovePrompt', place, props: { hasSurvey: false, ...props } })
+    $.ui.mount({ surface: 'terminal', component: 'AbovePrompt', place, props: { ...props } })
   const strip = await at('strip', { maxRows: 14, bodyColumns: columns })
   const screen = await at('screen', { maxRows, bodyColumns: screenColumns })
   const placeOf = (key?: string) => (key === 'shop' || key === 'region' ? strip : screen)

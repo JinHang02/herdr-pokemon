@@ -212,7 +212,7 @@ test(
   async ($, on) => {
     const w = await stoneWorld($ as never, on as never)
     const { strip } = await mount($)
-    await strip.redraw({ hasSurvey: false, maxRows: 14, bodyColumns: 0 })
+    await strip.redraw({ maxRows: 14, bodyColumns: 0 })
     const before = JSON.stringify(w.saveNow())
     expect(await cmd($, 'pokemon-play', 'evolve white')).toMatch(
       /^No room for the white screen here\. Previewing Eevee evolving into \w+; it changes back in a few seconds\.$/,
@@ -568,7 +568,7 @@ test(
     const early = await watch(w.clock, band, 1500)
     expect(early.some(l => l.kind === 'screen')).toBe(true)
     // The strip is out of sight for a while: the second twin evolves meanwhile, with no band to play on.
-    await band.strip.redraw({ hasSurvey: false, maxRows: 14, bodyColumns: 0 })
+    await band.strip.redraw({ maxRows: 14, bodyColumns: 0 })
     for (let i = 0; i < 40 && w.saveNow().party.some(m => m.species === 'charmander'); i++) await w.clock.advance(250)
     expect(w.saveNow().party.map(m => m.species)).toEqual(['charmeleon', 'charmeleon'])
     const back = await mountText($)

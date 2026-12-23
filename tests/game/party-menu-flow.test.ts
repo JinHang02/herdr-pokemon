@@ -96,7 +96,7 @@ test('a click on empty band closes the menu, a click on another of yours opens i
   await band.pointer({ x: 3, y: 0 })
   expect(await isMenuOpen(band)).toBe(false)
   await clickOn(band, EEVEE[0], w.clock)
-  await band.post({ x: 3, y: 0 }, { in: 'edge0' })
+  await band.post({ x: 3, y: 0 }, { in: 'edge' })
   expect(await isMenuOpen(band)).toBe(false)
 })
 

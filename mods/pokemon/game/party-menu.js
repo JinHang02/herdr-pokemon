@@ -93,7 +93,7 @@ const back = (m      )         => (m.screen === 'cmd' ? { menu: null } : to(m, '
 const CANCEL      = { label: 'CANCEL', go: back }
 
 // Every row of a screen, all pages: only a list screen (Bag, swap) is cut into pages after this.
-function rows(m      , d          , narrow         )        {
+function rows(m      , d          )        {
   switch (m.screen) {
     case 'cmd':
       return [
@@ -148,7 +148,7 @@ function rows(m      , d          , narrow         )        {
       // Match the nickname or the species, as `/pokemon box eevee` does.
       const hit = (b        ) => [callOf(b), displayName(b.species, b.form)].some(n => n.toLowerCase().startsWith(want))
       return d.box.filter(hit).map((b)      => ({
-        label: `${nameOf(b)} Lv${level(b.xp)}${b.heldItem && !narrow ? ` · ${itemName(b.heldItem)}` : ''}`,
+        label: `${nameOf(b)} Lv${level(b.xp)}${b.heldItem ? ` · ${itemName(b.heldItem)}` : ''}`,
         go: () => run({ kind: 'swap', boxId: b.id }),
       }))
     }
@@ -167,43 +167,29 @@ function rows(m      , d          , narrow         )        {
 }
 
 const isList = (m      ) => m.screen === 'items' || m.screen === 'swap'
-const size = (m      , narrow         ) => (m.screen === 'items' && narrow ? 4 : 6)
+const PAGE_ROWS = 6
 
-export const pages = (m      , d          , narrow         ) =>
-  isList(m) ? Math.max(1, Math.ceil(rows(m, d, narrow).length / size(m, narrow))) : 1
+export const pages = (m      , d          ) => (isList(m) ? Math.max(1, Math.ceil(rows(m, d).length / PAGE_ROWS)) : 1)
 
 // The rows on screen: one page of a list, then CANCEL.
-function shown(m      , d          , narrow         )        {
-  const all = rows(m, d, narrow)
+function shown(m      , d          )        {
+  const all = rows(m, d)
   if (!isList(m)) return all
-  const n = size(m, narrow)
-  return [...all.slice(m.page * n, m.page * n + n), CANCEL]
+  return [...all.slice(m.page * PAGE_ROWS, (m.page + 1) * PAGE_ROWS), CANCEL]
 }
 
-export const entries = (m      , d          , narrow         ) =>
-  shown(m, d, narrow).map(({ label, tag, tone }) => ({ label, tag, tone }))
+export const entries = (m      , d          ) => shown(m, d).map(({ label, tag, tone }) => ({ label, tag, tone }))
 
 // Columns, filled top to bottom then left to right.
-export const columns = (m      , narrow         ) =>
-  m.screen === 'cmd'
-    ? narrow
-      ? 3
-      : 2
-    : m.screen === 'swap'
-      ? narrow
-        ? 2
-        : 1
-      : m.screen === 'deposit' || m.screen === 'release'
-        ? 2
-        : 1
+export const columns = (m      ) => (m.screen === 'cmd' || m.screen === 'deposit' || m.screen === 'release' ? 2 : 1)
 
-export function act(m      , a         , d          , narrow         , now        )         {
+export function act(m      , a         , d          , now        )         {
   if (now - m.at > MENU_IDLE_MS) return { menu: null }
   m = { ...m, at: now }
-  const list = shown(m, d, narrow)
+  const list = shown(m, d)
   const n = list.length
   const turn = (by        )         => {
-    const p = pages(m, d, narrow)
+    const p = pages(m, d)
     return { menu: p > 1 ? { ...m, page: (m.page + by + p) % p, sel: 0 } : m }
   }
   if (typeof a === 'object') {
@@ -233,7 +219,7 @@ export function act(m      , a         , d          , narrow         , now      
     case 'down':
       return { menu: n ? { ...m, sel: (m.sel + (a === 'up' ? -1 : 1) + n) % n } : m }
     default: {
-      const cols = columns(m, narrow)
+      const cols = columns(m)
       // In a one-column list, ← → turn the page, as there is nothing to move across.
       if (cols === 1) return turn(a === 'left' ? -1 : 1)
       const j = m.sel + (a === 'left' ? -1 : 1) * Math.ceil(n / cols)
@@ -267,7 +253,7 @@ const WRAP = 44
 // A piece of an info line: [text, fg, bg].
                                       
 
-function screenOf(m      , d          , narrow         , room        ) {
+function screenOf(m      , d          , room        ) {
   const name = callOf(d.member).toUpperCase()
   const say = (text        , fg = INK)            => wrap(text, room).map(l => [[l, fg]])
   const at = { hint: 'x back', edge: EDGE, lines: []              }
@@ -282,7 +268,7 @@ function screenOf(m      , d          , narrow         , room        ) {
     case 'summary':
       return { ...at, title: `SUMMARY ${name}`, hint: '↵/x back', lines: d.summary.flatMap(l => say(l)) }
     case 'items': {
-      const isEmpty = entries(m, d, narrow).length === 1
+      const isEmpty = entries(m, d).length === 1
       return { ...at, title: `BAG: give to ${name}`, lines: isEmpty ? say('Nothing to give or take.', HINT_GREY) : [] }
     }
     case 'evolve':
@@ -331,14 +317,14 @@ function screenOf(m      , d          , narrow         , room        ) {
   }
 }
 
-// The panel's parts and full size on a band `bandWidth` wide; `narrow`: the band is under 11 rows.
-function layout(m      , d          , bandWidth        , narrow         ) {
-  const s = screenOf(m, d, narrow, Math.max(1, Math.min(WRAP, bandWidth - 4)))
-  const opts = entries(m, d, narrow)
-  const cols = columns(m, narrow)
+// The panel's parts and full size on a band `bandWidth` wide.
+function layout(m      , d          , bandWidth        ) {
+  const s = screenOf(m, d, Math.max(1, Math.min(WRAP, bandWidth - 4)))
+  const opts = entries(m, d)
+  const cols = columns(m)
   const down = Math.ceil(opts.length / cols)
   const colW = Math.max(0, ...opts.map(o => widthOf(o.label) + (o.tag ? widthOf(o.tag) + 1 : 0))) + 3
-  const p = pages(m, d, narrow)
+  const p = pages(m, d)
   const pager = p > 1 ? ` ◂ ${m.page + 1}/${p} ▸ ` : ''
   const lineW = Math.max(0, ...s.lines.map(l => widthOf(l.map(([t]) => t).join(''))))
   const hintW = widthOf(s.hint) + 4 + (pager ? widthOf(pager) + 2 : 0)
@@ -346,40 +332,27 @@ function layout(m      , d          , bandWidth        , narrow         ) {
   return { ...s, opts, cols, down, colW, pager, w, h: s.lines.length + down + 2 }
 }
 
-// The band's rows for the panel, `columns` wide, laid out compact when the scene alone is under 11 rows: its own, and
+// The band's rows for the panel, `columns` wide: its own, and
 // the top row (the region and ₽ pills) and bottom row it keeps clear. Measured on the first page, the fullest, so a page
 // turn keeps the band's height.
-export const menuHeight = (m      , d          , columns        , rows        ) =>
-  layout({ ...m, page: 0 }, d, columns, rows < 11).h + 2
+export const menuHeight = (m      , d          , columns        ) => layout({ ...m, page: 0 }, d, columns).h + 2
 
 /**
- * The band's text rows with the menu's panel drawn over them, beside the clicked Pokémon.
- * @param anchor the clicked Pokémon's columns on the band.
- * @param narrow the compact layout; give the one `act` and `menuHeight` were given, or pages and height disagree.
+ * The band's text rows with the menu's panel drawn over them.
  * @returns null when the band can't hold the panel's border and choices: the menu closes.
  */
-export function menuView(
-  menu      ,
-  d          ,
-  band             ,
-  anchor                              ,
-  narrow = band.length < 11,
-)                              {
+export function menuView(menu      , d          , band             )                              {
   const cells = band.map(row => row.flatMap(([t, fg, bg]) => [...t].map((ch)          => [ch, fg, bg])))
   const rows = cells.length
   const bandWidth = cells[0]?.length ?? 0
-  const at = layout(menu, d, bandWidth, narrow)
+  const at = layout(menu, d, bandWidth)
   // Info lines give way to a short band, keeping its top row (the pills) and bottom row clear; the border and the
   // choices can't.
   const lines = at.lines.slice(0, Math.max(0, rows - at.down - 4))
   const h = lines.length + at.down + 2
   if (h > rows || at.colW * at.cols + 2 > bandWidth) return null
   const w = Math.min(at.w, bandWidth)
-  const right = anchor.x + anchor.width + 1
-  const x = Math.max(
-    0,
-    Math.min(bandWidth - w, right + w <= bandWidth || bandWidth - right >= anchor.x ? right : anchor.x - w - 1),
-  )
+  const x = Math.max(0, Math.min(bandWidth - w, 1))
   const y = Math.max(0, rows - 1 - h)
   const inner = x + w - 1
   const hits                       = []

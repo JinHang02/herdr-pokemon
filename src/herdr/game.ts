@@ -257,7 +257,7 @@ function linesOf({ cells, columns }: { cells: string; columns: number }): TextRu
 const inPlace = (place: Place) =>
   engine!.render(
     'AbovePrompt',
-    { hasSurvey: false, maxRows: sizes[place].rows, bodyColumns: sizes[place].columns },
+    { maxRows: sizes[place].rows, bodyColumns: sizes[place].columns },
     { surface: 'terminal', place },
   )
 

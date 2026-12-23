@@ -715,10 +715,10 @@ test('each party pixel says which member it is, the one in front where they over
   expect(paintedBy(14, H - 3)).toEqual({ party: 1 })
 })
 
-test('held (the band awake), the whole party stands still facing front; let go, it walks on', () => {
+test('while the agent waits, the whole party stands still facing front; let go, it walks on', () => {
   const s: Status = {
     ...still,
-    held: true,
+    isBlocked: true,
     actors: [
       { ...newScene(10), facing: 1, roam: walk, v: 0.25 },
       { ...newScene(30), facing: 1, roam: walk },
@@ -727,7 +727,7 @@ test('held (the band awake), the whole party stands still facing front; let go, 
   const after = run(s, 40, [SPRITE.width, SPRITE.width])
   expect(after.actors[0]).toMatchObject({ x: 10, v: 0, facing: -1 })
   expect(after.actors[1]).toMatchObject({ x: 30, v: 0, facing: -1 })
-  const free = run({ ...after, held: false, actors: after.actors.map(a => ({ ...a, roam: walk })) }, 40, [
+  const free = run({ ...after, isBlocked: false, actors: after.actors.map(a => ({ ...a, roam: walk })) }, 40, [
     SPRITE.width,
     SPRITE.width,
   ])
@@ -735,17 +735,18 @@ test('held (the band awake), the whole party stands still facing front; let go, 
 })
 
 test('a pat makes that one hop once with a heart floating up, and nothing else changes', () => {
-  const s: Status = { ...still, held: true }
+  const s: Status = { ...still, isBlocked: true }
   const petted = pet(s, 0)
   expect(petted.fx.map(p => p.kind)).toEqual(['heart'])
   expect(isCalm(petted)).toBe(false)
   const RED_HEART = 0xff5a7a
-  const lifts = Array.from({ length: 10 }, (_, n) => spriteTop(run(petted, n)))
-  expect(Math.min(...lifts)).toBeLessThan(spriteTop(s))
+  const lift = (of: Status) => pose(of, SPRITE.height).lift
+  const lifts = Array.from({ length: 10 }, (_, n) => lift(run(petted, n)))
+  expect(Math.max(...lifts)).toBeGreaterThan(lift(s))
   expect(count(frame(run(petted, 3), [SPRITE], W, ROWS), RED_HEART)).toBeGreaterThan(0)
   // Over: still again, the heart gone.
   const later = run(petted, 60)
-  expect(spriteTop(later)).toBe(spriteTop(s))
+  expect(lift(later)).toBe(lift(s))
   expect(later.fx).toEqual([])
   expect(isCalm(later)).toBe(true)
 })

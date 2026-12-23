@@ -178,7 +178,6 @@ export function createHost(io    ) {
     ui: {
       toast: async e => safely(() => io.toast(e.text, e.timeoutMs)),
       invalidate: async () => safely(() => io.redraw()),
-      blit: pass,
       message: pass,
     },
     store: {

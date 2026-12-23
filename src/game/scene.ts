@@ -206,8 +206,6 @@ export type Status = {
   sparkle?: number
   // A long turn's campfire: ticks it has burned, and its left column (placed on the first tick).
   camp?: { t: number; x?: number }
-  // The band is awake (hovered, or a menu open): the whole party stands still, facing the viewer.
-  held?: boolean
   // The agent looked at waits for the person: all stand still under a "!" until it goes on.
   isBlocked?: boolean
 }
@@ -354,7 +352,7 @@ export const pet = (s: Status, actor: number): Status => ({
   fx: [...s.fx, { kind: 'heart', x: 0, y: 0, owner: actor, age: 0, life: HEART_LIFE }],
 })
 
-// Held (the band awake), each stands still facing the viewer, ending any hop it was in.
+// Held (the agent looked at waits), each stands still facing the viewer, ending any hop it was in.
 const hold = (scene: Scene): Scene => ({
   ...scene,
   v: 0,
@@ -536,7 +534,7 @@ export function step(
   const camp = s.camp && { t: s.camp.t + 1, x: s.camp.x ?? Math.max(0, Math.round(width / 2) - Math.ceil(FIRE_W / 2)) }
   // The lead stays at its boulder or its digging, the rest roam on (or gather at the campfire).
   let actors = s.actors.map((scene, i) =>
-    s.held || s.isBlocked
+    s.isBlocked
       ? hold(scene)
       : isStill || (i === 0 && (s.strength || s.stash !== undefined))
         ? { ...scene, v: 0, t: scene.t + 1 }

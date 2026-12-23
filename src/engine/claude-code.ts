@@ -32,7 +32,6 @@ export type Engine = {
 const CALLS: Record<string, string[]> = {
   'ui.toast': ['text', '...'],
   'ui.invalidate': ['event'],
-  'ui.blit': ['...'],
   'state.get': ['...'],
   'state.set': ['...', 'value', '...'],
   'store.get': ['key'],
