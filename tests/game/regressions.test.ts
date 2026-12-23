@@ -278,14 +278,17 @@ test('evolution data is asked of PokeAPI alone, whatever host its answer names',
 
 test('a download that is no sprite, or names no Pokémon, is neither used nor kept', KIT, async ($, on) => {
   const files = new Map<string, string>()
-  const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] }, `${'\n'.repeat(5000)}${ART}`, files, {
+  const party = [member('pikachu'), member('eevee')]
+  const w = await begin($, on, { ...emptySave(), party }, `${'\n'.repeat(5000)}${ART}`, files, {
     isOnline: true,
     list: JSON.stringify(LIST),
+    sprites: { eevee: `${' '.repeat(5000)}${ART}` },
     chains: {
       pikachu: { species: { name: 'pikachu' }, evolves_to: [{ species: { name: 'Type\nrm' }, evolves_to: [] }] },
+      eevee: {},
     },
   })
-  await until($, () => w.fetched.some(url => url.includes('evolution-chain')))
+  await until($, () => w.fetched.filter(url => url.includes('evolution-chain')).length > 1)
   await w.clock.advance(1000)
   expect([...files.keys()].filter(f => /sprites|chain-/.test(f))).toEqual([])
 })

@@ -260,6 +260,20 @@ test('a result of a shape no agent has now proves nothing', () => {
 })
 
 // The file as a person has it, run as an agent runs it.
+test('however long a command or its output, it is read soon, and its two ends count', () => {
+  const from = Date.now()
+  for (const [command, output] of [
+    [`sh -${'c'.repeat(60_000)}`, ''],
+    ['ssh a '.repeat(8000), ''],
+    ['git commit -m x', '[\r'.repeat(100_000)],
+    ['git pull', 'CONFLICT (\n'.repeat(60_000)],
+  ] as const)
+    says('claude', command, output)
+  assert.ok(Date.now() - from < 10_000)
+  const long = `cat > notes <<'EOF'\n${'a line of notes\n'.repeat(10_000)}EOF\nnpm test`
+  assert.deepEqual(says('claude', long, `${'ok\n'.repeat(100_000)}5 passed`), ['boulder-end', 'cheer'])
+})
+
 const HOOK = path.join(import.meta.dirname, '../../mods/pokemon/hook.mjs')
 function home(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon hook '))

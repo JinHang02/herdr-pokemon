@@ -43,6 +43,10 @@ const recordOf = (value: unknown) =>
   (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 
+// Both ends of a long text: on an odd one, what reads it takes the square of its length.
+const ends = (text: string, most: number) =>
+  text.length > most ? `${text.slice(0, most / 2)}\n${text.slice(-most / 2)}` : text
+
 // The output with a last line the game can judge by, where Node ran the tests.
 function judged(output: string) {
   const runs = [...output.matchAll(NODE_TESTS)].map(([, ...counts]) => counts.map(Number))
@@ -73,7 +77,7 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
 
   const tool = textOf(e.tool_name)
   const input = recordOf(e.tool_input)
-  const command = tool === 'Bash' ? textOf(input.command) : undefined
+  const command = tool === 'Bash' ? ends(textOf(input.command), 16_000) : undefined
   if (command === '') return null
   const isLong = command !== undefined && isTestOrBuild(command)
   if (event === 'PreToolUse') return isLong ? of(['boulder-start']) : null
@@ -87,7 +91,10 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
     return isLong ? of(end) : null
   // Claude Code is known by its own field: whatever another agent gives, it has to prove.
   const isUntold = !isFailure && typeof result.stdout !== 'string'
-  const said = textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n')
+  const said = ends(
+    textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n'),
+    60_000,
+  )
   const output = isUntold ? judged(said) : said
   const verdict = isUntold && testVerdict(output)
   // The count in this terminal may be another agent's.

@@ -482,14 +482,15 @@ const isJson = (text: string) => {
     return false
   }
 }
-// Its names are shown: one no Pokémon, type or item could have makes the whole answer a broken one.
+// An answer with no chain in it is a broken one, and so is one with a name no Pokémon, type or item could have: they are
+// shown.
 const isChain = (text: string) => {
   try {
-    JSON.parse(text, (key, value: unknown) => {
+    const { chain } = JSON.parse(text, (key, value: unknown) => {
       if (key === 'name' && !isName(value)) throw new Error('no name')
       return value
-    })
-    return true
+    }) as { chain?: Partial<ChainLink> }
+    return !!chain?.species?.name
   } catch {
     return false
   }
