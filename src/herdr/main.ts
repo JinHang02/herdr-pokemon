@@ -5,6 +5,7 @@ import * as herdr from 'herdr'
 import { checking, exec, layout, nextCommand, props, run, setShared, settings, window } from 'herdr'
 
 import type { Layers } from '../game/scene'
+import { fitSheets } from '../game/weather'
 import { boxState, Box, openBox, pickRow, typeKey } from './box'
 import { ballButton, labelOf, pressBall } from './button'
 import { scene, textLines, theme, viewport, zoom } from './cells'
@@ -187,7 +188,12 @@ export default class Pokemon extends View {
   watch(cx: AsyncContext) {
     if (test && chief() === this) this.publish(test)
     if (this.isButton || this.box) return
-    if (this.dragged || Math.abs(Date.now() - this.lookedAt) >= LOOK_MS || this.screenSeen !== game.changes('screen'))
+    if (
+      !leader ||
+      this.dragged ||
+      Math.abs(Date.now() - this.lookedAt) >= LOOK_MS ||
+      this.screenSeen !== game.changes('screen')
+    )
       this.look()
     // Under an evolution or a crossing nothing moves, as when it covered the band.
     if (this.seen === game.changes('strip') || !this.isInSight || game.screen() === 'scene') return
@@ -213,6 +219,7 @@ export default class Pokemon extends View {
   }
 
   view(): Drawn | null {
+    fitSheets(P * zoom())
     return game.view('strip', leader ? Math.ceil(leader.width / zoom() / P) : 0, ROWS)
   }
 

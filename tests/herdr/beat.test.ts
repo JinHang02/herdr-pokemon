@@ -8,7 +8,7 @@ import { ART, LIST } from '../game/world'
 import { save } from './opened'
 
 const files: Record<string, string> = { '/app/data/pokemon/store.json': JSON.stringify({ save, imported: true }) }
-const herdr = { files, given: {}, isVisible: true, looks: 0 }
+const herdr = { files, given: {}, isVisible: true, zoom: 1 }
 Object.assign(globalThis, {
   herdrs: herdr,
   fetch: async (url: string) => ({
@@ -19,9 +19,9 @@ Object.assign(globalThis, {
 const KIT = `
   const h = globalThis.herdrs
   export const div = () => ({}), h_flex = div, v_flex = div, image = div, Button = {}, Input = {}, InputState = {}, ScrollHandle = {}, View = class {}
-  export const settings = () => ({ zoom: 1 }), theme = () => ({}), window = () => ({ visible: h.isVisible }), props = () => h.given
+  export const settings = () => ({ zoom: h.zoom }), theme = () => ({}), window = () => ({ visible: h.isVisible }), props = () => h.given
   export const checking = () => false, nextCommand = () => new Promise(() => {}), focused = () => null, closeOverlay = () => {}, openOverlay = () => 'o1', run = () => {}, notify = () => {}, setShared = () => {}
-  export const layout = () => (h.looks++, { children: [{ id: 'pokemon', size: { px: 141 }, content: { mod: 'pokemon' } }] })
+  export const layout = () => ({ children: [{ id: 'pokemon', size: { px: 141 }, content: { mod: 'pokemon' } }] })
   export const agents = () => [], panes = agents, terminals = agents, home = () => '/home', appHome = () => '/app'
   export const exec = async () => ({ code: 0, stdout: '' }), readTextFile = async name => h.files[name] ?? null
   export const writeTextFile = async (name, text) => void (h.files[name] = text)`
@@ -41,10 +41,10 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   t.mock.method(Math, 'random', () => 0.5)
   Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1620, height: 820 }) } })
 
-  type Copy = { frames: number[]; isDropped: boolean }
+  type Copy = { frames: number[]; view(): unknown; isDropped: boolean }
   let timers: { due: number; fn: () => void; of: Copy }[] = []
   async function add(view?: 'button') {
-    const of: Copy = { frames: [], isDropped: false }
+    const of: Copy = { frames: [], view: () => copy.view(), isDropped: false }
     const cx: any = {
       spawn: (work: any) => void work(cx),
       notify: () => void of.frames.push(now),
@@ -57,7 +57,8 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     for (let i = 0; i < 20; i++) await soon()
     return of
   }
-  async function pass(ms: number) {
+  // Herdr can render a strip at any time, for a change of its own: `seen` is rendered after every step.
+  async function pass(ms: number, seen?: Copy) {
     for (const end = now + ms; ;) {
       timers = timers.filter(timer => !timer.of.isDropped).sort((a, b) => a.due - b.due)
       if (!timers[0] || timers[0].due > end) return void (now = end)
@@ -65,6 +66,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
       now = Math.max(now, due)
       fn()
       for (let i = 0; i < 4; i++) await soon()
+      if (seen) assert.ok(seen.view(), 'blank')
     }
   }
   const play = (what: string) => void game.command('pokemon-play', what)
@@ -97,10 +99,30 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   await pass(2000)
   assert.deepEqual(await between(strip, 'work'), new Set([100]), 'in sight again')
 
-  strip.isDropped = true
-  const next = await add()
-  await pass(3000)
+  // Dropped at any moment between two looks of the one left.
+  let [last, next] = [strip, strip]
+  for (let ms = 0; ms < 250; ms += 50) {
+    next = await add()
+    await pass(3000 + ms)
+    assert.deepEqual(await between(last, 'work'), new Set([100]), 'beside a second strip')
+    last.isDropped = true
+    await pass(3000, next)
+    last = next
+  }
   assert.deepEqual(await between(next, 'work'), new Set([100]), 'the next one leads')
+
+  // How high the sheets of rain are, which are pictures as large as the zoom makes them.
+  const rain = async (zoom: number) => {
+    herdr.zoom = zoom
+    play('night rain meadow')
+    await pass(2000)
+    const { scene } = game.view('strip', Math.ceil(1620 / zoom / 5), 14) as any
+    return Math.max(...scene.layers.filter((l: any) => l.isLate).map((l: any) => l.img.height))
+  }
+  assert.equal(await rain(1), 62, 'a sheet there twice')
+  assert.equal(await rain(2.5), 31, 'zoomed in, once')
+  assert.equal(await rain(1), 62)
+
   next.isDropped = true
   await pass(3000)
   const at = (game.state() as any).ticks

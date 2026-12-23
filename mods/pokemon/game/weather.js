@@ -97,17 +97,20 @@ export function layDown({ width, height, pixels }        , phase       ) {
 // Rain and snow fall in sheets, each as one at a speed of its own, so that a sheet can be a picture. In pixels a second.
 const SPEEDS = { rain: [26.5, 30.5, 34.5], snow: [2.5, 3.5, 4.5] }
 
+// Whether a sheet is there twice, one above the other: half the pictures to lay, each twice as large.
+let isTwice = true
+/** @param scale the points of the screen a pixel takes. Past 200% twice as large they need more memory than they may. */
+export const fitSheets = (scale        ) => void (isTwice = scale <= 10)
+
 // Streaks of rain three pixels long, slanting a little, one to 50 pixels in all, or flakes, one to 55. The widths
 // differ, so that the sheets together repeat nowhere in sight.
-function sheet(weather                 , s        , { width, height }                                  ) {
+function sheet(weather                 , s        , height        ) {
   const [long, first, more, every, share] = weather === 'rain' ? [3, 12, 2, 50, 0.6] : [1, 20, 1, 55, 1]
   const drops = first + s * more
   const { length } = SPEEDS[weather]
   // A streak is out of sight before it comes again.
   const span = weather === 'rain' ? height + long : height
-  // On a wide strip two spans in one, half the pictures to lay. A narrow one takes few, and may be zoomed in so far that
-  // twice as large they need too much memory.
-  const spans = width >= 300 ? [0, span] : [0]
+  const spans = isTwice ? [0, span] : [0]
   const img = sheetOf(
     `${weather} ${s} ${height} ${spans}`,
     Math.round((drops * every * length) / height),
@@ -152,7 +155,7 @@ export function fallingAt(
   // No rain on the last row, the grass.
   const [tint, clip] = isRain ? [SHADES[phase].rain, height - 2] : [SHADES[phase].flake, height - 1]
   const out = SPEEDS[weather].flatMap((speed, s) => {
-    const { img, span } = sheet(weather, s, { width, height })
+    const { img, span } = sheet(weather, s, height)
     const fall = Math.floor(seconds * speed)
     const tops           = []
     for (let top = (fall % span) - span; top <= clip; top += img.height) tops.push(top)

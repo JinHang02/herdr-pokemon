@@ -7,8 +7,10 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { frame, initialStatus, layersOf, newScene, phaseAt } from '../../src/game/scene'
+import { frame, initialStatus, layersOf, newScene, phaseAt, step } from '../../src/game/scene'
+import type { Look, Status } from '../../src/game/scene'
 import type { Pixels } from '../../src/game/sprite'
+import { fitSheets } from '../../src/game/weather'
 import { createPictures, svgOf } from '../../src/herdr/pictures'
 import type { Pictures } from '../../src/herdr/pictures'
 import { boxesOf, colourOf, isSameScene, runsOf } from '../../src/herdr/strip'
@@ -459,6 +461,61 @@ test('files that cannot be removed stop nothing', async t => {
   assert.deepEqual(said, [])
 })
 
+test('on the widest windows the pictures of rain and snow settle, however far zoomed in', async () => {
+  const [normal] = SIZES
+  for (const [points, zoom, landscape, weather] of [
+    [1620, 1, 'lake', 'rain'],
+    [5120, 1, 'forest', 'snow'],
+    [3840, 2, 'forest', 'snow'],
+    [5120, 2, 'forest', 'snow'],
+    [5120, 2.2, 'forest', 'snow'],
+    [3840, 2.3, 'forest', 'snow'],
+    [3600, 2.4, 'forest', 'snow'],
+    [3840, 2.5, 'forest', 'snow'],
+    [3840, 2.5, 'lake', 'rain'],
+  ] as const) {
+    let [now, written] = [0, 0]
+    const herdr = {
+      appHome: () => '',
+      exec: async () => ({ code: 0, stdout: '', stderr: '' }),
+      writeTextFile: async () => (written++, null),
+    }
+    const pictures = createPictures(herdr, () => now)
+    const total = Math.ceil(points / zoom / 5)
+    fitSheets(5 * zoom)
+    let status: Status = {
+      ...initialStatus(),
+      isWorking: true,
+      actors: normal!.lefts.map((_, i) => newScene(20 + i * 40)),
+    }
+    const rand = dice(3)
+    for (let i = 0; i < 700; i++) {
+      now += 100
+      const widths = normal!.lefts.map(l => l.width)
+      for (let tick = 0; tick < 2; tick++) status = step(status, total - 24, widths, 0, rand, total)
+      const look: Look = { phase: 'night', landscape, weather, moon: 4 }
+      const drawn = layersOf(status, normal!.lefts, total - 24, 14, look, total)
+      const loaded = new Set<Pixels>()
+      boxesOf(drawn, (img, tint) => {
+        const picture = pictures.of(img, 5 * zoom, tint)
+        if (picture?.isLoaded) loaded.add(img)
+        return picture
+      })
+      if (i === 250) written = 0
+      if (i > 250)
+        assert.ok(
+          drawn.layers.every(l => !l.isLate || loaded.has(l.img)),
+          `${points} points at ${zoom * 100}%: ${weather} is missing after ${now / 1000} s`,
+        )
+      pictures.shown()
+      pictures.make()
+      await new Promise(setImmediate)
+    }
+    assert.equal(written, 0, `${points} points at ${zoom * 100}%`)
+  }
+  fitSheets(5)
+})
+
 test('through a week of hours, on several widths and zooms and with a new party each day, the pictures stay under 64 MB', async () => {
   // What Herdr holds: a picture until its file is deleted, four bytes a pixel of a Retina screen.
   const held = new Map<string, number>()
@@ -491,6 +548,7 @@ test('through a week of hours, on several widths and zooms and with a new party 
     // Windows of 1200 to 3000 points: 80 to 1200 columns.
     const scale = 5 * [1, 1.2999999523, 1, 0.5, 3][hour % 5]!
     const total = Math.ceil([1620, 1200, 1620, 3000][Math.floor(hour / 6) % 4]! / scale)
+    fitSheets(scale)
     const look = {
       phase: phaseAt(hour % 24),
       landscape: landscapes[(day + hour) % 5]!,
@@ -517,6 +575,7 @@ test('through a week of hours, on several widths and zooms and with a new party 
       await new Promise(setImmediate)
     }
   }
+  fitSheets(5)
   assert.ok(most <= 64 * 2 ** 20, `${most / 2 ** 20} MB`)
   assert.ok(most > 48 * 2 ** 20 && written > held.size, 'the limit was met')
 })
