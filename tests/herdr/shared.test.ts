@@ -707,6 +707,23 @@ describe('a start', () => {
     assert.deepEqual([at(files), it.toasts], [was, ['This Mac plays with its own party.']])
   })
 
+  test("its own party goes on, and the stop waits, when the core won't stop the document found later", async () => {
+    const own = eevee({ spent: 3 })
+    const files = wishing({ do: 'stop', isOwn: true, isPlayed: true }, own)
+    const was = at(files)
+    cores.put('a', live())
+    const it = starts('a', files)
+    const { exec } = it.io
+    const refusal = { code: 0, stdout: '{"error":{"data":{"kind":"invalid_params"}}}' }
+    it.io.exec = async (...call) =>
+      call[0] === 'sh' && files.get('/data/request.json')?.includes('doc.set') ? refusal : exec(...call)
+    assert.equal(await it.partyOf(), 'mine')
+    assert.match(it.toasts.join(), /^Nothing was changed/)
+    assert.deepEqual([at(files), doc().state], [was, 'live'])
+    assert.equal(await starts('a', files).partyOf(), 'mine')
+    assert.deepEqual([at(files).save.spent, at(files).wish, doc().state], [3, undefined, 'stopped'])
+  })
+
   test('a share taken back that landed after all, and was played on elsewhere, comes home with that', async () => {
     const files = wishing({ do: 'share' })
     cores.dropNext = 'after'

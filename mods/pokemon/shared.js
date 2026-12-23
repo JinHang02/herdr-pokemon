@@ -329,6 +329,8 @@ export async function findHome(io    , onAway                     , core = creat
       }
     } catch (err) {
       if (err instanceof Away) throw err
+      // The party in store.json was played on since: the document stays to be stopped.
+      if (wish?.isPlayed) [isHere, left] = [false, wish]
       const why = messageOf(err)
       const isBig = why.includes('1 MiB')
       say(`Nothing was changed: ${isBig ? 'your party is too big to share, as Herdr takes 1 MiB at most.' : why}`)
