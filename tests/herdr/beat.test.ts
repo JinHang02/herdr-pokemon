@@ -7,6 +7,8 @@ import { setImmediate as soon } from 'node:timers/promises'
 import { ART, LIST } from '../game/world'
 import { save } from './opened'
 
+// Whose a layer is, as scene.ts has it.
+const LEAD = 2
 const files: Record<string, string> = { '/app/data/pokemon/store.json': JSON.stringify({ save, imported: true }) }
 const herdr = { files, given: {}, isVisible: true, zoom: 1, reads: 0, timers: 0, opened: 0 }
 Object.assign(globalThis, {
@@ -35,16 +37,29 @@ registerHooks({
 test('frames come evenly while the ball is there too, none while out of sight, and a leader dropped without a word stops nothing', async t => {
   const { default: Pokemon } = await import('../../src/herdr/main')
   const { game } = await import('../../src/herdr/game')
+  const { runsOf } = await import('../../src/herdr/strip')
   let now = Date.UTC(2026, 11, 23, 4)
   t.mock.method(Date, 'now', () => now)
   t.mock.method(console, 'warn', () => {})
   t.mock.method(Math, 'random', () => 0.5)
   Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1620, height: 820 }) } })
 
-  type Copy = { frames: number[]; view(): unknown; isDropped: boolean }
+  type Copy = {
+    frames: number[]
+    view(): unknown
+    press(element: string): void
+    click(at: any): void
+    isDropped: boolean
+  }
   let timers: { due: number; fn: () => void; of: Copy }[] = []
   async function add(view?: 'button') {
-    const of: Copy = { frames: [], view: () => copy.view(), isDropped: false }
+    const of: Copy = {
+      frames: [],
+      view: () => copy.view(),
+      press: e => copy.press(e),
+      click: at => copy.click(at),
+      isDropped: false,
+    }
     const cx: any = {
       spawn: (work: any) => void work(cx),
       notify: () => void of.frames.push(now),
@@ -114,6 +129,32 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     await pass(1000)
     herdr.opened = 0
   }
+  // A click as well: on the button, and on a Pokémon for its menu.
+  for (const what of ['work', 'sleep'])
+    for (const target of ['shop', 'menu'])
+      for (const wait of [0, 50, 100, 150]) {
+        play(what)
+        await pass(3000 + wait)
+        const at = now
+        if (target === 'shop') strip.press('shop')
+        else {
+          const { scene } = strip.view() as any
+          const { left, top, img } = scene.layers.find((l: any) => l.who === LEAD)
+          const [x, y] = runsOf(img)[0]!
+          // In the strip's pixels, 5 to one of the game's.
+          const spot = { x: (left + x + 0.5) * 5, y: (top + y + 0.5) * 5 }
+          strip.click({ position: spot, local_position: spot })
+        }
+        // Its promises are done within the click, before any timer.
+        for (let i = 0; i < 20; i++) await soon()
+        while (!herdr.opened && now - at < 500) await pass(10)
+        assert.ok(herdr.opened, `${target} is open, ${what}`)
+        assert.ok(now - at <= 100, `${target} opened ${now - at} ms after a click, ${what}`)
+        await pass(1000)
+        game.close()
+        await pass(1000)
+        herdr.opened = 0
+      }
   for (const wait of [0, 50, 100, 150]) {
     play('sleep')
     await pass(3000 + wait)
