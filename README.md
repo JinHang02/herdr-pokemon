@@ -138,7 +138,7 @@ It worked when both Macs show the same Pokémon and the same ₽. What you do on
 
 For when `studio` is gone for good, or another Mac should keep the party. Each Mac that uses the party has a copy of it, made at each start and once an hour.
 
-1. If `studio` still works: quit and open Herdr on the new Mac and wait for your Pokémon, which makes a fresh copy. Then choose **Pokémon: stop sharing** on `studio`, and don't play in between. Without `studio`, the copy can be an hour old or more.
+1. If `studio` still works: quit and open Herdr on the new Mac and wait for your Pokémon, which makes a fresh copy. Then choose **Pokémon: stop sharing** on `studio`, and don't play or let agents work in between. Without `studio`, the copy can be an hour old or more.
 2. On the new Mac choose **Pokémon: stop sharing**, wait until Herdr is back, then quit it.
 3. In the Terminal app, put this Mac's own party aside and the copy in its place:
 
@@ -200,7 +200,7 @@ Claude Code was tried in one short live session (2.1.355: a test run and a commi
 
 Show the strip first (**Pokémon: hide / show**): with neither it nor the Poké Ball in sight, Herdr doesn't pass these commands on, and nothing happens.
 
-1. **Pokémon: stop sharing**, if you share a party. Herdr on the main Mac still keeps the last shared copy after that.
+1. **Pokémon: stop sharing**, if you share a party. Wait until Herdr is back and says that the party is no longer shared, or that this Mac's own is back. Herdr on the main Mac still keeps the last shared copy after that.
 2. **Pokémon: disconnect agents**, if you connected any. Only the mod can take its entries out for you.
 3. **Pokémon: remove from my layout**, in each layout that has the strip. This also deletes the pictures the mod drew.
 4. Delete the folders:
