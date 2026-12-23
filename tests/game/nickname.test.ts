@@ -4,7 +4,7 @@ import { expect, test } from 'claude-code/testing'
 import { isNicknamed } from '../../src/game/members'
 import { nicknameError } from '../../src/game/nickname'
 import { setNickname, swapMember } from '../../src/game/register'
-import { emptySave, xpForLevel } from '../../src/game/save'
+import { emptySave, loadSave, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
 import { begin, cmd, engineOver, KIT, member } from './world'
 
@@ -45,6 +45,19 @@ test('/pokemon sparky leads the nicknamed one, and its species name still finds 
   await cmd($, 'pokemon', 'eevee')
   await cmd($, 'pokemon', 'pikachu')
   expect(w.saveNow().party.map(m => m.id)).toEqual([sparky.id, a.id])
+})
+
+test('a save keeps each nickname the game takes, and drops any other but not its Pokémon', () => {
+  const one = member('eevee')
+  const ascii = Array.from({ length: 128 }, (_, i) => String.fromCharCode(i))
+  const names = ['Twelveletter', 'Thirteenchars', '.', '42', 'É', ...ascii.flatMap(c => [c, `Zz${c}`]), "Mr.O'Neil2"]
+  for (const nickname of names) {
+    const { party } = loadSave({ party: [{ ...one, nickname }] })
+    expect(party.map(m => m.nickname)).toEqual([nicknameError(emptySave(), one, nickname, []) ? undefined : nickname])
+  }
+  expect(loadSave({ party: [{ ...one, nickname: ['Bo'] }] }).party[0]?.nickname).toBeUndefined()
+  // Taken as a word since: still a nickname.
+  expect(loadSave({ party: [{ ...one, nickname: 'dex' }] }).party[0]?.nickname).toBe('dex')
 })
 
 test('/pokemon nickname sets, refuses with a reason, and clears', KIT, async ($, on) => {

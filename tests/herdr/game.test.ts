@@ -603,6 +603,26 @@ test('each reason has its notice, by the name Herdr has now, and the party stays
   assert.deepEqual(stored(box.files).wish, { do: 'stop' })
 })
 
+test('a Mac that needs a login is named so, with no other notice in between, and comes back by itself after it', async t => {
+  const { game, box, copy, until, cores, party } = await away(false)
+  Object.assign(cores, { isDown: true, downAs: 'needs_login' })
+  t.after(copy())
+  const login = 'den needs a login. In a terminal: hc machine login den'
+  await until(() => game.trouble()?.text === login)
+  const { length } = cores.asked
+  const texts = new Set<unknown>()
+  const watch = setInterval(() => texts.add(game.trouble()?.text), 1)
+  t.after(() => clearInterval(watch))
+  box.later += 10_000
+  await until(() => cores.asked.length > length)
+  await sleep(300)
+  clearInterval(watch)
+  assert.deepEqual([...texts], [login])
+  cores.isDown = false
+  box.later += 10_000
+  await until(() => party() && !game.trouble())
+})
+
 test("this Mac's own shared party is played on, and nothing is brought over from Claude Code", async t => {
   const cores = createCores('a')
   const theirs = { ...save, party: [member('pikachu', { id: 'p' })] }

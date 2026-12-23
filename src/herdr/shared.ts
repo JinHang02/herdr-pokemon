@@ -22,13 +22,13 @@ export const UNREACHED = "the shared party can't be used now"
 // Of a write whose answer never came.
 export const UNSURE = 'it may have been saved, but no answer came. Look before you do it again'
 export class Away extends Error {
-  kind: 'unavailable' | 'machine_unknown' | 'needs_update' | 'gone' | 'damaged' | 'too-new' | 'silent'
+  kind: 'unavailable' | 'needs_login' | 'machine_unknown' | 'needs_update' | 'gone' | 'damaged' | 'too-new' | 'silent'
   constructor(kind: Away['kind'], message = `${UNREACHED} (${kind})`) {
     super(message)
     this.kind = kind
   }
 }
-const REFUSALS = ['unavailable', 'machine_unknown', 'needs_update'] as const
+const REFUSALS = ['unavailable', 'needs_login', 'machine_unknown', 'needs_update'] as const
 
 const TIMEOUT_MS = 10_000
 // Longer than a request takes: one that Herdr cut off never ends, and must not hold up the next for ever.
@@ -56,7 +56,7 @@ export function createCore(io: Io) {
     const answer = turn.then(async () => {
       const id = ++asked
       await io.write(path, `${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`, await io.read(path))
-      const { result, error, ...rest } = await run('sh', ['-c', '"$1" connect < "$2"', 'sh', 'herdr-core', path])
+      const { result, error, ...rest } = await run('sh', ['-c', 'exec "$1" connect < "$2"', 'sh', 'herdr-core', path])
       // Run a second time by Herdr, a call may find the next request in the file.
       if ((rest.id ?? id) !== id) throw new Away('silent')
       if (isObject(result) && typeof result.version === 'number') return result
@@ -123,8 +123,9 @@ const textOf = (store: Store) => JSON.stringify(joined(without(store, LOCAL), {}
 
 // The game reads every key in turn, every few seconds: one request answers them all.
 const FRESH_MS = 5000
-// How often a write with no answer is asked for again.
+// How often a write with no answer is asked for again, and till when: the writes after it wait.
 const TRIES = 5
+const WRITE_MS = 30_000
 // How long after a look for it that failed.
 const LOOK_MS = 1000
 
@@ -138,22 +139,23 @@ export function docKeeper(io: Io, core: Core, on: string | null, me: string, onA
   // The copy there stays one of this machine's own party.
   const file = fileKeeper(io, false)
   let copiedAt = -Infinity
-  // By when it was asked for: an answer that never comes is asked for again.
-  let latest: { at: number; read: Promise<Read> } | null = null
-  const keep = (read: Promise<Read>) => (latest = { at: io.now(), read })
+  // By when it was answered; an answer that never comes is asked for again.
+  let latest: { at: number; ms: number; read: Promise<Read> } | null = null
+  const keep = (read: Promise<Read>, ms = FRESH_MS) => (latest = { at: io.now(), ms, read })
 
   // To take the place of store.json by hand one day: then no other party is brought over, and of what the hooks told only
   // what this copy lacks is paid.
   async function keepShared(store: Store) {
-    const copy = { ...store, ...only((await file.load()).store, ['hooks']), imported: true }
+    const copy = { ...without(store, LOCAL), ...only((await file.load()).store, ['hooks']), imported: true }
     await keepCopy(io, JSON.stringify(copy), `${io.dataDir}/shared.json.last`)
   }
 
   function read(isFresh = false) {
-    if (!isFresh && latest && Math.abs(io.now() - latest.at) < FRESH_MS) return latest.read
-    const mine = keep(core.get(on).then(readDoc))
+    if (!isFresh && latest && Math.abs(io.now() - latest.at) < latest.ms) return latest.read
+    const mine = keep(core.get(on).then(readDoc), TURN_MS)
     mine.read.then(
       ({ store }) => {
+        Object.assign(mine, { at: io.now(), ms: FRESH_MS })
         if (Math.abs(io.now() - copiedAt) < COPY_MS) return
         copiedAt = io.now()
         keepShared(store).catch(err => console.error(`Pokémon: no copy of the shared party: ${messageOf(err)}`))
@@ -175,7 +177,6 @@ export function docKeeper(io: Io, core: Core, on: string | null, me: string, onA
   }
 
   return {
-    local: file,
     async load(isFresh) {
       for (let tries = 1; tries <= TRIES; tries++) {
         const now = await read(isFresh && tries === 1)
@@ -197,6 +198,7 @@ export function docKeeper(io: Io, core: Core, on: string | null, me: string, onA
       const text = textOf(next)
       if (text === textOf(over.store) && (on === null || doc.writers?.[me])) return true
       const id = newId()
+      const end = io.now() + WRITE_MS
       const written: Doc = { ...doc, writers: { ...doc.writers, [me]: id }, store: text }
       for (let tries = 1; ; tries++) {
         let lost: Away | undefined
@@ -209,6 +211,7 @@ export function docKeeper(io: Io, core: Core, on: string | null, me: string, onA
         } catch (err) {
           if (!(err instanceof Away)) throw err
           lost = err
+          if (tries > 1 && io.now() >= end) throw new Away(lost.kind, UNSURE)
         }
         // It may have landed all the same: Herdr can run a request twice, and refuses the second.
         try {
@@ -216,20 +219,19 @@ export function docKeeper(io: Io, core: Core, on: string | null, me: string, onA
           if (now.doc.writers?.[me] === id) return true
           if (now.version !== version || !lost) return false
         } catch (err) {
-          if (!(err instanceof Away) || !['silent', 'unavailable'].includes(err.kind)) throw err
+          if (!(err instanceof Away) || !['silent', 'unavailable', 'needs_login'].includes(err.kind)) throw err
           lost = err
           if (tries < TRIES) await sleep(io, LOOK_MS)
         }
         // Not seen, but it may be there or land yet. So the very same one again, id and version: only one of the two can.
-        if (tries >= TRIES) throw new Away(lost.kind, UNSURE)
+        if (tries >= TRIES || io.now() >= end) throw new Away(lost.kind, UNSURE)
       }
     },
   }
 }
 
-// Where the party is kept. No keeper: in this machine's store.json. `on`: the machine that has it, null for this one;
-// `me`: this one's id.
-export type Home = { keeper?: Keeper; on: string | null; name: string | null; me: string | null }
+// Where the party is kept. No keeper: in this machine's store.json. `on`: the machine that has it, null for this one.
+export type Home = { keeper?: Keeper; on: string | null; name: string | null }
 // Left in store.json by a yes in the palette's dialog, for the next start to carry out. `isOwn`: takes back a wish that
 // waited, and waits for no core. `isPlayed`: a start had no answer and played the party in store.json, so a document
 // found later is stopped, not taken.
@@ -322,7 +324,7 @@ export async function findHome(io: Io, onAway: (why: Away) => void, core = creat
     own = (await file.load()).store
   } catch {
     // Said by the import or the game.
-    return { on: null, name: null, me: null }
+    return { on: null, name: null }
   }
   const wish = isObject(own.wish) ? (own.wish as Wish) : null
   let pointer = isObject(own.shared) ? (own.shared as Pointer) : null
@@ -385,14 +387,13 @@ export async function findHome(io: Io, onAway: (why: Away) => void, core = creat
     })
     if (news) say(news)
     if (isHere) pointer = null
-    else if (!pointer && !isStamped) return { on: null, name: null, me: null }
+    else if (!pointer && !isStamped) return { on: null, name: null }
     const [on, name] = [pointer?.id ?? null, pointer?.name ?? null]
-    const me = await core.id()
-    return { keeper: docKeeper(io, core, on, me, onAway), on, name, me }
+    return { keeper: docKeeper(io, core, on, await core.id(), onAway), on, name }
   } catch (err) {
     const why = err instanceof Away ? err : new Away('silent', messageOf(err))
     const no = () => Promise.reject(why)
-    return { keeper: { load: no, write: no }, on: pointer?.id ?? null, name: pointer?.name ?? null, me: null }
+    return { keeper: { load: no, write: no }, on: pointer?.id ?? null, name: pointer?.name ?? null }
   }
 }
 
@@ -405,6 +406,7 @@ export function noticeOf({ kind }: Away, name: string | null): string {
       : 'The shared party on this Mac is gone. To go back to your own: “Pokémon: stop sharing”.'
   if (kind === 'machine_unknown')
     return `Herdr doesn't know ${name} any more. Add it again, or “Pokémon: stop sharing”.`
+  if (kind === 'needs_login') return `${name} needs a login. In a terminal: hc machine login ${name}`
   if (kind === 'needs_update') return `Update Herdr on ${name ? `${name} and here` : 'this Mac'}.`
   if (kind === 'too-new') return 'Update the mod on this Mac.'
   if (kind === 'damaged')

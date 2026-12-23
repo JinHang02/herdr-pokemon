@@ -6,7 +6,7 @@ import { setImmediate as soon } from 'node:timers/promises'
 import { createEngine } from '../../src/engine/claude-code'
 import { WORK_MS } from '../../src/game/friendship'
 import { emptySave, extraMoney, SAVE_VERSION } from '../../src/game/save'
-import { Conflict, createHost } from '../../src/herdr/host'
+import { Conflict, createHost, fileKeeper } from '../../src/herdr/host'
 import type { Io, Store } from '../../src/herdr/host'
 import { Away, createCore, docKeeper, findHome, FORMAT, noticeOf, sharePages } from '../../src/herdr/shared'
 import type { Wish } from '../../src/herdr/shared'
@@ -117,7 +117,7 @@ function machine(id: string, own?: Store, files = filesOf(own)) {
     io,
     core,
     keeper,
-    host: createHost(io, keeper),
+    host: createHost(io, { ...keeper, local: fileKeeper(io, false) }),
     away,
     toasts,
     file: () => JSON.parse(files.get(FILE) ?? '{}'),
@@ -352,6 +352,30 @@ describe('a write with no answer', () => {
     assert.deepEqual([saved().bag, saved().spent, store().journey], [{ 'fire-stone': 1 }, 3000, undefined])
   })
 
+  test('is tried for about 30 s when no answer comes, and 5 times when each is refused at once', async () => {
+    const { io, keeper } = machine('b')
+    const { exec } = io
+    const written = async () => {
+      const kept = await answered(keeper.load(true))
+      const { length } = cores.asked
+      cores.beforeSet = async () => void (cores.isDown = true)
+      const from = now
+      await assert.rejects(answered(keeper.write({ ...kept.store, more: from }, kept)), /may have been saved/)
+      cores.beforeSet = async () => {}
+      cores.isDown = false
+      return { ms: now - from, sets: cores.asked.slice(length).filter(m => m === 'doc.set').length }
+    }
+    assert.deepEqual(await written(), { ms: 4000, sets: 5 })
+    io.exec = async (cmd, args, opts) => {
+      if (!cores.isDown && !(await io.read(args[4] ?? ''))?.includes('doc.set')) return exec(cmd, args, opts)
+      cores.isDown = true
+      await new Promise<void>(resolve => io.after(10_000, resolve))
+      throw new Error('timed out')
+    }
+    const { ms } = await written()
+    assert.ok(ms >= 20_000 && ms <= 35_000, `${ms} ms`)
+  })
+
   test('that nobody can tell of fails, and says who is away', async () => {
     const b = await player('b')
     cores.beforeSet = async () => void (cores.isDown = true)
@@ -457,6 +481,25 @@ describe('reading', () => {
     assert.equal(cores.asked.length, 3)
   })
 
+  test('a machine that answers in 6 s is asked again only 5 s after its answer', async () => {
+    cores.put('a', { ...live(), writers: { b: '1' } })
+    const { io, host } = machine('b')
+    const { exec } = io
+    io.exec = async (...call) => (await new Promise<void>(resolve => io.after(6000, resolve)), exec(...call))
+    const get = () => host.store.get({ key: 'save' })
+    const first = get()
+    await advance(5500)
+    const second = get()
+    await advance(1000)
+    await answered(Promise.all([first, second]))
+    await advance(4000)
+    await answered(get())
+    assert.deepEqual(cores.asked, ['doc.get'])
+    await advance(1000)
+    await answered(get())
+    assert.equal(cores.asked.length, 2)
+  })
+
   test('an empty, a stopped and a too-new document throw Away and never read as an empty store', async () => {
     for (const [value, kind] of [
       [null, 'gone'],
@@ -488,6 +531,8 @@ describe('reading', () => {
     cores.isDown = false
     assert.equal((await b.host.store.get({ key: 'save' })).party.length, 1)
     await assert.rejects(b.core.get('c'), { kind: 'machine_unknown' })
+    b.io.exec = async () => ({ code: 0, stdout: '{"error":{"data":{"kind":"needs_login"}}}' })
+    await assert.rejects(b.core.get('a'), { kind: 'needs_login' })
     b.io.exec = async () => ({ code: 127, stdout: '' })
     await assert.rejects(b.core.get('a'), { kind: 'silent' })
     await assert.rejects(b.core.id(), { kind: 'silent' })
@@ -535,7 +580,7 @@ const eevee = (more: Store = {}) => ({
 })
 const wishing = (wish: Wish, own: Store = eevee()) => filesOf({ ...own, wish })
 const at = (files: Map<string, string>): any => JSON.parse(files.get(FILE)!)
-const FILED = { on: null, name: null, me: null }
+const FILED = { on: null, name: null }
 
 /** Ends a start before its 1st, 2nd, … step outside, until one gets to its end; `after` each, with the files it left. */
 async function endedAnywhere(files: () => Map<string, string>, after: (left: Map<string, string>) => Promise<void>) {
@@ -594,7 +639,7 @@ describe('a start', () => {
       const files = filesOf(own)
       const { home, io } = starts('a', files)
       const found = await home()
-      assert.deepEqual([found.on, found.name, found.me], [null, null, 'a'])
+      assert.deepEqual([found.on, found.name], [null, null])
       assert.equal(await idsOf(found, io), 'p')
       assert.deepEqual([at(files).shared, at(files).save.version, at(files).wish], ['here', 1000, undefined])
     }
@@ -613,7 +658,7 @@ describe('a start', () => {
     const files = wishing({ do: 'share' })
     const { home, io, toasts } = starts('a', files)
     const found = await home()
-    assert.deepEqual([found.on, found.me, await idsOf(found, io)], [null, 'a', 'mine'])
+    assert.deepEqual([found.on, await idsOf(found, io)], [null, 'mine'])
     const { size, ...save } = JSON.parse(JSON.stringify(eevee().save))
     assert.equal(size, 'small')
     assert.deepEqual(doc(), { ...live(), store: doc().store })
@@ -864,7 +909,7 @@ describe("another machine's party", () => {
     files.set(`${FILE}.last`, 'mine')
     const { home, io, toasts } = starts('b', files)
     const found = await home()
-    assert.deepEqual([found.on, found.name, found.me], ['a', 'Mac a', 'b'])
+    assert.deepEqual([found.on, found.name], ['a', 'Mac a'])
     assert.deepEqual(toasts, ['This Mac now plays with the party on Mac a.'])
     assert.equal(await idsOf(found, io), 'p')
     assert.deepEqual(at(files), { ...JSON.parse(JSON.stringify(eevee())), shared: { id: 'a', name: 'Mac a' } })
@@ -883,6 +928,17 @@ describe("another machine's party", () => {
     const host = createHost(io, found.keeper)
     await host.store.set({ key: 'hooks', value: { offset: 4 } })
     assert.equal(files.get(`${FILE}.last`), 'mine')
+  })
+
+  test('is copied without what stays with each machine, but for what the hooks told this one', async () => {
+    for (const hooks of [{ offset: 3 }, undefined]) {
+      cores.put('a', live({ ...start(), wish: { do: 'stop' }, shared: 'here', hooks: { offset: 99 }, imported: 1 }))
+      const files = filesOf({ ...at(using()), hooks })
+      await (await starts('b', files).home()).keeper!.load()
+      await settle()
+      const copy = JSON.parse(files.get('/data/shared.json.last')!)
+      assert.deepEqual(copy, JSON.parse(JSON.stringify({ ...start(), hooks, imported: true })))
+    }
   })
 
   test('is named as Herdr names it now, and by the name kept once it is unknown', async () => {
@@ -918,7 +974,7 @@ describe("another machine's party", () => {
   test('can be away while what is of this machine is read and written, without asking for it', async () => {
     const files = using()
     const { home, io } = starts('b', files)
-    const { store } = createHost(io, (await home()).keeper)
+    const { store } = createHost(io, { ...(await home()).keeper!, local: fileKeeper(io, false) })
     cores.isDown = true
     now += 6000
     await assert.rejects(store.get({ key: 'save' }), { kind: 'unavailable' })
@@ -1038,6 +1094,7 @@ test('each reason to wait has its own words', () => {
     assert.equal(said(kind), 'Waiting for den. Your Pokémon are safe there.')
   assert.equal(said('gone'), "den no longer shares a party. To play with this Mac's own: “Pokémon: stop sharing”.")
   assert.equal(said('machine_unknown'), "Herdr doesn't know den any more. Add it again, or “Pokémon: stop sharing”.")
+  assert.equal(said('needs_login'), 'den needs a login. In a terminal: hc machine login den')
   assert.equal(said('needs_update'), 'Update Herdr on den and here.')
   assert.equal(said('too-new'), 'Update the mod on this Mac.')
   assert.equal(
@@ -1081,9 +1138,9 @@ describe("the palette's three", () => {
   })
 
   test('a party that is too long for a line has its name, its Pokémon and its box on their own', async () => {
-    const party = Array.from({ length: 3 }, (_, i) => member('eevee', { id: `${i}`, nickname: `Twelve lett${i}` }))
+    const party = Array.from({ length: 3 }, (_, i) => member('eevee', { id: `${i}`, nickname: `Twelveletts${i}` }))
     const own = eevee({ party, box: [member('eevee', { id: 'z' })] })
-    const three = 'Twelve lett0, Twelve lett1, Twelve lett2'
+    const three = 'Twelveletts0, Twelveletts1, Twelveletts2'
     assert.equal((await dialog('share', own).look()).entries, `This Mac · ${three} · 1 in the box`)
     cores.names.a = 'the MacBook in the living room'
     cores.put('a', live(own))

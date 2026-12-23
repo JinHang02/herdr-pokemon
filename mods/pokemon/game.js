@@ -322,17 +322,20 @@ const setTrouble = (next                ) => {
 // Rests, and says why.
 async function rest(err         ) {
   askedAt = io.now()
-  const why = (away = err instanceof Away ? err : new Away('silent'))
-  const show = (name               ) => {
+  away = err instanceof Away ? err : new Away('silent')
+  const show = () => {
     if (!away) return
-    const text = noticeOf(why, name)
+    const text = noticeOf(away, home .name)
     if (text !== trouble?.text) setTrouble({ text, isAsking: false, isAway: true })
     redraw()
   }
-  show(home .name)
+  // One that is there already stays until all is known, or the reason would change back and forth at each try.
+  if (!trouble) show()
   // It may have another name by now.
   const machine = home .on && (await core.machines().catch(() => [])).find(({ id }) => id === home .on)
-  if (machine) show((home .name = machine.name))
+  if (machine) home .name = machine.name
+  if (away && machine && machine.state === 'needs_login') away = new Away('needs_login')
+  show()
 }
 
 function onAway() {

@@ -86,7 +86,8 @@ export const agentPages = (how: How): Page[] =>
 let view: ConnectView | null = null
 
 export function openConnect(how: How | 'remove' | Wish['do']) {
-  if (!view) openOverlay({ mod: 'pokemon', kind: 'dialog', modal: true, width: 640, props: { view: 'connect', how } })
+  const width = Math.min(640, viewport().width / zoom())
+  if (!view) openOverlay({ mod: 'pokemon', kind: 'dialog', modal: true, width, props: { view: 'connect', how } })
 }
 
 /** For the e2e tests. */
@@ -279,7 +280,7 @@ export class ConnectView {
         h_flex()
           .gap(12)
           .child(div().flex_1().text_size(15).child(title))
-          .when(this.pages.length > 1, el =>
+          .when(this.pages.length > 1 && !(this.said && this.isAtEnd()), el =>
             el.child(
               div()
                 .flex_none()
@@ -300,7 +301,7 @@ export class ConnectView {
               .rounded(6)
               .border(1)
               .border_color(t.input!)
-              .bg(t.background!)
+              .bg(t.surface!)
               .max_h(this.room())
               .min_h(0)
               .overflow_y_scroll()

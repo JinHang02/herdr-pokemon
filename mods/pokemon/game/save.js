@@ -127,6 +127,10 @@ export const emptySave = ()       => ({
 export const isName = (name         )                 =>
   typeof name === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)
 
+// A nickname as nickname.ts lets one through, whatever words, items and species there are by now.
+const isNickname = (name         )                 =>
+  typeof name === 'string' && /^(?=.*[A-Za-z])[A-Za-z0-9'.]{1,12}$/.test(name)
+
 export const newId = () => Math.random().toString(36).slice(2, 10)
 
 const count = (n         ) => (typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0)
@@ -185,7 +189,7 @@ function loadMember(raw         , at        )                {
     ...(raw.isCaught === true ? { isCaught: true          } : {}),
     ...(count(raw.evolvedAt) ? { evolvedAt: count(raw.evolvedAt) } : {}),
     ...(raw.isAnnounced === true ? { isAnnounced: true          } : {}),
-    ...(typeof raw.nickname === 'string' && raw.nickname ? { nickname: raw.nickname } : {}),
+    ...(isNickname(raw.nickname) ? { nickname: raw.nickname } : {}),
   }
 }
 

@@ -173,7 +173,7 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty }) {
         file,
         `${JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { name: 'pokemon', ...params } })}\n`,
       )
-      const args = ['-c', '"$1" connect < "$2"', 'sh', `${CORE}/herdr-core`, file]
+      const args = ['-c', 'exec "$1" connect < "$2"', 'sh', `${CORE}/herdr-core`, file]
       const { result, error } = JSON.parse(herdr('/bin/sh', args, 10_000, of))
       if (error) throw new Error(`${method}: ${JSON.stringify(error)}`)
       return result

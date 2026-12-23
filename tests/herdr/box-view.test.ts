@@ -235,7 +235,7 @@ test('the ball hides and shows the strip; the keys go back to the terminal after
   assert.deepEqual(press(false, 'slip'), ['layout.hide pokemon'], 'a press let go elsewhere is forgotten')
 })
 
-test('the dialog of the agents: No comes first and writes nothing, a yes writes its one file, once', async () => {
+test('the dialog of the agents: No comes first and writes nothing, a yes writes its one file, once', async t => {
   const wrote: string[] = []
   const files: Record<string, string> = { '/c/settings.json': '{}', '/x/hooks.json': '{}' }
   const io = {
@@ -267,6 +267,9 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
     for (const key of keys) view.press(key)
     await settle()
   }
+  const { window } = globalThis
+  Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
+  t.after(() => Object.assign(globalThis, { window }))
   openConnect('connect')
   assert.deepEqual(herdr.ran, ['open connect'])
   let view = await show('connect')

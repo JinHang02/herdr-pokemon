@@ -17,6 +17,8 @@ export function createCores(...ids: string[]) {
   const cores = {
     // No other machine can be reached.
     isDown: false,
+    // What `machine ls` says of one then.
+    downAs: 'unavailable',
     // This machine's own core doesn't answer.
     isSilent: false,
     // What another machine is called now, and the ones Herdr has forgotten.
@@ -44,11 +46,12 @@ export function createCores(...ids: string[]) {
             .map(id => ({
               id,
               name: cores.names[id] ?? `Mac ${id}`,
-              state: cores.isDown ? 'unavailable' : 'connected',
+              state: cores.isDown ? cores.downAs : 'connected',
               via: 'ssh',
             })),
         })
-      if (cmd !== 'sh' || args[1] !== '"$1" connect < "$2"' || args[3] !== 'herdr-core') return { code: 0, stdout: '' }
+      if (cmd !== 'sh' || args[1] !== 'exec "$1" connect < "$2"' || args[3] !== 'herdr-core')
+        return { code: 0, stdout: '' }
       const { id, method, params } = JSON.parse((await files.read(args[4]!))!)
       cores.asked.push(method)
       const refuse = (kind: string) => answer({ jsonrpc: '2.0', id, error: { message: 'no', data: { kind } } })

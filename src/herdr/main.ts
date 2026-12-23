@@ -281,7 +281,7 @@ export default class Pokemon extends View {
       .size_full()
       .relative()
       .overflow_hidden()
-      .bg(t.background!)
+      .bg(t.surface!)
       .on_size_change(size => {
         this.width = size.width
         this.lookedAt = 0
@@ -370,7 +370,7 @@ export default class Pokemon extends View {
       .items_center()
       .text_size(13)
       .text_color(t.foreground!)
-      .child(div().flex_1().min_w(0).child(text))
+      .child(div().id('notice').role('status').accessibility_label(text).flex_1().min_w(0).child(text))
       .children(
         buttons.map(([label, act], i) =>
           Button.new(`notice-${i}`)
