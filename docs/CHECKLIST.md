@@ -355,11 +355,11 @@ Each with the payloads of Claude Code (`hooks`) and of Codex (`hooks-codex`, whi
 
 ## Speed
 
-| Feature                                                 | Check                  | Capture | Result     |
-| ------------------------------------------------------- | ---------------------- | ------- | ---------- |
-| CPU: calm, walking, hidden, covered                     | cpu, cpu-more          |         | to measure |
-| A screen that stands still is not drawn again           | menu:42, screens:59    |         | ok         |
-| An evolution and the ferry: 10 redraws a second at most | evolve:92, screens:170 |         | ok         |
+| Feature                                                 | Check                           | Capture | Result     |
+| ------------------------------------------------------- | ------------------------------- | ------- | ---------- |
+| CPU: calm, walking, hidden, covered                     | cpu, cpu-lake, cpu-forest, cost |         | to measure |
+| A screen that stands still is not drawn again           | menu:42, screens:59             |         | ok         |
+| An evolution and the ferry: 10 redraws a second at most | evolve:92, screens:170          |         | ok         |
 
 ## Left behind on purpose
 

@@ -1,5 +1,6 @@
 // What the strip costs, on a large window with the screen unlocked: the CPU time of Herdr's window and core, asleep and
-// at work, under the skies that are dearest to draw and under the cheapest.
+// at work, two skies a scenario: rain over a meadow, among the dearest to draw, and the cheapest. Everything is measured
+// twice, the second time in reverse order, so that what else the Mac does falls on all of it; the mean is judged.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -8,11 +9,13 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { claudeStore, follow } from '../party.mjs'
 
 export const claude = claudeStore
-export const cap = 240_000
+export const cap = 290_000
 // A new sky or pose costs more in its first seconds, drawn with blocks until its pictures are there: told, not judged.
 const WARM = 10
 const SECONDS = 10
-const SKIES = ['day fog forest', 'night rain meadow', 'day clear meadow']
+// Nothing is drawn while the strip is hidden or gone.
+const SETTLE = 4
+const SKIES = ['night rain meadow', 'day clear meadow']
 // Points of one core, over the strip hidden; the strip hidden, over a layout without it.
 const MOST = { calm: 10, walking: 12, hidden: 1 }
 
@@ -36,72 +39,90 @@ export default async function (box, skies = SKIES) {
     run('pokemon.quiet no')
     await sleep(500)
     run('pokemon.quiet yes')
-    return now().frames
+    return { count: now().frames, at: Date.now() }
   }
-  async function measure(each = () => {}) {
+  async function measure(start, end, each = () => {}) {
     const all = pids().join()
-    const costs = []
-    for (const [start, end] of [
-      [0, WARM],
-      [WARM, WARM + SECONDS],
-    ]) {
-      const [from, was] = [Date.now(), spent(all)]
-      for (let s = start; s < end; s += 2) {
-        each(s)
-        await sleep(2000)
-      }
-      costs.push(((spent(all) - was) / (Date.now() - from)) * 100_000)
+    const [from, was] = [Date.now(), spent(all)]
+    for (let s = start; s < end; s += 2) {
+      each(s)
+      await sleep(2000)
     }
-    return costs
+    return ((spent(all) - was) / (Date.now() - from)) * 100_000
   }
 
-  const rows = []
-  for (const sky of skies)
-    for (const name of ['calm', 'walking']) {
-      const first = await frames()
-      const from = Date.now()
-      // A sky shown on demand lasts 15 s, and asking for it wakes the party.
-      const [warming, cost] = await measure(s => {
-        if (s % 10 === 0) run(`pokemon.run pokemon-play ${sky}`)
-        if (name === 'walking' ? s % 4 === 0 : s % 10 === 0)
-          run(`pokemon.run pokemon-play ${name === 'walking' ? 'work' : 'sleep'}`)
-      })
-      const seconds = (Date.now() - from) / 1000
-      const drawn = (await frames()) - first
-      assert.equal([now().sky[0], now().sky[2], now().sky[1]].join(' '), sky)
-      assert.equal(now().isAsleep, name === 'calm')
-      rows.push({ name, sky, warming, cost, rate: drawn / seconds })
-      shot(`cpu-${name}-${sky.replaceAll(' ', '-')}`)
+  async function judge({ name, sky }) {
+    // The work asked for last goes on for up to 6 s, and its end would wake the party for all of calm's warm-up.
+    if (name === 'calm') {
+      run('pokemon.quiet no')
+      await till(s => !s.isWorking)
     }
+    // A sky shown on demand lasts 15 s, and asking for it wakes the party.
+    const each = s => {
+      if (s % 10 === 0) run(`pokemon.run pokemon-play ${sky}`)
+      if (name === 'walking' ? s % 4 === 0 : s % 10 === 0)
+        run(`pokemon.run pokemon-play ${name === 'walking' ? 'work' : 'sleep'}`)
+    }
+    await frames()
+    const warming = await measure(0, WARM, each)
+    const first = await frames()
+    const cost = await measure(WARM, WARM + SECONDS, each)
+    const last = await frames()
+    assert.equal([now().sky[0], now().sky[2], now().sky[1]].join(' '), sky)
+    assert.equal(now().isAsleep, name === 'calm')
+    shot(`cpu-${name}-${sky.replaceAll(' ', '-')}`)
+    return { warming, cost, rate: ((last.count - first.count) / (last.at - first.at)) * 1000 }
+  }
+  const rows = skies.flatMap(sky => ['calm', 'walking'].map(name => ({ name, sky, samples: [] })))
+  for (const row of [...rows, ...rows.toReversed()]) row.samples.push(await judge(row))
 
   const pictures = fs.readdirSync(`${app}/mods/pokemon-pictures`).length
   assert.ok(pictures > 5 && pictures < 100, `${pictures} pictures: one a landscape and pose, not one a frame`)
-  run('layout.hide', { id: 'pokemon' })
-  // A hidden strip hears no command, so its frames aren't asked for: the strip scenario checks that there are none.
-  const [, hidden] = await measure()
-  const file = `${app}/layouts/e2e.json`
-  const layout = JSON.parse(fs.readFileSync(file, 'utf8'))
-  const work = layout.children[0].children.find(c => c.id === 'work')
-  work.children = work.children.filter(c => c.id !== 'pokemon')
-  const bar = layout.children.at(-1)
-  bar.children = bar.children.filter(c => c.id !== 'ball')
-  fs.writeFileSync(file, JSON.stringify(layout))
-  await box.until(function layoutWithoutStripIsInUse() {
-    try {
-      run('layout.show', { id: 'pokemon' })
-    } catch {
-      return true
-    }
-  })
-  const [, without] = await measure()
 
-  console.log(`without the mod ${without.toFixed(1)}%, hidden ${hidden.toFixed(1)}%`)
-  for (const row of rows) row.over = row.cost - hidden
-  rows.push({ name: 'hidden', sky: 'over no mod', over: hidden - without })
-  for (const { name, sky, over, rate, warming } of rows)
+  const file = `${app}/layouts/e2e.json`
+  const layout = fs.readFileSync(file, 'utf8')
+  const bare = JSON.parse(layout)
+  const work = bare.children[0].children.find(c => c.id === 'work')
+  work.children = work.children.filter(c => c.id !== 'pokemon')
+  const bar = bare.children.at(-1)
+  bar.children = bar.children.filter(c => c.id !== 'ball')
+  const hasStrip = () => {
+    try {
+      run('layout.hide', { id: 'pokemon' })
+      return true
+    } catch {
+      return false
+    }
+  }
+  const [hidden, without] = [[], []]
+  async function rest(costs) {
+    await sleep(SETTLE * 1000)
+    costs.push(await measure(0, SECONDS))
+  }
+  // A hidden strip hears no command, so its frames aren't asked for: the strip scenario checks that there are none.
+  await box.until(hasStrip)
+  await rest(hidden)
+  fs.writeFileSync(file, JSON.stringify(bare))
+  await box.until(() => !hasStrip())
+  await rest(without)
+  await rest(without)
+  fs.writeFileSync(file, layout)
+  await box.until(hasStrip)
+  await rest(hidden)
+
+  const mean = all => all.reduce((sum, n) => sum + n, 0) / all.length
+  const [hides, none] = [mean(hidden), mean(without)]
+  const told = (all, digits = 1) => all.map(n => n.toFixed(digits)).join(' and ')
+  console.log(`without the mod ${told(without)}%, hidden ${told(hidden)}%`)
+  rows.push({ name: 'hidden', sky: 'over no mod', samples: hidden.map(cost => ({ cost: cost - none + hides })) })
+  for (const row of rows) {
+    const costs = row.samples.map(({ cost }) => cost - hides)
+    row.over = mean(costs)
+    const { name, sky, over, samples } = row
     console.log(
-      `${name}, ${sky}: +${over.toFixed(1)}% of ${MOST[name]}%${rate === undefined ? '' : `, ${rate.toFixed(1)} frames/s; its first ${WARM} s +${(warming - hidden).toFixed(1)}%`}`,
+      `${name}, ${sky}: +${over.toFixed(1)}% of ${MOST[name]}% (${told(costs)})${name === 'hidden' ? '' : `, ${told(samples.map(s => s.rate))} frames/s; its first ${WARM} s ${told(samples.map(s => s.warming - hides))}%`}`,
     )
+  }
   assert.deepEqual(
     rows.filter(r => r.over > MOST[r.name]).map(r => `${r.name}, ${r.sky}`),
     [],

@@ -1,17 +1,21 @@
 // What Herdr charges for each way of drawing, on a large window with the screen unlocked: a table, no limit. Two samples
-// each, the second round backwards, so that what else the Mac does falls on all of them.
+// each, the second round backwards, so that what else the Mac does falls on all of them. Then what the game itself costs
+// with the window out of sight: minimized, which macOS tells an app in the same way as covered.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
+import { claudeStore, follow } from '../party.mjs'
+
 export const mod = path.join(import.meta.dirname, 'cost-mod')
+export const claude = claudeStore
 export const cap = 290_000
 // Herdr's own count of its frames and of the time they take, a line a second.
 const BENCH = '/private/tmp/herdr-cost.jsonl'
 export const vars = { HERDR_APP_BENCH: BENCH }
-const WAYS = ['still', 'empty', 'boxed', 'bare', 'tall', 'wide', 'frames', 'loop', 'timers']
+const WAYS = ['still', 'empty', 'boxed', 'bare', 'tall', 'wide', 'frames', 'timers']
 const SETTLE = 3000
 const JUDGED = 9000
 
@@ -26,7 +30,8 @@ function sheet(across, down) {
 const svg = (w, h, inside) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${w * 5}" height="${h * 5}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges">${inside}</svg>`
 
-export default async function ({ app, run, pids, state, until }) {
+export default async function (box) {
+  const { app, run, pids, state, until } = box
   fs.mkdirSync(`${app}/mods/cost-pictures`)
   const files = {
     land: svg(324, 28, '<path fill="#203050" d="M0 0h324v20h-324z"/><path fill="#205030" d="M0 20h324v8h-324z"/>'),
@@ -44,31 +49,65 @@ export default async function ({ app, run, pids, state, until }) {
       .trim()
       .split('\n')
       .reduce((sum, t) => sum + t.split(':').reduce((n, part) => n * 60 + Number(part), 0), 0)
-  const all = pids().join()
   const lines = () =>
     fs
       .readFileSync(BENCH, 'utf8')
       .trim()
       .split('\n')
       .map(line => JSON.parse(line))
+  const told = ['window', 'script_ms', 'materialize_ms', 'frame_ms']
+  async function sample() {
+    await sleep(SETTLE)
+    const all = pids().join()
+    const [from, was, first] = [Date.now(), spent(all), lines().length]
+    await sleep(JUDGED)
+    const cpu = ((spent(all) - was) / (Date.now() - from)) * 100_000
+    const bench = lines().slice(first)
+    return [cpu, ...told.map(key => bench.reduce((sum, line) => sum + line[key], 0) / bench.length)]
+  }
   const rows = Object.fromEntries(WAYS.map(way => [way, []]))
   for (const way of [...WAYS, ...WAYS.toReversed()]) {
     run(`cost-mod.show ${way}`)
-    await sleep(SETTLE)
-    const [from, was, first] = [Date.now(), spent(all), lines().length]
-    await sleep(JUDGED)
-    const seconds = (Date.now() - from) / 1000
-    const cpu = ((spent(all) - was) / seconds) * 100
-    const bench = lines().slice(first)
-    const each = key => bench.reduce((sum, line) => sum + line[key], 0) / bench.length
-    rows[way].push([cpu, ...['window', 'script_ms', 'materialize_ms', 'frame_ms'].map(each)])
+    rows[way].push(await sample())
   }
+
+  const { now, till } = follow(box)
+  fs.cpSync(path.join(import.meta.dirname, '../../mods/pokemon'), `${app}/mods/pokemon`, { recursive: true })
+  const file = `${app}/layouts/e2e.json`
+  const layout = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const work = layout.children[0].children.find(c => c.id === 'work')
+  work.children.at(-1).content = { mod: 'pokemon' }
+  const ball = { id: 'ball', type: 'block', size: { px: 34 }, content: { mod: 'pokemon', props: { view: 'button' } } }
+  layout.children.at(-1).children.push(ball)
+  fs.writeFileSync(file, JSON.stringify(layout))
+  await till(s => s.isDrawn && s.frames > 20, 20_000)
+  run('window.minimize')
+  await sleep(2000)
+  // What the game says of itself is a redraw too: only before and after.
+  const drawn = async () => {
+    run('pokemon.quiet no')
+    await sleep(500)
+    run('pokemon.quiet yes')
+    return [now().asked, now().frames, now().balls]
+  }
+  const before = await drawn()
+  const { looks } = now()
+  const unseen = [await sample(), await sample()]
+  assert.deepEqual(await drawn(), before, 'nothing is drawn out of sight')
+  assert.ok(now().looks > looks, 'the game was not asked')
+  work.children.pop()
+  layout.children.at(-1).children.pop()
+  fs.writeFileSync(file, JSON.stringify(layout))
+  const without = [await sample(), await sample()]
   fs.rmSync(BENCH)
   const idle = (rows.still[0][0] + rows.still[1][0]) / 2
   console.log('way: points of a core over a still strip | frames, script ms, element ms, frame ms a second')
   for (const [way, samples] of Object.entries(rows))
     for (const [cpu, ...more] of samples)
       console.log(`${way}: +${(cpu - idle).toFixed(1)} | ${more.map(n => n.toFixed(1)).join(', ')}`)
+  for (const [name, samples] of Object.entries({ 'out of sight': unseen, 'out of sight, no mod': without }))
+    for (const [cpu, ...more] of samples)
+      console.log(`${name}: ${cpu.toFixed(1)} | ${more.map(n => n.toFixed(1)).join(', ')}`)
   assert.ok(
     rows.empty.every(([, frames]) => frames > 8),
     'nothing is drawn: the screen is locked, or the window is covered',

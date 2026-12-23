@@ -26,9 +26,8 @@ const WAYS = {
   tall: [100, n => [land(), cut().children(times(24, i => picture('two', (i % 7) * 64 - 60, (n % 31) - 31, 64, 62)))]],
   // Each sheet as wide as the strip.
   wide: [100, n => [land(), cut().children(times(3, i => picture('six', i * 9 - 60, (n % 31) - 31, 384, 62)))]],
-  // Herdr's own animations: ten steps a second, and its smooth ones.
+  // Herdr's own animation, ten steps a second.
   frames: [0, () => [div().id('frames').frames(['.', ':'], 100)]],
-  loop: [0, () => [div().id('loop').absolute().w(5).h(5).left(0).loop('left', { from: 0, to: 500, period: 4000 })]],
   // Twenty timers a second that do nothing.
   timers: [0, () => []],
 }
