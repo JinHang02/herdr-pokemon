@@ -99,18 +99,28 @@ const SPEEDS = { rain: [26.5, 30.5, 34.5], snow: [2.5, 3.5, 4.5] }
 
 // Streaks of rain three pixels long, slanting a little, one to 50 pixels in all, or flakes, one to 55. The widths
 // differ, so that the sheets together repeat nowhere in sight.
-function sheet(weather: 'rain' | 'snow', s: number, height: number) {
+function sheet(weather: 'rain' | 'snow', s: number, { width, height }: Pick<Pixels, 'width' | 'height'>) {
   const [long, first, more, every, share] = weather === 'rain' ? [3, 12, 2, 50, 0.6] : [1, 20, 1, 55, 1]
   const drops = first + s * more
   const { length } = SPEEDS[weather]
   // A streak is out of sight before it comes again.
   const span = weather === 'rain' ? height + long : height
-  return sheetOf(`${weather} ${s} ${height}`, Math.round((drops * every * length) / height), span, put => {
-    for (let d = 0; d < drops; d++) {
-      const seed = hash((d * length + s) * 131 + 7)
-      for (let dy = 0; dy < long; dy++) put((seed >> 4) + (dy >> 1), (seed % span) + dy, share)
-    }
-  })
+  // On a wide strip two spans in one, half the pictures to lay. A narrow one takes few, and may be zoomed in so far that
+  // twice as large they need too much memory.
+  const spans = width >= 300 ? [0, span] : [0]
+  const img = sheetOf(
+    `${weather} ${s} ${height} ${spans}`,
+    Math.round((drops * every * length) / height),
+    span * spans.length,
+    put => {
+      for (let d = 0; d < drops; d++) {
+        const seed = hash((d * length + s) * 131 + 7)
+        for (const from of spans)
+          for (let dy = 0; dy < long; dy++) put((seed >> 4) + (dy >> 1), from + (seed % span) + dy, share)
+      }
+    },
+  )
+  return { img, span }
 }
 
 // A drop lands: a little crown on the grass or, every other one on a lake, a ring on the water.
@@ -142,11 +152,11 @@ export function fallingAt(
   // No rain on the last row, the grass.
   const [tint, clip] = isRain ? [SHADES[phase].rain, height - 2] : [SHADES[phase].flake, height - 1]
   const out = SPEEDS[weather].flatMap((speed, s) => {
-    const img = sheet(weather, s, height)
+    const { img, span } = sheet(weather, s, { width, height })
     const fall = Math.floor(seconds * speed)
-    const top = fall % img.height
-    return [top - img.height, top].flatMap(top => {
-      if (top > clip || top + img.height <= 0) return []
+    const tops: number[] = []
+    for (let top = (fall % span) - span; top <= clip; top += img.height) tops.push(top)
+    return tops.flatMap(top => {
       if (isRain) return across(img, Math.floor(fall / 3), width, { top, clip, tint })
       // Each copy of a sheet of snow sways by itself, 1 column to the left to 2 to the right: together it would show.
       return across(img, 2, width + 3, { top, clip, tint }).map((copy, k) => ({

@@ -84,8 +84,8 @@ test('no scene takes more than 1700 blocks, nor 2700 on a window as wide as they
 test('no weather and no landscape takes many boxes a frame, in both sizes and on a wide window', () => {
   for (const { rows, lefts } of SIZES)
     for (const [total, most] of [
-      [324, 110],
-      [1024, 230],
+      [324, 90],
+      [1024, 190],
     ] as const)
       for (const { name, status, look } of shots(SIZES[0]!)) {
         if (!name.endsWith(' 137')) continue
@@ -368,6 +368,9 @@ test('the strip puts each box where it belongs, in points', async () => {
   const layers = [
     { img, left: 2, top: 3, clip: 6, who: 0 },
     { img: other, left: 4, top: 1, clip: 9, who: 0 },
+    { img, left: 9, top: 2, clip: 9, who: 0 },
+    { img, left: 1, top: 0, clip: 6, who: 0 },
+    { img, left: 9, top: 5, clip: 6, who: 0 },
   ]
   let isSlow = false
   let shown = 0
@@ -377,11 +380,19 @@ test('the strip puts each box where it belongs, in points', async () => {
     shown: () => void shown++,
     make() {},
   }
-  const [picture, block] = scene({ layers, width: 20, height: 10 }, 5, 5, pictures).map(e => (e as any).of)
-  const { child, ...box } = picture
-  assert.deepEqual(box, { absolute: undefined, left: 10, top: 15, w: 40, h: 20, overflow_hidden: undefined })
-  assert.deepEqual(child.of, { path: 'a.svg', absolute: undefined, left: 0, top: 0, w: 40, h: 40 })
-  assert.deepEqual(block, { absolute: undefined, left: 20, top: 5, w: 5, h: 5, bg: '#ff0000' })
+  const seen = scene({ layers, width: 20, height: 10 }, 5, 5, pictures).map(e => {
+    const { children, ...it } = (e as any).of
+    return children ? { ...it, children: children.map((c: any) => c.of) } : it
+  })
+  const at = (left: number, top: number) => ({ path: 'a.svg', absolute: undefined, left, top, w: 40, h: 40 })
+  const cut = { absolute: undefined, left: 0, top: 0, w: 100, h: 35, overflow_hidden: undefined }
+  // Those cut off at the same row, one after another, are cut off together, and a whole one by nothing.
+  assert.deepEqual(seen, [
+    { ...cut, children: [at(10, 15)] },
+    { absolute: undefined, left: 20, top: 5, w: 5, h: 5, bg: '#ff0000' },
+    at(45, 10),
+    { ...cut, children: [at(5, 0), at(45, 25)] },
+  ])
   assert.equal(shown, 1, 'the pictures are told that the render got to its end')
   isSlow = true
   const large = { width: 40, height: 40, pixels: Array.from({ length: 1600 }, (_, i) => i) }

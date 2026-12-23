@@ -110,7 +110,7 @@ test('snow falls, and sways a part at a time: never do more than a fifth of the 
       const [was, now] = [at(t), at(t + 2)]
       let [aside, flakes] = [0, 0]
       for (const [s, { img, top, lefts }] of was.entries()) {
-        fell[s]! += (now[s]!.top - top + img.height) % img.height
+        fell[s]! += (now[s]!.top - top + height) % height
         for (const [k, left] of lefts.entries()) {
           const seen = Math.max(0, Math.min(width, left + img.width) - Math.max(0, left)) / img.width
           flakes += seen

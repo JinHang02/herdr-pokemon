@@ -68,7 +68,7 @@ export const sideOf = (n: number) => n + (n % 2)
 
 /** How a layer's picture is shown, or null while it has to be drawn. */
 export type PictureOf = (img: Pixels, tint?: number) => { path: string; isLoaded: boolean } | null
-/** A block of one colour, or a picture from its upper left corner, cut off at the box. In pixels. */
+/** A block of one colour, or a picture from its upper left corner, cut off below when the box is less high. In pixels. */
 export type Box = {
   x: number
   y: number
@@ -89,10 +89,12 @@ export function boxesOf({ layers, width }: Pick<Layers, 'layers' | 'width'>, sho
   let hasLand = false
   for (const [i, { img, left, top, clip, tint, isLate }] of layers.entries()) {
     const height = Math.min(img.height, clip + 1 - top)
+    if (height <= 0 || left >= width || left + img.width <= 0) continue
     const file = shown?.(img, tint)
     const picture = file && { path: file.path, w: sideOf(img.width), h: sideOf(img.height) }
     if (i === 0) hasLand = !!file?.isLoaded
-    if (picture && file.isLoaded) out.push({ x: left, y: top, w: img.width, h: Math.max(0, height), picture })
+    if (picture && file.isLoaded)
+      out.push({ x: left, y: top, w: img.width, h: height < img.height ? height : picture.h, picture })
     else {
       // Under the landscape, where it loads unseen.
       if (picture) loading.push({ x: 0, y: 0, w: picture.w, h: picture.h, picture })

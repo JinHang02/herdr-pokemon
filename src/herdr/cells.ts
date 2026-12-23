@@ -23,27 +23,32 @@ export const theme = () => herdrTheme() as Record<string, Color>
  * @param scale the points of the screen a pixel takes, the zoom included.
  */
 export function scene(layers: Layers, p: number, scale: number, pictures: Pictures): Element[] {
-  const out = boxesOf(layers, (img, tint) => pictures.of(img, scale, tint), pictures.isSlow()).map(
-    ({ x, y, w, h, colour, picture }) => {
-      const box = div()
-        .absolute()
-        .left(x * p)
-        .top(y * p)
-        .w(w * p)
-        .h(h * p)
-      if (!picture) return box.bg(colour!)
-      return box.overflow_hidden().child(
-        image(picture.path)
-          .absolute()
-          .left(0)
-          .top(0)
-          .w(picture.w * p)
-          .h(picture.h * p),
+  const place = (it: Element, x: number, y: number, w: number, h: number) =>
+    it
+      .absolute()
+      .left(x * p)
+      .top(y * p)
+      .w(w * p)
+      .h(h * p)
+  // An element costs more than what it shows: a picture has a box about it only to be cut off, the same as its neighbours'.
+  const out: { cut: number; parts: Element[] }[] = []
+  for (const { x, y, w, h, colour, picture } of boxesOf(
+    layers,
+    (img, tint) => pictures.of(img, scale, tint),
+    pictures.isSlow(),
+  )) {
+    const cut = picture && h < picture.h ? y + h : 0
+    if (out.at(-1)?.cut !== cut) out.push({ cut, parts: [] })
+    out
+      .at(-1)!
+      .parts.push(
+        picture ? place(image(picture.path), x, y, picture.w, picture.h) : place(div(), x, y, w, h).bg(colour!),
       )
-    },
-  )
+  }
   pictures.shown()
-  return out
+  return out.flatMap(({ cut, parts }) =>
+    cut ? place(div(), 0, 0, layers.width, cut).overflow_hidden().children(parts) : parts,
+  )
 }
 
 /** Coloured text, a row of runs per line. */
