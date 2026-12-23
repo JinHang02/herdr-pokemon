@@ -3377,9 +3377,10 @@ export const glance = () => ({
 })
 
 async function tick($                 ) {
+  const now = await readClock($)
+  // After the wait: the strip may be hidden in it.
   if (!band || !fitted || save.isOff) return
   tickNo++
-  const now = await readClock($)
   if (turnSince !== null && now - turnSince >= LONG_TURN_MS) {
     turnSince = null
     feel('camp-start')
@@ -3419,7 +3420,10 @@ async function tick($                 ) {
     if (event) afterThrow($, event)
   }
   if (!status.wild) wild = null
-  if (screen && !isScreenPlaying()) await endScreen($)
+  if (screen && !isScreenPlaying()) {
+    await endScreen($)
+    if (!band) return
+  }
   if (voyage && voyageMs(voyage) >= (voyage.isShort ? SAILED_MS : FERRY_MS)) endVoyage($)
   startScreen($)
   if (isVisited() !== isButtonHidden) {

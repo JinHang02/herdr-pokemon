@@ -394,3 +394,18 @@ test('a sprite is read once, however often the party changes', async t => {
   }
   assert.equal(reads, before)
 })
+
+test('a strip hidden in the entry of a tick breaks nothing', async t => {
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  for (let i = 0; i < 10; i++) {
+    // Late, so that a tick is due.
+    for (const end = Date.now() + 210; Date.now() < end;);
+    game.beat()
+    game.view('strip', 0, 14)
+    await sleep(20)
+    await until(view)
+  }
+  assert.deepEqual(box.toasts.slice(1), [])
+})
