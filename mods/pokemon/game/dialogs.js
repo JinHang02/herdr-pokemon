@@ -644,7 +644,8 @@ function confirmView(d                                    , columns        , row
   const no      = { text: d.isRestart ? ' No, keep playing ' : ' No, go back ', fg: WHITE, bg: INK, act: 'no' }
   const gap      = { text: '  ', fg: WHITE, bg: RED }
   const edge      = { text: ' ', fg: WHITE, bg: RED }
-  const fullButtons       = warning ? [edge, yes, gap, no] : [edge, no, gap, { text: TOO_SMALL, fg: PINK, bg: RED }]
+  // "No" first: it stands where "Start fresh" was clicked, so a second click wipes nothing.
+  const fullButtons       = warning ? [edge, no, gap, yes] : [edge, no, gap, { text: TOO_SMALL, fg: PINK, bg: RED }]
   const shortButtons       = fullButtons.map(seg =>
     seg.act === 'yes' ? { ...seg, text: ' Yes ' } : seg.act === 'no' ? { ...seg, text: ' No ' } : seg,
   )

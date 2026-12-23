@@ -264,7 +264,7 @@ test('/pokemon-play evolve [style] says when nothing can be shown', SLOW, async 
   await mountBand($)
   await cmd($, 'pokemon', 'off')
   expect(await cmd($, 'pokemon-play', 'evolve white')).toBe(
-    'Your Pokémon are resting in their Poké Balls: there is nothing to show. Type /pokemon on to bring them back.',
+    'Your Pokémon are resting in their Poké Balls: there is nothing to show. To bring them back, use the command: /pokemon on.',
   )
 })
 

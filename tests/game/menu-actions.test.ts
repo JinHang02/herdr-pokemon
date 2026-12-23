@@ -73,7 +73,7 @@ test('swap while resting changes nothing', KIT, async ($, on) => {
   const [lead, boxed] = [member('pikachu'), member('mew')]
   const w = await begin($, on, { ...emptySave(), isOff: true, party: [lead], box: [boxed] } as Save)
   expect(await swapMember(engineOver(w.store), lead.id, boxed.id)).toBe(
-    'Your Pokémon are resting. Type /pokemon on to bring them back.',
+    'Your Pokémon are resting. To bring them back, use the command: /pokemon on.',
   )
   expect(w.saveNow().party.map(m => m.id)).toEqual([lead.id])
   expect(w.saveNow().box?.map(m => m.id)).toEqual([boxed.id])

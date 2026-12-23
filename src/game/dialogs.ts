@@ -644,7 +644,8 @@ function confirmView(d: Extract<Dialog, { kind: 'fresh' }>, columns: number, row
   const no: Seg = { text: d.isRestart ? ' No, keep playing ' : ' No, go back ', fg: WHITE, bg: INK, act: 'no' }
   const gap: Seg = { text: '  ', fg: WHITE, bg: RED }
   const edge: Seg = { text: ' ', fg: WHITE, bg: RED }
-  const fullButtons: Line = warning ? [edge, yes, gap, no] : [edge, no, gap, { text: TOO_SMALL, fg: PINK, bg: RED }]
+  // "No" first: it stands where "Start fresh" was clicked, so a second click wipes nothing.
+  const fullButtons: Line = warning ? [edge, no, gap, yes] : [edge, no, gap, { text: TOO_SMALL, fg: PINK, bg: RED }]
   const shortButtons: Line = fullButtons.map(seg =>
     seg.act === 'yes' ? { ...seg, text: ' Yes ' } : seg.act === 'no' ? { ...seg, text: ' No ' } : seg,
   )

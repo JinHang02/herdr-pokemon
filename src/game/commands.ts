@@ -166,7 +166,7 @@ export const POKEMON_HELP = [
   'Pokémon Journey',
   ...listed(POKEMON).map(line),
   'Several of one? Add a number, shiny or lv <n>.',
-  'Also: dex [name]. help, by itself, lists the rest.',
+  'Also: dex [name]. For the rest, type: help',
 ].join('\n')
 
 // `/pokemon-help`: every command of the plugin with every word it takes, under 60 columns too.
@@ -179,7 +179,8 @@ export const ALL_HELP = [
   '',
   'To try things out',
   ...ANIMATION_ABOUT.map(([word, about]) => line({ word, usage: word, about })),
-  line({ word: '', usage: '/pokemon-play evolve [style]', about: "your lead's evolution screen" }),
+  '  /pokemon-play evolve [style]',
+  "    your lead's evolution screen",
   line({ word: '', usage: 'wild [name]', about: 'a wild Pokémon wanders by' }),
   line({ word: '', usage: '<time> <place>', about: 'e.g. dusk lake, for 15 s' }),
   `    times: ${Object.keys(PHASE_ABOUT).join(', ')}`,

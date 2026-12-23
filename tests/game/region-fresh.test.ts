@@ -480,7 +480,7 @@ test('restart with the party off, or no band drawn: refused, nothing changes', S
   const band = await mount($)
   await cmd($, 'pokemon', 'off')
   const before = stored(w)
-  expect(await cmd($, 'pokemon', 'restart')).toMatch(/are resting: .*pokemon on/)
+  expect(await cmd($, 'pokemon', 'restart')).toMatch(/are resting\. .*pokemon on/)
   expect(await dialogOf(band)).toBeNull()
   expect(stored(w)).toEqual(before)
 })

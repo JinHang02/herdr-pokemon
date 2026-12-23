@@ -1441,7 +1441,7 @@ async function setOff($: EngineInterface, isOff: boolean): Promise<string> {
   if (isOff)
     return was
       ? 'Your Pokémon are already resting.'
-      : 'Your Pokémon are resting in their Poké Balls. Type /pokemon on to bring them back.'
+      : 'Your Pokémon are resting in their Poké Balls. To bring them back, use the command: /pokemon on.'
   return was ? 'Your Pokémon are back in the meadow!' : 'Your Pokémon are already out.'
 }
 
@@ -1817,7 +1817,7 @@ function nameIn(s: Save, m: Member): string {
   return words
 }
 
-const RESTING = 'Your Pokémon are resting. Type /pokemon on to bring them back.'
+const RESTING = 'Your Pokémon are resting. To bring them back, use the command: /pokemon on.'
 // More forms of one species than this to evolve into are only looks, not a pick (Vivillon's twenty patterns).
 const MAX_FORM_PICKS = 3
 // An evolution of its own stopped by a switch to manual; nobody reads it, the Pokémon is marked ready instead.
@@ -2593,7 +2593,7 @@ async function toPrompt($: EngineInterface, more: string, place: string) {
 
 const notShowing = () =>
   save.isOff
-    ? 'your Pokémon are resting: type /pokemon on to bring them back.'
+    ? 'your Pokémon are resting. To bring them back, use the command: /pokemon on.'
     : "it isn't showing here. Show it with the Poké Ball in the bar, or with Pokémon: hide / show in the palette."
 
 // Why the Mart can't open now, or null when it can.
@@ -3412,7 +3412,7 @@ async function play($: EngineInterface, args: string): Promise<string> {
     const style = words[1]
     if (words.length > 2 || (style && !isEvolutionStyle(style))) return unknownStyle(style ?? '')
     if (save.isOff)
-      return 'Your Pokémon are resting in their Poké Balls: there is nothing to show. Type /pokemon on to bring them back.'
+      return 'Your Pokémon are resting in their Poké Balls: there is nothing to show. To bring them back, use the command: /pokemon on.'
     const lead = save.party[0]
     const asked = style && isEvolutionStyle(style) ? style : undefined
     const name = lead ? `${displayName(lead.species, lead.form)}'s` : 'the'

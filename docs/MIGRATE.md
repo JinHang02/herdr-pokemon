@@ -20,6 +20,7 @@ The game does the copying itself. Nothing is converted by hand.
 - Never edit, move or delete anything in `~/.claude`.
 - Never write a `store.json` yourself, and never copy Claude Code's file over Herdr's. The game marks what it brings over; a copy by hand lacks that. The only files you move are Herdr's own save, in steps 3B and "Go back".
 - If the strip says "Couldn't bring your party over from Claude Code", tell the person the reason it gives. **Try again** is fine. Never choose **Start new**: it ends the move for good.
+- If the game asks **Keep my save** or **Start fresh**, leave the answer to the person. Start fresh wipes the party.
 - Ask the person before step 3B, and before turning anything off in step 6.
 - If a check doesn't hold, stop and tell the person what you saw.
 

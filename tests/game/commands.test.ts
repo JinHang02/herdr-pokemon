@@ -273,7 +273,7 @@ test(
     await $.command.run({ command: 'pokemon-play', args: 'work' } as never)
     await w.clock.advance(1000)
     expect(await cmd($, 'pokemon', 'off')).toBe(
-      'Your Pokémon are resting in their Poké Balls. Type /pokemon on to bring them back.',
+      'Your Pokémon are resting in their Poké Balls. To bring them back, use the command: /pokemon on.',
     )
     expect(w.saveNow().isOff).toBe(true)
     expect(await cmd($, 'pokemon', 'off')).toBe('Your Pokémon are already resting.')
@@ -885,7 +885,9 @@ test('a stalled download never holds up a command', KIT, async ($, on) => {
   )
   const reply = cmd($, 'pokemon', 'off')
   await w.clock.advance(6000)
-  expect(await reply).toBe('Your Pokémon are resting in their Poké Balls. Type /pokemon on to bring them back.')
+  expect(await reply).toBe(
+    'Your Pokémon are resting in their Poké Balls. To bring them back, use the command: /pokemon on.',
+  )
 })
 
 test('names in the downloaded list that are not plain names never become files', KIT, async ($, on) => {
