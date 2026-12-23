@@ -11,13 +11,17 @@ import { claudeStore, follow } from '../party.mjs'
 export const claude = claudeStore
 export const cap = 290_000
 // A new sky or pose costs more in its first seconds, drawn with blocks until its pictures are there: told, not judged.
-const WARM = 10
+const WARM = 8
 const SECONDS = 10
 // Nothing is drawn while the strip is hidden or gone.
 const SETTLE = 4
 const SKIES = ['night rain meadow', 'day clear meadow']
 // Points of one core, over the strip hidden; the strip hidden, over a layout without it.
 const MOST = { calm: 10, walking: 12, hidden: 1 }
+// Frames a second: a strip that isn't drawn costs little too.
+const LEAST = { calm: 4, walking: 9 }
+// How long `work` lasts. Its end stops any other as well, so each is asked for once the last one is over.
+const WORK = 6
 
 export default async function (box, skies = SKIES) {
   const { app, run, pids, shot } = box
@@ -52,16 +56,21 @@ export default async function (box, skies = SKIES) {
   }
 
   async function judge({ name, sky }) {
-    // The work asked for last goes on for up to 6 s, and its end would wake the party for all of calm's warm-up.
+    // The end of the work asked for last would wake the party for all of calm's warm-up.
     if (name === 'calm') {
       run('pokemon.quiet no')
       await till(s => !s.isWorking)
     }
+    const worked = []
     // A sky shown on demand lasts 15 s, and asking for it wakes the party.
     const each = s => {
       if (s % 10 === 0) run(`pokemon.run pokemon-play ${sky}`)
-      if (name === 'walking' ? s % 4 === 0 : s % 10 === 0)
-        run(`pokemon.run pokemon-play ${name === 'walking' ? 'work' : 'sleep'}`)
+      if (name === 'calm' && s % 10 === 0) run('pokemon.run pokemon-play sleep')
+      // One begins with the judged half.
+      if (name === 'walking' && (s - WARM) % WORK === 0) {
+        run('pokemon.run pokemon-play work')
+        worked.push(Date.now())
+      }
     }
     await frames()
     const warming = await measure(0, WARM, each)
@@ -70,8 +79,15 @@ export default async function (box, skies = SKIES) {
     const last = await frames()
     assert.equal([now().sky[0], now().sky[2], now().sky[1]].join(' '), sky)
     assert.equal(now().isAsleep, name === 'calm')
+    assert.equal(now().isWorking, name === 'walking')
+    const rate = ((last.count - first.count) / (last.at - first.at)) * 1000
+    assert.ok(rate > LEAST[name], `${name}, ${sky}: ${rate.toFixed(1)} frames/s: is the window covered?`)
+    // The part of the judged half at work: all but from one's end to the next.
+    const [began, again] = worked.filter(at => at > first.at)
+    const share = 1 - Math.max(0, again - began - WORK * 1000) / (last.at - first.at)
+    if (name === 'walking') assert.ok(share > 0.85, `at work in ${share} of the judged half`)
     shot(`cpu-${name}-${sky.replaceAll(' ', '-')}`)
-    return { warming, cost, rate: ((last.count - first.count) / (last.at - first.at)) * 1000 }
+    return { warming, cost, rate }
   }
   const rows = skies.flatMap(sky => ['calm', 'walking'].map(name => ({ name, sky, samples: [] })))
   for (const row of [...rows, ...rows.toReversed()]) row.samples.push(await judge(row))
