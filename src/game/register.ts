@@ -3435,7 +3435,8 @@ async function tick($: EngineInterface) {
   if (!placed && (mart.isOpen || dialog)) return
   const isDue = isStirred || tickNo % CALM_EVERY === 0
   isStirred = false
-  if (!voyage && !pitch && isCalm(status) && !isDue) return
+  // In the places the sky moves too: awake, a Pokémon that stops for a moment must not make the rain stutter.
+  if (!voyage && !pitch && isCalm(status) && !isDue && !(placed && !isAsleep(status))) return
   if (placed) {
     // The places draw the frame themselves, at most every other tick.
     if (isDue || tickNo % AIM_EVERY === 0) $.ui.invalidate('ui.render')

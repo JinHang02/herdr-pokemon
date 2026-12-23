@@ -125,6 +125,12 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   await pass(2000)
   assert.deepEqual(await between(strip, 'work'), new Set([100]), 'in sight again')
 
+  // Neither when the party stops for a moment, as it does by chance.
+  let seed = 7
+  t.mock.method(Math, 'random', () => (seed = (seed * 16807) % 2147483647) / 2147483647)
+  for (let i = 0; i < 12; i++) assert.deepEqual(await between(strip, 'work'), new Set([100]), 'the party stops')
+  t.mock.method(Math, 'random', () => 0.5)
+
   // Dropped at any moment between two looks of the one left.
   let [last, next] = [strip, strip]
   for (let ms = 0; ms < 250; ms += 50) {
