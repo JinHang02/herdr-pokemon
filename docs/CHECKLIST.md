@@ -358,6 +358,24 @@ Each with the payloads of Claude Code (`hooks`) and of Codex (`hooks-codex`, whi
 | None at rest, none twice                         | agents:221, save:54         |              | ok                |
 | Sounds                                           |                             |              | the game has none |
 
+## 16. One party on several Macs
+
+Two cores on one Mac stand for two Macs; the test restarts Herdr itself. A real second Mac, `ssh` and Herdr's own restart after a yes were never tried.
+
+| Feature                                                           | Check                    | Capture                         | Result    |
+| ----------------------------------------------------------------- | ------------------------ | ------------------------------- | --------- |
+| “Use a shared party”: whose party it is, No first, Escape is a no | share:47, 100, 107       | share-use                       | ok        |
+| No Mac shares; one that can't be reached is named                 | share:91, 114            | share-none, share-use-one-away  | ok        |
+| After the yes and a restart: that party, and a toast that says so | share:134, 135           | share-used                      | ok        |
+| What one Mac changes, the other shows; no change is lost          | share:148, 174           | share-both                      | ok        |
+| “Waiting for …”, and back by itself                               | share:171, 174           | share-waiting, share-back       | ok        |
+| “Stop sharing”: this Mac's own party, untouched                   | share:218, 223           | share-stop, share-own           | ok        |
+| “Share this party”, a restart, and “stop sharing” here            | share:234, 235, 254, 255 | share-this, share-shared        | ok        |
+| Each agent is paid once                                           | share:84                 | share-agents, share-agents-both | ok        |
+| Killed at any step of share, use and stop: one whole party        | tests/herdr/shared.test  |                                 | unit only |
+| A line that drops during a purchase, a catch or XP: made once     | tests/herdr/shared.test  |                                 | unit only |
+| The move to another Mac by hand                                   | tests/herdr/shared.test  |                                 | unit only |
+
 ## Speed
 
 | Feature                                                 | Check                           | Capture | Result |

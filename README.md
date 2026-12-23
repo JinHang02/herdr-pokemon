@@ -66,6 +66,83 @@ Your party stays. It isn't in these folders.
 
 - **You have the Claude Code mod:** your party comes along by itself the first time the game starts. Its save is only read. From then on the two are separate. [Move a party from Claude Code to Herdr](docs/MIGRATE.md) has the steps, also for when Herdr has a party already. An agent can follow it for you.
 - **You start fresh:** the game asks you to choose your first partner: Bulbasaur, Charmander or Squirtle.
+- **You use Herdr on several Macs:** each has a party of its own, until you [share one](#use-one-party-on-several-macs).
+
+## Use one party on several Macs
+
+You leave one Mac on, go home, and open Herdr on another. Both can show and play with the same Pokémon, items, ₽ and Pokédex. One Mac keeps the party, and the others use it over the connection Herdr already has.
+
+### 1. Pick the Mac that keeps the party
+
+Take the one that stays on. All Macs then play its party: two parties can't be merged, but each Mac's own is kept aside. Below, `studio` stands for this Mac. Use its real name in the commands.
+
+Do this while you sit at it:
+
+- Turn on **System Settings → General → Sharing → Remote Login**. The panel shows how to reach it, such as `ssh you@studio.local`.
+- Keep it plugged in and set it not to sleep. You can't count on waking it from afar.
+
+An address that ends in `.local` works only in the same network. From elsewhere you need one that reaches it there, such as a VPN's.
+
+### 2. Install the mod on each Mac
+
+Follow [Install](#install) on every Mac where you open the Herdr app, or [Update](#update) where the mod is already. You have the right version when the palette lists **Pokémon: share this party**. A server you only connect to needs nothing.
+
+### 3. Connect the other Macs to it
+
+On each other Mac, in a terminal inside Herdr:
+
+1. Run `ssh you@studio.local` once. Say `yes` to the question about the host key, log in, then type `exit`. If this doesn't work, Herdr can't connect either.
+2. Add it, and look at the list:
+
+   ```sh
+   hc machine add you@studio.local --name studio
+   hc machine ls
+   ```
+
+Go on when the list says `connected`. If it says that it needs a login, run `hc machine login studio`. You can also add it under **Settings → Machines**.
+
+### 4. Share the party
+
+On `studio`, with the strip or the Poké Ball in sight, open the command palette (⇧⌘P), choose **Pokémon: share this party**, then **Yes, share**. Herdr closes and comes back by itself; your agents and terminals keep running. A message says "Your party is shared."
+
+### 5. Use it on the other Macs
+
+On each of them, also with the strip or the Poké Ball in sight, choose **Pokémon: use a shared party**. If the strip asks a new Mac for a first partner, you don't have to choose one. The window shows whose party it is, such as `studio · Squirtle, Persian, Geodude · 8 in the box`. Choose **Yes, use it**. Herdr restarts here too, and a message says "This Mac now plays with the party on studio."
+
+![The window that asks whether to use the party on den, a Mac with Squirtle, Persian and Geodude](docs/share.png)
+
+It worked when both Macs show the same Pokémon and the same ₽. What you do on one shows on the other within about 15 seconds.
+
+An agent can do steps 2 and 3 on a Mac for you. Paste this to one, on the Mac that will use the party:
+
+```text
+Read "Use one party on several Macs" in https://github.com/JinHang02/herdr-pokemon. Do steps 2 and 3 on this Mac only. The Mac that keeps the party is reached with: ssh you@studio.local. Never answer a question of Herdr, ssh or a password prompt for me, and make no ssh keys: show me the command and wait. Then tell me what to do on which Mac, the install on the other one included.
+```
+
+### Good to know
+
+- **This Mac's own party is kept.** It is put aside when you use a shared one, and comes back with **Pokémon: stop sharing**.
+- **"Waiting for studio":** that Mac is off, asleep or can't be reached. Your Pokémon are safe there. Once it is back the strip comes back by itself; until then this Mac's agents earn nothing.
+- **XP:** each Mac pays for the agents that run on it, so nothing is paid twice. For that the Herdr app must be open on it, with the strip or the Poké Ball in its layout. A locked screen is fine.
+- **Another name:** `hc machine rename studio den`, on the Mac that shows it. A name has small letters, digits, `-`, `_` and `.`, and no spaces. The party is still found.
+- **Update** the mod on all Macs together.
+- **A Mac's agents earn nothing** although you stopped sharing there: it left while `studio` was away. Choose **stop sharing**, then **share this party** on `studio` once.
+- **Stop:** **Pokémon: stop sharing** on a Mac that uses the party gives it its own one back. On the Mac that keeps it, the party stays there alone. Before you remove the mod from a Mac, stop there first.
+
+### Move the party to another Mac by hand
+
+For when `studio` is gone for good, or another Mac should keep the party. Each Mac that uses the party has a copy of it, made at each start and once an hour.
+
+1. If `studio` still works: quit and open Herdr on the new Mac and wait for your Pokémon, which makes a fresh copy. Then choose **Pokémon: stop sharing** on `studio`, and don't play in between. Without `studio`, the copy can be an hour old or more.
+2. On the new Mac choose **Pokémon: stop sharing**, wait until Herdr is back, then quit it.
+3. In the Terminal app, put this Mac's own party aside and the copy in its place:
+
+   ```sh
+   cd ~/.config/herdr-app/data/pokemon && test -f shared.json.last &&
+     mv store.json "own-party-$(date +%Y%m%d-%H%M%S).json" && cp shared.json.last store.json
+   ```
+
+4. Open Herdr, check your Pokémon, then choose **Pokémon: share this party**. On every other Mac choose **stop sharing**, then **use a shared party** again.
 
 ## Play
 
@@ -94,6 +171,7 @@ The palette has:
 - **Pokémon: hide / show**, **switch size**, **about**
 - **Pokémon: connect agents**, **disconnect agents**
 - **Pokémon: add to my layout**, **remove from my layout**
+- **Pokémon: share this party**, **use a shared party**, **stop sharing**: [one party on several Macs](#use-one-party-on-several-macs)
 
 No key is set for the box. In Herdr's `keys.json` you can give one to `mod.open:pokemon`.
 
@@ -133,8 +211,8 @@ Your save and the notes stay. Delete `~/.config/herdr-app/data/pokemon` and `~/.
 - Unless you connect the agent, only commits in the folder it was started in count: not those in another worktree or a submodule.
 - Claude Code shows as working in Herdr for as long as it has background jobs. Unless you connect it, all its replies till then count as one turn.
 - A `claude -p` run from a connected agent's terminal is paid as a reply of its own.
-- The party lives on the Mac whose Herdr window you look at. Other machines connected to that Herdr need nothing installed. If you open the Herdr app on two Macs, each has a party of its own.
-- Commits and connected agents count on this Mac only. Agents on your other machines earn XP for their turns.
+- The party lives on the Mac whose Herdr window you look at. Other machines connected to that Herdr need nothing installed. If you open the Herdr app on two Macs, each has a party of its own, unless you [share one](#use-one-party-on-several-macs).
+- Commits and connected agents count on the Mac they run on, with the Herdr app open there. Agents on machines without the mod earn XP for their turns.
 - Codex doesn't say whether a command failed, so some failed tests, builds and linters go unnoticed.
 - Herdr sends a mod's commands only to its parts in sight. "Switch size", "about", "connect", "disconnect" and "remove from my layout" need the strip or the Poké Ball in sight. "Hide / show" works whenever the strip is in the layout.
 - The Poké Ball needs a row at the bottom of the window or the sidebar. Herdr's own layouts have none: use "hide / show" there.
