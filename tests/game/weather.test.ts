@@ -10,7 +10,7 @@ import { frame, initialStatus, newScene, pose, SLEEP_TICKS, step } from '../../s
 import type { Status } from '../../src/game/scene'
 import { drawWeather, fallingAt, SHADES, SNOWY, stir, weatherAt, WEATHERS } from '../../src/game/weather'
 import type { Weather } from '../../src/game/weather'
-import { begin, cmd, KIT, LIST, member, mountBand } from './world'
+import { begin, cmd, decode, KIT, LIST, member, mountBand } from './world'
 
 const W = 90
 const H = 28
@@ -22,7 +22,6 @@ const paint = (phase: Phase, landscape: Landscape, weather: Weather, t = 0) => {
   return { pixels: out.pixels, kind: [...kind] }
 }
 const changed = (a: number[], b: number[]) => a.filter((c, i) => c !== b[i]).length
-const decode = (cells: string) => [...new Uint32Array(Uint8Array.from(atob(cells), c => c.charCodeAt(0)).buffer)]
 
 test('the weather is picked per hour, the same all hour, mostly clear, snow only on cold ground', () => {
   const hours = Array.from({ length: 24_000 }, (_, h) => 400_000 + h)

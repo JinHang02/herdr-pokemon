@@ -9,16 +9,8 @@ import { TRAVEL_REGIONS, speciesIn } from '../../src/game/travel-regions'
 import type { Journey, TravelRegion } from '../../src/game/travel-regions'
 import { emptySave, loadSave, STARTING_MONEY } from '../../src/game/save'
 import type { DexEntry, Save } from '../../src/game/save'
-import { ART, begin, cmd, KIT, LIST, member, mountBand } from './world'
-import type { Net } from './world'
-
-type Band = {
-  pointer: (e: { type: 'down'; x: number; y: number; button: 'left'; in?: string }) => Promise<void>
-  key: (e: { key: string; in?: string }) => Promise<void>
-  post: (data: unknown, scope?: { in?: string }) => Promise<void>
-  drawn: () => Promise<unknown>
-  redraw: () => Promise<void>
-}
+import { ART, begin, clientOf, cmd, KIT, LIST, member, mountBand } from './world'
+import type { Net, TextBand } from './world'
 
 const TICKETS_TAB = 4
 const JOHTO_TICKET_INDEX = 1
@@ -43,31 +35,17 @@ const player = (money: number, seen = 95, extra: Partial<Save> = {}): Save => ({
   ...extra,
 })
 
-// The node tree's first `Client` keyed `key`, or null.
-function findClient(node: unknown, key: string): { props?: unknown } | null {
-  if (typeof node !== 'object' || node === null) return null
-  const n = node as { type?: string; props?: { key?: string; props?: unknown } }
-  if (n.type === 'Client' && n.props?.key === key) return n.props
-  for (const child of Object.values(node)) {
-    const found = findClient(child, key)
-    if (found) return found
-  }
-  return null
-}
-async function martOf(band: Band): Promise<MartProps | null> {
-  await band.redraw()
-  return (findClient(await band.drawn(), 'mart')?.props as MartProps | undefined) ?? null
-}
-async function clickMart(band: Band, act: unknown) {
+const martOf = (band: TextBand) => clientOf<MartProps>(band, 'mart')
+async function clickMart(band: TextBand, act: unknown) {
   const p = await martOf(band)
   const hit = p && martRows(p).hits.find(h => JSON.stringify(h.act) === JSON.stringify(act))
   if (!hit) throw new Error(`no ${JSON.stringify(act)} in the Mart`)
   await band.pointer({ type: 'down', x: hit.x0, y: hit.y, button: 'left', in: 'mart' })
 }
 // The band with the Mart open on its Tickets tab, the Johto ticket selected.
-async function ticketsTab($: Parameters<typeof cmd>[0] & Parameters<typeof mountBand>[0]): Promise<Band> {
+async function ticketsTab($: Parameters<typeof cmd>[0] & Parameters<typeof mountBand>[0]): Promise<TextBand> {
   await cmd($, 'pokemon', 'party')
-  const band = (await mountBand($)) as Band
+  const band = await mountBand($)
   expect(await cmd($, 'pokemon', 'mart')).toContain('The PokéMart is open')
   await clickMart(band, { tab: TICKETS_TAB })
   await clickMart(band, { pick: JOHTO_TICKET_INDEX })
@@ -100,7 +78,7 @@ test(
   async ($, on) => {
     await begin($, on, player(160_000))
     await cmd($, 'pokemon', 'party')
-    const band = (await mountBand($)) as Band
+    const band = await mountBand($)
     for (const open of ['Tickets', 'stones', 4, null]) {
       await band.post({ open }, { in: 'shop' })
       expect(await martOf(band)).toBeNull()
@@ -150,10 +128,7 @@ test('buying does not travel: Kanto stays current, the Mart stays open, no ferry
   await clickMart(band, 'buy')
   expect(w.saveNow().journey.current).toBe('kanto')
   expect(w.saveNow().journey.starters).toEqual({})
-  await band.redraw()
-  const drawn = await band.drawn()
-  expect(findClient(drawn, 'mart')).not.toBeNull()
-  expect(findClient(drawn, 'dialog')).toBeNull()
+  expect(await clientOf(band, 'dialog')).toBeNull()
   expect((await martOf(band))?.region.text).toBe('KANTO')
 })
 

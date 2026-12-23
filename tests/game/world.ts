@@ -428,14 +428,48 @@ export async function mount($: any, { columns = 200, screenColumns = 100, maxRow
 }
 export type Band = Awaited<ReturnType<typeof mount>>
 
+type Mountable = { ui: { mount: (t: never) => Promise<unknown> } }
+export type Node = { type?: string; props?: Record<string, unknown> }
+export type TextBand = {
+  pointer: (e: object) => Promise<void>
+  key: (e: object) => Promise<void>
+  post: (data: unknown, scope?: { in?: string }) => Promise<void>
+  drawn: () => Promise<unknown>
+  redraw: () => Promise<void>
+}
 // The band in the terminal, as Claude Code drew it: for the tests that still read its text.
-export const mountBand = ($: { ui: { mount: (t: never) => Promise<unknown> } }) =>
+export const mountBand = ($: Mountable, maxRows = 30, bodyColumns = 80) =>
   $.ui.mount({
     plugin: 'pokemon',
     surface: 'terminal',
     component: 'AbovePrompt',
-    props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 80 },
-  } as never)
+    props: { hasSurvey: false, isWorking: false, maxRows, bodyColumns },
+  } as never) as Promise<TextBand>
+
+export function findNode(node: unknown, is: (n: Node) => boolean): Node | null {
+  if (typeof node !== 'object' || node === null) return null
+  if (is(node as Node)) return node as Node
+  for (const child of Object.values(node)) {
+    const found = findNode(child, is)
+    if (found) return found
+  }
+  return null
+}
+type Drawn = Pick<TextBand, 'drawn' | 'redraw'>
+// Of what is drawn afresh: the first node that `is`, and the props of the `Client` keyed `key`; null with none.
+export async function nodeIn(band: Drawn, is: (n: Node) => boolean) {
+  await band.redraw()
+  return findNode(await band.drawn(), is)
+}
+export const clientOf = async <T>(band: Drawn, key: string) =>
+  ((await nodeIn(band, n => n.type === 'Client' && n.props?.key === key))?.props?.props as T | undefined) ?? null
+// The words of a Raster's packed cells, three a cell: its character, its colour, its background.
+export const decode = (cells: string) => [...new Uint32Array(Uint8Array.from(atob(cells), c => c.charCodeAt(0)).buffer)]
+// A sprite of one colour, `rgb` as '1;2;3' or a number: `size` rows of `width` columns.
+export const solid = (rgb: string | number, size: number, width = size) => {
+  const c = typeof rgb === 'string' ? rgb : `${rgb >> 16};${(rgb >> 8) & 255};${rgb & 255}`
+  return Array.from({ length: size }, () => `\x1b[38;2;${c}m\x1b[48;2;${c}m▀\x1b[0m`.repeat(width)).join('\n')
+}
 
 // An engine over a plain map, for the exported actions: the store works, the clock reads zero, the rest does nothing.
 export const engineOver = (store: Map<string, unknown>) => {

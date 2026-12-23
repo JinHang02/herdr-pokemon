@@ -1,16 +1,15 @@
 // The fresh-or-keep screen for a save from before regions (who sees it, keep, start fresh, left undecided, two
 // windows, a refused write) and /pokemon restart (the confirmation, yes, no, two windows, no band, never a name).
-import type { Register } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
 import type { DialogProps } from '../../src/game/dialogs'
-import { register } from '../../src/game/register'
 import { emptySave } from '../../src/game/save'
 import type { DexEntry, Member, Save } from '../../src/game/save'
 import { speciesIn, TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import type { Journey, TravelRegion } from '../../src/game/travel-regions'
-import { ART, begin, cmd, hourAt, LIST, member, preFeature } from './world'
-import type { Net, PreFeatureSave } from './world'
+import { otherWindow } from './other-window'
+import { ART, begin, clientOf, cmd, findNode, hourAt, LIST, member, mountBand, preFeature } from './world'
+import type { Net, PreFeatureSave, TextBand } from './world'
 
 const SLOW = { timeoutMs: 90_000 }
 const [KANTO, JOHTO, HOENN] = TRAVEL_REGIONS as [TravelRegion, TravelRegion, TravelRegion]
@@ -57,46 +56,19 @@ const player = (journey: Journey, extra: Partial<Save> = {}): Save => ({
   ...extra,
 })
 
-type Band = {
-  post: (data: unknown, scope?: { in?: string }) => Promise<void>
-  key: (e: { key: string; in?: string }) => Promise<void>
-  drawn: () => Promise<unknown>
-  redraw: () => Promise<void>
-}
-type Mountable = { ui: { mount: (t: never) => Promise<unknown> } }
-type Node = { type?: string; props?: Record<string, unknown> }
 type World = Awaited<ReturnType<typeof begin>>
 
-const mount = ($: Mountable, maxRows = 30, bodyColumns = 100) =>
-  $.ui.mount({
-    plugin: 'pokemon',
-    surface: 'terminal',
-    component: 'AbovePrompt',
-    props: { hasSurvey: false, isWorking: false, maxRows, bodyColumns },
-  } as never) as Promise<Band>
-const findNode = (node: unknown, is: (n: Node) => boolean): Node | null => {
-  if (typeof node !== 'object' || node === null) return null
-  if (is(node as Node)) return node as Node
-  for (const child of Object.values(node)) {
-    const found = findNode(child, is)
-    if (found) return found
-  }
-  return null
-}
-/** The band drawn afresh: the dialog's props, or null with no dialog drawn. */
-async function dialogOf(band: Band): Promise<DialogProps | null> {
-  await band.redraw()
-  const node = findNode(await band.drawn(), n => n.type === 'Client' && n.props?.key === 'dialog')
-  return (node?.props?.props as DialogProps | undefined) ?? null
-}
+const mount = ($: Parameters<typeof mountBand>[0], maxRows = 30) => mountBand($, maxRows, 100)
+/** The dialog's props as drawn afresh, or null with none. */
+const dialogOf = (band: TextBand) => clientOf<DialogProps>(band, 'dialog')
 /** The band drawn afresh: whether the Mart covers it. */
-async function isMartDrawn(band: Band): Promise<boolean> {
+async function isMartDrawn(band: TextBand): Promise<boolean> {
   await band.redraw()
   return findNode(await band.drawn(), n => n.type === 'Client' && n.props?.key === 'mart') !== null
 }
 const textOf = (p: DialogProps | null) => (p ? p.lines.map(l => l.map(r => r[0]).join('')).join('\n') : '')
 const flat = (p: DialogProps | null) => textOf(p).replace(/\s+/g, ' ')
-const act = (band: Band, a: unknown) => band.post({ act: a }, { in: 'dialog' })
+const act = (band: TextBand, a: unknown) => band.post({ act: a }, { in: 'dialog' })
 const stored = (w: World): Record<string, unknown> => w.store.get('save') as Record<string, unknown>
 /** The stored save without the fields every write may touch. */
 const kept = (s: Record<string, unknown>) => {
@@ -104,7 +76,7 @@ const kept = (s: Record<string, unknown>) => {
   return rest
 }
 /** `/pokemon restart` typed, then the band drawn afresh; the reply. */
-async function restartIn($: Parameters<typeof cmd>[0], band: Band): Promise<string> {
+async function restartIn($: Parameters<typeof cmd>[0], band: TextBand): Promise<string> {
   const reply = await cmd($, 'pokemon', 'restart')
   await band.redraw()
   return reply
@@ -128,74 +100,6 @@ function play(
   on('ui.render', async () => ({ type: 'Text', children: ['engine'] }) as never)
   on('session.end', async (_$, e) => ({ sessionId: e.sessionId }))
   return begin($, on, saved, ART, undefined, n)
-}
-
-type Handler = (...args: unknown[]) => Promise<unknown>
-/**
- * Another window: its own copy of the plugin over `store`, driven through its hooks.
- * @returns `run`: a command's reply; `act`: a dialog act posted to its band; `toasts`; `gates.read`: its `at`-th read
- *   of the save from now held until `until`, answered with what it read then.
- */
-async function otherWindow(store: Map<string, unknown>) {
-  const hooks = new Map<string, Handler>()
-  const on = ((event: string, ...rest: unknown[]) => {
-    const handler = rest[rest.length - 1] as Handler
-    const match = rest.length > 1 ? (rest[0] as { command?: string }) : {}
-    hooks.set(match.command ? `${event}:${match.command}` : event, handler)
-  }) as unknown as Parameters<Register>[0]
-  register(on, {} as never)
-  const toasts: string[] = []
-  const gates: { read?: { at: number; until: Promise<void> } } = {}
-  const state = new Map<string, { value: unknown; version: number }>()
-  const ref = (r: { key: string; id?: string }) => `${r.key}|${r.id ?? ''}`
-  const nothing = (): unknown =>
-    new Proxy(() => {}, { get: (_t, p) => (p === 'then' ? undefined : nothing()), apply: () => Promise.resolve() })
-  const within = <T extends object>(t: T) => new Proxy(t, { get: (o, p) => (p in o ? o[p as keyof T] : nothing()) })
-  const $ = within({
-    store: {
-      get: async (key: string) => {
-        const value = store.get(key)
-        const held = key === 'save' && gates.read && --gates.read.at === 0 ? gates.read.until : undefined
-        if (held) await held
-        return value === undefined ? undefined : JSON.parse(JSON.stringify(value))
-      },
-      set: async (key: string, value: unknown) => void store.set(key, JSON.parse(JSON.stringify(value))),
-      keys: async () => [...store.keys()],
-      delete: async (key: string) => void store.delete(key),
-    },
-    state: {
-      get: async (r: { key: string; id?: string }) => state.get(ref(r)) ?? { value: undefined, version: 0 },
-      set: async (r: { key: string; id?: string }, value: unknown) => {
-        const version = (state.get(ref(r))?.version ?? 0) + 1
-        state.set(ref(r), { value, version })
-        return { isSet: true, version }
-      },
-    },
-    clock: {
-      now: async () => Date.now(),
-      sleep: () => new Promise<void>(() => {}),
-      after: () => ({ cancel: () => {} }),
-      every: () => ({ cancel: () => {} }),
-    },
-    http: {
-      fetch: async (url: string) => {
-        if (url.endsWith('/pokemon.json')) return { status: 200, ok: true, headers: {}, text: JSON.stringify(LIST) }
-        if (/pokemon-species|chain/.test(url))
-          return { status: 200, ok: true, headers: {}, text: JSON.stringify({ chain: { evolves_to: [] } }) }
-        return { status: 200, ok: true, headers: {}, text: ART }
-      },
-    },
-    env: { get: async () => undefined },
-    process: { run: async () => ({ exitCode: 0, stdout: '+0800\n', stderr: '' }) },
-    ui: within({ toast: (text: string) => void toasts.push(text) }),
-  })
-  await hooks.get('session.start')?.($, { cwd: '/tmp' }, async (e: unknown) => e)
-  const run = async (command: string, args = '') =>
-    ((await hooks.get(`command.run:${command}`)?.($, { command, args })) as { text?: string } | undefined)?.text ?? ''
-  const actIn = (a: unknown) =>
-    hooks.get('ui.message')?.($, { element: 'dialog', data: { act: a } }, async (e: unknown) => e)
-  await run('pokemon', 'party')
-  return { run, act: actIn, toasts, gates }
 }
 
 // ── Who sees it ──

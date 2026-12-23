@@ -2,8 +2,8 @@
 import { expect, test } from 'claude-code/testing'
 
 import { emptySave, xpForLevel } from '../../src/game/save'
-import { ART, begin, cmd, hourAt, KIT, LIST, member, mountBand, until } from './world'
-import type { Net } from './world'
+import { ART, begin, cmd, hourAt, KIT, LIST, member, mountBand, nodeIn, solid, until } from './world'
+import type { Net, TextBand } from './world'
 
 // The colours in a frame: every cell's foreground and background.
 const colorsIn = (cells: string) => {
@@ -15,26 +15,9 @@ const colorsIn = (cells: string) => {
   }
   return colors
 }
-// `size` rows of `width` columns.
-const solid = (rgb: string, size: number, width = size) =>
-  Array.from({ length: size }, () => `\x1b[38;2;${rgb}m\x1b[48;2;${rgb}m▀\x1b[0m`.repeat(width)).join('\n')
-type Band = { drawn: () => Promise<unknown>; redraw: () => Promise<void> }
-type Node = { type?: string; props?: Record<string, unknown> }
 // The band's scene as drawn afresh.
-async function sceneOf(band: Band): Promise<Set<number>> {
-  await band.redraw()
-  const find = (node: unknown): Node | null => {
-    if (typeof node !== 'object' || node === null) return null
-    const n = node as Node
-    if (n.type === 'Raster' && n.props?.key === 'scene') return n
-    for (const child of Object.values(node)) {
-      const found = find(child)
-      if (found) return found
-    }
-    return null
-  }
-  return colorsIn(String(find(await band.drawn())?.props?.cells ?? ''))
-}
+const sceneOf = async (band: TextBand) =>
+  colorsIn(String((await nodeIn(band, n => n.type === 'Raster' && n.props?.key === 'scene'))?.props?.cells ?? ''))
 const WHITE = 0xffffff
 
 test(
@@ -63,7 +46,7 @@ test(
       net,
     )
     await until($, () => w.saveNow().party.every(m => m.next !== undefined))
-    const band = (await mountBand($)) as Band
+    const band = await mountBand($)
     await w.clock.advance(500)
     expect(await cmd($, 'pokemon', 'give water stone eevee 1')).toBe('Eevee evolved into Vaporeon!')
     await w.clock.advance(1000)
@@ -151,7 +134,7 @@ test(
       surface: 'terminal',
       component: 'AbovePrompt',
       props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 512 } as never,
-    })) as Band
+    })) as TextBand
     await w.clock.advance(500)
     // Another session releases Pikachu and catches a Caterpie, whose sprite this session must still download.
     net.stall = new Promise<void>(r => (go = r))

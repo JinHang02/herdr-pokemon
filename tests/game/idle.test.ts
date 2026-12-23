@@ -6,10 +6,9 @@ import type { Status } from '../../src/game/scene'
 import { toCells } from '../../src/game/sprite'
 import type { Pixels } from '../../src/game/sprite'
 import { emptySave } from '../../src/game/save'
-import { begin, cmd, KIT, member, mountBand } from './world'
+import { begin, cmd, decode, KIT, member, mountBand } from './world'
 
 const BUBBLE = 0xf4f4f4
-const decode = (cells: string) => [...new Uint32Array(Uint8Array.from(atob(cells), c => c.charCodeAt(0)).buffer)]
 
 // The cells as they were packed before packing was made faster: the new packing must match them word for word.
 function slowCells({ pixels, width, height }: Pixels): number[] {

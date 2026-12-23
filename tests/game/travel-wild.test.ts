@@ -24,6 +24,7 @@ import {
   mountBand,
   named,
   preFeature,
+  solid,
   until,
 } from './world'
 import type { Net } from './world'
@@ -37,9 +38,6 @@ const [KANTO, JOHTO, , , UNOVA] = TRAVEL_REGIONS as [
 ]
 const IN_JOHTO: Journey = { current: 'johto', tickets: ['johto'], starters: { johto: { species: 'chikorita' } } }
 
-// `size` rows of `width` columns of one colour.
-const solid = (rgb: string, size: number, width = size) =>
-  Array.from({ length: size }, () => `\x1b[38;2;${rgb}m\x1b[48;2;${rgb}m▀\x1b[0m`.repeat(width)).join('\n')
 const TALL = solid('9;9;9', 12)
 const CYAN_VISITOR_SPRITE = solid('0;255;255', 8)
 const CYAN = '#00ffff'

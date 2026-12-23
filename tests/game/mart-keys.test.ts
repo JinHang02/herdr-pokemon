@@ -5,28 +5,13 @@ import { expect, test } from 'claude-code/testing'
 import { martRows } from '../../src/game/mart'
 import type { MartProps } from '../../src/game/mart'
 import { emptySave } from '../../src/game/save'
-import { begin, cmd, KIT, member, mountBand } from './world'
+import { begin, clientOf, cmd, KIT, member, mountBand } from './world'
+import type { TextBand } from './world'
 
-type Band = {
-  pointer: (e: { type: 'down'; x: number; y: number; button: 'left'; in?: string }) => Promise<void>
-  key: (e: { key: string; in?: string; shift?: true; ctrl?: true; meta?: true }) => Promise<void>
-  drawn: () => Promise<unknown>
-  redraw: () => Promise<void>
-}
 // The Mart's props in the band as last drawn (no redraw forced), or null when it isn't there.
-async function martNow(band: Band, isRedrawn = false): Promise<MartProps | null> {
+async function martNow(band: TextBand, isRedrawn = false): Promise<MartProps | null> {
   if (isRedrawn) await band.redraw()
-  const find = (node: unknown): MartProps | null => {
-    if (typeof node !== 'object' || node === null) return null
-    const n = node as { type?: string; props?: { key?: string; props?: MartProps } }
-    if (n.type === 'Client' && n.props?.key === 'mart') return n.props.props ?? null
-    for (const child of Object.values(node)) {
-      const found = find(child)
-      if (found) return found
-    }
-    return null
-  }
-  return find(await band.drawn())
+  return clientOf<MartProps>({ redraw: async () => {}, drawn: band.drawn }, 'mart')
 }
 // What the plugin put in the prompt box, as Claude Code's own fill would take it; `isFilled` false: a dialog holds
 // the box, and it takes nothing.
@@ -43,7 +28,7 @@ function promptBox(on: On, isFilled = true) {
 test('an open Mart follows the ₽ another window earns, with no other change to the save', KIT, async ($, on) => {
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { id: 'p' })] })
   await cmd($, 'pokemon', 'party')
-  const band = (await mountBand($)) as Band
+  const band = await mountBand($)
   await cmd($, 'pokemon', 'mart')
   expect((await martNow(band, true))?.balance).toBe(3000)
   const before = w.band.invalidated
@@ -60,7 +45,7 @@ test(
     const box = promptBox(on)
     const w = await begin($, on, { ...emptySave(), party: [member('pikachu')], earned: 30_000 })
     await cmd($, 'pokemon', 'party')
-    const band = (await mountBand($)) as Band
+    const band = await mountBand($)
     await cmd($, 'pokemon', 'mart')
     await band.redraw()
     // A buy by click, then the person goes back to typing a command, the way the live session did.
@@ -83,7 +68,7 @@ test(
     const box = promptBox(on)
     const w = await begin($, on, { ...emptySave(), party: [member('pikachu')], earned: 30_000 })
     await cmd($, 'pokemon', 'party')
-    const band = (await mountBand($)) as Band
+    const band = await mountBand($)
     await cmd($, 'pokemon', 'mart')
     await band.redraw()
     await band.key({ key: 'return', in: 'mart' })
@@ -102,7 +87,7 @@ test(
     const box = promptBox(on)
     const w = await begin($, on, { ...emptySave(), party: [member('pikachu')], earned: 30_000 })
     await cmd($, 'pokemon', 'party')
-    const band = (await mountBand($)) as Band
+    const band = await mountBand($)
     await cmd($, 'pokemon', 'mart')
     await band.redraw()
     await band.key({ key: 'down', in: 'mart' })
@@ -130,7 +115,7 @@ async function martOpen(
   const box = promptBox(on, isFilled)
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu')], earned: 30_000 })
   await cmd($, 'pokemon', 'party')
-  const band = (await mountBand($)) as Band
+  const band = await mountBand($)
   await cmd($, 'pokemon', 'mart')
   await band.redraw()
   return { w, band, box }
@@ -191,7 +176,7 @@ test(
   async ($, on) => {
     const w = await begin($, on, { ...emptySave(), party: [member('pikachu')], earned: 30_000 })
     await cmd($, 'pokemon', 'party')
-    const band = (await mountBand($)) as Band
+    const band = await mountBand($)
     await cmd($, 'pokemon', 'mart')
     await band.redraw()
     await band.key({ key: 'return', in: 'mart' })
@@ -232,7 +217,7 @@ test(
       earned: 30_000,
     })
     await cmd($, 'pokemon', 'party')
-    const band = (await mountBand($)) as Band
+    const band = await mountBand($)
     await cmd($, 'pokemon', 'mart')
     expect((await martNow(band, true))?.bag).toEqual({})
     const redrawn = async (command: string, said: string, bag: Record<string, number>) => {

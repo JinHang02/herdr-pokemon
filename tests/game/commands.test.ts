@@ -15,6 +15,7 @@ import {
   bash,
   begin,
   CHAINS,
+  clientOf,
   cmd,
   commit,
   end,
@@ -27,9 +28,11 @@ import {
   mount,
   mountBand,
   named,
+  nodeIn,
+  solid,
   until,
 } from './world'
-import type { Net } from './world'
+import type { Net, TextBand } from './world'
 
 /** The starter choice's text in the band as drawn now; '' with none drawn. */
 async function starterChoiceText($: Parameters<typeof mountBand>[0]): Promise<string> {
@@ -354,9 +357,6 @@ const colorsIn = (cells: string) => {
 
 const CYAN = 0x00ffff
 const BALL_RED = 0xe3350d
-// `size` rows of `width` columns.
-const solid = (rgb: string, size: number, width = size) =>
-  Array.from({ length: size }, () => `\x1b[38;2;${rgb}m\x1b[48;2;${rgb}m▀\x1b[0m`.repeat(width)).join('\n')
 const TALL = solid('9;9;9', 12)
 // A wild visitor easy to find in the band: a solid cyan block.
 const BLOCK = solid('0;255;255', 8)
@@ -1357,7 +1357,7 @@ test('twins walk as two: each keeps its own place when the party changes', KIT, 
     net,
   )
   await cmd($, 'pokemon', 'party')
-  const band = (await mountBand($)) as Band
+  const band = await mountBand($)
   await cmd($, 'pokemon-play', 'work')
   // The scene as it stands, drawn afresh. The frames the ticks send arrive later, in real time: which moment one of
   // them shows depends on how loaded the machine is.
@@ -2149,31 +2149,9 @@ test(
   },
 )
 
-type Band = {
-  pointer: (e: { type: 'down'; x: number; y: number; button: 'left'; in?: string }) => Promise<void>
-  key: (e: { key: string; in?: string }) => Promise<void>
-  post: (data: unknown, scope?: { in?: string }) => Promise<void>
-  drawn: () => Promise<unknown>
-  redraw: () => Promise<void>
-}
-// The props of the `Client` keyed `key` in the band as drawn afresh, or null when it isn't there.
-async function clientProps<T>(band: Band, key: string): Promise<T | null> {
-  await band.redraw()
-  const find = (node: unknown): T | null => {
-    if (typeof node !== 'object' || node === null) return null
-    const n = node as { type?: string; props?: { key?: string; props?: T } }
-    if (n.type === 'Client' && n.props?.key === key) return n.props.props ?? null
-    for (const child of Object.values(node)) {
-      const found = find(child)
-      if (found) return found
-    }
-    return null
-  }
-  return find(await band.drawn())
-}
-const martOf = (band: Band) => clientProps<MartProps>(band, 'mart')
+const martOf = (band: TextBand) => clientOf<MartProps>(band, 'mart')
 // Clicks the Mart's control for `act`, where the Mart draws it now.
-async function clickMart(band: Band, act: unknown) {
+async function clickMart(band: TextBand, act: unknown) {
   const p = await martOf(band)
   const hit = p && martRows(p).hits.find(h => JSON.stringify(h.act) === JSON.stringify(act))
   if (!hit) throw new Error(`no ${JSON.stringify(act)} in the Mart`)
@@ -2185,8 +2163,8 @@ test(
   async ($, on) => {
     const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] })
     await cmd($, 'pokemon', 'party')
-    const band = (await mountBand($)) as Band
-    expect(await clientProps(band, 'shop')).toEqual(walletPill({ balance: 3000, plus: 0 }))
+    const band = await mountBand($)
+    expect(await clientOf(band, 'shop')).toEqual(walletPill({ balance: 3000, plus: 0 }))
     expect(await martOf(band)).toBeNull()
     await band.pointer({ type: 'down', x: 3, y: 0, button: 'left', in: 'shop' })
     expect(await martOf(band)).toMatchObject({ balance: 3000, state: { tab: 0, sel: 0, top: 0, qty: 1 } })
@@ -2203,7 +2181,7 @@ test(
     expect((await martOf(band))?.state).toEqual({ tab: 0, sel: 1, top: 0, qty: 2 })
     await band.key({ key: 'x', in: 'mart' })
     expect(await martOf(band)).toBeNull()
-    expect(await clientProps(band, 'shop')).toEqual(walletPill({ balance: 0, plus: 0 }))
+    expect(await clientOf(band, 'shop')).toEqual(walletPill({ balance: 0, plus: 0 }))
   },
 )
 
@@ -2213,7 +2191,7 @@ test(
   async ($, on) => {
     const w = await begin($, on, { ...emptySave(), party: [member('pikachu')], earned: 3000 })
     await cmd($, 'pokemon', 'party')
-    const band = (await mountBand($)) as Band
+    const band = await mountBand($)
     await band.pointer({ type: 'down', x: 3, y: 0, button: 'left', in: 'shop' })
     await band.redraw()
     const shown = async () => {
@@ -2263,7 +2241,7 @@ test('the Mart lists what would evolve your party', KIT, async ($, on) => {
   const stone = { species: 'raichu', way: { kind: 'item' as const, item: 'thunder-stone' } }
   await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [stone], gender: 'male' })] })
   await cmd($, 'pokemon', 'party')
-  const band = (await mountBand($)) as Band
+  const band = await mountBand($)
   await cmd($, 'pokemon', 'mart')
   const p = await martOf(band)
   expect(p?.items.find(i => i.id === 'thunder-stone')?.party).toBe('Pikachu → Raichu')
@@ -2281,7 +2259,7 @@ test('the Mart counts twins that one item would evolve', KIT, async ($, on) => {
     ],
   })
   await cmd($, 'pokemon', 'party')
-  const band = (await mountBand($)) as Band
+  const band = await mountBand($)
   await cmd($, 'pokemon', 'mart')
   const p = await martOf(band)
   expect(p?.items.find(i => i.id === 'water-stone')?.party).toBe('Eevee ×2 → Vaporeon')
@@ -2294,7 +2272,7 @@ test(
   async ($, on) => {
     const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] })
     await cmd($, 'pokemon', 'party')
-    const band = (await mountBand($)) as Band
+    const band = await mountBand($)
     await cmd($, 'pokemon', 'mart')
     await band.redraw()
     for (const data of [
@@ -2323,7 +2301,7 @@ test(
 test('a buy the store refuses says why in the Mart and in a toast, and the Mart stays open', KIT, async ($, on) => {
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] })
   await cmd($, 'pokemon', 'party')
-  const band = (await mountBand($)) as Band
+  const band = await mountBand($)
   await cmd($, 'pokemon', 'mart')
   await band.redraw()
   w.net.isStoreBroken = true
@@ -2341,7 +2319,7 @@ test('/pokemon mart opens it in the band and says so without one; /pokemon off c
   expect(await cmd($, 'pokemon', 'mart')).toBe(
     "The PokéMart needs the Pokémon strip, and it isn't showing here. Show it with the Poké Ball in the bar, or with Pokémon: hide / show in the palette. /pokemon buy <item> [count] works too.",
   )
-  const band = (await mountBand($)) as Band
+  const band = await mountBand($)
   // Claude Code gives a band the keys only on a click: the reply says to click it.
   expect(await cmd($, 'pokemon', 'mart')).toBe(
     'The PokéMart is open: ↑ ↓ choose, ← → change tabs, - + set how many, Enter buys, x closes. /pokemon buy <item> [count] works too.',
@@ -2355,7 +2333,7 @@ test('/pokemon mart opens it in the band and says so without one; /pokemon off c
 test('a wild Pokémon closes the Mart, and /pokemon mart waits until it has gone', KIT, async ($, on) => {
   await begin($, on, { ...emptySave(), party: [member('pikachu')] }, TALL, undefined, throwNet())
   await cmd($, 'pokemon', 'party')
-  const band = (await mountBand($)) as Band
+  const band = await mountBand($)
   await cmd($, 'pokemon', 'mart')
   expect(await martOf(band)).not.toBeNull()
   expect(await cmd($, 'pokemon-play', 'wild caterpie')).toMatch(/wanders by/)
@@ -2380,9 +2358,9 @@ test(
       net,
     )
     await cmd($, 'pokemon', 'party')
-    const band = (await mountBand($)) as Band & Aim
+    const band = (await mountBand($)) as Aim
     await cmd($, 'pokemon-play', 'day')
-    expect(await clientProps(band, 'shop')).not.toBeNull()
+    expect(await clientOf(band, 'shop')).not.toBeNull()
     // Its catch rate is still loading (up to 20 s offline): it can't be aimed at yet.
     let open = () => {}
     net.speciesStall = new Promise<void>(resolve => (open = resolve))
@@ -2390,11 +2368,11 @@ test(
     // A click on the button as last drawn, before the band is drawn again without it.
     await band.post({ open: 'mart' }, { in: 'shop' })
     expect(await martOf(band)).toBeNull()
-    expect(await clientProps(band, 'shop')).toBeNull()
+    expect(await clientOf(band, 'shop')).toBeNull()
     // Through the rustle and after: still no button, and still not aimable.
     for (let i = 0; i < 60; i++) await w.clock.advance(50)
     expect(await isAiming(band)).toBe(false)
-    expect(await clientProps(band, 'shop')).toBeNull()
+    expect(await clientOf(band, 'shop')).toBeNull()
     net.speciesStall = undefined
     open()
     const cell = await seenIn(w, band, '#00ffff')
@@ -2403,7 +2381,7 @@ test(
     let isBack = false
     for (let i = 0; i < 100 && !isBack; i++) {
       await w.clock.advance(50)
-      isBack = (await clientProps(band, 'shop')) !== null
+      isBack = (await clientOf(band, 'shop')) !== null
     }
     expect(isBack).toBe(true)
   },
@@ -2416,7 +2394,7 @@ test(
     engineLines(on)
     const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] })
     await cmd($, 'pokemon', 'party')
-    const band = (await mountBand($)) as Band
+    const band = await mountBand($)
     await cmd($, 'pokemon', 'mart')
     expect(await martOf(band)).not.toBeNull()
     // Another session turns them off, then on again; this one picks each up at its next sync.
@@ -2427,25 +2405,9 @@ test(
     w.store.set('save', back)
     await w.clock.advance(10_000)
     expect(await martOf(band)).toBeNull()
-    expect(await clientProps(band, 'shop')).not.toBeNull()
+    expect(await clientOf(band, 'shop')).not.toBeNull()
   },
 )
-
-// The first node of the band as drawn afresh that `is` picks, or null.
-async function nodeIn(band: Band, is: (n: Node) => boolean): Promise<Node | null> {
-  await band.redraw()
-  const find = (node: unknown): Node | null => {
-    if (typeof node !== 'object' || node === null) return null
-    if (is(node as Node)) return node as Node
-    for (const child of Object.values(node)) {
-      const found = find(child)
-      if (found) return found
-    }
-    return null
-  }
-  return find(await band.drawn())
-}
-type Node = { type?: string; props?: Record<string, unknown> }
 
 test('earning shows +₽ under the button for a moment, the button a row taller for it', KIT, async ($, on) => {
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] })
@@ -2865,7 +2827,7 @@ async function actWhileEvolving($: Engine, on: On, act: string, said: string) {
     surface: 'terminal',
     component: 'AbovePrompt',
     props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 512 } as never,
-  })) as Band
+  })) as TextBand
   // The scene as it stands, drawn afresh. The frames the ticks send arrive later, in real time: which moment of the
   // animation one of them shows depends on how loaded the machine is.
   const now = async () =>

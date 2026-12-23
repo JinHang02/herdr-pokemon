@@ -9,8 +9,8 @@ import { regionOf } from '../../src/game/travel-regions'
 import type { Journey } from '../../src/game/travel-regions'
 import { balanceOf, emptySave } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
-import { begin, cmd, hourAt, LIST, member, until } from './world'
-import type { Net } from './world'
+import { begin, cmd, decode, findNode, hourAt, LIST, member, mountBand, solid, until } from './world'
+import type { Net, TextBand } from './world'
 
 const SLOW = { timeoutMs: 60_000 }
 const PIKACHU = 0x0a0b0c
@@ -30,11 +30,6 @@ const IN_JOHTO: Journey = {
   starters: { ...KANTO_WITH_JOHTO.starters, johto: { species: 'chikorita' } },
 }
 
-/** `size` rows of `width` columns of one colour. */
-const solid = (rgb: number, size: number, width = size) => {
-  const c = `${(rgb >> 16) & 255};${(rgb >> 8) & 255};${rgb & 255}`
-  return Array.from({ length: size }, () => `\x1b[38;2;${c}m\x1b[48;2;${c}m▀\x1b[0m`.repeat(width)).join('\n')
-}
 /** The test network: sprites 6 rows tall (a band of 9 rows, room for an evolution screen). */
 const net = (extra: Partial<Net> = {}): Net => ({
   isOnline: true,
@@ -61,32 +56,13 @@ const player = (extra: Partial<Save> = {}): Save => ({
   ...extra,
 })
 
-type Node = { type?: string; props?: Record<string, unknown> }
-type Band = { drawn: () => Promise<unknown>; redraw: () => Promise<void> }
 type World = Awaited<ReturnType<typeof begin>>
-const mount = ($: { ui: { mount: (t: never) => Promise<unknown> } }, maxRows = 30, bodyColumns = 80) =>
-  $.ui.mount({
-    plugin: 'pokemon',
-    surface: 'terminal',
-    component: 'AbovePrompt',
-    props: { hasSurvey: false, isWorking: false, maxRows, bodyColumns },
-  } as never) as Promise<Band>
 type On = Parameters<typeof begin>[1]
 /** The world and a session in it, with the engine's own row answering a band the plugin doesn't draw. */
 function sail($: Parameters<typeof begin>[0], on: On, saved: Save, n: Net) {
   on('ui.render', async () => ({ type: 'Text', children: ['engine'] }) as never)
   return begin($, on, saved, undefined, undefined, n)
 }
-const findNode = (node: unknown, is: (n: Node) => boolean): Node | null => {
-  if (typeof node !== 'object' || node === null) return null
-  if (is(node as Node)) return node as Node
-  for (const child of Object.values(node)) {
-    const found = findNode(child, is)
-    if (found) return found
-  }
-  return null
-}
-const decode = (cells: string) => [...new Uint32Array(Uint8Array.from(atob(cells), c => c.charCodeAt(0)).buffer)]
 
 /**
  * The band as drawn afresh. `kind`: a ferry crossing (its text box shows a sailing message), an evolution screen
@@ -100,7 +76,7 @@ type Look = {
   colors: Set<number>
   cells: string
 }
-async function look(band: Band): Promise<Look> {
+async function look(band: TextBand): Promise<Look> {
   await band.redraw()
   const tree = await band.drawn()
   const raster = findNode(tree, n => n.type === 'Raster' && n.props?.key === 'scene')
@@ -126,7 +102,7 @@ async function look(band: Band): Promise<Look> {
   return { kind, rows, text, lines, colors, cells }
 }
 /** @returns what the band shows every `step` ms for `ms`. */
-async function watch(w: World, band: Band, ms: number, step = 100): Promise<Look[]> {
+async function watch(w: World, band: TextBand, ms: number, step = 100): Promise<Look[]> {
   const seen: Look[] = []
   for (let t = 0; t < ms; t += step) {
     await w.clock.advance(step)
@@ -134,7 +110,7 @@ async function watch(w: World, band: Band, ms: number, step = 100): Promise<Look
   }
   return seen
 }
-async function waitForPikachu($: never, band: Band) {
+async function waitForPikachu($: never, band: TextBand) {
   for (let i = 0; i < 50 && !(await look(band)).colors.has(PIKACHU); i++) await cmd($, 'pokemon', 'party')
   expect((await look(band)).colors.has(PIKACHU)).toBe(true)
 }
@@ -154,7 +130,7 @@ test(
   SLOW,
   async ($, on) => {
     const w = await sail($, on, player(), net())
-    const band = await mount($)
+    const band = await mountBand($)
     await waitForPikachu($ as never, band)
     const was = balance(w)
     expect(await cmd($, 'pokemon', 'travel johto')).toBe('Sailing to Johto…')
@@ -166,7 +142,7 @@ test(
 
 test('travel kanto from Johto: Sailing to Kanto…, Kanto current, ₽ unchanged', SLOW, async ($, on) => {
   const w = await sail($, on, player({ journey: IN_JOHTO }), net())
-  const band = await mount($)
+  const band = await mountBand($)
   await waitForPikachu($ as never, band)
   const was = balance(w)
   expect(await cmd($, 'pokemon', 'travel kanto')).toBe('Sailing to Kanto…')
@@ -176,7 +152,7 @@ test('travel kanto from Johto: Sailing to Kanto…, Kanto current, ₽ unchanged
 
 test('travel in any case: JOHTO and Johto sail too', SLOW, async ($, on) => {
   const w = await sail($, on, player(), net())
-  const band = await mount($)
+  const band = await mountBand($)
   await waitForPikachu($ as never, band)
   expect(await cmd($, 'pokemon', 'travel JOHTO')).toBe('Sailing to Johto…')
   expect(current(w)).toBe('johto')
@@ -184,7 +160,7 @@ test('travel in any case: JOHTO and Johto sail too', SLOW, async ($, on) => {
 
 test("another window's travel: this window picks up Johto at its sync and draws no voyage", SLOW, async ($, on) => {
   const w = await sail($, on, player(), net())
-  const band = await mount($)
+  const band = await mountBand($)
   await waitForPikachu($ as never, band)
   w.store.set('save', { ...w.saveNow(), journey: IN_JOHTO })
   w.store.set('journey', IN_JOHTO)
@@ -196,7 +172,7 @@ test("another window's travel: this window picks up Johto at its sync and draws 
 
 test('travel hoenn without the ticket: refused, Kanto still current, no voyage', SLOW, async ($, on) => {
   const w = await sail($, on, player(), net())
-  const band = await mount($)
+  const band = await mountBand($)
   await waitForPikachu($ as never, band)
   expect(await cmd($, 'pokemon', 'travel hoenn')).toBe('You have no Hoenn ferry ticket.')
   expect(current(w)).toBe('kanto')
@@ -250,7 +226,7 @@ test('travel with no ticket lists Kanto alone; a word of punctuation alone is no
 test('a refused store write: a one-line error, Kanto still current, no voyage', SLOW, async ($, on) => {
   const refusing: Net = net()
   const w = await sail($, on, player(), refusing)
-  const band = await mount($)
+  const band = await mountBand($)
   await waitForPikachu($ as never, band)
   refusing.beforeSet = key => {
     if (key === 'save') throw new Error('store locked')
@@ -271,7 +247,7 @@ test(
   SLOW,
   async ($, on) => {
     const w = await sail($, on, player(), net())
-    const band = await mount($)
+    const band = await mountBand($)
     await waitForPikachu($ as never, band)
     const scene = await look(band)
     expect(scene.kind).toBe('band')
@@ -298,7 +274,7 @@ test(
 
 test('the way back from Johto ends with Welcome to KANTO!', SLOW, async ($, on) => {
   const w = await sail($, on, player({ journey: IN_JOHTO }), net())
-  const band = await mount($)
+  const band = await mountBand($)
   await waitForPikachu($ as never, band)
   await cmd($, 'pokemon', 'travel kanto')
   const seen = await watch(w, band, FERRY_MS + 1000)
@@ -312,7 +288,7 @@ test(
   async ($, on) => {
     const noFirstPokemon = net({ isOnline: false })
     const w = await sail($, on, player({ party: [] }), noFirstPokemon)
-    const band = await mount($)
+    const band = await mountBand($)
     expect((await look(band)).kind).toBe('none')
     expect(await cmd($, 'pokemon', 'travel johto')).toBe('Sailing to Johto…')
     const seen = await watch(w, band, FERRY_MS + 1000)
@@ -333,7 +309,7 @@ test("Eevee's sprite still downloading: only Pikachu boards, with no stand-in fo
     player(),
     net({ artStall: file => (file === 'eevee' ? new Promise<void>(() => {}) : undefined) }),
   )
-  const band = await mount($)
+  const band = await mountBand($)
   for (let i = 0; i < 50 && !w.fetched.some(u => u.endsWith('/eevee')); i++) await w.clock.advance(100)
   let reply: string | undefined
   void cmd($, 'pokemon', 'travel johto').then(text => (reply = text))
@@ -348,7 +324,7 @@ test("Eevee's sprite still downloading: only Pikachu boards, with no stand-in fo
 test('a session ended mid-voyage: the next session is in Johto', SLOW, async ($, on) => {
   on('session.end', async (_$, e) => ({ sessionId: e.sessionId }))
   const w = await sail($, on, player(), net())
-  const band = await mount($)
+  const band = await mountBand($)
   await waitForPikachu($ as never, band)
   await cmd($, 'pokemon', 'travel johto')
   await w.clock.advance(2000)
@@ -364,7 +340,7 @@ test(
   SLOW,
   async ($, on) => {
     const w = await sail($, on, player(), net())
-    const band = await mount($, 9)
+    const band = await mountBand($, 9)
     await waitForPikachu($ as never, band)
     expect(await cmd($, 'pokemon', 'travel johto')).toBe('Sailed to Johto.')
     expect(current(w)).toBe('johto')
@@ -379,7 +355,7 @@ test(
 
 test('a band narrower than 40 columns: Sailed to Johto., no crossing', SLOW, async ($, on) => {
   const w = await sail($, on, player(), net())
-  const band = await mount($, 30, 39)
+  const band = await mountBand($, 30, 39)
   await waitForPikachu($ as never, band)
   expect(await cmd($, 'pokemon', 'travel johto')).toBe('Sailed to Johto.')
   expect(ferries(await watch(w, band, 1000))).toEqual([])
@@ -387,24 +363,24 @@ test('a band narrower than 40 columns: Sailed to Johto., no crossing', SLOW, asy
 
 test('the terminal shrinking to 9 rows mid-crossing ends the voyage; it does not come back', SLOW, async ($, on) => {
   const w = await sail($, on, player(), net())
-  const tall = await mount($)
+  const tall = await mountBand($)
   await waitForPikachu($ as never, tall)
   await cmd($, 'pokemon', 'travel johto')
   await w.clock.advance(2000)
   expect((await look(tall)).kind).toBe('ferry')
-  const short = await mount($, 9)
+  const short = await mountBand($, 9)
   const shrunk = await look(short)
   expect(shrunk.kind).toBe('band')
   expect(shrunk.rows).toBeLessThanOrEqual(9)
   await w.clock.advance(500)
-  const again = await mount($)
+  const again = await mountBand($)
   expect(ferries(await watch(w, again, 2000))).toEqual([])
   expect(current(w)).toBe('johto')
 })
 
 test('the party put away mid-crossing ends the voyage; it does not play on once back', SLOW, async ($, on) => {
   const w = await sail($, on, player(), net())
-  const band = await mount($)
+  const band = await mountBand($)
   await waitForPikachu($ as never, band)
   await cmd($, 'pokemon', 'travel johto')
   await w.clock.advance(1000)
@@ -418,7 +394,7 @@ test('the party put away mid-crossing ends the voyage; it does not play on once 
 
 test('after the voyage, the next random visitor is from Johto', SLOW, async ($, on) => {
   const w = await sail($, on, player({ party: [member('pikachu', { next: [] })] }), mixedNet())
-  const band = await mount($)
+  const band = await mountBand($)
   await waitForPikachu($ as never, band)
   await cmd($, 'pokemon', 'travel johto')
   await watch(w, band, FERRY_MS + 500, 500)
@@ -430,7 +406,7 @@ test(
   SLOW,
   async ($, on) => {
     const w = await sail($, on, player({ party: [member('pikachu', { next: [] })] }), mixedNet())
-    const band = await mount($)
+    const band = await mountBand($)
     await waitForPikachu($ as never, band)
     const visitor = await cmd($, 'pokemon-play', 'wild')
     expect(visitor).toMatch(/^A wild (Caterpie|Weedle|Pidgey|Rattata) wanders by\.$/)
@@ -446,7 +422,7 @@ test(
 
 test('a named visitor is refused while the ferry sails', SLOW, async ($, on) => {
   const w = await sail($, on, player({ party: [member('pikachu', { next: [] })] }), mixedNet())
-  const band = await mount($)
+  const band = await mountBand($)
   await waitForPikachu($ as never, band)
   await cmd($, 'pokemon', 'travel johto')
   await w.clock.advance(500)
@@ -456,7 +432,7 @@ test('a named visitor is refused while the ferry sails', SLOW, async ($, on) => 
 
 test("the timer's visitor due during the voyage comes only once it has ended, from Johto", SLOW, async ($, on) => {
   const w = await sail($, on, player({ party: [member('pikachu', { next: [] })] }), mixedNet())
-  const band = await mount($)
+  const band = await mountBand($)
   await waitForPikachu($ as never, band)
   const firstVisitorDueMs = 10 * 60_000
   const intoVoyageMs = 3000
@@ -493,7 +469,7 @@ test(
   SLOW,
   async ($, on) => {
     const w = await stoneWorld($ as never, on as never)
-    const band = await mount($)
+    const band = await mountBand($)
     await w.clock.advance(500)
     expect(await cmd($, 'pokemon', 'give water stone eevee')).toBe('What? Eevee is evolving!')
     await w.clock.advance(2000)
@@ -511,7 +487,7 @@ test(
 
 test('an evolution during the voyage waits for it: its screen plays once the ferry has docked', SLOW, async ($, on) => {
   const w = await stoneWorld($ as never, on as never)
-  const band = await mount($)
+  const band = await mountBand($)
   await w.clock.advance(500)
   await cmd($, 'pokemon', 'travel johto')
   await w.clock.advance(1000)
@@ -526,7 +502,7 @@ test('an evolution during the voyage waits for it: its screen plays once the fer
 
 test('travel with the party off: Sailed to Johto., Johto current, nothing drawn', SLOW, async ($, on) => {
   const w = await sail($, on, player(), net())
-  const band = await mount($)
+  const band = await mountBand($)
   await waitForPikachu($ as never, band)
   await cmd($, 'pokemon', 'off')
   expect(await cmd($, 'pokemon', 'travel johto')).toBe('Sailed to Johto.')
@@ -536,7 +512,7 @@ test('travel with the party off: Sailed to Johto., Johto current, nothing drawn'
 })
 
 const JOHTO_NOT_REACHED: Journey = { current: 'kanto', tickets: ['johto'], starters: { kanto: { species: 'pikachu' } } }
-const dialogIn = async (band: Band) => {
+const dialogIn = async (band: TextBand) => {
   await band.redraw()
   return findNode(await band.drawn(), n => n.type === 'Client' && n.props?.key === 'dialog')
 }
@@ -546,12 +522,12 @@ test(
   SLOW,
   async ($, on) => {
     const w = await sail($, on, player({ journey: JOHTO_NOT_REACHED }), net())
-    await waitForPikachu($ as never, await mount($))
-    const short = await mount($, 1)
+    await waitForPikachu($ as never, await mountBand($))
+    const short = await mountBand($, 1)
     expect(await cmd($, 'pokemon', 'travel johto')).toBe('Sailed to Johto.')
     expect(w.saveNow().journey.starters.johto).toBe('due')
     await short.redraw()
-    const back = await mount($)
+    const back = await mountBand($)
     expect(await dialogIn(back)).not.toBeNull()
     expect(ferries(await watch(w, back, 1000))).toEqual([])
   },
@@ -559,7 +535,7 @@ test(
 
 test('travel with the party off, then /pokemon on: the Johto choice opens', SLOW, async ($, on) => {
   const w = await sail($, on, player({ journey: JOHTO_NOT_REACHED }), net())
-  const band = await mount($)
+  const band = await mountBand($)
   await waitForPikachu($ as never, band)
   await cmd($, 'pokemon', 'off')
   expect(await cmd($, 'pokemon', 'travel johto')).toBe('Sailed to Johto.')
@@ -571,7 +547,7 @@ test('travel with the party off, then /pokemon on: the Johto choice opens', SLOW
 
 test("another window's arrival while the party is off: /pokemon on here opens its choice", SLOW, async ($, on) => {
   const w = await sail($, on, player({ journey: JOHTO_NOT_REACHED }), net())
-  const band = await mount($)
+  const band = await mountBand($)
   await waitForPikachu($ as never, band)
   await cmd($, 'pokemon', 'off')
   w.store.set('save', {
@@ -584,7 +560,7 @@ test("another window's arrival while the party is off: /pokemon on here opens it
 
 test('travel with the Mart open: the Mart closes and the voyage plays', SLOW, async ($, on) => {
   const w = await sail($, on, player(), net())
-  const band = await mount($)
+  const band = await mountBand($)
   await waitForPikachu($ as never, band)
   await cmd($, 'pokemon', 'mart')
   expect((await look(band)).kind).toBe('mart')

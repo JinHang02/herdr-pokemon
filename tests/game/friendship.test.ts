@@ -1,14 +1,13 @@
 // Friendship from good work: a passing test run or a commit counts as ten minutes together for every party member,
 // written to the session's own ledger like XP, so it counts once however many windows are open.
-import type { Register } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
 import { FRIENDSHIP_MS } from '../../src/game/evolution'
 import { WORK, WORK_MS } from '../../src/game/friendship'
 import type { Work } from '../../src/game/friendship'
-import { register } from '../../src/game/register'
 import { emptySave, formatSpan } from '../../src/game/save'
 import type { Ledger, Save } from '../../src/game/save'
+import { otherWindow } from './other-window'
 import { answerTools, ART, bash, begin, cmd, commit, KIT, LIST, member, until } from './world'
 import type { Net } from './world'
 
@@ -101,69 +100,6 @@ test('a Pichu 5 minutes short becomes ready after one passing test run (manual)'
   expect(await cmd($, 'pokemon', 'evolve pichu')).toBe('Pichu evolved into Pikachu!')
 })
 
-type Handler = (...args: unknown[]) => Promise<unknown>
-
-// Another window on the same store: this plugin's module again, with its own memory, driven through its hooks. No
-// timers run in it: only what its commands and tool calls do.
-async function otherWindow(store: Map<string, unknown>) {
-  const hooks = new Map<string, Handler>()
-  const on = ((event: string, ...rest: unknown[]) => {
-    const handler = rest[rest.length - 1] as Handler
-    const match = rest.length > 1 ? (rest[0] as { command?: string }) : {}
-    hooks.set(match.command ? `${event}:${match.command}` : event, handler)
-  }) as unknown as Parameters<Register>[0]
-  register(on, {} as never)
-  const state = new Map<string, { value: unknown; version: number }>()
-  const ref = (r: { key: string; id?: string }) => `${r.key}|${r.id ?? ''}`
-  const nothing = (): unknown =>
-    new Proxy(() => {}, { get: (_t, p) => (p === 'then' ? undefined : nothing()), apply: () => Promise.resolve() })
-  const $ = new Proxy(
-    {
-      store: {
-        get: async (key: string) => {
-          const value = store.get(key)
-          return value === undefined ? undefined : JSON.parse(JSON.stringify(value))
-        },
-        set: async (key: string, value: unknown) => void store.set(key, JSON.parse(JSON.stringify(value))),
-        keys: async () => [...store.keys()],
-        delete: async (key: string) => void store.delete(key),
-      },
-      state: {
-        get: async (r: { key: string; id?: string }) => state.get(ref(r)) ?? { value: undefined, version: 0 },
-        set: async (r: { key: string; id?: string }, value: unknown) => {
-          const version = (state.get(ref(r))?.version ?? 0) + 1
-          state.set(ref(r), { value, version })
-          return { isSet: true, version }
-        },
-      },
-      clock: {
-        now: async () => Date.now(),
-        sleep: () => new Promise<void>(() => {}),
-        after: () => ({ cancel: () => {} }),
-        every: () => ({ cancel: () => {} }),
-      },
-      http: {
-        fetch: async (url: string) => {
-          if (url.endsWith('/pokemon.json')) return { status: 200, ok: true, headers: {}, text: JSON.stringify(LIST) }
-          if (/pokemon-species|chain/.test(url))
-            return { status: 200, ok: true, headers: {}, text: JSON.stringify({ chain: { evolves_to: [] } }) }
-          return { status: 200, ok: true, headers: {}, text: ART }
-        },
-      },
-      env: { get: async () => undefined },
-      process: { run: async () => ({ exitCode: 0, stdout: '+0800\n', stderr: '' }) },
-    },
-    { get: (t, p) => (p in t ? t[p as keyof typeof t] : nothing()) },
-  )
-  await hooks.get('session.start')?.($, { cwd: '/tmp' }, async (e: unknown) => e)
-  const run = async (command: string, args = '') =>
-    ((await hooks.get(`command.run:${command}`)?.($, { command, args })) as { text?: string } | undefined)?.text ?? ''
-  const tool = (command: string) =>
-    hooks.get('tool.call')?.($, bash(command), async () => ({ result: { stdout: '', stderr: '', interrupted: false } }))
-  await run('pokemon', 'party')
-  return { run, tool }
-}
-
 test(
   'two windows: each one’s work counts once, and a folded ledger’s credit moves to its own key without counting twice',
   { timeoutMs: 120_000 },
@@ -191,7 +127,7 @@ test(
     const expected = (work: number) =>
       `together ${formatSpan((w.togetherNow().p ?? 0) + work)} (${formatSpan(work)} from work)`
     // A test run here and a commit there, at the same moment.
-    await Promise.all([$.tool.call(bash('pytest -q') as never), other.tool('git commit -m x')])
+    await Promise.all([$.tool.call(bash('pytest -q') as never), other.earn()])
     await until($, () => credit(w.store).p === 3 * WORK_MS)
     for (const line of await lines()) expect(line).toContain(expected(3 * WORK_MS))
     // At rest while the clock runs: folding goes on, and the band draws nothing (so the test runs light).
@@ -207,7 +143,7 @@ test(
     for (let i = 0; i < 40 && Object.keys((w.store.get(WORK) as Work).folded).length; i++) await w.clock.advance(10_000)
     expect(w.store.get(WORK)).toEqual({ ms: { p: WORK_MS }, folded: {} })
     await cmd($, 'pokemon', 'on')
-    await other.tool('git commit -m y')
+    await other.earn()
     await until($, () => credit(w.store).p === 3 * WORK_MS)
     for (const line of await lines()) expect(line).toContain(expected(4 * WORK_MS))
   },

@@ -9,7 +9,7 @@ import { emptySave } from '../../src/game/save'
 import { frame, HEADROOM, initialStatus, isCalm, newScene, react, step, TICK_MS } from '../../src/game/scene'
 import type { Status } from '../../src/game/scene'
 import type { Pixels } from '../../src/game/sprite'
-import { begin, cmd, hourAt, KIT, LIST, member, mountBand } from './world'
+import { begin, cmd, decode, hourAt, KIT, LIST, member, mountBand } from './world'
 
 const ticks = (ms: number) => Math.round(ms / TICK_MS)
 const SPRITE = { pixels: Array<number>(64).fill(0xabcdef), width: 8, height: 8 }
@@ -25,7 +25,6 @@ const draw = (s: Status) => frame(s, [SPRITE], W, ROWS)
 // The art's own colours: one of them on screen means the picture is drawn.
 const colors = (img: Pixels) => new Set(img.pixels.filter(c => c >= 0))
 const shows = (img: Pixels, art: Pixels) => [...colors(art)].some(c => img.pixels.includes(c))
-const decode = (cells: string) => [...new Uint32Array(Uint8Array.from(atob(cells), c => c.charCodeAt(0)).buffer)]
 const onBand = (cells: string, art: Pixels) => {
   const seen = new Set(decode(cells))
   return [...colors(art)].some(c => seen.has(c))

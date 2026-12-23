@@ -10,15 +10,8 @@ import { TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import type { Journey } from '../../src/game/travel-regions'
 import { emptySave } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
-import { begin, cmd, KIT, member } from './world'
-
-type Band = {
-  pointer: (e: { type: 'down'; x: number; y: number; button: 'left'; in?: string }) => Promise<void>
-  post: (data: unknown, scope?: { in?: string }) => Promise<void>
-  drawn: () => Promise<unknown>
-  redraw: () => Promise<void>
-}
-type Node = { type?: string; props?: Record<string, unknown> }
+import { begin, clientOf, cmd, KIT, member, mountBand, nodeIn } from './world'
+import type { TextBand } from './world'
 
 const KANTO = TRAVEL_REGIONS[0]!
 const JOHTO = TRAVEL_REGIONS[1]!
@@ -143,33 +136,11 @@ test("the wallet pill draws its rows as today's button did", () => {
 
 // ── The band ──
 
-const mountAt = ($: { ui: { mount: (t: never) => Promise<unknown> } }, bodyColumns: number) =>
-  $.ui.mount({
-    plugin: 'pokemon',
-    surface: 'terminal',
-    component: 'AbovePrompt',
-    props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns },
-  } as never) as Promise<Band>
+const mountAt = ($: Parameters<typeof mountBand>[0], bodyColumns: number) => mountBand($, 30, bodyColumns)
 
-// The first node of the band as drawn afresh that `is` picks, or null.
-async function nodeIn(band: Band, is: (n: Node) => boolean): Promise<Node | null> {
-  await band.redraw()
-  const find = (node: unknown): Node | null => {
-    if (typeof node !== 'object' || node === null) return null
-    if (is(node as Node)) return node as Node
-    for (const child of Object.values(node)) {
-      const found = find(child)
-      if (found) return found
-    }
-    return null
-  }
-  return find(await band.drawn())
-}
-const clientOf = async <T>(band: Band, key: string): Promise<T | null> =>
-  ((await nodeIn(band, n => n.type === 'Client' && n.props?.key === key))?.props?.props as T | undefined) ?? null
-const martOf = (band: Band) => clientOf<MartProps>(band, 'mart')
+const martOf = (band: TextBand) => clientOf<MartProps>(band, 'mart')
 // The absolute Box laid over the band that holds the Client keyed `key`.
-const holderOf = (band: Band, key: string) =>
+const holderOf = (band: TextBand, key: string) =>
   nodeIn(
     band,
     n => n.type === 'Box' && n.props?.position === 'absolute' && JSON.stringify(n).includes(`"key":"${key}"`),

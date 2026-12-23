@@ -96,7 +96,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Friendship by work, half as much again with a Soothe Bell | agents:234            |                     | ok        |
 | Time together, half as much again with a Soothe Bell      | agents:236, 238       |                     | ok        |
 | All of it is there after a restart                        | rest:91, 92           |                     | ok        |
-| The `+₽` by the wallet                                    | commands.test:2450    | hooks-claude-passed | unit only |
+| The `+₽` by the wallet                                    | commands.test:2412    | hooks-claude-passed | unit only |
 
 ## 5. Evolution
 
@@ -122,7 +122,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Everstone                                                       | menu:151, commands:111         | menu-evolve-stopped            | ok        |
 | Manual: told when it is ready                                   | evolve:77                      | evolve-rays                    | ok        |
 | Auto                                                            | evolve:172, journey:124        | evolve-auto, journey-by-itself | ok        |
-| Two ready at once: one after the other                          | evolution-screen-band.test:375 |                                | unit only |
+| Two ready at once: one after the other                          | evolution-screen-band.test:353 |                                | unit only |
 | The evolution screen, to its end and closed early               | evolve:94, 49                  | evolve-rays-end                | ok        |
 | Style: rays                                                     | evolve:87                      | evolve-rays                    | ok        |
 | Style: white                                                    | evolve:42, called at 108       | evolve-white                   | ok        |
@@ -192,7 +192,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | The real moon                       | hours:81                          |                              | ok        |
 | Land and weather change by the hour | hours:120                         |                              | ok        |
 | Clouds, shimmer, stars, fireflies   | backdrop.test:47, scene.test:296  | plays-normal-night-2         | unit only |
-| A Water type hops in the rain       | weather.test:181                  |                              | unit only |
+| A Water type hops in the rain       | weather.test:180                  |                              | unit only |
 
 ## 10. The PC box
 
@@ -225,7 +225,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | `choose` for a starter put off: told once, then opened again, with the keys         | screens:180, 186, 187                            | screens-starter-later                  | ok        |
 | `choose` for the first partner of a new player, put off                             | install:348                                      | install-fresh-later                    | ok        |
 | The starters of Kanto and Johto                                                     | screens:241, 208                                 |                                        | ok        |
-| The starters of the six other regions                                               | region-starters.test:482, travel-regions.test:41 |                                        | unit only |
+| The starters of the six other regions                                               | region-starters.test:379, travel-regions.test:41 |                                        | unit only |
 | `restart`: no and yes                                                               | screens:230, 233; journey:150, 156               | screens-restart                        | ok        |
 
 ## 12. Settings

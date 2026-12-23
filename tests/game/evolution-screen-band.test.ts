@@ -4,8 +4,8 @@ import { expect, test } from 'claude-code/testing'
 import { BOX, SCREEN_MS, TEXT_COLUMN } from '../../src/game/evolution-screen'
 import { emptySave, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
-import { begin, cmd, commit, hourAt, LIST, lv, member, mount, until } from './world'
-import type { Net } from './world'
+import { begin, cmd, commit, decode, findNode, hourAt, LIST, lv, member, mount, mountBand, solid, until } from './world'
+import type { Net, TextBand } from './world'
 
 // Ten seconds and more of frames, each drawn afresh: slow on a busy machine.
 const SLOW = { timeoutMs: 60_000 }
@@ -21,9 +21,6 @@ const RAYS = [0x0d0e1c, 0x161834, 0x1d2047, 0x2a2e5a, 0xffffff, 0x9fb3ff]
 const OFF_WHITE = 0xf8f8f0
 const GRADIENT_TOP = 0x4e78d6
 
-// `size` rows of `width` columns: 12 rows of pixels make a band of 9 rows, room for the screen.
-const solid = (rgb: string, size: number, width = size) =>
-  Array.from({ length: size }, () => `\x1b[38;2;${rgb}m\x1b[48;2;${rgb}m▀\x1b[0m`.repeat(width)).join('\n')
 const net = (size = 6, extra: Partial<Net> = {}): Net => ({
   isOnline: true,
   list: JSON.stringify(LIST),
@@ -46,19 +43,6 @@ const withEevee = (extra: Partial<Save> = {}): Save => ({
   ...extra,
 })
 
-type Node = { type?: string; props?: Record<string, unknown> }
-type Band = { drawn: () => Promise<unknown>; redraw: () => Promise<void> }
-const findNode = (node: unknown, test: (n: Node) => boolean): Node | null => {
-  if (typeof node !== 'object' || node === null) return null
-  if (test(node as Node)) return node as Node
-  for (const child of Object.values(node)) {
-    const found = findNode(child, test)
-    if (found) return found
-  }
-  return null
-}
-const decode = (cells: string) => [...new Uint32Array(Uint8Array.from(atob(cells), c => c.charCodeAt(0)).buffer)]
-
 // The band as drawn afresh: its one picture, what kind of band it is, and the screen's message if it is one.
 type Look = {
   kind: 'screen' | 'band' | 'aim' | 'mart' | 'none'
@@ -68,7 +52,7 @@ type Look = {
   colors: Set<number>
   hasShop: boolean
 }
-async function look(band: Band): Promise<Look> {
+async function look(band: TextBand): Promise<Look> {
   await band.redraw()
   const tree = await band.drawn()
   const hasShop = Boolean(findNode(tree, n => n.type === 'Client' && n.props?.key === 'shop'))
@@ -104,16 +88,10 @@ function parse(cells: string): Omit<Look, 'hasShop'> {
   return { kind: isScreen ? 'screen' : 'band', words, rows, text, colors }
 }
 const evolvedToasts = (toasts: string[]) => toasts.filter(t => t.includes(' evolved into '))
-const mountText = ($: { ui: { mount: (t: never) => Promise<unknown> } }, maxRows = 30) =>
-  $.ui.mount({
-    plugin: 'pokemon',
-    surface: 'terminal',
-    component: 'AbovePrompt',
-    props: { hasSurvey: false, isWorking: false, maxRows, bodyColumns: COLUMNS },
-  } as never) as Promise<Band>
+const mountText = ($: Parameters<typeof mountBand>[0], maxRows = 30) => mountBand($, maxRows, COLUMNS)
 type Clock = { advance: (ms: number) => Promise<void> }
 // What the band shows every `step` ms for `ms`.
-async function watch(clock: Clock, band: Band, ms: number, step = 100): Promise<Look[]> {
+async function watch(clock: Clock, band: TextBand, ms: number, step = 100): Promise<Look[]> {
   const seen: Look[] = []
   for (let t = 0; t < ms; t += step) {
     await clock.advance(step)
@@ -140,7 +118,7 @@ const leftOf = (l: Look, color: number) => {
 
 // Until Eevee is drawn. The band's timer counts only once the party is, and its sprite arrives in real time: on a busy
 // machine, after the fake clock has moved on, so a visitor due "in ten minutes" would come later.
-async function untilDrawn($: never, band: Band) {
+async function untilDrawn($: never, band: TextBand) {
   for (let i = 0; i < 50 && !(await look(band)).colors.has(EEVEE); i++) await cmd($, 'pokemon', 'party')
   expect((await look(band)).colors.has(EEVEE)).toBe(true)
 }

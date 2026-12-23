@@ -5,8 +5,8 @@ import { expect, test } from 'claude-code/testing'
 import { BOX, TEXT_COLUMN } from '../../src/game/evolution-screen'
 import { emptySave, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
-import { ART, begin, cmd, hourAt, LIST, lv, member, until } from './world'
-import type { Net } from './world'
+import { ART, begin, cmd, findNode, hourAt, LIST, lv, member, mountBand, until, solid, decode } from './world'
+import type { Net, TextBand } from './world'
 
 const SLOW = { timeoutMs: 120_000 }
 const STILL_WORKING = "Still working on it… What comes of it is told in a notification when it's done."
@@ -14,51 +14,27 @@ const CHARMANDER = 0x010203
 const CHARMELEON = 0x070809
 const EEVEE = 0x0a0b0c
 const VAPOREON = 0x0d0e0f
-const rgb = (c: number) => `${(c >> 16) & 255};${(c >> 8) & 255};${c & 255}`
-// A sprite of one colour, tall enough for the evolution screen.
-const solid = (c: number, size = 6) =>
-  Array.from({ length: size }, () => `\x1b[38;2;${rgb(c)}m\x1b[48;2;${rgb(c)}m▀\x1b[0m`.repeat(size)).join('\n')
 const netWith = (extra: Partial<Net> = {}): Net => ({
   isOnline: true,
   list: JSON.stringify(LIST),
   now: hourAt(12),
   sprites: {
     caterpie: solid(0x00ffff, 4),
-    charmander: solid(CHARMANDER),
-    charmeleon: solid(CHARMELEON),
-    eevee: solid(EEVEE),
-    vaporeon: solid(VAPOREON),
+    charmander: solid(CHARMANDER, 6),
+    charmeleon: solid(CHARMELEON, 6),
+    eevee: solid(EEVEE, 6),
+    vaporeon: solid(VAPOREON, 6),
   },
   ...extra,
 })
 
-type Band = { drawn: () => Promise<unknown>; redraw: () => Promise<void> }
-const mount = ($: { ui: { mount: (t: never) => Promise<unknown> } }, maxRows = 30) =>
-  $.ui.mount({
-    plugin: 'pokemon',
-    surface: 'terminal',
-    component: 'AbovePrompt',
-    props: { hasSurvey: false, isWorking: false, maxRows, bodyColumns: 80 },
-  } as never) as Promise<Band>
-type Node = { type?: string; props?: Record<string, unknown> }
-const findNode = (node: unknown, is: (n: Node) => boolean): Node | null => {
-  if (typeof node !== 'object' || node === null) return null
-  if (is(node as Node)) return node as Node
-  for (const child of Object.values(node)) {
-    const found = findNode(child, is)
-    if (found) return found
-  }
-  return null
-}
 // The band as drawn afresh: an evolution screen (with its message) or the band, its height and colours.
 type Look = { isScreen: boolean; rows: number; text: string; colors: Set<number> }
-async function look(band: Band): Promise<Look> {
+async function look(band: TextBand): Promise<Look> {
   await band.redraw()
   const raster = findNode(await band.drawn(), n => n.type === 'Raster' && n.props?.key === 'scene')
   const columns = Number(raster?.props?.columns ?? 80)
-  const words = [
-    ...new Uint32Array(Uint8Array.from(atob(String(raster?.props?.cells ?? '')), c => c.charCodeAt(0)).buffer),
-  ]
+  const words = decode(String(raster?.props?.cells ?? ''))
   const rows = words.length / 3 / columns
   const colors = new Set<number>()
   for (let i = 0; i < words.length; i += 3) colors.add(words[i + 1] ?? 0).add(words[i + 2] ?? 0)
@@ -69,7 +45,7 @@ async function look(band: Band): Promise<Look> {
     : ''
   return { isScreen, rows, text, colors }
 }
-async function watch(w: { clock: { advance: (ms: number) => Promise<void> } }, band: Band, ms: number, step = 100) {
+async function watch(w: { clock: { advance: (ms: number) => Promise<void> } }, band: TextBand, ms: number, step = 100) {
   const seen: Look[] = []
   for (let t = 0; t < ms; t += step) {
     await w.clock.advance(step)
@@ -116,7 +92,7 @@ test(
       netWith(),
     )
     await cmd($, 'pokemon', 'party')
-    const band = await mount($)
+    const band = await mountBand($)
     await w.clock.advance(500)
     const replies = []
     for (let i = 0; i < 4; i++) {
@@ -163,7 +139,7 @@ test(
     }
     const w = await begin($, on, saved, ART, undefined, net)
     await until($, () => w.saveNow().party.every(m => m.next !== undefined))
-    const band = await mount($)
+    const band = await mountBand($)
     await w.clock.advance(500)
     net.artStall = file => (file === 'vaporeon' ? stall : undefined)
     const replies = []
@@ -224,7 +200,7 @@ test(
       netWith(),
     )
     await cmd($, 'pokemon', 'party')
-    const band = await mount($)
+    const band = await mountBand($)
     await w.clock.advance(500)
     expect(await cmd($, 'pokemon-play', 'wild caterpie')).toBe('A wild Caterpie wanders by.')
     expect(await cmd($, 'pokemon-play', 'evolve')).toMatch(/plays once it has gone\.$/)
@@ -260,7 +236,7 @@ test(
       netWith(),
     )
     await until($, () => w.saveNow().party[0]?.next !== undefined)
-    const band = await mount($)
+    const band = await mountBand($)
     await w.clock.advance(500)
     await cmd($, 'pokemon', 'off')
     expect(await cmd($, 'pokemon', 'give water stone eevee')).toBe('Eevee evolved into Vaporeon!')
@@ -288,13 +264,13 @@ test(
       netWith(),
     )
     await until($, () => w.saveNow().party[0]?.next !== undefined)
-    let band = await mount($)
+    let band = await mountBand($)
     await w.clock.advance(500)
     expect(await cmd($, 'pokemon', 'give water stone eevee')).toBe('What? Eevee is evolving!')
     const tall = await watch(w, band, 1500)
     expect(tall.some(l => l.isScreen)).toBe(true)
     expect(w.toasts).toEqual([])
-    band = await mount($, 6)
+    band = await mountBand($, 6)
     const short = await watch(w, band, 1500)
     expect(short.some(l => l.isScreen)).toBe(false)
     expect(short.every(l => l.rows <= 6)).toBe(true)
@@ -302,7 +278,7 @@ test(
     expect(evolvedToasts(w.toasts)).toEqual(['What? Eevee evolved into Vaporeon!'])
     expect(short.at(-1)?.colors.has(VAPOREON)).toBe(true)
     expect(short.at(-1)?.colors.has(EEVEE)).toBe(false)
-    band = await mount($)
+    band = await mountBand($)
     const back = await watch(w, band, 12_000, 250)
     expect(back.some(l => l.isScreen)).toBe(false)
     expect(evolvedToasts(w.toasts)).toHaveLength(1)
@@ -322,7 +298,7 @@ test(
       netWith(),
     )
     await cmd($, 'pokemon', 'party')
-    await mount($, 6)
+    await mountBand($, 6)
     await cmd($, 'pokemon', 'off')
     expect(await cmd($, 'pokemon-play', 'evolve white')).toBe(
       'Your Pokémon are resting in their Poké Balls: there is nothing to show. /pokemon on brings them back.',
@@ -356,7 +332,7 @@ test(
     expect(saved?.party ?? []).toEqual([])
     expect(saved?.box ?? []).toEqual([])
     expect(Object.keys(saved?.dex ?? {})).toEqual([])
-    const band = await mount($)
+    const band = await mountBand($)
     await band.redraw()
     expect(findNode(await band.drawn(), n => n.type === 'Client' && n.props?.key === 'dialog')).not.toBeNull()
   },
