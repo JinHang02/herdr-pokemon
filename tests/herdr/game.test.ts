@@ -409,3 +409,28 @@ test('a strip hidden in the entry of a tick breaks nothing', async t => {
   }
   assert.deepEqual(box.toasts.slice(1), [])
 })
+
+test('an entry draws the strip or the screen, not both: on a slow Mac that would be more than Herdr lets it be', async t => {
+  const { game, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  copy()()
+  const beat = async () => {
+    game.beat(() => {})
+    await new Promise(setImmediate)
+  }
+  for (let i = 0; i < 300 && !view(); i++) await Promise.all([beat(), sleep(10)])
+  game.view('screen', 100, 24)
+  game.input('strip', { press: 'shop' })
+  const both = { strip: 0, screen: 0 }
+  for (let columns = 200; columns < 260; columns++) {
+    const was = [game.changes('strip'), game.changes('screen')]
+    game.view('strip', columns, 14)
+    game.view('screen', columns - 120, 24)
+    await beat()
+    const drawn = [game.changes('strip') - was[0]!, game.changes('screen') - was[1]!]
+    assert.ok(drawn[0]! + drawn[1]! <= 1, `${drawn} drawn in one entry`)
+    both.strip += drawn[0]!
+    both.screen += drawn[1]!
+    await sleep(10)
+  }
+  assert.ok(both.strip > 10 && both.screen > 10, JSON.stringify(both))
+})

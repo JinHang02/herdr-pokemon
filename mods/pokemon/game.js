@@ -5,7 +5,7 @@ import { outsideBox } from './game/commands.js'
 import Dialog from './game/dialog.js'
                                                 
 import Mart, { martRows } from './game/mart.js'
-import { glance, isResting, register } from './game/register.js'
+import { glance, hasScreen, isResting, register } from './game/register.js'
 import Pill from './game/shop.js'
                                            
                                              
@@ -28,9 +28,8 @@ import { isSameScene, prepare } from './strip.js'
 
 // Between two beats: the strip is drawn on each of them, asleep half as often, and a screen answers a key at once.
 const BEAT_MS = { awake: 100, asleep: 200, screen: 50 }
-const pace = () => BEAT_MS[drawn.screen ? 'screen' : isResting() ? 'asleep' : 'awake']
-// A wait this near its end, in beats, is over, or a tick's work would cost it a whole beat.
-const EARLY = 0.3
+// A wait this near its end is over, or it would wait for a whole beat more.
+const EARLY_MS = 15
 // How often it looks what the agents do.
 const AGENTS_MS = 1000
 const messageOf = (err         ) => (err instanceof Error ? err.message : String(err))
@@ -45,10 +44,12 @@ const PLACES = ['strip', 'screen']
 // drawing never ended.
 let asked = 0
 const drawings = { strip: { answered: 0, at: 0 }, screen: { answered: 0, at: 0 } }
-const redraw = () => (asked++, drawHere())
 // Mostly a tick asks, and the drawing shares its entry when there is room in it: a timer of its own costs as much again.
-function drawHere() {
-  if (Math.abs(Date.now() - enteredAt) < SHARED_MS) void Promise.resolve().then(() => drawDue(work => work()))
+function redraw() {
+  asked++
+  if (!hasRoom || Math.abs(Date.now() - enteredAt) >= SHARED_MS) return ring(0)
+  hasRoom = false
+  void Promise.resolve().then(drawNext)
 }
 const REDRAW_MS = 1000
 // Counts what a view of each place would show anew.
@@ -81,8 +82,9 @@ function tellTime(now        ) {
 // Herdr ends what a timer, a click or an answer sets off, with all the promises settled in it, once it has gone on for
 // 500 ms: with no error to catch, and what waited for it waits for ever.
 const CUT_MS = 500
-// What a drawing may find used of that and still share it.
+// What a drawing may find used of that and still share it, one an entry: two on a slow Mac would be too long.
 const SHARED_MS = 50
+let hasRoom = false
 // Between two new starts, or a Mac too slow for one would do nothing else.
 const RECOVER_MS = 10_000
 let enteredAt = Infinity
@@ -93,6 +95,7 @@ let isCut = false
 function enter() {
   isCut ||= Date.now() - enteredAt >= CUT_MS
   enteredAt = Date.now()
+  hasRoom = true
 }
 // The party as it is drawn, and the like: a new start keeps it.
 const atoms = new Map()
@@ -110,29 +113,38 @@ const begin = (isAgain = false) => {
   return engine.call('session.start', { surface: 'terminal', isInteractive: true, isAgain })
 }
 
-// The strip first: a screen opens only over a strip that is in sight.
-function drawDue(apart                            ) {
+// Draws what is asked for, one place an entry: the one drawn longest ago, or the strip would keep the screen waiting.
+function drawNext() {
   const now = io.now()
-  for (const place of engine ? PLACES : []) {
-    const it = drawings[place]
-    if (it.answered === asked || now < it.at) continue
-    // Nothing to draw, and no need of a timer to do so.
-    if (place === 'screen' && !sizes.screen.columns && !drawn.screen) {
-      it.answered = asked
-      continue
-    }
-    it.at = now + REDRAW_MS
-    apart(() => void draw(place))
-  }
+  const [place, next] = PLACES.filter(place => {
+    const { answered, at } = drawings[place]
+    return answered !== asked && now >= at && (place === 'strip' || hasScreen() || drawn.screen || isSceneShut)
+  }).sort((a, b) => drawings[a].answered - drawings[b].answered)
+  if (!engine || !place) return
+  hasRoom = false
+  if (next) ring(0)
+  drawings[place].at = now + REDRAW_MS
+  void draw(place)
 }
 
+// What can't wait for the next beat has it come earlier. One asked for as a copy closes is lost with it, and a closed copy
+// gives none: then the beat comes when it would have.
+let bell                       = () => {}
+let nextAt = Infinity
+// A wait may last this much too long, or a frame would take a timer for its tick and one for the beat.
+const SOON_MS = 30
 let onDrawn = () => {}
+function ring(ms        ) {
+  try {
+    bell(ms)
+  } catch {}
+}
 /**
- * @param apart does work after this beat, on a time of its own: Herdr ends what takes too long in one.
+ * @param by has the next beat come after so long, if it isn't there before.
  * @param shown called once a place is drawn.
  */
-function beat(apart = (work            ) => work(), shown = () => {}) {
-  onDrawn = shown
+function beat(by = bell, shown = onDrawn) {
+  ;[bell, onDrawn] = [by, shown]
   // Not started: the dialog that adds the strip waits for its yes.
   if (!host) return
   enter()
@@ -146,11 +158,11 @@ function beat(apart = (work            ) => work(), shown = () => {}) {
     cutAt = null
     for (const call of [...calls]) call()
   }
-  for (const wait of [...waits].filter(w => w.due - EARLY * pace() <= now).sort((a, b) => a.due - b.due)) {
+  for (const wait of [...waits].filter(w => w.due - EARLY_MS <= now).sort((a, b) => a.due - b.due)) {
     waits.delete(wait)
     wait.fn()
   }
-  drawDue(work => apart(() => (enter(), work())))
+  drawNext()
   if (engine && now - lookedAt >= AGENTS_MS) {
     lookedAt = now
     look(now).catch(logged)
@@ -184,6 +196,7 @@ const lastingIo = (outside         )     => ({
   after(ms, fn) {
     const wait = { due: tellTime(outside.now()) + ms, fn }
     waits.add(wait)
+    if (wait.due < nextAt - SOON_MS) ring(ms)
     return { cancel: () => void waits.delete(wait) }
   },
   toast: (text, ms) => outside.toast(outsideBox(text), ms),
@@ -319,8 +332,8 @@ async function draw(place       ) {
   }
   Object.assign(drawings[place], { answered: turn, at: 0 })
   onDrawn()
-  // Asked for again meanwhile, by a tick beside what asked first.
-  if (asked !== turn) drawHere()
+  // Asked for again meanwhile, maybe by the drawing itself: not without a pause.
+  if (asked !== turn) ring(BEAT_MS.screen)
 }
 
 const setTrouble = (next                ) => {
@@ -357,12 +370,21 @@ export const game = {
   },
   /** Every `pace` ms, or seldom while the strip is out of sight and nothing moves: ends the waits that are over. */
   beat,
-  isResting,
-  pace,
+  /** How long until the leader's next beat: when the next wait ends, or a frame later. */
+  pace() {
+    const now = io.now()
+    const dues = [...waits].map(w => w.due)
+    const ended = dues.filter(due => due <= now + EARLY_MS)
+    // From when the tick that ends now was due, or each timer's lateness would add to the last one's.
+    const from = ended.length ? Math.max(now - SOON_MS, ...ended) : now
+    const next = from + BEAT_MS[drawn.screen ? 'screen' : isResting() ? 'asleep' : 'awake']
+    nextAt = Math.min(next, ...dues.filter(due => due > now + EARLY_MS))
+    return nextAt - now
+  },
   // A copy closed: what it was waiting for never comes, and the next one's first beat is not late.
   cutOff() {
     cutAt = io?.now() ?? null
-    enteredAt = Infinity
+    nextAt = enteredAt = Infinity
   },
   /** What the place shows, for a view `columns` by `rows` cells; 0 columns: it is out of sight, and rests. */
   view(place       , columns        , rows        )               {

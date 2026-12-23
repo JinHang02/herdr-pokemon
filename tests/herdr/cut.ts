@@ -122,14 +122,13 @@ const cases: Record<string, () => Promise<unknown>> = {
   'a tick, once it is due': () =>
     goesOn(
       async ({ game, box }) =>
-        () => ((box.later += 50), game.beat()),
+        () => ((box.later += 200), game.beat()),
     ),
-  'a drawing, which has a time of its own': () =>
-    goesOn(async ({ game, until }, redraw) => {
-      let draws: (() => void) | undefined
-      await until(() => (redraw(), game.beat(work => (draws ??= work)), draws))
-      return draws!
-    }),
+  'a drawing': () =>
+    goesOn(
+      async ({ game }, redraw) =>
+        () => (redraw(), game.beat()),
+    ),
   'the middle of a save, which the next ones wait for': () =>
     goesOn(opened => held(opened, () => void opened.game.command('pokemon', 'deposit eevee'))),
   'the last steps of an evolution': evolves,

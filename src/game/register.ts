@@ -3109,6 +3109,8 @@ function endVoyage($: EngineInterface) {
 let pending: { cancel: () => void; rearm: () => void; isLong: boolean } | null = null
 // Something stirred the party since the last tick: the next one draws, calm or not, so it shows at once.
 let isStirred = false
+// When the next tick is due.
+let dueAt = 0
 export const isResting = () =>
   Boolean(band && fitted) &&
   !save.isOff &&
@@ -3119,11 +3121,16 @@ export const isResting = () =>
   !voyage &&
   !mart.isOpen
 
-function loopTicks($: EngineInterface) {
-  // Each wait wakes Herdr, so the places' frames are waited for, and not the ticks between them.
-  const every = isResting() || (placed && !band) ? CALM_EVERY : placed ? AIM_EVERY : 1
+// How many ticks a wait lasts. Each wakes Herdr, so the places' frames are waited for, and not the ticks between them.
+const waited = () => (isResting() || (placed && !band) ? CALM_EVERY : placed ? AIM_EVERY : 1)
+
+function loopTicks($: EngineInterface, every = waited()) {
   const due = every - (tickNo % every)
-  const timer = $.clock.after(due * TICK_MS, () => {
+  const now = Date.now()
+  // In the places from when this one was due, if that isn't long ago: its own work, and a beat that came late, would add
+  // up to a beat without a tick.
+  dueAt = (placed ? Math.min(now, Math.max(dueAt, now - 30)) : now) + due * TICK_MS
+  const timer = $.clock.after(dueAt - now, () => {
     if (pending?.cancel !== cancel) return
     pending = null
     background(
@@ -3140,7 +3147,8 @@ function loopTicks($: EngineInterface) {
     isLong: every === CALM_EVERY,
     rearm: () => {
       cancel()
-      loopTicks($)
+      // In the places what stirred the party shows in the next tick.
+      loopTicks($, placed ? 1 : undefined)
     },
   }
 }
@@ -3321,6 +3329,9 @@ function coverOf({ Client, Raster }: any, b: { columns: number; rows: number; to
   }
   return null
 }
+
+// Whether that screen has something to show.
+export const hasScreen = () => Boolean(mart.isOpen || voyage || dialog || screen || menu)
 
 // The screen beside the strip: what would cover or overlay a band, or null. The menu's panel stands on empty cells.
 function screenTree($: EngineInterface, e: any) {

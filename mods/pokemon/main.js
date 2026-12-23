@@ -115,6 +115,9 @@ export default class Pokemon extends View {
   lookedAt = 0
   screenSeen = -1
   isInSight = false
+  // It draws this copy, whichever copy's beat it is.
+  cx                          
+  turn = 0
   // The next render was asked for here, and not by Herdr, whose settings or theme may then be others.
   isOwn = false
   block                   
@@ -157,11 +160,18 @@ export default class Pokemon extends View {
   }
 
   goOn(cx              ) {
+    this.cx = cx
+    this.turn++
     // Each timer costs as much as a fifth of a frame. The button only listens whether another one goes on.
-    const ms = leader === this ? game.pace() : this.isButton && !isSilent() ? SILENT_MS : LOOK_MS
+    this.ring(cx, leader === this ? game.pace() : this.isButton && !isSilent() ? SILENT_MS : LOOK_MS)
+  }
+
+  // Of all the timers asked for since the last beat, the first gives the next one.
+  ring(cx              , ms        ) {
+    const { turn } = this
     cx.timer.after(ms, cx => {
       // Herdr runs a timer that was due when it closed the copy, which must not lead again.
-      if (!copies.includes(this)) return
+      if (!copies.includes(this) || turn !== this.turn) return
       this.goOn(cx)
       this.beat(cx)
     })
@@ -173,21 +183,16 @@ export default class Pokemon extends View {
     // The leader's beats alone, or a frame drawn on another copy's would come early and the next one late.
     if (leader ? leader === this : !this.isButton || isSilent()) {
       game.beat(
-        work => cx.timer.after(0, work),
-        () => this.show(cx),
+        ms => this.ring(cx, ms),
+        // A window opens at once, and every other strip is drawn on this one's beat.
+        () => (this.watch(), copies.forEach(copy => copy.show())),
       )
       if (!this.isButton) ledAt = Date.now()
     }
     // Two a beat, or what falls would stay blocks, which cost more to draw, for twice as long.
     pictures .make()
     pictures .make()
-    this.watch(cx)
-  }
-
-  // Asleep, the next beat would answer a click late.
-  hurry(cx         ) {
-    if (leader === this && game.isResting())
-      cx.spawn(async cx => void cx.timer.after(100, cx => leader === this && this.beat(cx)))
+    this.watch()
   }
 
   startAgain(cx         ) {
@@ -209,7 +214,7 @@ export default class Pokemon extends View {
     game.cutOff()
   }
 
-  watch(cx              ) {
+  watch() {
     if (test && chief() === this) this.publish(test)
     if (this.isButton || this.box) return
     if (
@@ -219,16 +224,21 @@ export default class Pokemon extends View {
       this.screenSeen !== game.changes('screen')
     )
       this.look()
-    this.show(cx)
+    this.show()
   }
 
-  show(cx              ) {
+  show() {
     // Under an evolution or a crossing nothing moves, as when it covered the band.
     if (this.seen === game.changes('strip') || !this.isInSight || game.screen() === 'scene') return
     this.seen = game.changes('strip')
     if (test) test.asked++
     this.isOwn = true
-    cx.notify()
+    try {
+      this.cx .notify()
+    } catch {
+      // Dropped without `close`.
+      this.isInSight = false
+    }
   }
 
   look() {
@@ -249,7 +259,9 @@ export default class Pokemon extends View {
 
   view()               {
     fitSheets(P * zoom())
-    return game.view('strip', leader ? Math.ceil(leader.width / zoom() / P) : 0, ROWS)
+    // Between two leaders, a strip in sight is not blank.
+    const from = leader ?? (this.isInSight ? this : null)
+    return game.view('strip', from ? Math.ceil(from.width / zoom() / P) : 0, ROWS)
   }
 
   // The block as tall as the size chosen. Once a drag has let it stay at another height, it snaps to the nearer size.
@@ -329,7 +341,7 @@ export default class Pokemon extends View {
         .w(drawn.scene.width * P)
         .h(drawn.scene.height * P)
         .overflow_hidden()
-        .on_mouse_down('left', (e, cx) => (this.click(e), this.hurry(cx)))
+        .on_mouse_down('left', e => this.click(e))
         .children(scene(drawn.scene, P, P * zoom(), test ? this.counted(test, drawn.scene) : pictures )),
     )
     if (test) {
@@ -377,7 +389,7 @@ export default class Pokemon extends View {
       .focus(s => s.border(1).border_color(theme().accent ))
       // Or the press would reach the scene under it as well.
       .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
-      .on_click((_e, cx) => (this.press(element), this.hurry(cx)))
+      .on_click(() => this.press(element))
       .child(v_flex().children(textLines(lines)))
     return isRight ? pill.right(6) : pill.left(6)
   }
