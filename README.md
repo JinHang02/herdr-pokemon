@@ -133,6 +133,7 @@ Your save and the notes stay. Delete `~/.config/herdr-app/data/pokemon` and `~/.
 - Unless you connect the agent, only commits in the folder it was started in count: not those in another worktree or a submodule.
 - Claude Code shows as working in Herdr for as long as it has background jobs. Unless you connect it, all its replies till then count as one turn.
 - A `claude -p` run from a connected agent's terminal is paid as a reply of its own.
+- The party lives on the Mac whose Herdr window you look at. Other machines connected to that Herdr need nothing installed. If you open the Herdr app on two Macs, each has a party of its own.
 - Commits and connected agents count on this Mac only. Agents on your other machines earn XP for their turns.
 - Codex doesn't say whether a command failed, so some failed tests, builds and linters go unnoticed.
 - Herdr sends a mod's commands only to its parts in sight. "Switch size", "about", "connect", "disconnect" and "remove from my layout" need the strip or the Poké Ball in sight. "Hide / show" works whenever the strip is in the layout.
