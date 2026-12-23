@@ -432,7 +432,6 @@ test('a strip Herdr closed leads no more, though a timer of it that was due stil
   t.mock.method(game, 'start', () => {})
   t.mock.method(game, 'beat', () => {})
   t.mock.method(game, 'cutOff', () => {})
-  t.mock.method(game, 'pace', () => 100)
   const { window } = globalThis
   Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
   t.after(() => Object.assign(globalThis, { window }))

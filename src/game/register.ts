@@ -3109,9 +3109,7 @@ function endVoyage($: EngineInterface) {
 let pending: { cancel: () => void; rearm: () => void; isLong: boolean } | null = null
 // Something stirred the party since the last tick: the next one draws, calm or not, so it shows at once.
 let isStirred = false
-// When the next tick is due.
-let dueAt = 0
-export const isResting = () =>
+const isBatched = () =>
   Boolean(band && fitted) &&
   !save.isOff &&
   isAsleep(status) &&
@@ -3121,34 +3119,26 @@ export const isResting = () =>
   !voyage &&
   !mart.isOpen
 
-// How many ticks a wait lasts. Each wakes Herdr, so the places' frames are waited for, and not the ticks between them.
-const waited = () => (isResting() || (placed && !band) ? CALM_EVERY : placed ? AIM_EVERY : 1)
-
-function loopTicks($: EngineInterface, every = waited()) {
-  const due = every - (tickNo % every)
-  const now = Date.now()
-  // In the places from when this one was due, if that isn't long ago: its own work, and a beat that came late, would add
-  // up to a beat without a tick.
-  dueAt = (placed ? Math.min(now, Math.max(dueAt, now - 30)) : now) + due * TICK_MS
-  const timer = $.clock.after(dueAt - now, () => {
+function loopTicks($: EngineInterface) {
+  const due = isBatched() ? CALM_EVERY - (tickNo % CALM_EVERY) : 1
+  const timer = $.clock.after(due * TICK_MS, () => {
     if (pending?.cancel !== cancel) return
     pending = null
     background(
       $,
       (async () => {
         // Stops early if the batch wakes the party: the rest go at the usual pace.
-        for (let i = 0; i < due && (i === 0 || every === AIM_EVERY || isResting()); i++) await tick($)
+        for (let i = 0; i < due && (i === 0 || isBatched()); i++) await tick($)
       })().finally(() => loopTicks($)),
     )
   })
   const cancel = () => timer.cancel()
   pending = {
     cancel,
-    isLong: every === CALM_EVERY,
+    isLong: due > 1,
     rearm: () => {
       cancel()
-      // In the places what stirred the party shows in the next tick.
-      loopTicks($, placed ? 1 : undefined)
+      loopTicks($)
     },
   }
 }

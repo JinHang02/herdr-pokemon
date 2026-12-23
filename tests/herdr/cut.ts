@@ -6,7 +6,6 @@ import { runInThisContext } from 'node:vm'
 
 import type { Seen } from '../../src/herdr/feed'
 import type { Save } from '../../src/game/save'
-import { runsOf } from '../../src/herdr/strip'
 import { member } from '../game/world'
 import { claude, open, save, stored } from './opened'
 
@@ -122,13 +121,14 @@ const cases: Record<string, () => Promise<unknown>> = {
   'a tick, once it is due': () =>
     goesOn(
       async ({ game, box }) =>
-        () => ((box.later += 200), game.beat()),
+        () => ((box.later += 50), game.beat()),
     ),
-  'a drawing': () =>
-    goesOn(
-      async ({ game }, redraw) =>
-        () => (redraw(), game.beat()),
-    ),
+  'a drawing, which has a time of its own': () =>
+    goesOn(async ({ game, until }, redraw) => {
+      let draws: (() => void) | undefined
+      await until(() => (redraw(), game.beat(work => (draws ??= work)), draws))
+      return draws!
+    }),
   'the middle of a save, which the next ones wait for': () =>
     goesOn(opened => held(opened, () => void opened.game.command('pokemon', 'deposit eevee'))),
   'the last steps of an evolution': evolves,
@@ -245,10 +245,8 @@ const cases: Record<string, () => Promise<unknown>> = {
             // Every ball that hits catches.
             const { random } = Math
             Math.random = () => 0
-            if (at && !(game.state() as { ball?: string }).ball) {
-              const [x, y] = runsOf(at.img)[0]!
-              game.input('strip', { x: at.left + x + 0.5, y: at.top + y + 0.5 })
-            }
+            if (at && !(game.state() as { ball?: string }).ball)
+              game.input('strip', { x: at.left + 0.5, y: at.top + 0.5 + (i % at.img.height) })
             await new Promise(setImmediate)
             Math.random = random
             await sleep(50)

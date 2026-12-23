@@ -10,7 +10,7 @@ import { boxState, Box, openBox, pickRow, typeKey } from './box'
 import { ballButton, labelOf, pressBall } from './button'
 import { fontFamily, reread, scene, textLines, theme, viewport, zoom } from './cells'
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view'
-import { game } from './game'
+import { BEAT_MS, game } from './game'
 import type { Drawn } from './game'
 import { createIo } from './host'
 import type { Outside } from './host'
@@ -52,11 +52,9 @@ function blockIn(node: Block, isHidden = false): Block | undefined {
 
 // The game draws one strip. Should there be several copies, the first in sight gives it its width and its height.
 let leader: Pokemon | null = null
-// When it, or a strip out of sight, last gave the game its beat. Silent for longer than Herdr lets anything go on, it was
-// dropped without `close`: another one leads.
+// When it last did. Silent for longer than Herdr lets anything go on, it was dropped without `close`: another one leads.
 let ledAt = 0
 const SILENT_MS = 1000
-const isSilent = () => Math.abs(Date.now() - ledAt) >= SILENT_MS
 // Every copy but the screen's, the button and the box first: they are in sight when the strip is not, and Herdr sends a
 // command only to the copies in sight.
 const copies: Pokemon[] = []
@@ -115,9 +113,6 @@ export default class Pokemon extends View {
   lookedAt = 0
   screenSeen = -1
   isInSight = false
-  // It draws this copy, whichever copy's beat it is.
-  cx: AsyncContext | undefined
-  turn = 0
   // The next render was asked for here, and not by Herdr, whose settings or theme may then be others.
   isOwn = false
   block: Block | undefined
@@ -160,39 +155,18 @@ export default class Pokemon extends View {
   }
 
   goOn(cx: AsyncContext) {
-    this.cx = cx
-    this.turn++
-    // Each timer costs as much as a fifth of a frame. The button only listens whether another one goes on.
-    this.ring(cx, leader === this ? game.pace() : this.isButton && !isSilent() ? SILENT_MS : LOOK_MS)
-  }
-
-  // Of all the timers asked for since the last beat, the first gives the next one.
-  ring(cx: AsyncContext, ms: number) {
-    const { turn } = this
-    cx.timer.after(ms, cx => {
+    cx.timer.after(leader && !this.isButton ? BEAT_MS : LOOK_MS, cx => {
       // Herdr runs a timer that was due when it closed the copy, which must not lead again.
-      if (!copies.includes(this) || turn !== this.turn) return
+      if (!copies.includes(this)) return
       this.goOn(cx)
-      this.beat(cx)
+      tellStopped()
+      if (leader !== this && Math.abs(Date.now() - ledAt) >= SILENT_MS) leader = null
+      // The leader's beats alone, or a frame drawn on another copy's would come early and the next one late.
+      if (!leader || leader === this) game.beat(work => cx.timer.after(0, work))
+      pictures!.make()
+      this.watch(cx)
+      if (leader === this) ledAt = Date.now()
     })
-  }
-
-  beat(cx: AsyncContext) {
-    tellStopped()
-    if (leader !== this && isSilent()) leader = null
-    // The leader's beats alone, or a frame drawn on another copy's would come early and the next one late.
-    if (leader ? leader === this : !this.isButton || isSilent()) {
-      game.beat(
-        ms => this.ring(cx, ms),
-        // A window opens at once, and every other strip is drawn on this one's beat.
-        () => (this.watch(), copies.forEach(copy => copy.show())),
-      )
-      if (!this.isButton) ledAt = Date.now()
-    }
-    // Two a beat, or what falls would stay blocks, which cost more to draw, for twice as long.
-    pictures!.make()
-    pictures!.make()
-    this.watch()
   }
 
   startAgain(cx: Context) {
@@ -214,7 +188,7 @@ export default class Pokemon extends View {
     game.cutOff()
   }
 
-  watch() {
+  watch(cx: AsyncContext) {
     if (test && chief() === this) this.publish(test)
     if (this.isButton || this.box) return
     if (
@@ -224,21 +198,12 @@ export default class Pokemon extends View {
       this.screenSeen !== game.changes('screen')
     )
       this.look()
-    this.show()
-  }
-
-  show() {
     // Under an evolution or a crossing nothing moves, as when it covered the band.
     if (this.seen === game.changes('strip') || !this.isInSight || game.screen() === 'scene') return
     this.seen = game.changes('strip')
     if (test) test.asked++
     this.isOwn = true
-    try {
-      this.cx!.notify()
-    } catch {
-      // Dropped without `close`.
-      this.isInSight = false
-    }
+    cx.notify()
   }
 
   look() {
@@ -259,9 +224,7 @@ export default class Pokemon extends View {
 
   view(): Drawn | null {
     fitSheets(P * zoom())
-    // Between two leaders, a strip in sight is not blank.
-    const from = leader ?? (this.isInSight ? this : null)
-    return game.view('strip', from ? Math.ceil(from.width / zoom() / P) : 0, ROWS)
+    return game.view('strip', leader ? Math.ceil(leader.width / zoom() / P) : 0, ROWS)
   }
 
   // The block as tall as the size chosen. Once a drag has let it stay at another height, it snaps to the nearer size.

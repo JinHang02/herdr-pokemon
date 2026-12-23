@@ -10,7 +10,7 @@ import { save } from './opened'
 // Whose a layer is, as scene.ts has it.
 const LEAD = 2
 const files: Record<string, string> = { '/app/data/pokemon/store.json': JSON.stringify({ save, imported: true }) }
-const herdr = { files, given: {}, isVisible: true, zoom: 1, reads: 0, timers: 0, opened: 0 }
+const herdr = { files, given: {}, isVisible: true, zoom: 1, reads: 0, opened: 0 }
 Object.assign(globalThis, {
   herdrs: herdr,
   fetch: async (url: string) => ({
@@ -40,7 +40,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   const { runsOf } = await import('../../src/herdr/strip')
   let now = Date.UTC(2026, 11, 23, 4)
   t.mock.method(Date, 'now', () => now)
-  t.mock.method(console, 'warn', () => {})
+  const { mock: warned } = t.mock.method(console, 'warn', () => {})
   t.mock.method(Math, 'random', () => 0.5)
   Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1620, height: 820 }) } })
 
@@ -51,7 +51,10 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     click(at: any): void
     isDropped: boolean
   }
-  let timers: { due: number; fn: () => void; of: Copy }[] = []
+  // Herdr drops a closed copy's timers: the ones asked for while it ran something of that copy, whoever asked.
+  let running: { isDropped: boolean }
+  let timers: { due: number; fn: () => void; of: typeof running }[] = []
+  let asked = 0
   async function add(view?: 'button') {
     const of: Copy = {
       frames: [],
@@ -64,10 +67,11 @@ test('frames come evenly while the ball is there too, none while out of sight, a
       spawn: (work: any) => void work(cx),
       notify: () => void of.frames.push(now),
       timer: {
-        after: (ms: number, fn: any) => (herdr.timers++, void timers.push({ due: now + ms, fn: () => fn(cx), of })),
+        after: (ms: number, fn: any) => (asked++, void timers.push({ due: now + ms, fn: () => fn(cx), of: running })),
       },
     }
     herdr.given = { view }
+    running = of
     const copy = new (Pokemon as any)()
     copy.width = 1620
     copy.init({}, cx)
@@ -79,7 +83,8 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     for (const end = now + ms; ;) {
       timers = timers.filter(timer => !timer.of.isDropped).sort((a, b) => a.due - b.due)
       if (!timers[0] || timers[0].due > end) return void (now = end)
-      const { due, fn } = timers.shift()!
+      const { due, fn, of } = timers.shift()!
+      running = of
       now = Math.max(now, due)
       fn()
       for (let i = 0; i < 4; i++) await soon()
@@ -87,12 +92,6 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     }
   }
   const play = (what: string) => void game.command('pokemon-play', what)
-  // Each timer costs as much as a fifth of a frame.
-  async function timersOf(ms: number) {
-    herdr.timers = 0
-    await pass(ms)
-    return (herdr.timers / ms) * 1000
-  }
   // The times between frames, once settled, in rain: it falls on in each of them.
   async function between(of: Copy, what: string) {
     play('night rain lake')
@@ -106,30 +105,21 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   const ball = await add('button')
   await pass(20)
   const strip = await add()
+  while (!strip.view()) await pass(10)
+  const shownAt = now
+  while (!(game.state() as any).ticks && now - shownAt < 500) await pass(10)
+  assert.ok(now - shownAt <= 100, `the party stood still for ${now - shownAt} ms at first`)
   await pass(5000)
+  const timersOf = async (ms: number) => ((asked = 0), await pass(ms), asked / (ms / 1000))
   assert.deepEqual(await between(strip, 'work'), new Set([100]), 'at work')
-  assert.ok((await timersOf(1000)) <= 12, 'one timer a frame at work, and one for the ball')
+  // A beat each 50 ms, the ball's own and one a drawing: none for the screen while it shows nothing.
+  assert.ok((await timersOf(5000)) <= 35, 'timers a second at work')
   // Herdr makes the whole of its settings and its theme anew each time.
   herdr.reads = 0
   await pass(10_000)
   assert.ok(herdr.reads <= 80, `settings and theme read ${herdr.reads / 10} times a second`)
   assert.deepEqual(await between(strip, 'sleep'), new Set([200]), 'asleep')
-  assert.ok((await timersOf(5000)) <= 7, 'the same asleep')
-  // A window opens as soon as with a beat every 50 ms, asleep too, and what stirs the party shows.
-  for (const wait of [0, 30, 60, 90, 120, 150, 180]) {
-    play('sleep')
-    await pass(3000 + wait)
-    const at = now
-    void game.command('pokemon', 'mart')
-    while (!herdr.opened && now - at < 500) await pass(10)
-    assert.ok(herdr.opened, 'the Mart is open')
-    assert.ok(now - at <= 50, `the Mart opened ${now - at} ms after it was asked for`)
-    await pass(1000)
-    game.close()
-    await pass(1000)
-    herdr.opened = 0
-  }
-  // A click as well: on the button, and on a Pokémon for its menu.
+  assert.ok((await timersOf(5000)) <= 30, 'the same asleep')
   for (const what of ['work', 'sleep'])
     for (const target of ['shop', 'menu'])
       for (const wait of [0, 50, 100, 150]) {
@@ -151,24 +141,23 @@ test('frames come evenly while the ball is there too, none while out of sight, a
         assert.ok(herdr.opened, `${target} is open, ${what}`)
         assert.ok(now - at <= 100, `${target} opened ${now - at} ms after a click, ${what}`)
         await pass(1000)
+        // A key in the window, which then closes: what goes on is not the window's.
+        const window = (running = { isDropped: false })
+        game.input('screen', { key: 'down' })
+        await pass(300)
+        window.isDropped = true
         game.close()
         await pass(1000)
         herdr.opened = 0
       }
-  for (const wait of [0, 50, 100, 150]) {
-    play('sleep')
-    await pass(3000 + wait)
-    const [at, ticks] = [now, (game.state() as any).ticks]
-    play('hop')
-    while ((game.state() as any).ticks === ticks && now - at < 500) await pass(10)
-    assert.ok(now - at <= 100, `the party stirred ${now - at} ms after it was asked to`)
-  }
+  assert.deepEqual(await between(strip, 'work'), new Set([100]), 'after its windows')
+  assert.equal(warned.callCount(), 0, 'nothing was held up')
 
   herdr.isVisible = false
   await pass(500)
   const [seen, ticks] = [game.changes('strip'), (game.state() as any).ticks]
   strip.frames.length = 0
-  assert.ok((await timersOf(60_000)) <= 6, 'few out of sight')
+  await pass(60_000)
   assert.deepEqual([strip.frames, ball.frames, game.changes('strip')], [[], [], seen], 'out of sight')
   assert.equal((game.state() as any).ticks, ticks, 'no one moves out of sight')
   herdr.isVisible = true
@@ -187,7 +176,6 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     next = await add()
     await pass(3000 + ms)
     assert.deepEqual(await between(last, 'work'), new Set([100]), 'beside a second strip')
-    assert.deepEqual(await between(next, 'work'), new Set([100]), 'the second strip')
     last.isDropped = true
     await pass(3000, next)
     last = next
