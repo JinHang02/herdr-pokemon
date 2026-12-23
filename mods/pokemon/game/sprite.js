@@ -130,8 +130,8 @@ export const shrink = (img        , s        )         => resample(img, 1 / s)
 // Text laid over a picture as real characters, from column `x` of row `y`, cut at the picture's right edge.
                                                                                   
 
-// Pixels as coloured text, one line per two pixel rows: runs of [text, fg, bg], '' for the terminal's own colour. `label` is written over
-// the picture.
+// Pixels as coloured text, one line per two pixel rows: runs of [text, fg, bg], '' for the terminal's own colour.
+// `label` is written over the picture.
                                               
 
 export function textRows({ pixels, width, height }        , label        )              {
