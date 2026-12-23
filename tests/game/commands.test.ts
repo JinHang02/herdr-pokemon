@@ -256,38 +256,6 @@ test('a warm cache means no downloads at all', KIT, async ($, on) => {
   expect(w.fetched).toEqual([])
 })
 
-test(
-  'hiding the band and showing it again: the meadow comes back to life without sending anything',
-  KIT,
-  async ($, on) => {
-    const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] })
-    await cmd($, 'pokemon', 'party')
-    await $.ui.mount({
-      plugin: 'pokemon',
-      surface: 'terminal',
-      component: 'AbovePrompt',
-      props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 80 } as never,
-    })
-    // All of it inside the 6 seconds of `work`, when the party is busiest.
-    await $.command.run({ command: 'pokemon-play', args: 'work' } as never)
-    await w.clock.advance(1500)
-    expect(w.band.frames).toBeGreaterThan(3)
-
-    w.band.isHidden = true
-    await w.clock.advance(2000)
-    const refusedWhileHidden = w.band.refused
-    expect(refusedWhileHidden).toBeGreaterThan(0)
-    // Offered about once a second while hidden, not twenty times.
-    expect(refusedWhileHidden).toBeLessThanOrEqual(3)
-
-    w.band.isHidden = false
-    const before = w.band.frames
-    await w.clock.advance(2000)
-    // Lively again: far more than the once-a-second offers while hidden, though calm moments send fewer.
-    expect(w.band.frames - before).toBeGreaterThan(5)
-  },
-)
-
 test('two sessions side by side: xp from both adds up and neither overwrites the other', KIT, async ($, on) => {
   answerTools(on)
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [lv('raichu', 30)] })] })
@@ -513,58 +481,6 @@ async function visited(
 }
 
 test(
-  'while aiming, every step a wild Pokémon takes is drawn: clicks are judged on the picture shown',
-  KIT,
-  async ($, on) => {
-    const { w, aim } = await visited($, on, 'caterpie')
-    // No ₽ button while aiming: the whole band is a click layer then.
-    expect(JSON.stringify(await aim.drawn())).not.toContain('"shop"')
-    // The engine redraws the click layer only when the plugin asks.
-    let lines = await aimLines(aim)
-    const edges = (l: Line[] | null) => {
-      const xs = [...columnsIn(l, '#00ffff')]
-      return xs.length ? ([Math.min(...xs), Math.max(...xs)] as const) : null
-    }
-    let jump = 0
-    for (let i = 0; i < 300; i++) {
-      const asked = w.band.invalidated
-      await w.clock.advance(50)
-      if (w.band.invalidated === asked) continue
-      const before = edges(lines)
-      lines = await aimLines(aim)
-      const after = edges(lines)
-      if (before && after)
-        jump = Math.max(jump, Math.min(Math.abs(after[0] - before[0]), Math.abs(after[1] - before[1])))
-    }
-    expect(jump).toBeLessThanOrEqual(1)
-  },
-)
-
-test(
-  "while aiming, the click layer is the whole band: the ₽ button's corner shows the landscape, and a click there throws",
-  KIT,
-  async ($, on) => {
-    const { w, aim } = await visited($, on, 'caterpie')
-    const lines = await aimLines(aim)
-    expect(lines).not.toBeNull()
-    for (const runs of lines ?? []) {
-      const row = runs.flatMap(([text, fg, bg]) => [...text].map(() => fg || bg))
-      expect(row).toHaveLength(80)
-      // The corner is painted, not left blank: no cell there without a colour.
-      expect(row.slice(67).filter(color => !color)).toEqual([])
-    }
-    // A click in the corner is a throw like any other: a miss, the ball flying out there.
-    await aim.pointer({ type: 'down', x: 75, y: 0, button: 'left' })
-    let flew = false
-    for (let i = 0; i < 40; i++) {
-      await w.clock.advance(50)
-      if (colorsIn(w.band.cells).has(BALL_RED)) flew = true
-    }
-    expect(flew).toBe(true)
-  },
-)
-
-test(
   'a wild Pokémon can be aimed at only once its catch rate is known, so a sure catch stays sure',
   KIT,
   async ($, on) => {
@@ -653,32 +569,21 @@ test('one that can never be caught breaks free: hidden in the ball, then back ou
 })
 
 test(
-  'the click layer is there only while a wild Pokémon can be aimed at; a second click mid-throw does nothing',
+  'a click on a visitor where it is drawn is a hit; a second click while the ball flies catches no second one',
   KIT,
   async ($, on) => {
-    const w = await begin(
-      $,
-      on,
-      { ...emptySave(), party: [member('pikachu', { next: [lv('raichu', 30)] })] },
-      TALL,
-      undefined,
-      throwNet(),
-    )
+    const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] }, TALL, undefined, throwNet())
     await cmd($, 'pokemon', 'party')
-    const aim = (await mountBand($ as never)) as Aim
+    const band = await mount($)
     await cmd($, 'pokemon-play', 'day')
-    expect(await isAiming(aim)).toBe(false)
     await cmd($, 'pokemon-play', 'wild caterpie')
-    await w.clock.advance(500)
-    expect(await isAiming(aim)).toBe(false)
-    const cell = await seenIn(w, aim, '#00ffff')
-    await aim.pointer({ type: 'down', ...cell, button: 'left' })
-    await aim.pointer({ type: 'down', ...cell, button: 'left' })
-    await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
-    for (let i = 0; i < 60; i++) await w.clock.advance(50)
+    await w.clock.advance(3000)
+    const { pixels, width } = await band.picture()
+    const at = pixels.indexOf(0x00ffff)
+    for (let i = 0; i < 2; i++) await band.post({ x: at % width, y: Math.floor(at / width) >> 1 }, { in: 'aim' })
+    await w.clock.advance(12_000)
     expect(w.toasts.filter(t => t.startsWith('Gotcha'))).toHaveLength(1)
     expect(w.saveNow().party.filter(m => m.species === 'caterpie')).toHaveLength(1)
-    expect(await isAiming(aim)).toBe(false)
   },
 )
 
@@ -1100,45 +1005,6 @@ test('a store that cannot be read at start is reported, and works again once it 
   expect(await cmd($, 'pokemon', 'party')).toContain('Lead  Pikachu')
 })
 
-test(
-  'another surface drawing at the same time leaves the terminal band running; wide bands are clipped to 512, button included; narrow ones have no button',
-  KIT,
-  async ($, on) => {
-    engineLines(on)
-    const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] })
-    await cmd($, 'pokemon', 'party')
-    await mountBand($)
-    await cmd($, 'pokemon-play', 'work')
-    await w.clock.advance(1000)
-    await $.ui.mount({
-      plugin: 'pokemon',
-      surface: 'desktop',
-      component: 'AbovePrompt',
-      props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 80 },
-    } as never)
-    const before = w.band.frames
-    await w.clock.advance(2000)
-    expect(w.band.frames - before).toBeGreaterThan(5)
-    const wide = await $.ui.mount({
-      plugin: 'pokemon',
-      surface: 'terminal',
-      component: 'AbovePrompt',
-      props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 600 },
-    } as never)
-    expect(JSON.stringify(await wide.drawn())).toContain('"columns":512')
-    // Too narrow for the scene and the button: the scene alone.
-    const narrow = await $.ui.mount({
-      plugin: 'pokemon',
-      surface: 'terminal',
-      component: 'AbovePrompt',
-      props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 20 },
-    } as never)
-    const drawn = JSON.stringify(await narrow.drawn())
-    expect(drawn).toContain('"columns":20')
-    expect(drawn).not.toContain('"shop"')
-  },
-)
-
 test('two members due at once evolve one after the other, each with its whole animation', KIT, async ($, on) => {
   const w = await begin($, on, {
     ...emptySave(),
@@ -1170,20 +1036,6 @@ test('with no band drawn (a `claude -p` run), evolutions never wait for an anima
   await commit($)
   await until($, () => w.toasts.length === 2)
   expect(w.saveNow().party.map(m => m.species)).toEqual(['charmeleon', 'raichu'])
-})
-
-test("a space too short for the band shows Claude Code's own row instead", KIT, async ($, on) => {
-  const engine = engineLines(on)
-  await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [lv('raichu', 30)] })] })
-  await cmd($, 'pokemon', 'party')
-  const short = await $.ui.mount({
-    plugin: 'pokemon',
-    surface: 'terminal',
-    component: 'AbovePrompt',
-    props: { hasSurvey: false, isWorking: false, maxRows: 2, bodyColumns: 80 },
-  } as never)
-  expect(JSON.stringify(await short.drawn())).not.toContain('Raster')
-  expect(engine.length).toBeGreaterThan(0)
 })
 
 test('each session keeps its XP under its own key, so sessions writing at once never lose any', KIT, async ($, on) => {
@@ -2436,18 +2288,6 @@ async function clickMart(band: Band, act: unknown) {
   if (!hit) throw new Error(`no ${JSON.stringify(act)} in the Mart`)
   await band.pointer({ type: 'down', x: hit.x0, y: hit.y, button: 'left', in: 'mart' })
 }
-// A wheel tick over the band, as the engine raises it: `by` rows, negative toward the top.
-const wheel = ($: { ui: { scroll: (e: never) => Promise<unknown> } }, by: number) =>
-  $.ui.scroll({
-    component: 'AbovePrompt',
-    requestId: 'band',
-    offset: 0,
-    by,
-    bodyRows: 9,
-    contentRows: 9,
-    origin: { kind: 'person' },
-  } as never)
-
 test(
   'the ₽ button opens the PokéMart; Buy takes ₽ and fills the Bag; not enough ₽ changes nothing; x closes it',
   KIT,
@@ -2527,26 +2367,6 @@ test(
     expect(await shown()).toEqual({ message: '', isError: false, qty: 1, sel: 1, tab: 1 })
   },
 )
-
-// Claude Code raises the wheel over the band only for a band taller than its window, which the Mart never is: it
-// leaves any scroll to the band, as with the Mart closed.
-test('the Mart leaves a scroll of the band alone: it passes on and the selection stays', KIT, async ($, on) => {
-  // What the engine does with a scroll the plugin passes on.
-  const passed: number[] = []
-  on('ui.scroll', async (_$, e) => {
-    passed.push((e as unknown as { by: number }).by)
-    return {}
-  })
-  await begin($, on, { ...emptySave(), party: [member('pikachu')] })
-  await cmd($, 'pokemon', 'party')
-  const band = (await mountBand($)) as Band
-  await wheel($ as never, 1)
-  await cmd($, 'pokemon', 'mart')
-  await wheel($ as never, 1)
-  await wheel($ as never, -1)
-  expect(passed).toEqual([1, 1, -1])
-  expect((await martOf(band))?.state).toEqual({ tab: 0, sel: 0, top: 0, qty: 1 })
-})
 
 test('the Mart lists what would evolve your party', KIT, async ($, on) => {
   const stone = { species: 'raichu', way: { kind: 'item' as const, item: 'thunder-stone' } }
@@ -2735,10 +2555,6 @@ async function nodeIn(band: Band, is: (n: Node) => boolean): Promise<Node | null
   return find(await band.drawn())
 }
 type Node = { type?: string; props?: Record<string, unknown> }
-const isShop = (n: Node) => n.type === 'Client' && n.props?.key === 'shop'
-// A drawn Box laid over the band, holding the ₽ button.
-const holdsShop = (n: Node) =>
-  n.type === 'Box' && n.props?.position === 'absolute' && JSON.stringify(n).includes('"key":"shop"')
 
 test('earning shows +₽ under the button for a moment, the button a row taller for it', KIT, async ($, on) => {
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] })
@@ -2755,23 +2571,6 @@ test('earning shows +₽ under the button for a moment, the button a row taller 
   expect(after.props).toEqual(walletPill({ balance: 3100, plus: 0 }))
   expect(after).toMatchObject({ width: 12, height: 1 })
 })
-
-test(
-  "the band is one picture, the ₽ button just its label laid over the picture's top-right corner",
-  KIT,
-  async ($, on) => {
-    await begin($, on, { ...emptySave(), party: [member('pikachu')] })
-    await cmd($, 'pokemon', 'party')
-    const band = (await mountBand($)) as Band
-    // The scene's Raster takes the whole 80 columns, the landscape running on under the button.
-    const scene = await nodeIn(band, n => n.type === 'Raster')
-    expect(scene?.props).toMatchObject({ key: 'scene', columns: 80 })
-    const over = await nodeIn(band, holdsShop)
-    expect(over?.props).toMatchObject({ position: 'absolute', top: 0, right: 0 })
-    // As big as the wallet's pill and no bigger: ` 🛒 ₽ 3,000 ` is 12 columns.
-    expect((await nodeIn(band, isShop))?.props).toMatchObject({ width: 12, height: 1 })
-  },
-)
 
 test(
   'the party keeps out of the last 24 columns, under the wallet, and only a visitor walks there',

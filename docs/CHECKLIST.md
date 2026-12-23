@@ -41,7 +41,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | ------------------------------------------------------------ | ------------------------ | ---------------------------- | ------------ |
 | A click on a Pokémon opens its menu, on another one moves it | menu:35, 46              | menu-rows, menu-moved        | ok           |
 | A click on the sky closes it, on its own one it stays        | menu:52, 63              |                              | ok           |
-| The clicked one stands still, facing front                   | party-menu-flow.test:197 | menu-rows                    | not in Herdr |
+| The clicked one stands still, facing front                   | party-menu-flow.test:168 | menu-rows                    | not in Herdr |
 | SUMMARY                                                      | menu:69                  | menu-summary                 | ok           |
 | ITEM: its pages, by mouse and by key                         | menu:80, 83, 86          | menu-items, menu-items-2     | ok           |
 | ITEM: one it can't use is refused, and kept                  | menu:88, 90              | menu-item-refused            | ok           |
@@ -61,7 +61,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | The last one can't leave                                     | menu:257                 | menu-last                    | ok           |
 | Arrow keys and Enter                                         | menu:78, 171, 80         |                              | ok           |
 | Left alone for a minute it closes                            | menu:269                 |                              | ok           |
-| Its Pokémon gone meanwhile: it says so and closes            | party-menu-flow.test:580 |                              | unit only    |
+| Its Pokémon gone meanwhile: it says so and closes            | party-menu-flow.test:530 |                              | unit only    |
 
 ## 3. Wild visitors
 
@@ -96,7 +96,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Friendship by work, half as much again with a Soothe Bell | agents:234            |                     | ok        |
 | Time together, half as much again with a Soothe Bell      | agents:236, 238       |                     | ok        |
 | All of it is there after a restart                        | rest:91, 92           |                     | ok        |
-| The `+₽` by the wallet                                    | commands.test:2743    | hooks-claude-passed | unit only |
+| The `+₽` by the wallet                                    | commands.test:2559    | hooks-claude-passed | unit only |
 
 ## 5. Evolution
 
@@ -114,7 +114,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Refused at the wrong time of day, told why                      | hours:69, 82                   | hours-refused                  | ok        |
 | Under a full moon: Ursaluna                                     | hours:54, called at 99         | hours-ursaluna                 | ok        |
 | Beside a species, beside a type in the party                    | evolve:148, hours:54           | evolve-party, hours-pangoro    | ok        |
-| By gender                                                       | commands.test:1230, 1306       |                                | unit only |
+| By gender                                                       | commands.test:1082, 1158       |                                | unit only |
 | One that brings another along: Shedinja                         | evolve:157                     | evolve-shed                    | ok        |
 | The form of the time of day: Midnight Lycanroc                  | hours:101                      | hours-lycanroc                 | ok        |
 | The form of the region chosen: Alola                            | evolve:126                     | evolve-alola                   | ok        |

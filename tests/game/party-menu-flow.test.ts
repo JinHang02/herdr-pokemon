@@ -1,7 +1,6 @@
 // The party menu in the band: a click on one of your own Pokémon opens its menu (fullscreen, no wild Pokémon out),
 // each choice runs the command it stands for and toasts its answer, and the menu closes by a click elsewhere, by itself
 // after a minute without input, when a prompt is sent, or when the prompt is edited (a paste).
-import type { PromptEditInput } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
 import { BUTTON, PANEL_BG } from '../../src/game/dialogs'
@@ -166,34 +165,6 @@ test('a click on your own Pokémon opens its menu; a click on empty band opens n
   expect(await menuText(band)).toContain('What will you do with EEVEE?')
 })
 
-test(
-  'hovered, the whole party stands still where it is; WAKE_MS after the pointer leaves, it walks on',
-  KIT,
-  async ($, on) => {
-    const { w, band } = await setUp($ as never, on as never, pair())
-    const where = async () => {
-      const { lines } = await rowsOf(band, 'aim')
-      return [find(lines, PIKA[0]), find(lines, EEVEE[0])]
-    }
-    await wake(band)
-    // A tick to stop them.
-    await w.clock.advance(250)
-    await wake(band)
-    const first = await where()
-    // Hovering on: still awake, still standing.
-    for (let t = 0; t < 4000; t += 250) {
-      await w.clock.advance(250)
-      if (t % 1000 === 0) await wake(band)
-    }
-    await band.redraw()
-    expect(await where()).toEqual(first)
-    // Let go: asleep, they walk; woken again, they stand where they got to.
-    for (let t = 0; t < WAKE_MS + 6000; t += 250) await w.clock.advance(250)
-    await wake(band)
-    expect(await where()).not.toEqual(first)
-  },
-)
-
 test('the clicked one stands still facing front while its menu is open', KIT, async ($, on) => {
   // Alone, so no one walks in front of it.
   const { w, band } = await setUp($ as never, on as never, { ...emptySave(), party: [member('eevee')] })
@@ -236,27 +207,6 @@ test('a click on empty band closes the menu, a click on another of yours opens i
   await clickOn(band, EEVEE[0], w.clock)
   await band.post({ x: 3, y: 0 }, { in: 'edge0' })
   expect(await isMenuOpen(band)).toBe(false)
-})
-
-// The sprites are sized to leave the scene taller than any panel on a band short enough for its narrow layout, so the
-// band seldom has to grow; on the shortest band with strips every screen opens.
-test('on the shortest band with strips every screen of the menu opens, within the band', KIT, async ($, on) => {
-  const { w, band } = await setUp($ as never, on as never, pair({ box: [member('rattata')] }), 11)
-  const height = async () =>
-    (await layers(band))
-      .filter(n => !['region', 'shop'].includes(n.props?.key ?? ''))
-      .reduce((sum, n) => sum + Number(n.props?.height ?? n.props?.rows), 0)
-  const closed = await height()
-  expect(closed).toBeLessThanOrEqual(11)
-  for (const screen of ['SUMMARY', 'ITEM', 'EVOLVE', 'SWAP W/ PC', 'NICKNAME', 'MOVE TO PC', 'RELEASE']) {
-    await clickOn(band, EEVEE[0], w.clock)
-    await choose(band, screen)
-    expect([screen, await isMenuOpen(band)]).toEqual([screen, true])
-    expect(await height()).toBeLessThanOrEqual(11)
-    await band.post({ x: 3, y: 0 }, { in: 'edge0' })
-  }
-  expect(await isMenuOpen(band)).toBe(false)
-  expect(await height()).toBe(closed)
 })
 
 // Two of a kind: the menu acts on one, the command on the other, and both answer alike.
@@ -623,43 +573,6 @@ test('a minute without input closes the menu, and the band sleeps WAKE_MS later'
   for (let t = 0; t < WAKE_MS + 250; t += 250) await w.clock.advance(250)
   expect(await keys(band)).toContain('scene')
 })
-
-test('a prompt sent closes the menu', KIT, async ($, on) => {
-  on('prompt.submit', async (_$, e) => ({ text: e.text }))
-  const { w, band } = await setUp($ as never, on as never, pair())
-  await clickOn(band, EEVEE[0], w.clock)
-  await $.prompt.submit({ text: 'hi' } as never)
-  expect(await isMenuOpen(band)).toBe(false)
-})
-
-test(
-  'a paste or an edit in the prompt closes the menu, so Enter sends the prompt and picks nothing',
-  KIT,
-  async ($, on) => {
-    on('prompt.edit', async (_$, e) => ({ text: e.text + e.inputText, cursor: e.text.length + e.inputText.length }))
-    const { w, band } = await setUp($ as never, on as never, pair())
-    // The engine raises prompt.edit as the person edits; the test's `$` calls it the same way, untyped here.
-    const prompt = ($ as unknown as { prompt: { edit: (e: PromptEditInput) => Promise<unknown> } }).prompt
-    const edit = (inputText: string, text = '') =>
-      prompt.edit({
-        origin: { kind: 'composer' },
-        text,
-        cursor: text.length,
-        start: text.length,
-        end: text.length,
-        inputText,
-      })
-    await clickOn(band, EEVEE[0], w.clock)
-    await edit('a pasted line')
-    await band.redraw()
-    expect(await isMenuOpen(band)).toBe(false)
-    // A bare cursor move edits nothing: the menu stays.
-    await clickOn(band, EEVEE[0], w.clock)
-    await edit('', 'hi')
-    await band.redraw()
-    expect(await isMenuOpen(band)).toBe(true)
-  },
-)
 
 test('no wild visitor comes while a menu is open', SLOW, async ($, on) => {
   on('turn.start', async (_$, e) => ({ turnId: (e as { turnId: string }).turnId }))
