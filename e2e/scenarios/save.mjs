@@ -129,4 +129,18 @@ export default async function (box) {
   await sleep(1000)
   assert.equal(names(now()), '', 'the new game stays chosen')
   untouched(given)
+
+  // docs/MIGRATE.md, 3B: Herdr's save put aside, Claude Code's party comes as it is by now, whatever was chosen here.
+  const later = JSON.parse(given)
+  later.save.party[1].nickname = 'Moved'
+  later.save.bag = { 'fire-stone': 2 }
+  fs.writeFileSync(theirs, JSON.stringify(later))
+  await quit()
+  fs.renameSync(store, `${store}.before-migration`)
+  await fresh(start)
+  await till(s => names(s) === ALL && s.party[1].name.includes('Moved') && s.isDrawn)
+  assert.match(now().toasts.join(), /Brought your party over/)
+  assert.deepEqual(saved().save.bag, later.save.bag)
+  untouched(Buffer.from(JSON.stringify(later)))
+  shot('save-migrated')
 }

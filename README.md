@@ -58,7 +58,7 @@ Your party stays. It isn't in these folders.
 
 ### Your party
 
-- **You have the Claude Code mod:** your party comes along by itself the first time the game starts. Its save is only read. From then on the two are separate.
+- **You have the Claude Code mod:** your party comes along by itself the first time the game starts. Its save is only read. From then on the two are separate. [Move a party from Claude Code to Herdr](docs/MIGRATE.md) has the steps, also for when Herdr has a party already. An agent can follow it for you.
 - **You start fresh:** the game asks you to choose your first partner: Bulbasaur, Charmander or Squirtle.
 
 ## Play

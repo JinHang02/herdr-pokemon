@@ -218,6 +218,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | The copy is made again once an hour                                                 | tests/herdr/host.test:476                        |                                        | unit only |
 | After Herdr cut some of the game off, it starts anew: nothing undone, nothing twice | tests/herdr/cut.test:16                          |                                        | unit only |
 | Nothing to bring over: try again, start new                                         | save:109, 121, 130                               | save-failed, save-asking, save-new     | ok        |
+| Herdr's save put aside, Claude Code's party comes again (docs/MIGRATE.md)           | save:133                                         | save-migrated                          | ok        |
 | Keep or fresh, for a save from before the regions                                   | screens:49, 259                                  | screens-keep-or-fresh, screens-fresh   | ok        |
 | `keep`, `fresh`                                                                     | journey:79, 172                                  |                                        | ok        |
 | The starter screen, by mouse and by key                                             | screens:250, 208                                 | screens-starter, screens-starter-asked | ok        |
