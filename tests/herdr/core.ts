@@ -2,12 +2,12 @@
 type Kept = { value: any; version: number }
 type Files = { read(path: string): Promise<string | null> }
 
-// The worst a core could do to a value: keep its fields in an order of its own.
-const reordered = (value: unknown) =>
+// A core sorts the fields of objects.
+const sorted = (value: unknown) =>
   JSON.parse(
     JSON.stringify(value, (_, v) =>
       v && typeof v === 'object' && !Array.isArray(v)
-        ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? 1 : -1)))
+        ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
         : v,
     ),
   )
@@ -20,6 +20,8 @@ export function createCores(...ids: string[]) {
     // The next write's answer is lost, before or after it lands; `whenDropped` runs right then.
     dropNext: null as 'before' | 'after' | null,
     whenDropped: () => {},
+    // The next read is refused, as when the line is down for a moment.
+    refuseNext: false,
     // Runs before each write is looked at, by the machine that asks.
     beforeSet: async (_by: string, _value: any) => {},
     asked: [] as string[],
@@ -43,8 +45,12 @@ export function createCores(...ids: string[]) {
       const on = params.on ?? me
       if (!ids.includes(on)) return refuse('machine_unknown')
       if (cores.isDown && on !== me) return refuse('unavailable')
+      if (method === 'doc.get' && cores.refuseNext) {
+        cores.refuseNext = false
+        return refuse('unavailable')
+      }
       const { value, version } = cores.get(on)
-      if (method === 'doc.get') return answer({ jsonrpc: '2.0', id, result: { value: reordered(value), version } })
+      if (method === 'doc.get') return answer({ jsonrpc: '2.0', id, result: { value: sorted(value), version } })
       const drop = cores.dropNext
       cores.dropNext = null
       const isStale = params.version !== version

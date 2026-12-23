@@ -25,7 +25,7 @@ const start = () => ({
   } as Store,
   together: { at: 0, ms: {} },
 })
-const live = (store: Store = start()) => ({ format: FORMAT, state: 'live', writers: {}, store })
+const live = (store: Store = start()) => ({ format: FORMAT, state: 'live', writers: {}, store: JSON.stringify(store) })
 
 let now = 0
 let waits: { due: number; fn: () => void }[] = []
@@ -63,10 +63,12 @@ async function answered<T>(work: Promise<T>): Promise<T> {
 }
 
 const doc = (id = 'a') => cores.get(id).value
-const saved = () => doc().store.save
+const store = () => JSON.parse(doc().store)
+const saved = () => store().save
+const put = (next: Store, more = {}) => cores.put('a', { ...doc(), ...more, store: JSON.stringify(next) })
 // Every ₽ earned, in ledgers or folded.
 const money = () => {
-  const { save, ...rest } = doc().store
+  const { save, ...rest } = store()
   const ledgers = Object.fromEntries(Object.entries(rest).filter(([key]) => key.startsWith('xp:')))
   return save.earned + extraMoney(ledgers as any, save.folded, save.foldedMoney)
 }
@@ -150,7 +152,7 @@ describe('two machines at once', () => {
 
   test('two hosts buy at once, 20 times: every one is there and paid', async () => {
     const both = [await player('a'), await player('b')]
-    cores.put('a', { ...doc(), store: { ...doc().store, save: { ...saved(), earned: 1_000_000 } } })
+    put({ ...store(), save: { ...saved(), earned: 1_000_000 } })
     await advance(10_000)
     for (let i = 0; i < 20; i++)
       for (const text of await Promise.all(both.map(p => p.run('buy fire stone')))) assert.match(text, /^Bought/)
@@ -163,9 +165,9 @@ describe('two machines at once', () => {
     await advance(1000)
     cores.beforeSet = async () => {
       cores.beforeSet = async () => {}
-      const { store } = doc()
-      const key = Object.keys(store).find(k => k.startsWith('xp:'))!
-      cores.put('a', { ...doc(), store: { ...store, [key]: { ...store[key], money: store[key].money + 70 } } })
+      const was = store()
+      const key = Object.keys(was).find(k => k.startsWith('xp:'))!
+      put({ ...was, [key]: { ...was[key], money: was[key].money + 70 } })
     }
     await a.earn(5)
     await advance(1000)
@@ -189,6 +191,35 @@ describe('two machines at once', () => {
     assert.deepEqual([saved().bag, saved().spent], [{ 'fire-stone': 1 }, 3000])
   })
 
+  test("a purchase made again doesn't count a ledger another machine folded meanwhile", async () => {
+    cores.put(
+      'a',
+      live({ ...start(), save: { ...start().save, earned: 0 }, 'xp:gone': { at: 1, xp: {}, money: 2900 } }),
+    )
+    const b = await player('b')
+    cores.beforeSet = async () => {
+      cores.beforeSet = async () => {}
+      // Folded, deleted and its mark dropped; and a Fire Stone bought there.
+      const { 'xp:gone': _, ...rest } = store()
+      put({ ...rest, save: { ...saved(), earned: 2900, spent: 3000 } })
+    }
+    assert.match(await b.run('buy fire stone'), /^Not enough ₽: ₽100 more/)
+    assert.deepEqual([saved().spent, saved().bag, money()], [3000, undefined, 2900])
+  })
+
+  test("the journey's copy written elsewhere meanwhile stays, without a word", async () => {
+    const b = await player('b')
+    let isWritten = false
+    cores.beforeSet = async (_by, next) => {
+      if (isWritten || !JSON.parse(next.store).journey) return
+      isWritten = true
+      put({ ...store(), journey: { current: 'theirs' } })
+    }
+    assert.match(await b.run('buy fire stone'), /^Bought/)
+    assert.ok(isWritten)
+    assert.deepEqual([store().journey, saved().spent, b.toasts], [{ current: 'theirs' }, 3000, []])
+  })
+
   test('the same evolution confirmed on two machines happens once', async () => {
     const eevee = member('eevee', {
       id: 'e',
@@ -208,7 +239,7 @@ describe('two machines at once', () => {
   test('time together added by both at once is let go by one, without a word', async () => {
     const both = [await player('a'), await player('b')]
     await advance(125_000)
-    const { ms } = doc().store.together
+    const { ms } = store().together
     assert.equal(ms.p, 60_000)
     assert.deepEqual(
       both.flatMap(p => p.toasts),
@@ -216,18 +247,14 @@ describe('two machines at once', () => {
     )
   })
 
-  test('a key changed since it was read is refused; one that only came back in another order is not', async () => {
+  test('a key changed since it was read is refused', async () => {
     const [a, b] = [machine('a').host.store, machine('b').host.store]
     const key = 'together'
     await b.get({ key })
     await a.get({ key })
     await a.set({ key, value: { at: 5, ms: { p: 1 } } })
     await assert.rejects(b.set({ key, value: { at: 5, ms: { p: 2 } } }), Conflict)
-    assert.deepEqual(doc().store.together, { at: 5, ms: { p: 1 } })
-    await a.get({ key })
-    await b.set({ key: 'work', value: { ms: {} } })
-    await a.set({ key, value: { at: 6, ms: { p: 3 } } })
-    assert.deepEqual([doc().store.together, doc().store.work], [{ at: 6, ms: { p: 3 } }, { ms: {} }])
+    assert.deepEqual(store().together, { at: 5, ms: { p: 1 } })
   })
 })
 
@@ -245,11 +272,7 @@ describe('a write with no answer', () => {
     const b = await player('b')
     cores.dropNext = 'after'
     cores.whenDropped = () =>
-      cores.put('a', {
-        ...doc(),
-        writers: { ...doc().writers, a: 'theirs' },
-        store: { ...doc().store, save: { ...saved(), region: 'alola' } },
-      })
+      put({ ...store(), save: { ...saved(), region: 'alola' } }, { writers: { ...doc().writers, a: 'theirs' } })
     assert.match(await b.run('buy fire stone'), /^Bought a Fire Stone!/)
     assert.deepEqual([saved().bag, saved().spent, saved().region], [{ 'fire-stone': 1 }, 3000, 'alola'])
   })
@@ -297,10 +320,32 @@ describe('a write with no answer', () => {
     assert.equal(saved().spent, 1)
   })
 
+  for (const drop of ['after', 'before'] as const) {
+    // And the first look for it is refused.
+    const lose = () => {
+      cores.dropNext = drop
+      cores.whenDropped = () => void (cores.refuseNext = true)
+    }
+    test(`a purchase lost ${drop} it landed, and looked for in vain once, is made once`, async () => {
+      const b = await player('b')
+      lose()
+      assert.match(await b.run('buy fire stone'), /^Bought a Fire Stone!/)
+      assert.deepEqual([cores.dropNext, cores.refuseNext], [null, false])
+      assert.deepEqual([saved().bag, saved().spent], [{ 'fire-stone': 1 }, 3000])
+    })
+    test(`a payment lost ${drop} it landed, and looked for in vain once, is made once`, async () => {
+      const b = await player('b')
+      lose()
+      await b.earn(5)
+      await advance(5000)
+      assert.deepEqual([cores.dropNext, cores.refuseNext, money(), b.toasts], [null, false, 10_050, []])
+    })
+  }
+
   test('that nobody can tell of fails, and says who is away', async () => {
     const b = await player('b')
     cores.beforeSet = async () => void (cores.isDown = true)
-    assert.match(await b.run('buy fire stone'), /unavailable/)
+    assert.match(await b.run('buy fire stone'), /may have been saved.*Look before you do it again/)
     assert.ok(b.away.length && b.away.every(kind => kind === 'unavailable'))
     assert.equal(saved().bag, undefined)
   })
@@ -310,7 +355,7 @@ describe('ledgers', () => {
   // As a session on a third machine left it, days ago.
   const old = { at: 1, xp: { p: 8 }, money: 700, friendship: { p: WORK_MS } }
   const credit = () => {
-    const { work = { ms: {}, folded: {} } } = doc().store
+    const { work = { ms: {}, folded: {} } } = store()
     return work.ms.p ?? 0
   }
 
@@ -319,11 +364,11 @@ describe('ledgers', () => {
     await b.earn(5, true)
     await advance(1000)
     assert.equal(money(), 10_050)
-    const [key] = Object.keys(doc().store).filter(k => k.startsWith('xp:'))
+    const [key] = Object.keys(store()).filter(k => k.startsWith('xp:'))
     b.sleep()
     now += 25 * HOUR
     for (let i = 0; i < 4; i++) await advance(FOLD_ROUND)
-    assert.equal(doc().store[key!], undefined)
+    assert.equal(store()[key!], undefined)
     assert.deepEqual([money(), saved().folded, credit()], [10_050, undefined, WORK_MS])
     b.wake()
     await b.earn(5)
@@ -341,14 +386,14 @@ describe('ledgers', () => {
       const b = await player('b')
       await player('a')
       let wake: (() => void) | undefined
-      cores.beforeSet = async (by, { store }) => {
-        if (by !== 'b' || wake || !isIn(store)) return
+      cores.beforeSet = async (by, next) => {
+        if (by !== 'b' || wake || !isIn(JSON.parse(next.store))) return
         b.sleep()
         await new Promise<void>(resolve => (wake = resolve))
       }
       for (let i = 0; i < 4; i++) await advance(FOLD_ROUND)
       assert.ok(wake, 'b never folded')
-      assert.deepEqual([doc().store['xp:gone'], money(), credit()], [undefined, 10_700, WORK_MS])
+      assert.deepEqual([store()['xp:gone'], money(), credit()], [undefined, 10_700, WORK_MS])
       wake()
       b.wake()
       for (let i = 0; i < 3; i++) await advance(FOLD_ROUND)
@@ -380,7 +425,7 @@ describe('what stays with each machine', () => {
       assert.deepEqual(await host.store.get({ key }), { of: key })
     }
     await host.store.set({ key: 'work', value: { ms: {} } })
-    assert.deepEqual(Object.keys(doc().store).sort(), ['save', 'together', 'work'])
+    assert.deepEqual(Object.keys(store()).sort(), ['save', 'together', 'work'])
     assert.deepEqual(Object.keys(file()).sort(), ['hooks', 'imported', 'save', 'shared', 'wish'])
     assert.equal(cores.asked.filter(m => m === 'doc.set').length, 1)
     await host.store.delete({ key: 'wish' })
@@ -406,7 +451,10 @@ describe('reading', () => {
       [{}, 'gone'],
       [{ ...live(), state: 'stopped' }, 'gone'],
       [{ ...live(), store: undefined }, 'gone'],
-      [{ ...live(), store: { save: null } }, 'gone'],
+      [{ ...live(), store: '{"save":null}' }, 'gone'],
+      [{ ...live(), store: '{"save":{"par' }, 'gone'],
+      [{ ...live(), store: '' }, 'gone'],
+      [{ ...live(), store: start() }, 'gone'],
       [{ ...live(), format: FORMAT + 1 }, 'too-new'],
       [{ format: FORMAT + 1 }, 'too-new'],
     ] as const) {

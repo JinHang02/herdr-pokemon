@@ -104,8 +104,8 @@ export async function createIo(
 
 const storePath = (io: Io) => `${io.dataDir}/store.json`
 
-// What a store file holds, or null when it is damaged.
-function parse(text: string | null): Store | null {
+// What a store kept as text holds, or null when it is damaged.
+export function parse(text: string | null): Store | null {
   try {
     const store: unknown = JSON.parse(text ?? '')
     return isObject(store) && (store.save === undefined || isObject(store.save)) ? store : null
@@ -139,18 +139,6 @@ async function keepCopy(io: Io, text: string) {
   }
 }
 export const sleep = (io: Io, ms: number) => new Promise<void>(resolve => safely(() => io.after(ms, resolve)))
-
-// A value as text, whatever order its fields came back in.
-export const told = (value: unknown) =>
-  JSON.stringify(value, (_, v) =>
-    isObject(v)
-      ? Object.fromEntries(
-          Object.keys(v)
-            .sort()
-            .map(key => [key, v[key]]),
-        )
-      : v,
-  )
 
 export function fileKeeper(io: Io): Keeper {
   const path = storePath(io)
@@ -200,7 +188,7 @@ export function createHost(io: Io, keeper = fileKeeper(io)) {
       // Worked out from what the key held when last read: written now, it would undo what has come since. That is a
       // command going on over a new start (`letGo`), another machine's or process's change, or a read answered after a
       // newer write.
-      if (tries > WRITES || (read && told(read[key]) !== told(kept.store[key]))) {
+      if (tries > WRITES || (read && JSON.stringify(read[key]) !== JSON.stringify(kept.store[key]))) {
         const why = 'it could not be saved: something else was saved first. Look before you do it again'
         // From before a new start, it may be its own write that it finds: the game must not make that one again.
         throw start === starts ? new Conflict(why) : new Error(why)
