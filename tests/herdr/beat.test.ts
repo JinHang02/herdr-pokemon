@@ -8,7 +8,7 @@ import { ART, LIST } from '../game/world'
 import { save } from './opened'
 
 const files: Record<string, string> = { '/app/data/pokemon/store.json': JSON.stringify({ save, imported: true }) }
-const herdr = { files, given: {}, isVisible: true, zoom: 1 }
+const herdr = { files, given: {}, isVisible: true, zoom: 1, reads: 0 }
 Object.assign(globalThis, {
   herdrs: herdr,
   fetch: async (url: string) => ({
@@ -19,7 +19,7 @@ Object.assign(globalThis, {
 const KIT = `
   const h = globalThis.herdrs
   export const div = () => ({}), h_flex = div, v_flex = div, image = div, Button = {}, Input = {}, InputState = {}, ScrollHandle = {}, View = class {}
-  export const settings = () => ({ zoom: h.zoom }), theme = () => ({}), window = () => ({ visible: h.isVisible }), props = () => h.given
+  export const settings = () => (h.reads++, { zoom: h.zoom }), theme = () => (h.reads++, {}), window = () => ({ visible: h.isVisible }), props = () => h.given
   export const checking = () => false, nextCommand = () => new Promise(() => {}), focused = () => null, closeOverlay = () => {}, openOverlay = () => 'o1', run = () => {}, notify = () => {}, setShared = () => {}
   export const layout = () => ({ children: [{ id: 'pokemon', size: { px: 141 }, content: { mod: 'pokemon' } }] })
   export const agents = () => [], panes = agents, terminals = agents, home = () => '/home', appHome = () => '/app'
@@ -85,7 +85,10 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   const strip = await add()
   await pass(5000)
   assert.deepEqual(await between(strip, 'work'), new Set([100]), 'at work')
-  await pass(5000)
+  // Herdr makes the whole of its settings and its theme anew each time.
+  herdr.reads = 0
+  await pass(10_000)
+  assert.ok(herdr.reads <= 80, `settings and theme read ${herdr.reads / 10} times a second`)
   assert.deepEqual(await between(strip, 'sleep'), new Set([200]), 'asleep')
 
   herdr.isVisible = false

@@ -2,13 +2,13 @@ import { Button, h_flex, v_flex } from 'gpui-base'
 import { div, View } from 'gpui-kit'
 import type { AsyncContext, Context, Element, MouseButtonEvent } from 'gpui-kit'
 import * as herdr from 'herdr'
-import { checking, exec, layout, nextCommand, props, run, setShared, settings, window } from 'herdr'
+import { checking, exec, layout, nextCommand, props, run, setShared, window } from 'herdr'
 
 import type { Layers } from '../game/scene'
 import { fitSheets } from '../game/weather'
 import { boxState, Box, openBox, pickRow, typeKey } from './box'
 import { ballButton, labelOf, pressBall } from './button'
-import { scene, textLines, theme, viewport, zoom } from './cells'
+import { fontFamily, reread, scene, textLines, theme, viewport, zoom } from './cells'
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view'
 import { BEAT_MS, game } from './game'
 import type { Drawn } from './game'
@@ -113,7 +113,8 @@ export default class Pokemon extends View {
   lookedAt = 0
   screenSeen = -1
   isInSight = false
-  font = ''
+  // The next render was asked for here, and not by Herdr, whose settings or theme may then be others.
+  isOwn = false
   block: Block | undefined
   // The height last asked for, and one the person dragged to: how long it has stayed.
   height = 0
@@ -201,13 +202,14 @@ export default class Pokemon extends View {
     if (this.seen === game.changes('strip') || !this.isInSight || game.screen() === 'scene') return
     this.seen = game.changes('strip')
     if (test) test.asked++
+    this.isOwn = true
     cx.notify()
   }
 
   look() {
+    reread()
     this.lookedAt = Date.now()
     this.screenSeen = game.changes('screen')
-    this.font = String(settings().font_family)
     const block = (this.block = blockIn(layout() as Block))
     this.isInSight = !block?.hidden && (isWatched || Boolean(window()?.visible))
     if (this.isInSight) leader ??= this
@@ -248,6 +250,8 @@ export default class Pokemon extends View {
 
   render(_cx: Context): Element {
     tellStopped()
+    if (!this.isOwn) reread()
+    this.isOwn = false
     isRendering = true
     try {
       return this.draw()
@@ -343,7 +347,7 @@ export default class Pokemon extends View {
       .top(6)
       .text_size(13)
       .line_height('20px')
-      .font_family(this.font)
+      .font_family(fontFamily())
       .cursor_pointer()
       .focus(s => s.border(1).border_color(theme().accent!))
       // Or the press would reach the scene under it as well.

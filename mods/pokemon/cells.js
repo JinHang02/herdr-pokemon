@@ -12,11 +12,17 @@ import { boxesOf } from './strip.js'
 // The app's window, in its own pixels: `window` from 'herdr' has no size.
 export const viewport = () =>
   (globalThis.window                                                                     ).viewport_size()
-export const zoom = () => Number(settings().zoom) || 1
+
+// Herdr makes the whole of either anew at every call, which costs more than what is done with it: kept until `reread`.
+let kept                                                                            = {}
+export const reread = () => void (kept = {})
+const settingsNow = () => (kept.settings ??= settings())
+export const zoom = () => Number(settingsNow().zoom) || 1
+export const fontFamily = () => String(settingsNow().font_family)
 
 // Herdr's `theme()` and the game call their colours plain strings, but its elements take `#…` alone.
 const ink = (colour        ) => colour         
-export const theme = () => herdrTheme()                         
+export const theme = () => (kept.theme ??= herdrTheme()                         )
 
 /**
  * The scene, `p` points a pixel.

@@ -3,10 +3,10 @@
 import { Button, h_flex, ScrollHandle, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
 import type { AsyncContext, Element, FocusHandle, KeyEvent } from 'gpui-kit'
-import { closeOverlay, focused, openOverlay, run, settings } from 'herdr'
+import { closeOverlay, focused, openOverlay, run } from 'herdr'
 
 import { MOST, scrollRows } from './box'
-import { theme, viewport, zoom } from './cells'
+import { fontFamily, theme, viewport, zoom } from './cells'
 import { apply, NAMES, planFor } from './connect'
 import type { Agent, How, Plan as AgentPlan } from './connect'
 import { focusOf } from './grid'
@@ -239,7 +239,7 @@ export class ConnectView {
     const text = this.text()
     // What came of a yes names its own: it may be a copy.
     const file = this.said ? '' : (plan?.file ?? '')
-    const font = String(settings().font_family)
+    const font = fontFamily()
     const { title } = this.pages[this.page]!
     const button = (label: string, i: number) =>
       Button.new(`choice-${i}`)

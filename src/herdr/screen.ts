@@ -2,10 +2,10 @@
 // the Mart, a dialog, an evolution or a crossing in the middle.
 import { div } from 'gpui-kit'
 import type { AsyncContext, Element, FocusHandle, KeyEvent, Point } from 'gpui-kit'
-import { closeOverlay, focused, openOverlay, run, settings } from 'herdr'
+import { closeOverlay, focused, openOverlay, run } from 'herdr'
 
 import { boxState, giveWay, isBoxDue } from './box'
-import { grid, viewport, zoom } from './cells'
+import { fontFamily, grid, viewport, zoom } from './cells'
 import type { How } from './connect'
 import { connectState } from './connect-view'
 import { game } from './game'
@@ -155,7 +155,7 @@ export class Screen {
       .absolute()
       .text_size(CELL.width / 0.6)
       .line_height(`${CELL.height}px`)
-      .font_family(String(settings().font_family))
+      .font_family(fontFamily())
       .on_mouse_down('left', ({ local_position: at, click_count }, cx) => {
         cx.stop_propagation()
         this.handle.focus()

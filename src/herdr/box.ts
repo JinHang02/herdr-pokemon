@@ -2,11 +2,11 @@
 import { h_flex, Input, InputState, ScrollHandle, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
 import type { AsyncContext, Context, Element, FocusHandle, KeyEvent } from 'gpui-kit'
-import { closeOverlay, focused, run, settings } from 'herdr'
+import { closeOverlay, focused, run } from 'herdr'
 
 import type { Suggestion } from '../game/commands'
 import { CAUGHT_GREEN, DEX_CELL } from '../game/save'
-import { textLines, theme, viewport, zoom } from './cells'
+import { fontFamily, textLines, theme, viewport, zoom } from './cells'
 import { game } from './game'
 import { focusOf } from './grid'
 import { fillIn, route, rowsFor } from './line'
@@ -254,7 +254,7 @@ export class Box {
 
   render(): Element {
     const t = theme()
-    const font = String(settings().font_family)
+    const font = fontFamily()
     const room = Math.max(TEXT.line * 6, (viewport().height / zoom()) * MOST - AROUND - this.rows.length * ROW)
     const lines = this.answer.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / COLUMNS)), 0)
     const arrows = this.rows.length ? '↑ ↓ choose   Tab completes   ' : lines * TEXT.line > room ? '↑ ↓ scroll   ' : ''
