@@ -3,6 +3,7 @@
 // on a clock and with dice of its own, through what Herdr itself calls.
 import { mock } from 'node:test'
 
+import { insideBox } from '../../src/game/commands'
 import { ITEMS } from '../../src/game/items'
 import { loadLedger, loadSave, togetherOf } from '../../src/game/save'
 import type { Drawn } from '../../src/herdr/game'
@@ -105,8 +106,8 @@ async function open(save?: object, screen = [100, 24] as const) {
     if (!answer) throw new Error('no answer in 20 s')
     return answer.is
   }
-  // As wide as the box gives it.
-  const command = (name: string, args: string) => settled(game.command(name, args, 74))
+  // As wide as the box gives it, and in its words.
+  const command = async (name: string, args: string) => insideBox(await settled(game.command(name, args, 74)))
   // What a cell holds and its colours, however the text is cut into runs.
   const picture = () => {
     const drawn = cells()

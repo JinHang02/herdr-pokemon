@@ -227,8 +227,7 @@ function loadMembers(s: Record<string, unknown>): { party: Member[]; box: Member
 export const SAVE_VERSION = 3
 export const versionOf = (raw: unknown): number =>
   isObject(raw) && typeof raw.version === 'number' && Number.isInteger(raw.version) ? raw.version : 0
-export const TOO_NEW =
-  'A newer Pokémon Journey wrote your save, so this window changed nothing. Update the plugin (claude plugin update pokemon@claude-code-pokemon) and restart this window.'
+export const TOO_NEW = 'A newer Pokémon Journey wrote your save, so this one changed nothing. Update the mod.'
 
 // A stored save, with anything malformed replaced by its default, field by field. Time together kept in it by an
 // earlier version is left out: it lives under its own key (togetherOf moves it there). `copy`: the journey's recovery

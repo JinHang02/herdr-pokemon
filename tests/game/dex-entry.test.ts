@@ -150,5 +150,5 @@ test('/pokedex previews species names from two letters, with what your Pokédex 
 })
 
 test("/pokedex's help says it takes a name", () => {
-  expect(ALL_HELP).toContain('/pokedex <name>')
+  expect(ALL_HELP).toContain('dex <name>')
 })

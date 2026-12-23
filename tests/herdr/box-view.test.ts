@@ -463,3 +463,15 @@ test('a strip Herdr closed leads no more, though a timer of it that was due stil
   assert.equal(next.view.lookedAt, clock)
   next.view.close()
 })
+
+test('the box shows a command as it is typed there; an answer that comes once it is shut names the palette entry', async () => {
+  answer = () => 'Which one? /pokemon release <name>'
+  const box = open()
+  await enter(box, 'release')
+  assert.equal(box.answer, 'Which one? release <name>')
+  box.type('', 'release')
+  box.type('enter', '')
+  box.close()
+  await soon()
+  assert.deepEqual(herdr.told, ['Which one? /pokemon release <name>'], 'as the game says it: its toasts are reworded')
+})

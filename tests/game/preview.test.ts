@@ -31,7 +31,7 @@ test(
       expect([s.usage, help.includes(s.usage)]).toEqual([s.usage, true])
     for (const word of [...PLAY.map(s => s.word), ...LANDSCAPES])
       expect([word, help.includes(word)]).toEqual([word, true])
-    for (const c of ['/pokemon …', '/pokemon-play …', '/pokedex', '/pokemon-help'])
+    for (const c of ['Your Pokémon', 'To try things out', 'dex <name>', '/pokemon-play evolve'])
       expect([c, help.includes(c)]).toEqual([c, true])
     expect(help.split('\n').filter(l => [...l].length > 60)).toEqual([])
   },
@@ -82,7 +82,7 @@ test('give previews the Bag first, then the Mart, then the party', () => {
     label: 'fire-stone',
     description: 'Fire Stone ×2 in your Bag · then <name>',
   })
-  expect(rows('/pokemon give wa')[0]?.description).toBe('Water Stone · none in your Bag: /pokemon buy water-stone')
+  expect(rows('/pokemon give wa')[0]?.description).toBe('Water Stone · none in your Bag: buy water-stone')
   // An item typed in words: the row finishes the name.
   expect(texts('/pokemon give thunder st')).toEqual(['stone '])
   expect(texts('/pokemon give fire-stone ')).toEqual(['pikachu', 'eevee'])

@@ -8,7 +8,7 @@ import { EVOLUTION_STYLES } from './evolution-style.js'
 import { forSale, ITEMS } from './items.js'
 import { slug } from './lookup.js'
 import { REGION_TEXT, REGION_WORDS } from './region.js'
-import { TICKET_PRICE, TRAVEL_REGIONS } from './travel-regions.js'
+import { SEEN_SHARE, TICKET_PRICE, TRAVEL_REGIONS } from './travel-regions.js'
 import { displayName, formatMoney, nameOf } from './save.js'
                                           
 import { SPECIES } from './species-data.js'
@@ -50,8 +50,8 @@ import { SPECIES } from './species-data.js'
 export const POKEMON        = [
   { word: 'random', usage: 'random', about: 'a random new lead; old to PC box' },
   { word: '', usage: '<name>', about: 'lead with it; shiny <name>' },
-  { word: 'add', usage: 'add [name]', about: 'join the party', args: ['species'] },
-  { word: 'release', usage: 'release <name> [n]', about: 'back to the wild; or remove', args: ['owned'] },
+  { word: 'add', usage: 'add [name]', about: 'any Pokémon you name joins', args: ['species'] },
+  { word: 'release', usage: 'release <name> [n]', about: 'back to the wild (also: remove)', args: ['owned'] },
   { word: 'remove', usage: 'remove <name> [n]', about: 'back to the wild', args: ['owned'], only: 'typeahead' },
   { word: 'deposit', usage: 'deposit <name>', about: 'into the PC box', args: ['party'] },
   { word: 'nickname', usage: 'nickname <name> […]', about: 'name one; none clears', args: ['owned'] },
@@ -63,7 +63,7 @@ export const POKEMON        = [
   { word: 'take', usage: 'take <name>', about: 'take back what it holds', args: ['owned'] },
   { word: 'everstone', usage: 'everstone <name>', about: 'stop it evolving, or not', args: ['party'] },
   { word: 'evolve', usage: 'evolve <name> [n]', about: "evolve one that's ready", args: ['party'] },
-  { word: 'evolve', usage: 'evolve manual, auto', about: 'by /pokemon evolve, or by itself', args: ['mode'] },
+  { word: 'evolve', usage: 'evolve manual, auto', about: 'when you say so, or by itself', args: ['mode'] },
   { word: 'mart', usage: 'mart', about: 'the PokéMart' },
   { word: 'buy', usage: 'buy <item> [count]', about: 'the PokéMart, by typing', args: ['sale'] },
   { word: 'buy', usage: 'buy <region> ticket', about: 'a ferry ticket, by typing', only: 'help' },
@@ -78,7 +78,7 @@ export const POKEMON        = [
   { word: 'choose', usage: 'choose <starter>', about: 'take the starter offered', args: ['starter'] },
   { word: 'keep', usage: 'keep', about: 'keep a save from before regions' },
   { word: 'fresh', usage: 'fresh [yes|no]', about: 'wipe a save from before regions', args: ['answer'] },
-  { word: 'help', usage: 'help', about: 'this list' },
+  { word: 'help', usage: 'help', about: 'every command' },
 ]
 
 const ANIMATION_ABOUT                     = [
@@ -146,8 +146,12 @@ export const PLAY        = [
   ...MOON_ABOUT.map(([word, about]) => ({ word: `${word} moon`, usage: `${word} moon`, about })),
 ]
 
+/** Herdr has no slash commands: the command box takes the bare words. `evolve` alone is the real one, not the preview. */
+export const insideBox = (text        ) =>
+  text.replace(/(?<!\S)\/(?:pokemon|pokemon-play(?! evolve)|(pokedex)) /g, (_, dex) => (dex ? 'dex ' : ''))
+
 /**
- * Herdr has no slash commands: where the game speaks outside the command box, it names the palette's entry for it, or
+ * Where the game speaks outside the command box, it names the palette's entry for it, or
  * the line would be typed to an agent.
  */
 export const outsideBox = (text        ) =>
@@ -159,23 +163,23 @@ const listed = (subs       ) => subs.filter(s => s.only !== 'typeahead')
 
 // `/pokemon help`: every sub-command, one a line, narrow enough for a 60-column terminal.
 export const POKEMON_HELP = [
-  'Pokémon Journey · /pokemon …',
+  'Pokémon Journey',
   ...listed(POKEMON).map(line),
   'Several of one? Add a number, shiny or lv <n>.',
-  'Also: /pokedex [name]; /pokemon-play tries things out.',
+  'Also: dex [name]. help, by itself, lists the rest.',
 ].join('\n')
 
 // `/pokemon-help`: every command of the plugin with every word it takes, under 60 columns too.
 export const ALL_HELP = [
   'Pokémon Journey · every command',
   '',
-  '/pokemon …',
+  'Your Pokémon',
   ...listed(POKEMON).map(line),
   '  Several of one? Add a number, shiny or lv <n>.',
   '',
-  '/pokemon-play …',
+  'To try things out',
   ...ANIMATION_ABOUT.map(([word, about]) => line({ word, usage: word, about })),
-  line({ word: '', usage: 'evolve [style]', about: "your lead's evolution screen" }),
+  line({ word: '', usage: '/pokemon-play evolve [style]', about: "your lead's evolution screen" }),
   line({ word: '', usage: 'wild [name]', about: 'a wild Pokémon wanders by' }),
   line({ word: '', usage: '<time> <place>', about: 'e.g. dusk lake, for 15 s' }),
   `    times: ${Object.keys(PHASE_ABOUT).join(', ')}`,
@@ -185,12 +189,11 @@ export const ALL_HELP = [
   `    or: ${moons(0, 3)},`,
   `    ${moons(3)}`,
   '',
-  '/pokedex             all you have seen and caught',
-  '/pokedex <name>      one species: types, evolutions',
-  '/pokemon-help        this list',
+  'dex                  all you have seen and caught',
+  'dex <name>           one species: types, evolutions',
   '',
-  'Regions: ferry tickets in the PokéMart open new ones',
-  'as you gain trainer experience.',
+  `Regions: see ${SEEN_SHARE * 100}% of a region's Pokémon, then buy`,
+  `the next ferry ticket (${formatMoney(TICKET_PRICE)}) in the PokéMart.`,
   '',
   'Type a letter in the command box: it previews each',
   'command, then your items and Pokémon.',
@@ -337,7 +340,7 @@ function rowsFor(kind     , typed        , owned       , wordsBefore           =
       )
     case 'mode':
       return fixed(lower, [
-        ['manual', 'they wait for /pokemon evolve'],
+        ['manual', 'they wait for evolve <name>'],
         ['auto', 'they evolve by themselves'],
       ])
     case 'landscape':
@@ -445,7 +448,7 @@ function items(typed        , owned       , wordsBefore           = [])         
     ...fits.filter(i => has(i.id)).map(i => row(i.id, `${i.name} ×${has(i.id)} in your Bag · then <name>`)),
     ...fits
       .filter(i => !has(i.id) && i.isSold !== false)
-      .map(i => row(i.id, `${i.name} · none in your Bag: /pokemon buy ${i.id}`)),
+      .map(i => row(i.id, `${i.name} · none in your Bag: buy ${i.id}`)),
   ]
 }
 

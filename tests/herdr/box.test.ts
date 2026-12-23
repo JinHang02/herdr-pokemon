@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { MAX_ROWS, outsideBox, PLAY, POKEMON, suggest } from '../../src/game/commands'
+import { insideBox, MAX_ROWS, outsideBox, PLAY, POKEMON, suggest } from '../../src/game/commands'
 import { SPECIES } from '../../src/game/species-data'
 import { fillIn, route, rowsFor } from '../../src/herdr/line'
 import { member } from '../game/world'
@@ -111,4 +111,15 @@ test('outside the box, a command is named by the palette entry that takes it', (
     ['kept as /a/data/pokemon/store.json', 'kept as /a/data/pokemon/store.json'],
   ])
     assert.equal(outsideBox(said!), told)
+})
+
+test('inside the box, a command is what is typed there', () => {
+  for (const [said, told] of [
+    ['Which one? /pokemon release <name>', 'Which one? release <name>'],
+    ['Run /pokemon-play wild ditto or /pokedex ditto', 'Run wild ditto or dex ditto'],
+    // Bare, `evolve` is the real one.
+    ['  /pokemon-play evolve [style]', '  /pokemon-play evolve [style]'],
+    ['kept as /a/data/pokemon/store.json', 'kept as /a/data/pokemon/store.json'],
+  ])
+    assert.equal(insideBox(said!), told)
 })

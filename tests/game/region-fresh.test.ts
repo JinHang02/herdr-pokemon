@@ -302,7 +302,7 @@ test('kept in another window: this one closes its screen at sync and never opens
   await other.act({ pick: 0 })
   await w.clock.advance(10_500)
   expect(await dialogOf(band)).toBeNull()
-  expect(w.toasts).toContain('Your save was kept in another window.')
+  expect(w.toasts).toContain('Your save was kept elsewhere.')
   await newSession($)
   await cmd($, 'pokemon', 'party')
   expect(await dialogOf(await mount($))).toBeNull()

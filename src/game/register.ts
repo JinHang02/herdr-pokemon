@@ -1425,7 +1425,7 @@ async function setOff($: EngineInterface, isOff: boolean): Promise<string> {
   if (isOff)
     return was
       ? 'Your Pokémon are already resting.'
-      : 'Your Pokémon are resting in their Poké Balls. /pokemon on brings them back.'
+      : 'Your Pokémon are resting in their Poké Balls. Type /pokemon on to bring them back.'
   return was ? 'Your Pokémon are back in the meadow!' : 'Your Pokémon are already out.'
 }
 
@@ -1801,7 +1801,7 @@ function nameIn(s: Save, m: Member): string {
   return words
 }
 
-const RESTING = 'Your Pokémon are resting. /pokemon on brings them back.'
+const RESTING = 'Your Pokémon are resting. Type /pokemon on to bring them back.'
 // More forms of one species than this to evolve into are only looks, not a pick (Vivillon's twenty patterns).
 const MAX_FORM_PICKS = 3
 // An evolution of its own stopped by a switch to manual; nobody reads it, the Pokémon is marked ready instead.
@@ -2577,7 +2577,7 @@ async function toPrompt($: EngineInterface, more: string, place: string) {
 
 const notShowing = () =>
   save.isOff
-    ? 'your Pokémon are resting: /pokemon on brings them back.'
+    ? 'your Pokémon are resting: type /pokemon on to bring them back.'
     : "it isn't showing here. Show it with the Poké Ball in the bar, or with Pokémon: hide / show in the palette."
 
 // Why the Mart can't open now, or null when it can.
@@ -2750,7 +2750,7 @@ function reconcileDialog($: EngineInterface) {
     if (dialog.isRestart || save.journey.isUndecided) return
     const hasKantoStarter = 'kanto' in save.journey.starters
     closeDialog($)
-    $.ui.toast(`Your save was ${hasKantoStarter ? 'started fresh' : 'kept'} in another window.`)
+    $.ui.toast(`Your save was ${hasKantoStarter ? 'started fresh' : 'kept'} elsewhere.`)
     return
   }
   if (dialog?.kind !== 'starter') return
@@ -2758,7 +2758,7 @@ function reconcileDialog($: EngineInterface) {
   const choice = save.journey.starters[r.id]
   if (choice === 'due') return
   closeDialog($)
-  if (choice) $.ui.toast(`${speciesName(choice.species)} was chosen as your ${r.name} starter in another window.`)
+  if (choice) $.ui.toast(`${speciesName(choice.species)} was chosen as your ${r.name} starter elsewhere.`)
 }
 
 const dialogProps = (d: Dialog, columns: number, rows: number): DialogProps =>
@@ -3396,7 +3396,7 @@ async function play($: EngineInterface, args: string): Promise<string> {
     const style = words[1]
     if (words.length > 2 || (style && !isEvolutionStyle(style))) return unknownStyle(style ?? '')
     if (save.isOff)
-      return 'Your Pokémon are resting in their Poké Balls: there is nothing to show. /pokemon on brings them back.'
+      return 'Your Pokémon are resting in their Poké Balls: there is nothing to show. Type /pokemon on to bring them back.'
     const lead = save.party[0]
     const asked = style && isEvolutionStyle(style) ? style : undefined
     const name = lead ? `${displayName(lead.species, lead.form)}'s` : 'the'
@@ -3411,7 +3411,8 @@ async function play($: EngineInterface, args: string): Promise<string> {
     const said = await spawnWild($, words.slice(1).join(' '))
     if (said) return said
     return wild ? `A wild ${wild.mon.name} wanders by.` : 'No wild Pokémon showed up.'
-  } else return `Try one of: ${[...ANIMATIONS, ...PHASES, ...LANDSCAPES, ...WEATHERS, 'moon', 'full moon'].join(', ')}.`
+  } else
+    return `Try one of: ${[...ANIMATIONS.map(w => (w === 'evolve' ? '/pokemon-play evolve' : w)), ...PHASES, ...LANDSCAPES, ...WEATHERS, 'moon', 'full moon'].join(', ')}.`
   return `Playing ${name}.`
 }
 

@@ -177,7 +177,7 @@ export default async function (box) {
   assert.match(await ask('party'), /^Your party:/)
   assert.match(
     await ask('mart'),
-    /^The PokéMart needs the Pokémon strip, and it isn't showing here\. Show it with the Poké Ball in the bar, .* \/pokemon buy/,
+    /^The PokéMart needs the Pokémon strip, and it isn't showing here\. Show it with the Poké Ball in the bar, .*\. buy <item>/,
   )
   assert.match(await ask('restart'), /isn't showing here\. Show it with the Poké Ball/)
   shot('box-strip-hidden')

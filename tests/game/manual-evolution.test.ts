@@ -91,7 +91,9 @@ test("/pokemon evolve says why when it can't", async ($, on) => {
   expect(await cmd($, 'pokemon', 'evolve pikachu')).toBe("Pikachu holds an everstone: it won't evolve.")
   expect(await cmd($, 'pokemon', 'evolve vaporeon')).toContain('No vaporeon in your party.')
   await cmd($, 'pokemon', 'off')
-  expect(await cmd($, 'pokemon', 'evolve charmander')).toBe('Your Pokémon are resting. /pokemon on brings them back.')
+  expect(await cmd($, 'pokemon', 'evolve charmander')).toBe(
+    'Your Pokémon are resting. Type /pokemon on to bring them back.',
+  )
   expect(w.saveNow().party.map(m => m.species)).toEqual(['charmander', 'charizard', 'pikachu'])
   expect(w.toasts).toEqual([])
 })
@@ -162,7 +164,7 @@ test('putting the party to rest while /pokemon evolve downloads stops the evolut
   await cmd($, 'pokemon', 'off')
   w.net.stall = undefined
   open()
-  expect(await evolving).toBe('Your Pokémon are resting. /pokemon on brings them back.')
+  expect(await evolving).toBe('Your Pokémon are resting. Type /pokemon on to bring them back.')
   expect(w.saveNow().isOff).toBe(true)
   expect(w.saveNow().party[0]?.species).toBe('charmander')
 })

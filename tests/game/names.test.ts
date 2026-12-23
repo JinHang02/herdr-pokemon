@@ -553,8 +553,7 @@ test('/pokemon help lists every sub-command, one a line, short enough for a narr
   expect(help).toContain('remove')
   // Plain /pokemon changes the lead, so the list says so.
   expect(help).toContain('  random               a random new lead; old to PC box')
-  expect(help).toContain('/pokedex')
-  expect(help).toContain('/pokemon-play')
+  expect(help).toContain('dex [name]')
   expect(Math.max(...help.split('\n').map(l => [...l].length))).toBeLessThanOrEqual(55)
   for (const typed of ['--help', '-h', '?', 'HELP'])
     expect([typed, await cmd($, 'pokemon', typed)]).toEqual([typed, help])

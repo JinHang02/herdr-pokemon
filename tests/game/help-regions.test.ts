@@ -17,7 +17,7 @@ const texts = (text: string): string[] => {
   return suggest(text, text.length, text.slice(start), start, owned).map(r => r.text)
 }
 const columns = (help: string): number[] => help.split('\n').map(l => [...l].length)
-const HINT = 'Regions: ferry tickets in the PokéMart open new ones as you gain trainer experience.'
+const RULE = "Regions: see 60% of a region's Pokémon, then buy the next ferry ticket (₽150,000) in the PokéMart."
 
 test('/pokemon help and /pokemon-help list travel, restart and the typed answers, every line at most 60 columns', () => {
   for (const help of [POKEMON_HELP, ALL_HELP]) {
@@ -32,13 +32,8 @@ test('/pokemon help and /pokemon-help list travel, restart and the typed answers
   }
 })
 
-test('/pokemon-help hints at what opens a region and never states the rule', () => {
-  const lines = ALL_HELP.split('\n')
-  const first = lines.findIndex(l => l.startsWith('Regions:'))
-  expect(first).toBeGreaterThan(-1)
-  const hint = lines.slice(first, first + 2)
-  expect(hint.join(' ')).toBe(HINT)
-  for (const l of hint) expect([l, /%|threshold|91|seen/i.test(l)]).toEqual([l, false])
+test('/pokemon-help says what opens a region', () => {
+  expect(ALL_HELP.replace(/\s+/g, ' ')).toContain(RULE)
 })
 
 test('the typeahead offers travel on t and restart on re', () => {

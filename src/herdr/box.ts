@@ -4,6 +4,7 @@ import { div } from 'gpui-kit'
 import type { AsyncContext, Context, Element, FocusHandle, KeyEvent } from 'gpui-kit'
 import { closeOverlay, focused, run } from 'herdr'
 
+import { insideBox } from '../game/commands'
 import type { Suggestion } from '../game/commands'
 import { CAUGHT_GREEN, DEX_CELL } from '../game/save'
 import { fontFamily, textLines, theme, viewport, zoom } from './cells'
@@ -213,7 +214,7 @@ export class Box {
     const { command, args } = route(line)
     const answer = args.toLowerCase() === 'about' ? ABOUT : await game.command(command, args, COLUMNS)
     if (!this.isShut && turn === this.runs) {
-      this.answer = answer.startsWith('No Pokémon called') ? `${answer}\nhelp lists every command.` : answer
+      this.answer = insideBox(answer) + (answer.startsWith('No Pokémon called') ? '\nhelp lists every command.' : '')
       this.isDirty = true
       this.scroll.scroll_to_item(0)
       // What a line did is told even when no one waited for it; a list was only to be read.
