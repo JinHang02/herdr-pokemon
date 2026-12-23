@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
+import { build } from '../../build.mjs'
 import { claudeStore, follow } from '../party.mjs'
 
 export const mod = path.join(import.meta.dirname, 'cost-mod')
@@ -32,6 +33,8 @@ const svg = (w, h, inside) =>
 
 export default async function (box) {
   const { app, run, pids, state, until } = box
+  // Also when the run is cut short at its cap, which no `finally` here would see.
+  process.once('exit', () => fs.rmSync(BENCH, { force: true }))
   fs.mkdirSync(`${app}/mods/cost-pictures`)
   const files = {
     land: svg(324, 28, '<path fill="#203050" d="M0 0h324v20h-324z"/><path fill="#205030" d="M0 20h324v8h-324z"/>'),
@@ -49,11 +52,12 @@ export default async function (box) {
       .trim()
       .split('\n')
       .reduce((sum, t) => sum + t.split(':').reduce((n, part) => n * 60 + Number(part), 0), 0)
+  // Herdr may be in the middle of the last one.
   const lines = () =>
     fs
       .readFileSync(BENCH, 'utf8')
-      .trim()
       .split('\n')
+      .slice(0, -1)
       .map(line => JSON.parse(line))
   const told = ['window', 'script_ms', 'materialize_ms', 'frame_ms']
   async function sample() {
@@ -73,6 +77,7 @@ export default async function (box) {
 
   const { now, till } = follow(box)
   fs.cpSync(path.join(import.meta.dirname, '../../mods/pokemon'), `${app}/mods/pokemon`, { recursive: true })
+  build(`${app}/mods/pokemon`)
   const file = `${app}/layouts/e2e.json`
   const layout = JSON.parse(fs.readFileSync(file, 'utf8'))
   const work = layout.children[0].children.find(c => c.id === 'work')
@@ -99,7 +104,6 @@ export default async function (box) {
   layout.children.at(-1).children.pop()
   fs.writeFileSync(file, JSON.stringify(layout))
   const without = [await sample(), await sample()]
-  fs.rmSync(BENCH)
   const idle = (rows.still[0][0] + rows.still[1][0]) / 2
   console.log('way: points of a core over a still strip | frames, script ms, element ms, frame ms a second')
   for (const [way, samples] of Object.entries(rows))
