@@ -16,7 +16,7 @@ import {
   timeMatches,
 } from './evolution'
 import type { ChainLink, Gender, Stage } from './evolution'
-import { ALL_HELP, COMMANDS, outsideBox, POKEMON_HELP, suggest } from './commands'
+import { ALL_HELP, outsideBox, POKEMON_HELP, suggest } from './commands'
 import { formatDexEntry, readDexQuery } from './dex-entry'
 import type { DexEvolutions } from './dex-entry'
 import { formatFind } from './find'
@@ -32,7 +32,6 @@ import { act as menuAct, isMenuAct, MENU_IDLE_MS, menuHeight, menuView, openMenu
 import type { Menu, MenuAct, MenuData, MenuRun } from './party-menu'
 import { distance, guessItem, lookup, randomPick, readName, slug, spell, typedRest } from './lookup'
 import type { Pick, Species } from './lookup'
-import { classify, isTestOrBuild } from './reactions'
 import { isFrom, readRegion, REGION_TEXT, REGIONAL, REGION_WORDS, regionPool } from './region'
 import type { Region } from './region'
 import { befriend, foldWork, loadWork, pruneWork, timesOf, WORK, WORK_MS } from './friendship'
@@ -115,7 +114,6 @@ import {
   withTime,
   withTogether,
   styleOf,
-  XP,
   xpForLevel,
   xpToNext,
 } from './save'
@@ -208,10 +206,6 @@ const ANIMATIONS = [
   'evolve',
   'wild',
 ] as const
-// A test or build still running after this long: the lead puts its Strength into a boulder until it ends.
-const LONG_RUN_MS = 30_000
-// Long runs going on now (several can run side by side): the boulder goes once the last one ends.
-let longRuns = 0
 // A turn of Claude's still going after this long: the party sets up camp around a fire until it ends.
 const LONG_TURN_MS = 10 * 60_000
 // When the turn going on began, on the clock, until its camp is set up: checked each tick rather than held as one
@@ -286,7 +280,6 @@ const board = () => placed ?? band
 // `keys` carry each walker over a party change; `looks` also changes when one evolves (same key, new sprite).
 let fitted: { budget: number; keys: string[]; looks: string; lefts: Pixels[] } | null = null
 let status: Status = initialStatus()
-let streak = 0
 let tickNo = 0
 let lastCells = ''
 // The band refused the last frame (hidden or collapsed): frames are offered again once in a while.
@@ -412,7 +405,7 @@ let isPartyStale = false
 let refreshes = 0
 // The last error shown, so a failure repeating every sync is shown once.
 let lastError: string | null = null
-// Subagents running now, by agentId (or tool_use_id while a foreground one runs).
+// Subagents running now.
 const agents = new Set<string>()
 let demoAgents = 0
 
@@ -3741,13 +3734,6 @@ async function start($: EngineInterface, isAgain = false) {
   await learnEvolutions($)
 }
 
-// A /clear goes on in this process as a new session whose state starts empty, with no `session.start`: this
-// process's ledger key and the party drawn are written into it again.
-async function restore($: EngineInterface) {
-  if (ledgerKey) await update($, ledger, () => ledgerKey)
-  if (save.party.length) await refreshParty($)
-}
-
 // What a session does over and over.
 let beats: { cancel(): void }[] = []
 
@@ -3759,7 +3745,6 @@ export const register: Register = on => {
     retrying = speciesLoading = cardSpritesLoading = null
     evolvedHere.clear()
     for (const beat of beats) beat.cancel()
-    for (const command of Object.values(COMMANDS)) await $.command.register(command)
     ready = load($)
     startupSettled = ready
       .then(() => start($, e.isAgain))
@@ -3767,7 +3752,6 @@ export const register: Register = on => {
       .catch(() => {
         // Nowhere left to report it: the session is closing.
       })
-    background($, $.ui.close({ id: 'pokemon' }))
     loopTicks($)
     const every = (ms: number, work: ($: EngineInterface) => Promise<void>) =>
       $.clock.every(ms, () =>
@@ -3781,18 +3765,7 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // Fires after a /clear (source `clear`), unlike `session.start`; the first start draws the party itself.
-  on('classic.SessionStart', async ($, e, next) => {
-    if (e.source !== 'startup')
-      background(
-        $,
-        startupSettled.then(() => restore($)),
-      )
-    return next(e)
-  })
-
-  // A slash command is sent without prompt.submit: it closes the menu too, before it runs (so before the hooks
-  // below, which answer without passing it on).
+  // A command closes the menu, before it runs (so before the hooks below, which answer without passing it on).
   on('command.run', async ($, e, next) => {
     closeMenu($)
     return next(e)
@@ -3852,37 +3825,6 @@ export const register: Register = on => {
     }
   })
 
-  on('prompt.submit', async ($, e, next) => {
-    feel('activity')
-    closeMenu($)
-    return next(e)
-  })
-
-  // A paste (or any edit) in the prompt closes the menu: holding the keys, it would take the Enter meant to send it.
-  on('prompt.edit', async ($, e, next) => {
-    if (menu && (e.inputText || e.end > e.start)) closeMenu($)
-    return next(e)
-  })
-
-  on('turn.start', async ($, e, next) => {
-    // A subagent's turn ends with no main turn.complete of its own: it counts as activity, not as Claude working.
-    feel(e.agentId ? 'activity' : 'turn-start')
-    if (!e.agentId) {
-      turnSince = await $.clock.now()
-    }
-    return next(e)
-  })
-
-  on('turn.complete', async ($, e, next) => {
-    if (!e.agentId) {
-      turnSince = null
-      feel('camp-end')
-      feel(e.reason === 'answer' ? 'turn-answer' : 'turn-end')
-      if (e.reason === 'answer') background($, earn($, XP.reply))
-    } else if (agents.delete(e.agentId)) countAgents()
-    return next(e)
-  })
-
   // Herdr's agents (src/herdr/feed.ts). A turn's pay and its hop come apart there: every agent earns, and only the one
   // looked at moves the party.
   on('agent.earn', async ($, e) => background($, earn($, e.xp, e.isWork)))
@@ -3900,64 +3842,6 @@ export const register: Register = on => {
     turnSince = e.since ?? null
     feel('camp-end')
     feel(e.mood === 'wake' ? 'turn-end' : e.mood)
-  })
-
-  on('tool.call', async ($, e, next) => {
-    if (e.agentId) return next(e)
-    const token = e.tool === 'Agent' ? (e.tool_use_id ?? `agent-${Math.random()}`) : null
-    if (token) (agents.add(token), countAgents())
-    let isLong = false
-    const long =
-      e.tool === 'Bash' && isTestOrBuild(e.command)
-        ? $.clock.after(LONG_RUN_MS, () => {
-            isLong = true
-            if (longRuns++ === 0) feel('boulder-start')
-          })
-        : null
-    try {
-      const ran = await next(e)
-      // Refused by a hook beneath: nothing ran.
-      if ('deny' in ran) return ran
-      const result = ran.result as
-        | {
-            status?: string
-            agentId?: string
-            stdout?: string
-            stderr?: string
-            backgroundTaskId?: string
-            interrupted?: boolean
-          }
-        | string
-        | undefined
-      const record = typeof result === 'object' ? result : undefined
-      if (token && record?.status === 'async_launched' && record.agentId) agents.add(record.agentId)
-      // Still running in the background: how it went isn't known yet. Stopped by the person: it says nothing either.
-      if (record?.backgroundTaskId || record?.interrupted) return ran
-      // The output as the model read it, and as the tool recorded it.
-      const recorded = record ? [record.stdout, record.stderr] : [typeof result === 'string' ? result : '']
-      const output = [ran.text, ...recorded].filter(Boolean).join('\n')
-      const command = e.tool === 'Bash' ? e.command : undefined
-      const outcome = classify(e.tool, command, Boolean(ran.isError), streak, output)
-      streak = outcome.streak
-      outcome.happenings.forEach(feel)
-      // XP from a tool comes only from a passing test run or a commit: good work, which builds friendship too.
-      if (outcome.xp) background($, earn($, outcome.xp, true))
-      return ran
-    } finally {
-      if (token) (agents.delete(token), countAgents())
-      long?.cancel()
-      if (isLong && --longRuns === 0) feel('boulder-end')
-    }
-  })
-
-  on('session.compact', async ($, e, next) => {
-    if (e.agentId || e.trigger === 'precompute') return next(e)
-    feel('compact-start')
-    try {
-      return await next(e)
-    } finally {
-      feel('compact-end')
-    }
   })
 
   on('ui.message', async ($, e, next) => {

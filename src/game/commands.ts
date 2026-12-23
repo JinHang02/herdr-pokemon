@@ -153,27 +153,6 @@ export const PLAY: Sub[] = [
 export const outsideBox = (text: string) =>
   text.replace(/(?<!\S)\/(?:pokemon(?:-play)?|(pokedex)) (?=\S)/g, (_, dex) => `Pokémon… › ${dex ? 'dex ' : ''}`)
 
-// The commands' own lines in the typeahead and /help: one short line each, so none is cut off, and the hint the
-// prompt box shows dim after the command's name.
-export const COMMANDS = {
-  pokemon: {
-    name: 'pokemon',
-    description: 'Your Pokémon: lead, party, PC box, bag, items, evolution · /pokemon-help lists all',
-    argumentHint: '[name | party | box | bag | give | evolve | mart | …]',
-  },
-  play: {
-    name: 'pokemon-play',
-    description: 'Try an animation, a time of day, a landscape or weather · /pokemon-help lists all',
-    argumentHint: '[animation | time | landscape | weather | moon]',
-  },
-  dex: {
-    name: 'pokedex',
-    description: 'Every Pokémon you have seen, and your party; or one species: /pokedex <name>',
-    argumentHint: '[name]',
-  },
-  help: { name: 'pokemon-help', description: 'Every Pokémon command and what it takes' },
-} as const
-
 const USAGE_COLUMNS = 19
 const line = (s: Sub) => `  ${s.usage.padEnd(USAGE_COLUMNS)}  ${s.about}`
 const listed = (subs: Sub[]) => subs.filter(s => s.only !== 'typeahead')

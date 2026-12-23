@@ -661,17 +661,7 @@ describe('the rest of the host', () => {
     await engine.call('session.start', { source: 'startup' })
     const { text } = await engine.call('command.run', { command: 'pokemon', args: 'party' })
     assert.match(text, /Eevee/)
-    for (const event of [
-      'turn.start',
-      'turn.complete',
-      'session.compact',
-      'prompt.submit',
-      'prompt.edit',
-      'command.run',
-    ])
-      await engine.call(event, {})
-    await engine.call('classic.SessionStart', { source: 'startup' })
-    await engine.call('tool.call', { tool: 'Read' })
+    await engine.call('command.run', {})
     await engine.call('ui.message', { element: 'edge' })
     assert.deepEqual(await engine.call('prompt.autocomplete', { text: '', cursor: 0, token: '', start: 0 }), {
       suggestions: [],

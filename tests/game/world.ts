@@ -322,8 +322,6 @@ export function world(
   on('process.run', async () => ({
     value: { exitCode: 0, stdout: '+0800\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
   }))
-  on('command.register', async (_$, e) => ({ value: { command: e.name } }))
-  on('ui.close', async () => ({ value: undefined }))
   on('ui.toast', async (_$, e) => {
     toasts.push(e.text)
     return { value: undefined }

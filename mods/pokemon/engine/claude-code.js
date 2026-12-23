@@ -33,7 +33,6 @@ const CALLS                           = {
   'ui.toast': ['text', '...'],
   'ui.invalidate': ['event'],
   'ui.blit': ['...'],
-  'ui.close': ['...'],
   'state.get': ['...'],
   'state.set': ['...', 'value', '...'],
   'store.get': ['key'],
@@ -50,7 +49,6 @@ const CALLS                           = {
   'http.fetch': ['url', 'init'],
   'process.run': ['argv', 'init'],
   'prompt.fill': ['...'],
-  'command.register': ['...'],
 }
 const ELEMENTS = { Box: 'Box', Text: 'Text', Client: 'Client', Raster: 'Raster' }
 

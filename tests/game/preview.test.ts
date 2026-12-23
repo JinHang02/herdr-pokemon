@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { LANDSCAPES } from '../../src/game/backdrop'
-import { ALL_HELP, COMMANDS, MAX_ROWS, PLAY, POKEMON, suggest } from '../../src/game/commands'
+import { ALL_HELP, MAX_ROWS, PLAY, POKEMON, suggest } from '../../src/game/commands'
 import type { Owned } from '../../src/game/commands'
 import { emptySave, level } from '../../src/game/save'
 import { begin, cmd, KIT, member } from './world'
@@ -19,13 +19,6 @@ const rows = (text: string, o = owned()) => {
   return suggest(text, text.length, text.slice(start), start, o)
 }
 const texts = (text: string, o?: Owned) => rows(text, o).map(r => r.text)
-
-test("every command's typeahead line is one short line, with a hint for its words", () => {
-  for (const c of Object.values(COMMANDS)) expect([c.name, c.description.length < 90]).toEqual([c.name, true])
-  expect(COMMANDS.pokemon.argumentHint).toContain('name')
-  expect(COMMANDS.play.argumentHint).toContain('animation')
-  expect(COMMANDS.help.name).toBe('pokemon-help')
-})
 
 test(
   '/pokemon-help lists every command and every word they take, narrow enough for a small terminal',

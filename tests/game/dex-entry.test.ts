@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { ALL_HELP, COMMANDS, suggest } from '../../src/game/commands'
+import { ALL_HELP, suggest } from '../../src/game/commands'
 import type { Owned } from '../../src/game/commands'
 import { emptySave, formatDex, level, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
@@ -149,8 +149,6 @@ test('/pokedex previews species names from two letters, with what your Pokédex 
   expect(rows('/pokemon-play wild ch').length).toBeGreaterThan(0)
 })
 
-test("/pokedex's own lines say it takes a name", () => {
-  expect(COMMANDS.dex.argumentHint).toBe('[name]')
-  expect(COMMANDS.dex.description.length).toBeLessThan(90)
+test("/pokedex's help says it takes a name", () => {
   expect(ALL_HELP).toContain('/pokedex <name>')
 })
