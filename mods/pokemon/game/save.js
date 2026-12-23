@@ -648,17 +648,11 @@ function memberColumns(m        , isReady = false)           {
 export const widthOf = (text        ) => [...text].length + (text.match(/✨/g)?.length ?? 0)
 
 // Rows of columns, each column padded to its widest entry.
-function lineUp(rows            )           {
+export function lineUp(rows            )           {
   const widths = (rows[0] ?? []).map((_, c) => Math.max(...rows.map(r => widthOf(r[c] ?? ''))))
   const pad = (text        , c        ) => text + ' '.repeat((widths[c] ?? 0) - widthOf(text))
   // A column nobody fills (no one holds anything, say) takes no room.
-  return rows.map(
-    r =>
-      `  ${r
-        .flatMap((text, c) => (widths[c] ? [pad(text, c)] : []))
-        .join('  ')
-        .trimEnd()}`,
-  )
+  return rows.map(r => `  ${r.flatMap((text, c) => (widths[c] ? [pad(text, c)] : [])).join('  ')}`.trimEnd())
 }
 
 // Claude Code indents a command's reply this many columns (under its "⎿").

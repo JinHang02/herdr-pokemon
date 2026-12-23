@@ -4,27 +4,10 @@ import { itemName } from './items'
 import { lookup, namedPick, slug, spell } from './lookup'
 import { didYouMean, isNicknamed, LIST_MAX, namesOf, readLevel } from './members'
 import type { Spot } from './members'
-import { BOX_PAGE, boxPages, displayName, nameOf } from './save'
+import { BOX_PAGE, boxPages, displayName, lineUp, nameOf, REPLY_INDENT, widthOf } from './save'
 import type { Member, Save } from './save'
 
 export const FIND_USAGE = 'Find which? /pokemon find <name>, shiny or lv <n>, or several (shiny eevee lv 5).'
-
-// Claude Code indents a command's reply this many columns (under its "⎿"), as save.ts counts it.
-const REPLY_INDENT = 5
-// Terminal columns a text takes: ✨ is drawn two wide.
-const widthOf = (text: string) => [...text].length + (text.match(/✨/g)?.length ?? 0)
-
-// Rows of columns, each padded to its widest entry; a column nobody fills takes no room.
-function lineUp(rows: string[][]): string[] {
-  const widths = (rows[0] ?? []).map((_, c) => Math.max(...rows.map(r => widthOf(r[c] ?? ''))))
-  const pad = (text: string, c: number) => text + ' '.repeat((widths[c] ?? 0) - widthOf(text))
-  return rows.map(r =>
-    `  ${r
-      .flatMap((text, c) => (widths[c] ? [pad(text, c)] : []))
-      .join('  ')
-      .trimEnd()}`.trimEnd(),
-  )
-}
 
 // Where a spot is, as the party and the box lists number it: `lead`, `party #3`, `PC box #34, page 2` (the page only
 // when the box takes more than one).
