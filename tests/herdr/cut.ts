@@ -6,6 +6,7 @@ import { runInThisContext } from 'node:vm'
 
 import type { Seen } from '../../src/herdr/feed'
 import type { Save } from '../../src/game/save'
+import { CLEAR } from '../../src/game/sprite'
 import { member } from '../game/world'
 import { claude, open, save, stored } from './opened'
 
@@ -262,8 +263,12 @@ const cases: Record<string, () => Promise<unknown>> = {
             // Every ball that hits catches.
             const { random } = Math
             Math.random = () => 0
-            if (at && !(game.state() as { ball?: string }).ball)
-              game.input('strip', { x: at.left + 0.5, y: at.top + 0.5 + (i % at.img.height) })
+            if (at && !(game.state() as { ball?: string }).ball) {
+              // At a pixel it has: its rows in turn went round in step with the misses.
+              const n = at.img.pixels.findIndex(c => c !== CLEAR)
+              const { width } = at.img
+              game.input('strip', { x: at.left + (n % width) + 0.5, y: at.top + Math.floor(n / width) + 0.5 })
+            }
             await new Promise(setImmediate)
             Math.random = random
             await sleep(50)
