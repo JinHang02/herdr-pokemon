@@ -278,6 +278,8 @@ Each with the payloads of Claude Code (`hooks`) and of Codex (`hooks-codex`, whi
 | Subagents                                                          | hooks:173, 185      | hooks-claude-subagent             | ok     |
 | A turn of 10 minutes: the campfire                                 | hooks:196, rest:55  | hooks-claude-camp, agents-camp    | ok     |
 | A commit: a cheer, paid once with git                              | hooks:208, 211, 219 |                                   | ok     |
+| Each reply of a Claude Code that stays at work: +2 and a hop, once | hooks:235, 245      | hooks-claude-reply                | to run |
+| A commit in the middle of a turn: paid within a minute, once       | hooks:243, 245      |                                   | to run |
 | `/pokemon-play` for each of them                                   | plays:61            | plays-normal-push-2 …             | ok     |
 | Connecting and disconnecting                                       | connect:137, 170    | connect-claude, disconnect-claude | ok     |
 

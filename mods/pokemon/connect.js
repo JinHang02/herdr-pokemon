@@ -10,7 +10,13 @@ export const NAMES = { claude: 'Claude Code', codex: 'Codex' }
 
 // What each event is asked for; without a matcher all of it. Claude Code tells of a failure by an event of its own.
 const EVENTS                                                    = {
-  claude: { PreToolUse: 'Bash', PostToolUse: 'Bash', PostToolUseFailure: 'Bash|Edit|Write|NotebookEdit' },
+  claude: {
+    PreToolUse: 'Bash',
+    PostToolUse: 'Bash',
+    PostToolUseFailure: 'Bash|Edit|Write|NotebookEdit',
+    // It has background work reported as its own, so by its state alone a turn may not end for hours.
+    Stop: undefined,
+  },
   codex: { PreToolUse: '^Bash$', PostToolUse: '^Bash$' },
 }
 const BOTH = { PreCompact: undefined, PostCompact: undefined, SubagentStart: undefined, SubagentStop: undefined }

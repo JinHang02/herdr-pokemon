@@ -62,7 +62,7 @@ for (const agent of AGENTS)
       }
       assert.deepEqual({ ...is, hooks: 0 }, { ...was, hooks: 0 })
       const ours = JSON.stringify(is.hooks).match(/\/mods\/pokemon\/(hook\.mjs|before\.sh)' >/g)!.length
-      assert.equal(ours, agent === 'claude' ? 7 : 6, 'in the object that counts')
+      assert.equal(ours, agent === 'claude' ? 8 : 6, 'in the object that counts')
       assert.equal(on(connected, agent), connected)
       assert.equal(off(connected, agent), text)
       assert.equal(off(text, agent), text)
@@ -88,6 +88,7 @@ test('the entries: each event the game needs and no other, in the background, si
       ['PreToolUse', 'Bash', 1],
       ['PostToolUse', 'Bash', 1],
       ['PostToolUseFailure', 'Bash|Edit|Write|NotebookEdit', 1],
+      ['Stop', undefined, 1],
       ['PreCompact', undefined, 1],
       ['PostCompact', undefined, 1],
       ['SubagentStart', undefined, 1],
@@ -302,6 +303,23 @@ for (const agent of AGENTS)
     assert.equal(fs.readFileSync(file, 'utf8'), CONFIGS['two spaces'])
     assert.match((await plan(agent, 'disconnect')).refusal!, /isn't connected/)
   })
+
+test('one connected before there was a Stop entry is offered it, and disconnect takes all of them out', async t => {
+  const { io, files, plan } = mac(t)
+  const was = CONFIGS['no hooks']!
+  const { hooks, ...rest } = JSON.parse(on(was))
+  const { Stop: _, ...earlier } = hooks
+  const text = `${JSON.stringify({ ...rest, hooks: earlier }, null, 2)}\n`
+  assert.equal(off(text), was)
+  fs.writeFileSync(files.claude, text)
+  const offer = await plan()
+  assert.equal(offer.refusal, undefined)
+  await apply(io, offer)
+  assert.equal(fs.readFileSync(files.claude, 'utf8'), on(was))
+  assert.match((await plan()).refusal!, /already connected/)
+  await apply(io, await plan('claude', 'disconnect'))
+  assert.equal(fs.readFileSync(files.claude, 'utf8'), was)
+})
 
 test('a missing file is made and one with nothing in it filled; without the folder the agent was never here', async t => {
   const { io, files, plan } = mac(t)

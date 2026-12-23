@@ -47,6 +47,7 @@ function open() {
       feel: (h, isQuiet) => void box.did.push(isQuiet ? `${h} quietly` : h),
       clones: n => void box.did.push(`clones ${n}`),
       earn: xp => void box.did.push(`+${xp}`),
+      reply: (terminal, ago) => void box.did.push(`reply ${terminal} ${ago}`),
     })
   let events = start()
   const see = async (after = 2000) => {
@@ -121,6 +122,22 @@ test('what a call did shows for the agent looked at, and is paid for every agent
   box.watched = 't2'
   add({ happenings: ['stash'], terminal: 't2' })
   assert.deepEqual(await see(), ['stash'])
+  assert.deepEqual(await see(), [])
+})
+
+test('each reply is told once, for every agent, and none from before the game was there', async () => {
+  const { box, see, add, again } = open()
+  add({ reply: true, t: NOW + 1000 })
+  assert.deepEqual(await see(), [], 'its turn may have been paid before a restart')
+  add({ reply: true }, { reply: true, terminal: 't2' }, { reply: 'yes' }, { reply: true, terminal: 't7' })
+  assert.deepEqual(await see(), ['reply t1 1000', 'reply t2 1000'])
+  assert.deepEqual(await see(), [])
+  await see(-3_600_000)
+  add({ reply: true })
+  assert.deepEqual(await see(), ['reply t1 1000'], 'with the clock set back, too')
+  add({ reply: true })
+  box.now += 2000
+  again()
   assert.deepEqual(await see(), [])
 })
 

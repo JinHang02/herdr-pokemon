@@ -62,7 +62,6 @@ for (const agent of AGENTS) {
     assert.equal(at('PreCompact', sub), undefined)
     // One of the agent's own, a side question say, started no clone.
     assert.equal(at('SubagentStop', { agent_id: 'agent-2', agent_type: '' }), undefined)
-    assert.equal(at('Stop'), undefined, 'a turn is paid by its state alone')
     assert.equal(at('SessionStart', { source: 'compact' }), undefined)
   })
 
@@ -131,6 +130,23 @@ for (const agent of AGENTS) {
       assert.equal(outcomeOf(after(agent, RUNS.passed!), { HC_TERMINAL_ID: id }, 0), null)
   })
 }
+
+test("Claude Code: a finished reply is told without a word of it, a subagent's or one a Stop hook sent on is not", () => {
+  const stop = (more: object = {}) =>
+    of(
+      event('claude', 'Stop', {
+        stop_hook_active: false,
+        last_assistant_message: 'secret',
+        background_tasks: [{ id: 'b1', type: 'shell', status: 'running', description: 'x', command: 'secret' }],
+        session_crons: [],
+        ...more,
+      }),
+    )
+  assert.deepEqual(stop(), { happenings: [], reply: true })
+  assert.equal(stop({ agent_id: 'agent-1', agent_type: 'Explore' }), null)
+  assert.equal(stop({ stop_hook_active: true }), null, 'told when it stopped first')
+  assert.equal(of(event('claude', 'StopFailure', { error: 'rate_limit' })), null)
+})
 
 test('Claude Code: the third plain failure in a row faints, a success in between starts the count anew', () => {
   const miss = { command: 'grep x y', fails: true }

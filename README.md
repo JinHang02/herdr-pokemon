@@ -60,14 +60,16 @@ No key is set for the box. In Herdr's `keys.json` you can give one to `mod.open:
 
 Every agent that Herdr lists feeds the party, with nothing to set up: 2 XP for a finished turn and 10 for a commit, for each Pokémon in the party.
 
-**Pokémon: connect agents** adds more for Claude Code and Codex. The party cheers when tests pass (5 XP), faints when they fail, and reacts to pushes, installs, conflicts and more. It needs Node.js 22.18 or newer. The dialog shows the entries it adds to the agent's own file, and asks for each agent. Codex also has to trust them: type `/hooks` in Codex.
+**Pokémon: connect agents** adds more for Claude Code and Codex. The party cheers when tests pass (5 XP), faints when they fail, and reacts to pushes, installs, conflicts and more. Claude Code's turns are then paid at each finished reply, while it has background jobs too. It needs Node.js 22.18 or newer. The dialog shows the entries it adds to the agent's own file, and asks for each agent. Codex also has to trust them: type `/hooks` in Codex.
+
+If you connected Claude Code with a version of the mod that didn't pay for replies, run **connect agents** once more: it offers the entries of now.
 
 Claude Code was tried in one short live session (2.1.355: a test run and a commit). Codex was tried only with the messages its documentation describes.
 
 ### What is recorded
 
-- For any agent on this Mac, the mod runs `git log` in its folder when a turn ends, to find new commits. The save keeps the ids of the last 200, and nothing else of them.
-- A connected agent also tells a script on your Mac each shell command and its result, subagents and compactions; Claude Code tells it failed edits too. The script keeps none of the text, only what happened (such as "tests passed"), when, in which terminal, failures in a row and a commit's short id.
+- For any agent on this Mac, the mod runs `git log` in its folder when a turn ends, and once a minute while one goes on, to find new commits. The save keeps the ids of the last 200, and nothing else of them.
+- A connected agent also tells a script on your Mac each shell command and its result, subagents and compactions; Claude Code tells it failed edits and each finished reply too. The script keeps none of the text, only what happened (such as "tests passed" or a finished reply), when, in which terminal, failures in a row and a commit's short id.
 - The notes are in `~/.local/state/pokemon-herdr`, your save in `~/.config/herdr-app/data/pokemon`. Beside it is a copy (`store.json.last`), made at each start and once an hour: should the save ever be damaged, the game goes on from that and tells you.
 - The mod sends nothing about you or your work. It downloads sprites and Pokémon data from gitlab.com and pokeapi.co.
 
@@ -89,6 +91,7 @@ Your save and the notes stay. Delete `~/.config/herdr-app/data/pokemon` and `~/.
 
 - The strip is in the layouts you added it to. While another layout is shown, the game stands still and earns nothing.
 - Unless you connect the agent, only commits in the folder it was started in count: not those in another worktree or a submodule.
+- Claude Code shows as working in Herdr for as long as it has background jobs. Unless you connect it, all its replies till then count as one turn.
 - Commits and connected agents count on this Mac only. Agents on your other machines earn XP for their turns.
 - Codex doesn't say whether a command failed, so some failed tests, builds and linters go unnoticed.
 - Herdr sends a mod's commands only to its parts in sight. "Switch size", "about", "connect", "disconnect" and "remove from my layout" need the strip or the Poké Ball in sight. "Hide / show" works whenever the strip is in the layout.

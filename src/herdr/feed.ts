@@ -16,6 +16,12 @@ const SLEEP_MS = 5 * 60_000
 // The game puts a party left alone for 5 minutes to sleep by itself: it is stirred before that while an agent no one
 // looks at works.
 const STIR_MS = 4 * 60_000
+// How often git is asked for commits while a turn goes on.
+const LOOK_MS = 60_000
+// A hook gives up after 5 s: by then it has told of the reply that ended a turn.
+const LATE_MS = 5000
+// Ends of turns remembered for each agent. One that isn't connected never tells of them.
+const ENDS = 10
 
 // The last things that moved HEAD, newest first: `<commit> HEAD@{<seconds>} <tree> <what it was>`.
 const FORMAT = '--format=%H %gd %T %gs'
@@ -46,7 +52,11 @@ export function createFeed(out: {
   cheer(): void
   git(folder: string, args: string[]): Promise<string>
 }) {
-  const turns = new Map<string, { startedAt: number; restsSince: number | null }>()
+  type Turn = { startedAt: number; restsSince: number | null; lookedAt: number; answeredAt: number | null }
+  const turns = new Map<string, Turn>()
+  // When the turns ended that were paid by Herdr's states, and whose reply no hook has told of.
+  const untold = new Map<string, number[]>()
+  let seenAt = 0
   const counted: string[] = []
   // A hook knows only the first letters of an id.
   const isCounted = (id: string) => counted.some(c => c.startsWith(id) || id.startsWith(c))
@@ -72,17 +82,29 @@ export function createFeed(out: {
 
   return {
     async see(agents: Seen[], now: number) {
-      const ended: { agent: Seen; startedAt: number; isFailed: boolean }[] = []
-      for (const address of turns.keys()) if (!agents.some(a => a.address === address)) turns.delete(address)
+      seenAt = now
+      const ended: { agent: Seen; startedAt: number; isPaid: boolean }[] = []
+      const going: { agent: Seen; startedAt: number }[] = []
+      for (const known of [turns, untold])
+        for (const address of known.keys()) if (!agents.some(a => a.address === address)) known.delete(address)
       for (const agent of agents) {
         const { address, status } = agent
         const turn = turns.get(address)
         if (!turn) {
-          if (status === 'working') turns.set(address, { startedAt: now, restsSince: null })
-        } else if (status === 'working' || status === 'blocked') turn.restsSince = null
-        else if (status === 'error' || Math.abs(now - (turn.restsSince ??= now)) >= REST_MS) {
+          if (status === 'working')
+            turns.set(address, { startedAt: now, restsSince: null, lookedAt: now, answeredAt: null })
+        } else if (status === 'working' || status === 'blocked') {
+          turn.restsSince = null
+          if (status === 'working' && Math.abs(now - turn.lookedAt) >= LOOK_MS) {
+            turn.lookedAt = now
+            going.push({ agent, startedAt: turn.startedAt })
+          }
+        } else if (status === 'error' || Math.abs(now - (turn.restsSince ??= now)) >= REST_MS) {
           turns.delete(address)
-          ended.push({ agent, startedAt: turn.startedAt, isFailed: status === 'error' })
+          // One with a reply told by its hook has each of them paid so.
+          const isPaid = status !== 'error' && turn.answeredAt === null
+          if (isPaid) untold.set(address, [...(untold.get(address) ?? []), now].slice(-ENDS))
+          ended.push({ agent, startedAt: turn.startedAt, isPaid })
         }
       }
 
@@ -90,13 +112,15 @@ export function createFeed(out: {
       const before = watched
       watched = agents.find(a => a.focused)?.address ?? watched
       const at = agents.find(a => a.address === watched)
-      const next = at?.status === 'blocked' ? 'blocked' : turns.has(watched) ? 'working' : 'idle'
+      const turn = turns.get(watched)
+      const isOver = !turn || (turn.answeredAt !== null && turn.restsSince !== null)
+      const next = at?.status === 'blocked' ? 'blocked' : isOver ? 'idle' : 'working'
       const isBusy = agents.some(a => a.status === 'working') || next === 'blocked'
       if (isBusy) quietSince = null
       else if (isBack || watched !== before) quietSince = now
       else quietSince ??= now
       let event: Mood | null = null
-      if (ended.some(e => e.agent === at && !e.isFailed)) event = 'turn-answer'
+      if (ended.some(e => e.agent === at && e.isPaid)) event = 'turn-answer'
       else if (next !== shown || watched !== before)
         event = ({ idle: 'wake', working: 'turn-start', blocked: 'blocked' } as const)[next]
       else if (next === 'idle' && (isBack || (isBusy && (isAsleep || now - toldAt >= STIR_MS)))) event = 'wake'
@@ -106,11 +130,28 @@ export function createFeed(out: {
       if (event) {
         isAsleep = event === 'sleep'
         toldAt = now
-        out.mood(event, event === 'turn-start' ? turns.get(watched)!.startedAt : undefined)
+        out.mood(event, event === 'turn-start' ? (turn!.answeredAt ?? turn!.startedAt) : undefined)
       }
 
-      for (const { isFailed } of ended) if (!isFailed) out.earn(XP.reply, false)
-      await Promise.all(ended.map(e => commitsOf(e.agent, e.startedAt)))
+      for (const { isPaid } of ended) if (isPaid) out.earn(XP.reply, false)
+      await Promise.all([...ended, ...going].map(e => commitsOf(e.agent, e.startedAt)))
+    },
+    /** A finished reply an agent's hook tells of, `ago` ms old: paid, unless the end of its turn was. */
+    reply(address: string, ago: number) {
+      const ends = (untold.get(address) ?? []).filter(end => seenAt - ago <= end + LATE_MS)
+      const isPaid = ends.shift() !== undefined
+      untold.set(address, ends)
+      if (isPaid) return
+      const turn = turns.get(address)
+      if (turn) turn.answeredAt = seenAt
+      if (address === watched) {
+        // Should it work on, the next look has the party run again.
+        shown = 'idle'
+        isAsleep = false
+        toldAt = seenAt
+        out.mood('turn-answer')
+      }
+      out.earn(XP.reply, false)
     },
     /** The person sees the party again. */
     isBack: () => void (isBack = true),

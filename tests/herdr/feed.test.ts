@@ -172,6 +172,63 @@ test('a run is told with the start of its own turn, whatever came between', asyn
   assert.deepEqual(await see(MIN, ...two('working', 'working', 'a')), [], 'awake as it is')
 })
 
+test('hours of work with three replies pay three turns, a hop each, and the end of the work pays none', async () => {
+  const { see, feed, box, did } = open()
+  await see(0, agent('a', 'working'))
+  for (let n = 0; n < 3; n++) {
+    for (let min = 0; min < 60; min++) assert.deepEqual(await see(MIN, agent('a', 'working')), [])
+    feed.reply('a', 500)
+    assert.deepEqual(did.splice(0), ['turn-answer', '+2'])
+    assert.deepEqual(await see(1000, agent('a', 'working')), ['turn-start'], 'Herdr has it at work still')
+    assert.equal(box.since, box.now - 1000, 'the next turn, not the hours before')
+  }
+  assert.deepEqual(await see(MIN, agent('a', 'idle')), ['wake'])
+  assert.deepEqual(await see(MIN, agent('a', 'idle')), [])
+})
+
+test('a reply told before the rest, between two looks at it or after it is paid once', async () => {
+  for (const before of [0, 1, 2]) {
+    const { see, feed, did } = open()
+    await see(0, agent('a', 'working'))
+    const all: string[] = []
+    for (let n = 0; n < 5; n++) {
+      if (n === before) feed.reply('a', 100)
+      all.push(...did.splice(0), ...(await see(1000, agent('a', 'idle'))))
+    }
+    assert.deepEqual(all, ['turn-answer', '+2'], `after ${before} looks`)
+    assert.deepEqual(await see(1000, agent('a', 'working')), ['turn-start'])
+    feed.reply('a', 0)
+    assert.deepEqual(did, ['turn-answer', '+2'], 'the next turn is its own')
+  }
+})
+
+test('replies told late, after the turns they ended, are each paid once', async () => {
+  const { see, says, feed, did } = open()
+  await says('working', 'idle')
+  await see(20_000, agent('a', 'working'))
+  // Two replies in this one, of which its end pays one.
+  await see(20_000, agent('a', 'idle'))
+  assert.deepEqual(await see(1000, agent('a', 'idle')), ['turn-answer', '+2'])
+  for (const ago of [42_000, 11_000, 1000]) feed.reply('a', ago)
+  assert.deepEqual(did, ['turn-answer', '+2'], 'three replies, two of them paid before')
+})
+
+test('a turn stopped by the person takes nothing from the reply of the next', async () => {
+  const { see, says, feed, did } = open()
+  assert.deepEqual(await says('working', 'idle'), ['turn-start', 'turn-answer', '+2'])
+  await see(1000, agent('a', 'working'))
+  await see(MIN, agent('a', 'working'))
+  feed.reply('a', 0)
+  assert.deepEqual(did, ['turn-answer', '+2'])
+})
+
+test('a reply of an agent not looked at is paid and moves no one', async () => {
+  const { see, feed, did } = open()
+  await see(0, agent('a', 'idle'), agent('b', 'working'))
+  feed.reply('b', 0)
+  assert.deepEqual(did, ['+2'])
+})
+
 // A repository of its own, and a turn of an agent in it doing `work`. Times are git's: the clock as it is.
 function repository(t: TestContext) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon feed '))
@@ -228,6 +285,28 @@ test('a commit made in a turn earns 10 and cheers, once', async t => {
   before(commit)
   assert.equal(await turn(() => {}), '+2', 'one from before the turn')
   assert.equal(await turn(() => run('commit', '--amend', '-m', 'commit: again')), '+2', 'an amend adds no work')
+})
+
+test('a commit in the middle of a long turn is paid within a minute, once, for one git a minute', async t => {
+  const { folder, commit, at } = repository(t)
+  let now = Date.now()
+  const see = async (status: string, after = 1000) => {
+    await at.feed.see([agent('a', status, { folder })], (now += after))
+    return at.did.splice(0)
+  }
+  await see('working', 0)
+  commit()
+  const all: string[] = []
+  for (let s = 0; s < 60; s++) all.push(...(await see('working')))
+  assert.deepEqual(all, ['cheer', '+10 work'])
+  assert.equal(at.box.gits, 1)
+  for (let s = 0; s < 120; s++) assert.deepEqual(await see('working'), [])
+  assert.equal(at.box.gits, 3)
+  for (let s = 0; s < 120; s++) await see('blocked')
+  assert.equal(at.box.gits, 3, 'a question makes no commit')
+  await see('done')
+  assert.deepEqual(await see('done'), ['turn-answer', '+2'])
+  assert.equal(at.box.gits, 4)
 })
 
 test('every commit of a turn earns 10 with one cheer, whatever moves HEAD after it', async t => {

@@ -359,6 +359,8 @@ function judge(tool        , command                    , isError         , stre
                                                                                   
               
                  
+                                     
+              
                                                                         
                  
  
@@ -414,6 +416,8 @@ function outcomeOf(payload         , env                             , streak   
   // What a subagent does is its own.
   if (e.agent_id) return null
   if (Object.hasOwn(PLAIN, event)) return of([PLAIN[event] ])
+  // One that a Stop hook of the person's sends on stops again: it was told the first time.
+  if (event === 'Stop') return e.stop_hook_active ? null : of([], { reply: true })
 
   const tool = textOf(e.tool_name)
   const input = recordOf(e.tool_input)

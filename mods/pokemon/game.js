@@ -195,6 +195,7 @@ const events = createEvents({
   feel: (happening, isQuiet) => tell('agent.feel', { happening, isQuiet }),
   clones: count => tell('agent.clones', { count }),
   earn: xp => tell('agent.earn', { xp, isWork: true }),
+  reply: feed.reply,
 })
 async function look(now        ) {
   const agents = io.agents()

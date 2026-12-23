@@ -11,6 +11,8 @@ export type Outcome = {
   // What earns: how much is for the game to say, not for a file anyone can write.
   tests?: true
   commit?: string
+  // The main agent has finished one.
+  reply?: true
   // Plain commands failed in a row, for the next call to count on from.
   streak?: number
 }
@@ -66,6 +68,8 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
   // What a subagent does is its own.
   if (e.agent_id) return null
   if (Object.hasOwn(PLAIN, event)) return of([PLAIN[event]!])
+  // One that a Stop hook of the person's sends on stops again: it was told the first time.
+  if (event === 'Stop') return e.stop_hook_active ? null : of([], { reply: true })
 
   const tool = textOf(e.tool_name)
   const input = recordOf(e.tool_input)

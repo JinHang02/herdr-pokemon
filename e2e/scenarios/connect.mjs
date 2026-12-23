@@ -139,7 +139,7 @@ export default async function (box) {
     shot(`connect-${agent}-done`)
     const { hooks, ...rest } = JSON.parse(read(files[agent]))
     assert.deepEqual(hooks.PreToolUse, [...THEIRS.hooks.PreToolUse, ...shown[agent].PreToolUse])
-    assert.deepEqual(hooks.Stop, THEIRS.hooks.Stop)
+    assert.deepEqual(hooks.Stop, [...THEIRS.hooks.Stop, ...(shown[agent].Stop ?? [])])
     assert.deepEqual(rest, agent === 'claude' ? { model: 'opus' } : {})
     for (const event in shown[agent]) assert.deepEqual(hooks[event].at(-1), shown[agent][event][0])
     assert.equal((fs.statSync(files[agent]).mode & 0o777).toString(8), '640', `${agent}: the file's mode`)

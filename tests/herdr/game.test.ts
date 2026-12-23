@@ -280,11 +280,12 @@ test("what an agent's hook wrote down shows, is paid once, and its commit is not
   assert.equal(xp(), 0)
   add({ happenings: ['cheer'], tests: true, commit: id.slice(0, 7) })
   await until(() => xp() === 15)
+  add({ happenings: [], reply: true })
+  await until(() => xp() === 17)
   box.commit = `${id} HEAD@{${Math.ceil((Date.now() + box.later) / 1000)}} b commit: text`
   box.agents = [{ ...box.agents[0]!, status: 'done' }]
-  await until(() => xp() === 17)
   await sleep(2500)
-  assert.equal(xp(), 17, 'the turn, and no second 10')
+  assert.equal(xp(), 17, 'the reply is not paid again at the end, nor the commit')
   assert.deepEqual(stored(box.files).hooks, {
     head: box.files[file]!.slice(0, 80),
     offset: box.files[file]!.length,

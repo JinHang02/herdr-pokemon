@@ -55,7 +55,7 @@ const LASTING = new Set       (SHOWN.slice(0, 6))
 function outcomeIn(line        )                 {
   if (!line || line.length > LONGEST) return null
   try {
-    const { t, terminal, happenings, tests, commit } = JSON.parse(line)
+    const { t, terminal, happenings, tests, commit, reply } = JSON.parse(line)
     if (!Number.isSafeInteger(t) || t < 0 || typeof terminal !== 'string' || !Array.isArray(happenings)) return null
     return {
       t,
@@ -63,6 +63,7 @@ function outcomeIn(line        )                 {
       happenings: SHOWN.filter(h => happenings.includes(h)),
       ...(tests === true && { tests }),
       ...(typeof commit === 'string' && /^[0-9a-f]{7,40}$/.test(commit) && { commit }),
+      ...(reply === true && { reply }),
     }
   } catch {
     return null
@@ -102,6 +103,8 @@ export function createEvents(out
                                                      
                              
                         
+                                        
+                                            
  ) {
                                                                                                           
   const going = new Map               ()
@@ -110,6 +113,8 @@ export function createEvents(out
   let readAt = -Infinity
   let pause = READ_MS
   let readingUntil = -Infinity
+  // When the game was first there: whether an older reply was paid by its turn's end isn't known any more.
+  let openedAt = Infinity
   let unlisted                                  = []
 
   function begin(terminal        ) {
@@ -183,6 +188,7 @@ export function createEvents(out
 
   async function work(agents        , watched        , now        ) {
     const isKnown = (terminal        ) => agents.some(a => a.isLocal && a.address === terminal)
+    openedAt = Math.min(openedAt, now)
     let news            = []
     let xp = 0
     // Either way: the clock may be set back.
@@ -193,7 +199,10 @@ export function createEvents(out
       unlisted = found.filter(({ o, until }) => !isKnown(o.terminal) && now < until)
       const all = found.map(({ o }) => o).filter(o => isKnown(o.terminal) && o.t < now + AHEAD_MS)
       xp = pay(all)
-      for (const o of all) follow(o, now - o.t < NEWS_MS)
+      for (const o of all) {
+        follow(o, now - o.t < NEWS_MS)
+        if (o.reply && o.t >= openedAt) out.reply(o.terminal, now - o.t)
+      }
       news = all.filter(o => o.terminal === watched && now - o.t < NEWS_MS)
     }
     // Before it is paid: lost if Herdr ends right here, and never paid twice.

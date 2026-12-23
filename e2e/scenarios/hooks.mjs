@@ -27,7 +27,7 @@ export const hooksOf = agent => async box => {
   const plain = `${home}/plain`
   fs.mkdirSync(plain)
   run('space.new', { name: 'e2e', folder: home })
-  const a = await open('a', work, 'idle working done working done working')
+  const a = await open('a', work, 'idle working done working done working done')
   const b = await open('b', plain, 'idle working')
   a.look()
   await agents('idle* idle')
@@ -217,6 +217,33 @@ export const hooksOf = agent => async box => {
   await mood(s => !s.mood)
   await hook(a, second)
   await still('the same commit by a hook that comes late')
+
+  // At work for as long as anything runs in the background, through any number of replies.
+  await a.says('working')
+  await mood(s => s.isWorking)
+  if (isClaude) {
+    const reply = event(agent, 'Stop', {
+      stop_hook_active: false,
+      last_assistant_message: SECRET,
+      background_tasks: [{ id: 'b1', type: 'shell', status: 'running', description: SECRET, command: SECRET }],
+      session_crons: [],
+    })
+    for (let n = 1; n <= 3; n++) {
+      await hook(a, reply)
+      await mood(s => s.mood === 'hop')
+      if (n === 1) shot(`hooks-${agent}-reply`)
+      await earns(`reply ${n} of an agent that stays at work`, 2)
+      await mood(s => s.isWorking && !s.mood)
+    }
+    await hook(a, event(agent, 'Stop', { ...reply, ...sub }), { ...reply, stop_hook_active: true })
+    await still("a subagent's stop, and one after a Stop hook had it go on")
+  }
+  commit(work)
+  later(60_000)
+  await earns('a commit in the middle of a turn', 10)
+  await a.says('done')
+  await earns('the end of that work', isClaude ? 0 : 2)
+  await mood(s => !s.mood)
 
   // Another agent, not looked at: paid, not shown.
   await ran(b, 'passed')
