@@ -6,9 +6,10 @@ import { ALL_HELP, PLAY } from '../../src/game/commands'
 import { BOULDER, BOX, CONFUSED, FLAMES, LETTER, MOUND, SQUINT, STASH_BALL } from '../../src/game/moments'
 import { classify, isTestOrBuild, STREAK } from '../../src/game/reactions'
 import { emptySave } from '../../src/game/save'
-import { frame, HEADROOM, initialStatus, isCalm, newScene, react, step, TICK_MS } from '../../src/game/scene'
+import { HEADROOM, initialStatus, isCalm, newScene, react, step, TICK_MS } from '../../src/game/scene'
 import type { Status } from '../../src/game/scene'
 import type { Pixels } from '../../src/game/sprite'
+import { frame } from '../herdr/flat'
 import { begin, cmd, decode, hourAt, KIT, LIST, member, mountBand } from './world'
 
 const ticks = (ms: number) => Math.round(ms / TICK_MS)

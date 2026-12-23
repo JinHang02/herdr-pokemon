@@ -7,7 +7,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { frame, initialStatus, layersOf, newScene, phaseAt, step } from '../../src/game/scene'
+import { initialStatus, layersOf, newScene, phaseAt, step } from '../../src/game/scene'
 import type { Look, Status } from '../../src/game/scene'
 import type { Pixels } from '../../src/game/sprite'
 import { fitSheets } from '../../src/game/weather'
@@ -15,6 +15,7 @@ import { createPictures, svgOf } from '../../src/herdr/pictures'
 import type { Pictures } from '../../src/herdr/pictures'
 import { boxesOf, colourOf, isSameScene, runsOf, P } from '../../src/herdr/strip'
 import type { PictureOf } from '../../src/herdr/strip'
+import { frame } from './flat'
 import before from './frames.json' with { type: 'json' }
 import { creature, digests, dice, pictureOf, shots, SIZES, TOTAL, WIDTH } from './scenes'
 

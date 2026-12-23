@@ -2,14 +2,15 @@
 // /pokemon-play previews, and that none of it costs the sleeping band a frame.
 import { expect, test } from 'claude-code/testing'
 
-import { backdrop, glintsAt, landscapeAt, LANDSCAPES, LIGHT } from '../../src/game/backdrop'
+import { glintsAt, landscapeAt, LANDSCAPES, LIGHT } from '../../src/game/backdrop'
 import type { Landscape, Phase } from '../../src/game/backdrop'
 import { ALL_HELP, PLAY, suggest } from '../../src/game/commands'
 import { emptySave, level } from '../../src/game/save'
-import { frame, initialStatus, newScene, pose, SLEEP_TICKS, step } from '../../src/game/scene'
+import { initialStatus, newScene, pose, SLEEP_TICKS, step } from '../../src/game/scene'
 import type { Status } from '../../src/game/scene'
-import { drawWeather, fallingAt, SHADES, SNOWY, stir, weatherAt, WEATHERS } from '../../src/game/weather'
+import { fallingAt, SHADES, SNOWY, stir, weatherAt, WEATHERS } from '../../src/game/weather'
 import type { Weather } from '../../src/game/weather'
+import { backdrop, drawWeather, frame } from '../herdr/flat'
 import { begin, cmd, decode, KIT, LIST, member, mountBand } from './world'
 
 const W = 90

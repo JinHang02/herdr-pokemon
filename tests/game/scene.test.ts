@@ -9,7 +9,6 @@ import {
   evolve,
   evolveLook,
   fleeWild,
-  frame,
   HEADROOM,
   holdWild,
   hopWild,
@@ -22,7 +21,6 @@ import {
   phaseAt,
   pose,
   react,
-  scenery,
   SLEEP_TICKS,
   startWild,
   step,
@@ -30,6 +28,7 @@ import {
   wildPlacement,
 } from '../../src/game/scene'
 import type { Scene, Status } from '../../src/game/scene'
+import { frame, scenery } from '../herdr/flat'
 
 type Img = { pixels: number[]; width: number; height: number }
 // Columns `from` to `from + width` of a picture.

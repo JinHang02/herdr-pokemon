@@ -1,8 +1,9 @@
 import { expect, test } from 'claude-code/testing'
 
-import { backdrop, landscapeAt, LANDSCAPES, PHASES } from '../../src/game/backdrop'
-import { frame, initialStatus, newScene, react, step } from '../../src/game/scene'
+import { landscapeAt, LANDSCAPES, PHASES } from '../../src/game/backdrop'
+import { initialStatus, newScene, react, step } from '../../src/game/scene'
 import type { Status } from '../../src/game/scene'
+import { backdrop, frame } from '../herdr/flat'
 
 const W = 90
 const H = 28

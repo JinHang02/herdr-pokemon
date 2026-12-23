@@ -2,7 +2,6 @@
 import { LANDSCAPES, PHASES } from '../../src/game/backdrop'
 import {
   evolve,
-  frame,
   initialStatus,
   newScene,
   paintedBy,
@@ -18,6 +17,7 @@ import type { Pixels } from '../../src/game/sprite'
 import { WEATHERS } from '../../src/game/weather'
 import { boxesOf } from '../../src/herdr/strip'
 import type { PictureOf } from '../../src/herdr/strip'
+import { frame } from './flat'
 
 export const TOTAL = 160
 export const WIDTH = 136
