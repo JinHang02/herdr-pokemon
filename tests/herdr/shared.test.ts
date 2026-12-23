@@ -686,7 +686,12 @@ describe('a start', () => {
     files.set(FILE, JSON.stringify({ ...at(files), wish: { do: 'stop', isOwn: true } }))
     let it = starts('a', files)
     assert.equal(await it.partyOf(), 'mine')
-    assert.deepEqual(at(files), { ...was, wish: { do: 'stop', isOwn: true } })
+    assert.deepEqual(at(files), { ...was, wish: { do: 'stop', isOwn: true, isPlayed: true } })
+    assert.deepEqual(it.toasts, ['This Mac plays with its own party.'])
+    // Told once, however long the core is silent.
+    it = starts('a', files)
+    await it.home()
+    assert.deepEqual([it.toasts, at(files).wish.isPlayed], [[], true])
     // Played on meanwhile; and the share had landed after all, its answer lost.
     files.set(FILE, JSON.stringify({ ...at(files), save: { ...at(files).save, spent: 3 } }))
     cores.isSilent = false
@@ -699,7 +704,43 @@ describe('a start', () => {
     files.set(FILE, JSON.stringify({ ...was, wish: { do: 'stop', isOwn: true } }))
     it = starts('a', files)
     assert.equal(await it.partyOf(), 'mine')
-    assert.deepEqual([at(files), it.toasts], [was, []])
+    assert.deepEqual([at(files), it.toasts], [was, ['This Mac plays with its own party.']])
+  })
+
+  test('a share taken back that landed after all, and was played on elsewhere, comes home with that', async () => {
+    const files = wishing({ do: 'share' })
+    cores.dropNext = 'after'
+    await assert.rejects((await starts('a', files).home()).keeper!.load(), { kind: 'silent' })
+    put({ ...store(), save: { ...saved(), spent: 7 } })
+    files.set(FILE, JSON.stringify({ ...at(files), wish: { do: 'stop', isOwn: true } }))
+    assert.deepEqual(await starts('a', files).home(), FILED)
+    assert.deepEqual([at(files).save.spent, at(files).wish, doc().state], [7, undefined, 'stopped'])
+  })
+
+  test('a share that lands while the window that takes it back is open comes home with what was played since', async () => {
+    const files = wishing({ do: 'share' })
+    const { core, io } = machine('a', undefined, files)
+    const wish = async (it: Wish) => void files.set(FILE, JSON.stringify({ ...at(files), wish: it }))
+    const [page] = sharePages('stop', { core: () => core, wish, restart() {} })
+    const plan = await page!.look(io)
+    assert.match(plan.notes.join(), /Yes takes it back/)
+    const { store: played } = createHost(io, (await starts('a', files).home()).keeper)
+    const { save } = { save: await answered(played.get({ key: 'save' })) }
+    await answered(played.set({ key: 'save', value: { ...save, spent: 7 } }))
+    await page!.apply(io, plan, async () => true)
+    assert.deepEqual(await starts('a', files).home(), FILED)
+    assert.deepEqual([at(files).save.spent, at(files).wish, doc().state], [7, undefined, 'stopped'])
+  })
+
+  test("its own party isn't played before store.json says so", async () => {
+    const files = wishing({ do: 'stop', isOwn: true })
+    cores.isSilent = true
+    const it = starts('a', files)
+    const { write } = it.io
+    it.io.write = async (path, ...rest) => (path === FILE ? assert.fail('closed') : write(path, ...rest))
+    await assert.rejects((await it.home()).keeper!.load(), { kind: 'silent' })
+    assert.equal(await starts('a', files).partyOf(), 'mine')
+    assert.equal(at(files).wish.isPlayed, true)
   })
 
   test('a wish made while a start is under way is kept for the next one', async () => {
@@ -954,7 +995,8 @@ describe("the palette's three", () => {
     cores.names = { a: 'den', c: 'attic' }
     cores.isDown = true
     const both = (await dialog('use', eevee()).look()).refusal
-    assert.equal(both, gone.replace('den', 'den, attic'))
+    const how = ' To share one, choose “Pokémon: share this party” on the Mac that has it.'
+    assert.equal(both, gone.replace('den', 'den, attic').replace('it is', 'they are') + how)
     cores.isDown = false
     cores.put('c', live())
     const { core } = machine('b')

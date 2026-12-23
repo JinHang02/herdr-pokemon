@@ -202,10 +202,10 @@ export function docKeeper(io    , core      , on               , me        , onA
 // Where the party is kept. No keeper: in this machine's store.json. `on`: the machine that has it, null for this one;
 // `me`: this one's id.
                                                                                                  
-// Left in store.json by a yes in the palette's dialog, for the next start to carry out. `isOwn`: takes back
-// a wish that waited. The party in store.json is played with though the core doesn't answer, and a document found later
-// is stopped, not taken.
-                                                                                             
+// Left in store.json by a yes in the palette's dialog, for the next start to carry out. `isOwn`: takes back a wish that
+// waited, and waits for no core. `isPlayed`: a start had no answer and played the party in store.json, so a document
+// found later is stopped, not taken.
+                                                                                                              
                                            
 
 // What a start without a shared party waits for the core at most.
@@ -262,16 +262,16 @@ export async function findHome(io    , onAway                     , core = creat
   }
 
   // The document's store in store.json, then the document stopped.
-  async function stop(isOwn          ) {
+  async function stop(isPlayed          ) {
     for (let tries = 1; tries <= TRIES; tries++) {
       const { value, version } = await core.get(null)
       if (!isLive(value)) return
       const store = storeIn({ value, version })
-      if (!isOwn)
+      if (!isPlayed)
         await change(own => unstamped(store ? { ...joined(without(store, LOCAL), own), ...only(own, LOCAL) } : own))
       // Refused: another machine has played on, so once more with what it wrote.
       if ((await core.set(null, { ...value, state: 'stopped' }, version)) !== 'conflict')
-        return say(store || isOwn ? 'Your party is no longer shared: it is on this Mac alone.' : OLD)
+        return say(store || isPlayed ? 'Your party is no longer shared: it is on this Mac alone.' : OLD)
     }
     throw new Away('silent')
   }
@@ -315,12 +315,15 @@ export async function findHome(io    , onAway                     , core = creat
         pointer = { id: wish.id, name: wish.name ?? wish.id }
         isStamped = false
       } else if (wish?.do === 'stop') {
-        if (isHere) await stop(wish.isOwn)
+        if (isHere) await stop(wish.isPlayed)
         else if (isStamped) say(OLD)
         else if (pointer) {
           await within(io, leave(pointer.id), undefined)
           news = "This Mac's own party is back."
-        } else if (isHere === null) left = wish
+        } else {
+          if (isHere === null) left = { ...wish, isPlayed: true }
+          if (wish.isOwn && !wish.isPlayed) news = 'This Mac plays with its own party.'
+        }
         isHere = isStamped = false
         pointer = null
       }
@@ -344,7 +347,11 @@ export async function findHome(io    , onAway                     , core = creat
       if (isStamped) return rest
       const alone = rest.shared === 'here' ? unstamped(rest) : rest
       return pointer ? { ...alone, shared: pointer } : unstamped(alone)
-    }).catch(err => console.error(`Pokémon: ${messageOf(err)}`))
+    }).catch(err => {
+      // Played without the mark, it could be lost to the document.
+      if (left) throw err
+      console.error(`Pokémon: ${messageOf(err)}`)
+    })
     if (news) say(news)
     if (isHere) pointer = null
     else if (!pointer && !isStamped) return { on: null, name: null, me: null }
@@ -500,7 +507,7 @@ export function sharePages(
         const missing = () =>
           silent.length
             ? [
-                `Can't reach ${silent.join(', ')} just now. Check that it is on and connected (Settings → Machines), then try again.`,
+                `Can't reach ${silent.join(', ')} just now. Check that ${silent.length > 1 ? 'they are' : 'it is'} on and connected (Settings → Machines), then try again.`,
               ]
             : []
         for (const { id, name, state } of await desk.core().machines()) {
@@ -532,8 +539,9 @@ export function sharePages(
         }
         if (!found.length)
           return no(
-            missing()[0] ??
-              'No connected Mac shares a party. On the Mac that has the party, choose “Pokémon: share this party”. Then add that Mac here in Settings → Machines and try again.',
+            silent.length
+              ? `${missing()[0]} To share one, choose “Pokémon: share this party” on the Mac that has it.`
+              : 'No connected Mac shares a party. On the Mac that has the party, choose “Pokémon: share this party”. Then add that Mac here in Settings → Machines and try again.',
           )
         pages.splice(0, 1, ...found)
         return found[0] .look(io)
