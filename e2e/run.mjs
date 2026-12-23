@@ -263,8 +263,10 @@ async function main(names) {
       f => before.files[f] !== after.files[f],
     )
     console.log('Owner’s files changed meanwhile:', changed.join(' ') || 'none')
-    // Herdr keeps clicks in layouts/.state; the rest of these only a person or their agents write.
-    const theirs = changed.filter(f => /\/herdr-app\/((layouts|mods)(\/(?!\.state)|$)|(keys|settings)\.json$)/.test(f))
+    // Herdr keeps clicks in layouts/.state, and the game that runs there draws its pictures; the rest of these only a person or their agents write.
+    const theirs = changed.filter(f =>
+      /\/herdr-app\/((layouts|mods)(\/(?!\.state|pokemon-pictures)|$)|(keys|settings)\.json$)/.test(f),
+    )
     if (theirs.length) throw new Error(`the owner's own files changed during the run: ${theirs.join(' ')}`)
     if (process.exitCode) break
   }

@@ -10,7 +10,7 @@ import { classify } from '../../src/game/reactions'
 import { parseAnsi } from '../../src/game/sprite'
 import { emptySave, level, SAVE_VERSION, xpForLevel } from '../../src/game/save'
 import { CHAIN_OF, CHAINS } from './fixtures/evolutions'
-import { begin, cmd, KIT, LIST, member, until } from './world'
+import { ART, begin, cmd, KIT, LIST, member, until } from './world'
 
 test('a save read the store refuses at start-up leaves the lead alone: nothing new is caught', KIT, async ($, on) => {
   let reads = 0
@@ -274,4 +274,18 @@ test('evolution data is asked of PokeAPI alone, whatever host its answer names',
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] })
   await until($, () => w.saveNow().party[0]?.next !== undefined)
   expect(w.fetched.filter(url => url.includes('chain'))).toEqual(['https://pokeapi.co/api/v2/evolution-chain/25/'])
+})
+
+test('a download that is no sprite, or names no Pokémon, is neither used nor kept', KIT, async ($, on) => {
+  const files = new Map<string, string>()
+  const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] }, `${'\n'.repeat(5000)}${ART}`, files, {
+    isOnline: true,
+    list: JSON.stringify(LIST),
+    chains: {
+      pikachu: { species: { name: 'pikachu' }, evolves_to: [{ species: { name: 'Type\nrm' }, evolves_to: [] }] },
+    },
+  })
+  await until($, () => w.fetched.some(url => url.includes('evolution-chain')))
+  await w.clock.advance(1000)
+  expect([...files.keys()].filter(f => /sprites|chain-/.test(f))).toEqual([])
 })

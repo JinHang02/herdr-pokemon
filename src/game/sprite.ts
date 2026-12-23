@@ -57,7 +57,7 @@ export function parseAnsi(art: string): Pixels {
         i = CSI.lastIndex
         if (csi[2] !== 'm') continue
         const codes = (csi[1] ?? '').split(/[;:]/).map(Number)
-        const at = (k: number) => codes[k] ?? 0
+        const at = (k: number) => (codes[k] ?? 0) & 255
         for (let k = 0; k < codes.length; k++) {
           if (at(k) === 0) fg = bg = CLEAR
           else if (at(k) === 39) fg = CLEAR

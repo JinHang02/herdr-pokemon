@@ -15,7 +15,7 @@ const PUSH = /^git\s+(-\S+\s+([^-\s]\S*\s+)?)*push(\s|$)/
 // A push git turned down, or one that had nothing to send.
 const NOT_PUSHED = /\[(remote )?rejected\]|error: failed to push|^fatal: |Everything up-to-date/m
 // What git prints for each branch it sent: `   1a2b3c4..5d6e7f8  main -> main`, `* [new branch]`, a forced `+`.
-const PUSHED = /^\s*[+*]?\s*(\[new [a-z]+\]|[0-9a-f]{7,40}\.{2,3}[0-9a-f]{7,40})\s+\S+ -> \S+/m
+const PUSHED = /^[ \t]*(?:[+*][ \t]*)?(\[new [a-z]+\]|[0-9a-f]{7,40}\.{2,3}[0-9a-f]{7,40})\s+\S+ -> \S+/m
 // Adds a package, or installs what the project lists (`npm install`, `pip install -r requirements.txt`).
 const INSTALL =
   /^((npm|pnpm|yarn|bun) (install|i|add|ci)|pip3? install|uv (add|sync|pip install)|poetry (add|install)|cargo add|bundle install|go get|gem install|composer (install|require))(\s|$)/
@@ -34,7 +34,7 @@ const CONFLICT = /^CONFLICT \([^)]+\): |\bAutomatic merge failed\b/m
 // Words that run the command after them: `FOO=1 sudo npx jest`, `uv run pytest`, `python -m pytest`,
 // `timeout 300 pytest`, a subshell's `(`, and a path to the runner (`.venv/bin/pytest`).
 const PREFIX =
-  /^(?:(?:\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*|sudo|time|command|exec|env|nice|timeout(?: -[ks] \S+| -\S+)* \d\S*|npx|bunx|pnpm (?:exec|dlx)|yarn dlx|uv run|poetry run|pipenv run|hatch run|python3? -m)\s+|\(\s*|\S*\/\.?bin\/(?=\S))/
+  /^(?:(?:\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*|sudo|time|command|exec|env|nice|timeout(?: -[ks] [^-\s]\S*| -\S+)* \d\S*|npx|bunx|pnpm (?:exec|dlx)|yarn dlx|uv run|poetry run|pipenv run|hatch run|python3? -m)\s+|\(\s*|\S*\/\.?bin\/(?=\S))/
 // A script handed to a shell (`bash -lc "pytest"`) is classified as its own command.
 const SHELL = /^(?:\S*\/)?(?:ba|z|da)?sh\s+-[a-z]*c[a-z]*\s+(['"])([\s\S]*)\1\s*$/
 // Runs a command somewhere else: after the wrapper come its options (`value` ones take the next word), its

@@ -482,8 +482,24 @@ const isJson = (text: string) => {
     return false
   }
 }
-// Sprite art ends with a colour reset: a file cut short (a crash mid-write) doesn't, and is fetched again.
-const isArt = (text: string) => text.includes('\x1b[') && text.trimEnd().endsWith('\x1b[0m')
+// Its names are shown: one no Pokémon, type or item could have makes the whole answer a broken one.
+const isChain = (text: string) => {
+  try {
+    JSON.parse(text, (key, value: unknown) => {
+      if (key === 'name' && !isName(value)) throw new Error('no name')
+      return value
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+// Sprite art ends with a colour reset: a file cut short (a crash mid-write) doesn't, and is fetched again. The largest
+// have 29 lines of 2,215 characters; one far past that would take the game's memory.
+const isArt = (text: string) => {
+  const lines = text.trimEnd().split('\n')
+  return lines.length <= 64 && lines.every(l => l.length <= 4096) && !!lines.at(-1)?.endsWith('\x1b[0m')
+}
 
 // `url` from the download cache under `name`, fetched (and cached) when missing, unreadable, not `isValid` (a
 // truncated file, a Wi-Fi login page) or older than `maxAgeMs`. When a refresh fails, an older copy still serves.
@@ -1554,7 +1570,7 @@ async function evolutionsOf(
     $,
     `${POKEAPI}/evolution-chain/${chainId}/`,
     `pokeapi/chain-${chainId}.json`,
-    isJson,
+    isChain,
   )
   if (!chainRes.ok) throw new Error(`evolution data: HTTP ${chainRes.status}`)
   const chain = (JSON.parse(chainRes.text) as { chain: ChainLink }).chain
