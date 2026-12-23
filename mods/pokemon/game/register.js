@@ -122,7 +122,7 @@ import {
                                                                              
 import { EVOLUTION_STYLES, isEvolutionStyle } from './evolution-style.js'
                                                        
-import { BOX, evolutionFrame, SCREEN_MIN_ROWS, SCREEN_MS, TEXT_COLUMN } from './evolution-screen.js'
+import { BOX, evolutionFrame, SCREEN_MS, TEXT_COLUMN } from './evolution-screen.js'
 import { dialogAct, dialogView, isDialogAct, STARTER_ROWS, STARTER_SCENE_ROWS, wipeWarning, WIPED } from './dialogs.js'
                                                                             
 import { HOVER_EVERY, isAwake } from './wake.js'
@@ -138,7 +138,6 @@ import {
 import {
   CALM_EVERY,
   carryActors,
-  EVOLVE,
   EVOLVE_SCREEN,
   evolve,
   fleeWild,
@@ -358,7 +357,6 @@ const canAim = () =>
 let wildAt                = null
 // The timer's visitor whose downloads ended under an evolution's screen: it comes as soon as the screen is over.
 let wildHeld                                          = null
-let evolveFrom                = null
 // An evolution shown on its own screen over the whole band, `from` and `to` at their downloaded size. `said`: the
 // toast telling what it became, held back until the screen has shown it (or plays none after all). `rows`: the
 // band's height when it started, kept while it plays.
@@ -377,8 +375,6 @@ let lastRenderedColumns = 0
 const evolvedHere = new Set        ()
 // Another session's evolution older than this when this one first draws it is not played again.
 const NOTICE_MS = 30_000
-// The member the evolution animation plays on: it follows it when the party changes under it.
-let evolving = ''
 // Party members waiting for /pokemon evolve, as the last evolution check found them (manual evolution only): by id and
 // form, so one that has evolved since, here or in another session, isn't ready in its new form.
 let readyKeys = new Set        ()
@@ -1848,10 +1844,10 @@ const WAITING = 'Evolution is manual now.'
 const orList = (names          ) =>
   names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}` : (names[0] ?? '')
 
-// Waits out an evolution animation or screen still playing; nothing to wait for when no band is drawn. A screen
+// Waits out an evolution's screen still playing; nothing to wait for when no band is drawn. A screen
 // still waiting for a visitor to leave isn't waited for: the evolutions after it go ahead, their screens after it.
 async function animationDone($                 ) {
-  const most = Math.max(EVOLVE, EVOLVE_SCREEN) + ticks(2000)
+  const most = EVOLVE_SCREEN + ticks(2000)
   for (let wait = 0; band && status.mood?.kind === 'evolve' && wait < most; wait += 5) await $.clock.sleep(TICK_MS * 5)
 }
 
@@ -2068,9 +2064,7 @@ async function evolveNow(
     }
     const form = formOf(next)
     const { art, isShiny } = await fetchArt($, fileOf({ species: next.species, form }), member.isShiny)
-    // In place, it waits for the animation playing; a screen waits its turn among the screens.
-    if (!canScreen()) await animationDone($)
-    // It may have moved, left, or been given an everstone during the downloads and the wait.
+    // It may have moved, left, or been given an everstone during the downloads.
     const now = save.party.find(m => m.id === member.id && m.species === member.species)
     if (!now) return { text: gone(save) }
     if (!isPreview && !given && now.heldItem === 'everstone')
@@ -2098,16 +2092,8 @@ async function evolveNow(
     // Its screen, played once this evolution is saved; the party keeps the old sprite until then.
     const shows                =
       drawn && canScreen() ? { key: member.id, from: drawn, to: mon, style: style ?? styleOf(save), isPreview } : null
-    if (!shows) {
-      // Another's screen still to finish (its band gone for now): this one simply changes, the screen plays on. With
-      // no band drawn (the party off, a survey up) nothing plays, now or later.
-      const isInPlace = drawnAt >= 0 && !screen && Boolean(band) && !save.isOff
-      evolveFrom = (isInPlace && fitted?.lefts[drawnAt]) || null
-      await update($, party, list => list.map(m => (m.key === member.id ? mon : m)))
-      evolving = member.id
-      // Not drawn yet: it simply comes out in its new form.
-      if (isInPlace) status = evolve(status, drawnAt)
-    }
+    // With no band drawn (the party off, the strip out of sight) nothing plays, now or later: it simply changes.
+    if (!shows) await update($, party, list => list.map(m => (m.key === member.id ? mon : m)))
     if (isPreview && shows) {
       // A screen leaves the lead as it is; it only waits, like any screen, for a visitor to go.
       const what = `${name} evolving into ${newName} in the ${shows.style} style`
@@ -2120,7 +2106,7 @@ async function evolveNow(
       return { text, isShown: true }
     }
     if (isPreview) {
-      $.clock.after(EVOLVE * TICK_MS + 3000, () => background($, refreshParty($)))
+      $.clock.after(7500, () => background($, refreshParty($)))
       const text = `Previewing ${name} evolving into ${newName}; it changes back in a few seconds.`
       // The style asked for needs the screen.
       return { text: style ? `No room for the ${style} screen here. ${text}` : text, isShown: true }
@@ -2940,13 +2926,12 @@ const lookNow = ()       => ({
   weather: weatherNow(),
   moon: moonNow(),
   wild: (wild && (pitch ? wildLook(pitch, wild.left) : wild.left)) ?? undefined,
-  evolveFrom: evolveFrom ?? undefined,
   ...(pitch ? { overlays: ballOverlays(pitch) } : {}),
   ready: (fitted?.keys ?? []).map(id => readyNow().includes(id)),
 })
 
-// Whether an evolution can have its screen: a band tall enough is drawn.
-const canScreen = () => Boolean(band && band.rows >= SCREEN_MIN_ROWS && !save.isOff)
+// Whether an evolution can have its screen: a band is drawn.
+const canScreen = () => Boolean(band && !save.isOff)
 
 // Another session's evolutions, as the party is drawn with them (`was` before, `drawn` after): each recent one
 // plays its screen here too. A window opened later, or after a /clear, has nothing drawn before: it plays none.
@@ -2990,7 +2975,7 @@ function startScreen($                 ) {
     closeMart($)
     closeMenu($)
     screen = { ...next, rows: band.rows }
-    status = evolve(status, Math.max(0, fitted.keys.indexOf(next.key)), true)
+    status = evolve(status, Math.max(0, fitted.keys.indexOf(next.key)))
     lastCells = ''
     $.ui.invalidate('ui.render')
   }
@@ -3023,26 +3008,8 @@ async function endScreen($                 ) {
   startScreen($)
 }
 
-// An evolution's screen is over (played, cut short or not played): its new form may be ready to evolve again.
+// An evolution's screen is over (played or not): its new form may be ready to evolve again.
 const readyAfter = ($                 ) => background($, learnEvolutions($))
-
-// The screen playing stops short (its band too short now, while drawing): the evolution is told now, and drawn evolved
-// from the next frame. The party is published again, outside the drawing.
-function cutScreen($                 ) {
-  const done = screen
-  if (!done) return
-  screen = null
-  lastCells = ''
-  if (status.mood?.isScreen) status = { ...status, mood: null }
-  const at = fitted?.keys.indexOf(done.key) ?? -1
-  if (fitted && at >= 0 && !done.isPreview) {
-    const { budget } = fitted
-    fitted = { ...fitted, lefts: fitted.lefts.map((l, i) => (i === at ? fit(done.to, budget) : l)) }
-  }
-  if (done.said) $.ui.toast(done.said)
-  background($, refreshParty($))
-  if (!done.isPreview) readyAfter($)
-}
 
 // A screen that won't play: the evolution is told now, and the party drawn evolved.
 function skipScreen($                 , s        ) {
@@ -3057,17 +3024,17 @@ function dropScreens($                 ) {
   for (const s of [screen, ...screensDue]) if (s?.said) $.ui.toast(s.said)
   screensDue = []
   screen = null
-  if (status.mood?.isScreen) status = { ...status, mood: null }
+  if (status.mood?.kind === 'evolve') status = { ...status, mood: null }
   background($, refreshParty($))
   readyAfter($)
 }
 
-const isScreenPlaying = () => Boolean(screen && status.mood?.kind === 'evolve' && status.mood.isScreen)
+const isScreenPlaying = () => Boolean(screen && status.mood?.kind === 'evolve')
 
 // The screen's cells at its moment now: the picture, and the text box's message as real characters.
 function screenCells(s        , columns        , rows        )         {
   const mood = status.mood
-  const ms = mood?.isScreen ? mood.t * TICK_MS : SCREEN_MS
+  const ms = mood?.kind === 'evolve' ? mood.t * TICK_MS : SCREEN_MS
   const { from, to, style } = s
   const { img, text } = evolutionFrame({ style, ms, from, to, fromName: from.name, toName: to.name, columns, rows })
   return toCells(img, [{ x: TEXT_COLUMN, y: rows - 2, text, fg: BOX.text, bg: BOX.fill }]).cells
@@ -3436,7 +3403,6 @@ async function tick($                 ) {
     $.ui.invalidate('ui.render')
     return
   }
-  if (status.mood?.kind !== 'evolve') evolveFrom = null
   if (!placed && (mart.isOpen || dialog)) return
   const isDue = isStirred || tickNo % CALM_EVERY === 0
   isStirred = false
@@ -3695,7 +3661,7 @@ async function readCache($                 , path        )                      
   }
 }
 
-// The host's UTC offset in minutes, asked (`date` on macOS and Linux, PowerShell on Windows) only when the plugin's
+// The host's UTC offset in minutes, asked (`date`) only when the plugin's
 // clock claims UTC, since that may just mean it couldn't tell. A clock that knows its offset is read afresh each
 // time instead (null here): kept from start-up, a London session open across the clocks going back would run an hour
 // fast all winter.
@@ -3707,29 +3673,16 @@ async function readTimeZone($                 )                         {
     const m = /^([+-])(\d\d)(\d\d)/.exec(stdout.trim())
     if (m) return (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3]))
   } catch {
-    // No `date` here (Windows): PowerShell next.
-  }
-  try {
-    const { stdout } = await $.process.run(
-      ['powershell', '-NoProfile', '-Command', '[TimeZoneInfo]::Local.GetUtcOffset([DateTime]::Now).TotalMinutes'],
-      { timeoutMs: 5000 },
-    )
-    const minutes = Number(stdout.trim())
-    if (Number.isFinite(minutes)) return minutes
-  } catch {
-    // No host commands at all (a remote surface): UTC it is.
+    // No host commands at all: UTC it is.
   }
   return own
 }
 
-// Where downloads are kept: XDG_CACHE_HOME when set (and absolute, as the spec asks), %LOCALAPPDATA% on Windows,
-// ~/.cache otherwise.
+// Where downloads are kept: XDG_CACHE_HOME when set (and absolute, as the spec asks), ~/.cache otherwise.
 async function findCacheDir($                 )                         {
   const xdg = await $.env.get('XDG_CACHE_HOME')
   if (xdg?.startsWith('/')) return `${xdg}/claude-code-pokemon`
-  const local = await $.env.get('LOCALAPPDATA')
-  if (local) return `${local}/claude-code-pokemon`
-  const home = (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE'))
+  const home = await $.env.get('HOME')
   return home ? `${home}/.cache/claude-code-pokemon` : null
 }
 
@@ -4062,12 +4015,6 @@ export const register           = on => {
       lastRenderedColumns = Math.min(512, e.props.bodyColumns)
     }
     if (e.place === 'screen') return band && !save.isOff ? screenTree($, e) : null
-    if (voyage && !voyage.isShort && e.props.maxRows < FERRY_MIN_ROWS) {
-      const { to } = voyage
-      voyage = null
-      lastCells = ''
-      openDueDialog($, to.id)
-    }
     // The strip keeps its meadow while no one is in it: no party yet, or its sprites can't be fetched.
     if ((!mons.length && !voyage && !dialog && !isStrip) || save.isOff || e.props.hasSurvey) {
       band = null
@@ -4105,17 +4052,8 @@ export const register           = on => {
         ),
       }
       fitted = { budget, keys, looks, lefts }
-      // An evolution plays on on its own Pokémon wherever the change put it, and stops if it left the party. Its
-      // screen plays to the end whatever happens to the party.
-      if (status.mood?.kind === 'evolve' && !status.mood.isScreen) {
-        const at = keys.indexOf(evolving)
-        status = { ...status, mood: at >= 0 ? { ...status.mood, actor: at } : null }
-        if (at < 0) evolveFrom = null
-      }
       if (wild) wild = { ...wild, left: fitWild(wild.mon) }
     }
-    // Too short now for the screen playing (the terminal shrank): it ends here, with its toast, and the band goes on.
-    if (screen && e.props.maxRows < SCREEN_MIN_ROWS) cutScreen($)
     const fits = isStrip
       ? budget + headroom
       : Math.ceil((Math.max(0, ...fitted.lefts.map(l => l.height)) + 1 + HEADROOM) / 2)

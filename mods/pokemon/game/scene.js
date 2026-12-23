@@ -107,11 +107,8 @@ const ALERT = ticks(2500)
 const STARTLE = ticks(400)
 // The hop of a wild Pokémon breaking out of a Poké Ball.
 const WILD_HOP = ticks(400)
-// Evolution: the two forms swap as white silhouettes, ever faster, then a flash and the new form.
-export const EVOLVE = ticks(4500)
 // Evolution on its own screen over the whole band: everyone holds still under it.
 export const EVOLVE_SCREEN = ticks(SCREEN_MS)
-const EVOLVE_FLASH = ticks(500)
 // A Pidgey flies a push across the band; boxes are carried after an install; a merge conflict confuses the party, a
 // spin first; a boulder pushed through a long run is dusted off at its end.
 const FLIGHT = ticks(3000)
@@ -143,12 +140,10 @@ const SEAT_GAP = 2
 
                                                                                                    
 
-// `isScreen`: an evolution playing on its own screen, not in place.
                     
                                                                                
            
                 
-                 
         
 
                         
@@ -271,9 +266,7 @@ const moodLength = (mood                   ) =>
     : mood.kind === 'faint'
       ? FAINT
       : mood.kind === 'evolve'
-        ? mood.isScreen
-          ? EVOLVE_SCREEN
-          : EVOLVE
+        ? EVOLVE_SCREEN
         : mood.kind === 'confused'
           ? CONFUSE
           : mood.kind === 'cringe'
@@ -348,10 +341,10 @@ export function react(s        , what           )         {
   }
 }
 
-export const evolve = (s        , actor        , isScreen = false)         => ({
+export const evolve = (s        , actor        )         => ({
   ...s,
   idleTicks: 0,
-  mood: { kind: 'evolve', t: 0, actor, ...(isScreen ? { isScreen: true          } : {}) },
+  mood: { kind: 'evolve', t: 0, actor },
 })
 
 // A pat: that one hops once, a heart floating up from its head.
@@ -813,15 +806,6 @@ export function pose(s        , height        , actor = 0)       {
   return REST
 }
 
-// Which form an evolving Pokémon shows at tick `t`: the old and new silhouettes swap ever faster, then the
-// new form flashes white once and stays.
-export function evolveLook(t        )                                       {
-  if (t >= EVOLVE - EVOLVE_FLASH) return { isNew: true, isWhite: t < EVOLVE - EVOLVE_FLASH / 2 }
-  const p = t / (EVOLVE - EVOLVE_FLASH)
-  const period = Math.max(2, Math.round(16 * (1 - p) ** 1.5))
-  return { isNew: Math.floor(t / period) % 2 === 1, isWhite: p > 0.1 }
-}
-
 // Where a wild Pokémon's sprite goes in a band `height` pixels tall: facing its way, feet on the ground, bobbing
 // as it walks and lifted while it hops.
 export function wildPlacement(w      , img        , height        )         {
@@ -995,7 +979,6 @@ export { phaseAt } from './backdrop.js'
                
                
                      
-                     
                    
  
 
@@ -1136,20 +1119,13 @@ function figuresOf(s        , lefts          , width        , rows        , look
   if (evolving !== undefined && evolving < s.actors.length) order.push(evolving)
   for (const i of order) {
     const a = s.actors[i]
-    let left = lefts[i]
+    const left = lefts[i]
     if (!a || !left) continue
-    let isWhite = false
-    if (s.mood?.kind === 'evolve' && s.mood.actor === i && look.evolveFrom) {
-      const seen = evolveLook(s.mood.t)
-      if (!seen.isNew) left = look.evolveFrom
-      isWhite = seen.isWhite
-    }
     const facing = a.facing === 1 ? mirror(left) : left
     const p = pose(s, facing.height, i)
-    let sprite = dim(scaleY(facing, p.scale), p.light * night)
-    if (isWhite) sprite = silhouette(sprite)
+    const sprite = dim(scaleY(facing, p.scale), p.light * night)
     const at         = { img: sprite, left: Math.round(a.x) + p.shake, floor: ground - p.lift + p.sink }
-    if (look.ready?.[i] && !isWhite) ready.push({ ...at, seed: i })
+    if (look.ready?.[i]) ready.push({ ...at, seed: i })
     paint(out, sprite, at.left, at.floor, ground, false, PARTY + i)
     tops[i] = ground + 1 - sprite.height - p.lift + p.sink
   }

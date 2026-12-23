@@ -20,8 +20,6 @@ const PHASES: [ScreenPhase, number][] = [
 
 export const SCREEN_MS = PHASES.reduce((sum, [, ms]) => sum + ms, 0)
 
-// 5 rows of stage and the 3-row text box.
-export const SCREEN_MIN_ROWS = 8
 const BOX_ROWS = 3
 // A stage this many pixels high or less has none to spare around the sprite.
 const SMALL_STAGE = 12
@@ -37,11 +35,6 @@ const at = (ms: number) => {
     t -= length
   }
   return { phase: 'hold' as const, f: 1, t: 600, length: 600 }
-}
-
-export function screenPhaseAt(ms: number): { phase: ScreenPhase; f: number } {
-  const { phase, f } = at(ms)
-  return { phase, f }
 }
 
 // Silhouettes swap every `period` ms, the period shrinking from 420 to 40 over the flash.

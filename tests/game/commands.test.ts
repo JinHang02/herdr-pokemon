@@ -6,7 +6,7 @@ import { FRIENDSHIP_MS } from '../../src/game/evolution'
 import { martRows } from '../../src/game/mart'
 import type { MartProps } from '../../src/game/mart'
 import { buyItem } from '../../src/game/register'
-import { displayName, emptySave, evolveLevel, level, xpForLevel } from '../../src/game/save'
+import { displayName, emptySave, level, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
 import { walletPill } from '../../src/game/shop'
 import {
@@ -51,6 +51,8 @@ async function starterChoiceText($: Parameters<typeof mountBand>[0]): Promise<st
   const lines = find(await band.drawn())?.props?.lines ?? []
   return lines.map(l => l.map(r => r[0]).join('')).join('\n')
 }
+// The level its lead evolves at, once looked up.
+const evolvesAt = (s: Save) => s.party[0]?.next?.flatMap(n => (n.way.kind === 'level' ? [n.way.level] : []))[0]
 const partyStored = (w: { store: Map<string, unknown> }) => (w.store.get('save') as Save | undefined)?.party ?? []
 
 test('a first session opens the Kanto starter choice and catches no random lead', KIT, async ($, on) => {
@@ -115,9 +117,9 @@ test(
       evolution: 'auto',
       party: [member('charmander', { xp: xpForLevel(16) - 5 })],
     })
-    await until($, () => evolveLevel(w.saveNow().party[0]) === 16)
+    await until($, () => evolvesAt(w.saveNow()) === 16)
     await commit($)
-    await until($, () => evolveLevel(w.saveNow().party[0]) === 36 && w.toasts.length > 0)
+    await until($, () => evolvesAt(w.saveNow()) === 36 && w.toasts.length > 0)
     expect(w.saveNow().party[0]).toMatchObject({ species: 'charmeleon', evolutions: 1, next: [lv('charizard', 36)] })
     expect(w.saveNow().dex.charmeleon?.seen).toBe(1)
     expect(w.toasts).toEqual(['What? Charmander evolved into Charmeleon!'])

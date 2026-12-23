@@ -3,7 +3,6 @@ import { expect, test } from 'claude-code/testing'
 import {
   dueStarter,
   findRegion,
-  hasArrived,
   isObject,
   keptJourney,
   loadJourney,
@@ -255,18 +254,6 @@ test('the due starter prefers the current region, then TRAVEL_REGIONS order', ()
   expect(dueStarter(both)).toBe('johto')
   expect(dueStarter({ ...both, current: 'hoenn' })).toBe('hoenn')
   expect(dueStarter({ ...both, starters: { johto: { species: 'totodile' } } })).toBeUndefined()
-})
-
-test('a region is arrived at once it has a starter entry, due or chosen; Kanto only by its entry', () => {
-  const j: Journey = {
-    current: 'johto',
-    tickets: ['johto', 'hoenn'],
-    starters: { johto: 'due', kanto: { species: 'bulbasaur' } },
-  }
-  expect(hasArrived(j, 'johto')).toBe(true)
-  expect(hasArrived(j, 'kanto')).toBe(true)
-  expect(hasArrived(j, 'hoenn')).toBe(false)
-  expect(hasArrived(keptJourney(), 'kanto')).toBe(false)
 })
 
 test('a plain object is an object that is neither null nor an array', () => {

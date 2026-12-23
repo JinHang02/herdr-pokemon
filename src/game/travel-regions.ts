@@ -1,7 +1,7 @@
 // The region catalog and the player's place in it: RegionId, TravelRegion, TRAVEL_REGIONS, StarterChoice, Journey, TicketState,
 // TICKET_PRICE, SEEN_SHARE; isObject; regionById; membership (regionOf, speciesIn, requiredSeen, seenIn); parsing (findRegion,
 // readTicketWords); factories (newJourney, keptJourney, loadJourney); queries (unlockedOf, newestOf, ticketState,
-// hasArrived, dueStarter).
+// dueStarter).
 import type { DexEntry } from './save'
 import { SPECIES } from './species-data'
 
@@ -148,9 +148,6 @@ export function ticketState(j: Journey, dex: Record<string, DexEntry>, r: Travel
   const newest = newestOf(j)
   return r === nextOf(j) && seenIn(dex, newest) >= requiredSeen(newest) ? 'buyable' : 'unavailable'
 }
-
-/** Whether `r` was reached by ticket. */
-export const hasArrived = (j: Journey, r: RegionId): boolean => r in j.starters
 
 /** The region whose starter choice is due: the current one first, then TRAVEL_REGIONS order; undefined when none. */
 export function dueStarter(j: Journey): RegionId | undefined {

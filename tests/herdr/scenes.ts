@@ -112,7 +112,7 @@ export function* shots({ lefts }: Size): Generator<Shot> {
     // Each stands where another does.
     ['heap', party([40, 44, 48])],
     ['asleep', { ...party([10, 50, 90]), idleTicks: SLEEP_TICKS }],
-    ['evolve', evolve(walking, 1), { evolveFrom: lefts[2]! }],
+    ['evolve', evolve(walking, 1)],
     ['pet', pet(party([10, 50, 90]), 1)],
     ['ready', party([10, 50, 120]), { ready: [true, false, true] }],
     ['clones', { ...walking, agents: 3 }],

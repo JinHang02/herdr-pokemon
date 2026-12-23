@@ -380,13 +380,6 @@ export function foldLedger(save: Save, key: string, ledger: Ledger): Save {
 export const level = (xp: number) => Math.min(MAX_LEVEL, 1 + Math.floor(Math.sqrt(xp / 4)))
 export const xpForLevel = (lv: number) => 4 * (lv - 1) ** 2
 
-// The level it evolves at by itself: the lowest level way; null when none is by level; undefined until looked up.
-export function evolveLevel(m: Member | undefined): number | null | undefined {
-  if (!m?.next) return undefined
-  const levels = m.next.flatMap(s => (s.way.kind === 'level' ? [s.way.level] : []))
-  return levels.length ? Math.min(...levels) : null
-}
-
 // A session's ledger after every party member earns `amount` XP (a Lucky Egg holder half again) and the wallet
 // `amount` × MONEY_PER_XP, once.
 export const earnInto = (ledger: Ledger, party: Member[], amount: number, now: number): Ledger => ({

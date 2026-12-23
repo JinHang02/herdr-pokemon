@@ -19,21 +19,21 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | ------------------------------------------------------ | ------------------------- | -------------------------------- | --------- |
 | Up to three, the lead first                            | save:32, menu:163         | save-changed, menu-lead          | ok        |
 | They walk about by themselves                          | agents:68                 | agents-idle                      | ok        |
-| The lead is drawn in front; they keep inside the strip | scene.test:102, 94        | agents-idle                      | unit only |
+| The lead is drawn in front; they keep inside the strip | scene.test:101, 93        | agents-idle                      | unit only |
 | An agent works: they run                               | agents:34                 | agents-working                   | ok        |
-| The thought bubble and its counting dots               | scene.test:363            | agents-working, agents-working-2 | unit only |
+| The thought bubble and its counting dots               | scene.test:338            | agents-working, agents-working-2 | unit only |
 | A turn ends: a hop                                     | agents:46                 | agents-done                      | ok        |
 | A commit: a cheer                                      | agents:118                | agents-commit                    | ok        |
-| The confetti of a cheer                                | scene.test:155            | plays-normal-cheer-2             | unit only |
+| The confetti of a cheer                                | scene.test:154            | plays-normal-cheer-2             | unit only |
 | An agent waits for the person: all stand still         | agents:52, 57             | agents-blocked                   | ok        |
-| The "!" over them                                      | scene.test:480            | agents-blocked                   | unit only |
+| The "!" over them                                      | scene.test:455            | agents-blocked                   | unit only |
 | An error stops the run                                 | agents:75                 | agents-error                     | ok        |
 | Asleep after 5 minutes at rest, not before             | rest:32, 34               | agents-asleep                    | ok        |
-| The Zs over a sleeper                                  | scene.test:191            | agents-asleep                    | unit only |
+| The Zs over a sleeper                                  | scene.test:190            | agents-asleep                    | unit only |
 | Woken by work, by another tab, by coming back in sight | agents:218, rest:41, 118  |                                  | ok        |
 | The party is with the agent looked at                  | agents:86, 88, 93, 97     | agents-three-blocked             | ok        |
 | It goes on while hidden and in no layout               | agents:209, button:66, 95 | button-hidden-dark               | ok        |
-| Gold motes round one that is ready to evolve           | scene.test:668            | evolve-rays                      | unit only |
+| Gold motes round one that is ready to evolve           | scene.test:643            | evolve-rays                      | unit only |
 
 ## 2. The party menu
 
@@ -41,14 +41,14 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | ------------------------------------------------------------ | ------------------------ | ---------------------------- | ------------ |
 | A click on a Pokémon opens its menu, on another one moves it | menu:35, 46              | menu-rows, menu-moved        | ok           |
 | A click on the sky closes it, on its own one it stays        | menu:52, 63              |                              | ok           |
-| The clicked one stands still, facing front                   | strip.test:112            | menu-rows                    | not in Herdr |
+| The clicked one stands still, facing front                   | strip.test:112           | menu-rows                    | not in Herdr |
 | SUMMARY                                                      | menu:69                  | menu-summary                 | ok           |
 | ITEM: its pages, by mouse and by key                         | menu:80, 83, 86          | menu-items, menu-items-2     | ok           |
 | ITEM: one it can't use is refused, and kept                  | menu:88, 90              | menu-item-refused            | ok           |
 | ITEM: give, take, swap for the one held                      | menu:96, 102, 121        | menu-take, menu-item-swapped | ok           |
 | ITEM: a Rare Candy is a level                                | menu:130                 | menu-rare-candy              | ok           |
 | PET, which writes nothing                                    | menu:137, 139            | menu-pet                     | ok           |
-| The hop and the heart of a PET                               | scene.test:762           | menu-pet                     | unit only    |
+| The hop and the heart of a PET                               | scene.test:737           | menu-pet                     | unit only    |
 | EVOLVE: now                                                  | evolve:80, 97            | menu-evolve                  | ok           |
 | EVOLVE: stop it, let it again                                | menu:151, 157            | menu-evolve-stopped          | ok           |
 | EVOLVE: why not yet                                          | hours:73                 | hours-refused                | ok           |
@@ -72,7 +72,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | It runs off when the party sails                              | catch:57                                   |                            | ok        |
 | `/pokemon-play wild <name>`, shiny too                        | catch:80, 113, 116                         | catch-visitor              | ok        |
 | It is told, and closes an open menu                           | catch:52, 74                               | catch-menu-gone            | ok        |
-| The rustle before it, the "!" of the party                    | scene.test:328                             | plays-normal-wild-pidgey-2 | unit only |
+| The rustle before it, the "!" of the party                    | scene.test:303                             | plays-normal-wild-pidgey-2 | unit only |
 | A throw by click, and a miss                                  | catch:76, 90                               | catch-missed               | ok        |
 | It breaks free and stays                                      | catch:96, 99                               | catch-broke-free           | ok        |
 | It flees                                                      | catch:101, 103                             | catch-fled                 | ok        |
@@ -96,7 +96,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Friendship by work, half as much again with a Soothe Bell | agents:234            |                     | ok        |
 | Time together, half as much again with a Soothe Bell      | agents:236, 238       |                     | ok        |
 | All of it is there after a restart                        | rest:91, 92           |                     | ok        |
-| The `+₽` by the wallet                                    | commands.test:2269    | hooks-claude-passed | unit only |
+| The `+₽` by the wallet                                    | commands.test:2271    | hooks-claude-passed | unit only |
 
 ## 5. Evolution
 
@@ -109,12 +109,12 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | By a trade with an item                                         | evolve:138                     | evolve-trade                   | ok        |
 | By friendship                                                   | evolve:118                     | evolve-gradient                | ok        |
 | By friendship at night: Umbreon                                 | hours:54, 106                  | hours-umbreon                  | ok        |
-| By friendship by day: Espeon                                    | commands.test:1870             |                                | unit only |
+| By friendship by day: Espeon                                    | commands.test:1872             |                                | unit only |
 | By an item held at night, by day                                | hours:54, called at 83, 107    | hours-weavile, hours-chansey   | ok        |
 | Refused at the wrong time of day, told why                      | hours:69, 82                   | hours-refused                  | ok        |
 | Under a full moon: Ursaluna                                     | hours:54, called at 99         | hours-ursaluna                 | ok        |
 | Beside a species, beside a type in the party                    | evolve:148, hours:54           | evolve-party, hours-pangoro    | ok        |
-| By gender                                                       | commands.test:973, 1049        |                                | unit only |
+| By gender                                                       | commands.test:975, 1051        |                                | unit only |
 | One that brings another along: Shedinja                         | evolve:157                     | evolve-shed                    | ok        |
 | The form of the time of day: Midnight Lycanroc                  | hours:101                      | hours-lycanroc                 | ok        |
 | The form of the region chosen: Alola                            | evolve:126                     | evolve-alola                   | ok        |
@@ -191,7 +191,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Time of day by the clock            | hours:115                         |                              | ok        |
 | The real moon                       | hours:81                          |                              | ok        |
 | Land and weather change by the hour | hours:120                         |                              | ok        |
-| Clouds, shimmer, stars, fireflies   | backdrop.test:48, scene.test:295  | plays-normal-night-2         | unit only |
+| Clouds, shimmer, stars, fireflies   | backdrop.test:48, scene.test:270  | plays-normal-night-2         | unit only |
 | A Water type hops in the rain       | weather.test:181                  |                              | unit only |
 
 ## 10. The PC box
@@ -225,7 +225,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | `choose` for a starter put off: told once, then opened again, with the keys         | screens:180, 186, 187                            | screens-starter-later                  | ok        |
 | `choose` for the first partner of a new player, put off                             | install:348                                      | install-fresh-later                    | ok        |
 | The starters of Kanto and Johto                                                     | screens:241, 208                                 |                                        | ok        |
-| The starters of the six other regions                                               | region-starters.test:375, travel-regions.test:41 |                                        | unit only |
+| The starters of the six other regions                                               | region-starters.test:375, travel-regions.test:40 |                                        | unit only |
 | `restart`: no and yes                                                               | screens:230, 233; journey:150, 156               | screens-restart                        | ok        |
 
 ## 12. Settings

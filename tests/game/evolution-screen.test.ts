@@ -1,14 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import {
-  BOX,
-  EVOLUTION_STYLES,
-  evolutionFrame,
-  SCREEN_MIN_ROWS,
-  SCREEN_MS,
-  screenPhaseAt,
-  TEXT_COLUMN,
-} from '../../src/game/evolution-screen'
+import { BOX, EVOLUTION_STYLES, evolutionFrame, SCREEN_MS, TEXT_COLUMN } from '../../src/game/evolution-screen'
 import type { EvolutionStyle } from '../../src/game/evolution-screen'
 
 type Img = { pixels: number[]; width: number; height: number }
@@ -20,6 +12,8 @@ const TO: Img = { pixels: Array<number>(120).fill(TO_C), width: 10, height: 12 }
 const NONE: Img = { pixels: Array<number>(120).fill(-1), width: 10, height: 12 }
 const W = 60
 const ROWS = 12
+// 5 rows of stage and the 3-row text box, as in a very low window.
+const SCREEN_MIN_ROWS = 8
 const STAGE = (ROWS - 3) * 2
 
 // Sample times: one in each phase.
@@ -46,18 +40,9 @@ const showsTo = (img: Img, tint: number) => {
   return n >= 30
 }
 
-test('a ten-second sequence in five phases', () => {
+test('a ten-second sequence, in three styles', () => {
   expect(SCREEN_MS).toBe(10_100)
-  expect(SCREEN_MIN_ROWS).toBe(8)
   expect(EVOLUTION_STYLES).toEqual(['rays', 'white', 'gradient'])
-  expect(screenPhaseAt(0)).toEqual({ phase: 'intro', f: 0 })
-  expect(screenPhaseAt(800)).toEqual({ phase: 'intro', f: 0.5 })
-  expect(screenPhaseAt(1600).phase).toBe('flash')
-  expect(screenPhaseAt(6200).phase).toBe('burst')
-  expect(screenPhaseAt(6700).phase).toBe('outro')
-  expect(screenPhaseAt(9500).phase).toBe('hold')
-  expect(screenPhaseAt(20_000)).toEqual({ phase: 'hold', f: 1 })
-  for (const [phase, ms] of Object.entries(AT)) expect(screenPhaseAt(ms).phase).toBe(phase)
 })
 
 test('the frame covers the whole band, every pixel painted', () => {

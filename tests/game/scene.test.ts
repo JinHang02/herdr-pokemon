@@ -5,9 +5,8 @@ import {
   isAsleep,
   advance,
   CALM_EVERY,
-  EVOLVE,
+  EVOLVE_SCREEN,
   evolve,
-  evolveLook,
   fleeWild,
   HEADROOM,
   holdWild,
@@ -213,27 +212,6 @@ test('a clone rises out of the grass for each subagent and walks behind on the s
   expect(gone.fx.filter(p => p.kind === 'dust').length).toBeGreaterThanOrEqual(3)
 })
 
-test('evolution swaps white silhouettes ever faster, then flashes and shows the new form', () => {
-  const flips: number[] = []
-  let last = evolveLook(0).isNew
-  for (let t = 1; t < EVOLVE; t++) {
-    const now = evolveLook(t).isNew
-    if (now !== last) flips.push(t)
-    last = now
-  }
-  const gaps = flips.slice(1).map((t, i) => t - (flips[i] ?? 0))
-  expect(gaps[0]).toBeGreaterThan(gaps[gaps.length - 4] ?? 0)
-  expect(evolveLook(EVOLVE - 1)).toEqual({ isNew: true, isWhite: false })
-  expect(evolveLook(Math.floor(EVOLVE / 2)).isWhite).toBe(true)
-
-  const s = run(evolve(still, 0), Math.floor(EVOLVE / 2))
-  const mid = frame(s, [SPRITE], W, ROWS, { phase: 'day', evolveFrom: OTHER })
-  expect(count(mid, 0xffffff)).toBe(16)
-  const end = run(s, EVOLVE)
-  expect(end.mood).toBeNull()
-  expect(count(frame(end, [SPRITE], W, ROWS), 0xabcdef)).toBe(16)
-})
-
 test('an evolving Pokémon is drawn in front of the lead, which is back in front once it is done', () => {
   const wide = { pixels: Array<number>(24).fill(0xabcdef), width: 6, height: 4 }
   const fresh = { pixels: Array<number>(16).fill(0x2468ac), width: 4, height: 4 }
@@ -244,14 +222,11 @@ test('an evolving Pokémon is drawn in front of the lead, which is back in front
       { ...newScene(11), roam: idle },
     ],
   }
-  const look = { phase: 'day' as const, evolveFrom: OTHER }
   const widths = [wide.width, fresh.width]
-  const s = run(evolve(party, 1), Math.floor(EVOLVE / 2), widths)
-  expect(s.actors.map(a => a.x)).toEqual([10, 11])
-  expect(count(frame(s, [wide, fresh], W, ROWS, look), 0xffffff)).toBe(16)
-  const settled = run(s, EVOLVE - Math.floor(EVOLVE / 2) - 2, widths)
+  const settled = run(evolve(party, 1), EVOLVE_SCREEN - 2, widths)
+  expect(settled.actors.map(a => a.x)).toEqual([10, 11])
   expect(settled.mood?.kind).toBe('evolve')
-  expect(count(frame(settled, [wide, fresh], W, ROWS, look), 0x2468ac)).toBe(16)
+  expect(count(frame(settled, [wide, fresh], W, ROWS), 0x2468ac)).toBe(16)
   const end = run(settled, 2, widths)
   expect(end.mood).toBeNull()
   const after = frame(end, [wide, fresh], W, ROWS)
@@ -703,9 +678,9 @@ test("a ready Pokémon's motes keep out of the ₽ button's corner, and away whi
     ],
   }
   let s = evolve(party, 1)
-  for (let i = 0; i < EVOLVE - 2; i++) {
+  for (let i = 0; i < EVOLVE_SCREEN - 2; i++) {
     s = run(s, 1, [SPRITE.width, SPRITE.width])
-    const look = { phase: 'day' as const, evolveFrom: OTHER }
+    const look = { phase: 'day' as const }
     expect(frame(s, [SPRITE, SPRITE], W, ROWS, { ...look, ready: [true, true] }).pixels).toEqual(
       frame(s, [SPRITE, SPRITE], W, ROWS, look).pixels,
     )

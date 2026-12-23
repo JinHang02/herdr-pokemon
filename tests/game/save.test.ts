@@ -7,7 +7,6 @@ import {
   displayName,
   earnInto,
   emptySave,
-  evolveLevel,
   evolvesText,
   extraMoney,
   extraXp,
@@ -638,9 +637,6 @@ test('the party says how each one evolves, and the Bag lists what you have', () 
   ).toBe('evolves with friendship by day (♥ 67%, 3h 18m to go)')
   expect(evolvesText(m({ next: [] }))).toBe('final form')
   expect(evolvesText(m({ next: [stone], heldItem: 'everstone' }))).toBe('everstone')
-  expect(evolveLevel(m({ next: [stone, { species: 'x', way: { kind: 'level', level: 40 } }] }))).toBe(40)
-  expect(evolveLevel(m({ next: [stone] }))).toBeNull()
-  expect(evolveLevel(m({}))).toBeUndefined()
   const s = withTogether(
     loadSave({
       party: [m({ heldItem: 'soothe-bell', next: [stone] })],
