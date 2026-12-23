@@ -18,7 +18,8 @@ The game does the copying itself. Nothing is converted by hand.
 ## Rules for the agent
 
 - Never edit, move or delete anything in `~/.claude`.
-- Never write a `store.json` yourself, and never copy Claude Code's file over Herdr's. The game marks what it brings over; a copy by hand lacks that.
+- Never write a `store.json` yourself, and never copy Claude Code's file over Herdr's. The game marks what it brings over; a copy by hand lacks that. The only files you move are Herdr's own save, in steps 3B and "Go back".
+- If the strip says "Couldn't bring your party over from Claude Code", tell the person the reason it gives. **Try again** is fine. Never choose **Start new**: it ends the move for good.
 - Ask the person before step 3B, and before turning anything off in step 6.
 - If a check doesn't hold, stop and tell the person what you saw.
 
@@ -38,41 +39,62 @@ for path in files + [app + '/data/pokemon/store.json']:
     if not os.path.exists(path):
         print('  no save')
         continue
-    save = json.load(open(path)).get('save') or {}
+    try:
+        save = json.load(open(path)).get('save') or {}
+    except ValueError:
+        print('  DAMAGED')
+        continue
     for place in ('party', 'box'):
         print(' ', place, [m.get('nickname') or m['species'] for m in save.get(place) or []])
     print('  Bag', save.get('bag') or {}, '| Pokédex', len(save.get('dex') or {}))
 PY
 ```
 
-The game takes the newest file of Claude Code that has a Pokémon in it, the first one listed here with one. No such file: there is nothing to move, so stop. A file that can't be read: stop too.
+The game goes down this list of Claude Code's files and takes the first one with a Pokémon in it.
+
+- **Show the person the names in that file** and ask if this is the party they mean. If it is another file, stop: the game can't be told which to take.
+- **No file has a Pokémon:** there is nothing to move. Stop.
+- **A DAMAGED file comes before it:** stop and tell the person. The game doesn't pass over it. One further down doesn't matter.
+- **Herdr's own save is DAMAGED:** stop. The game repairs it from its own copy when it starts; then begin again.
 
 ## 2. Install the mod
 
-Follow [Install](../README.md#install) in the README, up to and including "Add the strip", if the strip isn't in Herdr yet. If a dialog in Herdr asks for a first partner, the person must not choose one: go to step 3.
+If the strip isn't in Herdr yet, follow [Install](../README.md#install) in the README. Ask the person to do "Add the strip" and to answer its dialog themselves.
 
 ## 3. Bring the party over
 
 **A. Herdr had no save in step 1.** The game brings the party over by itself when the strip first shows. A message says "Brought your party over from Claude Code." Go to step 4.
 
-**B. Herdr has a save already.** It is one from before, or one with a new game. Bringing the party over again replaces it: what was earned or caught in Herdr since then is no longer in the game. Tell the person which Pokémon are in each save, and ask which one they want to keep. If it is Claude Code's:
+If Herdr asks for a first partner instead, it didn't find Claude Code's save when it started. Choose none. Quit Herdr and open it again, as in B. If it asks again, stop: Herdr probably looks in another folder than step 1 did (`CLAUDE_CONFIG_DIR`).
+
+**B. Herdr has a save already.** It is one from before, or one with a new game. Bringing the party over again replaces it: what was earned or caught in Herdr since then is no longer in the game. Tell the person which Pokémon are in each save, and ask which one they want to keep. If it is Herdr's, change nothing and go to step 5. If it is Claude Code's:
 
 1. Quit Herdr, because a running game would write its own party back: `herdr-app do app.quit`, or ⌘Q. The terminals and the agents in them keep running.
-2. Check that it is closed. `herdr-app status` must fail.
+2. Check that it is closed: `herdr-app status` must fail. Try for up to 10 seconds. If it still answers, stop.
 3. Put Herdr's save aside. Don't delete it:
 
    ```sh
-   cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon"
-   mv store.json "store.json.before-migration-$(date +%Y%m%d-%H%M%S)"
+   cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon" &&
+     mv store.json "store.json.before-migration-$(date +%Y%m%d-%H%M%S)"
    ```
 
-4. Open Herdr again. With the strip in sight, the game brings the party over as in A.
+4. Open Herdr again: `open -a Herdr`. With the strip in sight, the game brings the party over as in A.
 
 ## 4. Check
 
 Run the script of step 1 again. The names in Herdr's party and box, the Bag and the Pokédex must be those of Claude Code. If the person went on playing there meanwhile, small differences are fine. Then ask the person to look at the strip, and to type `party` in **Pokémon…** (⇧⌘P): it shows the levels.
 
-If something is missing, go back: quit Herdr, put the file from step 3B back as `store.json`, and open Herdr again.
+### Go back
+
+After 3B only, now or later. Quit Herdr and check that it is closed, as in 3B. Then, with the name of the file you put aside:
+
+```sh
+cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon" &&
+  mv store.json store.json.from-claude-code &&
+  mv store.json.before-migration-DATE store.json
+```
+
+Open Herdr again. Until the person is sure, keep the file put aside: it is the only copy of that party.
 
 ## 5. Connect the agents
 
