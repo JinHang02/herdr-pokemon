@@ -2773,30 +2773,32 @@ test(
   },
 )
 
-test("nobody walks under the ₽ button: every frame's right 13 columns are the landscape alone", KIT, async ($, on) => {
-  const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] }, TALL)
-  await cmd($, 'pokemon', 'party')
-  await mountBand($)
-  let frames = 0
-  let last = ''
-  let isSeen = false
-  for (let i = 0; i < 400; i++) {
-    await w.clock.advance(50)
-    if (!w.band.cells || w.band.cells === last) continue
-    last = w.band.cells
-    const words = new Uint32Array(Uint8Array.from(atob(w.band.cells), c => c.charCodeAt(0)).buffer)
-    const cells = words.length / 3
-    expect(cells % 80).toBe(0)
-    for (let c = 0; c < cells; c++) {
-      const has = words[c * 3 + 1] === 0x090909 || words[c * 3 + 2] === 0x090909
-      if (has && c % 80 >= 67) throw new Error(`the party drawn at column ${c % 80}`)
-      isSeen ||= has
+test(
+  'the party keeps out of the last 24 columns, under the wallet, and only a visitor walks there',
+  KIT,
+  async ($, on) => {
+    const net = { ...throwNet(), sprites: { caterpie: solid('0;255;255', 6) } }
+    const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] }, TALL, undefined, net)
+    await cmd($, 'pokemon', 'party')
+    const band = await mount($, { columns: 80 })
+    const widest = async (colour: number) => {
+      const { pixels, width } = await band.picture()
+      return Math.max(...pixels.map((c, i) => (c === colour ? i % width : -1)))
     }
-    frames++
-  }
-  expect(frames).toBeGreaterThan(50)
-  expect(isSeen).toBe(true)
-})
+    let [party, visitor] = [-1, -1]
+    for (let i = 0; i < 400; i++) {
+      await w.clock.advance(250)
+      party = Math.max(party, await widest(0x090909))
+    }
+    expect(party > 40 && party < 80 - 24).toBe(true)
+    await cmd($, 'pokemon-play', 'wild caterpie')
+    for (let i = 0; i < 100 && visitor < 80 - 24; i++) {
+      await w.clock.advance(250)
+      visitor = Math.max(visitor, await widest(0x00ffff))
+    }
+    expect(visitor).toBeGreaterThanOrEqual(80 - 24)
+  },
+)
 
 test('buyItem refuses what the Mart never sells and any quantity but 1 to 999, before it touches anything', async () => {
   // Any use of the engine fails the test: a refusal reads and writes nothing.
