@@ -16,6 +16,7 @@ import {
   begin,
   CHAINS,
   cmd,
+  commit,
   end,
   GENDER_RATES,
   hourAt,
@@ -23,6 +24,7 @@ import {
   LIST,
   lv,
   member,
+  mount,
   mountBand,
   named,
   until,
@@ -133,7 +135,6 @@ test(
 )
 
 test('a final stage is marked done; an everstone stops evolution', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, {
     ...emptySave(),
     party: [
@@ -143,7 +144,7 @@ test('a final stage is marked done; an everstone stops evolution', KIT, async ($
   })
   expect(await cmd($, 'pokemon', 'everstone pikachu')).toBe("Pikachu holds an everstone: it won't evolve.")
   await until($, () => w.saveNow().party[0]?.next?.length === 0)
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await cmd($, 'pokemon', 'party')
   expect(w.saveNow().party.map(m => m.species)).toEqual(['charizard', 'pikachu'])
   expect(await cmd($, 'pokemon', 'party')).toMatch(/Charizard +Lv 40 /)
@@ -153,7 +154,6 @@ test('a final stage is marked done; an everstone stops evolution', KIT, async ($
 })
 
 test('an everstone given while an evolution downloads stops it, and the everstone stays', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, {
     ...emptySave(),
     evolution: 'auto',
@@ -162,12 +162,12 @@ test('an everstone given while an evolution downloads stops it, and the everston
   await cmd($, 'pokemon', 'party')
   let open = () => {}
   w.net.stall = new Promise<void>(resolve => (open = resolve))
-  const commit = $.tool.call(bash('git commit -m x') as never)
+  const earned = commit($)
   await w.clock.advance(50)
   expect(await cmd($, 'pokemon', 'everstone charmander')).toBe("Charmander holds an everstone: it won't evolve.")
   w.net.stall = undefined
   open()
-  await commit
+  await earned
   await cmd($, 'pokemon', 'party')
   expect(w.saveNow().party[0]).toMatchObject({ species: 'charmander', heldItem: 'everstone' })
   expect(w.toasts).toEqual([])
@@ -922,18 +922,16 @@ test(
   'another session turning the party off stops xp at once; /pokemon on says they were resting',
   KIT,
   async ($, on) => {
-    answerTools(on)
     const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [lv('raichu', 30)] })] })
     await cmd($, 'pokemon', 'party')
     w.store.set('save', { ...w.saveNow(), isOff: true })
-    await $.tool.call(bash('git commit -m x') as never)
+    await commit($)
     expect(w.partyNow()[0]?.xp).toBe(0)
     expect(await cmd($, 'pokemon', 'on')).toBe('Your Pokémon are back in the meadow!')
   },
 )
 
 test('two of one species: only the one due evolves, and the other keeps its everstone', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, {
     ...emptySave(),
     evolution: 'auto',
@@ -942,7 +940,7 @@ test('two of one species: only the one due evolves, and the other keeps its ever
       member('charmeleon', { id: 'due', xp: xpForLevel(36) - 5, next: [lv('charizard', 36)] }),
     ],
   })
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.saveNow().party.some(m => m.species === 'charizard'))
   expect(w.saveNow().party.map(m => [m.id, m.species, m.heldItem === 'everstone'])).toEqual([
     ['calm', 'charmeleon', true],
@@ -1142,7 +1140,6 @@ test(
 )
 
 test('two members due at once evolve one after the other, each with its whole animation', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, {
     ...emptySave(),
     evolution: 'auto',
@@ -1153,7 +1150,7 @@ test('two members due at once evolve one after the other, each with its whole an
   })
   await cmd($, 'pokemon', 'party')
   await mountBand($)
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.toasts.length === 1)
   for (let i = 0; i < 5; i++) await cmd($, 'pokemon', 'party')
   expect(w.toasts).toEqual(['What? Charmander evolved into Charmeleon!'])
@@ -1162,7 +1159,6 @@ test('two members due at once evolve one after the other, each with its whole an
 })
 
 test('with no band drawn (a `claude -p` run), evolutions never wait for an animation', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, {
     ...emptySave(),
     evolution: 'auto',
@@ -1171,7 +1167,7 @@ test('with no band drawn (a `claude -p` run), evolutions never wait for an anima
       member('pikachu', { xp: xpForLevel(30) - 5, next: [lv('raichu', 30)] }),
     ],
   })
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.toasts.length === 2)
   expect(w.saveNow().party.map(m => m.species)).toEqual(['charmeleon', 'raichu'])
 })
@@ -1232,7 +1228,6 @@ test(
 )
 
 test('gender follows the species, shows in the party, and decides gender-only evolutions', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, {
     ...emptySave(),
     evolution: 'auto',
@@ -1241,7 +1236,7 @@ test('gender follows the species, shows in the party, and decides gender-only ev
   await until($, () => w.saveNow().party.every(m => m.next !== undefined))
   expect(w.saveNow().party.map(m => m.gender)).toEqual(['female', 'male'])
   expect(await cmd($, 'pokemon', 'party')).toContain('Combee ♀')
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.toasts.length === 2)
   // A female Combee becomes Vespiquen; a male Burmy, whatever its cloak, becomes Mothim.
   expect(w.saveNow().party.map(m => `${m.species}:${m.form}:${m.gender}`)).toEqual([
@@ -1586,7 +1581,6 @@ test('twins walk as two: each keeps its own place when the party changes', KIT, 
 })
 
 test('one twin evolving keeps its place, and the other its own', KIT, async ($, on) => {
-  answerTools(on)
   const CHARMANDER = 0x010203
   const CHARMELEON = 0x070809
   const net: Net = {
@@ -1622,7 +1616,7 @@ test('one twin evolving keeps its place, and the other its own', KIT, async ($, 
   })
   const before = await seen(w, () => apart(w.band.cells, 512, CHARMANDER, 0))
   // The clock stands still from here to the evolution, and the animation holds everyone still.
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.saveNow().party[0]?.species === 'charmeleon')
   expect(w.saveNow().party.map(m => [m.id, m.species])).toEqual([
     ['a', 'charmeleon'],
@@ -1643,7 +1637,6 @@ test('one twin evolving keeps its place, and the other its own', KIT, async ($, 
 
 // Another session evolves Charmander; this one adopts that save through `adopt` before its next sync looks.
 async function evolvedElsewhere($: Engine, on: On, adopt: () => Promise<unknown>) {
-  answerTools(on)
   const CHARMELEON = 0x070809
   const net: Net = {
     isOnline: true,
@@ -1680,7 +1673,7 @@ async function evolvedElsewhere($: Engine, on: On, adopt: () => Promise<unknown>
 }
 
 test("another session's evolution is drawn even when XP lands here before the next sync", KIT, async ($, on) => {
-  expect(await evolvedElsewhere($, on, () => $.tool.call(bash('git commit -m x') as never))).toBe(true)
+  expect(await evolvedElsewhere($, on, () => commit($))).toBe(true)
 })
 
 test("another session's evolution is drawn even when a command here writes the save first", KIT, async ($, on) => {
@@ -1753,7 +1746,6 @@ test(
   'an everstone holder never evolves when the party is reordered during an evolution animation',
   KIT,
   async ($, on) => {
-    answerTools(on)
     const w = await begin($, on, {
       ...emptySave(),
       evolution: 'auto',
@@ -1771,7 +1763,7 @@ test(
     })
     await cmd($, 'pokemon', 'party')
     await mountBand($)
-    await $.tool.call(bash('git commit -m x') as never)
+    await commit($)
     await until($, () => w.toasts.length === 1)
     // Mid-animation, Pikachu moves to lead: the everstone Charmeleon now stands where Pikachu stood.
     expect(await cmd($, 'pokemon', 'pikachu')).toBe('Pikachu ♂ leads the party again (Lv 30).')
@@ -1787,7 +1779,6 @@ test(
 )
 
 test('a slow party refresh in flight never draws over an evolution', KIT, async ($, on) => {
-  answerTools(on)
   const net: Net = {
     isOnline: true,
     list: JSON.stringify(LIST),
@@ -1820,7 +1811,7 @@ test('a slow party refresh in flight never draws over an evolution', KIT, async 
     party: [...w.saveNow().party, member('eevee', { id: 'v', next: [], gender: 'male' })],
   })
   await w.clock.advance(10_500)
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   for (let i = 0; i < 20 && w.saveNow().party[0]?.species !== 'raichu'; i++) await w.clock.advance(100)
   expect(w.saveNow().party.map(m => m.species)).toEqual(['raichu', 'eevee'])
   // The toast doesn't wait for the stalled download, only for the evolution's screen to end.
@@ -1839,7 +1830,6 @@ test('a slow party refresh in flight never draws over an evolution', KIT, async 
 })
 
 test('Rockruff evolves at Lv 25 into the Lycanroc of the hour: Midnight at night', KIT, async ($, on) => {
-  answerTools(on)
   const net: Net = { isOnline: true, list: JSON.stringify(LIST), now: hourAt(23) }
   const w = await begin(
     $,
@@ -1850,13 +1840,12 @@ test('Rockruff evolves at Lv 25 into the Lycanroc of the hour: Midnight at night
     net,
   )
   await until($, () => w.saveNow().party[0]?.next !== undefined)
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.saveNow().party[0]?.species === 'lycanroc')
   expect(w.saveNow().party[0]?.form).toBe('midnight')
 })
 
 test('Rockruff by day becomes Midday Lycanroc, the plain form', KIT, async ($, on) => {
-  answerTools(on)
   const net: Net = { isOnline: true, list: JSON.stringify(LIST), now: hourAt(12) }
   const w = await begin(
     $,
@@ -1867,20 +1856,19 @@ test('Rockruff by day becomes Midday Lycanroc, the plain form', KIT, async ($, o
     net,
   )
   await until($, () => w.saveNow().party[0]?.next !== undefined)
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.saveNow().party[0]?.species === 'lycanroc')
   expect(w.saveNow().party[0]?.form).toBe('regular')
 })
 
 test('Pancham evolves at Lv 32 only with a Dark-type in the party', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, {
     ...emptySave(),
     evolution: 'auto',
     party: [member('pancham', { xp: xpForLevel(32) - 5 })],
   })
   await until($, () => w.saveNow().party[0]?.next !== undefined)
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   for (let i = 0; i < 5; i++) await cmd($, 'pokemon', 'party')
   expect(w.saveNow().party[0]?.species).toBe('pancham')
   expect(await cmd($, 'pokemon', 'party')).toContain('evolves at Lv 32 with a Dark-type in the party')
@@ -1893,14 +1881,13 @@ test(
   'Nincada becomes Ninjask at Lv 20, and Shedinja comes along: to the party, or the PC box when full',
   KIT,
   async ($, on) => {
-    answerTools(on)
     const w = await begin($, on, {
       ...emptySave(),
       evolution: 'auto',
       party: [member('nincada', { xp: xpForLevel(20) - 5 })],
     })
     await until($, () => w.saveNow().party[0]?.next !== undefined)
-    await $.tool.call(bash('git commit -m x') as never)
+    await commit($)
     await until($, () => w.toasts.length === 1)
     expect(w.toasts).toEqual(['What? Nincada evolved into Ninjask! Shedinja joined your party!'])
     expect(w.saveNow().party.map(m => m.species)).toEqual(['ninjask', 'shedinja'])
@@ -1915,14 +1902,13 @@ test(
 )
 
 test('Shedinja from a Nincada caught with a Poké Ball is marked ◓ like it', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, {
     ...emptySave(),
     evolution: 'auto',
     party: [member('nincada', { xp: xpForLevel(20) - 5, isCaught: true })],
   })
   await until($, () => w.saveNow().party[0]?.next !== undefined)
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.saveNow().party.length === 2)
   expect(w.saveNow().party.map(m => [m.species, m.isCaught])).toEqual([
     ['ninjask', true],
@@ -1932,33 +1918,30 @@ test('Shedinja from a Nincada caught with a Poké Ball is marked ◓ like it', K
 })
 
 test('Pancham counts an Alolan Rattata as the Dark-type it is', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, {
     ...emptySave(),
     evolution: 'auto',
     party: [member('pancham', { xp: xpForLevel(32) - 5 }), member('rattata', { form: 'alola' })],
   })
   await until($, () => w.saveNow().party.every(m => m.next !== undefined))
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.saveNow().party[0]?.species === 'pangoro' && w.toasts.length > 0)
   expect(w.toasts).toEqual(['What? Pancham evolved into Pangoro!'])
 })
 
 test('a plain Rattata is no Dark-type: Pancham waits', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, {
     ...emptySave(),
     party: [member('pancham', { xp: xpForLevel(32) - 5 }), member('rattata')],
   })
   await until($, () => w.saveNow().party.every(m => m.next !== undefined))
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   for (let i = 0; i < 5; i++) await cmd($, 'pokemon', 'party')
   expect(w.saveNow().party[0]?.species).toBe('pancham')
   expect(w.toasts).toEqual([])
 })
 
 test('with a full party, Shedinja goes to the PC box', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, {
     ...emptySave(),
     evolution: 'auto',
@@ -1969,14 +1952,13 @@ test('with a full party, Shedinja goes to the PC box', KIT, async ($, on) => {
     ],
   })
   await until($, () => w.saveNow().party[0]?.next !== undefined)
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.toasts.length === 1)
   expect(w.toasts).toEqual(['What? Nincada evolved into Ninjask! Shedinja went to the PC box.'])
   expect(w.saveNow().box?.map(m => m.species)).toEqual(['shedinja'])
 })
 
 test('with a full party and a full PC box, Nincada still evolves, and Shedinja stays behind', KIT, async ($, on) => {
-  answerTools(on)
   const box = Array.from({ length: 960 }, (_, i) => member('caterpie', { id: `b${i}`, next: [] }))
   const w = await begin($, on, {
     ...emptySave(),
@@ -1989,7 +1971,7 @@ test('with a full party and a full PC box, Nincada still evolves, and Shedinja s
     box,
   })
   await until($, () => w.saveNow().party[0]?.next !== undefined)
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.toasts.length === 1)
   expect(w.toasts).toEqual([
     "What? Nincada evolved into Ninjask! Shedinja didn't come along: there's no more room in your PC box.",
@@ -2000,10 +1982,9 @@ test('with a full party and a full PC box, Nincada still evolves, and Shedinja s
 })
 
 test('Dusclops waits for a Reaper Cloth: past Lv 30 it stays, and the party says what it needs', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, { ...emptySave(), party: [member('dusclops', { xp: xpForLevel(45) })] })
   await until($, () => w.saveNow().party[0]?.next !== undefined)
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   for (let i = 0; i < 5; i++) await cmd($, 'pokemon', 'party')
   expect(w.saveNow().party[0]?.species).toBe('dusclops')
   expect(await cmd($, 'pokemon', 'party')).toContain('evolves with a Reaper Cloth')
@@ -2029,7 +2010,7 @@ test('work earns ₽ once per event, not per member: a test run ₽50, a commit 
   })
   expect(await cmd($, 'pokemon', 'bag')).toBe('Bag · ₽3,000\n  Empty. Buy items at the PokéMart: /pokemon mart')
   await $.tool.call(bash('pytest -q') as never)
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => [...w.store].some(([k, l]) => k.startsWith('xp:') && (l as { money?: number }).money === 150))
   expect(await cmd($, 'pokemon', 'bag')).toContain('Bag · ₽3,150')
 })
@@ -2226,23 +2207,21 @@ test('a Rare Candy is refused at Lv 100, and kept', KIT, async ($, on) => {
 })
 
 test('a Lucky Egg holder earns half again', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, {
     ...emptySave(),
     party: [member('pikachu', { next: [], heldItem: 'lucky-egg' }), member('eevee', { next: [] })],
   })
   await cmd($, 'pokemon', 'party')
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.partyNow()[0]?.xp === 15)
   expect(w.partyNow().map(m => m.xp)).toEqual([15, 10])
 })
 
 test('₽ from two sessions adds up', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { id: 'p', next: [] })] })
   await cmd($, 'pokemon', 'party')
   w.store.set('xp:other', { at: Date.now(), xp: { p: 10 }, money: 400 })
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await cmd($, 'pokemon', 'party')
   expect(await cmd($, 'pokemon', 'bag')).toContain('Bag · ₽3,500')
 })
@@ -2762,18 +2741,19 @@ const holdsShop = (n: Node) =>
   n.type === 'Box' && n.props?.position === 'absolute' && JSON.stringify(n).includes('"key":"shop"')
 
 test('earning shows +₽ under the button for a moment, the button a row taller for it', KIT, async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] })
   await cmd($, 'pokemon', 'party')
-  const band = (await mountBand($)) as Band
-  await $.tool.call(bash('git commit -m x') as never)
+  const band = await mount($)
+  await commit($)
   // The ₽ lands in the background: a command waits for it.
   await cmd($, 'pokemon', 'party')
-  expect(await clientProps(band, 'shop')).toEqual(walletPill({ balance: 3100, plus: 100 }))
-  expect((await nodeIn(band, isShop))?.props).toMatchObject({ width: 12, height: 2 })
+  const paid = (await band.node('shop')).props
+  expect(paid.props).toEqual(walletPill({ balance: 3100, plus: 100 }))
+  expect(paid).toMatchObject({ width: 12, height: 2 })
   await w.clock.advance(1500)
-  expect(await clientProps(band, 'shop')).toEqual(walletPill({ balance: 3100, plus: 0 }))
-  expect((await nodeIn(band, isShop))?.props).toMatchObject({ width: 12, height: 1 })
+  const after = (await band.node('shop')).props
+  expect(after.props).toEqual(walletPill({ balance: 3100, plus: 0 }))
+  expect(after).toMatchObject({ width: 12, height: 1 })
 })
 
 test(
@@ -3158,7 +3138,6 @@ const EEVEE = 0x0a0b0c
 // Party [Pikachu, Charmander about to evolve, Eevee], each a solid colour, the band 512 columns wide. Charmander
 // evolves, `act` runs at the start of its animation, and the frames drawn over the rest of it are returned.
 async function actWhileEvolving($: Engine, on: On, act: string, said: string) {
-  answerTools(on)
   const net: Net = {
     isOnline: true,
     list: JSON.stringify(LIST),
@@ -3210,7 +3189,7 @@ async function actWhileEvolving($: Engine, on: On, act: string, said: string) {
     await w.clock.advance(250)
   }
   // The clock stands still from here to the evolution, and the animation holds everyone still.
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.saveNow().party[1]?.species === 'charmeleon')
   expect(await cmd($, 'pokemon', act)).toBe(said)
   const frames: Set<number>[] = []

@@ -12,6 +12,7 @@ import {
   begin,
   CHAINS,
   cmd,
+  commit,
   end,
   fire,
   hourAt,
@@ -32,7 +33,7 @@ const branching = { isOnline: true, list: JSON.stringify(LIST), chains: { ...CHA
 test('a Pokémon that can evolve waits, is announced once, and evolves when asked', async ($, on) => {
   answerTools(on)
   const w = await begin($, on, { ...emptySave(), party: [member('charmander', { xp: xpForLevel(16) - 5 })] })
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.toasts.length > 0)
   expect(w.toasts).toEqual(['Charmander is ready to evolve! /pokemon evolve charmander'])
   expect(w.saveNow().party[0]).toMatchObject({ species: 'charmander', isAnnounced: true })
@@ -131,7 +132,6 @@ test('evolution is manual by default; /pokemon evolve auto evolves anyone waitin
 })
 
 test('switching to manual while an automatic evolution downloads stops it', async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, {
     ...emptySave(),
     evolution: 'auto',
@@ -140,7 +140,7 @@ test('switching to manual while an automatic evolution downloads stops it', asyn
   await cmd($, 'pokemon', 'party')
   let open = () => {}
   w.net.stall = new Promise<void>(resolve => (open = resolve))
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.fetched.some(url => url.endsWith('/regular/charmeleon')))
   expect(await cmd($, 'pokemon', 'evolve manual')).toContain('Evolution: manual.')
   w.net.stall = undefined
@@ -152,7 +152,6 @@ test('switching to manual while an automatic evolution downloads stops it', asyn
 })
 
 test('switching to manual during one automatic evolution stops the next', async ($, on) => {
-  answerTools(on)
   const w = await begin($, on, {
     ...emptySave(),
     evolution: 'auto',
@@ -163,7 +162,7 @@ test('switching to manual during one automatic evolution stops the next', async 
   })
   await cmd($, 'pokemon', 'party')
   await mountBand($)
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   await until($, () => w.toasts.includes('What? Charmander evolved into Charmeleon!'))
   await cmd($, 'pokemon', 'evolve manual')
   for (let i = 0; i < 20; i++) await w.clock.advance(500)
@@ -700,7 +699,6 @@ test('a look named that comes only at night waits by day, and no other look take
 })
 
 test('a Sneasel saved when its claw was thought to be used up is looked up again', async ($, on) => {
-  answerTools(on)
   const claw = { name: 'razor-claw' }
   const details = [{ trigger: { name: 'use-item' }, item: claw, time_of_day: 'night' }]
   const net = {

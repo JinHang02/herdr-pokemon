@@ -7,7 +7,7 @@ import { readRegion, regionPool } from '../../src/game/region'
 import { emptySave, level, loadSave, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
 import { CHAIN_OF, CHAINS } from './fixtures/evolutions'
-import { answerTools, bash, begin, cmd, KIT, member, until } from './world'
+import { begin, cmd, commit, KIT, member, until } from './world'
 
 const chainsOf = (...species: string[]) => Object.fromEntries(species.map(s => [s, CHAINS[CHAIN_OF[s] ?? -1]]))
 const netFor = (list: { name: string; forms: string[] }[], ...species: string[]) => ({
@@ -113,7 +113,6 @@ for (const id of ROLLS)
     `with region galar a Koffing evolving by itself at Lv 35 is a Galarian Weezing (id ${id})`,
     KIT,
     async ($, on) => {
-      answerTools(on)
       const list = [
         { name: 'koffing', forms: ['regular'] },
         { name: 'weezing', forms: ['regular', 'galar'] },
@@ -123,7 +122,7 @@ for (const id of ROLLS)
       const w = await begin($, on, saved as Save, undefined, undefined, netFor(list, 'koffing', 'weezing'))
       await until($, () => w.saveNow().party[0]?.next !== undefined)
       expect(level(w.saveNow().party[0]?.xp ?? 0)).toBe(34)
-      await $.tool.call(bash('git commit -m x') as never)
+      await commit($)
       await until($, () => w.saveNow().party[0]?.species === 'weezing')
       expect(w.saveNow().party[0]?.form).toBe('galar')
     },

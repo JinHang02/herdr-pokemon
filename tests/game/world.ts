@@ -3,7 +3,10 @@ import type { EngineInterface, On } from 'claude-code'
 import { expect, mock } from 'claude-code/testing'
 
 import type { Stage } from '../../src/game/evolution'
+import { XP } from '../../src/game/save'
 import type { Member, Save, Together } from '../../src/game/save'
+import type { Pixels } from '../../src/game/sprite'
+import { pictureOf } from '../herdr/scenes'
 
 // A test that starts a session: its first in a file pays for the bundle and the session's start, and on a busy machine
 // any of them can take seconds, past the default 5.
@@ -383,6 +386,49 @@ export function answerTools(on: On) {
   })
 }
 
+// An agent's commit, as Herdr's agents earn (src/herdr/feed.ts); its own `cheer` comes apart.
+export const commit = ($: any) => $.agent.earn({ xp: XP.commit, isWork: true })
+
+type Size = { columns?: number; screenColumns?: number; maxRows?: number }
+// The strip and the screen beside it as Herdr draws them, in one: a key, a click or a post goes to the place that
+// draws the client it is `in`, and one on the scene (`aim`) or beside a panel (`edge`) straight to the game.
+export async function mount($: any, { columns = 200, screenColumns = 100, maxRows = 24 }: Size = {}) {
+  const at = (place: string, props: object) =>
+    $.ui.mount({ surface: 'terminal', component: 'AbovePrompt', place, props: { hasSurvey: false, ...props } })
+  const strip = await at('strip', { maxRows: 14, bodyColumns: columns })
+  const screen = await at('screen', { maxRows, bodyColumns: screenColumns })
+  const placeOf = (key?: string) => (key === 'shop' || key === 'region' ? strip : screen)
+  const redraw = async () => {
+    await strip.redraw()
+    await screen.redraw()
+  }
+  return {
+    strip,
+    screen,
+    redraw,
+    drawn: async () => [await screen.drawn(), await strip.drawn()],
+    key: (e: any) => placeOf(e.in).key(e),
+    pointer: (e: any) => placeOf(e.in).pointer(e),
+    post: (data: unknown, scope: { in?: string } = {}) =>
+      /^(aim|edge)/.test(scope.in ?? '')
+        ? $.ui.message({ element: scope.in, data })
+        : placeOf(scope.in).post(data, scope),
+    // The strip drawn anew, as a person sees it.
+    picture: async (): Promise<Pixels> => {
+      await strip.redraw()
+      return pictureOf((await strip.find({ type: 'Raster' })).props.scene)
+    },
+    // What is drawn anew under `key`, or null.
+    node: async (key: string) => {
+      await redraw()
+      const all = [...(await strip.findAll({})), ...(await screen.findAll({}))]
+      return all.find(n => n.props.key === key) ?? null
+    },
+  }
+}
+export type Band = Awaited<ReturnType<typeof mount>>
+
+// The band in the terminal, as Claude Code drew it: for the tests that still read its text.
 export const mountBand = ($: { ui: { mount: (t: never) => Promise<unknown> } }) =>
   $.ui.mount({
     plugin: 'pokemon',

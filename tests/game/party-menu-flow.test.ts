@@ -10,7 +10,7 @@ import { emptySave, xpForLevel } from '../../src/game/save'
 import type { Member, Save } from '../../src/game/save'
 import type { TextRun } from '../../src/game/sprite'
 import { WAKE_MS } from '../../src/game/wake'
-import { answerTools, bash, begin, cmd, hourAt, KIT, LIST, lv, member } from './world'
+import { begin, cmd, commit, hourAt, KIT, LIST, lv, member, mount } from './world'
 import type { Net } from './world'
 
 const SLOW = { timeoutMs: 180_000 }
@@ -296,7 +296,6 @@ test('LEAD answers as /pokemon <name> does', KIT, async ($, on) => {
 })
 
 test('ITEM gives a stone that evolves it, refuses one it cannot use, and takes what it holds', SLOW, async ($, on) => {
-  answerTools(on)
   const { saved } = twins({ bag: { 'water-stone': 2, 'fire-stone': 2, 'soothe-bell': 1 } }, { gender: 'male' })
   const { w, band } = await setUp($ as never, on as never, saved)
   for (let i = 0; i < 40 && !eevees(w).every(m => m.next); i++) await w.clock.advance(250)
@@ -377,7 +376,6 @@ test('EVOLVE stops and restarts evolving as /pokemon everstone does', KIT, async
 })
 
 test('EVOLVE INTO … NOW evolves one that is ready, even one whose id reads like a level', SLOW, async ($, on) => {
-  answerTools(on)
   const ready = member('charmander', { id: 'lv123456', xp: xpForLevel(16) })
   const saved = { ...emptySave(), evolution: 'manual', party: [member('pikachu'), ready] } as Save
   const { w, band } = await setUp($ as never, on as never, saved)
@@ -580,14 +578,23 @@ test('a slash command sent closes the menu, its own answer the only word on it',
 })
 
 test('a Pokémon another window released answers not found, and the menu closes', KIT, async ($, on) => {
-  const { w, band } = await setUp($ as never, on as never, pair())
-  await clickOn(band, EEVEE[0], w.clock)
-  await choose(band, 'MOVE TO PC')
+  const w = await begin($, on, pair(), undefined, undefined, net())
+  await cmd($, 'pokemon', 'party')
+  const band = await mount($)
+  const { pixels, width } = await band.picture()
+  const at = pixels.indexOf(EEVEE[0])
+  await band.post({ x: at % width, y: Math.floor(at / width) >> 1 }, { in: 'aim' })
+  const choose = async (label: string) => {
+    const { lines, hits } = (await band.node('menu')).props.props
+    const hit = hits.find((h: Hit) => textOf(lines)[h.y]!.slice(h.x0, h.x1).includes(label))
+    await band.pointer({ type: 'down', x: hit.x0, y: hit.y, button: 'left', in: 'menu' })
+  }
+  await choose('MOVE TO PC')
   const s = w.saveNow()
   w.store.set('save', { ...s, party: s.party.slice(0, 1) })
-  await choose(band, 'YES, MOVE IT')
+  await choose('YES, MOVE IT')
   expect(last(w.toasts)).toBe('No Pokémon with that id in your party.')
-  expect(await isMenuOpen(band)).toBe(false)
+  expect(await band.node('menu')).toBeNull()
 })
 
 test('with a wild Pokémon out a click throws a ball and opens no menu', KIT, async ($, on) => {
@@ -674,7 +681,6 @@ test('no wild visitor comes while a menu is open', SLOW, async ($, on) => {
 })
 
 test('an evolution screen that starts mid-turn closes the open menu', SLOW, async ($, on) => {
-  answerTools(on)
   const charmander = member('charmander', { xp: xpForLevel(16) - 5, next: [lv('charmeleon', 16)] })
   const saved = { ...emptySave(), evolution: 'auto', party: [member('pikachu'), charmander] } as Save
   // Tall enough for the evolution screen, which needs 8 rows.
@@ -685,7 +691,7 @@ test('an evolution screen that starts mid-turn closes the open menu', SLOW, asyn
   const band = await mountAt($ as never)
   await clickOn(band, PIKA[0], w.clock)
   expect(await isMenuOpen(band)).toBe(true)
-  await $.tool.call(bash('git commit -m x') as never)
+  await commit($)
   // The screen draws alone; the evolution is told once it has played, and the band comes back with no menu.
   for (let i = 0; i < 40 && (await keys(band)).includes('edge0'); i++) await w.clock.advance(100)
   expect(await keys(band)).toEqual(['scene'])

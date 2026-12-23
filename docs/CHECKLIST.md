@@ -6,7 +6,10 @@ Every feature the game has in Claude Code, and what checks it in Herdr. It is th
 - **ok**: such a line is there, and its last run passed.
 - **unit only**: only `npm test` checks it: `file:line` in `tests/game/`, or in `tests/herdr/` where it says so.
 - **Capture** is a picture in `e2e/captures/`, without its `.png`. A state can't tell how something is drawn, so what is drawn over the scene is "unit only" with its capture beside it.
+- **not in Herdr**: its test passes on Claude Code's band alone. On the strip the clicked one walks on (`tests/herdr/strip.test`): the owner has yet to say which it should be.
 - **to measure**: needs an unlocked screen.
+
+**The guard**: while the code gets smaller, these keep their expected values: the scenarios and tests this list names, `tests/herdr/guard.test` (every command's answer, each screen cell by cell, saves of every age, the Mart's stock), `tests/herdr/pictures.test` (every pixel of the strip), `every-evolution.test`, `save.test`, and in `tests/herdr/` host, cut, connect, install, outcome, events and feed. An import or a call in them may change, in a commit of its own.
 
 Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 
@@ -34,31 +37,31 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 
 ## 2. The party menu
 
-| Feature                                                      | Check                    | Capture                      | Result    |
-| ------------------------------------------------------------ | ------------------------ | ---------------------------- | --------- |
-| A click on a Pokémon opens its menu, on another one moves it | menu:35, 46              | menu-rows, menu-moved        | ok        |
-| A click on the sky closes it, on its own one it stays        | menu:52, 63              |                              | ok        |
-| The clicked one stands still, facing front                   | party-menu-flow.test:197 | menu-rows                    | unit only |
-| SUMMARY                                                      | menu:69                  | menu-summary                 | ok        |
-| ITEM: its pages, by mouse and by key                         | menu:80, 83, 86          | menu-items, menu-items-2     | ok        |
-| ITEM: one it can't use is refused, and kept                  | menu:88, 90              | menu-item-refused            | ok        |
-| ITEM: give, take, swap for the one held                      | menu:96, 102, 121        | menu-take, menu-item-swapped | ok        |
-| ITEM: a Rare Candy is a level                                | menu:130                 | menu-rare-candy              | ok        |
-| PET, which writes nothing                                    | menu:137, 139            | menu-pet                     | ok        |
-| The hop and the heart of a PET                               | scene.test:763           | menu-pet                     | unit only |
-| EVOLVE: now                                                  | evolve:80, 97            | menu-evolve                  | ok        |
-| EVOLVE: stop it, let it again                                | menu:151, 157            | menu-evolve-stopped          | ok        |
-| EVOLVE: why not yet                                          | hours:73                 | hours-refused                | ok        |
-| LEAD, which the lead has not                                 | menu:37, 162             | menu-lead                    | ok        |
-| SWAP W/ PC: pages, search, no match                          | menu:169, 174, 182       | menu-swap, menu-swap-none    | ok        |
-| NICKNAME: typed, pasted, refused, cancelled, cleared         | menu:191, 201, 212, 228  | menu-nickname                | ok        |
-| MOVE TO PC: no and yes                                       | menu:236, 239            | menu-move                    | ok        |
-| RELEASE: no and yes                                          | menu:248, 252            | menu-release                 | ok        |
-| CANCEL, Escape, and a letter that goes to the command box    | menu:260, 247, 263       |                              | ok        |
-| The last one can't leave                                     | menu:257                 | menu-last                    | ok        |
-| Arrow keys and Enter                                         | menu:78, 171, 80         |                              | ok        |
-| Left alone for a minute it closes                            | menu:269                 |                              | ok        |
-| Its Pokémon gone meanwhile: it says so and closes            | party-menu-flow.test:582 |                              | unit only |
+| Feature                                                      | Check                    | Capture                      | Result       |
+| ------------------------------------------------------------ | ------------------------ | ---------------------------- | ------------ |
+| A click on a Pokémon opens its menu, on another one moves it | menu:35, 46              | menu-rows, menu-moved        | ok           |
+| A click on the sky closes it, on its own one it stays        | menu:52, 63              |                              | ok           |
+| The clicked one stands still, facing front                   | party-menu-flow.test:197 | menu-rows                    | not in Herdr |
+| SUMMARY                                                      | menu:69                  | menu-summary                 | ok           |
+| ITEM: its pages, by mouse and by key                         | menu:80, 83, 86          | menu-items, menu-items-2     | ok           |
+| ITEM: one it can't use is refused, and kept                  | menu:88, 90              | menu-item-refused            | ok           |
+| ITEM: give, take, swap for the one held                      | menu:96, 102, 121        | menu-take, menu-item-swapped | ok           |
+| ITEM: a Rare Candy is a level                                | menu:130                 | menu-rare-candy              | ok           |
+| PET, which writes nothing                                    | menu:137, 139            | menu-pet                     | ok           |
+| The hop and the heart of a PET                               | scene.test:763           | menu-pet                     | unit only    |
+| EVOLVE: now                                                  | evolve:80, 97            | menu-evolve                  | ok           |
+| EVOLVE: stop it, let it again                                | menu:151, 157            | menu-evolve-stopped          | ok           |
+| EVOLVE: why not yet                                          | hours:73                 | hours-refused                | ok           |
+| LEAD, which the lead has not                                 | menu:37, 162             | menu-lead                    | ok           |
+| SWAP W/ PC: pages, search, no match                          | menu:169, 174, 182       | menu-swap, menu-swap-none    | ok           |
+| NICKNAME: typed, pasted, refused, cancelled, cleared         | menu:191, 201, 212, 228  | menu-nickname                | ok           |
+| MOVE TO PC: no and yes                                       | menu:236, 239            | menu-move                    | ok           |
+| RELEASE: no and yes                                          | menu:248, 252            | menu-release                 | ok           |
+| CANCEL, Escape, and a letter that goes to the command box    | menu:260, 247, 263       |                              | ok           |
+| The last one can't leave                                     | menu:257                 | menu-last                    | ok           |
+| Arrow keys and Enter                                         | menu:78, 171, 80         |                              | ok           |
+| Left alone for a minute it closes                            | menu:269                 |                              | ok           |
+| Its Pokémon gone meanwhile: it says so and closes            | party-menu-flow.test:580 |                              | unit only    |
 
 ## 3. Wild visitors
 
@@ -93,7 +96,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Friendship by work, half as much again with a Soothe Bell | agents:234            |                     | ok        |
 | Time together, half as much again with a Soothe Bell      | agents:236, 238       |                     | ok        |
 | All of it is there after a restart                        | rest:91, 92           |                     | ok        |
-| The `+₽` by the wallet                                    | commands.test:2764    | hooks-claude-passed | unit only |
+| The `+₽` by the wallet                                    | commands.test:2743    | hooks-claude-passed | unit only |
 
 ## 5. Evolution
 
@@ -106,16 +109,16 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | By a trade with an item                                         | evolve:138                     | evolve-trade                   | ok        |
 | By friendship                                                   | evolve:118                     | evolve-gradient                | ok        |
 | By friendship at night: Umbreon                                 | hours:54, 106                  | hours-umbreon                  | ok        |
-| By friendship by day: Espeon                                    | commands.test:2290             |                                | unit only |
+| By friendship by day: Espeon                                    | every-evolution.test           |                                | unit only |
 | By an item held at night, by day                                | hours:54, called at 83, 107    | hours-weavile, hours-chansey   | ok        |
 | Refused at the wrong time of day, told why                      | hours:69, 82                   | hours-refused                  | ok        |
 | Under a full moon: Ursaluna                                     | hours:54, called at 99         | hours-ursaluna                 | ok        |
 | Beside a species, beside a type in the party                    | evolve:148, hours:54           | evolve-party, hours-pangoro    | ok        |
-| By gender                                                       | commands.test:1234, 1311       |                                | unit only |
+| By gender                                                       | commands.test:1230, 1306       |                                | unit only |
 | One that brings another along: Shedinja                         | evolve:157                     | evolve-shed                    | ok        |
 | The form of the time of day: Midnight Lycanroc                  | hours:101                      | hours-lycanroc                 | ok        |
 | The form of the region chosen: Alola                            | evolve:126                     | evolve-alola                   | ok        |
-| The form of the region chosen: Hisui                            | region.test:132                |                                | unit only |
+| The form of the region chosen: Hisui                            | region.test:131                |                                | unit only |
 | Everstone                                                       | menu:151, commands:111         | menu-evolve-stopped            | ok        |
 | Manual: told when it is ready                                   | evolve:77                      | evolve-rays                    | ok        |
 | Auto                                                            | evolve:172, journey:124        | evolve-auto, journey-by-itself | ok        |

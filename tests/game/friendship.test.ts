@@ -9,7 +9,7 @@ import type { Work } from '../../src/game/friendship'
 import { register } from '../../src/game/register'
 import { emptySave, formatSpan } from '../../src/game/save'
 import type { Ledger, Save } from '../../src/game/save'
-import { answerTools, ART, bash, begin, KIT, LIST, cmd, member, until } from './world'
+import { answerTools, ART, bash, begin, cmd, commit, KIT, LIST, member, until } from './world'
 import type { Net } from './world'
 
 // Work credit in every session ledger of the store, by member id.
@@ -39,7 +39,7 @@ test(
     await $.tool.call(bash('pytest -q') as never)
     await until($, () => credit(w.store).p === WORK_MS)
     expect(credit(w.store)).toEqual({ p: WORK_MS, e: 1.5 * WORK_MS })
-    await $.tool.call(bash('git commit -m x') as never)
+    await commit($)
     await until($, () => credit(w.store).p === 2 * WORK_MS)
     // Failures take nothing away, and add nothing.
     await $.tool.call(bash('pytest -q', true) as never)

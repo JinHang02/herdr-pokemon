@@ -11,7 +11,7 @@ import { CHAIN_OF, CHAINS, GENDER_RATES, LIST } from './fixtures/evolutions'
 import { evolutionPaths } from './paths'
 import type { Path } from './paths'
 import { IS_COVERAGE_RUN } from './coverage-run'
-import { answerTools, bash, begin, cmd, KIT, member } from './world'
+import { begin, cmd, commit, KIT, member } from './world'
 import type { Net } from './world'
 
 // The test runner has a console; the plugin's types leave it out. scripts/evolution-coverage.mjs reads these lines.
@@ -84,7 +84,6 @@ PATHS.forEach((p, n) =>
         isReported = true
       }
       try {
-        answerTools(on)
         const w = p.stage.way
         const time = 'time' in w ? w.time : undefined
         const now = clockAt(time)
@@ -122,7 +121,7 @@ PATHS.forEach((p, n) =>
         if (w.kind === 'level' || w.kind === 'shed') {
           // One level short: nothing yet.
           if (evolved()) throw new Error(`evolved a level early, into ${mine()?.species}:${mine()?.form}`)
-          await $.tool.call(bash('git commit -m x') as never)
+          await commit($)
           if (asks) await cmd($, 'pokemon', `evolve ${spell({ dex: 0, species: p.from, form: p.fromForm })}${into}`)
         }
         if (w.kind === 'item' || w.kind === 'hold')

@@ -6,7 +6,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { emptySave, level } from '../../src/game/save'
 import { walletPill } from '../../src/game/shop'
-import { answerTools, bash, begin, cmd, KIT, member, mountBand, until } from './world'
+import { answerTools, bash, begin, cmd, commit, KIT, member, mountBand, until } from './world'
 
 type Band = {
   pointer: (e: { type: 'down'; x: number; y: number; button: 'left'; in?: string }) => Promise<void>
@@ -88,7 +88,6 @@ test(
   'an open Mart is still open after /clear; it closes, and the ₽ button shows +₽ for what is earned after',
   KIT,
   async ($, on) => {
-    answerTools(on)
     const state = sessionState(on)
     const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] })
     await cmd($, 'pokemon', 'party')
@@ -101,7 +100,7 @@ test(
     expect(await clientProps(band, 'mart')).toMatchObject({ balance: 3000 })
     await band.key({ key: 'x', in: 'mart' })
     expect(await clientProps(band, 'mart')).toBeNull()
-    await $.tool.call(bash('git commit -m x') as never)
+    await commit($)
     // The ₽ lands in the background: a command waits for it.
     await cmd($, 'pokemon', 'party')
     expect(await clientProps(band, 'shop')).toEqual(walletPill({ balance: 3100, plus: 100 }))
@@ -146,7 +145,7 @@ test(
 
     await state.clear($)
     await w.clock.advance(60_000)
-    await $.tool.call(bash('git commit -m x') as never)
+    await commit($)
     await until($, () => (w.store.get(key ?? '') as { money?: number } | undefined)?.money === 150)
 
     // XP: the save's and this process's one ledger, each earning once (Pikachu's Lucky Egg gives half again).

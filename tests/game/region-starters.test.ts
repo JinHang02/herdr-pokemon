@@ -12,7 +12,7 @@ import { balanceOf, emptySave, MAX_PARTY } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
 import { TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import type { Journey, TravelRegion } from '../../src/game/travel-regions'
-import { ART, begin, cmd, hourAt, LIST, member } from './world'
+import { ART, begin, cmd, hourAt, LIST, member, mount } from './world'
 import type { Net } from './world'
 
 const SLOW = { timeoutMs: 90_000 }
@@ -57,7 +57,7 @@ type Mountable = { ui: { mount: (t: never) => Promise<unknown> } }
 type Node = { type?: string; props?: Record<string, unknown> }
 type World = Awaited<ReturnType<typeof begin>>
 
-const mount = ($: Mountable, maxRows = 30, bodyColumns = 80) =>
+const mountText = ($: Mountable, maxRows = 30, bodyColumns = 80) =>
   $.ui.mount({
     plugin: 'pokemon',
     surface: 'terminal',
@@ -203,7 +203,7 @@ test(
   async ($, on) => {
     const w = await play($, on, undefined, net())
     expect(await cmd($, 'pokemon', 'party')).toBe('Your party is empty. /pokemon <name> picks a lead.')
-    const band = await mount($)
+    const band = await mountText($)
     let shown = await dialogOf(band)
     for (let i = 0; i < 50 && !colorsOf(shown).has(hex(BULBASAUR)); i++) {
       await w.clock.advance(100)
@@ -233,7 +233,7 @@ test(
     const n = net({ isStoreBroken: true })
     n.beforeGet = key => void (key === 'save' && ++reads > 1 && (n.isStoreBroken = false))
     const w = await play($, on, undefined, n)
-    const band = await mount($)
+    const band = await mountText($)
     expect(await dialogOf(band)).toBeNull()
     await w.clock.advance(11_000)
     expect(textOf(await dialogOf(band))).toContain('KANTO · NEW PARTNER')
@@ -246,7 +246,7 @@ test('the first save read failing on a pre-region save: fresh-or-keep opens at t
   n.beforeGet = key => void (key === 'save' && ++reads > 1 && (n.isStoreBroken = false))
   const { journey: _, ...preRegion } = player(TO_JOHTO)
   const w = await play($, on, preRegion as Save, n)
-  const band = await mount($)
+  const band = await mountText($)
   expect(await dialogOf(band)).toBeNull()
   await w.clock.advance(11_000)
   expect(textOf(await dialogOf(band))).toContain('Keep my save')
@@ -263,7 +263,7 @@ test('one stalled starter sprite holds back neither of the others', SLOW, async 
     }),
   )
   await cmd($, 'pokemon', 'party')
-  const band = await mount($)
+  const band = await mountText($)
   await act(band, 'right')
   for (let i = 0; i < 20 && !colorsOf(await dialogOf(band)).has(hex(CHARMANDER)); i++) await w.clock.advance(100)
   expect(colorsOf(await dialogOf(band)).has(hex(CHARMANDER))).toBe(true)
@@ -273,7 +273,7 @@ test('a periodic retry while the opening download stalls starts no second downlo
   let release = () => {}
   const stalled = new Promise<void>(resolve => (release = resolve))
   const w = await play($, on, undefined, net({ artStall: file => (file === 'bulbasaur' ? stalled : undefined) }))
-  const band = await mount($)
+  const band = await mountText($)
   await w.clock.advance(15_000)
   expect(spriteFetches(w, 'bulbasaur')).toBe(1)
   release()
@@ -284,7 +284,7 @@ test('a periodic retry while the opening download stalls starts no second downlo
 
 test('a hover on the ball already highlighted redraws nothing', SLOW, async ($, on) => {
   const w = await play($, on, undefined, net())
-  const band = await mount($)
+  const band = await mountText($)
   await w.clock.advance(1000)
   expect(await dialogOf(band)).not.toBeNull()
   const before = w.band.invalidated
@@ -298,7 +298,7 @@ test('a hover on the ball already highlighted redraws nothing', SLOW, async ($, 
 test('the arrow right: the panel shows Charmander, Fire; ← back to Bulbasaur', SLOW, async ($, on) => {
   await play($, on, undefined, net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($)
+  const band = await mountText($)
   await act(band, 'right')
   const right = textOf(await dialogOf(band))
   expect(right).toContain('CHARMANDER')
@@ -314,7 +314,7 @@ test(
   async ($, on) => {
     const w = await play($, on, undefined, net())
     await cmd($, 'pokemon', 'party')
-    const band = await mount($)
+    const band = await mountText($)
     await act(band, { pick: 2 })
     expect(textOf(await dialogOf(band))).toContain('Take SQUIRTLE as your Kanto partner?')
     expect(owned(stored(w))).toEqual([])
@@ -333,7 +333,7 @@ test(
 test('asked about Squirtle, No: back to the balls with Squirtle highlighted, nothing added', SLOW, async ($, on) => {
   const w = await play($, on, undefined, net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($)
+  const band = await mountText($)
   await act(band, { pick: 2 })
   await act(band, 'no')
   const back = await dialogOf(band)
@@ -347,7 +347,7 @@ test('asked about Squirtle, No: back to the balls with Squirtle highlighted, not
 test('Enter then Enter by key: the highlighted starter is chosen', SLOW, async ($, on) => {
   const w = await play($, on, undefined, net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($)
+  const band = await mountText($)
   await band.key({ key: 'right', in: 'dialog' })
   await band.key({ key: 'return', in: 'dialog' })
   expect(textOf(await dialogOf(band))).toContain('Take CHARMANDER as your Kanto partner?')
@@ -366,7 +366,7 @@ test(
       net({ sprites: { bulbasaur: solid(BULBASAUR, 6), charmander: 'not a sprite' } }),
     )
     await cmd($, 'pokemon', 'party')
-    const band = await mount($)
+    const band = await mountText($)
     for (let i = 0; i < 50 && !colorsOf(await dialogOf(band)).has(hex(BULBASAUR)); i++) await w.clock.advance(100)
     expect(colorsOf(await dialogOf(band)).has(hex(BULBASAUR))).toBe(true)
     await act(band, 'right')
@@ -387,14 +387,14 @@ test(
     on('session.end', async (_$, e) => ({ sessionId: e.sessionId }))
     const w = await play($, on, undefined, net())
     await cmd($, 'pokemon', 'party')
-    const band = await mount($)
+    const band = await mountText($)
     await act(band, 'close')
     expect(await dialogOf(band)).toBeNull()
     await w.clock.advance(30_000)
     expect(owned(stored(w))).toEqual([])
     await restart($)
     await cmd($, 'pokemon', 'party')
-    expect(textOf(await dialogOf(await mount($)))).toContain('KANTO · NEW PARTNER')
+    expect(textOf(await dialogOf(await mountText($)))).toContain('KANTO · NEW PARTNER')
     expect(owned(stored(w))).toEqual([])
   },
 )
@@ -402,7 +402,7 @@ test(
 test('a kept save with an empty party: no dialog, nothing added; /pokemon pikachu still works', SLOW, async ($, on) => {
   const w = await play($, on, { ...emptySave() }, net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($)
+  const band = await mountText($)
   await w.clock.advance(30_000)
   expect(await dialogOf(band)).toBeNull()
   expect(w.saveNow().party).toEqual([])
@@ -419,7 +419,7 @@ test(
   async ($, on) => {
     const w = await play($, on, player(TO_JOHTO), net())
     await cmd($, 'pokemon', 'party')
-    const band = await mount($)
+    const band = await mountText($)
     expect(await dialogOf(band)).toBeNull()
     expect(await cmd($, 'pokemon', 'travel johto')).toBe('Sailing to Johto…')
     const { before, ms } = await untilDialog(w, band, FERRY_MS + 2000)
@@ -440,7 +440,7 @@ test(
 test('on a short band: the Johto choice opens after Sailed to Johto.', SLOW, async ($, on) => {
   const w = await play($, on, player(TO_JOHTO), net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($, 9)
+  const band = await mountText($, 9)
   expect(await cmd($, 'pokemon', 'travel johto')).toBe('Sailed to Johto.')
   const { before, ms } = await untilDialog(w, band, SAILED_MS + 2000)
   expect(ms).toBeGreaterThanOrEqual(SAILED_MS - 300)
@@ -453,7 +453,7 @@ test('a kept save sailing to Johto for the first time gets the Johto choice', SL
   const kept: Journey = { ...emptySave().journey, tickets: ['johto'] }
   const w = await play($, on, player(kept), net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($, 9)
+  const band = await mountText($, 9)
   expect(await dialogOf(band)).toBeNull()
   await cmd($, 'pokemon', 'travel johto')
   await untilDialog(w, band, SAILED_MS + 2000)
@@ -463,7 +463,7 @@ test('a kept save sailing to Johto for the first time gets the Johto choice', SL
 test('Johto chosen, then back to Kanto and to Johto again: no choice on either arrival', SLOW, async ($, on) => {
   const w = await play($, on, player(TO_JOHTO), net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($, 9)
+  const band = await mountText($, 9)
   await cmd($, 'pokemon', 'travel johto')
   await untilDialog(w, band, SAILED_MS + 2000)
   await act(band, { pick: 1 })
@@ -491,7 +491,7 @@ test('a Galar arrival offers Grookey, Scorbunny, Sobble', SLOW, async ($, on) =>
   }
   const w = await play($, on, player(toGalar), net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($, 9)
+  const band = await mount($, { screenColumns: 80, maxRows: 9 })
   await cmd($, 'pokemon', 'travel galar')
   await untilDialog(w, band, SAILED_MS + 2000)
   const names: string[] = []
@@ -510,7 +510,7 @@ test('a full party: Totodile goes to the PC box as caught, and a toast says so',
   const full = Array.from({ length: MAX_PARTY }, () => member('pikachu', { next: [] }))
   const w = await play($, on, player(JOHTO_DUE, { party: full }), net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($)
+  const band = await mountText($)
   await act(band, { pick: 2 })
   await act(band, 'yes')
   expect(w.saveNow().party).toHaveLength(MAX_PARTY)
@@ -524,7 +524,7 @@ test('a full party: Totodile goes to the PC box as caught, and a toast says so',
 test('a second choice after choosing adds nothing: the stale one is refused, naming the first', SLOW, async ($, on) => {
   const w = await play($, on, player(JOHTO_DUE), net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($)
+  const band = await mountText($)
   const other = await otherWindow(w.store)
   await act(band, { pick: 0 })
   await act(band, 'yes')
@@ -543,7 +543,7 @@ test(
     on('session.end', async (_$, e) => ({ sessionId: e.sessionId }))
     const w = await play($, on, player(TO_JOHTO, { earned: 200_000 }), net())
     await cmd($, 'pokemon', 'party')
-    const band = await mount($, 9)
+    const band = await mountText($, 9)
     await cmd($, 'pokemon', 'travel johto')
     await untilDialog(w, band, SAILED_MS + 2000)
     const balance = balanceOf(w.saveNow(), 0)
@@ -555,7 +555,7 @@ test(
     expect(startersOwned(s).map(m => m.species)).toEqual([])
     await restart($)
     await cmd($, 'pokemon', 'party')
-    expect(textOf(await dialogOf(await mount($)))).toContain('JOHTO · NEW PARTNER')
+    expect(textOf(await dialogOf(await mountText($)))).toContain('JOHTO · NEW PARTNER')
   },
 )
 
@@ -563,7 +563,7 @@ test('a session ended with the Johto choice open: it opens in another window', S
   on('session.end', async (_$, e) => ({ sessionId: e.sessionId }))
   const w = await play($, on, player(TO_JOHTO), net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($, 9)
+  const band = await mountText($, 9)
   await cmd($, 'pokemon', 'travel johto')
   await untilDialog(w, band, SAILED_MS + 2000)
   await $.session.end({ reason: 'other', sessionId: 'before' } as never)
@@ -581,7 +581,7 @@ test(
     on('session.end', async (_$, e) => ({ sessionId: e.sessionId }))
     const w = await play($, on, player(TO_JOHTO), net())
     await cmd($, 'pokemon', 'party')
-    const band = await mount($)
+    const band = await mountText($)
     await cmd($, 'pokemon', 'travel johto')
     await w.clock.advance(2000)
     expect(await dialogOf(band)).toBeNull()
@@ -601,7 +601,7 @@ test(
     const pending: Journey = { ...JOHTO_DUE, current: 'kanto' }
     const w = await play($, on, player(pending), net())
     await cmd($, 'pokemon', 'party')
-    const band = await mount($, 9)
+    const band = await mountText($, 9)
     expect(textOf(await dialogOf(band))).toContain('Johto · choose your partner')
     await act(band, 'close')
     expect(await cmd($, 'pokemon', 'travel johto')).toBe('Sailed to Johto.')
@@ -621,7 +621,7 @@ test(
 test('the Mart refuses while a dialog is open; no wild visitor comes', SLOW, async ($, on) => {
   const w = await play($, on, player(JOHTO_DUE), net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($)
+  const band = await mountText($)
   expect(await cmd($, 'pokemon', 'mart')).toMatch(/^A dialog is open/)
   expect(await dialogOf(band)).not.toBeNull()
   for (let i = 0; i < 25; i++) await w.clock.advance(60_000)
@@ -637,7 +637,7 @@ test('typing into the dialog closes it, still pending, and puts what was typed i
   })
   const w = await play($, on, player(JOHTO_DUE), net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($)
+  const band = await mountText($)
   for (const key of [...'/pokemon party']) await band.key({ key, in: 'dialog' })
   expect(await dialogOf(band)).toBeNull()
   expect(box.text).toBe('/pokemon party')
@@ -653,7 +653,7 @@ test(
     const refusing = net()
     const w = await play($, on, player(JOHTO_DUE), refusing)
     await cmd($, 'pokemon', 'party')
-    const band = await mount($)
+    const band = await mountText($)
     await act(band, { pick: 0 })
     refusing.beforeSet = key => {
       if (key === 'save') throw new Error('store locked')
@@ -672,7 +672,7 @@ test(
 test('posted acts of the wrong shape are ignored', SLOW, async ($, on) => {
   const w = await play($, on, player(JOHTO_DUE), net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($)
+  const band = await mountText($)
   const before = textOf(await dialogOf(band))
   for (const data of [
     { act: 'jump' },
@@ -700,7 +700,7 @@ test(
   async ($, on) => {
     const w = await play($, on, player(JOHTO_DUE), net())
     await cmd($, 'pokemon', 'party')
-    const band = await mount($)
+    const band = await mountText($)
     expect(await dialogOf(band)).not.toBeNull()
     const other = await otherWindow(w.store)
     await other.act({ pick: 2 })
@@ -715,7 +715,7 @@ test(
 test('Chikorita here and Totodile there at once: one is added, and both windows say which', SLOW, async ($, on) => {
   const w = await play($, on, player(JOHTO_DUE), net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($)
+  const band = await mountText($)
   const other = await otherWindow(w.store)
   await other.act({ pick: 2 })
   let release = () => {}
@@ -742,7 +742,7 @@ test(
   async ($, on) => {
     const w = await play($, on, player(JOHTO_DUE), net())
     await cmd($, 'pokemon', 'party')
-    const band = await mount($)
+    const band = await mountText($)
     expect(textOf(await dialogOf(band))).toContain('JOHTO')
     expect(await cmd($, 'pokemon', 'choose Cyndaquil')).toBe('Cyndaquil joined your party!')
     expect(w.saveNow().journey.starters.johto).toEqual({ species: 'cyndaquil' })
@@ -767,7 +767,7 @@ test('/pokemon choose with no choice pending: one line, nothing changes (A119)',
 test("/pokemon choose names only the pending region's starters; alone, it lists them", SLOW, async ($, on) => {
   const w = await play($, on, player(JOHTO_DUE), net())
   await cmd($, 'pokemon', 'party')
-  const band = await mount($)
+  const band = await mountText($)
   const before = w.saveNow()
   expect(await cmd($, 'pokemon', 'choose bulbasaur')).toBe(
     "Bulbasaur isn't one of Johto's starters: /pokemon choose chikorita, cyndaquil or totodile",
@@ -786,7 +786,7 @@ for (const [name, saved] of [
   test(`the ${name} starter put off is told once where to find it, and "choose" opens it`, SLOW, async ($, on) => {
     const w = await play($, on, saved, net())
     await cmd($, 'pokemon', 'party')
-    const band = await mount($)
+    const band = await mountText($)
     expect(textOf(await dialogOf(band))).toContain(name)
     await act(band, 'enter')
     await act(band, 'close')
@@ -806,7 +806,7 @@ test('/pokemon choose works with no band drawn: a new player takes Squirtle', SL
 
 test('the hint rows name the typed answers, not ctrl+x tab', SLOW, async ($, on) => {
   await play($, on, undefined, net())
-  const band = await mount($)
+  const band = await mountText($)
   const text = textOf(await dialogOf(band))
   expect(text).toContain('Pokémon… › choose')
   expect(text).not.toContain('ctrl+x')
