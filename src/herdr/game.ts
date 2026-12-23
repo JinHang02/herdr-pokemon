@@ -238,22 +238,6 @@ const linesIn = (tree: any): TextRun[][] =>
     )
   })
 
-// A Raster's cells (sprite.ts, toCells) as runs.
-function linesOf({ cells, columns }: { cells: string; columns: number }): TextRun[][] {
-  const words = new Uint32Array(Uint8Array.from(atob(cells), c => c.charCodeAt(0)).buffer)
-  const hex = (c = 0) => (c > 0xffffff ? '' : `#${c.toString(16).padStart(6, '0')}`)
-  const lines: TextRun[][] = []
-  for (let i = 0; i < words.length; i += 3) {
-    if (i % (columns * 3) === 0) lines.push([])
-    const line = lines.at(-1)!
-    const [text, fg, bg] = [String.fromCharCode(words[i]!), hex(words[i + 1]), hex(words[i + 2])]
-    const last = line.at(-1)
-    if (last && last[1] === fg && last[2] === bg) last[0] += text
-    else line.push([text, fg, bg])
-  }
-  return lines
-}
-
 const inPlace = (place: Place) =>
   engine!.render(
     'AbovePrompt',
@@ -273,7 +257,7 @@ function stripIn(tree: Node | null): Drawn | null {
 function screenIn(tree: Node | null): Drawn | null {
   clients.screen.update(tree)
   if (tree?.type === 'Raster')
-    return isSceneShut ? null : { kind: 'cells', element: 'scene', lines: linesOf(tree.props as any), hits: [] }
+    return isSceneShut ? null : { kind: 'cells', element: 'scene', lines: tree.props.lines as TextRun[][], hits: [] }
   isSceneShut = false
   if (!tree) return null
   const { key, props } = tree.props as ClientElement & { props: any }

@@ -3,48 +3,10 @@ import { expect, test } from 'claude-code/testing'
 
 import { initialStatus, isAsleep, isCalm, newScene, SLEEP_TICKS, step } from '../../src/game/scene'
 import type { Status } from '../../src/game/scene'
-import { toCells } from '../../src/game/sprite'
-import type { Pixels } from '../../src/game/sprite'
 import { emptySave } from '../../src/game/save'
 import { begin, cmd, decode, KIT, member, mountBand } from './world'
 
 const BUBBLE = 0xf4f4f4
-
-// The cells as they were packed before packing was made faster: the new packing must match them word for word.
-function slowCells({ pixels, width, height }: Pixels): number[] {
-  const CLEAR = -1
-  const DEFAULT = 0x01000000
-  const out: number[] = []
-  for (let r = 0; r < Math.ceil(height / 2); r++)
-    for (let x = 0; x < width; x++) {
-      const top = pixels[2 * r * width + x] ?? CLEAR
-      const bottom = 2 * r + 1 < height ? (pixels[(2 * r + 1) * width + x] ?? CLEAR) : CLEAR
-      out.push(
-        ...(top === CLEAR && bottom === CLEAR
-          ? [0x20, DEFAULT, DEFAULT]
-          : top === bottom
-            ? [0x20, DEFAULT, top]
-            : top === CLEAR
-              ? [0x2584, bottom, DEFAULT]
-              : [0x2580, top, bottom === CLEAR ? DEFAULT : bottom]),
-      )
-    }
-  return out
-}
-
-test('cells are packed exactly as before, odd heights and clear pixels included', () => {
-  for (const [width, height] of [
-    [1, 1],
-    [3, 5],
-    [40, 18],
-    [512, 19],
-  ] as const) {
-    const pick = [-1, 0x000000, 0x123456, 0xffffff]
-    const pixels = Array.from({ length: width * height }, (_, i) => pick[(i * 7 + (i >> 3)) % pick.length] ?? -1)
-    const img = { pixels, width, height }
-    expect([width, height, decode(toCells(img).cells)]).toEqual([width, height, slowCells(img)])
-  }
-})
 
 test('a Pokémon that fell asleep mid-skip lets the band draw at its calm rate', () => {
   const skipping = { ...newScene(10), roam: { kind: 'skip' as const, left: 5, age: 2 } }

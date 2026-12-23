@@ -6,8 +6,8 @@ import type { Stage } from '../../src/game/evolution'
 import { XP } from '../../src/game/save'
 import type { Member, Save, Together } from '../../src/game/save'
 import type { Layers } from '../../src/game/scene'
-import { CLEAR, toCells } from '../../src/game/sprite'
-import type { Pixels } from '../../src/game/sprite'
+import { CLEAR, textRows } from '../../src/game/sprite'
+import type { Pixels, TextRun } from '../../src/game/sprite'
 import { flatten } from '../herdr/flat'
 import { pictureOf } from '../herdr/scenes'
 
@@ -396,7 +396,11 @@ export async function mount($: any, { columns = 200, screenColumns = 100, maxRow
     strip,
     screen,
     redraw,
-    drawn: async () => [await screen.drawn(), await strip.drawn()],
+    // What covers the screen first, its picture in packed cells.
+    drawn: async () => {
+      const tree = await screen.drawn()
+      return [packed(tree), tree, await strip.drawn()]
+    },
     key: (e: any) => placeOf(e.in).key(e),
     pointer: (e: any) => placeOf(e.in).pointer(e),
     post: (data: unknown, scope: { in?: string } = {}) =>
@@ -433,10 +437,8 @@ const pixelsOf = (scene: Layers) =>
 export async function mountBand($: any, maxRows = 24, columns = 80) {
   const band = await mount($, { columns, screenColumns: columns, maxRows })
   const drawn = async () => {
-    const [screen, strip] = await band.drawn()
-    const raster = findNode(strip, n => n.type === 'Raster')
-    const cells = raster && toCells(pixelsOf((raster.props as { scene: Layers }).scene)).cells
-    return [screen, raster ? { ...raster, props: { ...raster.props, scene: undefined, cells } } : null, strip]
+    const [cover, screen, strip] = await band.drawn()
+    return [cover, screen, packed(strip), strip]
   }
   cellsNow = async () => {
     await band.redraw()
@@ -464,6 +466,25 @@ export async function nodeIn(band: Drawn, is: (n: Node) => boolean) {
 }
 export const clientOf = async <T>(band: Drawn, key: string) =>
   ((await nodeIn(band, n => n.type === 'Client' && n.props?.key === key))?.props?.props as T | undefined) ?? null
+// Coloured text as packed cells, to compare and to look colours up in.
+const word = (colour: string) => (colour ? parseInt(colour.slice(1), 16) : 0x01000000)
+const pack = (lines: TextRun[][]) =>
+  btoa(
+    Array.from(
+      new Uint8Array(
+        Uint32Array.from(
+          lines.flat().flatMap(([t, fg, bg]) => [...t].flatMap(ch => [ch.codePointAt(0)!, word(fg), word(bg)])),
+        ).buffer,
+      ),
+      b => String.fromCharCode(b),
+    ).join(''),
+  )
+function packed(tree: unknown): Node | null {
+  const raster = findNode(tree, n => n.type === 'Raster')
+  if (!raster) return null
+  const { scene, lines = textRows(pixelsOf(scene as Layers)), ...props } = raster.props as any
+  return { ...raster, props: { ...props, cells: pack(lines) } }
+}
 // The words of a Raster's packed cells, three a cell: its character, its colour, its background.
 export const decode = (cells: string) => [...new Uint32Array(Uint8Array.from(atob(cells), c => c.charCodeAt(0)).buffer)]
 // The first cell of the strip, drawn afresh, that is wholly of one colour, as a click on it counts cells; or null.

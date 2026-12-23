@@ -1,5 +1,4 @@
 export const CLEAR = -1
-const DEFAULT = 0x01000000
 const UPPER = 0x2580
 const LOWER = 0x2584
 const FULL = 0x2588
@@ -117,99 +116,37 @@ export function resample(img: Pixels, f: number): Pixels {
 
 export const shrink = (img: Pixels, s: number): Pixels => resample(img, 1 / s)
 
-// Text laid over a picture's cells as real characters, from column `x` of cell row `y`.
+// Text laid over a picture as real characters, from column `x` of row `y`, cut at the picture's right edge.
 export type Label = { x: number; y: number; text: string; fg: number; bg: number }
 
-// A Raster cell takes one printable character a single column wide; anything else (a wide or combining character,
-// one outside the BMP) shows as '?' rather than having the whole picture refused.
-const isNarrow = (cp: number) =>
-  cp >= 0x20 &&
-  cp <= 0xffff &&
-  !(cp >= 0x7f && cp < 0xa0) &&
-  !(cp >= 0x300 && cp < 0x370) &&
-  !(cp >= 0x1100 && cp < 0x1160) &&
-  !(cp >= 0x2e80 && cp < 0xa4d0) &&
-  !(cp >= 0xac00 && cp < 0xd7a4) &&
-  !(cp >= 0xd800 && cp < 0xe000) &&
-  !(cp >= 0xf900 && cp < 0xfb00) &&
-  !(cp >= 0xfe00 && cp < 0xfe70) &&
-  !(cp >= 0xff00 && cp < 0xff61) &&
-  !(cp >= 0xffe0 && cp < 0xffe7)
-
-// Pixels into Raster cells: two pixels per cell as an upper half block over its background; a
-// one-color cell is a bare background, so no glyph edge or terminal contrast fix touches it. `labels` are drawn over
-// the picture as text, cut at its right edge.
-export function toCells(
-  { pixels, width, height }: Pixels,
-  labels: Label[] = [],
-): { cells: string; columns: number; rows: number } {
-  const rows = Math.ceil(height / 2)
-  const words = new Uint32Array(width * rows * 3)
-  // Written in place, three words a cell: this runs for every frame drawn, up to 20 a second.
-  let at = 0
-  for (let r = 0; r < rows; r++) {
-    const topRow = 2 * r * width
-    const hasBottom = 2 * r + 1 < height
-    for (let x = 0; x < width; x++, at += 3) {
-      const top = pixels[topRow + x] ?? CLEAR
-      const bottom = hasBottom ? (pixels[topRow + width + x] ?? CLEAR) : CLEAR
-      if (top === bottom) {
-        words[at] = 0x20
-        words[at + 1] = DEFAULT
-        words[at + 2] = top === CLEAR ? DEFAULT : top
-      } else if (top === CLEAR) {
-        words[at] = LOWER
-        words[at + 1] = bottom
-        words[at + 2] = DEFAULT
-      } else {
-        words[at] = UPPER
-        words[at + 1] = top
-        words[at + 2] = bottom === CLEAR ? DEFAULT : bottom
-      }
-    }
-  }
-  for (const { x, y, text, fg, bg } of labels) {
-    if (y < 0 || y >= rows) continue
-    let at = x
-    for (const ch of text) {
-      if (at >= width) break
-      const cp = ch.codePointAt(0) ?? 0x3f
-      if (at >= 0) words.set([isNarrow(cp) ? cp : 0x3f, fg, bg], (y * width + at) * 3)
-      at++
-    }
-  }
-  return { cells: toBase64(new Uint8Array(words.buffer)), columns: width, rows }
-}
-
-// Pixels as coloured text, one line per two pixel rows: runs of [text, fg, bg], '' for the terminal's own colour.
+// Pixels as coloured text, one line per two pixel rows: runs of [text, fg, bg], '' for the terminal's own colour. `label` is written over
+// the picture.
 export type TextRun = [string, string, string]
 
-export function textRows({ pixels, width, height }: Pixels): TextRun[][] {
+export function textRows({ pixels, width, height }: Pixels, label?: Label): TextRun[][] {
   const hex = (c: number) => (c === CLEAR ? '' : `#${c.toString(16).padStart(6, '0')}`)
   const lines: TextRun[][] = []
+  const text = [...(label?.text ?? '')]
   for (let r = 0; r < Math.ceil(height / 2); r++) {
     const runs: TextRun[] = []
     for (let x = 0; x < width; x++) {
       const top = pixels[2 * r * width + x] ?? CLEAR
       const bottom = 2 * r + 1 < height ? (pixels[(2 * r + 1) * width + x] ?? CLEAR) : CLEAR
-      const cell: TextRun =
-        top === bottom ? [' ', '', hex(top)] : top === CLEAR ? ['▄', hex(bottom), ''] : ['▀', hex(top), hex(bottom)]
+      const ch = label?.y === r ? text[x - label.x] : undefined
+      const cell: TextRun = ch
+        ? [ch, hex(label!.fg), hex(label!.bg)]
+        : top === bottom
+          ? [' ', '', hex(top)]
+          : top === CLEAR
+            ? ['▄', hex(bottom), '']
+            : ['▀', hex(top), hex(bottom)]
       const last = runs[runs.length - 1]
-      if (last && last[0].endsWith(cell[0]) && last[1] === cell[1] && last[2] === cell[2]) last[0] += cell[0]
+      if (last && last[1] === cell[1] && last[2] === cell[2]) last[0] += cell[0]
       else runs.push(cell)
     }
     lines.push(runs)
   }
   return lines
-}
-
-// The platform's own encoder where there is one (about thirty times faster on a band's 60 KB), else by hand.
-function toBase64(bytes: Uint8Array): string {
-  const native = (bytes as Uint8Array & { toBase64?: () => string }).toBase64
-  if (typeof native === 'function') return native.call(bytes)
-  let bin = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(bin)
 }
 
 // The sprite scaled down just enough for its height to fit in `maxRows`.

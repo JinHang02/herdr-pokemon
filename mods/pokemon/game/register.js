@@ -163,7 +163,7 @@ import { SPECIES } from './species-data.js'
 import { landscapeAt, LANDSCAPES, localHourOf } from './backdrop.js'
                                            
 import { FULL_MOON, isFullMoonAt, MOON_PHASES, MOON_WORDS, moonAge, moonPhaseAt, SYNODIC_DAYS } from './moon.js'
-import { fit, parseAnsi, textRows, toCells } from './sprite.js'
+import { fit, parseAnsi, textRows } from './sprite.js'
                                                
 import { regionLabelText, shopSize, walletPill } from './shop.js'
                                        
@@ -2998,12 +2998,12 @@ function dropScreens($                 ) {
 const isScreenPlaying = () => Boolean(screen && status.mood?.kind === 'evolve')
 
 // The screen's cells at its moment now: the picture, and the text box's message as real characters.
-function screenCells(s        , columns        , rows        )         {
+function screenLines(s        , columns        , rows        )              {
   const mood = status.mood
   const ms = mood?.kind === 'evolve' ? mood.t * TICK_MS : SCREEN_MS
   const { from, to, style } = s
   const { img, text } = evolutionFrame({ style, ms, from, to, fromName: from.name, toName: to.name, columns, rows })
-  return toCells(img, [{ x: TEXT_COLUMN, y: rows - 2, text, fg: BOX.text, bg: BOX.fill }]).cells
+  return textRows(img, { x: TEXT_COLUMN, y: rows - 2, text, fg: BOX.text, bg: BOX.fill })
 }
 
 const voyageMs = (v        ) => (tickNo - v.startTick) * TICK_MS
@@ -3013,16 +3013,16 @@ const voyageMs = (v        ) => (tickNo - v.startTick) * TICK_MS
  * @param b the band: `columns` for the party, `total` wide, `rows` tall.
  * @returns the crossing with its message as real characters; a short voyage is the band's scene under one label.
  */
-function voyageCells(v        , b                                                  )         {
+function voyageLines(v        , b                                                  )              {
   if (v.isShort) {
     const text = `Sailed to ${v.to.name}.`
     const img = frame(status, fitted?.lefts ?? [], b.columns, b.rows, lookNow(), b.total)
     const x = Math.max(0, Math.floor((b.total - text.length) / 2))
-    return toCells(img, [{ x, y: Math.floor(b.rows / 2), text, fg: BOX.text, bg: BOX.fill }]).cells
+    return textRows(img, { x, y: Math.floor(b.rows / 2), text, fg: BOX.text, bg: BOX.fill })
   }
   const { from, to, party } = v
   const { img, text } = ferryFrame({ ms: voyageMs(v), from, to, party, columns: b.total, rows: b.rows })
-  return toCells(img, [{ x: TEXT_COLUMN, y: b.rows - 2, text, fg: BOX.text, bg: BOX.fill }]).cells
+  return textRows(img, { x: TEXT_COLUMN, y: b.rows - 2, text, fg: BOX.text, bg: BOX.fill })
 }
 
 function endVoyage($                 ) {
@@ -3221,14 +3221,14 @@ function coverOf({ Client, Raster }     , b                                     
     return h(Client, { key: 'mart', module: './mart.tsx', width: total, height: rows, props: martProps() })
   }
   if (voyage) {
-    return h(Raster, { key: 'scene', columns: total, rows, cells: voyageCells(voyage, b) })
+    return h(Raster, { key: 'scene', columns: total, rows, lines: voyageLines(voyage, b) })
   }
   if (dialog) {
     const props = dialogProps(dialog, total, rows)
     return h(Client, { key: 'dialog', module: './dialog.tsx', width: total, height: rows, props })
   }
   if (screen) {
-    return h(Raster, { key: 'scene', columns: total, rows, cells: screenCells(screen, total, rows) })
+    return h(Raster, { key: 'scene', columns: total, rows, lines: screenLines(screen, total, rows) })
   }
   return null
 }
