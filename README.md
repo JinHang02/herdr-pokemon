@@ -4,24 +4,57 @@ Your Pokémon walk in a strip under your terminals in the [Herdr](https://herdr.
 
 ![Pikachu, Charmander and Eevee in a strip under a terminal in Herdr, with a Poké Ball at the right end of the status row](preview.png)
 
-Tried with Herdr 0.1.21 on a Mac.
+- **One party for every agent:** Claude Code, Codex and any other agent that Herdr shows.
+- **A whole little game:** levels, evolutions, 43 items, a PokéMart, a PC box, a Pokédex and travel to other regions.
+- **Day and night, weather and the real phase of the moon** behind them.
+
+![The menu of a Pikachu that was clicked: summary, item, pet, evolve, nickname, move to PC, release](docs/menu.png)
 
 ## Install
 
-Copy both folders, from a copy of this repository:
+You need a Mac with the [Herdr](https://herdr.dev) desktop app, opened at least once. It was tried with Herdr 0.1.21.
+
+### 1. Get the mod
+
+In a terminal:
 
 ```sh
+git clone https://github.com/JinHang02/herdr-pokemon.git
+cd herdr-pokemon
 cp -R mods/pokemon mods/pokemon-add ~/.config/herdr-app/mods/
 ```
 
-Herdr sees them at once; no restart. Then, in Herdr:
+Or paste this to an agent in Herdr, which reads the files first and then copies them:
+
+```text
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/JinHang02/herdr-pokemon
+```
+
+Herdr sees the folders at once; no restart.
+
+### 2. Add the strip
+
+In Herdr:
 
 1. Open the command palette (⇧⌘P) and choose **Pokémon: add to my layout**.
 2. Read what goes into which file, and choose **Yes, add**. No is chosen first, and nothing is written before a yes.
 
 Herdr's own layouts can't be changed. If you use one, the dialog makes a copy of it, shows the copy and adds the strip there.
 
-To update, copy the two folders again.
+### 3. Connect Claude Code or Codex, if you use them
+
+Choose **Pokémon: connect agents** in the palette. It's optional: [Agents](#agents) says what it adds.
+
+### Update
+
+In the `herdr-pokemon` folder:
+
+```sh
+git pull
+cp -R mods/pokemon mods/pokemon-add ~/.config/herdr-app/mods/
+```
+
+Your party stays. It isn't in these folders.
 
 ### Your party
 
@@ -89,6 +122,7 @@ Your save and the notes stay. Delete `~/.config/herdr-app/data/pokemon` and `~/.
 
 ## Limits
 
+- It costs some CPU while you can see it. On a MacBook Pro with an M2 Pro we measured about 7 to 8% of one core while the party strolls, 12 to 15% while it runs, and under 1% hidden. The Poké Ball hides it.
 - The strip is in the layouts you added it to. While another layout is shown, the game stands still, and only what connected agents do is paid, once you are back.
 - Unless you connect the agent, only commits in the folder it was started in count: not those in another worktree or a submodule.
 - Claude Code shows as working in Herdr for as long as it has background jobs. Unless you connect it, all its replies till then count as one turn.
