@@ -57,7 +57,7 @@ const NOTES = {
   connect: [
     'Your Pokémon react to tests, commits, pushes and more. For that a Node.js script on this Mac is told each shell command and its result, failed edits, subagents and compactions, and by Claude Code each finished reply.',
     "It keeps only what happened, when, in which terminal, failures in a row and, from the result, a commit's short id, in ~/.local/state/pokemon-herdr. The game's save keeps the last 200 of those ids.",
-    'These entries are added to the file; the rest stays, and no copy is kept. For agents on this Mac, inside Herdr. Disconnect before you remove the mod.',
+    'These entries are added to the file, or renewed where it has them; the rest stays, and no copy is kept. For agents on this Mac, inside Herdr. Disconnect before you remove the mod.',
   ],
   disconnect: [
     "These entries are taken out of the file; the rest stays, and no copy is kept. The notes in ~/.local/state/pokemon-herdr stay too: delete that folder if you like. The last 200 commit ids stay in the game's save.",
