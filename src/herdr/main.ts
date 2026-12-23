@@ -10,7 +10,7 @@ import { boxState, Box, openBox, pickRow, typeKey } from './box'
 import { ballButton, labelOf, pressBall } from './button'
 import { fontFamily, reread, scene, textLines, theme, viewport, zoom } from './cells'
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view'
-import { BEAT_MS, game } from './game'
+import { game } from './game'
 import type { Drawn } from './game'
 import { createIo } from './host'
 import type { Outside } from './host'
@@ -52,9 +52,11 @@ function blockIn(node: Block, isHidden = false): Block | undefined {
 
 // The game draws one strip. Should there be several copies, the first in sight gives it its width and its height.
 let leader: Pokemon | null = null
-// When it last did. Silent for longer than Herdr lets anything go on, it was dropped without `close`: another one leads.
+// When it, or a strip out of sight, last gave the game its beat. Silent for longer than Herdr lets anything go on, it was
+// dropped without `close`: another one leads.
 let ledAt = 0
 const SILENT_MS = 1000
+const isSilent = () => Math.abs(Date.now() - ledAt) >= SILENT_MS
 // Every copy but the screen's, the button and the box first: they are in sight when the strip is not, and Herdr sends a
 // command only to the copies in sight.
 const copies: Pokemon[] = []
@@ -155,18 +157,37 @@ export default class Pokemon extends View {
   }
 
   goOn(cx: AsyncContext) {
-    cx.timer.after(leader && !this.isButton ? BEAT_MS : LOOK_MS, cx => {
+    // Each timer costs as much as a fifth of a frame. The button only listens whether another one goes on.
+    const ms = leader === this ? game.pace() : this.isButton && !isSilent() ? SILENT_MS : LOOK_MS
+    cx.timer.after(ms, cx => {
       // Herdr runs a timer that was due when it closed the copy, which must not lead again.
       if (!copies.includes(this)) return
       this.goOn(cx)
-      tellStopped()
-      if (leader !== this && Math.abs(Date.now() - ledAt) >= SILENT_MS) leader = null
-      // The leader's beats alone, or a frame drawn on another copy's would come early and the next one late.
-      if (!leader || leader === this) game.beat(work => cx.timer.after(0, work))
-      pictures!.make()
-      this.watch(cx)
-      if (leader === this) ledAt = Date.now()
+      this.beat(cx)
     })
+  }
+
+  beat(cx: AsyncContext) {
+    tellStopped()
+    if (leader !== this && isSilent()) leader = null
+    // The leader's beats alone, or a frame drawn on another copy's would come early and the next one late.
+    if (leader ? leader === this : !this.isButton || isSilent()) {
+      game.beat(
+        work => cx.timer.after(0, work),
+        () => this.show(cx),
+      )
+      if (!this.isButton) ledAt = Date.now()
+    }
+    // Two a beat, or what falls would stay blocks, which cost more to draw, for twice as long.
+    pictures!.make()
+    pictures!.make()
+    this.watch(cx)
+  }
+
+  // Asleep, the next beat would answer a click late.
+  hurry(cx: Context) {
+    if (leader === this && game.isResting())
+      cx.spawn(async cx => void cx.timer.after(100, cx => leader === this && this.beat(cx)))
   }
 
   startAgain(cx: Context) {
@@ -198,6 +219,10 @@ export default class Pokemon extends View {
       this.screenSeen !== game.changes('screen')
     )
       this.look()
+    this.show(cx)
+  }
+
+  show(cx: AsyncContext) {
     // Under an evolution or a crossing nothing moves, as when it covered the band.
     if (this.seen === game.changes('strip') || !this.isInSight || game.screen() === 'scene') return
     this.seen = game.changes('strip')
@@ -304,7 +329,7 @@ export default class Pokemon extends View {
         .w(drawn.scene.width * P)
         .h(drawn.scene.height * P)
         .overflow_hidden()
-        .on_mouse_down('left', e => this.click(e))
+        .on_mouse_down('left', (e, cx) => (this.click(e), this.hurry(cx)))
         .children(scene(drawn.scene, P, P * zoom(), test ? this.counted(test, drawn.scene) : pictures!)),
     )
     if (test) {
@@ -352,7 +377,7 @@ export default class Pokemon extends View {
       .focus(s => s.border(1).border_color(theme().accent!))
       // Or the press would reach the scene under it as well.
       .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
-      .on_click(() => this.press(element))
+      .on_click((_e, cx) => (this.press(element), this.hurry(cx)))
       .child(v_flex().children(textLines(lines)))
     return isRight ? pill.right(6) : pill.left(6)
   }

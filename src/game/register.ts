@@ -3109,7 +3109,7 @@ function endVoyage($: EngineInterface) {
 let pending: { cancel: () => void; rearm: () => void; isLong: boolean } | null = null
 // Something stirred the party since the last tick: the next one draws, calm or not, so it shows at once.
 let isStirred = false
-const isBatched = () =>
+export const isResting = () =>
   Boolean(band && fitted) &&
   !save.isOff &&
   isAsleep(status) &&
@@ -3120,7 +3120,9 @@ const isBatched = () =>
   !mart.isOpen
 
 function loopTicks($: EngineInterface) {
-  const due = isBatched() ? CALM_EVERY - (tickNo % CALM_EVERY) : 1
+  // Each wait wakes Herdr, so the places' frames are waited for, and not the ticks between them.
+  const every = isResting() || (placed && !band) ? CALM_EVERY : placed ? AIM_EVERY : 1
+  const due = every - (tickNo % every)
   const timer = $.clock.after(due * TICK_MS, () => {
     if (pending?.cancel !== cancel) return
     pending = null
@@ -3128,14 +3130,14 @@ function loopTicks($: EngineInterface) {
       $,
       (async () => {
         // Stops early if the batch wakes the party: the rest go at the usual pace.
-        for (let i = 0; i < due && (i === 0 || isBatched()); i++) await tick($)
+        for (let i = 0; i < due && (i === 0 || every === AIM_EVERY || isResting()); i++) await tick($)
       })().finally(() => loopTicks($)),
     )
   })
   const cancel = () => timer.cancel()
   pending = {
     cancel,
-    isLong: due > 1,
+    isLong: every === CALM_EVERY,
     rearm: () => {
       cancel()
       loopTicks($)
