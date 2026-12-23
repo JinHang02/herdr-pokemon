@@ -127,7 +127,7 @@ const CHOOSE_HINT = 'click, or Pokémon… › choose <name>'
 const KEEP_HINT = 'click, or Pokémon… › keep or fresh'
 const ANSWER_HINT = 'Enter Yes · n No'
 
-const width = (text        ) => [...text].length
+export const width = (text        ) => [...text].length
 const capital = (word        ) => word.charAt(0).toUpperCase() + word.slice(1)
 
 // ── Posted data ──
@@ -432,7 +432,7 @@ function segsOf(cells           )       {
   return out
 }
 // `text` at most `w` cells, ending in … when cut.
-const clip = (text        , w        ) =>
+export const clip = (text        , w        ) =>
   width(text) <= w ? text : [...text].slice(0, Math.max(0, w - 1)).join('') + (w > 0 ? '…' : '')
 
 // `line` drawn over `cells` from column `x`, cut at `limit`.

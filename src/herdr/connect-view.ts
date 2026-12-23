@@ -10,6 +10,7 @@ import { fontFamily, theme, viewport, zoom } from './cells'
 import { apply, NAMES, planFor } from './connect'
 import type { Agent, How, Plan as AgentPlan } from './connect'
 import { focusOf } from './grid'
+import { messageOf } from './host'
 import type { Outside } from './host'
 
 const AGENTS: Agent[] = ['claude', 'codex']
@@ -81,7 +82,6 @@ export const agentPages = (how: How): Page[] =>
     apply: (io, plan) => apply(io, plan as Plan & AgentPlan).then(() => DONE[how][agent]),
   }))
 
-const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
 let view: ConnectView | null = null
 
 export function openConnect(how: How | 'remove') {

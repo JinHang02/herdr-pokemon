@@ -2,6 +2,7 @@ import { h } from '../engine/claude-code.js'
                                                
 
                                                    
+import { clip, width } from './dialogs.js'
 import { commas as fmt } from './items.js'
                                        
 import { isShifted, typedBy } from './typing.js'
@@ -83,12 +84,8 @@ const WHITE = '#ffffff'
 const DARK_BLUE = '#2a4f78'
 const NAMES = ['up', 'down', 'left', 'right', 'less', 'more', 'max', 'buy', 'enter', 'close']
 
-const width = (text        ) => [...text].length
 // Padded to `w`, or cut with … when longer.
-const fit = (text        , w        ) =>
-  width(text) > w
-    ? [...text].slice(0, Math.max(0, w - 1)).join('') + (w > 0 ? '…' : '')
-    : text + ' '.repeat(w - width(text))
+const fit = (text        , w        ) => clip(text, w) + ' '.repeat(Math.max(0, w - width(text)))
 
 export function isAct(a         )           {
   if (typeof a === 'string') return NAMES.includes(a)
@@ -147,7 +144,7 @@ export function act(p           , s           , a     )                         
   return item ? { state: s, post: { buy: { id: item.id, qty: s.qty } } } : { state: s }
 }
 
-// Words of `text` in lines at most `w` wide.
+// Words of `text` in lines at most `w` wide; a longer word stays whole, for `fit` to end in ….
 function wrap(text        , w        )           {
   const out           = []
   let line = ''

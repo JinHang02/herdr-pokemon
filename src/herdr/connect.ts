@@ -1,5 +1,7 @@
 // The entries that make Claude Code and Codex run the mod's hook, put into the person's own file and taken out again as
 // text: whatever else is in it keeps every byte.
+import { isObject } from '../game/travel-regions'
+import { messageOf } from './host'
 import type { Io } from './host'
 
 export type Agent = 'claude' | 'codex'
@@ -80,7 +82,6 @@ function check(config: string) {
 }
 
 const newlineOf = (text: string) => (text.includes('\r\n') ? '\r\n' : '\n')
-const isObject = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 function add(text: string, event: string, group: object): string {
   const root = scan(text)
@@ -191,7 +192,6 @@ export type Plan = {
 }
 type Mac = Pick<Io, 'read' | 'write' | 'exec' | 'claudeDir' | 'codexDir' | 'hook'>
 
-const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
 // Herdr puts a new file in the old one's place: a link would become a plain file, and one closed to writing would open.
 const LOOK = `f=$1 d=\${1%/*}
 if [ ! -d "$d" ]; then echo absent

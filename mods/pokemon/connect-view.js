@@ -10,6 +10,7 @@ import { fontFamily, theme, viewport, zoom } from './cells.js'
 import { apply, NAMES, planFor } from './connect.js'
                                                               
 import { focusOf } from './grid.js'
+import { messageOf } from './host.js'
                                      
 
 const AGENTS          = ['claude', 'codex']
@@ -81,7 +82,6 @@ export const agentPages = (how     )         =>
     apply: (io, plan) => apply(io, plan                    ).then(() => DONE[how][agent]),
   }))
 
-const messageOf = (err         ) => (err instanceof Error ? err.message : String(err))
 let view                     = null
 
 export function openConnect(how                ) {

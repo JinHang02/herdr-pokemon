@@ -2,9 +2,10 @@
 // Pokémon evolves, appears or levels differently for it.
 import { across, sheetOf, SKY, WATER } from './backdrop'
 import type { Landscape, Phase, Sheet } from './backdrop'
+import { typesOf } from './encounter'
 // Only types from the scene: it draws the weather, so a value from it here would make the two load each other.
 import type { Status } from './scene'
-import { SPECIES } from './species-data'
+import { hash, mix } from './sprite'
 import type { Pixels } from './sprite'
 
 export type Weather = 'clear' | 'rain' | 'snow' | 'fog'
@@ -12,8 +13,6 @@ export const WEATHERS: Weather[] = ['clear', 'rain', 'snow', 'fog']
 
 // Snow only falls where it's cold enough to believe: the high ground and the woods.
 export const SNOWY: Landscape[] = ['mountains', 'hills', 'forest']
-
-const hash = (n: number) => Math.imul(n + 1, 2654435761) >>> 16
 
 // The weather during hour number `hour` (hours since the epoch, local time) over `landscape`: out of a hundred
 // hours about 15 rain, 8 fog, 7 snow (10 in the night and dawn hours) and the rest clear. A snowy roll over the
@@ -27,12 +26,6 @@ export function weatherAt(hour: number, landscape: Landscape): Weather {
   if (roll < (isCold ? 33 : 30)) return SNOWY.includes(landscape) ? 'snow' : 'clear'
   return 'clear'
 }
-
-// `a` blended toward `b` by `p`, channel by channel, without a closure per call: it runs for every pixel of the sky.
-const mix = (a: number, b: number, p: number) =>
-  (Math.round(((a >> 16) & 0xff) * (1 - p) + ((b >> 16) & 0xff) * p) << 16) |
-  (Math.round(((a >> 8) & 0xff) * (1 - p) + ((b >> 8) & 0xff) * p) << 8) |
-  Math.round((a & 0xff) * (1 - p) + (b & 0xff) * p)
 
 // Per time of day: the grey a rainy or snowy sky turns, the rain's and the snowflakes' colours, and the fog's.
 export const SHADES: Record<Phase, { overcast: number; rain: number; flake: number; fog: number }> = {
@@ -164,11 +157,6 @@ const JOY_EVERY = 800
 // The type that loves each weather.
 const FOND: Partial<Record<Weather, string>> = { rain: 'water', snow: 'ice' }
 
-const typesOf = (m: { species: string; form: string }) => {
-  const info = SPECIES[m.species]
-  return (m.form === 'regular' ? info?.types : info?.forms[m.form]?.types) ?? info?.types ?? []
-}
-
 // Now and then a Water type hops in the rain (an Ice type in the snow): a one-Pokémon hop. `party`: who each actor
 // is. Nothing stirs a sleeping (`isAsleep`), busy or startled party, so the calm rate stays calm. A preview passes
 // `() => 0` for `rand` to have the hop now.
@@ -182,7 +170,9 @@ export function stir(
   const fond = FOND[weather]
   if (!fond || isAsleep || s.mood || s.isWorking || s.isCompacting || s.wild || s.alert) return s
   if (rand() >= 1 / JOY_EVERY) return s
-  const fans = party.flatMap((m, i) => (m && i < s.actors.length && typesOf(m).includes(fond) ? [i] : []))
+  const fans = party.flatMap((m, i) =>
+    m && i < s.actors.length && typesOf(m.species, m.form).includes(fond) ? [i] : [],
+  )
   const actor = fans[Math.floor(rand() * fans.length)]
   if (actor === undefined) return s
   // The party's idle time runs on: rain all hour mustn't keep them from dozing off.

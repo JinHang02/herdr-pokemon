@@ -1,5 +1,6 @@
                                                  
 import { LEDGER, loadSave } from './game/save.js'
+import { isObject } from './game/travel-regions.js'
                                   
 
                   
@@ -29,7 +30,7 @@ import { LEDGER, loadSave } from './game/save.js'
  
                                     
 
-const messageOf = (err         ) => (err instanceof Error ? err.message : String(err))
+export const messageOf = (err         ) => (err instanceof Error ? err.message : String(err))
 
 // What a copy of the mod can do for the game. The game brings the rest: it outlives the copy.
                                                   
@@ -89,7 +90,6 @@ export async function createIo(
 }
 
 const storePath = (io    ) => `${io.dataDir}/store.json`
-const isObject = (v         )             => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 // What a store file holds, or null when it is damaged.
 function parse(text               )               {

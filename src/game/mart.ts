@@ -2,6 +2,7 @@ import { h } from 'claude-code'
 import type { ClientModule } from 'claude-code'
 
 import type { TicketState } from './travel-regions'
+import { clip, width } from './dialogs'
 import { commas as fmt } from './items'
 import type { TextRun } from './sprite'
 import { isShifted, typedBy } from './typing'
@@ -83,12 +84,8 @@ const WHITE = '#ffffff'
 const DARK_BLUE = '#2a4f78'
 const NAMES = ['up', 'down', 'left', 'right', 'less', 'more', 'max', 'buy', 'enter', 'close']
 
-const width = (text: string) => [...text].length
 // Padded to `w`, or cut with … when longer.
-const fit = (text: string, w: number) =>
-  width(text) > w
-    ? [...text].slice(0, Math.max(0, w - 1)).join('') + (w > 0 ? '…' : '')
-    : text + ' '.repeat(w - width(text))
+const fit = (text: string, w: number) => clip(text, w) + ' '.repeat(Math.max(0, w - width(text)))
 
 export function isAct(a: unknown): a is Act {
   if (typeof a === 'string') return NAMES.includes(a)
@@ -147,7 +144,7 @@ export function act(p: MartProps, s: MartState, a: Act): { state: MartState; pos
   return item ? { state: s, post: { buy: { id: item.id, qty: s.qty } } } : { state: s }
 }
 
-// Words of `text` in lines at most `w` wide.
+// Words of `text` in lines at most `w` wide; a longer word stays whole, for `fit` to end in ….
 function wrap(text: string, w: number): string[] {
   const out: string[] = []
   let line = ''

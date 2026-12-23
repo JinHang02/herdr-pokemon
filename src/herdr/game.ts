@@ -13,7 +13,7 @@ import { typedBy } from '../game/typing'
 import { createEvents } from './events'
 import { createFeed, gitIn } from './feed'
 import { piecesOf } from './grid'
-import { createHost, importSave } from './host'
+import { createHost, importSave, messageOf } from './host'
 import type { Io, Outside } from './host'
 import { isSameScene, prepare } from './strip'
 
@@ -31,7 +31,6 @@ export const BEAT_MS = 50
 const EARLY_MS = 15
 // How often it looks what the agents do.
 const AGENTS_MS = 1000
-const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
 const logged = (err: unknown) => console.error(`Pokémon: ${messageOf(err)}`)
 
 let host: ReturnType<typeof createHost> | undefined

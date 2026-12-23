@@ -1,6 +1,6 @@
 // The ferry crossing between regions: FERRY_MS, FERRY_ROWS, FERRY_MIN_ROWS, FERRY_MIN_COLUMNS, SAILED_MS; FerryBeat
 // and beatAt; ferryFrame; the art FERRY, pier and TICKET_ICON.
-import { BOX, textBox } from './evolution-screen'
+import { BOX, paintOn as paint, textBox } from './evolution-screen'
 import type { TravelRegion } from './travel-regions'
 import { MAX_PARTY } from './save'
 import { CLEAR, mirror, resample } from './sprite'
@@ -166,16 +166,6 @@ function layoutOf(columns: number, height: number): Layout {
 
 const at = (l: Layout, y: number) => l.dy + Math.round(y * l.s)
 const dockX = (l: Layout) => Math.round(PIER_PX * l.s)
-
-function paint(out: number[], l: Layout, img: Pixels, x0: number, y0: number): void {
-  for (let y = 0; y < img.height; y++)
-    for (let x = 0; x < img.width; x++) {
-      const c = img.pixels[y * img.width + x] ?? CLEAR
-      const [px, py] = [x0 + x, y0 + y]
-      if (c === CLEAR || px < 0 || px >= l.columns || py < 0 || py >= l.height) continue
-      out[py * l.columns + px] = c
-    }
-}
 
 /** The departure-side picture: sky, water, the pier on the left with `region`'s flag and the ferry at `ferryX`. */
 function backdrop(l: Layout, region: TravelRegion, ferryX: number | null): Pixels {

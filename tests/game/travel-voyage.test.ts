@@ -344,6 +344,7 @@ test(
     const labelled = seen.filter(l => l.lines.some(line => line.includes('Sailed to Johto.')))
     expect(labelled.length).toBeGreaterThan(SAILED_MS / 100 - 6)
     expect(labelled.every(l => l.rows <= 9)).toBe(true)
+    expect(labelled.some(l => l.colors.has(PIKACHU))).toBe(true)
     expect(seen[seen.length - 1]?.lines.some(line => line.includes('Sailed'))).toBe(false)
   },
 )

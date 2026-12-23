@@ -61,7 +61,7 @@ export function isWildForm(species: string, form: string): boolean {
   return known ? known.isWild : !NOT_WILD_FORM.some(r => r.test(form))
 }
 
-function typesOf(species: string, form: string): string[] {
+export function typesOf(species: string, form: string): string[] {
   const info = SPECIES[species]
   return (form === 'regular' ? info?.types : info?.forms[form]?.types) ?? info?.types ?? []
 }

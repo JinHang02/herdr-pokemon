@@ -1,5 +1,6 @@
 import type { Host } from '../engine/claude-code'
 import { LEDGER, loadSave } from '../game/save'
+import { isObject } from '../game/travel-regions'
 import type { Seen } from './feed'
 
 export type Io = {
@@ -29,7 +30,7 @@ export type Io = {
 }
 type Store = Record<string, unknown>
 
-const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
+export const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
 // What a copy of the mod can do for the game. The game brings the rest: it outlives the copy.
 export type Outside = Omit<Io, 'after' | 'redraw'>
@@ -89,7 +90,6 @@ export async function createIo(
 }
 
 const storePath = (io: Io) => `${io.dataDir}/store.json`
-const isObject = (v: unknown): v is Store => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 // What a store file holds, or null when it is damaged.
 function parse(text: string | null): Store | null {

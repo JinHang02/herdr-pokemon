@@ -1,6 +1,6 @@
 import { DEFAULT_EVOLUTION_STYLE, EVOLUTION_STYLES } from './evolution-style'
 import type { EvolutionStyle } from './evolution-style'
-import { CLEAR } from './sprite'
+import { CLEAR, mix } from './sprite'
 import type { Pixels } from './sprite'
 
 export { DEFAULT_EVOLUTION_STYLE, EVOLUTION_STYLES }
@@ -46,9 +46,22 @@ function swaps(t: number): number {
   return n
 }
 
-const mix = (a: number, b: number, p: number) => {
-  const m = (shift: number) => Math.round(((a >> shift) & 0xff) * (1 - p) + ((b >> shift) & 0xff) * p) << shift
-  return m(16) | m(8) | m(0)
+// Puts `img` on a picture `columns` wide and `height` high, all in `tint` if given.
+export function paintOn(
+  out: number[],
+  { columns, height }: { columns: number; height: number },
+  img: Pixels,
+  x0: number,
+  y0: number,
+  tint?: number,
+) {
+  for (let y = 0; y < img.height; y++)
+    for (let x = 0; x < img.width; x++) {
+      const c = img.pixels[y * img.width + x] ?? CLEAR
+      const [px, py] = [x0 + x, y0 + y]
+      if (c === CLEAR || px < 0 || px >= columns || py < 0 || py >= height) continue
+      out[py * columns + px] = tint ?? c
+    }
 }
 
 // Nearest-neighbour, so a scaled sprite keeps its own colours; never scales up.
@@ -173,17 +186,8 @@ export function evolutionFrame(o: {
   const from = fitInto(o.from, columns, room)
   const to = fitInto(o.to, columns, room)
   const baseline = Math.floor((height + Math.max(from.height, to.height)) / 2)
-  const paint = (img: Pixels, tint?: number) => {
-    const x0 = Math.round(columns / 2 - img.width / 2)
-    const y0 = baseline - img.height
-    for (let y = 0; y < img.height; y++)
-      for (let x = 0; x < img.width; x++) {
-        const c = img.pixels[y * img.width + x] ?? CLEAR
-        const [px, py] = [x0 + x, y0 + y]
-        if (c === CLEAR || px < 0 || px >= columns || py < 0 || py >= height) continue
-        pixels[py * columns + px] = tint ?? c
-      }
-  }
+  const paint = (img: Pixels, tint?: number) =>
+    paintOn(pixels, { columns, height }, img, Math.round(columns / 2 - img.width / 2), baseline - img.height, tint)
   const silhouette = o.style === 'white' ? 0x30303a : 0xffffff
   if (now.phase === 'intro') paint(from)
   else if (now.phase === 'flash') paint(swaps(now.t) % 2 ? to : from, silhouette)

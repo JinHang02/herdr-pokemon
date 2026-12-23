@@ -5,6 +5,17 @@ const FULL = 0x2588
 
 export type Pixels = { pixels: number[]; width: number; height: number }
 
+// A number that looks random, the same for the same `n`.
+export const hash = (n: number) => Math.imul(n + 1, 2654435761) >>> 16
+const channel = (c: number, shift: number, k: number) => Math.min(255, Math.round(((c >> shift) & 0xff) * k)) << shift
+export const tint = (c: number, [r = 1, g = 1, b = 1]: number[]) =>
+  channel(c, 16, r) | channel(c, 8, g) | channel(c, 0, b)
+// `a` blended toward `b` by `p`, channel by channel, without a closure per call: it runs for every pixel of the sky.
+export const mix = (a: number, b: number, p: number) =>
+  (Math.round(((a >> 16) & 0xff) * (1 - p) + ((b >> 16) & 0xff) * p) << 16) |
+  (Math.round(((a >> 8) & 0xff) * (1 - p) + ((b >> 8) & 0xff) * p) << 8) |
+  Math.round((a & 0xff) * (1 - p) + (b & 0xff) * p)
+
 // Truecolor ANSI half-block art (38;2 / 48;2 / 0) into a pixel grid, two pixels per cell.
 const CSI = /\x1b\[([0-9;:?]*)([@-~])/y
 

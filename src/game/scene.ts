@@ -3,7 +3,7 @@ import { SCREEN_MS } from './evolution-screen'
 import type { Landscape, Phase, Sheet } from './backdrop'
 import { BIG_BOULDER, BOULDER, BOX, CONFUSED, FLAMES, LETTER, LOGS, MOUND, PIDGEY, SQUINT, STASH_BALL } from './moments'
 import * as sprite from './sprite'
-import { CLEAR } from './sprite'
+import { CLEAR, mix, tint } from './sprite'
 import type { Pixels } from './sprite'
 import { drawOvercast, fallingAt, FOG_ROLL, fogAt, fogDrift, fogTop, layDown, SHADES } from './weather'
 import type { Weather } from './weather'
@@ -720,9 +720,6 @@ const tall = kept((img, height) => {
   return { pixels, width: img.width, height }
 })
 
-const channel = (c: number, shift: number, k: number) => Math.min(255, Math.round(((c >> shift) & 0xff) * k)) << shift
-const tint = (c: number, [r = 1, g = 1, b = 1]: number[]) => channel(c, 16, r) | channel(c, 8, g) | channel(c, 0, b)
-
 const dim = kept((img, k) =>
   k >= 1 ? img : { ...img, pixels: img.pixels.map(c => (c === CLEAR ? c : tint(c, [k, k, k]))) },
 )
@@ -880,7 +877,7 @@ export function flatten({ layers }: Pick<Layers, 'layers'>, out: Pixels) {
       const [x, y] = [left + (i % img.width), top + Math.floor(i / img.width)]
       if (c === CLEAR || x < 0 || x >= out.width || y < 0 || y >= out.height || y > clip) continue
       const at = y * out.width + x
-      out.pixels[at] = tint === undefined ? c : blend(out.pixels[at] ?? 0, tint, c)
+      out.pixels[at] = tint === undefined ? c : mix(out.pixels[at] ?? 0, tint, c)
     }
   return out
 }
@@ -1216,6 +1213,3 @@ function shimmer(out: Layers, p: number) {
   const img = { pixels: Array.from({ length: height }, () => row).flat(), width, height }
   out.layers.push({ img, left: 0, top: 0, clip: height - 1, tint: WARP_TINT, who: HIDES_NONE })
 }
-
-const blend = (a: number, b: number, k: number) =>
-  [16, 8, 0].reduce((c, sh) => c | (Math.round(((a >> sh) & 0xff) * (1 - k) + ((b >> sh) & 0xff) * k) << sh), 0)

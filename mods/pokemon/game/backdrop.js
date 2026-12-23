@@ -1,5 +1,5 @@
 import { FULL_MOON, MOON_SIZE, moonShape } from './moon.js'
-import { CLEAR } from './sprite.js'
+import { CLEAR, hash, mix, tint } from './sprite.js'
                                       
 
                                                      
@@ -15,8 +15,6 @@ export const localHourOf = (ms        , own        , host               ) =>
 
 export const phaseAt = (hour        )        =>
   hour >= 7 && hour < 17 ? 'day' : hour >= 17 && hour < 19 ? 'dusk' : hour >= 5 && hour < 7 ? 'dawn' : 'night'
-
-const hash = (n        ) => Math.imul(n + 1, 2654435761) >>> 16
 
 // The landscape shown during hour number `hour` (hours since the epoch, local time): a fresh pick every
 // hour, the same in every session.
@@ -81,13 +79,6 @@ const FLOWERS = [0xf2d24b, 0xf0f0f0, 0xe86a8a]
 const STAR = [0xcfd8ff, 0x8e9ac4]
 const FIREFLY = 0xd8ff6a
 const MUSHROOM = 0xd9473a
-
-const channel = (c        , shift        , k        ) => Math.min(255, Math.round(((c >> shift) & 0xff) * k)) << shift
-const tint = (c        , [r = 1, g = 1, b = 1]          ) => channel(c, 16, r) | channel(c, 8, g) | channel(c, 0, b)
-const mix = (a        , b        , p        ) => {
-  const m = (shift        ) => Math.round(((a >> shift) & 0xff) * (1 - p) + ((b >> shift) & 0xff) * p) << shift
-  return m(16) | m(8) | m(0)
-}
 
 // What each pixel of the still layer is, so moving parts only land where they belong. `LIGHT`: the sun or moon,
 // which nothing (clouds, rain, snow) ever covers.
