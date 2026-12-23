@@ -445,6 +445,7 @@ describe('what stays with each machine', () => {
 
 describe('reading', () => {
   test('ten gets make one request', async () => {
+    cores.put('a', { ...live(), writers: { b: '1' } })
     const { host, keeper } = machine('b')
     await Promise.all(Array.from({ length: 5 }, () => host.store.get({ key: 'save' })))
     for (let i = 0; i < 5; i++) await host.store.get({ key: 'together' })
@@ -899,7 +900,7 @@ describe("another machine's party", () => {
     const { home, toasts } = starts('b', files)
     assert.deepEqual([await home(), toasts], [FILED, ["This Mac's own party is back."]])
     assert.deepEqual(at(files), JSON.parse(JSON.stringify(eevee())))
-    assert.deepEqual(doc(), { ...live(), writers: { a: '1' }, store: doc().store })
+    assert.deepEqual(doc(), { ...live(), writers: { a: '1' }, left: { b: now }, store: doc().store })
   })
 
   test("is let go of though it can't be reached, or no core answers", async () => {
@@ -925,6 +926,120 @@ describe("another machine's party", () => {
     await store.set({ key: 'hooks', value: { offset: 9 } })
     await store.set({ key: 'wish', value: { do: 'stop' } })
     assert.deepEqual([at(files).hooks, at(files).wish, cores.asked.length], [{ offset: 9 }, { do: 'stop' }, asked])
+  })
+})
+
+describe('who pays for an agent', () => {
+  const here = { address: 't1', isLocal: true }
+  const on = (id: string) => ({ address: `Mac ${id}/t1`, isLocal: false })
+  const leaving = () => filesOf({ ...eevee(), shared: { id: 'a', name: 'Mac a' }, wish: { do: 'stop' } })
+  const using = () => filesOf({ ...eevee(), shared: { id: 'a', name: 'Mac a' } })
+  const main = async () => (await starts('a', filesOf()).home()).keeper!
+  const pays = async (keeper: Home['keeper'], agent: typeof here, workedAt = now) =>
+    answered(Promise.resolve(keeper!.pays!(agent, workedAt)))
+
+  test("another Mac's party: the agents here alone", async () => {
+    const { keeper } = await starts('b', using()).home()
+    await keeper!.load()
+    const asked = cores.asked.length
+    assert.deepEqual([keeper!.pays!(here, now), keeper!.pays!(on('a'), now)], [true, false])
+    assert.equal(cores.asked.length, asked)
+  })
+
+  test("this Mac's, shared: the agents here, and those of Macs that don't play it, by the names they have now", async () => {
+    cores = createCores('a', 'b', 'c')
+    cores.put('a', { ...live(), writers: { b: '1' } })
+    const keeper = await main()
+    assert.equal(keeper.pays!(here, now), true)
+    assert.deepEqual([await pays(keeper, on('b')), await pays(keeper, on('c'))], [false, true])
+    cores.names = { b: 'Mac c', c: 'Mac b' }
+    assert.deepEqual([await pays(keeper, on('b')), await pays(keeper, on('c'))], [true, false])
+    // One that has just come, whatever the last read says.
+    await keeper.load(true)
+    put(store(), { writers: { b: '1', c: '1' } })
+    assert.equal(await pays(keeper, on('b')), false)
+  })
+
+  test("what can't be learned is not paid", async () => {
+    const keeper = await main()
+    assert.equal(await pays(keeper, on('b')), true)
+    assert.equal(await pays(keeper, on('x')), false, 'a machine Herdr does not list')
+    cores.isSilent = true
+    assert.equal(await pays(keeper, on('b')), false)
+    cores.isSilent = false
+    for (const value of [null, { ...live(), state: 'stopped' }, { ...live(), writers: undefined }]) {
+      cores.put('a', value)
+      assert.equal(await pays(keeper, on('b')), false)
+    }
+  })
+
+  test('a Mac that starts to play is in the writers before its party is there, whoever writes meanwhile', async () => {
+    for (const drop of [null, 'before', 'after'] as const) {
+      cores.put('a', live())
+      cores.dropNext = drop
+      let others = 0
+      cores.beforeSet = async () => {
+        if (others < 2) put({ ...store(), save: { ...saved(), spent: ++others } })
+      }
+      const { keeper } = await starts('b', using()).home()
+      const { store: mine } = await answered(keeper!.load(true))
+      assert.deepEqual([Object.keys(doc().writers), saved().spent], [['b'], 2], `${drop}`)
+      assert.equal((mine as any).save.spent, 2)
+      const { version } = cores.get('a')
+      await answered((await starts('b', using()).home()).keeper!.load(true))
+      assert.equal(cores.get('a').version, version, 'once')
+    }
+  })
+
+  test("one that can't be put there doesn't play", async () => {
+    cores.beforeSet = async () => void cores.put('a', doc())
+    const { keeper } = await starts('b', using()).home()
+    await assert.rejects(answered(keeper!.load(true)), { kind: 'silent' })
+  })
+
+  // The turn of an agent on b. Who asked first, and when it was last at work, decides: one of the two at most.
+  test('a turn running as b starts to play is paid by a if it ended before, by b if it went on', async () => {
+    const a = await main()
+    const ended = now
+    now += 1500
+    assert.equal(await pays(a, on('b'), ended), true)
+    const { keeper: b } = await starts('b', using()).home()
+    await b!.load(true)
+    now += 500
+    assert.equal(b!.pays!(here, ended), false, 'seen while it waited')
+    assert.equal(b!.pays!(here, now), true)
+    assert.equal(await pays(a, on('b'), now), false)
+  })
+
+  test('a turn of before b stopped is never paid by a, however late a sees its end; one that goes on is', async () => {
+    cores.put('a', { ...live(), writers: { b: '1' } })
+    const a = await main()
+    const worked = now
+    now += HOUR
+    await starts('b', leaving()).home()
+    assert.deepEqual(doc().writers, {})
+    assert.equal(await pays(a, on('b'), worked), false)
+    now += 1000
+    assert.equal(await pays(a, on('b')), true)
+    // Nor after a has shared its party anew.
+    await starts('a', filesOf({ ...eevee(), wish: { do: 'stop' } })).home()
+    await starts('a', wishing({ do: 'share' })).home()
+    assert.deepEqual([doc().state, await pays(await main(), on('b'), worked)], ['live', false])
+  })
+
+  test('a party stopped and shared anew keeps who plays it, but for one that went back meanwhile', async () => {
+    cores.put('a', { ...live(), writers: { b: '1' } })
+    const again = async () => {
+      await starts('a', filesOf({ ...eevee(), wish: { do: 'stop' } })).home()
+      assert.equal(doc().state, 'stopped')
+      return starts('a', wishing({ do: 'share' })).home()
+    }
+    await again()
+    assert.deepEqual([doc().state, doc().writers], ['live', { b: '1' }])
+    cores.put('a', { ...doc(), state: 'stopped' })
+    await starts('b', leaving()).home()
+    await starts('a', wishing({ do: 'share' })).home()
+    assert.deepEqual([doc().state, doc().writers], ['live', {}])
   })
 })
 

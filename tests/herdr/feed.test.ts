@@ -20,13 +20,15 @@ const agent = (address: string, status: string, more: Partial<Seen> = {}): Seen 
 })
 
 // The feed with what it did, looked at at the times given, in seconds unless told otherwise.
-function open(git: (folder: string, args: string[]) => Promise<string> = async () => '') {
+type Out = Parameters<typeof createFeed>[0]
+function open(git: Out['git'] = async () => '', pays: Out['pays'] = () => true) {
   const did: string[] = []
   const box = { did, now: 1_000_000_000, gits: 0, since: undefined as number | undefined }
   const feed = createFeed({
     mood: (event, since) => (did.push(event), (box.since = since)),
     earn: (xp, isWork) => void did.push(`+${xp}${isWork ? ' work' : ''}`),
     cheer: () => void did.push('cheer'),
+    pays,
     git: (folder, args) => (box.gits++, git(folder, args)),
   })
   const see = async (after: number, ...agents: Seen[]) => {
@@ -227,6 +229,54 @@ test('a reply of an agent not looked at is paid and moves no one', async () => {
   await see(0, agent('a', 'idle'), agent('b', 'working'))
   feed.reply('b', 0)
   assert.deepEqual(did, ['+2'])
+})
+
+test('who pays is asked at each payment, with when the agent was last seen at work, and moods go on without it', async () => {
+  const asked: unknown[] = []
+  const { see, feed, did, box } = open(undefined, ({ address, isLocal }, workedAt) => {
+    asked.push([address, isLocal, box.now - workedAt])
+    return isLocal ? address === 'a' : Promise.resolve(address === 'den/t1')
+  })
+  const all = (status: string) => [
+    agent('b', status, { focused: true }),
+    agent('a', status, { focused: false }),
+    ...['den/t1', 'den/t2'].map(address => agent(address, status, { isLocal: false })),
+  ]
+  assert.deepEqual(await see(0, ...all('working')), ['turn-start'])
+  assert.deepEqual(await see(MIN, ...all('blocked')), ['blocked'])
+  await see(1000, ...all('done'))
+  assert.deepEqual(asked, [])
+  assert.deepEqual(await see(1000, ...all('done')), ['turn-answer', '+2', '+2'], "a's and den/t1's")
+  assert.deepEqual(asked.splice(0), [
+    ['b', true, 2000],
+    ['a', true, 2000],
+    ['den/t1', false, 2000],
+    ['den/t2', false, 2000],
+  ])
+  await see(MIN, ...all('working'))
+  for (const address of ['a', 'b']) feed.reply(address, 100)
+  assert.deepEqual(did, ['+2', 'turn-answer'], 'the one looked at hops all the same')
+  // Its turn is not known: it can have ended as long ago as a hook takes.
+  feed.reply('c', 100)
+  assert.deepEqual(asked.splice(0), [
+    ['a', true, 0],
+    ['b', true, 0],
+    ['c', true, 5100],
+  ])
+})
+
+test("a reply told by the hook and by Herdr's states is still paid once", async () => {
+  for (const before of [0, 1, 2]) {
+    const { see, feed, did } = open(undefined, ({ isLocal }) => isLocal)
+    const two = (status: string) => [agent('a', status), agent('den/t1', status, { isLocal: false })]
+    await see(0, ...two('working'))
+    const all: string[] = []
+    for (let n = 0; n < 5; n++) {
+      if (n === before) feed.reply('a', 100)
+      all.push(...did.splice(0), ...(await see(1000, ...two('idle'))))
+    }
+    assert.deepEqual(all, ['turn-answer', '+2'], `after ${before} looks`)
+  }
 })
 
 // A repository of its own, and a turn of an agent in it doing `work`. Times are git's: the clock as it is.

@@ -8,7 +8,7 @@ import { person } from '../person.mjs'
 import { vars } from './commands.mjs'
 
 export { vars }
-export const cap = 340_000
+export const cap = 420_000
 export const store = {
   save: { party: [member('a', 'eevee', 100), member('b', 'pidgey', 400)], earned: 5000, journey },
 }
@@ -52,6 +52,37 @@ export default async function (box) {
     assert.deepEqual(now().connect.buttons, ['Close'])
     if (name) shot(name)
     await w.again(restart)
+  }
+
+  // One agent on den and one here, which end a turn at once: what the first of the party earns by it.
+  let agents
+  const turnEarns = async (store, xp, what) => {
+    const earned = () => {
+      const all = store()
+      const [{ id, xp }] = all.save.party
+      return Object.values(all).reduce((sum, ledger) => sum + (ledger.xp?.[id] ?? 0), xp)
+    }
+    const next = () => agents.forEach(terminal => run('terminal.send_key', { keys: 'enter', terminal }))
+    if (agents) next()
+    agents ??= ['attic', undefined].map(
+      machine =>
+        run('space.new', {
+          name: 'agent',
+          machine,
+          folder: box.root,
+          focus: false,
+          argv: ['/bin/sh', `${box.root}/agent.sh`, ...Array(9).fill(['working', 'done']).flat()],
+        }).terminal,
+    )
+    await till(s => s.agents.replaceAll('*', '') === 'working working')
+    // Seen at work by the game too, which looks once a second.
+    await sleep(1500)
+    const before = earned()
+    next()
+    await till(s => !s.agents.includes('working'))
+    await sleep(6000)
+    assert.equal(earned() - before, xp, what)
+    console.log(`${what}: +${xp}`)
   }
 
   await w.ready()
@@ -102,6 +133,7 @@ export default async function (box) {
   await yes('share-use-yes')
   assert.deepEqual(now().toasts, ['This Mac now plays with the party on den.'])
   assert.equal(names(), 'squirtle,persian,geodude')
+  assert.equal(Object.keys(den.get().writers).length, 1, 'there before it has anything to save')
   await sleep(500)
   shot('share-used')
   assert.deepEqual(file().save.party, own.save.party)
@@ -175,6 +207,9 @@ export default async function (box) {
   den.mend()
   await till(s => !s.trouble && s.party?.length === 3 && s.isDrawn, 30_000)
 
+  await turnEarns(den.store, 2, "den's party: the agent here alone")
+  shot('share-agents')
+
   page = await open('stop sharing')
   assert.equal(page.entries, 'This Mac · Eevee, Pidgey')
   shot('share-stop')
@@ -205,6 +240,12 @@ export default async function (box) {
   key('escape')
   await w.isBoxShut()
   assert.equal(box.doc.store().save.party[0].nickname, 'Kept')
+  const play = writers => box.doc.put({ ...box.doc.get(), writers })
+  play({ [den.id]: 'theirs' })
+  await turnEarns(box.doc.store, 2, 'this party, den plays it too: the agent here alone')
+  play({})
+  await turnEarns(box.doc.store, 4, "this party, den doesn't play it: both agents")
+  shot('share-agents-both')
   page = await open('stop sharing')
   assert.equal(page.entries, 'This Mac · Kept, Pidgey')
   shot('share-stop-here')

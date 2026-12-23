@@ -612,3 +612,41 @@ test("this Mac's own shared party is played on, and nothing is brought over from
   await game.command('pokemon', 'nickname pikachu Zap')
   assert.equal(JSON.parse(cores.get('a').value.store).save.party[0].nickname, 'Zap')
 })
+
+test("each agent is paid by one: the main Mac pays for a Mac that doesn't play, the one that plays for its own", async t => {
+  const there = (status: Seen['status']): Seen => ({ ...agent(status), address: 'den/t1', isLocal: false })
+  const turn = async (box: { agents: Seen[]; looks: number }, until: (check: () => unknown) => Promise<void>) => {
+    for (const status of ['working', 'done'] as const) {
+      box.agents = [{ ...agent(status), focused: false }, there(status)]
+      const { looks } = box
+      await until(() => box.looks > looks + 2)
+    }
+  }
+  const mine = await away(false)
+  t.after(mine.copy())
+  await mine.until(() => mine.party())
+  assert.deepEqual(Object.keys(mine.cores.get('a').value.writers), ['b'])
+  await turn(mine.box, mine.until)
+  await mine.until(() => mine.xp())
+  assert.equal(mine.xp(), 2, "its own, not den's")
+
+  for (const [writers, xp] of [
+    [{ b: '1' }, 2],
+    [{}, 4],
+  ] as const) {
+    const cores = createCores('a', 'b')
+    cores.names.b = 'den'
+    const theirs = { ...save, party: [member('pikachu', { id: 'p' })] }
+    cores.put('a', { format: 1, state: 'live', writers, store: JSON.stringify({ save: theirs }) })
+    const { box, copy, until, view } = await open({})
+    box.cores = cores.execOn('a', { read: async () => box.request })
+    t.after(copy())
+    await until(view)
+    await turn(box, until)
+    const files = () => ({ [STORE]: cores.get('a').value.store })
+    const paid = () => LEDGERS(files()).reduce((sum, l) => sum + (l.xp.p ?? 0), 0)
+    await until(() => paid() >= xp)
+    await sleep(300)
+    assert.equal(paid(), xp)
+  }
+})

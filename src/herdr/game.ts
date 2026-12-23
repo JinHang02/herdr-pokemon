@@ -200,6 +200,7 @@ const feed = createFeed({
   earn,
   cheer: () => tell('agent.feel', { happening: 'cheer' }),
   git: gitIn((...all) => io.exec(...all)),
+  pays: (agent, workedAt) => home?.keeper?.pays?.(agent, workedAt) ?? true,
 })
 const noted = () => `${io.home}/.local/state/pokemon-herdr`
 const OURS = 'for f; do [ -O "$f" ] && [ ! -L "$f" ] || exit 1; done'

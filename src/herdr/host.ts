@@ -41,6 +41,11 @@ export type Keeper = {
   load(isFresh?: boolean): Promise<Kept>
   /** @returns false: something else was written first. Throws: it is not written, or nobody can tell. */
   write(next: Store, over: Kept): Promise<boolean>
+  /**
+   * Whether this machine pays for what an agent did; without it, for every one. One that can't tell doesn't.
+   * @param workedAt when the agent was last seen at work.
+   */
+  pays?(agent: Pick<Seen, 'address' | 'isLocal'>, workedAt: number): boolean | Promise<boolean>
   /** Where the LOCAL keys are kept, when that is somewhere else. */
   local?: Keeper
 }

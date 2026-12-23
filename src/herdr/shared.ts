@@ -7,9 +7,15 @@ import { COPY_MS, fileKeeper, keepCopy, LOCAL, mended, messageOf, parse, safely,
 import type { Io, Keeper, Kept, Store } from './host'
 
 export const FORMAT = 1
-// `writers`: each machine's last write, by an id of its own. `store`: as text, or the core puts its fields in another
-// order.
-export type Doc = { format: number; state: 'live' | 'stopped'; writers: Record<string, string>; store: string }
+// `writers`: each machine's last write, by an id of its own; one that plays the party is there, and pays for the agents
+// it runs. `left`: when the others went. `store`: as text, or the core puts its fields in another order.
+export type Doc = {
+  format: number
+  state: 'live' | 'stopped'
+  writers: Record<string, string>
+  left?: Record<string, number>
+  store: string
+}
 
 // Says no more than the notice on the strip does.
 export const UNREACHED = "the shared party can't be used now"
@@ -134,6 +140,8 @@ export function docKeeper(io: Io, core: Core, on: string | null, me: string, onA
   let copiedAt = -Infinity
   // By when it was asked for: an answer that never comes is asked for again.
   let latest: { at: number; read: Promise<Read> } | null = null
+  // When this machine was found in `writers` after it wasn't: till then the main one paid for the agents here.
+  let joinedAt = -Infinity
   const keep = (read: Promise<Read>) => (latest = { at: io.now(), read })
 
   function read(isFresh = false) {
@@ -153,13 +161,34 @@ export function docKeeper(io: Io, core: Core, on: string | null, me: string, onA
     return mine.read
   }
 
+  // Read anew: the machine may have come or gone since the last look.
+  async function paysFor(name: string, workedAt: number) {
+    const machine = (await core.machines()).find(m => m.name === name)
+    const { writers, left } = readDoc(await core.get(null)).doc
+    // By the clock of the machine that went.
+    return Boolean(machine && !writers[machine.id] && !(left?.[machine.id]! >= workedAt))
+  }
+
   return {
     local: file,
     async load(isFresh) {
-      const now = await read(isFresh)
-      const local = await file.load()
-      const mark: Mark = { ...now, local }
-      return { store: joined(now.store, local.store), mark }
+      for (let tries = 1; tries <= TRIES; tries++) {
+        const now = await read(isFresh && tries === 1)
+        const local = await file.load()
+        const mark: Mark = { ...now, local }
+        const kept = { store: joined(now.store, local.store), mark }
+        const isIn = on === null || now.doc.writers?.[me]
+        if (isIn && joinedAt === Infinity) joinedAt = io.now()
+        // Each start of the game asks for a fresh one.
+        if (isIn || !isFresh) return kept
+        joinedAt = Infinity
+        await this.write(kept.store, kept)
+      }
+      throw new Away('silent')
+    },
+    pays({ address, isLocal }, workedAt) {
+      if (on !== null) return isLocal && workedAt >= joinedAt
+      return isLocal || paysFor(address.split('/')[0]!, workedAt).catch(() => false)
     },
     async write(next, over) {
       const { doc, version, local } = over.mark as Mark
@@ -167,7 +196,7 @@ export function docKeeper(io: Io, core: Core, on: string | null, me: string, onA
       const isOwn = JSON.stringify(joined({}, next)) !== JSON.stringify(joined({}, over.store))
       if (isOwn && !(await file.write(joined(local.store, next), local))) return false
       const text = textOf(next)
-      if (text === textOf(over.store)) return true
+      if (text === textOf(over.store) && (on === null || doc.writers?.[me])) return true
       const id = newId()
       const written: Doc = { ...doc, writers: { ...doc.writers, [me]: id }, store: text }
       for (let tries = 1; ; tries++) {
@@ -251,7 +280,15 @@ export async function findHome(io: Io, onAway: (why: Away) => void, core = creat
     const { value, version } = await core.get(null)
     // By a start that was ended; it may have been played on since.
     if (isLive(value) && storeIn({ value, version })) return
-    const doc: Doc = { format: FORMAT, state: 'live', writers: {}, store: textOf(unstamped((await file.load()).store)) }
+    // Those that played it when it was last shared play on.
+    const { writers = {}, left } = (value ?? {}) as Partial<Doc>
+    const doc: Doc = {
+      format: FORMAT,
+      state: 'live',
+      writers,
+      left,
+      store: textOf(unstamped((await file.load()).store)),
+    }
     const written = await core.set(null, doc, version)
     if (written === 'conflict') throw new Away('silent')
     const now = await core.get(null)
@@ -276,14 +313,15 @@ export async function findHome(io: Io, onAway: (why: Away) => void, core = creat
     throw new Away('silent')
   }
 
-  // So that the machine `on` pays for the agents here again.
+  // So that the machine `on` pays for the agents here again, also when it doesn't share now.
   async function leave(on: string) {
     const me = await core.id()
     for (let tries = 1; tries <= TRIES; tries++) {
       const { value, version } = await core.get(on)
-      const { doc } = readDoc({ value, version })
-      if (!doc.writers?.[me]) return
-      if ((await core.set(on, { ...doc, writers: without(doc.writers, [me]) }, version)) !== 'conflict') return
+      const doc = value as Doc | null
+      if (doc?.format !== FORMAT || !doc.writers?.[me]) return
+      const next = { ...doc, writers: without(doc.writers, [me]), left: { ...doc.left, [me]: io.now() } }
+      if ((await core.set(on, next, version)) !== 'conflict') return
     }
   }
 
@@ -363,7 +401,12 @@ export async function findHome(io: Io, onAway: (why: Away) => void, core = creat
   } catch (err) {
     const why = err instanceof Away ? err : new Away('silent', messageOf(err))
     const no = () => Promise.reject(why)
-    return { keeper: { load: no, write: no }, on: pointer?.id ?? null, name: pointer?.name ?? null, me: null }
+    return {
+      keeper: { load: no, write: no, pays: () => false },
+      on: pointer?.id ?? null,
+      name: pointer?.name ?? null,
+      me: null,
+    }
   }
 }
 
