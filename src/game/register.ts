@@ -1547,10 +1547,15 @@ async function evolutionsOf(
   if (!res.ok) throw new Error(`evolution data: HTTP ${res.status}`)
   const data = JSON.parse(res.text) as { evolution_chain?: { url?: string }; gender_rate?: unknown }
   const genderRate = data.gender_rate
-  const chainUrl = data.evolution_chain?.url
-  if (!chainUrl) return { stages: [], genderRate }
-  const chainId = /(\d+)\/?$/.exec(chainUrl)?.[1] ?? member.species
-  const chainRes = await cachedFetch($, chainUrl, `pokeapi/chain-${chainId}.json`, isJson)
+  // Its number alone: the answer doesn't choose which host is asked next.
+  const chainId = /(\d+)\/?$/.exec(data.evolution_chain?.url ?? '')?.[1]
+  if (!chainId) return { stages: [], genderRate }
+  const chainRes = await cachedFetch(
+    $,
+    `${POKEAPI}/evolution-chain/${chainId}/`,
+    `pokeapi/chain-${chainId}.json`,
+    isJson,
+  )
   if (!chainRes.ok) throw new Error(`evolution data: HTTP ${chainRes.status}`)
   const chain = (JSON.parse(chainRes.text) as { chain: ChainLink }).chain
   const forms = (list.find(s => s.name === member.species)?.forms ?? []).filter(f => f !== 'regular')

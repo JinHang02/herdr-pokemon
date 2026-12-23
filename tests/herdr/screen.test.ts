@@ -128,12 +128,16 @@ async function open(save: object = {}) {
     write: async (path, text) => void (files[path] = text),
     exec: async cmd => ({ code: 0, stdout: cmd === 'sh' ? CLAUDE.split('/').at(-1)! : '' }),
     async fetch(url) {
-      const name = url.split('/').at(-1)!
+      const name = url.split('/').filter(Boolean).at(-1)!
       const answer = url.endsWith('pokemon.json')
         ? LIST
         : url.includes('pokemon-species')
-          ? { evolution_chain: { url: `https://pokeapi.co/chain/${name}` } }
-          : { chain: CHAINS[name] }
+          ? {
+              evolution_chain: {
+                url: `https://pokeapi.co/api/v2/evolution-chain/${LIST.findIndex(s => s.name === name)}/`,
+              },
+            }
+          : { chain: CHAINS[LIST[Number(name)]?.name ?? ''] }
       return { status: 200, text: url.includes('/colorscripts/') ? ART : JSON.stringify(answer) }
     },
     agents: () => [],

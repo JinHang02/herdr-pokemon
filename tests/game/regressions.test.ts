@@ -269,3 +269,9 @@ test('a list of several species asks which one, not which of the first', () => {
   const twins = [member('eevee'), member('eevee')].map((m, at) => ({ place: 'party' as const, at, member: m }))
   expect(formatChoices(twins, 'eevee', 'release ', m => level(m.xp)).split('\n')[0]).toBe('Which Eevee?')
 })
+
+test('evolution data is asked of PokeAPI alone, whatever host its answer names', KIT, async ($, on) => {
+  const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] })
+  await until($, () => w.saveNow().party[0]?.next !== undefined)
+  expect(w.fetched.filter(url => url.includes('chain'))).toEqual(['https://pokeapi.co/api/v2/evolution-chain/25/'])
+})

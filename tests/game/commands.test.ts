@@ -217,7 +217,7 @@ test('downloads land in ~/.cache and the next session reads them back instead', 
   expect(cached).toContain('pokemon.json')
   expect(cached).toContain('sprites/regular/pikachu')
   expect(cached).toContain('pokeapi/species-pikachu.json')
-  expect(cached).toContain('pokeapi/chain-pikachu.json')
+  expect(cached).toContain('pokeapi/chain-25.json')
   expect(cached.some(f => /^sprites\/(regular|shiny)\/eevee$/.test(f))).toBe(true)
   expect(w.fetched.length).toBe(files.size)
 })

@@ -7,9 +7,12 @@ import { XP } from '../../src/game/save'
 import type { Member, Save, Together } from '../../src/game/save'
 import type { Layers } from '../../src/game/scene'
 import { CLEAR, textRows } from '../../src/game/sprite'
+import { SPECIES } from '../../src/game/species-data'
 import type { Pixels, TextRun } from '../../src/game/sprite'
 import { flatten } from '../herdr/flat'
 import { pictureOf } from '../herdr/scenes'
+
+const NAMES = Object.keys(SPECIES)
 
 // A test that starts a session: its first in a file pays for the bundle and the session's start, and on a busy machine
 // any of them can take seconds, past the default 5.
@@ -286,12 +289,13 @@ export function world(
     if (species)
       return ok(
         JSON.stringify({
-          evolution_chain: { url: `https://pokeapi.co/chain/${species}` },
+          // Of another host: only its number may be used.
+          evolution_chain: { url: `https://elsewhere.example/evolution-chain/${NAMES.indexOf(species) + 1}/` },
           ...(species in rates ? { gender_rate: rates[species] } : {}),
           ...(species in captures ? { capture_rate: captures[species] } : {}),
         }),
       )
-    const chain = /chain\/([a-z0-9-]+)/.exec(e.url)?.[1]
+    const chain = NAMES[Number(/evolution-chain\/(\d+)/.exec(e.url)?.[1]) - 1]
     if (chain)
       return ok(
         JSON.stringify({ chain: (net.chains ?? CHAINS)[chain] ?? { species: { name: chain }, evolves_to: [] } }),

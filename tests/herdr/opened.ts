@@ -70,8 +70,8 @@ export async function open(files: Record<string, string>) {
           : url.includes('colorscripts')
             ? ART
             : url.endsWith('-species/eevee')
-              ? '{"evolution_chain":{"url":"https://pokeapi.co/chain/1"}}'
-              : url.endsWith('chain/1')
+              ? '{"evolution_chain":{"url":"https://pokeapi.co/api/v2/evolution-chain/1/"}}'
+              : url.endsWith('chain/1/')
                 ? JSON.stringify({ chain: fox })
                 : '{}',
       }

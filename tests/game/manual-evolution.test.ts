@@ -444,9 +444,9 @@ test("offline, one member that can't be looked up doesn't hide another that is r
     [`${dir}/sprites/regular/charmeleon`, ART],
     [
       `${dir}/pokeapi/species-charmander.json`,
-      JSON.stringify({ evolution_chain: { url: 'https://pokeapi.co/chain/charmander' } }),
+      JSON.stringify({ evolution_chain: { url: 'https://pokeapi.co/api/v2/evolution-chain/2/' } }),
     ],
-    [`${dir}/pokeapi/chain-charmander.json`, JSON.stringify({ chain: fire })],
+    [`${dir}/pokeapi/chain-2.json`, JSON.stringify({ chain: fire })],
   ])
   const w = await begin(
     $,

@@ -49,16 +49,16 @@ const spriteOf = (name: string) => {
   return Array.from({ length: 6 }, () => `\x1b[38;2;${c}m\x1b[48;2;${c}m▀\x1b[0m`.repeat(12)).join('\n')
 }
 function answerTo(url: string): string {
-  const name = url.split('/').at(-1)!
+  const name = url.split('/').filter(Boolean).at(-1)!
   if (url.endsWith('/pokemon.json')) return JSON.stringify(LIST)
   if (url.includes('/colorscripts/')) return spriteOf(name)
   if (url.includes('/pokemon-species/'))
     return JSON.stringify({
-      evolution_chain: { url: `https://pokeapi.co/chain/${CHAIN_OF[name]}` },
+      evolution_chain: { url: `https://pokeapi.co/api/v2/evolution-chain/${CHAIN_OF[name]}/` },
       gender_rate: GENDER_RATES[name],
       capture_rate: 45,
     })
-  if (url.includes('/chain/')) return JSON.stringify({ chain: CHAINS[Number(name)] })
+  if (url.includes('/evolution-chain/')) return JSON.stringify({ chain: CHAINS[Number(name)] })
   return JSON.stringify({ types: [{ type: { name: 'normal' } }] })
 }
 
