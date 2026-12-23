@@ -310,7 +310,7 @@ export class Box {
           .rounded(9)
           .border(1)
           .border_color(t.accent!)
-          .bg(t.background!)
+          .bg(t.surface!)
           .font_family(font),
       )
       .when(this.rows.length > 0, el =>

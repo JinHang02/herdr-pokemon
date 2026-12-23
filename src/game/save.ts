@@ -127,9 +127,10 @@ export const emptySave = (): Save => ({
 export const isName = (name: unknown): name is string =>
   typeof name === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)
 
-// A nickname as nickname.ts lets one through, whatever words, items and species there are by now.
+// A nickname as nickname.ts lets one through, whatever words, items and species there are by now, or with a hyphen, which
+// the game took once.
 const isNickname = (name: unknown): name is string =>
-  typeof name === 'string' && /^(?=.*[A-Za-z])[A-Za-z0-9'.]{1,12}$/.test(name)
+  typeof name === 'string' && /^(?=.*[A-Za-z])[A-Za-z0-9'.-]{1,12}$/.test(name)
 
 export const newId = () => Math.random().toString(36).slice(2, 10)
 

@@ -537,15 +537,20 @@ export function sharePages(
           return no(`This Mac plays with the party on ${pointer.name}. To use another, “Pokémon: stop sharing” first.`)
         const found: Page[] = []
         const silent: string[] = []
-        const missing = () =>
-          silent.length
+        const logins: string[] = []
+        const needsLogin = (name: string) => logins.push(noticeOf(new Away('needs_login'), name))
+        const missing = (how = '') => [
+          ...(silent.length
             ? [
-                `Can't reach ${silent.join(', ')} just now. Check that ${silent.length > 1 ? 'they are' : 'it is'} on and connected (Settings → Machines), then try again.`,
+                `Can't reach ${silent.join(', ')} just now. Check that ${silent.length > 1 ? 'they are' : 'it is'} on and connected (Settings → Machines), then try again.${how}`,
               ]
-            : []
+            : []),
+          ...logins,
+        ]
         for (const { id, name, state } of await desk.core().machines()) {
           if (state !== 'connected') {
-            silent.push(name)
+            if (state === 'needs_login') needsLogin(name)
+            else silent.push(name)
             continue
           }
           const title = `Use the party on ${name}`
@@ -564,17 +569,17 @@ export function sharePages(
           } catch (err) {
             if (!(err instanceof Away) || ['silent', 'unavailable', 'machine_unknown'].includes(err.kind))
               silent.push(name)
+            else if (err.kind === 'needs_login') needsLogin(name)
             else if (err.kind !== 'gone') {
               const why = err.kind === 'damaged' ? `The party on ${name} can't be read.` : noticeOf(err, name)
-              found.push(page(id, name, title, 'use it', async () => no([why, ...missing()].join(' ')), wish))
+              found.push(page(id, name, title, 'use it', async () => no([why, ...missing()].join('\n')), wish))
             }
           }
         }
         if (!found.length)
           return no(
-            silent.length
-              ? `${missing()[0]} To share one, choose “Pokémon: share this party” on the Mac that has it.`
-              : 'No connected Mac shares a party. On the Mac that has the party, choose “Pokémon: share this party”. Then add that Mac here in Settings → Machines and try again.',
+            missing(' To share one, choose “Pokémon: share this party” on the Mac that has it.').join('\n') ||
+              'No connected Mac shares a party. On the Mac that has the party, choose “Pokémon: share this party”. Then add that Mac here in Settings → Machines and try again.',
           )
         pages.splice(0, 1, ...found)
         return found[0]!.look(io)

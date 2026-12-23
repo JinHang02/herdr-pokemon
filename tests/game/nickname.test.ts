@@ -50,10 +50,21 @@ test('/pokemon sparky leads the nicknamed one, and its species name still finds 
 test('a save keeps each nickname the game takes, and drops any other but not its Pokémon', () => {
   const one = member('eevee')
   const ascii = Array.from({ length: 128 }, (_, i) => String.fromCharCode(i))
-  const names = ['Twelveletter', 'Thirteenchars', '.', '42', 'É', ...ascii.flatMap(c => [c, `Zz${c}`]), "Mr.O'Neil2"]
+  const names = [
+    'Twelveletter',
+    'Thirteenchars',
+    '.',
+    '42',
+    'É',
+    ...ascii.flatMap(c => [c, `Zz${c}`]),
+    "Mr.O'Neil2",
+    'Mr-Mime2',
+  ]
   for (const nickname of names) {
     const { party } = loadSave({ party: [{ ...one, nickname }] })
-    expect(party.map(m => m.nickname)).toEqual([nicknameError(emptySave(), one, nickname, []) ? undefined : nickname])
+    // An older save may have a hyphen, which the game took once.
+    const error = nicknameError(emptySave(), one, nickname.replaceAll('-', '.'), [])
+    expect(party.map(m => m.nickname)).toEqual([error ? undefined : nickname])
   }
   expect(loadSave({ party: [{ ...one, nickname: ['Bo'] }] }).party[0]?.nickname).toBeUndefined()
   // Taken as a word since: still a nickname.

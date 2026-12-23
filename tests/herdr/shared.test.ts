@@ -1195,6 +1195,32 @@ describe("the palette's three", () => {
     assert.equal(plan.notes.at(-1), gone)
   })
 
+  test('a Mac that needs a login is named so, by its state or its answer, alone or beside others', async () => {
+    const login = (name: string) => `${name} needs a login. In a terminal: hc machine login ${name}`
+    cores = createCores('a', 'b', 'c', 'd')
+    cores.names = { a: 'den', c: 'attic', d: 'loft' }
+    const { io, core } = machine('b', eevee())
+    const states: Record<string, string> = { a: 'needs_login', c: 'connected', d: 'connected' }
+    const look = () => {
+      const [page] = sharePages('use', {
+        core: () => ({
+          ...core,
+          machines: async () => (await core.machines()).map(m => ({ ...m, state: states[m.id]! })),
+          get: on => (on === 'c' ? Promise.reject(new Away('needs_login')) : core.get(on)),
+        }),
+        wish: async () => {},
+        restart() {},
+      })
+      return answered(page!.look(io))
+    }
+    assert.equal((await look()).refusal, `${login('den')}\n${login('attic')}`)
+    cores.put('d', live())
+    const { entries, notes } = await look()
+    assert.deepEqual([entries, notes.slice(-2)], ['loft · Pikachu', [login('den'), login('attic')]])
+    states.d = 'unavailable'
+    assert.match((await look()).refusal!, /^Can't reach loft just now\. .* on the Mac that has it\.\nden needs a login/)
+  })
+
   test('use has a page for each connected machine with a party', async () => {
     cores = createCores('a', 'b', 'c', 'd', 'e')
     cores.names = { a: 'den', d: 'attic' }
