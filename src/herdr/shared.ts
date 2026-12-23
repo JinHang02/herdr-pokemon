@@ -142,14 +142,21 @@ export function docKeeper(io: Io, core: Core, on: string | null, me: string, onA
   let latest: { at: number; read: Promise<Read> } | null = null
   const keep = (read: Promise<Read>) => (latest = { at: io.now(), read })
 
+  // To take the place of store.json by hand one day: then no other party is brought over, and of what the hooks told only
+  // what this copy lacks is paid.
+  async function keepShared(store: Store) {
+    const copy = { ...store, ...only((await file.load()).store, ['hooks']), imported: true }
+    await keepCopy(io, JSON.stringify(copy), `${io.dataDir}/shared.json.last`)
+  }
+
   function read(isFresh = false) {
     if (!isFresh && latest && Math.abs(io.now() - latest.at) < FRESH_MS) return latest.read
     const mine = keep(core.get(on).then(readDoc))
     mine.read.then(
-      ({ doc }) => {
+      ({ store }) => {
         if (Math.abs(io.now() - copiedAt) < COPY_MS) return
         copiedAt = io.now()
-        void keepCopy(io, doc.store, `${io.dataDir}/shared.json.last`)
+        keepShared(store).catch(err => console.error(`Pokémon: no copy of the shared party: ${messageOf(err)}`))
       },
       err => {
         if (latest === mine) latest = null

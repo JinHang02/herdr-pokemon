@@ -656,7 +656,7 @@ test("each agent is paid by one: the main Mac pays for a Mac that doesn't play, 
 })
 
 // The README's "Move the party to another Mac by hand", on b: the copy in the place of the party of its own.
-test('a copy of the shared party put in store.json is played on, with nothing lost or brought over, and shared', async t => {
+test('a copy of the shared party put in store.json is played on, with nothing lost, brought over or paid again, and shared', async t => {
   const theirs = {
     save: {
       ...save,
@@ -680,26 +680,42 @@ test('a copy of the shared party put in store.json is played on, with nothing lo
   }
   const cores = createCores('a', 'b')
   cores.put('a', { format: 1, state: 'live', writers: {}, store: JSON.stringify(theirs) })
-  const own = { save, hooks: { head: '', offset: 0, paid: [] }, imported: true }
+  // One test run counted long ago.
+  const ran = () => `${JSON.stringify({ t: Date.now(), terminal: 'a', happenings: [], tests: true })}\n`
+  const old = ran()
+  const own = { save, hooks: { head: old.slice(0, 80), offset: old.length, paid: [] }, imported: true }
   const files = {
     ...claude(JSON.stringify({ save })),
     [STORE]: JSON.stringify({ ...own, shared: { id: 'a', name: 'a' } }),
+    [EVENTS]: old,
   }
   const using = await play(files, cores)
   await using.until(() => using.box.files['/data/shared.json.last'])
+  // Earned after the copy was made, so it isn't in there.
+  using.box.agents = [agent('idle')]
+  using.box.files[EVENTS] += ran()
+  const xpIn = (text: string) => LEDGERS({ [STORE]: text }).reduce((sum, l) => sum + (l.xp.p ?? 0), 0)
+  await using.until(() => xpIn(cores.get('a').value.store) === 35)
   await using.game.wish({ do: 'stop' })
   using.close()
   const stopped = await play(using.box.files, cores)
   await stopped.until(() => !stored(stopped.box.files).shared)
   stopped.close()
 
-  // Marked, or an empty party would have Claude Code's brought over.
-  const copy = stopped.box.files['/data/shared.json.last']!.replace(/^{/, '{"imported":true,')
-  const { box, game, state, close } = await play({ ...stopped.box.files, [STORE]: copy })
+  const copy = stopped.box.files['/data/shared.json.last']!
+  assert.equal(xpIn(copy), 30)
+  const { box, game, state, close, until } = await play({ ...stopped.box.files, [STORE]: copy })
   assert.deepEqual([state().party.map((m: any) => m.id), box.lists, box.toasts, game.screen()], [['p'], 0, [], null])
   const parts = ({ box: [{ id }], bag, earned, spent, journey }: any) => ({ id, bag, earned, spent, journey })
   assert.deepEqual(parts(stored(box.files).save), parts(theirs.save))
   assert.deepEqual(stored(box.files)['xp:one'], theirs['xp:one'])
+  box.agents = [agent('idle')]
+  const xp = () => xpIn(box.files[STORE]!)
+  await until(() => xp() > 30)
+  assert.equal(xp(), 35, 'what the copy lacks, and nothing from before it')
+  box.files[EVENTS] += ran()
+  await until(() => xp() > 35)
+  assert.equal(xp(), 40)
   await game.wish({ do: 'share' })
   close()
   const shared = await play(box.files)
