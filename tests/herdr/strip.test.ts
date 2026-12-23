@@ -73,6 +73,21 @@ test('with a visitor out, the same click throws a ball and opens no menu', KIT, 
   expect(await covering()).toBe(null)
 })
 
+test('a visitor takes the region and the wallet off the strip until it has gone', KIT, async ($, on) => {
+  const { w, strip } = await open($, on)
+  const pills = async () => {
+    await strip.redraw()
+    return (await strip.findAll({ type: 'Client' })).map((c: any) => c.props.key)
+  }
+  expect(await pills()).toEqual(['region', 'shop'])
+  await cmd($, 'pokemon-play', 'wild eevee')
+  expect(await pills()).toEqual([])
+  await w.clock.advance(3000)
+  expect(await pills()).toEqual([])
+  for (let i = 0; i < 600 && !(await pills()).length; i++) await w.clock.advance(250)
+  expect(await pills()).toEqual(['region', 'shop'])
+})
+
 test('the party walks on with the pointer over it and with its menu open', KIT, async ($, on) => {
   const { w, picture, click } = await open($, on)
   const at = async () => (await picture()).pixels.flatMap((c, i) => (c === RED ? [i] : []))

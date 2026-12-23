@@ -16,7 +16,7 @@ test('a save of any age, and what its sessions earned, loads as it always did', 
   assert.deepEqual(plain(ledgers()), before.ledgers)
 })
 
-test('every command answers, offers and saves what it always did', async () => {
+test('each command, asked the lines in guard.ts, answers, offers and saves what it always did', async () => {
   assert.deepEqual(plain(await answers()), before.answers)
 })
 

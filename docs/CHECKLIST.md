@@ -6,10 +6,10 @@ Every feature the game has in Claude Code, and what checks it in Herdr. It is th
 - **ok**: such a line is there, and its last run passed.
 - **unit only**: only `npm test` checks it: `file:line` in `tests/game/`, or in `tests/herdr/` where it says so.
 - **Capture** is a picture in `e2e/captures/`, without its `.png`. A state can't tell how something is drawn, so what is drawn over the scene is "unit only" with its capture beside it.
-- **not in Herdr**: its test passes on Claude Code's band alone. On the strip the clicked one walks on (`tests/herdr/strip.test`): the owner has yet to say which it should be.
+- **not in Herdr**: its test passes on Claude Code's band alone. On the strip the clicked one walks on, as the owner chose (`tests/herdr/strip.test`).
 - **to measure**: needs an unlocked screen.
 
-**The guard**: while the code gets smaller, these keep their expected values: the scenarios and tests this list names, `tests/herdr/guard.test` (every command's answer, each screen cell by cell, saves of every age, the Mart's stock), `tests/herdr/pictures.test` (every pixel of the strip), `every-evolution.test`, `save.test`, and in `tests/herdr/` host, cut, connect, install, outcome, events and feed. An import or a call in them may change, in a commit of its own.
+**The guard**: while the code gets smaller, these keep their expected values: the scenarios and tests this list names, `tests/herdr/guard.test` (what each command answers to one list of lines; `choose`, `keep` and `fresh yes` are only refused there and `restart yes` is not asked, which `journey` runs; each screen cell by cell, saves of every age, the Mart's stock), `tests/herdr/pictures.test` (every pixel of the strip), `every-evolution.test`, `save.test`, and in `tests/herdr/` host, cut, connect, install, outcome, events and feed. An import or a call in them may change, in a commit of its own.
 
 Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 
@@ -19,21 +19,21 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | ------------------------------------------------------ | ------------------------- | -------------------------------- | --------- |
 | Up to three, the lead first                            | save:32, menu:163         | save-changed, menu-lead          | ok        |
 | They walk about by themselves                          | agents:68                 | agents-idle                      | ok        |
-| The lead is drawn in front; they keep inside the strip | scene.test:103, 95        | agents-idle                      | unit only |
+| The lead is drawn in front; they keep inside the strip | scene.test:102, 94        | agents-idle                      | unit only |
 | An agent works: they run                               | agents:34                 | agents-working                   | ok        |
-| The thought bubble and its counting dots               | scene.test:364            | agents-working, agents-working-2 | unit only |
+| The thought bubble and its counting dots               | scene.test:363            | agents-working, agents-working-2 | unit only |
 | A turn ends: a hop                                     | agents:46                 | agents-done                      | ok        |
 | A commit: a cheer                                      | agents:118                | agents-commit                    | ok        |
-| The confetti of a cheer                                | scene.test:156            | plays-normal-cheer-2             | unit only |
+| The confetti of a cheer                                | scene.test:155            | plays-normal-cheer-2             | unit only |
 | An agent waits for the person: all stand still         | agents:52, 57             | agents-blocked                   | ok        |
-| The "!" over them                                      | scene.test:481            | agents-blocked                   | unit only |
+| The "!" over them                                      | scene.test:480            | agents-blocked                   | unit only |
 | An error stops the run                                 | agents:75                 | agents-error                     | ok        |
 | Asleep after 5 minutes at rest, not before             | rest:32, 34               | agents-asleep                    | ok        |
-| The Zs over a sleeper                                  | scene.test:192            | agents-asleep                    | unit only |
+| The Zs over a sleeper                                  | scene.test:191            | agents-asleep                    | unit only |
 | Woken by work, by another tab, by coming back in sight | agents:218, rest:41, 118  |                                  | ok        |
 | The party is with the agent looked at                  | agents:86, 88, 93, 97     | agents-three-blocked             | ok        |
 | It goes on while hidden and in no layout               | agents:209, button:66, 95 | button-hidden-dark               | ok        |
-| Gold motes round one that is ready to evolve           | scene.test:669            | evolve-rays                      | unit only |
+| Gold motes round one that is ready to evolve           | scene.test:668            | evolve-rays                      | unit only |
 
 ## 2. The party menu
 
@@ -48,7 +48,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | ITEM: give, take, swap for the one held                      | menu:96, 102, 121        | menu-take, menu-item-swapped | ok           |
 | ITEM: a Rare Candy is a level                                | menu:130                 | menu-rare-candy              | ok           |
 | PET, which writes nothing                                    | menu:137, 139            | menu-pet                     | ok           |
-| The hop and the heart of a PET                               | scene.test:763           | menu-pet                     | unit only    |
+| The hop and the heart of a PET                               | scene.test:762           | menu-pet                     | unit only    |
 | EVOLVE: now                                                  | evolve:80, 97            | menu-evolve                  | ok           |
 | EVOLVE: stop it, let it again                                | menu:151, 157            | menu-evolve-stopped          | ok           |
 | EVOLVE: why not yet                                          | hours:73                 | hours-refused                | ok           |
@@ -72,7 +72,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | It runs off when the party sails                              | catch:57                                   |                            | ok        |
 | `/pokemon-play wild <name>`, shiny too                        | catch:80, 113, 116                         | catch-visitor              | ok        |
 | It is told, and closes an open menu                           | catch:52, 74                               | catch-menu-gone            | ok        |
-| The rustle before it, the "!" of the party                    | scene.test:329                             | plays-normal-wild-pidgey-2 | unit only |
+| The rustle before it, the "!" of the party                    | scene.test:328                             | plays-normal-wild-pidgey-2 | unit only |
 | A throw by click, and a miss                                  | catch:76, 90                               | catch-missed               | ok        |
 | It breaks free and stays                                      | catch:96, 99                               | catch-broke-free           | ok        |
 | It flees                                                      | catch:101, 103                             | catch-fled                 | ok        |
@@ -191,8 +191,8 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Time of day by the clock            | hours:115                         |                              | ok        |
 | The real moon                       | hours:81                          |                              | ok        |
 | Land and weather change by the hour | hours:120                         |                              | ok        |
-| Clouds, shimmer, stars, fireflies   | backdrop.test:47, scene.test:296  | plays-normal-night-2         | unit only |
-| A Water type hops in the rain       | weather.test:180                  |                              | unit only |
+| Clouds, shimmer, stars, fireflies   | backdrop.test:48, scene.test:295  | plays-normal-night-2         | unit only |
+| A Water type hops in the rain       | weather.test:181                  |                              | unit only |
 
 ## 10. The PC box
 

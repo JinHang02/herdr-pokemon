@@ -1,6 +1,6 @@
-// What must stay as it is while the code gets smaller: loaded saves, the Mart's stock, the answer to every command and
-// the picture of every screen. guard.json holds them as the game gave them before; each is played here on a clock and
-// with dice of its own, through what Herdr itself calls.
+// What must stay as it is while the code gets smaller: loaded saves, the Mart's stock, what each command answers to the
+// lines below, and the picture of every screen. guard.json holds them as the game gave them before; each is played here
+// on a clock and with dice of its own, through what Herdr itself calls.
 import { mock } from 'node:test'
 
 import { ITEMS } from '../../src/game/items'
@@ -105,7 +105,8 @@ async function open(save?: object, screen = [100, 24] as const) {
     if (!answer) throw new Error('no answer in 20 s')
     return answer.is
   }
-  const command = (name: string, args: string) => settled(game.command(name, args))
+  // As wide as the box gives it.
+  const command = (name: string, args: string) => settled(game.command(name, args, 74))
   // What a cell holds and its colours, however the text is cut into runs.
   const picture = () => {
     const drawn = cells()
@@ -182,7 +183,10 @@ const TYPED =
     /[|\n]/,
   )
 
-/** Every command's answer, in this order on one save; what is offered as each is typed; and the store they leave. */
+/**
+ * What each command answers to these lines, in this order on one save; what is offered as each is typed; and the store
+ * they leave.
+ */
 export async function answers() {
   const w = await open(played)
   const out: [string, string][] = []

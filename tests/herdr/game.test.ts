@@ -242,7 +242,10 @@ test('agents move the party and earn, looked at once a second, with the strip ou
   await until(() => state().isWorking)
   await sleep(300)
   assert.equal(state().isCamping, false)
-  box.later += 10 * 60_000
+  box.later += 9 * 60_000
+  await sleep(300)
+  assert.equal(state().isCamping, false, 'not before 10 minutes')
+  box.later += 60_000
   await until(() => state().isCamping)
   box.agents = [agent('a', 'working', false), agent('b', 'working', true)]
   await until(() => !state().isCamping)
