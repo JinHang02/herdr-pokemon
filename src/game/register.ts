@@ -662,8 +662,11 @@ function mutate($: EngineInterface, change: SaveChange, withLedgers = false) {
     const { latest, next } = await writeSave($, change, withLedgers)
     isRedrawn = isOtherParty(latest, save)
     save = next
-    // A fold may have landed with it: ledger XP is counted against the save's own marks.
-    countLedgers(await readLedgers($))
+    // A fold may have landed with it: ledger XP is counted against the save's own marks. It has landed whether they can
+    // be read or not.
+    await readLedgers($)
+      .then(countLedgers)
+      .catch(() => {})
   })
   run.catch(() =>
     background(
@@ -1436,7 +1439,7 @@ async function buyCommand($: EngineInterface, args: string): Promise<string> {
   if (ticket) {
     const bought = await buyTicketItem($, ticket, count)
     if (bought.isError) return bought.text
-    await sync($)
+    await sync($).catch(() => {})
     return `${bought.text}\n${formatMoney(balanceOf(save, cash))} left.`
   }
   const found = splitGive(words)
@@ -1448,7 +1451,7 @@ async function buyCommand($: EngineInterface, args: string): Promise<string> {
   }
   const { text, isError } = await buyItem($, found.item.id, count)
   if (isError) return text
-  await sync($)
+  await sync($).catch(() => {})
   return `${text} ${formatMoney(balanceOf(save, cash))} left.`
 }
 

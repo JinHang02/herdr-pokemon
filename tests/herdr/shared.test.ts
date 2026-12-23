@@ -342,6 +342,14 @@ describe('a write with no answer', () => {
     })
   }
 
+  test('a purchase that landed is told as made, though the line drops for all that comes after it', async () => {
+    const b = await player('b')
+    cores.beforeSet = async (_by, next) => void (cores.isDown = Boolean(JSON.parse(next.store).journey))
+    assert.match(await b.run('buy fire stone'), /^Bought a Fire Stone!/)
+    assert.ok(cores.isDown)
+    assert.deepEqual([saved().bag, saved().spent, store().journey], [{ 'fire-stone': 1 }, 3000, undefined])
+  })
+
   test('that nobody can tell of fails, and says who is away', async () => {
     const b = await player('b')
     cores.beforeSet = async () => void (cores.isDown = true)
