@@ -139,24 +139,24 @@ test('yes with no starter at the highlight posts nothing', () => {
 
 // ── Fresh-or-keep reducer ──
 
-test('fresh: pick 0 asks for confirmation; pick 1 posts keep', () => {
-  expect(run(fresh(), { pick: 0 })).toEqual({ dialog: fresh({ isConfirming: true }), posts: [] })
-  expect(run(fresh(), { pick: 1 }).posts).toEqual([{ keep: true }])
+test('fresh: pick 0 posts keep; pick 1 asks for confirmation', () => {
+  expect(run(fresh(), { pick: 0 }).posts).toEqual([{ keep: true }])
+  expect(run(fresh(), { pick: 1 })).toEqual({ dialog: fresh({ isConfirming: true }), posts: [] })
   expect(run(fresh(), { pick: 2 })).toEqual({ dialog: fresh(), posts: [] })
 })
 
-test('fresh: the keys move between the options and enter takes the highlighted one', () => {
-  expect(run(fresh(), 'enter')).toEqual({ dialog: fresh({ isConfirming: true }), posts: [] })
-  expect(run(fresh(), 'right', 'enter').posts).toEqual([{ keep: true }])
-  expect(run(fresh(), 'right', 'right', 'enter').posts).toEqual([{ keep: true }])
-  expect(run(fresh(), 'right', 'left', 'left', 'enter').dialog).toEqual(fresh({ isConfirming: true }))
-  expect(run(fresh(), { hover: 1 }, 'enter').posts).toEqual([{ keep: true }])
+test('fresh: the keys move between the options and enter takes the highlighted one, keep at first', () => {
+  expect(run(fresh(), 'enter').posts).toEqual([{ keep: true }])
+  expect(run(fresh(), 'right', 'enter')).toEqual({ dialog: fresh({ isConfirming: true }), posts: [] })
+  expect(run(fresh(), 'right', 'right', 'enter').dialog).toEqual(fresh({ isConfirming: true }))
+  expect(run(fresh(), 'right', 'left', 'left', 'enter').posts).toEqual([{ keep: true }])
+  expect(run(fresh(), { hover: 1 }, 'enter').dialog).toEqual(fresh({ isConfirming: true }))
   expect(run(fresh(), 'yes', 'no').posts).toEqual([])
 })
 
 test('fresh confirming: no goes back to the choice (A105); yes posts fresh (A104)', () => {
-  expect(run(fresh(), { pick: 0 }, 'no')).toEqual({ dialog: fresh(), posts: [] })
-  expect(run(fresh(), { pick: 0 }, 'yes').posts).toEqual([{ fresh: true }])
+  expect(run(fresh(), { pick: 1 }, 'no')).toEqual({ dialog: fresh(), posts: [] })
+  expect(run(fresh(), { pick: 1 }, 'yes').posts).toEqual([{ fresh: true }])
 })
 
 test('fresh confirming: enter, moves and picks change nothing', () => {
@@ -416,8 +416,8 @@ test('fresh-or-keep shows the save summary and what each option does (A99)', () 
   expect(s).toContain('Kanto starter')
   expect(s).toMatch(/keeps everything/i)
   expect(s).toMatch(/later regions locked/i)
-  expect(shown(p, hitFor(p, { pick: 0 })[0]!)).toContain('Start fresh')
-  expect(shown(p, hitFor(p, { pick: 1 })[0]!)).toContain('Keep my save')
+  expect(shown(p, hitFor(p, { pick: 0 })[0]!)).toContain('Keep my save')
+  expect(shown(p, hitFor(p, { pick: 1 })[0]!)).toContain('Start fresh')
 })
 
 test('the confirmation names everything wiped (A110) and is drawn in red', () => {

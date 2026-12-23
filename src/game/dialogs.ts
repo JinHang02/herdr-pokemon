@@ -182,8 +182,8 @@ export function dialogAct(
   }
   const take = (option: 0 | 1): { dialog: Dialog; post?: DialogPost } =>
     option === 0
-      ? { dialog: { kind: 'fresh', isConfirming: true, isRestart: d.isRestart } }
-      : { dialog: d, post: { keep: true } }
+      ? { dialog: d, post: { keep: true } }
+      : { dialog: { kind: 'fresh', isConfirming: true, isRestart: d.isRestart } }
   if (a === 'left' || a === 'right') return { dialog: { ...d, sel: a === 'left' ? 0 : 1 } }
   if (a === 'enter') return take(d.sel ?? 0)
   if (typeof a === 'object' && 'hover' in a) return isOption(a.hover) ? { dialog: { ...d, sel: a.hover } } : same
@@ -574,10 +574,10 @@ function starterView(d: Extract<Dialog, { kind: 'starter' }>, data: DialogData, 
 // ── Fresh-or-keep and restart screens ──
 
 const OPTIONS: [string, string][] = [
-  ['Start fresh', 'Wipes your progress and gives you a Kanto starter.'],
   ['Keep my save', 'Keeps everything, but you start in Kanto with later regions locked.'],
+  ['Start fresh', 'Wipes your progress and gives you a Kanto starter.'],
 ]
-const SHORT_LABELS = ['Fresh', 'Keep'] as const
+const SHORT_LABELS = ['Keep', 'Fresh'] as const
 export const WIPED = 'This wipes your party, box, Pokédex, ₽, items, XP, stats and ferry tickets.'
 const AFTER = 'You start again in Kanto with ₽3,000 and a new starter.'
 const COMPACT_WIPED = 'Wipes party, box, Pokédex, ₽, items, XP, stats, ferry tickets.'
