@@ -355,29 +355,33 @@ test(
   },
 )
 
-test('a command answering late whose evolution plays in place is told once, by the evolution', SLOW, async ($, on) => {
-  let release = () => {}
-  const net = netWith({ stall: new Promise<void>(resolve => (release = resolve)) })
-  // The party never gets drawn: start-up waits on Eevee's sprite.
-  net.artStall = file => (file === 'eevee' ? new Promise<void>(() => {}) : undefined)
-  const w = await begin(
-    $,
-    on,
-    { ...emptySave(), party: [member('eevee', { id: 'e', gender: 'male' })], bag: { 'water-stone': 1 } },
-    ART,
-    undefined,
-    net,
-  )
-  const reply = asked(w, cmd($, 'pokemon', 'give water stone eevee'))
-  for (let t = 0; t < 100 && reply.text === undefined; t++) await w.clock.advance(100)
-  expect(reply.text).toBe(STILL_WORKING)
-  net.stall = undefined
-  release()
-  for (let t = 0; t < 30 && w.saveNow().party[0]?.species !== 'vaporeon'; t++) await w.clock.advance(100)
-  await w.clock.advance(2000)
-  expect(w.saveNow().party[0]?.species).toBe('vaporeon')
-  expect(w.toasts).toEqual(['What? Eevee evolved into Vaporeon!'])
-})
+test(
+  'a command answering late whose evolution has no strip to play on is told once, by its toast',
+  SLOW,
+  async ($, on) => {
+    let release = () => {}
+    const net = netWith({ stall: new Promise<void>(resolve => (release = resolve)) })
+    // The party never gets drawn: start-up waits on Eevee's sprite.
+    net.artStall = file => (file === 'eevee' ? new Promise<void>(() => {}) : undefined)
+    const w = await begin(
+      $,
+      on,
+      { ...emptySave(), party: [member('eevee', { id: 'e', gender: 'male' })], bag: { 'water-stone': 1 } },
+      ART,
+      undefined,
+      net,
+    )
+    const reply = asked(w, cmd($, 'pokemon', 'give water stone eevee'))
+    for (let t = 0; t < 100 && reply.text === undefined; t++) await w.clock.advance(100)
+    expect(reply.text).toBe(STILL_WORKING)
+    net.stall = undefined
+    release()
+    for (let t = 0; t < 30 && w.saveNow().party[0]?.species !== 'vaporeon'; t++) await w.clock.advance(100)
+    await w.clock.advance(2000)
+    expect(w.saveNow().party[0]?.species).toBe('vaporeon')
+    expect(w.toasts).toEqual(['What? Eevee evolved into Vaporeon!'])
+  },
+)
 
 test(
   "a retry waiting on the starters' slow sprites doesn't hold up the sync: another window's change is picked up",

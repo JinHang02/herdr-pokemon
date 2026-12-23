@@ -88,6 +88,27 @@ test('a visitor takes the region and the wallet off the strip until it has gone'
   expect(await pills()).toEqual(['region', 'shop'])
 })
 
+for (const columns of [26, 47])
+  test(
+    `a strip of ${columns} columns: the party has all of it, and the region's sign is cut short`,
+    KIT,
+    async ($, on) => {
+      const { w, picture, strip } = await open($, on, 'normal', [member('pikachu')])
+      await strip.redraw({ hasSurvey: false, maxRows: 14, bodyColumns: columns })
+      const sign = (await strip.findAll({ type: 'Client' })).find((c: any) => c.props.key === 'region')
+      expect(sign?.props.props.rows[0].text).toBe('KAN')
+      const reds = async () => (await picture()).pixels.flatMap((c, i) => (c === RED ? [i % columns] : []))
+      let [left, right] = [columns, 0]
+      for (let i = 0; i < 1200 && (left > 2 || right < columns - 3); i++) {
+        const at = await reds()
+        left = Math.min(left, ...at)
+        right = Math.max(right, ...at)
+        await w.clock.advance(250)
+      }
+      expect([left <= 2, right >= columns - 3]).toEqual([true, true])
+    },
+  )
+
 test('the party walks on with the pointer over it and with its menu open', KIT, async ($, on) => {
   const { w, picture, click } = await open($, on)
   const at = async () => (await picture()).pixels.flatMap((c, i) => (c === RED ? [i] : []))

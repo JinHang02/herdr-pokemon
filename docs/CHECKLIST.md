@@ -41,7 +41,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | ------------------------------------------------------------ | ------------------------ | ---------------------------- | ------------ |
 | A click on a Pokémon opens its menu, on another one moves it | menu:35, 46              | menu-rows, menu-moved        | ok           |
 | A click on the sky closes it, on its own one it stays        | menu:52, 63              |                              | ok           |
-| The clicked one stands still, facing front                   | strip.test:91            | menu-rows                    | not in Herdr |
+| The clicked one stands still, facing front                   | strip.test:112            | menu-rows                    | not in Herdr |
 | SUMMARY                                                      | menu:69                  | menu-summary                 | ok           |
 | ITEM: its pages, by mouse and by key                         | menu:80, 83, 86          | menu-items, menu-items-2     | ok           |
 | ITEM: one it can't use is refused, and kept                  | menu:88, 90              | menu-item-refused            | ok           |
@@ -122,7 +122,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Everstone                                                       | menu:151, commands:111         | menu-evolve-stopped            | ok        |
 | Manual: told when it is ready                                   | evolve:77                      | evolve-rays                    | ok        |
 | Auto                                                            | evolve:172, journey:124        | evolve-auto, journey-by-itself | ok        |
-| Two ready at once: one after the other                          | evolution-screen-band.test:340 |                                | unit only |
+| Two ready at once: one after the other                          | evolution-screen-band.test:384 |                                | unit only |
 | The evolution screen, to its end and closed early               | evolve:94, 49                  | evolve-rays-end                | ok        |
 | Style: rays                                                     | evolve:87                      | evolve-rays                    | ok        |
 | Style: white                                                    | evolve:42, called at 108       | evolve-white                   | ok        |

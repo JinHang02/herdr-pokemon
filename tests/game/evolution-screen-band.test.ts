@@ -207,6 +207,50 @@ test('/pokemon-play evolve gradient previews that style once, saving nothing', S
 })
 
 test(
+  'a preview in a style of its own with the strip out of sight says there is no room for its screen',
+  SLOW,
+  async ($, on) => {
+    const w = await stoneWorld($ as never, on as never)
+    const { strip } = await mount($)
+    await strip.redraw({ hasSurvey: false, maxRows: 14, bodyColumns: 0 })
+    const before = JSON.stringify(w.saveNow())
+    expect(await cmd($, 'pokemon-play', 'evolve white')).toMatch(
+      /^No room for the white screen here\. Previewing Eevee evolving into \w+; it changes back in a few seconds\.$/,
+    )
+    expect(JSON.stringify(w.saveNow())).toBe(before)
+  },
+)
+
+test(
+  'a stone given while a screen plays, its sprite still to come, says it shows after that one',
+  SLOW,
+  async ($, on) => {
+    let isHeld = false
+    let release = () => {}
+    const held = new Promise<void>(resolve => (release = resolve))
+    const saved = withEevee({ party: [member('charmander', { gender: 'male' }), member('eevee', { gender: 'male' })] })
+    const w = await stoneWorld($ as never, on as never, saved, 6, {
+      artStall: file => (isHeld && file === 'vaporeon' ? held : undefined),
+    })
+    const band = await mountText($)
+    await w.clock.advance(500)
+    await cmd($, 'pokemon-play', 'evolve')
+    await w.clock.advance(500)
+    expect((await look(band)).kind).toBe('screen')
+    isHeld = true
+    const answer = cmd($, 'pokemon', 'give water stone eevee')
+    let said = ''
+    void answer.then(text => (said = text))
+    for (let i = 0; i < 40 && !said; i++) await w.clock.advance(100)
+    expect(said).toBe('Giving the Water Stone to Eevee: what it does shows after the one on screen.')
+    release()
+    const seen = await watch(w.clock, band, 2 * SCREEN_MS + 2000, 250)
+    expect(starts(seen)).toHaveLength(2)
+    expect(evolvedToasts(w.toasts)).toEqual(['What? Eevee evolved into Vaporeon!'])
+  },
+)
+
+test(
   'with a wild Pokémon out, the evolution is saved at once and its screen waits until the visitor leaves',
   SLOW,
   async ($, on) => {
