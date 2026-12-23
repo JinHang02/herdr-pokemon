@@ -122,7 +122,7 @@ Your save and the notes stay. Delete `~/.config/herdr-app/data/pokemon` and `~/.
 
 ## Limits
 
-- It costs some CPU while you can see it. On a MacBook Pro with an M2 Pro we measured about 7 to 8% of one core while the party strolls, 12 to 15% while it runs, and under 1% hidden. The Poké Ball hides it.
+- It costs some CPU while you can see it. On a MacBook Pro with an M2 Pro we measured about 5 to 8% of one core while the party strolls, 9 to 15% while it runs (most in rain), and under 1% while it is hidden. The Poké Ball hides it.
 - The strip is in the layouts you added it to. While another layout is shown, the game stands still, and only what connected agents do is paid, once you are back.
 - Unless you connect the agent, only commits in the folder it was started in count: not those in another worktree or a submodule.
 - Claude Code shows as working in Herdr for as long as it has background jobs. Unless you connect it, all its replies till then count as one turn.
