@@ -409,3 +409,19 @@ test('a strip hidden in the entry of a tick breaks nothing', async t => {
   }
   assert.deepEqual(box.toasts.slice(1), [])
 })
+
+test('a crossing plays on the first screen there is: the game has been told its size', async t => {
+  const journey = {
+    ...save.journey,
+    current: 'kanto',
+    tickets: ['johto'],
+    starters: { johto: { species: 'chikorita' } },
+  }
+  const { game, copy, until, view } = await open(claude(JSON.stringify({ save: { ...save, journey } })))
+  t.after(copy())
+  game.view('screen', 100, 24)
+  await until(view)
+  await sleep(500)
+  await game.command('pokemon', 'travel johto')
+  await until(() => game.screen() === 'scene')
+})

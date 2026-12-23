@@ -125,8 +125,8 @@ function beat(apart = (work            ) => work()) {
   for (const place of engine ? PLACES : []) {
     const it = drawings[place]
     if (it.answered === asked || now < it.at) continue
-    // Nothing to draw, and no need of a timer to do so.
-    if (place === 'screen' && !hasScreen() && !drawn.screen && !isSceneShut) {
+    // Nothing to draw, and no need of a timer to do so, once the game knows the screen's size.
+    if (place === 'screen' && sizeTold === sizes.screen && !hasScreen() && !drawn.screen && !isSceneShut) {
       it.answered = asked
       continue
     }
@@ -219,6 +219,7 @@ const clients = {
   }),
 }
 
+let sizeTold                = null
 const sizes = { strip: { columns: 0, rows: 0 }, screen: { columns: 0, rows: 0 } }
 const drawn                              = { strip: null, screen: null }
 // The person closed the crossing or evolution playing: it plays to its end unseen.
@@ -287,6 +288,7 @@ function isSame(a              , b              ) {
 
 async function draw(place       ) {
   const turn = asked
+  if (place === 'screen') sizeTold = sizes.screen
   try {
     const it =
       place === 'strip' ? stripIn(await inPlace(place)) : sizes.screen.columns ? screenIn(await inPlace(place)) : null
