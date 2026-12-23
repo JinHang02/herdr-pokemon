@@ -8,7 +8,7 @@ import { EVOLUTION_STYLES } from './evolution-style'
 import { forSale, ITEMS } from './items'
 import { slug } from './lookup'
 import { REGION_TEXT, REGION_WORDS } from './region'
-import { SEEN_SHARE, TICKET_PRICE, TRAVEL_REGIONS } from './travel-regions'
+import { TICKET_PRICE, TRAVEL_REGIONS } from './travel-regions'
 import { displayName, formatMoney, nameOf } from './save'
 import type { Member, Save } from './save'
 import { SPECIES } from './species-data'
@@ -192,8 +192,8 @@ export const ALL_HELP = [
   'dex                  all you have seen and caught',
   'dex <name>           one species: types, evolutions',
   '',
-  `Regions: see ${SEEN_SHARE * 100}% of a region's Pokémon, then buy`,
-  `the next ferry ticket (${formatMoney(TICKET_PRICE)}) in the PokéMart.`,
+  'Regions: ferry tickets in the PokéMart open new ones',
+  'as you gain trainer experience.',
   '',
   'Type a letter in the command box: it previews each',
   'command, then your items and Pokémon.',

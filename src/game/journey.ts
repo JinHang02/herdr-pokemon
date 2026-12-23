@@ -1,6 +1,6 @@
 // One change function per player action (buyTicket, travelTo, chooseStarter, keepSave, startFresh,
 // startFreshIfUndecided) and their result, Change; ALREADY_CHOSEN.
-import { newestOf, newJourney, nextOf, requiredSeen, seenIn, TICKET_PRICE, ticketState } from './travel-regions'
+import { newJourney, nextOf, TICKET_PRICE, ticketState } from './travel-regions'
 import type { TravelRegion } from './travel-regions'
 import {
   balanceOf,
@@ -34,10 +34,7 @@ export function buyTicket(save: Save, cash: number, r: TravelRegion): Change {
   if (state === 'owned') return refuse(save, `You already own the ${r.name} ferry ticket.`)
   if (state === 'unavailable') {
     const next = nextOf(save.journey)
-    if (next && next !== r) return refuse(save, `Get the ${next.name} ferry ticket first.`)
-    const newest = newestOf(save.journey)
-    const seen = `${seenIn(save.dex, newest)} of ${requiredSeen(newest)}`
-    return refuse(save, `See more Pokémon in ${newest.name} first: ${seen}.`)
+    return refuse(save, next && next !== r ? `Get the ${next.name} ferry ticket first.` : 'See more Pokémon first.')
   }
   const left = balanceOf(save, cash)
   if (left < TICKET_PRICE) return refuse(save, `Not enough ₽: ${formatMoney(TICKET_PRICE - left)} more to go.`)

@@ -61,7 +61,7 @@ const LINES = [
   ['evolve manual', /^Evolution: manual\./, s => s.evolution === 'manual'],
   ['buy', /Rare Candy/],
   ['buy water-stone 2', /Water Stone/, s => s.bag['water-stone'] === 2],
-  ['buy johto ticket', /^See more Pokémon in Kanto first: \d+ of 91\.$/],
+  ['buy johto ticket', /^See more Pokémon first\.$/],
   ['size small', /^Pokémon size: small\.$/, s => s.size === 'small'],
   ['size auto', /^Pokémon size: auto\.$/, s => s.size === 'auto'],
   ['size normal', /^Pokémon size: normal\.$/, s => s.size === 'normal'],
