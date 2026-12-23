@@ -78,8 +78,9 @@ export default async function (box) {
   await sleep(2000)
   // What the game says of itself is a redraw too: only before and after.
   const drawn = async () => {
+    const { told } = now()
     run('pokemon.quiet no')
-    await sleep(500)
+    await till(s => s.told !== told)
     run('pokemon.quiet yes')
     return [now().asked, now().frames, now().balls]
   }

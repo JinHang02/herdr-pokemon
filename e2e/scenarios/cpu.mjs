@@ -21,8 +21,9 @@ const SKIES = ['night rain meadow', 'day clear meadow']
 const MOST = { calm: 10, walking: 12, hidden: 1 }
 // Frames a second: a strip that isn't drawn costs little too.
 const LEAST = { calm: 4, walking: 9 }
-// How long `work` lasts. Its end stops any other as well, so each is asked for once the last one is over.
+// How long `work` lasts. Its end, up to a frame late, stops any other as well, so each is asked for a little after it.
 const WORK = 6
+const CLEAR = 300
 
 export default async function (box, skies = SKIES) {
   const { app, run, pids, shot } = box
@@ -51,7 +52,7 @@ export default async function (box, skies = SKIES) {
     const all = pids().join()
     const [from, was] = [Date.now(), spent(all)]
     for (let s = start; s < end; s += 2) {
-      each(s)
+      await each(s)
       await sleep(2000)
     }
     return ((spent(all) - was) / (Date.now() - from)) * 100_000
@@ -65,11 +66,12 @@ export default async function (box, skies = SKIES) {
     }
     const worked = []
     // A sky shown on demand lasts 15 s, and asking for it wakes the party.
-    const each = s => {
+    const each = async s => {
       if (s % 10 === 0) run(`pokemon.run pokemon-play ${sky}`)
       if (name === 'calm' && s % 10 === 0) run('pokemon.run pokemon-play sleep')
       // One begins with the judged half.
       if (name === 'walking' && (s - WARM) % WORK === 0) {
+        await sleep(CLEAR)
         run('pokemon.run pokemon-play work')
         worked.push(Date.now())
       }
@@ -83,7 +85,8 @@ export default async function (box, skies = SKIES) {
     const last = await frames()
     assert.equal([now().sky[0], now().sky[2], now().sky[1]].join(' '), sky)
     assert.equal(now().isAsleep, name === 'calm')
-    assert.equal(now().isWorking, name === 'walking')
+    const since = worked.map(at => last.at - at)
+    assert.equal(now().isWorking, name === 'walking', `${name}, ${sky}: "work" was asked for ${since} ms before`)
     const rate = ((last.count - first.count) / (last.at - first.at)) * 1000
     assert.ok(rate > LEAST[name], `${name}, ${sky}: ${rate.toFixed(1)} frames/s: is the window covered?`)
     // The part of the judged half at work: all but from one's end to the next.
