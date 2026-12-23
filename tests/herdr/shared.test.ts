@@ -428,6 +428,7 @@ describe('what stays with each machine', () => {
   })
 
   test('hooks never reach the document', async () => {
+    cores.put('a', { ...live(), writers: { b: '1' } })
     const { host, file } = machine('b', { shared: { id: 'a' }, save: { party: [] } })
     for (const key of ['hooks', 'imported', 'wish']) {
       await host.store.get({ key })
@@ -935,8 +936,8 @@ describe('who pays for an agent', () => {
   const leaving = () => filesOf({ ...eevee(), shared: { id: 'a', name: 'Mac a' }, wish: { do: 'stop' } })
   const using = () => filesOf({ ...eevee(), shared: { id: 'a', name: 'Mac a' } })
   const main = async () => (await starts('a', filesOf()).home()).keeper!
-  const pays = async (keeper: Home['keeper'], agent: typeof here, workedAt = now) =>
-    answered(Promise.resolve(keeper!.pays!(agent, workedAt)))
+  const pays = async (keeper: Home['keeper'], agent: typeof here, startedAt = now) =>
+    answered(Promise.resolve(keeper!.pays!(agent, startedAt)))
 
   test("another Mac's party: the agents here alone", async () => {
     const { keeper } = await starts('b', using()).home()
@@ -997,49 +998,37 @@ describe('who pays for an agent', () => {
     await assert.rejects(answered(keeper!.load(true)), { kind: 'silent' })
   })
 
-  // The turn of an agent on b. Who asked first, and when it was last at work, decides: one of the two at most.
-  test('a turn running as b starts to play is paid by a if it ended before, by b if it went on', async () => {
-    const a = await main()
-    const ended = now
-    now += 1500
-    assert.equal(await pays(a, on('b'), ended), true)
-    const { keeper: b } = await starts('b', using()).home()
-    await b!.load(true)
-    now += 500
-    assert.equal(b!.pays!(here, ended), false, 'seen while it waited')
-    assert.equal(b!.pays!(here, now), true)
-    assert.equal(await pays(a, on('b'), now), false)
-  })
-
-  test('a turn of before b stopped is never paid by a, however late a sees its end; one that goes on is', async () => {
+  test('a turn that had begun before b stopped is never paid by a, however late a sees its end', async () => {
     cores.put('a', { ...live(), writers: { b: '1' } })
     const a = await main()
-    const worked = now
+    const startedAt = now
     now += HOUR
     await starts('b', leaving()).home()
     assert.deepEqual(doc().writers, {})
-    assert.equal(await pays(a, on('b'), worked), false)
+    assert.equal(await pays(a, on('b'), startedAt), false)
     now += 1000
-    assert.equal(await pays(a, on('b')), true)
-    // Nor after a has shared its party anew.
-    await starts('a', filesOf({ ...eevee(), wish: { do: 'stop' } })).home()
-    await starts('a', wishing({ do: 'share' })).home()
-    assert.deepEqual([doc().state, await pays(await main(), on('b'), worked)], ['live', false])
+    assert.equal(await pays(a, on('b')), true, 'the next one')
   })
 
-  test('a party stopped and shared anew keeps who plays it, but for one that went back meanwhile', async () => {
-    cores.put('a', { ...live(), writers: { b: '1' } })
+  test('sharing anew forgets who played it: one that is still there joins at its next read, one that went back does not', async () => {
+    const { keeper } = await starts('b', using()).home()
+    await keeper!.load(true)
     const again = async () => {
       await starts('a', filesOf({ ...eevee(), wish: { do: 'stop' } })).home()
-      assert.equal(doc().state, 'stopped')
-      return starts('a', wishing({ do: 'share' })).home()
+      await starts('a', wishing({ do: 'share' })).home()
+      assert.deepEqual([doc().state, doc().writers], ['live', {}])
     }
     await again()
-    assert.deepEqual([doc().state, doc().writers], ['live', { b: '1' }])
-    cores.put('a', { ...doc(), state: 'stopped' })
+    now += 6000
+    await answered(keeper!.load())
+    assert.deepEqual(Object.keys(doc().writers), ['b'])
+    // Let go of while this one can't be reached.
+    cores.isDown = true
     await starts('b', leaving()).home()
-    await starts('a', wishing({ do: 'share' })).home()
-    assert.deepEqual([doc().state, doc().writers], ['live', {}])
+    cores.isDown = false
+    assert.equal(await pays(await main(), on('b')), false)
+    await again()
+    assert.equal(await pays(await main(), on('b')), true)
   })
 })
 

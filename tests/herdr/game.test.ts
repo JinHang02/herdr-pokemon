@@ -459,9 +459,13 @@ test('a start without the Mac that keeps the party waits: no starter, no pay, an
   assert.equal(await game.command('pokemon', 'party'), WAITING)
   assert.deepEqual(await game.suggest('pa'), [])
   // A turn, a test run and a reply while it waits.
-  box.agents = [agent('working')]
+  const other = (status: Seen['status']) => ({ ...agent(status), address: 'b', focused: false })
+  box.agents = [agent('working'), other('working')]
   box.files[EVENTS] = `${JSON.stringify({ t: Date.now(), terminal: 'a', happenings: [], tests: true, reply: true })}\n`
   await until(() => stored(box.files).hooks?.offset === box.files[EVENTS]!.length)
+  box.agents = [agent('working'), other('done')]
+  const { looks } = box
+  await until(() => box.looks > looks + 2)
   const { hooks, ...rest } = stored(box.files)
   assert.deepEqual(rest, JSON.parse(JSON.stringify({ ...own, shared: { id: 'a', name: 'den' } })))
   const asked = cores.asked.length
@@ -649,4 +653,64 @@ test("each agent is paid by one: the main Mac pays for a Mac that doesn't play, 
     await sleep(300)
     assert.equal(paid(), xp)
   }
+})
+
+// The README's "Move the party to another Mac by hand", on b: the copy in the place of the party of its own.
+test('a copy of the shared party put in store.json is played on, with nothing lost or brought over, and shared', async t => {
+  const theirs = {
+    save: {
+      ...save,
+      party: [member('pikachu', { id: 'p', xp: 400 })],
+      box: [member('rattata', { id: 'r' })],
+      bag: { 'fire-stone': 2 },
+      earned: 7000,
+      spent: 500,
+      journey: { current: 'johto', tickets: ['johto'], starters: { kanto: { species: 'pikachu' } } },
+    },
+    'xp:one': { at: Date.now(), xp: { p: 30 }, money: 300 },
+  }
+  const play = async (files: Record<string, string>, cores = createCores('a', 'b')) => {
+    const opened = await open(files)
+    opened.box.cores = cores.execOn('b', { read: async () => opened.box.request })
+    const close = opened.copy()
+    t.after(close)
+    const state = () => opened.game.state() as any
+    await opened.until(() => state().party)
+    return { ...opened, cores, close, state }
+  }
+  const cores = createCores('a', 'b')
+  cores.put('a', { format: 1, state: 'live', writers: {}, store: JSON.stringify(theirs) })
+  const own = { save, hooks: { head: '', offset: 0, paid: [] }, imported: true }
+  const files = {
+    ...claude(JSON.stringify({ save })),
+    [STORE]: JSON.stringify({ ...own, shared: { id: 'a', name: 'a' } }),
+  }
+  const using = await play(files, cores)
+  await using.until(() => using.box.files['/data/shared.json.last'])
+  await using.game.wish({ do: 'stop' })
+  using.close()
+  const stopped = await play(using.box.files, cores)
+  await stopped.until(() => !stored(stopped.box.files).shared)
+  stopped.close()
+
+  // Marked, or an empty party would have Claude Code's brought over.
+  const copy = stopped.box.files['/data/shared.json.last']!.replace(/^{/, '{"imported":true,')
+  const { box, game, state, close } = await play({ ...stopped.box.files, [STORE]: copy })
+  assert.deepEqual([state().party.map((m: any) => m.id), box.lists, box.toasts, game.screen()], [['p'], 0, [], null])
+  const parts = ({ box: [{ id }], bag, earned, spent, journey }: any) => ({ id, bag, earned, spent, journey })
+  assert.deepEqual(parts(stored(box.files).save), parts(theirs.save))
+  assert.deepEqual(stored(box.files)['xp:one'], theirs['xp:one'])
+  await game.wish({ do: 'share' })
+  close()
+  const shared = await play(box.files)
+  assert.deepEqual(JSON.parse(shared.cores.get('b').value.store).save.box[0].id, 'r')
+  shared.close()
+
+  // Everyone gone, by choice.
+  const { save: last, ...rest } = JSON.parse(copy)
+  const empty = JSON.stringify({ ...rest, save: { ...last, party: [], box: [] } })
+  const over = await open({ ...stopped.box.files, [STORE]: empty })
+  t.after(over.copy())
+  await over.until(() => over.game.state().trouble === null && (over.game.state() as any).ticks !== undefined)
+  assert.deepEqual([over.box.lists, stored(over.box.files).save.party, over.box.toasts], [0, [], []])
 })

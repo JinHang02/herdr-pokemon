@@ -140,8 +140,6 @@ export function docKeeper(io    , core      , on               , me        , onA
   let copiedAt = -Infinity
   // By when it was asked for: an answer that never comes is asked for again.
   let latest                                             = null
-  // When this machine was found in `writers` after it wasn't: till then the main one paid for the agents here.
-  let joinedAt = -Infinity
   const keep = (read               ) => (latest = { at: io.now(), read })
 
   function read(isFresh = false) {
@@ -162,11 +160,11 @@ export function docKeeper(io    , core      , on               , me        , onA
   }
 
   // Read anew: the machine may have come or gone since the last look.
-  async function paysFor(name        , workedAt        ) {
+  async function paysFor(name        , startedAt        ) {
     const machine = (await core.machines()).find(m => m.name === name)
     const { writers, left } = readDoc(await core.get(null)).doc
-    // By the clock of the machine that went.
-    return Boolean(machine && !writers[machine.id] && !(left?.[machine.id]  >= workedAt))
+    // One from before it went it may have paid itself. By the clock of the machine that went.
+    return Boolean(machine && !writers[machine.id] && !(left?.[machine.id]  >= startedAt))
   }
 
   return {
@@ -177,19 +175,13 @@ export function docKeeper(io    , core      , on               , me        , onA
         const local = await file.load()
         const mark       = { ...now, local }
         const kept = { store: joined(now.store, local.store), mark }
-        const isIn = on === null || now.doc.writers?.[me]
-        if (isIn && joinedAt === Infinity) joinedAt = io.now()
-        // Each start of the game asks for a fresh one.
-        if (isIn || !isFresh) return kept
-        joinedAt = Infinity
+        if (on === null || now.doc.writers?.[me]) return kept
         await this.write(kept.store, kept)
       }
       throw new Away('silent')
     },
-    pays({ address, isLocal }, workedAt) {
-      if (on !== null) return isLocal && workedAt >= joinedAt
-      return isLocal || paysFor(address.split('/')[0] , workedAt).catch(() => false)
-    },
+    pays: ({ address, isLocal }, startedAt) =>
+      isLocal || (on === null && paysFor(address.split('/')[0] , startedAt).catch(() => false)),
     async write(next, over) {
       const { doc, version, local } = over.mark        
       // First, as it can be made again without harm: failing after the document's, it would call that one failed too.
@@ -280,15 +272,7 @@ export async function findHome(io    , onAway                     , core = creat
     const { value, version } = await core.get(null)
     // By a start that was ended; it may have been played on since.
     if (isLive(value) && storeIn({ value, version })) return
-    // Those that played it when it was last shared play on.
-    const { writers = {}, left } = (value ?? {})                
-    const doc      = {
-      format: FORMAT,
-      state: 'live',
-      writers,
-      left,
-      store: textOf(unstamped((await file.load()).store)),
-    }
+    const doc      = { format: FORMAT, state: 'live', writers: {}, store: textOf(unstamped((await file.load()).store)) }
     const written = await core.set(null, doc, version)
     if (written === 'conflict') throw new Away('silent')
     const now = await core.get(null)
@@ -313,13 +297,13 @@ export async function findHome(io    , onAway                     , core = creat
     throw new Away('silent')
   }
 
-  // So that the machine `on` pays for the agents here again, also when it doesn't share now.
+  // So that the machine `on` pays for the agents here again.
   async function leave(on        ) {
     const me = await core.id()
     for (let tries = 1; tries <= TRIES; tries++) {
       const { value, version } = await core.get(on)
-      const doc = value              
-      if (doc?.format !== FORMAT || !doc.writers?.[me]) return
+      const { doc } = readDoc({ value, version })
+      if (!doc.writers?.[me]) return
       const next = { ...doc, writers: without(doc.writers, [me]), left: { ...doc.left, [me]: io.now() } }
       if ((await core.set(on, next, version)) !== 'conflict') return
     }
@@ -401,12 +385,7 @@ export async function findHome(io    , onAway                     , core = creat
   } catch (err) {
     const why = err instanceof Away ? err : new Away('silent', messageOf(err))
     const no = () => Promise.reject(why)
-    return {
-      keeper: { load: no, write: no, pays: () => false },
-      on: pointer?.id ?? null,
-      name: pointer?.name ?? null,
-      me: null,
-    }
+    return { keeper: { load: no, write: no }, on: pointer?.id ?? null, name: pointer?.name ?? null, me: null }
   }
 }
 

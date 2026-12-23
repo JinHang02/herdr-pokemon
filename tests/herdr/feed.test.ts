@@ -231,10 +231,10 @@ test('a reply of an agent not looked at is paid and moves no one', async () => {
   assert.deepEqual(did, ['+2'])
 })
 
-test('who pays is asked at each payment, with when the agent was last seen at work, and moods go on without it', async () => {
+test('who pays is asked at each payment, with when the turn began, and moods go on without it', async () => {
   const asked: unknown[] = []
-  const { see, feed, did, box } = open(undefined, ({ address, isLocal }, workedAt) => {
-    asked.push([address, isLocal, box.now - workedAt])
+  const { see, box } = open(undefined, ({ address, isLocal }, startedAt) => {
+    asked.push([address, isLocal, box.now - startedAt])
     return isLocal ? address === 'a' : Promise.resolve(address === 'den/t1')
   })
   const all = (status: string) => [
@@ -247,21 +247,11 @@ test('who pays is asked at each payment, with when the agent was last seen at wo
   await see(1000, ...all('done'))
   assert.deepEqual(asked, [])
   assert.deepEqual(await see(1000, ...all('done')), ['turn-answer', '+2', '+2'], "a's and den/t1's")
-  assert.deepEqual(asked.splice(0), [
-    ['b', true, 2000],
-    ['a', true, 2000],
-    ['den/t1', false, 2000],
-    ['den/t2', false, 2000],
-  ])
-  await see(MIN, ...all('working'))
-  for (const address of ['a', 'b']) feed.reply(address, 100)
-  assert.deepEqual(did, ['+2', 'turn-answer'], 'the one looked at hops all the same')
-  // Its turn is not known: it can have ended as long ago as a hook takes.
-  feed.reply('c', 100)
-  assert.deepEqual(asked.splice(0), [
-    ['a', true, 0],
-    ['b', true, 0],
-    ['c', true, 5100],
+  assert.deepEqual(asked, [
+    ['b', true, MIN + 2000],
+    ['a', true, MIN + 2000],
+    ['den/t1', false, MIN + 2000],
+    ['den/t2', false, MIN + 2000],
   ])
 })
 

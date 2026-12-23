@@ -51,16 +51,10 @@ export function createFeed(out: {
   earn(xp: number, isWork: boolean): void
   cheer(): void
   git(folder: string, args: string[]): Promise<string>
-  /** Asked at each payment for a turn: another machine may pay for the same agent. */
+  /** Asked as each turn ends: another machine may pay for the same agent. */
   pays: NonNullable<Keeper['pays']>
 }) {
-  type Turn = {
-    startedAt: number
-    workedAt: number
-    restsSince: number | null
-    lookedAt: number
-    answeredAt: number | null
-  }
+  type Turn = { startedAt: number; restsSince: number | null; lookedAt: number; answeredAt: number | null }
   const turns = new Map<string, Turn>()
   // When the turns ended that were paid by Herdr's states, and whose reply no hook has told of.
   const untold = new Map<string, number[]>()
@@ -75,11 +69,8 @@ export function createFeed(out: {
   let isAsleep = false
   let isBack = false
 
-  // At once when that is known at once.
-  function pay(agent: Parameters<typeof out.pays>[0], workedAt: number) {
-    const earn = (isOurs: boolean) => void (isOurs && out.earn(XP.reply, false))
-    const isOurs = out.pays(agent, workedAt)
-    return typeof isOurs === 'boolean' ? earn(isOurs) : isOurs.then(earn)
+  async function pay(agent: Seen, startedAt: number) {
+    if (await out.pays(agent, startedAt)) out.earn(XP.reply, false)
   }
 
   async function commitsOf({ folder, isLocal }: Seen, startedAt: number) {
@@ -98,7 +89,7 @@ export function createFeed(out: {
   return {
     async see(agents: Seen[], now: number) {
       seenAt = now
-      const ended: { agent: Seen; startedAt: number; workedAt: number; isPaid: boolean }[] = []
+      const ended: { agent: Seen; startedAt: number; isPaid: boolean }[] = []
       const going: { agent: Seen; startedAt: number }[] = []
       for (const known of [turns, untold])
         for (const address of known.keys()) if (!agents.some(a => a.address === address)) known.delete(address)
@@ -107,10 +98,9 @@ export function createFeed(out: {
         const turn = turns.get(address)
         if (!turn) {
           if (status === 'working')
-            turns.set(address, { startedAt: now, workedAt: now, restsSince: null, lookedAt: now, answeredAt: null })
+            turns.set(address, { startedAt: now, restsSince: null, lookedAt: now, answeredAt: null })
         } else if (status === 'working' || status === 'blocked') {
           turn.restsSince = null
-          turn.workedAt = now
           if (status === 'working' && Math.abs(now - turn.lookedAt) >= LOOK_MS) {
             turn.lookedAt = now
             going.push({ agent, startedAt: turn.startedAt })
@@ -120,7 +110,7 @@ export function createFeed(out: {
           // One with a reply told by its hook has each of them paid so.
           const isPaid = status !== 'error' && turn.answeredAt === null
           if (isPaid) untold.set(address, [...(untold.get(address) ?? []), now].slice(-ENDS))
-          ended.push({ agent, startedAt: turn.startedAt, workedAt: turn.workedAt, isPaid })
+          ended.push({ agent, startedAt: turn.startedAt, isPaid })
         }
       }
 
@@ -149,7 +139,7 @@ export function createFeed(out: {
         out.mood(event, event === 'turn-start' ? (turn!.answeredAt ?? turn!.startedAt) : undefined)
       }
 
-      const payments = ended.filter(e => e.isPaid).map(e => pay(e.agent, e.workedAt))
+      const payments = ended.filter(e => e.isPaid).map(e => pay(e.agent, e.startedAt))
       await Promise.all([...payments, ...[...ended, ...going].map(e => commitsOf(e.agent, e.startedAt))])
     },
     /** A finished reply an agent's hook tells of, `ago` ms old: paid, unless the end of its turn was. */
@@ -167,8 +157,8 @@ export function createFeed(out: {
         toldAt = seenAt
         out.mood('turn-answer')
       }
-      // With no turn known, it may have ended as long ago as a hook takes.
-      void pay({ address, isLocal: true }, turn?.workedAt ?? seenAt - ago - LATE_MS)
+      // The agent is of this machine, which pays for its own.
+      out.earn(XP.reply, false)
     },
     /** The person sees the party again. */
     isBack: () => void (isBack = true),
