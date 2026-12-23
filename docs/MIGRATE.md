@@ -41,10 +41,13 @@ for path in files + [app + '/data/pokemon/store.json']:
         print('  no save')
         continue
     try:
-        save = json.load(open(path)).get('save') or {}
+        store = json.load(open(path))
+        save = store.get('save') or {}
     except ValueError:
         print('  DAMAGED')
         continue
+    if store.get('shared'):
+        print('  SHARED', store['shared'])
     for place in ('party', 'box'):
         print(' ', place, [m.get('nickname') or m['species'] for m in save.get(place) or []])
     print('  Bag', save.get('bag') or {}, '| Pokédex', len(save.get('dex') or {}))
@@ -56,6 +59,7 @@ The game goes down this list of Claude Code's files and takes the first one with
 - **Show the person the names in that file** and ask if this is the party they mean. If it is another file, stop: the game can't be told which to take.
 - **No file has a Pokémon:** there is nothing to move. Stop.
 - **A DAMAGED file comes before it:** stop and tell the person. The game doesn't pass over it. One further down doesn't matter.
+- **Herdr's own save is SHARED:** stop. This Mac plays or keeps a [shared party](../README.md#use-one-party-on-several-macs). If the person wants to go on, they choose **Pokémon: stop sharing** first; then begin again.
 - **Herdr's own save is DAMAGED:** stop. The game repairs it from its own copy when it starts; then begin again.
 
 ## 2. Install the mod

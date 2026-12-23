@@ -374,7 +374,7 @@ Two cores on one Mac stand for two Macs; the test restarts Herdr itself. A real 
 | Each agent is paid once                                           | share:84                 | share-agents, share-agents-both | ok        |
 | Killed at any step of share, use and stop: one whole party        | tests/herdr/shared.test  |                                 | unit only |
 | A line that drops during a purchase, a catch or XP: made once     | tests/herdr/shared.test  |                                 | unit only |
-| The move to another Mac by hand                                   | tests/herdr/shared.test  |                                 | unit only |
+| The move to another Mac by hand                                   | tests/herdr/game.test    |                                 | unit only |
 
 ## Speed
 
