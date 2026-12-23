@@ -14,13 +14,13 @@ It may export `mod` (a mod folder; the built game without it) `store` (the game'
 
 `crew.mjs` starts such agents, commits in their folders and adds up what the save says they earned: `agents` has their turns, `rest` their sleep, campfire, start and end. `commands` types every word the game knows into the box, `box` tries the box itself and the palette's entries, `button` the ball. `connect` goes through the dialog that connects Claude Code and Codex; `hooks` and `hooks-codex` then run the entries it wrote in an agent's terminal, on payloads as the agents' documentation has them (`tests/herdr/payloads.ts`). No agent is started. `install` follows the main README from an empty home to a running game to a clean removal, on Herdr's own layout and on `zed.json`, and tries the layouts the dialog must leave alone.
 
-`cpu`, and `cpu-more` for more skies, need the screen unlocked and the window in sight for 3 minutes; they fail when the strip costs more than it may. `plays` shows every sky and animation, and fails when one doesn't come or Herdr stops its render. What checks which feature is in [docs/CHECKLIST.md](../docs/CHECKLIST.md).
+`cpu`, and `cpu-more` for more skies, need the screen unlocked and the window in sight for 3 minutes; they fail when the strip costs more than it may. `cost` needs the same and sets no limit: it prints what Herdr charges for each way of drawing. `plays` shows every sky and animation, and fails when one doesn't come or Herdr stops its render. What checks which feature is in [docs/CHECKLIST.md](../docs/CHECKLIST.md).
 
 ## What it keeps apart
 
 One folder, `/private/tmp/herdr-e2e-*`, holds its Herdr home, OS home, Claude folder, core state and temporary files, and its core runs in a session of that name. Sounds, updates and telemetry are off. Programs that mods and terminals start get that home too, so an import never sees your save, and the dialog of the agents never reaches your `~/.claude` or `~/.codex`: `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are in there as well. There is no `node` in its `PATH` unless a scenario puts one in `root/bin`. The app and core programs are the installed ones, only run.
 
-It quits what it started and deletes the folder after success, failure, Ctrl+C or 3 minutes (`cpu`, `cpu-more`, `install` and `plays`: 4; `commands` and `journey`: almost 5), and fails if your own Herdr stopped, or your layouts, keys, settings or mods changed, meanwhile. Only `kill -9` leaves things behind.
+It quits what it started and deletes the folder after success, failure, Ctrl+C or 3 minutes (`cpu`, `cpu-more`, `install` and `plays`: 4; `commands`, `journey` and `cost`: almost 5), and fails if your own Herdr stopped, or your layouts, keys, settings or mods changed, meanwhile. Only `kill -9` leaves things behind.
 
 ## What you see
 
