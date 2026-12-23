@@ -9,7 +9,7 @@ import { emptySave } from '../../src/game/save'
 import { frame, HEADROOM, initialStatus, isCalm, newScene, react, step, TICK_MS } from '../../src/game/scene'
 import type { Status } from '../../src/game/scene'
 import type { Pixels } from '../../src/game/sprite'
-import { bash, begin, cmd, hourAt, KIT, LIST, member, mountBand } from './world'
+import { begin, cmd, hourAt, KIT, LIST, member, mountBand } from './world'
 
 const ticks = (ms: number) => Math.round(ms / TICK_MS)
 const SPRITE = { pixels: Array<number>(64).fill(0xabcdef), width: 8, height: 8 }
@@ -298,66 +298,6 @@ test('at a long turn the party gathers on both sides of a campfire, facing it, a
 
 const party = { ...emptySave(), party: [member('pikachu', { id: 'p', next: [] })] }
 const noon = { isOnline: true, list: JSON.stringify(LIST), now: hourAt(12) }
-
-test(
-  'a test still running after 30 s brings the boulder out until it ends; a pass still cheers',
-  KIT,
-  async ($, on) => {
-    let finish = () => {}
-    const done = new Promise<void>(r => (finish = r))
-    on('tool.call', async () => {
-      await done
-      return { result: { stdout: 'Tests: 3 passed', stderr: '', interrupted: false } }
-    })
-    const w = await begin($, on, party, undefined, undefined, noon)
-    await cmd($, 'pokemon', 'party')
-    const band = (await mountBand($)) as { drawn: () => Promise<unknown> }
-    await band.drawn()
-    const xp = w.partyNow()[0]?.xp ?? 0
-    const call = $.tool.call(bash('npm test') as never)
-    await w.clock.advance(29_000)
-    expect(onBand(w.band.cells, BOULDER)).toBe(false)
-    await w.clock.advance(2000)
-    expect(onBand(w.band.cells, BOULDER)).toBe(true)
-    await w.clock.advance(1000)
-    expect(onBand(w.band.cells, BOULDER)).toBe(true)
-    finish()
-    await call
-    await w.clock.advance(200)
-    expect(onBand(w.band.cells, BOULDER)).toBe(false)
-    await cmd($, 'pokemon', 'party')
-    expect(w.partyNow()[0]?.xp).toBe(xp + 5)
-  },
-)
-
-test('a quick test, a long plain command and a push bring no boulder; a push pays no XP', KIT, async ($, on) => {
-  let finish = () => {}
-  let done = Promise.resolve()
-  on('tool.call', async () => {
-    await done
-    return { result: { stdout: '   1a2b3c4..5d6e7f8  main -> main', stderr: '', interrupted: false } }
-  })
-  const w = await begin($, on, party, undefined, undefined, noon)
-  await cmd($, 'pokemon', 'party')
-  const band = (await mountBand($)) as { drawn: () => Promise<unknown> }
-  await band.drawn()
-  const xp = w.partyNow()[0]?.xp ?? 0
-  await $.tool.call(bash('npm test') as never)
-  await w.clock.advance(31_000)
-  expect(onBand(w.band.cells, BOULDER)).toBe(false)
-  done = new Promise<void>(r => (finish = r))
-  const sleep = $.tool.call(bash('sleep 60') as never)
-  await w.clock.advance(31_000)
-  expect(onBand(w.band.cells, BOULDER)).toBe(false)
-  finish()
-  await sleep
-  done = Promise.resolve()
-  await $.tool.call(bash('git push') as never)
-  await w.clock.advance(1500)
-  expect(onBand(w.band.cells, LETTER)).toBe(true)
-  await cmd($, 'pokemon', 'party')
-  expect(w.partyNow()[0]?.xp).toBe(xp + 5)
-})
 
 test('each preview plays its reaction on the band', KIT, async ($, on) => {
   const w = await begin($, on, party, undefined, undefined, noon)

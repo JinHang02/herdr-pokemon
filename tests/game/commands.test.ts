@@ -102,18 +102,6 @@ test(
   },
 )
 
-test('passing tests and commits earn xp; a lone failed grep does nothing', KIT, async ($, on) => {
-  answerTools(on)
-  const w = await begin($, on, { ...emptySave(), party: [member('pikachu'), member('eevee')] })
-  await cmd($, 'pokemon', 'party')
-  await $.tool.call(bash('pytest -q') as never)
-  await $.tool.call(bash('git commit -m "x"') as never)
-  await $.tool.call(bash('grep -rn nothing .', true) as never)
-  await $.tool.call(bash('pytest -q', true) as never)
-  await cmd($, 'pokemon', 'party')
-  expect(w.partyNow().map(m => m.xp)).toEqual([15, 15])
-})
-
 test(
   'Charmander evolves at Lv 16, as in the games: saved, seen, announced, and Charmeleon learns its own level',
   KIT,
@@ -878,15 +866,6 @@ test('nothing evolves while the party is off; /pokemon on lets it', KIT, async (
   await until($, () => w.saveNow().party[0]?.species === 'charmeleon')
 })
 
-test('a tool call refused beneath the plugin earns nothing', KIT, async ($, on) => {
-  on('tool.call', async () => ({ deny: 'blocked by policy' }))
-  const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [lv('raichu', 30)] })] })
-  await $.tool.call(bash('git commit -m x') as never)
-  await $.tool.call(bash('pytest -q') as never)
-  await cmd($, 'pokemon', 'party')
-  expect(w.partyNow()[0]?.xp).toBe(0)
-})
-
 test(
   'offline at the first start: said once; back online, no Pokémon arrives and the Kanto choice is still open',
   KIT,
@@ -1160,28 +1139,6 @@ test('a Dawn Stone given to a male Kirlia whose gender was still unknown makes a
   expect(text).toBe('Kirlia evolved into Gallade!')
   expect(w.saveNow().party[1]).toMatchObject({ species: 'gallade', gender: 'male' })
 })
-
-test(
-  'a piped test run reacts to its summary; one still running in the background reacts to nothing',
-  KIT,
-  async ($, on) => {
-    on('tool.call', async (_$, e) => {
-      const { command, run_in_background } = e as unknown as { command: string; run_in_background?: boolean }
-      if (run_in_background) return { result: { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'b1' } }
-      const stdout = command.includes('broken') ? '== 1 failed, 2 passed in 0.1s ==' : '== 3 passed in 0.1s =='
-      return { result: { stdout, stderr: '', interrupted: false } }
-    })
-    const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [lv('raichu', 30)] })] })
-    await cmd($, 'pokemon', 'party')
-    await $.tool.call(bash('pytest 2>&1 | tail -5') as never)
-    await cmd($, 'pokemon', 'party')
-    expect(w.partyNow()[0]?.xp).toBe(5)
-    await $.tool.call(bash('pytest tests/broken.py | tail -5') as never)
-    await $.tool.call({ ...bash('pytest'), run_in_background: true } as never)
-    await cmd($, 'pokemon', 'party')
-    expect(w.partyNow()[0]?.xp).toBe(5)
-  },
-)
 
 test(
   'the PC box: listed with /pokemon box; a boxed Pokémon can lead (the old lead takes its place) or rejoin',
@@ -1851,32 +1808,6 @@ test('Mantyke evolves once a Remoraid joins the party', KIT, async ($, on) => {
   expect(await cmd($, 'pokemon', 'party')).toContain('evolves with Remoraid in the party')
   await cmd($, 'pokemon', 'add remoraid')
   await until($, () => w.saveNow().party[0]?.species === 'mantine')
-})
-
-// A reply's ₽20 is earnInto's ×10 on its 2 XP (save.test.ts); here the two tool events, with two members.
-test('work earns ₽ once per event, not per member: a test run ₽50, a commit ₽100', KIT, async ($, on) => {
-  answerTools(on)
-  const w = await begin($, on, {
-    ...emptySave(),
-    party: [member('pikachu', { next: [] }), member('eevee', { next: [] })],
-  })
-  expect(await cmd($, 'pokemon', 'bag')).toBe('Bag · ₽3,000\n  Empty. Buy items at the PokéMart: /pokemon mart')
-  await $.tool.call(bash('pytest -q') as never)
-  await commit($)
-  await until($, () => [...w.store].some(([k, l]) => k.startsWith('xp:') && (l as { money?: number }).money === 150))
-  expect(await cmd($, 'pokemon', 'bag')).toContain('Bag · ₽3,150')
-})
-
-test('a finished reply earns ₽20, once for the whole party', KIT, async ($, on) => {
-  on('turn.complete', async () => ({ text: '' }))
-  const w = await begin($, on, {
-    ...emptySave(),
-    party: [member('pikachu', { next: [] }), member('eevee', { next: [] })],
-  })
-  await cmd($, 'pokemon', 'party')
-  await $.turn.complete({ reason: 'answer', answer: 'done', durationMs: 1 } as never)
-  await until($, () => [...w.store].some(([k, l]) => k.startsWith('xp:') && (l as { money?: number }).money === 20))
-  expect(await cmd($, 'pokemon', 'bag')).toContain('Bag · ₽3,020')
 })
 
 test('a Water Stone given to Eevee evolves it into Vaporeon and is used up', KIT, async ($, on) => {

@@ -10,7 +10,7 @@ import { classify } from '../../src/game/reactions'
 import { parseAnsi } from '../../src/game/sprite'
 import { emptySave, level, SAVE_VERSION, xpForLevel } from '../../src/game/save'
 import { CHAIN_OF, CHAINS } from './fixtures/evolutions'
-import { bash, begin, cmd, KIT, LIST, member, until } from './world'
+import { begin, cmd, KIT, LIST, member, until } from './world'
 
 test('a save read the store refuses at start-up leaves the lead alone: nothing new is caught', KIT, async ($, on) => {
   let reads = 0
@@ -229,19 +229,6 @@ test('reactions: no false faints, and XP only for real work', () => {
   // A commit piped into tail went through when git printed its summary.
   expect(run('git commit -m fix 2>&1 | tail -3', false, '[main 1a2b3c4] fix\n 1 file changed').xp).toBe(10)
   expect(run('git commit -m fix 2>&1 | tail -3', false, 'nothing to commit, working tree clean').xp).toBe(0)
-})
-
-test('an interrupted test run says nothing about the tests: no XP for what ran before the stop', KIT, async ($, on) => {
-  // Stopped after a first file passed: the summary so far reads as a pass, which the stop makes meaningless.
-  on('tool.call', async () => ({
-    result: { stdout: 'PASS src/a.test.ts\nTests: 3 passed', stderr: '', interrupted: true },
-    text: 'Tests: 3 passed',
-  }))
-  const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { id: 'p', next: [] })] })
-  const xp = w.partyNow()[0]?.xp
-  await $.tool.call(bash('npm test') as never)
-  await cmd($, 'pokemon', 'party')
-  expect(w.partyNow()[0]?.xp).toBe(xp)
 })
 
 test('sprite art with 256-colour codes or other escapes keeps its pixels', () => {

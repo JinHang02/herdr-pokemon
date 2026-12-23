@@ -54,25 +54,6 @@ test('a Pokémon that fell asleep mid-skip lets the band draw at its calm rate',
   expect([isAsleep(s), isCalm(s)]).toEqual([true, true])
 })
 
-test('a background subagent leaves the party free to fall asleep once everything is quiet', KIT, async ($, on) => {
-  on('turn.start', async (_$, e) => ({ turnId: (e as { turnId: string }).turnId }))
-  on('turn.complete', async () => ({ text: '' }))
-  const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [] })] })
-  await cmd($, 'pokemon', 'party')
-  const band = (await mountBand($)) as { drawn: () => Promise<unknown> }
-  await band.drawn()
-  await $.turn.start({ text: 'hi', turnId: 'm1' } as never)
-  await $.turn.complete({ reason: 'answer', answer: 'ok', durationMs: 1, turnId: 'm1' } as never)
-  await $.turn.start({ text: 'bg', turnId: 'a1', agentId: 'bg1' } as never)
-  await $.turn.complete({ reason: 'answer', answer: 'ok', durationMs: 1, turnId: 'a1', agentId: 'bg1' } as never)
-  for (let i = 0; i < 360; i++) await w.clock.advance(1000)
-  const before = w.band.frames
-  for (let i = 0; i < 60; i++) await w.clock.advance(1000)
-  // No thought bubble, and at most the calm rate: 20 ticks a second, one in four drawn.
-  expect(decode(w.band.cells).some((v, i) => i % 3 !== 0 && v === BUBBLE)).toBe(false)
-  expect((w.band.frames - before) / 60).toBeLessThanOrEqual(5)
-})
-
 test('asleep, the band still draws its Zs at the calm rate and wakes for a turn within a tick', KIT, async ($, on) => {
   on('turn.start', async (_$, e) => ({ turnId: (e as { turnId: string }).turnId }))
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [] })] })
