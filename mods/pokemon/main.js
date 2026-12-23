@@ -51,6 +51,9 @@ function blockIn(node       , isHidden = false)                    {
 
 // The game draws one strip. Should there be several copies, the first in sight gives it its width and its height.
 let leader                 = null
+// When it last did. Silent for longer than Herdr lets anything go on, it was dropped without `close`: another one leads.
+let ledAt = 0
+const SILENT_MS = 1000
 // Every copy but the screen's, the button and the box first: they are in sight when the strip is not, and Herdr sends a
 // command only to the copies in sight.
 const copies            = []
@@ -153,9 +156,12 @@ export default class Pokemon extends View {
       if (!copies.includes(this)) return
       this.goOn(cx)
       tellStopped()
-      game.beat(work => cx.timer.after(0, work))
+      if (leader !== this && Math.abs(Date.now() - ledAt) >= SILENT_MS) leader = null
+      // The leader's beats alone, or a frame drawn on another copy's would come early and the next one late.
+      if (!leader || leader === this) game.beat(work => cx.timer.after(0, work))
       pictures .make()
       this.watch(cx)
+      if (leader === this) ledAt = Date.now()
     })
   }
 

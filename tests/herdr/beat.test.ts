@@ -1,0 +1,109 @@
+// The strip and the ball together over the whole game, on a clock of their own: when the strip is drawn anew.
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+import { test } from 'node:test'
+import { setImmediate as soon } from 'node:timers/promises'
+
+import { ART, LIST } from '../game/world'
+import { save } from './opened'
+
+const files: Record<string, string> = { '/app/data/pokemon/store.json': JSON.stringify({ save, imported: true }) }
+const herdr = { files, given: {}, isVisible: true, looks: 0 }
+Object.assign(globalThis, {
+  herdrs: herdr,
+  fetch: async (url: string) => ({
+    status: 200,
+    text: async () => (url.endsWith('pokemon.json') ? JSON.stringify(LIST) : url.includes('colorscripts') ? ART : '{}'),
+  }),
+})
+const KIT = `
+  const h = globalThis.herdrs
+  export const div = () => ({}), h_flex = div, v_flex = div, image = div, Button = {}, Input = {}, InputState = {}, ScrollHandle = {}, View = class {}
+  export const settings = () => ({ zoom: 1 }), theme = () => ({}), window = () => ({ visible: h.isVisible }), props = () => h.given
+  export const checking = () => false, nextCommand = () => new Promise(() => {}), focused = () => null, closeOverlay = () => {}, openOverlay = () => 'o1', run = () => {}, notify = () => {}, setShared = () => {}
+  export const layout = () => (h.looks++, { children: [{ id: 'pokemon', size: { px: 141 }, content: { mod: 'pokemon' } }] })
+  export const agents = () => [], panes = agents, terminals = agents, home = () => '/home', appHome = () => '/app'
+  export const exec = async () => ({ code: 0, stdout: '' }), readTextFile = async name => h.files[name] ?? null
+  export const writeTextFile = async (name, text) => void (h.files[name] = text)`
+registerHooks({
+  resolve: (name, context, next) =>
+    /^gpui-|^herdr$/.test(name)
+      ? { url: `data:text/javascript,${encodeURIComponent(KIT)}`, format: 'module', shortCircuit: true }
+      : next(name, context),
+})
+
+test('frames come evenly while the ball is there too, none while out of sight, and a leader dropped without a word stops nothing', async t => {
+  const { default: Pokemon } = await import('../../src/herdr/main')
+  const { game } = await import('../../src/herdr/game')
+  let now = Date.UTC(2026, 11, 23, 4)
+  t.mock.method(Date, 'now', () => now)
+  t.mock.method(console, 'warn', () => {})
+  t.mock.method(Math, 'random', () => 0.5)
+  Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1620, height: 820 }) } })
+
+  type Copy = { frames: number[]; isDropped: boolean }
+  let timers: { due: number; fn: () => void; of: Copy }[] = []
+  async function add(view?: 'button') {
+    const of: Copy = { frames: [], isDropped: false }
+    const cx: any = {
+      spawn: (work: any) => void work(cx),
+      notify: () => void of.frames.push(now),
+      timer: { after: (ms: number, fn: any) => void timers.push({ due: now + ms, fn: () => fn(cx), of }) },
+    }
+    herdr.given = { view }
+    const copy = new (Pokemon as any)()
+    copy.width = 1620
+    copy.init({}, cx)
+    for (let i = 0; i < 20; i++) await soon()
+    return of
+  }
+  async function pass(ms: number) {
+    for (const end = now + ms; ;) {
+      timers = timers.filter(timer => !timer.of.isDropped).sort((a, b) => a.due - b.due)
+      if (!timers[0] || timers[0].due > end) return void (now = end)
+      const { due, fn } = timers.shift()!
+      now = Math.max(now, due)
+      fn()
+      for (let i = 0; i < 4; i++) await soon()
+    }
+  }
+  const play = (what: string) => void game.command('pokemon-play', what)
+  // The times between frames, once settled, in rain: it falls on in each of them.
+  async function between(of: Copy, what: string) {
+    play('night rain lake')
+    play(what)
+    await pass(2000)
+    of.frames.length = 0
+    await pass(3000)
+    return new Set(of.frames.slice(1).map((at, i) => at - of.frames[i]!))
+  }
+
+  const ball = await add('button')
+  await pass(20)
+  const strip = await add()
+  await pass(5000)
+  assert.deepEqual(await between(strip, 'work'), new Set([100]), 'at work')
+  await pass(5000)
+  assert.deepEqual(await between(strip, 'sleep'), new Set([200]), 'asleep')
+
+  herdr.isVisible = false
+  await pass(500)
+  const [seen, ticks] = [game.changes('strip'), (game.state() as any).ticks]
+  strip.frames.length = 0
+  await pass(60_000)
+  assert.deepEqual([strip.frames, ball.frames, game.changes('strip')], [[], [], seen], 'out of sight')
+  assert.equal((game.state() as any).ticks, ticks, 'no one moves out of sight')
+  herdr.isVisible = true
+  await pass(2000)
+  assert.deepEqual(await between(strip, 'work'), new Set([100]), 'in sight again')
+
+  strip.isDropped = true
+  const next = await add()
+  await pass(3000)
+  assert.deepEqual(await between(next, 'work'), new Set([100]), 'the next one leads')
+  next.isDropped = true
+  await pass(3000)
+  const at = (game.state() as any).ticks
+  await pass(3000)
+  assert.ok((game.state() as any).ticks > at, 'the ball alone keeps the game going')
+})
