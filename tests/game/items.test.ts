@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import { expect, test } from 'claude-code/testing'
 
 import {
@@ -43,6 +45,11 @@ test('every item has its game name and a description, and ids are plain names', 
   expect(isItemId('gimmighoul-coin')).toBe(false)
   expect(isItemId('constructor')).toBe(false)
   expect(itemName('dusk-stone')).toBe('Dusk Stone')
+})
+
+test('the items are, field for field, those the Mart had as objects: a save keeps their ids', () => {
+  const fields = JSON.stringify(ITEMS.map(i => Object.entries(i).sort()))
+  expect(createHash('sha256').update(fields).digest('hex').slice(0, 16)).toBe('95c294253d88cdb7')
 })
 
 test('a/an, and finding the item in a give, first or last', () => {
