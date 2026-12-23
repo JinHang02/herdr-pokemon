@@ -6,7 +6,7 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 
 ## What you see
 
-- **The strip:** a block as wide as the terminals, 141 px high (small: 91 px). Its top line is 1 px; the rest is a scene of sprite pixels, each exactly 5 px, standing on the block's lower edge. Behind the party: five landscapes at four times of day, weather, and the real phase of the moon.
+- **The strip:** a block as wide as the terminals, 197 px high (small: 127 px). Its top line is 1 px; the rest is a scene of sprite pixels, each exactly 7 px, standing on the block's lower edge. Behind the party: five landscapes at four times of day, weather, and the real phase of the moon.
 - **Two signs on it:** top left the region, top right the money (`₽ 15,345`), 13 px text on a dark pill, 6 px from the edges.
 - **The Poké Ball:** a block of 34 px at the right end of a bottom row, a 16-pixel picture. In colour while the strip is shown, its outline alone while it is hidden.
 - **Screens over the chat:** the party menu beside the Pokémon clicked; the PokéMart, starter choice, evolution and ferry in the middle, at most 100 by 24 character cells.
@@ -25,7 +25,7 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 
 ## Built from
 
-- **Layout:** `{ "id": "pokemon", "type": "block", "size": { "px": 141 }, "content": { "mod": "pokemon" } }` right after the block with `"tab": "active"`. If that block is not in a resizable column, both go into a new one, `pokemon-column`. `{ "id": "pokemon-ball", "type": "block", "size": { "px": 34 }, "content": { "mod": "pokemon", "props": { "view": "button" } } }` goes last in a row of 20 to 44 px that ends a column.
+- **Layout:** `{ "id": "pokemon", "type": "block", "size": { "px": 197 }, "content": { "mod": "pokemon" } }` right after the block with `"tab": "active"`. If that block is not in a resizable column, both go into a new one, `pokemon-column`. `{ "id": "pokemon-ball", "type": "block", "size": { "px": 34 }, "content": { "mod": "pokemon", "props": { "view": "button" } } }` goes last in a row of 20 to 44 px that ends a column.
 - **`mods/pokemon`**, `"place": "none"`. One mod whose `props().view` says which part a copy is: none (strip, or the command box as an overlay), `button`, `screen`, `connect`. All copies share one game in module scope. Built from TypeScript in `src/` by `build.mjs`.
 - **`mods/pokemon-add`:** opens the dialog that adds the strip, for the palette.
 - **From `herdr`:** `agents`, `panes`, `terminals`, `layout`, `shared`, `settings`, `theme`, `window`, `openOverlay`, `closeOverlay`, `notify`, `nextCommand`, `exec`, `readTextFile`, `writeTextFile`; commands `layout.clone`, `layout.resize`, `layout.show`, `layout.hide`, `layout.toggle`, `mod.open`, `pane.focus`.

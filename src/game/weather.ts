@@ -99,8 +99,8 @@ const SPEEDS = { rain: [26.5, 30.5, 34.5], snow: [2.5, 3.5, 4.5] }
 
 // Whether a sheet is there twice, one above the other: half the pictures to lay, each twice as large.
 let isTwice = true
-/** @param scale the points of the screen a pixel takes. Past 10, twice as large they need more memory than they may. */
-export const fitSheets = (scale: number) => void (isTwice = scale <= 10)
+/** @param scale the points of the screen a pixel takes. Past 14, a zoom of 200%, twice as large they need more memory than they may. */
+export const fitSheets = (scale: number) => void (isTwice = scale <= 14)
 
 // Streaks of rain three pixels long, slanting a little, one to 50 pixels in all, or flakes, one to 55. The widths
 // differ, so that the sheets together repeat nowhere in sight.

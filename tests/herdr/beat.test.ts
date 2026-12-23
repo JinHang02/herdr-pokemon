@@ -131,7 +131,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
           const { scene } = strip.view() as any
           const { left, top, img } = scene.layers.find((l: any) => l.who === LEAD)
           const [x, y] = runsOf(img)[0]!
-          // In the strip's pixels, 5 to one of the game's.
+          // In the strip's pixels, 7 to one of the game's.
           const spot = { x: (left + x + 0.5) * 7, y: (top + y + 0.5) * 7 }
           strip.click({ position: spot, local_position: spot })
         }

@@ -97,10 +97,9 @@
   // Draws what the game gives Herdr's views, and hands it what a pointer or a key does to it. No game logic.
   import { BEAT_MS, game } from './mod/game.js'
   import { CELL, isStray, keyOf, piecesOf } from './mod/grid.js'
-  import { boxesOf } from './mod/strip.js'
+  import { boxesOf, P } from './mod/strip.js'
   import { CLAUDE_FILE, claudeStore } from './party.mjs'
 
-  const P = 5
   // The box's copy of the mod and the button's, drawn when they ask for it.
   let box = null
   let timer
