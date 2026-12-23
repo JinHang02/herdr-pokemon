@@ -138,7 +138,7 @@ import {
   EVOLVE_SCREEN,
   evolve,
   fleeWild,
-  frame,
+  flatten,
   HEADROOM,
   holdWild,
   hopWild,
@@ -3016,7 +3016,8 @@ const voyageMs = (v: Voyage) => (tickNo - v.startTick) * TICK_MS
 function voyageLines(v: Voyage, b: { columns: number; rows: number; total: number }): TextRun[][] {
   if (v.isShort) {
     const text = `Sailed to ${v.to.name}.`
-    const img = frame(status, fitted?.lefts ?? [], b.columns, b.rows, lookNow(), b.total)
+    const scene = layersOf(status, fitted?.lefts ?? [], b.columns, b.rows, lookNow(), b.total)
+    const img = flatten(scene, { ...scene, pixels: [] })
     const x = Math.max(0, Math.floor((b.total - text.length) / 2))
     return textRows(img, { x, y: Math.floor(b.rows / 2), text, fg: BOX.text, bg: BOX.fill })
   }

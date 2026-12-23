@@ -1,6 +1,6 @@
 // Weather over the landscape: rain, snow or fog some hours, the same in every window. It's only for the eye: no
 // Pokémon evolves, appears or levels differently for it.
-import { across, drawSheets, LIGHT, sheetOf, SKY, WATER } from './backdrop'
+import { across, sheetOf, SKY, WATER } from './backdrop'
 import type { Landscape, Phase, Sheet } from './backdrop'
 // Only types from the scene: it draws the weather, so a value from it here would make the two load each other.
 import type { Status } from './scene'
@@ -40,31 +40,6 @@ export const SHADES: Record<Phase, { overcast: number; rain: number; flake: numb
   day: { overcast: 0x8794a4, rain: 0xc4d4e6, flake: 0xf6f9ff, fog: 0xd6dce3 },
   dusk: { overcast: 0x6e5866, rain: 0xb8a6b8, flake: 0xe8d8dc, fog: 0x9c8690 },
   night: { overcast: 0x161c30, rain: 0x5c6c90, flake: 0xaab4d0, fog: 0x384056 },
-}
-
-// Paints `weather` over a landscape `backdrop` just drew into `out`, `kind` being what it said each pixel is, at
-// tick `t`. Everything follows from `t`, so the band moves it only on the frames it draws (one in four when calm),
-// and nothing lands on the sun or moon.
-export function drawWeather(
-  out: Pixels,
-  kind: Uint8Array,
-  weather: Weather,
-  phase: Phase,
-  t: number,
-  ticksPerSecond = 20,
-) {
-  drawOvercast(out, kind, weather, phase, out.pixels.keys())
-  drawSheets(out, kind, fallingAt(out, kind, weather, phase, t, ticksPerSecond))
-  if (weather === 'snow') layDown(out, phase)
-  if (weather !== 'fog') return
-  const { width, height, pixels } = out
-  const top = fogTop(height)
-  for (let x = 0; x < width; x++)
-    for (let y = top; y < height - 2; y++) {
-      const i = y * width + x
-      if (kind[i] !== LIGHT)
-        pixels[i] = mix(pixels[i] ?? 0, SHADES[phase].fog, fogAt(x + fogDrift(t, ticksPerSecond), y, height))
-    }
 }
 
 // A pale bank lying low over the far landscape, thickest a little above the grass and slowly rolling: how much of it

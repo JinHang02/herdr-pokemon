@@ -1,11 +1,11 @@
-import { backdrop, drawMoving, glintsAt, LIGHT, stillOf } from './backdrop'
+import { drawMoving, glintsAt, LIGHT, stillOf } from './backdrop'
 import { SCREEN_MS } from './evolution-screen'
 import type { Landscape, Phase, Sheet } from './backdrop'
 import { BIG_BOULDER, BOULDER, BOX, CONFUSED, FLAMES, LETTER, LOGS, MOUND, PIDGEY, SQUINT, STASH_BALL } from './moments'
 import * as sprite from './sprite'
 import { CLEAR } from './sprite'
 import type { Pixels } from './sprite'
-import { drawOvercast, drawWeather, fallingAt, FOG_ROLL, fogAt, fogDrift, fogTop, layDown, SHADES } from './weather'
+import { drawOvercast, fallingAt, FOG_ROLL, fogAt, fogDrift, fogTop, layDown, SHADES } from './weather'
 import type { Weather } from './weather'
 
 export const TICK_MS = 50
@@ -584,7 +584,7 @@ export function step(
   if (clones.length < want) clones = [...clones, t]
   if (clones.length > want) {
     clones = clones.slice(0, want)
-    // The puff rises where the vanishing clone walked: the first one dropped, as `frame` places it.
+    // The puff rises where the vanishing clone walked: the first one dropped, as `layersOf` places it.
     const mini = Math.max(1, Math.round(leadWidth / 2))
     const back = Math.round((leadWidth + mini) / 2) + 1 + (mini + 2) * want
     const x = trail[back] ?? center - lead.facing * back
@@ -980,15 +980,6 @@ export type Look = {
   ready?: boolean[]
 }
 
-// The landscape alone, `total` columns wide at tick `t`, the ₽ button's corner included. The sun and moon stay in
-// the scene's left `scene` columns, so they never hide under the wallet nor go when the button does.
-export function scenery(total: number, rows: number, look: Look, t: number, scene = total): Pixels {
-  const out: Pixels = { pixels: Array<number>(total * rows * 2).fill(CLEAR), width: total, height: rows * 2 }
-  const kind = backdrop(out, look.phase, look.landscape ?? 'meadow', t, 1000 / TICK_MS, scene, look.moon)
-  if (look.weather) drawWeather(out, kind, look.weather, look.phase, t, 1000 / TICK_MS)
-  return out
-}
-
 // A sheet to paint on that shows `pixels` where nothing is painted, and has as its own only what is.
 const glassOver = (pixels: number[]): number[] => Object.create(pixels)
 
@@ -1040,30 +1031,13 @@ function land(width: number, rows: number, look: Look, t: number, scene: number)
   return [...out, layerOf(fog, { left: -drift, tint: SHADES[phase].fog, isLate: true }), layerOf(settled.light)]
 }
 
-// The band's picture: the meadow, clones trailing the lead, a wild visitor, the party in their poses with
+// The band's picture in layers: the meadow, clones trailing the lead, a wild visitor, the party in their poses with
 // feet in the grass (lead in front, but an evolving Pokémon in front of all), then dust, sparks, confetti and Zs. `lefts`: the party facing left.
 // `total`: how wide the whole picture is: the party keeps to the left `width` columns, the landscape (and a wild
 // visitor, who may use the button's corner while it is out) beyond.
-export function frame(
-  s: Status,
-  lefts: Pixels[],
-  width: number,
-  rows: number,
-  look: Look = { phase: 'day' },
-  total = width,
-): Pixels {
-  return flatten(figuresOf(s, lefts, width, rows, look, total), scenery(total, rows, look, s.t, width))
-}
-
-/** The same picture in layers. */
 export function layersOf(s: Status, lefts: Pixels[], width: number, rows: number, look: Look, total: number): Layers {
-  const { layers, ...size } = figuresOf(s, lefts, width, rows, look, total)
-  return { ...size, layers: [...land(total, rows, look, s.t, width), ...layers] }
-}
-
-// What stands, flies and falls over the landscape.
-function figuresOf(s: Status, lefts: Pixels[], width: number, rows: number, look: Look, total: number): Layers {
-  const out: Layers = (figures = { layers: [], width: total, height: rows * 2 })
+  const layers = land(total, rows, look, s.t, width)
+  const out: Layers = (figures = { layers, width: total, height: rows * 2 })
   const ground = out.height - 2
   if (s.wild && s.wild.rustle > 0) rustle(out, s.wild.facing === 1 ? 0 : total - RUSTLE_COLUMNS, s.t)
   const night = look.phase === 'night' ? 0.85 : 1

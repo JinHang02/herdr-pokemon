@@ -131,17 +131,6 @@ export function across(img        , shift        , width        , at            
   return out
 }
 
-/** Paints sheets over a landscape, but never over the sun or moon. */
-export function drawSheets({ width, pixels }        , kind            , sheets         ) {
-  for (const { img, left, top, clip, tint } of sheets)
-    img.pixels.forEach((p, k) => {
-      const [x, y] = [left + (k % img.width), top + Math.floor(k / img.width)]
-      const i = y * width + x
-      if (p !== CLEAR && x >= 0 && x < width && y >= 0 && y <= clip && kind[i] !== LIGHT)
-        pixels[i] = mix(pixels[i] ?? 0, tint, p)
-    })
-}
-
 const waterRows = (ground        ) => Math.max(3, Math.round(ground * 0.3))
 // The glints on the lake, two pixels each, elsewhere every 0.4 s.
 export function glintsAt(phase       , width        , height        , t        , ticksPerSecond = 20)          {
@@ -335,26 +324,6 @@ export function stillOf(
   const key = `${width}x${height}|${scene}|${phase}|${landscape}|${phase === 'night' ? moon : ''}`
   if (cached?.key !== key) cached = { key, layer: still(width, height, phase, landscape, scene, moon) }
   return cached.layer
-}
-
-// Paints the landscape into `out` (sized to the band): the still layer, then drifting clouds, twinkling
-// stars, shimmering water and fireflies at tick `t`. The sun and moon stay within the left `scene` columns; `moon`
-// is the moon's shape at night (moon.ts), part of the cached layer, so a new shape costs one rebuild. Returns what
-// each pixel is (`SKY`, `WATER`, `LAND`, `LIGHT`), for weather drawn on top.
-export function backdrop(
-  out        ,
-  phase       ,
-  landscape           ,
-  t        ,
-  ticksPerSecond = 20,
-  scene = out.width,
-  moon = FULL_MOON,
-) {
-  const layer = stillOf(out.width, out.height, phase, landscape, scene, moon)
-  for (let i = 0; i < layer.pixels.length; i++) out.pixels[i] = layer.pixels[i] ?? CLEAR
-  if (landscape === 'lake') drawSheets(out, layer.kind, glintsAt(phase, out.width, out.height, t, ticksPerSecond))
-  drawMoving(out, layer, phase, t, ticksPerSecond)
-  return layer.kind
 }
 
 /** Paints the clouds, stars and fireflies over `out`, which shows `layer`. */
