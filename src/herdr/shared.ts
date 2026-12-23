@@ -1,7 +1,8 @@
 // The save in a versioned document of a Herdr core, this machine's or another's, for several machines to play at once.
 import { isObject } from '../game/travel-regions'
-import { newId } from '../game/save'
-import { fileKeeper, parse, sleep } from './host'
+import { callOf, loadSave, newId, SAVE_VERSION } from '../game/save'
+import type { Page } from './connect-view'
+import { COPY_MS, fileKeeper, keepCopy, LOCAL, mended, messageOf, parse, safely, sleep, storePath } from './host'
 import type { Io, Keeper, Kept, Store } from './host'
 
 export const FORMAT = 1
@@ -9,9 +10,11 @@ export const FORMAT = 1
 // order.
 export type Doc = { format: number; state: 'live' | 'stopped'; writers: Record<string, string>; store: string }
 
+// Says no more than the notice on the strip does.
+export const UNREACHED = "the shared party can't be used now"
 export class Away extends Error {
-  kind: 'unavailable' | 'machine_unknown' | 'needs_update' | 'gone' | 'too-new' | 'silent'
-  constructor(kind: Away['kind'], message = `the shared party can't be used now (${kind})`) {
+  kind: 'unavailable' | 'machine_unknown' | 'needs_update' | 'gone' | 'damaged' | 'too-new' | 'silent'
+  constructor(kind: Away['kind'], message = `${UNREACHED} (${kind})`) {
     super(message)
     this.kind = kind
   }
@@ -80,33 +83,34 @@ export function createCore(io: Io) {
   }
 }
 
+export type Core = ReturnType<typeof createCore>
+
 type Read = { doc: Doc; store: Store; version: number }
 
 // A missing, stopped or unreadable document is never an empty store: that would offer a starter.
 function readDoc({ value, version }: { value: unknown; version: number }): Read {
   if (!isObject(value) || typeof value.format !== 'number') throw new Away('gone')
   if (value.format > FORMAT) throw new Away('too-new')
-  const store = value.state === 'live' && typeof value.store === 'string' ? parse(value.store) : null
-  if (!store) throw new Away('gone')
+  if (value.state !== 'live' || typeof value.store !== 'string') throw new Away('gone')
+  const store = parse(value.store)
+  if (!store) throw new Away('damaged')
   return { doc: value as Doc, store, version }
 }
 
-// What stays with each machine, in its store.json: these keys, and these fields of the save.
-const LOCAL = ['hooks', 'imported', 'shared', 'wish']
+// Of the save, what stays with each machine too.
 const LOCAL_SAVE = ['size', 'isOff']
 const without = (from: Store, keys: string[]) =>
   Object.fromEntries(Object.entries(from).filter(([key]) => !keys.includes(key)))
 const only = (from: Store, keys: string[]) =>
   Object.fromEntries(Object.entries(from).filter(([key]) => keys.includes(key)))
 const saveOf = (store: Store) => (isObject(store.save) ? store.save : {})
-// `ours`, with what stays with each machine taken from `local`.
-const joined = (ours: Store, local: Store): Store => ({
-  ...without(ours, LOCAL),
-  ...only(local, LOCAL),
-  ...(ours.save || local.save
-    ? { save: { ...without(saveOf(ours), LOCAL_SAVE), ...only(saveOf(local), LOCAL_SAVE) } }
-    : {}),
-})
+// `ours`, its save with what stays with each machine taken from `local`.
+const joined = (ours: Store, local: Store): Store =>
+  ours.save || local.save
+    ? { ...ours, save: { ...without(saveOf(ours), LOCAL_SAVE), ...only(saveOf(local), LOCAL_SAVE) } }
+    : ours
+// What of a store.json goes into the document, as text.
+const textOf = (store: Store) => JSON.stringify(joined(without(store, LOCAL), {}))
 
 // The game reads every key in turn, every few seconds: one request answers them all.
 const FRESH_MS = 5000
@@ -120,15 +124,11 @@ const LOOK_MS = 1000
  * @param me this machine's id, for its last write's.
  * @param onAway told each time the document can't be read, and why.
  */
-export function docKeeper(
-  io: Io,
-  core: ReturnType<typeof createCore>,
-  on: string | null,
-  me: string,
-  onAway: (why: Away) => void,
-): Keeper {
+export function docKeeper(io: Io, core: Core, on: string | null, me: string, onAway: (why: Away) => void): Keeper {
   type Mark = Read & { local: Kept }
-  const file = fileKeeper(io)
+  // The copy there stays one of this machine's own party.
+  const file = fileKeeper(io, false)
+  let copiedAt = -Infinity
   // By when it was asked for: an answer that never comes is asked for again.
   let latest: { at: number; read: Promise<Read> } | null = null
   const keep = (read: Promise<Read>) => (latest = { at: io.now(), read })
@@ -136,14 +136,22 @@ export function docKeeper(
   function read(isFresh = false) {
     if (!isFresh && latest && Math.abs(io.now() - latest.at) < FRESH_MS) return latest.read
     const mine = keep(core.get(on).then(readDoc))
-    mine.read.catch(err => {
-      if (latest === mine) latest = null
-      if (err instanceof Away) onAway(err)
-    })
+    mine.read.then(
+      ({ doc }) => {
+        if (Math.abs(io.now() - copiedAt) < COPY_MS) return
+        copiedAt = io.now()
+        void keepCopy(io, doc.store, `${io.dataDir}/shared.json.last`)
+      },
+      err => {
+        if (latest === mine) latest = null
+        if (err instanceof Away) onAway(err)
+      },
+    )
     return mine.read
   }
 
   return {
+    local: file,
     async load(isFresh) {
       const now = await read(isFresh)
       const local = await file.load()
@@ -155,9 +163,8 @@ export function docKeeper(
       // First, as it can be made again without harm: failing after the document's, it would call that one failed too.
       const isOwn = JSON.stringify(joined({}, next)) !== JSON.stringify(joined({}, over.store))
       if (isOwn && !(await file.write(joined(local.store, next), local))) return false
-      const store = joined(next, {})
-      const text = JSON.stringify(store)
-      if (text === JSON.stringify(joined(over.store, {}))) return true
+      const text = textOf(next)
+      if (text === textOf(over.store)) return true
       const id = newId()
       const written: Doc = { ...doc, writers: { ...doc.writers, [me]: id }, store: text }
       for (let tries = 1; ; tries++) {
@@ -165,7 +172,7 @@ export function docKeeper(
         try {
           const answer = await core.set(on, written, version)
           if (answer !== 'conflict') {
-            keep(Promise.resolve({ doc: written, store, version: answer }))
+            keep(Promise.resolve({ doc: written, store: joined(next, {}), version: answer }))
             return true
           }
         } catch (err) {
@@ -188,4 +195,286 @@ export function docKeeper(
       }
     },
   }
+}
+
+// Where the party is kept. No keeper: in this machine's store.json. `on`: the machine that has it, null for this one;
+// `me`: this one's id.
+export type Home = { keeper?: Keeper; on: string | null; name: string | null; me: string | null }
+// Left in store.json by a yes in the palette's dialog, for the next start to carry out.
+export type Wish = { do: 'share' | 'use' | 'stop'; id?: string; name?: string }
+type Pointer = { id: string; name: string }
+
+// What a start without a shared party waits for the core at most.
+const ASK_MS = 5000
+// An older mod leaves a save of this version as it is, and says that a newer one wrote it.
+const STAMP = 1000
+const stamped = (store: Store): Store => ({ ...store, shared: 'here', save: { ...saveOf(store), version: STAMP } })
+const unstamped = ({ shared: _, ...store }: Store): Store =>
+  saveOf(store).version === STAMP ? { ...store, save: { ...saveOf(store), version: SAVE_VERSION } } : store
+const isLive = (value: unknown): value is Doc => isObject(value) && value.state === 'live'
+// null for one that is damaged; one of a newer mod is left alone.
+function storeIn(kept: { value: unknown; version: number }): Store | null {
+  try {
+    return readDoc(kept).store
+  } catch (err) {
+    if (!(err instanceof Away) || err.kind === 'too-new') throw err
+    return null
+  }
+}
+const OLD =
+  "The shared party can't be read any more. This Mac has the one from when you shared it; a later copy may be in data/pokemon/shared.json.last."
+const within = <T>(io: Io, work: Promise<T>, other: T) =>
+  Promise.race([work.catch(() => other), sleep(io, ASK_MS).then(() => other)])
+
+/**
+ * Finds where the party is kept, and carries out a wish first. Runs before the game exists, so nothing of one party gets
+ * into another. Each wish can be ended between any two steps: it is still there at the next start, which goes on from
+ * what it finds.
+ * @returns for a party that can't be reached now, a keeper that says so.
+ */
+export async function findHome(io: Io, onAway: (why: Away) => void, core = createCore(io)): Promise<Home> {
+  const file = fileKeeper(io, false)
+  const change = async (to: (store: Store) => Store) => {
+    const was = await file.load()
+    const next = to(was.store)
+    if (JSON.stringify(next) !== JSON.stringify(was.store) && !(await file.write(next, was)))
+      throw new Error('something else was saved first')
+  }
+  const say = (text: string) => safely(() => io.toast(text, 10_000))
+
+  // The document live, with this party in it.
+  async function share() {
+    const { value, version } = await core.get(null)
+    // By a start that was ended; it may have been played on since.
+    if (isLive(value) && storeIn({ value, version })) return
+    const doc: Doc = { format: FORMAT, state: 'live', writers: {}, store: textOf(unstamped((await file.load()).store)) }
+    const written = await core.set(null, doc, version)
+    if (written === 'conflict') throw new Away('silent')
+    const now = await core.get(null)
+    if (now.version === written && (now.value as Doc | null)?.store !== doc.store) {
+      await core.set(null, { ...doc, state: 'stopped' }, written)
+      throw new Error("Herdr didn't keep it as it was")
+    }
+  }
+
+  // The document's store in store.json, then the document stopped.
+  async function stop() {
+    for (let tries = 1; tries <= TRIES; tries++) {
+      const { value, version } = await core.get(null)
+      if (!isLive(value)) return
+      const store = storeIn({ value, version })
+      await change(own => unstamped(store ? { ...joined(without(store, LOCAL), own), ...only(own, LOCAL) } : own))
+      // Refused: another machine has played on, so once more with what it wrote.
+      if ((await core.set(null, { ...value, state: 'stopped' }, version)) !== 'conflict')
+        return say(store ? 'Your party is no longer shared: it is on this Mac alone.' : OLD)
+    }
+    throw new Away('silent')
+  }
+
+  // So that the machine `on` pays for the agents here again.
+  async function leave(on: string) {
+    const me = await core.id()
+    for (let tries = 1; tries <= TRIES; tries++) {
+      const { value, version } = await core.get(on)
+      const { doc } = readDoc({ value, version })
+      if (!doc.writers?.[me]) return
+      if ((await core.set(on, { ...doc, writers: without(doc.writers, [me]) }, version)) !== 'conflict') return
+    }
+  }
+
+  let own: Store
+  try {
+    await mended(io, await io.read(storePath(io)))
+    own = (await file.load()).store
+  } catch {
+    // Said by the import or the game.
+    return { on: null, name: null, me: null }
+  }
+  const wish = isObject(own.wish) ? (own.wish as Wish) : null
+  let pointer = isObject(own.shared) ? (own.shared as Pointer) : null
+  let isStamped = own.shared === 'here'
+  try {
+    const asked = core.get(null).then(({ value }) => isLive(value))
+    const isNeeded = isStamped || (!pointer && (wish?.do === 'share' || wish?.do === 'stop'))
+    let isHere = await (isNeeded ? asked : within(io, asked, false))
+    try {
+      if (wish?.do === 'share' && !pointer) {
+        await share()
+        isHere = true
+        say('Your party is shared. On each other Mac, choose “Pokémon: use a shared party”.')
+      } else if (wish?.do === 'use' && !isHere && wish.id) {
+        pointer = { id: wish.id, name: wish.name ?? wish.id }
+        isStamped = false
+      } else if (wish?.do === 'stop') {
+        if (isHere) await stop()
+        else if (isStamped) say(OLD)
+        else if (pointer) await within(io, leave(pointer.id), undefined)
+        isHere = isStamped = false
+        pointer = null
+      }
+    } catch (err) {
+      if (err instanceof Away) throw err
+      const why = messageOf(err)
+      const isBig = why.includes('1 MiB')
+      say(`Nothing was changed: ${isBig ? 'your party is too big to share, as Herdr takes 1 MiB at most.' : why}`)
+    }
+    if (pointer) {
+      const now = (await core.machines().catch(() => [])).find(({ id }) => id === pointer!.id)
+      if (now) pointer = { id: now.id, name: now.name }
+    }
+    // Not written, the wish is still there for the next start.
+    await change(({ wish: _, ...store }) => {
+      if (isHere) return stamped(store)
+      if (isStamped) return store
+      const alone = store.shared === 'here' ? unstamped(store) : store
+      return pointer ? { ...alone, shared: pointer } : unstamped(alone)
+    }).catch(err => console.error(`Pokémon: ${messageOf(err)}`))
+    if (isHere) pointer = null
+    else if (!pointer && !isStamped) return { on: null, name: null, me: null }
+    const [on, name] = [pointer?.id ?? null, pointer?.name ?? null]
+    const me = await core.id()
+    return { keeper: docKeeper(io, core, on, me, onAway), on, name, me }
+  } catch (err) {
+    const why = err instanceof Away ? err : new Away('silent', messageOf(err))
+    const no = () => Promise.reject(why)
+    return { keeper: { load: no, write: no }, on: pointer?.id ?? null, name: pointer?.name ?? null, me: null }
+  }
+}
+
+/** Why the game waits, in words for the person. @param name the machine's, null for this one. */
+export function noticeOf({ kind }: Away, name: string | null): string {
+  const who = name ?? 'This Mac'
+  if (kind === 'gone') return `${who} no longer shares a party. To play with this Mac's own: "Pokémon: stop sharing".`
+  if (kind === 'machine_unknown') return `Herdr doesn't know ${who} any more. Add it again, or "Pokémon: stop sharing".`
+  if (kind === 'needs_update') return `Update Herdr on ${who} and here.`
+  if (kind === 'too-new') return 'Update the mod on this Mac.'
+  if (kind === 'damaged') return `The party on ${name ?? 'this Mac'} can't be read. Nothing there was changed.`
+  return `Waiting for ${name ?? 'Herdr on this Mac'}. Your Pokémon are safe there.`
+}
+
+const RESTART = 'Yes restarts Herdr: its window closes and comes back. Your agents and terminals keep running.'
+function lineOf(name: string, { save }: Store) {
+  const { party, box = [] } = loadSave(save)
+  return `${name} · ${party.map(callOf).join(', ') || 'no Pokémon yet'} · ${box.length} in the box`
+}
+
+/** The pages of the dialog for the palette's three entries. Their yes only leaves a wish and restarts Herdr. */
+export function sharePages(
+  how: Wish['do'],
+  desk: { core(): Core; wish(wish: Wish): Promise<void>; restart(): void },
+): Page[] {
+  const page = (id: string, name: string, title: string, verb: string, look: Page['look'], wish: Wish): Page => ({
+    id,
+    name,
+    title,
+    verb,
+    look,
+    async apply() {
+      await desk.wish(wish)
+      desk.restart()
+      return "Herdr restarts now. If it doesn't, quit it and open it again."
+    },
+  })
+  const plan = (entries: string, ...notes: string[]) => ({ file: '', entries, notes: [...notes, RESTART] })
+  const no = (refusal: string) => ({ file: '', entries: '', notes: [], refusal })
+  async function ownOf(io: Parameters<Page['look']>[0]) {
+    const own = parse(await io.read(storePath(io))) ?? {}
+    const pointer = isObject(own.shared) ? (own.shared as Pointer) : null
+    return { own, pointer, isShared: own.shared === 'here' }
+  }
+
+  if (how === 'share')
+    return [
+      page(
+        how,
+        '',
+        'Share this party',
+        'share',
+        async io => {
+          const { own, pointer, isShared } = await ownOf(io)
+          if (pointer)
+            return no(
+              `This Mac plays with the party on ${pointer.name}. To share its own, “Pokémon: stop sharing” first.`,
+            )
+          if (isShared)
+            return no('This party is shared already. On each other Mac, choose “Pokémon: use a shared party”.')
+          if (!loadSave(own.save).party.length) return no('There is no party on this Mac to share yet.')
+          return plan(
+            lineOf('This Mac', own),
+            'Other Macs with this mod that are connected to this one can then play with this party, as you do here. This Mac keeps it, and has to be on for them.',
+            '“Pokémon: stop sharing” ends it, and the party stays here.',
+          )
+        },
+        { do: how },
+      ),
+    ]
+
+  if (how === 'stop')
+    return [
+      page(
+        how,
+        '',
+        'Stop sharing',
+        'stop sharing',
+        async io => {
+          const { own, pointer, isShared } = await ownOf(io)
+          if (pointer)
+            return plan(
+              lineOf('This Mac', own),
+              `This Mac's own party comes back, as it was. The party on ${pointer.name} stays there.`,
+            )
+          if (!isShared) return no('Nothing is shared: this Mac has a party of its own.')
+          const store = storeIn(await desk.core().get(null))
+          if (!store) return plan(lineOf('This Mac', own), OLD)
+          return plan(
+            lineOf('This Mac', store),
+            'The party stays here, as it is now. Macs that use it can no longer play with it. “Pokémon: stop sharing” there brings back their own.',
+          )
+        },
+        { do: how },
+      ),
+    ]
+
+  // The machines aren't known before it looks: their pages then take the place of this one.
+  const pages = [
+    page(
+      how,
+      '',
+      'Use a shared party',
+      'use it',
+      async io => {
+        const { pointer, isShared } = await ownOf(io)
+        if (isShared) return no('This Mac shares its own party. To use another, “Pokémon: stop sharing” first.')
+        if (pointer)
+          return no(`This Mac plays with the party on ${pointer.name}. To use another, “Pokémon: stop sharing” first.`)
+        const found: Page[] = []
+        for (const { id, name, state } of await desk.core().machines()) {
+          if (state !== 'connected') continue
+          const title = `Use the party on ${name}`
+          const wish: Wish = { do: how, id, name }
+          try {
+            const { store } = readDoc(await desk.core().get(id))
+            const look = async () =>
+              plan(
+                lineOf(name, store),
+                `This Mac then shows this party and plays with it. ${name} keeps it: when it can't be reached, your Pokémon wait there.`,
+                `This Mac's own party stays as it is, and comes back with “Pokémon: stop sharing”.`,
+              )
+            found.push(page(id, name, title, 'use it', look, wish))
+          } catch (err) {
+            if (!(err instanceof Away) || !['damaged', 'too-new', 'needs_update'].includes(err.kind)) continue
+            found.push(page(id, name, title, 'use it', async () => no(noticeOf(err, name)), wish))
+          }
+        }
+        if (!found.length)
+          return no(
+            'No connected Mac shares a party. On the Mac that has it, choose “Pokémon: share this party”. Connect it here in Settings → Machines, then try again.',
+          )
+        pages.splice(0, 1, ...found)
+        return found[0]!.look(io)
+      },
+      { do: how },
+    ),
+  ]
+  return pages
 }

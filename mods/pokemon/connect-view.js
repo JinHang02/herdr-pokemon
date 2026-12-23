@@ -1,5 +1,5 @@
-// The dialog that asks before the mod changes a file of the person's: a page each, with the file, what goes in or out
-// and a yes of its own. Here the pages of the agents; install.ts has the layout's.
+// The dialog that asks before the mod changes a file of the person's, or whose party is played: a page each, with what
+// goes in or out and a yes of its own. Here the pages of the agents; install.ts has the layout's, shared.ts the party's.
 import { Button, h_flex, ScrollHandle, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
                                                                             
@@ -12,6 +12,7 @@ import { apply, NAMES, planFor } from './connect.js'
 import { focusOf } from './grid.js'
 import { messageOf } from './host.js'
                                      
+                                    
 
 const AGENTS          = ['claude', 'codex']
                                                                                 
@@ -84,7 +85,7 @@ export const agentPages = (how     )         =>
 
 let view                     = null
 
-export function openConnect(how                ) {
+export function openConnect(how                             ) {
   if (!view) openOverlay({ mod: 'pokemon', kind: 'dialog', modal: true, width: 640, props: { view: 'connect', how } })
 }
 

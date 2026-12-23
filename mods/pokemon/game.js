@@ -13,8 +13,10 @@ import { typedBy } from './game/typing.js'
 import { createEvents } from './events.js'
 import { createFeed, gitIn } from './feed.js'
 import { piecesOf } from './grid.js'
-import { createHost, importSave, messageOf } from './host.js'
-                                         
+import { createHost, fileKeeper, importSave, messageOf } from './host.js'
+                                                 
+import { Away, createCore, findHome, noticeOf, UNREACHED } from './shared.js'
+                                                
 import { isSameScene, prepare } from './strip.js'
 
                                       
@@ -23,8 +25,8 @@ import { isSameScene, prepare } from './strip.js'
                                                                                                  
 // The menu's panel among its empty cells, its ends left out.
                                                              
-// Why the game hasn't started, and whether "Start new" waits for a second yes.
-                                                         
+// Why the game hasn't started or waits, and whether "Start new" waits for a second yes. `isAway`: for a shared party.
+                                                                           
 
 // The game's own tick is 50 ms. A wait this close to its end is over, or a tick's work would cost it a whole beat.
 export const BEAT_MS = 50
@@ -37,6 +39,18 @@ let host
 let io    
 let engine                    
 let trouble                 = null
+let core      
+let home                  
+// Why the shared party can't be used, while it can't: the game rests, nothing is written to it and no agent is paid.
+let away              = null
+// How often it is asked for again. One of these that never ends holds up the next for a while only.
+const AWAY_MS = 10_000
+const STUCK_MS = 60_000
+let askedAt = -Infinity
+let askingSince = -Infinity
+// A read that failed is made again after this long, before the game rests.
+const DOUBT_MS = 1000
+let isDoubted = false
 const PLACES = ['strip', 'screen']         
 // How often a redraw was asked for; up to which of them each place is drawn, and when it is drawn again though the last
 // drawing never ended.
@@ -94,7 +108,8 @@ function recover() {
   cutAt = io.now()
   lane = Promise.resolve()
   void host .store.letGo()
-  begin(true).catch(logged)
+  // It does once the shared party is back.
+  if (!away) begin(true).catch(logged)
 }
 const begin = (isAgain = false) => {
   engine = createEngine(register, host , atoms)
@@ -132,10 +147,12 @@ function beat(apart = (work            ) => work()) {
     it.at = now + REDRAW_MS
     apart(() => (enter(), void draw(place)))
   }
-  if (engine && now - lookedAt >= AGENTS_MS) {
+  // While it rests too: what the agents do then is marked as seen, or it would be paid for later.
+  if ((engine || away) && now - lookedAt >= AGENTS_MS) {
     lookedAt = now
     look(now).catch(logged)
   }
+  if (away && Math.abs(now - askedAt) >= AWAY_MS) void askAgain()
 }
 
 const lasting =    (make                  ) =>
@@ -167,14 +184,18 @@ const lastingIo = (outside         )     => ({
     waits.add(wait)
     return { cancel: () => void waits.delete(wait) }
   },
-  toast: (text, ms) => outside.toast(outsideBox(text), ms),
+  // Of a read that failed, the notice on the strip tells, should the next one fail too.
+  toast: (text, ms) => void (text.includes(UNREACHED) || outside.toast(outsideBox(text), ms)),
   redraw,
 })
 
-const tell = (event        , e        ) => void engine .call(event, e).catch(logged)
+const tell = (event        , e        ) => void engine?.call(event, e).catch(logged)
+const earn = (xp        , isWork         ) => void (away || tell('agent.earn', { xp, isWork }))
+// The last mood told of: one from before the game was there is told again.
+let mood                                              
 const feed = createFeed({
-  mood: (mood, since) => tell('agent.mood', { mood, since }),
-  earn: (xp, isWork) => tell('agent.earn', { xp, isWork }),
+  mood: (event, since) => tell('agent.mood', (mood = { mood: event, since })),
+  earn,
   cheer: () => tell('agent.feel', { happening: 'cheer' }),
   git: gitIn((...all) => io.exec(...all)),
 })
@@ -194,7 +215,7 @@ const events = createEvents({
   paid: feed.paid,
   feel: (happening, isQuiet) => tell('agent.feel', { happening, isQuiet }),
   clones: count => tell('agent.clones', { count }),
-  earn: xp => tell('agent.earn', { xp, isWork: true }),
+  earn: xp => earn(xp, true),
   reply: feed.reply,
 })
 async function look(now        ) {
@@ -274,7 +295,8 @@ async function draw(place       ) {
   const turn = asked
   const size = sizes.screen
   try {
-    const it = place === 'strip' ? stripIn(await inPlace(place)) : size.columns ? screenIn(await inPlace(place)) : null
+    const isShown = size.columns && !away
+    const it = place === 'strip' ? stripIn(await inPlace(place)) : isShown ? screenIn(await inPlace(place)) : null
     // Not before: Herdr may cut the drawing off.
     if (place === 'screen') sizeTold = size
     if (!isSame(drawn[place], it)) {
@@ -294,23 +316,108 @@ const setTrouble = (next                ) => {
   changes.strip++
 }
 
+// Rests, and says why.
+async function rest(err         ) {
+  askedAt = io.now()
+  const why = (away = err instanceof Away ? err : new Away('silent'))
+  const show = (name               ) => {
+    if (!away) return
+    const text = noticeOf(why, name)
+    if (text !== trouble?.text) setTrouble({ text, isAsking: false, isAway: true })
+    redraw()
+  }
+  show(home .name)
+  // It may have another name by now.
+  const machine = home .on && (await core.machines().catch(() => [])).find(({ id }) => id === home .on)
+  if (machine) show((home .name = machine.name))
+}
+
+function onAway() {
+  // At a start, and while it rests, whoever asks sees to it.
+  if (!engine || away || isDoubted) return
+  isDoubted = true
+  io.after(DOUBT_MS, () => {
+    isDoubted = false
+    if (!away) home .keeper .load(true).catch(err => (err instanceof Away ? rest(err) : logged(err)))
+  })
+}
+
+async function askAgain() {
+  const since = (askedAt = io.now())
+  if (Math.abs(since - askingSince) < STUCK_MS) return
+  askingSince = since
+  try {
+    await (engine ? comeBack() : bringOver())
+  } catch (err) {
+    logged(err)
+  } finally {
+    askingSince = -Infinity
+  }
+}
+
+// Over the same party: what other machines did meanwhile is read anew.
+async function comeBack() {
+  try {
+    await home .keeper .load(true)
+  } catch (err) {
+    return rest(err)
+  }
+  // One from before may still be on its way.
+  await host .store.settled()
+  if (!away) return
+  away = null
+  setTrouble(null)
+  await begin(true)
+  redraw()
+}
+
 // Told apart from a Claude Code with no party: starting then offers a starter, and nothing is ever brought over.
 async function bringOver() {
-  setTrouble(null)
+  if (!away) setTrouble(null)
   let why = ''
   try {
+    home = await findHome(io, onAway, core)
+    if (home.keeper) {
+      try {
+        await home.keeper.load(true)
+      } catch (err) {
+        return void rest(err)
+      }
+      return await play()
+    }
     if ((await importSave(io, reason => (why = reason))) !== 'failed') return await play()
   } catch (err) {
     logged(err)
     why = messageOf(err)
   }
+  away = null
   setTrouble({ text: `Couldn't bring your party over from Claude Code: ${why}`, isAsking: false })
 }
 
 async function play() {
+  if (engine) return
+  const wasAway = away
+  away = null
   setTrouble(null)
   await begin()
+  if (wasAway && mood) tell('agent.mood', mood)
   redraw()
+}
+
+// The party's, wherever it is kept: known once `home` is.
+function keeper(file        )         {
+  const kept = () => home?.keeper ?? file
+  const own = fileKeeper(io, false)
+  return {
+    async load(isFresh) {
+      if (away) throw away
+      return kept().load(isFresh)
+    },
+    write: (next, over) => kept().write(next, over),
+    get local() {
+      return home && !home.keeper ? undefined : own
+    },
+  }
 }
 
 export const game = {
@@ -318,7 +425,8 @@ export const game = {
   start(outside         ) {
     if (host) return
     io = lastingIo(outside)
-    host = createHost(io)
+    core = createCore(io)
+    host = createHost(io, keeper(fileKeeper(io)))
     void bringOver()
   },
   /** Every BEAT_MS, or seldom while the strip is out of sight and nothing moves: ends the waits that are over. */
@@ -344,7 +452,7 @@ export const game = {
    *   key or pointer event, in cells.
    */
   input(place       , data     ) {
-    if (!engine) return
+    if (!engine || away) return
     // On the game's own beat: what a key starts must outlive the copy it was pressed in, which it may close.
     if (place === 'screen')
       return void io.after(0, () => {
@@ -377,7 +485,7 @@ export const game = {
   },
   /** @param columns how wide the answer may be; any width without it. */
   async command(command        , args        , columns         )                  {
-    if (!engine) return trouble?.text ?? 'The Pokémon are not here yet.'
+    if (!engine || away) return trouble?.text ?? 'The Pokémon are not here yet.'
     try {
       return (await engine.call('command.run', { command, args, presentation: { columns } })).text ?? ''
     } catch (err) {
@@ -388,13 +496,19 @@ export const game = {
   /** What can take the place of the last word of a command. */
   async suggest(text        )                        {
     const start = text.search(/\S*$/)
-    if (!engine) return []
+    if (!engine || away) return []
     return (await engine.call('prompt.autocomplete', { text, cursor: text.length, token: text.slice(start), start }))
       .suggestions
   },
+  core: () => core,
+  /** Leaves for the next start what it is to do with the party. */
+  async wish(value      ) {
+    await host .store.get({ key: 'wish' })
+    await host .store.set({ key: 'wish', value })
+  },
   toast: (text        ) => io.toast(text),
   trouble: () => trouble,
-  tryAgain: () => void (trouble && bringOver()),
+  tryAgain: () => void (trouble && (away ? askAgain() : bringOver())),
   back: () => setTrouble(trouble && { ...trouble, isAsking: false }),
   startNew: () => setTrouble(trouble && { ...trouble, isAsking: true }),
   /** The yes to what `startNew` asks: starts without Claude Code's party, for good. */

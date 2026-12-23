@@ -10,6 +10,7 @@ import type { Seen } from '../../src/herdr/feed'
 import { piecesOf } from '../../src/herdr/grid'
 import { runsOf } from '../../src/herdr/strip'
 import { ART, member } from '../game/world'
+import { createCores } from './core'
 import { CLAUDE, claude, open, save, STORE, stored } from './opened'
 import { pictureOf } from './scenes'
 
@@ -428,4 +429,161 @@ test('a crossing plays on the first screen there is: the game has been told its 
   await sleep(500)
   await game.command('pokemon', 'travel johto')
   await until(() => game.screen() === 'scene')
+})
+
+// This machine is b, and plays with the party on a.
+const WAITING = 'Waiting for den. Your Pokémon are safe there.'
+async function away(isDown: boolean) {
+  const cores = createCores('a', 'b')
+  cores.names.a = 'den'
+  cores.isDown = isDown
+  const theirs = { ...save, party: [member('pikachu', { id: 'p' }), member('eevee', { id: 'e' })] }
+  cores.put('a', { format: 1, state: 'live', writers: {}, store: JSON.stringify({ save: theirs }) })
+  const own = { save: { ...save, party: [member('mew', { id: 'mine' })] }, shared: { id: 'a', name: 'Mac a' } }
+  const opened = await open({ [STORE]: JSON.stringify(own) })
+  const { box, until } = opened
+  box.cores = cores.execOn('b', { read: async () => box.request })
+  const doc = () => JSON.parse(cores.get('a').value.store)
+  const xp = () =>
+    Object.entries(doc()).reduce((sum, [key, l]: any) => sum + (key.startsWith('xp:') ? (l.xp.p ?? 0) : 0), 0)
+  return { ...opened, cores, own, doc, xp, party: () => (opened.game.state() as any).party?.map((m: any) => m.id) }
+}
+const EVENTS = '/home/.local/state/pokemon-herdr/events.jsonl'
+const agent = (status: Seen['status']): Seen => ({ address: 'a', status, focused: true, folder: null, isLocal: true })
+
+test('a start without the Mac that keeps the party waits: no starter, no pay, and it begins by itself', async t => {
+  const { game, box, copy, until, view, cores, own, xp, party } = await away(true)
+  t.after(copy())
+  await until(() => game.trouble()?.text === WAITING)
+  assert.deepEqual([game.trouble()!.isAway, view(), party()], [true, null, undefined])
+  assert.equal(await game.command('pokemon', 'party'), WAITING)
+  assert.deepEqual(await game.suggest('pa'), [])
+  // A turn, a test run and a reply while it waits.
+  box.agents = [agent('working')]
+  box.files[EVENTS] = `${JSON.stringify({ t: Date.now(), terminal: 'a', happenings: [], tests: true, reply: true })}\n`
+  await until(() => stored(box.files).hooks?.offset === box.files[EVENTS]!.length)
+  const { hooks, ...rest } = stored(box.files)
+  assert.deepEqual(rest, JSON.parse(JSON.stringify({ ...own, shared: { id: 'a', name: 'den' } })))
+  const asked = cores.asked.length
+  await sleep(1000)
+  assert.equal(cores.asked.length, asked, 'asked again only after 10 s')
+  cores.isDown = false
+  box.later += 10_000
+  await until(() => party())
+  assert.deepEqual([party(), game.trouble(), box.toasts], [['p', 'e'], null, []])
+  await until(() => (game.state() as any).isWorking)
+  await sleep(500)
+  assert.equal(xp(), 0, 'what was done meanwhile is not paid')
+  box.files[EVENTS] += `${JSON.stringify({ t: Date.now(), terminal: 'a', happenings: [], reply: true })}\n`
+  await until(() => xp() === 2)
+})
+
+test('one read that fails is no reason to wait, nor a toast', async t => {
+  const { game, box, copy, until, view, cores } = await away(false)
+  t.after(copy())
+  await until(view)
+  const texts = new Set<unknown>()
+  const watch = setInterval(() => texts.add(game.trouble()), 10)
+  t.after(() => clearInterval(watch))
+  await sleep(1500)
+  cores.refuseNext = true
+  box.later += 10_000
+  await until(() => !cores.refuseNext)
+  await sleep(2000)
+  assert.deepEqual([[...texts], box.toasts], [[null], []])
+})
+
+test('the line drops: the game rests behind the notice, takes nothing, and comes back by itself with what changed', async t => {
+  const { game, box, copy, until, view, cores, doc, xp, party } = await away(false)
+  t.after(copy())
+  await until(view)
+  game.view('screen', 100, 24)
+  game.input('strip', { press: 'shop' })
+  await until(() => game.state().screen === 'mart')
+  box.agents = [agent('working')]
+  await until(() => (game.state() as any).isWorking)
+  cores.isDown = true
+  box.later += 10_000
+  await until(() => game.trouble())
+  assert.equal(game.trouble()!.text, WAITING)
+  await until(() => game.state().screen === null)
+  const { version } = cores.get('a')
+  game.input('strip', { press: 'shop' })
+  assert.equal(await game.command('pokemon', 'buy fire stone'), WAITING)
+  box.agents = [agent('done')]
+  await sleep(2500)
+  const store = doc()
+  store.save.party.reverse()
+  cores.isDown = false
+  cores.put('a', { ...cores.get('a').value, store: JSON.stringify(store) })
+  await sleep(200)
+  assert.deepEqual([cores.get('a').version, game.trouble()?.text], [version + 1, WAITING])
+  // The person needn't wait for the next try.
+  game.tryAgain()
+  await until(() => !game.trouble() && party()?.join() === 'e,p')
+  box.later += 10_000
+  await sleep(1000)
+  assert.deepEqual([xp(), box.toasts, doc().save.party[0].id], [0, [], 'e'])
+  assert.match(await game.command('pokemon', 'buy fire stone'), /^(Bought|Not enough)/)
+})
+
+test('it does not come back in the middle of a write', async t => {
+  const { game, box, copy, until, view, cores, doc } = await away(false)
+  t.after(copy())
+  await until(view)
+  await sleep(500)
+  // The write goes on trying while the notice goes up.
+  cores.beforeSet = async () => void (cores.isDown = true)
+  const answer = game.command('pokemon', 'nickname eevee Bo')
+  await until(() => game.trouble())
+  let land: (() => void) | undefined
+  cores.beforeSet = () => new Promise(resolve => (land = resolve))
+  cores.isDown = false
+  await until(() => land)
+  const { asked } = cores
+  game.tryAgain()
+  // A request waits 15 s at most for the one before it.
+  box.later += 16_000
+  await until(() => asked.at(-1) === 'doc.get')
+  await sleep(500)
+  assert.equal(game.trouble()?.text, WAITING, 'the write is not over')
+  land!()
+  await until(() => !game.trouble())
+  await answer
+  assert.deepEqual(
+    doc().save.party.map((m: any) => m.nickname),
+    [undefined, 'Bo'],
+  )
+})
+
+test('each reason has its notice, by the name Herdr has now, and the party stays where it is', async t => {
+  const { game, box, copy, until, cores, party } = await away(false)
+  const { value } = cores.get('a')
+  cores.put('a', { ...value, state: 'stopped' })
+  t.after(copy())
+  await until(() => game.trouble())
+  assert.match(game.trouble()!.text, /^den no longer shares a party/)
+  assert.equal(party(), undefined)
+  cores.put('a', { ...value, store: '{"sav' })
+  box.later += 10_000
+  await until(() => game.trouble()!.text === "The party on den can't be read. Nothing there was changed.")
+  cores.forgotten = ['a']
+  box.later += 10_000
+  await until(() => game.trouble()!.text.startsWith("Herdr doesn't know den any more"))
+  await game.wish({ do: 'stop' })
+  assert.deepEqual(stored(box.files).wish, { do: 'stop' })
+})
+
+test("this Mac's own shared party is played on, and nothing is brought over from Claude Code", async t => {
+  const cores = createCores('a')
+  const theirs = { ...save, party: [member('pikachu', { id: 'p' })] }
+  cores.put('a', { format: 1, state: 'live', writers: {}, store: JSON.stringify({ save: theirs }) })
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  box.cores = cores.execOn('a', { read: async () => box.request })
+  t.after(copy())
+  await until(view)
+  assert.deepEqual([(game.state() as any).party.map((m: any) => m.id), box.lists, box.toasts], [['p'], 0, []])
+  assert.equal(stored(box.files).shared, 'here')
+  await game.command('pokemon', 'nickname pikachu Zap')
+  assert.equal(JSON.parse(cores.get('a').value.store).save.party[0].nickname, 'Zap')
 })

@@ -1,0 +1,171 @@
+// One party on two machines: another one's used, changed on both, cut off and back, let go of; then this one's shared.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import { journey, member } from '../party.mjs'
+import { person } from '../person.mjs'
+import { vars } from './commands.mjs'
+
+export { vars }
+export const cap = 280_000
+export const store = {
+  save: { party: [member('a', 'eevee', 100), member('b', 'pidgey', 400)], earned: 5000, journey },
+}
+const THEIRS = {
+  save: {
+    party: [member('s', 'squirtle', 400), member('p', 'persian', 5000), member('g', 'geodude', 200)],
+    box: Array.from({ length: 8 }, (_, i) => member(`r${i}`, 'rattata', 50)),
+    earned: 20_000,
+    journey: { ...journey, starters: { kanto: { species: 'squirtle' } } },
+  },
+}
+
+export default async function (box) {
+  const { app, run, shot, until, restart } = box
+  const w = person(box)
+  const { now, till, key } = w
+  const { palette } = JSON.parse(fs.readFileSync(`${app}/mods/pokemon/mod.json`, 'utf8'))
+  const file = () => JSON.parse(fs.readFileSync(`${app}/data/pokemon/store.json`, 'utf8'))
+  const names = () =>
+    now()
+      .party?.map(m => m.species)
+      .join()
+  // An entry of the palette, and what its page says.
+  const open = async title => {
+    run(palette.find(p => p.title === `Pokémon: ${title}`).command)
+    await till(s => s.connect?.buttons.length)
+    await sleep(700)
+    return now().connect
+  }
+  const shut = async () => {
+    key('escape')
+    await till(s => !s.connect)
+  }
+  // The yes, and the restart it asks Herdr for, which the harness does: Herdr itself would leave the test's folders.
+  const yes = async () => {
+    assert.deepEqual([now().connect.at, now().connect.buttons[0]], [0, 'No'])
+    key('right')
+    await till(s => s.connect.at === 1)
+    key('enter')
+    await till(s => s.restarts === 1 && /^Herdr restarts now/.test(s.connect.text))
+    await w.again(restart)
+  }
+
+  await w.ready()
+  const den = box.second()
+  let page = await open('use a shared party')
+  assert.match(
+    page.text,
+    /^No connected Mac shares a party\. On the Mac that has it, choose “Pokémon: share this party”/,
+  )
+  shot('share-none')
+  await shut()
+
+  den.put({ format: 1, state: 'live', writers: {}, store: JSON.stringify(THEIRS) })
+  page = await open('use a shared party')
+  assert.deepEqual(
+    [page.agent, page.entries, page.text],
+    [den.id, 'den · Squirtle, Persian, Geodude · 8 in the box', ''],
+  )
+  shot('share-use')
+  await shut()
+  const own = file()
+  assert.equal(own.wish, undefined, 'Escape is a no')
+  await open('use a shared party')
+  await yes()
+  assert.equal(names(), 'squirtle,persian,geodude')
+  await sleep(500)
+  shot('share-used')
+  assert.deepEqual(file().save.party, own.save.party)
+  assert.deepEqual([file().shared, file().wish], [{ id: den.id, name: 'den' }, undefined])
+  page = await open('share this party')
+  assert.match(page.text, /plays with the party on den/)
+  shot('share-refused')
+  await shut()
+
+  // Changed here, there; and both stand.
+  assert.match(await w.ask('/pokemon nickname squirtle Shelly'), /Shelly/)
+  assert.equal(den.store().save.party[0].nickname, 'Shelly')
+  key('escape')
+  await w.isBoxShut()
+  const theirs = den.store()
+  theirs.save.party[1].nickname = 'Tom'
+  den.put({ ...den.get(), store: JSON.stringify(theirs) })
+  const from = Date.now()
+  await till(s => s.party[1].name.includes('Tom'), 15_000)
+  console.log(`a change on den showed here after ${Date.now() - from} ms`)
+  await sleep(500)
+  shot('share-both')
+
+  den.rename('attic')
+  den.cut()
+  await till(s => s.trouble, 30_000)
+  await till(s => s.trouble.text === 'Waiting for attic. Your Pokémon are safe there.')
+  console.log(`cut off: the notice was there after ${Date.now() - from} ms in all`)
+  await sleep(500)
+  shot('share-waiting')
+  run('pokemon.run pokemon nickname squirtle Lost')
+  await till(s => s.answer === s.trouble.text)
+  // Past the next try.
+  await sleep(11_000)
+  assert.ok(now().trouble)
+  den.mend()
+  await till(s => !s.trouble && s.party.length === 3 && s.isDrawn, 30_000)
+  assert.equal(den.store().save.party[0].nickname, 'Shelly')
+  await sleep(500)
+  shot('share-back')
+  assert.deepEqual(now().toasts, [])
+
+  // Started while it can't be reached.
+  den.cut()
+  const { startedAt } = now()
+  await restart()
+  await till(s => s.startedAt !== startedAt && s.trouble)
+  run('pokemon.watched yes')
+  assert.equal(now().party, undefined)
+  await sleep(500)
+  shot('share-start-waiting')
+  den.mend()
+  await till(s => !s.trouble && s.party?.length === 3 && s.isDrawn, 30_000)
+
+  page = await open('stop sharing')
+  assert.equal(page.entries, 'This Mac · Eevee, Pidgey · 0 in the box')
+  shot('share-stop')
+  assert.equal(Object.keys(den.get().writers).length, 1)
+  await yes()
+  assert.equal(names(), 'eevee,pidgey')
+  await sleep(500)
+  shot('share-own')
+  const untouched = ({ save: { party, earned } }) => ({ party, earned })
+  assert.deepEqual(untouched(file()), untouched(own))
+  assert.equal(file().shared, undefined)
+  assert.deepEqual([den.get().state, den.get().writers], ['live', {}])
+  assert.equal(den.store().save.party.length, 3)
+
+  // And this Mac's own.
+  page = await open('share this party')
+  assert.equal(page.entries, 'This Mac · Eevee, Pidgey · 0 in the box')
+  shot('share-this')
+  await yes()
+  assert.equal(names(), 'eevee,pidgey')
+  assert.equal(box.doc.get().state, 'live')
+  assert.deepEqual([file().shared, file().save.version], ['here', 1000])
+  await sleep(500)
+  shot('share-shared')
+  assert.match(now().toasts.join(), /^Your party is shared\./)
+  await w.ask('/pokemon nickname eevee Kept')
+  key('escape')
+  await w.isBoxShut()
+  assert.equal(box.doc.store().save.party[0].nickname, 'Kept')
+  page = await open('stop sharing')
+  assert.equal(page.entries, 'This Mac · Kept, Pidgey · 0 in the box')
+  shot('share-stop-here')
+  await yes()
+  await till(s => s.party[0].name.includes('Kept'))
+  assert.equal(box.doc.get().state, 'stopped')
+  assert.deepEqual([file().shared, file().save.party[0].nickname], [undefined, 'Kept'])
+  await until(() => file().save.version < 1000)
+  await sleep(500)
+  shot('share-stopped')
+}

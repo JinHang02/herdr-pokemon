@@ -41,7 +41,11 @@ export class Conflict extends Error {
                                         
                                                                                                          
                                                   
+                                                                    
+                
  
+// What stays with each machine, in its store.json, whoever keeps the party.
+export const LOCAL = ['hooks', 'imported', 'shared', 'wish']
 
 export const messageOf = (err         ) => (err instanceof Error ? err.message : String(err))
 
@@ -102,7 +106,7 @@ export async function createIo(
   }
 }
 
-const storePath = (io    ) => `${io.dataDir}/store.json`
+export const storePath = (io                     ) => `${io.dataDir}/store.json`
 
 // What a store kept as text holds, or null when it is damaged.
 export function parse(text               )               {
@@ -119,7 +123,7 @@ const hasSomeone = ({ save }       ) =>
   isObject(save) && [save.party, save.box].some(list => Array.isArray(list) && list.length > 0)
 
 // What no one can answer for: logged as an error, which is all of it Herdr's log shows, and its caller goes on.
-function safely(work               ) {
+export function safely(work               ) {
   try {
     work()
   } catch (err) {
@@ -128,19 +132,20 @@ function safely(work               ) {
 }
 // The last good save, for a start that finds the save damaged: a power cut can leave an empty file. The copy is not worth
 // failing a start or a save for.
-const COPY_MS = 60 * 60_000
+export const COPY_MS = 60 * 60_000
 const copyPath = (io    ) => `${storePath(io)}.last`
-async function keepCopy(io    , text        ) {
+export async function keepCopy(io    , text        , path = copyPath(io)) {
   try {
-    const was = await io.read(copyPath(io))
-    if (was !== text) await io.write(copyPath(io), text, was)
+    const was = await io.read(path)
+    if (was !== text) await io.write(path, text, was)
   } catch (err) {
     console.error(`Pokémon: no copy of the save: ${messageOf(err)}`)
   }
 }
 export const sleep = (io    , ms        ) => new Promise      (resolve => safely(() => io.after(ms, resolve)))
 
-export function fileKeeper(io    )         {
+/** @param hasCopy whether it keeps the copy of the last good save up to date. */
+export function fileKeeper(io    , hasCopy = true)         {
   const path = storePath(io)
   // Parsed again only when the file differs: the game reads every key in turn, every few seconds. Never changed.
   let loaded       = { store: {}, mark: null }
@@ -165,7 +170,7 @@ export function fileKeeper(io    )         {
       loaded = { store, mark: next }
       // Started over, or a first party chosen: an older copy would undo that.
       const isOther = hasSomeone(store) !== hasSomeone(over.store) || store.imported !== over.store.imported
-      if (isOther || Math.abs(io.now() - copiedAt) >= COPY_MS) {
+      if (hasCopy && (isOther || Math.abs(io.now() - copiedAt) >= COPY_MS)) {
         copiedAt = io.now()
         await keepCopy(io, next)
       }
@@ -182,9 +187,11 @@ export function createHost(io    , keeper = fileKeeper(io)) {
   // What `get` last answered for each key, until it is written.
   const seen = new Map               ()
   let starts = 0
+  const keeperOf = (key        ) => (LOCAL.includes(key) && keeper.local) || keeper
   async function write(key        , value         , read                   , start        ) {
+    const at = keeperOf(key)
     for (let tries = 1; ; tries++) {
-      const kept = await keeper.load()
+      const kept = await at.load()
       // Worked out from what the key held when last read: written now, it would undo what has come since. That is a
       // command going on over a new start (`letGo`), another machine's or process's change, or a read answered after a
       // newer write.
@@ -195,7 +202,9 @@ export function createHost(io    , keeper = fileKeeper(io)) {
       }
       const store = { ...kept.store, [key]: value }
       if (value === undefined) delete store[key]
-      if (await keeper.write(store, kept)) return void (latest = store)
+      if (!(await at.write(store, kept))) continue
+      if (at === keeper) latest = store
+      return
     }
   }
   // One at a time: whether Herdr's compare and its write are one step for two writes at once isn't promised.
@@ -216,8 +225,10 @@ export function createHost(io    , keeper = fileKeeper(io)) {
     },
     store: {
       async get(e) {
-        latest = (await keeper.load()).store
-        const value = latest[e.key]
+        const at = keeperOf(e.key)
+        const { store } = await at.load()
+        if (at === keeper) latest = store
+        const value = store[e.key]
         seen.set(e.key, { [e.key]: value })
         return value === undefined ? undefined : JSON.parse(JSON.stringify(value))
       },
@@ -230,6 +241,8 @@ export function createHost(io    , keeper = fileKeeper(io)) {
         last = Promise.resolve()
         starts++
       },
+      /** Once no write is under way. */
+      settled: () => last.catch(() => {}),
     },
     clock: { now: async () => io.now(), sleep: e => sleep(io, e.ms) },
     // The game keeps its downloads in the cache folder these name.
@@ -284,6 +297,21 @@ async function claudeStore(io    )                        {
   return null
 }
 
+// store.json as `text` has it. A damaged one is set aside, and the copy of the last good one takes its place.
+export async function mended(io    , text               )                                                      {
+  const own = parse(text)
+  if (text === null || own) return { text, own }
+  const copy = await io.read(copyPath(io))
+  const last = parse(copy)
+  const bad = `${storePath(io)}.bad-${io.now()}`
+  await io.write(bad, text, null)
+  const next = last ? copy  : '{}'
+  await io.write(storePath(io), next, text)
+  const used = last ? ', so an earlier copy of it is used. The damaged one' : '. It'
+  safely(() => io.toast(`Pokémon: your save was damaged${used} is kept as ${bad}`, 10_000))
+  return { text: next, own: last }
+}
+
 /**
  * Brings the party over from Claude Code while there is none here, before the game starts. Claude Code's files are
  * only read.
@@ -300,21 +328,10 @@ export async function importSave(
   onFail                          ,
 )                                                   {
   const path = storePath(io)
-  let text = await io.read(path).catch(() => undefined)
-  if (text === undefined) return 'kept'
-  let own = parse(text)
+  const found = await io.read(path).catch(() => undefined)
+  if (found === undefined) return 'kept'
   try {
-    if (text !== null && !own) {
-      const copy = await io.read(copyPath(io))
-      own = parse(copy)
-      const bad = `${path}.bad-${io.now()}`
-      await io.write(bad, text, null)
-      const next = own ? copy  : '{}'
-      await io.write(path, next, text)
-      text = next
-      const used = own ? ', so an earlier copy of it is used. The damaged one' : '. It'
-      safely(() => io.toast(`Pokémon: your save was damaged${used} is kept as ${bad}`, 10_000))
-    }
+    const { text, own } = await mended(io, found)
     if (own && (hasSomeone(own) || own.imported)) {
       await keepCopy(io, text )
       return 'kept'

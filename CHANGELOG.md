@@ -7,3 +7,4 @@
 - Every agent Herdr shows feeds the party. Claude Code and Codex can be connected for more: tests, pushes, installs.
 - Claude Code, once connected, earns for each finished reply, also while it has background jobs. Commits are found once a minute during a turn, for every agent.
 - "Pokémon: add to my layout" and "Pokémon: remove from my layout", and a Poké Ball that hides the strip.
+- One party on several Macs that Herdr connects: "Pokémon: share this party", "use a shared party" and "stop sharing". While the Mac that keeps it can't be reached, the strip says so and the Pokémon wait there.

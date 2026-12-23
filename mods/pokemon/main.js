@@ -11,7 +11,7 @@ import { ballButton, labelOf, pressBall } from './button.js'
 import { fontFamily, reread, scene, textLines, theme, viewport, zoom } from './cells.js'
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view.js'
 import { BEAT_MS, game } from './game.js'
-                                   
+                                            
 import { createIo } from './host.js'
                                      
 import { CELL } from './grid.js'
@@ -21,6 +21,7 @@ import { createPictures } from './pictures.js'
                                   
 import { cells, closeScreen, hasKeys, openScreen, overlay, point, pressKey, Screen } from './screen.js'
                                      
+import { sharePages } from './shared.js'
 import { P, SIZES, snapTo } from './strip.js'
 
 // Cells at the normal size; the small one is the game's to know.
@@ -78,6 +79,7 @@ let pictures
                         
                
               
+                  
             
               
  
@@ -126,7 +128,11 @@ export default class Pokemon extends View {
     if (given.view === 'connect') {
       const { how } = given
       const pages =
-        how === 'add' || how === 'remove' ? [layoutPage(how, herdr, async () => pictures?.clear())] : agentPages(how )
+        how === 'add' || how === 'remove'
+          ? [layoutPage(how, herdr, async () => pictures?.clear())]
+          : how === 'connect' || how === 'disconnect'
+            ? agentPages(how)
+            : sharePages(how , { ...game, restart: () => this.restart() })
       this.isAdding = how === 'add'
       this.box = new ConnectView(given.overlay , pages, cx)
     } else if (given.overlay) this.box = new Box(given.overlay, cx)
@@ -384,7 +390,8 @@ export default class Pokemon extends View {
       )
   }
 
-  trouble({ text, isAsking }                                     ) {
+  trouble({ text, isAsking, isAway }         ) {
+    if (isAway) return this.notice(text, [['Try again', () => game.tryAgain()]])
     return isAsking
       ? this.notice("Start a new game? Your party stays in Claude Code and won't be brought over later.", [
           ['Yes, start new', () => void game.confirmNew()],
@@ -404,6 +411,12 @@ export default class Pokemon extends View {
     return { position: { x: width - this.width + at.x, y: top + at.y }, local_position: at }
   }
 
+  restart() {
+    // Herdr would come back without a test's folders, as the person's own.
+    if (test) test.restarts++
+    else run('app.restart')
+  }
+
   switchSize() {
     const isSmall = (game.state()                     ).size === 'small'
     void game.command('pokemon', `size ${isSmall ? 'normal' : 'small'}`).then(answer => {
@@ -420,6 +433,7 @@ export default class Pokemon extends View {
         if (name === 'size') this.switchSize()
         else if (name === 'about') openBox('about', true)
         else if (name === 'connect' || name === 'disconnect' || name === 'remove') openConnect(name)
+        else if (name === 'share' || name === 'use' || name === 'stop') openConnect(name)
         else if (test) await this.play(test, name, args)
       }
     })
@@ -484,6 +498,7 @@ export default class Pokemon extends View {
       late: [0, 0],
       looks: 0,
       gits: 0,
+      restarts: 0,
       at: 0,
       last: '',
     })
@@ -501,7 +516,7 @@ export default class Pokemon extends View {
 
   publish(test      ) {
     if (test.isQuiet || Date.now() - test.at < 200) return
-    const { asked, frames, drawMs, balls, answer, late, agents, looks, gits } = test
+    const { asked, frames, drawMs, balls, answer, late, agents, looks, gits, restarts } = test
     const shown = cells()
     const lines = shown?.lines.map(runs => runs.map(([text]) => text).join('')) ?? []
     const strip = leader ?? copies.find(c => !c.isButton && !c.box)
@@ -520,6 +535,7 @@ export default class Pokemon extends View {
       agents,
       looks,
       gits,
+      restarts,
       toasts,
       startedAt,
       height: strip?.block?.size?.px,

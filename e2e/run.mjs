@@ -97,15 +97,14 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty }) {
     fs.writeFileSync(`${home}/.claude/plugins/store/${CLAUDE_FILE}`, JSON.stringify(claude))
   }
 
-  // The only way a herdr-app or hc command leaves this file.
-  function herdr(bin, args, timeout) {
+  // The only way a herdr-app or hc command leaves this file. `of`: the machine it is for.
+  function herdr(bin, args, timeout, of = env) {
     // Its `vars` come after the folders above.
-    const isOurs = ['HERDR_APP_HOME', 'HOME', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME'].every(name =>
-      env[name]?.startsWith(`${root}/`),
+    const isOurs = ['HERDR_APP_HOME', 'HOME', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'XDG_STATE_HOME'].every(name =>
+      of[name]?.startsWith(`${root}/`),
     )
-    if (!isOurs || !env.HC_SESSION?.startsWith('herdr-e2e-'))
-      throw new Error('refused: this would reach the real Herdr')
-    return exec(bin, args, env, timeout)
+    if (!isOurs || !of.HC_SESSION?.startsWith('herdr-e2e-')) throw new Error('refused: this would reach the real Herdr')
+    return exec(bin, args, of, timeout)
   }
   // Or it covers a corner of the window with "Updated to …".
   put('update-notes.json', { last_run: herdr(HERDR_BIN, ['--version']).trim().split(' ')[1], presented: [] })
@@ -114,12 +113,14 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty }) {
   // Whatever runs with the throwaway home in its environment, the core, which doesn't show its own, by its socket, and
   // what these started: macOS hides the environment of its own programs, such as sh. A child outlives its parent here.
   const started = new Map()
+  const machines = [env]
   function ours() {
-    const core =
-      quietly(() =>
-        exec('lsof', ['-t', `${env.XDG_STATE_HOME}/herdr-core/${env.HC_SESSION}/${env.HC_SESSION}.sock`]),
-      ) ?? ''
-    const cores = core.split('\n').filter(Boolean).map(Number)
+    const cores = machines.flatMap(({ XDG_STATE_HOME, HC_SESSION }) =>
+      (quietly(() => exec('lsof', ['-t', `${XDG_STATE_HOME}/herdr-core/${HC_SESSION}/${HC_SESSION}.sock`])) ?? '')
+        .split('\n')
+        .filter(Boolean)
+        .map(Number),
+    )
     const all = exec('ps', ['-axEww', '-o', 'pid=,ppid=,lstart=,command='])
       .trimEnd()
       .split('\n')
@@ -128,7 +129,10 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty }) {
         return { pid: Number(pid), ppid: Number(ppid), born, command }
       })
     const alive = all.filter(
-      p => started.get(p.pid) === p.born || cores.includes(p.pid) || p.command.includes(` HOME=${home} `),
+      p =>
+        started.get(p.pid) === p.born ||
+        cores.includes(p.pid) ||
+        machines.some(({ HOME }) => p.command.includes(` HOME=${HOME} `)),
     )
     for (const { pid } of alive) alive.push(...all.filter(p => p.ppid === pid && !alive.includes(p)))
     for (const p of alive) started.set(p.pid, p.born)
@@ -161,7 +165,79 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty }) {
     if (errors.length) throw new Error(`Herdr reports: ${errors.join('; ')}`)
   }
 
+  // The party's document in the core of a machine.
+  function docOf(of) {
+    const file = `${root}/ask.json`
+    const ask = (method, params) => {
+      fs.writeFileSync(
+        file,
+        `${JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { name: 'pokemon', ...params } })}\n`,
+      )
+      const args = ['-c', '"$1" connect < "$2"', 'sh', `${CORE}/herdr-core`, file]
+      const { result, error } = JSON.parse(herdr('/bin/sh', args, 10_000, of))
+      if (error) throw new Error(`${method}: ${JSON.stringify(error)}`)
+      return result
+    }
+    const get = () => ask('doc.get', {}).value
+    return {
+      get,
+      /** Writes the whole document, whatever is there. */
+      put(value) {
+        ask('doc.set', { version: ask('doc.get', {}).version, value })
+      },
+      store: () => JSON.parse(get().store),
+    }
+  }
+  /** A second machine, `den`: a core of its own, connected to this one's by a script in the place of ssh. */
+  function second() {
+    const den = {
+      ...env,
+      HOME: `${root}/den`,
+      TMPDIR: `${root}/den/tmp`,
+      // No deeper: see the length of a socket's path above.
+      XDG_STATE_HOME: `${root}/den`,
+      CLAUDE_CONFIG_DIR: `${root}/den/.claude`,
+      CODEX_HOME: `${root}/den/.codex`,
+      HC_SESSION: `${env.HC_SESSION}b`,
+      PATH: `${CORE}:${env.PATH}`,
+    }
+    const hc = (...args) => herdr(`${CORE}/herdr-core`, args, 15_000, den)
+    const [via, cut] = [`${root}/via.sh`, `${root}/cut`]
+    fs.mkdirSync(den.TMPDIR, { recursive: true })
+    const vars = ['HOME', 'TMPDIR', 'XDG_STATE_HOME', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'HC_SESSION', 'PATH']
+    fs.writeFileSync(
+      via,
+      `#!/bin/sh
+[ ! -e '${cut}' ] || exit 255
+export ${vars.map(name => `${name}='${den[name]}'`).join(' ')}
+for last; do :; done
+exec sh -c "$last"
+`,
+      { mode: 0o755 },
+    )
+    machines.push(den)
+    hc('server', 'start')
+    const mine = (...args) => herdr(`${CORE}/herdr-core`, args, 15_000, { ...env, PATH: den.PATH })
+    mine('machine', 'add', '--via', via, '--name', 'den')
+    return {
+      ...docOf(den),
+      id: JSON.parse(hc('server', 'status', '--json')).core.id,
+      // The link starts a core that has stopped again, so it is refused too.
+      cut() {
+        fs.writeFileSync(cut, '')
+        hc('server', 'stop')
+      },
+      mend() {
+        fs.rmSync(cut)
+        hc('server', 'start')
+      },
+      rename: name => mine('machine', 'rename', 'den', name),
+    }
+  }
+
   return {
+    second,
+    doc: docOf(env),
     root,
     home,
     app,
@@ -188,7 +264,7 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty }) {
     async remove() {
       removing = true
       if (ours().window.length) quietly(() => herdr(HERDR_BIN, ['do', 'app.quit'], 5000))
-      quietly(() => herdr(`${CORE}/herdr-core`, ['server', 'stop'], 10_000))
+      for (const of of machines) quietly(() => herdr(`${CORE}/herdr-core`, ['server', 'stop'], 10_000, of))
       // Empty twice, a second apart: an app `open` was still starting shows up late.
       for (let empty = 0, tries = 0; empty < 2; tries++) {
         const { all } = ours()

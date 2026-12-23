@@ -17,6 +17,11 @@ export function createCores(...ids: string[]) {
   const cores = {
     // No other machine can be reached.
     isDown: false,
+    // This machine's own core doesn't answer.
+    isSilent: false,
+    // What another machine is called now, and the ones Herdr has forgotten.
+    names: {} as Record<string, string>,
+    forgotten: [] as string[],
     // The next write's answer is lost, before or after it lands; `whenDropped` runs right then.
     dropNext: null as 'before' | 'after' | null,
     whenDropped: () => {},
@@ -29,13 +34,19 @@ export function createCores(...ids: string[]) {
     put: (id: string, value: unknown) => void docs.set(id, { value, version: cores.get(id).version + 1 }),
     /** What `io.exec` answers on the machine `me`. */
     execOn: (me: string, files: Files) => async (cmd: string, args: string[]) => {
+      if (cores.isSilent && args.includes('herdr-core')) throw new Error('timed out')
       const answer = (it: unknown) => ({ code: 0, stdout: `${JSON.stringify(it)}\n` })
       if (cmd === 'herdr-core' && args.join(' ') === 'server status --json') return answer({ core: { id: me } })
       if (cmd === 'herdr-core' && args.join(' ') === 'machine ls --json')
         return answer({
           machines: ids
-            .filter(id => id !== me)
-            .map(id => ({ id, name: `Mac ${id}`, state: cores.isDown ? 'unavailable' : 'connected', via: 'ssh' })),
+            .filter(id => id !== me && !cores.forgotten.includes(id))
+            .map(id => ({
+              id,
+              name: cores.names[id] ?? `Mac ${id}`,
+              state: cores.isDown ? 'unavailable' : 'connected',
+              via: 'ssh',
+            })),
         })
       if (cmd !== 'sh' || args[1] !== '"$1" connect < "$2"' || args[3] !== 'herdr-core') return { code: 0, stdout: '' }
       const { id, method, params } = JSON.parse((await files.read(args[4]!))!)
@@ -43,7 +54,7 @@ export function createCores(...ids: string[]) {
       const refuse = (kind: string) => answer({ jsonrpc: '2.0', id, error: { message: 'no', data: { kind } } })
       if (method === 'doc.set') await cores.beforeSet(me, params.value)
       const on = params.on ?? me
-      if (!ids.includes(on)) return refuse('machine_unknown')
+      if (!ids.includes(on) || cores.forgotten.includes(on)) return refuse('machine_unknown')
       if (cores.isDown && on !== me) return refuse('unavailable')
       if (method === 'doc.get' && cores.refuseNext) {
         cores.refuseNext = false

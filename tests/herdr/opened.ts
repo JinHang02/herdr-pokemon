@@ -9,6 +9,7 @@ import { ART, fox, LIST, member } from '../game/world'
 import { NOON } from './scenes'
 
 export const STORE = '/data/store.json'
+const REQUEST = '/data/request.json'
 export const CLAUDE = '/claude/plugins/store/pokemon_claude-code-pokemon-a.json'
 export const save = { ...emptySave(), party: [member('pikachu'), member('eevee')] }
 
@@ -28,6 +29,9 @@ export async function open(files: Record<string, string>) {
     agents: [] as Seen[],
     sh: null as null | ((args: string[]) => number),
     toasts: [] as string[],
+    // Answers for Herdr's cores; without it none does. The requests are apart from the files, and not counted.
+    cores: null as null | ((cmd: string, args: string[]) => Promise<{ code: number; stdout: string }>),
+    request: null as string | null,
     // Has more to do than Herdr gives it time for.
     isEndless: () => false as boolean,
     // Until it is done, a file is not read.
@@ -40,6 +44,7 @@ export async function open(files: Record<string, string>) {
   }
   const outside: Outside = {
     async read(path) {
+      if (path === REQUEST) return box.request
       await box.wait()
       while (box.isEndless());
       const text = box.files[path] ?? null
@@ -47,6 +52,7 @@ export async function open(files: Record<string, string>) {
       return text
     },
     async write(path, text, expected) {
+      if (path === REQUEST) return void (box.request = text)
       box.writes++
       await box.landing(false)
       while (box.isEndless());
@@ -58,9 +64,11 @@ export async function open(files: Record<string, string>) {
     },
     agents: () => (box.looks++, box.agents),
     exec: async (cmd, args) =>
-      (cmd === 'sh' && box.lists++, cmd === 'sh' && box.sh)
-        ? { code: box.sh(args), stdout: '' }
-        : { code: 0, stdout: cmd === 'env' ? box.commit : cmd === 'sh' ? `${CLAUDE.split('/').at(-1)}\n` : '' },
+      args.includes('herdr-core') || cmd === 'herdr-core'
+        ? (box.cores?.(cmd, args) ?? { code: 127, stdout: '' })
+        : (cmd === 'sh' && box.lists++, cmd === 'sh' && box.sh)
+          ? { code: box.sh(args), stdout: '' }
+          : { code: 0, stdout: cmd === 'env' ? box.commit : cmd === 'sh' ? `${CLAUDE.split('/').at(-1)}\n` : '' },
     fetch: async url => (
       await box.download(url),
       {

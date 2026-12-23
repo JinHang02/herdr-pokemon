@@ -13,11 +13,12 @@ import type { Drawn } from './game'
 import { CELL, focusOf, isStray, keyOf, placeOf, wordsOf } from './grid'
 import type { Spot } from './grid'
 import type { LayoutHow } from './install'
+import type { Wish } from './shared'
 
 type Cells = Extract<Drawn, { kind: 'cells' }>
 export type Props = {
   view?: 'screen' | 'button' | 'connect'
-  how?: How | LayoutHow
+  how?: How | LayoutHow | Wish['do']
   overlay?: string
   hasKeys?: boolean
   isRight?: boolean

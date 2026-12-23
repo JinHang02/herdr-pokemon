@@ -8,7 +8,8 @@ import { WORK_MS } from '../../src/game/friendship'
 import { emptySave, extraMoney, SAVE_VERSION } from '../../src/game/save'
 import { Conflict, createHost } from '../../src/herdr/host'
 import type { Io, Store } from '../../src/herdr/host'
-import { Away, createCore, docKeeper, FORMAT } from '../../src/herdr/shared'
+import { Away, createCore, docKeeper, findHome, FORMAT, noticeOf, sharePages } from '../../src/herdr/shared'
+import type { Wish } from '../../src/herdr/shared'
 import { ART, fox, LIST, member } from '../game/world'
 import { createCores } from './core'
 
@@ -79,8 +80,8 @@ function textAt(url: string) {
   return JSON.stringify(url.includes('pokemon-species') ? { evolution_chain: { url: 'https://x/1/' } } : { chain: fox })
 }
 
-function machine(id: string, own?: Store) {
-  const files = new Map<string, string>(own ? [[FILE, JSON.stringify(own)]] : [])
+const filesOf = (own?: Store) => new Map<string, string>(own ? [[FILE, JSON.stringify(own)]] : [])
+function machine(id: string, own?: Store, files = filesOf(own)) {
   const toasts: string[] = []
   const it = { isAsleep: false, slept: [] as (() => void)[] }
   const read = async (path: string) => files.get(path) ?? null
@@ -88,6 +89,7 @@ function machine(id: string, own?: Store) {
     read,
     async write(path, text, expected) {
       if ((files.get(path) ?? null) !== expected) throw new Error('The file changed outside Herdr')
+      if (text.length > 1 << 20) throw new Error('Text file exceeds 1 MiB')
       files.set(path, text)
     },
     exec: cores.execOn(id, { read }),
@@ -459,9 +461,9 @@ describe('reading', () => {
       [{}, 'gone'],
       [{ ...live(), state: 'stopped' }, 'gone'],
       [{ ...live(), store: undefined }, 'gone'],
-      [{ ...live(), store: '{"save":null}' }, 'gone'],
-      [{ ...live(), store: '{"save":{"par' }, 'gone'],
-      [{ ...live(), store: '' }, 'gone'],
+      [{ ...live(), store: '{"save":null}' }, 'damaged'],
+      [{ ...live(), store: '{"save":{"par' }, 'damaged'],
+      [{ ...live(), store: '' }, 'damaged'],
       [{ ...live(), store: start() }, 'gone'],
       [{ ...live(), format: FORMAT + 1 }, 'too-new'],
       [{ format: FORMAT + 1 }, 'too-new'],
@@ -503,5 +505,422 @@ describe('reading', () => {
     const { core } = machine('b')
     assert.equal(await core.id(), 'b')
     assert.deepEqual(await core.machines(), [{ id: 'a', name: 'Mac a', state: 'connected' }])
+  })
+})
+
+// One start of the mod on the machine `id` over its `files`.
+const starts = (id: string, files: Map<string, string>) => {
+  const it = machine(id, undefined, files)
+  const home = () => answered(findHome(it.io, why => void it.away.push(why.kind)))
+  return { ...it, home, partyOf: async () => idsOf(await home(), it.io) }
+}
+type Home = Awaited<ReturnType<typeof findHome>>
+// Whose party the game would play with.
+async function idsOf(home: Home, io: Io) {
+  const { party } = await answered(createHost(io, home.keeper).store.get({ key: 'save' }))
+  return party.map((m: any) => m.id).join()
+}
+const eevee = (more: Store = {}) => ({
+  save: {
+    ...emptySave(),
+    version: SAVE_VERSION,
+    party: [member('eevee', { id: 'mine', ...plain })],
+    size: 'small',
+    ...more,
+  } as Store,
+  'xp:own': { at: 5, xp: { mine: 7 }, money: 70 },
+  hooks: { offset: 3 },
+})
+const wishing = (wish: Wish, own: Store = eevee()) => filesOf({ ...own, wish })
+const at = (files: Map<string, string>): any => JSON.parse(files.get(FILE)!)
+const FILED = { on: null, name: null, me: null }
+
+/** Ends a start before its 1st, 2nd, … step outside, until one gets to its end; `after` each, with the files it left. */
+async function endedAnywhere(files: () => Map<string, string>, after: (left: Map<string, string>) => Promise<void>) {
+  for (let steps = 0; ; steps++) {
+    cores = createCores('a', 'b')
+    const left = files()
+    const it = starts('a', left)
+    let n = 0
+    for (const call of ['read', 'write', 'exec'] as const) {
+      const go = it.io[call] as (...args: unknown[]) => Promise<any>
+      it.io[call] = ((...args: unknown[]) => (n++ < steps ? go(...args) : new Promise(() => {}))) as any
+    }
+    let isDone = false
+    void findHome(it.io, () => {}).then(() => (isDone = true))
+    for (let i = 0; i < 5; i++) await settle()
+    // Its waits end with it.
+    waits = []
+    await after(left)
+    if (isDone) return assert.ok(steps > 8, `${steps} steps`)
+  }
+}
+
+describe('a start', () => {
+  beforeEach(() => void (cores = createCores('a', 'b')))
+
+  test('with nothing shared plays from the file, after one request', async () => {
+    const files = filesOf(eevee())
+    const was = files.get(FILE)
+    assert.deepEqual(await starts('a', files).home(), FILED)
+    assert.deepEqual([cores.asked, files.get(FILE)], [['doc.get'], was])
+    assert.deepEqual(await starts('a', filesOf()).home(), FILED)
+  })
+
+  test("that can't ask the core plays from the file within 5 s, but waits when its party is shared", async () => {
+    const files = filesOf(eevee())
+    cores.isSilent = true
+    assert.deepEqual(await starts('a', files).home(), FILED)
+    const { io } = machine('a', undefined, files)
+    const { exec } = io
+    io.exec = (cmd, args) => (args.includes('herdr-core') ? new Promise(() => {}) : exec(cmd, args))
+    const from = now
+    assert.deepEqual(await answered(findHome(io, () => {})), FILED)
+    assert.ok(now - from <= 6000, `${now - from} ms`)
+    const home = await starts('a', filesOf({ ...eevee(), shared: 'here' })).home()
+    await assert.rejects(home.keeper!.load(), { kind: 'silent' })
+  })
+
+  test('finds a live document of its own, whatever store.json says, and marks that', async () => {
+    for (const own of [
+      undefined,
+      eevee(),
+      { ...eevee(), shared: { id: 'b', name: 'den' } },
+      { ...eevee(), wish: { do: 'use', id: 'b', name: 'den' } },
+    ]) {
+      cores.put('a', live())
+      const files = filesOf(own)
+      const { home, io } = starts('a', files)
+      const found = await home()
+      assert.deepEqual([found.on, found.name, found.me], [null, null, 'a'])
+      assert.equal(await idsOf(found, io), 'p')
+      assert.deepEqual([at(files).shared, at(files).save.version, at(files).wish], ['here', 1000, undefined])
+    }
+  })
+
+  test('with a damaged store.json sets it aside, and still finds the live document', async () => {
+    cores.put('a', live())
+    const files = new Map([[FILE, '{"save":{"par']])
+    const it = starts('a', files)
+    assert.equal(await it.partyOf(), 'p')
+    assert.equal(at(files).shared, 'here')
+    assert.match(it.toasts.join(), /was damaged/)
+  })
+
+  test('shares the party: all of it but what is of this machine, once', async () => {
+    const files = wishing({ do: 'share' })
+    const { home, io, toasts } = starts('a', files)
+    const found = await home()
+    assert.deepEqual([found.on, found.me, await idsOf(found, io)], [null, 'a', 'mine'])
+    const { size, ...save } = JSON.parse(JSON.stringify(eevee().save))
+    assert.equal(size, 'small')
+    assert.deepEqual(doc(), { ...live(), store: doc().store })
+    assert.deepEqual(store(), { save, 'xp:own': eevee()['xp:own'] })
+    assert.deepEqual(at(files), {
+      ...eevee(),
+      save: { ...save, size, version: 1000 },
+      shared: 'here',
+    })
+    assert.match(toasts.join(), /^Your party is shared/)
+    const { version } = cores.get('a')
+    await starts('a', files).home()
+    assert.equal(cores.get('a').version, version)
+  })
+
+  test('ended at any step of sharing, the next one shares the whole party', () =>
+    endedAnywhere(
+      () => wishing({ do: 'share' }),
+      async files => {
+        assert.equal(await starts('a', files).partyOf(), 'mine')
+        assert.equal(store()['xp:own'].money, 70)
+        assert.deepEqual([at(files).shared, at(files).wish, doc().state], ['here', undefined, 'live'])
+      },
+    ))
+
+  test('ended while sharing and played on elsewhere, goes on with that', () =>
+    endedAnywhere(
+      () => wishing({ do: 'share' }),
+      async files => {
+        const isShared = doc()?.state === 'live'
+        if (isShared) put({ ...store(), save: { ...saved(), spent: 9 } })
+        await starts('a', files).home()
+        assert.equal(saved().spent, isShared ? 9 : undefined)
+      },
+    ))
+
+  test('an answer lost while sharing: it waits, and the next try goes on', async () => {
+    for (const drop of ['before', 'after'] as const) {
+      cores = createCores('a', 'b')
+      const files = wishing({ do: 'share' })
+      cores.dropNext = drop
+      const home = await starts('a', files).home()
+      await assert.rejects(home.keeper!.load(), { kind: 'silent' })
+      assert.equal(await starts('a', files).partyOf(), 'mine')
+      assert.equal(at(files).shared, 'here')
+    }
+  })
+
+  test('a party too big to share, or not kept as it was, stays as it was, and it says so', async () => {
+    // Its store.json just fits in what Herdr writes, a request with it doesn't.
+    const room = (1 << 20) - JSON.stringify({ ...eevee(), filler: '', wish: { do: 'share' } }).length
+    const big = { ...eevee(), filler: 'x'.repeat(room) }
+    let files = wishing({ do: 'share' }, big)
+    let it = starts('a', files)
+    assert.deepEqual(await it.home(), FILED)
+    assert.deepEqual([at(files), cores.get('a').version], [JSON.parse(JSON.stringify(big)), 0])
+    assert.match(it.toasts.join(), /too big to share/)
+
+    files = wishing({ do: 'share' })
+    it = starts('a', files)
+    cores.beforeSet = async (_by, doc) => void (doc.state === 'live' && (doc.store = '{}'))
+    assert.deepEqual(await it.home(), FILED)
+    assert.deepEqual([at(files), doc().state], [JSON.parse(JSON.stringify(eevee())), 'stopped'])
+    assert.match(it.toasts.join(), /^Nothing was changed: Herdr didn't keep it/)
+  })
+
+  // Shared, and played on since: `spent`.
+  const shared = () => {
+    cores.put('a', live({ ...start(), save: { ...start().save, spent: 1 } }))
+    return filesOf({ ...eevee(), save: { ...eevee().save, version: 1000 }, shared: 'here', wish: { do: 'stop' } })
+  }
+
+  test('stops sharing: the party as it is now, in the file', async () => {
+    const files = shared()
+    assert.deepEqual(await starts('a', files).home(), FILED)
+    assert.equal(doc().state, 'stopped')
+    const { save, ...rest } = start()
+    assert.deepEqual(at(files), {
+      hooks: { offset: 3 },
+      ...rest,
+      save: { ...JSON.parse(JSON.stringify(save)), spent: 1, size: 'small' },
+    })
+  })
+
+  test('ended at any step of stopping, the next one has the whole party, and what was played meanwhile', () =>
+    endedAnywhere(shared, async files => {
+      const isOver = doc().state === 'stopped'
+      if (!isOver) put({ ...store(), save: { ...saved(), spent: 2 } })
+      const it = starts('a', files)
+      assert.equal(await it.partyOf(), 'p')
+      assert.deepEqual([at(files).save.spent, doc().state], [isOver ? 1 : 2, 'stopped'])
+      assert.deepEqual([at(files).shared, at(files).wish, at(files).save.version], [undefined, undefined, SAVE_VERSION])
+      assert.ok(!it.toasts.join().includes("can't be read"))
+    }))
+
+  test('a machine that plays on while it stops loses nothing', async () => {
+    const files = shared()
+    let spent = 1
+    cores.beforeSet = async () => {
+      if (spent < 4) put({ ...store(), save: { ...saved(), spent: ++spent } })
+    }
+    await starts('a', files).home()
+    assert.deepEqual([at(files).save.spent, doc().state], [4, 'stopped'])
+  })
+
+  test('stops with no answer: waits and changes nothing, but for a store.json that is whole', async () => {
+    const files = shared()
+    cores.isSilent = true
+    const home = await starts('a', files).home()
+    await assert.rejects(home.keeper!.load(), { kind: 'silent' })
+    assert.deepEqual(at(files).wish, { do: 'stop' })
+    cores.isSilent = false
+    cores.dropNext = 'after'
+    await starts('a', files).home()
+    assert.equal(await starts('a', files).partyOf(), 'p')
+  })
+
+  test('a shared party that is gone or damaged: it waits for the person; stopped, its own comes back, and it says so', async () => {
+    for (const [value, kind] of [
+      [null, 'gone'],
+      [{ ...live(), state: 'stopped' }, 'gone'],
+      [{ ...live(), store: '{"sa' }, 'damaged'],
+    ] as const) {
+      const files = shared()
+      cores.put('a', value)
+      const { wish, ...rest } = at(files)
+      files.set(FILE, JSON.stringify(rest))
+      const home = await starts('a', files).home()
+      await assert.rejects(home.keeper!.load(true), { kind })
+      assert.deepEqual(at(files), rest)
+      files.set(FILE, JSON.stringify({ ...rest, wish }))
+      const it = starts('a', files)
+      assert.equal(await it.partyOf(), 'mine')
+      assert.match(it.toasts.join(), /can't be read any more/)
+      assert.deepEqual(at(files), JSON.parse(JSON.stringify(eevee())))
+      if (value) assert.deepEqual(doc(), { ...value, state: 'stopped' })
+    }
+  })
+
+  test('one of a newer mod is left alone, shared, used or stopped', async () => {
+    for (const wish of [undefined, { do: 'share' }, { do: 'stop' }]) {
+      cores.put('a', { ...live(), format: FORMAT + 1 })
+      const { version } = cores.get('a')
+      const home = await starts('a', filesOf({ ...eevee(), shared: 'here', wish })).home()
+      await assert.rejects(home.keeper!.load(), { kind: 'too-new' })
+      assert.equal(cores.get('a').version, version)
+    }
+  })
+})
+
+describe("another machine's party", () => {
+  const using = () => filesOf({ ...eevee(), shared: { id: 'a', name: 'Mac a' } })
+
+  test('is used from the next start on, and its own stays', async () => {
+    const files = wishing({ do: 'use', id: 'a', name: 'Mac a' })
+    files.set(`${FILE}.last`, 'mine')
+    const { home, io } = starts('b', files)
+    const found = await home()
+    assert.deepEqual([found.on, found.name, found.me], ['a', 'Mac a', 'b'])
+    assert.equal(await idsOf(found, io), 'p')
+    assert.deepEqual(at(files), { ...JSON.parse(JSON.stringify(eevee())), shared: { id: 'a', name: 'Mac a' } })
+    // One copy at the start and one an hour, and the copy of its own is not touched.
+    const copy = () => JSON.parse(files.get('/data/shared.json.last')!).save.spent
+    assert.equal(copy(), undefined)
+    put({ ...store(), save: { ...saved(), spent: 5 } })
+    now += HOUR / 2
+    await found.keeper!.load()
+    await settle()
+    assert.equal(copy(), undefined)
+    now += HOUR / 2
+    await found.keeper!.load()
+    await settle()
+    assert.equal(copy(), 5)
+    const host = createHost(io, found.keeper)
+    await host.store.set({ key: 'hooks', value: { offset: 4 } })
+    assert.equal(files.get(`${FILE}.last`), 'mine')
+  })
+
+  test('is named as Herdr names it now, and by the name kept once it is unknown', async () => {
+    const files = using()
+    cores.names.a = 'den'
+    assert.equal((await starts('b', files).home()).name, 'den')
+    cores.forgotten = ['a']
+    const home = await starts('b', files).home()
+    assert.equal(home.name, 'den')
+    await assert.rejects(home.keeper!.load(), { kind: 'machine_unknown' })
+  })
+
+  test('is not used any more: its own comes back, and it is out of the writers', async () => {
+    const files = filesOf({ ...at(using()), wish: { do: 'stop' } })
+    cores.put('a', { ...live(), writers: { a: '1', b: '2' } })
+    assert.deepEqual(await starts('b', files).home(), FILED)
+    assert.deepEqual(at(files), JSON.parse(JSON.stringify(eevee())))
+    assert.deepEqual(doc(), { ...live(), writers: { a: '1' }, store: doc().store })
+  })
+
+  test("is let go of though it can't be reached, or no core answers", async () => {
+    for (const how of ['isDown', 'isSilent'] as const) {
+      cores[how] = true
+      const files = filesOf({ ...at(using()), wish: { do: 'stop' } })
+      const from = now
+      assert.deepEqual(await starts('b', files).home(), FILED)
+      assert.ok(now - from <= 11_000)
+      assert.equal(at(files).shared, undefined)
+    }
+  })
+
+  test('can be away while what is of this machine is read and written, without asking for it', async () => {
+    const files = using()
+    const { home, io } = starts('b', files)
+    const { store } = createHost(io, (await home()).keeper)
+    cores.isDown = true
+    now += 6000
+    await assert.rejects(store.get({ key: 'save' }), { kind: 'unavailable' })
+    const asked = cores.asked.length
+    await store.get({ key: 'hooks' })
+    await store.set({ key: 'hooks', value: { offset: 9 } })
+    await store.set({ key: 'wish', value: { do: 'stop' } })
+    assert.deepEqual([at(files).hooks, at(files).wish, cores.asked.length], [{ offset: 9 }, { do: 'stop' }, asked])
+  })
+})
+
+test('each reason to wait has its own words', () => {
+  const said = (kind: Away['kind'], name: string | null = 'den') => noticeOf(new Away(kind), name)
+  for (const kind of ['silent', 'unavailable'] as const)
+    assert.equal(said(kind), 'Waiting for den. Your Pokémon are safe there.')
+  assert.equal(said('gone'), 'den no longer shares a party. To play with this Mac\'s own: "Pokémon: stop sharing".')
+  assert.equal(said('machine_unknown'), 'Herdr doesn\'t know den any more. Add it again, or "Pokémon: stop sharing".')
+  assert.equal(said('needs_update'), 'Update Herdr on den and here.')
+  assert.equal(said('too-new'), 'Update the mod on this Mac.')
+  assert.equal(said('damaged'), "The party on den can't be read. Nothing there was changed.")
+  assert.match(said('gone', null), /^This Mac no longer shares/)
+})
+
+describe("the palette's three", () => {
+  function dialog(how: Wish['do'], own?: Store, id = 'b') {
+    const it = machine(id, own)
+    const did: unknown[] = []
+    const pages = sharePages(how, {
+      core: () => it.core,
+      wish: async wish => void did.push(wish),
+      restart: () => void did.push('restart'),
+    })
+    return {
+      pages,
+      did,
+      look: (i = 0) => answered(pages[i]!.look(it.io)),
+      yes: (i = 0) => pages[i]!.apply(it.io, {} as any, async () => true),
+    }
+  }
+
+  test('share shows the party, and a yes leaves a wish, then restarts', async () => {
+    const { pages, did, look, yes } = dialog('share', eevee())
+    const plan = await look()
+    assert.equal(plan.refusal, undefined)
+    assert.equal(plan.entries, 'This Mac · Eevee · 0 in the box')
+    assert.match(plan.notes.join(), /restarts Herdr.*keep running/)
+    assert.deepEqual([pages.length, did], [1, []])
+    await yes()
+    assert.deepEqual(did, [{ do: 'share' }, 'restart'])
+  })
+
+  test('use has a page for each connected machine with a party', async () => {
+    cores = createCores('a', 'b', 'c', 'd', 'e')
+    cores.names = { a: 'den', d: 'attic' }
+    cores.put('a', live())
+    cores.put('c', { ...live(), state: 'stopped' })
+    cores.put('d', { ...live(), format: FORMAT + 1 })
+    const { pages, did, look, yes } = dialog('use', eevee())
+    const plan = await look()
+    assert.deepEqual(
+      pages.map(p => p.name),
+      ['den', 'attic'],
+    )
+    assert.equal(plan.entries, 'den · Pikachu · 0 in the box')
+    assert.match(plan.notes.join(), /own party stays as it is, and comes back/)
+    assert.equal((await look(1)).refusal, 'Update the mod on this Mac.')
+    await yes()
+    assert.deepEqual(did, [{ do: 'use', id: 'a', name: 'den' }, 'restart'])
+  })
+
+  test('stop shows the party that is there after it', async () => {
+    const here = { ...eevee(), shared: 'here' }
+    assert.match((await dialog('stop', here, 'a').look()).entries, /Pikachu/)
+    cores.put('a', null)
+    const gone = await dialog('stop', here, 'a').look()
+    assert.match(gone.entries, /Eevee/)
+    assert.match(gone.notes.join(), /shared\.json\.last/)
+    const theirs = await dialog('stop', { ...eevee(), shared: { id: 'a', name: 'den' } }).look()
+    assert.match(theirs.entries, /Eevee/)
+    assert.match(theirs.notes.join(), /party on den stays there/)
+  })
+
+  test('each is refused where it means nothing', async () => {
+    const [here, there] = [
+      { ...eevee(), shared: 'here' },
+      { ...eevee(), shared: { id: 'a', name: 'den' } },
+    ]
+    const refusal = async (how: Wish['do'], own?: Store) => (await dialog(how, own).look()).refusal ?? ''
+    assert.match(await refusal('share', here), /shared already/)
+    assert.match(await refusal('share', there), /party on den.*stop sharing” first/)
+    assert.match(await refusal('share'), /no party on this Mac/)
+    assert.match(await refusal('use', here), /shares its own/)
+    assert.match(await refusal('use', there), /party on den/)
+    cores = createCores('a', 'b')
+    assert.match(await refusal('use', eevee()), /^No connected Mac shares a party/)
+    cores.put('a', live())
+    cores.isDown = true
+    assert.match(await refusal('use', eevee()), /^No connected Mac shares a party/)
+    assert.match(await refusal('stop', eevee()), /^Nothing is shared/)
   })
 })
