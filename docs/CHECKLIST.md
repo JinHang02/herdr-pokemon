@@ -96,7 +96,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Friendship by work, half as much again with a Soothe Bell | agents:234            |                     | ok        |
 | Time together, half as much again with a Soothe Bell      | agents:236, 238       |                     | ok        |
 | All of it is there after a restart                        | rest:91, 92           |                     | ok        |
-| The `+₽` by the wallet                                    | commands.test:2490    | hooks-claude-passed | unit only |
+| The `+₽` by the wallet                                    | commands.test:2450    | hooks-claude-passed | unit only |
 
 ## 5. Evolution
 
@@ -109,7 +109,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | By a trade with an item                                         | evolve:138                     | evolve-trade                   | ok        |
 | By friendship                                                   | evolve:118                     | evolve-gradient                | ok        |
 | By friendship at night: Umbreon                                 | hours:54, 106                  | hours-umbreon                  | ok        |
-| By friendship by day: Espeon                                    | every-evolution.test           |                                | unit only |
+| By friendship by day: Espeon                                    | commands.test:2012             |                                | unit only |
 | By an item held at night, by day                                | hours:54, called at 83, 107    | hours-weavile, hours-chansey   | ok        |
 | Refused at the wrong time of day, told why                      | hours:69, 82                   | hours-refused                  | ok        |
 | Under a full moon: Ursaluna                                     | hours:54, called at 99         | hours-ursaluna                 | ok        |

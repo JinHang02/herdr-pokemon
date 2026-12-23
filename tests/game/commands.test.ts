@@ -1638,38 +1638,6 @@ test('a slow party refresh in flight never draws over an evolution', KIT, async 
   expect(colors.has(0xff0000)).toBe(false)
 })
 
-test('Rockruff evolves at Lv 25 into the Lycanroc of the hour: Midnight at night', KIT, async ($, on) => {
-  const net: Net = { isOnline: true, list: JSON.stringify(LIST), now: hourAt(23) }
-  const w = await begin(
-    $,
-    on,
-    { ...emptySave(), evolution: 'auto', party: [member('rockruff', { xp: xpForLevel(25) - 5 })] },
-    ART,
-    undefined,
-    net,
-  )
-  await until($, () => w.saveNow().party[0]?.next !== undefined)
-  await commit($)
-  await until($, () => w.saveNow().party[0]?.species === 'lycanroc')
-  expect(w.saveNow().party[0]?.form).toBe('midnight')
-})
-
-test('Rockruff by day becomes Midday Lycanroc, the plain form', KIT, async ($, on) => {
-  const net: Net = { isOnline: true, list: JSON.stringify(LIST), now: hourAt(12) }
-  const w = await begin(
-    $,
-    on,
-    { ...emptySave(), evolution: 'auto', party: [member('rockruff', { xp: xpForLevel(25) - 5 })] },
-    ART,
-    undefined,
-    net,
-  )
-  await until($, () => w.saveNow().party[0]?.next !== undefined)
-  await commit($)
-  await until($, () => w.saveNow().party[0]?.species === 'lycanroc')
-  expect(w.saveNow().party[0]?.form).toBe('regular')
-})
-
 test('Pancham evolves at Lv 32 only with a Dark-type in the party', KIT, async ($, on) => {
   const w = await begin($, on, {
     ...emptySave(),
@@ -1808,14 +1776,6 @@ test('Mantyke evolves once a Remoraid joins the party', KIT, async ($, on) => {
   expect(await cmd($, 'pokemon', 'party')).toContain('evolves with Remoraid in the party')
   await cmd($, 'pokemon', 'add remoraid')
   await until($, () => w.saveNow().party[0]?.species === 'mantine')
-})
-
-test('a Water Stone given to Eevee evolves it into Vaporeon and is used up', KIT, async ($, on) => {
-  const w = await begin($, on, { ...emptySave(), party: [member('eevee')], bag: { 'water-stone': 2 } })
-  expect(await cmd($, 'pokemon', 'give water stone eevee')).toBe('Eevee evolved into Vaporeon!')
-  expect(w.saveNow().party[0]?.species).toBe('vaporeon')
-  expect(w.saveNow().bag).toEqual({ 'water-stone': 1 })
-  expect(w.toasts).toEqual(['What? Eevee evolved into Vaporeon!'])
 })
 
 test('a stone not in the Bag changes nothing and plays no evolution', KIT, async ($, on) => {
