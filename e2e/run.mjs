@@ -188,28 +188,28 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty }) {
       store: () => JSON.parse(get().store),
     }
   }
-  /** A second machine, `den`: a core of its own, connected to this one's by a script in the place of ssh. */
-  function second() {
+  /** Another machine: a core of its own, connected to this one's by a script in the place of ssh. */
+  function second(name = 'den') {
     const den = {
       ...env,
-      HOME: `${root}/den`,
-      TMPDIR: `${root}/den/tmp`,
+      HOME: `${root}/${name}`,
+      TMPDIR: `${root}/${name}/tmp`,
       // No deeper: see the length of a socket's path above.
-      XDG_STATE_HOME: `${root}/den`,
-      CLAUDE_CONFIG_DIR: `${root}/den/.claude`,
-      CODEX_HOME: `${root}/den/.codex`,
-      HC_SESSION: `${env.HC_SESSION}b`,
+      XDG_STATE_HOME: `${root}/${name}`,
+      CLAUDE_CONFIG_DIR: `${root}/${name}/.claude`,
+      CODEX_HOME: `${root}/${name}/.codex`,
+      HC_SESSION: `${env.HC_SESSION}${machines.length}`,
       PATH: `${CORE}:${env.PATH}`,
     }
     const hc = (...args) => herdr(`${CORE}/herdr-core`, args, 15_000, den)
-    const [via, cut] = [`${root}/via.sh`, `${root}/cut`]
+    const [via, cut] = [`${root}/${name}.sh`, `${root}/${name}.cut`]
     fs.mkdirSync(den.TMPDIR, { recursive: true })
     const vars = ['HOME', 'TMPDIR', 'XDG_STATE_HOME', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'HC_SESSION', 'PATH']
     fs.writeFileSync(
       via,
       `#!/bin/sh
 [ ! -e '${cut}' ] || exit 255
-export ${vars.map(name => `${name}='${den[name]}'`).join(' ')}
+export ${vars.map(key => `${key}='${den[key]}'`).join(' ')}
 for last; do :; done
 exec sh -c "$last"
 `,
@@ -218,7 +218,7 @@ exec sh -c "$last"
     machines.push(den)
     hc('server', 'start')
     const mine = (...args) => herdr(`${CORE}/herdr-core`, args, 15_000, { ...env, PATH: den.PATH })
-    mine('machine', 'add', '--via', via, '--name', 'den')
+    mine('machine', 'add', '--via', via, '--name', name)
     return {
       ...docOf(den),
       id: JSON.parse(hc('server', 'status', '--json')).core.id,
@@ -231,7 +231,10 @@ exec sh -c "$last"
         fs.rmSync(cut)
         hc('server', 'start')
       },
-      rename: name => mine('machine', 'rename', 'den', name),
+      rename(next) {
+        mine('machine', 'rename', name, next)
+        name = next
+      },
     }
   }
 

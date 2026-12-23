@@ -678,6 +678,40 @@ describe('a start', () => {
     assert.match(it.toasts.join(), /^Nothing was changed: Herdr didn't keep it/)
   })
 
+  test('a share that waits for a silent core is taken back by a stop, which waits for nothing', async () => {
+    const files = wishing({ do: 'share' })
+    const was = JSON.parse(JSON.stringify(eevee()))
+    cores.isSilent = true
+    await assert.rejects((await starts('a', files).home()).keeper!.load(), { kind: 'silent' })
+    files.set(FILE, JSON.stringify({ ...at(files), wish: { do: 'stop', isOwn: true } }))
+    let it = starts('a', files)
+    assert.equal(await it.partyOf(), 'mine')
+    assert.deepEqual(at(files), { ...was, wish: { do: 'stop', isOwn: true } })
+    // Played on meanwhile; and the share had landed after all, its answer lost.
+    files.set(FILE, JSON.stringify({ ...at(files), save: { ...at(files).save, spent: 3 } }))
+    cores.isSilent = false
+    cores.put('a', live(was))
+    it = starts('a', files)
+    assert.equal(await it.partyOf(), 'mine')
+    assert.deepEqual([doc().state, at(files)], ['stopped', { ...was, save: { ...was.save, spent: 3 } }])
+    // Nothing had landed.
+    cores = createCores('a')
+    files.set(FILE, JSON.stringify({ ...was, wish: { do: 'stop', isOwn: true } }))
+    it = starts('a', files)
+    assert.equal(await it.partyOf(), 'mine')
+    assert.deepEqual([at(files), it.toasts], [was, []])
+  })
+
+  test('a wish made while a start is under way is kept for the next one', async () => {
+    const files = wishing({ do: 'share' })
+    cores.beforeSet = async () => void files.set(FILE, JSON.stringify({ ...at(files), wish: { do: 'stop' } }))
+    await starts('a', files).home()
+    assert.deepEqual([at(files).wish, at(files).shared, doc().state], [{ do: 'stop' }, 'here', 'live'])
+    cores.beforeSet = async () => {}
+    assert.equal(await starts('a', files).partyOf(), 'mine')
+    assert.deepEqual([at(files).wish, doc().state], [undefined, 'stopped'])
+  })
+
   // Shared, and played on since: `spent`.
   const shared = () => {
     cores.put('a', live({ ...start(), save: { ...start().save, spent: 1 } }))
@@ -768,9 +802,10 @@ describe("another machine's party", () => {
   test('is used from the next start on, and its own stays', async () => {
     const files = wishing({ do: 'use', id: 'a', name: 'Mac a' })
     files.set(`${FILE}.last`, 'mine')
-    const { home, io } = starts('b', files)
+    const { home, io, toasts } = starts('b', files)
     const found = await home()
     assert.deepEqual([found.on, found.name, found.me], ['a', 'Mac a', 'b'])
+    assert.deepEqual(toasts, ['This Mac now plays with the party on Mac a.'])
     assert.equal(await idsOf(found, io), 'p')
     assert.deepEqual(at(files), { ...JSON.parse(JSON.stringify(eevee())), shared: { id: 'a', name: 'Mac a' } })
     // One copy at the start and one an hour, and the copy of its own is not touched.
@@ -803,7 +838,8 @@ describe("another machine's party", () => {
   test('is not used any more: its own comes back, and it is out of the writers', async () => {
     const files = filesOf({ ...at(using()), wish: { do: 'stop' } })
     cores.put('a', { ...live(), writers: { a: '1', b: '2' } })
-    assert.deepEqual(await starts('b', files).home(), FILED)
+    const { home, toasts } = starts('b', files)
+    assert.deepEqual([await home(), toasts], [FILED, ["This Mac's own party is back."]])
     assert.deepEqual(at(files), JSON.parse(JSON.stringify(eevee())))
     assert.deepEqual(doc(), { ...live(), writers: { a: '1' }, store: doc().store })
   })
@@ -838,12 +874,20 @@ test('each reason to wait has its own words', () => {
   const said = (kind: Away['kind'], name: string | null = 'den') => noticeOf(new Away(kind), name)
   for (const kind of ['silent', 'unavailable'] as const)
     assert.equal(said(kind), 'Waiting for den. Your Pokémon are safe there.')
-  assert.equal(said('gone'), 'den no longer shares a party. To play with this Mac\'s own: "Pokémon: stop sharing".')
-  assert.equal(said('machine_unknown'), 'Herdr doesn\'t know den any more. Add it again, or "Pokémon: stop sharing".')
+  assert.equal(said('gone'), "den no longer shares a party. To play with this Mac's own: “Pokémon: stop sharing”.")
+  assert.equal(said('machine_unknown'), "Herdr doesn't know den any more. Add it again, or “Pokémon: stop sharing”.")
   assert.equal(said('needs_update'), 'Update Herdr on den and here.')
   assert.equal(said('too-new'), 'Update the mod on this Mac.')
-  assert.equal(said('damaged'), "The party on den can't be read. Nothing there was changed.")
-  assert.match(said('gone', null), /^This Mac no longer shares/)
+  assert.equal(
+    said('damaged'),
+    "The party on den can't be read. Nothing there was changed. To play with this Mac's own: “Pokémon: stop sharing”.",
+  )
+  assert.equal(said('damaged', null), "The party on this Mac can't be read. Nothing there was changed.")
+  assert.equal(said('needs_update', null), 'Update Herdr on this Mac.')
+  assert.equal(
+    said('gone', null),
+    'The shared party on this Mac is gone. To go back to your own: “Pokémon: stop sharing”.',
+  )
 })
 
 describe("the palette's three", () => {
@@ -867,11 +911,68 @@ describe("the palette's three", () => {
     const { pages, did, look, yes } = dialog('share', eevee())
     const plan = await look()
     assert.equal(plan.refusal, undefined)
-    assert.equal(plan.entries, 'This Mac · Eevee · 0 in the box')
+    assert.equal(plan.entries, 'This Mac · Eevee')
     assert.match(plan.notes.join(), /restarts Herdr.*keep running/)
     assert.deepEqual([pages.length, did], [1, []])
-    await yes()
+    assert.match(await yes(), /^Herdr restarts now.*open it again: the change happens then\.$/)
     assert.deepEqual(did, [{ do: 'share' }, 'restart'])
+  })
+
+  test('a party that is too long for a line has its name, its Pokémon and its box on their own', async () => {
+    const party = Array.from({ length: 3 }, (_, i) => member('eevee', { id: `${i}`, nickname: `Twelve lett${i}` }))
+    const own = eevee({ party, box: [member('eevee', { id: 'z' })] })
+    const three = 'Twelve lett0, Twelve lett1, Twelve lett2'
+    assert.equal((await dialog('share', own).look()).entries, `This Mac · ${three} · 1 in the box`)
+    cores.names.a = 'the MacBook in the living room'
+    cores.put('a', live(own))
+    const theirs = async () => (await dialog('use', eevee()).look()).entries
+    assert.equal(await theirs(), `${cores.names.a}\n${three}\n1 in the box`)
+    const forms = party.map(m => ({ ...m, nickname: undefined, species: 'squawkabilly', form: 'yellow-plumage' }))
+    cores.put('a', live(eevee({ party: forms })))
+    const each = 'Squawkabilly (Yellow Plumage)'
+    assert.equal(await theirs(), `${cores.names.a}\n${each},\n${each},\n${each}`)
+  })
+
+  test("without an answer of this Mac's core no share is offered, and a wish that waits is taken back", async () => {
+    cores.isSilent = true
+    for (const how of ['share', 'use'] as const)
+      assert.equal((await dialog(how, eevee()).look()).refusal, "Herdr didn't answer. Close this and try again.")
+    const { look, yes, did } = dialog('stop', { ...eevee(), wish: { do: 'share' } })
+    const plan = await look()
+    assert.deepEqual([plan.refusal, plan.entries], [undefined, 'This Mac · Eevee'])
+    await yes()
+    assert.deepEqual(did, [{ do: 'stop', isOwn: true }, 'restart'])
+    const left = { ...eevee(), wish: { do: 'stop', isOwn: true } }
+    for (const how of ['share', 'use'] as const)
+      assert.match((await dialog(how, left).look()).refusal!, /^Herdr hasn't/)
+    assert.match((await dialog('stop', left).look()).refusal!, /^Nothing is shared/)
+  })
+
+  test("a Mac that can't be reached is named, also beside others that share", async () => {
+    const gone = "Can't reach den just now. Check that it is on and connected (Settings → Machines), then try again."
+    cores = createCores('a', 'b', 'c')
+    cores.names = { a: 'den', c: 'attic' }
+    cores.isDown = true
+    const both = (await dialog('use', eevee()).look()).refusal
+    assert.equal(both, gone.replace('den', 'den, attic'))
+    cores.isDown = false
+    cores.put('c', live())
+    const { core } = machine('b')
+    const machines = await core.machines()
+    // Connected by its name, yet silent.
+    const desk = {
+      core: () => ({
+        ...core,
+        machines: async () => machines,
+        get: (on: string | null) => (on === 'a' ? Promise.reject(new Away('silent')) : core.get(on)),
+      }),
+      wish: async () => {},
+      restart() {},
+    }
+    const [page] = sharePages('use', desk)
+    const plan = await answered(page!.look(machine('b', eevee()).io))
+    assert.equal(plan.entries, 'attic · Pikachu')
+    assert.equal(plan.notes.at(-1), gone)
   })
 
   test('use has a page for each connected machine with a party', async () => {
@@ -886,7 +987,7 @@ describe("the palette's three", () => {
       pages.map(p => p.name),
       ['den', 'attic'],
     )
-    assert.equal(plan.entries, 'den · Pikachu · 0 in the box')
+    assert.equal(plan.entries, 'den · Pikachu')
     assert.match(plan.notes.join(), /own party stays as it is, and comes back/)
     assert.equal((await look(1)).refusal, 'Update the mod on this Mac.')
     await yes()
@@ -917,10 +1018,10 @@ describe("the palette's three", () => {
     assert.match(await refusal('use', here), /shares its own/)
     assert.match(await refusal('use', there), /party on den/)
     cores = createCores('a', 'b')
-    assert.match(await refusal('use', eevee()), /^No connected Mac shares a party/)
-    cores.put('a', live())
-    cores.isDown = true
-    assert.match(await refusal('use', eevee()), /^No connected Mac shares a party/)
+    assert.equal(
+      await refusal('use', eevee()),
+      'No connected Mac shares a party. On the Mac that has the party, choose “Pokémon: share this party”. Then add that Mac here in Settings → Machines and try again.',
+    )
     assert.match(await refusal('stop', eevee()), /^Nothing is shared/)
   })
 })

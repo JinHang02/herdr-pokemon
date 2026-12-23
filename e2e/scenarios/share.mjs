@@ -8,7 +8,7 @@ import { person } from '../person.mjs'
 import { vars } from './commands.mjs'
 
 export { vars }
-export const cap = 280_000
+export const cap = 340_000
 export const store = {
   save: { party: [member('a', 'eevee', 100), member('b', 'pidgey', 400)], earned: 5000, journey },
 }
@@ -42,13 +42,15 @@ export default async function (box) {
     key('escape')
     await till(s => !s.connect)
   }
-  // The yes, and the restart it asks Herdr for, which the harness does: Herdr itself would leave the test's folders.
-  const yes = async () => {
+  // The yes: nothing but Close is left. And the restart it asks Herdr for, which the harness does: Herdr itself would leave the test's folders.
+  const yes = async name => {
     assert.deepEqual([now().connect.at, now().connect.buttons[0]], [0, 'No'])
     key('right')
     await till(s => s.connect.at === 1)
     key('enter')
     await till(s => s.restarts === 1 && /^Herdr restarts now/.test(s.connect.text))
+    assert.deepEqual(now().connect.buttons, ['Close'])
+    if (name) shot(name)
     await w.again(restart)
   }
 
@@ -57,7 +59,7 @@ export default async function (box) {
   let page = await open('use a shared party')
   assert.match(
     page.text,
-    /^No connected Mac shares a party\. On the Mac that has it, choose “Pokémon: share this party”/,
+    /^No connected Mac shares a party\. On the Mac that has the party, choose “Pokémon: share this party”\. Then add/,
   )
   shot('share-none')
   await shut()
@@ -72,8 +74,33 @@ export default async function (box) {
   await shut()
   const own = file()
   assert.equal(own.wish, undefined, 'Escape is a no')
-  await open('use a shared party')
-  await yes()
+  // Another one shares too: out of reach first, then not.
+  const bee = box.second('bee')
+  bee.put({ format: 1, state: 'live', writers: {}, store: JSON.stringify(store) })
+  bee.cut()
+  await sleep(2000)
+  page = await open('use a shared party')
+  assert.equal(
+    page.notes.at(-1),
+    "Can't reach bee just now. Check that it is on and connected (Settings → Machines), then try again.",
+  )
+  assert.equal(page.agent, den.id)
+  shot('share-use-one-away')
+  await shut()
+  bee.mend()
+  await until(async () => {
+    await sleep(3000)
+    page = await open('use a shared party')
+    if (page.notes.some(note => note.startsWith("Can't reach"))) return void (await shut())
+    return true
+  }, 60_000)
+  if (page.agent !== den.id) {
+    key('enter')
+    await till(s => s.connect.agent === den.id && s.connect.buttons.length)
+    await sleep(700)
+  }
+  await yes('share-use-yes')
+  assert.deepEqual(now().toasts, ['This Mac now plays with the party on den.'])
   assert.equal(names(), 'squirtle,persian,geodude')
   await sleep(500)
   shot('share-used')
@@ -115,7 +142,26 @@ export default async function (box) {
   assert.equal(den.store().save.party[0].nickname, 'Shelly')
   await sleep(500)
   shot('share-back')
-  assert.deepEqual(now().toasts, [])
+  assert.deepEqual(now().toasts, ['This Mac now plays with the party on den.'])
+
+  // The longest notice, on the small strip; and a press on its button.
+  // As long as Herdr lets a name be.
+  const long = 'macbook-pro-in-the-living-room-2'
+  den.rename(long)
+  const kept = den.get()
+  den.put({ ...kept, store: '{"sav' })
+  run('layout.resize', { id: 'pokemon', px: 100 })
+  await till(s => s.trouble?.text.startsWith(`The party on ${long} can't be read.`), 30_000)
+  await sleep(1200)
+  shot('share-notice-long')
+  run('pokemon.again')
+  await till(s => s.trouble.isTrying)
+  shot('share-notice-trying')
+  await till(s => !s.trouble.isTrying)
+  den.put(kept)
+  await till(s => !s.trouble && s.party.length === 3, 30_000)
+  run('layout.resize', { id: 'pokemon', px: 197 })
+  den.rename('attic')
 
   // Started while it can't be reached.
   den.cut()
@@ -130,11 +176,12 @@ export default async function (box) {
   await till(s => !s.trouble && s.party?.length === 3 && s.isDrawn, 30_000)
 
   page = await open('stop sharing')
-  assert.equal(page.entries, 'This Mac · Eevee, Pidgey · 0 in the box')
+  assert.equal(page.entries, 'This Mac · Eevee, Pidgey')
   shot('share-stop')
   assert.equal(Object.keys(den.get().writers).length, 1)
   await yes()
   assert.equal(names(), 'eevee,pidgey')
+  assert.deepEqual(now().toasts, ["This Mac's own party is back."])
   await sleep(500)
   shot('share-own')
   const untouched = ({ save: { party, earned } }) => ({ party, earned })
@@ -145,7 +192,7 @@ export default async function (box) {
 
   // And this Mac's own.
   page = await open('share this party')
-  assert.equal(page.entries, 'This Mac · Eevee, Pidgey · 0 in the box')
+  assert.equal(page.entries, 'This Mac · Eevee, Pidgey')
   shot('share-this')
   await yes()
   assert.equal(names(), 'eevee,pidgey')
@@ -159,7 +206,7 @@ export default async function (box) {
   await w.isBoxShut()
   assert.equal(box.doc.store().save.party[0].nickname, 'Kept')
   page = await open('stop sharing')
-  assert.equal(page.entries, 'This Mac · Kept, Pidgey · 0 in the box')
+  assert.equal(page.entries, 'This Mac · Kept, Pidgey')
   shot('share-stop-here')
   await yes()
   await till(s => s.party[0].name.includes('Kept'))

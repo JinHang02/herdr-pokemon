@@ -49,6 +49,7 @@ const { ballButton } = await import('../../src/herdr/button')
 const { default: Pokemon } = await import('../../src/herdr/main')
 const { closeScreen, hasKeys, openScreen, Screen } = await import('../../src/herdr/screen')
 const { game } = await import('../../src/herdr/game')
+const { sharePages } = await import('../../src/herdr/shared')
 
 let clock = 0
 let asked: string[] = []
@@ -351,6 +352,35 @@ test('a screen that comes by itself waits until the dialog is closed', t => {
   openScreen({ x: 0, bottom: 0 })
   assert.equal(opened(), 1)
   closeScreen()
+})
+
+test('after a yes to one of several shared parties there is no next one', async () => {
+  const doc = { format: 1, state: 'live', writers: {}, store: '{"save":{}}' }
+  const wished: unknown[] = []
+  const pages = sharePages('use', {
+    core: () =>
+      ({
+        machines: async () => ['ant', 'bee'].map(name => ({ id: name, name, state: 'connected' })),
+        get: async () => ({ value: doc, version: 1 }),
+      }) as any,
+    wish: async wish => void wished.push(wish),
+    restart() {},
+  })
+  const view = new ConnectView('mod-connect', pages, {
+    focus_handle: () => ({ focus() {}, release() {} }),
+    timer: { every() {} },
+  } as any)
+  await view.show({ read: async () => null, dataDir: '/d' } as any)
+  assert.equal(pages.length, 2)
+  clock += 700
+  view.press('right')
+  view.press('enter')
+  await soon()
+  assert.deepEqual([view.buttons(), wished], [['Close'], [{ do: 'use', id: 'ant', name: 'ant' }]])
+  clock += 700
+  view.press('enter')
+  assert.deepEqual(herdr.closed, ['mod-connect'])
+  view.close()
 })
 
 test('a yes that hangs holds no one longer than 30 s', async () => {

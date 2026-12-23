@@ -520,11 +520,36 @@ test('the line drops: the game rests behind the notice, takes nothing, and comes
   assert.deepEqual([cores.get('a').version, game.trouble()?.text], [version + 1, WAITING])
   // The person needn't wait for the next try.
   game.tryAgain()
+  assert.equal(game.trouble()!.isTrying, true)
   await until(() => !game.trouble() && party()?.join() === 'e,p')
   box.later += 10_000
   await sleep(1000)
   assert.deepEqual([xp(), box.toasts, doc().save.party[0].id], [0, [], 'e'])
   assert.match(await game.command('pokemon', 'buy fire stone'), /^(Bought|Not enough)/)
+})
+
+test('a press on Try again shows for a moment that it tries, though the answer is there at once', async t => {
+  const { game, copy, until } = await away(true)
+  t.after(copy())
+  await until(() => game.trouble())
+  game.tryAgain()
+  await sleep(300)
+  assert.deepEqual(game.trouble(), { text: WAITING, isAsking: false, isAway: true, isTrying: true })
+  await until(() => !game.trouble()!.isTrying)
+})
+
+test('a write nobody asked for that gets no answer is not told of: the notice does', async t => {
+  const { game, box, copy, until, view, cores } = await away(false)
+  t.after(copy())
+  await until(view)
+  let sets = 0
+  cores.beforeSet = async () => void (sets++, (cores.isDown = true))
+  box.files[EVENTS] = `${JSON.stringify({ t: Date.now(), terminal: 'a', happenings: [], reply: true })}\n`
+  box.agents = [agent('working')]
+  await until(() => game.trouble())
+  await until(() => sets >= 5)
+  await sleep(1500)
+  assert.deepEqual([game.trouble()?.text, box.toasts], [WAITING, []])
 })
 
 test('it does not come back in the middle of a write', async t => {
@@ -566,7 +591,7 @@ test('each reason has its notice, by the name Herdr has now, and the party stays
   assert.equal(party(), undefined)
   cores.put('a', { ...value, store: '{"sav' })
   box.later += 10_000
-  await until(() => game.trouble()!.text === "The party on den can't be read. Nothing there was changed.")
+  await until(() => game.trouble()!.text.startsWith("The party on den can't be read. Nothing there was changed."))
   cores.forgotten = ['a']
   box.later += 10_000
   await until(() => game.trouble()!.text.startsWith("Herdr doesn't know den any more"))

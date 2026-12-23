@@ -13,9 +13,9 @@ import { typedBy } from '../game/typing'
 import { createEvents } from './events'
 import { createFeed, gitIn } from './feed'
 import { piecesOf } from './grid'
-import { createHost, fileKeeper, importSave, messageOf } from './host'
+import { createHost, fileKeeper, importSave, messageOf, sleep } from './host'
 import type { Io, Keeper, Outside } from './host'
-import { Away, createCore, findHome, noticeOf, UNREACHED } from './shared'
+import { Away, createCore, findHome, noticeOf, UNREACHED, UNSURE } from './shared'
 import type { Core, Home, Wish } from './shared'
 import { isSameScene, prepare } from './strip'
 
@@ -26,7 +26,7 @@ export type Drawn =
 // The menu's panel among its empty cells, its ends left out.
 type Box = { x0: number; y0: number; x1: number; y1: number }
 // Why the game hasn't started or waits, and whether "Start new" waits for a second yes. `isAway`: for a shared party.
-export type Trouble = { text: string; isAsking: boolean; isAway?: boolean }
+export type Trouble = { text: string; isAsking: boolean; isAway?: boolean; isTrying?: boolean }
 
 // The game's own tick is 50 ms. A wait this close to its end is over, or a tick's work would cost it a whole beat.
 export const BEAT_MS = 50
@@ -184,8 +184,10 @@ const lastingIo = (outside: Outside): Io => ({
     waits.add(wait)
     return { cancel: () => void waits.delete(wait) }
   },
-  // Of a read that failed, the notice on the strip tells, should the next one fail too.
-  toast: (text, ms) => void (text.includes(UNREACHED) || outside.toast(outsideBox(text), ms)),
+  // Of a read that failed, the notice on the strip tells, should the next one fail too; and of a write that nobody asked
+  // for. What a person asked for has an answer of its own.
+  toast: (text, ms) =>
+    void (text.includes(UNREACHED) || text === `Pokémon: ${UNSURE}` || outside.toast(outsideBox(text), ms)),
   redraw,
 })
 
@@ -355,6 +357,17 @@ async function askAgain() {
   }
 }
 
+// Shown for a moment at least: the answer can be there at once.
+const TRYING_MS = 600
+async function tryNow() {
+  if (trouble!.isTrying) return
+  setTrouble({ ...trouble!, isTrying: true })
+  redraw()
+  await Promise.all([askAgain(), sleep(io, TRYING_MS)])
+  if (trouble?.isTrying) setTrouble({ ...trouble, isTrying: false })
+  redraw()
+}
+
 // Over the same party: what other machines did meanwhile is read anew.
 async function comeBack() {
   try {
@@ -508,7 +521,7 @@ export const game = {
   },
   toast: (text: string) => io.toast(text),
   trouble: () => trouble,
-  tryAgain: () => void (trouble && (away ? askAgain() : bringOver())),
+  tryAgain: () => void (trouble && (away ? tryNow() : bringOver())),
   back: () => setTrouble(trouble && { ...trouble, isAsking: false }),
   startNew: () => setTrouble(trouble && { ...trouble, isAsking: true }),
   /** The yes to what `startNew` asks: starts without Claude Code's party, for good. */

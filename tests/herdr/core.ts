@@ -34,7 +34,7 @@ export function createCores(...ids: string[]) {
     put: (id: string, value: unknown) => void docs.set(id, { value, version: cores.get(id).version + 1 }),
     /** What `io.exec` answers on the machine `me`. */
     execOn: (me: string, files: Files) => async (cmd: string, args: string[]) => {
-      if (cores.isSilent && args.includes('herdr-core')) throw new Error('timed out')
+      if (cores.isSilent && [cmd, ...args].includes('herdr-core')) throw new Error('timed out')
       const answer = (it: unknown) => ({ code: 0, stdout: `${JSON.stringify(it)}\n` })
       if (cmd === 'herdr-core' && args.join(' ') === 'server status --json') return answer({ core: { id: me } })
       if (cmd === 'herdr-core' && args.join(' ') === 'machine ls --json')

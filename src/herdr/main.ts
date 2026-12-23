@@ -372,8 +372,10 @@ export default class Pokemon extends View {
       .text_color(t.foreground!)
       .child(div().flex_1().min_w(0).child(text))
       .children(
-        buttons.map(([label, act]) =>
-          Button.new(label)
+        buttons.map(([label, act], i) =>
+          Button.new(`notice-${i}`)
+            .accessibility_label(label)
+            .tab_index(0)
             .flex_none()
             .px(10)
             .py(5)
@@ -390,8 +392,8 @@ export default class Pokemon extends View {
       )
   }
 
-  trouble({ text, isAsking, isAway }: Trouble) {
-    if (isAway) return this.notice(text, [['Try again', () => game.tryAgain()]])
+  trouble({ text, isAsking, isAway, isTrying }: Trouble) {
+    if (isAway) return this.notice(text, [[isTrying ? 'Trying…' : 'Try again', () => game.tryAgain()]])
     return isAsking
       ? this.notice("Start a new game? Your party stays in Claude Code and won't be brought over later.", [
           ['Yes, start new', () => void game.confirmNew()],

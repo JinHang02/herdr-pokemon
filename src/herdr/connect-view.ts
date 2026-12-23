@@ -9,7 +9,7 @@ import { MOST, scrollRows } from './box'
 import { fontFamily, theme, viewport, zoom } from './cells'
 import { apply, NAMES, planFor } from './connect'
 import type { Agent, How, Plan as AgentPlan } from './connect'
-import { focusOf } from './grid'
+import { COLUMNS, focusOf } from './grid'
 import { messageOf } from './host'
 import type { Outside } from './host'
 import type { Wish } from './shared'
@@ -23,6 +23,8 @@ export type Page = {
   name: string
   title: string
   verb: string
+  /** After its yes no other page follows. */
+  isLast?: true
   /** What a yes would do. Writes nothing. */
   look(io: Outside): Promise<Plan>
   /** The yes: answers what came of it, or throws, in words for the person. */
@@ -38,8 +40,6 @@ const STUCK_MS = 30_000
 const LINE = 17
 // Of the notes: how high a line is, about how many letters it takes, and the gap under it.
 const NOTE = { line: 21, letters: 80, gap: 12 }
-// A row each, for the keys to scroll by: no line wraps by itself.
-const COLUMNS = 80
 // What of the window goes to all but the notes and the entries.
 const AROUND = 195
 
@@ -175,14 +175,18 @@ export class ConnectView {
   buttons(): string[] {
     if (this.isBusy) return []
     if (!this.text()) return ['No', `Yes, ${this.pages[this.page]!.verb}`]
-    return [this.page + 1 < this.pages.length ? `Next: ${this.pages[this.page + 1]!.name}` : 'Close']
+    return [this.isAtEnd() ? 'Close' : `Next: ${this.pages[this.page + 1]!.name}`]
+  }
+
+  isAtEnd() {
+    return this.page + 1 === this.pages.length || (this.said !== '' && this.pages[this.page]!.isLast === true)
   }
 
   choose(i: number) {
     if (this.isBusy || Date.now() - this.shownAt < REST_MS) return
     if (i === 1) return void this.yes(this.plan!)
     // Drawn once more before it is gone, the last page stays the page.
-    if (this.page + 1 === this.pages.length) return closeOverlay(this.id)
+    if (this.isAtEnd()) return closeOverlay(this.id)
     this.page++
     void this.show(this.io!)
   }
