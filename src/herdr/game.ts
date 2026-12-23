@@ -288,10 +288,11 @@ function isSame(a: Drawn | null, b: Drawn | null) {
 
 async function draw(place: Place) {
   const turn = asked
-  if (place === 'screen') sizeTold = sizes.screen
+  const size = sizes.screen
   try {
-    const it =
-      place === 'strip' ? stripIn(await inPlace(place)) : sizes.screen.columns ? screenIn(await inPlace(place)) : null
+    const it = place === 'strip' ? stripIn(await inPlace(place)) : size.columns ? screenIn(await inPlace(place)) : null
+    // Not before: Herdr may cut the drawing off.
+    if (place === 'screen') sizeTold = size
     if (!isSame(drawn[place], it)) {
       // Not in the render, as with the strip's `prepare`.
       if (it?.kind === 'cells') it.lines.forEach(piecesOf)

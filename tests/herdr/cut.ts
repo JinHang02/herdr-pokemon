@@ -132,6 +132,23 @@ const cases: Record<string, () => Promise<unknown>> = {
   'the middle of a save, which the next ones wait for': () =>
     goesOn(opened => held(opened, () => void opened.game.command('pokemon', 'deposit eevee'))),
   'the last steps of an evolution': evolves,
+  async 'the first drawing of the empty screen, which tells the game its size'() {
+    const journey = { current: 'kanto', tickets: ['johto'], starters: { johto: { species: 'chikorita' } } }
+    const opened = await open(claude(JSON.stringify({ save: { ...save, journey } })))
+    const { game, copy, until, view } = opened
+    copy()
+    await until(view)
+    const draws: (() => void)[] = []
+    game.view('screen', 100, 24)
+    game.beat(work => draws.push(work))
+    const were = starts
+    // The screen's is the last.
+    await cut(opened, draws.at(-1)!)
+    await until(() => starts > were)
+    await sleep(1500)
+    await game.command('pokemon', 'travel johto')
+    await until(() => game.state().screen === 'scene')
+  },
 
   async 'a write, and an older command saves after the new start'() {
     const opened = await start()
