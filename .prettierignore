@@ -5,3 +5,4 @@ mods/pokemon/hook.mjs
 src/game/item-icons.ts
 src/game/species-data.ts
 tests/game/fixtures/
+tests/herdr/guard.json
