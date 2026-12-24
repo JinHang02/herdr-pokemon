@@ -100,15 +100,21 @@ function check(config        ) {
 
 const newlineOf = (text        ) => (text.includes('\r\n') ? '\r\n' : '\n')
 
-function add(text        , event        , group        )         {
-  const root = scan(text)
-  const hooks = field(root, 'hooks')
-  const list = field(hooks, event)
+// How the file is written, for what goes into it.
+function styleOf(text        , root = scan(text)) {
   const isOneLine = root.items.length > 0 && !text.trim().includes('\n')
   const unit = /\n([ \t]+)\S/.exec(text)?.[1] ?? '  '
   const pad = (depth        ) => (isOneLine ? '' : newlineOf(text) + unit.repeat(depth))
   const json = (value        , depth        ) =>
     isOneLine ? JSON.stringify(value) : JSON.stringify(value, null, unit).replaceAll('\n', pad(depth))
+  return { isOneLine, pad, json }
+}
+
+function add(text        , event        , group        )         {
+  const root = scan(text)
+  const hooks = field(root, 'hooks')
+  const list = field(hooks, event)
+  const { isOneLine, pad, json } = styleOf(text, root)
   // What is made here ends in a space of some kind, as no container that stood empty before does: see `take`.
   const list1 = (depth        ) => `[${pad(depth + 1)}${json(group, depth + 1)}${pad(depth) || ' '}]`
   const named = (key        , value        ) => `${JSON.stringify(key)}:${isOneLine ? '' : ' '}${value}`
@@ -136,12 +142,8 @@ const isMade = (text        , span      ) =>
   span.items.length === 1 && text.slice(span.items[0] .end, span.end - 1) !== ''
 
 // Claude Code writes its file anew with the keys in an order of its own, which changes nothing.
-const inOrder = (entries             ) =>
-  JSON.stringify(
-    entries
-      .map(e => JSON.stringify(e, (_, v) => (isObject(v) ? Object.fromEntries(Object.entries(v).sort()) : v)))
-      .sort(),
-  )
+const inOrder = (entry        ) =>
+  JSON.stringify(entry, (_, v) => (isObject(v) ? Object.fromEntries(Object.entries(v).sort()) : v))
 
 /** The text with the entries in it: the same text if it has them. Throws, in words for the person, what it can't take. */
 export function connect(config        , agent        , script        )         {
@@ -157,23 +159,36 @@ export function connect(config        , agent        , script        )         {
     throw new Error(
       "is valid JSON, but its hooks aren't written as the agent's own documentation has them. Correct or remove them, then try again",
     )
-  const ours = isEmpty ? [] : oursIn(config)
-  if (inOrder(ours) === inOrder(entries.map(({ event, group }) => [event, group]))) return config
-  let text = isEmpty ? '{}' : disconnect(config)
-  for (const { event, group } of entries) text = add(text, event, group)
+  let text = isEmpty ? '{}' : config
+  for (const { event, group } of entries) {
+    const span = aloneIn(text, event)
+    if (!span) text = add(text, event, group)
+    // Where it stands: Codex trusts the hooks after it by their places.
+    else if (inOrder(read(text, span)) !== inOrder(group))
+      text = text.slice(0, span.start) + styleOf(text).json(group, 3) + text.slice(span.end)
+  }
+  const isKept = (text        , { list, group }      ) =>
+    entries.some(({ event }) => event === list.key) && aloneIn(text, list.key )?.at === group.at
+  text = remove(text, agent, isKept)
   return isEmpty ? `${text.slice(0, -1)}\n}\n` : text
 }
 
 /** The text without them. */
-export function disconnect(config        )         {
+export function disconnect(config        , agent        )         {
   if (!config.trim()) return config
   check(config)
-  for (let text = config; ;) {
-    const spot = find(text)
+  return remove(config, agent, () => false)
+}
+
+function remove(text        , agent        , isKept                                       )         {
+  for (;;) {
+    const spot = [...handlersIn(text)].findLast(s => isOurs(text, s.handler) && !isKept(text, s))
     if (!spot) return text
     const { root, hooks, list, group, handlers, handler } = spot
+    // Codex trusts a hook by its place, and then doesn't run one that moved up: ours, emptied, keeps the place.
+    const isPlace = agent === 'codex' && list.items.at(-1) !== group
     text =
-      handlers.items.length > 1
+      handlers.items.length > 1 || isPlace
         ? take(text, handlers, handler)
         : !isMade(text, list)
           ? take(text, list, group)
@@ -183,7 +198,8 @@ export function disconnect(config        )         {
   }
 }
 
-function* handlersIn(text        ) {
+                                                                                      
+function* handlersIn(text        )                  {
   const root = scan(text)
   const hooks = field(root, 'hooks')
   for (const list of hooks?.items ?? [])
@@ -197,11 +213,20 @@ const read = (text        , { start, end }      ) => JSON.parse(text.slice(start
 // By the end of its path: the mod may have moved, or be in another Herdr's home, and one entry is enough.
 const isOurs = (text        , handler      ) =>
   /\/mods\/pokemon\/(hook\.mjs|before\.sh)' /.test(read(text, handler)?.command)
-const find = (text        ) => [...handlersIn(text)].find(spot => isOurs(text, spot.handler))
-const oursIn = (text        ) =>
+// The first of ours for an event in a group of its own.
+const aloneIn = (text        , event        ) =>
+  [...handlersIn(text)].find(
+    ({ hooks, list, handlers, handler }) =>
+      list === field(hooks, event) && handlers.items.length === 1 && isOurs(text, handler),
+  )?.group
+// The person's own, each with its place.
+const theirsIn = (text        ) =>
   [...handlersIn(text)]
-    .filter(spot => isOurs(text, spot.handler))
-    .map(({ list, group }) => [list.key, read(text, group)])
+    .filter(({ handler }) => !isOurs(text, handler))
+    .map(({ list, group, handlers, handler }) =>
+      [list.key, list.items.indexOf(group), handlers.items.indexOf(handler)].join(),
+    )
+    .join(' ')
 
 // An extension of ours is known by how it begins.
 const MARK = '// Made by “Pokémon: connect agents”'
@@ -228,7 +253,8 @@ function connectPi(text        , script        ) {
 }
 const disconnectPi = (text        ) => (text.startsWith(MARK) ? null : text)
 
-export const TRUST = 'If nothing happens, trust it: start Codex again, type /hooks there and trust these entries.'
+export const TRUST =
+  'If nothing happens, trust it: start Codex again, type /hooks there and press t to trust these entries.'
                     
               
           
@@ -240,6 +266,8 @@ export const TRUST = 'If nothing happens, trust it: start Codex again, type /hoo
                      
                              
                      
+                                                                               
+                
  
                                                                                             
 
@@ -268,14 +296,14 @@ export async function planFor(io     , agent       , how     )                {
   const name = NAMES[agent]
   const dir = { claude: io.claudeDir, codex: io.codexDir, pi: io.piDir }[agent]
   const file = `${dir}/${FILES[agent]}`
-  const plan       = { agent, how, file, entries: '', text: null, next: '' }
+  const plan       = { agent, how, file, entries: '', text: null, next: '', moves: false }
   if (agent === 'pi') plan.entries = extensionOf(io.hook)
   else {
     const hooks = Object.fromEntries(entriesOf(agent, io.hook).map(({ event, group }) => [event, [group]]))
     plan.entries = JSON.stringify({ hooks }, null, 2)
   }
   const no = (refusal        ) => ({ ...plan, refusal })
-  // It runs them with cmd.exe there, which can't read the entries.
+  // It runs them with PowerShell there, or cmd.exe where that is missing, and neither can read the entries.
   if (agent === 'codex' && how === 'connect' && isWindows())
     return no(
       "Codex can't be connected on Windows yet: it runs hooks in a way the mod's don't work with. Its finished turns and commits still earn XP.",
@@ -307,11 +335,17 @@ export async function planFor(io     , agent       , how     )                {
     // What goes is what is there, whatever a person made of it.
     if (agent === 'pi' && isOut) plan.entries = was
     const put = () => (agent === 'pi' ? connectPi(was, io.hook) : connect(was, agent, io.hook))
-    const next = !isOut ? put() : agent === 'pi' ? disconnectPi(was) : disconnect(was)
+    const next = !isOut ? put() : agent === 'pi' ? disconnectPi(was) : disconnect(was, agent)
     if (next === was)
       return no(`${name} ${isOut ? "isn't" : 'is already'} connected.${!isOut && agent === 'codex' ? ` ${TRUST}` : ''}`)
     const refusal = isOut ? undefined : await nodeRefusal(io)
-    return refusal ? no(refusal) : { ...plan, text, next }
+    if (refusal) return no(refusal)
+    return {
+      ...plan,
+      text,
+      next,
+      moves: agent === 'codex' && !!text?.trim() && theirsIn(text) !== theirsIn(next ),
+    }
   } catch (err) {
     return no(`The file ${messageOf(err)}. Nothing was written.`)
   }

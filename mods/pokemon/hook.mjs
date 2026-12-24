@@ -82,7 +82,8 @@ const FILTER = /^(?:head|tail|sed|awk|rg|[ef]?grep)\b/
 const PASSES = /^(?:sed|awk|rg|[ef]?grep)(?:(?!.*fail).*(?:pass|\bok\b)|(?=.*fail).* -\w*v)/i
 const CUT = /^(?:(?: {2,}\S.*\n)* {2}\d+ passed \(|[ \t]*Tests:?[ \t])/
 // What an agent left out of a long output, in its own words.
-const OMITTED = /^\[(?:\.\.\. \d+ bytes omitted \.\.\.\]|Showing (?:lines|last) .* of )/m
+const OMITTED =
+  /^(?:\[?\.\.\. (?:\d+ bytes omitted|command output truncated for persistence) \.\.\.|\[Showing (?:lines|last) .* of )/m
 function isCut(command        , output        ) {
   if (OMITTED.test(output)) return true
   const ran = split(command).map(p => commandAt(p.text))
@@ -365,6 +366,17 @@ function judge(tool        , command                    , isError         , stre
     : { happenings: [], xp: 0, streak: streak + 1 }
 }
 
+/** What knows a folder again and doesn't name it: 64 bits in two halves, for Herdr's BigInt counts otherwise than Node's. */
+function folderKey(path        ) {
+  let [a, b] = [0x811c9dc5, 0]
+  for (const c of path) {
+    const code = c.codePointAt(0) 
+    a = Math.imul(a ^ code, 0x01000193)
+    b = Math.imul(b + code, 0x5bd1e995)
+  }
+  return `${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`
+}
+
 // What a hook's payload means to the game: the outcome alone, never the command, its output or a path.
 import { stripVTControlCharacters } from 'node:util'
                                               
@@ -381,6 +393,8 @@ import { stripVTControlCharacters } from 'node:util'
               
                                                                         
                  
+                                            
+                 
  
 
 const PLAIN                        = {
@@ -393,7 +407,7 @@ const PLAIN                        = {
 // of its id no more is taken than tells it apart.
 const COMMIT_ID =
   /^\[(?:detached HEAD|\S+)(?: \(root-commit\))? ([0-9a-f]{7})[0-9a-f]{0,33}\] .*\n(?: (?:Author|Date): .*\n)* \d+ files? changed\b/gm
-// Codex gives a command's output and not whether it failed: these show only when the output proves them.
+// Where it isn't known whether a command failed, these show only when the output proves them.
 const PROOF                                 = {
   push: /^\s.*\S -> \S/m,
   boxes:
@@ -423,6 +437,28 @@ function read(said        ) {
     .map(plain)
   const bad = middle.find(piece => testVerdict(piece) === 'failed') ?? middle.find(piece => OMITTED.test(piece)) ?? ''
   return first + bad + plain(said.slice(from))
+}
+
+/**
+ * Codex's message has only what a command printed last, and not whether it failed; its log of the session has both. Its
+ * shape is no promise of Codex's: without what is looked for, the message stays as it is.
+ */
+function withEnd(payload         , log        )          {
+  const e = recordOf(payload)
+  if (e.hook_event_name !== 'PostToolUse') return payload
+  const id = textOf(e.tool_use_id)
+  const line = log.split('\n').findLast(l => l.includes('"CommandExecution"') && l.includes(`"${id}"`))
+  try {
+    const { item } = JSON.parse(line ?? '').payload
+    const { exit_code: code, aggregated_output: output } = item
+    if (item.type !== 'CommandExecution' || item.id !== id || !Number.isInteger(code) || typeof output !== 'string')
+      return payload
+    return code
+      ? { ...e, hook_event_name: 'PostToolUseFailure', error: output }
+      : { ...e, tool_response: { stdout: output } }
+  } catch {
+    return payload
+  }
 }
 
 /** @param streak plain commands of this terminal failed in a row before this call. */
@@ -465,11 +501,17 @@ function outcomeOf(payload         , env                             , streak   
   const isUntold = !isFailure && typeof result.stdout !== 'string'
   const said = textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n')
   const output = read(said)
-  const verdict = isUntold && testVerdict(output)
   // The count in this terminal may be another agent's.
-  const outcome = classify(tool, command, isFailure || verdict === 'failed', isUntold ? 0 : streak, output)
+  const outcome = classify(
+    tool,
+    command,
+    isFailure || (isUntold && testVerdict(output) === 'failed'),
+    isUntold ? 0 : streak,
+    output,
+  )
 
-  const isTests = outcome.xp % XP.commit === XP.tests && (!isUntold || verdict === 'passed')
+  // Untold, it may be the end of a long run alone, whose failures came before.
+  const isTests = outcome.xp % XP.commit === XP.tests && !isUntold
   // One that prints no id is git's to see once the turn ends.
   const commit = outcome.xp >= XP.commit ? [...output.matchAll(COMMIT_ID)].at(-1)?.[1] : undefined
   const happenings = outcome.happenings.filter(h =>
@@ -494,6 +536,8 @@ const LONGEST = 8 << 20
 const FULL = 256 << 10
 // Of the end of the file: some 50 lines, among which the terminal's last count of failures is looked for.
 const TAIL = 4096
+// Of the end of Codex's log: a command's line has at most 64 KiB of its output, and is one of the last.
+const LOG_TAIL = 1 << 20
 const { O_APPEND, O_CREAT, O_NOFOLLOW, O_RDWR } = fs.constants
 
 async function input() {
@@ -519,12 +563,26 @@ function open(dir        , file        ) {
   return { fd, at }
 }
 
-function streakIn(tail        , terminal         ) {
+function endOf(fd        , most        ) {
+  const { size } = fs.fstatSync(fd)
+  const tail = Buffer.alloc(Math.min(most, size))
+  fs.readSync(fd, tail, 0, tail.length, size - tail.length)
+  return tail
+}
+
+function logOf(file        ) {
+  // Anything else, a pipe say, could keep it waiting.
+  if (!fs.statSync(file).isFile()) return ''
+  return endOf(fs.openSync(file, 'r'), LOG_TAIL).toString()
+}
+
+function streakIn(tail        , terminal         , folder         ) {
   for (const line of tail.split('\n').reverse()) {
     if (!line.includes('"streak"')) continue
     try {
       const { streak, ...o } = JSON.parse(line)
-      if (o.terminal === terminal && Number.isInteger(streak)) return Math.max(0, Math.min(STREAK - 1, streak))
+      if (o.terminal === terminal && o.folder === folder && Number.isInteger(streak))
+        return Math.max(0, Math.min(STREAK - 1, streak))
     } catch {}
   }
   return 0
@@ -533,7 +591,12 @@ function streakIn(tail        , terminal         ) {
 async function main() {
   const { HOME, HC_TERMINAL_ID } = process.env
   if (!HOME || !HC_TERMINAL_ID) return
-  const payload = await input()
+  let payload = await input()
+  // Its sessions share one server, which has the terminal it was started in: their folder tells them apart.
+  const folder = typeof payload?.turn_id === 'string' ? folderKey(process.cwd()) : undefined
+  try {
+    if (folder !== undefined) payload = withEnd(payload, logOf(payload.transcript_path))
+  } catch {}
   // Nothing to tell, whatever failed before: the file isn't touched.
   if (!outcomeOf(payload, { HC_TERMINAL_ID }, 1)) return
   // Not HOME itself: on Windows Git's sh can set it to another drive, where the game doesn't look.
@@ -544,12 +607,11 @@ async function main() {
     fs.renameSync(file, `${dir}/events.old.jsonl`)
     ;({ fd, at } = open(dir, file))
   }
-  const tail = Buffer.alloc(Math.min(TAIL, at.size))
-  fs.readSync(fd, tail, 0, tail.length, at.size - tail.length)
-  const text = tail.toString('latin1')
-  const outcome = outcomeOf(payload, { HC_TERMINAL_ID }, streakIn(text, HC_TERMINAL_ID))
+  const text = endOf(fd, TAIL).toString('latin1')
+  const outcome = outcomeOf(payload, { HC_TERMINAL_ID }, streakIn(text, HC_TERMINAL_ID, folder))
   // After a line cut short, on a line of its own.
-  if (outcome) fs.writeSync(fd, `${text && !text.endsWith('\n') ? '\n' : ''}${JSON.stringify(outcome)}\n`)
+  if (outcome)
+    fs.writeSync(fd, `${text && !text.endsWith('\n') ? '\n' : ''}${JSON.stringify({ ...outcome, folder })}\n`)
 }
 
 setTimeout(() => process.exit(), 5000)

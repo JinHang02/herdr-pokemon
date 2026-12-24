@@ -346,7 +346,7 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   assert.deepEqual(herdr.rows, [0], 'its entries from the first')
   assert.match(
     connectState()!.notes.join(),
-    /trust it in \/hooks.*doesn't say whether a command failed/,
+    /until you trust it: .*\/hooks.*read from Codex's own log/,
     'before the yes',
   )
   assert.doesNotMatch(
@@ -360,7 +360,7 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   assert.deepEqual(herdr.closed, [], 'what a yes does is seen to its end')
   assert.ok(focuses > 0, 'the button a click had is gone, and the keys with it')
   assert.deepEqual(wrote, ['/x/hooks.json'])
-  assert.match(connectState()!.text, /type \/hooks there and trust/)
+  assert.match(connectState()!.text, /trust these entries: .*\/hooks/)
   assert.doesNotMatch(
     (view.render() as any).of.accessibility_label[0],
     /hooks\.json/,
@@ -393,6 +393,14 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   assert.match(connectState()!.text, /Claude Code isn't connected/)
   clock += 700
   await press(view, 'enter')
+  const ours = { type: 'command', command: "node '/app/mods/pokemon/hook.mjs' " }
+  const shared = JSON.stringify({
+    hooks: { PostToolUse: [{ hooks: [ours, { type: 'command', command: './mine.sh' }] }] },
+  })
+  for (const how of ['connect', 'disconnect'] as const) {
+    const { notes } = await agentPages(how)[1]!.look({ ...io, read: async () => shared } as any)
+    assert.match(notes[0]!, /trust your own hooks again; until then they don't run/)
+  }
   files['/x/hooks.json'] += ' '
   clock += 700
   await press(view, 'right', 'enter')

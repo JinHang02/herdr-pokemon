@@ -1,11 +1,12 @@
 // Claude Code's hooks (and, by another name, Codex's and Pi's): the entries the dialog wrote, run in an agent's terminal
-// with the payloads its documentation gives, and what the party, the save and a restart make of them. No agent is started.
+// with the payloads of tests/herdr/payloads.ts, and what the party, the save and a restart make of them. No agent is
+// started.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { after, before, event, RUNS } from '../../tests/herdr/payloads.ts'
+import { after as told, before, event, logOf, RUNS } from '../../tests/herdr/payloads.ts'
 import { crew } from '../crew.mjs'
 
 export { store, vars } from '../crew.mjs'
@@ -24,6 +25,10 @@ export const hooksOf = agent => async box => {
   fs.copyFileSync(new URL('../pi-call.mjs', import.meta.url), `${root}/pi-call.mjs`)
   fs.mkdirSync(`${root}/bin`)
   fs.symlinkSync(process.execPath, `${root}/bin/node`)
+
+  // Herdr knows an agent by the name it reports.
+  const stand = `${root}/agent.sh`
+  fs.writeFileSync(stand, fs.readFileSync(stand, 'utf8').replace('app=claude-code', `app=${agent}`))
 
   await w.ready()
   const work = repository('work')
@@ -56,6 +61,14 @@ export const hooksOf = agent => async box => {
   const commandOf = ({ hook_event_name: name, tool_name: tool }) => {
     const group = hooks[name]?.find(g => !g.matcher || new RegExp(`^(${g.matcher})$`).test(tool))
     return group?.hooks[0].command
+  }
+  // Codex writes how a command ended into its log of the session, just before it runs the hook.
+  const log = `${home}/.codex/session.jsonl`
+  const after = (agent, run) => {
+    if (agent !== 'codex') return told(agent, run)
+    const id = `exec-${++count}`
+    fs.appendFileSync(log, `${logOf(run, id)}\n`)
+    return told(agent, { ...run, more: { transcript_path: log, tool_use_id: id, ...run.more } })
   }
   let count = 0
   const scriptOf = payload => {
@@ -116,7 +129,6 @@ export const hooksOf = agent => async box => {
   await mood(s => s.mood === 'faint')
   await earns('one of five in a browser failed', 0)
   await mood(s => !s.mood)
-  // Codex tells a build that failed only by what it printed.
   await hook(a, after(agent, { command: 'npm run build', output: 'Found 3 errors.', fails: true }))
   await mood(s => s.mood === 'faint')
   await mood(s => !s.mood)
@@ -125,13 +137,22 @@ export const hooksOf = agent => async box => {
     await mood(s => s.mood === 'faint')
     await mood(s => !s.mood)
   } else {
-    await hook(a, after(agent, { command: 'tsc', output: "x.ts(1,1): error TS2304: Cannot find name 'x'." }))
-    await still("Codex's failed tsc: its output counts nothing")
-    // A shape it doesn't have today.
+    await hook(
+      a,
+      after(agent, { command: 'tsc', output: "x.ts(1,1): error TS2304: Cannot find name 'x'.", fails: true }),
+    )
+    await mood(s => s.mood === 'faint')
+    await mood(s => !s.mood)
+    // Without its log, or with a result of a shape it doesn't have today.
     const other = (command, output) =>
-      after(agent, { command, more: { tool_response: { output: `${SECRET} ${output}`, exit_code: 1 } } })
-    await hook(a, other('npm test', 'Tests: 1 failed, 4 passed, 5 total'), other('git push', '! [rejected]'))
-    await still('failures in a result of another shape')
+      told(agent, { command, more: { tool_response: { output: `${SECRET} ${output}`, exit_code: 1 } } })
+    await hook(
+      a,
+      told(agent, { command: 'tsc', output: "x.ts(1,1): error TS2304: Cannot find name 'x'." }),
+      other('npm test', 'Tests: 1 failed, 4 passed, 5 total'),
+      other('git push', '! [rejected]'),
+    )
+    await still('failures that nothing proves')
   }
   await hook(
     a,
@@ -143,12 +164,11 @@ export const hooksOf = agent => async box => {
   await mood(s => s.mood === 'cheer')
   await earns("Node's own tests passed", 5)
   const miss = after(agent, { command: `grep ${SECRET} x`, fails: true })
-  await sleep(3000)
+  await mood(s => !s.mood)
   await hook(a, miss, miss)
   await still('two commands failed in a row')
   await hook(a, miss)
-  if (agent !== 'codex') await mood(s => s.mood === 'faint')
-  else await still("Codex's third: it doesn't say that a command failed")
+  await mood(s => s.mood === 'faint')
   await sleep(3000)
   for (const [name, shows] of [
     ['push', 'flight'],
@@ -301,7 +321,9 @@ export const hooksOf = agent => async box => {
   const outside = payload =>
     assert.equal(
       execFileSync('/bin/sh', ['-c', `{ ${scriptOf(payload)}\n} 2>&1`], {
-        env: { ...env, HC_TERMINAL_ID: a.terminal },
+        // Codex's server may have been started in a terminal that is closed since: the folder tells.
+        env: { ...env, HC_TERMINAL_ID: agent === 'codex' ? 'closed' : a.terminal },
+        cwd: work,
         encoding: 'utf8',
         timeout: 10_000,
       }),

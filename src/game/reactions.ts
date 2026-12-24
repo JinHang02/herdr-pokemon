@@ -81,7 +81,8 @@ const FILTER = /^(?:head|tail|sed|awk|rg|[ef]?grep)\b/
 const PASSES = /^(?:sed|awk|rg|[ef]?grep)(?:(?!.*fail).*(?:pass|\bok\b)|(?=.*fail).* -\w*v)/i
 const CUT = /^(?:(?: {2,}\S.*\n)* {2}\d+ passed \(|[ \t]*Tests:?[ \t])/
 // What an agent left out of a long output, in its own words.
-export const OMITTED = /^\[(?:\.\.\. \d+ bytes omitted \.\.\.\]|Showing (?:lines|last) .* of )/m
+export const OMITTED =
+  /^(?:\[?\.\.\. (?:\d+ bytes omitted|command output truncated for persistence) \.\.\.|\[Showing (?:lines|last) .* of )/m
 function isCut(command: string, output: string) {
   if (OMITTED.test(output)) return true
   const ran = split(command).map(p => commandAt(p.text))
