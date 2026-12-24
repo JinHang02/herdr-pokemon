@@ -2,7 +2,7 @@
 // views what window.ts knows and kit.ts draws.
 import { v_flex } from 'gpui-base'
 import type { AsyncContext, Element, KeyEvent } from 'gpui-kit'
-import { closeOverlay, focused, openOverlay, run } from 'herdr'
+import { closeOverlay, focused, openOverlay, run, setShared, shared } from 'herdr'
 
 import { familyOf } from '../game/desk-read'
 import { walletLabel } from '../game/shop'
@@ -45,12 +45,22 @@ let openedAt = -Infinity
 // Opened anew at another size, it goes on where it was.
 let isMoving = false
 
+// For the e2e tests: what becomes of answers. `late`: none comes; else nobody can tell.
+let loses = ''
+// Herdr keeps it when the mod is loaded again and when the app quits.
+const NOTE = 'pokemon.change'
 // Outlives every copy of the window.
 export const windows = new Windows(views, {
   desk: () => game.desk(),
   trouble: () => game.trouble(),
-  act: act => game.act(act),
-  look: () => game.look(),
+  async act(act, id) {
+    const answer = await game.act(act, id)
+    if (loses === 'late') return new Promise(() => {})
+    return loses ? { text: 'It may have been saved.', isDone: false, isUnsure: true } : answer
+  },
+  settle: id => game.settle(id),
+  note: id => void setShared(NOTE, id),
+  noted: () => (shared(NOTE) as string | null | undefined) ?? null,
   family: familyOf,
   toast: text => game.toast(text),
   top: () => (shell ? { offset: shell.shelf.scroll.offset().y, height: shell.shelf.height } : NOWHERE),
@@ -367,6 +377,7 @@ export function playDesk(how: string, what: string, char = '') {
     const key = { key: what === 'cmd-z' ? 'z' : what, keystroke: what, key_char: char, is_held: false, modifiers }
     // Several with commas between them: in the same moment.
     if (how === 'press') for (const id of what.split(',')) ui.stops.find(s => s.id === id)?.press?.(cx)
+    else if (how === 'lose') loses = what
     else if (what === 'tab') ui.step(1, cx)
     else if (how === 'choose') (windows.choose(what), shell!.shelf.show(what))
     else {
@@ -385,6 +396,7 @@ export const deskState = () =>
     at: shell.ui.at,
     parts: shell.ui.stops.map(s => s.id),
     line: windows.line(),
+    off: windows.off,
     toast: shell.toast()?.text,
     question: windows.question()?.title,
     isWaiting: windows.doing !== null,

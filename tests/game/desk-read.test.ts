@@ -540,6 +540,11 @@ test('search folds accents, dots, spaces and hyphens, and tells what is not seen
   expect(rows('mewtwo')).toEqual([150])
   expect(rows('mewtw')).toEqual([])
   expect([rows('150'), rows('#150'), rows('0150'), rows('906')]).toEqual([[150], [150], [], []])
+  // As the window writes a number.
+  for (const text of ['No. 150', 'No.150', 'no 150', '# 150']) expect(rows(text), text).toEqual([150])
+  expect(rows('No. 025')).toEqual([25])
+  // The two have one name, and neither tells of any other.
+  expect([rows('nidoran'), rows('nidora'), rows('gole')]).toEqual([['Nidoran♀', 32], ['Nidoran♀'], []])
   expect(rows('25')).toEqual([25, 'Ho-Oh', ...Array.from({ length: 9 }, (_, i) => 251 + i)])
   expect(desk.search('moch')).toMatchObject({ rows: [{ name: 'Eevee' }], yours: [{ id: 'b', place: 'box', at: 0 }] })
   expect(rows('darc')).toEqual(['Mew'])

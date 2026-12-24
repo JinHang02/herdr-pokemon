@@ -4,8 +4,10 @@
                                        
 
                                                                    
+import { newId, TOO_NEW } from './game/save.js'
                                                       
                                      
+import { messageOf } from './host.js'
                                      
                                             
                                                              
@@ -206,15 +208,20 @@ export function undoOff(undo     , desk      )                {
                                                     
                                                  
                                      
+// `at`: when it was last looked for. `why`: that it can't be, in words; '' for once.
+                                                      
                                                                                
 /** What the windows need of the game and of what draws them. */
                       
                      
                            
                                                                           
-                                       
-                                                                                                    
-                          
+                                                   
+                                                                                                 
+                                      
+                                                                                                                           
+                               
+                        
                                                
                            
                                           
@@ -270,8 +277,8 @@ export class Windows {
   news                                 = null
   doing                                                = null
   mine                                  = null
-  // The last change may or may not have been made. `at`: when it was last looked for.
-  unsure                        = null
+  // The last change may or may not have been made.
+  unsure                = null
   // A change being taken in, and what is still to be worked out for it.
   coming                                                           = null
   posed                                            = null
@@ -296,7 +303,7 @@ export class Windows {
   get off()                {
     if (this.trouble) return this.trouble.text
     if (!this.around.desk()) return STARTING
-    return this.unsure && 'Checking your save…'
+    return this.unsure && (this.unsure.why || 'Checking your save…')
   }
 
   // ── Opening, links and back ──
@@ -311,6 +318,9 @@ export class Windows {
     else {
       this.families.clear()
       Object.assign(this, { isOpen: true, desk: this.around.desk() ?? this.desk, trouble: this.around.trouble() })
+      // The mod was loaded again in the middle of it.
+      const id = this.doing ? null : this.around.noted()
+      if (id) this.unsure ??= { id, at: 0 }
     }
     // Without a save yet, it goes there once there is one.
     this.goal = this.desk ? null : goal
@@ -494,18 +504,21 @@ export class Windows {
   act(act     , isUndo = false)          {
     if (this.off || this.doing) return false
     const doing = (this.doing = { act, at: Date.now(), told: '' })
+    const id = newId()
+    this.around.note(id)
     this.bump()
     this.around
-      .act(act)
+      .act(act, id)
       .catch((err)         => ({ text: err instanceof Error ? err.message : String(err), isDone: false }))
       .then(answer => {
         if (this.doing !== doing) return
         this.doing = null
+        if (!answer?.isUnsure) this.around.note(null)
         this.mine = { act, at: Date.now() }
         this.bump()
         if (!answer) return this.tell('Another change is still being saved. Try again.', true)
         const { isDone, isUnsure, undo } = answer
-        if (isUnsure) this.readAgain((this.unsure = { at: 0 }))
+        if (isUnsure) this.readAgain((this.unsure = { id, at: 0 }))
         if (act.do === 'sail' && isDone && this.isOpen) return this.around.sailed()
         const text = isUndo && isDone ? `Undone. ${answer.text}` : answer.text
         if (!this.isOpen) return this.around.toast(text)
@@ -516,16 +529,30 @@ export class Windows {
     return true
   }
 
-  // No press may make a second time what was made already: nothing goes on before the save has been read again.
-          readAgain(unsure                ) {
+  // No press may make a second time what was made already: nothing goes on before it is known, and said.
+          readAgain(unsure        ) {
     unsure.at = Date.now()
-    this.around.look().then(
-      () => {
+    this.around.settle(unsure.id).then(
+      isMade => {
         if (this.unsure !== unsure) return
         this.unsure = null
+        this.around.note(null)
+        const text = isMade ? 'Your last change was saved.' : 'Your last change was not saved: nothing was changed.'
+        if (this.isOpen) this.say(text)
+        else this.around.toast(text)
+      },
+      err => {
+        const text = messageOf(err)
+        const why =
+          text === TOO_NEW
+            ? text
+            : `Your save can't be written now: ${text.replace(/\.$/, '')}. Make room on the disk if it is full: then this goes on by itself.`
+        // One that fails once may be over by the next time.
+        const says = unsure.why === undefined ? '' : why
+        if (this.unsure !== unsure || says === unsure.why) return
+        unsure.why = says
         this.bump()
       },
-      () => {},
     )
   }
 
@@ -613,7 +640,7 @@ export class Windows {
         this.bump()
       }
     }
-    if (this.unsure && since(this.unsure.at) >= CHECK_MS) this.readAgain(this.unsure)
+    if (this.unsure && desk && since(this.unsure.at) >= CHECK_MS) this.readAgain(this.unsure)
     if (this.news && since(this.news.at) >= NEWS_MS) this.closeNews()
     if (this.isFresh && since(this.said?.at ?? 0) >= NEWS_MS) {
       this.isFresh = false

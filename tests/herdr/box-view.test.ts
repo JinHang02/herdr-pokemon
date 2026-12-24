@@ -37,7 +37,7 @@ const KIT = `
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push([name, args?.id ?? args?.pane].filter(Boolean).join(' '))
   export const notify = ({ title }) => void h.told.push(title), closeOverlay = id => void h.closed.push(id)
   export const openOverlay = ({ props }) => (h.ran.push('open ' + (props.to ?? props.how)), 'o1')
-  export const checking = () => false, props = () => ({}), window = () => ({ visible: true }), setShared = () => {}
+  export const checking = () => false, props = () => ({}), window = () => ({ visible: true }), setShared = () => {}, shared = () => null
   export const exec = async () => { if (globalThis.isBroken()) throw new Error('no Git'); return { code: 0, stdout: '' } }, home = () => '/home', appHome = () => '/app'
   export const layout = () => ({ children: [{ id: 'pokemon', size: { px: 197 }, content: { mod: 'pokemon' } }] })
   export const nextCommand = () => new Promise(done => h.waiting.push(done))`

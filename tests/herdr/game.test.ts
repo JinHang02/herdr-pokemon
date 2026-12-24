@@ -808,9 +808,9 @@ test('a change from a window is made and answered though the window has closed, 
   assert.equal(await game.act({ do: 'name', id: a!.id, name: 'Bo' }), null)
   close()
   t.after(copy())
-  const read = game.look()
+  const read = game.settle('another')
   assert.equal((await swap)!.isDone, true)
-  await read
+  assert.equal(await read, false)
   assert.deepEqual(
     stored(box.files).save.party.map((m: any) => m.id),
     [b!.id, a!.id],

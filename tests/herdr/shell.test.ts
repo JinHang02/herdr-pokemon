@@ -17,7 +17,8 @@ const herdr = {
   ran: [] as string[],
   rows: [] as any[],
 }
-Object.assign(globalThis, { herdrs: herdr, offsets: { y: 0 } })
+const shared: Record<string, unknown> = {}
+Object.assign(globalThis, { herdrs: Object.assign(herdr, { shared }), offsets: { y: 0 } })
 const KIT = `
   const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : (...a) => {
     if (k === 'when') return a[0] ? a[1](el(of)) : el(of)
@@ -42,7 +43,8 @@ const KIT = `
   export const closeOverlay = id => void h.closed.push(id), openOverlay = spec => (h.opened.push(spec), 'o' + h.opened.length)
   const path = () => new Proxy({}, { get: () => path })
   export const PathBuilder = { stroke: path }
-  export const fonts = () => [], notify = () => {}`
+  export const fonts = () => [], notify = () => {}
+  export const shared = key => h.shared[key], setShared = (key, value) => void (h.shared[key] = value)`
 registerHooks({
   resolve: (name, context, next) =>
     /^gpui-|^herdr$/.test(name)
@@ -90,7 +92,7 @@ beforeEach(t => {
   mock.method(game, 'desk', () => (looks++, desk))
   mock.method(game, 'trouble', () => trouble)
   mock.method(game, 'act', (_act: Act) => new Promise<Answer>(done => (answer = done)))
-  mock.method(game, 'look', async () => desk)
+  mock.method(game, 'settle', async () => true)
   mock.method(game, 'opened', (isOpen: boolean) => void told.push(isOpen))
   mock.method(game, 'toast', (text: string) => void toasts.push(text))
   mock.method(game, 'command', async (_: string, args: string) => (commands.push(args), 'They are out again.'))
@@ -254,9 +256,11 @@ test('a double press acts once; closed before the answer, a toast tells it', asy
   wait(400)
   assert.deepEqual([deskState()!.isWaiting, deskState()!.line.text], [true, 'Saving…'])
   assert.equal((game.act as any).mock.callCount(), 1)
+  assert.equal((game.act as any).mock.calls[0].arguments[1], shared['pokemon.change'])
   shell!.close()
   answer({ text: 'Mochi joined.', isDone: true })
   await soon()
+  assert.equal(shared['pokemon.change'], null)
   assert.deepEqual(toasts, ['Mochi joined.'])
 })
 
@@ -287,7 +291,7 @@ test('Undo is on the line, and Cmd+Z does the same', async () => {
   }
   wait(500)
   play('key', 'cmd-z')
-  assert.deepEqual((game.act as any).mock.calls.at(-1).arguments, [undo])
+  assert.deepEqual((game.act as any).mock.calls.at(-1).arguments[0], undo)
 })
 
 test("the app's window made smaller: once it stands still, ours opens anew to fit, as it was", () => {
@@ -324,11 +328,15 @@ test('the same, with the old one closed before the new one is there', () => {
   assert.deepEqual([deskState()!.tab, deskState()!.steps, herdr.opened.length, herdr.ran], ['dex', 1, 2, []])
 })
 
-test('the mod loaded again under an open window: it goes on in the same one of the four', () => {
+test('the mod loaded again under an open window: it goes on in the same one of the four, and says what became of a change', async () => {
+  shared['pokemon.change'] = 'one'
   herdr.opened.push({ props: { view: 'desk', to: 'mart' } })
   mount()
   wait(300)
   assert.deepEqual([windows.isOpen, deskState()!.tab], [true, 'mart'])
+  assert.deepEqual((game.settle as any).mock.calls[0].arguments, ['one'])
+  await soon()
+  assert.deepEqual([deskState()!.line.text, shared['pokemon.change']], ['Your last change was saved.', null])
   openDesk({ to: 'mart' })
   assert.deepEqual(herdr.closed, ['o1'])
 })
