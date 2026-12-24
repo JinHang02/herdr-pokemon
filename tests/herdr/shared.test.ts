@@ -548,6 +548,21 @@ describe('reading', () => {
     assert.equal((await answered(b.core.get('a'))).version, 1)
   })
 
+  test("a second game's request in the file is never answered as this one's: the write counts as lost", async () => {
+    const b = machine('b')
+    const { exec } = b.io
+    const path = `${b.io.dataDir}/request.json`
+    // Loaded a second time, as by Herdr.
+    const second: typeof import('../../src/herdr/shared') = await import(`${'../../src/herdr/shared'}.ts?2`)
+    await second.createCore(b.io).get('a')
+    const theirs = (await b.io.read(path))!
+    b.io.exec = async (...call) => {
+      await b.io.write(path, theirs, await b.io.read(path))
+      return exec(...call)
+    }
+    await assert.rejects(b.core.set('a', live(), 1), { kind: 'silent' })
+  })
+
   test('the core tells its own id and the machines it knows', async () => {
     const { core } = machine('b')
     assert.equal(await core.id(), 'b')

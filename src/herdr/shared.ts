@@ -34,6 +34,9 @@ const TIMEOUT_MS = 10_000
 // Longer than a request takes: one that Herdr cut off never ends, and must not hold up the next for ever.
 const TURN_MS = 15_000
 
+// Another game on this machine may use the request file too: starting apart, neither takes the other's answer for its own.
+const FIRST = Date.now() * 1000
+
 export function createCore(io: Io) {
   // shortcut: two Herdr apps on one Mac share this file and one id in `writers`: one can send the other's request, and a
   // write with no answer isn't known again once the other has written. Give each its own of both if people run two.
@@ -49,7 +52,7 @@ export function createCore(io: Io) {
     throw new Away('silent')
   }
 
-  let asked = 0
+  let asked = FIRST
   let last: Promise<unknown> = Promise.resolve()
   function ask(method: string, params: object): Promise<any> {
     const turn = Promise.race([last.catch(() => {}), sleep(io, TURN_MS)])
