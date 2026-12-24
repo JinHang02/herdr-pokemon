@@ -280,10 +280,10 @@ const shut = (): MartOpen => ({
   typed: 0,
 })
 let mart = shut()
-// The strip is drawn anew at most this often, in ticks.
+// The strip is drawn anew this often, in ticks: a ball on its arc at each, all else at most every other one.
 const AIM_EVERY = 2
 // A wild Pokémon is out (rustling, aimable or in a ball): no ₽ button and no Mart then, as the Mart would cover it.
-const isVisited = () => Boolean(status.wild || pitch)
+export const isVisited = () => Boolean(status.wild || pitch)
 // The band was last drawn without its button for a visitor; it is drawn again when the visitor comes or goes.
 let isButtonHidden = false
 const isWildAimable = () =>
@@ -3282,7 +3282,7 @@ async function tick($: EngineInterface) {
   // The places draw the frame themselves. A Pokémon that stops for a moment changes no rate, or the rain would stutter;
   // one that skips does, for as long as it skips.
   const isPlaying = voyage || pitch || screen || menu || !isCalm(status)
-  const every = isPlaying ? AIM_EVERY : isAsleep(status) ? CALM_EVERY : STROLL_EVERY
+  const every = pitch ? 1 : isPlaying ? AIM_EVERY : isAsleep(status) ? CALM_EVERY : STROLL_EVERY
   if (isStirred || tickNo % every === 0) $.ui.invalidate('ui.render')
   isStirred = false
 }

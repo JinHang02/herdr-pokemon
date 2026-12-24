@@ -6,7 +6,7 @@ import { outsideBox } from './game/commands.js'
 import Dialog from './game/dialog.js'
                                                 
 import Mart, { martRows } from './game/mart.js'
-import { glance, hasScreen, isBatched, look as deskNow, register } from './game/register.js'
+import { glance, hasScreen, isBatched, isVisited, look as deskNow, register } from './game/register.js'
 import Pill from './game/shop.js'
                                            
                                              
@@ -31,7 +31,7 @@ import { isSameScene, prepare } from './strip.js'
 
 // The game's own tick is 50 ms. A wait this close to its end is over, or a tick's work would cost it a whole beat.
 export const BEAT_MS = 50
-const EARLY_MS = 15
+export const EARLY_MS = 15
 // How often it looks what the agents do.
 const AGENTS_MS = 1000
 const logged = (err         ) => console.error(`Pokémon: ${messageOf(err)}`)
@@ -148,7 +148,9 @@ function beat(apart = (work            ) => work()) {
       continue
     }
     it.at = now + REDRAW_MS
-    apart(() => (enter(), void draw(place)))
+    // What the tick of this same beat asks for comes after it: it is the next beat's, or that would have nothing to draw.
+    const turn = asked
+    apart(() => (enter(), void draw(place, turn)))
   }
   // While it rests too: what the agents do then is marked as seen, or it would be paid for later.
   if ((engine || away) && now - lookedAt >= AGENTS_MS) {
@@ -297,8 +299,7 @@ function isSame(a              , b              ) {
   return isSameScene(a.scene, b.scene) && JSON.stringify(a.pills) === JSON.stringify(b.pills)
 }
 
-async function draw(place       ) {
-  const turn = asked
+async function draw(place       , turn        ) {
   const size = sizes.screen
   try {
     const isShown = size.columns && !away
@@ -589,6 +590,8 @@ export const game = {
   changes: (place       ) => changes[place],
   /** The party sleeps, and only every sixth tick is drawn. */
   isDozing: isBatched,
+  /** A wild Pokémon is out, or a ball. */
+  isVisited,
   /** The element the screen shows. */
   screen: () => (drawn.screen?.kind === 'cells' ? drawn.screen.element : null),
   state: () => ({ ...(engine ? glance() : {}), trouble, screen: game.screen() }),

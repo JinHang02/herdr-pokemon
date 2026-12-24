@@ -540,7 +540,10 @@ test('the wild sprite is placed facing its way, and the frame paints overlays ov
     img: { pixels: [-1, 0x111111, -1, -1], width: 2, height: 2 },
     left: 5,
     floor: H - 2,
+    glide: { id: 'wild', left: 5, floor: H - 2 },
   })
+  // Between two pixels it shows on the nearer, and says where it really is.
+  expect(wildPlacement({ ...w, x: 5.3 }, lopsided, H)).toMatchObject({ left: 5, glide: { left: 5.3 } })
   const dotImg = { pixels: [0xff00ff], width: 1, height: 1 }
   const img = frame(still, [SPRITE], W, ROWS, { phase: 'day', overlays: [{ img: dotImg, left: 11, floor: H - 3 }] })
   expect(at(img, 11, H - 3)).toBe(0xff00ff)

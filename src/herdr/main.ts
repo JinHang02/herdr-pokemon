@@ -12,7 +12,7 @@ import { boxState, Box, openBox, pickRow, typeKey } from './box'
 import { ballButton, labelOf, pressBall } from './button'
 import { fontFamily, reread, scene, textLines, theme, viewport, zoom } from './cells'
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view'
-import { BEAT_MS, game } from './game'
+import { BEAT_MS, EARLY_MS, game } from './game'
 import type { Drawn, Trouble } from './game'
 import { createIo } from './host'
 import type { Outside } from './host'
@@ -130,6 +130,11 @@ export default class Pokemon extends View {
   // The height last asked for, and one the person dragged to: how long it has stayed.
   height = 0
   dragged: { px: number; since: number } | null = null
+  // When it was last drawn anew, and how long the time before that one: what glides is under way for about as long.
+  drawnAt = 0
+  glideMs = 0
+  // When its next beat is due.
+  beatAt = 0
 
   init(_props: unknown, cx: AsyncContext) {
     if (checking()) return
@@ -184,7 +189,12 @@ export default class Pokemon extends View {
       : this.isButton || this.box instanceof Shell
         ? BALL_MS
         : (game.isDozing() ? 2 : 1) * BEAT_MS
-    cx.timer.after(ms, cx => {
+    // A timer comes late, by up to 16 ms on Windows, and the game with it: while a visitor or a ball is there the next
+    // beat makes up for it, by less than the game takes for early.
+    const now = Date.now()
+    const late = game.isVisited() ? Math.min(EARLY_MS - 1, Math.max(0, now - this.beatAt)) : 0
+    this.beatAt = now + ms - late
+    cx.timer.after(ms - late, cx => {
       // Herdr runs a timer that was due when it closed the copy, which must not lead again.
       if (!copies.includes(this)) return
       this.goOn(cx)
@@ -230,6 +240,10 @@ export default class Pokemon extends View {
     // Under an evolution or a crossing nothing moves, as when it covered the band.
     if (this.seen === game.changes('strip') || !this.isInSight || game.screen() === 'scene') return
     this.seen = game.changes('strip')
+    // A little longer, or it would stand still whenever a frame is late; the clock may have been set back.
+    const [now, was] = [Date.now(), this.drawnAt]
+    this.glideMs = Math.min(150, Math.max(BEAT_MS, now - was)) * 1.2
+    this.drawnAt = now
     if (test) test.asked++
     this.isOwn = true
     cx.notify()
@@ -335,7 +349,7 @@ export default class Pokemon extends View {
         .h(drawn.scene.height * P)
         .overflow_hidden()
         .on_mouse_down('left', e => this.click(e))
-        .children(scene(drawn.scene, P, P * zoom(), test ? this.counted(test, drawn.scene) : pictures!)),
+        .children(scene(drawn.scene, P, P * zoom(), test ? this.counted(test, drawn.scene) : pictures!, this.glideMs)),
     )
     if (test) {
       test.frames++

@@ -19,6 +19,8 @@ const herdr = {
   reads: 0,
   opened: 0,
   px: 197,
+  // Timers end on a multiple of this many ms.
+  step: 1,
   runs: [] as string[],
 }
 // As on a Mac, wherever the tests run.
@@ -79,7 +81,10 @@ test('frames come evenly while the ball is there too, none while out of sight, a
       spawn: (work: any) => void work(cx),
       notify: () => void of.frames.push(now),
       timer: {
-        after: (ms: number, fn: any) => (asked++, void timers.push({ due: now + ms, fn: () => fn(cx), of: running })),
+        after: (ms: number, fn: any) => {
+          asked++
+          timers.push({ due: Math.ceil((now + ms) / herdr.step) * herdr.step, fn: () => fn(cx), of: running })
+        },
       },
     }
     herdr.given = { view }
@@ -220,6 +225,41 @@ test('frames come evenly while the ball is there too, none while out of sight, a
       await pass(1000)
       assert.deepEqual(await between(strip, 'work'), new Set([100]), 'in sight again')
     }
+
+  // A ball is drawn at every tick; once it is over, and beside a visitor alone, as seldom as before.
+  play('wild caterpie')
+  await pass(4000)
+  const gaps = () => {
+    const all = strip.frames.splice(0)
+    return new Set(all.slice(1).map((at, i) => at - all[i]!))
+  }
+  strip.frames.length = 0
+  await pass(1000)
+  assert.deepEqual(gaps(), new Set([100]), 'a visitor')
+  strip.click({ position: { x: 700, y: 20 }, local_position: { x: 700, y: 20 } })
+  await pass(200)
+  assert.equal((game.state() as any).ball, 'fly')
+  strip.frames.length = 0
+  await pass(350)
+  assert.deepEqual(gaps(), new Set([50]), 'a ball')
+  await pass(1500)
+  assert.equal((game.state() as any).ball, null)
+  strip.frames.length = 0
+  await pass(1000)
+  assert.deepEqual(gaps(), new Set([100]), 'the ball is gone')
+  // Where timers come up to 16 ms late, as on Windows, it flies for 600 ms all the same, not for 750.
+  herdr.step = 15.625
+  await pass(500)
+  strip.click({ position: { x: 700, y: 20 }, local_position: { x: 700, y: 20 } })
+  await pass(100)
+  const thrownAt = now - 100
+  while ((game.state() as any).ball === 'fly') await pass(1)
+  assert.ok(Math.abs(now - thrownAt - 600) <= 50, `it flew for ${now - thrownAt} ms`)
+  herdr.step = 1
+  now = Math.ceil(now)
+  play('work')
+  await pass(90_000)
+  assert.equal((game.state() as any).wild, null)
 
   // Neither when the party stops for a moment, as it does by chance.
   let seed = 7

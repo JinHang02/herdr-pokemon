@@ -1,4 +1,4 @@
-import { arc, silhouette, ticks } from './scene'
+import { curve, silhouette, ticks } from './scene'
 import type { Placed } from './scene'
 import { CLEAR } from './sprite'
 import type { Pixels } from './sprite'
@@ -144,11 +144,11 @@ export function ballAt(p: Throw): { img: Pixels; x: number; y: number } | null {
     case 'fly': {
       const q = (p.t + 1) / FLY
       const img = BALL_SPIN[Math.floor(p.t / 2) % BALL_SPIN.length] ?? BALL
-      return { img, x: lerp(p.from.x, p.to.x, q), y: lerp(p.from.y, p.to.y, q) - arc(q, PEAK) }
+      return { img, x: lerp(p.from.x, p.to.x, q), y: lerp(p.from.y, p.to.y, q) - curve(q, PEAK) }
     }
     case 'miss': {
       const half = MISS / 2
-      if (p.t < half) return { img: BALL, x: p.to.x, y: p.to.y - arc(p.t / half, 3) }
+      if (p.t < half) return { img: BALL, x: p.to.x, y: p.to.y - curve(p.t / half, 3) }
       return Math.floor(p.t / 2) % 2 ? null : { img: BALL, ...p.to }
     }
     case 'shrink':
@@ -159,7 +159,7 @@ export function ballAt(p: Throw): { img: Pixels; x: number; y: number } | null {
     }
     case 'wobble': {
       const k = (p.t % WOBBLE) / WOBBLE
-      const dx = k < 0.6 ? ([0, -1, 0, 1][Math.floor((k / 0.6) * 4)] ?? 0) : 0
+      const dx = k < 0.6 ? -Math.sin((k / 0.6) * 2 * Math.PI) : 0
       return { img: BALL, x: p.rest.x + dx, y: p.rest.y }
     }
     case 'caught':
@@ -175,7 +175,8 @@ export function ballOverlays(p: Throw): Placed[] {
   if (!ball) return []
   const x = Math.round(ball.x)
   const y = Math.round(ball.y)
-  const placed = [{ img: ball.img, left: x - 2, floor: y + 1 }]
+  const glide = { id: 'ball', left: ball.x - 2, floor: ball.y + 1, isSmooth: true }
+  const placed: Placed[] = [{ img: ball.img, left: x - 2, floor: y + 1, glide }]
   if (p.phase !== 'caught') return placed
   const spots =
     Math.floor(p.t / ticks(150)) % 2
