@@ -236,6 +236,9 @@ export const versionOf = (raw: unknown): number =>
   isObject(raw) && typeof raw.version === 'number' && Number.isInteger(raw.version) ? raw.version : 0
 export const TOO_NEW = 'A newer Pokémon Journey wrote your save, so this one changed nothing. Update the mod.'
 
+// One this version doesn't know may be called `constructor`.
+const entryOf = (dex: Save['dex'], species: string) => (Object.hasOwn(dex, species) ? dex[species] : undefined)
+
 // A stored save, with anything malformed replaced by its default, field by field. Time together kept in it by an
 // earlier version is left out: it lives under its own key (togetherOf moves it there). `copy`: the journey's recovery
 // copy (store key `journey`), read only for a save without one.
@@ -261,10 +264,12 @@ export function loadSave(raw: unknown, copy?: unknown): Save {
         first: count(e.first),
         ...(count(e.caught) ? { caught: count(e.caught) } : {}),
       }
-  // An evolution counts as caught; a save from before that counts the evolved ones it still has, once each.
-  for (const m of [...party, ...box])
-    if (m.evolutions > 0 && !dex[m.species]?.caught)
-      dex[m.species] = { ...(dex[m.species] ?? { seen: 1, shiny: 0, first: m.evolvedAt ?? 0 }), caught: 1 }
+  // What you own you have seen. An evolution counts as caught; a save from before that counts the evolved ones it still
+  // has, once each.
+  for (const m of [...party, ...box]) {
+    const entry = (dex[m.species] = entryOf(dex, m.species) ?? { seen: 1, shiny: 0, first: m.evolvedAt ?? 0 })
+    if (m.evolutions > 0) entry.caught ??= 1
+  }
   return {
     party,
     size: SIZES.includes(s.size as Size) ? (s.size as Size) : 'auto',
@@ -405,7 +410,7 @@ export const earnInto = (ledger: Ledger, party: Member[], amount: number, now: n
 })
 
 export function recordSeen(save: Save, species: string, isShiny: boolean, now: number): Save {
-  const was = save.dex[species] ?? { seen: 0, shiny: 0, first: now }
+  const was = entryOf(save.dex, species) ?? { seen: 0, shiny: 0, first: now }
   const entry = { ...was, seen: was.seen + 1, shiny: was.shiny + (isShiny ? 1 : 0) }
   const recent = [species, ...save.recent.filter(r => r !== species)].slice(0, 10)
   return { ...save, dex: { ...save.dex, [species]: entry }, recent }
@@ -413,7 +418,7 @@ export function recordSeen(save: Save, species: string, isShiny: boolean, now: n
 
 // One more of `species` caught; a catch never seen before counts as seen once.
 export function recordCaught(save: Save, species: string, now: number): Save {
-  const was = save.dex[species] ?? { seen: 1, shiny: 0, first: now }
+  const was = entryOf(save.dex, species) ?? { seen: 1, shiny: 0, first: now }
   return { ...save, dex: { ...save.dex, [species]: { ...was, caught: (was.caught ?? 0) + 1 } } }
 }
 
@@ -561,7 +566,8 @@ const SPECIES_NAMES: Record<string, string> = {
 }
 
 // A species as the games write it: "Mr. Mime", "Farfetch'd", "Ho-Oh".
-export const speciesName = (species: string) => SPECIES_NAMES[species] ?? titleCase(species)
+export const speciesName = (species: string) =>
+  (Object.hasOwn(SPECIES_NAMES, species) ? SPECIES_NAMES[species] : undefined) ?? titleCase(species)
 
 export const displayName = (species: string, form = 'regular') =>
   speciesName(species) + (form === 'regular' ? '' : ` (${titleCase(form)})`)
