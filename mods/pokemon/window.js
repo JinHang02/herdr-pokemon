@@ -198,7 +198,12 @@ export function newsOf(was      , now      , mine                         )     
     // A page is dear, and a change can make every Pokémon anew.
     const isNew = old?.kind !== m.kind && m.number !== null && was.page(m.number)?.state === 'unseen'
     const more                = isNew ? { joy: 'New in your Pokédex!', goal: { to: 'dex', at: `${m.number}` } } : {}
-    if (!old) came.push({ text: `${m.name} is in your ${m.place} now.`, goal: { to: 'box', at: m.id }, ...more })
+    if (!old)
+      came.push({
+        text: `${m.isShiny ? '✨ ' : ''}${m.name} is in your ${m.place} now.`,
+        goal: { to: 'box', at: m.id },
+        ...more,
+      })
     else if (old.kind !== m.kind) evolved.push({ text: `${old.name} evolved into ${m.kind}.`, ...more })
     else if (old.place !== m.place) moved.push({ text: `${m.name} is in your ${m.place} now.` })
     else if (m.place === 'party' && m.level > old.level) grown.push({ text: `${m.name} grew to Lv ${m.level}.` })
