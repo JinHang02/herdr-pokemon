@@ -29,6 +29,8 @@ const ROWS = (SIZES.normal - 1) / P / 2
 // How often it looks where it stands and whether it is in sight, but for a drag, which it follows on every beat:
 // Herdr's answers cost more than the rest of a beat.
 const LOOK_MS = 250
+// How often the ball beats beside a strip, which drives the game.
+const BALL_MS = 1000
 const SNAP_MS = 400
 
 type Block = {
@@ -161,7 +163,8 @@ export default class Pokemon extends View {
   }
 
   goOn(cx: AsyncContext) {
-    cx.timer.after(leader && !this.isButton ? BEAT_MS : LOOK_MS, cx => {
+    const ms = !leader ? LOOK_MS : this.isButton ? BALL_MS : (game.isDozing() ? 2 : 1) * BEAT_MS
+    cx.timer.after(ms, cx => {
       // Herdr runs a timer that was due when it closed the copy, which must not lead again.
       if (!copies.includes(this)) return
       this.goOn(cx)

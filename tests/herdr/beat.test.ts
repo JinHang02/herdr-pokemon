@@ -10,7 +10,17 @@ import { save } from './opened'
 // Whose a layer is, as scene.ts has it.
 const LEAD = 2
 const files: Record<string, string> = { '/app/data/pokemon/store.json': JSON.stringify({ save, imported: true }) }
-const herdr = { files, given: {}, isVisible: true, zoom: 1, reads: 0, opened: 0 }
+const herdr = {
+  files,
+  given: {},
+  isVisible: true,
+  isHidden: false,
+  zoom: 1,
+  reads: 0,
+  opened: 0,
+  px: 197,
+  runs: [] as string[],
+}
 // As on a Mac, wherever the tests run.
 Object.defineProperty(process, 'platform', { ...Object.getOwnPropertyDescriptor(process, 'platform'), value: 'darwin' })
 Object.assign(globalThis, {
@@ -24,8 +34,8 @@ const KIT = `
   const h = globalThis.herdrs
   export const div = () => ({}), h_flex = div, v_flex = div, image = div, Button = {}, Input = {}, InputState = {}, ScrollHandle = {}, View = class {}
   export const settings = () => (h.reads++, { zoom: h.zoom }), theme = () => (h.reads++, {}), window = () => ({ visible: h.isVisible }), props = () => h.given
-  export const checking = () => false, nextCommand = () => new Promise(() => {}), focused = () => null, closeOverlay = () => {}, openOverlay = () => (h.opened++, 'o1'), run = () => {}, notify = () => {}, setShared = () => {}
-  export const layout = () => ({ children: [{ id: 'pokemon', size: { px: 197 }, content: { mod: 'pokemon' } }] })
+  export const checking = () => false, nextCommand = () => new Promise(() => {}), focused = () => null, closeOverlay = () => {}, openOverlay = () => (h.opened++, 'o1'), run = name => void h.runs.push(name), notify = () => {}, setShared = () => {}
+  export const layout = () => ({ children: [{ id: 'pokemon', hidden: h.isHidden, size: { px: h.px }, content: { mod: 'pokemon' } }] })
   export const agents = () => [], panes = agents, terminals = agents, home = () => '/home', appHome = () => '/app'
   export const exec = async () => ({ code: 0, stdout: '' }), readTextFile = async name => h.files[name] ?? null
   export const writeTextFile = async (name, text) => void (h.files[name] = text)`
@@ -114,14 +124,25 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   await pass(5000)
   const timersOf = async (ms: number) => ((asked = 0), await pass(ms), asked / (ms / 1000))
   assert.deepEqual(await between(strip, 'work'), new Set([100]), 'at work')
-  // A beat each 50 ms, the ball's own and one a drawing: none for the screen while it shows nothing.
-  assert.ok((await timersOf(5000)) <= 35, 'timers a second at work')
+  // A beat each 50 ms, one a drawing and one of the ball: none for the screen while it shows nothing.
+  assert.ok((await timersOf(5000)) <= 32, 'timers a second at work')
   // Herdr makes the whole of its settings and its theme anew each time.
   herdr.reads = 0
   await pass(10_000)
   assert.ok(herdr.reads <= 80, `settings and theme read ${herdr.reads / 10} times a second`)
+  // Resized at any moment between two looks, without a render from Herdr, it snaps.
+  for (let ms = 0; ms < 1000; ms += 100) {
+    await pass(3000 + ms)
+    herdr.runs = []
+    herdr.px = 180
+    await pass(350)
+    assert.deepEqual(herdr.runs, [], 'it may still be held')
+    await pass(850)
+    assert.deepEqual(herdr.runs, ['layout.resize'], 'not back 1.2 s later')
+    herdr.px = 197
+  }
   assert.deepEqual(await between(strip, 'sleep'), new Set([200]), 'asleep')
-  assert.ok((await timersOf(5000)) <= 30, 'the same asleep')
+  assert.ok((await timersOf(5000)) <= 17, 'the same asleep')
   for (const what of ['work', 'sleep'])
     for (const target of ['shop', 'menu'])
       for (const wait of [0, 50, 100, 150]) {
@@ -141,7 +162,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
         for (let i = 0; i < 20; i++) await soon()
         while (!herdr.opened && now - at < 500) await pass(10)
         assert.ok(herdr.opened, `${target} is open, ${what}`)
-        assert.ok(now - at <= 100, `${target} opened ${now - at} ms after a click, ${what}`)
+        assert.ok(now - at <= (what === 'work' ? 100 : 150), `${target} opened ${now - at} ms after a click, ${what}`)
         await pass(1000)
         // A key in the window, which then closes: what goes on is not the window's.
         const window = (running = { isDropped: false })
@@ -159,12 +180,29 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   await pass(500)
   const [seen, ticks] = [game.changes('strip'), (game.state() as any).ticks]
   strip.frames.length = 0
-  await pass(60_000)
+  assert.ok((await timersOf(60_000)) <= 8, 'timers a second out of sight')
+  assert.equal(warned.callCount(), 0, 'nothing was held up out of sight')
   assert.deepEqual([strip.frames, ball.frames, game.changes('strip')], [[], [], seen], 'out of sight')
   assert.equal((game.state() as any).ticks, ticks, 'no one moves out of sight')
-  herdr.isVisible = true
-  await pass(2000)
-  assert.deepEqual(await between(strip, 'work'), new Set([100]), 'in sight again')
+  // A file's answer, say, held up for longer than Herdr lets it go on, at any moment between two beats: a start each time.
+  for (let i = 0; i <= 10; i++) {
+    timers.push({ due: now + i * 100, fn: () => void (now += 600), of: strip })
+    await pass(12_000)
+    assert.equal(warned.callCount(), i + 1, `an answer cut off out of sight, ${i * 100} ms on`)
+  }
+  // Uncovered, or shown by the ball or the palette, also when Herdr doesn't render the strip for it.
+  for (const what of ['isVisible', 'isHidden'] as const)
+    for (let ms = 0; ms < 1000; ms += 50) {
+      herdr[what] = what === 'isHidden'
+      await pass(3000 + ms)
+      strip.frames.length = 0
+      herdr[what] = !herdr[what]
+      const at = now
+      while (!strip.frames.length && now - at < 1000) await pass(10)
+      assert.ok(now - at <= 250, `${what}: drawn ${now - at} ms after it was shown again`)
+      await pass(1000)
+      assert.deepEqual(await between(strip, 'work'), new Set([100]), 'in sight again')
+    }
 
   // Neither when the party stops for a moment, as it does by chance.
   let seed = 7

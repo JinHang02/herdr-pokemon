@@ -3051,7 +3051,7 @@ function endVoyage($: EngineInterface) {
 let pending: { cancel: () => void; rearm: () => void; isLong: boolean } | null = null
 // Something stirred the party since the last tick: the next one draws, calm or not, so it shows at once.
 let isStirred = false
-const isBatched = () =>
+export const isBatched = () =>
   Boolean(band && fitted) &&
   !save.isOff &&
   isAsleep(status) &&

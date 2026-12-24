@@ -5,7 +5,7 @@ import type { Suggestion } from '../game/commands'
 import Dialog from '../game/dialog'
 import type { DialogHit } from '../game/dialogs'
 import Mart, { martRows } from '../game/mart'
-import { glance, hasScreen, register } from '../game/register'
+import { glance, hasScreen, isBatched, register } from '../game/register'
 import Pill from '../game/shop'
 import type { Layers } from '../game/scene'
 import type { TextRun } from '../game/sprite'
@@ -449,7 +449,7 @@ export const game = {
     host = createHost(io, keeper(fileKeeper(io)))
     void bringOver()
   },
-  /** Every BEAT_MS, or seldom while the strip is out of sight and nothing moves: ends the waits that are over. */
+  /** Every BEAT_MS, half as often while the party sleeps, or seldom out of sight: ends the waits that are over. */
   beat,
   // A copy closed: what it was waiting for never comes, and the next one's first beat is not late.
   cutOff() {
@@ -543,6 +543,8 @@ export const game = {
     }
   },
   changes: (place: Place) => changes[place],
+  /** The party sleeps, and only every fourth tick is drawn. */
+  isDozing: isBatched,
   /** The element the screen shows. */
   screen: () => (drawn.screen?.kind === 'cells' ? drawn.screen.element : null),
   state: () => ({ ...(engine ? glance() : {}), trouble, screen: game.screen() }),
