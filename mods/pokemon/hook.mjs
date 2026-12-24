@@ -81,7 +81,10 @@ const NO_TESTS = oneOf(
 const FILTER = /^(?:head|tail|sed|awk|rg|[ef]?grep)\b/
 const PASSES = /^(?:sed|awk|rg|[ef]?grep)(?:(?!.*fail).*(?:pass|\bok\b)|(?=.*fail).* -\w*v)/i
 const CUT = /^(?:(?: {2,}\S.*\n)* {2}\d+ passed \(|[ \t]*Tests:?[ \t])/
+// What an agent left out of a long output, in its own words.
+const OMITTED = /^\[(?:\.\.\. \d+ bytes omitted \.\.\.\]|Showing (?:lines|last) .* of )/m
 function isCut(command        , output        ) {
+  if (OMITTED.test(output)) return true
   const ran = split(command).map(p => commandAt(p.text))
   const filters = ran.slice(ran.findIndex(c => expand(c).some(isTestRun))).filter(c => FILTER.test(c))
   // `head` cut nothing off when it had room for more, the blank lines that an agent drops at both ends too.
@@ -420,6 +423,19 @@ const textOf = (value         ) => (typeof value === 'string' ? value : '')
 // Both ends of a long text: on an odd one, what reads it takes the square of its length.
 const ends = (text        , most        ) =>
   text.length > most ? `${text.slice(0, most / 2)}\n${text.slice(-most / 2)}` : text
+const plain = (text        ) => stripVTControlCharacters(text).replace(/\r\n?/g, '\n')
+const MOST = 60_000
+// Of the middle of a long output, the piece that forbids a pass: one with a failure, else one where the agent left some out.
+function middleOf(said        ) {
+  let cut = ''
+  // They overlap by more than a line that says so.
+  for (let at = MOST / 2; at < said.length - MOST / 2; at += MOST / 2 - 1000) {
+    const piece = plain(said.slice(at, at + MOST / 2)).replace(/^.*\n/, '')
+    if (testVerdict(piece) === 'failed') return piece
+    if (OMITTED.test(piece)) cut = piece
+  }
+  return cut
+}
 
 /**
  * Codex's message has only what a command printed last, and not whether it failed; its log of the session has both. Its
@@ -482,7 +498,10 @@ function outcomeOf(payload         , env                             , streak   
   // Claude Code is known by its own field: whatever another agent gives, it has to prove.
   const isUntold = !isFailure && typeof result.stdout !== 'string'
   const said = textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n')
-  const output = stripVTControlCharacters(ends(said, 60_000)).replace(/\r\n?/g, '\n')
+  const output =
+    said.length > MOST
+      ? [said.slice(0, MOST / 2), middleOf(said), said.slice(-MOST / 2)].map(plain).join('\n')
+      : plain(said)
   // The count in this terminal may be another agent's.
   const outcome = classify(
     tool,
@@ -508,7 +527,7 @@ function outcomeOf(payload         , env                             , streak   
   })
 }
 
-// The hook of Claude Code and Codex: one JSON payload in, at most one line appended to the events file. Whatever comes
+// The hook of Claude Code, Codex and Pi: one JSON payload in, at most one line appended to the events file. Whatever comes
 // in, it prints nothing and exits 0: the agent must never notice it.
 import fs from 'node:fs'
 import { homedir } from 'node:os'

@@ -1,0 +1,361 @@
+// The window over the chat, on a stand-in for Herdr that keeps what elements were told: opening and closing, the list,
+// what is typed, notices, a new size, a new start of the mod under it, and that it rests when nothing happens.
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+import { beforeEach, test } from 'node:test'
+import type { TestContext } from 'node:test'
+import { setImmediate as soon } from 'node:timers/promises'
+
+import type { Act, Answer, Desk } from '../../src/game/desk'
+import type { Trouble } from '../../src/herdr/game'
+import { SCENES } from '../desk-sample'
+
+const herdr = { opened: [] as any[], closed: [] as string[], ran: [] as string[], rows: [] as any[] }
+Object.assign(globalThis, { herdrs: herdr, offsets: { y: 0 } })
+const KIT = `
+  const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : (...a) => {
+    if (k === 'when') return a[0] ? a[1](el(of)) : el(of)
+    if (k === 'child' || k === 'children' || k === 'content') of.kids.push(...a.flat(9))
+    else if (/^on_(mouse_down|window_mouse_up|action)$/.test(k)) of[k + ':' + a[0]] = a[1]
+    else of[k] = a
+    return el(of)
+  } })
+  export const div = () => el({ kids: [] }), h_flex = div, v_flex = div, image = div, svg = div
+  export class View {}
+  export const Input = { new: div }, Button = { new: div }, Scrollbar = { vertical: div }, Popup = { new: (_id, trigger) => div().child(trigger) }
+  export const v_virtual_list = (_id, count, sizes, key, rows) => { sizes.map((_, i) => key(i)); return div().children(rows({ start: 0, end: Math.min(count, 4) })) }
+  const h = globalThis.herdrs
+  const handle = () => ({ offset: () => globalThis.offsets, content_size: () => ({ height: 900 }), viewport_size: () => ({ height: 300 }), scroll_to_item: (...a) => void h.rows.push(a), release() {} })
+  export const ScrollHandle = { new: handle }, VirtualListScrollHandle = { new: handle }
+  export const InputState = { new() {
+    let text = ''; const on = {}
+    return { on: (e, fn) => (on[e] = fn), focus() {}, release() {}, value: () => text, set_value: t => void (text = t), set_selected_range() { text = '' }, replace(t) { text += t; on.change?.({}, { notify() {} }) } }
+  } }
+  export const settings = () => ({ zoom: 1 }), theme = () => ({ background: '#101010' }), window = () => ({ platform: 'macos', visible: true })
+  export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push(name + ' ' + (args?.pane ?? ''))
+  export const closeOverlay = id => void h.closed.push(id), openOverlay = spec => (h.opened.push(spec), 'o' + h.opened.length)
+  export const fonts = () => [], notify = () => {}`
+registerHooks({
+  resolve: (name, context, next) =>
+    /^gpui-|^herdr$/.test(name)
+      ? { url: `data:text/javascript,${encodeURIComponent(KIT)}`, format: 'module', shortCircuit: true }
+      : next(name, context),
+})
+const { deskState, lendArt, openDesk, playDesk, Shell, windows } = await import('../../src/herdr/shell')
+const { game } = await import('../../src/herdr/game')
+
+let clock = 1_000_000
+let size = { width: 1280, height: 820 }
+let desk: Desk
+let trouble: Trouble | null
+let toasts: string[]
+let commands: string[]
+let looks = 0
+let answer: (a: Answer) => void
+let shell: InstanceType<typeof Shell> | null = null
+let notified = 0
+let beat = () => {}
+const afters: ((cx: any) => void)[] = []
+Object.assign(globalThis, { window: { viewport_size: () => size } })
+
+beforeEach(t => {
+  const { mock } = t as TestContext
+  shell?.close()
+  shell = null
+  clock += 100_000
+  size = { width: 1280, height: 820 }
+  desk = SCENES.kanto.desk!
+  trouble = null
+  toasts = []
+  commands = []
+  Object.assign(globalThis, { offsets: { y: 0 } })
+  Object.assign(windows, { states: {}, own: {}, tops: {}, steps: [], tab: 'dex', desk: null, doing: null })
+  for (const list of [...Object.values(herdr), told]) list.length = 0
+  mock.method(Date, 'now', () => clock)
+  mock.method(game, 'desk', () => (looks++, desk))
+  mock.method(game, 'trouble', () => trouble)
+  mock.method(game, 'act', (_act: Act) => new Promise<Answer>(done => (answer = done)))
+  mock.method(game, 'look', async () => desk)
+  mock.method(game, 'opened', (isOpen: boolean) => void told.push(isOpen))
+  mock.method(game, 'toast', (text: string) => void toasts.push(text))
+  mock.method(game, 'command', async (_: string, args: string) => (commands.push(args), 'They are out again.'))
+})
+// Whether a window is open, as the game hears it.
+const told: boolean[] = []
+const cx = { notify: () => void notified++, stop_propagation() {} } as any
+// What Herdr does with the window last asked for.
+const mount = () => {
+  const { props } = herdr.opened.at(-1)
+  const made = new Shell({ ...props, overlay: `o${herdr.opened.length}` }, {
+    ...cx,
+    bind_keys() {},
+    new: () => ({ set_props() {}, release() {} }),
+    focus_handle: () => ({ focus() {}, is_focused: () => true, release() {} }),
+    timer: { every: (_ms: number, fn: any) => (beat = () => fn(cx)), after: (_ms: number, fn: any) => afters.push(fn) },
+  } as any)
+  made.render()
+  return (shell = made)
+}
+const wait = (ms: number) => {
+  for (; ms > 0; ms -= 50) {
+    clock += 50
+    const was = notified
+    for (const fn of afters.splice(0)) fn(cx)
+    beat()
+    if (notified !== was) shell!.render()
+  }
+}
+const open = (goal?: Parameters<typeof openDesk>[0]) => {
+  openDesk(goal)
+  mount()
+  wait(700)
+}
+const play = (...how: [string, string, string?]) => (playDesk(...how), wait(600))
+const has = (part: string) => deskState()!.parts.includes(part)
+
+test('a sign opens its window and closes it when pressed again; the keys go back to the terminal', () => {
+  open({ to: 'box' })
+  assert.deepEqual([herdr.opened.length, herdr.opened[0].kind, deskState()!.tab], [1, 'window', 'box'])
+  assert.equal(deskState()!.at, 'list')
+  openDesk({ to: 'mart' })
+  assert.deepEqual([herdr.opened.length, deskState()!.tab], [1, 'mart'], 'another sign goes there')
+  wait(600)
+  openDesk({ to: 'mart' })
+  assert.deepEqual(herdr.closed, ['o1'])
+  shell!.close()
+  assert.deepEqual([deskState(), herdr.ran, told], [null, ['pane.focus p1'], [true, false]])
+})
+
+test('a double click on a sign opens the window once, and leaves it open', () => {
+  openDesk({ to: 'box' })
+  clock += 100
+  openDesk({ to: 'box' })
+  mount()
+  clock += 100
+  openDesk({ to: 'box' })
+  assert.deepEqual([herdr.opened.length, herdr.closed], [1, []])
+})
+
+test('nothing is drawn or asked for while nothing happens, and closed it does not look at all', () => {
+  open({ to: 'box' })
+  wait(1000)
+  const [was, renders] = [notified, shell!.renders]
+  wait(5000)
+  assert.deepEqual([notified, shell!.renders], [was, renders])
+  shell!.close()
+  const before = looks
+  for (let n = 0; n < 20; n++) ((clock += 50), beat())
+  assert.equal(looks, before)
+})
+
+test('what is typed is searched for; a link starts with none of it, and the way back brings it to the field again', () => {
+  open({ to: 'box' })
+  for (const c of 'pi') play('key', c, c)
+  assert.equal((deskState()!.s as any).q, 'pi')
+  const id = desk.box.find(m => m.name.toLowerCase().includes('pi'))!.id
+  play('choose', id)
+  play('press', 'see')
+  assert.deepEqual([deskState()!.tab, has('back')], ['dex', true])
+  play('press', 'goal')
+  assert.equal(deskState()!.steps, 2)
+  play('key', 'escape')
+  play('press', 'back')
+  assert.deepEqual([deskState()!.tab, shell!.fields.get('box q')!.text, windows.s.at], ['box', 'pi', id])
+  play('key', 'escape')
+  assert.deepEqual([windows.s.q, shell!.fields.get('box q')!.text, herdr.closed], ['', '', []])
+  play('key', 'escape')
+  assert.deepEqual(herdr.closed, ['o1'])
+})
+
+test('Escape: a question first, then a name being typed, then the window; the close button is at once', () => {
+  open({ to: 'box' })
+  play('press', 'rename')
+  assert.ok(has('name'))
+  play('press', 'release')
+  assert.match(deskState()!.question!, /^Release /)
+  play('key', 'escape')
+  assert.deepEqual([deskState()!.question, has('name')], [undefined, true])
+  play('key', 'escape')
+  assert.deepEqual([has('name'), herdr.closed], [false, []])
+  play('press', 'see')
+  play('press', 'shut')
+  assert.deepEqual(herdr.closed, ['o1'])
+})
+
+test('the chosen one is in the middle on opening; the way back brings the list to where it stood', () => {
+  open({ to: 'box', at: desk.box.at(-1)!.id })
+  assert.equal(herdr.rows.at(-1)[1], 'center')
+  assert.ok(herdr.rows.at(-1)[0] > 3)
+  Object.assign(globalThis, { offsets: { y: 1000 } })
+  play('press', 'see')
+  Object.assign(globalThis, { offsets: { y: 0 } })
+  herdr.rows.length = 0
+  play('press', 'back')
+  assert.equal(herdr.rows.length, 1)
+  assert.equal(herdr.rows[0][1], undefined, 'by the least scrolling')
+  assert.ok(herdr.rows[0][0] > 3)
+})
+
+test('one released elsewhere leaves an empty place, over which the keys pass', () => {
+  open({ to: 'box' })
+  const [a, b, c] = desk.box.map(m => m.id)
+  play('choose', a!)
+  desk = { ...desk, rev: desk.rev + 1, box: desk.box.filter(m => m.id !== b) }
+  wait(500)
+  play('key', 'right')
+  assert.equal(windows.s.at, c)
+})
+
+test('offline: said at the bottom with a way to try again, and the last ones can be scrolled out from under it', () => {
+  open({ to: 'box' })
+  const rows = () => shell!.shelf.rowOf(desk.box.at(-1)!.id)
+  const count = rows()
+  trouble = { text: 'Waiting for macbook.', isAsking: false, isAway: true }
+  wait(500)
+  assert.equal(deskState()!.toast, 'Waiting for macbook.')
+  assert.ok(has('again'))
+  assert.equal(rows(), count, 'nothing is pushed away')
+  play('press', 'swap')
+  assert.equal(deskState()!.isWaiting, false)
+  trouble = null
+  wait(500)
+  assert.deepEqual([deskState()!.toast, has('again')], [undefined, false])
+})
+
+test('resting: it says so, and lets them out', async () => {
+  desk = { ...desk, isResting: true }
+  open({ to: 'box' })
+  assert.match(deskState()!.toast!, /resting/)
+  play('press', 'wake')
+  await soon()
+  assert.deepEqual([commands, deskState()!.line.text], [['on'], 'They are out again.'])
+})
+
+test('a double press acts once; closed before the answer, a toast tells it', async () => {
+  open({ to: 'box' })
+  playDesk('press', 'swap')
+  playDesk('press', 'swap')
+  wait(100)
+  wait(400)
+  assert.deepEqual([deskState()!.isWaiting, deskState()!.line.text], [true, 'Saving…'])
+  assert.equal((game.act as any).mock.callCount(), 1)
+  shell!.close()
+  answer({ text: 'Mochi joined.', isDone: true })
+  await soon()
+  assert.deepEqual(toasts, ['Mochi joined.'])
+})
+
+test('Undo is on the line, and Cmd+Z does the same', async () => {
+  open({ to: 'box' })
+  const undo: Act = { do: 'swap', out: desk.box[0]!.id, in: desk.party[0]!.id }
+  play('press', 'swap')
+  answer({ text: 'Mochi joined.', isDone: true, undo })
+  await soon()
+  wait(600)
+  assert.ok(has('undo'))
+  // As the game left it: the two have changed places.
+  const [out, joins] = [desk.party[0]!, desk.box[0]!]
+  desk = {
+    ...desk,
+    rev: desk.rev + 1,
+    party: [{ ...joins, place: 'party' }, ...desk.party.slice(1)],
+    box: [{ ...out, place: 'box' }, ...desk.box.slice(1)],
+  }
+  wait(500)
+  play('key', 'cmd-z')
+  assert.deepEqual((game.act as any).mock.calls.at(-1).arguments, [undo])
+})
+
+test("the app's window made smaller: once it stands still, ours opens anew to fit, as it was", () => {
+  open({ to: 'box' })
+  play('press', 'see')
+  size = { width: 640, height: 480 }
+  wait(250)
+  size = { width: 640, height: 470 }
+  wait(250)
+  assert.equal(herdr.opened.length, 1, 'still being dragged')
+  Object.assign(globalThis, { offsets: { y: 1000 } })
+  wait(300)
+  assert.equal(herdr.opened.length, 2)
+  assert.deepEqual([herdr.opened[1].key, herdr.opened[1].width], ['desk', 616])
+  const old = shell!
+  assert.notEqual(windows.focus, null, 'where the keys were is for the new one')
+  Object.assign(globalThis, { offsets: { y: 0 } })
+  herdr.rows.length = 0
+  mount()
+  assert.deepEqual([herdr.rows.length, herdr.rows[0][1]], [1, undefined], 'the list goes back to where it stood')
+  old.close()
+  wait(300)
+  assert.deepEqual([deskState()!.tab, deskState()!.steps, herdr.ran, told], ['dex', 1, [], [true, true]])
+})
+
+test('the same, with the old one closed before the new one is there', () => {
+  open({ to: 'box' })
+  play('press', 'see')
+  size = { width: 640, height: 480 }
+  wait(600)
+  shell!.close()
+  mount()
+  wait(300)
+  assert.deepEqual([deskState()!.tab, deskState()!.steps, herdr.opened.length, herdr.ran], ['dex', 1, 2, []])
+})
+
+test('the mod loaded again under an open window: it goes on in the same one of the four', () => {
+  herdr.opened.push({ props: { view: 'desk', to: 'mart' } })
+  mount()
+  wait(300)
+  assert.deepEqual([windows.isOpen, deskState()!.tab], [true, 'mart'])
+  openDesk({ to: 'mart' })
+  assert.deepEqual(herdr.closed, ['o1'])
+})
+
+test('without a save yet it says so, and has no part that fails', () => {
+  desk = null as any
+  open({ to: 'box' })
+  assert.equal(deskState()!.s, null)
+  for (const key of ['down', 'enter', 'v', 'escape']) play('key', key, key.length === 1 ? key : '')
+  assert.deepEqual(herdr.closed, ['o1'])
+})
+
+test('the large pictures: made while the window is open, drawn once they come, given up when it closes', async () => {
+  const calls: string[] = []
+  const asked: object[] = []
+  let came = 0
+  lendArt({
+    draw: place => (
+      calls.push(`draw ${place ?? 'all'}`),
+      (species, wanted) => (asked.push(wanted), `${species} ${wanted.size}`)
+    ),
+    make: () => void calls.push('make'),
+    changes: () => came,
+    close: async () => void calls.push('close'),
+    clear: async () => {},
+  })
+  open({ to: 'box' })
+  assert.ok(calls.includes('draw all'))
+  assert.equal(shell!.hands().picture('eevee', { size: 80 }), 'eevee 80')
+  const all = { size: 80, form: 'gmax', isShiny: true, gender: 'female' } as const
+  for (const picture of [shell!.hands().picture, shell!.pictureInRow]) {
+    picture('eevee', all)
+    assert.deepEqual(asked.at(-1), all)
+  }
+  await null
+  calls.length = 0
+  const { pictureInRow } = shell!
+  assert.deepEqual([pictureInRow('eevee', { size: 64 }), pictureInRow('mew', { size: 64 })], ['eevee 64', 'mew 64'])
+  await null
+  pictureInRow('mew', { size: 64 })
+  assert.deepEqual(calls, ['draw list', 'draw list'], 'the rows of one drawing ask together')
+  wait(1000)
+  const { renders } = shell!
+  wait(1000)
+  assert.equal(shell!.renders, renders)
+  came++
+  wait(100)
+  assert.equal(shell!.renders, renders + 1)
+  shell!.close()
+  assert.equal(calls.at(-1), 'close')
+  calls.length = 0
+  for (let n = 0; n < 20; n++) ((clock += 50), beat())
+  assert.deepEqual(calls, [])
+})

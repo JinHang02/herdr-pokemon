@@ -1,11 +1,13 @@
 import { Button, h_flex, v_flex } from 'gpui-base'
 import { div, View } from 'gpui-kit'
-                                                                                
+                                                                                       
 import * as herdr from 'herdr'
 import { checking, layout, nextCommand, props, run, setShared, window } from 'herdr'
 
                                            
 import { fitSheets } from './game/weather.js'
+import { createArt } from './art.js'
+                                
 import { boxState, Box, openBox, pickRow, typeKey } from './box.js'
 import { ballButton, labelOf, pressBall } from './button.js'
 import { fontFamily, reread, scene, textLines, theme, viewport, zoom } from './cells.js'
@@ -21,8 +23,10 @@ import { createPictures } from './pictures.js'
                                   
 import { cells, closeScreen, hasKeys, openScreen, overlay, point, pressKey, Screen } from './screen.js'
                                      
+import { deskState, lendArt, openDesk, playDesk, Shell, windows } from './shell.js'
 import { sharePages } from './shared.js'
 import { P, SIZES, snapTo } from './strip.js'
+                                    
 
 // Cells at the normal size; the small one is the game's to know.
 const ROWS = (SIZES.normal - 1) / P / 2
@@ -66,6 +70,8 @@ let clicked       = { x: 0, bottom: 0 }
 // Set by the e2e tests: the window counts as in sight, as nothing can uncover it on a locked screen.
 let isWatched = false
 let pictures                      
+// The windows' pictures.
+let art                 
 // What the e2e tests follow, in a test's Herdr only.
              
                
@@ -90,16 +96,19 @@ const toasts           = []
 let later = 0
 const { random } = Math
 // Left so by a render that Herdr stopped for taking too long: it tells the person, in red over the strip, and no one else.
-let isRendering = false
+let rendering = ''
 function tellStopped() {
-  if (!isRendering) return
-  isRendering = false
+  if (!rendering) return
   const { sky, mood } = game.state()                                      
   console.error(
-    `Pokémon: Herdr stopped a render${test ? ` after "${test.command}"` : ''}, ${sky?.join(' ')} ${mood ?? ''}`,
+    `Pokémon: Herdr stopped a render of the ${rendering}${test ? ` after "${test.command}"` : ''}, ${sky?.join(' ')} ${mood ?? ''}`,
   )
+  rendering = ''
 }
 const startedAt = Date.now()
+// As the game colours its two.
+const [SIGN_INK, SIGN]                 = ['#ffd75e', '#1d2029']
+const isWindow = (name        )               => name in windows.views
 
 export default class Pokemon extends View {
   width = 0
@@ -107,7 +116,7 @@ export default class Pokemon extends View {
   // This copy is the window over the chat, not the strip.
   screen                = null
   // This copy is the command box or the dialog of the agents, or the button.
-  box                           = null
+  box                                   = null
   isButton = false
   // Before the yes to adding the strip nothing is brought over or saved.
   isAdding = false
@@ -131,13 +140,19 @@ export default class Pokemon extends View {
       const { how } = given
       const pages =
         how === 'add' || how === 'remove'
-          ? [layoutPage(how, herdr, async () => pictures?.clear())]
+          ? [
+              layoutPage(how, herdr, async () => {
+                await art?.clear()
+                await pictures?.clear()
+              }),
+            ]
           : how === 'connect' || how === 'disconnect'
             ? agentPages(how)
             : sharePages(how , { ...game, restart: () => this.restart() })
       this.isAdding = how === 'add'
       this.box = new ConnectView(given.overlay , pages, cx)
-    } else if (given.overlay) this.box = new Box(given.overlay, cx)
+    } else if (given.view === 'desk') this.box = new Shell(given, cx)
+    else if (given.overlay) this.box = new Box(given.overlay, cx)
     if (this.isButton || this.box) copies.unshift(this)
     else copies.push(this)
     this.listen(cx)
@@ -150,6 +165,7 @@ export default class Pokemon extends View {
       const later = Number((await io.exec('printenv', ['POKEMON_E2E'], { timeout: 5000 })).stdout)
       if (later && !test) this.follow(io, later)
       pictures ??= createPictures({ exec: io.exec, writeTextFile: herdr.writeTextFile, appHome: herdr.appHome })
+      lendArt((art ??= createArt(io, herdr.appHome())))
       if (!this.isAdding) game.start(io)
       if (this.box instanceof ConnectView) void this.box.show(io)
       this.goOn(cx)
@@ -163,7 +179,11 @@ export default class Pokemon extends View {
   }
 
   goOn(cx              ) {
-    const ms = !leader ? LOOK_MS : this.isButton ? BALL_MS : (game.isDozing() ? 2 : 1) * BEAT_MS
+    const ms = !leader
+      ? LOOK_MS
+      : this.isButton || this.box instanceof Shell
+        ? BALL_MS
+        : (game.isDozing() ? 2 : 1) * BEAT_MS
     cx.timer.after(ms, cx => {
       // Herdr runs a timer that was due when it closed the copy, which must not lead again.
       if (!copies.includes(this)) return
@@ -261,7 +281,8 @@ export default class Pokemon extends View {
     tellStopped()
     if (!this.isOwn) reread()
     this.isOwn = false
-    isRendering = true
+    const { box, screen } = this
+    rendering = `${this.isButton ? 'ball' : box instanceof Shell ? 'window' : box ? 'box' : screen ? 'screen' : 'strip'} at ${zoom()}`
     try {
       return this.draw()
     } catch (err) {
@@ -269,7 +290,7 @@ export default class Pokemon extends View {
       throw err
     } finally {
       // Not reached by a stop, which no code can catch.
-      isRendering = false
+      rendering = ''
     }
   }
 
@@ -320,7 +341,7 @@ export default class Pokemon extends View {
       test.frames++
       test.drawMs += Date.now() - from
     }
-    return root.children(drawn.pills.map((pill, i) => this.pill(pill, i > 0)))
+    return root.child(this.signs(drawn.pills))
   }
 
   // How many of the rain's, snow's, fog's and glints' pictures are to be seen, of how many: `late`.
@@ -348,22 +369,42 @@ export default class Pokemon extends View {
     game.input('strip', { press: element })
   }
 
-  pill({ element, lines }                                 , isRight         ) {
-    const pill = Button.new(element)
-      .accessibility_label(element === 'region' ? 'Open the ticket shop' : 'Open the PokéMart')
-      .tab_index(0)
+  // Over the scene, whose clicks go through between them.
+  signs(pills                                             ) {
+    const sign = (id        , to      , label        , lines           ) =>
+      Button.new(id)
+        .accessibility_label(label)
+        .tab_index(0)
+        .px(id === 'shop' || id === 'region' ? 0 : 8)
+        .text_size(13)
+        .line_height('20px')
+        .font_family(fontFamily())
+        .cursor_pointer()
+        .focus(s => s.border(1).border_color(theme().accent ))
+        // Or the press would reach the scene under it as well.
+        .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
+        .on_click(() => openDesk({ to }))
+        .child(v_flex().children(lines))
+    const [region, shop] = ['region', 'shop'].map(id => pills.find(p => p.element === id))
+    const word = (id               , text        ) =>
+      sign(id, id, `Open the ${id === 'dex' ? 'Pokédex' : 'PC Box'}`, [div().text_color(SIGN_INK).child(text)]).bg(SIGN)
+    return h_flex()
       .absolute()
       .top(6)
-      .text_size(13)
-      .line_height('20px')
-      .font_family(fontFamily())
-      .cursor_pointer()
-      .focus(s => s.border(1).border_color(theme().accent ))
-      // Or the press would reach the scene under it as well.
-      .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
-      .on_click(() => this.press(element))
-      .child(v_flex().children(textLines(lines)))
-    return isRight ? pill.right(6) : pill.left(6)
+      .left(6)
+      .right(6)
+      .gap(6)
+      .items_start()
+      .when(region !== undefined, el =>
+        el.child(sign('region', 'region', 'Open the regions', textLines(region .lines))),
+      )
+      .child(
+        h_flex()
+          .gap(1)
+          .children([word('dex', 'Pokédex'), word('box', 'Box')]),
+      )
+      .child(div().flex_1())
+      .when(shop !== undefined, el => el.child(sign('shop', 'mart', 'Open the PokéMart', textLines(shop .lines))))
   }
 
   notice(text        , buttons                                      ) {
@@ -438,6 +479,7 @@ export default class Pokemon extends View {
         const [name = '', ...args] = (await nextCommand()).split(' ')
         if (chief() !== this) continue
         if (name === 'size') this.switchSize()
+        else if (isWindow(name)) openDesk({ to: name })
         else if (name === 'about') openBox('about', true)
         else if (name === 'connect' || name === 'disconnect' || name === 'remove') openConnect(name)
         else if (name === 'share' || name === 'use' || name === 'stop') openConnect(name)
@@ -472,6 +514,7 @@ export default class Pokemon extends View {
     else if (name === 'row') pickRow(Number(args[0]))
     else if (name === 'ball') pressBall(blockIn(layout()         ))
     else if (name === 'press') this.press(args[0] )
+    else if (name === 'desk') playDesk(args[0] , args[1] , args[2])
     else if (name === 'run') test.answer = await game.command(args[0] , args.slice(1).join(' '))
     // Every chance the game takes until `dice` alone gives them back: a throw catches, breaks free or flees as asked.
     else if (name === 'dice') Math.random = args.length ? () => (args.push(args.shift() ), Number(args.at(-1))) : random
@@ -549,6 +592,7 @@ export default class Pokemon extends View {
       width: strip?.width,
       box: boxState(),
       connect: connectState(),
+      desk: deskState(),
       balls,
       label: labelOf(blockIn(layout()         )),
     }

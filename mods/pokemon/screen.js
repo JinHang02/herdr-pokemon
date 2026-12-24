@@ -14,10 +14,13 @@ import { CELL, focusOf, isStray, keyOf, placeOf, wordsOf } from './grid.js'
                                   
                                           
                                     
+                                    
 
                                               
                      
-                                        
+                                                 
+                                   
+           
                                     
                   
                    

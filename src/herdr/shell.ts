@@ -1,0 +1,372 @@
+// The window over the chat with the Pokédex, the PC Box, the Mart and the Region: opens and closes it, and lends the
+// views what window.ts knows and kit.ts draws.
+import { v_flex } from 'gpui-base'
+import type { AsyncContext, Element, KeyEvent } from 'gpui-kit'
+import { closeOverlay, focused, openOverlay, run } from 'herdr'
+
+import { familyOf } from '../game/desk-read'
+import { walletLabel } from '../game/shop'
+import type { Art, PictureOf } from './art'
+import { reread, zoom } from './cells'
+import { game } from './game'
+import { focusOf } from './grid'
+import { empty, FAMILIES, frame, linesOf, list, message, Shelf, top } from './kit'
+import type { MessageProps } from './kit'
+import { Field, Ui } from './ui'
+import type { Act, MenuItem } from './ui'
+import { dex } from './view-dex'
+import { plain, plainBox } from './view-plain'
+import { rowTo, Windows } from './window'
+import type { Goal, Hands, Name, Place, Top, View, Views } from './window'
+
+const views: Views = { dex, box: plainBox, mart: plain('mart'), region: plain('region') }
+
+const WATCH_MS = 50
+// How often it asks what the save holds and how large the app's window is.
+const LOOK_MS = 250
+// Herdr gives the keys back to the terminal a moment after its palette has closed.
+const KEYS_LATE_MS = 600
+// The second click of a double one on a sign doesn't close what the first has opened.
+const DOUBLE_MS = 500
+const LIST = 'list'
+const NOWHERE: Top = { offset: 0, height: 0 }
+
+let shell: Shell | null = null
+let art: Art | null = null
+/** The large pictures: made, and given up, by the window alone. */
+export const lendArt = (it: Art) => void (art = it)
+const pictureIn = (asked: PictureOf | null, ...[species, wanted]: Parameters<PictureOf>) =>
+  asked?.(species, { ...wanted, size: Math.round(wanted.size * zoom()) }) ?? null
+let openedAt = -Infinity
+// Opened anew at another size, it goes on where it was.
+let isMoving = false
+
+// Outlives every copy of the window.
+export const windows = new Windows(views, {
+  desk: () => game.desk(),
+  trouble: () => game.trouble(),
+  act: act => game.act(act),
+  look: () => game.look(),
+  family: familyOf,
+  toast: text => game.toast(text),
+  top: () => (shell ? { offset: shell.shelf.scroll.offset().y, height: shell.shelf.height } : NOWHERE),
+  focus: () => shell?.ui.at ?? '',
+  changed: () => shell?.changed(),
+  sailed: () => shut(),
+})
+
+const overlay = (to: Name) => {
+  openedAt = Date.now()
+  // As large as fits: Herdr keeps a window's points when the app's own gets smaller, and cuts it off.
+  openOverlay({ mod: 'pokemon', kind: 'window', key: 'desk', frame: 'none', ...Ui.room(), props: { view: 'desk', to } })
+}
+
+/** Opens the window at `goal`, or where the person left it; asked again for what it shows, it closes. */
+export function openDesk(goal: Goal = { to: windows.tab }) {
+  if (goal.to === windows.tab && Math.abs(Date.now() - openedAt) < DOUBLE_MS) return
+  if (!shell) {
+    windows.open(goal)
+    return overlay(goal.to)
+  }
+  if (windows.tab === goal.to && Object.keys(goal).length === 1) return shut()
+  openedAt = Date.now()
+  windows.open(goal)
+}
+
+const shut = () => void (shell && closeOverlay(shell.id))
+
+export class Shell {
+  id: string
+  ui: Ui
+  shelf = new Shelf()
+  fields = new Map<string, Field>()
+  room = Ui.room()
+  roomSeen = JSON.stringify(this.room)
+  bornAt = Date.now()
+  lookedAt = -Infinity
+  isDirty = false
+  isShut = false
+  // Whether the view drew the line with Undo; without it a toast has its words.
+  hasLine = false
+  renders = 0
+  artSeen = 0
+  picture: PictureOf = () => null
+  rowsPicture: PictureOf | null = null
+  // For the e2e tests: the longest drawing and the longest look at the save, in ms. Herdr stops a drawing after some 60.
+  slowest = [0, 0]
+  // What the e2e tests press, on the next beat.
+  asked: Act[] = []
+
+  constructor({ overlay, to }: { overlay?: string; to?: Name }, cx: AsyncContext) {
+    this.id = overlay!
+    isMoving = false
+    this.ui = new Ui(cx, this.room.width, this.room.height)
+    for (const [name, view] of Object.entries(views) as [Name, View<Place>][])
+      for (const [key, placeholder] of Object.entries(view.fields ?? {}))
+        this.fields.set(`${name} ${key}`, new Field(placeholder as string, text => windows.set({ [key]: text })))
+    shell = this
+    // The mod was loaded again under it: its props are all that is left.
+    if (!windows.isOpen) windows.open({ to: to ?? 'dex' })
+    game.opened(true)
+    this.changed()
+    cx.timer.every(WATCH_MS, cx => this.watch(cx))
+  }
+
+  /** Not in a render, where no field may be written to. */
+  changed() {
+    this.isDirty = true
+    this.lookedAt = -Infinity
+    if (!windows.desk) return
+    for (const [id, field] of this.fields) {
+      const [name, key] = id.split(' ') as [Name, 'q']
+      const text = name === windows.tab ? (windows.s[key] ?? '') : field.text
+      if (field.text !== text) field.set(text)
+    }
+  }
+
+  watch(cx: AsyncContext) {
+    if (this.isShut || isMoving || shell !== this) return
+    const now = Date.now()
+    if (now - this.bornAt < KEYS_LATE_MS && !this.ui.stops.some(s => s.id === this.ui.at && s.field))
+      this.ui.handle.focus()
+    if (Math.abs(now - this.lookedAt) >= LOOK_MS || windows.doing) {
+      windows.tick()
+      this.slowest[1] = Math.max(this.slowest[1]!, Date.now() - now)
+      this.lookedAt = now
+      // The one that takes over goes on from here.
+      if (this.fit()) return
+    }
+    art?.make()
+    if (art && this.artSeen !== art.changes()) {
+      this.artSeen = art.changes()
+      this.isDirty = true
+    }
+    for (const act of this.asked.splice(0)) act(cx as unknown as Parameters<Act>[0])
+    if (windows.focus !== null && this.renders) {
+      this.ui.go(windows.focus || LIST, cx as unknown as Parameters<Act>[0])
+      windows.focus = null
+    }
+    if (!this.isDirty) return
+    this.isDirty = false
+    cx.notify()
+  }
+
+  // Once the app's window has stopped changing. Answers whether another one takes over.
+  fit(): boolean {
+    reread()
+    const room = JSON.stringify(Ui.room())
+    if (room !== JSON.stringify(this.room) && room === this.roomSeen) {
+      isMoving = true
+      windows.keep()
+      overlay(windows.tab)
+    }
+    this.roomSeen = room
+    return isMoving
+  }
+
+  close() {
+    if (this.isShut) return
+    this.isShut = true
+    if (shell === this) {
+      // Before the list and the keyboard are gone, which it remembers.
+      if (!isMoving) {
+        windows.close()
+        game.opened(false)
+        void art?.close()
+      }
+      shell = null
+      const at = !isMoving && focusOf(focused())
+      if (at) run('pane.focus', at)
+    }
+    for (const it of [this.ui, this.shelf, ...this.fields.values()]) it.release()
+  }
+
+  // The list draws its rows without the rest while it scrolls: all of one drawing ask together, as the last rows' are let go.
+  pictureInRow: PictureOf = (species, wanted) => {
+    if (!this.rowsPicture) {
+      this.rowsPicture = art?.draw(LIST) ?? null
+      queueMicrotask(() => (this.rowsPicture = null))
+    }
+    return pictureIn(this.rowsPicture, species, wanted)
+  }
+
+  hands(picture = this.picture): Hands<any> {
+    const { ui } = this
+    const was = windows.steps.at(-1)
+    return {
+      desk: windows.desk!,
+      s: windows.s,
+      ui,
+      off: windows.off,
+      set: next => windows.set(next),
+      act: act => void windows.act(act),
+      go: goal => windows.go(goal),
+      deal: choice => windows.deal(choice),
+      isLinked: Boolean(windows.own[windows.tab]),
+      unlink: () => windows.unlink(),
+      family: number => windows.family(number),
+      back: was && { label: FAMILIES.find(([name]) => name === was.tab)![1], onPress: () => void windows.back() },
+      list: how => this.list(how),
+      line: (rest, preview) => this.line(rest, preview),
+      picture,
+      field: key => this.fields.get(`${windows.tab} ${key}`)!,
+    }
+  }
+
+  list(how: Parameters<Hands<any>['list']>[0]): Element {
+    const { ui, shelf } = this
+    const { view, s } = windows
+    const hands = this.hands(this.pictureInRow)
+    const columns = how.columns ?? ui.size.columns
+    const groups = windows.groups.map(({ title, keys }) => ({ ...(title ? { title } : {}), items: keys }))
+    // Under the notice that stays there is a row of nothing, for the last ones to be scrolled out from under it.
+    if (this.notice()) groups.push({ items: Array.from({ length: columns }, () => '') })
+    const lines = linesOf(groups, columns, how.rowHeight ?? ui.size.cardRow)
+    if (windows.wants && !isMoving) {
+      this.scroll(windows.wants, lines)
+      windows.wants = null
+    }
+    return list(ui, {
+      ...how,
+      id: LIST,
+      shelf,
+      groups,
+      keyOf: key => key,
+      face: (key, look) => view.cell!(key, hands, look),
+      chosen: s.at,
+      onChoose: key => windows.choose(key),
+      onOpen: () => view.enter?.(hands),
+      ...(view.menu ? { menu: () => windows.choices().map((c): MenuItem => windows.deal(c)) } : {}),
+    })
+  }
+
+  scroll({ top, isAsLeft }: NonNullable<Windows['wants']>, lines: ReturnType<typeof linesOf<string>>) {
+    const { scroll } = this.shelf
+    const { at } = windows.s
+    const heights = lines.map(line => line.height)
+    const row = lines.findIndex(line => 'items' in line && line.items.includes(at))
+    const above = heights.slice(0, row).reduce((sum, h) => sum + h, 0)
+    const isSeen = top && above >= top.offset && above + heights[row]! <= top.offset + top.height
+    if (row >= 0 && !isSeen && !isAsLeft) return scroll.scroll_to_item(row, 'center')
+    const to = top ? rowTo(heights, top, scroll.offset().y) : null
+    if (to !== null && lines.length) scroll.scroll_to_item(to)
+  }
+
+  said(): { text: string | null; action?: MessageProps['action'] } {
+    const { text, canUndo } = windows.line()
+    if (!canUndo) return { text }
+    return { text, action: { id: 'undo', label: 'Undo', onPress: () => windows.takeBack() } }
+  }
+
+  line(rest: string, preview?: string): Element {
+    this.hasLine = true
+    const { text, ...more } = this.said()
+    return message(this.ui, { text: windows.doing?.told || preview || text || rest, ...more })
+  }
+
+  // What stays until it is over.
+  notice(): MessageProps | null {
+    const { trouble, desk } = windows
+    if (trouble)
+      return {
+        text: trouble.text,
+        kind: 'hint',
+        action: { id: 'again', label: trouble.isTrying ? 'Trying…' : 'Try again', onPress: () => game.tryAgain() },
+      }
+    if (!desk?.isResting) return null
+    const onPress = () => void game.command('pokemon', 'on').then(text => windows.say(text))
+    return {
+      text: 'Your Pokémon are resting. You can still look and swap.',
+      kind: 'hint',
+      action: { id: 'wake', label: 'Let them out', onPress },
+    }
+  }
+
+  toast(): MessageProps | undefined {
+    const { news, trouble } = windows
+    if (!this.hasLine) {
+      const { text, ...more } = this.said()
+      if (text) return { text, ...more }
+    }
+    if (news && !trouble) {
+      const { goal } = news
+      const see = { id: 'see', label: 'See it', onPress: () => (windows.closeNews(), windows.go(goal!)) }
+      return { text: [news.joy, news.text].filter(Boolean).join(' '), ...(goal ? { action: see } : {}) }
+    }
+    return this.notice() ?? undefined
+  }
+
+  render(): Element {
+    const { ui } = this
+    const from = Date.now()
+    this.renders++
+    const asked = art?.draw() ?? null
+    this.picture = (species, wanted) => pictureIn(asked, species, wanted)
+    this.hasLine = false
+    ui.begin(windows.tab)
+    const { desk } = windows
+    const drawn = desk
+      ? windows.view.draw(this.hands())
+      : { children: [top(ui, []), empty(ui, { title: 'Your Pokémon are on their way' })], side: v_flex() }
+    const question = windows.question()
+    const drawing = frame(ui, {
+      ...drawn,
+      money: desk ? walletLabel(desk.money).replace('🛒', '').trim() : '',
+      onGo: to => windows.show(to),
+      onShut: shut,
+      onEscape: () => windows.escape(),
+      onBack: windows.steps.length ? () => void windows.back() : undefined,
+      onUndo: () => windows.takeBack(),
+      drag: desk ? windows.view.drag?.(this.hands()) : undefined,
+      toast: this.toast(),
+      question: question
+        ? {
+            title: question.title,
+            text: question.text,
+            keep: { label: question.keep, onPress: () => windows.set({ ask: undefined }) },
+            yes: { label: question.yes, isDanger: Boolean(question.isBad), onPress: () => windows.yes() },
+          }
+        : undefined,
+    })
+    this.slowest[0] = Math.max(this.slowest[0]!, Date.now() - from)
+    return drawing
+  }
+}
+
+/** For the e2e tests: presses a part, types a key, chooses in the list; and what the window shows. */
+export function playDesk(how: string, what: string, char = '') {
+  shell?.asked.push(cx => {
+    const { ui } = shell!
+    const modifiers = { shift: false, control: false, alt: false, platform: what === 'cmd-z', function: false }
+    const key = { key: what === 'cmd-z' ? 'z' : what, keystroke: what, key_char: char, is_held: false, modifiers }
+    // Several with commas between them: in the same moment.
+    if (how === 'press') for (const id of what.split(',')) ui.stops.find(s => s.id === id)?.press?.(cx)
+    else if (how === 'choose') (windows.choose(what), shell!.shelf.show(what))
+    else {
+      // Herdr gives a letter to the field that has the keyboard.
+      const field = char && ui.stops.find(s => s.id === ui.at)?.field
+      if (field) field.input.replace(char)
+      else ui.press(key as KeyEvent, cx)
+    }
+    shell!.isDirty = true
+  })
+}
+export const deskState = () =>
+  shell && {
+    tab: windows.tab,
+    s: windows.desk && windows.s,
+    at: shell.ui.at,
+    parts: shell.ui.stops.map(s => s.id),
+    line: windows.line(),
+    toast: shell.toast()?.text,
+    question: windows.question()?.title,
+    isWaiting: windows.doing !== null,
+    steps: windows.steps.length,
+    size: [shell.ui.size.width, shell.ui.size.height],
+    offset: shell.shelf.scroll.offset().y,
+    height: shell.shelf.height,
+    keys: windows.groups.flatMap(g => g.keys).length,
+    hasKeys: shell.ui.handle.is_focused(),
+    renders: shell.renders,
+    slowest: shell.slowest,
+  }

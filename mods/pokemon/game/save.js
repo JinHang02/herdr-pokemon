@@ -1,3 +1,4 @@
+                                  
 import { FRIENDSHIP_MS } from './evolution.js'
 import { DEFAULT_EVOLUTION_STYLE, isEvolutionStyle } from './evolution-style.js'
                                                        
@@ -80,7 +81,11 @@ import {
                  
                                       
                   
+                                                                                                                      
+                                                                                 
+                 
  
+export const MAX_ACTS = 30
 
 // The XP one session has earned, by member id: only that session ever writes it, so sessions running side by
 // side can't lose each other's XP. `at`: when it last wrote. `friendship`: its work credit by member id, in ms of time
@@ -236,6 +241,9 @@ export const versionOf = (raw         )         =>
   isObject(raw) && typeof raw.version === 'number' && Number.isInteger(raw.version) ? raw.version : 0
 export const TOO_NEW = 'A newer Pokémon Journey wrote your save, so this one changed nothing. Update the mod.'
 
+// One this version doesn't know may be called `constructor`.
+const entryOf = (dex             , species        ) => (Object.hasOwn(dex, species) ? dex[species] : undefined)
+
 // A stored save, with anything malformed replaced by its default, field by field. Time together kept in it by an
 // earlier version is left out: it lives under its own key (togetherOf moves it there). `copy`: the journey's recovery
 // copy (store key `journey`), read only for a save without one.
@@ -261,10 +269,13 @@ export function loadSave(raw         , copy          )       {
         first: count(e.first),
         ...(count(e.caught) ? { caught: count(e.caught) } : {}),
       }
-  // An evolution counts as caught; a save from before that counts the evolved ones it still has, once each.
-  for (const m of [...party, ...box])
-    if (m.evolutions > 0 && !dex[m.species]?.caught)
-      dex[m.species] = { ...(dex[m.species] ?? { seen: 1, shiny: 0, first: m.evolvedAt ?? 0 }), caught: 1 }
+  const acts = Array.isArray(s.acts) ? s.acts.filter(id => typeof id === 'string').slice(0, MAX_ACTS) : []
+  // What you own you have seen. An evolution counts as caught; a save from before that counts the evolved ones it still
+  // has, once each.
+  for (const m of [...party, ...box]) {
+    const entry = (dex[m.species] = entryOf(dex, m.species) ?? { seen: 1, shiny: 0, first: m.evolvedAt ?? 0 })
+    if (m.evolutions > 0) entry.caught ??= 1
+  }
   return {
     party,
     size: SIZES.includes(s.size        ) ? (s.size        ) : 'auto',
@@ -282,6 +293,7 @@ export function loadSave(raw         , copy          )       {
     ...(count(s.spent) ? { spent: count(s.spent) } : {}),
     ...(count(s.earned) ? { earned: count(s.earned) } : {}),
     ...(Object.keys(foldedMoney).length ? { foldedMoney } : {}),
+    ...(acts.length ? { acts } : {}),
   }
 }
 
@@ -405,7 +417,7 @@ export const earnInto = (ledger        , party          , amount        , now   
 })
 
 export function recordSeen(save      , species        , isShiny         , now        )       {
-  const was = save.dex[species] ?? { seen: 0, shiny: 0, first: now }
+  const was = entryOf(save.dex, species) ?? { seen: 0, shiny: 0, first: now }
   const entry = { ...was, seen: was.seen + 1, shiny: was.shiny + (isShiny ? 1 : 0) }
   const recent = [species, ...save.recent.filter(r => r !== species)].slice(0, 10)
   return { ...save, dex: { ...save.dex, [species]: entry }, recent }
@@ -413,7 +425,7 @@ export function recordSeen(save      , species        , isShiny         , now   
 
 // One more of `species` caught; a catch never seen before counts as seen once.
 export function recordCaught(save      , species        , now        )       {
-  const was = save.dex[species] ?? { seen: 1, shiny: 0, first: now }
+  const was = entryOf(save.dex, species) ?? { seen: 1, shiny: 0, first: now }
   return { ...save, dex: { ...save.dex, [species]: { ...was, caught: (was.caught ?? 0) + 1 } } }
 }
 
@@ -467,6 +479,48 @@ export function releaseMember(
     save: { ...rest, party: save.party.filter((_, i) => !isParty || i !== spot.at), ...(box.length ? { box } : {}) },
     text: `Bye bye, ${nameOf(m)} (Lv ${levelOf(m)}, ${isParty ? 'party' : 'PC box'})! It went back to the wild.${back}`,
   }
+}
+
+/** Why the last change isn't undone; without `m` it is nowhere any more. */
+export const movedSince = (m         ) => `Can't undo: ${m ? callOf(m) : 'that Pokémon'} has moved since.`
+
+/**
+ * A Pokémon to another place, everyone else in the same order. Of the party, 0 leads.
+ * @param at from 0; last without it.
+ * @param was where it must still be, for an undo.
+ * @param near who stood before and behind it, for an undo: `at` counts only once both are gone.
+ * @returns the save, and where the Pokémon came from; or why not.
+ */
+export function moveMember(
+  save      ,
+  id        ,
+  to                 ,
+  at = Infinity,
+  was                  ,
+  near       ,
+)                                                                                     {
+  const place = save.party.some(m => m.id === id) ? 'party' : 'box'
+  const lists = { party: [...save.party], box: [...(save.box ?? [])] }
+  const index = lists[place].findIndex(m => m.id === id)
+  const [before, behind] = [lists[place][index - 1], lists[place][index + 1]]
+  const from = { place, at: index, ...(before ? { near: [before.id, behind?.id]         } : {}) }         
+  if (was && (from.at < 0 || place !== was)) return movedSince(lists[place][from.at])
+  if (from.at < 0) return 'That Pokémon is no longer there.'
+  if (place !== to && to === 'box') {
+    if (save.party.length === 1) return 'Your party needs at least one.'
+    if (isBoxFull(save)) return `${BOX_FULL} Release one first, or swap.`
+  }
+  if (place !== to && to === 'party' && save.party.length >= MAX_PARTY)
+    return `Your party is full (${MAX_PARTY}). Swap it with one of them.`
+  const [m] = lists[place].splice(from.at, 1)            
+  const [iBefore = -1, iBehind = -1] = (near ?? []).map(it => lists[to].findIndex(o => o.id === it))
+  const beside = iBefore >= 0 ? iBefore + 1 : iBehind >= 0 ? iBehind : at
+  const next = Math.min(Math.max(0, beside), lists[to].length)
+  // A press made twice.
+  if (place === to && (at === Infinity || next === from.at)) return `${nameOf(m)} is there already.`
+  lists[to].splice(next, 0, m)
+  const { box: _, ...rest } = save
+  return { save: { ...rest, party: lists.party, ...(lists.box.length ? { box: lists.box } : {}) }, from }
 }
 
 // `qty` of `item` bought with what the wallet holds (`cash`: the ledgers' unfolded ₽), or why not.
@@ -561,7 +615,8 @@ const SPECIES_NAMES                         = {
 }
 
 // A species as the games write it: "Mr. Mime", "Farfetch'd", "Ho-Oh".
-export const speciesName = (species        ) => SPECIES_NAMES[species] ?? titleCase(species)
+export const speciesName = (species        ) =>
+  (Object.hasOwn(SPECIES_NAMES, species) ? SPECIES_NAMES[species] : undefined) ?? titleCase(species)
 
 export const displayName = (species        , form = 'regular') =>
   speciesName(species) + (form === 'regular' ? '' : ` (${titleCase(form)})`)

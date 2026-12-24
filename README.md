@@ -49,8 +49,8 @@ Uninstall the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/UNIN
 - **You need** a Mac or a Windows PC with the [Herdr](https://herdr.dev) desktop app, opened at least once. It was tried with Herdr 0.1.21. On Windows you also need [Git for Windows](https://gitforwindows.org), and with Herdr set to use WSL the mod doesn't work.
 - **It runs** `git log` in your agents' folders, to find new commits, and a few small commands of the system.
 - **It reads** the Claude Code mod's save, once, to bring your party over. It never writes there.
-- **It writes** its save, pictures and notes in folders of its own. Your layout, and the settings of Claude Code or Codex, change only after you say yes to what is shown. [What is recorded](docs/INSTALL.md#what-is-recorded) has the details.
-- **It downloads** sprites and Pokémon data from gitlab.com and pokeapi.co. The two sites see which Pokémon are asked for. Apart from a party you share with your own computers, the mod sends nothing about you or your work.
+- **It writes** its save, pictures and notes in folders of its own. Your layout, the settings of Claude Code or Codex, and Pi's extensions change only after you say yes to what is shown. [What is recorded](docs/INSTALL.md#what-is-recorded) has the details.
+- **It downloads** sprites and Pokémon data from gitlab.com and pokeapi.co, and the windows' large pictures from cdn.jsdelivr.net or, when that has none to give, raw.githubusercontent.com. These sites see which Pokémon and items are asked for. Apart from a party you share with your own computers, the mod sends nothing about you or your work.
 
 ## Play
 
@@ -69,14 +69,15 @@ While the strip can't be seen (hidden, behind another window, or on a locked scr
 
 The command palette (⇧⌘P, on Windows Ctrl+Shift+P) has these. It spells them **Pokemon**, so that they are found as you type:
 
-- **Pokémon…**: a box for commands. Try `party`, `evolve pikachu`, `bag`, `mart`, `dex pikachu` and `box`. `add pikachu`, or any other name, brings that Pokémon into the party while it has fewer than three. Then `buy thunder-stone` and `give thunder-stone pikachu`. `help` lists them all. No key is set for the box. In Herdr's `keys.json` you can give one to `mod.open:pokemon`.
+- **Pokémon…**: a box for commands. Try `party`, `evolve pikachu`, `bag` and `dex pikachu`. `dex`, `box` and `mart` open their window. `add pikachu`, or any other name, brings that Pokémon into the party while it has fewer than three. Then `buy thunder-stone` and `give thunder-stone pikachu`. `help` lists them all. No key is set for the box. In Herdr's `keys.json` you can give one to `mod.open:pokemon`.
+- **Pokémon: Pokedex**, **PC box**, **Mart**, **regions**: one window with the four of them. The signs on the strip and a right click on the Poké Ball open it too, and the same again closes it.
 - **Pokémon: hide / show**, **switch size**, **about**, **connect agents**, **disconnect agents**, **add to my layout**, **remove from my layout**, **share this party**, **use a shared party**, **stop sharing**
 
 ## Agents
 
 Every agent that Herdr lists feeds the party, with nothing to set up: 2 XP for a finished turn and 10 for a commit, for each Pokémon in the party.
 
-**Pokémon: connect agents** adds more for Claude Code, and for Codex on a Mac. The party cheers when tests pass (5 XP), faints when they fail, and reacts to pushes, installs, conflicts and more. It is optional and needs Node.js 22.18 or newer: [how to connect them](docs/INSTALL.md#5-connect-the-agents-if-they-want).
+**Pokémon: connect agents** adds more for Claude Code and Pi, and for Codex on a Mac. The party cheers when tests pass (5 XP), faints when they fail, and reacts to pushes, installs, conflicts and more. It is optional and needs Node.js 22.18 or newer: [how to connect them](docs/INSTALL.md#5-connect-the-agents-if-they-want).
 
 ## Limits
 
@@ -93,6 +94,7 @@ Change `src/`, never `mods/`: it is built from `src/`. With Node.js 26, run `npm
 
 - Sprites: [pokemon-colorscripts](https://gitlab.com/phoneybadger/pokemon-colorscripts) by phoneybadger (MIT), built from [PokéSprite](https://github.com/msikma/pokesprite)
 - Item pictures: [PokeAPI/sprites](https://github.com/PokeAPI/sprites), PokéSprite, and [PokéRogue assets](https://github.com/pagefaultgames/pokerogue-assets) by Pagefault Games ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). Linking Cord, Black Augurite, Peat Block, Scroll of Darkness and Scroll of Waters are changed from PokéRogue assets and stay under CC BY-NC-SA 4.0.
+- Window artwork: Pokémon HOME renders, official artwork and item pictures, downloaded from [PokeAPI/sprites](https://github.com/PokeAPI/sprites) while the mod runs; © Nintendo, Creatures Inc. and GAME FREAK Inc.
 - Evolutions: [PokeAPI](https://pokeapi.co)
 
 This is an unofficial, free fan project. It's not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures Inc. or The Pokémon Company. Pokémon and all related names are trademarks of their respective owners. The Pokémon sprites are not in the mod: it downloads them while it runs. The small item pictures are in it. Images of Pokémon and items are © Nintendo, Creatures Inc. and GAME FREAK Inc.

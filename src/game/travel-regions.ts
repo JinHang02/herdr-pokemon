@@ -41,7 +41,7 @@ export const TRAVEL_REGIONS: readonly TravelRegion[] = [
 
 const KANTO: TravelRegion = TRAVEL_REGIONS[0] as TravelRegion
 const NAMES: string[] = Object.keys(SPECIES)
-const DEX_INDEX: Map<string, number> = new Map(NAMES.map((name, i) => [name, i]))
+export const DEX_INDEX: Map<string, number> = new Map(NAMES.map((name, i) => [name, i]))
 const REGION_BY_ID: Map<string, TravelRegion> = new Map(TRAVEL_REGIONS.map(r => [r.id, r]))
 
 export const isObject = (o: unknown): o is Record<string, unknown> =>

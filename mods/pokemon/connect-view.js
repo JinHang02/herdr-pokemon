@@ -14,7 +14,7 @@ import { messageOf } from './host.js'
                                      
                                     
 
-const AGENTS          = ['claude', 'codex']
+const AGENTS          = ['claude', 'codex', 'pi']
                                                                                 
 // What a page waits for, for some seconds at most: answers whether it came.
                                                        
@@ -48,25 +48,48 @@ const DONE = {
     claude: "Connected. Open sessions pick it up by themselves. If one doesn't, restart it.",
     codex:
       'Connected. Now start Codex again and trust these entries: it asks by itself, or type /hooks there. Until then it runs none of them.',
+    pi: 'Connected. Now type /reload in each Pi that is open, or start it again: until then it tells nothing.',
   },
   disconnect: {
     claude: 'Disconnected. The rest of its settings.json is as it was.',
     codex: 'Disconnected. The rest of its hooks.json is as it was.',
+    pi: 'Disconnected, and the file is deleted. Now type /reload in each Pi that is open, or start it again: until then it goes on telling.',
   },
 }
-const NOTES = {
+const TOLD =
+  'Your Pokémon react to tests, commits, pushes and more. For that a Node.js script on this Mac is told each shell command and its result, failed edits, each finished reply, subagents and compactions.'
+const KEPT =
+  "It keeps only what happened, when, in which terminal, failures in a row and, from the result, a commit's short id, in ~/.local/state/pokemon-herdr. The game's save keeps the last 200 of those ids."
+const LEFT =
+  "The notes in ~/.local/state/pokemon-herdr stay too: delete that folder if you like. The last 200 commit ids stay in the game's save."
+const ENTRIES = {
   connect: [
-    'Your Pokémon react to tests, commits, pushes and more. For that a Node.js script on this Mac is told each shell command and its result, failed edits, each finished reply, subagents and compactions.',
-    "It keeps only what happened, when, in which terminal, failures in a row and, from the result, a commit's short id, in ~/.local/state/pokemon-herdr. The game's save keeps the last 200 of those ids.",
+    TOLD,
+    KEPT,
     'These entries are added to the file, or renewed where it has them; the rest stays, and no copy is kept. For agents on this Mac, inside Herdr. Disconnect before you remove the mod.',
   ],
-  disconnect: [
-    "These entries are taken out of the file; the rest stays, and no copy is kept. The notes in ~/.local/state/pokemon-herdr stay too: delete that folder if you like. The last 200 commit ids stay in the game's save.",
-  ],
+  disconnect: [`These entries are taken out of the file; the rest stays, and no copy is kept. ${LEFT}`],
 }
-const CODEX =
-  "Codex runs nothing new until you trust it: it asks at its next start, or in /hooks. Whether a command failed is read from Codex's own log of the session, and a short code made from the folder is kept to find its terminal. Hooks in config.toml are left as they are."
-
+const NOTES = {
+  connect: {
+    claude: ENTRIES.connect,
+    codex: [
+      ...ENTRIES.connect.map(note => note.replace('failed edits, each finished reply, ', '')),
+      "Codex runs nothing new until you trust it: it asks at its next start, or in /hooks. Whether a command failed is read from Codex's own log of the session, and a short code made from the folder is kept to find its terminal. Hooks in config.toml are left as they are.",
+    ],
+    pi: [
+      TOLD.replace('each finished reply, ', ''),
+      KEPT,
+      'This file, a small extension, is put among your Pi extensions, or renewed if it is there. Your other extensions and your settings stay as they are. For Pi on this Mac, inside Herdr. Disconnect before you remove the mod.',
+      'Only a Pi that you see in a terminal tells: not pi -p, and not the Pi that a subagent runs in, whose work is its own.',
+    ],
+  },
+  disconnect: {
+    claude: ENTRIES.disconnect,
+    codex: ENTRIES.disconnect,
+    pi: [`This file is deleted, as it is shown here. Your other extensions and your settings stay. ${LEFT}`],
+  },
+}
 const MOVES = "Codex may ask you to trust your own hooks again; until then they don't run: type /hooks there."
 
 export const agentPages = (how     )         =>
@@ -77,11 +100,7 @@ export const agentPages = (how     )         =>
     verb: how,
     look: async io => {
       const plan = await planFor(io, agent, how)
-      const notes =
-        how === 'connect' && agent === 'codex'
-          ? [...NOTES[how].map(note => note.replace('failed edits, each finished reply, ', '')), CODEX]
-          : NOTES[how]
-      return { ...plan, notes: plan.moves ? [MOVES, ...notes] : notes }
+      return { ...plan, notes: plan.moves ? [MOVES, ...NOTES[how][agent]] : NOTES[how][agent] }
     },
     apply: (io, plan) => apply(io, plan                    ).then(() => DONE[how][agent]),
   }))
@@ -212,7 +231,7 @@ export class ConnectView {
   }
 
   rows() {
-    return this.plan?.entries.split('\n').flatMap(line => line.match(new RegExp(`.{1,${COLUMNS}}`, 'g')) ) ?? []
+    return this.plan?.entries.split('\n').flatMap(line => line.match(new RegExp(`.{1,${COLUMNS}}`, 'g')) ?? '') ?? []
   }
 
   /** How tall the entries can be, with the buttons still in sight. */

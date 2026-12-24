@@ -24,7 +24,7 @@ This only reads. `herdr-app status` answers: Herdr is open. If `mods/pokemon` is
 See too whether an agent is connected and whether a party is shared. On a Mac:
 
 ```sh
-grep -lE '/mods/pokemon/(hook\.mjs|before\.sh)' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" "${CODEX_HOME:-$HOME/.codex}/hooks.json" 2>/dev/null
+grep -lE '/mods/pokemon/(hook\.mjs|before\.sh|pi\.mjs)' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" "${CODEX_HOME:-$HOME/.codex}/hooks.json" "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/extensions/pokemon-herdr.js" 2>/dev/null
 grep -oE '"shared":("here"|\{[^}]*\})' "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon/store.json" 2>/dev/null
 ```
 
@@ -33,11 +33,12 @@ On Windows, in PowerShell:
 ```powershell
 $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
 $claude = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.claude" }
-Select-String -List -Pattern '/mods/pokemon/(hook\.mjs|before\.sh)' -Path "$claude\settings.json" -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }
+$pi = if ($env:PI_CODING_AGENT_DIR) { $env:PI_CODING_AGENT_DIR } else { "$HOME\.pi\agent" }
+Select-String -List -Pattern '/mods/pokemon/(hook\.mjs|before\.sh|pi\.mjs)' -Path "$claude\settings.json", "$pi\extensions\pokemon-herdr.js" -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }
 Select-String -Pattern '"shared":("here"|\{[^}]*\})' -Path "$app\data\pokemon\store.json" -ErrorAction SilentlyContinue | ForEach-Object { $_.Matches.Value }
 ```
 
-- **A path of `settings.json` or `hooks.json`:** Claude Code or Codex is connected. Step 5 is for them.
+- **A path of `settings.json`, `hooks.json` or `pokemon-herdr.js`:** Claude Code, Codex or Pi is connected. Step 5 is for them.
 - **`"shared":"here"`:** this Mac keeps a shared party. **`"shared":{…}`:** this computer uses the party of the one named there. Step 6 is for them.
 - Nothing printed: neither.
 
@@ -117,6 +118,8 @@ Ask the person to do it. Until then the old version can go on running.
 If step 1 found one, ask the person to choose **Pokémon: connect agents** once more, with the strip or the Poké Ball in sight. A new version can need other entries in the agent's file. The update doesn't change that file, and the mod doesn't say by itself that they are old.
 
 **Check:** a window opens. Either it says that the agent is already connected: then nothing is left to do. Or it shows the entries: a yes renews them. For Codex the person then starts Codex again and trusts them: it asks, or `/hooks` shows them.
+
+Pi's file only points to the mod, so it is seldom old. But a Pi that was open during the update goes on with the earlier version: the person types `/quit` there and starts it again.
 
 ## 6. The other computers
 

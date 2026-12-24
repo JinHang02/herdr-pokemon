@@ -1,0 +1,199 @@
+// What the four windows look like, as numbers and colours alone: light and dark, the types' colours, sizes and text.
+import type { Color } from 'gpui-kit'
+
+export type Family = 'dex' | 'box' | 'mart' | 'region'
+/** As the game names them: `fire`. One it doesn't know is grey. */
+export type PokemonType = string
+/** A coloured field: a species' types, a region or a window's own colour. */
+export type Paint = {
+  field: Color
+  /** The circle behind the picture. */
+  disc: Color
+  /** The field, pale: under a caught species' card. */
+  tint: Color
+  /** Text and marks on any of the three. */
+  ink: Color
+}
+/** Something to press: at rest, pointed at, pressed. */
+export type Fill = { fill: Color; hover: Color; press: Color; ink: Color }
+export type Palette = {
+  isDark: boolean
+  ink: Color
+  muted: Color
+  ground: Color
+  card: Color
+  /** Edges that carry no meaning by themselves. */
+  line: Color
+  /** Round what is typed in or opens: seen on the ground and on a card. */
+  edge: Color
+  /** Chips and quiet buttons at rest; pointed at, they take `line`. */
+  off: Color
+  good: Color
+  bad: Fill
+  /** The part of a bar that is seen, not caught. */
+  seen: Color
+  silhouette: Color
+  scrim: Color
+  family: Record<Family, Fill>
+}
+
+const INK = '#17131a'
+const WHITE = '#ffffff'
+
+const channels = (c: Color) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))
+/** `share` of the second colour in the first. */
+export const mix = (a: Color, b: Color, share: number): Color => {
+  const to = channels(b)
+  return `#${channels(a)
+    .map((v, i) =>
+      Math.round(v + (to[i]! - v) * share)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`
+}
+const luminance = (c: Color) => {
+  const [r, g, b] = channels(c).map(v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+}
+/** As WCAG counts it: 1 to 21. */
+export const contrast = (a: Color, b: Color) => {
+  const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y)
+  return (light! + 0.05) / (dark! + 0.05)
+}
+export const isLight = (c: Color) => luminance(c) > 0.18
+const inkOn = (c: Color): Color => (contrast(c, INK) > contrast(c, WHITE) ? INK : WHITE)
+
+const fillOf = (fill: Color, ink: Color = WHITE): Fill => ({
+  fill,
+  hover: mix(fill, '#000000', 0.13),
+  press: mix(fill, '#000000', 0.22),
+  ink,
+})
+const LIGHT: Palette = {
+  isDark: false,
+  ink: INK,
+  muted: '#5b5663',
+  ground: '#efeef2',
+  card: WHITE,
+  line: '#d2cfd9',
+  edge: '#85808f',
+  off: '#e6e4eb',
+  good: '#0b6b3a',
+  bad: fillOf('#a31a17'),
+  seen: '#c95761',
+  silhouette: '#b6b5b8',
+  scrim: '#0a080c9e',
+  family: { dex: fillOf('#cf2429'), box: fillOf('#f7b71d', INK), mart: fillOf('#1e5fd8'), region: fillOf('#0a7787') },
+}
+const DARK: Palette = {
+  isDark: true,
+  ink: '#f6f4f8',
+  muted: '#b9b4c3',
+  ground: '#17151b',
+  card: '#26232c',
+  line: '#47424f',
+  edge: '#7c7588',
+  off: '#35313c',
+  good: '#7fdda6',
+  bad: fillOf('#ff9c93', '#26232c'),
+  seen: '#c8626b',
+  silhouette: '#141217',
+  scrim: '#0a080c9e',
+  family: { dex: fillOf('#b01f25'), box: fillOf('#e9aa14', INK), mart: fillOf('#1c4fb4'), region: fillOf('#0b5e6c') },
+}
+/** `background`: Herdr's theme's, whatever the theme is called. */
+export const paletteFor = (background: Color) => (isLight(background) ? LIGHT : DARK)
+
+// Of each type its field, light and dark.
+const TYPES: Record<PokemonType, [Color, Color]> = {
+  fire: ['#ff8b3d', '#a63a12'],
+  water: ['#5fb0ff', '#1b5fa8'],
+  grass: ['#6fcb5c', '#2f7335'],
+  electric: ['#ffcf2e', '#7d5c00'],
+  normal: ['#c3c5cc', '#5f6068'],
+  fighting: ['#f0705f', '#9c2f3d'],
+  flying: ['#a9bef5', '#4a62a8'],
+  poison: ['#cb8de6', '#7a3a96'],
+  ground: ['#e0a065', '#8c5526'],
+  rock: ['#cdbd86', '#6a5d3e'],
+  bug: ['#b4d13c', '#556c15'],
+  ghost: ['#a594e0', '#55458c'],
+  steel: ['#9cc3d1', '#406374'],
+  psychic: ['#ff8aae', '#a92f5c'],
+  ice: ['#7fdddd', '#1c6a75'],
+  dragon: ['#8d95f7', '#3f47b8'],
+  dark: ['#9a8fb0', '#453e55'],
+  fairy: ['#f7a3dc', '#9a3d7a'],
+}
+const GREY: [Color, Color] = ['#c9c6d0', '#3a3642']
+const paint = (first: Color, second: Color | undefined, isDark: boolean, ink: Color): Paint => ({
+  field: first,
+  // In light pale enough for a body of the field's own colour to stand out.
+  disc: isDark ? mix(second ?? first, INK, 0.4) : mix(second ?? first, WHITE, second ? 0.55 : 0.68),
+  tint: isDark ? mix(first, DARK.card, 0.35) : mix(first, WHITE, 0.6),
+  ink,
+})
+/** Of one or two types; of none, the grey of what isn't seen yet. */
+export function paintOf(types: readonly PokemonType[], isDark: boolean): Paint {
+  const side = isDark ? 1 : 0
+  const [first, second] = types.map(type => (TYPES[type] ?? GREY)[side])
+  return paint(first ?? GREY[side], second, isDark, isDark ? WHITE : INK)
+}
+/** Of a colour from the game, such as a region's: darkened until text can be read on it. */
+export function paintFrom(colour: Color): Paint {
+  let field = colour
+  while (contrast(field, inkOn(field)) < 4.6) field = mix(field, '#241a30', 0.04)
+  const ink = inkOn(field)
+  // Away from the ink, whatever the theme is.
+  const away = ink === INK ? WHITE : INK
+  return { field, disc: mix(field, away, 0.32), tint: mix(field, away, 0.5), ink }
+}
+
+/** Of a window, in points: it is a share of the app's window, so nothing in it has a fixed place. */
+export function sizesFor(width: number, height: number) {
+  const isSmall = width <= 800
+  const isShort = height <= (isSmall ? 450 : 665)
+  const rail = isSmall ? 70 : 84
+  const side = isSmall ? 286 : 420
+  const list = Math.max(0, width - rail - side)
+  return {
+    width,
+    height,
+    isSmall,
+    isShort,
+    rail,
+    /** The coloured half, on the right; of the Region window it is a card of its own. */
+    side,
+    sideCard: isSmall ? 266 : 368,
+    /** The half with the list. */
+    list,
+    /** Round the list and the header. */
+    pad: isSmall ? 12 : 20,
+    gap: isSmall ? 6 : 8,
+    columns: list < 270 ? 2 : isSmall ? 3 : Math.max(4, Math.floor((list - 40) / 150)),
+    /** A row of cards with its gap. */
+    cardRow: isSmall ? 104 : 124,
+    /** A row of the Mart with its gap. */
+    itemRow: isSmall ? 60 : 66,
+    /** The picture on a card. */
+    picture: isSmall ? 58 : 76,
+    text: isSmall
+      ? { note: 12, label: 12, body: 13, strong: 14, heading: 15, count: 15, number: 21, name: 29, title: 22 }
+      : { note: 12, label: 13, body: 14, strong: 15, heading: 16, count: 16, number: 32, name: 46, title: 28 },
+  }
+}
+export type Sizes = ReturnType<typeof sizesFor>
+
+// How wide a bold letter of the system's font is, in its own height: native text can't be measured before it is drawn.
+const WIDTHS: [RegExp, number][] = [
+  [/[ijlI.,:;'’|!]/, 0.31],
+  [/[ frt()-]/, 0.4],
+  [/[mwMW]/, 0.93],
+  [/[A-Z♀♂0-9]/, 0.7],
+]
+export const widthOf = (text: string) =>
+  [...text.normalize('NFC')].reduce((sum, c) => sum + (WIDTHS.find(([of]) => of.test(c))?.[1] ?? 0.61), 0)
+/** The size, from `most` down to `least`, at which a bold line fits `room` points. */
+export const fitText = (text: string, room: number, most: number, least: number) =>
+  Math.max(least, Math.min(most, Math.floor(room / Math.max(widthOf(text), 0.1))))

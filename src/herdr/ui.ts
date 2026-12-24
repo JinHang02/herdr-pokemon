@@ -1,0 +1,468 @@
+// The keyboard, the pointer and the drag of one of the four windows. One element holds the keyboard for the whole window;
+// which part has it is remembered here, so that a ring can be drawn, a hidden part is never reached, and a test can type.
+import { InputState, ScrollHandle, VirtualListScrollHandle } from 'gpui-base'
+import { div, image, View } from 'gpui-kit'
+import type {
+  AsyncContext,
+  Context,
+  Element,
+  Entity,
+  FocusHandle,
+  KeyEvent,
+  MouseMoveEvent,
+  Point,
+  ViewClass,
+} from 'gpui-kit'
+
+import { reread, theme, viewport, zoom } from './cells'
+import type { IconName } from './icons'
+import { paletteFor, sizesFor } from './look'
+import type { Family, Palette, Sizes } from './look'
+
+export type Act = (cx: Context) => void
+/** Any part that takes the keyboard. */
+type Stop = {
+  id: string
+  press?: Act
+  /** Answers whether the key is the part's own. */
+  onKey?(key: string, cx: Context): boolean
+  field?: Field
+  /** One stop of the Tab key: arrow keys go between its parts, and Tab comes to the one that is on. */
+  group?: string
+  isOn?: boolean
+  /** The part of the scrolled side it is in. */
+  child?: number
+  isIdle?(): boolean
+}
+export type MenuItem = { label: string; icon?: IconName; isBad?: boolean; off?: string; onPress: Act }
+/** Where something dragged comes from, or is over: a list or a card beside it, and which of its keys (`''`: its empty room). */
+export type Spot = { zone: string; key: string }
+export type Dragging = {
+  /** The picture under the pointer, or null where nothing can be dragged. */
+  picture(from: Spot): string | null
+  canDrop(from: Spot, to: Spot): boolean
+  onDrop(from: Spot, to: Spot, cx: Context): void
+}
+/** What the window answers to, whatever part has the keyboard. */
+export type WindowKeys = {
+  onShut: Act
+  /**
+   * Escape, once nothing of the kit's own is open: whether there was something else to take off, such as a name being
+   * typed or what is searched for. If not, the window shuts.
+   */
+  onEscape?: ((cx: Context) => boolean) | undefined
+  /** Backspace and the mouse's back button. */
+  onBack?: Act | undefined
+  /** Cmd+Z or Ctrl+Z. */
+  onUndo?: Act | undefined
+  drag?: Dragging | undefined
+}
+
+// A second press this soon is the same one, or a hand that shook: a double click must not buy two.
+const AGAIN_MS = 500
+// Less than this is a click.
+const DRAG_FROM = 4
+const GHOST = 76
+const CONTEXT = 'PokemonWindow'
+let isBound = false
+
+/** A line to type in. Made in `init`, never in a render, and released with its window. */
+export class Field {
+  input: InputState
+  hasKeys = false
+  constructor(placeholder: string, onChange: (text: string, cx: Context) => void, onEnter?: Act) {
+    this.input = InputState.new({ placeholder })
+    this.input.on('change', (_e, cx) => (onChange(this.input.value(), cx), cx.notify()))
+    this.input.on('focus', (_e, cx) => ((this.hasKeys = true), cx.notify()))
+    this.input.on('blur', (_e, cx) => ((this.hasKeys = false), cx.notify()))
+    if (onEnter) this.input.on('submit', (_e, cx) => (onEnter(cx), cx.notify()))
+  }
+  get text() {
+    return this.input.value()
+  }
+  /** Doesn't call `onChange`: Herdr tells of typing alone. */
+  set(text: string) {
+    this.input.set_value(text)
+  }
+  release() {
+    this.input.release()
+  }
+}
+
+/** Where a list is scrolled to. Made in `init`, one a list, and released with its window. */
+export class Shelf {
+  scroll = VirtualListScrollHandle.new()
+  /** Set by the list as it is drawn. */
+  rowOf: (key: string) => number = () => -1
+  asked: string | null = null
+  /** Brings an entry into view, by the least scrolling needed. */
+  show(key: string) {
+    const row = this.rowOf(key)
+    // Not drawn yet, or not with this entry in it.
+    if (row < 0) this.asked = key
+    else this.scroll.scroll_to_item(row)
+  }
+  /** What is seen of it, in points. */
+  height = 400
+  release() {
+    this.scroll.release()
+  }
+}
+
+type GhostProps = { x: number; y: number; path: string } | Record<string, never>
+// A view of its own, so that a move of the pointer draws it alone and not the window.
+class Ghost extends View {
+  at: GhostProps = {}
+  override update(at: GhostProps) {
+    this.at = at
+  }
+  override render(): Element {
+    const { x, y, path } = this.at
+    if (!path) return div()
+    return div()
+      .absolute()
+      .left(x! - GHOST / 2)
+      .top(y! - GHOST / 2)
+      .child(image(path).size(GHOST))
+  }
+}
+
+export class Ui {
+  p: Palette
+  size: Sizes
+  /** Which of the four windows it shows. */
+  family: Family = 'dex'
+  handle: FocusHandle
+  ghost: Entity
+  sideScroll = ScrollHandle.new()
+  menuScroll = ScrollHandle.new()
+  /** The part that has the keyboard. */
+  at = ''
+  /** Whether keys brought it there: a ring under a mouse says nothing. */
+  isByKeys = false
+  stops: Stop[] = []
+  /** The drop-down that is open, or `menu`, and the row pointed at in it. */
+  open = ''
+  row = 0
+  menu: { items: MenuItem[]; x: number; y: number } | null = null
+  drag: { from: Spot; path: string; x: number; y: number; isOn: boolean; over: Spot | null } | null = null
+  keys: WindowKeys = { onShut() {} }
+  /** The menu a press of the right button asked for, until the frame knows where that was. */
+  asked: MenuItem[] = []
+  /** Set while a question is asked: Escape is its No. */
+  no: Act | null = null
+  private pressedAt = -Infinity
+  private asking: string | null = null
+  private atBefore = ''
+  private typing: Field | undefined
+  private isReleased = false
+  private cx: AsyncContext
+  private child: number | undefined
+
+  /** In `init`. The width and height the window was opened with, in points. */
+  constructor(cx: AsyncContext, width: number, height: number) {
+    this.cx = cx
+    if (!isBound)
+      cx.bind_keys([
+        { keystroke: 'tab', action: 'pokemon_next', context: CONTEXT },
+        { keystroke: 'shift-tab', action: 'pokemon_previous', context: CONTEXT },
+      ])
+    isBound = true
+    this.p = paletteFor(theme().background!)
+    this.size = sizesFor(width, height)
+    // Herdr's types call it a constructor.
+    this.ghost = (cx as unknown as { ['new'](of: ViewClass, props: GhostProps): Entity }).new(Ghost, {})
+    this.handle = cx.focus_handle()
+    this.handle.focus()
+  }
+
+  release() {
+    this.isReleased = true
+    for (const it of [this.handle, this.sideScroll, this.menuScroll, this.ghost]) it.release()
+  }
+
+  resize(width: number, height: number, cx: Context) {
+    if (width === this.size.width && height === this.size.height) return
+    this.size = sizesFor(width, height)
+    cx.notify()
+  }
+
+  get sideWidth() {
+    return this.family === 'region' ? this.size.sideCard : this.size.side
+  }
+
+  /** The first thing in every render, before any part is made. */
+  begin(family: Family) {
+    this.family = family
+    reread()
+    this.p = paletteFor(theme().background!)
+    this.stops = []
+    this.no = null
+  }
+
+  /** A part that takes the keyboard, in the order of the Tab key. */
+  stop(stop: Stop) {
+    this.stops.push(this.child === undefined ? stop : { ...stop, child: this.child })
+  }
+
+  /** Makes the parts of the scrolled side, remembering which of them each stop is in. */
+  inside(parts: (() => Element)[]) {
+    return parts.map((part, i) => {
+      // The picture is before them.
+      this.child = i + 1
+      try {
+        return part()
+      } finally {
+        this.child = undefined
+      }
+    })
+  }
+
+  /** Whether to draw a part's ring. */
+  isAt(id: string) {
+    return this.isByKeys && this.at === id
+  }
+
+  /** Whether a screen reader is told that a part has the keyboard: under a menu none has. */
+  isActive(id: string) {
+    return this.at === id && !this.open && !this.menu
+  }
+
+  /** How high the picture of the side and each of its parts are, in points. */
+  sideHeights: number[] = []
+  /** To the next of `count` parts, by the picture above them, that isn't all in sight. */
+  scrollSide(key: 'up' | 'down' | 'home' | 'end', count: number) {
+    const top = this.sideScroll.offset().y
+    const bottom = top + this.sideScroll.viewport_size().height
+    let end = 0
+    const parts = Array.from({ length: count + 1 }, (_, i) => ({ from: end, to: (end += this.sideHeights[i] ?? 0) }))
+    const at = {
+      home: 0,
+      end: count,
+      down: parts.findIndex(part => part.to > bottom + 1),
+      up: parts.findLastIndex(part => part.from < top - 1),
+    }[key]
+    if (at >= 0) this.sideScroll.scroll_to_item(at)
+  }
+
+  // The line to type in that should have the keys: none under a menu.
+  private lineAt() {
+    return this.menu ? undefined : this.stops.find(s => s.id === this.at)?.field
+  }
+
+  /** Herdr sends the keys to a line that is typed in or to the window. */
+  private give(field: Field | undefined) {
+    if (field) field.input.focus()
+    else this.handle.focus()
+    this.typing = field
+  }
+
+  /** Gives a part the keyboard. */
+  go(id: string, cx: Context) {
+    const stop = this.stops.find(s => s.id === id)
+    this.at = id
+    this.give(stop?.field)
+    // Under a mouse nothing moves away: its click would miss.
+    if (this.isByKeys && stop?.child !== undefined) this.sideScroll.scroll_to_item(stop.child)
+    cx.notify()
+  }
+
+  /** Runs what a button does, unless it is the same press again. */
+  fire(act: Act, cx: Context, isGuarded = true) {
+    if (isGuarded) {
+      if (Date.now() - this.pressedAt < AGAIN_MS) return
+      this.pressedAt = Date.now()
+    }
+    act(cx)
+    cx.notify()
+  }
+
+  /**
+   * Called by the frame once all but the question is made, with its title: with one asked, the keyboard is on its No,
+   * and afterwards where it was. When the part that had it is gone, the list has it.
+   */
+  settle(asking: string | null) {
+    const was = this.at
+    if (asking !== null && asking !== this.asking) {
+      if (this.asking === null) this.atBefore = this.at
+      this.at = 'keep'
+      // Its buttons may lie where the last press was.
+      this.pressedAt = Date.now()
+    } else if (asking === null && this.asking !== null) this.at = this.atBefore
+    this.asking = asking
+    if (asking === null && this.at !== '' && !this.stops.some(s => s.id === this.at))
+      this.at = this.stops.some(s => s.id === 'list') ? 'list' : ''
+    if (this.at === was && this.lineAt() === this.typing) return
+    // Herdr doesn't move the keyboard while it draws, and the parts are drawn by now.
+    this.cx.timer.after(0, cx => {
+      if (this.isReleased) return
+      if (this.lineAt() !== this.typing) this.give(this.lineAt())
+      cx.notify()
+    })
+  }
+
+  /** By Tab: a part that has nothing to do is passed over. */
+  step(by: 1 | -1, cx: Context) {
+    this.isByKeys = true
+    this.shutMenus()
+    const at = this.stops.find(s => s.id === this.at)
+    const entrance = (of: Stop) => {
+      const group = this.stops.filter(s => s.group === of.group)
+      return group.find(s => s.isOn) ?? group[0]
+    }
+    const stops = this.stops.filter(
+      s => s === at || (!s.isIdle?.() && (!s.group || (s.group !== at?.group && s === entrance(s)))),
+    )
+    if (!stops.length) return
+    const from = stops.findIndex(s => s.id === this.at)
+    const to = from < 0 ? (by > 0 ? 0 : stops.length - 1) : (from + by + stops.length) % stops.length
+    this.go(stops[to]!.id, cx)
+  }
+
+  /** Where the press was that closed a drop-down: on its own button it is not to open it again. */
+  shutBy: { id: string; at: Point } | null = null
+
+  shutMenus() {
+    this.open = ''
+    this.menu = null
+  }
+
+  openAsked(x: number, y: number) {
+    const items = this.asked
+    this.asked = []
+    this.shutMenus()
+    if (items.length) Object.assign(this, { menu: { items, x, y }, row: 0 })
+  }
+
+  /** Answers whether the key was the window's own. */
+  press(e: Pick<KeyEvent, 'key' | 'keystroke' | 'key_char' | 'is_held' | 'modifiers'>, cx: Context): boolean {
+    const { key } = e
+    const stop = this.stops.find(s => s.id === this.at)
+    const isTyping = Boolean(stop?.field)
+    const isPress = key === 'enter' || (key === 'space' && !isTyping)
+    if (e.is_held && (isPress || key === 'escape')) return true
+    if (key === 'escape') return (this.escape(cx), true)
+    if (this.menu) return ((this.isByKeys = true), this.menuKey(key, this.menu.items, cx))
+    const isPlain = !e.modifiers.control && !e.modifiers.alt && !e.modifiers.platform
+    if (/^(cmd|ctrl)-z$/.test(e.keystroke) && !isTyping && this.keys.onUndo && !this.no)
+      // It may come right after the press that it takes back.
+      return (e.is_held || this.fire(this.keys.onUndo, cx, false), true)
+    if (!isPlain) return false
+    this.isByKeys = true
+    if (stop?.onKey?.(key, cx)) return (cx.notify(), true)
+    if (isPress) return stop?.press ? (stop.press(cx), true) : false
+    if (stop?.group && /^(left|right|up|down)$/.test(key)) {
+      const row = this.stops.filter(s => s.group === stop.group)
+      const to = row[row.indexOf(stop) + (key === 'left' || key === 'up' ? -1 : 1)]
+      return (to && this.go(to.id, cx), true)
+    }
+    if (isTyping || this.no) return false
+    if (key === 'backspace') return this.keys.onBack ? (e.is_held || this.fire(this.keys.onBack, cx), true) : false
+    // A letter typed anywhere but in a field is a search.
+    const search = this.stops.find(s => s.id === 'search')
+    if (!search?.field || !e.key_char?.trim()) return false
+    this.go(search.id, cx)
+    if (e.key_char !== '/') search.field.input.replace(e.key_char)
+    return true
+  }
+
+  /** One layer at a time. */
+  escape(cx: Context) {
+    if (this.drag) this.endDrag()
+    else if (this.menu || this.open) this.shutMenus()
+    else if (this.no) this.no(cx)
+    else if (!this.keys.onEscape?.(cx)) this.keys.onShut(cx)
+    cx.notify()
+  }
+
+  /** The keys of a list that is open: a menu's, a drop-down's. */
+  menuKey(key: string, items: { off?: string | undefined; onPress: Act }[], cx: Context): boolean {
+    const by = { up: -1, down: 1 }[key]
+    if (by) this.row = (this.row + by + items.length) % items.length
+    else if (key === 'home') this.row = 0
+    else if (key === 'end') this.row = items.length - 1
+    else if (key === 'enter' || key === 'space') this.pick(items[this.row], cx)
+    else return true
+    this.menuScroll.scroll_to_item(this.row)
+    cx.notify()
+    return true
+  }
+
+  pick(item: { off?: string | undefined; onPress: Act } | undefined, cx: Context) {
+    if (!item || item.off) return
+    this.shutMenus()
+    this.fire(item.onPress, cx)
+  }
+
+  // A drag: from a press, past a few points, until the button is up. Positions are the app window's pixels.
+  grab(from: Spot, { x, y }: Point) {
+    const path = this.keys.drag?.picture(from)
+    if (path) this.drag = { from, path, x, y, isOn: false, over: null }
+  }
+
+  /** `at`: in the window's own points. */
+  moveDrag(e: Pick<MouseMoveEvent, 'position' | 'pressed_button'>, at: Point, cx: Context) {
+    const { drag } = this
+    if (!drag) return
+    // Let go outside the app, where no one hears it.
+    if (e.pressed_button !== 'left') return (this.endDrag(), cx.notify())
+    if (!drag.isOn) {
+      if (Math.hypot(e.position.x - drag.x, e.position.y - drag.y) < DRAG_FROM * zoom()) return
+      drag.isOn = true
+      cx.notify()
+    }
+    this.ghost.set_props({ x: at.x, y: at.y, path: drag.path })
+  }
+
+  /** The pointer is over a place, or no longer over any of this zone. Every zone tells, in any order. */
+  hover(zone: string, key: string | null, cx: Context) {
+    const { drag } = this
+    if (!drag) return
+    const to = key === null ? null : { zone, key }
+    const over = to && this.keys.drag!.canDrop(drag.from, to) ? to : null
+    if (!over && drag.over?.zone !== zone) return
+    if (over?.key === drag.over?.key && over?.zone === drag.over?.zone) return
+    drag.over = over
+    cx.notify()
+  }
+
+  /** For a place that is one card. */
+  hoverSpot({ zone, key }: Spot, isOver: boolean, cx: Context) {
+    if (isOver) this.hover(zone, key, cx)
+    else if (this.drag?.over?.zone === zone && this.drag.over.key === key) this.hover(zone, null, cx)
+  }
+
+  drop(cx: Context) {
+    const { drag } = this
+    if (!drag) return
+    this.endDrag()
+    // Another of your Herdrs may have changed the place meanwhile.
+    if (drag.isOn && drag.over && this.keys.drag?.canDrop(drag.from, drag.over))
+      this.keys.drag.onDrop(drag.from, drag.over, cx)
+    cx.notify()
+  }
+
+  endDrag() {
+    this.drag = null
+    this.ghost.set_props({})
+  }
+
+  /** How a card looks in a drag. */
+  dragOf(zone: string, key: string): 'lifted' | 'target' | 'over' | '' {
+    const { drag } = this
+    if (!drag?.isOn) return ''
+    if (drag.from.zone === zone && drag.from.key === key) return 'lifted'
+    if (drag.over?.zone === zone && drag.over.key === key) return 'over'
+    return this.keys.drag!.canDrop(drag.from, { zone, key }) ? 'target' : ''
+  }
+
+  /** What of the app's window a window may take: a share, so that it fits a small one, and not all of a large one. */
+  static room() {
+    const app = viewport()
+    const fit = (of: number, most: number) => Math.min(most, Math.round(of / zoom()) - 24)
+    return { width: fit(app.width, 1180), height: fit(app.height, 800) }
+  }
+
+  /** The key context of the window's root, for Tab. */
+  static context = CONTEXT
+}

@@ -1,11 +1,12 @@
 import { createClients, createEngine } from '../engine/claude-code'
 import type { ClientElement, ClientKeyEvent, ClientPointerEvent, Engine, Node } from '../engine/claude-code'
 import { outsideBox } from '../game/commands'
+import type { Act, Answer, Desk } from '../game/desk'
 import type { Suggestion } from '../game/commands'
 import Dialog from '../game/dialog'
 import type { DialogHit } from '../game/dialogs'
 import Mart, { martRows } from '../game/mart'
-import { glance, hasScreen, isBatched, register } from '../game/register'
+import { glance, hasScreen, isBatched, look as deskNow, register } from '../game/register'
 import Pill from '../game/shop'
 import type { Layers } from '../game/scene'
 import type { TextRun } from '../game/sprite'
@@ -114,6 +115,7 @@ function recover() {
 }
 const begin = (isAgain = false) => {
   engine = createEngine(register, host!, atoms)
+  if (hasDesk) tell('desk.open', { isOpen: true })
   return engine.call('session.start', { surface: 'terminal', isInteractive: true, isAgain })
 }
 
@@ -438,6 +440,13 @@ function keeper(file: Keeper): Keeper {
   }
 }
 
+// A write may try for 30 s, and one from before a new start never answers.
+const ACT_MS = 40_000
+const LOST = 'It may have been saved, but no answer came. Look before you do it again.'
+let isActing = false
+// One of the four windows is open.
+let hasDesk = false
+
 export const game = {
   /** Why no copy could start it, which a command then answers. */
   failed: '',
@@ -503,6 +512,40 @@ export const game = {
         'screen',
       ).catch(logged)
     })
+  },
+  /** What the four windows show, the same object until something did change; null until the save is there. */
+  desk: (): Desk | null => (engine ? deskNow() : null),
+  /** While one of the four windows is open, it asks for a first partner, and the game's own dialog waits. */
+  opened(isOpen: boolean) {
+    hasDesk = isOpen
+    if (engine) io.after(0, () => tell('desk.open', { isOpen }))
+  },
+  /** Reads the save anew, for `desk`: on the game's own beat, as Herdr never answers what a closed window asked. */
+  look: () =>
+    new Promise<void>((done, fail) => {
+      io.after(0, () => {
+        if (!engine || away) return fail(new Error(trouble?.text ?? 'The Pokémon are not here yet.'))
+        engine.call('desk.look', {}).then(() => done(), fail)
+      })
+    }),
+  /** A change the four windows ask for, on the game's own beat: it goes on when they close. Null: one is on its way. */
+  async act(act: Act): Promise<Answer | null> {
+    if (!engine || away) return { text: trouble?.text ?? 'The Pokémon are not here yet.', isDone: false }
+    if (isActing) return null
+    isActing = true
+    try {
+      return await new Promise<Answer>(answer => {
+        const late = io.after(ACT_MS, () => answer({ text: LOST, isDone: false, isUnsure: true }))
+        const end = (it: Answer) => (late.cancel(), answer(it))
+        io.after(0, () => {
+          engine!
+            .call('desk.do', { act })
+            .then(end, err => (logged(err), end({ text: `Couldn't do that: ${messageOf(err)}`, isDone: false })))
+        })
+      })
+    } finally {
+      isActing = false
+    }
   },
   /** @param columns how wide the answer may be; any width without it. */
   async command(command: string, args: string, columns?: number): Promise<string> {

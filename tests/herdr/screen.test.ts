@@ -160,6 +160,7 @@ async function open(save: object = {}) {
     dataDir: '/data',
     claudeDir: '/claude',
     codexDir: '/codex',
+    piDir: '/pi',
     hook: '/hook.mjs',
   }
   const timers: NodeJS.Timeout[] = []

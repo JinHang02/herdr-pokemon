@@ -1,0 +1,320 @@
+// The windows' large pictures of Pokémon and items: downloaded once one is to be seen, kept in data/, and put for
+// Herdr into SVG files as large as they are shown, or each would take twelve times the memory.
+import { SPECIES } from '../game/species-data'
+import { COMMIT, FEMALE, FORMS, ITEMS } from './art-forms'
+import type { Outside } from './host'
+import { FOLDER } from './pictures'
+
+// The first that may be asked, for the files of one commit: jsDelivr keeps those for good, but looks a branch up again
+// every 12 hours, and nobody can put others in their place. GitHub soon refuses who asks for many (429); jsDelivr promises no repository of this size.
+const SITES = [
+  `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@${COMMIT}`,
+  `https://raw.githubusercontent.com/PokeAPI/sprites/${COMMIT}`,
+]
+const POKEMON = 'pokemon/other'
+// The most room they may take on the disk, in bytes.
+const MOST = 100 * 2 ** 20
+// Downloads under way, and as many files being made.
+const AT_ONCE = 4
+const RETRY_MS = 60_000
+const LIST_RETRY_MS = 5000
+const LONGEST_PAUSE_MS = 60 * 60_000
+const LOAD_MS = 25_000
+const MAKE_MS = 10_000
+// Longer than any of these may take: the answer never comes. Herdr drops what a closed copy waits for, and what a
+// callback does that it cut off.
+const LOST_MS = 30_000
+
+// A PNG of 1024 pixels a side at most: of its bytes the first 24, with the sides, and the last 12. Half a download and a
+// Wi-Fi's login page don't have them.
+const IS_WHOLE = `is_whole() {
+  { head -c 24 "$1"; tail -c 12 "$1"; } 2>/dev/null | od -An -v -tx1 | tr -d ' \\n' |
+    grep -qE '^89504e470d0a1a0a0000000d49484452(00000[0-3]..|00000400){2}0000000049454e44ae426082$'
+}`
+// Prints the status, and the size of a picture that is there now. Where nothing can be written it asks no site, and a
+// disk that fills up (23) is told the same way: 000, as for no answer.
+const LOAD = `${IS_WHOLE}
+part="$2.$$.part"
+trap 'rm -f "$part"' EXIT
+mkdir -p "\${2%/*}"
+true > "$part" || { printf 000; exit; }
+status=$(curl -sSL --proto =https --connect-timeout 5 --max-time 20 --max-filesize 4M -o "$part" -w '%{http_code}' "$1")
+[ $? != 23 ] || status=000
+printf '%s ' "$status"
+if [ "$status" = 200 ] && is_whole "$part" && mv -f "$part" "$2"; then wc -c < "$2"; fi`
+// Ends with 3 when the download it is made from is broken or gone.
+const WRAP = `${IS_WHOLE}
+is_whole "$1" || { rm -f "$1"; exit 3; }
+part="\${2%.svg}.part.svg"
+trap 'rm -f "$part"' EXIT
+touch "$1"
+mkdir -p "\${2%/*}" && {
+  printf '<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s" viewBox="0 0 512 512"><image width="512" height="512" href="data:image/png;base64,' "$3" "$3" &&
+  base64 < "$1" | tr -d '\\n' && printf '"/></svg>'
+} > "$part" && mv -f "$part" "$2"`
+// Newest first, and a last word, without which it isn't whole. What an earlier window left behind goes.
+const LIST = 'rm -f "$2"/*-art-*.svg; if cd "$1" 2>/dev/null; then rm -f *.part; ls -tn *.png; fi; echo listed'
+const CLEAR = 'rm -f "$2"/*-art-*.svg; rm -rf "$1"'
+const REMOVE = 'cd "$1" && shift && rm -f "$@"'
+
+type Wanted = {
+  /** Its side in points, times the zoom. */
+  size: number
+  form?: string
+  isShiny?: boolean
+  /** A female of some species has a picture of her own. */
+  gender?: 'female' | 'male' | null
+}
+/**
+ * The path of a picture, or null while it isn't there: then draw a neutral mark. `image(path)` shows it in colour, and
+ * `svg(path)` as a silhouette in the text's colour. An item is asked for by its id; some, and all tickets, have none.
+ */
+export type PictureOf = (id: string, wanted: Wanted) => string | null
+export type Art = {
+  /**
+   * What a render asks through. Called first in it, as what an earlier one asked for counts as out of sight from then on.
+   * @param place for a virtual list, which can draw itself without the rest: only that place's pictures are asked anew.
+   */
+  draw(place?: string): PictureOf
+  /** Starts what was asked for. On a timer of the window's own, never in a render. */
+  make(): void
+  /** Another number once a picture has come: time to draw again. */
+  changes(): number
+  /** The window is closed: nothing more is started. */
+  close(): Promise<void>
+  /** Deletes them all, the downloads too. */
+  clear(): Promise<void>
+}
+// `files`: those for Herdr, by size. `source`: which of the wish's files is next. `siteAt`: when each site may be
+// asked for it again. No `bytes`: not downloaded.
+type Pic = {
+  name: string
+  bytes: number
+  files: Map<number, string>
+  source: number
+  siteAt: number[]
+  retryAt: number
+  usedAt: number
+}
+type Job = { isLoad: boolean; lostAt: number }
+type Wish = { pic: Pic; size: number; sources: string[]; since: number }
+
+const NUMBERS = new Map(Object.keys(SPECIES).map((species, i) => [species, `${i + 1}`]))
+
+export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDir' | 'now'>, appHome: string): Art {
+  const downloads = `${dataDir}/claude-code-pokemon/art`
+  // No name is used twice, or Herdr could still show what it was.
+  const born = now().toString(36)
+  const pics = new Map<string, Pic>()
+  const wishes = new Map<string, Wish>()
+  const places = new Map<string, Set<string>>()
+  // What is under way for each picture. Once it is taken out, its answer is no longer waited for.
+  const jobs = new Map<Pic, Job>()
+  let [draws, uses, count, changes] = [0, 0, 0, 0]
+  // `pause`: how long the last one was that a site asked for, 0 since it gave a picture.
+  const sites = SITES.map(url => ({ url, pause: 0, pausedUntil: 0 }))
+  // shortcut: a second Herdr on this home deletes what this one shows, for its window or for room, and those pictures are
+  // blank until the window opens again. Look whether the files are there should two ever share a home.
+  // Listed anew for each window: a download can have come after the last one closed.
+  let isListed = false
+  let listLostAt = 0
+
+  // One that can't be run is one that failed.
+  const sh = (timeout: number, script: string, ...args: string[]) =>
+    exec('sh', ['-c', script, 'sh', ...args], { timeout }).catch(() => ({ code: 1, stdout: '' }))
+  const remove = async (folder: string, names: string[]) => {
+    if (names.length) await sh(MAKE_MS, REMOVE, folder, ...names)
+  }
+  const removeFiles = (names: string[]) => remove(`${appHome}/${FOLDER}`, names)
+
+  function picOf(name: string) {
+    let pic = pics.get(name)
+    if (!pic) {
+      pic = {
+        name,
+        bytes: 0,
+        files: new Map(),
+        source: 0,
+        siteAt: SITES.map(() => 0),
+        retryAt: 0,
+        usedAt: 0,
+      }
+      pics.set(name, pic)
+    }
+    return pic
+  }
+
+  function wishOf(id: string, { size, form = '', isShiny, gender }: Wanted): Wish | null {
+    if (ITEMS.has(id)) return { pic: picOf(`item-${id}`), size, sources: [`items/dream-world/${id}.png`], since: draws }
+    const number = NUMBERS.get(id)
+    if (!number) return null
+    const forms = Object.hasOwn(FORMS, id) ? FORMS[id]! : {}
+    const file = Object.hasOwn(forms, form) ? forms[form]! : number
+    const shiny = isShiny ? 'shiny/' : ''
+    const isHers = gender === 'female' && FEMALE.has(file)
+    const sources = [...new Set([file, number])].flatMap(name => [
+      `${POKEMON}/home/${shiny}${name}.png`,
+      `${POKEMON}/official-artwork/${shiny}${name}.png`,
+    ])
+    if (isHers) sources.unshift(`${POKEMON}/home/${shiny}female/${file}.png`)
+    return { pic: picOf(`${file}${isHers ? '-female' : ''}${isShiny ? '-shiny' : ''}`), size, sources, since: draws }
+  }
+
+  async function run(pic: Pic, isLoad: boolean, timeout: number, script: string, ...args: string[]) {
+    const job = { isLoad, lostAt: now() + LOST_MS }
+    jobs.set(pic, job)
+    const answer = await sh(timeout, script, ...args)
+    const isWanted = jobs.get(pic) === job
+    if (isWanted) jobs.delete(pic)
+    return { ...answer, isWanted }
+  }
+
+  async function list() {
+    const lostAt = (listLostAt = now() + LOST_MS)
+    const { stdout } = await sh(MAKE_MS, LIST, downloads, `${appHome}/${FOLDER}`)
+    if (listLostAt !== lostAt) return
+    if (!/^listed$/m.test(stdout)) return void (listLostAt = now() + LIST_RETRY_MS)
+    for (const pic of pics.values()) pic.bytes = 0
+    stdout.split('\n').forEach((line, i) => {
+      const [, bytes, name] = /^\S+\s+\d+\s+\d+\s+\d+\s+(\d+)\s.*\s([\w-]+)\.png$/.exec(line) ?? []
+      if (!name) return
+      const pic = picOf(name)
+      pic.bytes = Number(bytes)
+      pic.usedAt ||= -i - 1
+    })
+    isListed = true
+    trim()
+  }
+
+  // Those out of sight go, used longest ago first: what Herdr shows of them, then the downloads, which cost a wait.
+  function trim() {
+    const sizeOf = ({ bytes, files }: Pic) => files.size * Math.ceil(bytes / 3) * 4
+    let sum = [...pics.values()].reduce((n, pic) => n + pic.bytes + sizeOf(pic), 0)
+    const seen = new Set([...wishes.values()].map(({ pic }) => pic))
+    const old = [...pics.values()].filter(pic => !jobs.has(pic) && !seen.has(pic)).sort((a, b) => a.usedAt - b.usedAt)
+    const [files, pngs]: string[][] = [[], []]
+    for (const pic of old) {
+      if (sum <= MOST) break
+      sum -= sizeOf(pic)
+      files!.push(...pic.files.values())
+      pic.files.clear()
+    }
+    for (const pic of old) {
+      if (sum <= MOST) break
+      sum -= pic.bytes
+      if (pic.bytes) pngs!.push(`${pic.name}.png`)
+      pic.bytes = 0
+    }
+    void removeFiles(files!)
+    void remove(downloads, pngs!)
+  }
+
+  async function load(pic: Pic, file: string, at: number) {
+    const site = sites[at]!
+    const to = `${downloads}/${pic.name}.png`
+    const { stdout, isWanted } = await run(pic, true, LOAD_MS, LOAD, `${site.url}/sprites/${file}`, to)
+    const [status, bytes = 0] = stdout.trim().split(/\s+/).map(Number)
+    if (!isWanted) {
+      if (pics.get(pic.name) !== pic) void remove(downloads, [`${pic.name}.png`])
+      return
+    }
+    if (bytes) {
+      pic.bytes = bytes
+      if (now() >= site.pausedUntil) site.pause = 0
+      trim()
+    } else if (status === 404 && at === sites.length - 1) {
+      // The first site's alone is not believed, or the next kind of picture would be kept in its place for good.
+      pic.source++
+      pic.siteAt.fill(0)
+    } else if (!status || status === 429 || status === 403) {
+      // The others under way are told the same.
+      if (now() < site.pausedUntil) return
+      if (status) site.pause = Math.min(site.pause * 2 || RETRY_MS, LONGEST_PAUSE_MS)
+      site.pausedUntil = now() + (status ? site.pause : RETRY_MS)
+    } else pic.siteAt[at] = now() + RETRY_MS
+  }
+
+  async function wrap(pic: Pic, size: number) {
+    const name = `${born}-art-${count++}.svg`
+    const [from, to] = [`${downloads}/${pic.name}.png`, `${appHome}/${FOLDER}/${name}`]
+    const { code, isWanted } = await run(pic, false, MAKE_MS, WRAP, from, to, `${size}`)
+    if (!isWanted) return void removeFiles([name])
+    if (code) {
+      if (code === 3) pic.bytes = 0
+      pic.retryAt = now() + RETRY_MS
+      return
+    }
+    pic.files.set(size, name)
+    changes++
+    const sizes = [...wishes.values()].filter(wish => wish.pic === pic).map(wish => wish.size)
+    const old = [...pic.files].filter(([other]) => other !== size && !sizes.includes(other))
+    for (const [other] of old) pic.files.delete(other)
+    void removeFiles(old.map(([, file]) => file))
+    trim()
+  }
+
+  async function close() {
+    isListed = false
+    listLostAt = 0
+    jobs.clear()
+    places.clear()
+    wishes.clear()
+    const files = [...pics.values()].flatMap(pic => [...pic.files.values()])
+    for (const pic of pics.values()) {
+      pic.files.clear()
+      pic.source = 0
+      pic.retryAt = 0
+      pic.siteAt.fill(0)
+    }
+    for (const site of sites) if (!site.pause) site.pausedUntil = 0
+    await removeFiles(files)
+  }
+
+  return {
+    draw(place) {
+      draws++
+      if (place === undefined) places.clear()
+      const asked = new Set<string>()
+      places.set(place ?? '', asked)
+      return (id, wanted) => {
+        const key = JSON.stringify([id, wanted.form, wanted.gender, wanted.isShiny, wanted.size])
+        const wish = wishes.get(key) ?? wishOf(id, wanted)
+        if (!wish) return null
+        wishes.set(key, wish)
+        asked.add(key)
+        wish.pic.usedAt = ++uses
+        const name = wish.pic.files.get(wish.size)
+        return name ? `${FOLDER}/${name}` : null
+      }
+    },
+    make() {
+      for (const key of wishes.keys()) if (![...places.values()].some(asked => asked.has(key))) wishes.delete(key)
+      if (!wishes.size) return
+      if (!isListed) {
+        if (now() >= listLostAt) void list()
+        return
+      }
+      for (const [pic, { lostAt }] of jobs) if (now() >= lostAt) jobs.delete(pic)
+      const isFree = (isLoad: boolean) => [...jobs.values()].filter(job => job.isLoad === isLoad).length < AT_ONCE
+      const due = [...wishes.values()].filter(({ pic, size }) => !pic.files.has(size)).sort((a, b) => b.since - a.since)
+      for (const { pic, size, sources } of due) {
+        if (jobs.has(pic) || now() < pic.retryAt) continue
+        const file = sources[pic.source]
+        if (pic.bytes) {
+          if (isFree(false)) void wrap(pic, size)
+        } else if (file && isFree(true)) {
+          const at = sites.findIndex((site, i) => now() >= Math.max(site.pausedUntil, pic.siteAt[i]!))
+          if (at >= 0) void load(pic, file, at)
+        }
+      }
+    },
+    changes: () => changes,
+    close,
+    async clear() {
+      const closed = close()
+      pics.clear()
+      await closed
+      await sh(MAKE_MS, CLEAR, downloads, `${appHome}/${FOLDER}`)
+    },
+  }
+}

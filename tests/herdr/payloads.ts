@@ -1,6 +1,6 @@
 // What each agent hands its hooks: Claude Code's in the shape its page of 2.1.355 gives, Codex's as codex-cli 0.180.0
 // handed them over (codex.json, with the folders renamed). Codex gives a command's last output as one text and never says
-// whether it failed: its log of the session does.
+// whether it failed: its log of the session does. Pi has events in the place of hooks: here as 1.11.0 sends them.
 import fs from 'node:fs'
 
 type Recorded = { payload: Record<string, any>; log?: any }
@@ -9,7 +9,16 @@ export const CODEX: Record<string, Recorded> = JSON.parse(
 )
 const { session_id, turn_id, transcript_path, cwd, model, permission_mode, tool_use_id } = CODEX.passed!.payload
 export type Agent = 'claude' | 'codex'
-export type Run = { command: string; output?: string; fails?: boolean; more?: object }
+export type Run = {
+  command: string
+  output?: string
+  fails?: boolean
+  more?: object
+  /** Pi's: what it shows the model, where it isn't all, and null for a tool that gives no more than that. */
+  shown?: string
+  result?: null
+}
+type PiEvent = { type: string; [more: string]: unknown }
 
 const common = {
   claude: {
@@ -25,19 +34,58 @@ const uses = {
   codex: { permission_mode, tool_use_id },
 }
 
-export const event = (agent: Agent, name: string, more: object = {}) => ({
-  ...common[agent],
-  hook_event_name: name,
-  ...more,
+let calls = 0
+const call = (toolName: string, args: object) => ({
+  start: { type: 'tool_execution_start', toolCallId: `call_${++calls}`, toolName, args },
+  end: { type: 'tool_execution_end', toolCallId: `call_${calls}`, toolName, durationMs: 12 },
 })
-export const before = (agent: Agent, command: string, more: object = {}) =>
-  event(agent, 'PreToolUse', {
+function piEvents(name: string): PiEvent[] {
+  const helper = { toolCallId: 'call_sub', toolName: 'subagent', isError: false }
+  const events: Record<string, PiEvent> = {
+    PreCompact: { type: 'session_before_compact', reason: 'threshold' },
+    PostCompact: { type: 'session_compact', reason: 'threshold' },
+    SubagentStart: { type: 'tool_execution_start', ...helper },
+    SubagentStop: { type: 'tool_execution_end', ...helper, durationMs: 9 },
+  }
+  if (name !== 'PostToolUseFailure') return [events[name]!]
+  const { start, end } = call('edit', { path: 'x' })
+  return [start, { ...end, result: { content: [{ type: 'text', text: 'No match found.' }] }, isError: true }]
+}
+
+export function event(agent: 'pi', name: string, more?: object): PiEvent[]
+export function event(agent: Agent, name: string, more?: object): Record<string, unknown>
+export function event(agent: Agent | 'pi', name: string, more: object = {}) {
+  return agent === 'pi' ? piEvents(name) : { ...common[agent], hook_event_name: name, ...more }
+}
+export function before(agent: 'pi', command: string, more?: object): PiEvent[]
+export function before(agent: Agent, command: string, more?: object): Record<string, unknown>
+export function before(agent: Agent | 'pi', command: string, more: object = {}) {
+  if (agent === 'pi') return [call('bash', { command }).start]
+  return event(agent, 'PreToolUse', {
     ...uses[agent],
     tool_name: 'Bash',
     tool_input: { command, ...(agent === 'claude' && { description: 'Run it' }) },
     ...more,
   })
-export function after(agent: Agent, { command, output = '', fails = false, more }: Run) {
+}
+function piAfter({ command, output = '', fails = false, shown = output || '(no output)', result }: Run) {
+  const { start, end } = call('bash', { command })
+  const text = `${shown}${fails && result !== null ? '\n\nCommand exited with code 1' : ''}`
+  const all = { output, truncated: false, exit_code: Number(fails), wall_time_seconds: 0 }
+  return [
+    start,
+    {
+      ...end,
+      result: { content: [{ type: 'text', text }], ...(result !== null && { structuredContent: all }) },
+      isError: fails,
+    },
+  ]
+}
+export function after(agent: 'pi', run: Run): PiEvent[]
+export function after(agent: Agent, run: Run): Record<string, unknown>
+export function after(agent: Agent | 'pi', run: Run) {
+  if (agent === 'pi') return piAfter(run)
+  const { command, output = '', fails = false, more } = run
   const call = { ...uses[agent], tool_name: 'Bash', tool_input: { command } }
   if (agent === 'codex') return event(agent, 'PostToolUse', { ...call, tool_response: output, ...more })
   return fails

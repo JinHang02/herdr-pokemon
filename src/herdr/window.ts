@@ -1,0 +1,601 @@
+// What a window (Pokédex, PC Box, Mart, Region) is made of, and all that the four share but for the drawing: where the
+// person is and was, what is on its way, undo, and what changed by itself. Nothing here needs Herdr.
+import type { PictureOf } from './art'
+import type { Element } from 'gpui-kit'
+
+import type { Act, Answer, Desk, EvoStep, Mon } from '../game/desk'
+import type { RegionId } from '../game/travel-regions'
+import type { Trouble } from './game'
+import type { CardLook } from './kit'
+import type { Family as Name } from './look'
+import type { Act as Press, Dragging, Field, Ui } from './ui'
+
+export type { Name }
+
+// ── What a view is ──
+
+// Where a link leads. `at`: what is chosen there.
+export type Goal =
+  // `at`: a national number. `isUnseen`: only what is left to see.
+  | { to: 'dex'; at?: string; region?: RegionId; isUnseen?: true }
+  // `species`: only those of one kind.
+  | { to: 'box'; at?: string; species?: string }
+  // An item's id, a ticket's too.
+  | { to: 'mart'; at?: string }
+  | { to: 'region'; at?: RegionId }
+
+// Every view's state has these; plain data, as going back copies it. `at`: the key of what is chosen, '' for nobody.
+// `q`: what is searched for. `ask`: which question is open.
+export type Place = { at: string; q: string; ask?: string }
+// What the list shows. A key is a Pokémon's id, a national number, an item's id or a region's. No count in a title: by it
+// a group is known again.
+export type Group = { title?: string; keys: string[] }
+export type Question = { title: string; text: string; keep: string; yes: string; isBad?: true; act: Act }
+// Something to press, the same on a button and in the menu of a right click. `off`: why it can't be pressed.
+export type Choice<S> = { label: string; off?: string; isBad?: true } & (
+  { act: Act } | { go: Goal } | { set: Partial<S> }
+)
+
+/**
+ * One of the four windows. All but `cell` and `draw` are plain functions of the state and the desk, to be tested without
+ * Herdr; none of them changes what it is given.
+ */
+export type View<S extends Place, N extends Name = Name> = {
+  /** The place the first time. */
+  start(desk: Desk): S
+  /** The place a link leads to. The person's own search and filters come back by themselves later. */
+  arrive(s: S, goal: Extract<Goal, { to: N }>, desk: Desk): S
+  /** What the list shows, searched, filtered and sorted. */
+  list(s: S, desk: Desk): Group[]
+  /** What to call it; null once there is no such one any more, and then nobody is chosen. */
+  nameOf(key: string, desk: Desk): string | null
+  /** Another one is chosen; without it only `at` changes. */
+  choose?(s: S, key: string): S
+  /** What `s.ask` asks. Null: it can't be asked any more, and it closes. */
+  question?(s: S, desk: Desk): Question | null
+  /** Escape: the state without its topmost layer (an open choice, a name being typed), or null when it has none. */
+  escape?(s: S): S | null
+  /** Without what is only for the moment, for coming back to. `ask` goes by itself. */
+  leave?(s: S): S
+  /** A right click's menu: the actions of the buttons, in the same words. */
+  menu?(s: S, desk: Desk): Choice<S>[]
+  /** The lines to type in, by the part of the state they fill, and what stands in them while empty. */
+  fields?: { [key in keyof S]?: string }
+  /** Enter or a double click on what is chosen. */
+  enter?(hands: Hands<S>): void
+  /** What can be dragged where. */
+  drag?(hands: Hands<S>): Dragging
+  /** One entry of the list: `cardFace` or `itemFace`. No handler in it: Herdr throws. */
+  cell?(key: string, hands: Hands<S>, look: CardLook): Element
+  /** The two halves right of the rail, as `frame` takes them. */
+  draw(hands: Hands<S>): { children: Element[]; side: Element }
+}
+
+/**
+ * A choice as `button` and a menu take it. While a change is on its way nothing else can be asked; the buttons say so,
+ * and the one pressed that it waits, once that takes long enough to be seen.
+ */
+export type Deal = { label: string; onPress: Press; off?: string; isWaiting?: boolean; isBad?: true }
+/** What a view gets to draw with and to act by. */
+export type Hands<S extends Place> = {
+  desk: Desk
+  s: S
+  /** The kit's: `ui.size`, `ui.p`, `ui.go(id, cx)`. */
+  ui: Ui
+  /** Why nothing can be changed now, in words; null when it can. */
+  off: string | null
+  /** Changes the place. */
+  set(next: Partial<S>): void
+  /** Asks the game: one change at a time; asked meanwhile, nothing happens. */
+  act(act: Act): void
+  /** A link, with a way back. */
+  go(goal: Goal): void
+  deal(choice: Choice<S>): Deal
+  /** Came by a link, whose filter shows; `unlink` brings back the person's own. */
+  isLinked: boolean
+  unlink(): void
+  /** A species' family, worked out once for as long as nothing changes. */
+  family(number: number): EvoStep[]
+  /** For `header`: the way back a link left; undefined without one. */
+  back: { label: string; onPress: Press } | undefined
+  /**
+   * The list, its entries drawn by `cell`: `list` of the kit, which this gives all but its looks.
+   * @param how `zone`: its name in a drag. `columns`, `rowHeight`: for rows; without them cards.
+   */
+  list(how: { label: string; zone?: string; columns?: number; rowHeight?: number }): Element
+  /**
+   * The one fixed line that says what will happen, what happened, and has Undo.
+   * @param rest what it says otherwise.
+   * @param preview what a press would do, while one is pointed at.
+   */
+  line(rest: string, preview?: string): Element
+  /** The large picture of a species or an item, null until it is there: then draw the mark, or our own. `size`: in points. */
+  picture: PictureOf
+  /** The line of `fields` that fills `s[key]`, for `field` of the kit: `q`'s with the id `search`. */
+  field(key: keyof S & string): Field
+}
+
+// ── The list ──
+
+const keysOf = (groups: Group[]) => groups.flatMap(g => g.keys)
+
+/**
+ * The list after something changed by itself, with nobody moved: one that went leaves its place empty (''), a new one
+ * takes such a place, or the end.
+ */
+export function steady(was: Group[], now: Group[]): Group[] {
+  return now.map((group, i) => {
+    const shown = was.length === now.length ? was[i] : was.find(g => g.title === group.title)
+    if (!shown) return group
+    const left = new Set(group.keys)
+    const keys = shown.keys.map(key => (left.delete(key) ? key : ''))
+    for (const key of left) {
+      const hole = keys.indexOf('')
+      if (hole < 0) keys.push(key)
+      else keys[hole] = key
+    }
+    while (keys.at(-1) === '') keys.pop()
+    return { ...group, keys }
+  })
+}
+
+/**
+ * Which row to bring into sight, by the least scrolling, for a list to stand at `top` again; null when it does.
+ * @param now where it stands, in points.
+ */
+export function rowTo(heights: number[], { offset, height }: Top, now: number): number | null {
+  if (Math.abs(now - offset) < 1) return null
+  const isUp = now > offset
+  const goal = isUp ? offset : offset + height
+  const edges = heights.map((_, i) => heights.slice(0, i + (isUp ? 0 : 1)).reduce((sum, h) => sum + h, 0))
+  return edges.reduce((best, edge, i) => (Math.abs(edge - goal) < Math.abs(edges[best]! - goal) ? i : best), 0)
+}
+
+// ── What changed by itself ──
+
+export type News = { text: string; joy?: string; goal?: Goal }
+/** @param mine whose change the person asked for: that is told where it was asked. */
+export function newsOf(was: Desk, now: Desk, mine: (id: string) => boolean): News | null {
+  const before = new Map([...was.party, ...was.box].map(m => [m.id, m]))
+  const evolved: News[] = []
+  const came: News[] = []
+  const moved: News[] = []
+  const grown: News[] = []
+  for (const m of [...now.party, ...now.box]) {
+    const old = before.get(m.id)
+    before.delete(m.id)
+    if (mine(m.id) || old === m) continue
+    // A page is dear, and a change can make every Pokémon anew.
+    const isNew = old?.kind !== m.kind && m.number !== null && was.page(m.number)?.state === 'unseen'
+    const more: Partial<News> = isNew ? { joy: 'New in your Pokédex!', goal: { to: 'dex', at: `${m.number}` } } : {}
+    if (!old) came.push({ text: `${m.name} is in your ${m.place} now.`, goal: { to: 'box', at: m.id }, ...more })
+    else if (old.kind !== m.kind) evolved.push({ text: `${old.name} evolved into ${m.kind}.`, ...more })
+    else if (old.place !== m.place) moved.push({ text: `${m.name} is in your ${m.place} now.` })
+    else if (m.place === 'party' && m.level > old.level) grown.push({ text: `${m.name} grew to Lv ${m.level}.` })
+  }
+  const gone = [...before.values()]
+    .filter(m => !mine(m.id))
+    .map((m): News => ({ text: `${m.name} is no longer here.` }))
+  const full = now.regions
+    .filter((r, i) => r.caught === r.total && was.regions[i] && was.regions[i].caught < r.total)
+    .map((r): News => ({ joy: `${r.name} is complete!`, text: `All ${r.total} caught.` }))
+  const most = [full, evolved, came, moved, gone, grown].find(list => list.length)
+  if (!most) return null
+  const more = most.length - 2
+  const text = most.slice(0, 2).map(n => n.text)
+  return { ...(most.find(n => n.joy) ?? most[0]!), text: text.join(' ') + (more > 0 ? ` And ${more} more.` : '') }
+}
+
+/** Why an undo no longer fits what is there; null when it does. */
+export function undoOff(undo: Act, desk: Desk): string | null {
+  const find = (id: string): Mon | undefined => [...desk.party, ...desk.box].find(m => m.id === id)
+  const isAt = (id: string, place?: string) => {
+    const m = find(id)
+    if (!m) return "Can't undo: that Pokémon is no longer here."
+    return place && m.place !== place ? `Can't undo: ${m.name} has moved since.` : null
+  }
+  if (undo.do === 'swap') return isAt(undo.out, 'party') ?? isAt(undo.in, 'box')
+  return 'id' in undo && undo.do !== 'buy' ? isAt(undo.id, undo.do === 'move' ? undo.was : undefined) : null
+}
+
+// ── The four together ──
+
+/** Where a list stands, in points: how far down, and how much is in sight. */
+export type Top = { offset: number; height: number }
+export type Views = { [N in Name]: View<any, N> }
+type States = { [N in Name]?: Place }
+type Step = { tab: Name; states: States; own: States; top: Top; focus: string }
+/** What the windows need of the game and of what draws them. */
+export type Around = {
+  desk(): Desk | null
+  trouble(): Trouble | null
+  /** Null: another one is still on its way, and this one wasn't asked. */
+  act(act: Act): Promise<Answer | null>
+  /** Reads the save anew: `desk` is as it stands once this is done. Fails when it can't be read. */
+  look(): Promise<unknown>
+  family(desk: Desk, number: number): EvoStep[]
+  toast(text: string): void
+  /** Of the list and the keyboard now. */
+  top(): Top
+  focus(): string
+  /** Something changed that a drawing would show. */
+  changed(): void
+  /** The person sailed: the crossing plays where the window was. */
+  sailed(): void
+}
+
+// Under this nobody needs to be told that something is waited for.
+const SAVING_MS = 300
+const LONG_MS = 5000
+const NEWS_MS = 10_000
+// How often a save that can't be read, or doesn't answer, is asked for again.
+const CHECK_MS = 5000
+// The desk can show a change a moment after its answer.
+const MINE_MS = 1000
+const STARTING = 'The game is starting. Changes come back in a moment.'
+const since = (at: number) => Math.abs(Date.now() - at)
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+const idsOf = (act: Act) => (act.do === 'swap' ? [act.out, act.in] : 'id' in act ? [act.id] : [])
+
+/** Outlives the window: closed and opened again, everyone is where they were. */
+export class Windows {
+  views: Views
+  around: Around
+  tab: Name = 'dex'
+  isOpen = false
+  /** Counts what a drawing would show anew. */
+  changes = 0
+  desk: Desk | null = null
+  trouble: Trouble | null = null
+  states: States = {}
+  // The person's own, where a link has put a filter of its own over it.
+  own: States = {}
+  steps: Step[] = []
+  goal: Goal | null = null
+  tops: { [N in Name]?: Top } = {}
+  // The list as it is shown, and as the view last had it.
+  groups: Group[] = []
+  listed: Group[] = []
+  /** Where the list is to go next: back to where it stood, or to the chosen one when that isn't in sight there. */
+  wants: { top?: Top; isAsLeft?: true } | null = null
+  /** Which part gets the keyboard next, '' for the list. */
+  focus: string | null = null
+  said: { text: string; isBad: boolean } | null = null
+  undo: Act | null = null
+  news: (News & { at: number }) | null = null
+  doing: { act: Act; at: number; told: string } | null = null
+  mine: { act: Act; at: number } | null = null
+  // The last change may or may not have been made. `at`: when it was last looked for.
+  unsure: { at: number } | null = null
+  posed: { of: string; question: Question } | null = null
+  families = new Map<number, EvoStep[]>()
+
+  constructor(views: Views, around: Around) {
+    this.views = views
+    this.around = around
+  }
+
+  private bump() {
+    this.changes++
+    this.around.changed()
+  }
+  get view(): View<any> {
+    return this.views[this.tab] as View<any>
+  }
+  /** Of the window shown. Only with a desk. */
+  get s(): Place {
+    return (this.states[this.tab] ??= this.view.start(this.desk!))
+  }
+  get off(): string | null {
+    if (this.trouble) return this.trouble.text
+    if (!this.around.desk()) return STARTING
+    return this.unsure && 'Checking your save…'
+  }
+
+  // ── Opening, links and back ──
+
+  /** The window at `goal`, from outside. */
+  open(goal: Goal) {
+    if (this.isOpen) {
+      if (this.desk) this.leave()
+      this.home()
+    }
+    // What happened while it was closed is no news.
+    else {
+      this.families.clear()
+      Object.assign(this, { isOpen: true, desk: this.around.desk() ?? this.desk, trouble: this.around.trouble() })
+    }
+    // Without a save yet, it goes there once there is one.
+    this.goal = this.desk ? null : goal
+    if (Object.keys(goal).length > 1 && this.desk) this.arrive(goal)
+    else this.enter(goal.to, this.left(goal.to))
+  }
+
+  /** What is on its way goes on; its answer is told in a toast. */
+  close() {
+    if (!this.isOpen) return
+    if (this.desk) this.leave()
+    this.home()
+    Object.assign(this, { isOpen: false, said: null, undo: null, news: null })
+  }
+
+  /** A click on the rail: where the person left it, with their own filters. */
+  show(tab: Name) {
+    if (this.desk) this.leave()
+    this.home()
+    this.enter(tab, this.left(tab))
+  }
+
+  go(goal: Goal) {
+    if (!this.desk) return
+    const [top, focus] = [this.around.top(), this.around.focus()]
+    this.leave()
+    this.steps.push({ tab: this.tab, states: { ...this.states }, own: { ...this.own }, top, focus })
+    this.arrive(goal)
+  }
+
+  back(): boolean {
+    const step = this.steps.pop()
+    if (!step) return false
+    this.states = step.states
+    this.own = step.own
+    this.enter(step.tab, { top: step.top, isAsLeft: true }, step.focus)
+    return true
+  }
+
+  /** The filter a link brought goes, and the person's own is back. */
+  unlink() {
+    const own = this.own[this.tab]
+    if (!own) return
+    delete this.own[this.tab]
+    this.states[this.tab] = this.mixed(own, this.s)
+    this.enter(this.tab)
+  }
+
+  private arrive(goal: Goal) {
+    if (!this.desk) return
+    const view = this.views[goal.to] as View<any>
+    const s = (this.states[goal.to] ??= view.start(this.desk))
+    this.own[goal.to] ??= s
+    this.states[goal.to] = view.arrive(s, goal, this.desk)
+    this.enter(goal.to)
+  }
+
+  private left(tab: Name) {
+    const top = this.tops[tab]
+    return top ? { top } : {}
+  }
+
+  private enter(tab: Name, wants: NonNullable<Windows['wants']> = {}, focus = '') {
+    Object.assign(this, { tab, wants, focus })
+    this.bump()
+    if (!this.desk) return
+    this.check()
+    this.groups = this.listed = this.view.list(this.s, this.desk)
+  }
+
+  private leave() {
+    const { ask: _, ...s } = this.s
+    this.states[this.tab] = this.view.leave?.(s) ?? s
+    this.tops[this.tab] = this.around.top()
+  }
+
+  // No way back any more: every window shows the person's own again.
+  private home() {
+    this.steps = []
+    for (const [name, own] of Object.entries(this.own) as [Name, Place][]) {
+      this.states[name] = this.mixed(own, this.states[name]!, name)
+      delete this.own[name]
+    }
+  }
+
+  // The person's own place, with the one chosen since if it can be seen there.
+  private mixed(own: Place, s: Place, name = this.tab): Place {
+    const view = this.views[name] as View<any>
+    const isThere = this.desk && keysOf(view.list(own, this.desk)).includes(s.at)
+    return isThere ? { ...own, at: s.at } : own
+  }
+
+  // ── The place ──
+
+  set(next: Partial<Place>) {
+    if (!this.desk) return
+    this.states[this.tab] = { ...this.s, ...next }
+    this.bump()
+    const list = this.view.list(this.s, this.desk)
+    if (same(list, this.listed)) return
+    // Nothing can be done with one that is hidden now.
+    const isHidden = keysOf(this.listed).includes(this.s.at) && !keysOf(list).includes(this.s.at)
+    this.groups = this.listed = list
+    this.wants = {}
+    if (isHidden) this.choose(keysOf(list)[0] ?? '')
+  }
+
+  choose(key: string) {
+    if (!this.desk || key === this.s.at) return
+    this.set(this.view.choose?.(this.s, key) ?? { at: key })
+  }
+
+  /**
+   * Escape, once nothing that the kit has laid over the window is open: what the view has open goes, then what is searched
+   * for, then the way back is taken. False: nothing is left, and the window closes.
+   */
+  escape(): boolean {
+    const s = this.desk && (this.view.escape?.(this.s) ?? (this.s.q ? { q: '' } : null))
+    if (!s) return this.back()
+    this.set(s)
+    return true
+  }
+
+  choices = (): Choice<any>[] => (this.desk && this.view.menu?.(this.s, this.desk)) || []
+
+  /** As it was first shown, whatever changes elsewhere meanwhile: the yes is to that, and the game refuses it if need be. */
+  question(): Question | null {
+    const now = this.desk && this.s.ask ? this.view.question?.(this.s, this.desk) : null
+    if (!now) return (this.posed = null)
+    const of = JSON.stringify([this.tab, this.s])
+    if (this.posed?.of !== of) this.posed = { of, question: now }
+    return this.posed.question
+  }
+
+  /** The yes to what is asked. */
+  yes() {
+    const question = this.question()
+    if (question && this.act(question.act)) this.set({ ask: undefined })
+  }
+
+  /** Before the window opens anew at another size: it goes on as it is. */
+  keep() {
+    Object.assign(this, { wants: { top: this.around.top(), isAsLeft: true }, focus: this.around.focus() })
+  }
+
+  /** On the fixed line. */
+  say(text: string) {
+    this.said = { text, isBad: false }
+    this.bump()
+  }
+
+  // ── Acts ──
+
+  /** Answers whether the game was asked. */
+  act(act: Act, isUndo = false): boolean {
+    if (this.off || this.doing) return false
+    const doing = (this.doing = { act, at: Date.now(), told: '' })
+    this.bump()
+    this.around
+      .act(act)
+      .catch((err): Answer => ({ text: err instanceof Error ? err.message : String(err), isDone: false }))
+      .then(answer => {
+        if (this.doing !== doing) return
+        this.doing = null
+        this.mine = { act, at: Date.now() }
+        this.bump()
+        if (!answer) return void (this.said = { text: 'Another change is still being saved. Try again.', isBad: true })
+        const { isDone, isUnsure, undo } = answer
+        if (isUnsure) this.readAgain((this.unsure = { at: 0 }))
+        if (act.do === 'sail' && isDone && this.isOpen) return this.around.sailed()
+        const text = isUndo && isDone ? `Undone. ${answer.text}` : answer.text
+        if (!this.isOpen) return this.around.toast(text)
+        this.said = { text, isBad: !isDone }
+        // What was refused changed nothing: the one before can still be undone.
+        if (isDone || isUnsure) this.undo = (!isUndo && undo) || null
+      })
+    return true
+  }
+
+  // No press may make a second time what was made already: nothing goes on before the save has been read again.
+  private readAgain(unsure: { at: number }) {
+    unsure.at = Date.now()
+    this.around.look().then(
+      () => {
+        if (this.unsure !== unsure) return
+        this.unsure = null
+        this.bump()
+      },
+      () => {},
+    )
+  }
+
+  takeBack() {
+    if (!this.undo || !this.desk || this.doing || this.off) return
+    const text = undoOff(this.undo, this.desk)
+    if (!text) return void this.act(this.undo, true)
+    this.undo = null
+    this.said = { text, isBad: true }
+    this.bump()
+  }
+
+  /** What the fixed line has to say; null for nothing of its own. */
+  line(): { text: string | null; isBad: boolean; canUndo: boolean } {
+    return {
+      text: this.doing?.told || (this.said?.text ?? null),
+      isBad: !this.doing?.told && Boolean(this.said?.isBad),
+      canUndo: this.undo !== null,
+    }
+  }
+
+  deal(choice: Choice<any>): Deal {
+    const isAct = 'act' in choice
+    const isWaiting = isAct && Boolean(this.doing?.told) && same(this.doing!.act, choice.act)
+    const off = choice.off ?? (isAct ? (this.off ?? (this.doing?.told ? 'One moment' : undefined)) : undefined)
+    return {
+      label: isWaiting ? 'Saving…' : choice.label,
+      ...(off ? { off } : {}),
+      ...(isWaiting ? { isWaiting } : {}),
+      ...(choice.isBad ? { isBad: true } : {}),
+      onPress: () => {
+        if (choice.off) return
+        if ('act' in choice) this.act(choice.act)
+        else if ('go' in choice) this.go(choice.go)
+        else this.set(choice.set)
+      },
+    }
+  }
+
+  family(number: number): EvoStep[] {
+    const known = this.families.get(number) ?? this.around.family(this.desk!, number)
+    this.families.set(number, known)
+    return known
+  }
+
+  // ── Time ──
+
+  closeNews() {
+    this.news = null
+    this.bump()
+  }
+
+  /** Looks what is new. Does next to nothing when nothing is. */
+  tick() {
+    if (!this.isOpen) return
+    const [desk, trouble] = [this.around.desk(), this.around.trouble()]
+    if (trouble !== this.trouble) {
+      this.trouble = trouble
+      this.bump()
+    }
+    // While the game starts again, what was known stays in sight.
+    if (desk && desk !== this.desk) this.settle(desk)
+    if (this.doing) {
+      const ms = since(this.doing.at)
+      const told = ms < SAVING_MS ? '' : ms < LONG_MS ? 'Saving…' : 'Still waiting for an answer…'
+      if (told !== this.doing.told) {
+        this.doing.told = told
+        this.bump()
+      }
+    }
+    if (this.unsure && since(this.unsure.at) >= CHECK_MS) this.readAgain(this.unsure)
+    if (this.news && since(this.news.at) >= NEWS_MS) this.closeNews()
+  }
+
+  private settle(desk: Desk) {
+    const was = this.desk
+    this.desk = desk
+    this.families.clear()
+    this.bump()
+    if (!was) return this.open(this.goal ?? { to: this.tab })
+    const news = newsOf(was, desk, id => this.isMine(id))
+    if (news) this.news = { ...news, at: Date.now() }
+    this.check(was)
+    this.listed = this.view.list(this.s, desk)
+    this.groups = steady(this.groups, this.listed)
+  }
+
+  private isMine(id: string) {
+    const act = this.doing?.act ?? (this.mine && since(this.mine.at) < MINE_MS ? this.mine.act : null)
+    // Those that bring or take Pokémon whose ids aren't known beforehand.
+    return act !== null && (idsOf(act).includes(id) || ['partner', 'keep', 'fresh'].includes(act.do))
+  }
+
+  // Nobody stays chosen, and nothing asked, who isn't there any more.
+  private check(was?: Desk) {
+    const { at, ask } = this.s
+    if (at && this.view.nameOf(at, this.desk!) === null) {
+      const name = was && this.view.nameOf(at, was)
+      if (name && !this.isMine(at)) this.said = { text: `${name} is no longer here.`, isBad: true }
+      this.states[this.tab] = { ...this.s, at: '', ask: undefined }
+    } else if (ask && !this.question()) {
+      this.states[this.tab] = { ...this.s, ask: undefined }
+      this.said = { text: 'It has changed since: look again.', isBad: true }
+    }
+  }
+}

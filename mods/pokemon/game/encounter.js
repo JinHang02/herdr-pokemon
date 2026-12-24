@@ -62,7 +62,8 @@ export function isWildForm(species        , form        )          {
 }
 
 export function typesOf(species        , form        )           {
-  const info = SPECIES[species]
+  // One this version doesn't know may be called `constructor`.
+  const info = Object.hasOwn(SPECIES, species) ? SPECIES[species] : undefined
   return (form === 'regular' ? info?.types : info?.forms[form]?.types) ?? info?.types ?? []
 }
 

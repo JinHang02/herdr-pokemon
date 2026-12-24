@@ -22,11 +22,13 @@ export default async function (box) {
   const w = person(box)
   const { now, till, key } = w
   const files = { claude: `${home}/.claude/settings.json`, codex: `${home}/.codex/hooks.json` }
-  const folders = [`${home}/.claude`, `${home}/.codex`]
+  files.pi = `${home}/.pi/agent/extensions/pokemon-herdr.js`
+  const folders = [`${home}/.claude`, `${home}/.codex`, `${home}/.pi/agent`]
   // The only folders the dialog can reach.
   for (const [name, folder] of [
     ['CLAUDE_CONFIG_DIR', folders[0]],
     ['CODEX_HOME', folders[1]],
+    ['PI_CODING_AGENT_DIR', folders[2]],
     ['HOME', home],
   ])
     assert.equal(env[name], folder)
@@ -75,19 +77,24 @@ export default async function (box) {
   await enter()
   assert.match((await at('codex')).text, /There is no folder .*\/\.codex/)
   await enter()
+  assert.match((await at('pi')).text, /There is no folder .*\/\.pi\/agent\. Start Pi once/)
+  await enter()
   await till(s => !s.connect)
   assert.deepEqual(
     folders.map(f => fs.existsSync(f)),
-    [false, false],
+    [false, false, false],
   )
 
   const originals = {
     claude: `${JSON.stringify(THEIRS, null, 4)}\n`,
     codex: `${JSON.stringify({ hooks: THEIRS.hooks })}`,
   }
-  for (const folder of folders) fs.mkdirSync(folder)
+  for (const folder of folders) fs.mkdirSync(folder, { recursive: true })
   for (const agent of ['claude', 'codex']) fs.writeFileSync(files[agent], originals[agent], { mode: 0o640 })
-  const untouched = () => assert.deepEqual([read(files.claude), read(files.codex)], [originals.claude, originals.codex])
+  const untouched = () => {
+    assert.deepEqual([read(files.claude), read(files.codex)], [originals.claude, originals.codex])
+    assert.ok(!fs.existsSync(files.pi))
+  }
 
   // No is chosen first, for both; Escape is a no too.
   await open('connect')
@@ -119,6 +126,14 @@ export default async function (box) {
   await till(s => s.connect.scrolled < 17)
   shot('connect-codex')
   await enter()
+  page = await at('pi')
+  assert.deepEqual([page.at, page.text], [0, ''])
+  assert.ok(page.entries.includes(`${app}/mods/pokemon/pi.mjs`))
+  await sleep(300)
+  shot('connect-pi')
+  await till(s => s.connect.scrolled < 17)
+  shot('connect-pi')
+  await enter()
   await till(s => !s.connect)
   untouched()
   await open('connect')
@@ -145,6 +160,13 @@ export default async function (box) {
     assert.equal((fs.statSync(files[agent]).mode & 0o777).toString(8), '640', `${agent}: the file's mode`)
     await enter()
   }
+  shown.pi = (await at('pi')).entries
+  assert.match(await yes(), /^Connected\. .*\/reload/)
+  await sleep(300)
+  shot('connect-pi-done')
+  assert.equal(read(files.pi), shown.pi)
+  fs.writeFileSync(`${folders[2]}/extensions/theirs.ts`, 'theirs')
+  await enter()
   await till(s => !s.connect)
   const connected = [read(files.claude), read(files.codex)]
   await open('connect')
@@ -153,6 +175,8 @@ export default async function (box) {
   await enter()
   assert.match((await at('codex')).text, /^Codex is already connected\. .*\/hooks/)
   shot('connect-twice-codex')
+  await enter()
+  assert.equal((await at('pi')).text, 'Pi is already connected.')
   await shut()
   assert.deepEqual([read(files.claude), read(files.codex)], connected)
   console.log('yes to both; a second time there is nothing to do')
@@ -170,8 +194,15 @@ export default async function (box) {
     assert.match(await yes(), /^Disconnected\./)
     await enter()
   }
+  assert.equal((await at('pi')).entries, shown.pi)
+  shot('disconnect-pi')
+  assert.match(await yes(), /^Disconnected, and the file is deleted\. .*\/reload/)
+  await sleep(300)
+  shot('disconnect-pi-done')
+  await enter()
   await till(s => !s.connect)
   untouched()
+  assert.deepEqual(fs.readdirSync(`${folders[2]}/extensions`), ['theirs.ts'])
   console.log('disconnected: both files byte for byte as they were')
 
   // What is refused, and stays as it is.
@@ -223,6 +254,8 @@ export default async function (box) {
     assert.deepEqual(JSON.parse(read(files[agent])).hooks, shown[agent])
     await enter()
   }
+  await at('pi')
+  await enter()
   await till(s => !s.connect)
   console.log(`a file made: mode ${(fs.statSync(files.claude).mode & 0o777).toString(8)}`)
   assert.deepEqual(fs.readdirSync(folders[0]), ['settings.json'], 'no copy, no leftover')
