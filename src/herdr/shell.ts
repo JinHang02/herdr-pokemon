@@ -7,7 +7,7 @@ import { closeOverlay, focused, openOverlay, run } from 'herdr'
 import { familyOf } from '../game/desk-read'
 import { walletLabel } from '../game/shop'
 import type { Art, PictureOf } from './art'
-import { reread, zoom } from './cells'
+import { reread, took, zoom } from './cells'
 import { game } from './game'
 import { focusOf } from './grid'
 import { empty, FAMILIES, frame, linesOf, list, message, Shelf, top } from './kit'
@@ -15,11 +15,12 @@ import type { MessageProps } from './kit'
 import { Field, Ui } from './ui'
 import type { Act, MenuItem } from './ui'
 import { box } from './view-box'
+import { dex } from './view-dex'
 import { plain } from './view-plain'
 import { rowTo, Windows } from './window'
 import type { Goal, Hands, Name, Place, Top, View, Views } from './window'
 
-const views: Views = { dex: plain('dex'), box, mart: plain('mart'), region: plain('region') }
+const views: Views = { dex, box, mart: plain('mart'), region: plain('region') }
 
 const WATCH_MS = 50
 // How often it asks what the save holds and how large the app's window is.
@@ -92,8 +93,7 @@ export class Shell {
   artSeen = 0
   picture: PictureOf = () => null
   rowsPicture: PictureOf | null = null
-  // For the e2e tests: the longest drawing and the longest look at the save, in ms. Herdr stops a drawing after some 60.
-  slowest = [0, 0]
+  rowsSince = 0
   // What the e2e tests press, on the next beat.
   asked: Act[] = []
 
@@ -109,7 +109,11 @@ export class Shell {
     if (!windows.isOpen) windows.open({ to: to ?? 'dex' })
     game.opened(true)
     this.changed()
-    cx.timer.every(WATCH_MS, cx => this.watch(cx))
+    cx.timer.every(WATCH_MS, cx => {
+      const from = Date.now()
+      this.watch(cx)
+      took('a look at the save', from)
+    })
   }
 
   /** Not in a render, where no field may be written to. */
@@ -129,9 +133,8 @@ export class Shell {
     const now = Date.now()
     if (now - this.bornAt < KEYS_LATE_MS && !this.ui.stops.some(s => s.id === this.ui.at && s.field))
       this.ui.handle.focus()
-    if (Math.abs(now - this.lookedAt) >= LOOK_MS || windows.doing) {
+    if (Math.abs(now - this.lookedAt) >= LOOK_MS || windows.doing || windows.isTakingIn) {
       windows.tick()
-      this.slowest[1] = Math.max(this.slowest[1]!, Date.now() - now)
       this.lookedAt = now
       // The one that takes over goes on from here.
       if (this.fit()) return
@@ -219,8 +222,6 @@ export class Shell {
     const hands = this.hands(this.pictureInRow)
     const columns = how.columns ?? ui.size.columns
     const groups = windows.groups.map(({ title, keys }) => ({ ...(title ? { title } : {}), items: keys }))
-    // Under the notice that stays there is a row of nothing, for the last ones to be scrolled out from under it.
-    if (this.notice()) groups.push({ items: Array.from({ length: columns }, () => '') })
     const lines = linesOf(groups, columns, how.rowHeight ?? ui.size.cardRow)
     if (windows.wants && !isMoving) {
       this.scroll(windows.wants, lines)
@@ -232,7 +233,15 @@ export class Shell {
       shelf,
       groups,
       keyOf: key => key,
-      face: (key, look) => view.cell!(key, hands, look),
+      face: (key, look) => {
+        if (!this.rowsSince) {
+          this.rowsSince = Date.now()
+          queueMicrotask(() => (this.rowsSince = 0))
+        }
+        const cell = view.cell!(key, hands, look)
+        took('the rows of the list', this.rowsSince)
+        return cell
+      },
       chosen: s.at,
       onChoose: key => windows.choose(key),
       onOpen: () => view.enter?.(hands),
@@ -284,7 +293,7 @@ export class Shell {
 
   toast(): MessageProps | undefined {
     const { news, trouble } = windows
-    if (!this.hasLine) {
+    if (!this.hasLine && (windows.isFresh || windows.doing)) {
       const { text, ...more } = this.said()
       if (text) return { text, ...more }
     }
@@ -298,7 +307,6 @@ export class Shell {
 
   render(): Element {
     const { ui } = this
-    const from = Date.now()
     this.renders++
     const asked = art?.draw() ?? null
     this.picture = (species, wanted) => pictureIn(asked, species, wanted)
@@ -309,7 +317,7 @@ export class Shell {
       ? windows.view.draw(this.hands())
       : { children: [top(ui, []), empty(ui, { title: 'Your Pokémon are on their way' })], side: v_flex() }
     const question = windows.question()
-    const drawing = frame(ui, {
+    return frame(ui, {
       ...drawn,
       money: desk ? walletLabel(desk.money).replace('🛒', '').trim() : '',
       onGo: to => windows.show(to),
@@ -328,8 +336,6 @@ export class Shell {
           }
         : undefined,
     })
-    this.slowest[0] = Math.max(this.slowest[0]!, Date.now() - from)
-    return drawing
   }
 }
 
@@ -341,6 +347,7 @@ export function playDesk(how: string, what: string, char = '') {
     const key = { key: what === 'cmd-z' ? 'z' : what, keystroke: what, key_char: char, is_held: false, modifiers }
     // Several with commas between them: in the same moment.
     if (how === 'press') for (const id of what.split(',')) ui.stops.find(s => s.id === id)?.press?.(cx)
+    else if (what === 'tab') ui.step(1, cx)
     else if (how === 'choose') (windows.choose(what), shell!.shelf.show(what))
     else {
       // Herdr gives a letter to the field that has the keyboard.
@@ -368,5 +375,4 @@ export const deskState = () =>
     keys: windows.groups.flatMap(g => g.keys).length,
     hasKeys: shell.ui.handle.is_focused(),
     renders: shell.renders,
-    slowest: shell.slowest,
   }

@@ -1,0 +1,700 @@
+// The Pokédex window: what it lists, finds, says and leads to, on every sample save; and its drawing, on a stand-in for
+// Herdr that keeps what elements were told.
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+import { test } from 'node:test'
+
+import type { Desk } from '../../src/game/desk'
+import { familyOf } from '../../src/game/desk-read'
+import { speciesName } from '../../src/game/save'
+import { SPECIES } from '../../src/game/species-data'
+import { speciesIn, TRAVEL_REGIONS } from '../../src/game/travel-regions'
+import type { Choice, Goal, Hands } from '../../src/herdr/window'
+import type { DexPlace } from '../../src/herdr/view-dex'
+import { deskFor, SAVES, saveOf, SCENES } from '../desk-sample'
+
+const HERDR = `
+  const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : (...a) => {
+    if (k === 'when') return a[0] ? a[1](el(of)) : el(of)
+    if (k === 'child' || k === 'children' || k === 'content') of.kids.push(...a.flat(9))
+    else of[k] = a
+    return el(of)
+  } })
+  export const div = () => el({ kids: [] }), h_flex = div, v_flex = div
+  export const image = path => div().colour(path), svg = () => div()
+  export class View {}
+  export const Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: (_id, trigger) => div().child(trigger) }
+  export const v_virtual_list = div
+  const handle = () => ({ offset: () => ({ x: 0, y: 0 }), content_size: () => ({ height: 900 }), viewport_size: () => ({ height: 300 }), scroll_to_item() {}, release() {} })
+  export const ScrollHandle = { new: handle }, VirtualListScrollHandle = { new: handle }
+  export const InputState = { new: () => ({ on() {}, focus() {}, release() {}, value: () => '', set_value() {} }) }
+  export const settings = () => ({ zoom: 1 }), theme = () => ({ background: '#101010' }), window = () => ({ platform: 'macos', viewport: { width: 1000, height: 800 } })`
+registerHooks({
+  resolve: (name, context, next) =>
+    /^gpui-|^herdr$/.test(name)
+      ? { url: `data:text/javascript,${encodeURIComponent(HERDR)}`, format: 'module', shortCircuit: true }
+      : next(name, context),
+})
+const { dex, standingOf, countsOf, whereOf, chainsOf, looked } = await import('../../src/herdr/view-dex')
+const { Field, Ui } = await import('../../src/herdr/kit')
+
+const NAMES = Object.keys(SPECIES)
+const DAY = 86_400_000
+const desks = Object.fromEntries(Object.entries(SAVES).map(([name, save]) => [name, deskFor(save)])) as Record<
+  keyof typeof SAVES,
+  Desk
+>
+const all = Object.entries(desks)
+const everything = (caught: boolean) =>
+  deskFor(saveOf({ [caught ? 'released' : 'sighted']: NAMES, tickets: TRAVEL_REGIONS.slice(1).map(r => r.id) }))
+const at = (more: Partial<DexPlace> = {}): DexPlace => ({ at: '', q: '', region: 'kanto', show: 'all', ...more })
+const keys = (s: DexPlace, desk: Desk) => dex.list(s, desk).flatMap(g => g.keys)
+const page = (desk: Desk, number: number) => desk.page(number)!
+
+// ── Drawing, without a screen ──
+
+type Drawn = { ui: InstanceType<typeof Ui>; texts: string[]; speech: string[]; went: Goal[]; set: Partial<DexPlace>[] }
+const cx = { notify() {}, new: () => ({ set_props() {} }), focus_handle: () => ({ focus() {} }), bind_keys() {} } as any
+function draw(
+  s: DexPlace,
+  desk: Desk,
+  { off = null as string | null, size = [960, 640], back = undefined as any } = {},
+) {
+  const ui = new Ui(cx, size[0]!, size[1]!)
+  ui.begin('dex')
+  const [went, set]: [Goal[], Partial<DexPlace>[]] = [[], []]
+  const asked: [string, number, string | undefined][] = []
+  const hands: Hands<DexPlace> = {
+    desk,
+    s,
+    ui,
+    off,
+    set: next => void set.push(next),
+    act: () => assert.fail('nothing final without its question'),
+    go: goal => void went.push(goal),
+    deal: (choice: Choice<DexPlace>) => ({
+      label: choice.label,
+      ...(choice.off ? { off: choice.off } : {}),
+      onPress: () =>
+        void ('go' in choice ? went.push(choice.go) : 'set' in choice ? set.push(choice.set) : assert.fail()),
+    }),
+    isLinked: false,
+    unlink() {},
+    family: number => familyOf(desk, number),
+    picture: (species, { size, form }) => (asked.push([species, size, form]), species),
+    back,
+    list: () => ({ of: { kids: ['<list>'] } }) as any,
+    line: () => assert.fail('no line here'),
+    field: () => new Field('', () => {}),
+  }
+  const { children, side } = dex.draw(hands)
+  const [texts, speech, coloured]: string[][] = [[], [], []] as [string[], string[], string[]]
+  const read = (it: any): void => {
+    if (typeof it === 'string') return void (it && texts!.push(it))
+    if (!it?.of) return
+    coloured!.push(...(it.of.colour ?? []))
+    speech!.push(...(it.of.accessibility_label ?? []), ...(it.of.tooltip ?? []))
+    it.of.kids.forEach(read)
+  }
+  ;[...children, side].forEach(read)
+  return { ui, texts: texts!, speech: speech!, coloured: coloured!, went, set, hands, asked } satisfies Drawn & {
+    hands: unknown
+    asked: unknown
+    coloured: unknown
+  }
+}
+const press = ({ ui }: Drawn, id: string) => {
+  const stop = ui.stops.find(s => s.id === id)
+  assert.ok(stop, `${id} is not among ${ui.stops.map(s => s.id).join(' ')}`)
+  stop.press!(cx)
+}
+
+// ── Where it starts, and the list ──
+
+test('it opens in the region you are in, on the first one caught there', () => {
+  for (const [name, desk] of all) {
+    const s = dex.start(desk)
+    const here = desk.regions.find(r => r.isHere)!
+    assert.equal(s.region, here.id, name)
+    const rows = desk.dex(here.id)
+    assert.equal(s.at, `${(rows.find(r => r.state === 'caught') ?? rows[0]!).number}`, name)
+    assert.ok(keys(s, desk).includes(s.at))
+  }
+})
+
+test('every region lists its own numbers in order, and All lists the 905 under their regions', () => {
+  for (const [, desk] of all) {
+    for (const r of desk.regions) {
+      const [group, ...more] = dex.list(at({ region: r.id }), desk)
+      assert.deepEqual([group!.title, more.length], [undefined, 0])
+      assert.deepEqual(
+        group!.keys,
+        Array.from({ length: r.total }, (_, i) => `${r.first + i}`),
+      )
+    }
+    const groups = dex.list(at({ region: 'all' }), desk)
+    assert.equal(groups.flatMap(g => g.keys).length, 905)
+    assert.equal(groups.length, 8)
+    assert.equal(groups[0]!.title, 'Kanto')
+  }
+  const titles = dex.list(at({ region: 'all' }), desks.sinnoh).map(g => g.title)
+  assert.deepEqual(titles.slice(3, 5), ['Sinnoh', 'Unova, not reached yet'])
+})
+
+test('the filters split a region without a rest, and their counts are what they leave', () => {
+  for (const [name, desk] of all)
+    for (const region of ['all', 'kanto', 'galar'] as const) {
+      const counts = countsOf(at({ region }), desk)
+      assert.equal(counts.unseen + counts.seen + counts.caught, counts.all, name)
+      for (const show of ['all', 'unseen', 'seen', 'caught'] as const) {
+        const left = keys(at({ region, show }), desk)
+        assert.equal(left.length, counts[show])
+        if (show !== 'all') assert.ok(left.every(n => page(desk, +n).state === show))
+      }
+    }
+})
+
+// ── Search ──
+
+test('a search goes through every region, the one shown first, and says which', () => {
+  const desk = desks.sinnoh
+  const groups = dex.list(at({ region: 'johto', q: 'an' }), desk)
+  assert.ok(groups.length > 2)
+  assert.equal(groups[0]!.title, 'Johto')
+  assert.equal(groups[1]!.title, 'Kanto')
+  assert.ok(groups.every(g => g.keys.length))
+  assert.deepEqual(dex.list(at({ q: 'greninja' }), desk), [{ title: 'Kalos, not reached yet', keys: ['658'] }])
+})
+
+test('a number with or without its #, a name, a nickname; one not seen only by its number or whole name', () => {
+  const desk = desks.kanto
+  assert.deepEqual(keys(at({ q: '#025' }), desk), ['25'])
+  assert.ok(keys(at({ q: '25' }), desk).includes('25'))
+  assert.deepEqual(keys(at({ q: 'volt' }), desk).includes('25'), true)
+  assert.deepEqual(keys(at({ q: 'mochi' }), desk), ['133'])
+  const unseen = desk.dex('kanto').find(r => r.state === 'unseen')!
+  const name = NAMES[unseen.number - 1]!
+  assert.ok(keys(at({ q: name }), desk).includes(`${unseen.number}`))
+  assert.ok(!keys(at({ q: name.slice(0, -1) }), desk).includes(`${unseen.number}`))
+  // Nothing typed yet.
+  for (const q of ['', '  ', '#']) assert.equal(keys(at({ q }), desk).length, 151)
+})
+
+test('a search and a filter work together', () => {
+  const desk = desks.kanto
+  const counts = countsOf(at({ q: 'a' }), desk)
+  assert.ok(counts.seen && counts.caught)
+  assert.equal(keys(at({ q: 'a', show: 'caught' }), desk).length, counts.caught)
+})
+
+// ── Links ──
+
+test('a link shows what it leads to, in a clean list', () => {
+  const desk = desks.sinnoh
+  const mine = at({ at: '5', q: 'char', show: 'caught', isPicking: true })
+  const to = (goal: Omit<Extract<Goal, { to: 'dex' }>, 'to'>, s = mine) => dex.arrive(s, { to: 'dex', ...goal }, desk)
+  const eevee = to({ at: '470' })
+  assert.deepEqual(
+    [eevee.at, eevee.region, eevee.show, eevee.q, eevee.isPicking],
+    ['470', 'sinnoh', 'all', '', undefined],
+  )
+  assert.equal(to({ at: '470' }, at({ region: 'all' })).region, 'all', 'All shows it too')
+  const left = to({ region: 'sinnoh', isUnseen: true })
+  assert.deepEqual([left.region, left.show], ['sinnoh', 'unseen'])
+  assert.equal(left.at, keys(left, desk)[0])
+  assert.equal(page(desk, +left.at).state, 'unseen')
+  const johto = to({ region: 'johto' })
+  assert.equal(johto.region, 'johto')
+  assert.ok(keys(johto, desk).includes(johto.at))
+  // From a Pokémon of a newer version.
+  assert.ok(keys(to({ at: 'null' }), desk).includes(to({ at: 'null' }).at))
+  assert.deepEqual(mine, at({ at: '5', q: 'char', show: 'caught', isPicking: true }), 'what it was given is as it was')
+})
+
+test('a link to those not seen, where all are seen, chooses nobody', () => {
+  assert.equal(dex.arrive(at(), { to: 'dex', region: 'kanto', isUnseen: true }, everything(false)).at, '')
+})
+
+test('Escape shuts the regions, and coming back finds them shut', () => {
+  const open = at({ isPicking: true })
+  assert.equal({ ...open, ...dex.escape!(open) }.isPicking, false)
+  assert.equal(dex.escape!(at({ q: 'a' })), null)
+  assert.deepEqual(dex.leave!(at({ isPicking: true, at: '4' })), at({ at: '4' }))
+})
+
+test('what one is called, and nobody for what is no number', () => {
+  assert.equal(dex.nameOf('25', desks.kanto), 'Pikachu')
+  assert.equal(dex.nameOf('658', desks.kanto), 'No. 658')
+  for (const key of ['0', '906', 'x', '1.5', '']) assert.equal(dex.nameOf(key, desks.kanto), null, key)
+})
+
+// ── How far, and what comes next ──
+
+test('how far a region is agrees with its cards, and says what opens the next one', () => {
+  for (const [name, desk] of all)
+    for (const r of desk.regions) {
+      const { seen, caught, total } = standingOf(r.id, desk)
+      const counts = countsOf(at({ region: r.id }), desk)
+      assert.deepEqual([total, seen, caught], [counts.all, counts.seen + counts.caught, counts.caught], name)
+    }
+  const kanto = standingOf('kanto', desks.kanto)
+  assert.equal(kanto.goal, 91)
+  assert.deepEqual(kanto.link, {
+    label: `${91 - kanto.seen} more to see opens Johto`,
+    go: { to: 'region', at: 'johto' },
+  })
+  assert.deepEqual(standingOf('sinnoh', desks.sinnoh).link, {
+    label: 'You can get the Unova ticket',
+    go: { to: 'region', at: 'unova' },
+  })
+  // Behind you, nothing is asked any more.
+  assert.deepEqual(
+    [standingOf('johto', desks.sinnoh).link, standingOf('johto', desks.sinnoh).goal],
+    [undefined, undefined],
+  )
+  assert.deepEqual(standingOf('kalos', desks.sinnoh).link, {
+    label: 'How to open Kalos',
+    go: { to: 'region', at: 'kalos' },
+    isLocked: true,
+  })
+  assert.equal(standingOf('kanto', desks.undecided).link, undefined, 'an old save chooses first')
+  assert.equal(standingOf('galar', desks.allRegions).link, undefined)
+})
+
+test('a region or all of them complete says so, and all is the sum of the eight', () => {
+  assert.equal(standingOf('kanto', desks.allRegions).done, 'All caught')
+  assert.equal(standingOf('hoenn', desks.allRegions).done, undefined)
+  assert.equal(standingOf('all', everything(false)).done, 'All seen')
+  assert.equal(standingOf('all', everything(true)).done, 'All caught')
+  for (const [, desk] of all) {
+    const { seen, caught, total, link } = standingOf('all', desk)
+    assert.deepEqual([seen, total, link], [desk.regions.reduce((n, r) => n + r.seen, 0), 905, undefined])
+    assert.equal(caught, desk.dex().filter(r => r.state === 'caught').length)
+  }
+})
+
+// ── A species' page ──
+
+test('where to look: only what the odds of the game back', () => {
+  const desk = desks.kanto
+  assert.equal(whereOf(page(desk, 4), desk).text, 'Lives in Kanto. Most often in the hills, by day.')
+  assert.equal(
+    whereOf(page(desks.allRegions, 150), desks.allRegions).text,
+    'Lives in Kanto. Turns up anywhere, at dusk, night or dawn. Very rare.',
+  )
+  assert.equal(whereOf(page(desk, 4), desk).now, 'Now: by the lake, by day.')
+  assert.equal(whereOf(page(desk, 129), desk).now, 'Now: by the lake, by day. A good time.')
+  assert.equal(whereOf(page(desk, 4), desk).link, undefined)
+  assert.deepEqual(whereOf(page(desk, 658), desk), {
+    text: whereOf(page(desk, 658), desk).text,
+    link: { label: 'How to open Kalos', go: { to: 'region', at: 'kalos' } },
+  })
+  assert.deepEqual(whereOf(page(desks.sinnoh, 4), desks.sinnoh).link, {
+    label: 'You are in Sinnoh. Sail to Kanto',
+    go: { to: 'region', at: 'kanto' },
+  })
+  for (const n of [150, 151, 144]) {
+    const unseen = page(desks.newPlayer, n)
+    assert.doesNotMatch(whereOf(unseen, desks.newPlayer).text, /rare/i, 'nothing of an unseen one')
+  }
+  for (let n = 1; n <= 905; n++)
+    assert.match(whereOf(page(desk, n), desk).text, /^Lives in \w+\. (Most often|Turns up) [\w ,]+\.( Very rare\.)?$/)
+})
+
+const steps = (desk: Desk, number: number) =>
+  chainsOf(page(desk, number), familyOf(desk, number), desk).map(chain => ({
+    title: chain.title,
+    stages: chain.stages.map(stage =>
+      stage.map(s => [s.name, s.ways.map(w => (w.item ? `[${w.text}]` : w.text)).join(' ')].filter(Boolean).join(': ')),
+    ),
+  }))
+
+test('a chain with every way in the words of the window', () => {
+  const desk = everything(true)
+  assert.deepEqual(steps(desk, 5), [
+    { title: 'Evolution', stages: [['Charmander'], ['Charmeleon: Level 16'], ['Charizard: Level 36']] },
+  ])
+  assert.deepEqual(steps(desk, 133)[0]!.stages, [
+    ['Eevee'],
+    [
+      'Vaporeon: [Water Stone]',
+      'Jolteon: [Thunder Stone]',
+      'Flareon: [Fire Stone]',
+      'Espeon: Friendship, by day',
+      'Umbreon: Friendship, at night',
+      'Leafeon: [Leaf Stone]',
+      'Glaceon: [Ice Stone]',
+      'Sylveon: Level 30',
+    ],
+  ])
+  assert.deepEqual(steps(desk, 265)[0]!.stages, [
+    ['Wurmple'],
+    ['Silcoon: Level 7', 'Cascoon: Level 7'],
+    ['Beautifly: Level 10', 'Dustox: Level 10'],
+  ])
+  assert.deepEqual(steps(desk, 869)[0]!.stages[1], ['Alcremie: [Strawberry Sweet] held, by day, at night or at dusk'])
+  assert.deepEqual(steps(desk, 292)[0]!.stages[1], ['Ninjask: Level 20', 'Shedinja: Comes along'])
+  assert.deepEqual(steps(desk, 226)[0]!.stages[1], ['Mantine: With Remoraid in the party'])
+  assert.deepEqual(steps(desk, 675)[0]!.stages[1], ['Pangoro: Level 32, with a Dark-type in the party'])
+  assert.deepEqual(steps(desk, 415)[0]!.stages[1], ['Vespiquen: Level 21, female only'])
+  assert.deepEqual(steps(desk, 280)[0]!.stages[2], ['Gardevoir: Level 30', 'Gallade: [Dawn Stone] male only'])
+  assert.deepEqual(steps(desk, 855)[0]!.stages[1], ['Polteageist: [Cracked Pot] or [Chipped Pot]'])
+  assert.deepEqual(steps(desk, 901)[0]!.stages[2], ['Ursaluna: [Peat Block] only under a full moon'])
+})
+
+test('a form with a family of its own has a chain of its own, on the pages it leads to', () => {
+  const desk = everything(true)
+  assert.deepEqual(
+    steps(desk, 52).map(c => [c.title, c.stages.at(-1)]),
+    [
+      ['Evolution', ['Persian: Level 28']],
+      ['Evolution, Alolan form', ['Persian (Alola): Friendship']],
+      ['Evolution, Galarian form', ['Perrserker: Level 28']],
+    ],
+  )
+  assert.deepEqual(steps(desk, 863), [{ title: 'Evolution', stages: [['Meowth (Galar)'], ['Perrserker: Level 28']] }])
+  assert.deepEqual(
+    steps(desk, 83).map(c => c.title),
+    ['Evolution, Galarian form'],
+    'the plain one evolves into nothing',
+  )
+  assert.deepEqual(steps(desk, 128), [], 'Tauros')
+})
+
+test('every step leads somewhere, is told apart, and tells nothing of one not seen', () => {
+  for (const desk of [desks.newPlayer, desks.kanto, desks.sinnoh, everything(true)])
+    for (let n = 1; n <= 905; n++) {
+      const it = page(desk, n)
+      const chains = chainsOf(it, familyOf(desk, n), desk)
+      const all = chains.flatMap(c => c.stages.flat())
+      assert.equal(new Set(all.map(s => s.id)).size, all.length, `${n}`)
+      for (const c of chains) {
+        assert.ok(c.stages.length > 1 && c.stages.flat().some(s => s.isHere), `${n}`)
+        if (it.state === 'unseen') assert.match(c.title, /^Evolution(, another form)?$/)
+      }
+      for (const s of all) {
+        const { state, region } = page(desk, s.number)
+        if (state === 'unseen') assert.equal(s.name, '???')
+        assert.equal(s.region?.name, region === it.region ? undefined : desk.regions.find(r => r.id === region)!.name)
+        assert.ok(
+          s.ways.every(w => w.text && !/undefined|\bLv\b/.test(w.text)),
+          JSON.stringify(s.ways),
+        )
+      }
+    }
+})
+
+test("an unseen species' page tells its number, where to look and how it evolves, and nothing more", () => {
+  for (const desk of [desks.newPlayer, desks.kanto, desks.sinnoh])
+    for (const { number, state, region } of desk.dex()) {
+      if (state !== 'unseen') continue
+      const it = draw(at({ at: `${number}`, region }), desk)
+      const text = it.texts.join(' | ')
+      const name = NAMES[number - 1]!
+      const said = [...it.texts, ...it.speech, ...it.ui.stops.map(s => s.id)]
+      assert.ok(
+        text.includes('Not seen yet') && text.includes('???') && text.includes(`No. ${`${number}`.padStart(3, '0')}`),
+      )
+      const own = new RegExp(`(^|[^\\w-])(${name}|${speciesName(name)})($|[^\\w-])`, 'i')
+      assert.deepEqual(
+        said.filter(words => own.test(words)),
+        [],
+        name,
+      )
+      assert.doesNotMatch(text, /Seen \||Times caught|Rarity|Other forms|You have|rare|doesn't evolve/)
+      const type = SPECIES[name]!.types[0]!
+      assert.ok(!it.texts.includes(type[0]!.toUpperCase() + type.slice(1)), `${name}: its type`)
+    }
+})
+
+test('times seen, times caught and how many you have are three facts', () => {
+  const desk = desks.kanto
+  const mochi = draw(at({ at: '133' }), desk).texts
+  const eevee = page(desk, 133)
+  assert.deepEqual(mochi.slice(mochi.indexOf('Seen') - 1, mochi.indexOf('Times caught') + 1), [
+    `${eevee.seen}`,
+    'Seen',
+    `${eevee.caught}`,
+    'Times caught',
+  ])
+  assert.ok(mochi.includes(`You have ${eevee.yours.length}`))
+  if (eevee.yours.length > eevee.caught) assert.ok(mochi.includes('Some joined you without being caught.'))
+  const released = everything(true)
+  const texts = draw(at({ at: '1' }), released).texts
+  assert.ok(texts.includes('You have none now'))
+  assert.ok(
+    !draw(at({ at: '1' }), everything(false))
+      .texts.join()
+      .includes('You have'),
+    'never caught, never had',
+  )
+})
+
+test('yours: the highest level first, six at most, each a way into the Box', () => {
+  const desk = desks.kanto
+  const n = desk.dex('kanto').find(r => page(desk, r.number).yours.length > 1)!.number
+  const { yours, species } = page(desk, n)
+  const it = draw(at({ at: `${n}` }), desk)
+  const levels = it.texts.filter(t => /^Lv \d+$/.test(t)).map(t => +t.slice(3))
+  assert.deepEqual(
+    levels,
+    yours
+      .map(m => m.level)
+      .sort((a, b) => b - a)
+      .slice(0, 6),
+  )
+  press(it, `mine-${yours[0]!.id}`)
+  assert.deepEqual(it.went, [{ to: 'box', at: yours[0]!.id }])
+  press(it, 'see')
+  assert.deepEqual(it.went[1], { to: 'box', species })
+  const many = deskFor({
+    ...SAVES.kanto,
+    box: Array.from({ length: 30 }, (_, i) => ({ ...SAVES.kanto.box![0]!, id: `z${i}`, species: species! })),
+  })
+  const crowd = draw(at({ at: `${n}` }), many)
+  assert.ok(crowd.texts.includes('and 24 more') && crowd.texts.includes('See in PC Box (30)'))
+})
+
+// ── Evolving from here ──
+
+test('one of yours in the party that a stone works on has its button, and the question says all', () => {
+  const desk = desks.kanto
+  const it = draw(at({ at: '25' }), desk)
+  assert.ok(it.texts.includes('Use Thunder Stone on Volt'))
+  press(it, 'evolve-0')
+  const ask = it.set[0]!.ask!
+  const s = at({ at: '25', ask })
+  const seen = page(desk, 26).state !== 'unseen'
+  assert.deepEqual(dex.question!(s, desk), {
+    title: 'Evolve Volt?',
+    text: `${seen ? 'It becomes Raichu.' : "You haven't seen what it becomes yet."} It can't change back. This uses one Thunder Stone.`,
+    keep: 'Not now',
+    yes: 'Evolve Volt',
+    act: {
+      do: 'evolve',
+      id: 'p2',
+      into: { number: 26, form: 'regular' },
+      item: 'thunder-stone',
+      as: 'pikachu|regular',
+    },
+  })
+  const without = deskFor({ ...SAVES.kanto, bag: {} })
+  assert.equal(dex.question!(s, without), null, 'the stone went elsewhere')
+  assert.equal(dex.question!(s, deskFor({ ...SAVES.kanto, party: SAVES.kanto.party.slice(0, 2) })), null)
+  assert.ok(
+    !draw(at({ at: '25' }), without)
+      .texts.join()
+      .includes('on Volt'),
+  )
+})
+
+test('one that is ready evolves; resting or offline the button stays, off, with its reason', () => {
+  const ready = { ...SAVES.kanto, party: [{ ...SAVES.kanto.party[1]!, xp: 1_000_000 }, SAVES.kanto.party[2]!] }
+  const it = draw(at({ at: '14' }), deskFor(ready))
+  assert.ok(it.texts.includes('Evolve Kakuna'))
+  const off = draw(at({ at: '25' }), deskFor({ ...SAVES.kanto, isOff: true }))
+  assert.ok(off.texts.includes('Use Thunder Stone on Volt') && off.texts.includes('Your Pokémon are resting.'))
+  press(off, 'evolve-0')
+  assert.deepEqual(off.set, [])
+  const away = draw(at({ at: '25' }), desks.kanto, { off: "Can't reach studio." })
+  press(away, 'evolve-0')
+  assert.deepEqual(away.set, [])
+  assert.ok(away.texts.includes("Can't reach studio."))
+})
+
+test('one in the box only: a stone that works on it says what to do first', () => {
+  const [volt] = SAVES.kanto.party.slice(2)
+  const desk = deskFor({ ...SAVES.kanto, party: SAVES.kanto.party.slice(0, 1), box: [volt!] })
+  const { texts } = draw(at({ at: '25' }), desk)
+  assert.ok(texts.includes('Your Thunder Stone works on this one. Swap one into your party first.'))
+  // One caught straight into the box: its gender isn't known yet.
+  const kirlia = { ...volt!, id: 'k', species: 'kirlia', gender: undefined }
+  const unsure = saveOf({ party: SAVES.kanto.party, box: [kirlia], bag: { 'dawn-stone': 1 } })
+  const words = draw(at({ at: '281', region: 'hoenn' }), deskFor(unsure)).texts
+  assert.ok(words.includes('Your Dawn Stone works on this one if it is male. Swap one into your party first.'))
+})
+
+test('a right click has the same words as the buttons', () => {
+  const labels = (n: number, desk: Desk) => dex.menu!(at({ at: `${n}` }), desk).map(c => c.label)
+  const { texts } = draw(at({ at: '25' }), desks.kanto)
+  const menu = labels(25, desks.kanto)
+  assert.ok(menu.length >= 1 && menu.every(label => texts.includes(label)), menu.join())
+  assert.deepEqual(labels(658, desks.kanto), ['How to open Kalos'])
+  assert.deepEqual(dex.menu!(at(), desks.kanto), [])
+})
+
+// ── The rest of the window ──
+
+test('a step of the chain: in the list it is chosen, hidden by a filter it is a link with a way back', () => {
+  const desk = desks.kanto
+  const it = draw(at({ at: '4' }), desk)
+  press(it, 'step-0-5-regular')
+  assert.deepEqual(it.set, [{ at: '5' }])
+  const hidden = draw(at({ at: '4', q: 'charmander' }), desk)
+  press(hidden, 'step-0-5-regular')
+  assert.deepEqual([hidden.set, hidden.went], [[], [{ to: 'dex', at: '5' }]])
+  const pikachu = draw(at({ at: '25' }), desk)
+  press(pikachu, 'way-0-26-regular-0')
+  press(pikachu, 'step-0-172-regular')
+  assert.deepEqual(pikachu.went, [
+    { to: 'mart', at: 'thunder-stone' },
+    { to: 'dex', at: '172' },
+  ])
+})
+
+test('all eight regions and All, each with how far it is; one press goes there, to a clean list', () => {
+  const desk = desks.sinnoh
+  const it = draw(at({ at: '4', isPicking: true, q: '' }), desk)
+  for (const r of desk.regions)
+    assert.ok(it.texts.includes(r.name) && it.texts.includes(`${r.seen} of ${r.total} seen`), r.name)
+  assert.ok(it.texts.includes('All regions') && it.texts.includes('You are here') && it.texts.includes('Closed'))
+  press(it, 'region-johto')
+  const [to] = it.set as [DexPlace]
+  assert.deepEqual([to.region, to.show, to.q, to.isPicking], ['johto', 'all', '', false])
+  assert.ok(keys(at(to), desk).includes(to.at))
+  assert.equal(it.ui.at, 'list', 'the arrows go on in the list')
+  press(it, 'region-all')
+  assert.equal((it.set[1] as DexPlace).at, '4', 'who is shown there too stays chosen')
+  const shut = draw(at({ at: '4' }), desk)
+  press(shut, 'region')
+  assert.deepEqual(shut.set, [{ isPicking: true }])
+  assert.equal(shut.ui.at, 'region-kanto', 'the keyboard goes along')
+})
+
+test('a filter that hides everyone, or a search, is named and undone with one press', () => {
+  const none = (s: Partial<DexPlace>, desk = desks.kanto) => {
+    const it = draw(at(s), desk)
+    assert.ok(!it.texts.includes('<list>'))
+    press(it, 'empty')
+    return [it.texts.join(' | '), it.set[0]] as const
+  }
+  const [zzz, all] = none({ q: 'zzz' })
+  assert.match(
+    zzz,
+    /No Pokémon you've seen is called “zzz” \| One you haven't seen can be found by its number or its whole name\./,
+  )
+  assert.match(zzz, /Nobody chosen/)
+  assert.deepEqual([all!.q, all!.show], ['', 'all'])
+  assert.match(none({ q: '9999' })[0], /No Pokémon has number “9999”/)
+  const [hidden, back] = none({ q: 'mochi', show: 'unseen' })
+  assert.match(hidden, /Nothing for “mochi” under Not seen/)
+  assert.deepEqual([back!.q, back!.show, back!.at], [undefined, 'all', '133'], 'what was typed stays')
+  assert.match(none({ show: 'unseen' }, everything(true))[0], /You've seen every one in Kanto/)
+  assert.match(none({ show: 'unseen', region: 'all' }, everything(true))[0], /You've seen every one \|/)
+  assert.match(none({ show: 'caught' }, desks.newPlayer)[0], /Nothing here yet/)
+})
+
+test('a chip chooses somebody it shows', () => {
+  const desk = desks.kanto
+  const it = draw(at({ at: '4' }), desk)
+  press(it, 'show-unseen')
+  const s = at(it.set[0] as DexPlace)
+  assert.equal(s.show, 'unseen')
+  assert.equal(s.at, keys(s, desk)[0])
+})
+
+test('the first minute leads to the first partner, the first day says how it goes on', () => {
+  const first = draw(dex.start(desks.newPlayer), desks.newPlayer)
+  assert.ok(first.texts.includes('Your Pokédex starts with your first partner.'))
+  press(first, 'partner')
+  assert.deepEqual(first.went, [{ to: 'region', at: 'kanto' }])
+  assert.ok(first.texts.includes('<list>'), 'the silhouettes are there')
+  const day = draw(dex.start(desks.onePokemon), desks.onePokemon).texts.join(' ')
+  assert.match(day, /Your Pokédex starts here\. Wild Pokémon turn up by themselves while you work\./)
+  assert.doesNotMatch(draw(dex.start(desks.kanto), desks.kanto).texts.join(' '), /starts/)
+  const narrowed = draw({ ...dex.start(desks.onePokemon), show: 'caught' }, desks.onePokemon)
+  assert.doesNotMatch(narrowed.texts.join(' '), /starts here/)
+  const later = { ...desks.kanto, partner: { ...desks.newPlayer.partner!, region: 'johto' as const } }
+  assert.ok(draw(dex.start(later), later).texts.includes('A partner waits for you in Johto.'))
+})
+
+test('a nickname says whose it is, and leads there', () => {
+  const it = draw(at({ q: 'mochi', at: '133' }), desks.kanto)
+  assert.ok(it.texts.includes('Mochi is in your PC Box'))
+  press(it, 'whose-b93')
+  assert.deepEqual(it.went, [{ to: 'box', at: 'b93' }])
+  assert.ok(draw(at({ q: 'volt', at: '25' }), desks.kanto).texts.includes('Volt is in your party'))
+})
+
+test('New for a day, until its page was open; never one without a date', t => {
+  const desk = deskFor(SAVES.kanto)
+  const row = desk.dex().find(r => r.firstSeen !== null && r.number !== 4)!
+  t.mock.method(Date, 'now', () => row.firstSeen! + DAY / 2)
+  looked.clear()
+  const { hands } = draw(at({ at: '4' }), desk)
+  const has = (n: number) => {
+    const texts: string[] = []
+    const read = (it: any): void => (typeof it === 'string' ? void texts.push(it) : it?.of?.kids.forEach(read))
+    read(dex.cell!(`${n}`, hands, {}))
+    return texts.includes('New')
+  }
+  assert.ok(has(row.number))
+  assert.ok(!has(desk.dex().find(r => r.state === 'unseen')!.number))
+  draw(at({ at: `${row.number}` }), desk)
+  assert.ok(!has(row.number))
+  looked.clear()
+  t.mock.method(Date, 'now', () => row.firstSeen! + 2 * DAY)
+  assert.ok(!has(row.number))
+})
+
+test('one looked at as a silhouette is New once it was met', t => {
+  const [before, after] = [deskFor(SAVES.newPlayer), deskFor(SAVES.onePokemon)]
+  looked.clear()
+  t.mock.method(Date, 'now', () => after.page(4)!.firstSeen! + 1000)
+  draw(at({ at: '4' }), before)
+  assert.ok(!looked.has(4))
+  draw(at({ at: '4' }), after)
+  assert.ok(looked.has(4))
+})
+
+test('every species can be drawn on every save, large and small, with every part named once', () => {
+  for (const [name, desk] of [...all, ['everything', everything(true)] as const])
+    for (const size of [
+      [960, 640],
+      [640, 480],
+    ])
+      for (let n = 1; n <= 905; n += 1) {
+        const { ui, texts } = draw(at({ at: `${n}`, region: 'all' }), desk, { size })
+        const ids = ui.stops.map(s => s.id)
+        assert.equal(new Set(ids).size, ids.length, `${name} ${n}: ${ids.join(' ')}`)
+        assert.doesNotMatch(texts.join(' '), /undefined|null|NaN|\[object/, `${name} ${n}`)
+      }
+})
+
+test('the regions of the game are the regions here', () => {
+  assert.equal(TRAVEL_REGIONS.flatMap(r => speciesIn(r)).length, 905)
+})
+
+test('pictures: each step has the one of its own form, and there are two sizes in all', () => {
+  const { asked, hands } = draw(at({ at: '53' }), desks.kanto)
+  assert.ok(asked.some(([species, , form]) => species === 'persian' && form === 'alola'))
+  dex.cell!('1', hands, {} as any)
+  assert.deepEqual(asked.at(-1)!.slice(0, 1), ['bulbasaur'])
+  assert.equal(new Set(asked.map(([, size]) => size)).size, 2, 'each size is a file of its own')
+})
+
+test('one not seen yet is never in colour: not on its page, in a chain, or in the list', () => {
+  const desk = desks.kanto
+  for (const number of [1, 2, 25, 133, 151, 700]) {
+    const { coloured, hands } = draw(at({ at: `${number}` }), desk)
+    const seen = coloured.filter(species => desk.page(NAMES.indexOf(species) + 1)!.state !== 'unseen')
+    assert.deepEqual(coloured, seen, `on page ${number}`)
+    assert.equal(coloured.includes(NAMES[number - 1]!), desk.page(number)!.state !== 'unseen')
+    const card = dex.cell!(`${number}`, hands, {} as any) as any
+    const all = (it: any): string[] => (it?.of ? [...(it.of.colour ?? []), ...it.of.kids.flatMap(all)] : [])
+    assert.equal(all(card).length, desk.page(number)!.state === 'unseen' ? 0 : 1)
+  }
+})
+
+test("a silhouette in a long chain's row has the lighter ground of the cards, and its number the room it needs", () => {
+  const { of } = dex.draw(draw(at({ at: '133' }), desks.kanto).hands).side as any
+  const rows: any[] = []
+  const find = (it: any) =>
+    it?.of && (it.of.id?.[0]?.startsWith?.('step-') && rows.push(it.of), it.of.kids.forEach(find))
+  find({ of })
+  const ground = (id: string) => rows.find(r => r.id[0] === id)?.bg[0]
+  assert.equal(ground('step-0-135-regular'), draw(at(), desks.kanto).ui.p.off)
+  assert.notEqual(ground('step-0-134-regular'), ground('step-0-135-regular'))
+  assert.ok(draw(at({ at: '133' }), desks.kanto).texts.includes('Johto'))
+  assert.ok(!draw(at({ at: '133' }), desks.kanto, { size: [640, 480] }).texts.includes('Johto'))
+})

@@ -260,13 +260,17 @@ export class Windows {
   wants                                        = null
   /** Which part gets the keyboard next, '' for the list. */
   focus                = null
-  said                                          = null
+  said                                                      = null
+  /** Whether that was said a moment ago: where a view has no fixed line it is told that long, over the list. */
+  isFresh = false
   undo             = null
   news                                 = null
   doing                                                = null
   mine                                  = null
   // The last change may or may not have been made. `at`: when it was last looked for.
   unsure                        = null
+  // A change being taken in, and what is still to be worked out for it.
+  coming                                                           = null
   posed                                            = null
   families = new Map                   ()
 
@@ -316,7 +320,7 @@ export class Windows {
     if (!this.isOpen) return
     if (this.desk) this.leave()
     this.home()
-    Object.assign(this, { isOpen: false, said: null, undo: null, news: null })
+    Object.assign(this, { isOpen: false, said: null, undo: null, news: null, coming: null })
   }
 
   /** A click on the rail: where the person left it, with their own filters. */
@@ -372,6 +376,7 @@ export class Windows {
     if (!this.desk) return
     this.check()
     this.groups = this.listed = this.view.list(this.s, this.desk)
+    if (!this.s.at) this.choose(keysOf(this.listed)[0] ?? '')
   }
 
           leave() {
@@ -404,8 +409,9 @@ export class Windows {
     this.bump()
     const list = this.view.list(this.s, this.desk)
     if (same(list, this.listed)) return
-    // Nothing can be done with one that is hidden now.
-    const isHidden = keysOf(this.listed).includes(this.s.at) && !keysOf(list).includes(this.s.at)
+    // Nothing can be done with one that is hidden now, nor with nobody.
+    const { at } = this.s
+    const isHidden = (!at || keysOf(this.listed).includes(at)) && !keysOf(list).includes(at)
     this.groups = this.listed = list
     this.wants = {}
     if (isHidden) this.choose(keysOf(list)[0] ?? '')
@@ -451,8 +457,13 @@ export class Windows {
 
   /** On the fixed line. */
   say(text        ) {
-    this.said = { text, isBad: false }
+    this.tell(text)
     this.bump()
+  }
+
+          tell(text        , isBad = false) {
+    this.said = { text, isBad, at: Date.now() }
+    this.isFresh = true
   }
 
   // ── Acts ──
@@ -470,13 +481,13 @@ export class Windows {
         this.doing = null
         this.mine = { act, at: Date.now() }
         this.bump()
-        if (!answer) return void (this.said = { text: 'Another change is still being saved. Try again.', isBad: true })
+        if (!answer) return this.tell('Another change is still being saved. Try again.', true)
         const { isDone, isUnsure, undo } = answer
         if (isUnsure) this.readAgain((this.unsure = { at: 0 }))
         if (act.do === 'sail' && isDone && this.isOpen) return this.around.sailed()
         const text = isUndo && isDone ? `Undone. ${answer.text}` : answer.text
         if (!this.isOpen) return this.around.toast(text)
-        this.said = { text, isBad: !isDone }
+        this.tell(text, !isDone)
         // What was refused changed nothing: the one before can still be undone.
         if (isDone || isUnsure) this.undo = (!isUndo && undo) || null
       })
@@ -501,7 +512,7 @@ export class Windows {
     const text = undoOff(this.undo, this.desk)
     if (!text) return void this.act(this.undo, true)
     this.undo = null
-    this.said = { text, isBad: true }
+    this.tell(text, true)
     this.bump()
   }
 
@@ -546,6 +557,10 @@ export class Windows {
   }
 
   /** Looks what is new. Does next to nothing when nothing is. */
+  get isTakingIn() {
+    return this.coming !== null
+  }
+
   tick() {
     if (!this.isOpen) return
     const [desk, trouble] = [this.around.desk(), this.around.trouble()]
@@ -554,7 +569,20 @@ export class Windows {
       this.bump()
     }
     // While the game starts again, what was known stays in sight.
-    if (desk && desk !== this.desk) this.settle(desk)
+    if (desk && !this.desk) this.settle(desk)
+    // Worked out piece by piece, each kept by the desk: in one go it holds the strip up when the box is full.
+    else if (this.coming || (desk && desk !== this.desk)) {
+      const { desk: next, todo } = (this.coming ??= {
+        desk: desk ,
+        todo: [d => d.box, d => d.regions, d => this.view.list(this.s, d)],
+      })
+      const work = todo.shift()
+      if (work) work(next)
+      else {
+        this.coming = null
+        this.settle(next)
+      }
+    }
     if (this.doing) {
       const ms = since(this.doing.at)
       const told = ms < SAVING_MS ? '' : ms < LONG_MS ? 'Saving…' : 'Still waiting for an answer…'
@@ -565,6 +593,10 @@ export class Windows {
     }
     if (this.unsure && since(this.unsure.at) >= CHECK_MS) this.readAgain(this.unsure)
     if (this.news && since(this.news.at) >= NEWS_MS) this.closeNews()
+    if (this.isFresh && since(this.said?.at ?? 0) >= NEWS_MS) {
+      this.isFresh = false
+      this.bump()
+    }
   }
 
           settle(desk      ) {
@@ -575,9 +607,17 @@ export class Windows {
     if (!was) return this.open(this.goal ?? { to: this.tab })
     const news = newsOf(was, desk, id => this.isMine(id))
     if (news) this.news = { ...news, at: Date.now() }
+    const { at } = this.s
+    const [keys, isEmpty] = [keysOf(this.groups), !keysOf(this.listed).length]
     this.check(was)
     this.listed = this.view.list(this.s, desk)
     this.groups = steady(this.groups, this.listed)
+    // One taken away elsewhere leaves nobody chosen: the next press was meant for that one.
+    if (this.s.at || !(isEmpty || this.isMine(at))) return
+    const now = keysOf(this.listed)
+    const i = keys.indexOf(at)
+    const next = [...keys.slice(i + 1), ...keys.slice(0, Math.max(i, 0)).reverse()].find(key => now.includes(key))
+    this.choose(next ?? now[0] ?? '')
   }
 
           isMine(id        ) {
@@ -591,11 +631,11 @@ export class Windows {
     const { at, ask } = this.s
     if (at && this.view.nameOf(at, this.desk ) === null) {
       const name = was && this.view.nameOf(at, was)
-      if (name && !this.isMine(at)) this.said = { text: `${name} is no longer here.`, isBad: true }
+      if (name && !this.isMine(at)) this.tell(`${name} is no longer here.`, true)
       this.states[this.tab] = { ...this.s, at: '', ask: undefined }
     } else if (ask && !this.question()) {
       this.states[this.tab] = { ...this.s, ask: undefined }
-      this.said = { text: 'It has changed since: look again.', isBad: true }
+      this.tell('It has changed since: look again.', true)
     }
   }
 }

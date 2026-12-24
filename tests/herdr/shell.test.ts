@@ -156,7 +156,7 @@ test('what is typed is searched for; a link starts with none of it, and the way 
   play('choose', id)
   play('press', 'see')
   assert.deepEqual([deskState()!.tab, has('back')], ['dex', true])
-  play('press', 'on')
+  play('press', 'goal')
   assert.equal(deskState()!.steps, 2)
   play('key', 'escape')
   play('press', 'back')
@@ -243,6 +243,15 @@ test('a double press acts once; closed before the answer, a toast tells it', asy
   answer({ text: 'Mochi joined.', isDone: true })
   await soon()
   assert.deepEqual(toasts, ['Mochi joined.'])
+})
+
+test('where no line tells it, what happened is told for a while and leaves', async () => {
+  open({ to: 'dex' })
+  windows.say('Volt evolved into Raichu!')
+  wait(600)
+  assert.equal(deskState()!.toast, 'Volt evolved into Raichu!')
+  wait(10_000)
+  assert.equal(deskState()!.toast, undefined)
 })
 
 test('Undo is on the line, and Cmd+Z does the same', async () => {

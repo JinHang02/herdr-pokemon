@@ -407,6 +407,30 @@ test('the strip puts each box where it belongs, in points', async () => {
   )
 })
 
+test('a drawing that takes long, though not long enough to be stopped, has the next ones drawn simpler', async t => {
+  const { herdr } = home(t)
+  let clock = 1000
+  const pictures = createPictures(herdr, () => clock)
+  const drawing = (ms: number) => {
+    pictures.of(first, 5)
+    clock += ms
+    pictures.shown()
+    clock += 1000
+    return pictures.isSlow()
+  }
+  assert.deepEqual([drawing(6), drawing(6), drawing(20), drawing(6)], [false, false, true, true])
+  clock += 60 * 60_000
+  assert.equal(drawing(6), false)
+})
+
+test('drawn simpler, no scene takes more than 1200 blocks, however wide the window', () => {
+  for (const total of [324, 688])
+    for (const { name, status, look } of shots(SIZES[0]!)) {
+      const { length } = boxesOf(layersOf(status, lefts, total - 24, 14, look, total), undefined, true)
+      assert.ok(length <= 1200, `${name}, ${total} columns: ${length} blocks`)
+    }
+})
+
 test('a picture whose making was stopped is made later, whole', async t => {
   const { folder, herdr, files } = home(t)
   const pictures = createPictures(herdr)
