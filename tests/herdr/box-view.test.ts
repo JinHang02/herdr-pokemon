@@ -22,7 +22,7 @@ const KIT = `
   const el = of => new Proxy(of, { get: (_, k) => (k === 'of' ? of : (...a) => ((of[k] = a), (typeof a[0] === 'string' && (of[k + ' ' + a[0]] = a[1])), el(of))) })
   export const div = () => el({}), h_flex = div, v_flex = div, image = div, Button = { new: div }, Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: div }, svg = div, v_virtual_list = div, View = class {}
   export const ScrollHandle = { new: () => ({ offset: () => ({ y: 0 }), viewport_size: () => ({ height: 90 }), scroll_to_item: i => void globalThis.herdrs.rows.push(i), release() {} }) }
-  export const VirtualListScrollHandle = ScrollHandle
+  export const VirtualListScrollHandle = ScrollHandle, PathBuilder = {}
   export const InputState = { new() {
     let text = '', range = { start: 0, end: 0 }
     const on = {}
