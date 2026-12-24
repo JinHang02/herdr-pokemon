@@ -209,7 +209,9 @@ export default async function (box) {
     await at(agent)
     await enter()
   }
-  assert.match((await at('pi')).text, /pokemon-herdr\.js was changed by hand.* Delete it yourself/)
+  const changed = await at('pi')
+  assert.equal(changed.file, files.pi)
+  assert.match(changed.text, /^The file was changed by hand.* Delete it yourself/)
   await sleep(300)
   shot('disconnect-pi-changed')
   await shut()

@@ -330,7 +330,7 @@ export async function planFor(io: Mac, agent: Agent, how: How): Promise<Plan> {
     // Pi runs ours with a line of the person's on top all the same, and beside another of ours it would tell twice.
     if (agent === 'pi' && !was.startsWith(MARK) && was.includes('/mods/pokemon/pi.mjs'))
       throw new Error(
-        `${file} was changed by hand, and is left alone: Pi still runs it. Delete it yourself, then ${isOut ? 'type /reload in each Pi that is open' : 'try again'}`,
+        `was changed by hand, and is left alone: Pi still runs it. Delete it yourself, then ${isOut ? 'type /reload in each Pi that is open' : 'try again'}`,
       )
     // What goes is what is there, whatever a person made of it.
     if (agent === 'pi' && isOut) plan.entries = was
