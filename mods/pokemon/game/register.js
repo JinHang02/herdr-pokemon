@@ -3118,14 +3118,16 @@ function menuData(m        )           {
   const s = view()
   const lv = level(m.xp)
   const isReady = readyKeys.has(readyKey(m))
-  const stage = (item        ) => m.next?.find(st => st.way.kind === 'item' && st.way.item === item)
-  const into = (st                   ) => (st ? speciesName(st.species) : undefined)
   const due = isReady && readyContext ? dueIn(s, m, readyContext) : []
   // Named by its form, as the command would pick it. Looks (Vivillon's patterns) go by the species: which is its own.
   const formOf = (st       ) => evolvedForm(st, m.form, Object.keys(SPECIES[st.species]?.forms ?? {}))
-  const pool = regionPool(due, formOf, m.form, s.region)
-  const forms = new Set(pool.map(st => displayName(st.species, formOf(st))))
-  const evolvesNow = [...(forms.size > MAX_FORM_PICKS ? new Set(pool.map(st => speciesName(st.species))) : forms)]
+  const namesOf = (stages         ) => {
+    const pool = regionPool(stages, formOf, m.form, s.region)
+    const forms = new Set(pool.map(st => displayName(st.species, formOf(st))))
+    return [...(forms.size > MAX_FORM_PICKS ? new Set(pool.map(st => speciesName(st.species))) : forms)]
+  }
+  const into = (item        ) =>
+    namesOf((m.next ?? []).filter(st => st.way.kind === 'item' && st.way.item === item)).join(' or ') || undefined
   const types = SPECIES[m.species]?.types ?? []
   // SPECIES is in the downloaded list's order, Pokédex order: no wait for the download.
   const dex = Object.keys(SPECIES).indexOf(m.species)
@@ -3144,8 +3146,8 @@ function menuData(m        )           {
     isLead: s.party[0]?.id === m.id,
     partySize: s.party.length,
     box: s.box ?? [],
-    bag: ITEMS.filter(i => (s.bag?.[i.id] ?? 0) > 0).map(i => [i.id, i.name, s.bag?.[i.id] ?? 0, into(stage(i.id))]),
-    evolvesNow,
+    bag: ITEMS.filter(i => (s.bag?.[i.id] ?? 0) > 0).map(i => [i.id, i.name, s.bag?.[i.id] ?? 0, into(i.id)]),
+    evolvesNow: namesOf(due),
     canEvolve: Boolean(m.next?.some(st => st.way.kind !== 'shed')),
     isStopped: m.heldItem === 'everstone',
     evolves,

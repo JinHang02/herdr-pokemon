@@ -332,3 +332,9 @@ test('with keys, Backspace on an empty field still posts the empty text, so the 
   d.key({ key: 'x' })
   expect(d.posts).toEqual([{ typed: '' }, { act: 'close', typed: '', field: '' }])
 })
+
+test('a list that got shorter is drawn with its cursor on a row there is', () => {
+  const p = menuView(at('swap', { page: 3, sel: 5 }), data({ box: [member('eevee')] }), band(140, 14))!
+  const drawn = p.lines.map(l => l.map(([t]) => t).join('')).join('\n')
+  expect(drawn).toContain('▸ CANCEL')
+})

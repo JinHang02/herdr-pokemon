@@ -550,6 +550,30 @@ for (const [species, at, region, row, form] of READY)
     }
   })
 
+for (const [region, name, form] of [
+  ['alola', 'Raichu (Alola)', 'alola'],
+  [undefined, 'Raichu', 'regular'],
+] as const)
+  test(`in region ${region} the Bag's row of a Thunder Stone says ${name}, which it makes`, SLOW, async ($, on) => {
+    const saved = {
+      ...emptySave(),
+      ...(region && { region }),
+      party: [member('pikachu'), member('eevee', { next: [] })],
+      bag: { 'thunder-stone': 1 },
+    } as Save
+    const world = { ...net(), list: JSON.stringify(ALL), chains: chainsOf('pikachu'), genderRates: {} }
+    const w = await begin($ as never, on as never, saved, undefined, undefined, world)
+    await cmd($, 'pokemon', 'party')
+    const band = await mountBand($, 30, 140)
+    for (let i = 0; i < 40 && !w.saveNow().party[0]!.next; i++) await w.clock.advance(250)
+    await clickOn(band, PIKA[0], w.clock)
+    await choose(band, 'ITEM')
+    expect((await menuText(band)).match(/→ [A-Z][a-z]+( \(\w+\))?/)?.[0]).toBe(`→ ${name}`)
+    await choose(band, 'Thunder Stone')
+    for (let i = 0; i < 200 && w.saveNow().party[0]!.species === 'pikachu'; i++) await w.clock.advance(250)
+    expect([w.saveNow().party[0]!.species, w.saveNow().party[0]!.form]).toEqual(['raichu', form])
+  })
+
 test('a Pokémon clicked beside an open Mart or question opens no menu, then or later', SLOW, async ($, on) => {
   const { w, band } = await setUp($ as never, on as never, pair())
   for (const [open, key] of [

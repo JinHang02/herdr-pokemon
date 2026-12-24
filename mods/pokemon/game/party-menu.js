@@ -4,7 +4,6 @@
 import { BLUE, BUTTON, HINT_GREY, INK, PANEL_BG, PANEL_EDGE, RED, wrap } from './dialogs.js'
                                                        
 import { itemName } from './items.js'
-import { slug } from './lookup.js'
 import { NICK_MAX } from './nickname.js'
 import { callOf, displayName, level, nameOf, widthOf } from './save.js'
                                     
@@ -146,14 +145,18 @@ function rows(m      , d          )        {
         })),
       ]
     case 'swap': {
-      // The nickname or the species, with or without its signs (`hooh`, `mr mime`); as typed too, for a name of signs alone.
-      const typed = m.typed.trim().toLowerCase()
-      const plain = (name        ) => slug(name).replaceAll('-', '')
-      const want = plain(typed)
-      const hit = (b        ) =>
-        [callOf(b), displayName(b.species, b.form)].some(
-          n => n.toLowerCase().startsWith(typed) || (want && plain(n).startsWith(want)),
-        )
+      // The nickname or the species, with or without its accents, dots and dashes (`hooh`, `mr mime`, `nidoran f`).
+      const plain = (text        ) =>
+        text
+          .toLowerCase()
+          .normalize('NFKD')
+          .replace(/[\p{M}\p{P}\p{Z}]/gu, '')
+      const want = plain(m.typed)
+      const hit = (b        ) => {
+        const species = displayName(b.species, b.form)
+        const names = [callOf(b), species, species.replace('♀', 'f').replace('♂', 'm')]
+        return names.some(n => (want ? plain(n).startsWith(want) : n.startsWith(m.typed.trim())))
+      }
       return d.box.filter(hit).map((b)      => ({
         label: `${nameOf(b)} Lv${level(b.xp)}${b.heldItem ? ` · ${itemName(b.heldItem)}` : ''}`,
         go: () => run({ kind: 'swap', boxId: b.id }),
@@ -178,14 +181,18 @@ const PAGE_ROWS = 6
 
 export const pages = (m      , d          ) => (isList(m) ? Math.max(1, Math.ceil(rows(m, d).length / PAGE_ROWS)) : 1)
 
-// The last one, when the list has got shorter since.
-const pageOf = (m      , d          ) => Math.min(m.page, pages(m, d) - 1)
+// On the last page and its CANCEL at most, when the list has got shorter since.
+function settled(m      , d          )       {
+  if (!isList(m)) return m
+  const page = Math.min(m.page, pages(m, d) - 1)
+  return { ...m, page, sel: Math.min(m.sel, PAGE_ROWS, rows(m, d).length - page * PAGE_ROWS) }
+}
 
 // The rows on screen: one page of a list, then CANCEL.
 function shown(m      , d          )        {
   const all = rows(m, d)
   if (!isList(m)) return all
-  const page = pageOf(m, d)
+  const { page } = settled(m, d)
   return [...all.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS), CANCEL]
 }
 
@@ -196,12 +203,12 @@ export const columns = (m      ) => (m.screen === 'cmd' || m.screen === 'deposit
 
 export function act(m      , a         , d          , now        )         {
   if (now - m.at > MENU_IDLE_MS) return { menu: null }
-  m = { ...m, at: now }
+  m = settled({ ...m, at: now }, d)
   const list = shown(m, d)
   const n = list.length
   const turn = (by        )         => {
     const p = pages(m, d)
-    return { menu: p > 1 ? { ...m, page: (pageOf(m, d) + by + p) % p, sel: 0 } : m }
+    return { menu: p > 1 ? { ...m, page: (m.page + by + p) % p, sel: 0 } : m }
   }
   if (typeof a === 'object') {
     if ('typed' in a) {
@@ -338,7 +345,7 @@ function layout(m      , d          , bandWidth        ) {
   const down = Math.ceil(opts.length / cols)
   const colW = Math.max(0, ...opts.map(o => widthOf(o.label) + (o.tag ? widthOf(o.tag) + 1 : 0))) + 3
   const p = pages(m, d)
-  const pager = p > 1 ? ` ◂ ${pageOf(m, d) + 1}/${p} ▸ ` : ''
+  const pager = p > 1 ? ` ◂ ${settled(m, d).page + 1}/${p} ▸ ` : ''
   const lineW = Math.max(0, ...s.lines.map(l => widthOf(l.map(([t]) => t).join(''))))
   const hintW = widthOf(s.hint) + 4 + (pager ? widthOf(pager) + 2 : 0)
   const w = 4 + Math.max(lineW, colW * cols, widthOf(s.title) + 4, hintW)
@@ -355,6 +362,7 @@ export const menuHeight = (m      , d          , columns        ) => layout({ ..
  * @returns null when the band can't hold the panel's border and choices: the menu closes.
  */
 export function menuView(menu      , d          , band             )                              {
+  menu = settled(menu, d)
   const cells = band.map(row => row.flatMap(([t, fg, bg]) => [...t].map((ch)          => [ch, fg, bg])))
   const rows = cells.length
   const bandWidth = cells[0]?.length ?? 0

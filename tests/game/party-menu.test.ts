@@ -239,7 +239,8 @@ test('item labels name the item, not its id', () => {
 
 test('the swap list finds a name typed without its signs, and a nickname of signs alone', () => {
   const box = ['flabebe', 'mr-mime', 'ho-oh', 'farfetchd', 'nidoran-f', 'porygon-z', 'eevee'].map(s => member(s))
-  const d = data({ box: [...box, member('charmander', { nickname: '★☆' }), member('chikorita', { nickname: 'J.R' })] })
+  const called = ['★☆', 'J.R', 'ピカ', '♀♂'].map(nickname => member('chikorita', { nickname }))
+  const d = data({ box: [...box, member('flareon'), member('mew'), ...called] })
   const found = (typed: string) => labels(at('swap', { typed }), d).slice(0, -1)
   for (const [typed, name] of [
     ['flabebe', 'Flabébé'],
@@ -253,9 +254,13 @@ test('the swap list finds a name typed without its signs, and a nickname of sign
     ['eevee ', 'Eevee'],
     ['★', '★☆'],
     ['jr', 'J.R'],
+    ['nidoran♀', 'Nidoran♀'],
+    ['ピ', 'ピカ'],
+    ['♀', '♀♂'],
   ] as const)
     expect([typed, found(typed).length, found(typed)[0]?.startsWith(name)]).toEqual([typed, 1, true])
-  expect(found('☆')).toEqual([])
+  // Letters it doesn't know are no reason to leave them out.
+  for (const typed of ['☆', '♂', 'eピ', 'mew♀']) expect([typed, ...found(typed)]).toEqual([typed])
   expect(found('')).toHaveLength(6)
 })
 
@@ -265,6 +270,8 @@ test('a list that got shorter shows its last page, and turns on from there', () 
     const m = at(screen, { page: 4 })
     expect(entries(m, d)).toHaveLength(3)
     expect(act(m, 'prev', d, 1).menu?.page).toBe(0)
+    // The cursor stays on a row there is, CANCEL at the end.
+    expect(act({ ...m, sel: 5 }, 'up', d, 1).menu?.sel).toBe(1)
     expect(entries(m, data({ box: [], bag: [] }))).toHaveLength(1)
   }
 })
