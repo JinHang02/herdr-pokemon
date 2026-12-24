@@ -203,6 +203,17 @@ export default async function (box) {
   await till(s => !s.connect)
   untouched()
   assert.deepEqual(fs.readdirSync(`${folders[2]}/extensions`), ['theirs.ts'])
+  fs.writeFileSync(files.pi, `// @ts-nocheck\n${shown.pi}`)
+  await open('disconnect')
+  for (const agent of ['claude', 'codex']) {
+    await at(agent)
+    await enter()
+  }
+  assert.match((await at('pi')).text, /pokemon-herdr\.js was changed by hand.* Delete it yourself/)
+  await sleep(300)
+  shot('disconnect-pi-changed')
+  await shut()
+  fs.rmSync(files.pi)
   console.log('disconnected: both files byte for byte as they were')
 
   // What is refused, and stays as it is.

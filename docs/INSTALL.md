@@ -88,7 +88,7 @@ Who played in Claude Code gets that party by itself, the first time the game sta
 
 ## 5. Connect the agents, if they want
 
-It is optional and needs Node.js 22.18 or newer (`node --version`). With it the party reacts to tests, pushes and installs of Claude Code, Codex and Pi; on Windows, of Claude Code and Pi. Ask the person to choose **Pokémon: connect agents** and to answer it: it changes a file of their agent's, so don't do that yourself. The dialog shows what it adds and where, and asks for each agent.
+It is optional and needs Node.js 22.18 or newer (`node --version`). With it the party reacts to tests, pushes and installs of Claude Code, Codex and Pi; on Windows, of Claude Code and Pi. Ask the person to choose **Pokémon: connect agents** and to answer it: it changes a file of their agent's, so don't do that yourself. The dialog shows what it adds and where, and asks for each agent on a page of its own: Claude Code, Codex, then Pi. For Pi alone, or with another connected already, a No or **Next** goes on to the next page.
 
 - **Claude Code:** its turns are then paid at each finished reply, while it has background jobs too. It was tried in one short live session (2.1.355: a test run and a commit). On Windows it works for the commands it runs with Bash and with PowerShell.
 - **Codex** also has to trust the entries. At its next start it says "Hooks need review": the person looks at them there and presses `t`, or does it later with `/hooks`. It was tried with the real Codex 0.180.0 on a Mac, with a stand-in for OpenAI's model.
