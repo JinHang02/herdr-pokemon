@@ -185,6 +185,14 @@ test('Pi: before a command Node starts only for a test or a build, and for each 
   assert.deepEqual(given(), commands)
 })
 
+test('the words before which Node starts are the same in the shell and in Pi', () => {
+  const read = (name: string) => fs.readFileSync(path.join(import.meta.dirname, '../../src/hook', name), 'utf8')
+  const shell = [...read('before.sh').matchAll(/\*(\w+)\*/g)].map(m => m[1]!)
+  const pi = /const LONG =\s*\/([\w|]+)\//.exec(read('pi.ts'))![1]!.split('|')
+  assert.ok(shell.length > 15)
+  assert.deepEqual(pi.sort(), shell.sort())
+})
+
 test('Pi: outside Herdr, or without the mod, the file registers nothing and says nothing', async t => {
   const out = await pi(t, { inHerdr: false })
   assert.deepEqual(out.handlers, [])

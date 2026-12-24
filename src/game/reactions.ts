@@ -65,6 +65,9 @@ const FAILED = oneOf(
   String.raw`^(?:Jest|ERROR): .*\bnot (?:met|meet)\b|^Failed! |^npm (?:ERR!|error)`,
   // A build's.
   String.raw`^(?:Found |✖ .*\(|.*compiled with )[1-9]\d* errors?\b`,
+  // Cargo, PHPUnit, pytest, make, Maven and Gradle. Maven's line with a time is of a try that may have a second one.
+  String.raw`^error: could not compile |^(?:FAILURES|ERRORS)!|^ERROR: file or directory not found: |^\S*make(?:\[\d+\])?: \*\*\* `,
+  String.raw`^(?:\[\w+\] )?(?:BUILD FAIL(?:ED|URE)\b|Tests(?: run)?: \d+,.* (?:Failures|Errors): [1-9](?!.*elapsed))`,
 )
 const PASSED = oneOf(
   `${count('Test (?:Files|Suites)|Tests')}[1-9]\\d* pass(?:ed|ing)?\\b`,
@@ -75,22 +78,38 @@ const NO_TESTS = oneOf(
   String.raw`\b[Nn]o tests? (?:ran|(?:were )?found|files?|to run)\b|\bcollected 0 items\b|^Ran 0 tests\b|^running 0 tests`,
   String.raw`${count('Tests')}\d+ (?:skipped|deselected)\b|^[ \t]*0 passing\b|^0 examples\b|^[ℹ#] pass +0$`,
 )
-// What a filter after the tests took away may be the failures: one that asks for the passes alone, or a summary whose
-// first line left isn't its first, where Playwright, vitest and jest put them.
-const FILTER = /^(?:head|tail|sed|awk|rg|[ef]?grep)\b/
-const PASSES = /^(?:sed|awk|rg|[ef]?grep)(?:(?!.*fail).*(?:pass|\bok\b)|(?=.*fail).* -\w*v)/i
-const CUT = /^(?:(?: {2,}\S.*\n)* {2}\d+ passed \(|[ \t]*Tests:?[ \t])/
+// What a filter after the tests took away may be the failures: one that asks for the passes alone, or that cut off the
+// start of a summary. PowerShell's have names of their own.
+const FILTER =
+  /^(?:head|tail|sed|awk|rg|[ef]?grep|findstr|sls|(?:gc|cat|get-content) .*-tail|(?:select|where)(?:-(?:object|string))?|\?)(?!\w)/i
+const PASSES =
+  /^(?:sed|awk|rg|[ef]?grep|findstr|sls|select-string|where(?:-object)?|\?)(?!\w)(?:(?!.*fail).*(?:pass|\bok\b)|(?=.*fail).* (?:-\w*v|-c?not|\/v))/i
+const FIRST = /^(?:head (?:-n ?|-|--lines=)|select(?:-object)? (?:.* )?-first )(\d+)/i
+// Failures stand first in a summary: jest and vitest tell the files' right before the tests', and Playwright's titles
+// are under their count, with an empty line or the last test of its line reporter above.
+function isCutSummary(output: string) {
+  const lines = output.split('\n')
+  return lines.some((line, i) => {
+    if (/^[ \t]*Tests:?[ \t]+\d.*(?: total|\(\d+\))$/.test(line)) {
+      while (/^ +(?:Affected|Last Failed) /.test(lines[i - 1] ?? '')) i--
+      return !/^[ \t]*Test (?:Suites|Files):?[ \t]/.test(lines[i - 1] ?? '')
+    }
+    if (!/^ {2}\d+ passed \(/.test(line)) return false
+    while (/^ {2,}\S/.test(lines[i - 1] ?? '')) i--
+    return /^ {4}/.test(lines[i]!) || !/^(?:$|\[\d+\/\d+\] )/.test(lines[i - 1] ?? 'cut')
+  })
+}
 // What an agent left out of a long output, in its own words.
 export const OMITTED =
-  /^(?:\[?\.\.\. (?:\d+ bytes omitted|command output truncated for persistence) \.\.\.|\[Showing (?:lines|last) .* of )/m
+  /^(?:\[?\.\.\. (?:\d+ bytes omitted|command output truncated for persistence|\[\d+ characters truncated\]) \.\.\.|\[Showing (?:lines|last) .* of )/m
 function isCut(command: string, output: string) {
   if (OMITTED.test(output)) return true
   const ran = split(command).map(p => commandAt(p.text))
   const filters = ran.slice(ran.findIndex(c => expand(c).some(isTestRun))).filter(c => FILTER.test(c))
   // `head` cut nothing off when it had room for more, the blank lines that an agent drops at both ends too.
-  const most = (c: string) => (c.startsWith('head') ? Number(/^head (?:-n ?|-|--lines=)(\d+)/.exec(c)?.[1] ?? 10) : 1e9)
+  const most = (c: string) => Number(FIRST.exec(c)?.[1] ?? (c.startsWith('head') ? 10 : 1e9))
   return filters.some(
-    c => PASSES.test(c) || (!/fail/i.test(c) && CUT.test(output)) || output.split('\n').length + 3 >= most(c),
+    c => PASSES.test(c) || (!/fail/i.test(c) && isCutSummary(output)) || output.split('\n').length + 3 >= most(c),
   )
 }
 

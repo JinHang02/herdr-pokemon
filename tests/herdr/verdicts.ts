@@ -31,6 +31,10 @@ const CARGO =
   'running 3 tests\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n\n   Doc-tests x\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out'
 const CARGO_BAD =
   'test a ... FAILED\n\ntest result: FAILED. 2 passed; 1 failed; 0 ignored\n\nerror: test failed, to rerun pass `--lib`'
+// Its line reporter goes up a line before each, and leaves none empty before the counts.
+const LINE = (n: number, of: number) => `${E}1A${E}2K[${n}/${of}] [chromium] › a.spec.ts:${n}:1 › adds\n`
+const PLAYWRIGHT_LINE = `Running 2 tests using 1 worker\n\n${LINE(1, 2)}${LINE(2, 2)}${E}1A${E}2K  2 passed (3.2s)`
+const VITEST_CHANGED = VITEST.replace('\n', '\n   Affected  2 of 9 test files (related to 3 changed files)\n')
 const last = (text: string, n: number) => text.split('\n').slice(-n).join('\n')
 const first = (text: string, n: number) => text.split('\n').slice(0, n).join('\n')
 const COMMITTED = '[main 1a2b3c4] Fix 2 failing tests\n 1 file changed, 1 insertion(+)'
@@ -310,4 +314,106 @@ export const CASES: Case[] = [
   ],
   ['a line of a log', 'passed', 'npx jest | tail', `validate: 2 errors expected\n${JEST}`],
   ['a commit refused after', 'passed', 'npx jest && git commit -m x', `${JEST}\nerror: pre-commit hook failed`, 1],
+  // Lines that a runner sometimes puts before its counts.
+  ['playwright, line by line', 'passed', 'npx playwright test --reporter=line | tail -5', PLAYWRIGHT_LINE],
+  ['playwright, a flaky one', 'passed', 'npx playwright test | tail', `..\n\n  1 flaky\n${TITLE}\n  4 passed (3.2s)`],
+  [
+    'playwright, a slow file',
+    'passed',
+    'npx playwright test | tail',
+    '..\n\n  Slow test file: a.spec.ts (16.2s)\n  Consider running tests from slow files in parallel.\n  4 passed (20.1s)',
+  ],
+  ['vitest, of what changed', 'passed', 'npx vitest run --changed | tail -20', VITEST_CHANGED],
+  ['pest', 'passed', 'make test | tail -3', '\n  Tests:    5 passed (10 assertions)\n  Duration: 0.12s'],
+  ['pest', 'failed', 'make test | tail -3', '\n  Tests:    1 failed, 4 passed (10 assertions)\n  Duration: 0.12s'],
+  // PowerShell's filters.
+  ['jest | Select-Object', 'passed', 'npx jest 2>&1 | Select-Object -Last 20', JEST],
+  ['jest | Select-Object', 'failed', 'npx jest 2>&1 | Select-Object -Last 4', last(JEST, 4)],
+  ['jest | select', 'failed', 'npx jest 2>&1 | select -last 4', last(JEST, 4)],
+  ['jest > file; Get-Content', 'passed', 'npx jest > o.txt 2>&1; Get-Content o.txt -Tail 20', JEST],
+  ['jest > file; Get-Content', 'failed', 'npx jest > o.txt 2>&1; Get-Content o.txt -Tail 4', last(JEST, 4)],
+  [
+    'mocha > file; Get-Content',
+    'passed',
+    'npx mocha > o.txt; Get-Content o.txt | sls "fail|pass"',
+    '  2 passing (8ms)',
+  ],
+  ['go | Select-Object the first', 'failed', 'go test ./... | Select-Object -First 1', 'ok  \texample.com/a\t0.012s'],
+  ['go | Select-Object the first', 'passed', 'go test ./... | Select-Object -First 40', GO],
+  [
+    'jest | Select-String its counts',
+    'passed',
+    "npx jest 2>&1 | Select-String '^Test'",
+    `\n${JEST.split('\n').slice(2, 4).join('\n')}\n`,
+  ],
+  ['jest | Select-String', 'failed', 'npx jest 2>&1 | Select-String "Tests:"', '\nTests:       5 passed, 5 total\n'],
+  ['jest | findstr', 'failed', 'npx jest 2>&1 | findstr Tests:', 'Tests:       5 passed, 5 total'],
+  ['mocha | sls', 'failed', 'npx mocha | sls Passing', '\n  1 passing (8ms)\n'],
+  ['mocha | Select-String -NotMatch', 'failed', 'npx mocha | Select-String failing -NotMatch', '  1 passing (8ms)'],
+  ['mocha | findstr /v', 'failed', 'npx mocha | findstr /v failing', '  1 passing (8ms)'],
+  ['mocha | Where-Object', 'failed', "npx mocha | Where-Object { $_ -match 'passing' }", '  1 passing (8ms)'],
+  ['mocha | ?', 'failed', "npx mocha | ? { $_ -notmatch 'failing' }", '  1 passing (8ms)'],
+  // Beside a run that passed, one whose failure other words tell.
+  [
+    'cargo, a crate that does not compile',
+    'failed',
+    'cargo test -p a; cargo test -p b; true',
+    `${CARGO}\nerror[E0425]: cannot find value \`x\` in this scope\nerror: could not compile \`b\` (lib test) due to 1 previous error`,
+  ],
+  [
+    'phpunit',
+    'failed',
+    'phpunit a; phpunit b',
+    'FAILURES!                               \nTests: 5, Assertions: 5, Failures: 1.\n\nOK (3 tests, 3 assertions)',
+  ],
+  [
+    'phpunit, its first line cut off',
+    'failed',
+    'phpunit a | tail -2; phpunit b',
+    'Tests: 5, Assertions: 5, Failures: 1.\n\nOK (3 tests, 3 assertions)',
+  ],
+  [
+    'phpunit, an error',
+    'failed',
+    'phpunit a; phpunit b',
+    'ERRORS!\nTests: 5, Assertions: 4, Errors: 1.\n\nOK (3 tests, 3 assertions)',
+  ],
+  [
+    'maven',
+    'failed',
+    'mvn test; npx jest',
+    `[ERROR] Tests run: 5, Failures: 1, Errors: 0, Skipped: 0\n[INFO] BUILD FAILURE\n${JEST}`,
+  ],
+  [
+    'maven -q, an error',
+    'failed',
+    'mvn -q test; npx jest',
+    `[ERROR] Tests run: 5, Failures: 0, Errors: 1, Skipped: 0\n${JEST}`,
+  ],
+  [
+    'maven, one that passed the second time',
+    'passed',
+    'mvn test; npx jest',
+    `[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.05 s <<< FAILURE! -- in a.B\n[WARNING] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Flakes: 1\n[INFO] BUILD SUCCESS\n${JEST}`,
+  ],
+  [
+    'gradle, not compiled',
+    'failed',
+    './gradlew test; npx jest',
+    `FAILURE: Build failed with an exception.\n\nBUILD FAILED in 3s\n${JEST}`,
+  ],
+  ['make', 'failed', 'npx jest; make test; true', `${JEST}\nmake: *** [test] Error 1`],
+  ['make, deeper', 'failed', 'npx jest; make test; true', `${JEST}\nmake[1]: *** [Makefile:3: test] Error 2`],
+  [
+    'make, an error it was told to ignore',
+    'passed',
+    'npx jest; make clean',
+    `${JEST}\nmake: [clean] Error 1 (ignored)`,
+  ],
+  [
+    'pytest, no such file',
+    'failed',
+    'pytest a; pytest b',
+    'ERROR: file or directory not found: a\n\n======= no tests ran in 0.00s =======\n======= 3 passed in 0.01s =======',
+  ],
 ]
