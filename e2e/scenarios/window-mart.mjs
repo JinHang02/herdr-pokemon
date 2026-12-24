@@ -15,6 +15,20 @@ export default async function (box) {
   const money = () => saved().earned - (saved().spent ?? 0)
   const has = id => saved().bag[id] ?? 0
   const idle = check => desk(d => !d.isWaiting && check(d))
+  // The large picture keeps clear of the longest names; real ones are downloaded first.
+  const longest = async name => {
+    for (const [shelf, id] of [
+      ['special', 'scroll-of-darkness'],
+      ['special', 'galarica-wreath'],
+      ['hold', 'strawberry-sweet'],
+      ['hold', 'metal-coat'],
+    ]) {
+      await ask('press', `shelves-${shelf}`)
+      await ask('choose', id)
+      await sleep(2500)
+      await look(`${name}-${id}`)
+    }
+  }
   await open()
 
   // Along the shelf by keys; Enter leads to the button and pays nothing.
@@ -125,15 +139,19 @@ export default async function (box) {
   await ask('press', 'shelves-stones')
   await resize('small')
   await look('small')
+  await longest('small')
   await ask('press', 'shelves-tickets')
   await look('small-tickets')
   await light()
   await look('small-light')
+  await ask('press', 'shelves-special')
+  await look('small-light-rows')
   await resize('normal')
   await look('light-tickets')
   await ask('press', 'shelves-stones')
   await ask('choose', 'thunder-stone')
   await look('light')
+  await longest('light')
 
   // A bag that is full, all that is owned, and the first minute.
   await anew(SAVES.allRegions)

@@ -183,8 +183,7 @@ export function goodsFiles(icons: Record<string, string>): Record<string, string
   return Object.fromEntries([
     ...goods.flatMap(([id, inner]) => [
       [`${id}.svg`, file(inner, '0 0 48 48', 48, 48)],
-      // Low and to the right in its square, as the name stands over it there.
-      [`${id}-big.svg`, file(inner, '-19 -19 69 69', 240, 240)],
+      [`${id}-big.svg`, file(inner, '0 0 48 48', 240, 240)],
     ]),
     // The coast is wider than the island's own box.
     ...TRAVEL_REGIONS.flatMap(({ id, color }) =>

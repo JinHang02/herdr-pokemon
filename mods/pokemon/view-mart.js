@@ -16,6 +16,7 @@ import {
   foot,
   header,
   itemFace,
+  itemSide,
   mix,
   note,
   section,
@@ -260,7 +261,7 @@ export const mart = {
   cell(key, { desk, s, ui, picture }, look) {
     const item = desk.shelf().find(i => i.id === key)
     // The games' own picture, and our drawing until it is there.
-    const path = picture(key, { size: ui.size.isSmall ? 36 : 44 }) ?? goodPath(key)
+    const path = picture(key, { size: itemSide(ui.size) }) ?? goodPath(key)
     return item ? itemFace(ui, rowOf(item, desk, path), { ...look, isChosen: chosen(s, desk) === item }) : div()
   },
   draw(hands) {
@@ -345,11 +346,10 @@ function sheet(hands                  )          {
     art: artwork(ui, {
       paint,
       picture: {
-        path:
-          hands.picture(item.id, { size: ui.size.isSmall ? (ui.size.isShort ? 121 : 154) : 244 }) ??
-          goodPath(item.id, true),
+        path: hands.picture(item.id, { size: itemSide(ui.size, true) }) ?? goodPath(item.id, true),
         mark: isTicket ? 'region' : 'item',
       },
+      isItem: true,
       over: ware.over,
       name: ware.name,
       ...(isTicket ? {} : { facts: [{ value: `${item.owned}`, label: 'In your bag' }] }),
