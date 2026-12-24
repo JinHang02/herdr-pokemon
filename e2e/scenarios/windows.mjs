@@ -20,7 +20,11 @@ export const store = {
     party: [member('a', 'pikachu', 400), member('b', 'eevee', 100), member('c', 'charmander', 100)],
     box: Array.from({ length: MAX_BOX }, (_, i) => member(`x${i}`, names[(i * 7) % 900], 100 + i)),
     earned: 200_000,
-    journey: { ...journey, tickets: ['johto'], starters: { ...journey.starters, johto: { species: 'cyndaquil' } } },
+    journey: {
+      ...journey,
+      tickets: ['johto', 'hoenn'],
+      starters: { ...journey.starters, johto: { species: 'cyndaquil' } },
+    },
     dex: Object.fromEntries(names.slice(0, 905).map(name => [name, { seen: 1, caught: 1, firstSeen: 1 }])),
   },
 }
@@ -180,6 +184,7 @@ export default async function (box) {
   // The mod loaded again under half a word, in the middle of a change: the word can be typed to its end, and what became
   // of the change is said.
   await ask('press', 'tab-box')
+  await ask('choose', 'a')
   for (const c of 'pi') await ask('key', c, c)
   await desk(d => d.s.q === 'pi' && d.at === 'search')
   const were = order().join()
@@ -228,6 +233,24 @@ export default async function (box) {
   await ask('key', 'escape')
   await isShut()
   assert.equal(box.status().focused_pane, pane)
+
+  // Sailed while the Pokémon rest: no crossing plays, so the window stays, says so and offers the first partner.
+  run('pokemon.run pokemon off')
+  await till(s => s.isOff)
+  await w.write('region')
+  await w.enter()
+  await desk(d => d.tab === 'region' && d.renders)
+  await ask('choose', 'hoenn')
+  await ask('press', 'main')
+  await isSaved(s => s.journey.current === 'hoenn')
+  await desk(d => d.line.text === 'Sailed to Hoenn.')
+  await look('windows-sailed-at-rest')
+  await ask('press', 'partner-treecko')
+  await ask('press', 'main')
+  await desk(d => d.question)
+  await ask('press', 'yes')
+  await isSaved(s => s.journey.starters.hoenn?.species === 'treecko')
+
   assert.deepEqual(
     Object.entries(slow).filter(([, times]) => times.length > 1),
     [],
