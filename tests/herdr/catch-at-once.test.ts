@@ -116,6 +116,8 @@ function world(random: () => number) {
       glance,
       act: (act: Act): Promise<Answer> => engine.call('desk.do', { act }),
       wild: (name: string) => void engine.call('command.run', { command: 'pokemon-play', args: `wild ${name}` }),
+      // As after Herdr has cut some of it off.
+      again: () => void engine.call('session.start', { surface: 'terminal', isInteractive: true, isAgain: true }),
       async add(): Promise<Answer> {
         const e = { command: 'pokemon', args: 'add weedle', presentation: {} }
         const { text } = await engine.call('command.run', e)
@@ -239,6 +241,7 @@ async function play(t: any, seed: number, rounds: number, boxed: number) {
     const isAdded = !fresh && random() < 0.25
     let said: Answer | null = null
     void (isAdded ? other.add() : other.act(act)).then(it => (said = it))
+    if (random() < 0.3) (await advance(random() * 4000), thrower.again())
     await advance(random() * 20_000)
     Object.assign(line, { drops: 0, cutMs: 0 })
     await until(() => said && !thrower.glance().ball, `seed ${seed}, round ${round}: it ends`)

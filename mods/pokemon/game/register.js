@@ -256,8 +256,9 @@ let wildRate = DEFAULT_RATE
 let pitch               = null
 // The catch in it, from its first wobble on. Its id is chosen once: written again after an answer that never came, or by
 // a new start, it is no second one.
-// `refusal`: why it could not be kept, told as the ball opens.
-                                                                   
+// `isUnknown`: a write of it had no answer, so it may be kept already. `refusal`: why it could not be kept, told as the
+// ball opens.
+                                                                                        
 let catching               = null
 // What can wait does while a ball is out, as a look at the save holds up the drawing. Not for ever: a ball can wait too.
 const landed = async ($                 ) => {
@@ -2148,7 +2149,6 @@ function startCatch($                 ) {
 async function keepCatch($                 , it       ) {
   const { visitor, caught } = it
   const { pick, mon } = visitor
-  // A new start does the same work once more: whichever is done first counts.
   const end = (refusal         , flees = false) => {
     if (catching !== it || !pitch?.isSaving) return
     it.refusal = refusal
@@ -2156,9 +2156,11 @@ async function keepCatch($                 , it       ) {
   }
   let isStored = true
   let isStray = false
-  for (let isUnknown = false; ;)
+  for (;;)
     try {
       await mutate($, s => {
+        // A new start has taken over.
+        if (catching !== it) return s
         // Written by a try before this one. Released since, it is known by its id alone: it must not come back.
         isStored = Boolean(s.acts?.includes(caught.id)) || isOwned(s, caught.id)
         isStray = !isStored && isStrayIn(visitor, s.journey.current)
@@ -2170,8 +2172,8 @@ async function keepCatch($                 , it       ) {
       break
     } catch (err) {
       // It may be there already: only a read of the save can tell.
-      isUnknown ||= isUnsure(err)
-      if (!isUnknown) return end(`${mon.name} couldn't be kept: the save can't be written now.`)
+      it.isUnknown ||= isUnsure(err)
+      if (!it.isUnknown) return end(`${mon.name} couldn't be kept: the save can't be written now.`)
       await $.clock.sleep(1000)
     }
   if (isStray) return end(ranOff(visitor, save.journey.current), true)
@@ -3635,7 +3637,7 @@ export const register           = on => {
     evolvedHere.clear()
     for (const beat of beats) beat.cancel()
     ready = load($)
-    if (catching && pitch?.isSaving) background($, keepCatch($, catching))
+    if (catching && pitch?.isSaving) background($, keepCatch($, (catching = { ...catching, isUnknown: true })))
     startupSettled = ready
       .then(() => start($, e.isAgain))
       .catch(err => report($, err))

@@ -384,8 +384,8 @@ Two cores on one Mac stand for two Macs; the test restarts Herdr itself. A real 
 | What one Mac changes, the other shows; no change is lost           | share:148, 174           | share-both                      | ok        |
 | “Waiting for …”, and back by itself                                | share:171, 174           | share-waiting, share-back       | ok        |
 | “Stop sharing”: this Mac's own party, untouched                    | share:236, 241           | share-stop, share-own           | ok        |
-| A catch when the line goes down: kept once, or the visitor is back | share:191                | share-catch-lost                | to run    |
-| A new Mac still gets its first starter after it                    | share:288                | share-new-mac                   | to run    |
+| A catch when the line goes down: kept once, or the visitor is back | share:191                | share-catch-lost                | ok        |
+| A new Mac still gets its first starter after it                    | share:288                | share-new-mac                   | ok        |
 | “Share this party”, a restart, and “stop sharing” here             | share:252, 253, 272, 273 | share-this, share-shared        | ok        |
 | Each agent is paid once                                            | share:84                 | share-agents, share-agents-both | ok        |
 | Killed at any step of share, use and stop: one whole party         | tests/herdr/shared.test  |                                 | unit only |
