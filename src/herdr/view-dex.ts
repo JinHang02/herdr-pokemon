@@ -289,9 +289,8 @@ const bigSize = (ui: Ui) => (ui.size.isSmall ? 154 : 244)
 function pictureOf({ ui, picture }: H, r: DexRow, size = ui.size.picture, form = 'regular'): Picture {
   const isUnseen = r.state === 'unseen'
   return {
-    path: picture(NAMES[r.number - 1]!, { size, form }),
+    path: picture(NAMES[r.number - 1]!, { size, form, ...(isUnseen ? { ink: ui.p.silhouette } : {}) }),
     mark: isUnseen ? 'ask' : (`type_${typesOf(NAMES[r.number - 1]!, form)[0]}` as IconName),
-    ...(isUnseen ? { isSilhouette: true } : {}),
   }
 }
 

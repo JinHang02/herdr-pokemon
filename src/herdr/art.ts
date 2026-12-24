@@ -1,5 +1,7 @@
 // The windows' large pictures of Pokémon and items: downloaded once one is to be seen, kept in data/, and put for
 // Herdr into SVG files as large as they are shown, or each would take twelve times the memory.
+import type { Color } from 'gpui-kit'
+
 import { SPECIES } from '../game/species-data'
 import { COMMIT, FEMALE, FORMS, ITEMS } from './art-forms'
 import type { Outside } from './host'
@@ -14,8 +16,9 @@ const SITES = [
 const POKEMON = 'pokemon/other'
 // The most room they may take on the disk, in bytes.
 const MOST = 100 * 2 ** 20
-// Downloads under way, and as many files being made.
-const AT_ONCE = 4
+// Downloads under way, and files being made.
+const LOADS = 4
+const MAKES = 8
 const RETRY_MS = 60_000
 const LIST_RETRY_MS = 5000
 const LONGEST_PAUSE_MS = 60 * 60_000
@@ -42,21 +45,23 @@ status=$(curl -sSL --proto =https --connect-timeout 5 --max-time 20 --max-filesi
 [ $? != 23 ] || status=000
 printf '%s ' "$status"
 if [ "$status" = 200 ] && is_whole "$part" && mv -f "$part" "$2"; then wc -c < "$2"; fi`
-// Ends with 3 when the download it is made from is broken or gone.
-const WRAP = `${IS_WHOLE}
-is_whole "$1" || { rm -f "$1"; exit 3; }
-part="\${2%.svg}.part.svg"
-trap 'rm -f "$part"' EXIT
+// Ends with 3 when the download it is made from is broken or gone: its start and its end, as `is_whole` knows them, in base64.
+// With no program more than it needs: a window's first pictures wait for some 30 of these, and Windows is slow to start one.
+const WRAP = `bytes=$(base64 -w0 < "$1" 2>/dev/null || base64 < "$1")
+case "$bytes" in
+  iVBORw0KGgoAAAANSUhEUgAA*AAAAAElFTkSuQmCC | iVBORw0KGgoAAAANSUhEUgAA*AAAABJRU5ErkJggg== | iVBORw0KGgoAAAANSUhEUgAA*AAAAASUVORK5CYII=) ;;
+  *) rm -f "$1"; exit 3 ;;
+esac
 touch "$1"
-mkdir -p "\${2%/*}" && {
-  printf '%s' "$3" &&
-  base64 < "$1" | tr -d '\\n' && printf '"/></svg>'
-} > "$part" && mv -f "$part" "$2"`
+[ -d "\${2%/*}" ] || mkdir -p "\${2%/*}"
+part="\${2%.svg}.part.svg"
+printf '%s%s"/></svg>' "$3" "$bytes" > "$part" && mv -f "$part" "$2" || { rm -f "$part"; exit 1; }`
 // What to show of a small picture: `box`, its left, top, width and height in a file of `side` pixels. `pixel`: it is drawn
 // in pixels, each so many of the file's wide.
 export type Crop = { side: number; box: [number, number, number, number]; pixel?: number }
-// The file up to the picture's bytes.
-function headOf(size: number, { side, box, pixel }: Crop) {
+// The file up to the picture's bytes. In `ink` it is the shape alone: `svg()` would draw that of any file, but in the middle
+// of a drawing, 5 to 200 ms each. What `image()` shows is made beside it.
+function headOf(size: number, { side, box, pixel }: Crop, ink?: Color) {
   let view = box
   if (pixel) {
     // Herdr draws a file at twice its size. Each pixel gets as many whole ones of those as fit, or some look wider.
@@ -66,7 +71,10 @@ function headOf(size: number, { side, box, pixel }: Crop) {
     const [left, top] = [width, height].map(length => Math.floor(size - (length * scale) / 2) / scale)
     view = [x - left!, y - top!, (2 * size) / scale, (2 * size) / scale]
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${view.join(' ')}"><image width="${side}" height="${side}"${pixel ? ' image-rendering="optimizeSpeed"' : ''} href="data:image/png;base64,`
+  const shape =
+    ink &&
+    `<filter id="ink" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feFlood flood-color="${ink}"/><feComposite in2="SourceGraphic" operator="in"/></filter>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${view.join(' ')}">${shape ?? ''}<image width="${side}" height="${side}"${ink ? ' filter="url(#ink)"' : ''}${pixel ? ' image-rendering="optimizeSpeed"' : ''} href="data:image/png;base64,`
 }
 const WHOLE: Crop = { side: 512, box: [0, 0, 512, 512] }
 // Newest first, and a last word, without which it isn't whole. What an earlier window left behind goes.
@@ -81,10 +89,12 @@ type Wanted = {
   isShiny?: boolean
   /** A female of some species has a picture of her own. */
   gender?: 'female' | 'male' | null
+  /** Its shape alone, in this colour. */
+  ink?: Color
 }
 /**
- * The path of a picture, or null while it isn't there: then draw a neutral mark. `image(path)` shows it in colour, and
- * `svg(path)` as a silhouette in the text's colour. An item is asked for by its id; a ticket has none.
+ * The path of a picture for `image()`, or null while it isn't there: then draw a neutral mark. '' for one kept from before,
+ * there in a moment: a mark would only flash. An item is asked for by its id; a ticket has none.
  */
 export type PictureOf = (id: string, wanted: Wanted) => string | null
 export type Art = {
@@ -102,19 +112,27 @@ export type Art = {
   /** Deletes them all, the downloads too. */
   clear(): Promise<void>
 }
-// `files`: those for Herdr, by size. `source`: which of the wish's files is next. `siteAt`: when each site may be
-// asked for it again. No `bytes`: not downloaded.
+// `files`: those for Herdr, by size and ink (`look`). `source`: which of the wish's files is next. `siteAt`: when each site
+// may be asked for it again. No `bytes`: not downloaded.
 type Pic = {
   name: string
   bytes: number
-  files: Map<number, string>
+  files: Map<string, string>
   source: number
   siteAt: number[]
   retryAt: number
   usedAt: number
 }
 type Job = { isLoad: boolean; lostAt: number }
-type Wish = { pic: Pic; size: number; sources: string[]; crop: Crop; since: number }
+type Wish = {
+  pic: Pic
+  size: number
+  look: string
+  head: string
+  sources: string[]
+  since: number
+  isKept: boolean
+}
 
 const NUMBERS = new Map(Object.keys(SPECIES).map((species, i) => [species, `${i + 1}`]))
 
@@ -135,6 +153,7 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
   // Listed anew for each window: a download can have come after the last one closed.
   let isListed = false
   let listLostAt = 0
+  let isUnknown = true
 
   // One that can't be run is one that failed.
   const sh = (timeout: number, script: string, ...args: string[]) =>
@@ -161,11 +180,15 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
     return pic
   }
 
-  function wishOf(id: string, { size, form = '', isShiny, gender }: Wanted): Wish | null {
+  function wishOf(id: string, { size, form = '', isShiny, gender, ink }: Wanted): Wish | null {
+    const wish = (name: string, sources: string[], crop = WHOLE) => {
+      const how = { look: `${size} ${ink}`, head: headOf(size, crop, ink) }
+      const pic = picOf(name)
+      return { pic, size, ...how, sources, since: draws, isKept: isUnknown || pic.bytes > 0 }
+    }
     if (Object.hasOwn(ITEMS, id)) {
       const crop = ITEMS[id]
-      const sources = [`items/${crop ? '' : 'dream-world/'}${id}.png`]
-      return { pic: picOf(`item-${id}`), size, sources, crop: crop ?? WHOLE, since: draws }
+      return wish(`item-${id}`, [`items/${crop ? '' : 'dream-world/'}${id}.png`], crop ?? WHOLE)
     }
     const number = NUMBERS.get(id)
     if (!number) return null
@@ -178,8 +201,7 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
       `${POKEMON}/official-artwork/${shiny}${name}.png`,
     ])
     if (isHers) sources.unshift(`${POKEMON}/home/${shiny}female/${file}.png`)
-    const name = `${file}${isHers ? '-female' : ''}${isShiny ? '-shiny' : ''}`
-    return { pic: picOf(name), size, sources, crop: WHOLE, since: draws }
+    return wish(`${file}${isHers ? '-female' : ''}${isShiny ? '-shiny' : ''}`, sources)
   }
 
   async function run(pic: Pic, isLoad: boolean, timeout: number, script: string, ...args: string[]) {
@@ -195,6 +217,8 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
     const lostAt = (listLostAt = now() + LOST_MS)
     const { stdout } = await sh(MAKE_MS, LIST, downloads, `${appHome}/${FOLDER}`)
     if (listLostAt !== lostAt) return
+    isUnknown = false
+    changes++
     if (!/^listed$/m.test(stdout)) return void (listLostAt = now() + LIST_RETRY_MS)
     for (const pic of pics.values()) pic.bytes = 0
     stdout.split('\n').forEach((line, i) => {
@@ -204,6 +228,7 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
       pic.bytes = Number(bytes)
       pic.usedAt ||= -i - 1
     })
+    for (const wish of wishes.values()) wish.isKept = wish.pic.bytes > 0
     isListed = true
     trim()
   }
@@ -256,20 +281,24 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
     } else pic.siteAt[at] = now() + RETRY_MS
   }
 
-  async function wrap({ pic, size, crop }: Wish) {
+  async function wrap({ pic, look, head }: Wish) {
     const name = `${born}-art-${count++}.svg`
     const [from, to] = [`${downloads}/${pic.name}.png`, `${appHome}/${FOLDER}/${name}`]
-    const { code, isWanted } = await run(pic, false, MAKE_MS, WRAP, from, to, headOf(size, crop))
+    const { code, isWanted } = await run(pic, false, MAKE_MS, WRAP, from, to, head)
     if (!isWanted) return void removeFiles([name])
     if (code) {
-      if (code === 3) pic.bytes = 0
+      if (code === 3) {
+        pic.bytes = 0
+        for (const wish of wishes.values()) if (wish.pic === pic) wish.isKept = false
+      }
       pic.retryAt = now() + RETRY_MS
+      changes++
       return
     }
-    pic.files.set(size, name)
+    pic.files.set(look, name)
     changes++
-    const sizes = [...wishes.values()].filter(wish => wish.pic === pic).map(wish => wish.size)
-    const old = [...pic.files].filter(([other]) => other !== size && !sizes.includes(other))
+    const looks = [...wishes.values()].filter(wish => wish.pic === pic).map(wish => wish.look)
+    const old = [...pic.files].filter(([other]) => other !== look && !looks.includes(other))
     for (const [other] of old) pic.files.delete(other)
     void removeFiles(old.map(([, file]) => file))
     trim()
@@ -277,6 +306,7 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
 
   async function close() {
     isListed = false
+    isUnknown = true
     listLostAt = 0
     jobs.clear()
     places.clear()
@@ -299,14 +329,16 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
       const asked = new Set<string>()
       places.set(place ?? '', asked)
       return (id, wanted) => {
-        const key = JSON.stringify([id, wanted.form, wanted.gender, wanted.isShiny, wanted.size])
+        const key = JSON.stringify([id, wanted.form, wanted.gender, wanted.isShiny, wanted.size, wanted.ink])
         const wish = wishes.get(key) ?? wishOf(id, wanted)
         if (!wish) return null
         wishes.set(key, wish)
         asked.add(key)
         wish.pic.usedAt = ++uses
-        const name = wish.pic.files.get(wish.size)
-        return name ? `${FOLDER}/${name}` : null
+        const { pic, look, isKept } = wish
+        const name = pic.files.get(look)
+        if (name) return `${FOLDER}/${name}`
+        return isKept && (isUnknown || (pic.bytes > 0 && now() >= pic.retryAt)) ? '' : null
       }
     },
     make() {
@@ -317,8 +349,12 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
         return
       }
       for (const [pic, { lostAt }] of jobs) if (now() >= lostAt) jobs.delete(pic)
-      const isFree = (isLoad: boolean) => [...jobs.values()].filter(job => job.isLoad === isLoad).length < AT_ONCE
-      const due = [...wishes.values()].filter(({ pic, size }) => !pic.files.has(size)).sort((a, b) => b.since - a.since)
+      const isFree = (isLoad: boolean) =>
+        [...jobs.values()].filter(job => job.isLoad === isLoad).length < (isLoad ? LOADS : MAKES)
+      // The large one of who is chosen first.
+      const due = [...wishes.values()]
+        .filter(({ pic, look }) => !pic.files.has(look))
+        .sort((a, b) => b.size - a.size || b.since - a.since)
       for (const wish of due) {
         const { pic, sources } = wish
         if (jobs.has(pic) || now() < pic.retryAt) continue

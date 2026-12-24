@@ -16,8 +16,8 @@ export * from './look.js'
 export * from './ui.js'
                         
 
-/** A picture that may not be there yet: then `mark` stands in its place, at its size. */
-                                                                                     
+/** A picture that may not be there yet: then `mark` stands in its place, at its size, or nothing where `path` is ''. */
+                                                             
 
 export const FAMILIES                     = [
   ['dex', 'Pokédex'],
@@ -47,9 +47,9 @@ export const icon = (name          , size        , colour       ) =>
 export const typeIcon = (type             ) => `type_${type}`            
 
 /** A picture `size` points wide and high. */
-export function pictureOf(ui    , { path, mark, isSilhouette }         , size        , ink = ui.p.muted)          {
-  if (path && isSilhouette) return svg(path).flex_none().size(size).text_color(ui.p.silhouette)
+export function pictureOf(ui    , { path, mark }         , size        , ink = ui.p.muted)          {
   if (path) return image(path).flex_none().size(size)
+  if (path === '') return div().flex_none().size(size)
   return h_flex()
     .flex_none()
     .size(size)

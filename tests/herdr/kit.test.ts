@@ -111,6 +111,11 @@ for (const background of ['#ffffff', '#101010']) {
   })
 }
 
+test('a picture there in a moment leaves its place empty, or its mark would only flash', () => {
+  const kids = (path: string | null) => (K.pictureOf(ui, { path, mark: 'ask' }, 40) as any).of.kids.length
+  assert.deepEqual([kids(''), kids(null)], [0, 1])
+})
+
 test('a name is made as small as it must be, and no smaller than allowed', () => {
   assert.equal(K.fitText('Mew', 300, 46, 18), 46)
   assert.ok(K.fitText('Crabominable', 200, 46, 18) < 46)
@@ -356,7 +361,7 @@ const draw = () => {
             zone: 'party',
             name: 'P',
             speech: 'P',
-            picture: { path: 'mods/a.png', mark: 'ask', isSilhouette: true },
+            picture: { path: 'mods/a.png', mark: 'ask' },
             onPress: say('p0'),
           }),
         [
