@@ -154,10 +154,14 @@ export class Ui {
   private pressedAt = -Infinity
   private wasAsking = false
   private atBefore = ''
+  private typing: Field | undefined
+  private isReleased = false
+  private cx: AsyncContext
   private child: number | undefined
 
   /** In `init`. The width and height the window was opened with, in points. */
   constructor(cx: AsyncContext, width: number, height: number) {
+    this.cx = cx
     if (!isBound)
       cx.bind_keys([
         { keystroke: 'tab', action: 'pokemon_next', context: CONTEXT },
@@ -173,6 +177,7 @@ export class Ui {
   }
 
   release() {
+    this.isReleased = true
     for (const it of [this.handle, this.sideScroll, this.menuScroll, this.ghost]) it.release()
   }
 
@@ -225,13 +230,25 @@ export class Ui {
     this.sideScroll.scroll_to_item(this.sideAt)
   }
 
+  // The line to type in that should have the keys: none under a menu.
+  private lineAt() {
+    return this.menu ? undefined : this.stops.find(s => s.id === this.at)?.field
+  }
+
+  /** Herdr sends the keys to a line that is typed in or to the window. */
+  private give(field: Field | undefined) {
+    if (field) field.input.focus()
+    else this.handle.focus()
+    this.typing = field
+  }
+
   /** Gives a part the keyboard. */
   go(id: string, cx: Context) {
     const stop = this.stops.find(s => s.id === id)
     this.at = id
-    if (stop?.field) stop.field.input.focus()
-    else this.handle.focus()
-    if (stop?.child !== undefined) this.sideScroll.scroll_to_item(stop.child)
+    this.give(stop?.field)
+    // Under a mouse nothing moves away: its click would miss.
+    if (this.isByKeys && stop?.child !== undefined) this.sideScroll.scroll_to_item(stop.child)
     cx.notify()
   }
 
@@ -247,7 +264,7 @@ export class Ui {
 
   /**
    * Called by the frame once all but the question is made: with one asked, the keyboard is in it, and afterwards where
-   * it was.
+   * it was. When the part that had it is gone, the list has it.
    */
   settle(asking: string | null) {
     if (asking !== null && !this.wasAsking) {
@@ -257,7 +274,15 @@ export class Ui {
       this.pressedAt = Date.now()
     } else if (asking === null && this.wasAsking) this.at = this.atBefore
     this.wasAsking = asking !== null
-    if (asking === null && !this.stops.some(s => s.id === this.at)) this.at = ''
+    const isGone = asking === null && this.at !== '' && !this.stops.some(s => s.id === this.at)
+    if (isGone) this.at = this.stops.some(s => s.id === 'list') ? 'list' : ''
+    if (!isGone && this.lineAt() === this.typing) return
+    // Herdr doesn't move the keyboard while it draws.
+    this.cx.timer.after(0, cx => {
+      if (this.isReleased) return
+      if (this.lineAt() !== this.typing) this.give(this.lineAt())
+      cx.notify()
+    })
   }
 
   /** By Tab: a part that has nothing to do is passed over. */
@@ -277,6 +302,9 @@ export class Ui {
     const to = from < 0 ? (by > 0 ? 0 : stops.length - 1) : (from + by + stops.length) % stops.length
     this.go(stops[to]!.id, cx)
   }
+
+  /** Where the press was that closed a drop-down: on its own button it is not to open it again. */
+  shutBy: { id: string; at: Point } | null = null
 
   shutMenus() {
     this.open = ''
