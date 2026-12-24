@@ -3210,7 +3210,7 @@ const AFTER_DESK_MS = 5000
 const WILD_WAITS_MS = 5 * 60_000
 let isAskHeld = false
 function openDesk($                 , isOpen         ) {
-  const now = clockMs ?? 0
+  const now = clockMs ?? Date.now()
   deskSince = isOpen ? (deskSince ?? now) : null
   if (isOpen) return
   if (wildAt !== null) wildAt = Math.max(wildAt, now + AFTER_DESK_MS)
