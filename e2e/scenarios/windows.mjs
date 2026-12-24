@@ -234,7 +234,8 @@ export default async function (box) {
   await isShut()
   assert.equal(box.status().focused_pane, pane)
 
-  // Sailed while the Pokémon rest: no crossing plays, so the window stays, says so and offers the first partner.
+  // Sailed while the Pokémon rest: no crossing plays, so the window stays, says so and offers the first
+  // partner. With this full box there is no room for it, and that is said too.
   run('pokemon.run pokemon off')
   await till(s => s.isOff)
   run('pokemon.region')
@@ -249,7 +250,7 @@ export default async function (box) {
   await ask('press', 'main')
   await desk(d => d.question)
   await ask('press', 'yes')
-  await isSaved(s => s.journey.starters.hoenn?.species === 'treecko')
+  await desk(d => d.line.text?.startsWith("There's no more room in your PC box!"))
 
   assert.deepEqual(
     Object.entries(slow).filter(([, times]) => times.length > 1),
