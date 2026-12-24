@@ -21,7 +21,7 @@ const HERDR = `
     return el(of)
   } })
   export const div = () => el({ kids: [] }), h_flex = div, v_flex = div
-  export const image = path => div().path(path), svg = image
+  export const image = path => div().colour(path), svg = () => div()
   export class View {}
   export const Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: (_id, trigger) => div().child(trigger) }
   export const v_virtual_list = div
@@ -81,22 +81,27 @@ function draw(
     isLinked: false,
     unlink() {},
     family: number => familyOf(desk, number),
-    picture: (species, { size, form }) => (asked.push([species, size, form]), null),
+    picture: (species, { size, form }) => (asked.push([species, size, form]), species),
     back,
     list: () => ({ of: { kids: ['<list>'] } }) as any,
     line: () => assert.fail('no line here'),
     field: () => new Field('', () => {}),
   }
   const { children, side } = dex.draw(hands)
-  const [texts, speech]: [string[], string[]] = [[], []]
+  const [texts, speech, coloured]: string[][] = [[], [], []] as [string[], string[], string[]]
   const read = (it: any): void => {
-    if (typeof it === 'string') return void (it && texts.push(it))
+    if (typeof it === 'string') return void (it && texts!.push(it))
     if (!it?.of) return
-    speech.push(...(it.of.accessibility_label ?? []), ...(it.of.tooltip ?? []))
+    coloured!.push(...(it.of.colour ?? []))
+    speech!.push(...(it.of.accessibility_label ?? []), ...(it.of.tooltip ?? []))
     it.of.kids.forEach(read)
   }
   ;[...children, side].forEach(read)
-  return { ui, texts, speech, went, set, hands, asked } satisfies Drawn & { hands: unknown; asked: unknown }
+  return { ui, texts: texts!, speech: speech!, coloured: coloured!, went, set, hands, asked } satisfies Drawn & {
+    hands: unknown
+    asked: unknown
+    coloured: unknown
+  }
 }
 const press = ({ ui }: Drawn, id: string) => {
   const stop = ui.stops.find(s => s.id === id)
@@ -597,6 +602,10 @@ test('the first minute leads to the first partner, the first day says how it goe
   const day = draw(dex.start(desks.onePokemon), desks.onePokemon).texts.join(' ')
   assert.match(day, /Your Pokédex starts here\. Wild Pokémon turn up by themselves while you work\./)
   assert.doesNotMatch(draw(dex.start(desks.kanto), desks.kanto).texts.join(' '), /starts/)
+  const narrowed = draw({ ...dex.start(desks.onePokemon), show: 'caught' }, desks.onePokemon)
+  assert.doesNotMatch(narrowed.texts.join(' '), /starts here/)
+  const later = { ...desks.kanto, partner: { ...desks.newPlayer.partner!, region: 'johto' as const } }
+  assert.ok(draw(dex.start(later), later).texts.includes('A partner waits for you in Johto.'))
 })
 
 test('a nickname says whose it is, and leads there', () => {
@@ -662,4 +671,17 @@ test('pictures: each step has the one of its own form, and there are two sizes i
   dex.cell!('1', hands, {} as any)
   assert.deepEqual(asked.at(-1)!.slice(0, 1), ['bulbasaur'])
   assert.equal(new Set(asked.map(([, size]) => size)).size, 2, 'each size is a file of its own')
+})
+
+test('one not seen yet is never in colour: not on its page, in a chain, or in the list', () => {
+  const desk = desks.kanto
+  for (const number of [1, 2, 25, 133, 151, 700]) {
+    const { coloured, hands } = draw(at({ at: `${number}` }), desk)
+    const seen = coloured.filter(species => desk.page(NAMES.indexOf(species) + 1)!.state !== 'unseen')
+    assert.deepEqual(coloured, seen, `on page ${number}`)
+    assert.equal(coloured.includes(NAMES[number - 1]!), desk.page(number)!.state !== 'unseen')
+    const card = dex.cell!(`${number}`, hands, {} as any) as any
+    const all = (it: any): string[] => (it?.of ? [...(it.of.colour ?? []), ...it.of.kids.flatMap(all)] : [])
+    assert.equal(all(card).length, desk.page(number)!.state === 'unseen' ? 0 : 1)
+  }
 })
