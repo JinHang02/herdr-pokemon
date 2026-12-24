@@ -61,9 +61,9 @@ printf %s "$STATUS"`,
 }
 type Home = ReturnType<typeof home>
 
-// Beats until `done`, 3 s at most.
+// Beats until `done`, 15 s at most: each picture starts programs, which a busy computer takes its time for.
 async function until({ art }: Home, done: () => unknown) {
-  for (let i = 0; i < 300 && !done(); i++) {
+  for (let i = 0; i < 1500 && !done(); i++) {
     art.make()
     await sleep(10)
   }
