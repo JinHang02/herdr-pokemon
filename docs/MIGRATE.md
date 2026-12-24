@@ -43,16 +43,21 @@ for path in files + [app + '/data/pokemon/store.json']:
         continue
     try:
         store = json.load(open(path))
-        save = store.get('save') or {}
+        save = store.get('save', {})
         save.keys()
-    except (ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError):
         print('  DAMAGED')
         continue
     if store.get('shared'):
         print('  SHARED', store['shared'])
-    for place in ('party', 'box'):
-        print(' ', place, [m.get('nickname') or m['species'] for m in save.get(place) or []])
-    print('  Bag', save.get('bag') or {}, '| Pokédex', len(save.get('dex') or {}))
+    try:
+        lines = [f"  {place} {[m.get('nickname') or m['species'] for m in save[place] or []]}" for place in ('party', 'box') if place in save]
+        lines.append(f"  Bag {save.get('bag') or {}} | Pokédex {len(save.get('dex') or {})}")
+    except (AttributeError, KeyError, TypeError):
+        lines = []
+    if len(lines) < 2:
+        lines = ['  UNKNOWN: the file is there, but could not be read as a save. In it: ' + ', '.join(store)]
+    print('\n'.join(lines))
 PY
 ```
 
@@ -70,9 +75,17 @@ foreach ($path in $files + "$app\data\pokemon\store.json") {
     $text = Get-Content -Raw -Encoding utf8 $path
     if (-not "$text".Trim()) { throw 'empty' }
     $store = $text | ConvertFrom-Json
+    if ($store -isnot [pscustomobject]) { throw 'no store' }
+    if ($store.PSObject.Properties['save'] -and $store.save -isnot [pscustomobject]) { throw 'no save' }
   } catch { '  DAMAGED'; continue }
   if ($store.shared) { "  SHARED $($store.shared | ConvertTo-Json -Compress)" }
-  foreach ($place in 'party', 'box') {
+  $places = @('party', 'box' | Where-Object { $store.save -and $store.save.PSObject.Properties[$_] })
+  $all = @(foreach ($place in $places) { $store.save.$place | Where-Object { $null -ne $_ } })
+  if (-not $places -or @($all | Where-Object { -not $_.species })) {
+    "  UNKNOWN: the file is there, but could not be read as a save. In it: $($store.PSObject.Properties.Name -join ', ')"
+    continue
+  }
+  foreach ($place in $places) {
     $names = foreach ($m in $store.save.$place) { if ($m.nickname) { $m.nickname } else { $m.species } }
     "  $place $($names -join ', ')"
   }
@@ -86,6 +99,7 @@ The game goes down this list of Claude Code's files and takes the first one with
 - **Show the person the names in that file** and ask if this is the party they mean. If it is another file, stop: the game can't be told which to take.
 - **No file has a Pokémon:** there is nothing to move. Stop.
 - **A DAMAGED file comes before it:** stop and tell the person. The game doesn't pass over it. One further down doesn't matter.
+- **A file is UNKNOWN:** it holds something, but neither a party nor a PC box that this script can read. Don't take it for an empty save. In Claude Code's files the game passes over one without a party. If it is Herdr's own, ask the person whether they ever had Pokémon in Herdr. If not, it is a game that hasn't begun: go on as if there were no save. If they did, stop, and leave the file as it is.
 - **Herdr's own save is SHARED:** stop. This computer plays or keeps a [shared party](SHARE.md). If the person wants to go on, they choose **Pokémon: stop sharing** first; then begin again.
 - **Herdr's own save is DAMAGED:** tell the person. The game repairs it from its own copy when it starts: if the strip isn't there yet, follow [INSTALL.md](INSTALL.md) steps 2 and 3; if it is, ask the person to open Herdr again. Then run the script again. If it still says DAMAGED, stop.
 

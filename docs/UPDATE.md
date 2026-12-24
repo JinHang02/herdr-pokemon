@@ -21,6 +21,26 @@ By hand it works too: you are then "the person", and run the commands yourself.
 
 This only reads. `herdr-app status` answers: Herdr is open. If `mods/pokemon` isn't in Herdr's folder, there is nothing to update: follow [INSTALL.md](INSTALL.md).
 
+See too whether an agent is connected and whether a party is shared. On a Mac:
+
+```sh
+grep -lE '/mods/pokemon/(hook\.mjs|before\.sh)' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" "${CODEX_HOME:-$HOME/.codex}/hooks.json" 2>/dev/null
+grep -oE '"shared":("here"|\{[^}]*\})' "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon/store.json" 2>/dev/null
+```
+
+On Windows, in PowerShell:
+
+```powershell
+$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+$claude = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.claude" }
+Select-String -List -Pattern '/mods/pokemon/(hook\.mjs|before\.sh)' -Path "$claude\settings.json" -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }
+Select-String -Pattern '"shared":("here"|\{[^}]*\})' -Path "$app\data\pokemon\store.json" -ErrorAction SilentlyContinue | ForEach-Object { $_.Matches.Value }
+```
+
+- **A path of `settings.json` or `hooks.json`:** Claude Code or Codex is connected. Step 5 is for them.
+- **`"shared":"here"`:** this Mac keeps a shared party. **`"shared":{…}`:** this computer uses the party of the one named there. Step 6 is for them.
+- Nothing printed: neither.
+
 If the person changed files in `mods/pokemon` or `mods/pokemon-add` themselves, the update overwrites that. Ask them first if you know of such changes.
 
 ## 2. Get the newest version
@@ -44,9 +64,10 @@ macOS may ask whether Herdr may look into a folder. The person can say no: a fre
 ```sh
 git remote get-url origin
 git status --short
+git log -1 --format='%h %cs'
 ```
 
-The first line must name `JinHang02/herdr-pokemon`. The second command must print nothing. If it prints something, there are local changes: stop and ask the person what to do with them. Otherwise:
+The first line must name `JinHang02/herdr-pokemon`. The second command must print nothing. If it prints something, there are local changes: stop and ask the person what to do with them. The last line is the commit and date of this copy: keep it, as the version before. Otherwise:
 
 ```sh
 git switch main
@@ -63,6 +84,8 @@ cd herdr-pokemon
 ```
 
 **Check:** `git status -sb` shows `## main...origin/main` and nothing after it.
+
+`git log -1 --format='%h %cs'` now gives the version after. What is new is in the lines that `git diff BEFORE HEAD -- CHANGELOG.md` adds, with the commit from before in place of `BEFORE`. After a fresh clone the version before isn't known: say so, and take the newest part of `CHANGELOG.md`.
 
 ## 3. Copy the two folders
 
@@ -89,12 +112,12 @@ Ask the person to do it. Until then the old version can go on running.
 
 ## 5. The connected agents
 
-If the person connected Claude Code or Codex, ask them to choose **Pokémon: connect agents** once more, with the strip or the Poké Ball in sight. A new version can need other entries in the agent's file. The update doesn't change that file, and the mod doesn't say by itself that they are old.
+If step 1 found one, ask the person to choose **Pokémon: connect agents** once more, with the strip or the Poké Ball in sight. A new version can need other entries in the agent's file. The update doesn't change that file, and the mod doesn't say by itself that they are old.
 
 **Check:** a window opens. Either it says that the agent is already connected: then nothing is left to do. Or it shows the entries: a yes renews them. For Codex the person then types `/hooks` in Codex and trusts them.
 
 ## 6. The other computers
 
-If the person [shares a party](SHARE.md), all computers that share it need the same version. Tell them to update the others too, at once: the same line, pasted to an agent there.
+If step 1 found a [shared party](SHARE.md), all computers that share it need the same version. Tell them to update the others too, at once: the same line, pasted to an agent there.
 
-At the end, tell the person what you did, which folder the repo is in, and what is left for them to do.
+At the end, tell the person the commit and date before and after, what is new in a line or two, what you did, which folder the repo is in, and what is left for them to do.

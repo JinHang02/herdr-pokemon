@@ -25,7 +25,7 @@ This only reads. The commands of this page are for a terminal inside Herdr.
 2. Herdr's folder has a `mods` folder. If not, Herdr was never opened: ask the person to open it.
 3. Is `mods/pokemon` there already? Ask the person whether they ever added the strip. If they did, this is an update: follow [UPDATE.md](UPDATE.md) instead. If they didn't, go on here.
 4. **On Windows only:** `git --exec-path` must end in `/libexec/git-core`, as `C:/Program Files/Git/mingw64/libexec/git-core` does. If it doesn't, the person needs [Git for Windows](https://gitforwindows.org) with its usual settings, and has to open Herdr again after installing it. Ask the person whether Herdr is set to use WSL. If it is, stop: the mod doesn't work with it.
-5. Has the person played the [Claude Code mod](https://github.com/JinHang02/claude-code-pokemon) on this computer? The game brings that party over as soon as the strip is there. So do [step 1 of MIGRATE.md](MIGRATE.md#1-look-at-both-saves) before step 3, then come back here. If it finds no Pokémon in Claude Code's files, or a DAMAGED `store.json` of Herdr's own with no strip yet, that is no reason to stop: go on with step 2. If it says to stop for anything else, stop.
+5. Is there a party of the [Claude Code mod](https://github.com/JinHang02/claude-code-pokemon) on this computer? The game brings it over as soon as the strip is there. Don't ask the person: [step 1 of MIGRATE.md](MIGRATE.md#1-look-at-both-saves) shows it. Do that step now, then come back here. If it lists no file of Claude Code, they have no party there. If it finds no Pokémon in Claude Code's files, or a DAMAGED `store.json` of Herdr's own with no strip yet, that is no reason to stop: go on with step 2. If it says to stop for anything else, stop.
 6. Tell the person what the mod runs, reads, writes and downloads: see [What is recorded](#what-is-recorded).
 
 ## 2. Copy the two folders
@@ -65,8 +65,8 @@ Ask them to choose **Pokémon: add to my layout**, to read what goes into which 
 Who played in Claude Code gets that party by itself, the first time the game starts. Its save is only read, and from then on the two are separate. One of these follows:
 
 - **"Brought your party over from Claude Code."** Do step 4 of [MIGRATE.md](MIGRATE.md#4-check) to check that everyone came along.
-- **The strip shows a party that Herdr had before.** Nothing is brought over. If they also played in Claude Code, go on with [step 3B of MIGRATE.md](MIGRATE.md#3-bring-the-party-over).
-- **The strip asks for a first partner.** If they never played in Claude Code, they choose one: Bulbasaur, Charmander or Squirtle. If they did play there, they choose none, and you go on with [MIGRATE.md](MIGRATE.md).
+- **The strip shows a party that Herdr had before.** Nothing is brought over. If step 1 found a party in Claude Code too, go on with [step 3B of MIGRATE.md](MIGRATE.md#3-bring-the-party-over).
+- **The strip asks for a first partner.** If step 1 found no party in Claude Code, they choose one: Bulbasaur, Charmander or Squirtle. If it did, they choose none, and you go on with [MIGRATE.md](MIGRATE.md).
 - **They want the party that a Mac of theirs keeps:** they choose no partner. Go on with [SHARE.md](SHARE.md).
 
 ## 5. Connect the agents, if they want

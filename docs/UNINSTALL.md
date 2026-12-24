@@ -46,7 +46,7 @@ app="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
 for p in "$app/mods/pokemon" "$app/mods/pokemon-add" "$app/mods/pokemon-pictures" "$app/data/pokemon" "$HOME/.local/state/pokemon-herdr"; do
   if [ -e "$p" ]; then echo "$p"; fi
 done
-grep -lE '"(id|mod)": *"pokemon(-add|-ball|-column)?"' "$app/layouts/"*.json
+find "$app/layouts" -maxdepth 1 -name '*.json' -exec grep -lE '"(id|mod)": *"pokemon(-add|-ball|-column)?"' {} + 2>/dev/null
 grep -lE '/mods/pokemon/(hook\.mjs|before\.sh)' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" "${CODEX_HOME:-$HOME/.codex}/hooks.json" 2>/dev/null
 grep -HnE 'mod\.open:pokemon|pokemon\.' "$app/keys.json" 2>/dev/null
 ```
@@ -58,14 +58,14 @@ $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\he
 $claude = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.claude" }
 $codex = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$HOME\.codex" }
 "$app\mods\pokemon", "$app\mods\pokemon-add", "$app\mods\pokemon-pictures", "$app\data\pokemon", "$HOME\.local\state\pokemon-herdr" | Where-Object { Test-Path $_ }
-Select-String -List -Pattern '"(id|mod)": *"pokemon(-add|-ball|-column)?"' -Path "$app\layouts\*.json" | ForEach-Object { $_.Path }
+Select-String -List -Pattern '"(id|mod)": *"pokemon(-add|-ball|-column)?"' -Path "$app\layouts\*.json" -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }
 Select-String -List -Pattern '/mods/pokemon/(hook\.mjs|before\.sh)' -Path "$claude\settings.json", "$codex\hooks.json" -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }
 Select-String -Pattern 'mod\.open:pokemon|pokemon\.' -Path "$app\keys.json" -ErrorAction SilentlyContinue
 ```
 
 Keep the list: it says which layouts have the strip, and whether an agent is connected.
 
-Then see which Pokémon there are, with the script in [step 1 of MIGRATE.md](MIGRATE.md#1-look-at-both-saves). It only reads too. If it says `SHARED here`, this Mac **keeps** a shared party. If it says `SHARED` with a name, this computer **uses** the party of that one.
+Then see which Pokémon there are, with the script in [step 1 of MIGRATE.md](MIGRATE.md#1-look-at-both-saves). It only reads too. If it says `SHARED here`, this Mac **keeps** a shared party. If it says `SHARED` with a name, this computer **uses** the party of that one. If it says `DAMAGED` or `UNKNOWN` for Herdr's own `store.json`, there can be Pokémon in it that it can't show: then the save is kept, whatever the person chooses in step 2. Tell them so, with the path.
 
 ## 2. Ask the person
 
@@ -121,7 +121,7 @@ Then ask the person to quit Herdr and to open it again. The terminals keep runni
 
 ## 7. Delete the Pokémon
 
-Only if the person chose "delete everything". **It can't be undone.**
+Only if the person chose "delete everything", and the script of MIGRATE.md, run again now, shows the names in Herdr's `store.json`. If it says `DAMAGED` or `UNKNOWN`, keep the folder and go on with step 8. **Deleting can't be undone.**
 
 1. Offer the copy, in a folder that isn't there yet. On a Mac:
 
