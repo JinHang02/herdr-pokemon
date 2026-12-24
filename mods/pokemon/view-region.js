@@ -7,7 +7,6 @@ import { div, image, PathBuilder } from 'gpui-kit'
 import { no, regionIn } from './game/desk-read.js'
 import { AFTER, WIPED } from './game/dialogs.js'
 import { MAX_BOX, MAX_PARTY, titleCase } from './game/save.js'
-import { SPECIES } from './game/species-data.js'
 import { regionById, TICKET_PRICE } from './game/travel-regions.js'
                                                       
 import { islandPath } from './goods.js'
@@ -234,31 +233,10 @@ export const along = (key        , at        , desk      )                  => {
 
 // ── What lives there ──
 
-const common = new Map                    ()
-/** The three types most of a region's species have. */
-export function commonIn({ id, first, last }                                          )           {
-  const known = common.get(id)
-  if (known) return known
-  const many = new Map                ()
-  for (const { types } of Object.values(SPECIES).slice(first - 1, last))
-    for (const type of types) many.set(type, (many.get(type) ?? 0) + 1)
-  const most = [...many].sort((a, b) => b[1] - a[1]).slice(0, 3)
-  common.set(
-    id,
-    most.map(([type]) => type),
-  )
-  return common.get(id) 
-}
                                                                                                
 /** The first partners of a region, named once they were seen. */
-export const partnersOf = (r           , desk      )            =>
-  regionById(r.id).starters.map(species => {
-    // Three of the first nine of every region.
-    const number = NUMBERS.get(species) 
-    const { name, types } = desk.page(number) 
-    return { number, name, types, species }
-  })
-const NUMBERS = new Map(Object.keys(SPECIES).map((species, i) => [species, i + 1]))
+export const partnersOf = ({ id, starters }           )            =>
+  starters.map((of, i) => ({ ...of, species: regionById(id).starters[i]  }))
 
 const hasRoom = (desk      ) => desk.party.length < MAX_PARTY || desk.box.length < MAX_BOX
 
@@ -544,14 +522,12 @@ function sheet(hands                    )          {
             chips(ui, {
               id: 'types',
               label: 'Most common there',
-              chips: commonIn(row).map(type => ({ id: type, label: titleCase(type), icon: typeIcon(type) })),
+              chips: row.types.map(type => ({ id: type, label: titleCase(type), icon: typeIcon(type) })),
             }),
           ])),
       isPlain &&
         (() =>
-          section(ui, 'First partners', [
-            three(partnersOf(row, desk), of => hands.go({ to: 'dex', at: `${of.number}` })),
-          ])),
+          section(ui, 'First partners', [three(partnersOf(row), of => hands.go({ to: 'dex', at: `${of.number}` }))])),
     ],
     foot: () =>
       v_flex()

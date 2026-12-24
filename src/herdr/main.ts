@@ -62,7 +62,7 @@ let ledAt = 0
 const SILENT_MS = 1000
 // Every copy but the screen's, the button and the box first: they are in sight when the strip is not, and Herdr sends a
 // command only to the copies in sight.
-const copies: Pokemon[] = []
+let copies: Pokemon[] = []
 // The one that answers a command, which each of them hears.
 const chief = () => leader ?? copies[0]
 // Where the scene was last clicked, in whichever copy.
@@ -230,7 +230,7 @@ export default class Pokemon extends View {
   close() {
     if (this.screen) return this.screen.close()
     this.box?.close()
-    copies.splice(copies.indexOf(this), 1)
+    copies = copies.filter(copy => copy !== this)
     if (leader === this) {
       leader = null
       game.view('strip', 0, ROWS)

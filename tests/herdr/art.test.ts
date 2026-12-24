@@ -35,7 +35,7 @@ function home(t: { after(fn: () => void): void }, web: (url: string) => Answer |
   fs.writeFileSync(
     `${dir}/bin/curl`,
     `#!/bin/sh
-echo >> "$CURLED"
+echo "$*" >> "$CURLED"
 while [ $# -gt 0 ]; do [ "$1" != -o ] || out=$2; shift; done
 [ -z "$BODY" ] || cp "$BODY" "$out"
 printf %s "$STATUS"`,
@@ -124,6 +124,15 @@ test('a picture is not there yet, then a file that holds the whole PNG at the si
   show(h, ['charizard'], 240)
   await until(h, () => show(h, ['charizard'], 240)[0])
   assert.equal(h.asked.length, 1, 'another size needs no other download')
+})
+
+test('a picture is asked for over https alone, wherever the site leads, and one too large is not taken', async t => {
+  const h = home(t, fine)
+  show(h, ['charizard'])
+  await until(h, () => show(h, ['charizard'])[0])
+  const flags = fs.readFileSync(`${h.dir}/curled`, 'utf8')
+  assert.match(flags, / --proto =https /)
+  assert.match(flags, / --max-filesize 4M /)
 })
 
 test('a kept file of any length is known as whole, and one without its last byte as broken', async t => {

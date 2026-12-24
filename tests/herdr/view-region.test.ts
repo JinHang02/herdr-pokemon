@@ -8,7 +8,7 @@ import { TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import { deskFor, SAVES, SCENES } from '../desk-sample'
 import { drawn, WINDOWS } from './stand-in'
 
-const { commonIn, finished, labelOf, mapOf, panelOf, partnersOf, region } = await import('../../src/herdr/view-region')
+const { finished, labelOf, mapOf, panelOf, partnersOf, region } = await import('../../src/herdr/view-region')
 const { mart } = await import('../../src/herdr/view-mart')
 
 const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
@@ -231,10 +231,7 @@ test('the first partners of a region stay unnamed and mere shapes until they are
   drawn(region, kanto!, on(kanto!, 'johto'), undefined, null, picture)
   assert.deepEqual(
     shapes.slice(3),
-    partnersOf(
-      kanto!.regions.find(r => r.id === 'johto')!,
-      kanto!,
-    ).map(of => !of.name),
+    partnersOf(kanto!.regions.find(r => r.id === 'johto')!).map(of => !of.name),
   )
   assert.equal(texts.filter(text => text === '???').length, 3)
   assert.ok(!texts.includes('Fire'), 'its type tells too much')
@@ -243,7 +240,7 @@ test('the first partners of a region stay unnamed and mere shapes until they are
     ['Grass, Poison', 'Fire', 'Water'].filter(types => !choice.includes(types)),
     [],
   )
-  assert.deepEqual(commonIn(newPlayer!.regions[0]!), ['poison', 'water', 'normal'])
+  assert.deepEqual(newPlayer!.regions[0]!.types, ['poison', 'water', 'normal'])
 })
 
 test('any set of tickets can be looked at, one with gaps too, here and in the Mart', () => {

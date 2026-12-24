@@ -16,6 +16,8 @@ const herdr = {
   closed: [] as string[],
   ran: [] as string[],
   rows: [] as any[],
+  // Lists, fields and keyboards made and not released.
+  held: 0,
 }
 const shared: Record<string, unknown> = {}
 Object.assign(globalThis, { herdrs: Object.assign(herdr, { shared }), offsets: { y: 0 } })
@@ -32,11 +34,12 @@ const KIT = `
   export const Input = { new: div }, Button = { new: div }, Scrollbar = { vertical: div }, Popup = { new: (_id, trigger) => div().child(trigger) }
   export const v_virtual_list = (_id, count, sizes, key, rows) => { sizes.map((_, i) => key(i)); return div().children(rows({ start: 0, end: Math.min(count, 4) })) }
   const h = globalThis.herdrs
-  const handle = () => ({ offset: () => globalThis.offsets, content_size: () => ({ height: 900 }), viewport_size: () => ({ height: 300 }), scroll_to_item: (...a) => void h.rows.push(a), release() {} })
-  export const ScrollHandle = { new: handle }, VirtualListScrollHandle = { new: handle }
+  const handle = () => ({ offset: () => globalThis.offsets, content_size: () => ({ height: 900 }), viewport_size: () => ({ height: 300 }), scroll_to_item: (...a) => void h.rows.push(a), release: () => void h.held-- })
+  export const ScrollHandle = { new: () => (h.held++, handle()) }, VirtualListScrollHandle = ScrollHandle
   export const InputState = { new() {
     let text = ''; const on = {}
-    return { on: (e, fn) => (on[e] = fn), focus() {}, release() {}, value: () => text, set_value: t => void (text = t), set_selected_range() { text = '' }, replace(t) { text += t; on.change?.({}, { notify() {} }) } }
+    h.held++
+    return { on: (e, fn) => (on[e] = fn), focus() {}, release: () => void h.held--, value: () => text, set_value: t => void (text = t), set_selected_range() { text = '' }, replace(t) { text += t; on.change?.({}, { notify() {} }) } }
   } }
   export const settings = () => ({ zoom: 1 }), theme = () => ({ background: h.background }), window = () => ({ platform: 'macos', visible: true })
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push(name + ' ' + (args?.pane ?? ''))
@@ -104,13 +107,12 @@ beforeEach(t => {
 const told: boolean[] = []
 const cx = { notify: () => void notified++, stop_propagation() {} } as any
 // What Herdr does with the window last asked for.
-const mount = () => {
-  const { props } = herdr.opened.at(-1)
+const mount = (props = herdr.opened.at(-1).props) => {
   const made = new Shell({ ...props, overlay: `o${herdr.opened.length}` }, {
     ...cx,
     bind_keys() {},
     new: () => ({ set_props() {}, release() {} }),
-    focus_handle: () => ({ focus() {}, is_focused: () => true, release() {} }),
+    focus_handle: () => (herdr.held++, { focus() {}, is_focused: () => true, release: () => void herdr.held-- }),
     timer: { every: (_ms: number, fn: any) => (beat = () => fn(cx)), after: (_ms: number, fn: any) => afters.push(fn) },
   } as any)
   made.render()
@@ -144,6 +146,47 @@ test('a sign opens its window and closes it when pressed again; the keys go back
   assert.deepEqual(herdr.closed, ['o1'])
   shell!.close()
   assert.deepEqual([deskState(), herdr.ran, told], [null, ['pane.focus p1'], [true, false]])
+})
+
+test('closed, it gives back every list, field and keyboard it had, once', () => {
+  const before = herdr.held
+  open({ to: 'box' })
+  assert.ok(herdr.held > before + shell!.fields.size)
+  shell!.close()
+  shell!.close()
+  assert.equal(herdr.held, before)
+})
+
+test('stopped by Herdr while it was made, it is no window: the next press opens one', t => {
+  const { mock } = (t as TestContext).mock.method(game, 'desk', () => {
+    throw new Error('interrupted')
+  })
+  assert.throws(() => mount({ to: 'box' }), /interrupted/)
+  mock.restore()
+  openDesk({ to: 'box' })
+  assert.deepEqual([herdr.opened.length, herdr.closed], [1, []])
+  mount()
+  wait(100)
+  assert.equal(deskState()!.tab, 'box')
+})
+
+test('one that Herdr dropped without a word is asked to close, and opened anew at the next press', () => {
+  open({ to: 'box' })
+  // However long its timer was silent, as in a Mac asleep, it may live.
+  clock += 3_600_000
+  openDesk({ to: 'box' })
+  assert.deepEqual([herdr.opened.length, herdr.closed], [1, ['o1']])
+  clock += 1000
+  shell!.shelf.scroll.offset = () => {
+    throw new Error('dropped')
+  }
+  openDesk({ to: 'box' })
+  assert.deepEqual([herdr.opened.length, herdr.closed], [2, ['o1']])
+  mount()
+  wait(700)
+  openDesk({ to: 'box' })
+  shell!.close()
+  assert.deepEqual([herdr.closed, deskState(), told.at(-1)], [['o1', 'o2'], null, false])
 })
 
 test('a double click on a sign opens the window once, and leaves it open', () => {

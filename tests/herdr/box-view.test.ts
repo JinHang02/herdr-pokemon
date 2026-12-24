@@ -1,8 +1,10 @@
 // The command box, the dialog of the agents, the ball and the strip's render themselves, on a stand-in for Herdr that remembers
 // what was asked of it.
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { registerHooks } from 'node:module'
 import { beforeEach, test } from 'node:test'
+import type { TestContext } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 import { runInThisContext } from 'node:vm'
 
@@ -66,7 +68,7 @@ beforeEach(t => {
   for (const list of Object.values(herdr)) list.length = 0
   answer = line => `${line} done.`
   clock = 1_000_000
-  const { mock } = t as unknown as import('node:test').TestContext
+  const { mock } = t as TestContext
   mock.method(Date, 'now', () => clock)
   mock.method(game, 'suggest', async () => [])
   mock.method(game, 'toast', (text: string) => void herdr.told.push(text))
@@ -578,31 +580,39 @@ test('a render that Herdr stopped is told of at the next one, and one that threw
   assert.equal(told.length, 1, 'once')
 })
 
-test('a strip Herdr closed leads no more, though a timer of it that was due still runs', async t => {
-  t.mock.method(game, 'start', () => {})
-  t.mock.method(game, 'beat', () => {})
-  t.mock.method(game, 'cutOff', () => {})
+// For a strip of its own, whose game stands still.
+function still(t: TestContext) {
+  for (const name of ['start', 'beat', 'cutOff'] as const) t.mock.method(game, name, () => {})
   const { window } = globalThis
   Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
   t.after(() => Object.assign(globalThis, { window }))
-  const strip = async () => {
-    const view = new (Pokemon as any)()
-    let due = () => {}
-    const cx: any = {
-      spawn: (work: any) => void work(cx),
-      notify() {},
-      timer: { after: (_: number, fn: any) => (due = () => fn(cx)) },
-    }
-    view.init({}, cx)
-    for (let i = 0; i < 20; i++) await soon()
-    return { view, beat: () => ((clock += 1000), due()) }
+}
+async function strip() {
+  const view = new (Pokemon as any)()
+  let due = () => {}
+  let timers = 0
+  const cx: any = {
+    spawn: (work: any) => void work(cx),
+    notify() {},
+    timer: { after: (_: number, fn: any) => (timers++, (due = () => fn(cx))) },
   }
+  view.init({}, cx)
+  for (let i = 0; i < 20; i++) await soon()
+  return { view, beat: () => ((clock += 1000), due()), timers: () => timers }
+}
+
+test('a strip Herdr closed leads and beats no more, though a timer of it that was due still runs', async t => {
+  still(t)
   const old = await strip()
   old.beat()
   old.view.close()
+  const was = old.timers()
   old.beat()
+  assert.equal(old.timers(), was)
   herdr.waiting.length = 0
   const next = await strip()
+  // Closed once more, or never quite made, it takes no other with it.
+  old.view.close()
   next.beat()
   herdr.waiting.forEach(done => done('size'))
   await soon()
@@ -612,6 +622,26 @@ test('a strip Herdr closed leads no more, though a timer of it that was due stil
   next.beat()
   assert.equal(next.view.lookedAt, clock)
   next.view.close()
+})
+
+test('every entry of the palette does something', async t => {
+  const { palette } = JSON.parse(fs.readFileSync(new URL('../../mods/pokemon/mod.json', import.meta.url), 'utf8'))
+  const [others, ours] = [false, true].map(isOurs =>
+    palette.flatMap(({ command }: any) => (command.startsWith('pokemon.') === isOurs ? [command] : [])),
+  )
+  assert.deepEqual(others, ['mod.open', 'layout.toggle'], "Herdr's own")
+  still(t)
+  const { view, beat } = await strip()
+  beat()
+  for (const command of ours!) {
+    clock += 100_000
+    asked = []
+    herdr.ran.length = 0
+    herdr.waiting.splice(0).forEach(done => done(command.replace('pokemon.', '')))
+    await soon()
+    assert.equal(asked.length + herdr.ran.length, 1, command)
+  }
+  view.close()
 })
 
 test('the box shows a command as it is typed there; an answer that comes once it is shut names the palette entry', async () => {

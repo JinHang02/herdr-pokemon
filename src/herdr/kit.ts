@@ -1642,12 +1642,10 @@ export type EvolutionStep = {
   speech: string
 }
 type EvolutionProps = { paint: Paint; stages: EvolutionStep[][] }
-/** The chain, a column a stage; with a stage of more than two, a row for each, so that every condition can be read. */
-export function evolution(ui: Ui, props: EvolutionProps): Element {
-  const parts = evolutionParts(ui, props).map(part => part())
-  return parts.length === 1 ? parts[0]! : v_flex().gap(4).children(parts)
-}
-/** The same as parts of a `side`, after a heading: a row for each stage where there are many, for the keyboard. */
+/**
+ * The chain as parts of a `side`, after a heading: a column a stage; with a stage of more than two, a row for each, so that
+ * every condition can be read and the keyboard gets to it.
+ */
 export function evolutionParts(ui: Ui, { paint, stages }: EvolutionProps): (() => Element)[] {
   const { p, size } = ui
   const where = ({ name, color }: NonNullable<EvolutionStep['region']>) =>
@@ -1739,7 +1737,7 @@ export type QuestionProps = {
   /** Has the keyboard at first: Escape is the same. */
   keep: { label: string; onPress: Act }
   /** Names whom or what it is about. Left out where nothing but `keep` is possible. */
-  yes?: { label: string; onPress: Act; isDanger?: boolean; isWaiting?: boolean }
+  yes?: { label: string; onPress: Act; isDanger?: boolean }
   /** Over the words: pictures. */
   top?: Element
 }
