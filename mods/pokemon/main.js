@@ -348,7 +348,7 @@ export default class Pokemon extends View {
         .w(drawn.scene.width * P)
         .h(drawn.scene.height * P)
         .overflow_hidden()
-        .on_mouse_down('left', e => this.click(e))
+        .on_mouse_down('left', (e, cx) => this.click(e, cx))
         .children(scene(drawn.scene, P, P * zoom(), test ? this.counted(test, drawn.scene) : pictures , this.glideMs)),
     )
     if (test) {
@@ -372,11 +372,18 @@ export default class Pokemon extends View {
     }
   }
 
-  click({ position, local_position: at }                                                       ) {
+  click(
+    { position, local_position: at }                                                       ,
+    cx                        ,
+  ) {
     if (!at) return
     const { width, height } = viewport()
     clicked = { x: position.x / width, bottom: (height - position.y + at.y) / zoom() }
-    game.input('strip', { x: at.x / zoom() / P, y: at.y / zoom() / P })
+    const spot = { x: at.x / zoom() / P, y: at.y / zoom() / P }
+    cx.spawn(async cx => {
+      await game.input('strip', spot)
+      this.watch(cx)
+    })
   }
 
   press(element        ) {
@@ -497,16 +504,16 @@ export default class Pokemon extends View {
         else if (name === 'about') openBox('about', true)
         else if (name === 'connect' || name === 'disconnect' || name === 'remove') openConnect(name)
         else if (name === 'share' || name === 'use' || name === 'stop') openConnect(name)
-        else if (test) await this.play(test, name, args)
+        else if (test) await this.play(test, name, args, cx)
       }
     })
   }
 
   // For the e2e tests, as nothing outside can click a mod: `pokemon.<command>` does what the click would.
-  async play(test      , name        , args          ) {
+  async play(test      , name        , args          , cx              ) {
     test.command = [name, ...args].join(' ')
     if (name === 'watched') isWatched = args[0] === 'yes'
-    else if (name === 'click') this.click(this.eventAt(Number(args[0]), Number(args[1])))
+    else if (name === 'click') this.click(this.eventAt(Number(args[0]), Number(args[1])), cx)
     else if (name === 'down' || name === 'move') {
       const [x, y] = args.map(n => (Number(n) + 0.5) * zoom())
       point(name, { x: x  * CELL.width, y: y  * CELL.height }, Number(args[2] ?? 1))

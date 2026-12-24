@@ -20,6 +20,8 @@ import { CLEAR } from './sprite.js'
                    
                  
                 
+                                                                
+                    
  
                                                                       
 
@@ -128,6 +130,7 @@ function nextPhase(p       )                    {
 // One tick of a throw; the event marks a phase starting (a catch, a break-free) or the throw ending after a burst.
 export function stepThrow(p       )                                              {
   if (p.t + 1 < LENGTH[p.phase](p)) return { pitch: { ...p, t: p.t + 1 } }
+  if (p.phase === 'wobble' && p.isSaving) return { pitch: { ...p, t: p.t + 1 - WOBBLE } }
   const phase = nextPhase(p)
   if (!phase) return p.phase === 'burst' ? { pitch: null, event: p.flees ? 'fled' : 'released' } : { pitch: null }
   const pitch = { ...p, phase, t: 0 }

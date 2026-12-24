@@ -251,10 +251,18 @@ let tickNo = 0
 // `isRandom`: drawn for the current region, not named.
 type Visitor = { mon: Mon; left: Pixels; pick: Pick; isRandom: boolean }
 let wild: Visitor | null = null
-// The visitor's capture rate, once PokeAPI has said (null until then: no throws yet).
-let wildRate: number | null = DEFAULT_RATE
+let wildRate = DEFAULT_RATE
 // A Poké Ball in flight or playing out, at most one.
 let pitch: Throw | null = null
+// The catch in it, from its first wobble on. Its id is chosen once: written again after an answer that never came, or by
+// a new start, it is no second one.
+// `refusal`: why it could not be kept, told as the ball opens.
+type Catch = { visitor: Visitor; caught: Member; refusal?: string }
+let catching: Catch | null = null
+// What can wait does while a ball is out, as a look at the save holds up the drawing. Not for ever: a ball can wait too.
+const landed = async ($: EngineInterface) => {
+  for (let n = 0; pitch && n < 25; n++) await $.clock.sleep(200)
+}
 // The ₽ button's corner: the strip's right this many columns, landscape only, the button's label laid over its top. The
 // label is as large as the text around the strip: a sprite pixel there is under a letter.
 const STRIP_BUTTON_COLUMNS = 24
@@ -286,8 +294,7 @@ const AIM_EVERY = 2
 export const isVisited = () => Boolean(status.wild || pitch)
 // The band was last drawn without its button for a visitor; it is drawn again when the visitor comes or goes.
 let isButtonHidden = false
-const isWildAimable = () =>
-  Boolean(wild && wildRate !== null && status.wild && status.wild.rustle === 0 && !status.wild.isFleeing && !pitch)
+const isWildAimable = () => Boolean(wild && status.wild && status.wild.rustle === 0 && !status.wild.isFleeing && !pitch)
 // The party menu open on one of the party (party-menu.ts).
 let menu: Menu | null = null
 // The open menu's Pokémon by name, as last seen: the menu says who left when it leaves the party under it.
@@ -590,6 +597,14 @@ async function writeSave($: EngineInterface, change: SaveChange, withLedgers: bo
   })
 }
 
+// The save last read, by its text: working out a full box takes Herdr some 20 ms, and most reads find it as it was.
+let worked: { text: string; save: Save } | null = null
+function saveIn(raw: unknown): Save {
+  const text = JSON.stringify(raw)
+  if (!worked || worked.text !== text) worked = { text, save: loadSave(raw) }
+  return worked.save
+}
+
 const hasLostJourney = (raw: unknown): boolean => isObject(raw) && !Object.hasOwn(raw, 'journey')
 
 /**
@@ -598,7 +613,7 @@ const hasLostJourney = (raw: unknown): boolean => isObject(raw) && !Object.hasOw
  */
 async function readSave($: EngineInterface): Promise<{ raw: unknown; latest: Save }> {
   const raw: unknown = await $.store.get('save')
-  if (!hasLostJourney(raw)) return { raw, latest: loadSave(raw) }
+  if (!hasLostJourney(raw)) return { raw, latest: saveIn(raw) }
   const copy: unknown = await $.store.get(JOURNEY_COPY)
   if (copy !== undefined) lastCopiedJourneyJson = JSON.stringify(copy)
   return { raw, latest: loadSave(raw, copy) }
@@ -801,7 +816,7 @@ async function together($: EngineInterface) {
   await queued(async () => {
     const raw = await $.store.get('save')
     await seedTogether($, raw)
-    const latest = loadSave(raw)
+    const latest = saveIn(raw)
     if (latest.isOff || !latest.party.length) return
     const added = addTogether(loadTogether(await $.store.get(TOGETHER)), latest, now)
     await $.store.set(TOGETHER, added)
@@ -1533,6 +1548,7 @@ const learnEvolutions = ($: EngineInterface) => (learning = learning.catch(() =>
 // Looks up how every party member that doesn't know it yet evolves, then evolves any already due, one animation
 // at a time; with manual evolution they're marked ready and announced instead. Nothing evolves while the party is off.
 async function checkEvolutions($: EngineInterface) {
+  await landed($)
   checkedInputs = inputsOf(save)
   // One member's lookup failing (offline, nothing cached) doesn't keep the others from being checked; it is reported
   // after them.
@@ -1965,13 +1981,14 @@ async function evolveNow(
 // passing test run or a commit, which also counts as WORK_MS of time together (in the same ledger, so once).
 async function earn($: EngineInterface, amount: number, isWork = false) {
   await ready
+  await landed($)
   let leveledUp = false
   let isBefriended = false
   let isPaid = false
   let isRedrawn = false
   await queued(() =>
     again(async () => {
-      const latest = loadSave(await $.store.get('save'))
+      const latest = saveIn(await $.store.get('save'))
       // Off in another session since this one last synced: no XP either.
       if (latest.isOff) return
       const before = withExtra(latest, extra).party.map(m => level(m.xp))
@@ -2047,7 +2064,13 @@ async function spawnWild($: EngineInterface, query = ''): Promise<string | null>
       drawWild(list, { landscape: landscapeNow(), phase: phaseNow(), dex: save.dex, region, moon: moonNow() })
     if (!pick) return null
     const wantsShiny = named.wantsShiny || (held?.isShiny ?? Math.random() < SHINY_ODDS)
-    const { art, isShiny } = await fetchArt($, fileOf(pick), wantsShiny)
+    // All a throw needs is there before it shows. The table has every listed species' rate; only one it doesn't know is
+    // downloaded.
+    const [{ art, isShiny }, rate] = await Promise.all([
+      fetchArt($, fileOf(pick), wantsShiny),
+      SPECIES[pick.species]?.rate ??
+        captureRateOf($, pick.species).catch(err => report($, err).then(() => DEFAULT_RATE)),
+    ])
     // Another visitor may have stepped out, or an evolution's screen begun, during the downloads.
     if (!band || !fitted || status.wild || pitch) return null
     if (isRandom) await sync($)
@@ -2061,22 +2084,7 @@ async function spawnWild($: EngineInterface, query = ''): Promise<string | null>
     }
     const mon: Mon = { key: 'wild', name: displayName(pick.species, pick.form), isShiny, ...art }
     wild = { mon, left: fitWild(mon), pick, isRandom }
-    // The table has every listed species' rate; only one it doesn't know is downloaded.
-    const known = SPECIES[pick.species]?.rate
-    if (known === undefined) {
-      wildRate = null
-      background(
-        $,
-        captureRateOf($, pick.species)
-          .catch((err: unknown) => {
-            if (wild?.pick === pick) wildRate = DEFAULT_RATE
-            throw err
-          })
-          .then(rate => {
-            if (wild?.pick === pick) wildRate = rate
-          }),
-      )
-    } else wildRate = known
+    wildRate = rate
     status = startWild(status, band.total, wild.left.width)
     wake()
     closeMart($)
@@ -2107,23 +2115,20 @@ function throwAt($: EngineInterface, click: Click) {
   const to = { x, y: ys[ys.length - 1] ?? 0 }
   // The ball comes to rest with its bottom on the ground row, in front of the Pokémon's middle.
   const rest = restSpot(place.left, place.img.width, band.total, height)
-  pitch = startThrow({ x: -3, y: height - 2 }, to, rest, isHit, wildRate ?? DEFAULT_RATE)
+  pitch = startThrow({ x: -3, y: height - 2 }, to, rest, isHit, wildRate)
   if (isHit) status = holdWild(status, true)
+  $.ui.invalidate('ui.render')
 }
 
 // No room for a catch: the party and the PC box are both full.
 const isNoRoom = (s: Save) => s.party.length >= MAX_PARTY && isBoxFull(s)
 const NO_ROOM_TO_CATCH = `${BOX_FULL} Your party is full too. ${MAKE_ROOM}`
 
-// The Pokémon in the ball is kept: in the party while it has room, else the PC box. When another session has filled
-// both since the throw, it breaks free instead, and can be aimed at again.
-async function keepCatch($: EngineInterface) {
-  if (!wild) return
-  const visitor = wild
-  const scene = status.wild
+const isOwned = (s: Save, id: string) => [...s.party, ...(s.box ?? [])].some(m => m.id === id)
+
+function startCatch($: EngineInterface) {
+  if (!wild || !pitch) return
   const { pick, mon } = wild
-  status = { ...status, wild: null }
-  wild = null
   const caught: Member = {
     id: newId(),
     species: pick.species,
@@ -2133,58 +2138,62 @@ async function keepCatch($: EngineInterface) {
     evolutions: 0,
     isCaught: true,
   }
-  // Back out of the ball, unless another visitor has come meanwhile.
-  const breakFree = () => {
-    if (!scene || status.wild || wild) return
-    wild = visitor
-    status = hopWild({ ...status, wild: scene })
-    if (pitch) pitch = { ...pitch, phase: 'burst', t: 0, isCaught: false, flees: false }
-    else status = holdWild(status, false)
+  catching = { visitor: wild, caught }
+  pitch = { ...pitch, isSaving: true }
+  background($, keepCatch($, catching))
+}
+
+// The Pokémon in the ball is kept: in the party while it has room, else the PC box. The ball wobbles until that is
+// known. When another session has filled both since the throw, it breaks free instead, and can be aimed at again.
+async function keepCatch($: EngineInterface, it: Catch) {
+  const { visitor, caught } = it
+  const { pick, mon } = visitor
+  // A new start does the same work once more: whichever is done first counts.
+  const end = (refusal?: string, flees = false) => {
+    if (catching !== it || !pitch?.isSaving) return
+    it.refusal = refusal
+    pitch = { ...pitch, isSaving: false, isCaught: !refusal, flees }
   }
-  let isInParty = false
   let isStored = true
   let isStray = false
-  try {
-    await mutate($, s => {
-      isStray = isStrayIn(visitor, s.journey.current)
-      if (isStray) return s
-      isStored = !isNoRoom(s)
-      if (!isStored) return s
-      const kept = storeCaught(recordCaught(s, pick.species, Date.now()), caught)
-      isInParty = kept.isInParty
-      return kept.save
-    })
-  } catch (err) {
-    // One that may be in the party already isn't there to be caught a second time.
-    if (!isUnsure(err)) breakFree()
-    $.ui.toast(
-      isUnsure(err)
-        ? `${mon.name} may have been saved, but no answer came. Look in your party and your PC box.`
-        : `${mon.name} couldn't be kept: the save can't be written now.`,
-    )
-    return
-  }
-  if (!isStored) {
-    breakFree()
-    $.ui.toast(NO_ROOM_TO_CATCH)
-    return
-  }
-  if (isStray) {
-    if (scene && !status.wild && !wild) {
-      wild = visitor
-      status = { ...status, wild: scene }
-      if (pitch) pitch = { ...pitch, phase: 'burst', t: 0, isCaught: false, flees: true }
-      else status = fleeWild(status, band?.total ?? 0, visitor.left.width)
+  for (let isUnknown = false; ;)
+    try {
+      await mutate($, s => {
+        // Written by a try before this one. Released since, it is known by its id alone: it must not come back.
+        isStored = Boolean(s.acts?.includes(caught.id)) || isOwned(s, caught.id)
+        isStray = !isStored && isStrayIn(visitor, s.journey.current)
+        if (isStored || isStray || isNoRoom(s)) return s
+        isStored = true
+        const kept = storeCaught(recordCaught(s, pick.species, Date.now()), caught).save
+        return { ...kept, acts: [caught.id, ...(s.acts ?? [])].slice(0, MAX_ACTS) }
+      })
+      break
+    } catch (err) {
+      // It may be there already: only a read of the save can tell.
+      isUnknown ||= isUnsure(err)
+      if (!isUnknown) return end(`${mon.name} couldn't be kept: the save can't be written now.`)
+      await $.clock.sleep(1000)
     }
-    $.ui.toast(ranOff(visitor, save.journey.current))
-    return
-  }
-  const where = isInParty ? 'It joined your party.' : 'It was sent to the PC box.'
-  $.ui.toast(`Gotcha! ${mon.isShiny ? '✨ ' : ''}${mon.name} was caught! ${where}`)
+  if (isStray) return end(ranOff(visitor, save.journey.current), true)
+  end(isStored ? undefined : NO_ROOM_TO_CATCH)
+}
+
+function showCatch($: EngineInterface) {
+  if (!catching) return
+  const { caught, visitor } = catching
+  const { mon } = visitor
+  catching = wild = null
+  status = { ...status, wild: null }
+  // In neither, it was released before the ball had shut.
+  const isInParty = save.party.some(m => m.id === caught.id)
+  const where = isInParty ? ' It joined your party.' : isOwned(save, caught.id) ? ' It was sent to the PC box.' : ''
+  $.ui.toast(`Gotcha! ${mon.isShiny ? '✨ ' : ''}${mon.name} was caught!${where}`)
   feel('cheer')
-  if (!isInParty) return
-  await refreshParty($)
-  background($, learnEvolutions($))
+  if (isInParty)
+    background(
+      $,
+      refreshParty($).then(() => learnEvolutions($)),
+    )
 }
 
 const isStrayIn = (visitor: Visitor, current: RegionId): boolean =>
@@ -2193,17 +2202,30 @@ const ranOff = (visitor: Visitor, current: RegionId): string =>
   `The wild ${visitor.mon.name} ran off: you're in ${regionById(current).name} now.`
 
 function dismissStrayVisitor($: EngineInterface) {
-  if (!wild || !status.wild || status.wild.isFleeing || pitch?.flees || !isStrayIn(wild, save.journey.current)) return
+  // One being kept is seen to there.
+  if (
+    catching ||
+    !wild ||
+    !status.wild ||
+    status.wild.isFleeing ||
+    pitch?.flees ||
+    !isStrayIn(wild, save.journey.current)
+  )
+    return
   if (pitch?.isHit) pitch = { ...pitch, isCaught: false, flees: true }
   else status = fleeWild(status, band?.total ?? 0, wild.left.width)
   $.ui.toast(ranOff(wild, save.journey.current))
 }
 
 function afterThrow($: EngineInterface, event: ThrowEvent) {
-  if (event === 'broke-free') status = hopWild(status)
-  else if (event === 'released') status = holdWild(status, false)
+  if (event === 'broke-free') {
+    status = hopWild(status)
+    if (catching?.refusal) $.ui.toast(catching.refusal)
+    catching = null
+  }
+  if (event === 'released') status = holdWild(status, false)
   else if (event === 'fled') status = fleeWild(status, band?.total ?? 0, wild?.left.width ?? 0)
-  else background($, keepCatch($))
+  else if (event === 'caught') showCatch($)
 }
 
 function openMart($: EngineInterface, tab = 0) {
@@ -3267,6 +3289,7 @@ async function tick($: EngineInterface) {
     const { pitch: next, event } = stepThrow(pitch)
     pitch = next
     if (event) afterThrow($, event)
+    else if (pitch?.phase === 'wobble' && pitch.isCaught && !catching) startCatch($)
   }
   if (!status.wild) wild = null
   if (screen && !isScreenPlaying()) {
@@ -3595,6 +3618,7 @@ export const register: Register = on => {
     evolvedHere.clear()
     for (const beat of beats) beat.cancel()
     ready = load($)
+    if (catching && pitch?.isSaving) background($, keepCatch($, catching))
     startupSettled = ready
       .then(() => start($, e.isAgain))
       .catch(err => report($, err))
@@ -3606,7 +3630,7 @@ export const register: Register = on => {
       $.clock.every(ms, () =>
         background(
           $,
-          startupSettled.then(() => work($)),
+          startupSettled.then(() => landed($)).then(() => work($)),
         ),
       )
     beats = [every(SYNC_MS, retry), every(TOGETHER_EVERY_MS, together)]

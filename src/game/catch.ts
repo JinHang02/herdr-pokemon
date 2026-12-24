@@ -20,6 +20,8 @@ export type Throw = {
   isCaught: boolean
   wobbles: number
   flees: boolean
+  // The catch isn't saved yet: the ball wobbles on until it is.
+  isSaving?: boolean
 }
 export type ThrowEvent = 'caught' | 'broke-free' | 'released' | 'fled'
 
@@ -128,6 +130,7 @@ function nextPhase(p: Throw): ThrowPhase | null {
 // One tick of a throw; the event marks a phase starting (a catch, a break-free) or the throw ending after a burst.
 export function stepThrow(p: Throw): { pitch: Throw | null; event?: ThrowEvent } {
   if (p.t + 1 < LENGTH[p.phase](p)) return { pitch: { ...p, t: p.t + 1 } }
+  if (p.phase === 'wobble' && p.isSaving) return { pitch: { ...p, t: p.t + 1 - WOBBLE } }
   const phase = nextPhase(p)
   if (!phase) return p.phase === 'burst' ? { pitch: null, event: p.flees ? 'fled' : 'released' } : { pitch: null }
   const pitch = { ...p, phase, t: 0 }

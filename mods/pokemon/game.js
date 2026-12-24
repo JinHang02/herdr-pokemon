@@ -481,8 +481,9 @@ export const game = {
   /**
    * @param data on the strip `{ x, y }` in sprite pixels or `{ press }`, a pill's element; on the screen a client's own
    *   key or pointer event, in cells.
+   * @returns once a click on the scene is drawn.
    */
-  input(place       , data     ) {
+  input(place       , data     )                       {
     if (!engine || away) return
     // On the game's own beat: what a key starts must outlive the copy it was pressed in, which it may close.
     if (place === 'screen')
@@ -498,7 +499,8 @@ export const game = {
       })
     if (data.press) return clients.strip.get(data.press)?.pointer({ type: 'down', button: 'left', x: 0, y: 0 })
     const [x, y] = [Math.floor(data.x), Math.floor(data.y / 2)]
-    send('aim', { x, y, fine: { x: data.x, y: data.y / 2 } }).catch(logged)
+    // Not on the next beat but one: what a click does is seen at once.
+    return send('aim', { x, y, fine: { x: data.x, y: data.y / 2 } }).then(() => draw('strip', asked), logged)
   },
   /** Closes what the screen shows, whatever it asks: the answer is no. */
   close() {

@@ -128,6 +128,8 @@ export function startFresh(save      , ledgers                        )         
       ...(save.evolutionStyle ? { evolutionStyle: save.evolutionStyle } : {}),
       ...(save.region ? { region: save.region } : {}),
       ...(save.isOff ? { isOff: save.isOff } : {}),
+      // Or one made just before it could be made again.
+      ...(save.acts ? { acts: save.acts } : {}),
       ...(keys.length ? { folded: keys, foldedXp } : {}),
       ...(Object.keys(foldedMoney).length ? { foldedMoney } : {}),
     },

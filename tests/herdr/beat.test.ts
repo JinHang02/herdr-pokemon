@@ -74,7 +74,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
       frames: [],
       view: () => copy.view(),
       press: e => copy.press(e),
-      click: at => copy.click(at),
+      click: at => copy.click(at, cx),
       isDropped: false,
     }
     const cx: any = {

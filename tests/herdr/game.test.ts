@@ -11,7 +11,7 @@ import { piecesOf } from '../../src/herdr/grid'
 import { runsOf } from '../../src/herdr/strip'
 import { ART, member } from '../game/world'
 import { createCores } from './core'
-import { CLAUDE, claude, open, save, STORE, stored } from './opened'
+import { away, CLAUDE, claude, open, save, STORE, stored } from './opened'
 import { pictureOf } from './scenes'
 
 test('the party comes over, is drawn, and a click on it opens its menu on the screen', async t => {
@@ -439,23 +439,7 @@ test('a crossing plays on the first screen there is: the game has been told its 
   await until(() => game.screen() === 'scene')
 })
 
-// This machine is b, and plays with the party on a.
 const WAITING = "Waiting for den. Your Pokémon are safe there. To play with this Mac's own: “Pokémon: stop sharing”."
-async function away(isDown: boolean) {
-  const cores = createCores('a', 'b')
-  cores.names.a = 'den'
-  cores.isDown = isDown
-  const theirs = { ...save, party: [member('pikachu', { id: 'p' }), member('eevee', { id: 'e' })] }
-  cores.put('a', { format: 1, state: 'live', writers: {}, store: JSON.stringify({ save: theirs }) })
-  const own = { save: { ...save, party: [member('mew', { id: 'mine' })] }, shared: { id: 'a', name: 'Mac a' } }
-  const opened = await open({ [STORE]: JSON.stringify(own) })
-  const { box, until } = opened
-  box.cores = cores.execOn('b', { read: async () => box.request })
-  const doc = () => JSON.parse(cores.get('a').value.store)
-  const xp = () =>
-    Object.entries(doc()).reduce((sum, [key, l]: any) => sum + (key.startsWith('xp:') ? (l.xp.p ?? 0) : 0), 0)
-  return { ...opened, cores, own, doc, xp, party: () => (opened.game.state() as any).party?.map((m: any) => m.id) }
-}
 const EVENTS = '/home/.local/state/pokemon-herdr/events.jsonl'
 const agent = (status: Seen['status']): Seen => ({ address: 'a', status, focused: true, folder: null, isLocal: true })
 
