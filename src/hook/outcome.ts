@@ -16,6 +16,8 @@ export type Outcome = {
   reply?: true
   // Plain commands failed in a row, for the next call to count on from.
   streak?: number
+  // Of a Codex: its folder, by `folderKey`.
+  folder?: string
 }
 
 const PLAIN: Record<string, Shown> = {
@@ -28,7 +30,7 @@ const PLAIN: Record<string, Shown> = {
 // of its id no more is taken than tells it apart.
 const COMMIT_ID =
   /^\[(?:detached HEAD|\S+)(?: \(root-commit\))? ([0-9a-f]{7})[0-9a-f]{0,33}\] .*\n(?: (?:Author|Date): .*\n)* \d+ files? changed\b/gm
-// Codex gives a command's output and not whether it failed: these show only when the output proves them.
+// Where it isn't known whether a command failed, these show only when the output proves them.
 const PROOF: Partial<Record<Shown, RegExp>> = {
   push: /^\s.*\S -> \S/m,
   boxes:
@@ -46,17 +48,40 @@ const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 const ends = (text: string, most: number) =>
   text.length > most ? `${text.slice(0, most / 2)}\n${text.slice(-most / 2)}` : text
 const plain = (text: string) => stripVTControlCharacters(text).replace(/\r\n?/g, '\n')
-const MOST = 60_000
-// Of the middle of a long output, the piece that forbids a pass: one with a failure, else one where the agent left some out.
-function middleOf(said: string) {
-  let cut = ''
-  // They overlap by more than a line that says so.
-  for (let at = MOST / 2; at < said.length - MOST / 2; at += MOST / 2 - 1000) {
-    const piece = plain(said.slice(at, at + MOST / 2)).replace(/^.*\n/, '')
-    if (testVerdict(piece) === 'failed') return piece
-    if (OMITTED.test(piece)) cut = piece
+const HALF = 30_000
+// Both ends of a long output in whole lines, and of its middle the piece that forbids a pass: one with a failure, else
+// one where the agent left some out. Of a line cut in two, neither part says what the line did.
+function read(said: string) {
+  if (said.length <= 2 * HALF) return plain(said)
+  const from = said.indexOf('\n', said.length - HALF) + 1 || said.length - HALF
+  const [first, ...middle] = said
+    .slice(0, from)
+    .match(/[^]{1,30000}(?:\n|$)|[^]{1,30000}/g)!
+    .map(plain)
+  const bad = middle.find(piece => testVerdict(piece) === 'failed') ?? middle.find(piece => OMITTED.test(piece)) ?? ''
+  return first + bad + plain(said.slice(from))
+}
+
+/**
+ * Codex's message has only what a command printed last, and not whether it failed; its log of the session has both. Its
+ * shape is no promise of Codex's: without what is looked for, the message stays as it is.
+ */
+export function withEnd(payload: unknown, log: string): unknown {
+  const e = recordOf(payload)
+  if (e.hook_event_name !== 'PostToolUse') return payload
+  const id = textOf(e.tool_use_id)
+  const line = log.split('\n').findLast(l => l.includes('"CommandExecution"') && l.includes(`"${id}"`))
+  try {
+    const { item } = JSON.parse(line ?? '').payload
+    const { exit_code: code, aggregated_output: output } = item
+    if (item.type !== 'CommandExecution' || item.id !== id || !Number.isInteger(code) || typeof output !== 'string')
+      return payload
+    return code
+      ? { ...e, hook_event_name: 'PostToolUseFailure', error: output }
+      : { ...e, tool_response: { stdout: output } }
+  } catch {
+    return payload
   }
-  return cut
 }
 
 /** @param streak plain commands of this terminal failed in a row before this call. */
@@ -98,15 +123,18 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
   // Claude Code is known by its own field: whatever another agent gives, it has to prove.
   const isUntold = !isFailure && typeof result.stdout !== 'string'
   const said = textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n')
-  const output =
-    said.length > MOST
-      ? [said.slice(0, MOST / 2), middleOf(said), said.slice(-MOST / 2)].map(plain).join('\n')
-      : plain(said)
-  const verdict = isUntold && testVerdict(output)
+  const output = read(said)
   // The count in this terminal may be another agent's.
-  const outcome = classify(tool, command, isFailure || verdict === 'failed', isUntold ? 0 : streak, output)
+  const outcome = classify(
+    tool,
+    command,
+    isFailure || (isUntold && testVerdict(output) === 'failed'),
+    isUntold ? 0 : streak,
+    output,
+  )
 
-  const isTests = outcome.xp % XP.commit === XP.tests && (!isUntold || verdict === 'passed')
+  // Untold, it may be the end of a long run alone, whose failures came before.
+  const isTests = outcome.xp % XP.commit === XP.tests && !isUntold
   // One that prints no id is git's to see once the turn ends.
   const commit = outcome.xp >= XP.commit ? [...output.matchAll(COMMIT_ID)].at(-1)?.[1] : undefined
   const happenings = outcome.happenings.filter(h =>

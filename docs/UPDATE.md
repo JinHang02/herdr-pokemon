@@ -117,7 +117,9 @@ Ask the person to do it. Until then the old version can go on running.
 
 If step 1 found one, ask the person to choose **Pokémon: connect agents** once more, with the strip or the Poké Ball in sight. A new version can need other entries in the agent's file. The update doesn't change that file, and the mod doesn't say by itself that they are old.
 
-**Check:** a window opens. Either it says that the agent is already connected: then nothing is left to do. Or it shows the entries: a yes renews them. For Codex the person then types `/hooks` in Codex and trusts them.
+If the person uses Pi and step 1 didn't print `pokemon-herdr.js`, tell them that Pi can be connected too, and ask them to choose the same command: Pi is page 3 of its window, after Claude Code and Codex, and a No or **Next** goes on to the next page.
+
+**Check:** a window opens. Either it says that the agent is already connected: then nothing is left to do. Or it shows the entries: a yes renews them. For Codex the person then starts Codex again and trusts them: it asks, or `/hooks` shows them.
 
 Pi's file only points to the mod, so it is seldom old. But a Pi that was open during the update goes on with the earlier version: the person types `/quit` there and starts it again.
 

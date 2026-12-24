@@ -8,6 +8,7 @@ export type Seen = {
   folder: string | null
   isLocal: boolean
   isAway?: boolean
+  isCodex?: boolean
 }
 export type Mood = 'turn-start' | 'turn-answer' | 'blocked' | 'sleep' | 'wake'
 

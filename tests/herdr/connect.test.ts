@@ -14,7 +14,7 @@ import { commandsOf } from './words'
 const SCRIPT = '/Users/nobody/.config/herdr-app/mods/pokemon/hook.mjs'
 const AGENTS = ['claude', 'codex'] as const
 const on = (text: string, agent: 'claude' | 'codex' = 'claude') => connect(text, agent, SCRIPT)
-const off = (text: string, _agent?: Agent) => disconnect(text)
+const off = (text: string, agent: 'claude' | 'codex' = 'claude') => disconnect(text, agent)
 
 const theirs = { type: 'command', command: "echo '}],[{\"' && ./x.sh", timeout: 5 }
 const full = {
@@ -202,7 +202,7 @@ test('a folder with a quote in its name is one word to the shell', t => {
     env: { ...process.env, HC_TERMINAL_ID: 't1' },
   })
   assert.deepEqual(fs.readdirSync(root).sort(), ['mods', 'ran'])
-  assert.equal(disconnect(text), '{}')
+  assert.equal(off(text), '{}')
 })
 
 test('entries of an earlier version are changed for the ones of now, and what a person added beside ours stays', () => {
@@ -213,13 +213,51 @@ test('entries of an earlier version are changed for the ones of now, and what a 
   connected.hooks.PreCompact[0].hooks.push(theirs)
   const text = JSON.stringify(connected, null, 2)
   const again = JSON.parse(on(text))
-  assert.deepEqual(again.hooks.PreToolUse, [...full.hooks.PreToolUse, own])
+  assert.deepEqual(again.hooks.PreToolUse, [own, ...full.hooks.PreToolUse], 'where it stood')
   assert.equal(again.hooks.PreCompact.length, 2)
   assert.deepEqual(again.hooks.PreCompact[0].hooks, [theirs])
   assert.ok(!JSON.stringify(again.hooks.Notification ?? '').includes(SCRIPT))
   const left = JSON.parse(off(text)).hooks
   assert.ok(!JSON.stringify(left).includes(SCRIPT))
   assert.deepEqual(left.PreCompact, [{ hooks: [theirs] }])
+})
+
+test("Codex trusts a hook by its place: the person's own keep theirs, or the plan says that they can't", async t => {
+  const { io, files, plan } = mac(t)
+  const mine = (command: string) => ({ matcher: '^Bash$', hooks: [{ type: 'command', command }] })
+  const config = JSON.parse(connect('{}', 'codex', '/moved/mods/pokemon/hook.mjs'))
+  config.hooks.PreToolUse.unshift(mine('./first.sh'))
+  config.hooks.PreToolUse.push(mine('./guard.sh'))
+  for (const indent of [0, 2]) {
+    fs.writeFileSync(files.codex, JSON.stringify(config, null, indent))
+    const renew = await plan('codex')
+    assert.equal(renew.moves, false)
+    await apply(io, renew)
+    const text = fs.readFileSync(files.codex, 'utf8')
+    const now = JSON.parse(on('{}', 'codex')).hooks
+    assert.deepEqual(JSON.parse(text).hooks, {
+      ...now,
+      PreToolUse: [mine('./first.sh'), now.PreToolUse[0], mine('./guard.sh')],
+    })
+    assert.equal(text.includes('\n'), indent > 0)
+    const end = await plan('codex', 'disconnect')
+    assert.equal(end.moves, false)
+    await apply(io, end)
+    const left = fs.readFileSync(files.codex, 'utf8')
+    assert.deepEqual(JSON.parse(left).hooks.PreToolUse, [
+      mine('./first.sh'),
+      { matcher: '^Bash$', hooks: [] },
+      mine('./guard.sh'),
+    ])
+    assert.ok(!left.includes('/mods/pokemon/'))
+    assert.equal(off(on(left, 'codex'), 'codex'), left)
+  }
+  // Theirs after ours in one entry: nothing can stand in for ours there.
+  config.hooks.PostToolUse[0].hooks.push(theirs)
+  fs.writeFileSync(files.codex, JSON.stringify(config))
+  for (const how of ['connect', 'disconnect'] as const) assert.equal((await plan('codex', how)).moves, true, how)
+  fs.writeFileSync(files.claude, JSON.stringify(config))
+  assert.equal((await plan('claude', 'disconnect')).moves, false, 'Claude Code asks for no trust')
 })
 
 test('entries whose keys the agent put in another order are still connected; a changed value is not', () => {
@@ -351,7 +389,7 @@ test('one connected before there was a Stop entry is offered it, and disconnect 
   const offer = await plan()
   assert.equal(offer.refusal, undefined)
   await apply(io, offer)
-  assert.equal(fs.readFileSync(files.claude, 'utf8'), on(was))
+  assert.deepEqual(JSON.parse(fs.readFileSync(files.claude, 'utf8')), JSON.parse(on(was)))
   assert.match((await plan()).refusal!, /already connected/)
   await apply(io, await plan('claude', 'disconnect'))
   assert.equal(fs.readFileSync(files.claude, 'utf8'), was)
@@ -485,6 +523,21 @@ test("a file of Pi's folder that isn't the mod's, a link, and a closed or missin
   await refused(/no folder .*\/pi\. Start Pi once/)
   await refused(/Pi isn't connected/, 'disconnect')
   assert.ok(!fs.existsSync(io.piDir))
+})
+
+test("Pi's file with something of the person's on top is still ours to Pi: neither way touches it, and both say what to do", async t => {
+  const { files, plan } = mac(t)
+  fs.mkdirSync(path.dirname(files.pi), { recursive: true })
+  const ours = extensionOf(SCRIPT)
+  for (const text of [`// @ts-nocheck\n${ours}`, `\n${ours}`, `\ufeff${ours}`, ours.slice(ours.indexOf('\n') + 1)]) {
+    fs.writeFileSync(files.pi, text)
+    for (const how of ['connect', 'disconnect'] as const) {
+      const { file, refusal } = await plan('pi', how)
+      assert.equal(file, files.pi)
+      assert.match(refusal!, /^The file was changed by hand.* Delete it yourself, .*Nothing was written/)
+    }
+    assert.equal(fs.readFileSync(files.pi, 'utf8'), text)
+  }
 })
 
 test('a file of Pi that the system keeps is not said to be gone', async t => {

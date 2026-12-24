@@ -6,7 +6,7 @@ import type { Suggestion } from '../game/commands'
 import Dialog from '../game/dialog'
 import type { DialogHit } from '../game/dialogs'
 import Mart, { martRows } from '../game/mart'
-import { glance, hasScreen, isBatched, look as deskNow, register } from '../game/register'
+import { glance, hasScreen, isBatched, isVisited, look as deskNow, register } from '../game/register'
 import Pill from '../game/shop'
 import type { Layers } from '../game/scene'
 import type { TextRun } from '../game/sprite'
@@ -31,7 +31,7 @@ export type Trouble = { text: string; isAsking: boolean; isAway?: boolean; isTry
 
 // The game's own tick is 50 ms. A wait this close to its end is over, or a tick's work would cost it a whole beat.
 export const BEAT_MS = 50
-const EARLY_MS = 15
+export const EARLY_MS = 15
 // How often it looks what the agents do.
 const AGENTS_MS = 1000
 const logged = (err: unknown) => console.error(`Pokémon: ${messageOf(err)}`)
@@ -119,8 +119,20 @@ const begin = (isAgain = false) => {
   return engine.call('session.start', { surface: 'terminal', isInteractive: true, isAgain })
 }
 
+function isDue(place: Place, now: number) {
+  const it = drawings[place]
+  if (it.answered === asked || now < it.at) return false
+  // Nothing to draw, and no need of a timer to do so, once the game knows the screen's size.
+  if (place === 'screen' && sizeTold === sizes.screen && !hasScreen() && !drawn.screen && !isSceneShut) {
+    it.answered = asked
+    return false
+  }
+  it.at = now + REDRAW_MS
+  return true
+}
+
 /** @param apart does work after this beat, on a time of its own: Herdr ends what takes too long in one. */
-function beat(apart = (work: () => void) => work()) {
+function beat(apart = (work: () => unknown) => void work()) {
   // Not started: the dialog that adds the strip waits for its yes.
   if (!host) return
   enter()
@@ -140,15 +152,10 @@ function beat(apart = (work: () => void) => work()) {
   }
   // The strip first: a screen opens only over a strip that is in sight.
   for (const place of engine ? PLACES : []) {
-    const it = drawings[place]
-    if (it.answered === asked || now < it.at) continue
-    // Nothing to draw, and no need of a timer to do so, once the game knows the screen's size.
-    if (place === 'screen' && sizeTold === sizes.screen && !hasScreen() && !drawn.screen && !isSceneShut) {
-      it.answered = asked
-      continue
-    }
-    it.at = now + REDRAW_MS
-    apart(() => (enter(), void draw(place)))
+    // What this beat's tick asks for comes after the beat. With a visitor or a ball the strip looks for it then, or each
+    // picture would be a beat late, and the ball stand still once thrown; else on the next beat, which takes no timer.
+    if (place === 'strip' && isVisited()) apart(() => (enter(), isDue(place, now) && draw(place)))
+    else if (isDue(place, now)) apart(() => (enter(), draw(place)))
   }
   // While it rests too: what the agents do then is marked as seen, or it would be paid for later.
   if ((engine || away) && now - lookedAt >= AGENTS_MS) {
@@ -491,8 +498,9 @@ export const game = {
   /**
    * @param data on the strip `{ x, y }` in sprite pixels or `{ press }`, a pill's element; on the screen a client's own
    *   key or pointer event, in cells.
+   * @returns once a click on the scene is drawn.
    */
-  input(place: Place, data: any) {
+  input(place: Place, data: any): void | Promise<void> {
     if (!engine || away) return
     // On the game's own beat: what a key starts must outlive the copy it was pressed in, which it may close.
     if (place === 'screen')
@@ -508,7 +516,8 @@ export const game = {
       })
     if (data.press) return clients.strip.get(data.press)?.pointer({ type: 'down', button: 'left', x: 0, y: 0 })
     const [x, y] = [Math.floor(data.x), Math.floor(data.y / 2)]
-    send('aim', { x, y, fine: { x: data.x, y: data.y / 2 } }).catch(logged)
+    // Not on the next beat but one: what a click does is seen at once.
+    return send('aim', { x, y, fine: { x: data.x, y: data.y / 2 } }).then(() => draw('strip'), logged)
   },
   /** Closes what the screen shows, whatever it asks: the answer is no. */
   close() {
@@ -612,6 +621,8 @@ export const game = {
   changes: (place: Place) => changes[place],
   /** The party sleeps, and only every sixth tick is drawn. */
   isDozing: isBatched,
+  /** A wild Pokémon is out, or a ball. */
+  isVisited,
   /** The element the screen shows. */
   screen: () => (drawn.screen?.kind === 'cells' ? drawn.screen.element : null),
   state: () => ({ ...(engine ? glance() : {}), trouble, screen: game.screen() }),

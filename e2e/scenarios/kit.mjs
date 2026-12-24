@@ -95,6 +95,16 @@ export default async function ({ app, run, state, until, shot, status }) {
           if (i === 4) await picture(`kit-side-${theme}`)
         }
         assert.ok(seen.length > 8, `${seen}`)
+        // It stays there while the same one changes, and another one's starts at the top.
+        const end = seen.at(-1)
+        await set({ isBare: true })
+        shot('kit-now')
+        assert.equal((await tally()).sideOffset, end)
+        await set({ isBare: false, chosen: '5' })
+        shot('kit-now')
+        assert.equal((await tally()).sideOffset, 0)
+        await set({ chosen: '4' })
+        await key('end')
         await key('up')
         await key('home')
         assert.equal((await tally()).sideOffset, 0)

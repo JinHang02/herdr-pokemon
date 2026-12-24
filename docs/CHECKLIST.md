@@ -33,7 +33,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Woken by work, by another tab, by coming back in sight | agents:219, rest:40, 121   |                                  | ok        |
 | With none waiting, it is with the one looked at        | agents:86, 94, 98          | agents-three-working             | ok        |
 | It goes on while hidden and in no layout               | agents:210, button:69, 98  | button-hidden-dark               | ok        |
-| Gold motes round one that is ready to evolve           | scene.test:650             | evolve-rays                      | unit only |
+| Gold motes round one that is ready to evolve           | scene.test:653             | evolve-rays                      | unit only |
 
 ## 2. The party menu
 
@@ -49,7 +49,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | ITEM: give, take, swap for the one held                      | menu:97, 103, 122        | menu-take, menu-item-swapped         | ok           |
 | ITEM: a Rare Candy is a level                                | menu:131                 | menu-rare-candy                      | ok           |
 | PET, which writes nothing                                    | menu:138, 140            | menu-pet                             | ok           |
-| The hop and the heart of a PET                               | scene.test:744           | menu-pet                             | unit only    |
+| The hop and the heart of a PET                               | scene.test:747           | menu-pet                             | unit only    |
 | EVOLVE: now                                                  | evolve:85, 103           | menu-ready, menu-evolve              | ok           |
 | EVOLVE: the row names the form of the region, and gives it   | evolve:142, 146          | evolve-galar-row                     | to run       |
 | EVOLVE: stop it, let it again                                | menu:154, 160            | menu-evolve-stopped                  | ok           |
@@ -94,7 +94,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | +2 XP for a turn, +10 for a commit, once                  | agents:48, 121         |                     | ok        |
 | Nothing for an empty commit                               | agents:189             |                     | ok        |
 | A commit of a turn that ends in an error is paid          | agents:199             | agents-error-commit | ok        |
-| +5 XP for tests that pass                                 | hooks:101, hooks-codex |                     | ok        |
+| +5 XP for tests that pass                                 | hooks:114, hooks-codex |                     | ok        |
 | ₽10 for each XP                                           | agents:49              |                     | ok        |
 | A level by work                                           | agents:223             |                     | ok        |
 | Lucky Egg: half as much again                             | agents:234             |                     | ok        |
@@ -198,7 +198,8 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | The real moon                       | hours:81                          |                              | ok        |
 | Land and weather change by the hour | hours:120                         |                              | ok        |
 | Clouds, shimmer, stars, fireflies   | backdrop.test:49, scene.test:276  | plays-normal-night-2         | unit only |
-| A Water type hops in the rain       | weather.test:182                  |                              | unit only |
+| Every weather at every hour         | weather.test:47                   |                              | unit only |
+| A Water type hops in the rain       | weather.test:215                  |                              | unit only |
 
 ## 10. The PC box
 
@@ -270,26 +271,26 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 
 | Feature                                                                                          | Check                       | Capture                           | Result    |
 | ------------------------------------------------------------------------------------------------ | --------------------------- | --------------------------------- | --------- |
-| Tests pass: a cheer                                                                              | hooks:98                    | hooks-claude-passed               | ok        |
-| Tests or a build fail: a faint                                                                   | hooks:107, 121              | hooks-claude-failed               | ok        |
-| A run that prints its failure first is no pass                                                   | hooks:116, 117              |                                   | to run    |
-| 111 real-looking outputs: no wrong pay, no wrong faint                                           | tests/herdr/outcome.test:48 |                                   | unit only |
-| An edit that fails: a faint (Codex doesn't tell)                                                 | hooks:125                   |                                   | ok        |
-| Three failures in a row: a faint (Codex doesn't tell)                                            | hooks:150                   |                                   | ok        |
-| Push: Pidgey with a letter                                                                       | hooks:161                   | hooks-claude-push                 | ok        |
-| Install: boxes                                                                                   | hooks:161                   | hooks-claude-boxes                | ok        |
-| Stash: dug in                                                                                    | hooks:161                   | hooks-claude-stash                | ok        |
-| Rebase: a warp                                                                                   | hooks:161                   | hooks-claude-rebase               | ok        |
-| Lint passes: a sparkle                                                                           | hooks:161                   | hooks-claude-lint                 | ok        |
-| Conflict: confused                                                                               | hooks:171                   | hooks-claude-conflict             | ok        |
-| `rm -rf`: eyes covered                                                                           | hooks:171                   | hooks-claude-rm                   | ok        |
-| A test or build of 30 s: Strength, until it ends                                                 | hooks:212, 220              | hooks-claude-strength             | ok        |
-| Compaction, and the spring at its end                                                            | hooks:184, 193              | hooks-claude-compacting           | ok        |
-| Subagents                                                                                        | hooks:196, 210              | hooks-claude-subagent             | ok        |
-| A turn of 10 minutes: the campfire                                                               | hooks:222, rest:58          | hooks-claude-camp, agents-camp    | ok        |
-| A commit: a cheer, paid once with git                                                            | hooks:234, 237, 245         |                                   | ok        |
-| Each reply of a Claude Code that stays at work: +2 and a hop, once                               | hooks:261, 271              | hooks-claude-reply                | ok        |
-| A commit in the middle of a turn: paid within a minute, once                                     | hooks:269, 271              |                                   | ok        |
+| Tests pass: a cheer                                                                              | hooks:111                   | hooks-claude-passed               | ok        |
+| Tests or a build fail: a faint                                                                   | hooks:120, 133              | hooks-claude-failed               | ok        |
+| A run that prints its failure first is no pass                                                   | hooks:129, 130              |                                   | ok        |
+| 111 real-looking outputs: no wrong pay, no wrong faint                                           | tests/herdr/outcome.test:52 |                                   | unit only |
+| An edit that fails: a faint (Codex doesn't tell)                                                 | hooks:137                   |                                   | ok        |
+| Three failures in a row: a faint                                                                 | hooks:171                   |                                   | ok        |
+| Push: Pidgey with a letter                                                                       | hooks:181                   | hooks-claude-push                 | ok        |
+| Install: boxes                                                                                   | hooks:181                   | hooks-claude-boxes                | ok        |
+| Stash: dug in                                                                                    | hooks:181                   | hooks-claude-stash                | ok        |
+| Rebase: a warp                                                                                   | hooks:181                   | hooks-claude-rebase               | ok        |
+| Lint passes: a sparkle                                                                           | hooks:181                   | hooks-claude-lint                 | ok        |
+| Conflict: confused                                                                               | hooks:191                   | hooks-claude-conflict             | ok        |
+| `rm -rf`: eyes covered                                                                           | hooks:191                   | hooks-claude-rm                   | ok        |
+| A test or build of 30 s: Strength, until it ends                                                 | hooks:232, 240              | hooks-claude-strength             | ok        |
+| Compaction, and the spring at its end                                                            | hooks:204, 213              | hooks-claude-compacting           | ok        |
+| Subagents                                                                                        | hooks:216, 230              | hooks-claude-subagent             | ok        |
+| A turn of 10 minutes: the campfire                                                               | hooks:242, rest:58          | hooks-claude-camp, agents-camp    | ok        |
+| A commit: a cheer, paid once with git                                                            | hooks:254, 257, 265         |                                   | ok        |
+| Each reply of a Claude Code that stays at work: +2 and a hop, once                               | hooks:281, 291              | hooks-claude-reply                | ok        |
+| A commit in the middle of a turn: paid within a minute, once                                     | hooks:289, 291              |                                   | ok        |
 | `/pokemon-play` for each of them                                                                 | plays:61                    | plays-normal-push-2 …             | ok        |
 | Connecting and disconnecting                                                                     | connect:152, 194            | connect-claude, disconnect-claude | ok        |
 | Pi's file: put there, deleted, a person's own left                                               | connect:167, 205            | connect-pi, disconnect-pi         | ok        |
@@ -382,10 +383,10 @@ Two cores on one Mac stand for two Macs; the test restarts Herdr itself. A real 
 | After the yes and a restart: that party, and a toast that says so  | share:134, 135           | share-used                      | ok        |
 | What one Mac changes, the other shows; no change is lost           | share:148, 174           | share-both                      | ok        |
 | “Waiting for …”, and back by itself                                | share:171, 174           | share-waiting, share-back       | ok        |
-| “Stop sharing”: this Mac's own party, untouched                    | share:232, 237           | share-stop, share-own           | ok        |
-| A catch while the line is down: the visitor is back, or it says so | share:187                | share-catch-lost                | to run    |
-| A new Mac still gets its first starter after it                    | share:284                | share-new-mac                   | to run    |
-| “Share this party”, a restart, and “stop sharing” here             | share:248, 249, 268, 269 | share-this, share-shared        | ok        |
+| “Stop sharing”: this Mac's own party, untouched                    | share:236, 241           | share-stop, share-own           | ok        |
+| A catch when the line goes down: kept once, or the visitor is back | share:191                | share-catch-lost                | to run    |
+| A new Mac still gets its first starter after it                    | share:288                | share-new-mac                   | to run    |
+| “Share this party”, a restart, and “stop sharing” here             | share:252, 253, 272, 273 | share-this, share-shared        | ok        |
 | Each agent is paid once                                            | share:84                 | share-agents, share-agents-both | ok        |
 | Killed at any step of share, use and stop: one whole party         | tests/herdr/shared.test  |                                 | unit only |
 | A line that drops during a purchase, a catch or XP: made once      | tests/herdr/shared.test  |                                 | unit only |
@@ -393,13 +394,15 @@ Two cores on one Mac stand for two Macs; the test restarts Herdr itself. A real 
 
 ## Speed
 
-| Feature                                                 | Check                           | Capture | Result    |
-| ------------------------------------------------------- | ------------------------------- | ------- | --------- |
-| CPU: calm, walking, hidden, covered                     | cpu, cpu-lake, cpu-forest, cost |         | ok        |
-| A misspelt name compares few of the 905 names           | members.test:557                |         | unit only |
-| A screen that stands still is not drawn again           | menu:43, screens:59             |         | ok        |
-| 10 pictures a second at work, 5 strolling, 3.3 asleep   | beat.test:126, 159, 160         |         | unit only |
-| An evolution and the ferry: 10 redraws a second at most | evolve:98, screens:187          |         | ok        |
+| Feature                                                                                        | Check                                | Capture | Result    |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------ | ------- | --------- |
+| CPU: calm, walking, hidden, covered                                                            | cpu, cpu-lake, cpu-forest, cost      |         | ok        |
+| A misspelt name compares few of the 905 names                                                  | members.test:557                     |         | unit only |
+| A screen that stands still is not drawn again                                                  | menu:43, screens:59                  |         | ok        |
+| 10 pictures a second at work, 5 strolling, 3.3 asleep                                          | beat.test:131, 164, 165              |         | unit only |
+| 20 a second while a ball flies, moved between them by Herdr; 600 ms also where timers are late | beat.test:258, 288, pictures.test:71 |         | unit only |
+| CPU: a visitor and balls, told without a limit                                                 | cpu-catch                            |         | to run    |
+| An evolution and the ferry: 10 redraws a second at most                                        | evolve:98, screens:187               |         | ok        |
 
 `cpu`, measured on 2026-12-23 on an M2 Pro, in points of one core. Over the hidden strip: walking in rain +11.1, in clear weather +9.0, calm +6.4 and +5.5. Hidden, over a layout without it: +0.7. `cpu-lake` and `cpu-forest` last ran before the clean-up of the code.
 

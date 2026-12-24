@@ -1,6 +1,13 @@
-// What each agent hands its hooks, in the shape its documentation gives: Claude Code's page of 2.1.355, and Codex's page
-// and source at rust-v0.179.0. Codex gives a command's output as one text and never says whether it failed. Pi has events
-// in the place of hooks: here as 1.11.0 sends them.
+// What each agent hands its hooks: Claude Code's in the shape its page of 2.1.355 gives, Codex's as codex-cli 0.180.0
+// handed them over (codex.json, with the folders renamed). Codex gives a command's last output as one text and never says
+// whether it failed: its log of the session does. Pi has events in the place of hooks: here as 1.11.0 sends them.
+import fs from 'node:fs'
+
+type Recorded = { payload: Record<string, any>; log?: any }
+export const CODEX: Record<string, Recorded> = JSON.parse(
+  fs.readFileSync(new URL('./codex.json', import.meta.url), 'utf8'),
+)
+const { session_id, turn_id, transcript_path, cwd, model, permission_mode, tool_use_id } = CODEX.passed!.payload
 export type Agent = 'claude' | 'codex'
 export type Run = {
   command: string
@@ -20,15 +27,12 @@ const common = {
     transcript_path: '/Users/nobody/.claude/projects/x/t.jsonl',
     cwd: '/Users/nobody/project',
   },
-  codex: {
-    session_id: 'thr_123',
-    turn_id: 'turn_1',
-    transcript_path: '/Users/nobody/.codex/sessions/r.jsonl',
-    cwd: '/Users/nobody/project',
-    model: 'gpt-5.5-codex',
-  },
+  codex: { session_id, turn_id, transcript_path, cwd, model },
 }
-const use = { permission_mode: 'default', tool_use_id: 'toolu_01ABC123' }
+const uses = {
+  claude: { permission_mode: 'default', tool_use_id: 'toolu_01ABC123' },
+  codex: { permission_mode, tool_use_id },
+}
 
 let calls = 0
 const call = (toolName: string, args: object) => ({
@@ -58,7 +62,7 @@ export function before(agent: Agent, command: string, more?: object): Record<str
 export function before(agent: Agent | 'pi', command: string, more: object = {}) {
   if (agent === 'pi') return [call('bash', { command }).start]
   return event(agent, 'PreToolUse', {
-    ...use,
+    ...uses[agent],
     tool_name: 'Bash',
     tool_input: { command, ...(agent === 'claude' && { description: 'Run it' }) },
     ...more,
@@ -82,7 +86,7 @@ export function after(agent: Agent, run: Run): Record<string, unknown>
 export function after(agent: Agent | 'pi', run: Run) {
   if (agent === 'pi') return piAfter(run)
   const { command, output = '', fails = false, more } = run
-  const call = { ...use, tool_name: 'Bash', tool_input: { command } }
+  const call = { ...uses[agent], tool_name: 'Bash', tool_input: { command } }
   if (agent === 'codex') return event(agent, 'PostToolUse', { ...call, tool_response: output, ...more })
   return fails
     ? event(agent, 'PostToolUseFailure', {
@@ -98,6 +102,13 @@ export function after(agent: Agent | 'pi', run: Run) {
         duration_ms: 12,
         ...more,
       })
+}
+
+/** The line of Codex's log for such a command. */
+export function logOf({ output = '', fails = false }: Run, id: string = tool_use_id) {
+  const log = structuredClone(CODEX.passed!.log)
+  Object.assign(log.payload.item, { id, aggregated_output: output, exit_code: fails ? 1 : 0 })
+  return JSON.stringify(log)
 }
 
 export const ID = '1a2b3c4d5e6f'

@@ -402,7 +402,7 @@ async function visited(
 }
 
 test(
-  'a wild Pokémon can be aimed at only once its catch rate is known, so a sure catch stays sure',
+  'a wild Pokémon comes once its catch rate is known, so the first ball at a sure catch is one',
   KIT,
   async ($, on) => {
     const net = newmonNet()
@@ -419,16 +419,12 @@ test(
     await cmd($, 'pokemon-play', 'day')
     let open = () => {}
     net.speciesStall = new Promise<void>(resolve => (open = resolve))
-    await cmd($, 'pokemon-play', 'wild newmon')
-    // A click on it throws nothing.
-    const early = await seenIn(w, aim, CYAN)
-    await aim.pointer({ type: 'down', ...early, button: 'left' })
-    for (let i = 0; i < 20; i++) {
-      await w.clock.advance(50)
-      expect(colorsIn(w.band.cells).has(BALL_RED)).toBe(false)
-    }
+    const said = cmd($, 'pokemon-play', 'wild newmon')
+    for (let i = 0; i < 60; i++) await w.clock.advance(50)
+    expect(w.toasts.filter(t => t.includes('appeared'))).toEqual([])
     net.speciesStall = undefined
     open()
+    await said
     const cell = await seenIn(w, aim, CYAN)
     await aim.pointer({ type: 'down', ...cell, button: 'left' })
     await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
@@ -2256,9 +2252,6 @@ test(
     const band = await mountBand($)
     await cmd($, 'pokemon-play', 'day')
     expect(await clientOf(band, 'shop')).not.toBeNull()
-    // Its catch rate is still loading (up to 20 s offline): it can't be aimed at yet.
-    let open = () => {}
-    net.speciesStall = new Promise<void>(resolve => (open = resolve))
     await cmd($, 'pokemon-play', 'wild newmon')
     // A click on the button as last drawn, before the band is drawn again without it.
     await band.post({ open: 'mart' }, { in: 'shop' })
@@ -2267,8 +2260,6 @@ test(
     // Through the rustle and after: still no button.
     for (let i = 0; i < 60; i++) await w.clock.advance(50)
     expect(await clientOf(band, 'shop')).toBeNull()
-    net.speciesStall = undefined
-    open()
     const cell = await seenIn(w, band, CYAN)
     await band.pointer({ type: 'down', ...cell, button: 'left' })
     await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)

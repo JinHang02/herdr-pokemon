@@ -1,0 +1,230 @@
+// The Region window: what it says of each region in every sample save, its questions, and a map whose labels never lie
+// on an island.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import type { Desk } from '../../src/game/desk'
+import { TRAVEL_REGIONS } from '../../src/game/travel-regions'
+import { deskFor, SAVES, SCENES } from '../desk-sample'
+import { drawn, WINDOWS } from './stand-in'
+
+const { commonIn, finished, labelOf, mapOf, panelOf, region } = await import('../../src/herdr/view-region')
+const { mart } = await import('../../src/herdr/view-mart')
+
+const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
+const { newPlayer, kanto, sinnoh, allRegions, undecided } = Object.fromEntries(DESKS) as Record<string, Desk>
+const on = (desk: Desk, at: string, more = {}) => ({ ...region.start(desk), at, ...more })
+const panel = (desk: Desk, at: string, more = {}, off: string | null = null) => panelOf(on(desk, at, more), desk, off)!
+const IDS = TRAVEL_REGIONS.map(r => r.id)
+
+test('it opens on what comes next, or where there is something to choose', () => {
+  assert.deepEqual(
+    [newPlayer, kanto, sinnoh, allRegions, undecided].map(d => region.start(d!).at),
+    ['kanto', 'johto', 'unova', 'galar', 'kanto'],
+  )
+  assert.equal(region.arrive(region.start(kanto!), { to: 'region', at: 'alola' }, kanto!).at, 'alola')
+  assert.deepEqual(region.list(region.start(kanto!), kanto!), [{ keys: IDS }])
+})
+
+for (const [name, desk] of DESKS)
+  test(`${name}: each region says how it stands, and has one main button that leads on`, () => {
+    for (const { id } of desk.regions) {
+      const it = panel(desk, id)
+      assert.ok(it.main.label, id)
+      assert.equal(it.main.off === undefined || it.kind === 'partner', true, id)
+      const row = desk.regions.find(r => r.id === id)!
+      const kind = desk.isUndecided
+        ? 'old'
+        : desk.partner?.region === id
+          ? 'partner'
+          : row.ticket === 'owned'
+            ? 'mine'
+            : id === desk.next
+              ? 'next'
+              : 'far'
+      assert.equal(it.kind, kind, id)
+    }
+  })
+
+test('the road to the next one, step by step, with the right button at each', () => {
+  const steps = (desk: Desk, at: string) => panel(desk, at).steps!.map(s => `${s.isDone ? 'done' : 'open'}: ${s.text}`)
+  assert.deepEqual(steps(kanto!, 'johto'), [
+    'open: See 30 more Pokémon in Kanto',
+    'open: Buy the ticket for ₽150,000',
+    'open: Sail to Johto',
+  ])
+  assert.deepEqual(panel(kanto!, 'johto').steps![0]!.bar, { total: 91, seen: 61 })
+  assert.match(panel(kanto!, 'johto').steps![1]!.more!, /^You have ₽18,000\. Your agents earn ₽ with finished turns/)
+  assert.deepEqual(panel(kanto!, 'johto').main, {
+    label: 'Show the ones not seen',
+    go: { to: 'dex', region: 'kanto', isUnseen: true },
+  })
+  assert.deepEqual(steps(sinnoh!, 'unova'), [
+    "done: You've seen 71 Pokémon in Sinnoh",
+    'open: Buy the ticket for ₽150,000',
+    'open: Sail to Unova',
+  ])
+  assert.equal(panel(sinnoh!, 'unova').steps![1]!.more, 'You have ₽212,400.')
+  assert.deepEqual(panel(sinnoh!, 'unova').main, {
+    label: 'Get the ticket in the Mart',
+    go: { to: 'mart', at: 'ticket-unova' },
+  })
+  // Bought, not sailed yet.
+  const bought = deskFor({
+    ...SAVES.sinnoh,
+    journey: { ...SAVES.sinnoh.journey, tickets: ['johto', 'hoenn', 'sinnoh', 'unova'] },
+  })
+  assert.deepEqual(panel(bought, 'unova').main, { label: 'Sail to Unova', act: { do: 'sail', to: 'unova' } })
+  assert.deepEqual(panel(sinnoh!, 'galar').notes, [
+    'Closed until you own Alola',
+    'Regions open one after the other. Next is Unova.',
+  ])
+  assert.deepEqual(panel(sinnoh!, 'galar').main, { label: 'Show Unova', set: { at: 'unova' } })
+})
+
+test('sailing back and forth, here, and why it is off', () => {
+  assert.deepEqual(panel(sinnoh!, 'kanto').main, { label: 'Sail to Kanto', act: { do: 'sail', to: 'kanto' } })
+  assert.deepEqual(panel(sinnoh!, 'kanto').more, { label: 'Pokédex', go: { to: 'dex', region: 'kanto' } })
+  assert.deepEqual(panel(sinnoh!, 'sinnoh').main, {
+    label: 'Open the Sinnoh Pokédex',
+    go: { to: 'dex', region: 'sinnoh' },
+  })
+  assert.equal(panel(sinnoh!, 'kanto', {}, 'Waiting for studio.').why, 'Waiting for studio.')
+  // A link still works then.
+  assert.equal(panel(sinnoh!, 'sinnoh', {}, 'Waiting for studio.').why, undefined)
+})
+
+test('a finished region is something to be proud of', () => {
+  assert.deepEqual(panel(allRegions!, 'kanto').medal, { title: 'All 151 caught', text: 'Kanto is complete.' })
+  assert.equal(panel(allRegions!, 'galar').medal, undefined)
+  assert.equal(finished(allRegions!), '2 of 8 complete')
+  assert.equal(finished(kanto!), null)
+  const seen = { ...sinnoh!, regions: sinnoh!.regions.map(r => ({ ...r, seen: r.total })) }
+  assert.deepEqual(panel(seen, 'johto').medal, { title: 'All 100 seen', text: '52 left to catch.' })
+  assert.equal(finished(seen), '8 of 8 all seen')
+})
+
+test('the first partner: one is picked, then asked for by name; nothing before that', () => {
+  const before = panel(newPlayer!, 'kanto')
+  assert.deepEqual(before.main, { label: 'Pick one above', off: 'None is picked yet.', set: {} })
+  assert.equal(region.question!(on(newPlayer!, 'kanto', { ask: 'partner' }), newPlayer!), null)
+  const picked = on(newPlayer!, 'kanto', { pick: 'charmander' })
+  assert.deepEqual(panelOf(picked, newPlayer!)!.main, { label: 'Choose Charmander…', set: { ask: 'partner' } })
+  assert.deepEqual(region.question!({ ...picked, ask: 'partner' }, newPlayer!), {
+    title: 'Choose Charmander?',
+    text: 'Your first partner in Kanto. You choose once. The other two can still turn up in the wild.',
+    keep: 'Not yet',
+    yes: 'Choose Charmander',
+    act: { do: 'partner', region: 'kanto', species: 'charmander' },
+  })
+  // Not one of another region's, or once it is chosen.
+  assert.equal(region.question!({ ...picked, pick: 'totodile', ask: 'partner' }, newPlayer!), null)
+  assert.equal(region.question!({ ...picked, ask: 'partner' }, kanto!), null)
+  assert.equal(region.choose!(picked, 'johto').pick, undefined)
+  // On a later region its partner can wait, and one can sail there for it.
+  const due = deskFor({
+    ...SAVES.sinnoh,
+    journey: { ...SAVES.sinnoh.journey, starters: { sinnoh: 'due' }, current: 'kanto' },
+  })
+  assert.equal(region.start(due).at, 'sinnoh')
+  assert.deepEqual(panel(due, 'sinnoh').more, { label: 'Sail to Sinnoh', act: { do: 'sail', to: 'sinnoh' } })
+})
+
+test('an old save: kept at once, wiped only after a question that says what goes', () => {
+  const it = panel(undecided!, 'galar')
+  assert.deepEqual(it.main, { label: 'Keep my save', act: { do: 'keep' } })
+  assert.deepEqual(it.more, { label: 'Start fresh…', isBad: true, set: { ask: 'fresh' } })
+  assert.deepEqual(region.question!(on(undecided!, 'kanto', { ask: 'fresh' }), undecided!), {
+    title: 'Start fresh?',
+    text: "Your 3 Pokémon, your Pokédex and your ₽3,000 are wiped. This can't be undone.",
+    keep: 'Keep my save',
+    yes: 'Wipe and start',
+    isBad: true,
+    act: { do: 'fresh' },
+  })
+  assert.equal(region.question!(on(kanto!, 'kanto', { ask: 'fresh' }), kanto!), null)
+})
+
+test('the map names where one is and what is next, never by colour alone', () => {
+  const told = (desk: Desk) => desk.regions.map(r => labelOf(r, desk)).map(l => `${l.icon} ${l.name}${l.more}`)
+  assert.deepEqual(told(sinnoh!).slice(2), [
+    'ok Hoenn',
+    'pin Sinnoh, you are here',
+    'mart Unova, on sale',
+    'lock Kalos',
+    'lock Alola',
+    'lock Galar',
+  ])
+  assert.deepEqual(told(kanto!).slice(0, 3), ['pin Kanto, you are here', 'lock Johto, next', 'lock Hoenn'])
+  assert.deepEqual(told(allRegions!).slice(0, 3), ['medal Kanto', 'medal Johto', 'ok Hoenn'])
+})
+
+test('labels never lie on an island or on each other, and all stay inside, at any size', () => {
+  type Box = { x: number; y: number; width: number; height: number }
+  const meet = (a: Box, b: Box) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+  for (const [name, desk] of DESKS)
+    // Of the map alone: from a window of 480 by 360 up to the largest.
+    for (let width = 180; width <= 760; width += 20)
+      for (let height = 240; height <= 760; height += 20) {
+        const spots = mapOf(desk, width, height)
+        const what = `${name} at ${width} by ${height}`
+        for (const [i, { label, island }] of spots.entries()) {
+          for (const box of [label, island])
+            assert.ok(
+              box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height,
+              `${IDS[i]} inside, ${what}`,
+            )
+          for (const [j, other] of spots.entries())
+            if (i !== j) {
+              assert.ok(!meet(label, other.island), `${IDS[i]}'s label on ${IDS[j]}, ${what}`)
+              assert.ok(!meet(label, other.label), `the labels of ${IDS[i]} and ${IDS[j]}, ${what}`)
+            }
+        }
+      }
+})
+
+test('every region is drawn in every save and size, with its button', () => {
+  for (const [name, desk] of DESKS)
+    for (const size of WINDOWS)
+      for (const { id } of desk.regions)
+        for (const off of [null, 'Waiting for studio.']) {
+          const { texts, ids } = drawn(region, desk, on(desk, id), size, off)
+          const it = panel(desk, id, {}, off)
+          assert.ok(ids.includes('main') && ids.includes('list') && texts.includes(it.main.label), `${name} ${id}`)
+          if (it.why) assert.ok(texts.includes(it.why), `${name} ${id}`)
+        }
+})
+
+test('pressed as drawn: the map by its keys, a partner, a species on the way to the Pokédex', () => {
+  const s = on(kanto!, 'johto')
+  assert.deepEqual(drawn(region, kanto!, s).key('list', 'right'), { at: 'hoenn', pick: undefined })
+  assert.deepEqual(drawn(region, kanto!, s).key('list', 'home'), { at: 'kanto', pick: undefined })
+  assert.deepEqual(drawn(region, kanto!, s).press('partner-totodile'), { to: 'dex', at: '158' })
+  assert.deepEqual(drawn(region, newPlayer!, on(newPlayer!, 'kanto')).press('partner-charmander'), {
+    pick: 'charmander',
+  })
+})
+
+test('the first partners of a region stay unnamed until they are seen', () => {
+  const { texts } = drawn(region, newPlayer!, on(newPlayer!, 'galar'))
+  assert.equal(texts.filter(text => text === '???').length, 3)
+  assert.deepEqual(commonIn(newPlayer!.regions[0]!), ['poison', 'water', 'normal'])
+})
+
+test('any set of tickets can be looked at, one with gaps too, here and in the Mart', () => {
+  for (let set = 0; set < 256; set++) {
+    const tickets = IDS.filter((_, i) => set & (1 << i))
+    const desk = deskFor({ ...SAVES.kanto, journey: { ...SAVES.kanto.journey, tickets } })
+    for (const at of IDS) {
+      drawn(region, desk, on(desk, at))
+      drawn(mart, desk, { ...mart.start(desk), tab: 'Tickets', at: `ticket-${at}` })
+      const { notes, main } = panel(desk, at)
+      const owned = notes
+        .join()
+        .match(/Closed until you own (\w+)/)?.[1]
+        ?.toLowerCase()
+      assert.ok(main.label && !(owned && ['kanto', ...tickets].includes(owned)), `${at} with ${tickets}: ${notes}`)
+    }
+  }
+})

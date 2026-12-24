@@ -5,6 +5,10 @@ import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
 
 import { iconFiles } from './src/herdr/icons.ts'
+// The mod's files import each other without an ending, which Node alone doesn't find.
+import './tests/loader.mjs'
+
+const { goodsFiles } = await import('./src/herdr/goods.ts')
 
 const SRC = path.join(import.meta.dirname, 'src')
 const ENGINE = path.join(SRC, 'engine/claude-code.ts')
@@ -24,7 +28,7 @@ const builtPath = file =>
 // One file, for an agent to run on its own: its parts one after another. Of the save's code it needs one line.
 function hook() {
   const [xp] = /^export const XP = .*$/m.exec(read('game/save.ts'))
-  const parts = [xp, read('game/reactions.ts'), read('hook/outcome.ts'), read('hook/main.ts')]
+  const parts = [xp, read('game/reactions.ts'), read('hook/folder.ts'), read('hook/outcome.ts'), read('hook/main.ts')]
   const text = parts
     .join('\n')
     .replace(IMPORT_LINE, all => (all.includes("'node:") ? all : ''))
@@ -54,8 +58,11 @@ export function build(out, entry = ENTRY) {
     fs.mkdirSync(path.dirname(to), { recursive: true })
     fs.writeFileSync(to, text)
   }
-  fs.mkdirSync(path.join(out, 'icons'), { recursive: true })
-  for (const [name, svg] of Object.entries(iconFiles())) fs.writeFileSync(path.join(out, 'icons', name), svg)
+  const icons = iconFiles()
+  for (const [folder, pictures] of Object.entries({ icons, goods: goodsFiles(icons) })) {
+    fs.mkdirSync(path.join(out, folder), { recursive: true })
+    for (const [name, svg] of Object.entries(pictures)) fs.writeFileSync(path.join(out, folder, name), svg)
+  }
   fs.writeFileSync(path.join(out, 'hook.mjs'), hook())
   fs.writeFileSync(path.join(out, 'pi.mjs'), read('hook/pi.ts'))
   fs.copyFileSync(path.join(SRC, 'hook/before.sh'), path.join(out, 'before.sh'))

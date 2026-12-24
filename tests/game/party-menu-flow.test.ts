@@ -650,13 +650,15 @@ for (const [name, message] of [
     await band.pointer((await caterpie())!)
     w.net.beforeSet = failing(name, message)
     await w.clock.advance(12_000)
+    if (name === 'Unsure') expect(await caterpie()).toBeNull()
     delete w.net.beforeSet
     expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee'])
     if (name === 'Unsure') {
-      expect(w.toasts.at(-1)).toBe(
-        'Caterpie may have been saved, but no answer came. Look in your party and your PC box.',
-      )
-      expect(await caterpie()).toBeNull()
+      // Nobody can say yet: the ball wobbles on, and shuts once the save has it.
+      expect(w.toasts.at(-1)).toContain('appeared')
+      await w.clock.advance(4000)
+      expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee', 'caterpie'])
+      expect(w.toasts.filter(t => t.startsWith('Gotcha'))).toHaveLength(1)
       return
     }
     // Told once.

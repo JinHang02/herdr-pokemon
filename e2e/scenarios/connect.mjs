@@ -120,7 +120,7 @@ export default async function (box) {
   await enter()
   page = await at('codex')
   assert.equal(page.at, 0)
-  assert.match(page.notes.join(), /trust it in \/hooks/)
+  assert.match(page.notes.join(), /until you trust it: .*\/hooks/)
   await sleep(300)
   shot('connect-codex')
   await till(s => s.connect.scrolled < 17)
@@ -203,6 +203,19 @@ export default async function (box) {
   await till(s => !s.connect)
   untouched()
   assert.deepEqual(fs.readdirSync(`${folders[2]}/extensions`), ['theirs.ts'])
+  fs.writeFileSync(files.pi, `// @ts-nocheck\n${shown.pi}`)
+  await open('disconnect')
+  for (const agent of ['claude', 'codex']) {
+    await at(agent)
+    await enter()
+  }
+  const changed = await at('pi')
+  assert.equal(changed.file, files.pi)
+  assert.match(changed.text, /^The file was changed by hand.* Delete it yourself/)
+  await sleep(300)
+  shot('disconnect-pi-changed')
+  await shut()
+  fs.rmSync(files.pi)
   console.log('disconnected: both files byte for byte as they were')
 
   // What is refused, and stays as it is.
