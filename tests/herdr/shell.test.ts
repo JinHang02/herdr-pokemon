@@ -55,7 +55,7 @@ const { deskState, lendArt, openDesk, playDesk, Shell, windows } = await import(
 const { game } = await import('../../src/herdr/game')
 const { longest } = await import('../../src/herdr/cells')
 // The shell is tried on a window of a few plain parts: the PC Box has tests of its own.
-windows.views.box = (await import('../../src/herdr/view-plain')).plainBox
+windows.views.box = (await import('./plain-box')).plainBox
 
 let clock = 1_000_000
 let size = { width: 1280, height: 820 }

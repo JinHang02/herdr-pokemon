@@ -26,7 +26,7 @@ import { formatDexEntry, readDexQuery } from './dex-entry.js'
                                                 
 import { formatFind } from './find.js'
 import { ICONS } from './item-icons.js'
-import { forSale, isForSale, itemById, itemName, ITEMS, MAX_BAG, splitGive, TABS, withArticle } from './items.js'
+import { forSale, isForSale, itemById, itemName, ITEMS, splitGive, TABS, withArticle } from './items.js'
                                    
 import { act, isAct, START } from './mart.js'
                                                                             
@@ -96,7 +96,7 @@ import {
   storeCaught,
   tabLines,
   titleCase,
-  takeFromBag,
+  orList,
   TIME_TEXT,
   TOGETHER,
   togetherOf,
@@ -1649,9 +1649,6 @@ const MAX_FORM_PICKS = 3
 // An evolution of its own stopped by a switch to manual; nobody reads it, the Pokémon is marked ready instead.
 const WAITING = 'Evolution is manual now.'
 
-const orList = (names          ) =>
-  names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}` : (names[0] ?? '')
-
 // Waits out an evolution's screen still playing; nothing to wait for when no band is drawn. A screen
 // still waiting for a visitor to leave isn't waited for: the evolutions after it go ahead, their screens after it.
 async function animationDone($                 ) {
@@ -2439,7 +2436,7 @@ function openMartCommand($                 )         {
                                                          
 
 const KEEP_OR_FRESH_FIRST = 'Choose to keep your save or start fresh first: /pokemon keep or /pokemon fresh.'
-const starterWords = (r              ) => `${r.starters.slice(0, -1).join(', ')} or ${r.starters.at(-1) ?? ''}`
+const starterWords = (r              ) => orList(r.starters)
 const openConfirmation = (isRestart         )                     =>
   dialog?.kind === 'fresh' && dialog.isConfirming && dialog.isRestart === isRestart ? dialog : null
 
@@ -3172,8 +3169,11 @@ async function settleAct($                 , id        )                   {
 async function changeAct($                 , act     , id        )                  {
   await readClock($)
   const change = changeOf(act, {
-    standingOf: (s, ledgers) =>
-      standingOf(s, extraXp(ledgers, s.folded, s.foldedXp), extraMoney(ledgers, s.folded, s.foldedMoney)),
+    standingOf: (s, ledgers) => ({
+      save: withTogether(withExtra(s, extraXp(ledgers, s.folded, s.foldedXp)), times, works),
+      cash: extraMoney(ledgers, s.folded, s.foldedMoney),
+      ...whereAndWhen(),
+    }),
     now: Date.now(),
   })
   // The game's own dialog asks the same: answered here, it goes.
@@ -3229,18 +3229,13 @@ const whereAndWhen = ()                                  => ({
   now: { landscape: landscapeAt(localHour()), phase: phaseAt(((localHour() % 24) + 24) % 24) },
   isFullMoon: isFullMoonAt(clockMs ?? Date.now()),
 })
-const standingOf = (s      , more                        , money        )           => ({
-  save: withTogether(withExtra(s, more), times, works),
-  cash: money,
-  ...whereAndWhen(),
-})
 let looked                                       = null
 /** What the windows read, null until the save is there; the same object while nothing it shows is different. */
 export function look()              {
   if (!isSaveLoaded) return null
   const at = whereAndWhen()
   const of = [save, extra, cash, times, works, at.now.landscape, at.now.phase, at.isFullMoon]
-  if (!looked || of.some((it, i) => it !== looked .of[i])) looked = { of, desk: deskOf(standingOf(save, extra, cash)) }
+  if (!looked || of.some((it, i) => it !== looked .of[i])) looked = { of, desk: deskOf({ save: view(), cash, ...at }) }
   return looked.desk
 }
 

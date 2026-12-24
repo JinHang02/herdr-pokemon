@@ -147,7 +147,7 @@ export type ButtonProps = {
   isOn?: boolean
 }
 export function button(ui: Ui, props: ButtonProps): Element {
-  const { id, label, kind = props.isBad ? 'risky' : 'quiet', isWaiting, isSmall, isWide } = props
+  const { label, kind = props.isBad ? 'risky' : 'quiet', isWaiting, isSmall, isWide } = props
   const { p, size } = ui
   const off = isWaiting ? 'Waiting for an answer' : props.off
   if (kind === 'link') {

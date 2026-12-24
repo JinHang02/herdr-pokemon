@@ -12,10 +12,10 @@ import { UNREACHED, UNSURE } from '../../src/herdr/shared'
 import { newsOf, rowTo, steady, undoOff, Windows } from '../../src/herdr/window'
 import type { Place, View } from '../../src/herdr/window'
 import { deskFor, SAVES, SCENES } from '../desk-sample'
-import type { BoxPlace } from '../../src/herdr/view-plain'
+import type { BoxPlace } from './plain-box'
 
 const NAMES =
-  'div,FAMILIES,Shelf,artwork,bar,button,card,cardFace,chips,count,dropPlace,empty,evolutionParts,field,foot,frame,h_flex,header,icon,linesOf,list,message,note,paintOf,pressable,regionDot,row,section,select,side,top,typeIcon,v_flex,widthOf'.split(
+  'div,Shelf,artwork,bar,button,card,cardFace,chips,count,dropPlace,empty,evolutionParts,field,foot,frame,h_flex,header,icon,linesOf,list,message,note,paintOf,pressable,regionDot,row,section,select,side,top,typeIcon,v_flex,widthOf'.split(
     ',',
   )
 registerHooks({
@@ -29,7 +29,7 @@ registerHooks({
       : next(name, context),
 })
 const { box } = await import('../../src/herdr/view-box')
-const { plainBox } = await import('../../src/herdr/view-plain')
+const { plainBox } = await import('./plain-box')
 const { dex } = await import('../../src/herdr/view-dex')
 
 const plain = (key: 'dex' | 'mart' | 'region'): View<Place, any> => ({

@@ -147,7 +147,7 @@ export function pressable(
                 
  
 export function button(ui    , props             )          {
-  const { id, label, kind = props.isBad ? 'risky' : 'quiet', isWaiting, isSmall, isWide } = props
+  const { label, kind = props.isBad ? 'risky' : 'quiet', isWaiting, isSmall, isWide } = props
   const { p, size } = ui
   const off = isWaiting ? 'Waiting for an answer' : props.off
   if (kind === 'link') {

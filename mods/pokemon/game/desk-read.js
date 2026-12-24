@@ -196,9 +196,11 @@ const joined = (name        ) => name.replaceAll('-', '')
 const searched = once(() => NAMES.map(joined))
 /** What is looked for, without what a number is written with: "#25", "No. 025". */
 export const soughtIn = (text        ) => text.trim().replace(/^(#|no\.?(?=\s*\d))\s*/i, '')
+/** A species' number as the games write it. */
+export const no = (n        ) => `${n}`.padStart(3, '0')
 /** Whether digits that were typed are, or begin, a species' number. */
-export const isNo = (typed        , n        ) =>
-  /^\d+$/.test(typed) && (String(n) === typed || String(n).padStart(3, '0').startsWith(typed))
+export const isNo = (typed        , n        ) => /^\d+$/.test(typed) && (`${n}` === typed || no(n).startsWith(typed))
+export const regionIn = (desk      , id                           ) => desk.regions.find(r => r.id === id)
 
 function build(at          , rev        )       {
   const { save, now, isFullMoon } = at

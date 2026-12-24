@@ -3,7 +3,8 @@
 import type { PictureOf } from './art'
 import type { Element } from 'gpui-kit'
 
-import type { Act, Answer, Desk, EvoStep, Mon } from '../game/desk'
+import type { Act, Answer, Desk, EvoStep, Growth, Mon } from '../game/desk'
+import { regionIn } from '../game/desk-read'
 import { newId, TOO_NEW } from '../game/save'
 import type { RegionId } from '../game/travel-regions'
 import type { Trouble } from './game'
@@ -34,6 +35,27 @@ export type Place = { at: string; q: string; ask?: string }
 // a group is known again.
 export type Group = { title?: string; keys: string[] }
 export type Question = { title: string; text: string; keep: string; yes: string; isBad?: true; act: Act }
+/** Asked before one evolves. `becomes`: into what, in a sentence. */
+export const evolveQuestion = (
+  { id, name, species, form }: Mon,
+  { into, item }: Growth,
+  {
+    title = `Evolve ${name}?`,
+    becomes = into.name ? `It becomes ${into.name}.` : "You haven't seen what it becomes yet.",
+  } = {},
+): Question => ({
+  title,
+  text: `${becomes} It can't change back.${item ? ` This uses one ${item.name}.` : ''}`,
+  keep: 'Not now',
+  yes: `Evolve ${name}`,
+  act: {
+    do: 'evolve',
+    id,
+    into: { number: into.number, form: into.form },
+    ...(item ? { item: item.id } : {}),
+    as: `${species}|${form}`,
+  },
+})
 // Something to press, the same on a button and in the menu of a right click. `off`: why it can't be pressed.
 export type Choice<S> = { label: string; off?: string; isBad?: true } & (
   { act: Act } | { go: Goal } | { set: Partial<S> }
@@ -767,7 +789,7 @@ export class Windows {
       this.set({ at })
       return null
     }
-    const { name } = desk.regions.find(r => r.id === now.region)!
+    const { name } = regionIn(desk, now.region)!
     const text = `${old.name} evolved into ${now.kind}. It is in ${name}, hidden by your filter.`
     return { text, goal: { to: 'dex', at }, isOwn: true }
   }
