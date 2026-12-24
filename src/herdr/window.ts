@@ -4,6 +4,7 @@ import type { PictureOf } from './art'
 import type { Element } from 'gpui-kit'
 
 import type { Act, Answer, Desk, EvoStep, Mon } from '../game/desk'
+import { newId } from '../game/save'
 import type { RegionId } from '../game/travel-regions'
 import type { Trouble } from './game'
 import type { CardLook } from './kit'
@@ -210,9 +211,12 @@ export type Around = {
   desk(): Desk | null
   trouble(): Trouble | null
   /** Null: another one is still on its way, and this one wasn't asked. */
-  act(act: Act): Promise<Answer | null>
-  /** Reads the save anew: `desk` is as it stands once this is done. Fails when it can't be read. */
-  look(): Promise<unknown>
+  act(act: Act, id: string): Promise<Answer | null>
+  /** Whether the change `id` was made; if not, it never will be. Fails while nobody can tell. */
+  settle(id: string): Promise<boolean>
+  /** Keeps the id of the change on its way, also when the mod is loaded again; null once it is known what became of it. */
+  note(id: string | null): void
+  noted(): string | null
   family(desk: Desk, number: number): EvoStep[]
   toast(text: string): void
   /** Of the list and the keyboard now. */
@@ -266,7 +270,7 @@ export class Windows {
   doing: { act: Act; at: number; told: string } | null = null
   mine: { act: Act; at: number } | null = null
   // The last change may or may not have been made. `at`: when it was last looked for.
-  unsure: { at: number } | null = null
+  unsure: { id: string; at: number } | null = null
   posed: { of: string; question: Question } | null = null
   families = new Map<number, EvoStep[]>()
 
@@ -304,6 +308,9 @@ export class Windows {
     else {
       this.families.clear()
       Object.assign(this, { isOpen: true, desk: this.around.desk() ?? this.desk, trouble: this.around.trouble() })
+      // The mod was loaded again in the middle of it.
+      const id = this.doing ? null : this.around.noted()
+      if (id) this.unsure ??= { id, at: 0 }
     }
     // Without a save yet, it goes there once there is one.
     this.goal = this.desk ? null : goal
@@ -461,18 +468,21 @@ export class Windows {
   act(act: Act, isUndo = false): boolean {
     if (this.off || this.doing) return false
     const doing = (this.doing = { act, at: Date.now(), told: '' })
+    const id = newId()
+    this.around.note(id)
     this.bump()
     this.around
-      .act(act)
+      .act(act, id)
       .catch((err): Answer => ({ text: err instanceof Error ? err.message : String(err), isDone: false }))
       .then(answer => {
         if (this.doing !== doing) return
         this.doing = null
+        if (!answer?.isUnsure) this.around.note(null)
         this.mine = { act, at: Date.now() }
         this.bump()
         if (!answer) return void (this.said = { text: 'Another change is still being saved. Try again.', isBad: true })
         const { isDone, isUnsure, undo } = answer
-        if (isUnsure) this.readAgain((this.unsure = { at: 0 }))
+        if (isUnsure) this.readAgain((this.unsure = { id, at: 0 }))
         if (act.do === 'sail' && isDone && this.isOpen) return this.around.sailed()
         const text = isUndo && isDone ? `Undone. ${answer.text}` : answer.text
         if (!this.isOpen) return this.around.toast(text)
@@ -483,14 +493,17 @@ export class Windows {
     return true
   }
 
-  // No press may make a second time what was made already: nothing goes on before the save has been read again.
-  private readAgain(unsure: { at: number }) {
+  // No press may make a second time what was made already: nothing goes on before it is known, and said.
+  private readAgain(unsure: { id: string; at: number }) {
     unsure.at = Date.now()
-    this.around.look().then(
-      () => {
+    this.around.settle(unsure.id).then(
+      isMade => {
         if (this.unsure !== unsure) return
         this.unsure = null
-        this.bump()
+        this.around.note(null)
+        const text = isMade ? 'Your last change was saved.' : 'Your last change was not saved: nothing was changed.'
+        if (this.isOpen) this.say(text)
+        else this.around.toast(text)
       },
       () => {},
     )
@@ -563,7 +576,7 @@ export class Windows {
         this.bump()
       }
     }
-    if (this.unsure && since(this.unsure.at) >= CHECK_MS) this.readAgain(this.unsure)
+    if (this.unsure && desk && since(this.unsure.at) >= CHECK_MS) this.readAgain(this.unsure)
     if (this.news && since(this.news.at) >= NEWS_MS) this.closeNews()
   }
 

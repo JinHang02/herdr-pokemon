@@ -1,6 +1,7 @@
 // Evolutions on their own screen over the band: when it shows, what it shows, and what waits for it.
 import { expect, test } from 'claude-code/testing'
 
+import type { Act } from '../../src/game/desk'
 import { BOX, SCREEN_MS, TEXT_COLUMN } from '../../src/game/evolution-screen'
 import { emptySave, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
@@ -421,30 +422,75 @@ test('with the party off, an evolution shows no screen, then or later', SLOW, as
 })
 
 test(
-  'released mid-screen, the evolving one still has its screen to the end, and nothing is written back',
+  'gone from the party mid-screen, here or elsewhere: its screen stops, and the evolution is told once',
   SLOW,
   async ($, on) => {
+    const x = member('charmander', { id: 'x', next: [] })
     const w = await stoneWorld(
       $ as never,
       on as never,
-      withEevee({ party: [member('eevee', { id: 'e' }), member('pikachu')] }),
+      withEevee({ party: [member('eevee', { id: 'e', gender: 'male' }), member('pikachu')], box: [x] }),
     )
     const band = await mountText($)
     await w.clock.advance(500)
-    await cmd($, 'pokemon', 'give water stone eevee')
-    await w.clock.advance(2000)
-    expect(await cmd($, 'pokemon', 'release vaporeon')).toContain('Vaporeon')
-    const released = JSON.stringify(w.saveNow())
-    const seen = await watch(w.clock, band, SCREEN_MS)
-    const screens = seen.map(l => l.kind === 'screen')
-    // The screen ran on from where it was to its end.
-    expect(screens.lastIndexOf(true)).toBeGreaterThan(SCREEN_MS / 100 - 30)
-    expect(screens.indexOf(false)).toBe(screens.lastIndexOf(true) + 1)
-    expect(seen[seen.length - 1]?.colors.has(VAPOREON)).toBe(false)
-    expect(JSON.stringify(w.saveNow())).toBe(released)
-    expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu'])
+    const start = w.saveNow()
+    const act = async (it: Act) => expect((await $.desk.do({ act: it })).isDone).toBe(true)
+    const ways: [string, () => Promise<unknown>, string, string][] = [
+      [
+        'released',
+        () => act({ do: 'release', id: 'e', as: 'vaporeon|regular', name: 'Vaporeon', place: 'party' }),
+        'pikachu',
+        'charmander',
+      ],
+      ['to the box', () => act({ do: 'move', id: 'e', to: 'box' }), 'pikachu', 'charmander,vaporeon'],
+      ['swapped', () => act({ do: 'swap', out: 'e', in: 'x' }), 'charmander,pikachu', 'vaporeon'],
+      [
+        'released elsewhere',
+        async () => {
+          const s = w.saveNow()
+          w.store.set('save', { ...s, party: s.party.filter(m => m.id !== 'e') })
+          await cmd($, 'pokemon', 'party')
+        },
+        'pikachu',
+        'charmander',
+      ],
+    ]
+    for (const [how, leave, party, box] of ways) {
+      w.store.set('save', start)
+      await cmd($, 'pokemon', 'party')
+      await w.clock.advance(1000)
+      w.toasts.length = 0
+      expect(await cmd($, 'pokemon', 'give water stone eevee')).toBe('What? Eevee is evolving!')
+      await w.clock.advance(2000)
+      expect((await look(band)).kind).toBe('screen')
+      await leave()
+      const seen = await watch(w.clock, band, SCREEN_MS, 250)
+      expect([how, seen.filter(l => l.kind === 'screen').length]).toEqual([how, 0])
+      expect([how, evolvedToasts(w.toasts)]).toEqual([how, ['What? Eevee evolved into Vaporeon!']])
+      expect(seen.at(-1)?.colors.has(VAPOREON)).toBe(false)
+      const now = w.saveNow()
+      expect([now.party, now.box ?? []].map(list => list.map(m => m.species).join())).toEqual([party, box])
+    }
   },
 )
+
+test('one gone mid-screen lets the next evolution start at once, and play whole', SLOW, async ($, on) => {
+  const eevee = (id: string) => member('eevee', { id, gender: 'male' })
+  const w = await stoneWorld($ as never, on as never, withEevee({ party: [eevee('e'), eevee('f')] }))
+  const band = await mountText($)
+  await w.clock.advance(500)
+  await cmd($, 'pokemon', 'give water stone eevee 1')
+  await cmd($, 'pokemon', 'give water stone eevee')
+  await w.clock.advance(2000)
+  expect(w.saveNow().party.map(m => m.species)).toEqual(['vaporeon', 'vaporeon'])
+  await $.desk.do({ act: { do: 'move', id: 'e', to: 'box' } })
+  await w.clock.advance(300)
+  const seen = await watch(w.clock, band, SCREEN_MS + 1000)
+  expect(seen[0]?.kind).toBe('screen')
+  const screens = seen.filter(l => l.kind === 'screen').length
+  expect(screens).toBeGreaterThan(SCREEN_MS / 100 - 6)
+  expect(screens).toBeLessThan(SCREEN_MS / 100 + 1)
+})
 
 test('the frames sent as a screen ends go straight to the new form, never back to the old one', SLOW, async ($, on) => {
   const w = await stoneWorld($ as never, on as never)

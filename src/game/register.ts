@@ -2734,12 +2734,14 @@ function startScreen($: EngineInterface) {
   }
 }
 
-// The screen has played: the band comes back with the new form where the old one stood (a preview's old form
-// stays), and the next screen may start. Nothing is written: the evolution was saved before it began.
+// The screen has played, or its Pokémon has left the party: the band comes back with the new form where the old one
+// stood (a preview's old form stays), and the next screen may start. Nothing is written: the evolution was saved
+// before it began.
 async function endScreen($: EngineInterface) {
   const done = screen
   if (!done) return
   screen = null
+  if (status.mood?.kind === 'evolve') status = { ...status, mood: null }
   if (!done.isPreview) {
     const list = await update($, party, all => all.map(m => (m.key === done.key ? done.to : m)))
     // Drawn in its new form from this very frame, not only once the band is next laid out.
@@ -3063,9 +3065,8 @@ function screenTree($: EngineInterface, e: any) {
 // What the windows ask for (Act in desk.ts), one thing at a time: a second press while the first is being saved does
 // nothing.
 let doing: Act | null = null
-// The change whose answer never came. Asked for again it goes by the same id, which the save holds once it is there.
-let unsure: { act: string; id: string; made: Made } | null = null
-async function doAct($: EngineInterface, act: Act): Promise<Answer> {
+/** @param id the save holds it once `act` is made. */
+async function doAct($: EngineInterface, act: Act, id = newId()): Promise<Answer> {
   if (doing) return { text: 'One moment: the last change is still being saved.', isDone: false }
   doing = act
   try {
@@ -3075,7 +3076,7 @@ async function doAct($: EngineInterface, act: Act): Promise<Answer> {
     // Taken before the first try, which itself counts what was earned just after it was judged.
     const standing = () => JSON.stringify([save, cash, extra])
     const was = standing()
-    let answer = await changeAct($, act)
+    let answer = await changeAct($, act, id)
     // A change made is compared with what stands, but a refusal goes by the last look, which may be seconds old.
     if (!answer.isDone && !answer.isUnsure) {
       const isRead = await $.store
@@ -3085,7 +3086,7 @@ async function doAct($: EngineInterface, act: Act): Promise<Answer> {
           () => true,
           () => false,
         )
-      if (isRead && standing() !== was) answer = await changeAct($, act)
+      if (isRead && standing() !== was) answer = await changeAct($, act, id)
     }
     return { ...answer, text: outsideBox(answer.text) }
   } catch (err) {
@@ -3117,7 +3118,26 @@ async function lost($: EngineInterface, err: unknown, landed: () => Answer | nul
   )
 }
 
-async function changeAct($: EngineInterface, act: Act): Promise<Answer> {
+const withAct = (s: Save, id: string): Save => ({ ...s, acts: [id, ...(s.acts ?? [])].slice(0, MAX_ACTS) })
+// Asked about by `settleAct`: one whose turn comes only then is not made any more.
+const givenUp = new Set<string>()
+/**
+ * What became of the change `id`, whose answer never came: made, or never to be. Fails while the save can't be read or
+ * written.
+ */
+async function settleAct($: EngineInterface, id: string): Promise<boolean> {
+  await ready
+  givenUp.add(id)
+  let isMade = false
+  await mutate($, s => {
+    isMade = Boolean(s.acts?.includes(id))
+    // Something is written all the same: a write still on its way finds another save than it goes by, and is refused.
+    return isMade ? s : withAct(s, newId())
+  })
+  return isMade
+}
+
+async function changeAct($: EngineInterface, act: Act, id: string): Promise<Answer> {
   await readClock($)
   const change = changeOf(act, {
     standingOf: (s, ledgers) =>
@@ -3131,24 +3151,21 @@ async function changeAct($: EngineInterface, act: Act): Promise<Answer> {
       : (act.do === 'keep' || act.do === 'fresh') && dialog?.kind === 'fresh' && !dialog.isRestart
   const asked = isAnswer ? dialog : null
   let from = currentRegion()
-  const isAgain = unsure?.act === JSON.stringify(act)
-  const id = isAgain ? unsure!.id : newId()
-  let made: Made = isAgain ? unsure!.made : { save, text: '', isError: true }
+  let made: Made = { save, text: '', isError: true }
   const applied = await applyChoice($, asked, (s, ledgers) => {
     if (s.acts?.includes(id)) return { ...made, save: s }
     from = regionById(s.journey.current)
-    made = change(s, ledgers)
-    if (!made.isError) made.save = { ...made.save, acts: [id, ...(s.acts ?? [])].slice(0, MAX_ACTS) }
+    made = givenUp.has(id)
+      ? { save: s, text: 'It came too late, and was not done.', isError: true }
+      : change(s, ledgers)
+    if (!made.isError) made.save = withAct(made.save, id)
     return made
   })
   const answer: Answer = { text: made.text, isDone: !made.isError, ...(made.undo ? { undo: made.undo } : {}) }
   if ('failure' in applied) {
     const told = await lost($, applied.err, () => (save.acts?.includes(id) ? answer : null))
-    if (told.isUnsure) unsure = { act: JSON.stringify(act), id, made }
     if (!told.isDone) return told
   }
-  // Whatever is made after it was made on a save that showed it, or that it can't get into any more.
-  if (answer.isDone) unsure = null
   if (!answer.isDone) {
     if (asked && act.do === 'partner' && save.journey.starters[act.region] === 'due') dialog ??= asked
     $.ui.invalidate('ui.render')
@@ -3269,7 +3286,7 @@ async function tick($: EngineInterface) {
     if (event) afterThrow($, event)
   }
   if (!status.wild) wild = null
-  if (screen && !isScreenPlaying()) {
+  if (screen && (!isScreenPlaying() || !save.party.some(m => m.id === screen!.key))) {
     await endScreen($)
     if (!band) return
   }
@@ -3674,8 +3691,9 @@ export const register: Register = on => {
     }
   })
 
-  on('desk.do', async ($, e) => doAct($, e.act))
-  // Read anew, for a window that must know what became of a change; fails when it can't be.
+  on('desk.do', async ($, e) => doAct($, e.act, e.id))
+  on('desk.settle', async ($, e) => settleAct($, e.id))
+  // Read anew, for a test; fails when it can't be.
   on('desk.look', async $ => {
     await ready
     await $.store.get('save', true)
