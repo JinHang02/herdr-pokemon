@@ -149,7 +149,7 @@ export const hooksOf = agent => async box => {
   await mood(s => s.mood === 'cheer')
   await earns("Node's own tests passed", 5)
   const miss = after(agent, { command: `grep ${SECRET} x`, fails: true })
-  await sleep(3000)
+  await mood(s => !s.mood)
   await hook(a, miss, miss)
   await still('two commands failed in a row')
   await hook(a, miss)
