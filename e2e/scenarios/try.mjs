@@ -79,6 +79,7 @@ Try:
  - Catching: Cmd+Shift+P, "Pokemon…", type: wild pidgey  (then click it to throw a ball).
  - Charmander is ready to evolve: click it and choose EVOLVE.
  - Galar ticket is unused: open regions and sail there.
+Don't use Herdr's own Restart or update in it: they reach your real Herdr.
 End: Cmd+Q with the TEST window in front, or Ctrl+C / close this terminal. All of it is then deleted.`
 
 export default async function ({ root, home, run, isOpen }) {
