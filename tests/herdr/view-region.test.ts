@@ -8,7 +8,7 @@ import { TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import { deskFor, SAVES, SCENES } from '../desk-sample'
 import { drawn, WINDOWS } from './stand-in'
 
-const { commonIn, finished, labelOf, mapOf, panelOf, region } = await import('../../src/herdr/view-region')
+const { commonIn, finished, labelOf, mapOf, panelOf, partnersOf, region } = await import('../../src/herdr/view-region')
 const { mart } = await import('../../src/herdr/view-mart')
 
 const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
@@ -223,8 +223,19 @@ test('pressed as drawn: the map by its keys, a partner, a species on the way to 
   })
 })
 
-test('the first partners of a region stay unnamed until they are seen', () => {
-  const { texts } = drawn(region, newPlayer!, on(newPlayer!, 'galar'))
+test('the first partners of a region stay unnamed and mere shapes until they are seen', () => {
+  const shapes: boolean[] = []
+  const picture = (_: string, { ink }: { ink?: string }) => (shapes.push(Boolean(ink)), null)
+  const { texts } = drawn(region, newPlayer!, on(newPlayer!, 'galar'), undefined, null, picture)
+  assert.deepEqual(shapes, [true, true, true])
+  drawn(region, kanto!, on(kanto!, 'johto'), undefined, null, picture)
+  assert.deepEqual(
+    shapes.slice(3),
+    partnersOf(
+      kanto!.regions.find(r => r.id === 'johto')!,
+      kanto!,
+    ).map(of => !of.name),
+  )
   assert.equal(texts.filter(text => text === '???').length, 3)
   assert.ok(!texts.includes('Fire'), 'its type tells too much')
   const choice = drawn(region, newPlayer!, on(newPlayer!, 'kanto')).texts

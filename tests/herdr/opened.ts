@@ -113,7 +113,7 @@ export async function open(files: Record<string, string>) {
     assert.ok(check(), `still not so: ${check}`)
   }
   const view = () => game.view('strip', 200, 14)
-  return { game, box, copy, until, view }
+  return { game, io: outside, box, copy, until, view }
 }
 export const claude = (text: string) => ({ [CLAUDE]: text })
 export const stored = (files: Record<string, string>) => JSON.parse(files[STORE] ?? '{}')

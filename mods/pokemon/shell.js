@@ -14,14 +14,14 @@ import { empty, FAMILIES, frame, linesOf, list, message, Shelf, top } from './ki
                                          
 import { Field, Ui } from './ui.js'
                                          
+import { box } from './view-box.js'
 import { dex } from './view-dex.js'
 import { mart } from './view-mart.js'
-import { plainBox } from './view-plain.js'
 import { region } from './view-region.js'
 import { rowTo, Windows } from './window.js'
                                                                                 
 
-const views        = { dex, box: plainBox, mart, region }
+const views        = { dex, box, mart, region }
 
 const WATCH_MS = 50
 // How often it asks what the save holds and how large the app's window is.
@@ -68,7 +68,11 @@ export const windows = new Windows(views, {
   top: () => (shell ? { offset: shell.shelf.scroll.offset().y, height: shell.shelf.height } : NOWHERE),
   focus: () => shell?.ui.at ?? '',
   changed: () => shell?.changed(),
-  sailed: () => shut(),
+  sailed() {
+    const plays = game.isCrossing()
+    if (plays) shut()
+    return plays
+  },
 })
 
 const overlay = (to      ) => {

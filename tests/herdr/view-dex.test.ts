@@ -84,18 +84,19 @@ function draw(
     isLinked: false,
     unlink() {},
     family: number => familyOf(desk, number),
-    picture: (species, { size, form }) => (asked.push([species, size, form]), species),
+    picture: (species, { size, form, ink }) => (asked.push([species, size, form]), ink ? `${ink} ${species}` : species),
     back,
     list: () => ({ of: { kids: ['<list>'] } }) as any,
     line: () => assert.fail('no line here'),
     field: () => new Field('', () => {}),
   }
   const { children, side } = dex.draw(hands)
+  const isShape = (path: string) => path.startsWith(`${ui.p.silhouette} `)
   const [texts, speech, coloured]: string[][] = [[], [], []] as [string[], string[], string[]]
   const read = (it: any): void => {
     if (typeof it === 'string') return void (it && texts!.push(it))
     if (!it?.of) return
-    coloured!.push(...(it.of.colour ?? []))
+    coloured!.push(...(it.of.colour ?? []).filter((path: string) => !isShape(path)))
     speech!.push(...(it.of.accessibility_label ?? []), ...(it.of.tooltip ?? []))
     it.of.kids.forEach(read)
   }
@@ -831,7 +832,8 @@ test('one not seen yet is never in colour: not on its page, in a chain, or in th
     assert.equal(coloured.includes(NAMES[number - 1]!), desk.page(number)!.state !== 'unseen')
     const card = dex.cell!(`${number}`, hands, {} as any) as any
     const all = (it: any): string[] => (it?.of ? [...(it.of.colour ?? []), ...it.of.kids.flatMap(all)] : [])
-    assert.equal(all(card).length, desk.page(number)!.state === 'unseen' ? 0 : 1)
+    const ink = desk.page(number)!.state === 'unseen' ? `${hands.ui.p.silhouette} ` : ''
+    assert.deepEqual(all(card), [`${ink}${NAMES[number - 1]}`])
   }
 })
 
