@@ -16,7 +16,7 @@ export * from './look'
 export * from './ui'
 export type { IconName }
 
-/** A picture that may not be there yet: then `mark` stands in its place, at its size. */
+/** A picture that may not be there yet: then `mark` stands in its place, at its size, or nothing where `path` is ''. */
 export type Picture = { path: string | null; mark: IconName }
 
 export const FAMILIES: [Family, string][] = [
@@ -47,6 +47,7 @@ export const typeIcon = (type: PokemonType) => `type_${type}` as IconName
 /** A picture `size` points wide and high. */
 export function pictureOf(ui: Ui, { path, mark }: Picture, size: number, ink = ui.p.muted): Element {
   if (path) return image(path).flex_none().size(size)
+  if (path === '') return div().flex_none().size(size)
   return h_flex()
     .flex_none()
     .size(size)

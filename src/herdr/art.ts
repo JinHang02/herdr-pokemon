@@ -92,8 +92,8 @@ type Wanted = {
   ink?: Color
 }
 /**
- * The path of a picture for `image()`, or null while it isn't there: then draw a neutral mark. An item is asked for by its
- * id; a ticket has none.
+ * The path of a picture for `image()`, or null while it isn't there: then draw a neutral mark. '' for one kept from before,
+ * there in a moment: a mark would only flash. An item is asked for by its id; a ticket has none.
  */
 export type PictureOf = (id: string, wanted: Wanted) => string | null
 export type Art = {
@@ -123,7 +123,15 @@ type Pic = {
   usedAt: number
 }
 type Job = { isLoad: boolean; lostAt: number }
-type Wish = { pic: Pic; size: number; look: string; head: string; sources: string[]; since: number }
+type Wish = {
+  pic: Pic
+  size: number
+  look: string
+  head: string
+  sources: string[]
+  since: number
+  isKept: boolean
+}
 
 const NUMBERS = new Map(Object.keys(SPECIES).map((species, i) => [species, `${i + 1}`]))
 
@@ -144,6 +152,7 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
   // Listed anew for each window: a download can have come after the last one closed.
   let isListed = false
   let listLostAt = 0
+  let isUnknown = true
 
   // One that can't be run is one that failed.
   const sh = (timeout: number, script: string, ...args: string[]) =>
@@ -173,7 +182,8 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
   function wishOf(id: string, { size, form = '', isShiny, gender, ink }: Wanted): Wish | null {
     const wish = (name: string, sources: string[], crop = WHOLE) => {
       const how = { look: `${size} ${ink}`, head: headOf(size, crop, ink) }
-      return { pic: picOf(name), size, ...how, sources, since: draws }
+      const pic = picOf(name)
+      return { pic, size, ...how, sources, since: draws, isKept: isUnknown || pic.bytes > 0 }
     }
     if (Object.hasOwn(ITEMS, id)) {
       const crop = ITEMS[id]
@@ -206,6 +216,8 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
     const lostAt = (listLostAt = now() + LOST_MS)
     const { stdout } = await sh(MAKE_MS, LIST, downloads, `${appHome}/${FOLDER}`)
     if (listLostAt !== lostAt) return
+    isUnknown = false
+    changes++
     if (!/^listed$/m.test(stdout)) return void (listLostAt = now() + LIST_RETRY_MS)
     for (const pic of pics.values()) pic.bytes = 0
     stdout.split('\n').forEach((line, i) => {
@@ -215,6 +227,7 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
       pic.bytes = Number(bytes)
       pic.usedAt ||= -i - 1
     })
+    for (const wish of wishes.values()) wish.isKept = wish.pic.bytes > 0
     isListed = true
     trim()
   }
@@ -275,6 +288,7 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
     if (code) {
       if (code === 3) pic.bytes = 0
       pic.retryAt = now() + RETRY_MS
+      changes++
       return
     }
     pic.files.set(look, name)
@@ -288,6 +302,7 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
 
   async function close() {
     isListed = false
+    isUnknown = true
     listLostAt = 0
     jobs.clear()
     places.clear()
@@ -316,8 +331,10 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
         wishes.set(key, wish)
         asked.add(key)
         wish.pic.usedAt = ++uses
-        const name = wish.pic.files.get(wish.look)
-        return name ? `${FOLDER}/${name}` : null
+        const { pic, look, isKept } = wish
+        const name = pic.files.get(look)
+        if (name) return `${FOLDER}/${name}`
+        return isKept && (isUnknown || (pic.bytes > 0 && now() >= pic.retryAt)) ? '' : null
       }
     },
     make() {
