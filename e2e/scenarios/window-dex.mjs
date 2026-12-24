@@ -168,8 +168,9 @@ export default async function (box) {
   // The keys reach every way of its nine, and what has them is in sight.
   const reached = []
   for (let n = 0; n < 40 && !reached.includes('step-0-700-regular'); n++) {
+    const { at } = await desk(d => d)
     await ask('key', 'tab')
-    reached.push((await till(s => s.desk)).desk.at)
+    reached.push((await desk(d => d.at !== at)).at)
   }
   for (const id of ['134', '135', '136', '196', '197', '470', '471', '700'].map(n => `step-0-${n}-regular`))
     assert.ok(reached.includes(id), `${id} is not among ${reached}`)
