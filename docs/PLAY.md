@@ -40,7 +40,7 @@ The palette has the mod's other commands too. Type `pokemon`: it spells them wit
 | Pokédex | "Pokédex"          | **Pokemon: Pokedex** | `dex`              |
 | PC Box  | "Box"              | **Pokemon: PC box**  | `box`              |
 | Mart    | the ₽, top right   | **Pokemon: Mart**    | `mart`             |
-| Region  | its name, top left | **Pokemon: regions** |                    |
+| Region  | its name, top left | **Pokemon: regions** | none               |
 
 It is one window with four tabs. The same sign or command again closes it, and it opens where you left it.
 
@@ -55,7 +55,7 @@ It is one window with four tabs. The same sign or command again closes it, and i
 | Backspace                             | back, after a link                                                             |
 | ⌘Z on a Mac, Ctrl+Z elsewhere         | Undo                                                                           |
 
-A right click on an entry opens a menu with the same actions. In the Box you can also drag a Pokémon onto one of the party to swap them.
+A right click on an entry opens a menu with the same actions. To swap in the Box, click a boxed Pokémon, then **Swap** under the one of your party it replaces, or drag it onto that one.
 
 - **Links** lead from window to window: from a Pokémon in the Box to its page in the Pokédex and to the item it needs in the Mart, from an item to those of yours it works on, from a page or a ticket to the region on the map.
 - **Undo** takes back the last swap or move, until another change is made or the window closes.

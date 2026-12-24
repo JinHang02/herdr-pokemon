@@ -94,4 +94,4 @@ These steps are for a Mac. For when `studio` is gone for good, or another Mac sh
      mv store.json "own-party-$(date +%Y%m%d-%H%M%S).json" && cp shared.json.last store.json
    ```
 
-4. Open Herdr, check your Pokémon, then choose **Pokémon: share this party**. On every other Mac choose **Pokémon: stop sharing**, then **Pokémon: use a shared party** again.
+4. Open Herdr, check your Pokémon, then choose **Pokémon: share this party**. Every other Mac has to be connected to the new one, as in [part 3](#3-connect-the-other-macs-to-it). There choose **Pokémon: stop sharing**, then **Pokémon: use a shared party** again.

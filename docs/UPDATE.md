@@ -121,9 +121,9 @@ Copy-Item -Recurse -Force mods\pokemon, mods\pokemon-add "$app\mods\"
 
 Herdr would load the new version as soon as it is copied, beside the old ones elsewhere. So it is copied while Herdr is closed:
 
-1. Have an agent do steps 1 and 2 on **every** computer that shares the party, before any Herdr is closed. If one can't be updated today, it only has to keep Herdr closed until it is.
-2. Tell the person this before you go on, as they can't read you while Herdr is closed: "Quit Herdr on this computer now, and on all the others that share the party. I copy the new version once it is closed; that takes a few seconds. Wait a minute, and open Herdr again only when every computer had its minute."
-3. Run this. It waits up to 100 seconds for Herdr to close, and copies nothing while it is open. If it says "still open", ask the person and run it again.
+1. Have an agent on **every** computer that shares the party do steps 1 and 2, before any Herdr is closed, and then wait. A computer that can't be updated today only has to keep Herdr closed until it is.
+2. Tell the person this now, as they can't read you while Herdr is closed: "When the agents on all computers are ready, go to one after the other. On each, type "go" to its agent and quit Herdr right after: the agent there copies the new version once Herdr is closed. Wait a minute after the last one, then open Herdr again everywhere."
+3. At the "go", the agent on **each** computer runs this. It waits up to 100 seconds for Herdr to close, and copies nothing while it is open. If it says "still open", ask the person and run it again.
 
    On a Mac or Linux:
 
@@ -139,17 +139,18 @@ Herdr would load the new version as soon as it is copied, beside the old ones el
 
    ```powershell
    $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
-   Get-Command herdr-app -ErrorAction Stop | Out-Null
-   foreach ($n in 1..100) { herdr-app status *> $null; if ($LASTEXITCODE) { break }; Start-Sleep 1 }
-   herdr-app status *> $null
-   if ($LASTEXITCODE) { Copy-Item -Recurse -Force mods\pokemon, mods\pokemon-add "$app\mods\"; 'Copied' } else { 'Herdr is still open: nothing was copied' }
+   if (-not (Get-Command herdr-app -ErrorAction SilentlyContinue)) { "herdr-app isn't found: nothing was copied" } else {
+     foreach ($n in 1..100) { herdr-app status *> $null; if ($LASTEXITCODE) { break }; Start-Sleep 1 }
+     herdr-app status *> $null
+     if ($LASTEXITCODE) { Copy-Item -Recurse -Force mods\pokemon, mods\pokemon-add "$app\mods\"; 'Copied' } else { 'Herdr is still open: nothing was copied' }
+   }
    ```
 
 By hand, the person can do the same in a terminal outside Herdr: quit Herdr everywhere, copy as in 3A on each computer, then open it everywhere.
 
 ## 4. Open Herdr again
 
-After 3A, ask the person to quit Herdr and to open it again. Until then the old version can go on running. After 3B they open it once every computer that shares the party is updated.
+After 3A, ask the person to quit Herdr and to open it again. Until then the old version can go on running. After 3B they open it once every computer that shares the party is updated; the agent on each then does the two checks below. If one of them still has the old files, do 3B again there, with Herdr closed on all.
 
 **Check:** `herdr-app status` answers again and shows no error of `pokemon`, and the person sees the strip with their Pokémon. If the strip isn't there, **Pokémon: hide / show** in the palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere) brings it back. If they never added it, go on with [step 3 of INSTALL.md](INSTALL.md#3-the-person-adds-the-strip).
 
@@ -177,7 +178,7 @@ The commit and date before and after, what is new in a line or two, what you did
 
 It works: the save stays readable for the old version. What only the new one has is gone until the next update.
 
-In the folder of the repo, with the commit from before in place of `BEFORE`:
+In the folder of the repo, with the commit from before in place of `BEFORE` (`git log --oneline` lists the earlier ones):
 
 ```sh
 git switch --detach BEFORE
