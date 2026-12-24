@@ -345,14 +345,16 @@ test("one kept from before leaves its place empty for a moment, one that isn't t
 test('one kept from before that no file can be made of has its mark until it is tried again, and so when nothing can be listed', async t => {
   const h = home(t, () => ({ status: 0 }))
   keep(h, [[1, 100, 1]])
-  for (const what of ['<svg', 'ls -tn']) {
+  for (const [what, changes] of [
+    ['<svg', 2],
+    ['ls -tn', 1],
+  ] as const) {
     const exec: typeof h.host.exec = async (cmd, args) =>
       args.some(arg => arg.includes(what)) ? { code: 1, stdout: '' } : h.host.exec(cmd, args)
     const it = { ...h, art: createArt({ ...h.host, exec }, h.dir) }
     assert.deepEqual(show(it, ['bulbasaur']), [''])
-    const was = it.art.changes()
     await until(it, () => show(it, ['bulbasaur'])[0] === null)
-    assert.ok(it.art.changes() > was, 'and the window is told to draw it')
+    assert.equal(it.art.changes(), changes, 'and the window is told to draw it')
   }
 })
 
