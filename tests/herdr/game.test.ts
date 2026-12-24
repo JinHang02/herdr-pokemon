@@ -683,7 +683,7 @@ test("each agent is paid by one: the main Mac pays for a Mac that doesn't play, 
   }
 })
 
-// The README's "Move the party to another Mac by hand", on b: the copy in the place of the party of its own.
+// docs/SHARE.md's "Move the party to another Mac by hand", on b: the copy in the place of the party of its own.
 test('a copy of the shared party put in store.json is played on, with nothing lost, brought over or paid again, and shared', async t => {
   const theirs = {
     save: {

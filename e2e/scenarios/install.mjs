@@ -1,4 +1,4 @@
-// From an empty Herdr home to a running game to a clean removal, as the README has it, on Herdr's own layout and on a
+// From an empty Herdr home to a running game to a clean removal, as the guides in docs/ have it, on Herdr's own layout and on a
 // personal one; and every layout it must leave alone.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -76,19 +76,18 @@ export default async function (box) {
     assert.deepEqual(status().errors, [])
   }
 
-  // 1. The README's one command, in an empty home.
+  // 1. The command of docs/INSTALL.md, in an empty home.
   run('space.new', { name: 'e2e', folder: home, argv: ['/bin/cat'] })
-  const readme = fs.readFileSync(`${REPO}/README.md`, 'utf8')
-  // A command of the README, on this home in place of the person's.
-  const follow = start => {
-    const command = readme
+  // A command of a guide, on this home in place of the person's.
+  const follow = (guide, start) => {
+    const command = fs
+      .readFileSync(`${REPO}/docs/${guide}`, 'utf8')
       .split('\n')
-      .find(line => line.trim().startsWith(start))
-      .replaceAll('~/.config/herdr-app', app)
-    assert.ok(command.includes(app) && !command.includes('~'), command)
-    execFileSync('/bin/sh', ['-c', command], { cwd: REPO })
+      .find(line => line.startsWith(start))
+    assert.ok(command.includes('${HERDR_APP_HOME:-'), command)
+    execFileSync('/bin/sh', ['-c', command], { cwd: REPO, env: { ...process.env, HOME: home, HERDR_APP_HOME: app } })
   }
-  follow('cp -R ')
+  follow('INSTALL.md', 'cp -R ')
   fs.mkdirSync(`${home}/.claude/plugins/store`, { recursive: true })
   const theirs = `${home}/.claude/plugins/store/${CLAUDE_FILE}`
   fs.writeFileSync(theirs, JSON.stringify(claudeStore))
@@ -364,8 +363,8 @@ export default async function (box) {
   assert.equal(read('zed'), zedText)
   console.log('no party anywhere: a first one chosen')
 
-  // 12. The folders deleted, as the README says at the end: Herdr goes on, the save stays.
-  follow('rm -rf ')
+  // 12. The folders deleted, as docs/UNINSTALL.md says: Herdr goes on, the save stays.
+  follow('UNINSTALL.md', '(cd ')
   assert.deepEqual(
     fs.readdirSync(`${app}/mods`).filter(name => name.startsWith('pokemon')),
     [],

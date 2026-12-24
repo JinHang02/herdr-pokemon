@@ -1,15 +1,17 @@
-# Install the mod: for an agent
+# Install the mod
 
-For an agent that installs or updates [Pokémon Journey for Herdr](../README.md) for a person, on a Mac or a Windows PC. Paste this to one, on the computer whose Herdr should show the Pokémon:
+For an agent that installs [Pokémon Journey for Herdr](../README.md) for a person, on a Mac or a Windows PC. Paste this to one, on the computer whose Herdr should show the Pokémon:
 
 ```text
-Clone https://github.com/JinHang02/herdr-pokemon, or run git pull in your copy of it. Read docs/INSTALL.md there and follow it to install the mod for me.
+Install the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/INSTALL.md
 ```
+
+By hand it works too: you are then "the person", and run the commands yourself. The mod is here already? Then follow [UPDATE.md](UPDATE.md).
 
 ## Rules
 
 - Write only to `mods/pokemon` and `mods/pokemon-add` in Herdr's folder, `~/.config/herdr-app`, or where `HERDR_APP_HOME` says. Never write to its `data` or `layouts`: the first holds the person's Pokémon.
-- Don't rename the two folders. The mod finds itself by their names.
+- Don't rename the two folders. The mod finds itself by their names. If another mod has one of these names already, stop and ask.
 - **The person answers every Pokémon window**, and chooses what is written here in bold in Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P on Windows). Tell them what to choose, then wait. The palette spells the names without the accent: **Pokemon: …**.
 - The person quits and opens Herdr. The terminals keep running meanwhile, and you in one of them.
 - If the clone is refused, ask the person to sign in to GitHub (`gh auth login`). If `git` or `python3` asks to install developer tools on a Mac, ask them to accept, then wait.
@@ -21,49 +23,59 @@ This only reads. The commands of this page are for a terminal inside Herdr.
 
 1. `herdr-app status` answers: Herdr is open. If the command isn't found, ask the person to install the [Herdr](https://herdr.dev) desktop app and to open it once.
 2. Herdr's folder has a `mods` folder. If not, Herdr was never opened: ask the person to open it.
-3. Is `mods/pokemon` there already? Ask the person whether they ever added the strip. If they did, this is an [update](#update): skip items 4 and 5, do step 2, then go on at step 2 of Update. If they didn't, go on here.
+3. Is `mods/pokemon` there already? Ask the person whether they ever added the strip. If they did, this is an update: follow [UPDATE.md](UPDATE.md) instead. If they didn't, go on here.
 4. **On Windows only:** `git --exec-path` must end in `/libexec/git-core`, as `C:/Program Files/Git/mingw64/libexec/git-core` does. If it doesn't, the person needs [Git for Windows](https://gitforwindows.org) with its usual settings, and has to open Herdr again after installing it. Ask the person whether Herdr is set to use WSL. If it is, stop: the mod doesn't work with it.
 5. Has the person played the [Claude Code mod](https://github.com/JinHang02/claude-code-pokemon) on this computer? The game brings that party over as soon as the strip is there. So do [step 1 of MIGRATE.md](MIGRATE.md#1-look-at-both-saves) before step 3, then come back here. If it finds no Pokémon in Claude Code's files, or a DAMAGED `store.json` of Herdr's own with no strip yet, that is no reason to stop: go on with step 2. If it says to stop for anything else, stop.
+6. Tell the person what the mod runs, reads, writes and downloads: see [What is recorded](#what-is-recorded).
 
 ## 2. Copy the two folders
 
-In the folder of the clone. On a Mac:
+Clone the repo in a folder the person can keep, such as their home folder, and not inside another project. If there is a copy of it already, bring that up to date as in [step 2 of UPDATE.md](UPDATE.md#2-get-the-newest-version). On a Mac:
 
 ```sh
-git switch main && git pull
+git clone https://github.com/JinHang02/herdr-pokemon.git
+cd herdr-pokemon
 cp -R mods/pokemon mods/pokemon-add "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/"
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
-git switch main; git pull
+git clone https://github.com/JinHang02/herdr-pokemon.git
+cd herdr-pokemon
 $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+New-Item -ItemType Directory -Force "$app\mods"
 Copy-Item -Recurse -Force mods\pokemon, mods\pokemon-add "$app\mods\"
 ```
+
+Herdr sees the folders at once; no restart.
 
 **Check:** `mods/pokemon/main.js` and `mods/pokemon-add/mod.json` are in Herdr's folder, and `herdr-app status` shows no error of `pokemon`.
 
 ## 3. The person adds the strip
 
-Ask them to choose **Pokémon: add to my layout**, to read what goes into which file, and to choose **Yes, add**. If they use one of Herdr's own layouts, the window makes a copy of it and shows that.
+Ask them to choose **Pokémon: add to my layout**, to read what goes into which file, and to choose **Yes, add**. No is chosen first, and nothing is written before a yes. Herdr's own layouts can't be changed: if they use one of Herdr's own layouts, the window makes a copy of it, shows the copy and adds the strip there.
 
-**On Windows**, ask them to quit Herdr and to open it again now, once. Until then a turn can be paid twice.
+**On Windows**, ask them to quit Herdr and to open it again now, once. Their terminals keep running. Until then two copies of the game can run side by side, and a turn can be paid twice.
 
 **Check:** ask the person if they see the strip under the terminals. It downloads pictures at the first start, which can take a minute. If it shows a message instead, tell them what it says; it names what is missing.
 
 ## 4. Their Pokémon
 
-One of these follows:
+Who played in Claude Code gets that party by itself, the first time the game starts. Its save is only read, and from then on the two are separate. One of these follows:
 
 - **"Brought your party over from Claude Code."** Do step 4 of [MIGRATE.md](MIGRATE.md#4-check) to check that everyone came along.
 - **The strip shows a party that Herdr had before.** Nothing is brought over. If they also played in Claude Code, go on with [step 3B of MIGRATE.md](MIGRATE.md#3-bring-the-party-over).
-- **The strip asks for a first partner.** If they never played in Claude Code, they choose one. If they did play there, they choose none, and you go on with [MIGRATE.md](MIGRATE.md).
-- **They want the party that a Mac of theirs keeps:** they choose no partner. Go on with [Use one party on several Macs](../README.md#use-one-party-on-several-macs).
+- **The strip asks for a first partner.** If they never played in Claude Code, they choose one: Bulbasaur, Charmander or Squirtle. If they did play there, they choose none, and you go on with [MIGRATE.md](MIGRATE.md).
+- **They want the party that a Mac of theirs keeps:** they choose no partner. Go on with [SHARE.md](SHARE.md).
 
 ## 5. Connect the agents, if they want
 
-It is optional and needs Node.js 22.18 or newer (`node --version`). With it the party reacts to tests, pushes and installs of Claude Code and Codex; on Windows, of Claude Code only. Ask the person to choose **Pokémon: connect agents** and to answer it: it changes their agent's own settings file, so don't do that yourself.
+It is optional and needs Node.js 22.18 or newer (`node --version`). With it the party reacts to tests, pushes and installs of Claude Code and Codex; on Windows, of Claude Code only. Ask the person to choose **Pokémon: connect agents** and to answer it: it changes their agent's own settings file, so don't do that yourself. The dialog shows the entries it adds to the agent's own file, and asks for each agent.
+
+- **Claude Code:** its turns are then paid at each finished reply, while it has background jobs too. It was tried in one short live session (2.1.355: a test run and a commit). On Windows it works for the commands it runs with Bash and with PowerShell.
+- **Codex** also has to trust the entries: the person types `/hooks` in Codex. It was tried only with the messages its documentation describes.
+- **Codex on Windows** can't be connected: it runs hooks in a way the mod's don't work with. Its finished turns and commits still earn XP.
 
 ## 6. Tell the person
 
@@ -71,10 +83,26 @@ It is optional and needs Node.js 22.18 or newer (`node --version`). With it the 
 - A click on a Pokémon opens its menu. **Pokémon…** in the palette opens a box for commands: `party`, `mart`, `help`.
 - Finished turns and commits of any agent earn XP. Pokémon that glow gold are ready to evolve.
 - What you did, and what is left for them to do.
+- To get a newer version later, they paste the update line of the [README](../README.md#tasks).
 
-## Update
+## What is recorded
 
-1. Do steps 1 and 2 above. The Pokémon stay: they aren't in these folders.
-2. Ask the person to quit Herdr and to open it again.
-3. If they [share a party](../README.md#use-one-party-on-several-macs), tell them to update their other computers too.
-4. **Check:** `herdr-app status` shows no error of `pokemon`, and the person sees the strip with their Pokémon. If they never added the strip, don't stop: go on with step 3.
+Where this guide or the mod says "Mac", a Windows PC works too, unless it says otherwise. On Windows `~` is the person's own folder (`$HOME`).
+
+- The mod runs small commands of the system: `sh`, `date`, `ls`, `printenv`, `rm` for pictures it drew, `node --version` before it connects an agent, and Herdr's own `herdr-core` for a shared party. On Windows it takes them from Git for Windows.
+- For any agent on this Mac, the mod runs `git log` in its folder when a turn ends, and once a minute while one goes on, to find new commits. The save keeps the ids of the last 200, and nothing else of them.
+- A connected agent also tells a script on your Mac each shell command and its result, subagents and compactions; Claude Code tells it failed edits and each finished reply too. The script keeps none of the text, only what happened (such as "tests passed" or a finished reply), when, in which terminal, failures in a row and a commit's short id.
+- The notes are in `~/.local/state/pokemon-herdr`, your save in `~/.config/herdr-app/data/pokemon`. Beside it is a copy (`store.json.last`), made at each start and once an hour: should the save ever be damaged, the game goes on from that and tells you.
+- If you share a party, Herdr on the main Mac keeps it, and the Macs that use it read and write it: Pokémon, items, ₽, Pokédex, journey, how much XP each Mac earned and when, and an id for each Mac. No folder, command, commit or prompt is in it. Each Mac also has `shared.json.last` (a copy) and `request.json` (the last request, often the whole party) beside your save.
+- Apart from a party you share with your own Macs, the mod sends nothing about you or your work. It downloads sprites and Pokémon data from gitlab.com and pokeapi.co. The two sites see which Pokémon are asked for.
+
+## More limits
+
+- Unless you connect the agent, only commits in the folder it was started in count: not those in another worktree or a submodule.
+- Claude Code shows as working in Herdr for as long as it has background jobs. Unless you connect it, all its replies till then count as one turn.
+- A `claude -p` run from a connected agent's terminal is paid as a reply of its own.
+- The party lives on the Mac whose Herdr window you look at. Other machines connected to that Herdr need nothing installed.
+- Commits and connected agents count on the Mac they run on, with the Herdr app open there. Agents on machines without the mod earn XP for their turns.
+- Codex doesn't say whether a command failed, so some failed tests, builds and linters go unnoticed.
+- The Poké Ball needs a row at the bottom of the window or the sidebar. Herdr's own layouts have none: use "hide / show" there.
+- If the strip is inside a column you hid, "show" can't bring it into sight. Show the column first.

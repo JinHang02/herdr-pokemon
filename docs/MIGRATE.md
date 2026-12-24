@@ -3,7 +3,7 @@
 For a person who plays [Pokémon Journey in Claude Code](https://github.com/JinHang02/claude-code-pokemon) and wants to go on in Herdr. It is written for an agent to follow, on a Mac or a Windows PC. Paste this to one, on the computer that has the Pokémon:
 
 ```text
-Clone https://github.com/JinHang02/herdr-pokemon, or run git pull in your copy of it. Read docs/MIGRATE.md there and follow it to move my Pokémon from Claude Code to Herdr.
+Move my Pokémon from Claude Code to the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/MIGRATE.md
 ```
 
 ## What moves
@@ -86,7 +86,7 @@ The game goes down this list of Claude Code's files and takes the first one with
 - **Show the person the names in that file** and ask if this is the party they mean. If it is another file, stop: the game can't be told which to take.
 - **No file has a Pokémon:** there is nothing to move. Stop.
 - **A DAMAGED file comes before it:** stop and tell the person. The game doesn't pass over it. One further down doesn't matter.
-- **Herdr's own save is SHARED:** stop. This computer plays or keeps a [shared party](../README.md#use-one-party-on-several-macs). If the person wants to go on, they choose **Pokémon: stop sharing** first; then begin again.
+- **Herdr's own save is SHARED:** stop. This computer plays or keeps a [shared party](SHARE.md). If the person wants to go on, they choose **Pokémon: stop sharing** first; then begin again.
 - **Herdr's own save is DAMAGED:** tell the person. The game repairs it from its own copy when it starts: if the strip isn't there yet, follow [INSTALL.md](INSTALL.md) steps 2 and 3; if it is, ask the person to open Herdr again. Then run the script again. If it still says DAMAGED, stop.
 
 ## 2. Install the mod
