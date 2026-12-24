@@ -12,7 +12,7 @@ import type { MartPlace } from '../../src/herdr/view-mart'
 import { Windows } from '../../src/herdr/window'
 import type { Place, View } from '../../src/herdr/window'
 import { deskFor, SAVES, SCENES } from '../desk-sample'
-import './stand-in'
+import { drawn, WINDOWS } from './stand-in'
 
 const { mart, rowOf, SHELVES, step, toShelf, wareOf } = await import('../../src/herdr/view-mart')
 
@@ -282,4 +282,49 @@ test('after a purchase the number is 1 again, after a refusal it stays, and two 
   desk = deskFor({ ...SAVES.kanto, bag: { ...SAVES.kanto.bag, 'fire-stone': 3 }, spent: 9000 })
   later()
   assert.deepEqual([now()!.count, now()!.item.owned, now()!.why], [1, 3, "You'll have ₽6,000 left"])
+})
+
+test('a way to evolve open to one gender says so, in what it evolves and of one in the box', () => {
+  const ralts = { ...SAVES.kanto.box![0]!, id: 'k1', species: 'kirlia', gender: undefined, nickname: undefined }
+  const seen = { seen: 1, caught: 1, firstSeen: 1 }
+  const desk = deskFor({
+    ...SAVES.kanto,
+    box: [ralts],
+    dex: { ...SAVES.kanto.dex, kirlia: seen, gallade: seen },
+  } as typeof SAVES.kanto)
+  const it = ware(desk, 'dawn-stone')
+  assert.ok(labels(it.uses).includes('Kirlia › Gallade, male only'), labels(it.uses).join())
+  assert.deepEqual(labels(it.works.choices), ['Kirlia, in your box, male only'])
+})
+
+test('every shelf and item is drawn in every save and size, with its button and why it is off in sight', () => {
+  for (const [name, desk] of DESKS)
+    for (const size of WINDOWS)
+      for (const { id } of desk.shelf()) {
+        const s = on(desk, id)
+        const it = wareOf(s, desk)!
+        const { texts, ids } = drawn(mart, desk, s, size)
+        const what = `${name} ${id}`
+        assert.ok(ids.includes('main') && texts.includes(it.main.label), what)
+        if (it.why) assert.ok(texts.includes(it.why), what)
+        if (it.state) assert.ok(texts.includes(it.state.text), what)
+        assert.equal(ids.includes('count-more'), !it.item.ticket, what)
+      }
+})
+
+test('pressed as drawn: the stepper, the shelves, the link that evolves, and what a search found nothing for', () => {
+  const s = on(kanto, 'fire-stone')
+  assert.deepEqual(drawn(mart, kanto, s).press('count-more'), { count: 2, had: 0 })
+  assert.deepEqual(drawn(mart, kanto, s).press('main'), { act: { do: 'buy', id: 'fire-stone', qty: 1 } })
+  assert.deepEqual(drawn(mart, kanto, s).press('shelves-tickets'), {
+    tab: 'Tickets',
+    q: '',
+    at: 'ticket-johto',
+    count: 1,
+    had: 0,
+  })
+  assert.deepEqual(drawn(mart, kanto, on(kanto, 'thunder-stone')).press('works-do-0'), { set: { ask: 'use p2' } })
+  const none = drawn(mart, kanto, { ...s, q: 'zzz', at: '' })
+  assert.ok(none.texts.includes('The Mart has no “zzz”') && !none.ids.includes('main'))
+  assert.equal((none.press('empty') as MartPlace).q, '')
 })

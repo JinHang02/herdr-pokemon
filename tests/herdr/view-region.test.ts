@@ -6,9 +6,9 @@ import { test } from 'node:test'
 import type { Desk } from '../../src/game/desk'
 import { TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import { deskFor, SAVES, SCENES } from '../desk-sample'
-import './stand-in'
+import { drawn, WINDOWS } from './stand-in'
 
-const { finished, labelOf, mapOf, panelOf, region } = await import('../../src/herdr/view-region')
+const { commonIn, finished, labelOf, mapOf, panelOf, region } = await import('../../src/herdr/view-region')
 
 const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
 const { newPlayer, kanto, sinnoh, allRegions, undecided } = Object.fromEntries(DESKS) as Record<string, Desk>
@@ -181,4 +181,32 @@ test('labels never lie on an island or on each other, and all stay inside, at an
             }
         }
       }
+})
+
+test('every region is drawn in every save and size, with its button', () => {
+  for (const [name, desk] of DESKS)
+    for (const size of WINDOWS)
+      for (const { id } of desk.regions)
+        for (const off of [null, 'Waiting for studio.']) {
+          const { texts, ids } = drawn(region, desk, on(desk, id), size, off)
+          const it = panel(desk, id, {}, off)
+          assert.ok(ids.includes('main') && ids.includes('list') && texts.includes(it.main.label), `${name} ${id}`)
+          if (it.why) assert.ok(texts.includes(it.why), `${name} ${id}`)
+        }
+})
+
+test('pressed as drawn: the map by its keys, a partner, a species on the way to the Pokédex', () => {
+  const s = on(kanto!, 'johto')
+  assert.deepEqual(drawn(region, kanto!, s).key('list', 'right'), { at: 'hoenn', pick: undefined })
+  assert.deepEqual(drawn(region, kanto!, s).key('list', 'home'), { at: 'kanto', pick: undefined })
+  assert.deepEqual(drawn(region, kanto!, s).press('partner-totodile'), { to: 'dex', at: '158' })
+  assert.deepEqual(drawn(region, newPlayer!, on(newPlayer!, 'kanto')).press('partner-charmander'), {
+    pick: 'charmander',
+  })
+})
+
+test('the first partners of a region stay unnamed until they are seen', () => {
+  const { texts } = drawn(region, newPlayer!, on(newPlayer!, 'galar'))
+  assert.equal(texts.filter(text => text === '???').length, 3)
+  assert.deepEqual(commonIn(newPlayer!.regions[0]!), ['poison', 'water', 'normal'])
 })

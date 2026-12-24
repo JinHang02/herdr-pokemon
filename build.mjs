@@ -3,8 +3,11 @@ import fs from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
 
-import { goodsFiles } from './src/herdr/goods.ts'
 import { iconFiles } from './src/herdr/icons.ts'
+// The mod's files import each other without an ending, which Node alone doesn't find.
+import './tests/loader.mjs'
+
+const { goodsFiles } = await import('./src/herdr/goods.ts')
 
 const SRC = path.join(import.meta.dirname, 'src')
 const ENGINE = path.join(SRC, 'engine/claude-code.ts')

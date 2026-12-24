@@ -3,7 +3,7 @@ import { h_flex, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
 import type { Color, Element } from 'gpui-kit'
 
-import type { Desk, ShelfItem } from '../game/desk'
+import type { Desk, Into, ShelfItem } from '../game/desk'
 import { commas, itemById, MAX_BAG, TABS } from '../game/items'
 import { goodPath } from './goods'
 import {
@@ -91,6 +91,8 @@ function growthOf(i: ShelfItem, id: string, desk: Desk) {
   return desk.detail(id)?.growth?.find(g => g.item?.id === i.id)
 }
 
+const forOnly = ({ only }: Into) => (only ? `, ${only} only` : '')
+
 function worksOn(
   i: ShelfItem,
   desk: Desk,
@@ -105,7 +107,7 @@ function worksOn(
         : [],
       notes: i.owned && desk.party.length ? [] : ['Works on anyone in your party below Lv 100.'],
     }
-  const ids = new Set(i.fits.map(f => f.id))
+  const ids = new Map(i.fits.map(f => [f.id, forOnly(f.into)]))
   const inParty = desk.party.filter(m => ids.has(m.id))
   const kinds = Map.groupBy(
     desk.box.filter(m => ids.has(m.id)),
@@ -119,11 +121,15 @@ function worksOn(
     if (why) notes.push(why)
     return { label: `Use on ${m.name}…`, set: { ask: `use ${m.id}` }, ...(why ? { off: why } : {}) }
   })
-  for (const [species, [first, ...more]] of kinds)
+  for (const [species, all] of kinds) {
+    const first = all[0]!
+    const only = ids.get(first.id)!
+    const label = all.length > 1 ? `${all.length} ${first.kind} in your box` : `${first.name}, in your box`
     choices.push({
-      label: more.length ? `${more.length + 1} ${first!.kind} in your box` : `${first!.name}, in your box`,
-      go: { to: 'box', at: first!.id, species },
+      label: label + (all.every(m => ids.get(m.id) === only) ? only : ''),
+      go: { to: 'box', at: first.id, species },
     })
+  }
   if (i.kind === 'evolve' && kinds.size && !inParty.length) notes.push('Swap one into your party to use it.')
   if (i.kind === 'hold') {
     notes.push('Anyone in your party can hold it.')
@@ -169,7 +175,7 @@ export function wareOf(s: MartPlace, desk: Desk, off: string | null = null): War
     name: region?.name ?? item.name,
     works: worksOn(item, desk, off),
     uses: item.uses.slice(0, MOST_LINKS).map(({ from, into }): MartChoice => ({
-      label: `${from.name ?? '???'} › ${into.name ?? '???'}`,
+      label: `${from.name ?? '???'} › ${into.name ?? '???'}${forOnly(into)}`,
       go: { to: 'dex', at: `${from.number}` },
     })),
     more: Math.max(0, item.uses.length - MOST_LINKS),
@@ -270,7 +276,7 @@ export const mart = {
             id: 'shelves',
             label: 'Shelves',
             chips: SHELVES.map(tab => ({
-              id: tab,
+              id: tab.split(' ')[0]!.toLowerCase(),
               label: tab,
               isOn: !s.q.trim() && tab === s.tab,
               onPress: () => hands.set(toShelf(tab, desk)),

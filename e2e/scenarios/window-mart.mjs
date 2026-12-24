@@ -1,0 +1,143 @@
+// The Mart on sample saves: every way through it by keys and by its parts, what is paid, at three sizes, light and dark.
+import assert from 'node:assert/strict'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import { sights } from '../windows.mjs'
+await import('../../tests/loader.mjs')
+const { SAVES } = await import('../../tests/desk-sample.ts')
+
+export const cap = 290_000
+export const store = { save: SAVES.kanto }
+
+export default async function (box) {
+  const w = sights(box, 'mart')
+  const { ask, type, look, desk, saved, isSaved, anew, resize, light, open } = w
+  const money = () => saved().earned - (saved().spent ?? 0)
+  const has = id => saved().bag[id] ?? 0
+  const idle = check => desk(d => !d.isWaiting && check(d))
+  await open()
+
+  // Along the shelf by keys; Enter leads to the button and pays nothing.
+  await desk(d => d.s.at === 'fire-stone' && d.keys === 10)
+  await look('open')
+  await ask('key', 'down')
+  await desk(d => d.s.at === 'water-stone')
+  const before = money()
+  await ask('key', 'enter')
+  await desk(d => d.at === 'main')
+  await look('keys')
+  assert.equal(money(), before)
+
+  // Three, paid once however often it is pressed.
+  await ask('press', 'count-more')
+  await ask('press', 'count-more')
+  await desk(d => d.s.count === 3)
+  await look('three')
+  await ask('press', 'main')
+  for (let n = 0; n < 3; n++) box.run('pokemon.desk press main')
+  await isSaved(() => has('water-stone') === 3)
+  await idle(d => d.line.text?.startsWith('Bought 3'))
+  await sleep(1500)
+  assert.deepEqual([has('water-stone'), money()], [3, before - 9000])
+  await look('bought')
+
+  // As many as the money allows, and then none.
+  for (let n = 0; n < 5; n++) await ask('press', 'count-more')
+  await desk(d => d.s.count === 3)
+  await ask('press', 'main')
+  await isSaved(() => has('water-stone') === 6 && money() === before - 18_000)
+  await idle(d => d)
+  await look('poor')
+  await ask('press', 'main')
+  await sleep(500)
+  assert.equal(money(), before - 18_000)
+
+  // A search over all shelves; nothing found, and out of it.
+  await type('kings')
+  await desk(d => d.s.q === 'kings' && d.keys === 1)
+  await look('search')
+  for (let n = 0; n < 5; n++) await ask('key', 'backspace')
+  await type('zzz')
+  await desk(d => d.keys === 0)
+  await look('nothing')
+  await ask('press', 'main')
+  assert.equal(money(), before - 18_000)
+  await ask('press', 'empty')
+  await desk(d => d.s.q === '' && d.keys === 10)
+
+  // A stone on one of the party, after its question.
+  await ask('choose', 'thunder-stone')
+  await look('works-on')
+  await ask('press', 'works-do-0')
+  await desk(d => d.question === 'Evolve Volt?')
+  await look('question')
+  await ask('key', 'escape')
+  await desk(d => !d.question && d.tab === 'mart')
+  assert.equal(has('thunder-stone'), 1)
+  await ask('press', 'works-do-0')
+  await ask('press', 'yes')
+  await isSaved(() => saved().party.some(m => m.species === 'raichu'))
+  await idle(d => !d.parts.includes('works-do-0'))
+  assert.equal(has('thunder-stone'), 0)
+  await look('evolved')
+
+  // Links, there and back.
+  await ask('choose', 'leaf-stone')
+  await ask('press', 'works-0')
+  await desk(d => d.tab === 'box')
+  await ask('press', 'back')
+  await desk(d => d.tab === 'mart' && d.s.at === 'leaf-stone')
+  await ask('press', 'uses-0')
+  await desk(d => d.tab === 'dex')
+  await ask('press', 'back')
+  await ask('press', 'shelves-tickets')
+  await desk(d => d.s.at === 'ticket-johto' && d.keys === 8)
+  await look('tickets')
+  await ask('press', 'main')
+  await desk(d => d.tab === 'region' && d.s.at === 'johto')
+  await ask('press', 'back')
+  await desk(d => d.tab === 'mart' && d.s.at === 'ticket-johto')
+  for (const shelf of ['hold', 'special', 'other']) {
+    await ask('press', `shelves-${shelf}`)
+    await look(shelf)
+  }
+
+  // A ticket, bought: the map says so.
+  await anew(SAVES.sinnoh)
+  await ask('press', 'shelves-tickets')
+  await desk(d => d.s.at === 'ticket-unova')
+  await look('unova')
+  await ask('press', 'main')
+  await isSaved(() => saved().journey.tickets.includes('unova'))
+  await idle(d => d.line.text)
+  await look('unova-bought')
+  await ask('press', 'main')
+  await desk(d => d.tab === 'region' && d.s.at === 'unova')
+  await ask('press', 'back')
+
+  // Smaller, in light, and larger.
+  await ask('press', 'shelves-stones')
+  await resize('small')
+  await look('small')
+  await ask('press', 'shelves-tickets')
+  await look('small-tickets')
+  await light()
+  await look('small-light')
+  await resize('normal')
+  await look('light-tickets')
+  await ask('press', 'shelves-stones')
+  await ask('choose', 'thunder-stone')
+  await look('light')
+
+  // A bag that is full, all that is owned, and the first minute.
+  await anew(SAVES.allRegions)
+  await look('full')
+  await ask('press', 'shelves-special')
+  await ask('choose', 'linking-cord')
+  await look('many')
+  await ask('press', 'shelves-tickets')
+  await look('all-owned')
+  await anew(SAVES.newPlayer)
+  await look('first')
+  await w.rests()
+}

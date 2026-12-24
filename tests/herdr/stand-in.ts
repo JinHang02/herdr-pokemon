@@ -2,6 +2,9 @@
 // anything that draws.
 import { registerHooks } from 'node:module'
 
+import type { Desk } from '../../src/game/desk'
+import type { Hands, Place, View } from '../../src/herdr/window'
+
 const KIT = `
   const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : k === 'then' ? undefined : (...a) => {
     if (k === 'when') return a[0] ? a[1](el(of)) : el(of)
@@ -32,3 +35,89 @@ registerHooks({
       ? { url: `data:text/javascript,${encodeURIComponent(KIT)}`, format: 'module', shortCircuit: true }
       : next(name, context),
 })
+
+const { div } = await import('gpui-kit')
+const { Ui, Field } = await import('../../src/herdr/kit')
+const { iconFiles } = await import('../../src/herdr/icons')
+const { goodsFiles } = await import('../../src/herdr/goods')
+const FILES = new Set([
+  ...Object.keys(iconFiles()).map(name => `mods/pokemon/icons/${name}`),
+  ...Object.keys(goodsFiles(iconFiles())).map(name => `mods/pokemon/goods/${name}`),
+])
+const cx = {
+  bind_keys() {},
+  new: () => ({ set_props() {}, release() {} }),
+  focus_handle: () => ({ focus() {}, is_focused: () => true, release() {} }),
+  notify() {},
+  stop_propagation() {},
+}
+export const WINDOWS: [number, number][] = [
+  [480, 360],
+  [640, 480],
+  [960, 640],
+  [1180, 780],
+]
+
+/**
+ * A view drawn as the shell does it: its texts, its parts to press by id, and the state after what was pressed.
+ * Throws for a picture that isn't in the mod and for two parts with one id.
+ */
+export function drawn(
+  view: View<any, any>,
+  desk: Desk,
+  s: Place,
+  [width, height] = WINDOWS[2]!,
+  off: string | null = null,
+) {
+  const ui = new Ui(cx as any, width!, height!)
+  ui.begin(view.fields ? 'mart' : 'region')
+  const told: unknown[] = []
+  const hands: Hands<any> = {
+    desk,
+    s,
+    ui,
+    off,
+    set: next => void told.push(next),
+    act: act => void told.push(act),
+    go: goal => void told.push(goal),
+    deal: ({ label, off, isBad, ...how }) => ({
+      label,
+      ...(off ? { off } : {}),
+      ...(isBad ? { isBad } : {}),
+      onPress: () => void told.push(how),
+    }),
+    isLinked: false,
+    unlink() {},
+    family: () => [],
+    back: undefined,
+    list: () => div().children(view.list(s, desk).flatMap(g => g.keys.map(key => view.cell!(key, hands, {})))),
+    line: rest => div().child(rest),
+    field: () => new Field('', () => {}),
+  }
+  const { children, side } = view.draw(hands)
+  const texts: string[] = []
+  const walk = (el: any): void => {
+    if (typeof el === 'string') return void texts.push(el)
+    const { of } = el
+    const path = of.image ?? of.svg
+    if (path !== undefined && !FILES.has(path)) throw new Error(`no such picture: ${path}`)
+    of.kids.forEach(walk)
+  }
+  for (const el of [...children, side]) walk(el)
+  const ids = ui.stops.map(stop => stop.id)
+  const twice = ids.filter((id, i) => ids.indexOf(id) !== i)
+  if (twice.length) throw new Error(`two parts are called ${twice}`)
+  return {
+    ui,
+    texts,
+    ids,
+    press(id: string) {
+      ui.stops.find(stop => stop.id === id)!.press!(cx as any)
+      return told.at(-1)
+    },
+    key(id: string, key: string) {
+      ui.stops.find(stop => stop.id === id)!.onKey!(key, cx as any)
+      return told.at(-1)
+    },
+  }
+}
