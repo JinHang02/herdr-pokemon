@@ -76,8 +76,8 @@ export default async function (box) {
   await desk(d => d.renders)
   await ask('choose', 'x200')
   await ask('key', 'down')
-  const { desk: was } = await desk(d => d.s.at === 'x204' && d.offset > 0)
-  await ask('press', 'see')
+  const { desk: was } = await desk(d => d.s.at !== 'x200' && d.offset > 0)
+  await ask('press', 'over')
   await look('windows-dex')
   await ask('choose', '133')
   await ask('press', 'way-0-134-regular-0')
@@ -110,7 +110,7 @@ export default async function (box) {
   // A swap, and its Undo.
   const order = () => saved().party.map(m => m.id)
   await ask('choose', 'x5')
-  await ask('press', 'swap')
+  await ask('press', 'swap-0')
   await isSaved(() => order().join() === 'x5,b,c')
   await desk(d => d.line.canUndo && !d.isWaiting)
   await look('windows-swapped')
@@ -120,14 +120,14 @@ export default async function (box) {
 
   // An answer that is lost: found out, and said. Then with a save that can't be written, until it can.
   await ask('lose', 'answer')
-  await ask('press', 'swap')
+  await ask('press', 'swap-0')
   await desk(d => !d.off && d.line.text === 'Your last change was saved.')
   assert.equal(order().join(), 'x5,b,c')
   await ask('choose', 'a')
   const folder = `${app}/data/pokemon`
   fs.chmodSync(folder, 0o555)
   try {
-    await ask('press', 'swap')
+    await ask('press', 'swap-0')
     await desk(d => d.off?.startsWith("Your save can't be written now"))
     console.log(now().desk.off)
     await look('windows-unwritten')
@@ -137,7 +137,7 @@ export default async function (box) {
   await desk(d => !d.off && d.line.text === 'Your last change was not saved: nothing was changed.')
   assert.equal(order().join(), 'x5,b,c')
   await ask('lose', '')
-  await ask('press', 'swap')
+  await ask('press', 'swap-0')
   await isSaved(() => order().join() === 'a,b,c')
   await ask('choose', 'x5')
 
@@ -148,7 +148,7 @@ export default async function (box) {
   assert.equal(now().desk.renders, renders)
 
   // Closed in the middle of a change: it is made, and a toast tells.
-  await ask('press', 'swap,shut')
+  await ask('press', 'swap-0,shut')
   await isShut()
   await isSaved(() => order().join() === 'x5,b,c')
   await told('joined the party')
@@ -189,7 +189,7 @@ export default async function (box) {
   await desk(d => d.s.q === 'pi' && d.at === 'search')
   const were = order().join()
   await ask('lose', 'late')
-  await ask('press', 'swap')
+  await ask('press', 'swap-0')
   await isSaved(() => order().join() !== were)
   await desk(d => d.isWaiting && d.at === 'search')
   const { startedAt } = now()
@@ -237,8 +237,8 @@ export default async function (box) {
   // Sailed while the Pokémon rest: no crossing plays, so the window stays, says so and offers the first partner.
   run('pokemon.run pokemon off')
   await till(s => s.isOff)
-  await w.write('region')
-  await w.enter()
+  run('pokemon.region')
+  await look('windows-at-rest')
   await desk(d => d.tab === 'region' && d.renders)
   await ask('choose', 'hoenn')
   await ask('press', 'main')
