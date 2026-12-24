@@ -24,8 +24,10 @@ import {
   MAX_BOX,
   nameOf,
   putInBag,
+  MAX_ACTS,
   recordCaught,
   recordSeen,
+  speciesName,
   releaseMember,
   styleOf,
   STARTING_MONEY,
@@ -63,7 +65,7 @@ test('a missing or broken save loads as a fresh one', () => {
     party: [pikachu],
     size: 'auto',
     evolution: 'manual',
-    dex: {},
+    dex: { pikachu: { seen: 1, shiny: 0, first: 0 } },
     recent: ['eevee'],
     journey: { ...keptJourney(), isUndecided: true },
   })
@@ -899,4 +901,29 @@ test('time together of two Macs is counted once, with clocks up to 10 minutes ap
   // A clock set back a day goes on counting from there.
   const back = addTogether({ at: 86_400_000 * 9, ms: { a: 5 } }, save, 86_400_000 * 8)
   expect(addTogether(back, save, 86_400_000 * 8 + MIN).ms.a).toBe(5 + MIN)
+})
+
+test('one you own has a Pokédex entry, seen once, if the save has none; one that is there stays as it is', () => {
+  const mew = { species: 'mew', form: 'regular' }
+  expect(loadSave({ party: [mew] }).dex).toEqual({ mew: { seen: 1, shiny: 0, first: 0 } })
+  const dex = { mew: { seen: 4, shiny: 1, first: 9 } }
+  expect(loadSave({ party: [mew, mew], box: [{ ...mew, species: 'abra' }], dex }).dex).toEqual({
+    ...dex,
+    abra: { seen: 1, shiny: 0, first: 0 },
+  })
+})
+
+test('a species from another version may be called as something every object has', () => {
+  const odd = { ...pikachu, species: 'constructor', evolutions: 1 }
+  expect(speciesName('constructor')).toBe('Constructor')
+  const save = loadSave({ party: [odd], dex: {} })
+  expect(Object.entries(save.dex)).toEqual([['constructor', { seen: 1, shiny: 0, first: 0, caught: 1 }]])
+  const more = recordCaught(recordSeen(emptySave(), 'constructor', false, 5), 'constructor', 5)
+  expect(more.dex['constructor']).toEqual({ seen: 1, shiny: 0, first: 5, caught: 1 })
+})
+
+test("the windows' last changes are kept by their ids, and no more than are needed", () => {
+  const ids = Array.from({ length: MAX_ACTS + 5 }, (_, i) => `id${i}`)
+  expect(loadSave({ acts: [3, ...ids, null] }).acts).toEqual(ids.slice(0, MAX_ACTS))
+  for (const acts of [undefined, 'id0', [], [null]]) expect(Object.hasOwn(loadSave({ acts }), 'acts')).toBe(false)
 })
