@@ -1,14 +1,12 @@
 // The windows' large pictures of Pokémon: downloaded once one is to be seen, kept in data/, and put for Herdr into SVG
 // files as large as they are shown, or each would take twelve times the memory.
 import { SPECIES } from './game/species-data.js'
-import { FORMS } from './art-forms.js'
+import { COMMIT, FEMALE, FORMS } from './art-forms.js'
                                      
 import { FOLDER } from './pictures.js'
 
-// The files as they were when art-forms.ts was made: jsDelivr keeps those of a commit for good, but looks a branch up
-// again every 12 hours, and nobody can put others in their place.
-const COMMIT = 'd7b009d97244ac1454f6ef44ed808ad5b9f8edab'
-// The first that may be asked. GitHub soon refuses who asks for many (429); jsDelivr promises no repository of this size.
+// The first that may be asked, for the files of one commit: jsDelivr keeps those for good, but looks a branch up again
+// every 12 hours, and nobody can put others in their place. GitHub soon refuses who asks for many (429); jsDelivr promises no repository of this size.
 const SITES = [
   `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@${COMMIT}`,
   `https://raw.githubusercontent.com/PokeAPI/sprites/${COMMIT}`,
@@ -18,6 +16,7 @@ const MOST = 100 * 2 ** 20
 // Downloads under way, and as many files being made.
 const AT_ONCE = 4
 const RETRY_MS = 60_000
+const LIST_RETRY_MS = 5000
 const LONGEST_PAUSE_MS = 60 * 60_000
 const LOAD_MS = 25_000
 const MAKE_MS = 10_000
@@ -25,16 +24,21 @@ const MAKE_MS = 10_000
 // callback does that it cut off.
 const LOST_MS = 30_000
 
-// Of a PNG its first 8 bytes and its last 12, which half a download and a Wi-Fi's login page don't have.
+// A PNG of 1024 pixels a side at most: of its bytes the first 24, with the sides, and the last 12. Half a download and a
+// Wi-Fi's login page don't have them.
 const IS_WHOLE = `is_whole() {
-  [ "$({ head -c 8 "$1"; tail -c 12 "$1"; } 2>/dev/null | od -An -v -tx1 | tr -d ' \\n')" = 89504e470d0a1a0a0000000049454e44ae426082 ]
+  { head -c 24 "$1"; tail -c 12 "$1"; } 2>/dev/null | od -An -v -tx1 | tr -d ' \\n' |
+    grep -qE '^89504e470d0a1a0a0000000d49484452(00000[0-3]..|00000400){2}0000000049454e44ae426082$'
 }`
-// Prints the status, and the size of a picture that is there now.
+// Prints the status, and the size of a picture that is there now. Where nothing can be written it asks no site, and a
+// disk that fills up (23) is told the same way: 000, as for no answer.
 const LOAD = `${IS_WHOLE}
 part="$2.$$.part"
 trap 'rm -f "$part"' EXIT
 mkdir -p "\${2%/*}"
-status=$(curl -sSL --proto =https --connect-timeout 5 --max-time 20 -o "$part" -w '%{http_code}' "$1")
+true > "$part" || { printf 000; exit; }
+status=$(curl -sSL --proto =https --connect-timeout 5 --max-time 20 --max-filesize 4M -o "$part" -w '%{http_code}' "$1")
+[ $? != 23 ] || status=000
 printf '%s ' "$status"
 if [ "$status" = 200 ] && is_whole "$part" && mv -f "$part" "$2"; then wc -c < "$2"; fi`
 // Ends with 3 when the download it is made from is broken or gone.
@@ -47,8 +51,8 @@ mkdir -p "\${2%/*}" && {
   printf '<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s" viewBox="0 0 512 512"><image width="512" height="512" href="data:image/png;base64,' "$3" "$3" &&
   base64 < "$1" | tr -d '\\n' && printf '"/></svg>'
 } > "$part" && mv -f "$part" "$2"`
-// Newest first. What an earlier window left behind goes.
-const LIST = 'rm -f "$2"/*-art-*.svg; cd "$1" 2>/dev/null || exit 0; rm -f *.part; ls -tn *.png'
+// Newest first, and a last word, without which it isn't whole. What an earlier window left behind goes.
+const LIST = 'rm -f "$2"/*-art-*.svg; if cd "$1" 2>/dev/null; then rm -f *.part; ls -tn *.png; fi; echo listed'
 const CLEAR = 'rm -f "$2"/*-art-*.svg; rm -rf "$1"'
 const REMOVE = 'cd "$1" && shift && rm -f "$@"'
 
@@ -57,6 +61,8 @@ const REMOVE = 'cd "$1" && shift && rm -f "$@"'
               
                
                    
+                                                           
+                                   
  
 /**
  * The path of a picture, or null while it isn't there: then draw a neutral mark. `image(path)` shows it in colour, and
@@ -106,6 +112,8 @@ export function createArt({ exec, dataDir, now }                                
   let [draws, uses, count, changes] = [0, 0, 0, 0]
   // `pause`: how long the last one was that a site asked for, 0 since it gave a picture.
   const sites = SITES.map(url => ({ url, pause: 0, pausedUntil: 0 }))
+  // shortcut: a second Herdr on this home deletes what this one shows, for its window or for room, and those pictures are
+  // blank until the window opens again. Look whether the files are there should two ever share a home.
   // Listed anew for each window: a download can have come after the last one closed.
   let isListed = false
   let listLostAt = 0
@@ -135,16 +143,19 @@ export function createArt({ exec, dataDir, now }                                
     return pic
   }
 
-  function wishOf(species        , { size, form = '', isShiny }        )              {
+  function wishOf(species        , { size, form = '', isShiny, gender }        )              {
     const number = NUMBERS.get(species)
     if (!number) return null
     const forms = Object.hasOwn(FORMS, species) ? FORMS[species]  : {}
     const file = Object.hasOwn(forms, form) ? forms[form]  : number
     const shiny = isShiny ? 'shiny/' : ''
-    const sources = [...new Set([file, number])].flatMap(name =>
-      ['home', 'official-artwork'].map(kind => `sprites/pokemon/other/${kind}/${shiny}${name}.png`),
-    )
-    return { pic: picOf(`${file}${isShiny ? '-shiny' : ''}`), size, sources, since: draws }
+    const isHers = gender === 'female' && FEMALE.has(file)
+    const sources = [...new Set([file, number])].flatMap(name => [
+      `home/${shiny}${name}.png`,
+      `official-artwork/${shiny}${name}.png`,
+    ])
+    if (isHers) sources.unshift(`home/${shiny}female/${file}.png`)
+    return { pic: picOf(`${file}${isHers ? '-female' : ''}${isShiny ? '-shiny' : ''}`), size, sources, since: draws }
   }
 
   async function run(pic     , isLoad         , timeout        , script        , ...args          ) {
@@ -160,6 +171,7 @@ export function createArt({ exec, dataDir, now }                                
     const lostAt = (listLostAt = now() + LOST_MS)
     const { stdout } = await sh(MAKE_MS, LIST, downloads, `${appHome}/${FOLDER}`)
     if (listLostAt !== lostAt) return
+    if (!/^listed$/m.test(stdout)) return void (listLostAt = now() + LIST_RETRY_MS)
     for (const pic of pics.values()) pic.bytes = 0
     stdout.split('\n').forEach((line, i) => {
       const [, bytes, name] = /^\S+\s+\d+\s+\d+\s+\d+\s+(\d+)\s.*\s([\w-]+)\.png$/.exec(line) ?? []
@@ -198,7 +210,7 @@ export function createArt({ exec, dataDir, now }                                
   async function load(pic     , file        , at        ) {
     const site = sites[at] 
     const to = `${downloads}/${pic.name}.png`
-    const { stdout, isWanted } = await run(pic, true, LOAD_MS, LOAD, `${site.url}/${file}`, to)
+    const { stdout, isWanted } = await run(pic, true, LOAD_MS, LOAD, `${site.url}/sprites/pokemon/other/${file}`, to)
     const [status, bytes = 0] = stdout.trim().split(/\s+/).map(Number)
     if (!isWanted) {
       if (pics.get(pic.name) !== pic) void remove(downloads, [`${pic.name}.png`])
@@ -208,8 +220,11 @@ export function createArt({ exec, dataDir, now }                                
       pic.bytes = bytes
       if (now() >= site.pausedUntil) site.pause = 0
       trim()
-    } else if (status === 404) pic.source++
-    else if (!status || status === 429 || status === 403) {
+    } else if (status === 404 && at === sites.length - 1) {
+      // The first site's alone is not believed, or the next kind of picture would be kept in its place for good.
+      pic.source++
+      pic.siteAt.fill(0)
+    } else if (!status || status === 429 || status === 403) {
       // The others under way are told the same.
       if (now() < site.pausedUntil) return
       if (status) site.pause = Math.min(site.pause * 2 || RETRY_MS, LONGEST_PAUSE_MS)
@@ -229,6 +244,10 @@ export function createArt({ exec, dataDir, now }                                
     }
     pic.files.set(size, name)
     changes++
+    const sizes = [...wishes.values()].filter(wish => wish.pic === pic).map(wish => wish.size)
+    const old = [...pic.files].filter(([other]) => other !== size && !sizes.includes(other))
+    for (const [other] of old) pic.files.delete(other)
+    void removeFiles(old.map(([, file]) => file))
     trim()
   }
 
@@ -241,6 +260,7 @@ export function createArt({ exec, dataDir, now }                                
     const files = [...pics.values()].flatMap(pic => [...pic.files.values()])
     for (const pic of pics.values()) {
       pic.files.clear()
+      pic.source = 0
       pic.retryAt = 0
       pic.siteAt.fill(0)
     }
@@ -255,7 +275,7 @@ export function createArt({ exec, dataDir, now }                                
       const asked = new Set        ()
       places.set(place ?? '', asked)
       return (species, wanted) => {
-        const key = JSON.stringify([species, wanted.form, wanted.isShiny, wanted.size])
+        const key = JSON.stringify([species, wanted.form, wanted.gender, wanted.isShiny, wanted.size])
         const wish = wishes.get(key) ?? wishOf(species, wanted)
         if (!wish) return null
         wishes.set(key, wish)
