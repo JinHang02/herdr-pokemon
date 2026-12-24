@@ -3,7 +3,7 @@ import { h } from '../engine/claude-code.js'
 
                                                    
 import { clip, RED, width } from './dialogs.js'
-import { commas as fmt } from './items.js'
+import { commas as fmt, MAX_BAG } from './items.js'
                                        
 import { isShifted, typedBy } from './typing.js'
 
@@ -73,8 +73,6 @@ export const KEYS                      = {
 export const ICON_ROWS = 9
 const ICON_COLUMNS = 14
 
-// The same as items.ts' MAX_BAG: this module imports types only, so it keeps its own copy.
-const MAX_BAG = 999
 const BLUE = '#3a6ea5'
 const PAPER = '#f4f1e6'
 const INK = '#222222'
@@ -145,7 +143,7 @@ export function act(p           , s           , a     )                         
   return item ? { state: s, post: { buy: { id: item.id, qty: s.qty } } } : { state: s }
 }
 
-// Words of `text` in lines at most `w` wide; a longer word stays whole, for `fit` to end in ….
+// As dialogs.ts' wrap, but a word longer than `w` stays whole, for `fit` to end in ….
 function wrap(text        , w        )           {
   const out           = []
   let line = ''

@@ -43,6 +43,8 @@ async function readBefore(
   // Held at the read asked for: it read before this window's change.
   expect(other.gates.read.at).toBe(0)
   await mine()
+  // What this window does after it, such as looking up an evolution, is a write of its own: not at the same moment.
+  for (let i = 0; i < 20; i++) await w.clock.settle()
   held.open()
   return theirs
 }

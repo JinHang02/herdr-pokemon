@@ -223,6 +223,8 @@ export type Net = {
   artStall?: (file: string) => Promise<void> | undefined
   isStoreBroken?: boolean
   cacheAgeMs?: number
+  // The files whose age was asked for: on a Mac that starts a program.
+  aged?: string[]
   sprites?: Record<string, string>
   chains?: Record<string, unknown>
   genderRates?: Record<string, number>
@@ -259,12 +261,15 @@ export function world(
     await advance(ms)
     if (cellsNow) band.cells = await cellsNow()
   }
-  on('env.get', async (_$, e) => ({ value: e.name === 'HOME' ? '/home/ash' : undefined }))
-  on('fs.exists', async (_$, e) => ({ value: files.has(e.path) }))
-  on('fs.stat', async () => ({
-    value: { kind: 'file', size: 1, mtimeMs: Date.now() - (net.cacheAgeMs ?? 0), isLink: false },
-  }))
-  on('fs.read', async (_$, e) => ({ value: files.get(e.path) ?? '' }))
+  on('env.get', async () => ({ value: '/home/ash/.cache' }))
+  on('fs.stat', async (_$, e) => {
+    net.aged?.push(e.path)
+    return { value: { mtimeMs: Date.now() - (net.cacheAgeMs ?? 0) } }
+  })
+  on('fs.read', async (_$, e) => {
+    if (!files.has(e.path)) throw new Error(`no ${e.path}`)
+    return { value: files.get(e.path) }
+  })
   on('fs.write', async (_$, e) => {
     files.set(e.path, e.text)
     return { value: undefined }

@@ -858,19 +858,26 @@ test('a broken download (a Wi-Fi login page) is never cached, and is reported', 
   expect(w.toasts.some(t => t.includes('broken download'))).toBe(true)
 })
 
-test('an old species list still serves when its refresh fails', KIT, async ($, on) => {
-  const dir = '/home/ash/.cache/claude-code-pokemon'
-  const files = new Map([
-    [`${dir}/pokemon.json`, JSON.stringify(LIST)],
-    [`${dir}/sprites/regular/pikachu`, ART],
-  ])
-  await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [lv('raichu', 30)] })] }, ART, files, {
-    isOnline: false,
-    list: JSON.stringify(LIST),
-    cacheAgeMs: 40 * 24 * 60 * 60_000,
-  })
-  expect(await cmd($, 'pokedex')).toContain('/ 905 seen')
-})
+test(
+  'an old species list still serves when its refresh fails, and nothing else is asked how old it is',
+  KIT,
+  async ($, on) => {
+    const aged: string[] = []
+    const dir = '/home/ash/.cache/claude-code-pokemon'
+    const files = new Map([
+      [`${dir}/pokemon.json`, JSON.stringify(LIST)],
+      [`${dir}/sprites/regular/pikachu`, ART],
+    ])
+    await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [lv('raichu', 30)] })] }, ART, files, {
+      isOnline: false,
+      list: JSON.stringify(LIST),
+      cacheAgeMs: 40 * 24 * 60 * 60_000,
+      aged,
+    })
+    expect(await cmd($, 'pokedex')).toContain('/ 905 seen')
+    expect([...new Set(aged)]).toEqual([`${dir}/pokemon.json`])
+  },
+)
 
 test('a stalled download never holds up a command', KIT, async ($, on) => {
   const w = await begin(

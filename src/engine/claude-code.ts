@@ -41,7 +41,6 @@ const CALLS: Record<string, string[]> = {
   'clock.now': [],
   'clock.sleep': ['ms'],
   'env.get': ['name'],
-  'fs.exists': ['path'],
   'fs.stat': ['path'],
   'fs.read': ['path'],
   'fs.write': ['path', 'text'],

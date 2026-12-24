@@ -521,7 +521,7 @@ test('typing into the dialog closes it, still pending, and puts what was typed i
   const box = { text: '' }
   on('prompt.fill', async (_$, e) => {
     box.text += e.text
-    return { isFilled: true }
+    return {}
   })
   const w = await play($, on, player(JOHTO_DUE), net())
   await cmd($, 'pokemon', 'party')

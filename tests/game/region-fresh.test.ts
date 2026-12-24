@@ -264,7 +264,7 @@ test('dismissed: plays as Kanto only with the save unchanged; the next session o
 })
 
 test('typing into it closes it, still undecided', SLOW, async ($, on) => {
-  on('prompt.fill', async () => ({ isFilled: true }))
+  on('prompt.fill', async () => ({}))
   const w = await play($, on, veteran())
   await cmd($, 'pokemon', 'party')
   const band = await mount($)
@@ -375,7 +375,7 @@ test(
 )
 
 test('y by key on the wipe confirmation, fresh or restart, wipes nothing', SLOW, async ($, on) => {
-  on('prompt.fill', async () => ({ isFilled: true }))
+  on('prompt.fill', async () => ({}))
   const w = await play($, on, veteran())
   await cmd($, 'pokemon', 'party')
   const before = stored(w)

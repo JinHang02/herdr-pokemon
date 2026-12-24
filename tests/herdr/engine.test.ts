@@ -220,9 +220,11 @@ test('the game loads and draws its party on a host whose redraw fails', async t 
     clock: { now: async () => 0, sleep: () => new Promise(() => {}) },
     env: { get: async () => '/home/ash' },
     fs: {
-      exists: async e => files.has(e.path),
       stat: async () => ({ mtimeMs: Date.now() }),
-      read: async e => files.get(e.path),
+      read: async e => {
+        if (!files.has(e.path)) throw new Error(`no ${e.path}`)
+        return files.get(e.path)
+      },
       write: async e => void files.set(e.path, e.text),
     },
     process: { run: async () => ({ stdout: '+0800' }) },

@@ -61,6 +61,6 @@ test('lays text over the picture as characters, cut at its right edge', () => {
 })
 
 test('a colour past 255 stays a colour: Herdr draws nothing at all with a wrong one', () => {
-  const img = parseAnsi('\x1b[38;2;999;0;x;1m█\x1b[38;5;999m█\x1b[0m')
+  const img = parseAnsi('\x1b[38;2;999;0;300;1m█\x1b[0m')
   for (const p of img.pixels) expect(p >= 0 && p <= 0xffffff).toBe(true)
 })

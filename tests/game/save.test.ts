@@ -27,7 +27,6 @@ import {
   recordCaught,
   recordSeen,
   releaseMember,
-  spriteBudget,
   styleOf,
   STARTING_MONEY,
   storeCaught,
@@ -414,14 +413,6 @@ test('a long "evolves" text goes last, so time together and the held item line u
   expect(lines[1]).toMatch(/^ {2}Lead {2}Eevee {4}Lv 1 .*· together 3h .*· holds a Lucky Egg {2}· evolves /)
   expect(lines[1]!.indexOf('· together')).toBe(lines[2]!.indexOf('· together'))
   expect(lines[2]!.indexOf('· final form')).toBe(lines[1]!.indexOf('· evolves'))
-})
-
-test('sprite size: small halves it, auto goes small on a short terminal, all fit the band', () => {
-  expect(spriteBudget('normal', 30, 3)).toBe(12)
-  expect(spriteBudget('small', 30, 3)).toBe(6)
-  expect(spriteBudget('auto', 30, 3)).toBe(12)
-  expect(spriteBudget('auto', 15, 3)).toBe(6)
-  expect(spriteBudget('normal', 8, 3)).toBe(4)
 })
 
 test('a 1.0.0 save loads with no box and no caught counts; box entries that are not Pokémon are dropped', () => {

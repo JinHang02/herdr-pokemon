@@ -64,7 +64,11 @@ export async function otherWindow(store: Map<string, unknown>) {
         return { status: 200, ok: true, headers: {}, text: ART }
       },
     },
-    env: { get: async () => undefined },
+    env: { get: async () => '/cache' },
+    fs: {
+      read: () => Promise.reject(new Error('no such file')),
+      write: async () => {},
+    },
     process: { run: async () => ({ exitCode: 0, stdout: '+0800\n', stderr: '' }) },
     ui: within({ toast: (text: string) => void toasts.push(text) }),
   })

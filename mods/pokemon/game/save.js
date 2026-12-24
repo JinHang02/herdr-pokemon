@@ -819,10 +819,3 @@ export function formatDex(save      )         {
     `Recently seen: ${save.recent.length ? save.recent.map(speciesName).join(', ') : 'nothing yet'}`,
   ].join('\n')
 }
-
-// Rows the tallest sprite may take: half size on `small`, and on `auto` when the terminal is short.
-export function spriteBudget(size      , maxRows        , headroomRows        , maxSprite = 12)         {
-  const isSmall = size === 'small' || (size === 'auto' && maxRows < 20)
-  const room = Math.max(2, maxRows - 1 - headroomRows)
-  return Math.min(isSmall ? Math.ceil(maxSprite / 2) : maxSprite, room)
-}

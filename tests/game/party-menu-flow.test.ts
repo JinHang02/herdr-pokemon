@@ -292,7 +292,7 @@ test(
     const box = { text: '' }
     on('prompt.fill', async (_$, e) => {
       box.text = e.mode === 'replace' ? e.text : box.text + e.text
-      return { isFilled: true }
+      return {}
     })
     const saved = pair({ bag: { 'fire-stone': 1 } })
     const { w, band } = await setUp($ as never, on as never, saved)
@@ -317,7 +317,7 @@ test(
     const box = { text: '' }
     on('prompt.fill', async (_$, e) => {
       box.text = e.mode === 'replace' ? e.text : box.text + e.text
-      return { isFilled: true }
+      return {}
     })
     const { w, band } = await setUp($ as never, on as never, pair({ bag: { 'fire-stone': 1 } }))
     await clickOn(band, EEVEE[0], w.clock)

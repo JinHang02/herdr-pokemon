@@ -274,10 +274,9 @@ export function createHost(io: Io, keeper = fileKeeper(io)) {
       settled: () => last.catch(() => {}),
     },
     clock: { now: async () => io.now(), sleep: e => sleep(io, e.ms) },
-    // The game keeps its downloads in the cache folder these name.
-    env: { get: async e => ({ XDG_CACHE_HOME: io.dataDir, HOME: io.home })[e.name as string] },
+    // The game keeps its downloads in the cache folder this names.
+    env: { get: async () => io.dataDir },
     fs: {
-      exists: async e => (await io.read(e.path)) !== null,
       async stat(e) {
         const { code, stdout } = await io.exec('date', ['-r', e.path, '+%s'], { timeout: 5000 })
         if (code) throw new Error(`no ${e.path}`)
@@ -301,7 +300,7 @@ export function createHost(io: Io, keeper = fileKeeper(io)) {
     command: { run: pass },
     prompt: {
       autocomplete: async () => ({ suggestions: [] }),
-      fill: async e => (io.fill(e.text), { isFilled: true }),
+      fill: async e => io.fill(e.text),
     },
   } satisfies Host
 }

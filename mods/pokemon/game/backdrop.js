@@ -5,7 +5,7 @@ import { CLEAR, hash, mix, tint } from './sprite.js'
                                                      
                                                                             
 
-export const PHASES          = ['dawn', 'day', 'dusk', 'night']
+export const PHASES          = ['day', 'dusk', 'night', 'dawn']
 export const LANDSCAPES              = ['meadow', 'hills', 'mountains', 'lake', 'forest']
 
 // Hours since the epoch in local time at `ms`: by the clock's own UTC offset now (`own`), which follows daylight

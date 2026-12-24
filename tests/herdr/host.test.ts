@@ -654,12 +654,10 @@ describe('the rest of the host', () => {
   test('files read back with their time, and a rewrite replaces them', async () => {
     const { fs: files } = createHost(await open())
     const target = path.join(root, 'app/data/pokemon/a/b.txt')
-    assert.equal(await files.exists({ path: target }), false)
     await assert.rejects(files.read({ path: target }))
     await assert.rejects(files.stat({ path: target }))
     await files.write({ path: target, text: 'one' })
     await files.write({ path: target, text: 'two' })
-    assert.equal(await files.exists({ path: target }), true)
     assert.equal(await files.read({ path: target }), 'two')
     fs.utimesSync(target, 1_700_000_000, 1_700_000_000)
     assert.deepEqual(await files.stat({ path: target }), { mtimeMs: 1_700_000_000_000 })
@@ -670,7 +668,7 @@ describe('the rest of the host', () => {
     assert.deepEqual(await host.http.fetch({ url: 'https://x/colorscripts/a' }), { ok: true, status: 200, text: ART })
     assert.equal((await host.http.fetch({ url: 'https://x/missing' })).ok, false)
     assert.equal((await host.process.run({ argv: ['echo', 'hi'], init: { timeoutMs: 5000 } })).stdout, 'hi\n')
-    assert.deepEqual(await host.prompt.fill({ text: 'a' }), { isFilled: true })
+    await host.prompt.fill({ text: 'a' })
     assert.deepEqual(filled, ['a'])
   })
 

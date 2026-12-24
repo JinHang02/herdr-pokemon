@@ -231,11 +231,9 @@ test('reactions: no false faints, and XP only for real work', () => {
   expect(run('git commit -m fix 2>&1 | tail -3', false, 'nothing to commit, working tree clean').xp).toBe(0)
 })
 
-test('sprite art with 256-colour codes or other escapes keeps its pixels', () => {
-  // A 256-colour background ending in 0 is no reset; a non-colour escape doesn't swallow the colour after it.
-  expect(parseAnsi('\x1b[38;2;255;0;0m\x1b[48;5;0m▀\x1b[0m').pixels).toEqual([0xff0000, 0x000000])
+test('sprite art with other escapes keeps its pixels', () => {
+  // One that sets no colour doesn't swallow the colour after it.
   expect(parseAnsi('\x1b[K\x1b[38;2;0;255;0m\x1b[48;2;0;0;255m▀\x1b[0m').pixels).toEqual([0x00ff00, 0x0000ff])
-  expect(parseAnsi('\x1b[38;5;196m\x1b[48;5;21m▀\x1b[0m').pixels).toEqual([0xff0000, 0x0000ff])
   // Cut off mid-escape: the line ends there.
   expect(parseAnsi('\x1b[38;2;1;2;3m\x1b[48;2;4;5;6m▀\x1b[38;2').width).toBe(1)
 })

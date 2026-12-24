@@ -5,7 +5,7 @@ import type { Pixels } from './sprite'
 export type Phase = 'day' | 'dusk' | 'night' | 'dawn'
 export type Landscape = 'meadow' | 'hills' | 'mountains' | 'lake' | 'forest'
 
-export const PHASES: Phase[] = ['dawn', 'day', 'dusk', 'night']
+export const PHASES: Phase[] = ['day', 'dusk', 'night', 'dawn']
 export const LANDSCAPES: Landscape[] = ['meadow', 'hills', 'mountains', 'lake', 'forest']
 
 // Hours since the epoch in local time at `ms`: by the clock's own UTC offset now (`own`), which follows daylight

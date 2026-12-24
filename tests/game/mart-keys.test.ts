@@ -13,14 +13,12 @@ async function martNow(band: TextBand, isRedrawn = false): Promise<MartProps | n
   if (isRedrawn) await band.redraw()
   return clientOf<MartProps>({ redraw: async () => {}, drawn: band.drawn }, 'mart')
 }
-// What the plugin put in the prompt box, as Claude Code's own fill would take it; `isFilled` false: a dialog holds
-// the box, and it takes nothing.
-function promptBox(on: On, isFilled = true) {
+// What the plugin put in the prompt box, as Claude Code's own fill would take it.
+function promptBox(on: On) {
   const box = { text: '' }
   on('prompt.fill', async (_$, e) => {
-    if (!isFilled) return { isFilled: false, refusal: 'dialog' }
     box.text = e.mode === 'replace' ? e.text : box.text + e.text
-    return { isFilled: true }
+    return {}
   })
   return box
 }
@@ -110,9 +108,8 @@ test(
 async function martOpen(
   $: Parameters<typeof begin>[0] & Parameters<typeof cmd>[0] & Parameters<typeof mountBand>[0],
   on: On,
-  isFilled = true,
 ) {
-  const box = promptBox(on, isFilled)
+  const box = promptBox(on)
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu')], earned: 30_000 })
   await cmd($, 'pokemon', 'party')
   const band = await mountBand($)
@@ -155,18 +152,6 @@ test(
     await band.key({ key: 'l', in: 'mart' })
     expect(await martNow(band, true)).toBeNull()
     expect(box.text).toBe('XMl')
-  },
-)
-
-test(
-  "typing the prompt can't take (a dialog holds it) is not lost silently: a toast says what was typed",
-  KIT,
-  async ($, on) => {
-    const { w, band, box } = await martOpen($, on, false)
-    await band.key({ key: '/pokemon bag', in: 'mart' })
-    expect(await martNow(band, true)).toBeNull()
-    expect(box.text).toBe('')
-    expect(w.toasts).toContain(`Pokémon: the prompt couldn't take what you typed in the Mart: "/pokemon bag"`)
   },
 )
 

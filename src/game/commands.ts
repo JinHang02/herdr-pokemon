@@ -81,7 +81,7 @@ export const POKEMON: Sub[] = [
   { word: 'help', usage: 'help', about: 'every command' },
 ]
 
-const ANIMATION_ABOUT: [string, string][] = [
+export const ANIMATION_ABOUT: [string, string][] = [
   ['hop', 'the hop at the end of a reply'],
   ['cheer', 'confetti, as when tests pass'],
   ['faint', 'a faint, as when tests fail'],
@@ -159,12 +159,12 @@ export const outsideBox = (text: string) =>
 
 const USAGE_COLUMNS = 19
 const line = (s: Sub) => `  ${s.usage.padEnd(USAGE_COLUMNS)}  ${s.about}`
-const listed = (subs: Sub[]) => subs.filter(s => s.only !== 'typeahead')
+const COMMANDS = POKEMON.filter(s => s.only !== 'typeahead').map(line)
 
 // `/pokemon help`: every sub-command, one a line, narrow enough for a 60-column terminal.
 export const POKEMON_HELP = [
   'Pokémon Journey',
-  ...listed(POKEMON).map(line),
+  ...COMMANDS,
   'Several of one? Add a number, shiny or lv <n>.',
   'Also: dex [name]. For the rest, type: help',
 ].join('\n')
@@ -174,7 +174,7 @@ export const ALL_HELP = [
   'Pokémon Journey · every command',
   '',
   'Your Pokémon',
-  ...listed(POKEMON).map(line),
+  ...COMMANDS,
   '  Several of one? Add a number, shiny or lv <n>.',
   '',
   'To try things out',

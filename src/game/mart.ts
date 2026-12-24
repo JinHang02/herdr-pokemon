@@ -3,7 +3,7 @@ import type { ClientModule } from 'claude-code'
 
 import type { TicketState } from './travel-regions'
 import { clip, RED, width } from './dialogs'
-import { commas as fmt } from './items'
+import { commas as fmt, MAX_BAG } from './items'
 import type { TextRun } from './sprite'
 import { isShifted, typedBy } from './typing'
 
@@ -73,8 +73,6 @@ export const KEYS: Record<string, Act> = {
 export const ICON_ROWS = 9
 const ICON_COLUMNS = 14
 
-// The same as items.ts' MAX_BAG: this module imports types only, so it keeps its own copy.
-const MAX_BAG = 999
 const BLUE = '#3a6ea5'
 const PAPER = '#f4f1e6'
 const INK = '#222222'
@@ -145,7 +143,7 @@ export function act(p: MartProps, s: MartState, a: Act): { state: MartState; pos
   return item ? { state: s, post: { buy: { id: item.id, qty: s.qty } } } : { state: s }
 }
 
-// Words of `text` in lines at most `w` wide; a longer word stays whole, for `fit` to end in ….
+// As dialogs.ts' wrap, but a word longer than `w` stays whole, for `fit` to end in ….
 function wrap(text: string, w: number): string[] {
   const out: string[] = []
   let line = ''

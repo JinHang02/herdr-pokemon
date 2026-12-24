@@ -16,7 +16,7 @@ import {
   timeMatches,
 } from './evolution.js'
                                                            
-import { ALL_HELP, outsideBox, POKEMON_HELP, suggest } from './commands.js'
+import { ALL_HELP, ANIMATION_ABOUT, outsideBox, POKEMON_HELP, suggest } from './commands.js'
 import { formatDexEntry, readDexQuery } from './dex-entry.js'
                                                 
 import { formatFind } from './find.js'
@@ -99,7 +99,6 @@ import {
   releaseMember,
   SAVE_VERSION,
   speciesName,
-  spriteBudget,
   storeCaught,
   tabLines,
   titleCase,
@@ -159,7 +158,7 @@ import {
 } from './scene.js'
                                                              
 import { SPECIES } from './species-data.js'
-import { landscapeAt, LANDSCAPES, localHourOf } from './backdrop.js'
+import { landscapeAt, LANDSCAPES, localHourOf, PHASES } from './backdrop.js'
                                            
 import { FULL_MOON, isFullMoonAt, MOON_PHASES, MOON_WORDS, moonAge, moonPhaseAt, SYNODIC_DAYS } from './moon.js'
 import { fit, parseAnsi, textRows } from './sprite.js'
@@ -184,35 +183,13 @@ const FETCH_TIMEOUT_MS = 20_000
 // A wild visitor comes this long after the last one (the first, after the first tick), on the clock: counting ticks
 // instead let a busy machine, which ticks less often, bring it late.
 const WILD_EVERY = [10 * 60_000, 20 * 60_000]         
-const ANIMATIONS = [
-  'hop',
-  'cheer',
-  'faint',
-  'sleep',
-  'squash',
-  'work',
-  'clones',
-  'push',
-  'boulder',
-  'boxes',
-  'confused',
-  'stash',
-  'rebase',
-  'camp',
-  'sparkle',
-  'eyes',
-  'evolve',
-  'wild',
-]         
 // A turn of Claude's still going after this long: the party sets up camp around a fire until it ends.
 const LONG_TURN_MS = 10 * 60_000
 // When the turn going on began, on the clock, until its camp is set up: checked each tick rather than held as one
 // 10-minute timer, which a test clock lets go after 10 seconds of real time.
 let turnSince                = null
-const PHASES          = ['day', 'dusk', 'night', 'dawn']
 
 const party = atom       ({ plugin: 'pokemon', key: 'party' }         , [])
-const error = atom({ plugin: 'pokemon', key: 'error' }         , null)
 const ledger = atom               ({ plugin: 'pokemon', key: 'ledger' }         , null)
 
 let species                   = null
@@ -265,8 +242,8 @@ const FOLD_EVERY = 30
 let syncs = 0
 // Sprite art by file and shininess, for this session.
 const arts = new Map                ()
-// Downloads are kept here between sessions; null where there is no home directory.
-let cacheDir                = null
+// Downloads are kept here between sessions.
+let cacheDir = ''
 
 // `columns`: where the party may go; `total`: the band's picture, the button's corner beyond `columns` included,
 // where only a wild visitor may go.
@@ -390,15 +367,9 @@ let demoAgents = 0
 // Shows a failure once, as a toast, until something succeeds again.
 async function report($                 , err         ) {
   const message = err instanceof Error ? err.message : String(err)
-  await update($, error, () => message)
   if (message === lastError) return
   lastError = message
   $.ui.toast(`Pokémon: ${message}`, { timeoutMs: 6000 })
-}
-
-async function clearError($                 ) {
-  lastError = null
-  await update($, error, () => null)
 }
 
 // Runs work no one awaits (a frame, xp, a visitor); a failure is reported.
@@ -511,14 +482,14 @@ async function cachedFetch(
   isValid                           ,
   maxAgeMs = Infinity,
 ) {
-  const path = cacheDir && `${cacheDir}/${name}`
-  const cached = path ? await readCache($, path) : null
+  const path = `${cacheDir}/${name}`
+  const cached = await readCache($, path, maxAgeMs)
   const hit = cached && isValid(cached.text) ? cached : null
-  if (hit && Date.now() - hit.mtimeMs < maxAgeMs) return { ok: true, status: 200, text: hit.text }
+  if (hit?.isFresh) return { ok: true, status: 200, text: hit.text }
   try {
     const res = await fetchText($, url)
     if (res.ok && !isValid(res.text)) throw new Error(`a broken download from ${new URL(url).host}`)
-    if (res.ok && path)
+    if (res.ok)
       await $.fs.write(path, res.text).catch(() => {
         // The cache is a courtesy to the hosts: an unwritable one just means downloading again.
       })
@@ -840,7 +811,7 @@ async function refreshParty($                 ) {
     // One whose screen hasn't played yet keeps its old form until then.
     await update($, party, () => mons.map(heldBack))
     isPartyStale = false
-    await clearError($)
+    lastError = null
   } catch (err) {
     if (mine !== refreshes) return
     isPartyStale = true
@@ -2607,16 +2578,12 @@ async function typedInMart($                 , typed        ) {
   if (!more) return
   mart = { ...mart, typed: typed.length }
   closeMart($)
-  await toPrompt($, more, 'the Mart')
+  await toPrompt($, more)
 }
 
-/** @param place where it was typed, for the toast when the prompt can't take it. */
-async function toPrompt($                 , more        , place        ) {
+async function toPrompt($                 , more        ) {
   try {
-    const filled = await $.prompt.fill({ text: more, mode: 'insert' })
-    // A dialog holds the prompt: the text is shown, so it isn't lost without a word.
-    if (!filled.isFilled)
-      $.ui.toast(`Pokémon: the prompt couldn't take what you typed in ${place}: "${more}"`, { timeoutMs: 6000 })
+    await $.prompt.fill({ text: more, mode: 'insert' })
   } catch (err) {
     await report($, err)
   }
@@ -2926,7 +2893,7 @@ async function typedInDialog($                 , typed        ) {
   if (!more) return
   dialogTyped = typed.length
   putOff($)
-  await toPrompt($, more, 'the dialog')
+  await toPrompt($, more)
 }
 
 // The band's look besides the party: time and place, the visitor as a throw shows it, and the ball.
@@ -3203,7 +3170,7 @@ async function menuActOn($                 , a         ) {
   if (!menu && menuPassed && typeof a === 'object' && 'typed' in a) {
     const more = a.typed.slice(menuPassed)
     menuPassed = Math.max(menuPassed, a.typed.length)
-    return more ? toPrompt($, more, 'the party menu') : undefined
+    return more ? toPrompt($, more) : undefined
   }
   const m = menu && menuOf(menu)
   if (!menu || !m || !band) return
@@ -3216,7 +3183,7 @@ async function menuActOn($                 , a         ) {
   // As in the Mart: Claude Code gives the keys back to the prompt once the client holding them is gone.
   if (next.run?.kind === 'prompt') {
     menuPassed = next.run.text.length
-    return toPrompt($, next.run.text, 'the party menu')
+    return toPrompt($, next.run.text)
   }
   // In the background: an evolution can take a while, and the menu's input goes on meanwhile.
   if (next.run) background($, runMenu($, next.run, id))
@@ -3458,7 +3425,7 @@ async function play($                 , args        )                  {
     if (said) return said
     return wild ? `A wild ${wild.mon.name} wanders by.` : 'No wild Pokémon showed up.'
   } else
-    return `Try one of: ${[...ANIMATIONS.map(w => (w === 'evolve' ? '/pokemon-play evolve' : w)), ...PHASES, ...LANDSCAPES, ...WEATHERS, 'moon', 'full moon'].join(', ')}.`
+    return `Try one of: ${[...ANIMATION_ABOUT.map(([word]) => word), '/pokemon-play evolve', 'wild', ...PHASES, ...LANDSCAPES, ...WEATHERS, 'moon', 'full moon'].join(', ')}.`
   return `Playing ${name}.`
 }
 
@@ -3603,13 +3570,12 @@ async function pokemon($                 , typed        )                  {
   }
 }
 
-// The cached text at `path` and when it was written. A cache that can't be read (a network home folder
+// The cached text at `path` and whether it is newer than `maxAgeMs`. A cache that can't be read (a network home folder
 // refuses it) is treated as empty, so the download goes ahead.
-async function readCache($                 , path        )                                                    {
+async function readCache($                 , path        , maxAgeMs        ) {
   try {
-    if (!(await $.fs.exists(path))) return null
-    const { mtimeMs } = await $.fs.stat(path)
-    return { text: (await $.fs.read(path))          , mtimeMs }
+    const text         = await $.fs.read(path)
+    return { text, isFresh: maxAgeMs === Infinity || Date.now() - (await $.fs.stat(path)).mtimeMs < maxAgeMs }
   } catch {
     return null
   }
@@ -3632,19 +3598,11 @@ async function readTimeZone($                 )                         {
   return own
 }
 
-// Where downloads are kept: XDG_CACHE_HOME when set (and absolute, as the spec asks), ~/.cache otherwise.
-async function findCacheDir($                 )                         {
-  const xdg = await $.env.get('XDG_CACHE_HOME')
-  if (/^(\/|[a-z]:[\\/])/i.test(xdg ?? '')) return `${xdg}/claude-code-pokemon`
-  const home = await $.env.get('HOME')
-  return home ? `${home}/.cache/claude-code-pokemon` : null
-}
-
 // Loads the save; commands can run from then on. A store that can't be read is reported, and every later save
 // change reads it again.
 async function load($                 ) {
   try {
-    cacheDir = await findCacheDir($)
+    cacheDir = `${await $.env.get('XDG_CACHE_HOME')}/claude-code-pokemon`
     const fresh = `${LEDGER}${newId()}${newId()}`
     ledgerKey = (await update($, ledger, key => key ?? fresh)) ?? fresh
     await queued(async () => {
@@ -3873,7 +3831,8 @@ export const register           = on => {
     const columns = total - button
     const headroom = Math.ceil(HEADROOM / 2)
     // The strip's height is its size's own, so its sprites are what fits in `maxRows` at the normal size, or half that.
-    const budget = spriteBudget(save.size, Infinity, headroom, e.props.maxRows - headroom)
+    const tallest = e.props.maxRows - headroom
+    const budget = save.size === 'small' ? Math.ceil(tallest / 2) : tallest
     const keys = mons.map(m => m.key)
     const looks = looksOf(mons)
     if (!fitted || fitted.budget !== budget || looks !== fitted.looks) {
