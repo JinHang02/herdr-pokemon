@@ -12,9 +12,11 @@ const { SAVES } = await import('../../tests/desk-sample.ts')
 const parts = process.env.BOX?.split(',') ?? ['keys', 'light', 'saves']
 export const cap = 300_000
 export const store = { save: SAVES.kanto }
-// As in windows.mjs: only what is so in two pictures or more is slow. The time of the rows runs on over the calls of two
-// frames, with the wait between them: a call alone took 11 ms at most where it said 46.
-const mostOf = what => (['a beat', 'a look at the save', 'the rows of the list'].includes(what) ? 100 : 30)
+// As in windows.mjs: only what is so in two pictures or more is slow.
+const mostOf = what => (['a beat', 'a look at the save'].includes(what) ? 100 : 30)
+// Then macOS gives a Herdr nobody sees so little of the computer that everything takes 2 to 3 times as long. From there on
+// it stands for a slow PC: slower is fine, but `quit` throws when Herdr has stopped a drawing, which it does after 50 ms.
+const EARLY_MS = 25_000
 
 export default async function (box) {
   const { app, run, shot, quit, start, until } = box
@@ -29,10 +31,13 @@ export default async function (box) {
     shot(name)
     if (name === 'window-box-now') return
     // By the clock: on a busy Mac it takes longer.
-    const { longest } = now()
-    console.log(`${name}: ${JSON.stringify(longest)}, load ${os.loadavg()[0].toFixed(1)}`)
+    const { longest, startedAt } = now()
+    const age = Date.now() - startedAt
+    console.log(
+      `${name}: ${JSON.stringify(longest)}, ${Math.round(age / 1000)} s old, load ${os.loadavg()[0].toFixed(1)}`,
+    )
     for (const [what, ms] of Object.entries(longest))
-      if (ms > mostOf(what)) (slow[what.replace(/ at [\d.]+$/, '')] ??= []).push(`${ms} ms, ${name}`)
+      if (age < EARLY_MS && ms > mostOf(what)) (slow[what.replace(/ at [\d.]+$/, '')] ??= []).push(`${ms} ms, ${name}`)
     run('pokemon.timed')
   }
   // The kit takes a second press within half a second for the first.
@@ -62,7 +67,6 @@ export default async function (box) {
       .join()
   const boxed = () => saved().box.map(m => m.id)
   const of = id => [...saved().party, ...saved().box].find(m => m.id === id)
-  const done = () => desk(d => !d.isWaiting && d.line.text)
   const open = async before => {
     await till(s => s.startedAt && s.startedAt !== before, 30_000)
     run('pokemon.watched yes')
@@ -72,7 +76,7 @@ export default async function (box) {
     await look('window-box-now')
     await desk(d => d.renders && d.at === 'list')
   }
-  const load = async save => {
+  const load = async (save = saved()) => {
     if (now().desk) {
       // Opened and shut at once would be a double press.
       await sleep(700)
@@ -142,6 +146,21 @@ export default async function (box) {
     await isSaved(() => party() === 'p0,p1,p2')
 
     // Its name.
+    await load()
+    // From the menu: the letters go to the name, in the old one's place, and not into the search.
+    await ask('choose', 'b7')
+    await ask('menu', 'nickname')
+    await desk(d => d.at === 'name' && d.s.name === '')
+    await type('boo')
+    await desk(d => d.s.name === 'boo' && d.s.q === '')
+    await key('escape')
+    await ask('choose', 'p2')
+    await ask('menu', 'nickname')
+    await desk(d => d.s.name === 'Volt' && d.at === 'name')
+    await type('boo')
+    await desk(d => d.s.name === 'boo' && d.s.q === '')
+    await key('escape')
+    await desk(d => d.at === 'nick')
     await pressIt('nick')
     await desk(d => d.s.name === 'Volt' && d.at === 'name')
     await look('window-box-name')
@@ -153,15 +172,22 @@ export default async function (box) {
     await desk(d => d.s.name === null && d.at === 'nick' && d.hasKeys)
     await key('enter')
     await type('Zap')
-    // Saved in the same moment as another change: refused, and still there to be saved after it.
-    await ask('press', 'lead,save')
+    // Another change of the same one leaves it open.
+    await ask('press', 'lead')
     await isSaved(() => party() === 'p2,p0,p1')
-    await desk(d => !d.isWaiting && d.s.name?.endsWith('Zap') && d.at === 'name')
-    await look('window-box-name-kept')
+    await desk(d => !d.isWaiting && d.s.name === 'Zap' && d.at === 'name')
     await key('enter')
-    await until(() => of('p2').nickname?.endsWith('Zap') || of('p2').nickname === 'Zap')
-    await done()
+    await isSaved(() => of('p2').nickname === 'Zap')
     await desk(d => d.s.name === null && d.at === 'nick' && d.hasKeys)
+    // Another one chosen while it is typed: saved for the one it was typed for.
+    await key('enter')
+    await type('Bolt')
+    await desk(d => d.s.name === 'Bolt')
+    await ask('choose', 'b7')
+    await isSaved(() => of('p2').nickname === 'Bolt' && !of('b7').nickname)
+    await desk(d => d.s.at === 'b7' && d.at !== 'name' && (d.s.name ?? null) === null)
+    await look('window-box-name-left')
+    await ask('choose', 'p2')
 
     // What it holds.
     await pressIt('item')
@@ -182,6 +208,7 @@ export default async function (box) {
     await isSaved(() => !of('p0').heldItem)
 
     // A Rare Candy, a stone, a release.
+    await load()
     const { xp } = of('p1')
     await ask('choose', 'p1')
     await pressIt('candy')
@@ -225,10 +252,18 @@ export default async function (box) {
   if (parts.includes('light')) {
     // Two whose females look nothing like the males.
     const her = species => ({ ...SAVES.kanto.box[0], id: species, species, gender: 'female', isShiny: false })
-    await load({ ...SAVES.kanto, box: [...SAVES.kanto.box, her('pyroar'), her('unfezant')] })
+    // And a lead with all a small card can have on it.
+    const [lead, ...others] = SAVES.kanto.party
+    await load({
+      ...SAVES.kanto,
+      party: [{ ...lead, xp: 2e6, isShiny: true }, ...others],
+      box: [...SAVES.kanto.box, her('pyroar'), her('unfezant')],
+    })
     await ask('choose', 'unfezant')
     await sleep(3000)
     await look('window-box-female')
+    await ask('choose', 'b5')
+    await look('window-box-shiny-two')
     for (const theme of ['dark', 'light']) {
       await light(theme === 'light')
       await ask('choose', 'b93')
@@ -237,6 +272,9 @@ export default async function (box) {
       await look(`window-box-party-${theme}`)
       await zoom(9)
       await look(`window-box-small-party-${theme}`)
+      await ask('choose', 'p0')
+      await look(`window-box-small-lead-${theme}`)
+      await ask('choose', 'p2')
       // What is left under the close button at each end.
       await goTo('side')
       await key('end')
@@ -244,6 +282,11 @@ export default async function (box) {
       await key('home')
       await ask('choose', 'b93')
       await look(`window-box-small-${theme}`)
+      // Below what is in sight when it opens.
+      await ask('menu', 'nickname')
+      await desk(d => d.at === 'name')
+      await look(`window-box-small-name-${theme}`)
+      await key('escape')
       console.log('small', now().desk.size)
       await zoom(-12)
       await look(`window-box-large-${theme}`)

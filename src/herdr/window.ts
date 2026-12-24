@@ -60,6 +60,8 @@ export type View<S extends Place, N extends Name = Name> = {
   escape?(s: S): S | null
   /** Without what is only for the moment, for coming back to. `ask` goes by itself. */
   leave?(s: S): S
+  /** The nickname that is typed and not saved: `act` does it, `off` says why it can't be. */
+  unsaved?(s: S, desk: Desk): { act?: Act; off?: string }
   /** A right click's menu: the actions of the buttons, in the same words. */
   menu?(s: S, desk: Desk): Choice<S>[]
   /** The lines to type in, by the part of the state they fill, and what stands in them while empty. */
@@ -89,8 +91,8 @@ export type Hands<S extends Place> = {
   off: string | null
   /** Changes the place. */
   set(next: Partial<S>): void
-  /** Asks the game: one change at a time; asked meanwhile, nothing happens. */
-  act(act: Act): void
+  /** Asks the game, one change after the other. Answers whether it does. */
+  act(act: Act): boolean
   /** A link, with a way back. */
   go(goal: Goal): void
   deal(choice: Choice<S>): Deal
@@ -158,7 +160,8 @@ export function rowTo(heights: number[], { offset, height }: Top, now: number): 
 
 // ── What changed by itself ──
 
-export type News = { text: string; joy?: string; goal?: Goal }
+// `isOwn`: of what the person just did, and it says more than the answer.
+export type News = { text: string; joy?: string; goal?: Goal; isOwn?: true }
 /** @param mine whose change the person asked for: that is told where it was asked. */
 export function newsOf(was: Desk, now: Desk, mine: (id: string) => boolean): News | null {
   const before = new Map([...was.party, ...was.box].map(m => [m.id, m]))
@@ -283,8 +286,11 @@ export class Windows {
   news: (News & { at: number }) | null = null
   // Told after news of joy.
   next: News | null = null
-  doing: { act: Act; id: string; at: number; told: string } | null = null
+  // `todo`: what was asked for meanwhile.
+  doing: { act: Act; id: string; at: number; told: string; todo: Act[] } | null = null
   mine: { act: Act; at: number } | null = null
+  // Who was asked to evolve, until it has or it is known that it won't.
+  evolving: string | null = null
   // The last change may or may not have been made.
   unsure: Unsure | null = null
   // A change being taken in, and what is still to be worked out for it.
@@ -360,7 +366,7 @@ export class Windows {
   /** What is on its way goes on; its answer is told in a toast. */
   close() {
     if (!this.isOpen) return
-    if (this.desk) this.leave()
+    if (this.desk) this.leave(text => this.around.toast(text))
     this.home()
     Object.assign(this, { isOpen: false, said: null, undo: null, news: null, next: null, coming: null })
   }
@@ -385,6 +391,7 @@ export class Windows {
   back(): boolean {
     const step = this.steps.pop()
     if (!step) return false
+    this.finish()
     this.states = step.states
     this.own = step.own
     this.enter(step.tab, { top: step.top, isAsLeft: true }, step.focus)
@@ -395,6 +402,7 @@ export class Windows {
   unlink() {
     const own = this.own[this.tab]
     if (!own) return
+    this.finish()
     delete this.own[this.tab]
     this.states[this.tab] = this.mixed(own, this.s)
     this.enter(this.tab)
@@ -423,7 +431,16 @@ export class Windows {
     if (!this.s.at) this.choose(keysOf(this.listed)[0] ?? '')
   }
 
-  private leave() {
+  /** Whatever leads away from a nickname that is typed, but Escape, saves it for the one it is of, or says why not. */
+  private finish(tell = (text: string) => this.tell(text, true)) {
+    const { act, off } = this.view.unsaved?.(this.s, this.desk!) ?? {}
+    const why = off ?? (act && this.off)
+    if (why) tell(`The nickname wasn't saved. ${why}`)
+    else if (act) this.act(act)
+  }
+
+  private leave(tell?: (text: string) => void) {
+    this.finish(tell)
     const { ask: _, ...s } = this.s
     this.states[this.tab] = this.view.leave?.(s) ?? s
     this.tops[this.tab] = this.around.top()
@@ -447,9 +464,23 @@ export class Windows {
 
   // ── The place ──
 
+  /** The list goes to one chosen this way, if that is out of sight. */
   set(next: Partial<Place>) {
     if (!this.desk) return
+    const { at } = this.s
+    this.change(next)
+    if (this.s.at !== at) this.wants ??= { top: this.around.top() }
+  }
+
+  /** In the list itself: under the pointer nothing moves. */
+  choose(key: string) {
+    if (this.desk && key !== this.s.at) this.change({ at: key })
+  }
+
+  private change(next: Partial<Place>) {
+    if (!this.desk) return
     const s = { ...this.s, ...next }
+    if (s.at !== this.s.at) this.finish()
     this.states[this.tab] = s.at === this.s.at ? s : this.with(s, s.at)
     this.bump()
     const list = this.view.list(this.s, this.desk)
@@ -460,11 +491,6 @@ export class Windows {
     this.groups = this.listed = list
     this.wants = {}
     if (isHidden) this.choose(keysOf(list)[0] ?? '')
-  }
-
-  choose(key: string) {
-    if (!this.desk || key === this.s.at) return
-    this.set({ at: key })
   }
 
   /** `s` with that one chosen: nothing begun with another, such as a nickname half typed, goes over to it. */
@@ -500,7 +526,7 @@ export class Windows {
     if (!question) return
     const why = this.off ?? (this.doing && BUSY)
     if (why) this.tell(why, true)
-    else this.act(question.act)
+    else if (this.act(question.act) && question.act.do === 'evolve') this.evolving = question.act.id
     this.set({ ask: undefined })
   }
 
@@ -522,12 +548,18 @@ export class Windows {
 
   // ── Acts ──
 
-  /** Answers whether the game was asked. */
+  /** Answers whether the game is asked, now or after the change that is being saved. */
   act(act: Act, isUndo = false): boolean {
-    if (this.off || this.doing) return false
+    if (this.off) return false
+    if (this.doing) {
+      const { todo } = this.doing
+      const isNew = !same(act, todo.at(-1) ?? this.doing.act)
+      if (isNew) todo.push(act)
+      return isNew
+    }
     // With the time it was made at in front.
     const id = `${Date.now().toString(36)}-${newId()}`
-    const doing = (this.doing = { act, id, at: Date.now(), told: '' })
+    const doing: NonNullable<Windows['doing']> = (this.doing = { act, id, at: Date.now(), told: '', todo: [] })
     this.around.note(id)
     this.bump()
     this.around
@@ -537,6 +569,7 @@ export class Windows {
         if (this.doing !== doing) return
         this.doing = null
         if (!answer?.isUnsure) this.around.note(null)
+        if (act.do === 'evolve' && !answer?.isDone && !answer?.isUnsure) this.evolving = null
         this.mine = { act, at: Date.now() }
         this.bump()
         if (!answer) return this.tell(BUSY, true)
@@ -549,6 +582,8 @@ export class Windows {
         // What was refused changed nothing: the one before can still be undone.
         if (isDone || isUnsure) this.undo = (!isUndo && undo) || null
       })
+      // The first of them is asked now, and the others wait for it in turn.
+      .then(() => doing.todo.forEach(act => this.act(act)))
     return true
   }
 
@@ -560,6 +595,7 @@ export class Windows {
         if (this.unsure !== unsure) return
         this.unsure = null
         this.around.note(null)
+        if (!isMade) this.evolving = null
         const text = isMade
           ? 'Your last change was saved.'
           : since(parseInt(unsure.id, 36)) < OLD_MS
@@ -709,7 +745,7 @@ export class Windows {
     // Of the chosen one the fixed line has told that it is gone.
     const news: News | null = hidden
       ? { text: `${hidden.name} is in the box, hidden by your filter.`, goal: { to: 'box', at: hidden.id } }
-      : newsOf(was, desk, id => this.isMine(id) || (id === at && !this.s.at))
+      : (this.evolved(was, desk) ?? newsOf(was, desk, id => this.isMine(id) || (id === at && !this.s.at)))
     if (news && this.news?.joy && !news.joy) this.next = news
     else if (news) this.news = { ...news, at: Date.now() }
     // One taken away elsewhere leaves nobody chosen: the next press was meant for that one.
@@ -718,6 +754,22 @@ export class Windows {
     const i = keys.indexOf(at)
     const next = [...keys.slice(i + 1), ...keys.slice(0, Math.max(i, 0)).reverse()].find(key => now.includes(key))
     this.choose(next ?? now[0] ?? '')
+  }
+
+  // From the page of what it was to that of what it is; the news, where the list doesn't show that one.
+  private evolved(was: Desk, desk: Desk): News | null {
+    const [old, now] = [was, desk].map(({ party }) => party.find(m => m.id === this.evolving))
+    if (!old || !now?.number || old.number === now.number) return null
+    this.evolving = null
+    if (this.tab !== 'dex' || this.s.at !== `${old.number}`) return null
+    const at = `${now.number}`
+    if (keysOf(this.listed).includes(at)) {
+      this.set({ at })
+      return null
+    }
+    const { name } = desk.regions.find(r => r.id === now.region)!
+    const text = `${old.name} evolved into ${now.kind}. It is in ${name}, hidden by your filter.`
+    return { text, goal: { to: 'dex', at }, isOwn: true }
   }
 
   private isMine(id: string) {
@@ -731,7 +783,9 @@ export class Windows {
     const { at, ask } = this.s
     if (at && this.view.nameOf(at, this.desk!) === null) {
       const name = was && this.view.nameOf(at, was)
-      if (name && !this.isMine(at)) this.tell(`${name} is no longer here.`, true)
+      const typed = was && this.view.unsaved?.(this.s, was)
+      const lost = typed?.act || typed?.off ? ", so the nickname wasn't saved" : ''
+      if (name && !this.isMine(at)) this.tell(`${name} is no longer here${lost}.`, true)
       this.states[this.tab] = { ...this.with(this.s, ''), ask: undefined }
     } else if (ask && !this.question()) {
       this.states[this.tab] = { ...this.s, ask: undefined }

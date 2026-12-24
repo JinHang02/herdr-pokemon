@@ -496,7 +496,7 @@ test('yours: the highest level first, six at most, each a way into the Box', () 
   )
   press(it, `mine-${yours[0]!.id}`)
   assert.deepEqual(it.went, [{ to: 'box', at: yours[0]!.id }])
-  press(it, 'see')
+  press(it, 'see-box')
   assert.deepEqual(it.went[1], { to: 'box', species })
   const many = deskFor({
     ...SAVES.kanto,
@@ -690,6 +690,15 @@ test('a step of the chain: in the list it is chosen, hidden by a filter it is a 
     { to: 'mart', at: 'thunder-stone' },
     { to: 'dex', at: '172' },
   ])
+})
+
+test('Enter leads to the button at the foot, or else to the first thing on the page', () => {
+  const at133 = draw(at({ at: '133' }), desks.kanto)
+  dex.enter!(at133.hands)
+  assert.equal(at133.ui.at, 'see-box')
+  const unseen = draw(at({ at: '4' }), desks.newPlayer)
+  dex.enter!(unseen.hands)
+  assert.equal(unseen.ui.at, unseen.ui.stops.find(s => s.child !== undefined)?.id)
 })
 
 test('all eight regions and All, each with how far it is; one press goes there, to a clean list', () => {

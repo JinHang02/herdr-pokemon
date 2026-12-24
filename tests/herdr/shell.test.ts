@@ -53,6 +53,7 @@ registerHooks({
 })
 const { deskState, lendArt, openDesk, playDesk, Shell, windows } = await import('../../src/herdr/shell')
 const { game } = await import('../../src/herdr/game')
+const { longest } = await import('../../src/herdr/cells')
 // The shell is tried on a window of a few plain parts: the PC Box has tests of its own.
 windows.views.box = (await import('../../src/herdr/view-plain')).plainBox
 
@@ -174,6 +175,21 @@ const stopped = (t: unknown, part: 'draw' | 'cell') =>
   })
 const letter = (key: string) =>
   shell!.ui.press({ key, keystroke: key, key_char: key, is_held: false, modifiers: {} } as any, cx)
+
+test('each call of Herdr for the rows is timed by itself', t => {
+  open({ to: 'box' })
+  wait(1000)
+  const { cell } = windows.view
+  ;(t as TestContext).mock.method(windows.view, 'cell', (...of: Parameters<NonNullable<typeof cell>>) => {
+    clock += 1
+    return cell!(...of)
+  })
+  shell!.render()
+  const one = longest['the rows of the list']!
+  assert.ok(one > 0)
+  shell!.render()
+  assert.equal(longest['the rows of the list'], one)
+})
 
 for (const part of ['draw', 'cell'] as const)
   test(`after a drawing that Herdr has stopped (${part}) the keys go on by the last whole one, and it is drawn once more`, t => {
@@ -333,6 +349,30 @@ test('the chosen one is in the middle on opening; the way back brings the list t
   assert.ok(herdr.rows[0][0] > 3)
 })
 
+test('a step of an evolution brings the list to it, a link from another window too; one in sight moves nothing', () => {
+  // Of all that scrolls only the list puts a row in its middle.
+  const goes = (id: string) => {
+    // Another press within half a second would be taken for the same.
+    wait(600)
+    herdr.rows.length = 0
+    play('press', id)
+    return herdr.rows.filter(([, how]) => how === 'center').map(([row]) => row)
+  }
+  open({ to: 'dex', at: '133' })
+  play('press', 'region')
+  play('press', 'region-all')
+  const [row, ...more] = goes('step-0-700-regular')
+  // Under six titles, and after up to five rows that a region doesn't fill.
+  assert.ok(row >= 175 + 6 && row <= 175 + 11 && !more.length, `${row} ${more}`)
+  assert.equal(windows.s.at, '700')
+  Object.assign(globalThis, { offsets: { y: 33 * 124 } })
+  assert.deepEqual([goes('step-0-134-regular'), windows.s.at], [[], '134'])
+  shell!.close()
+  open({ to: 'box', at: desk.box.at(-1)!.id })
+  assert.equal(goes('see').length, 1)
+  assert.equal(deskState()!.tab, 'dex')
+})
+
 test('one released elsewhere leaves an empty place, over which the keys pass', () => {
   open({ to: 'box' })
   const [a, b, c] = desk.box.map(m => m.id)
@@ -389,6 +429,16 @@ test('where no line tells it, what happened is told for a while and leaves', asy
   windows.say('Volt evolved into Raichu!')
   wait(600)
   assert.equal(deskState()!.toast, 'Volt evolved into Raichu!')
+  // Of the same change, with where it is and the way there: that says more. Not more than a refusal of the next one.
+  const [text, goal] = [
+    'Volt evolved into Raichu. It is in Kanto, hidden by your filter.',
+    { to: 'dex', at: '26' },
+  ] as const
+  windows.news = { text, goal, isOwn: true, at: clock }
+  assert.equal(deskState()!.toast, text)
+  windows.said!.isBad = true
+  assert.equal(deskState()!.toast, 'Volt evolved into Raichu!')
+  windows.news = null
   wait(10_000)
   assert.equal(deskState()!.toast, undefined)
 })

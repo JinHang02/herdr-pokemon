@@ -85,17 +85,19 @@ export type Press = {
   onDown?: ((e: MouseButtonEvent) => void) | undefined
   /** Pressed twice within half a second, it acts twice. */
   isQuick?: boolean
+  /** Its keys but Enter and Space, held ones too. Answers whether the key was one. */
+  onKey?: ((key: string, cx: Parameters<Act>[0]) => boolean) | undefined
 }
 /** Makes an element something to press: by the pointer, Enter and Space, with its ring. */
 export function pressable(
   ui: Ui,
   el: Element,
-  { id, label, onPress, off, group, isOn, radius, isQuick, ...how }: Press,
+  { id, label, onPress, off, group, isOn, radius, isQuick, onKey, ...how }: Press,
 ): Element {
   const press: Act = cx => {
     if (!off) ui.fire(onPress, cx, !isQuick)
   }
-  ui.stop({ id, press, ...(group ? { group, isOn: isOn === true } : {}) })
+  ui.stop({ id, press, ...(onKey ? { onKey } : {}), ...(group ? { group, isOn: isOn === true } : {}) })
   return el
     .id(id)
     .relative()
@@ -140,6 +142,9 @@ export type ButtonProps = {
   ink?: Color
   /** Longer than what is written, for a screen reader. */
   speech?: string
+  /** As of `Press`. */
+  group?: string
+  isOn?: boolean
 }
 export function button(ui: Ui, props: ButtonProps): Element {
   const { id, label, kind = props.isBad ? 'risky' : 'quiet', isWaiting, isSmall, isWide } = props
@@ -620,7 +625,7 @@ export type CardLook = {
 /** A card as a list draws it, with no handlers of its own. It fills what it is put in. */
 export function cardFace(
   ui: Ui,
-  card: CardProps,
+  card: Omit<CardProps, 'speech'> & { speech?: string },
   { isChosen, isFocused, isInset, drag, ...look }: CardLook = {},
 ): Element {
   const { p, size } = ui
@@ -646,6 +651,7 @@ export function cardFace(
   const radius = size.isSmall ? 14 : 18
   const under = card.under !== undefined
   const width = look.width ?? (size.list - 2 * size.pad + size.gap) / size.columns - size.gap
+  const room = width - 2 * border - (size.isSmall ? 4 : 10)
   return v_flex()
     .relative()
     .size_full()
@@ -673,13 +679,16 @@ export function cardFace(
         .child(card.corner ?? '')
         .when(under, el => el.child(div().font_normal().child(card.under!))),
     )
-    .child(
-      h_flex()
-        .absolute()
-        .right(8 - border)
-        .top(7 - border)
-        .gap(2)
-        .children((card.marks ?? []).map(mark => icon(mark, size.isSmall || card.marks!.length > 2 ? 13 : 16, ink))),
+    .when(Boolean(card.marks?.length), el =>
+      el.child(
+        // On a small one they would lie over the level.
+        (size.isSmall ? v_flex() : h_flex())
+          .absolute()
+          .right(8 - border)
+          .top(7 - border)
+          .gap(2)
+          .children(card.marks!.map(mark => icon(mark, size.isSmall || card.marks!.length > 2 ? 13 : 16, ink))),
+      ),
     )
     .child(pictureOf(ui, card.picture, Math.round(size.picture * (card.sub ? 0.82 : under ? 0.76 : 1)), muted))
     .child(
@@ -687,11 +696,19 @@ export function cardFace(
         .max_w_full()
         .px(size.isSmall ? 2 : 5)
         .truncate()
-        .text_size(fitText(card.name, width - 2 * border - (size.isSmall ? 4 : 10), size.text.label, 11))
+        .text_size(fitText(card.name, room, size.text.label, 11))
         .line_height(`${size.text.label + 6}px`)
         .child(card.name),
     )
-    .when(card.sub !== undefined, el => el.child(div().text_size(12).line_height('15px').child(card.sub!)))
+    .when(card.sub !== undefined, el =>
+      el.child(
+        div()
+          .text_size(fitText(card.sub!, room, 12, 11))
+          .line_height('15px')
+          .whitespace_nowrap()
+          .child(card.sub!),
+      ),
+    )
     .when(card.isNew === true, el =>
       el.child(
         div()
@@ -819,10 +836,12 @@ export type ListProps<T> = {
   columns?: number
   /** Of a row with its gap. */
   rowHeight?: number
+  /** Round each call of Herdr's for the rows in view: `make` makes them. */
+  call?(make: () => Element[]): Element[]
 }
 /** The list of any window: only the rows in view are made. It is one stop, and its arrow keys move what is chosen. */
 export function list<T>(ui: Ui, props: ListProps<T>): Element {
-  const { id, shelf, groups, keyOf, face, chosen, onChoose, onOpen, zone } = props
+  const { id, shelf, groups, keyOf, face, chosen, onChoose, onOpen, zone, call = make => make() } = props
   const { size } = ui
   if (chosen) ui.showing.key = chosen
   const columns = props.columns ?? size.columns
@@ -924,52 +943,54 @@ export function list<T>(ui: Ui, props: ListProps<T>): Element {
           return 'items' in line ? `r${line.from}` : `t${line.title}`
         },
         ({ start, end }) =>
-          lines.slice(start, end).map(line => {
-            if (!('items' in line))
+          call(() =>
+            lines.slice(start, end).map(line => {
+              if (!('items' in line))
+                return h_flex()
+                  .h(line.height)
+                  .px(size.pad)
+                  .items_end()
+                  .pb(8)
+                  .text_size(size.text.heading)
+                  .font_bold()
+                  .text_color(ui.p.ink)
+                  .child(line.title)
               return h_flex()
                 .h(line.height)
+                .w_full()
                 .px(size.pad)
-                .items_end()
-                .pb(8)
-                .text_size(size.text.heading)
-                .font_bold()
-                .text_color(ui.p.ink)
-                .child(line.title)
-            return h_flex()
-              .h(line.height)
-              .w_full()
-              .px(size.pad)
-              .pt(5)
-              .pb(size.gap - 5)
-              .gap(size.gap)
-              .children(
-                line.items.map((entry, i) => {
-                  const key = keyOf(entry)
-                  if (!key)
+                .pt(5)
+                .pb(size.gap - 5)
+                .gap(size.gap)
+                .children(
+                  line.items.map((entry, i) => {
+                    const key = keyOf(entry)
+                    if (!key)
+                      return div()
+                        .id(`${id}- ${line.from + i}`)
+                        .flex_none()
+                        .w(cell - size.gap)
+                    const isChosen = key === chosen
                     return div()
-                      .id(`${id}- ${line.from + i}`)
+                      .id(`${id}-${key}`)
+                      .role('grid_cell')
+                      .aria_selected(isChosen)
+                      .set_position(line.from + i + 1, entries.length)
+                      .when(isChosen && ui.isActive(id), el => el.aria_active_descendant())
                       .flex_none()
                       .w(cell - size.gap)
-                  const isChosen = key === chosen
-                  return div()
-                    .id(`${id}-${key}`)
-                    .role('grid_cell')
-                    .aria_selected(isChosen)
-                    .set_position(line.from + i + 1, entries.length)
-                    .when(isChosen && ui.isActive(id), el => el.aria_active_descendant())
-                    .flex_none()
-                    .w(cell - size.gap)
-                    .h_full()
-                    .child(
-                      face(entry, {
-                        isChosen,
-                        isFocused: isChosen && isFocused,
-                        drag: zone ? ui.dragOf(zone, key) : '',
-                      }),
-                    )
-                }),
-              )
-          }),
+                      .h_full()
+                      .child(
+                        face(entry, {
+                          isChosen,
+                          isFocused: isChosen && isFocused,
+                          drag: zone ? ui.dragOf(zone, key) : '',
+                        }),
+                      )
+                  }),
+                )
+            }),
+          ),
       )
         .track_scroll(shelf.scroll)
         .size_full(),
@@ -1169,12 +1190,19 @@ export type StepperProps = {
   label: string
   value: number
   most: number
-  onStep(by: 1 | -1, cx: Parameters<Act>[0]): void
+  /** `by`: never past 1 or `most`. */
+  onStep(by: number, cx: Parameters<Act>[0]): void
 }
-/** How many: two buttons and the number between them. */
+/** How many: two buttons and the number between them. Up and Down count too, Home is one and End the most. */
 export function stepper(ui: Ui, { id, label, value, most, onStep }: StepperProps): Element {
   const { p, size } = ui
   const height = size.isSmall ? 40 : 44
+  const onKey: Press['onKey'] = (key, cx) => {
+    const to = { up: value + 1, down: value - 1, home: 1, end: most }[key]
+    if (to === undefined) return false
+    if (to !== value && to >= 1 && to <= most) onStep(to - value, cx)
+    return true
+  }
   const one = (by: 1 | -1): Element => {
     const isOff = by < 0 ? value <= 1 : value >= most
     return pressable(
@@ -1195,6 +1223,7 @@ export function stepper(ui: Ui, { id, label, value, most, onStep }: StepperProps
         isOn: by > 0 && value <= 1,
         radius: height / 2,
         isQuick: true,
+        onKey,
       },
     )
   }
@@ -1527,6 +1556,7 @@ export function side(ui: Ui, { paint, art, parts, foot }: SideProps): Element {
           .track_scroll(ui.sideScroll)
           .bg(p.card)
           .rounded_t(size.isSmall ? 18 : ROUND)
+          .when(!foot, el => el.rounded_br(round).when(isCard, el => el.rounded_bl(round)))
           .children(
             made.map((el, i) =>
               part(i)
@@ -1537,26 +1567,21 @@ export function side(ui: Ui, { paint, art, parts, foot }: SideProps): Element {
           )
           .child(div().flex_none().h(12)),
       )
-      .child(
-        foot
-          ? v_flex()
-              .flex_none()
-              .px(pad)
-              .pt(10)
-              .pb(14)
-              .gap(8)
-              .bg(p.card)
-              .border_t(2)
-              .border_color(p.off)
-              .rounded_br(round)
-              .when(isCard, el => el.rounded_bl(round))
-              .child(foot())
-          : div()
-              .flex_none()
-              .h(round)
-              .bg(p.card)
-              .rounded_br(round)
-              .when(isCard, el => el.rounded_bl(round)),
+      .when(foot !== undefined, el =>
+        el.child(
+          v_flex()
+            .flex_none()
+            .px(pad)
+            .pt(10)
+            .pb(14)
+            .gap(8)
+            .bg(p.card)
+            .border_t(2)
+            .border_color(p.off)
+            .rounded_br(round)
+            .when(isCard, el => el.rounded_bl(round))
+            .child(foot!()),
+        ),
       )
       .child(Scrollbar.vertical('side-scroll').absolute().inset_0())
       .when(ui.isAt('side'), el =>

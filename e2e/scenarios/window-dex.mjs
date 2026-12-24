@@ -8,10 +8,29 @@ import { person } from '../person.mjs'
 await import('../../tests/loader.mjs')
 const { SAVES, saveOf } = await import('../../tests/desk-sample.ts')
 const { SPECIES } = await import('../../src/game/species-data.ts')
+const { speciesIn, TRAVEL_REGIONS } = await import('../../src/game/travel-regions.ts')
+const { sizesFor } = await import('../../src/herdr/look.ts')
 
 export const cap = 290_000
 export const store = { save: SAVES.kanto }
 const { POKEMON_ART } = process.env
+
+// Whether the card of the one chosen is all in sight, by the heights of the rows and titles over it.
+function isInSight({ s, size, offset, height }) {
+  const { columns, cardRow } = sizesFor(...size)
+  const [name, isAll] = [Object.keys(SPECIES)[s.at - 1], s.region === 'all']
+  let top = 0
+  for (const region of TRAVEL_REGIONS.filter(r => isAll || r.id === s.region)) {
+    const names = speciesIn(region)
+    if (isAll) top += 36
+    if (names.includes(name)) {
+      top += Math.floor(names.indexOf(name) / columns) * cardRow
+      return offset <= top + 1 && top + cardRow <= offset + height + 1
+    }
+    top += Math.ceil(names.length / columns) * cardRow
+  }
+  return false
+}
 
 export default async function (box) {
   const { app, run, shot, quit, start, until } = box
@@ -132,8 +151,28 @@ export default async function (box) {
   await ask('press', 'back')
   await desk(d => d.tab === 'dex' && d.s.at === '133')
   await ask('press', 'step-0-700-regular')
-  await desk(d => d.s.at === '700')
+  await desk(d => d.s.at === '700' && isInSight(d))
   await look('unseen-page')
+
+  // Links from the three other windows show the card they lead to, and Back what was in sight before.
+  const { offset: before } = await desk(d => d)
+  for (const [tab, at, id, to] of [
+    ['box', 'b81', 'over', '130'],
+    ['mart', 'water-stone', 'uses-0', ''],
+    ['region', 'galar', 'partner-sobble', '816'],
+  ]) {
+    await ask('press', `tab-${tab}`)
+    await desk(d => d.tab === tab)
+    await ask('choose', at)
+    await ask('press', id)
+    const { s } = await desk(d => d.tab === 'dex' && d.s.at !== '700' && isInSight(d))
+    if (to) assert.equal(s.at, to)
+    await look(`from-${tab}`)
+    await ask('press', 'back')
+    await desk(d => d.tab === tab)
+    await ask('press', 'tab-dex')
+    await desk(d => d.tab === 'dex' && d.s.at === '700' && Math.abs(d.offset - before) < 130)
+  }
   for (const [n, name] of [
     [265, 'wurmple'],
     [52, 'meowth'],
@@ -154,8 +193,23 @@ export default async function (box) {
   await isSaved(() => saved().party.some(m => m.species === 'raichu'))
   await look('evolved')
   assert.equal(windows(), 1, 'the evolution lies over the window')
-  await desk(d => !d.isWaiting && !d.parts.includes('evolve-0'))
+  await desk(d => !d.isWaiting && d.s.at === '26')
   assert.equal(saved().bag['thunder-stone'] ?? 0, 0)
+  await look('evolved-page')
+
+  // Kakuna, under a search that doesn't find what it becomes: told where that is, with the way there and back.
+  await type('kakuna')
+  await desk(d => d.s.at === '14' && d.keys === 1)
+  await ask('press', 'evolve-0')
+  await ask('press', 'yes')
+  await desk(d => d.toast === 'Kakuna evolved into Beedrill. It is in Kanto, hidden by your filter.')
+  await look('evolved-hidden')
+  await ask('press', 'see')
+  await desk(d => d.s.at === '15' && d.s.q === '')
+  await ask('press', 'back')
+  await desk(d => d.s.at === '14' && d.s.q === 'kakuna')
+  await ask('key', 'escape')
+  await desk(d => d.s.q === '')
 
   // Smaller, in light, and larger.
   const zoom = async (command, times) => {

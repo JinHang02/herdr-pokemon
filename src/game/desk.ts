@@ -147,10 +147,10 @@ export type ShelfItem = Thing & {
   // As many as the purse and the Bag allow. `off`: why that is 0.
   most: number
   off?: string
-  // Which of yours it works on.
-  fits: { id: string; into: Into }[]
+  // Which of yours it works on. `when`: the only time it does, such as `at night`.
+  fits: { id: string; into: Into; when?: string }[]
   // What it does for species you've seen.
-  uses: { from: Into; into: Into }[]
+  uses: { from: Into; into: Into; when?: string }[]
   // One of yours is of a species this version doesn't know: "none" isn't sure.
   isPartial: boolean
   ticket?: { region: RegionId; state: TicketState }

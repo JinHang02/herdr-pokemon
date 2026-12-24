@@ -21,7 +21,7 @@ const NOW = { landscape: 'lake', phase: 'day' } as const
 
 // ── Saves ──
 
-const boxed = (id: string, species: string, level: number, more: Partial<Member> = {}): Member => ({
+export const boxed = (id: string, species: string, level: number, more: Partial<Member> = {}): Member => ({
   id,
   species,
   form: 'regular',
@@ -32,7 +32,7 @@ const boxed = (id: string, species: string, level: number, more: Partial<Member>
   ...more,
 })
 
-const inParty = (id: string, species: string, level: number, more: Partial<Member> = {}): Member => {
+export const inParty = (id: string, species: string, level: number, more: Partial<Member> = {}): Member => {
   const m = boxed(id, species, level, {
     gender: genderOf(GENDER_RATES[species], undefined, () => 0.6),
     togetherMs: level * 1_500_000,
