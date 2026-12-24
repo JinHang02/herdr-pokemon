@@ -128,16 +128,17 @@ export function panelOf(s             , desk      , off                = null)  
     }
   }
   if (row.id !== desk.next) {
-    const next = rowOf(desk.next , desk) 
+    const next = desk.next && rowOf(desk.next, desk)
+    const prior = before(row, desk) 
     return {
       kind: 'far',
       row,
       notes: [
-        `Closed until you own ${before(row, desk) .name}`,
-        `Regions open one after the other. Next is ${next.name}.`,
+        // Only a save made by hand has a gap.
+        prior.ticket === 'owned' ? 'Closed, as a later region is open already' : `Closed until you own ${prior.name}`,
+        ...(next ? [`Regions open one after the other. Next is ${next.name}.`] : []),
       ],
-      main: { label: `Show ${next.name}`, set: { at: next.id } },
-      more: dex,
+      ...(next ? { main: { label: `Show ${next.name}`, set: { at: next.id } }, more: dex } : { main: dex }),
     }
   }
   return {

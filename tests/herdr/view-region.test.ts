@@ -9,6 +9,7 @@ import { deskFor, SAVES, SCENES } from '../desk-sample'
 import { drawn, WINDOWS } from './stand-in'
 
 const { commonIn, finished, labelOf, mapOf, panelOf, region } = await import('../../src/herdr/view-region')
+const { mart } = await import('../../src/herdr/view-mart')
 
 const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
 const { newPlayer, kanto, sinnoh, allRegions, undecided } = Object.fromEntries(DESKS) as Record<string, Desk>
@@ -209,4 +210,21 @@ test('the first partners of a region stay unnamed until they are seen', () => {
   const { texts } = drawn(region, newPlayer!, on(newPlayer!, 'galar'))
   assert.equal(texts.filter(text => text === '???').length, 3)
   assert.deepEqual(commonIn(newPlayer!.regions[0]!), ['poison', 'water', 'normal'])
+})
+
+test('any set of tickets can be looked at, one with gaps too, here and in the Mart', () => {
+  for (let set = 0; set < 256; set++) {
+    const tickets = IDS.filter((_, i) => set & (1 << i))
+    const desk = deskFor({ ...SAVES.kanto, journey: { ...SAVES.kanto.journey, tickets } })
+    for (const at of IDS) {
+      drawn(region, desk, on(desk, at))
+      drawn(mart, desk, { ...mart.start(desk), tab: 'Tickets', at: `ticket-${at}` })
+      const { notes, main } = panel(desk, at)
+      const owned = notes
+        .join()
+        .match(/Closed until you own (\w+)/)?.[1]
+        ?.toLowerCase()
+      assert.ok(main.label && !(owned && ['kanto', ...tickets].includes(owned)), `${at} with ${tickets}: ${notes}`)
+    }
+  }
 })
