@@ -9,6 +9,10 @@
       "args": { "name": "pokemon" },
       "words": "pokémon command party mart pokedex"
     },
+    { "title": "Pokemon: Pokedex", "command": "pokemon.dex", "words": "pokédex seen caught evolution" },
+    { "title": "Pokemon: PC box", "command": "pokemon.box", "words": "pokémon party swap release nickname" },
+    { "title": "Pokemon: Mart", "command": "pokemon.mart", "words": "pokémart buy items stones shop" },
+    { "title": "Pokemon: regions", "command": "pokemon.region", "words": "ferry ticket sail travel map" },
     { "title": "Pokemon: hide / show", "command": "layout.toggle", "args": { "id": "pokemon" }, "words": "strip" },
     { "title": "Pokemon: switch size", "command": "pokemon.size", "words": "strip small normal" },
     {

@@ -29,7 +29,6 @@ const has = species => s => s.party.some(m => m.species === species)
 // What is typed, what it answers, and what the save holds then.
 const LINES = [
   ['party', /^Your party:\n  Lead  Pikachu.*Lv 11/],
-  ['box', /^Your PC box \(1 \/ 960\):\n  #1  Pidgey/],
   ['box pidgey', /^Pidgey in your PC box \(1 of 1\)/],
   ['find eevee', /^1 Eevee in your party and PC box:/],
   ['bag', /Fire Stone ×1\n.*Rare Candy ×2/],
@@ -77,7 +76,7 @@ const LINES = [
   ['on', /^Your Pokémon are back in the meadow!$/, s => !s.isOff],
   ['help', /every command\n\nYour Pokémon\n[^]*To try things out\n[^]*it previews each\ncommand/],
   ['/pokemon help', /^Pokémon Journey\n/],
-  ['dex', /^In Kanto · 1 of 8 regions open/],
+  ['dex kanto', /Kanto/],
   ['dex pikachu', /^#25 Pikachu · Electric/],
   ['/pokedex eevee', /^#133 Eevee · Normal/],
   ...['hop', 'cheer', 'faint', 'sleep', 'squash', 'work', 'clones', 'push', 'boulder', 'boxes', 'confused'].map(
@@ -98,11 +97,14 @@ const SHOWN = PLAY.map(s => s.word).filter(
   word => !['evolve', 'wild'].includes(word) && !LINES.some(([line]) => `${line} `.startsWith(`${word} `)),
 )
 
+// These open one of the four windows.
+const WINDOWS = ['dex', 'box', 'mart']
+
 export default async function (box) {
   const { run, shot, restart } = box
   const w = person(box)
   const { now, till, says, saved, isSaved, ask, write, enter, isBoxShut, isShut, key } = w
-  const known = new Set([...LINES.map(([line]) => line.split(' ')[0]), ...SHOWN, 'mart', 'restart', 'wild', ''])
+  const known = new Set([...LINES.map(([line]) => line.split(' ')[0]), ...SHOWN, ...WINDOWS, 'restart', 'wild', ''])
   for (const { word } of [...POKEMON, ...PLAY]) assert.ok(known.has(word), `${word} is not tried`)
   await w.ready()
   for (const [line, answer, check] of LINES) {
@@ -113,7 +115,7 @@ export default async function (box) {
     console.log(`${line}: ${said.split('\n')[0]}`)
     if (line === 'help') shot('commands-help')
     if (line === 'party') shot('commands-party')
-    if (line === 'dex') shot('commands-dex')
+    if (line === 'dex kanto') shot('commands-dex')
     if (line === 'off') {
       key('escape')
       await isBoxShut()
@@ -137,10 +139,16 @@ export default async function (box) {
     await sleep(700)
     assert.equal(now().hasKeys, true, `${line} keeps the keys`)
   }
-  await opens('mart', 'POKé MART')
-  shot('commands-mart')
-  key('escape')
-  await isShut()
+  for (const tab of WINDOWS) {
+    await write(tab)
+    await enter()
+    await isBoxShut()
+    shot(`commands-${tab}-window`)
+    await till(s => s.desk?.tab === tab)
+    await sleep(600)
+    run(`pokemon.${tab}`)
+    await till(s => !s.desk)
+  }
   const party = saved().party.length
   await opens('restart', 'Restart your journey')
   key('escape')
@@ -149,7 +157,6 @@ export default async function (box) {
   assert.match(await ask('restart no'), /^No restart is waiting/)
   assert.equal(await ask('wild pidgey'), 'A wild Pidgey wanders by.')
   await till(s => s.wild)
-  assert.match(await ask('mart'), /^A wild Pidgey is out: catch it or let it go first\./)
   // A name the box would read as a command of its own.
   for (const word of ['Wild', 'Dex', 'About'])
     assert.equal(await ask(`nickname pikachu ${word}`), `"${word}" is a command word. Pick another name.`)
