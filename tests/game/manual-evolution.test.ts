@@ -14,6 +14,15 @@ const eevees = {
 }
 const branching = { isOnline: true, list: JSON.stringify(LIST), chains: { ...CHAINS, eevee: eevees } }
 
+test('told while the strip is hidden, it says to show it first', async ($, on) => {
+  const w = await begin($, on, { ...emptySave(), party: [member('charmander', { xp: xpForLevel(16) - 5 })] })
+  await cmd($, 'pokemon', 'party')
+  await mountBand($, 24, 0)
+  await commit($)
+  await until($, () => w.toasts.length > 0)
+  expect(w.toasts).toEqual(['Charmander is ready to evolve! Show the strip, click it, then EVOLVE.'])
+})
+
 test('a Pokémon that can evolve waits, is announced once, and evolves when asked', async ($, on) => {
   const w = await begin($, on, { ...emptySave(), party: [member('charmander', { xp: xpForLevel(16) - 5 })] })
   await commit($)

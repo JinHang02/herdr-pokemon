@@ -84,9 +84,9 @@ export const openMenu = (id        , now        )       => ({
   from: 0,
 })
 
-const to = (m      , screen            , typed = '')         => {
+const to = (m      , screen            , typed = '', sel = 0)         => {
   const from = m.screen === 'cmd' ? m.sel : m.from
-  return { menu: { ...m, screen, sel: screen === 'cmd' ? from : 0, page: 0, typed, from } }
+  return { menu: { ...m, screen, sel: screen === 'cmd' ? from : sel, page: 0, typed, from } }
 }
 const run = (r         )         => ({ menu: null, run: r })
 const back = (m      )         => (m.screen === 'cmd' ? { menu: null } : to(m, 'cmd'))
@@ -105,7 +105,7 @@ function rows(m      , d          )        {
               {
                 label: 'EVOLVE',
                 ...(d.evolvesNow.length ? { tag: 'READY', tone: 'gold'          } : {}),
-                go: (m      ) => to(m, 'evolve'),
+                go: (m      ) => to(m, 'evolve', '', d.evolvesNow.length ? 2 : 0),
               },
             ]
           : []),
@@ -133,23 +133,17 @@ function rows(m      , d          )        {
           go: () => run({ kind: 'give', item }),
         })),
       ]
-    case 'evolve': {
-      const stop      = {
-        label: d.isStopped ? 'LET IT EVOLVE AGAIN' : 'STOP EVOLVING',
-        go: () => run({ kind: 'everstone' }),
-      }
-      // The first row is the one chosen: Enter alone never stops it.
-      if (!d.evolvesNow.length) return [CANCEL, stop]
+    case 'evolve':
+      // Those that come and go are last: none takes the place of another under the cursor.
       return [
+        CANCEL,
+        { label: d.isStopped ? 'LET IT EVOLVE AGAIN' : 'STOP EVOLVING', go: () => run({ kind: 'everstone' }) },
         ...d.evolvesNow.map((into)      => ({
           label: `EVOLVE INTO ${into.toUpperCase()} NOW`,
           tone: 'gold',
           go: () => run({ kind: 'evolve', into }),
         })),
-        stop,
-        CANCEL,
       ]
-    }
     case 'swap': {
       const want = m.typed.toLowerCase()
       // Match the nickname or the species, as `/pokemon box eevee` does.
@@ -221,7 +215,8 @@ export function act(m      , a         , d          , now        )         {
     case 'close':
       return back(m)
     case 'enter':
-      return n ? list[Math.min(m.sel, n - 1)] .go(m) : to(m, 'cmd')
+      // The row chosen is gone meanwhile: back.
+      return n ? (list[m.sel] ?? CANCEL).go(m) : to(m, 'cmd')
     case 'up':
     case 'down':
       return { menu: n ? { ...m, sel: (m.sel + (a === 'up' ? -1 : 1) + n) % n } : m }

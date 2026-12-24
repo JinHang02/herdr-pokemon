@@ -138,17 +138,27 @@ test('the command list runs or opens a screen; every run closes the menu', () =>
 test('the evolve screen: evolve now, the Everstone toggle, cancel', () => {
   const d = data({ evolvesNow: ['raichu', 'raichu-alola'] })
   expect(labels(at('evolve'), d)).toEqual([
+    'CANCEL',
+    'STOP EVOLVING',
     'EVOLVE INTO RAICHU NOW',
     'EVOLVE INTO RAICHU-ALOLA NOW',
-    'STOP EVOLVING',
-    'CANCEL',
   ])
-  expect(act(at('evolve', { sel: 1 }), 'enter', d, 1).run).toEqual({ kind: 'evolve', into: 'raichu-alola' })
+  expect(act(at('evolve', { sel: 3 }), 'enter', d, 1).run).toEqual({ kind: 'evolve', into: 'raichu-alola' })
   expect(labels(at('evolve'), data({ isStopped: true }))).toEqual(['CANCEL', 'LET IT EVOLVE AGAIN'])
   expect(act(at('evolve', { sel: 1 }), 'enter', data({ isStopped: true }), 1).run).toEqual({ kind: 'everstone' })
   // Not ready, Enter alone never stops it.
   expect(labels(at('evolve'), data())).toEqual(['CANCEL', 'STOP EVOLVING'])
   expect(act(at('evolve'), 'enter', data(), 1)).toMatchObject({ menu: { screen: 'cmd' } })
+})
+
+test('one that gets ready, or no longer is, while its evolve screen is open turns no row into another', () => {
+  const [not, ready] = [data(), data({ evolvesNow: ['raichu'] })]
+  const open = (d: MenuData) => act(at('cmd', { sel: 3 }), 'enter', d, 1).menu!
+  const did = (m: Menu, d: MenuData) => act(m, 'enter', d, 1).run
+  expect(did(open(ready), ready)).toEqual({ kind: 'evolve', into: 'raichu' })
+  expect(did(open(not), ready)).toBeUndefined()
+  expect(did({ ...open(not), sel: 1 }, ready)).toEqual({ kind: 'everstone' })
+  expect(did(open(ready), not)).toBeUndefined()
 })
 
 test('deposit and release start on NO; YES runs it', () => {

@@ -1833,7 +1833,10 @@ async function announceReady($: EngineInterface) {
       ? { ...s, party: s.party.map(m => (ids.includes(m.id) ? { ...m, isAnnounced: true as const } : m)) }
       : s
   })
-  for (const m of told) $.ui.toast(`${callOf(m)} is ready to evolve! Click it, then EVOLVE.`, { timeoutMs: 6000 })
+  // At the start it may not be drawn yet: that isn't hidden.
+  const isHidden = placed && !band
+  const how = `${isHidden ? 'Show the strip, click' : 'Click'} it, then EVOLVE.`
+  for (const m of told) $.ui.toast(`${callOf(m)} is ready to evolve! ${how}`, { timeoutMs: 6000 })
 }
 
 const RESTING = 'Your Pokémon are resting. To bring them back, use the command: /pokemon on.'
