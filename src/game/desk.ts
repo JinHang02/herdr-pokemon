@@ -10,13 +10,15 @@ import type { RegionId, TicketState } from './travel-regions'
 
 // ── Doing ──
 
+export type Near = [before: string, behind?: string]
 // Pokémon go by id, never by place: another computer may have moved them. `as`: its `species|form` as the person saw it;
 // one that has changed since is left alone.
 export type Act =
   // `out` leaves the party for the place of `in` in the box.
   | { do: 'swap'; out: string; in: string }
-  // No `at`: last. To lead: 'party', 0. `was`: where it must still be, for an undo.
-  | { do: 'move'; id: string; to: Place; at?: number; was?: Place }
+  // No `at`: last. To lead: 'party', 0. For an undo, `was`: where it must still be; `near`: who stood before and behind
+  // it, where `at` may be another place by now.
+  | { do: 'move'; id: string; to: Place; at?: number; was?: Place; near?: Near }
   // '' clears it.
   | { do: 'name'; id: string; name: string }
   // An item to hold.

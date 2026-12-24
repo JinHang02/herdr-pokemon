@@ -21,7 +21,7 @@ const KIT = `
   export const ScrollHandle = { new: handle }, VirtualListScrollHandle = { new: handle }
   export const InputState = { new() {
     let text = ''; const on = {}
-    return { on: (e, fn) => (on[e] = fn), focus() {}, release() {}, value: () => text, set_value: t => void (text = t), set_selected_range() { text = '' }, replace(t) { text += t; on.change?.({}, { notify() {} }) } }
+    return { on: (e, fn) => (on[e] = fn), focus() { globalThis.real = 'field' }, release() {}, value: () => text, set_value: t => void (text = t), set_selected_range() { text = '' }, replace(t) { text += t; on.change?.({}, { notify() {} }) } }
   } }
   export const settings = () => ({ zoom: 1 }), theme = () => ({ background: '#101010' }), window = () => ({ platform: 'macos', width: 1000, height: 800, viewport: { width: 1000, height: 800 } })`
 registerHooks({
@@ -143,16 +143,19 @@ test('a list is laid out, pointed at and gone through by keys, over the ends of 
 let clock = 10_000
 let said: string[] = []
 const cx = { notify() {}, stop_propagation() {} } as any
+const later: ((c: unknown) => void)[] = []
 const context = {
+  timer: { after: (_ms: number, act: (c: unknown) => void) => void later.push(act) },
   bind_keys() {},
   new: () => ({ set_props() {}, release() {} }),
-  focus_handle: () => ({ focus() {}, release() {} }),
+  focus_handle: () => ({ focus: () => void Object.assign(globalThis, { real: 'window' }), release() {} }),
 } as any
 let ui: InstanceType<typeof K.Ui>
 let shelf: InstanceType<typeof K.Shelf>
 let search: InstanceType<typeof K.Field>
 let state: { chosen: string; page: 'box' | 'region'; asks: boolean; off?: string; quantity: number }
 let root: any
+const hidden = new Set<string>()
 const say = (text: string) => () => void said.push(text)
 const draw = () => {
   ui.begin(state.page)
@@ -184,7 +187,7 @@ const draw = () => {
         options: ['a', 'b', 'c'].map(v => ({ value: v, label: v })),
         onPick: v => void said.push(`sort ${v}`),
       }),
-      K.field(ui, { id: 'search', field: search, label: 'Search', leadsTo: 'list' }),
+      ...(hidden.has('search') ? [] : [K.field(ui, { id: 'search', field: search, label: 'Search', leadsTo: 'list' })]),
       K.chips(ui, {
         id: 'filter',
         label: 'Show',
@@ -254,6 +257,7 @@ const draw = () => {
         }),
     }),
   })
+  for (const act of later.splice(0)) act(cx)
 }
 const key = (key: string, more = {}) => {
   const isOurs = ui.press(
@@ -285,6 +289,7 @@ beforeEach(t => {
   ;(t as unknown as import('node:test').TestContext).mock.method(Date, 'now', () => clock)
   clock += 10_000
   said = []
+  hidden.clear()
   rows.length = 0
   state = { chosen: 'b', page: 'box', asks: false, quantity: 1 }
   ui = new K.Ui(context, 960, 640)
@@ -309,8 +314,11 @@ test('Tab goes round the window, a group at a time, and comes to what is on', ()
   assert.equal(ui.at, 'filter-x')
   assert.equal(tab(), 'list')
 })
-test('what the keyboard comes to in the side is scrolled into view, past the picture', () => {
-  ui.go('mine', cx)
+test('what the keyboard comes to in the side is scrolled into view, past the picture, and what is pressed stays put', () => {
+  find(root, 'mine')['on_mouse_down:left']({ position: { x: 5, y: 5 } }, cx)
+  assert.deepEqual([ui.at, rows], ['mine', []])
+  ui.go('p0', cx)
+  tab()
   assert.equal(rows.at(-1), 2)
 })
 test('the list is gone through, opened and searched by keys', () => {
@@ -493,4 +501,74 @@ test('an entry asked for before the list was drawn is brought into view when it 
     face: k => K.itemFace(ui, { title: k, speech: k }),
   })
   assert.deepEqual([rows, late.asked], [[4], null])
+})
+
+// Where Herdr sends the keys: to a line that is typed in, or to the window.
+const real = () => (globalThis as unknown as { real: string }).real
+const rightPress = (x: number, y: number) => {
+  const at = { local_position: { x, y }, position: { x, y }, click_count: 1 }
+  find(root, 'list-box')['on_mouse_down:right'](at, cx)
+  find(root, 'window')['on_mouse_down:right'](at, cx)
+  draw()
+}
+test('a question asked while a line is typed in takes the keys, and gives them back', () => {
+  ui.go('search', cx)
+  draw()
+  assert.equal(real(), 'field')
+  state.asks = true
+  draw()
+  assert.deepEqual([ui.at, real()], ['keep', 'window'])
+  clock += 1000
+  key('enter')
+  assert.deepEqual([state.asks, ui.at, real()], [false, 'search', 'field'])
+})
+test('a menu opened while a line is typed in takes the keys', () => {
+  ui.go('search', cx)
+  draw()
+  rightPress(ui.size.pad + 5, 60)
+  assert.deepEqual([ui.menu?.items.length, ui.at, real()], [2, 'list', 'window'])
+})
+test('when the part with the keyboard goes, the list has it', () => {
+  ui.go('search', cx)
+  draw()
+  hidden.add('search')
+  draw()
+  assert.deepEqual([ui.at, real()], ['list', 'window'])
+  key('right')
+  assert.equal(state.chosen, 'c')
+})
+test('a click on an open drop-down closes it, and the next one opens it', () => {
+  const click = (at: { x: number; y: number }) => {
+    find(root, 'sort-list')?.on_mouse_down_out[0]({ position: at }, cx)
+    draw()
+    find(root, 'sort')['on_mouse_down:left']({ position: at }, cx)
+    draw()
+    find(root, 'sort').on_click[0]({}, cx)
+    draw()
+    return ui.open
+  }
+  assert.deepEqual([click({ x: 5, y: 5 }), click({ x: 5, y: 5 }), click({ x: 5, y: 5 })], ['sort', '', 'sort'])
+  // Closed by a press elsewhere, it opens at the first click.
+  find(root, 'sort-list').on_mouse_down_out[0]({ position: { x: 300, y: 300 } }, cx)
+  draw()
+  assert.equal(click({ x: 5, y: 5 }), 'sort')
+})
+test('a menu is inside the window, whatever its reasons are', () => {
+  for (const [x, y] of [
+    [5, 5],
+    [955, 635],
+    [955, 5],
+    [5, 635],
+  ] as const) {
+    rightPress(100, 60)
+    Object.assign(ui.menu!, { x, y })
+    draw()
+    const { left, top, bottom } = find(root, 'menu-place')
+    const list = find(root, 'menu-list')
+    const [width, height] = [list.w[0], list.max_h[0]]
+    assert.ok(left[0] >= 0 && left[0] + width <= 960, `${x}: ${left[0]} + ${width}`)
+    assert.ok((top ?? bottom)[0] >= 0 && (top ?? bottom)[0] + height <= 640, `${y}: ${top ?? bottom} + ${height}`)
+    ui.shutMenus()
+    draw()
+  }
 })

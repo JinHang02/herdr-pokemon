@@ -81,6 +81,7 @@ import {
   loadSave,
   loadTogether,
   MAKE_ROOM,
+  MAX_ACTS,
   MAX_LEVEL,
   MAX_PARTY,
   MONEY_PER_XP,
@@ -2530,6 +2531,7 @@ function showDialog($: EngineInterface, d: Dialog, cards: StarterCard[] = []) {
 /** @param region by default the current region's choice, else the first one due. */
 function openDueDialog($: EngineInterface, region: RegionId | undefined = dueStarter(save.journey)) {
   if (dialog) return
+  if (isDeskOpen) return void (isAskHeld = true)
   if (save.journey.isUndecided) return showDialog($, { kind: 'fresh', isConfirming: false, isRestart: false })
   if (!region || save.journey.starters[region] !== 'due') return
   showDialog($, { kind: 'starter', region, sel: 0, isAsking: false }, starterCards(regionById(region)))
@@ -3084,6 +3086,8 @@ function screenTree($: EngineInterface, e: any) {
 // What the windows ask for (Act in desk.ts), one thing at a time: a second press while the first is being saved does
 // nothing.
 let doing: Act | null = null
+// The change whose answer never came. Asked for again it goes by the same id, which the save holds once it is there.
+let unsure: { act: string; id: string; made: Made } | null = null
 async function doAct($: EngineInterface, act: Act): Promise<Answer> {
   if (doing) return { text: 'One moment: the last change is still being saved.', isDone: false }
   doing = act
@@ -3152,23 +3156,29 @@ async function changeAct($: EngineInterface, act: Act): Promise<Answer> {
       : (act.do === 'keep' || act.do === 'fresh') && dialog?.kind === 'fresh' && !dialog.isRestart
   const asked = isAnswer ? dialog : null
   let from = currentRegion()
-  let made: Made = { save, text: '', isError: true }
+  const isAgain = unsure?.act === JSON.stringify(act)
+  const id = isAgain ? unsure!.id : newId()
+  let made: Made = isAgain ? unsure!.made : { save, text: '', isError: true }
   const applied = await applyChoice(
     $,
     asked,
     (s, ledgers) => {
+      if (s.acts?.includes(id)) return { ...made, save: s }
       from = regionById(s.journey.current)
-      return (made = change(s, ledgers))
+      made = change(s, ledgers)
+      if (!made.isError) made.save = { ...made.save, acts: [id, ...(s.acts ?? [])].slice(0, MAX_ACTS) }
+      return made
     },
     true,
   )
   const answer: Answer = { text: made.text, isDone: !made.isError, ...(made.undo ? { undo: made.undo } : {}) }
   if ('failure' in applied) {
-    // As it would be read back, so that the two compare.
-    const wanted = JSON.stringify(loadSave(JSON.parse(JSON.stringify(made.save))))
-    const told = await lost($, applied.err, () => (JSON.stringify(save) === wanted ? answer : null))
+    const told = await lost($, applied.err, () => (save.acts?.includes(id) ? answer : null))
+    if (told.isUnsure) unsure = { act: JSON.stringify(act), id, made }
     if (!told.isDone) return told
   }
+  // Whatever is made after it was made on a save that showed it, or that it can't get into any more.
+  if (answer.isDone) unsure = null
   if (!answer.isDone) {
     if (asked && act.do === 'partner' && save.journey.starters[act.region] === 'due') dialog ??= asked
     $.ui.invalidate('ui.render')
@@ -3182,6 +3192,17 @@ async function changeAct($: EngineInterface, act: Act): Promise<Answer> {
     refreshParty($).then(() => learnEvolutions($)),
   )
   return answer
+}
+
+// While one of Herdr's windows is open it asks what the game's own screens would: those wait until it closes.
+let isDeskOpen = false
+let isAskHeld = false
+function openDesk($: EngineInterface, isOpen: boolean) {
+  isDeskOpen = isOpen
+  if (isOpen || !isAskHeld) return
+  isAskHeld = false
+  // A crossing asks when it ends.
+  if (!voyage) openDueDialog($)
 }
 
 // What the windows show is made from this. The hour and the place as they are, whatever /pokemon-play shows.
@@ -3684,7 +3705,14 @@ export const register: Register = on => {
   })
 
   on('desk.do', async ($, e) => doAct($, e.act))
-  on('desk.look', async () => look())
+  // Read anew, for a window that must know what became of a change; fails when it can't be.
+  on('desk.look', async $ => {
+    await ready
+    await $.store.get('save', true)
+    await sync($)
+    return look()
+  })
+  on('desk.open', async ($, e) => openDesk($, e.isOpen === true))
 
   // Herdr's agents (src/herdr/feed.ts). A turn's pay and its hop come apart there: every agent earns, and only the one
   // looked at moves the party.
