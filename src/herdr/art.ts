@@ -287,7 +287,10 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
     const { code, isWanted } = await run(pic, false, MAKE_MS, WRAP, from, to, head)
     if (!isWanted) return void removeFiles([name])
     if (code) {
-      if (code === 3) pic.bytes = 0
+      if (code === 3) {
+        pic.bytes = 0
+        for (const wish of wishes.values()) if (wish.pic === pic) wish.isKept = false
+      }
       pic.retryAt = now() + RETRY_MS
       changes++
       return
