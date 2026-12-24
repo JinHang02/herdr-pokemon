@@ -55,6 +55,7 @@ let answer: (a: Answer) => void
 let shell: InstanceType<typeof Shell> | null = null
 let notified = 0
 let beat = () => {}
+const afters: ((cx: any) => void)[] = []
 Object.assign(globalThis, { window: { viewport_size: () => size } })
 
 beforeEach(t => {
@@ -90,7 +91,7 @@ const mount = () => {
     bind_keys() {},
     new: () => ({ set_props() {}, release() {} }),
     focus_handle: () => ({ focus() {}, is_focused: () => true, release() {} }),
-    timer: { every: (_ms: number, fn: any) => (beat = () => fn(cx)) },
+    timer: { every: (_ms: number, fn: any) => (beat = () => fn(cx)), after: (_ms: number, fn: any) => afters.push(fn) },
   } as any)
   made.render()
   return (shell = made)
@@ -99,6 +100,7 @@ const wait = (ms: number) => {
   for (; ms > 0; ms -= 50) {
     clock += 50
     const was = notified
+    for (const fn of afters.splice(0)) fn(cx)
     beat()
     if (notified !== was) shell!.render()
   }
@@ -317,9 +319,13 @@ test('without a save yet it says so, and has no part that fails', () => {
 
 test('the large pictures: made while the window is open, drawn once they come, given up when it closes', async () => {
   const calls: string[] = []
+  const asked: object[] = []
   let came = 0
   lendArt({
-    draw: place => (calls.push(`draw ${place ?? 'all'}`), (species, { size }) => `${species} ${size}`),
+    draw: place => (
+      calls.push(`draw ${place ?? 'all'}`),
+      (species, wanted) => (asked.push(wanted), `${species} ${wanted.size}`)
+    ),
     make: () => void calls.push('make'),
     changes: () => came,
     close: async () => void calls.push('close'),
@@ -328,6 +334,12 @@ test('the large pictures: made while the window is open, drawn once they come, g
   open({ to: 'box' })
   assert.ok(calls.includes('draw all'))
   assert.equal(shell!.hands().picture('eevee', { size: 80 }), 'eevee 80')
+  const all = { size: 80, form: 'gmax', isShiny: true, gender: 'female' } as const
+  for (const picture of [shell!.hands().picture, shell!.pictureInRow]) {
+    picture('eevee', all)
+    assert.deepEqual(asked.at(-1), all)
+  }
+  await null
   calls.length = 0
   const { pictureInRow } = shell!
   assert.deepEqual([pictureInRow('eevee', { size: 64 }), pictureInRow('mew', { size: 64 })], ['eevee 64', 'mew 64'])

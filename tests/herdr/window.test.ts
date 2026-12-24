@@ -324,9 +324,32 @@ test('a question names who it is about, and acts once', async () => {
   w.yes()
   assert.deepEqual(
     asked.map(a => a.act),
-    [{ do: 'release', id: 'b93', as: 'eevee|regular' }],
+    [{ do: 'release', id: 'b93', as: 'eevee|regular', name: 'Mochi', place: 'box' }],
   )
   assert.equal(w.question(), null)
+})
+
+test('renamed elsewhere while a question is open: the yes is to what it says, and asked anew it says the new name', () => {
+  w.open({ to: 'box' })
+  w.choose('b93')
+  w.set({ ask: 'release' })
+  assert.equal(w.question()!.title, 'Release Mochi, Lv 14?')
+  change(d => ({ box: d.box.map(m => (m.id === 'b93' ? { ...m, name: 'Bo' } : m)) }))
+  assert.equal(w.question()!.title, 'Release Mochi, Lv 14?')
+  w.yes()
+  assert.equal((asked[0]!.act as { name: string }).name, 'Mochi')
+  w.question()
+  w.set({ ask: 'release' })
+  assert.equal(w.question()!.title, 'Release Bo, Lv 14?')
+})
+
+test('an Undo is sent back as it came', async () => {
+  w.open({ to: 'box' })
+  const undo = { do: 'swap', out: desk.party[0]!.id, in: desk.box[0]!.id, isUndo: true } as Act
+  w.act(swap)
+  await answer({ undo })
+  w.takeBack()
+  assert.equal(asked.at(-1)!.act, undo)
 })
 
 test('offline, every act is off with its reason, and looking goes on', () => {

@@ -32,7 +32,7 @@ export const plainBox: View<BoxPlace, 'box'> = {
       keep: 'Keep',
       yes: `Release ${m.name}`,
       isBad: true,
-      act: { do: 'release', id: m.id, as: `${m.species}|${m.form}` },
+      act: { do: 'release', id: m.id, as: `${m.species}|${m.form}`, name: m.name, place: m.place },
     }
   },
   escape: s => (s.isNaming ? { ...s, isNaming: false } : null),
