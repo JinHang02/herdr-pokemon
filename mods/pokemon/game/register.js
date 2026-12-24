@@ -543,6 +543,8 @@ async function fetchArt(
       arts.set(key, art)
       return { art, isShiny: shiny }
     }
+    // Only a 404 says that there is none: a host that is busy must not take the shine off for good.
+    if (res.status !== 404) break
   }
   throw new Error(`no sprite for ${file}`)
 }

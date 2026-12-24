@@ -2684,3 +2684,23 @@ test(
     expect(await cmd($, 'pokemon-play', 'evolve nope')).toContain('rays')
   },
 )
+
+for (const status of [429, 503])
+  test(`a host that answers ${status} for a shiny picture takes no shine away`, KIT, async ($, on) => {
+    const net: Net = { isOnline: true, list: JSON.stringify(LIST) }
+    const saved = { ...emptySave(), party: [member('charmander', { isShiny: true, xp: xpForLevel(16) })] }
+    const w = await begin($, on, saved, ART, undefined, net)
+    await until($, () => w.saveNow().party[0]?.next !== undefined)
+    net.statusOf = url => (url.includes('/shiny/') ? status : undefined)
+    await cmd($, 'pokemon', 'evolve charmander')
+    await cmd($, 'pokemon', 'add shiny eevee')
+    expect(w.saveNow().party.map(m => [m.species, m.isShiny])).toEqual([['charmander', true]])
+    // Only a 404 says that there is no shiny one; the host well again, it evolves as it is.
+    delete net.statusOf
+    await cmd($, 'pokemon', 'evolve charmander')
+    await until($, () => w.saveNow().party[0]?.species === 'charmeleon')
+    expect(w.saveNow().party[0]?.isShiny).toBe(true)
+    net.statusOf = url => (url.includes('/shiny/') ? 404 : undefined)
+    await cmd($, 'pokemon', 'add shiny eevee')
+    expect(w.saveNow().party[1]?.isShiny).toBe(false)
+  })

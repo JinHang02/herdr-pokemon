@@ -237,6 +237,8 @@ export type Net = {
   beforeGet?: (key: string) => void
   // Holds back a store read, by its key, while it returns a promise.
   getStall?: (key: string) => Promise<void> | undefined
+  // The status a host answers an address with in the place of 200: 404, or 429 and 503 for one that is busy.
+  statusOf?: (url: string) => number | undefined
   // Species PokeAPI answers 404 for: the sprite list ahead of it.
   missing?: string[]
 }
@@ -284,6 +286,8 @@ export function world(
     fetched.push(e.url)
     if (net.stall) await net.stall
     if (!net.isOnline) throw new Error('getaddrinfo ENOTFOUND gitlab.com')
+    const status = net.statusOf?.(e.url)
+    if (status) return { value: { status, ok: false, headers: {}, text: 'no' } }
     if (e.url.endsWith('/pokemon.json')) return ok(net.list)
     const rates = net.genderRates ?? GENDER_RATES
     const captures = net.captureRates ?? CAPTURE_RATES
