@@ -45,6 +45,25 @@ test('the party comes over, is drawn, and a click on it opens its menu on the sc
   await until(() => game.state().screen === null)
 })
 
+test('a full PC box is not worked out anew for each picture of an open menu', async t => {
+  const box = Array.from({ length: 960 }, (_, i) => member('eevee', { id: `pc${i}` }))
+  const { game, copy, until, view } = await open({
+    [STORE]: JSON.stringify({ save: { ...save, box }, imported: true }),
+  })
+  t.after(copy())
+  await until(view)
+  const at = pictureOf((view() as any).scene).pixels.indexOf(0xff0000)
+  game.view('screen', 100, 24)
+  await game.input('strip', { x: (at % 200) + 0.5, y: Math.floor(at / 200) + 0.5 })
+  await until(() => game.state().screen === 'menu')
+  await sleep(500)
+  // Each member's XP and time are looked up by its id.
+  const { mock: asked } = t.mock.method(Object, 'hasOwn')
+  await sleep(1000)
+  assert.ok(asked.callCount() < 4 * 960, `${asked.callCount()} looks in a second`)
+  assert.equal(game.state().screen, 'menu')
+})
+
 test('every copy of the mod starts the game, and there is one', async t => {
   const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
   const { lists } = box
@@ -472,6 +491,33 @@ test('a start without the Mac that keeps the party waits: no starter, no pay, an
   assert.equal(xp(), 0, 'what was done meanwhile is not paid')
   box.files[EVENTS] += `${JSON.stringify({ t: Date.now(), terminal: 'a', happenings: [], reply: true })}\n`
   await until(() => xp() === 2)
+})
+
+test('an older start, held up, ends once the game plays: it takes nothing from it', async t => {
+  const { game, box, copy, until, cores, party } = await away(true)
+  const answers: (() => void)[] = []
+  const { cores: exec } = box
+  t.after(copy())
+  await until(() => game.trouble()?.text === WAITING)
+  // The next start asks for this Mac's id for a minute, in vain; the one after it is answered, and plays.
+  box.cores = async (cmd, args) => {
+    if (args.includes('status')) await new Promise<void>(resolve => answers.push(resolve))
+    return args.includes('status') ? { code: 1, stdout: '' } : exec!(cmd, args)
+  }
+  cores.isDown = false
+  box.later += 10_000
+  await until(() => answers.length)
+  Object.assign(box, { cores: exec, later: box.later + 60_000 })
+  await sleep(200)
+  // Its turn to ask comes 15 s after the one with no answer.
+  box.later += 15_000
+  await until(party)
+  answers.forEach(answer => answer())
+  await sleep(500)
+  box.later += 10_000
+  assert.match(await game.command('pokemon', 'nickname pikachu Zap'), /Zap/)
+  await sleep(500)
+  assert.equal(game.trouble(), null)
 })
 
 test('one read that fails is no reason to wait, nor a toast', async t => {

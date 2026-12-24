@@ -110,8 +110,8 @@ function recover() {
   cutAt = io.now()
   lane = Promise.resolve()
   void host .store.letGo()
-  // It does once the shared party is back.
-  if (!away) begin(true).catch(logged)
+  // With a notice up there is nothing to start: once the shared party is back, or the person says so.
+  if (!trouble) (engine ? begin(true) : bringOver()).catch(logged)
 }
 const begin = (isAgain = false) => {
   engine = createEngine(register, host , atoms)
@@ -142,7 +142,7 @@ function beat(apart = (work               ) => void work()) {
   // Not started: the dialog that adds the strip waits for its yes.
   if (!host) return
   enter()
-  if (engine && isCut && enteredAt - recoveredAt >= RECOVER_MS) {
+  if (isCut && enteredAt - recoveredAt >= RECOVER_MS) {
     isCut = false
     recoveredAt = enteredAt
     recover()
@@ -413,26 +413,31 @@ async function bringOver() {
   if (!away) setTrouble(null)
   let why = ''
   try {
-    home = await findHome(io, onAway, core)
-    if (home.keeper) {
+    const found = await findHome(io, onAway, core)
+    if (engine) return
+    home = found
+    if (found.keeper) {
       try {
-        await home.keeper.load(true)
+        await found.keeper.load(true)
       } catch (err) {
-        return void rest(err)
+        return void (engine || rest(err))
       }
-      return await play()
+      return await play(found)
     }
-    if ((await importSave(io, reason => (why = reason))) !== 'failed') return await play()
+    if ((await importSave(io, reason => (why = reason))) !== 'failed') return await play(found)
   } catch (err) {
     logged(err)
     why = messageOf(err)
   }
+  if (engine) return
   away = null
   setTrouble({ text: `Couldn't bring your party over from Claude Code: ${why}`, isAsking: false })
 }
 
-async function play() {
+// Of two starts, as when the first was held up, the one that gets here first plays, and with what it found itself.
+async function play(found = home) {
   if (engine) return
+  home = found
   const wasAway = away
   away = null
   setTrouble(null)
@@ -483,6 +488,7 @@ export const game = {
     io = lastingIo(outside)
     core = createCore(io)
     host = createHost(io, keeper(fileKeeper(io)))
+    enter()
     void bringOver()
   },
   /** Every BEAT_MS, half as often while the party sleeps, or seldom out of sight: ends the waits that are over. */

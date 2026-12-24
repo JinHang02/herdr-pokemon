@@ -78,7 +78,7 @@ export type Box = {
   h: number
   colour?: Color
   picture?: { path: string; w: number; h: number }
-  /** The same for all boxes of a layer that glides: its corner here, and where that really is. */
+  /** The same for all boxes of a layer that glides: its lower left corner here, as its height may change, and where that really is. */
   glide?: { id: string; isSmooth: boolean; left: number; top: number; x: number; y: number }
 }
 
@@ -102,9 +102,9 @@ export function boxesOf(
       id: to.id,
       isSmooth: Boolean(to.isSmooth),
       left,
-      top,
+      top: top + img.height,
       x: to.left,
-      y: to.floor + 1 - img.height,
+      y: to.floor + 1,
     }
     const height = Math.min(img.height, clip + 1 - top)
     if (height <= 0 || left >= width || left + img.width <= 0) continue

@@ -1075,7 +1075,7 @@ export function layersOf(s        , lefts          , width        , rows        
   if (s.wild && look.wild) {
     const p = wildPlacement(s.wild, look.wild, out.height)
     // Not while it strolls, for a minute: it steps out, breaks free or runs.
-    const isSmooth = Boolean(s.alert || s.wild.hop || s.wild.isFleeing)
+    const isSmooth = Boolean(s.alert || s.wild.isHeld || s.wild.isFleeing)
     paint(out, dim(p.img, night), p.left, p.floor, ground, false, WILD_BODY, { ...p.glide, isSmooth })
   }
 

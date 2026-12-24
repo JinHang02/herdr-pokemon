@@ -153,6 +153,22 @@ const cases: Record<string, () => Promise<unknown>> = {
   'the middle of a save, which the next ones wait for': () =>
     goesOn(opened => held(opened, () => void opened.game.command('pokemon', 'deposit eevee'))),
   'the last steps of an evolution': evolves,
+  ...Object.fromEntries(
+    (['wait', 'answer'] as const).map(when => [
+      `the very first start, ${when === 'wait' ? 'before' : 'after'} a file was read`,
+      async () => {
+        const opened = await open(claude(JSON.stringify({ save })))
+        const { box, copy, until, view } = opened
+        let goOn: (() => void) | undefined
+        box[when] = () => new Promise(resolve => (goOn = resolve))
+        copy()
+        await until(() => goOn)
+        box[when] = () => null
+        await cut(opened, goOn!)
+        await until(view)
+      },
+    ]),
+  ),
   async 'the first drawing of the empty screen, which tells the game its size'() {
     const journey = { current: 'kanto', tickets: ['johto'], starters: { johto: { species: 'chikorita' } } }
     const opened = await open(claude(JSON.stringify({ save: { ...save, journey } })))
@@ -317,7 +333,7 @@ const cases: Record<string, () => Promise<unknown>> = {
     await throwAt(opened, () => isCaught)
     await until(() => !(game.state() as unknown as { wild: unknown }).wild)
     await sleep(1500)
-    assert.equal(box.toasts.filter(t => t.startsWith('Gotcha! Raichu')).length, 1, box.toasts.join())
+    assert.equal(box.toasts.filter(t => /^Gotcha! (✨ )?Raichu/.test(t)).length, 1, box.toasts.join())
     assert.deepEqual([names(saved().party), names(saved().box)], [['eevee', 'pikachu', 'raichu'], []])
   },
 

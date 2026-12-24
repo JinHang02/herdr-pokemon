@@ -215,7 +215,14 @@ function countTimes(read                      ) {
 }
 // A save as the party stands: XP from every session's ledger and time together included. For showing and deciding
 // only.
-const viewOf = (s      ) => withTogether(withExtra(s, extra), times, works)
+let viewed                                       = null
+function viewOf(s      )       {
+  // The same while nothing in it is different: an open menu asks three times a picture, and a full box takes some 10 ms.
+  const of = [s, extra, times, works]
+  if (!viewed || of.some((it, i) => it !== viewed .of[i]))
+    viewed = { of, save: withTogether(withExtra(s, extra), times, works) }
+  return viewed.save
+}
 const view = () => viewOf(save)
 // How wide the terminal is for the command running now, so a party or a box fits it; unknown in a test.
 let replyColumns = Infinity
@@ -833,7 +840,8 @@ async function refreshParty($                 ) {
   const mine = ++refreshes
   try {
     const mons        = []
-    for (const m of save.party) {
+    // One that is kept but still in its ball walks once the ball has shut.
+    for (const m of save.party.filter(({ id }) => id !== catching?.caught.id)) {
       const { art } = await fetchArt($, fileOf(m), m.isShiny)
       mons.push({ key: keyOf(m), name: displayName(m.species, m.form), isShiny: m.isShiny, ...art })
     }

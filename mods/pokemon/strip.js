@@ -78,7 +78,7 @@ export const sideOf = (n        ) => n + (n % 2)
            
                 
                                                   
-                                                                                                  
+                                                                                                                                       
                                                                                             
  
 
@@ -102,9 +102,9 @@ export function boxesOf(
       id: to.id,
       isSmooth: Boolean(to.isSmooth),
       left,
-      top,
+      top: top + img.height,
       x: to.left,
-      y: to.floor + 1 - img.height,
+      y: to.floor + 1,
     }
     const height = Math.min(img.height, clip + 1 - top)
     if (height <= 0 || left >= width || left + img.width <= 0) continue

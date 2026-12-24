@@ -90,6 +90,20 @@ test('the ball wobbles on, never shut, while the write has no answer; a mod load
   assert.deepEqual([gotchas(it).length, kept(it), stateOf(it).wild], [1, ['raichu'], null])
 })
 
+test('kept but still in its ball, it walks with nobody, also after a new start', async t => {
+  const it = await met(t)
+  await throwAt(it)
+  await it.until(() => kept(it).length)
+  assert.equal(stateOf(it).ball, 'wobble')
+  // Herdr is held up, and the game starts again.
+  for (const end = Date.now() + 700; Date.now() < end;);
+  await sleep(100)
+  let looks = 0
+  for (; stateOf(it).ball === 'wobble'; await sleep(20)) (looks++, assert.equal(stateOf(it).walkers, 2))
+  assert.ok(looks > 20, `${looks} looks`)
+  await it.until(() => stateOf(it).walkers === 3)
+})
+
 for (const drop of ['before', 'after'] as const)
   test(`the line drops in mid-throw, ${drop} the write lands, and comes back: caught once, and said once`, async t => {
     const it = await met(t)

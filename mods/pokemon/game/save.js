@@ -86,7 +86,8 @@ import {
                                                                                  
                  
  
-export const MAX_ACTS = 30
+// More than several people make in the ten minutes after which a window no longer asks for one.
+export const MAX_ACTS = 300
 
 // The XP one session has earned, by member id: only that session ever writes it, so sessions running side by
 // side can't lose each other's XP. `at`: when it last wrote. `friendship`: its work credit by member id, in ms of time
