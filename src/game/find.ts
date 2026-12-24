@@ -14,7 +14,7 @@ export const FIND_USAGE = 'Find which? /pokemon find <name>, shiny or lv <n>, or
 function placeOf(s: Save, { place, at }: Spot): string {
   if (place === 'party') return at === 0 ? 'lead' : `party #${at + 1}`
   const page = boxPages(s.box?.length ?? 0) > 1 ? `, page ${Math.floor(at / BOX_PAGE) + 1}` : ''
-  return `PC box #${at + 1}${page}`
+  return `PC Box #${at + 1}${page}`
 }
 
 // One row a member on one line when the terminal is wide enough; else the name and level on theirs and the rest
@@ -67,7 +67,7 @@ export function formatFind(s: Save, query: string, levelOf: (m: Member) => numbe
       isNamed = m => slug(spell(m)).startsWith(start)
       who = `Pokémon named ${named.join(' ')}…`
     } else if ('guess' in found) return didYouMean(found.guess, `find ${keep}`)
-    else return `No Pokémon called "${query.trim()}" in your party or PC box.`
+    else return `No Pokémon called "${query.trim()}" in your party or PC Box.`
   }
   const what = `${wantsShiny ? 'shiny ' : ''}${who}${lv ? ` at Lv ${atLevel}` : ''}`
   const fits = all.filter(
@@ -76,7 +76,7 @@ export function formatFind(s: Save, query: string, levelOf: (m: Member) => numbe
       (!wantsShiny || p.member.isShiny) &&
       (atLevel === undefined || levelOf(p.member) === atLevel),
   )
-  if (!fits.length) return `No ${what} in your party or PC box.`
+  if (!fits.length) return `No ${what} in your party or PC Box.`
   const shown = fits.slice(0, LIST_MAX)
   const rows = shown.map(p => [
     nameOf(p.member),
@@ -84,7 +84,7 @@ export function formatFind(s: Save, query: string, levelOf: (m: Member) => numbe
     placeOf(s, p),
     p.member.heldItem ? `holds ${itemName(p.member.heldItem)}` : '',
   ])
-  const lines = [`${fits.length} ${what} in your party and PC box:`, ...fitRows(rows, columns)]
+  const lines = [`${fits.length} ${what} in your party and PC Box:`, ...fitRows(rows, columns)]
   const more = fits.length - shown.length
   if (more) {
     const typed = named.join(' ')

@@ -6,6 +6,7 @@
 - In the PC Box window you find a Pokémon by its name or nickname and swap it into the party by a click, a key or a drag. Undo takes back the last swap or move.
 - The Pokédex window shows how far each region is, the family of each Pokémon and how it evolves, and where to look for one you miss. The Mart shows what an item does for yours. The map has the tickets, the crossing and the first partners.
 - The windows have large pictures of Pokémon and items, loaded when they are first seen, 100 MB at most. All 43 items have their real pictures.
+- Wild Pokémon wait while a window is open. A window takes the game's last message off the screen, and tells it again after it closes when there was no time to read it.
 - From the windows a Pokémon evolves without a net too: what evolves into what is in the mod.
 - Computers that share a party have to be updated together: see docs/UPDATE.md.
 - Pokémon Journey as a mod for the Herdr desktop app, from [the one for Claude Code](https://github.com/JinHang02/claude-code-pokemon): the strip under the terminals, every screen and every command.

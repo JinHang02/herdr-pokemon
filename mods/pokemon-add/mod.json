@@ -5,6 +5,7 @@
   "palette": [
     {
       "title": "Pokemon: add to my layout",
+      "group": "Pokémon",
       "command": "mod.open",
       "args": { "name": "pokemon-add" },
       "words": "install strip button"

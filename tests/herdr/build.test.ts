@@ -50,10 +50,17 @@ test('the mod builds the same twice, from its own files alone, and the game in i
   assert.equal(typeof game.register, 'function')
 })
 
-test("the palette's names have no é: Herdr finds none in what is typed, and lists them in any order", () => {
+test("the palette's names have no é, as Herdr takes e and é for two letters; typed with it, as the game writes them, they are found too", () => {
+  // Herdr looks for the letters typed, one after another, in an entry's group and title.
+  const isFound = (typed: string, text: string) => {
+    let at = 0
+    return [...typed.toLowerCase().replace(/\s+/g, '')].every(c => (at = text.toLowerCase().indexOf(c, at) + 1))
+  }
   for (const mod of ['pokemon', 'pokemon-add']) {
     const file = path.join(import.meta.dirname, `../../mods/${mod}/mod.json`)
-    for (const { title } of JSON.parse(fs.readFileSync(file, 'utf8')).palette)
+    for (const { title, group } of JSON.parse(fs.readFileSync(file, 'utf8')).palette) {
       assert.match(title, /^Pokemon(…|: [ -~]+)$/)
+      assert.ok(isFound(title.replace('e', 'é'), `${group} ${title}`), title)
+    }
   }
 })

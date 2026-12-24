@@ -30,6 +30,8 @@ export async function open(files: Record<string, string>) {
     agents: [] as Seen[],
     sh: null as null | ((args: string[]) => number),
     toasts: [] as string[],
+    // Those taken down again.
+    hidden: [] as string[],
     // Answers for Herdr's cores; without it none does. The requests are apart from the files, and not counted.
     cores: null as null | ((cmd: string, args: string[]) => Promise<{ code: number; stdout: string }>),
     request: null as string | null,
@@ -89,7 +91,7 @@ export async function open(files: Record<string, string>) {
       while (box.isEndless());
       return Date.now() + box.later
     },
-    toast: text => void box.toasts.push(text),
+    toast: text => (box.toasts.push(text), () => void box.hidden.push(text)),
     fill: () => {},
     home: '/home',
     dataDir: '/data',

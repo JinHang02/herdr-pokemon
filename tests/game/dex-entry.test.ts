@@ -25,7 +25,7 @@ test('/pokedex <name>: its number, types, Pokédex counts, evolutions, forms and
       '#3 Eevee · Normal · common · caught ✓ (2 seen, 1 caught, 0 shiny)',
       'Evolves into: Vaporeon (Water Stone) · Espeon (friendship, by day) · Umbreon (friendship, at night)',
       'Forms: none',
-      'You have: Eevee Lv 12 (lead) · Eevee Lv 3 (PC box #1)',
+      'You have: Eevee Lv 12 (lead) · Eevee Lv 3 (PC Box #1)',
     ].join('\n'),
   )
   // Seen, not caught; what it evolves from, read off the same chain; a final stage.
@@ -87,8 +87,8 @@ test('/pokedex <name> names six of yours, counts the rest, and fits a narrow ter
   })
   const wide = await cmd($, 'pokedex', 'eevee')
   expect(wide).toContain(
-    'You have: Eevee Lv 12 (lead) · Eevee Lv 2 (PC box #1) · Eevee Lv 3 (PC box #2) · Eevee Lv 4 (PC box #3) · ' +
-      'Eevee Lv 5 (PC box #4) · Eevee Lv 6 (PC box #5) · … and 3 more',
+    'You have: Eevee Lv 12 (lead) · Eevee Lv 2 (PC Box #1) · Eevee Lv 3 (PC Box #2) · Eevee Lv 4 (PC Box #3) · ' +
+      'Eevee Lv 5 (PC Box #4) · Eevee Lv 6 (PC Box #5) · … and 3 more',
   )
   for (const columns of [40, 60, 80]) {
     const text = await sized($, 'eevee', columns)

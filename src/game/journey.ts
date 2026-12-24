@@ -29,7 +29,7 @@ const refuse = (save: Save, text: string): Change => ({ save, text, isError: tru
  */
 export function buyTicket(save: Save, cash: number, r: TravelRegion): Change {
   if (save.journey.isUndecided)
-    return refuse(save, 'Choose to keep your save or start fresh first: /pokemon keep or /pokemon fresh.')
+    return refuse(save, 'Choose to keep your save or start fresh first, in the Region window.')
   const state = ticketState(save.journey, save.dex, r)
   if (state === 'owned') return refuse(save, `You already own the ${r.name} ferry ticket.`)
   if (state === 'unavailable') {
@@ -92,7 +92,7 @@ export function chooseStarter(save: Save, r: TravelRegion, m: Member, now: numbe
       ...kept.save,
       journey: { ...kept.save.journey, starters: { ...kept.save.journey.starters, [r.id]: { species: m.species } } },
     },
-    text: kept.isInParty ? `${name} joined your party!` : `${name} was sent to the PC box.`,
+    text: kept.isInParty ? `${name} joined your party!` : `${name} was sent to the PC Box.`,
     isError: false,
   }
 }

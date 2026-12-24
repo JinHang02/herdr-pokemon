@@ -598,7 +598,7 @@ test(
     expect(await cmd($, 'pokemon', 'evolve charmander')).toBe('What? Charmander is evolving!')
     // Pancham reaches Lv 32 with its Dark-type partner, then the partner goes, all while the screen plays.
     expect(await cmd($, 'pokemon', 'give rare candy pancham')).toContain('Lv 32')
-    expect(await cmd($, 'pokemon', 'deposit umbreon')).toContain('PC box')
+    expect(await cmd($, 'pokemon', 'deposit umbreon')).toContain('PC Box')
     for (let i = 0; i < 30; i++) await w.clock.advance(500)
     expect(w.toasts.some(t => t.includes('Pancham is ready'))).toBe(false)
     expect(w.saveNow().party.find(m => m.species === 'pancham')?.isAnnounced).toBeUndefined()

@@ -262,7 +262,7 @@ export default async function (box) {
   await ask('press', 'main')
   await desk(d => d.question)
   await ask('press', 'yes')
-  await desk(d => d.line.text?.startsWith("There's no more room in your PC box!"))
+  await desk(d => d.line.text?.startsWith("There's no more room in your PC Box!"))
 
   assert.deepEqual(
     Object.entries(slow).filter(([, times]) => times.length > 1),

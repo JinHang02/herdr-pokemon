@@ -202,13 +202,11 @@ const lastingIo = (outside: Outside): Io => ({
   },
   // Of a read that failed, the notice on the strip tells, should the next one fail too; and of a write that nobody asked
   // for. What a person asked for has an answer of its own.
-  toast: (text, ms) =>
-    void (
-      text.includes(UNREACHED) ||
-      text === `Pokémon: ${UNSURE}` ||
-      // Herdr can't take a message back, and the next window opens under it: the longest one stands no longer than need be.
-      (hasDesk ? held.set(text, ms) : outside.toast(outsideBox(text), isReady(text) ? 3000 : ms))
-    ),
+  toast(text, ms) {
+    if (text.includes(UNREACHED) || text === `Pokémon: ${UNSURE}`) return
+    if (hasDesk) held.set(text, ms)
+    else shown = [...shown, { text, ms, at: io.now(), hide: outside.toast(outsideBox(text), ms) }].slice(-9)
+  },
   redraw,
 })
 
@@ -471,11 +469,14 @@ let isActing = false
 let hasDesk = false
 // What the game had to say meanwhile, which would lie over its buttons.
 const held = new Map<string, number | undefined>()
-const isReady = (text: string) => text.includes(' is ready to evolve!')
-// Two ask for a click on the strip, which may be too late by then. One more in the box the window tells by itself.
+// What it said last, which may stand there as one opens.
+let shown: { text: string; ms?: number; at: number; hide: () => void }[] = []
+const READ_MS = 3000
+// Two ask for a click on the strip, which may be too late by then. One more in the box the window tells by itself, and
+// that there is no room the next ball says again.
 const isStillSo = (text: string) =>
-  !text.startsWith('Gotcha! ') &&
-  (isReady(text)
+  !/^(Gotcha! |There's no more room )/.test(text) &&
+  (text.includes(' is ready to evolve!')
     ? Boolean(game.desk()?.party.some(m => m.ready === 'yes' && text.startsWith(m.name)))
     : !text.includes(' appeared! Click it') ||
       text.includes(`A wild ${(game.state() as { wild?: { name: string } | null }).wild?.name} appeared!`))
@@ -558,7 +559,12 @@ export const game = {
   /** While one of the four windows is open, it asks for a first partner, and the game's own dialog waits. */
   opened(isOpen: boolean) {
     hasDesk = isOpen
-    if (!isOpen) {
+    if (isOpen)
+      for (const { text, ms, at, hide } of shown.splice(0)) {
+        hide()
+        if (Math.abs(io.now() - at) < READ_MS) held.set(text, ms)
+      }
+    else {
       for (const [text, ms] of held) if (isStillSo(text)) io.toast(text, ms)
       held.clear()
     }

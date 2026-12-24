@@ -5,34 +5,79 @@
   "palette": [
     {
       "title": "Pokemon…",
+      "group": "Pokémon",
       "command": "mod.open",
       "args": { "name": "pokemon" },
       "words": "pokémon command party mart pokedex"
     },
-    { "title": "Pokemon: Pokedex", "command": "pokemon.dex", "words": "pokédex seen caught evolution" },
-    { "title": "Pokemon: PC box", "command": "pokemon.box", "words": "pokémon party swap release nickname" },
-    { "title": "Pokemon: Mart", "command": "pokemon.mart", "words": "pokémart buy items stones shop" },
-    { "title": "Pokemon: regions", "command": "pokemon.region", "words": "ferry ticket sail travel map" },
-    { "title": "Pokemon: hide / show", "command": "layout.toggle", "args": { "id": "pokemon" }, "words": "strip" },
-    { "title": "Pokemon: switch size", "command": "pokemon.size", "words": "strip small normal" },
+    {
+      "title": "Pokemon: Pokedex",
+      "group": "Pokémon",
+      "command": "pokemon.dex",
+      "words": "pokédex seen caught evolution"
+    },
+    {
+      "title": "Pokemon: PC Box",
+      "group": "Pokémon",
+      "command": "pokemon.box",
+      "words": "pokémon party swap release nickname"
+    },
+    {
+      "title": "Pokemon: Mart",
+      "group": "Pokémon",
+      "command": "pokemon.mart",
+      "words": "pokémart buy items stones shop"
+    },
+    {
+      "title": "Pokemon: regions",
+      "group": "Pokémon",
+      "command": "pokemon.region",
+      "words": "ferry ticket sail travel map"
+    },
+    {
+      "title": "Pokemon: hide / show",
+      "group": "Pokémon",
+      "command": "layout.toggle",
+      "args": { "id": "pokemon" },
+      "words": "strip"
+    },
+    { "title": "Pokemon: switch size", "group": "Pokémon", "command": "pokemon.size", "words": "strip small normal" },
     {
       "title": "Pokemon: connect agents",
+      "group": "Pokémon",
       "command": "pokemon.connect",
       "words": "claude code codex pi hooks extension tests commits"
     },
     {
       "title": "Pokemon: disconnect agents",
+      "group": "Pokémon",
       "command": "pokemon.disconnect",
       "words": "claude code codex pi hooks extension remove"
     },
     {
       "title": "Pokemon: share this party",
+      "group": "Pokémon",
       "command": "pokemon.share",
       "words": "sync machines macs"
     },
-    { "title": "Pokemon: use a shared party", "command": "pokemon.use", "words": "sync machines macs" },
-    { "title": "Pokemon: stop sharing", "command": "pokemon.stop", "words": "sync machines macs own party back" },
-    { "title": "Pokemon: remove from my layout", "command": "pokemon.remove", "words": "uninstall strip button" },
-    { "title": "Pokemon: about", "command": "pokemon.about", "words": "credits help" }
+    {
+      "title": "Pokemon: use a shared party",
+      "group": "Pokémon",
+      "command": "pokemon.use",
+      "words": "sync machines macs"
+    },
+    {
+      "title": "Pokemon: stop sharing",
+      "group": "Pokémon",
+      "command": "pokemon.stop",
+      "words": "sync machines macs own party back"
+    },
+    {
+      "title": "Pokemon: remove from my layout",
+      "group": "Pokémon",
+      "command": "pokemon.remove",
+      "words": "uninstall strip button"
+    },
+    { "title": "Pokemon: about", "group": "Pokémon", "command": "pokemon.about", "words": "credits help" }
   ]
 }

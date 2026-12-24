@@ -324,7 +324,7 @@ function screenOf(m      , d          , room        ) {
         title: `MOVE ${name} TO THE PC?`,
         edge: BLUE,
         lines: say(
-          'It keeps its level, XP and item, but earns no XP or friendship in the box. Pokémon… › add brings it back.',
+          'It keeps its level, XP and item, but earns no XP or friendship in the box. The PC Box brings it back.',
         ),
       }
     case 'release':

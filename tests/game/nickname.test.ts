@@ -29,7 +29,7 @@ test(
     expect(await cmd($, 'pokemon', 'party')).toContain('Sparky (Charmander)')
     expect(await cmd($, 'pokemon', 'evolve sparky')).toBe('Sparky evolved into Charmeleon!')
     expect(await cmd($, 'pokemon', 'party')).toContain('Sparky (Charmeleon)')
-    expect(await cmd($, 'pokemon', 'deposit sparky')).toBe('Sparky (Lv 16) went into the PC box.')
+    expect(await cmd($, 'pokemon', 'deposit sparky')).toBe('Sparky (Lv 16) went into the PC Box.')
     expect(await cmd($, 'pokemon', 'box')).toContain('Sparky (Charmeleon)')
     expect(await swapMember(engineOver(w.store), w.saveNow().party[0]?.id ?? '', sparky.id)).toContain('Sparky joined')
     expect(w.saveNow().party[0]?.nickname).toBe('Sparky')
