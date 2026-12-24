@@ -4,6 +4,7 @@
 import { BLUE, BUTTON, HINT_GREY, INK, PANEL_BG, PANEL_EDGE, RED, wrap } from './dialogs'
 import type { DialogHit, DialogProps } from './dialogs'
 import { itemName } from './items'
+import { slug } from './lookup'
 import { NICK_MAX } from './nickname'
 import { callOf, displayName, level, nameOf, widthOf } from './save'
 import type { Member } from './save'
@@ -145,9 +146,14 @@ function rows(m: Menu, d: MenuData): Row[] {
         })),
       ]
     case 'swap': {
-      const want = m.typed.toLowerCase()
-      // Match the nickname or the species, as `/pokemon box eevee` does.
-      const hit = (b: Member) => [callOf(b), displayName(b.species, b.form)].some(n => n.toLowerCase().startsWith(want))
+      // The nickname or the species, with or without its signs (`hooh`, `mr mime`); as typed too, for a name of signs alone.
+      const typed = m.typed.trim().toLowerCase()
+      const plain = (name: string) => slug(name).replaceAll('-', '')
+      const want = plain(typed)
+      const hit = (b: Member) =>
+        [callOf(b), displayName(b.species, b.form)].some(
+          n => n.toLowerCase().startsWith(typed) || (want && plain(n).startsWith(want)),
+        )
       return d.box.filter(hit).map((b): Row => ({
         label: `${nameOf(b)} Lv${level(b.xp)}${b.heldItem ? ` · ${itemName(b.heldItem)}` : ''}`,
         go: () => run({ kind: 'swap', boxId: b.id }),
@@ -172,11 +178,15 @@ const PAGE_ROWS = 6
 
 export const pages = (m: Menu, d: MenuData) => (isList(m) ? Math.max(1, Math.ceil(rows(m, d).length / PAGE_ROWS)) : 1)
 
+// The last one, when the list has got shorter since.
+const pageOf = (m: Menu, d: MenuData) => Math.min(m.page, pages(m, d) - 1)
+
 // The rows on screen: one page of a list, then CANCEL.
 function shown(m: Menu, d: MenuData): Row[] {
   const all = rows(m, d)
   if (!isList(m)) return all
-  return [...all.slice(m.page * PAGE_ROWS, (m.page + 1) * PAGE_ROWS), CANCEL]
+  const page = pageOf(m, d)
+  return [...all.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS), CANCEL]
 }
 
 export const entries = (m: Menu, d: MenuData) => shown(m, d).map(({ label, tag, tone }) => ({ label, tag, tone }))
@@ -191,7 +201,7 @@ export function act(m: Menu, a: MenuAct, d: MenuData, now: number): Result {
   const n = list.length
   const turn = (by: number): Result => {
     const p = pages(m, d)
-    return { menu: p > 1 ? { ...m, page: (m.page + by + p) % p, sel: 0 } : m }
+    return { menu: p > 1 ? { ...m, page: (pageOf(m, d) + by + p) % p, sel: 0 } : m }
   }
   if (typeof a === 'object') {
     if ('typed' in a) {
@@ -328,7 +338,7 @@ function layout(m: Menu, d: MenuData, bandWidth: number) {
   const down = Math.ceil(opts.length / cols)
   const colW = Math.max(0, ...opts.map(o => widthOf(o.label) + (o.tag ? widthOf(o.tag) + 1 : 0))) + 3
   const p = pages(m, d)
-  const pager = p > 1 ? ` ◂ ${m.page + 1}/${p} ▸ ` : ''
+  const pager = p > 1 ? ` ◂ ${pageOf(m, d) + 1}/${p} ▸ ` : ''
   const lineW = Math.max(0, ...s.lines.map(l => widthOf(l.map(([t]) => t).join(''))))
   const hintW = widthOf(s.hint) + 4 + (pager ? widthOf(pager) + 2 : 0)
   const w = 4 + Math.max(lineW, colW * cols, widthOf(s.title) + 4, hintW)

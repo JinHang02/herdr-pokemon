@@ -236,3 +236,35 @@ test('item labels name the item, not its id', () => {
   expect(labels(at('items'), d)[0]).toBe("TAKE King's Rock")
   expect(labels(at('swap'), d)[0]).toMatch(/· Thunder Stone$/)
 })
+
+test('the swap list finds a name typed without its signs, and a nickname of signs alone', () => {
+  const box = ['flabebe', 'mr-mime', 'ho-oh', 'farfetchd', 'nidoran-f', 'porygon-z', 'eevee'].map(s => member(s))
+  const d = data({ box: [...box, member('charmander', { nickname: '★☆' }), member('chikorita', { nickname: 'J.R' })] })
+  const found = (typed: string) => labels(at('swap', { typed }), d).slice(0, -1)
+  for (const [typed, name] of [
+    ['flabebe', 'Flabébé'],
+    ['mr mime', 'Mr. Mime'],
+    ['hooh', 'Ho-Oh'],
+    ['ho-oh', 'Ho-Oh'],
+    ["farfetch'd", "Farfetch'd"],
+    ['farfetchd', "Farfetch'd"],
+    ['nidoran f', 'Nidoran♀'],
+    ['porygon z', 'Porygon-Z'],
+    ['eevee ', 'Eevee'],
+    ['★', '★☆'],
+    ['jr', 'J.R'],
+  ] as const)
+    expect([typed, found(typed).length, found(typed)[0]?.startsWith(name)]).toEqual([typed, 1, true])
+  expect(found('☆')).toEqual([])
+  expect(found('')).toHaveLength(6)
+})
+
+test('a list that got shorter shows its last page, and turns on from there', () => {
+  for (const screen of ['swap', 'items'] as const) {
+    const d = data({ box: boxed(8), bag: boxed(8).map(b => [b.id, b.id, 1]) })
+    const m = at(screen, { page: 4 })
+    expect(entries(m, d)).toHaveLength(3)
+    expect(act(m, 'prev', d, 1).menu?.page).toBe(0)
+    expect(entries(m, data({ box: [], bag: [] }))).toHaveLength(1)
+  }
+})
