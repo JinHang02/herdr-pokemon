@@ -1875,6 +1875,10 @@ describe('what the windows ask for', () => {
     await advance(15_000)
     const earned = b.look()
     assert.deepEqual([earned.rev > bought.rev, earned.money - bought.money, earned.detail('p').xp], [true, 50, 5])
+    await b.earn(5)
+    await advance(1000)
+    const own = b.look()
+    assert.deepEqual([own.rev > earned.rev, own.money - earned.money, own.detail('p').xp], [true, 50, 10])
   })
 
   test('what a window shows is right however often it looks, also while the game is still reading', async () => {
