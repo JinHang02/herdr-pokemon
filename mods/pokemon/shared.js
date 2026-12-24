@@ -1,5 +1,5 @@
 // The save in a versioned document of a Herdr core, this machine's or another's, for several machines to play at once.
-import { isObject } from './game/travel-regions.js'
+import { isObject, newJourney } from './game/travel-regions.js'
 import { callOf, loadSave, newId, SAVE_VERSION } from './game/save.js'
 import { COLUMNS } from './grid.js'
                                           
@@ -197,7 +197,9 @@ export function docKeeper(io    , core      , on               , me        , onA
       const { doc, version, local } = over.mark        
       // First, as it can be made again without harm: failing after the document's, it would call that one failed too.
       const isOwn = JSON.stringify(joined({}, next)) !== JSON.stringify(joined({}, over.store))
-      if (isOwn && !(await file.write(joined(local.store, next), local))) return false
+      // A save made for these alone still has its first starter to choose.
+      const own = { save: { journey: newJourney() }, ...local.store }
+      if (isOwn && !(await file.write(joined(own, next), local))) return false
       const text = textOf(next)
       if (text === textOf(over.store) && (on === null || doc.writers?.[me])) return true
       const id = newId()

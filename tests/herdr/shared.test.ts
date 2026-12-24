@@ -975,6 +975,22 @@ describe("another machine's party", () => {
     assert.deepEqual(doc(), { ...live(), writers: { a: '1' }, left: { b: now }, store: doc().store })
   })
 
+  test('a Mac with no party of its own still has its first starter to choose after it', async () => {
+    const own = { together: { at: 0, ms: {} } }
+    const b = await player('b', { ...own, shared: { id: 'a', name: 'Mac a' } })
+    await b.run('buy fire stone')
+    await b.run('size small')
+    const files = filesOf({ ...b.file(), wish: { do: 'stop' } })
+    const { home, io } = starts('b', files)
+    assert.deepEqual(await home(), FILED)
+    const { register } = await import(`../../src/game/register.ts?test=${++copies}`)
+    const engine = createEngine(register, createHost(io))
+    await answered(engine.call('session.start', { surface: 'terminal', isInteractive: true }))
+    await answered(engine.call('command.run', { command: 'pokemon', args: 'choose squirtle', presentation: {} }))
+    const { save } = at(files)
+    assert.deepEqual([save.size, save.party.map((m: any) => m.species)], ['small', ['squirtle']])
+  })
+
   test("is let go of though it can't be reached, or no core answers", async () => {
     for (const how of ['isDown', 'isSilent'] as const) {
       cores[how] = true
