@@ -14,10 +14,13 @@ import { CELL, focusOf, isStray, keyOf, placeOf, wordsOf } from './grid'
 import type { Spot } from './grid'
 import type { LayoutHow } from './install'
 import type { Wish } from './shared'
+import type { Name } from './window'
 
 type Cells = Extract<Drawn, { kind: 'cells' }>
 export type Props = {
-  view?: 'screen' | 'button' | 'connect'
+  view?: 'screen' | 'button' | 'connect' | 'desk'
+  /** Which of the four windows. */
+  to?: Name
   how?: How | LayoutHow | Wish['do']
   overlay?: string
   hasKeys?: boolean

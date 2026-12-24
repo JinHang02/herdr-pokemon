@@ -1,5 +1,6 @@
 // What a window (Pokédex, PC Box, Mart, Region) is made of, and all that the four share but for the drawing: where the
 // person is and was, what is on its way, undo, and what changed by itself. Nothing here needs Herdr.
+import type { PictureOf } from './art'
 import type { Element } from 'gpui-kit'
 
 import type { Act, Answer, Desk, EvoStep, Mon } from '../game/desk'
@@ -108,6 +109,8 @@ export type Hands<S extends Place> = {
    * @param preview what a press would do, while one is pointed at.
    */
   line(rest: string, preview?: string): Element
+  /** The large picture of a species, null until it is there: then draw the mark. `size`: in points. */
+  picture: PictureOf
   /** The line of `fields` that fills `s[key]`, for `field` of the kit: `q`'s with the id `search`. */
   field(key: keyof S & string): Field
 }
@@ -207,6 +210,8 @@ export type Around = {
   trouble(): Trouble | null
   /** Null: another one is still on its way, and this one wasn't asked. */
   act(act: Act): Promise<Answer | null>
+  /** Reads the save anew: `desk` is as it stands once this is done. Fails when it can't be read. */
+  look(): Promise<unknown>
   family(desk: Desk, number: number): EvoStep[]
   toast(text: string): void
   /** Of the list and the keyboard now. */
@@ -222,6 +227,8 @@ export type Around = {
 const SAVING_MS = 300
 const LONG_MS = 5000
 const NEWS_MS = 10_000
+// How often a save that can't be read, or doesn't answer, is asked for again.
+const CHECK_MS = 5000
 // The desk can show a change a moment after its answer.
 const MINE_MS = 1000
 const STARTING = 'The game is starting. Changes come back in a moment.'
@@ -257,6 +264,8 @@ export class Windows {
   news: (News & { at: number }) | null = null
   doing: { act: Act; at: number; told: string } | null = null
   mine: { act: Act; at: number } | null = null
+  // The last change may or may not have been made. `at`: when it was last looked for.
+  unsure: { at: number } | null = null
   families = new Map<number, EvoStep[]>()
 
   constructor(views: Views, around: Around) {
@@ -277,7 +286,8 @@ export class Windows {
   }
   get off(): string | null {
     if (this.trouble) return this.trouble.text
-    return this.around.desk() ? null : STARTING
+    if (!this.around.desk()) return STARTING
+    return this.unsure && 'Checking your save…'
   }
 
   // ── Opening, links and back ──
@@ -452,6 +462,7 @@ export class Windows {
         this.bump()
         if (!answer) return void (this.said = { text: 'Another change is still being saved. Try again.', isBad: true })
         const { isDone, isUnsure, undo } = answer
+        if (isUnsure) this.readAgain((this.unsure = { at: 0 }))
         if (act.do === 'sail' && isDone && this.isOpen) return this.around.sailed()
         const text = isUndo && isDone ? `Undone. ${answer.text}` : answer.text
         if (!this.isOpen) return this.around.toast(text)
@@ -460,6 +471,19 @@ export class Windows {
         if (isDone || isUnsure) this.undo = (!isUndo && undo) || null
       })
     return true
+  }
+
+  // No press may make a second time what was made already: nothing goes on before the save has been read again.
+  private readAgain(unsure: { at: number }) {
+    unsure.at = Date.now()
+    this.around.look().then(
+      () => {
+        if (this.unsure !== unsure) return
+        this.unsure = null
+        this.bump()
+      },
+      () => {},
+    )
   }
 
   takeBack() {
@@ -529,6 +553,7 @@ export class Windows {
         this.bump()
       }
     }
+    if (this.unsure && since(this.unsure.at) >= CHECK_MS) this.readAgain(this.unsure)
     if (this.news && since(this.news.at) >= NEWS_MS) this.closeNews()
   }
 
