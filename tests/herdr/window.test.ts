@@ -15,7 +15,7 @@ import { deskFor, SAVES, SCENES } from '../desk-sample'
 import type { BoxPlace } from '../../src/herdr/view-plain'
 
 const NAMES =
-  'div,button,cardFace,empty,field,FAMILIES,foot,header,section,side,top,h_flex,v_flex,artwork,bar,chips,evolutionParts,icon,message,note,paintOf,pressable,regionDot,row,widthOf'.split(
+  'div,FAMILIES,Shelf,artwork,bar,button,card,cardFace,chips,count,dropPlace,empty,evolutionParts,field,foot,frame,h_flex,header,icon,linesOf,list,message,note,paintOf,pressable,regionDot,row,section,select,side,top,typeIcon,v_flex,widthOf'.split(
     ',',
   )
 registerHooks({
@@ -28,6 +28,7 @@ registerHooks({
         }
       : next(name, context),
 })
+const { box } = await import('../../src/herdr/view-box')
 const { plainBox } = await import('../../src/herdr/view-plain')
 const { dex } = await import('../../src/herdr/view-dex')
 
@@ -554,6 +555,43 @@ test('one released elsewhere is not chosen any more, its question closes, and no
   assert.equal(w.groups[0]!.keys[41], groups[0]!.keys[41])
   change(d => ({ box: d.box.filter(m => m.id !== 'b41') }))
   assert.equal(w.news!.text, `${was.box[41]!.name} is no longer here.`)
+})
+
+test('a name half typed is for the one it was begun for, however another one comes to be chosen', () => {
+  const without = (id: string) => (d: Desk) => ({ box: d.box.filter(m => m.id !== id) })
+  const ways: [string, () => void][] = [
+    ['clicked', () => w.choose('b41')],
+    ['dropped', () => w.set({ at: 'p2' })],
+    ['found by a search', () => w.set({ q: was.box[93]!.name })],
+    ['released elsewhere', () => change(without('b40'))],
+    ['released elsewhere, then clicked', () => (change(without('b40')), w.choose('b41'))],
+    ['the last one released elsewhere, then the lead', () => (change(() => ({ box: [] })), w.set({ at: 'p0' }))],
+    [
+      'released elsewhere, then the mod loaded again',
+      () => {
+        const rest = w.rest()!
+        change(without('b40'))
+        w.close()
+        w.resume(rest)
+        assert.equal(w.s.q, '')
+      },
+    ],
+  ]
+  const was = desk
+  const kept = ways.filter(([, choose]) => {
+    desk = was
+    w = new Windows({ ...w.views, box: box as View<any, any> }, w.around)
+    w.open({ to: 'box' })
+    w.choose('b40')
+    w.set({ name: 'Rex' } as Partial<Place>)
+    choose()
+    assert.notEqual(w.s.at, 'b40')
+    return (w.s as { name?: string }).name !== undefined
+  })
+  assert.deepEqual(
+    kept.map(([how]) => how),
+    [],
+  )
 })
 
 test('one sent to the box out of sight of a search is told of, with the way to it', async () => {

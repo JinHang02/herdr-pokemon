@@ -278,7 +278,7 @@ export class Windows {
   said: { text: string; isBad: boolean; at: number } | null = null
   /** Whether that was said a moment ago: where a view has no fixed line it is told that long, over the list. */
   isFresh = false
-  private resumes: Pick<Rest, 'typed' | 'focus'> | null = null
+  private resumes: Omit<Rest, 'to'> | null = null
   undo: Act | null = null
   news: (News & { at: number }) | null = null
   // Told after news of joy.
@@ -335,11 +335,13 @@ export class Windows {
     if (Object.keys(goal).length > 1 && this.desk) this.arrive(goal)
     else this.enter(goal.to, this.left(goal.to))
     if (!this.desk || !this.resumes) return
-    const { typed, focus } = this.resumes
+    const { at, typed, focus } = this.resumes
+    const isThere = this.s.at === at
     this.resumes = null
     // Not by a link: there is nothing to go back to.
     this.own = {}
     this.set(typed)
+    if (!isThere) this.states[this.tab] = this.with(this.s, this.s.at)
     this.focus = focus
   }
 
@@ -350,9 +352,9 @@ export class Windows {
     return { to: this.tab, at: this.s.at, typed: Object.fromEntries(typed), focus: this.around.focus() }
   }
 
-  resume({ to, at, ...rest }: Rest) {
+  resume({ to, ...rest }: Rest) {
     this.resumes = rest
-    this.open({ to, at } as Goal)
+    this.open({ to, at: rest.at } as Goal)
   }
 
   /** What is on its way goes on; its answer is told in a toast. */
@@ -447,7 +449,8 @@ export class Windows {
 
   set(next: Partial<Place>) {
     if (!this.desk) return
-    this.states[this.tab] = { ...this.s, ...next }
+    const s = { ...this.s, ...next }
+    this.states[this.tab] = s.at === this.s.at ? s : this.with(s, s.at)
     this.bump()
     const list = this.view.list(this.s, this.desk)
     if (same(list, this.listed)) return
@@ -461,7 +464,12 @@ export class Windows {
 
   choose(key: string) {
     if (!this.desk || key === this.s.at) return
-    this.set(this.view.choose?.(this.s, key) ?? { at: key })
+    this.set({ at: key })
+  }
+
+  /** `s` with that one chosen: nothing begun with another, such as a nickname half typed, goes over to it. */
+  private with(s: Place, at: string): Place {
+    return this.view.choose?.(s, at) ?? { ...s, at }
   }
 
   /**
@@ -724,7 +732,7 @@ export class Windows {
     if (at && this.view.nameOf(at, this.desk!) === null) {
       const name = was && this.view.nameOf(at, was)
       if (name && !this.isMine(at)) this.tell(`${name} is no longer here.`, true)
-      this.states[this.tab] = { ...this.s, at: '', ask: undefined }
+      this.states[this.tab] = { ...this.with(this.s, ''), ask: undefined }
     } else if (ask && !this.question()) {
       this.states[this.tab] = { ...this.s, ask: undefined }
       this.tell('It has changed since: look again.', true)
