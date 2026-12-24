@@ -247,7 +247,7 @@ export default async function (box) {
   assert.equal(box.status().focused_pane, pane)
 
   // Sailed while the Pokémon rest: no crossing plays, so the window stays, says so and offers the first
-  // partner. With this full box there is no room for it, and that is said too.
+  // partner. With this full box there is no room for it, and the way to the box is offered instead.
   run('pokemon.run pokemon off')
   await till(s => s.isOff)
   run('pokemon.region')
@@ -260,9 +260,7 @@ export default async function (box) {
   await look('windows-sailed-at-rest')
   await ask('press', 'partner-treecko')
   await ask('press', 'main')
-  await desk(d => d.question)
-  await ask('press', 'yes')
-  await desk(d => d.line.text?.startsWith("There's no more room in your PC Box!"))
+  await desk(d => d.tab === 'box' && !d.question)
 
   assert.deepEqual(
     Object.entries(slow).filter(([, times]) => times.length > 1),

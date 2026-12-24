@@ -1667,12 +1667,10 @@ export function section(ui    , title        , children                      )  
                 
  
                                                                  
-/** The chain, a column a stage; with a stage of more than two, a row for each, so that every condition can be read. */
-export function evolution(ui    , props                )          {
-  const parts = evolutionParts(ui, props).map(part => part())
-  return parts.length === 1 ? parts[0]  : v_flex().gap(4).children(parts)
-}
-/** The same as parts of a `side`, after a heading: a row for each stage where there are many, for the keyboard. */
+/**
+ * The chain as parts of a `side`, after a heading: a column a stage; with a stage of more than two, a row for each, so that
+ * every condition can be read and the keyboard gets to it.
+ */
 export function evolutionParts(ui    , { paint, stages }                )                    {
   const { p, size } = ui
   const where = ({ name, color }                                      ) =>
@@ -1764,7 +1762,7 @@ export function evolutionParts(ui    , { paint, stages }                )       
                                                        
                                        
                                                                                        
-                                                                                
+                                                           
                                   
                
  

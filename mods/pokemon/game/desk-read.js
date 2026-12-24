@@ -419,8 +419,14 @@ function build(at          , rev        )       {
     }
   }
 
+  // One drawing asks for it several times.
+  let last                                                              
   function search(text        ) {
     const want = joined(slug(soughtIn(text)))
+    if (last?.want !== want) last = { want, found: find(want) }
+    return last.found
+  }
+  function find(want        ) {
     if (!want) return { rows: [], yours: [] }
     const yours = yoursThat(m => m.nickname !== undefined && joined(slug(m.nickname)).includes(want))
     const nicked = new Set(yours.map(m => m.number))

@@ -552,6 +552,17 @@ test('search folds accents, dots, spaces and hyphens, and tells what is not seen
   expect(['', ' ', '#', '?!'].map(t => desk.search(t))).toEqual(Array(4).fill({ rows: [], yours: [] }))
 })
 
+test('a search asked for again is not worked out again, and is never an old one', () => {
+  const named = (nickname: string) => deskOf(at(withParty([member('mew', { nickname })])))
+  const desk = named('Mochi')
+  const found = desk.search('mochi')
+  expect(desk.search(' Mochi')).toBe(found)
+  expect([desk.search('zed').yours, desk.search('')]).toEqual([[], { rows: [], yours: [] }])
+  expect(desk.search('mochi')).toEqual(found)
+  const [before, after] = [found, named('Zed').search('mochi')].map(it => it.yours.length)
+  expect([before, after]).toEqual([1, 0])
+})
+
 test('an undecided save keeps its region rows', () => {
   const desk = deskOf(at({ ...emptySave(), journey: { ...keptJourney(), isUndecided: true } }))
   expect([desk.isUndecided, desk.regions.length, desk.partner]).toEqual([true, 8, null])

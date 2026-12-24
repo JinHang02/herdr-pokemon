@@ -310,7 +310,7 @@ test('a long way to evolve is broken between its words, inside its column', () =
     onPress() {},
     speech: 'Urshifu',
   }
-  const link = find(K.evolution(ui, { paint: K.paintOf([], false), stages: [[step]] }), 'way-a-0')
+  const link = find(K.evolutionParts(ui, { paint: K.paintOf([], false), stages: [[step]] })[0]!(), 'way-a-0')
   assert.ok(link.max_w_full)
   assert.deepEqual([link.kids[0].of.min_w, link.whitespace_nowrap], [[0], undefined])
 })

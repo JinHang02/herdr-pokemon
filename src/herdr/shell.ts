@@ -84,6 +84,8 @@ const overlay = (to: Name) => {
 /** Opens the window at `goal`, or where the person left it; asked again for what it shows, it closes. */
 export function openDesk(goal: Goal = { to: windows.tab }) {
   if (goal.to === windows.tab && Math.abs(Date.now() - openedAt) < DOUBLE_MS) return
+  // Still there since it was asked to close: Herdr dropped it without a word.
+  if (shell?.isLeaving) shell = null
   if (!shell) {
     windows.open(goal)
     return overlay(goal.to)
@@ -93,7 +95,11 @@ export function openDesk(goal: Goal = { to: windows.tab }) {
   windows.open(goal)
 }
 
-const shut = () => void (shell && closeOverlay(shell.id))
+function shut() {
+  if (!shell) return
+  shell.isLeaving = true
+  closeOverlay(shell.id)
+}
 
 // Perhaps by another version of the mod.
 function restStored(): Rest | null {
@@ -116,6 +122,7 @@ export class Shell {
   lookedAt = -Infinity
   isDirty = false
   isShut = false
+  isLeaving = false
   // Whether the view drew the line with Undo; without it a toast has its words.
   hasLine = false
   renders = 0
@@ -145,20 +152,21 @@ export class Shell {
     for (const [id, field] of this.fields)
       // Once only, though it may be told by the key too, which would then press Enter in the list.
       if (id.endsWith(' q')) field.onEnter = cx => this.ui.fire(cx => this.toFound(cx), cx)
-    shell = this
     // The mod was loaded again under it.
     if (!windows.isOpen) {
       const rest = restStored()
       if (rest) windows.resume(rest)
       else windows.open({ to: to ?? 'dex' })
     }
-    game.opened(true)
     this.changed()
     cx.timer.every(WATCH_MS, cx => {
       const from = Date.now()
       this.watch(cx)
       took('a look at the save', from)
     })
+    // Last, as Herdr may stop any of this: half made, it would be taken for an open window.
+    shell = this
+    game.opened(true)
   }
 
   /** Not in a render, where no field may be written to. */
