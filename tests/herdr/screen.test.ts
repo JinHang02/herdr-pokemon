@@ -5,6 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { KeyEvent } from 'gpui-kit'
 
 import { emptySave } from '../../src/game/save'
+import type { TextRun } from '../../src/game/sprite'
 import type { Drawn } from '../../src/herdr/game'
 import { focusOf, isStray, keyOf, piecesOf, placeOf, wordsOf } from '../../src/herdr/grid'
 import type { Outside } from '../../src/herdr/host'
@@ -98,6 +99,17 @@ test('the second press of a double click acts only on the screen the first one m
   assert.equal(isStray(3, w.screen()!), true)
   assert.equal(isStray(1, w.screen()!), false, 'a click of its own')
   assert.equal(isStray(2, w.screen()!), false, 'twice on the same screen, as on the arrows of a long list')
+})
+
+test("a double click on the Mart's Buy doesn't press the Sail that takes its place", () => {
+  const mart = (button: string) => ({
+    element: 'mart',
+    lines: [[[' Tickets ', '', '']], [[button, '', '']]] as TextRun[][],
+  })
+  assert.equal(isStray(1, mart('Buy ₽150,000')), false)
+  assert.equal(isStray(2, mart('Buy ₽150,000')), false)
+  assert.equal(isStray(2, mart(' Sail ')), true)
+  assert.equal(isStray(1, mart(' Sail ')), false)
 })
 
 test('a key reaches the game under the name its screens know, and a shortcut never does', () => {

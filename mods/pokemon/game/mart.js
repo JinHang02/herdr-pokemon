@@ -2,7 +2,7 @@ import { h } from '../engine/claude-code.js'
                                                
 
                                                    
-import { clip, width } from './dialogs.js'
+import { clip, RED, width } from './dialogs.js'
 import { commas as fmt } from './items.js'
                                        
 import { isShifted, typedBy } from './typing.js'
@@ -17,7 +17,7 @@ import { isShifted, typedBy } from './typing.js'
                
               
                 
-                                               
+                                 
  
 // `top`: the first list row shown.
                                                                               
@@ -49,7 +49,7 @@ import { isShifted, typedBy } from './typing.js'
            
                    
                     
-                                                                             
+                                                                                                
 // A control: row `y`, columns `x0` to `x1` (exclusive).
                                                                  
 
@@ -78,7 +78,6 @@ const BLUE = '#3a6ea5'
 const PAPER = '#f4f1e6'
 const INK = '#222222'
 const PICKED = '#ffe28a'
-const RED = '#e3350d'
 const GREY = '#888888'
 const WHITE = '#ffffff'
 const DARK_BLUE = '#2a4f78'
@@ -127,8 +126,8 @@ export function act(p           , s           , a     )                         
   if (a === 'close') return { state: s, post: { close: true } }
   const item = picked(p, s)
   if (item?.ticket) {
-    const isBuy = a === 'buy' || a === 'enter'
-    return isBuy && item.ticket.state !== 'owned' ? { state: s, post: { buy: { id: item.id, qty: 1 } } } : { state: s }
+    if (a !== 'buy' && a !== 'enter') return { state: s }
+    return { state: s, post: item.ticket.state === 'owned' ? { sail: item.id } : { buy: { id: item.id, qty: 1 } } }
   }
   if (a === 'less') return { state: { ...s, qty: Math.max(1, s.qty - 1) } }
   if (a === 'more') return { state: { ...s, qty: Math.min(room(p, s), s.qty + 1) } }
@@ -247,8 +246,8 @@ export function martRows(p           , s            = p.state)                  
   ]
   const ticketTiers = (ticket                                 )             => {
     if (ticket.state === 'owned') {
-      const hint         = [`Sail with ${ticket.hint}`, BLUE, PAPER]
-      return [[['  ', INK, PAPER], hint], [hint]]
+      const sail         = [' Sail ', WHITE, RED, 'buy']
+      return [[['  ', INK, PAPER], sail], [sail]]
     }
     const buy = (label        )         => [label, WHITE, canBuy && ticket.state === 'buyable' ? RED : GREY, 'buy']
     const lead           =
@@ -282,7 +281,7 @@ export function martRows(p           , s            = p.state)                  
   const icon = p.icon && p.icon.length <= body && left + 2 + ICON_COLUMNS + actionsWidth <= p.columns ? p.icon : null
   const textWidth = Math.max(1, p.columns - left - 1 - (icon ? ICON_COLUMNS + 2 : 0) - 2)
   const party = item?.party ? fit(`Your party: ${item.party}`, textWidth) : null
-  const textRows = Math.max(1, Math.min(3, body - 2 - (party ? 1 : 0)))
+  const textRows = Math.max(1, body - 2 - (party ? 1 : 0))
   const heading = item?.ticket ? item.name : `${item?.name} · in bag: ${have}`
   const details              = item
     ? [

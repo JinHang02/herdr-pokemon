@@ -2469,7 +2469,7 @@ const ticketItems = (s: Save): MartItem[] =>
     price: TICKET_PRICE,
     color: r.color,
     text: `Sails you to ${r.name} and back, as often as you like.`,
-    ticket: { state: ticketState(s.journey, s.dex, r), hint: `Pokémon… › travel ${r.id}` },
+    ticket: { state: ticketState(s.journey, s.dex, r) },
   }))
 
 /** The parts of the Mart's props another window's write may change, as one JSON string. */
@@ -2545,8 +2545,9 @@ async function martAct($: EngineInterface, a: Act): Promise<{ props: MartProps }
   // Enter straight after a buy asks first: Enter ends every line typed, and the Mart keeps the keys after a click.
   if (a === 'enter' && mart.isBought && !mart.isAsked) {
     const item = p.items.filter(i => i.tab === p.tabs[was.tab])[was.sel]
-    if (item && !item.ticket) {
-      mart = { ...mart, isAsked: true, message: `Press Enter again to buy another ${item.name}.`, isError: false }
+    if (item) {
+      const again = item.ticket ? 'sail' : `buy another ${item.name}`
+      mart = { ...mart, isAsked: true, message: `Press Enter again to ${again}.`, isError: false }
       return { props: martProps() }
     }
   }
@@ -2565,8 +2566,15 @@ async function martAct($: EngineInterface, a: Act): Promise<{ props: MartProps }
     closeMart($)
     return null
   }
-  if (done.post && 'buy' in done.post) {
+  if (done.post) {
     try {
+      if ('sail' in done.post) {
+        const text = await travelCommand($, ticketRegion(done.post.sail)!.id)
+        if (mart.isOpen) mart = { ...mart, message: text, isError: true }
+        // In a window too small for the crossing, only words tell of it.
+        else if (!voyage) $.ui.toast(text)
+        return mart.isOpen ? { props: martProps() } : null
+      }
       const { text, isError } = await buyItem($, done.post.buy.id, done.post.buy.qty)
       // Bought: back to one. Refused: the quantity stays, to change and try again.
       mart = {

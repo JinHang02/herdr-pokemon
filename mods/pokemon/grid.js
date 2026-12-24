@@ -65,8 +65,10 @@ let met = ''
  * @param clicks how many presses in a row this is, as Herdr counts them.
  */
 export function isStray(clicks        , { element, lines }                                         ) {
-  // The Mart is one screen, whatever its title bar says; the others are told apart by their titles.
-  const shown = element === 'mart' ? element : wordsOf(lines).split('\n')[0] 
+  const words = wordsOf(lines)
+  // The Mart is one screen, whatever its title bar says, but for the Sail that takes the place of a ticket's Buy; the
+  // others are told apart by their titles.
+  const shown = element === 'mart' ? `mart ${/\bSail$/.test(words)}` : words.split('\n')[0] 
   if (clicks < 2) met = shown
   return shown !== met
 }

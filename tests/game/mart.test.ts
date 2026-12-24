@@ -142,16 +142,16 @@ test('the description wraps to at most 3 lines, and a party line shows when an i
   expect(lines(props()).join('\n')).not.toContain('Your party')
 })
 
-test('a description that runs past its lines ends the last one with …, inside the column', () => {
-  // As in the band at 100 columns less Claude Code's [-]: "It is the blue of a pool of clear" with no mark.
+test('a description takes the rows it needs; past the last it ends with …, inside the column', () => {
   const water = { ...START, sel: 1 }
   const at96 = Math.floor(96 * 0.44)
-  const cut = lines(props({ columns: 96, rows: 11, icon: textRows(ICONS['water-stone']!), state: water }))
-  for (const line of cut) expect([...line].length).toBe(96)
-  expect(cut.slice(3, 6).map(l => l.slice(at96 + 16).trim())).toEqual([
+  const drawn = lines(props({ columns: 96, rows: 11, icon: textRows(ICONS['water-stone']!), state: water }))
+  for (const line of drawn) expect([...line].length).toBe(96)
+  expect(drawn.slice(3, 7).map(l => l.slice(at96 + 16).trim())).toEqual([
     'A peculiar stone that can make',
     'certain species of Pokémon evolve.',
-    'It is the blue of a pool of clear…',
+    'It is the blue of a pool of clear',
+    'water.',
   ])
   // One that fits has no mark.
   const whole = lines(props({ columns: 100, rows: 11, icon: textRows(ICONS['water-stone']!), state: water }))
@@ -314,7 +314,7 @@ const ticketItems = (states: TicketState[], regions: readonly TravelRegion[] = T
     price: TICKET_PRICE,
     color: r.color,
     text: `Sails you to ${r.name} and back, as often as you like.`,
-    ticket: { state: states[i] ?? 'unavailable', hint: `Pokémon… › travel ${r.id}` },
+    ticket: { state: states[i] ?? 'unavailable' },
   }))
 // The Mart open on the Tickets tab, Johto selected, its ticket `johto` and every later one unavailable.
 const ticketProps = (johto: TicketState, extra: Partial<MartProps> = {}): MartProps =>
@@ -357,19 +357,19 @@ test('a buyable ticket shows its price; Buy is red with the ₽ to pay for it, g
   expect(body(p)[1]?.slice(0, left)).toMatch(/^ {2}Hoenn ferry ticket +Unavailable $/)
   expect(lines(p)[10]?.slice(left)).toMatch(/^│ {2}Buy ₽150,000 +$/)
   const colour = (q: MartProps) => martRows(q).lines[10]?.find(r => r[0] === 'Buy ₽150,000')?.[2]
-  expect(colour(p)).toBe('#e3350d')
-  expect(colour(ticketProps('buyable', { balance: TICKET_PRICE }))).toBe('#e3350d')
+  expect(colour(p)).toBe('#b3261e')
+  expect(colour(ticketProps('buyable', { balance: TICKET_PRICE }))).toBe('#b3261e')
   expect(colour(ticketProps('buyable', { balance: TICKET_PRICE - 1 }))).toBe('#888888')
   expect(act(p, p.state, 'buy').post).toEqual({ buy: { id: 'ticket-johto', qty: 1 } })
 })
 
-test('an owned ticket says Owned and how to sail, and has no Buy', () => {
+test('an owned ticket says Owned and has a button to sail in place of Buy', () => {
   const p = ticketProps('owned')
   expect(body(p)[0]?.slice(0, left)).toMatch(/^▶ Johto ferry ticket +Owned $/)
-  expect(lines(p)[10]?.slice(left)).toMatch(/^│ {2}Sail with Pokémon… › travel johto +$/)
-  expect(hitAt(p, p.state, 'buy')).toBeUndefined()
-  expect(act(p, p.state, 'buy')).toEqual({ state: p.state })
-  expect(act(p, p.state, 'enter')).toEqual({ state: p.state })
+  expect(lines(p)[10]?.slice(left)).toMatch(/^│ {3}Sail +$/)
+  expect(hitAt(p, p.state, 'buy')).toBeDefined()
+  for (const a of ['buy', 'enter'] as const)
+    expect(act(p, p.state, a)).toEqual({ state: p.state, post: { sail: 'ticket-johto' } })
 })
 
 test("a ticket's details name it and say what it does, with no count in the bag", () => {
@@ -388,6 +388,16 @@ test('less, more and Max leave a ticket at one, even with the ₽ for many; a bu
   }
   const p = ticketProps('buyable')
   expect(act(p, { ...p.state, qty: 3 }, 'buy').post).toEqual({ buy: { id: 'ticket-johto', qty: 1 } })
+})
+
+test('a long text takes the empty rows under it, and is cut only at the last', () => {
+  const long = Array.from({ length: 100 }, (_, i) => `word${i}`).join(' ')
+  const p = props({ items: [{ ...props().items[0]!, text: long }], columns: 80, rows: 16, state: START })
+  const drawn = lines(p)
+    .slice(3, -1)
+    .map(l => l.slice(36))
+  expect(drawn.every(l => l.includes('word'))).toBe(true)
+  expect(drawn.filter(l => l.includes('…'))).toHaveLength(1)
 })
 
 test('the title starts with the region label as the hooks module gives it', () => {
@@ -416,7 +426,7 @@ test('the Tickets tab fits every band from 40 columns: each line exactly as wide
           expect(drawn).toHaveLength(rows)
           for (const l of drawn) expect([...text(l)]).toHaveLength(columns)
           const buy = hits.find(h => h.act === 'buy')
-          if (state === 'owned' && sel === 0) expect(buy).toBeUndefined()
-          else expect(text(drawn[buy!.y]!).slice(buy!.x0, buy!.x1)).toContain('₽150,000')
+          const label = state === 'owned' && sel === 0 ? ' Sail ' : '₽150,000'
+          expect(text(drawn[buy!.y]!).slice(buy!.x0, buy!.x1)).toContain(label)
         }
 })

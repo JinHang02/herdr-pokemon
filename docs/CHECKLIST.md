@@ -160,9 +160,9 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | A ticket: refused, bought, owned                                    | screens:147, 154, 155   | screens-ticket-refused, screens-ticket-bought | ok     |
 | No ticket, no crossing                                              | screens:140             |                                               | ok     |
 | `travel` to Kanto, Johto, Hoenn, Sinnoh, Unova, Kalos, Alola, Galar | catch:60                |                                               | ok     |
-| The ferry's screen, to its end and closed early                     | screens:162, 171, 216   | screens-ferry, screens-ferry-late             | ok     |
+| The ferry's screen, to its end and closed early                     | screens:166, 175, 220   | screens-ferry, screens-ferry-late             | ok     |
 | The region's name in the strip                                      | screens:142 (its click) | screens-johto                                 | ok     |
-| There after a restart                                               | screens:195             |                                               | ok     |
+| There after a restart                                               | screens:199             |                                               | ok     |
 
 ## 9. Land, sky and weather
 
@@ -218,15 +218,15 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | After Herdr cut some of the game off, it starts anew: nothing undone, nothing twice | tests/herdr/cut.test:16                          |                                        | unit only |
 | Nothing to bring over: try again, start new                                         | save:109, 121, 130                               | save-failed, save-asking, save-new     | ok        |
 | Herdr's save put aside, Claude Code's party comes again (docs/MIGRATE.md)           | save:133                                         | save-migrated                          | ok        |
-| Keep or fresh, for a save from before the regions                                   | screens:49, 259                                  | screens-keep-or-fresh, screens-fresh   | ok        |
+| Keep or fresh, for a save from before the regions                                   | screens:49, 263                                  | screens-keep-or-fresh, screens-fresh   | ok        |
 | `keep`, `fresh`                                                                     | journey:79, 172                                  |                                        | ok        |
-| The starter screen, by mouse and by key                                             | screens:250, 208                                 | screens-starter, screens-starter-asked | ok        |
+| The starter screen, by mouse and by key                                             | screens:254, 212                                 | screens-starter, screens-starter-asked | ok        |
 | `choose`                                                                            | journey:159                                      |                                        | ok        |
-| `choose` for a starter put off: told once, then opened again, with the keys         | screens:180, 186, 187                            | screens-starter-later                  | ok        |
+| `choose` for a starter put off: told once, then opened again, with the keys         | screens:184, 190, 191                            | screens-starter-later                  | ok        |
 | `choose` for the first partner of a new player, put off                             | install:348                                      | install-fresh-later                    | ok        |
-| The starters of Kanto and Johto                                                     | screens:241, 208                                 |                                        | ok        |
+| The starters of Kanto and Johto                                                     | screens:245, 212                                 |                                        | ok        |
 | The starters of the six other regions                                               | region-starters.test:375, travel-regions.test:40 |                                        | unit only |
-| `restart`: no and yes                                                               | screens:230, 233; journey:150, 156               | screens-restart                        | ok        |
+| `restart`: no and yes                                                               | screens:234, 237; journey:150, 156               | screens-restart                        | ok        |
 
 ## 12. Settings
 
@@ -352,7 +352,7 @@ Each with the payloads of Claude Code (`hooks`) and of Codex (`hooks-codex`, whi
 | Ready to evolve                                  | evolve:77                   | evolve-rays  | ok                |
 | An evolution that has happened                   | evolve:98                   | evolve-white | ok                |
 | The menu's: refused, petted, named               | menu:88, 137, 191, 227      | menu-pet     | ok                |
-| A starter, a save kept                           | screens:207, 48             |              | ok                |
+| A starter, a save kept                           | screens:211, 48             |              | ok                |
 | An answer that comes with the box shut           | box:164                     |              | ok                |
 | A damaged save                                   | save:66                     | save-damaged | ok                |
 | None at rest, none twice                         | agents:221, save:54         |              | ok                |
@@ -382,7 +382,7 @@ Two cores on one Mac stand for two Macs; the test restarts Herdr itself. A real 
 | ------------------------------------------------------- | ------------------------------- | ------- | ------ |
 | CPU: calm, walking, hidden, covered                     | cpu, cpu-lake, cpu-forest, cost |         | ok     |
 | A screen that stands still is not drawn again           | menu:42, screens:59             |         | ok     |
-| An evolution and the ferry: 10 redraws a second at most | evolve:92, screens:170          |         | ok     |
+| An evolution and the ferry: 10 redraws a second at most | evolve:92, screens:174          |         | ok     |
 
 `cpu`, measured on 2026-12-23 on an M2 Pro, in points of one core. Over the hidden strip: walking in rain +11.1, in clear weather +9.0, calm +6.4 and +5.5. Hidden, over a layout without it: +0.7. `cpu-lake` and `cpu-forest` last ran before the clean-up of the code.
 

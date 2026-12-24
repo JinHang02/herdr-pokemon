@@ -66,7 +66,6 @@ test(
     expect(p?.state.tab).toBe(TICKETS_TAB)
     expect(tickets(p).map(i => i.name)).toEqual(TRAVEL_REGIONS.map(r => `${r.name} ferry ticket`))
     expect(tickets(p).map(i => i.ticket?.state)).toEqual(['owned', 'buyable', ...Array(6).fill('unavailable')])
-    expect(tickets(p).map(i => i.ticket?.hint)).toEqual(TRAVEL_REGIONS.map(r => `Pokémon… › travel ${r.id}`))
     expect(p?.region).toEqual({ text: 'KANTO', color: KANTO.color })
     expect(p?.icon?.length).toBeGreaterThan(0)
   },
@@ -115,11 +114,26 @@ test('₽160,000 and one click on Buy: owned, ₽10,000 left, and the title says
   })
   expect(w.saveNow().journey.tickets).toEqual(['johto'])
   expect(w.saveNow().spent).toBe(150_000)
-  expect(martRows(p!).hits.some(h => h.act === 'buy')).toBe(false)
+  // The Enter that ends a buy doesn't sail: it asks first.
   await band.key({ key: 'return', in: 'mart' })
+  expect((await martOf(band))?.message).toBe('Press Enter again to sail.')
+  expect(w.saveNow().journey.current).toBe('kanto')
   await band.key({ key: 'return', in: 'mart' })
-  expect((await martOf(band))?.message).toBe('Bought the Johto ferry ticket. Sail with Pokémon… › travel johto')
+  expect(await martOf(band)).toBeNull()
+  expect(w.saveNow().journey.current).toBe('johto')
   expect(w.saveNow().spent).toBe(150_000)
+})
+
+test('Sail closes the Mart and sails; in the region it goes to, it says so', KIT, async ($, on) => {
+  const w = await begin($, on, player(0, 95, { journey: { current: 'kanto', tickets: ['johto'], starters: {} } }))
+  const band = await ticketsTab($)
+  await clickMart(band, { pick: 0 })
+  await clickMart(band, 'buy')
+  expect(await martOf(band)).toMatchObject({ message: "You're already in Kanto.", isError: true })
+  await clickMart(band, { pick: 1 })
+  await clickMart(band, 'buy')
+  expect(await martOf(band)).toBeNull()
+  expect(w.saveNow().journey.current).toBe('johto')
 })
 
 test('buying does not travel: Kanto stays current, the Mart stays open, no ferry or dialog', KIT, async ($, on) => {
@@ -255,7 +269,6 @@ test('the Kanto ticket is owned from the start: a click on it and a typed buy ch
   const band = await ticketsTab($)
   await clickMart(band, { pick: 0 })
   expect(stateOf(await martOf(band), 'kanto')).toBe('owned')
-  expect(martRows((await martOf(band))!).hits.some(h => h.act === 'buy')).toBe(false)
   await clickMart(band, { pick: 0 })
   expect((await martOf(band))?.message).toBe('')
   expect(await cmd($, 'pokemon', 'buy kanto ticket')).toBe('You already own the Kanto ferry ticket.')

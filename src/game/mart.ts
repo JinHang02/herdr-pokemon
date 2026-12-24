@@ -2,7 +2,7 @@ import { h } from 'claude-code'
 import type { ClientModule } from 'claude-code'
 
 import type { TicketState } from './travel-regions'
-import { clip, width } from './dialogs'
+import { clip, RED, width } from './dialogs'
 import { commas as fmt } from './items'
 import type { TextRun } from './sprite'
 import { isShifted, typedBy } from './typing'
@@ -17,7 +17,7 @@ export type MartItem = {
   color: string
   text: string
   party?: string
-  ticket?: { state: TicketState; hint: string }
+  ticket?: { state: TicketState }
 }
 // `top`: the first list row shown.
 export type MartState = { tab: number; sel: number; top: number; qty: number }
@@ -49,7 +49,7 @@ export type Act =
   | 'close'
   | { tab: number }
   | { pick: number }
-export type MartPost = { buy: { id: string; qty: number } } | { close: true }
+export type MartPost = { buy: { id: string; qty: number } } | { sail: string } | { close: true }
 // A control: row `y`, columns `x0` to `x1` (exclusive).
 export type Hit = { y: number; x0: number; x1: number; act: Act }
 
@@ -78,7 +78,6 @@ const BLUE = '#3a6ea5'
 const PAPER = '#f4f1e6'
 const INK = '#222222'
 const PICKED = '#ffe28a'
-const RED = '#e3350d'
 const GREY = '#888888'
 const WHITE = '#ffffff'
 const DARK_BLUE = '#2a4f78'
@@ -127,8 +126,8 @@ export function act(p: MartProps, s: MartState, a: Act): { state: MartState; pos
   if (a === 'close') return { state: s, post: { close: true } }
   const item = picked(p, s)
   if (item?.ticket) {
-    const isBuy = a === 'buy' || a === 'enter'
-    return isBuy && item.ticket.state !== 'owned' ? { state: s, post: { buy: { id: item.id, qty: 1 } } } : { state: s }
+    if (a !== 'buy' && a !== 'enter') return { state: s }
+    return { state: s, post: item.ticket.state === 'owned' ? { sail: item.id } : { buy: { id: item.id, qty: 1 } } }
   }
   if (a === 'less') return { state: { ...s, qty: Math.max(1, s.qty - 1) } }
   if (a === 'more') return { state: { ...s, qty: Math.min(room(p, s), s.qty + 1) } }
@@ -247,8 +246,8 @@ export function martRows(p: MartProps, s: MartState = p.state): { lines: TextRun
   ]
   const ticketTiers = (ticket: NonNullable<MartItem['ticket']>): Action[][] => {
     if (ticket.state === 'owned') {
-      const hint: Action = [`Sail with ${ticket.hint}`, BLUE, PAPER]
-      return [[['  ', INK, PAPER], hint], [hint]]
+      const sail: Action = [' Sail ', WHITE, RED, 'buy']
+      return [[['  ', INK, PAPER], sail], [sail]]
     }
     const buy = (label: string): Action => [label, WHITE, canBuy && ticket.state === 'buyable' ? RED : GREY, 'buy']
     const lead: Action[] =
@@ -282,7 +281,7 @@ export function martRows(p: MartProps, s: MartState = p.state): { lines: TextRun
   const icon = p.icon && p.icon.length <= body && left + 2 + ICON_COLUMNS + actionsWidth <= p.columns ? p.icon : null
   const textWidth = Math.max(1, p.columns - left - 1 - (icon ? ICON_COLUMNS + 2 : 0) - 2)
   const party = item?.party ? fit(`Your party: ${item.party}`, textWidth) : null
-  const textRows = Math.max(1, Math.min(3, body - 2 - (party ? 1 : 0)))
+  const textRows = Math.max(1, body - 2 - (party ? 1 : 0))
   const heading = item?.ticket ? item.name : `${item?.name} · in bag: ${have}`
   const details: TextRun[][] = item
     ? [
