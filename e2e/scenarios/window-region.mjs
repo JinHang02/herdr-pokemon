@@ -72,9 +72,21 @@ export default async function (box) {
   await desk(d => d.tab === 'region')
   await look('after')
 
+  // A partner is due and there is no room for one: the way leads to PC Box.
+  const { journey } = SAVES.sinnoh
+  await anew({ ...SAVES.sinnoh, journey: { ...journey, starters: { ...journey.starters, sinnoh: 'due' } } })
+  await desk(d => d.s.at === 'sinnoh')
+  await ask('press', 'partner-piplup')
+  await look('no-room')
+  await ask('press', 'main')
+  await desk(d => d.tab === 'box')
+  await ask('press', 'back')
+  await desk(d => d.tab === 'region')
+
   // Smaller, in light, and larger.
-  await ask('choose', 'unova')
   await resize('small')
+  await look('small-no-room')
+  await ask('choose', 'unova')
   await look('small')
   await light()
   await look('small-light')

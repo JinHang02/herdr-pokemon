@@ -135,8 +135,8 @@ export const goodPath = (id        , isBig = false)                =>
   Object.hasOwn(STONES, id) || Object.hasOwn(SHAPE_OF, id) || TRAVEL_REGIONS.some(r => id === `ticket-${r.id}`)
     ? `${FOLDER}/${id}${isBig ? '-big' : ''}.svg`
     : null
-/** @param isFar without its colours, for one that is still closed. */
-export const islandPath = (id          , isFar = false) => `${FOLDER}/island-${id}${isFar ? '-far' : ''}.svg`
+/** @param as `far`: without its colours, for one that is still closed. `big`: over its card, at the bottom of a square. */
+export const islandPath = (id          , as                ) => `${FOLDER}/island-${id}${as ? `-${as}` : ''}.svg`
 
 // ── For the build ──
 
@@ -185,12 +185,15 @@ export function goodsFiles(icons                        )                       
       [`${id}.svg`, file(inner, '0 0 48 48', 48, 48)],
       [`${id}-big.svg`, file(inner, '0 0 48 48', 240, 240)],
     ]),
-    // The coast is wider than the island's own box.
-    ...TRAVEL_REGIONS.flatMap(({ id, color }) =>
-      [false, true].map(isFar => [
-        `island-${id}${isFar ? '-far' : ''}.svg`,
-        file(island(id, color         , isFar), '-6 -6 136 94', 170, 118),
-      ]),
-    ),
+    // The coast is wider than the island's own box. No file is smaller than it is drawn: Herdr mixes into the edge of an
+    // enlarged picture what lies beside it in its memory, and that is a line.
+    ...TRAVEL_REGIONS.flatMap(({ id, color }) => {
+      const near = island(id, color         , false)
+      return [
+        [`island-${id}.svg`, file(near, '-6 -6 136 94', 204, 141)],
+        [`island-${id}-far.svg`, file(island(id, color         , true), '-6 -6 136 94', 204, 141)],
+        [`island-${id}-big.svg`, file(near, '-20 -65 152 152', 240, 240)],
+      ]
+    }),
   ])
 }

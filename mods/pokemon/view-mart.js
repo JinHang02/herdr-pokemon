@@ -5,6 +5,8 @@ import { div } from 'gpui-kit'
 
                                                          
 import { commas, itemById, MAX_BAG, TABS } from './game/items.js'
+import { MAX_LEVEL, speciesName } from './game/save.js'
+import { walletLabel } from './game/shop.js'
 import { goodPath } from './goods.js'
 import {
   artwork,
@@ -34,7 +36,8 @@ import {
 
 export const SHELVES          = [...TABS, 'Tickets']
 export const EARN = 'Your agents earn ₽ with finished turns, passing tests and commits.'
-export const yen = (n        ) => `₽${commas(n)}`
+/** Written out while there is room for it, then as the wallet has it: `₽1T`. */
+export const yen = (n        ) => (n < 1e9 ? `₽${commas(n)}` : walletLabel(n).replace(/[🛒 ]/gu, ''))
 // So many at most of what it works on, and of what it evolves.
 const MOST_LINKS = 8
 
@@ -49,7 +52,10 @@ function shown(s           , desk      )              {
   if (!s.q.trim()) return desk.shelf().filter(i => i.tab === s.tab)
   const words = plain(s.q).split(' ').filter(Boolean)
   if (!words.length) return []
-  return desk.shelf().filter(i => words.every(word => plain(i.name).includes(word)))
+  const found = desk.shelf().filter(i => words.every(word => plain(i.name).includes(word)))
+  // "firestone", only when nothing else is meant: "est" isn't a Fire Stone.
+  const joined = (text        ) => plain(text).replaceAll(' ', '')
+  return found.length ? found : desk.shelf().filter(i => joined(i.name).includes(joined(s.q)))
 }
 
 // With nobody chosen, as after a search that found nothing, the first there is.
@@ -100,32 +106,33 @@ function worksOn(
   off               ,
 )                                                            {
   if (i.ticket) return { title: '', choices: [], notes: [] }
-  if (i.kind === 'candy')
-    return {
-      title: 'Use it on',
-      choices: i.owned
-        ? desk.party.map(m => ({ label: `${m.name}, Lv ${m.level}`, go: { to: 'box'         , at: m.id } }))
-        : [],
-      notes: i.owned && desk.party.length ? [] : ['Works on anyone in your party below Lv 100.'],
-    }
+  if (i.kind === 'candy') {
+    const choices = desk.party
+      .filter(m => i.owned && m.level < MAX_LEVEL)
+      .map(m => ({ label: `${m.name}, Lv ${m.level}`, go: { to: 'box'         , at: m.id } }))
+    const notes = choices.length ? [] : [`Works on anyone in your party below Lv ${MAX_LEVEL}.`]
+    return { title: 'Use it on', choices, notes }
+  }
   const ids = new Map(i.fits.map(f => [f.id, forOnly(f.into)]))
   const inParty = desk.party.filter(m => ids.has(m.id))
-  const kinds = Map.groupBy(
-    desk.box.filter(m => ids.has(m.id)),
-    m => m.species,
-  )
+  const inBox = desk.box.filter(m => ids.has(m.id))
+  const kinds = Map.groupBy(inBox, m => m.species)
   const notes           = []
   const choices               = inParty.map(m => {
-    const growth = i.kind === 'evolve' && i.owned ? growthOf(i, m.id, desk) : undefined
-    if (!growth) return { label: `${m.name}, in your party`, go: { to: 'box', at: m.id } }
-    const why = off ?? growth.off
+    const growth = i.kind === 'evolve' ? growthOf(i, m.id, desk) : undefined
+    const why = growth && ((i.owned ? off : null) ?? growth.off)
     if (why) notes.push(why)
+    if (!growth || !i.owned) return { label: `${m.name}, in your party`, go: { to: 'box', at: m.id } }
     return { label: `Use on ${m.name}…`, set: { ask: `use ${m.id}` }, ...(why ? { off: why } : {}) }
   })
   for (const [species, all] of kinds) {
     const first = all[0] 
     const only = ids.get(first.id) 
-    const label = all.length > 1 ? `${all.length} ${first.kind} in your box` : `${first.name}, in your box`
+    // The link opens all of the species, also those it doesn't work on.
+    const total = desk.box.filter(m => m.species === species).length
+    const many = all.length < total ? `${all.length} of ${total}` : `${all.length}`
+    const kind = all.length < total || all.some(m => m.kind !== first.kind) ? speciesName(species) : first.kind
+    const label = all.length > 1 ? `${many} ${kind} in your box` : `${first.name}, in your box`
     choices.push({
       label: label + (all.every(m => ids.get(m.id) === only) ? only : ''),
       go: { to: 'box', at: first.id, species },
@@ -133,8 +140,11 @@ function worksOn(
   }
   if (i.kind === 'evolve' && kinds.size && !inParty.length) notes.push('Swap one into your party to use it.')
   if (i.kind === 'hold') {
+    const times = new Map(i.fits.map(f => [f.id, f.when]))
+    for (const { id, kind } of [...inParty, ...inBox])
+      if (times.get(id)) notes.push(`${kind} evolves only ${times.get(id)}.`)
     notes.push('Anyone in your party can hold it.')
-    const taker = desk.party.find(m => !m.held) ?? desk.party[0]
+    const taker = [...inParty, ...desk.party].find(m => !m.held) ?? inParty[0] ?? desk.party[0]
     if (i.owned && taker) choices.push({ label: 'Give it to one in your party', go: { to: 'box', at: taker.id } })
   } else if (!choices.length)
     notes.push(`None of yours can use it now${i.isPartial ? ', as far as this version knows' : ''}.`)
@@ -175,8 +185,8 @@ export function wareOf(s           , desk      , off                = null)     
     over: region ? 'Ferry ticket' : item.tab,
     name: region?.name ?? item.name,
     works: worksOn(item, desk, off),
-    uses: item.uses.slice(0, MOST_LINKS).map(({ from, into })             => ({
-      label: `${from.name ?? '???'} › ${into.name ?? '???'}${forOnly(into)}`,
+    uses: item.uses.slice(0, MOST_LINKS).map(({ from, into, when })             => ({
+      label: `${from.name ?? '???'} › ${into.name ?? '???'}${forOnly(into)}${when ? `, only ${when}` : ''}`,
       go: { to: 'dex', at: `${from.number}` },
     })),
     more: Math.max(0, item.uses.length - MOST_LINKS),
@@ -218,7 +228,7 @@ export function toShelf(tab       , desk      )                     {
   const goods = desk.shelf().filter(i => i.tab === tab)
   return { tab, q: '', ...at(goods.find(i => i.ticket && i.ticket.region === desk.next) ?? goods[0]) }
 }
-/** One more or fewer; the buttons stop where the purse and the Bag do. */
+/** So many more or fewer; it stops where the purse and the Bag do. */
 export const step = (ware      , by        )                     => ({
   count: Math.max(1, Math.min(ware.most, ware.count + by)),
   had: ware.item.owned,
@@ -338,7 +348,8 @@ function sheet(hands                  )          {
   const { item, works, uses, state } = ware
   const isTicket = item.ticket !== undefined
   const paint = paintOf(ui)
-  // In a small window what it does for yours comes first, or it would be out of sight.
+  // In a low window what it does for yours, and when, comes first, or it would be out of sight.
+  const isLow = ui.size.isSmall || ui.size.isShort
   const about = () => words(ui, item.text)
   return side(ui, {
     paint,
@@ -354,7 +365,7 @@ function sheet(hands                  )          {
       ...(isTicket ? {} : { facts: [{ value: `${item.owned}`, label: 'In your bag' }] }),
     }),
     parts: [
-      !ui.size.isSmall && about,
+      !isLow && about,
       state &&
         (() =>
           note(ui, { text: state.text, kind: state.isGood ? 'good' : 'plain', icon: state.isGood ? 'ok' : 'lock' })),
@@ -365,23 +376,46 @@ function sheet(hands                  )          {
           : []),
         ...(works.notes.length ? [() => note(ui, { text: works.notes.join(' ') })] : []),
       ],
-      ui.size.isSmall && about,
       uses.length > 0 &&
         (() =>
           section(ui, 'Evolves', [
             choices(hands, 'uses', 'What it evolves', uses),
             ...(ware.more ? [note(ui, { text: `and ${ware.more} more` })] : []),
           ])),
+      isLow && about,
       ware.map && (() => button(ui, { id: 'map', kind: 'link', ...hands.deal(ware.map ) })),
     ],
     foot: () =>
       v_flex()
         .gap(8)
         .child(hands.line(EARN))
+        .when(ware.why !== undefined, el =>
+          el.child(
+            h_flex()
+              .gap(8)
+              .items_center()
+              .child(
+                div()
+                  .flex_1()
+                  .min_w(0)
+                  .child(note(ui, { text: ware.why , kind: ware.isBad ? 'bad' : 'plain' })),
+              )
+              .when(ware.most > 1, row =>
+                row.child(
+                  button(ui, {
+                    id: 'most',
+                    kind: 'link',
+                    label: `Max ${ware.most}`,
+                    speech: `As many as you can buy: ${ware.most}`,
+                    off: ware.count === ware.most ? `${ware.most} is the most` : undefined,
+                    onPress: () => hands.set(step(ware, ware.most)),
+                  }),
+                ),
+              ),
+          ),
+        )
         .child(
           foot(ui, {
-            ...(ware.why ? { why: ware.why } : {}),
-            isBad: ware.isBad,
             children: [
               ...(isTicket
                 ? []

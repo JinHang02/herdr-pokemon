@@ -87,6 +87,11 @@ function targets(some         , { species: from, form, gender }         ) {
   )
 }
 
+// The one time some stages happen at, in words: none for a Sweet, which has a way for every time.
+function onlyTimeOf(some         ) {
+  const [time, ...others] = new Set(some.map(({ way }) => ('time' in way ? way.time : undefined)))
+  return time && !others.length ? { when: TIME_TEXT[time] } : {}
+}
 const itemOf = ({ way }       ) => (way.kind === 'item' || way.kind === 'hold' ? way.item : undefined)
 
 // ── Did anything shown change ──
@@ -414,14 +419,10 @@ function build(at          , rev        )       {
   // By item: what each stage it is for leads to.
   const usesOf = (m         ) => {
     const stages = stagesOf(m.species, m.form, m.gender)
-    return [...new Set(stages.map(itemOf))].flatMap(item =>
-      item
-        ? intosOf(
-            stages.filter(s => itemOf(s) === item),
-            m,
-          ).map(into => ({ item, into }))
-        : [],
-    )
+    return [...new Set(stages.map(itemOf))].flatMap(item => {
+      const by = stages.filter(s => itemOf(s) === item)
+      return item ? intosOf(by, m).map(into => ({ item, into, ...onlyTimeOf(by) })) : []
+    })
   }
   const shelf = once(()              => {
     const uses = new Map                           ()
@@ -432,8 +433,8 @@ function build(at          , rev        )       {
     }
     for (const it of evolvers())
       if (isSeen(it.species) && it.stages.some(itemOf))
-        for (const { item, into } of usesOf(it))
-          add(uses, item, { from: intoOf({ species: it.species, form: it.form }), into })
+        for (const { item, ...use } of usesOf(it))
+          add(uses, item, { from: intoOf({ species: it.species, form: it.form }), ...use })
     const fits = new Map                           ()
     // Twins fit the same items.
     const known = new Map                                   ()
@@ -441,7 +442,7 @@ function build(at          , rev        )       {
       const key = `${m.species}|${m.form}|${m.gender}`
       const mine = known.get(key) ?? usesOf(m)
       known.set(key, mine)
-      for (const { item, into } of mine) add(fits, item, { id: m.id, into })
+      for (const { item, ...use } of mine) add(fits, item, { id: m.id, ...use })
     }
     const isPartial = [...party, ...box].some(m => !numberOf(m.species))
     const goods = forSale().map((i)            => {
