@@ -771,11 +771,19 @@ test("the game's messages wait while a window is open; after it those come that 
   ])
     game.toast(text)
   game.toast('A wild Mew appeared! Click it to throw a ball.')
+  game.toast('A wild Abra appeared! Click it to throw a ball.')
+  const { state } = game
+  mock.method(game, 'state', () => ({ ...state(), wild: { name: 'Abra' } }))
+  game.toast('Gotcha! Abra was caught!')
   mock.method(game, 'desk', () => ({ party: [{ ...a, name: 'Kakuna', ready: 'yes' }] }))
   game.toast('Kakuna is ready to evolve! Click it in the strip, then EVOLVE.')
   assert.deepEqual(box.toasts, [])
   game.opened(false)
-  assert.deepEqual(box.toasts, ['Eevee evolved!', 'Kakuna is ready to evolve! Click it in the strip, then EVOLVE.'])
+  assert.deepEqual(box.toasts, [
+    'Eevee evolved!',
+    'A wild Abra appeared! Click it to throw a ball.',
+    'Kakuna is ready to evolve! Click it in the strip, then EVOLVE.',
+  ])
   game.toast('Hello')
   assert.equal(box.toasts.at(-1), 'Hello')
 })

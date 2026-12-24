@@ -252,7 +252,8 @@ export default class Pokemon extends View {
     )
       this.look()
     // Under an evolution or a crossing nothing moves, as when it covered the band.
-    if (this.seen === game.changes('strip') || !this.isInSight || game.screen() === 'scene') return
+    if ((this.seen === game.changes('strip') && !pictures .isBehind()) || !this.isInSight || game.screen() === 'scene')
+      return
     this.seen = game.changes('strip')
     // A little longer, or it would stand still whenever a frame is late; the clock may have been set back.
     const [now, was] = [Date.now(), this.drawnAt]

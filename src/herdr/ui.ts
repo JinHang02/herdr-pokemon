@@ -191,9 +191,18 @@ export class Ui {
     return this.family === 'region' ? this.size.sideCard : this.size.side
   }
 
+  // Of the last whole drawing, while another is under way: Herdr can stop one half way.
+  private whole: Pick<Ui, 'stops' | 'no'> | null = null
+  /** After a drawing that was stopped the keys go by the last whole one. */
+  mend() {
+    Object.assign(this, this.whole)
+    this.whole = null
+  }
+
   /** The first thing in every render, before any part is made. */
   begin(family: Family) {
     this.family = family
+    this.whole ??= { stops: this.stops, no: this.no }
     reread()
     this.p = paletteFor(theme().background!)
     this.stops = []
@@ -293,6 +302,7 @@ export class Ui {
    * and afterwards where it was. When the part that had it is gone, the list has it.
    */
   settle(asking: string | null) {
+    this.whole = null
     const was = this.at
     if (asking !== null && asking !== this.asking) {
       if (this.asking === null) this.atBefore = this.at
@@ -314,6 +324,7 @@ export class Ui {
 
   /** By Tab: a part that has nothing to do is passed over. */
   step(by: 1 | -1, cx: Context) {
+    this.mend()
     this.isByKeys = true
     this.shutMenus()
     const at = this.stops.find(s => s.id === this.at)
@@ -347,6 +358,7 @@ export class Ui {
 
   /** Answers whether the key was the window's own. */
   press(e: Pick<KeyEvent, 'key' | 'keystroke' | 'key_char' | 'is_held' | 'modifiers'>, cx: Context): boolean {
+    this.mend()
     const { key } = e
     const stop = this.stops.find(s => s.id === this.at)
     const isTyping = Boolean(stop?.field)
@@ -360,7 +372,8 @@ export class Ui {
       return (e.is_held || this.fire(this.keys.onUndo, cx, false), true)
     if (!isPlain) return false
     this.isByKeys = true
-    if (stop?.onKey?.(key, cx)) return (cx.notify(), true)
+    // A letter is no part's own, though the list takes any key while the one chosen is not in it.
+    if (key.length > 1 && stop?.onKey?.(key, cx)) return (cx.notify(), true)
     if (isPress) return stop?.press ? (stop.press(cx), true) : false
     if (stop?.group && /^(left|right|up|down)$/.test(key)) {
       const row = this.stops.filter(s => s.group === stop.group)

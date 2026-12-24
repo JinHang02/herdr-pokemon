@@ -379,9 +379,11 @@ test('where Herdr stops even the simpler renders, the pictures show all the same
   assert.equal(pictures.of(first, 5)?.isLoaded, true)
 })
 
-test('the strip puts each box where it belongs, in points', async () => {
-  // Elements that keep what they are given.
-  const kit = `const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : v => ((of[k] = v), el(of)) })
+// Elements that keep what they are given. Making one takes the time that `makes` lets pass.
+let makes = () => {}
+Object.assign(globalThis, { makes: () => makes() })
+async function cells() {
+  const kit = `const el = of => (globalThis.makes(), new Proxy(of, { get: (_, k) => k === 'of' ? of : v => ((of[k] = v), el(of)) }))
     export const div = () => el({}), h_flex = div, v_flex = div, image = path => el({ path })
     export const theme = () => ({}), settings = () => ({})`
   registerHooks({
@@ -390,7 +392,101 @@ test('the strip puts each box where it belongs, in points', async () => {
         ? { url: `data:text/javascript,${encodeURIComponent(kit)}`, format: 'module', shortCircuit: true }
         : next(name, context),
   })
-  const { scene } = await import('../../src/herdr/cells')
+  return import('../../src/herdr/cells')
+}
+
+// The Windows PC it was slow on: a block takes some 20 µs there.
+for (const [how, write] of [
+  ['its picture has loaded', async () => null],
+  ['it is clear that its picture never comes', () => Promise.reject(new Error('No space left'))],
+] as const)
+  test(`where drawing is slow, the old sky stands for a new one until ${how}`, async t => {
+    t.mock.method(console, 'error', () => {})
+    const { scene } = await cells()
+    let clock = 1000
+    let isFull = false
+    const pictures = createPictures(
+      {
+        appHome: () => '',
+        exec: async () => ({ code: 0, stdout: '', stderr: '' }),
+        writeTextFile: (): Promise<any> => (isFull ? write() : Promise.resolve(null)),
+      },
+      () => clock,
+    )
+    t.after(() => void (makes = () => {}))
+    const { status } = shots(SIZES[0]!).next().value!
+    let ticks = 100
+    const frames = async (look: Look, ms: number) => {
+      const seen: { ms: number; land: string; isBehind: boolean }[] = []
+      for (const end = clock + ms; clock < end;) {
+        const drawn = layersOf({ ...status, t: ticks++ }, lefts, 300, 14, look, 324)
+        makes = () => void (clock += 0.004)
+        const from = clock
+        const out = scene(drawn, 5, 5, pictures, 60).map(e => (e as any).of)
+        const land = out.filter(o => o.w === 324 * 5 && o.path)
+        const rows = new Set(out.filter(o => o.bg && o.w === 324 * 5).map(o => o.top)).size
+        const blocks = out.filter(o => o.bg).length
+        seen.push({
+          ms: clock - from,
+          land: land.at(-1)?.path ?? (blocks > 400 ? 'whole' : `${rows} stripes`),
+          isBehind: pictures.isBehind(),
+        })
+        makes = () => {}
+        clock += 100
+        for (let beat = 0; beat < 2; beat++) pictures.make()
+        await new Promise(setImmediate)
+      }
+      return seen
+    }
+    const night = { phase: 'night', landscape: 'mountains', weather: 'clear', moon: 4 } as const
+    const start = await frames(night, 6000)
+    const first = start.at(-1)!.land
+    assert.match(first, /svg$/)
+    assert.deepEqual([...new Set(start.map(f => f.land))], ['whole', first])
+    assert.ok(Math.max(...start.map(f => f.ms)) >= 20, 'as slow as that PC')
+    isFull = true
+    const day = await frames({ ...night, phase: 'day', landscape: 'forest' }, 12_000)
+    const lands = [...new Set(day.map(f => f.land))]
+    const stood = day.filter(f => f.land === first)
+    assert.equal(lands[0], first)
+    assert.equal(lands.length, 2, lands.join())
+    const most = (of: { ms: number }[]) => Math.max(...of.map(f => f.ms))
+    // What is left is the party, whose own pictures are made anew for the new light.
+    assert.ok(most(stood) < most(start) * 0.6, `${most(stood)} ms, ${most(start)} at the start`)
+    assert.ok(stood.every(f => f.isBehind) && !day.at(-1)!.isBehind, 'drawn on until the new one shows')
+    if (how.startsWith('its')) assert.ok(/svg$/.test(lands[1]!) && stood.length < 40, lands.join())
+    else assert.ok(lands[1] === 'whole' && stood.length < 90, lands.join())
+  })
+
+test("over an old sky that stands nothing of the new one's is drawn, but for the party", () => {
+  const { status } = shots(SIZES[0]!).next().value!
+  for (const weather of ['clear', 'rain'] as const) {
+    const drawn = layersOf(status, lefts, 300, 14, { phase: 'day', landscape: 'lake', weather }, 324)
+    const land = drawn.layers[0]!
+    const party = drawn.layers.filter(l => l === land || (l.img.width < 324 && !l.isLate))
+    assert.deepEqual(
+      boxesOf(drawn, undefined, false, 'old.svg'),
+      boxesOf({ ...drawn, layers: party }, img => (img === land.img ? { path: 'old.svg', isLoaded: true } : null)),
+    )
+  }
+})
+
+test('where drawing is fast a new sky shows at once', async () => {
+  const { scene } = await cells()
+  const pictures = createPictures(
+    { appHome: () => '', exec: async () => ({ code: 0, stdout: '', stderr: '' }), writeTextFile: async () => null },
+    () => 1000,
+  )
+  const { status } = shots(SIZES[0]!).next().value!
+  for (const phase of ['day', 'night'] as const) {
+    const look = { phase, landscape: 'forest', weather: 'clear' } as const
+    assert.ok(scene(layersOf(status, lefts, 300, 14, look, 324), 5, 5, pictures, 60).length > 400)
+    assert.ok(!pictures.isBehind())
+  }
+})
+
+test('the strip puts each box where it belongs, in points', async () => {
+  const { scene } = await cells()
   const [img, other] = [noisy(1), { width: 1, height: 1, pixels: [0xff0000] }]
   const layers = [
     { img, left: 2, top: 3, clip: 6, who: 0 },
@@ -404,6 +500,8 @@ test('the strip puts each box where it belongs, in points', async () => {
   const pictures = {
     of: (it: Pixels) => (it === img ? { path: 'a.svg', isLoaded: true } : null),
     isSlow: () => isSlow,
+    before: () => null,
+    isBehind: () => false,
     shown: () => void shown++,
     make() {},
   }
@@ -429,22 +527,6 @@ test('the strip puts each box where it belongs, in points', async () => {
     40,
     'drawn simpler on a slow Mac',
   )
-})
-
-test('a drawing that takes long, though not long enough to be stopped, has the next ones drawn simpler', async t => {
-  const { herdr } = home(t)
-  let clock = 1000
-  const pictures = createPictures(herdr, () => clock)
-  const drawing = (ms: number) => {
-    pictures.of(first, 5)
-    clock += ms
-    pictures.shown()
-    clock += 1000
-    return pictures.isSlow()
-  }
-  assert.deepEqual([drawing(6), drawing(6), drawing(20), drawing(6)], [false, false, true, true])
-  clock += 60 * 60_000
-  assert.equal(drawing(6), false)
 })
 
 test('drawn simpler, no scene takes more than 1200 blocks, however wide the window', () => {

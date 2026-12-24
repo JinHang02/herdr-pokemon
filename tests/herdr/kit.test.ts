@@ -487,6 +487,8 @@ test('an empty place can not be chosen, and the arrow keys pass over it', () => 
       onChoose: k => void chosen.push((at = k)),
       face: k => (assert.ok(k), K.itemFace(ui, { title: k, speech: k })),
     })
+    // As the frame does at its end.
+    ui.settle(null)
     ui.go('list', cx)
   }
   const go = (k: string) => (show(), ui.press({ key: k, keystroke: k, modifiers: {} } as any, cx), at)

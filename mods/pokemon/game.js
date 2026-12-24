@@ -459,11 +459,13 @@ let isActing = false
 let hasDesk = false
 // What the game had to say meanwhile, which would lie over its buttons.
 const held = new Map                            ()
-// Two ask for a click on the strip, which may be too late by then.
+// Two ask for a click on the strip, which may be too late by then. One more in the box the window tells by itself.
 const isStillSo = (text        ) =>
-  text.includes(' is ready to evolve!')
+  !text.startsWith('Gotcha! ') &&
+  (text.includes(' is ready to evolve!')
     ? Boolean(game.desk()?.party.some(m => m.ready === 'yes' && text.startsWith(m.name)))
-    : !text.includes(' appeared! Click it') || Boolean((game.state()                      ).wild)
+    : !text.includes(' appeared! Click it') ||
+      text.includes(`A wild ${(game.state()                                      ).wild?.name} appeared!`))
 
 export const game = {
   /** Why no copy could start it, which a command then answers. */
