@@ -471,9 +471,8 @@ function sheet(hands: Hands<RegionPlace>): Element {
             id: `partner-${of.species}`,
             name: of.name ?? '???',
             picture: {
-              path: hands.picture(of.species, { size: size.picture }),
+              path: hands.picture(of.species, { size: size.picture, ...(of.name ? {} : { ink: p.silhouette }) }),
               mark: of.name ? typeIcon(of.types[0]!) : 'ask',
-              isSilhouette: !of.name,
             },
             state: of.name ? 'seen' : 'unseen',
             paint: paintOf(of.types, p.isDark),
