@@ -93,10 +93,12 @@ export function crew(box) {
       async says(state) {
         assert.equal(all[1], state, 'the scenario lost count')
         this.next()
-        // Done, one that is looked at can be idle at once.
-        await till(s =>
-          s.agents.split(' ').some(a => a.replace('*', '') === state || (state === 'done' && a === 'idle*')),
-        )
+        // This one, whatever the others say: moved on before the game saw it work, its turn is none.
+        await till(s => {
+          const said = s.agents.split(' ')[before]
+          // Done, one that is looked at can be idle at once.
+          return said?.replace('*', '') === state || (state === 'done' && said === 'idle*')
+        })
       },
       // Runs the lines of `script` in the agent's terminal, and answers what they printed.
       async calls(script) {
