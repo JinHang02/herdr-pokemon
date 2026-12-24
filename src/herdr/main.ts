@@ -2,7 +2,7 @@ import { Button, h_flex, v_flex } from 'gpui-base'
 import { div, View } from 'gpui-kit'
 import type { AsyncContext, Context, Element, MouseButtonEvent } from 'gpui-kit'
 import * as herdr from 'herdr'
-import { checking, exec, layout, nextCommand, props, run, setShared, window } from 'herdr'
+import { checking, layout, nextCommand, props, run, setShared, window } from 'herdr'
 
 import type { Layers } from '../game/scene'
 import { fitSheets } from '../game/weather'
@@ -145,9 +145,9 @@ export default class Pokemon extends View {
   async start(cx: AsyncContext) {
     try {
       const io = await createIo(herdr, openBox)
-      const later = Number((await exec('printenv', ['POKEMON_E2E'], { timeout: 5000 })).stdout)
+      const later = Number((await io.exec('printenv', ['POKEMON_E2E'], { timeout: 5000 })).stdout)
       if (later && !test) this.follow(io, later)
-      pictures ??= createPictures(herdr)
+      pictures ??= createPictures({ exec: io.exec, writeTextFile: herdr.writeTextFile, appHome: herdr.appHome })
       if (!this.isAdding) game.start(io)
       if (this.box instanceof ConnectView) void this.box.show(io)
       this.goOn(cx)

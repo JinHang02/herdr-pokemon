@@ -29,7 +29,7 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 - **`mods/pokemon`**, `"place": "none"`. One mod whose `props().view` says which part a copy is: none (strip, or the command box as an overlay), `button`, `screen`, `connect`. All copies share one game in module scope. Built from TypeScript in `src/` by `build.mjs`.
 - **`mods/pokemon-add`:** opens the dialog that adds the strip, for the palette.
 - **From `herdr`:** `agents`, `panes`, `terminals`, `layout`, `shared`, `settings`, `theme`, `window`, `openOverlay`, `closeOverlay`, `notify`, `nextCommand`, `exec`, `readTextFile`, `writeTextFile`; commands `layout.clone`, `layout.resize`, `layout.show`, `layout.hide`, `layout.toggle`, `mod.open`, `pane.focus`.
-- **Programs:** `git log` in the agents' folders, started through `env`; `sh`, `date`, `ls`, `printenv`. For the agents' hooks only: Node.js 22.18 or newer, which `node --version` checks first.
+- **Programs:** `git log` in the agents' folders, started through `env`; `sh`, `date`, `ls`, `printenv`; on Windows all of them through the `sh.exe` of Git for Windows. For the agents' hooks only: Node.js 22.18 or newer, which `node --version` checks first.
 - **Art:** sprites downloaded from pokemon-colorscripts and kept in `data/pokemon`. Small item pictures are in the mod, from PokeAPI/sprites, PokéSprite and PokéRogue assets. Landscapes are drawn by the code.
 - **Hosts it asks:** gitlab.com and pokeapi.co. It sends nothing about the person.
 - **Outside its own folders** (`mods/pokemon`, `mods/pokemon-add`, `mods/pokemon-pictures`, `data/pokemon`):
@@ -47,7 +47,7 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 - Herdr sends a mod's own commands only to copies in sight, so a mod in no layout hears none, and `mod.open` passes no props. That is why `pokemon-add` exists.
 - Herdr puts its own layouts back at every start: clone one before adding a block.
 - Herdr drops the timers and pending calls of a copy that closes: a game that lives on must repeat them.
-- Agents on other machines earn for turns only. Herdr 0.1.21 on macOS is all that was tried.
+- Agents on other machines earn for turns only. Herdr 0.1.21 on macOS and Windows 11 is all that was tried.
 
 ## Done when
 

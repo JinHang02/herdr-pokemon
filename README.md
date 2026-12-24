@@ -12,7 +12,7 @@ Your Pokémon walk in a strip under your terminals in the [Herdr](https://herdr.
 
 ## Install
 
-You need a Mac with the [Herdr](https://herdr.dev) desktop app, opened at least once. It was tried with Herdr 0.1.21.
+You need a Mac or a Windows PC with the [Herdr](https://herdr.dev) desktop app, opened at least once. It was tried with Herdr 0.1.21. On Windows, see [Windows](#windows) for what differs.
 
 ### 1. Get the mod
 
@@ -67,6 +67,35 @@ Your party stays. It isn't in these folders.
 - **You have the Claude Code mod:** your party comes along by itself the first time the game starts. Its save is only read. From then on the two are separate. [Move a party from Claude Code to Herdr](docs/MIGRATE.md) has the steps, also for when Herdr has a party already. An agent can follow it for you.
 - **You start fresh:** the game asks you to choose your first partner: Bulbasaur, Charmander or Squirtle.
 - **You use Herdr on several Macs:** each has a party of its own, until you [share one](#use-one-party-on-several-macs).
+
+### Windows
+
+You also need [Git for Windows](https://gitforwindows.org), with its usual settings: the mod runs its small commands with the `sh` that comes with it.
+
+1. Get the mod, in PowerShell:
+
+   ```powershell
+   git clone https://github.com/JinHang02/herdr-pokemon.git
+   cd herdr-pokemon
+   Copy-Item -Recurse -Force mods\pokemon, mods\pokemon-add $HOME\.config\herdr-app\mods\
+   ```
+
+2. Add the strip, as in [step 2](#2-add-the-strip) above. The palette opens with Ctrl+Shift+P.
+3. **Quit Herdr and open it again, once.** Your terminals keep running. Until then two copies of the game can run side by side, and a turn can be paid twice.
+
+To update, run `git pull` and the `Copy-Item` line again, then quit Herdr and open it again.
+
+To remove it, follow [Remove it](#remove-it), with this for its step 4:
+
+```powershell
+Remove-Item -Recurse -Force $HOME\.config\herdr-app\mods\pokemon, $HOME\.config\herdr-app\mods\pokemon-add, $HOME\.config\herdr-app\mods\pokemon-pictures
+```
+
+Good to know:
+
+- Where this README or the mod says "Mac", a PC works too: it can use a party that a Mac shares. The steps in **System Settings** are for Macs only.
+- **Connect agents** was tried on Windows with Claude Code's entries only, not with Codex.
+- With Herdr set to use WSL, it wasn't tried.
 
 ## Use one party on several Macs
 

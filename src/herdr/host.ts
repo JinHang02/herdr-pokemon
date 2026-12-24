@@ -57,6 +57,20 @@ export const messageOf = (err: unknown) => (err instanceof Error ? err.message :
 // What a copy of the mod can do for the game. The game brings the rest: it outlives the copy.
 export type Outside = Omit<Io, 'after' | 'redraw'>
 
+/** `exec` as the mod's commands need it: Windows has no sh, env, date or printenv, but Git for Windows brings them all. */
+function execOn(exec: (typeof import('herdr'))['exec']): Io['exec'] {
+  // Herdr calls it `windows`, Node `win32`; a browser (e2e/web) has no `process`.
+  if (typeof process === 'undefined' || !/^win/.test(process.platform))
+    return (cmd, args, opts) => exec(cmd, args, opts)
+  const sh = exec('git', ['--exec-path'], { timeout: 5000 }).then(
+    ({ stdout }) => stdout.trim().replace(/\/[^/]+\/libexec\/git-core$/, '/bin/sh.exe'),
+    () => {
+      throw new Error('it needs Git for Windows (https://gitforwindows.org). Install it, then open Herdr again')
+    },
+  )
+  return async (cmd, args, opts) => exec(await sh, ['-c', 'exec "$0" "$@"', cmd, ...args], opts)
+}
+
 export async function createIo(
   herdr: Pick<
     typeof import('herdr'),
@@ -64,7 +78,8 @@ export async function createIo(
   >,
   fill: Io['fill'],
 ): Promise<Outside> {
-  const env = async (name: string) => (await herdr.exec('printenv', [name], { timeout: 5000 })).stdout.trim()
+  const exec = execOn((...all) => herdr.exec(...all))
+  const env = async (name: string) => (await exec('printenv', [name], { timeout: 5000 })).stdout.trim()
   const [claudeDir, codexDir] = [await env('CLAUDE_CONFIG_DIR'), await env('CODEX_HOME')]
   return {
     async read(path) {
@@ -75,7 +90,7 @@ export async function createIo(
       }
     },
     write: async (path, text, expected) => void (await herdr.writeTextFile(path, text, expected)),
-    exec: (cmd, args, opts) => herdr.exec(cmd, args, opts),
+    exec,
     async fetch(url) {
       try {
         const res = await fetch(url)

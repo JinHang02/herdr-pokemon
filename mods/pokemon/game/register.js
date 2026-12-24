@@ -3640,7 +3640,7 @@ async function readTimeZone($                 )                         {
 // Where downloads are kept: XDG_CACHE_HOME when set (and absolute, as the spec asks), ~/.cache otherwise.
 async function findCacheDir($                 )                         {
   const xdg = await $.env.get('XDG_CACHE_HOME')
-  if (xdg?.startsWith('/')) return `${xdg}/claude-code-pokemon`
+  if (/^(\/|[a-z]:[\\/])/i.test(xdg ?? '')) return `${xdg}/claude-code-pokemon`
   const home = await $.env.get('HOME')
   return home ? `${home}/.cache/claude-code-pokemon` : null
 }

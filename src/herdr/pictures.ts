@@ -1,5 +1,6 @@
 // The strip's pictures, as SVG files for Herdr to show: a scene made of blocks alone costs too much to draw.
 import type { Pixels } from '../game/sprite'
+import type { Io } from './host'
 import { colourOf, runsOf, sideOf } from './strip'
 
 // Under mods/, where alone Herdr lets go of a picture when its file is deleted, and beside the mod's own folder, where
@@ -50,7 +51,7 @@ export function svgOf(img: Pixels, scale: number, tint?: number) {
 
 /** Keeps the pictures in a folder of their own, emptied first, and deletes those drawn longest ago when they are too many. */
 export function createPictures(
-  { exec, writeTextFile, appHome }: Pick<typeof import('herdr'), 'exec' | 'writeTextFile' | 'appHome'>,
+  { exec, writeTextFile, appHome }: Pick<Io, 'exec'> & Pick<typeof import('herdr'), 'writeTextFile' | 'appHome'>,
   now = () => Date.now(),
 ): Pictures {
   const files = new Map<string, File>()

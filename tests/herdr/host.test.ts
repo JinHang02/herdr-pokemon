@@ -122,6 +122,36 @@ test("the agents' folders are where their own variables say, or in the home fold
   assert.deepEqual([codexDir, hook], [`${root}/.codex`, `${root}/app/mods/pokemon/hook.mjs`])
 })
 
+test("on Windows every program is started through Git's own sh; without Git, the start says what is missing", async t => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+  t.after(() => Object.defineProperty(process, 'platform', platform))
+  // Node's name for it, and Herdr's.
+  for (const value of ['win32', 'windows']) {
+    Object.defineProperty(process, 'platform', { ...platform, value })
+    const calls: unknown[][] = []
+    const exec = async (...call: unknown[]) => {
+      calls.push(call)
+      return {
+        code: 0,
+        stdout: call[0] === 'git' ? 'C:/Program Files/Git/mingw64/libexec/git-core\r\n' : '',
+        stderr: '',
+      }
+    }
+    const io = await open({ exec })
+    calls.length = 0
+    await io.exec('date', ['+%z'], { timeout: 5 })
+    assert.deepEqual(calls, [
+      ['C:/Program Files/Git/bin/sh.exe', ['-c', 'exec "$0" "$@"', 'date', '+%z'], { timeout: 5 }],
+    ])
+    await assert.rejects(open({ exec: () => Promise.reject(new Error('not found')) }), /needs Git for Windows/)
+  }
+  Object.defineProperty(process, 'platform', { ...platform, value: 'darwin' })
+  const calls: unknown[][] = []
+  const io = await open({ exec: async (...call: unknown[]) => (calls.push(call), { code: 0, stdout: '', stderr: '' }) })
+  await io.exec('date', ['+%z'], { timeout: 5 })
+  assert.deepEqual(calls.at(-1), ['date', ['+%z'], { timeout: 5 }], 'on a Mac as it is')
+})
+
 test('an agent is what Herdr says of it, its folder asked for only when wanted', async () => {
   let asked = 0
   const panes = () => (

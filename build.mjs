@@ -14,6 +14,7 @@ const IMPORT = /^((?:import|export)\b[^'";]*?\bfrom |import )'([^']+)'/gm
 const builtPath = file =>
   path
     .relative(SRC, file)
+    .replaceAll('\\', '/')
     .replace(/^herdr\//, '')
     .replace(/\.ts$/, '.js')
 
@@ -37,7 +38,7 @@ export function build(out) {
       if (name !== 'claude-code' && !name.startsWith('.')) return all
       const target = name === 'claude-code' ? ENGINE : path.resolve(path.dirname(file), `${name}.ts`)
       add(target)
-      const to = path.relative(path.dirname(builtPath(file)), builtPath(target))
+      const to = path.relative(path.dirname(builtPath(file)), builtPath(target)).replaceAll('\\', '/')
       return `${head}'${to.startsWith('.') ? to : `./${to}`}'`
     })
     files.set(file, text)

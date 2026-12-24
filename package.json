@@ -9,6 +9,6 @@
   "scripts": {
     "build": "node --disable-warning=ExperimentalWarning build.mjs",
     "e2e": "node --disable-warning=ExperimentalWarning e2e/run.mjs",
-    "test": "node --disable-warning=ExperimentalWarning --import ./tests/loader.mjs --test 'tests/**/*.test.ts'"
+    "test": "node --disable-warning=ExperimentalWarning --import ./tests/loader.mjs --test \"tests/**/*.test.ts\""
   }
 }

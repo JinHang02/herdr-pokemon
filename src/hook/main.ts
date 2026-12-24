@@ -18,7 +18,8 @@ async function input() {
   return JSON.parse(text)
 }
 
-const isMine = (s: fs.Stats) => s.uid === process.getuid!()
+// Windows has no user ids: there the person's own folder is closed to others.
+const isMine = (s: fs.Stats) => s.uid === (process.getuid?.() ?? 0)
 
 // The file open to append to, or an error where anything but a plain file and folder of this user is in its place.
 function open(dir: string, file: string) {
