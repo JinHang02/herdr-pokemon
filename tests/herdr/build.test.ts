@@ -35,7 +35,11 @@ test('the mod builds the same twice, from its own files alone, and the game in i
   }
   assert.deepEqual(
     first['hook.mjs']!.match(/^import .*/gm),
-    ["import fs from 'node:fs'", "import { homedir } from 'node:os'"],
+    [
+      "import { stripVTControlCharacters } from 'node:util'",
+      "import fs from 'node:fs'",
+      "import { homedir } from 'node:os'",
+    ],
     'the hook is whole in one file',
   )
   const committed = contents(path.join(import.meta.dirname, '../../mods/pokemon'))
