@@ -356,8 +356,9 @@ export class Shell {
   }
 
   toast()                           {
-    const { news, trouble } = windows
-    if (!this.hasLine && (windows.isFresh || windows.doing)) {
+    const { news, trouble, doing, said } = windows
+    const isTold = news?.isOwn && !doing && !said?.isBad
+    if (!this.hasLine && !isTold && (windows.isFresh || doing)) {
       const { text, ...more } = this.said()
       if (text) return { text, ...more }
     }

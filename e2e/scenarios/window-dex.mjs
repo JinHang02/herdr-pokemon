@@ -154,8 +154,23 @@ export default async function (box) {
   await isSaved(() => saved().party.some(m => m.species === 'raichu'))
   await look('evolved')
   assert.equal(windows(), 1, 'the evolution lies over the window')
-  await desk(d => !d.isWaiting && !d.parts.includes('evolve-0'))
+  await desk(d => !d.isWaiting && d.s.at === '26')
   assert.equal(saved().bag['thunder-stone'] ?? 0, 0)
+  await look('evolved-page')
+
+  // Kakuna, under a search that doesn't find what it becomes: told where that is, with the way there and back.
+  await type('kakuna')
+  await desk(d => d.s.at === '14' && d.keys === 1)
+  await ask('press', 'evolve-0')
+  await ask('press', 'yes')
+  await desk(d => d.toast === 'Kakuna evolved into Beedrill. It is in Kanto, hidden by your filter.')
+  await look('evolved-hidden')
+  await ask('press', 'see')
+  await desk(d => d.s.at === '15' && d.s.q === '')
+  await ask('press', 'back')
+  await desk(d => d.s.at === '14' && d.s.q === 'kakuna')
+  await ask('key', 'escape')
+  await desk(d => d.s.q === '')
 
   // Smaller, in light, and larger.
   const zoom = async (command, times) => {
