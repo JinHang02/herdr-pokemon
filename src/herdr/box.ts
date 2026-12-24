@@ -11,6 +11,8 @@ import { fontFamily, textLines, theme, viewport, zoom } from './cells'
 import { game } from './game'
 import { focusOf } from './grid'
 import { fillIn, route, rowsFor } from './line'
+import { openDesk } from './shell'
+import type { Name } from './window'
 
 const WATCH_MS = 50
 // Herdr gives the keys back to the terminal a moment after its palette has closed, as its own dialogs know too.
@@ -19,8 +21,14 @@ const KEYS_LATE_MS = 600
 const ENTER_MS = 600
 const DUE_MS = 1000
 // The lines a screen can answer, and how long it takes to come. Any other came by itself: the answer is still being read.
-const OPENS = /^(mart|restart|fresh|keep|choose|travel|give|evolve(?!\s+(auto|manual)))\b/i
+const OPENS = /^(restart|fresh|keep|choose|travel|give|evolve(?!\s+(auto|manual)))\b/i
 const SCREEN_MS = 3000
+// The lines that open one of the four windows. With a name behind them they are answered here.
+const WINDOWS: Record<string, Name> = {
+  pokedex: 'dex',
+  'pokemon box': 'box',
+  'pokemon mart': 'mart',
+}
 // What fits in the width mod.json gives the box.
 const COLUMNS = 74
 const TEXT = { size: 13, line: 18 }
@@ -212,6 +220,12 @@ export class Box {
     // The next line is typed over it.
     this.input.set_selected_range({ start: 0, end: line.length })
     const { command, args } = route(line)
+    const to = WINDOWS[`${command} ${args}`.trim().toLowerCase()]
+    if (to) {
+      this.hasGivenWay = true
+      closeOverlay(this.id)
+      return openDesk({ to })
+    }
     const answer = args.toLowerCase() === 'about' ? ABOUT : await game.command(command, args, COLUMNS)
     if (!this.isShut && turn === this.runs) {
       this.answer = insideBox(answer) + (answer.startsWith('No Pokémon called') ? '\nhelp lists every command.' : '')

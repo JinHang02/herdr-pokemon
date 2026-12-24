@@ -19,9 +19,10 @@ Object.defineProperty(process, 'platform', { ...Object.getOwnPropertyDescriptor(
 Object.assign(globalThis, { herdrs: herdr, isBroken: () => isBroken })
 // An element keeps the last arguments of each call on it.
 const KIT = `
-  const el = of => new Proxy(of, { get: (_, k) => (k === 'of' ? of : (...a) => ((of[k] = a), el(of))) })
-  export const div = () => el({}), h_flex = div, v_flex = div, image = div, Button = { new: div }, Input = { new: div }, View = class {}
+  const el = of => new Proxy(of, { get: (_, k) => (k === 'of' ? of : (...a) => ((of[k] = a), (typeof a[0] === 'string' && (of[k + ' ' + a[0]] = a[1])), el(of))) })
+  export const div = () => el({}), h_flex = div, v_flex = div, image = div, Button = { new: div }, Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: div }, svg = div, v_virtual_list = div, View = class {}
   export const ScrollHandle = { new: () => ({ offset: () => ({ y: 0 }), viewport_size: () => ({ height: 90 }), scroll_to_item: i => void globalThis.herdrs.rows.push(i), release() {} }) }
+  export const VirtualListScrollHandle = ScrollHandle
   export const InputState = { new() {
     let text = '', range = { start: 0, end: 0 }
     const on = {}
@@ -35,7 +36,7 @@ const KIT = `
   export const settings = () => ({ zoom: 1, font_family: 'Menlo' }), theme = () => ({ background: '#101010', foreground: '#eeeeee', muted: '#999999' })
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push([name, args?.id ?? args?.pane].filter(Boolean).join(' '))
   export const notify = ({ title }) => void h.told.push(title), closeOverlay = id => void h.closed.push(id)
-  export const openOverlay = ({ props }) => (h.ran.push('open ' + props.how), 'o1')
+  export const openOverlay = ({ props }) => (h.ran.push('open ' + (props.to ?? props.how)), 'o1')
   export const checking = () => false, props = () => ({}), window = () => ({ visible: true }), setShared = () => {}
   export const exec = async () => { if (globalThis.isBroken()) throw new Error('no Git'); return { code: 0, stdout: '' } }, home = () => '/home', appHome = () => '/app'
   export const layout = () => ({ children: [{ id: 'pokemon', size: { px: 197 }, content: { mod: 'pokemon' } }] })
@@ -120,10 +121,53 @@ test('closed, it gives the keys back to the terminal; to a screen its own line o
   assert.deepEqual(herdr.ran, ['pane.focus p1'])
   herdr.ran.length = 0
   const other = open()
-  await enter(other, 'mart')
+  await enter(other, 'restart')
   assert.equal(giveWay(), true)
   other.close()
   assert.deepEqual(herdr.ran, [])
+})
+
+test('mart, dex and box alone open their window, which gets the keys; with a name behind them they are answered', async t => {
+  const { window } = globalThis
+  Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
+  t.after(() => Object.assign(globalThis, { window }))
+  for (const [line, to] of [
+    ['mart', 'mart'],
+    ['Dex', 'dex'],
+    ['/pokedex', 'dex'],
+    ['/pokemon box', 'box'],
+  ] as const) {
+    herdr.ran.length = herdr.closed.length = 0
+    const box = open()
+    await enter(box, line)
+    box.close()
+    assert.deepEqual([herdr.closed, herdr.ran], [['mod-pokemon'], [`open ${to}`]], line)
+    clock += 5000
+  }
+  assert.deepEqual(asked, [])
+  const box = open()
+  await enter(box, 'box eevee')
+  assert.deepEqual(asked, ['pokemon box eevee'])
+  box.close()
+})
+
+test('the signs on the strip, and a right click on the ball, open the windows and leave the scene alone', t => {
+  const { window } = globalThis
+  Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
+  t.after(() => Object.assign(globalThis, { window }))
+  const lines = [[['₽ 5', '', '']]]
+  let shop: any
+  ;(new (Pokemon as any)().signs([{ element: 'shop', lines }]) as any).of.when[1]({
+    child: (el: any) => (shop = el.of),
+  })
+  let stopped = 0
+  const cx = { stop_propagation: () => stopped++ }
+  shop.on_mouse_down[1](null, cx)
+  shop.on_click[0]()
+  clock += 5000
+  ;(ballButton({ id: 'pokemon' }) as any).of['on_mouse_down right'](null, cx)
+  // Where the person was last.
+  assert.deepEqual([herdr.ran, stopped], [['open mart', 'open mart'], 2])
 })
 
 test('shut right after it opened, it asks for the keys no more', () => {
@@ -189,7 +233,7 @@ test('a word that is no command and no Pokémon points to help', async () => {
 test('the caught part of a Pokédex bar is green, and the line is whole', async () => {
   answer = () => 'Pokédex\n  Gen 1  ██▓▓▓░░░░░  76/151 seen'
   const box = open()
-  await enter(box, 'dex')
+  await enter(box, 'dex kanto')
   const { window } = globalThis
   Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
   let rows: any[] = []

@@ -147,7 +147,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 
 | Feature                                                     | Check                           | Capture                                      | Result |
 | ----------------------------------------------------------- | ------------------------------- | -------------------------------------------- | ------ |
-| Opened by the wallet's pill, by `mart`                      | screens:54, commands:140        | screens-mart, commands-mart                  | ok     |
+| Opened by `pokemon.press shop` in a test                    | screens:54                      | screens-mart                                 | ok     |
 | Tab Stones                                                  | screens:66                      | screens-mart-tab-1                           | ok     |
 | Tab Hold items                                              | screens:136                     | screens-mart-metal-coat                      | ok     |
 | Tab Special                                                 | screens:136                     | screens-mart-linking-cord                    | ok     |

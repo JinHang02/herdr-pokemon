@@ -69,7 +69,8 @@ While the strip can't be seen (hidden, behind another window, or on a locked scr
 
 The command palette (⇧⌘P, on Windows Ctrl+Shift+P) has these. It spells them **Pokemon**, so that they are found as you type:
 
-- **Pokémon…**: a box for commands. Try `party`, `evolve pikachu`, `bag`, `mart`, `dex pikachu` and `box`. `add pikachu`, or any other name, brings that Pokémon into the party while it has fewer than three. Then `buy thunder-stone` and `give thunder-stone pikachu`. `help` lists them all. No key is set for the box. In Herdr's `keys.json` you can give one to `mod.open:pokemon`.
+- **Pokémon…**: a box for commands. Try `party`, `evolve pikachu`, `bag` and `dex pikachu`. `dex`, `box` and `mart` open their window. `add pikachu`, or any other name, brings that Pokémon into the party while it has fewer than three. Then `buy thunder-stone` and `give thunder-stone pikachu`. `help` lists them all. No key is set for the box. In Herdr's `keys.json` you can give one to `mod.open:pokemon`.
+- **Pokémon: Pokedex**, **PC box**, **Mart**, **regions**: one window with the four of them. The signs on the strip and a right click on the Poké Ball open it too, and the same again closes it.
 - **Pokémon: hide / show**, **switch size**, **about**, **connect agents**, **disconnect agents**, **add to my layout**, **remove from my layout**, **share this party**, **use a shared party**, **stop sharing**
 
 ## Agents
