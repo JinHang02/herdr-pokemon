@@ -1,14 +1,15 @@
 // What a window (Pokédex, PC Box, Mart, Region) is made of, and all that the four share but for the drawing: where the
 // person is and was, what is on its way, undo, and what changed by itself. Nothing here needs Herdr.
-import type { Context, Element, FocusHandle, MouseButtonEvent, Point } from 'gpui-kit'
-import type { InputState } from 'gpui-base'
+import type { Element } from 'gpui-kit'
 
 import type { Act, Answer, Desk, EvoStep, Mon } from '../game/desk'
 import type { RegionId } from '../game/travel-regions'
 import type { Trouble } from './game'
+import type { CardLook } from './kit'
+import type { Family as Name } from './look'
+import type { Act as Press, Dragging, Field, Ui } from './ui'
 
-export const NAMES = { dex: 'Pokédex', box: 'PC Box', mart: 'Mart', region: 'Region' } as const
-export type Name = keyof typeof NAMES
+export type { Name }
 
 // ── What a view is ──
 
@@ -57,35 +58,34 @@ export type View<S extends Place, N extends Name = Name> = {
   leave?(s: S): S
   /** A right click's menu: the actions of the buttons, in the same words. */
   menu?(s: S, desk: Desk): Choice<S>[]
+  /** The lines to type in, by the part of the state they fill, and what stands in them while empty. */
+  fields?: { [key in keyof S]?: string }
   /** Enter or a double click on what is chosen. */
   enter?(hands: Hands<S>): void
-  /** The left button went down on a cell, which is chosen by now: where a drag can start. */
-  press?(key: string, e: MouseButtonEvent, hands: Hands<S>, cx: Context): void
-  /** How the list is laid out: `row` is a row's height with its gap, in points. */
-  grid(size: Size): { columns: number; row: number }
-  /** One cell, as large as its place. No `on_click`, `on_mouse_down` or `on_hover` in it: Herdr throws. */
-  cell?(key: string, hands: Hands<S>): Element
-  /** All right of the rail. */
-  draw(hands: Hands<S>): Element
+  /** What can be dragged where. */
+  drag?(hands: Hands<S>): Dragging
+  /** One entry of the list: `cardFace` or `itemFace`. No handler in it: Herdr throws. */
+  cell?(key: string, hands: Hands<S>, look: CardLook): Element
+  /** The two halves right of the rail, as `frame` takes them. */
+  draw(hands: Hands<S>): { children: Element[]; side: Element }
 }
 
-export type Size = { width: number; height: number }
 /**
- * A choice as a button shows it. `off`: why it can't be pressed, to be said beside it. `isBusy`: only for the moment,
- * while a change is on its way, which needs no words: the label of the one pressed says it.
+ * A choice as `button` and a menu take it. While a change is on its way nothing else can be asked; the buttons say so,
+ * and the one pressed that it waits, once that takes long enough to be seen.
  */
-export type Deal = { label: string; off: string | null; isBad: boolean; isBusy: boolean; press(): void }
+export type Deal = { label: string; onPress: Press; off?: string; isWaiting?: boolean; isBad?: true }
 /** What a view gets to draw with and to act by. */
 export type Hands<S extends Place> = {
   desk: Desk
   s: S
-  /** The whole window's, in points. */
-  size: Size
+  /** The kit's: `ui.size`, `ui.p`, `ui.go(id, cx)`. */
+  ui: Ui
   /** Why nothing can be changed now, in words; null when it can. */
   off: string | null
   /** Changes the place. */
   set(next: Partial<S>): void
-  /** Asks the game: one at a time, a second press within half a second is none. */
+  /** Asks the game: one change at a time; asked meanwhile, nothing happens. */
   act(act: Act): void
   /** A link, with a way back. */
   go(goal: Goal): void
@@ -93,39 +93,27 @@ export type Hands<S extends Place> = {
   /** Came by a link, whose filter shows; `unlink` brings back the person's own. */
   isLinked: boolean
   unlink(): void
-  /** A species' family. Asked for once, and drawn again when it is there. */
-  family(number: number): EvoStep[] | 'looking' | 'failed'
-
-  // From here on only while drawing or in an event, in Herdr.
-
-  /** The list, its cells drawn by `cell`: fills what it is put in. */
-  list(): Element
+  /** A species' family, worked out once for as long as nothing changes. */
+  family(number: number): EvoStep[]
+  /** For `header`: the way back a link left; undefined without one. */
+  back: { label: string; onPress: Press } | undefined
+  /**
+   * The list, its entries drawn by `cell`: `list` of the kit, which this gives all but its looks.
+   * @param how `zone`: its name in a drag. `columns`, `rowHeight`: for rows; without them cards.
+   */
+  list(how: { label: string; zone?: string; columns?: number; rowHeight?: number }): Element
   /**
    * The one fixed line that says what will happen, what happened, and has Undo.
    * @param rest what it says otherwise.
    * @param preview what a press would do, while one is pointed at.
    */
   line(rest: string, preview?: string): Element
-  /** The text field of `s[key]`. What is typed anywhere goes to the one of `q`. */
-  field(key: keyof S & string, placeholder: string): InputState
-  /** To name an element (`track_focus`) and to move the keyboard onto it (`focus()`). */
-  handle(name: string): FocusHandle
-  /** Whose cell is there, in the app window's pixels: for a drag. */
-  hit(position: Point): string | null
+  /** The line of `fields` that fills `s[key]`, for `field` of the kit: `q`'s with the id `search`. */
+  field(key: keyof S & string): Field
 }
 
 // ── The list ──
 
-export type Row = { title: string } | { keys: string[] }
-export const TITLE_ROW = 36
-export const rowsOf = (groups: Group[], columns: number): Row[] =>
-  groups.flatMap(({ title, keys }) => [
-    ...(title ? [{ title }] : []),
-    ...Array.from({ length: Math.ceil(keys.length / columns) }, (_, i) => ({
-      keys: keys.slice(i * columns, (i + 1) * columns),
-    })),
-  ])
-export const rowOf = (rows: Row[], key: string) => (key ? rows.findIndex(r => 'keys' in r && r.keys.includes(key)) : -1)
 const keysOf = (groups: Group[]) => groups.flatMap(g => g.keys)
 
 /**
@@ -148,21 +136,16 @@ export function steady(was: Group[], now: Group[]): Group[] {
   })
 }
 
-/** Who an arrow leads to from `at`, or from the start. `page`: how many rows are in sight. */
-export function step(rows: Row[], at: string, arrow: string, page: number): string | null {
-  const lines = rows.flatMap(r => ('keys' in r && r.keys.some(Boolean) ? [r.keys] : []))
-  const all = lines.flat().filter(Boolean)
-  const line = lines.findIndex(keys => at && keys.includes(at))
-  if (line < 0 || arrow === 'home') return all[0] ?? null
-  if (arrow === 'end') return all.at(-1)!
-  const i = all.indexOf(at)
-  if (arrow === 'left' || arrow === 'right') return all[i + (arrow === 'left' ? -1 : 1)] ?? at
-  const by = { up: -1, down: 1, pageup: -page, pagedown: page }[arrow]
-  if (!by) return null
-  const to = lines[Math.max(0, Math.min(lines.length - 1, line + by))]!
-  if (to === lines[line]) return at
-  const column = lines[line]!.indexOf(at)
-  return to[column] || to.slice(0, column).findLast(Boolean) || to.find(Boolean)!
+/**
+ * Which row to bring into sight, by the least scrolling, for a list to stand at `top` again; null when it does.
+ * @param now where it stands, in points.
+ */
+export function rowTo(heights: number[], { offset, height }: Top, now: number): number | null {
+  if (Math.abs(now - offset) < 1) return null
+  const isUp = now > offset
+  const goal = isUp ? offset : offset + height
+  const edges = heights.map((_, i) => heights.slice(0, i + (isUp ? 0 : 1)).reduce((sum, h) => sum + h, 0))
+  return edges.reduce((best, edge, i) => (Math.abs(edge - goal) < Math.abs(edges[best]! - goal) ? i : best), 0)
 }
 
 // ── What changed by itself ──
@@ -224,14 +207,17 @@ export type Around = {
   trouble(): Trouble | null
   /** Null: another one is still on its way, and this one wasn't asked. */
   act(act: Act): Promise<Answer | null>
-  lookUp(number: number): Promise<EvoStep[]>
+  family(desk: Desk, number: number): EvoStep[]
   toast(text: string): void
   /** Of the list and the keyboard now. */
   top(): Top
   focus(): string
+  /** Something changed that a drawing would show. */
+  changed(): void
+  /** The person sailed: the crossing plays where the window was. */
+  sailed(): void
 }
 
-const PRESS_MS = 500
 // Under this nobody needs to be told that something is waited for.
 const SAVING_MS = 300
 const LONG_MS = 5000
@@ -257,29 +243,31 @@ export class Windows {
   // The person's own, where a link has put a filter of its own over it.
   own: States = {}
   steps: Step[] = []
+  goal: Goal | null = null
   tops: { [N in Name]?: Top } = {}
   // The list as it is shown, and as the view last had it.
   groups: Group[] = []
   listed: Group[] = []
-  /** Where the list is to go next: to the chosen one, to it by the shortest way, or back to where it stood. */
-  wants: 'chosen' | 'near' | Top | null = null
-  /** Which element gets the keyboard next, '' for the list. */
+  /** Where the list is to go next: back to where it stood, or to the chosen one when that isn't in sight there. */
+  wants: { top?: Top; isAsLeft?: true } | null = null
+  /** Which part gets the keyboard next, '' for the list. */
   focus: string | null = null
-  menu: Point | null = null
   said: { text: string; isBad: boolean } | null = null
   undo: Act | null = null
   news: (News & { at: number }) | null = null
   doing: { act: Act; at: number; told: string } | null = null
   mine: { act: Act; at: number } | null = null
-  pressedAt = -Infinity
-  askedAt = -Infinity
-  families = new Map<number, { rev: number; steps: EvoStep[] | 'looking' | 'failed'; isAsking: boolean }>()
+  families = new Map<number, EvoStep[]>()
 
   constructor(views: Views, around: Around) {
     this.views = views
     this.around = around
   }
 
+  private bump() {
+    this.changes++
+    this.around.changed()
+  }
   get view(): View<any> {
     return this.views[this.tab] as View<any>
   }
@@ -301,9 +289,14 @@ export class Windows {
       this.home()
     }
     // What happened while it was closed is no news.
-    else Object.assign(this, { isOpen: true, desk: this.around.desk() ?? this.desk, trouble: this.around.trouble() })
+    else {
+      this.families.clear()
+      Object.assign(this, { isOpen: true, desk: this.around.desk() ?? this.desk, trouble: this.around.trouble() })
+    }
+    // Without a save yet, it goes there once there is one.
+    this.goal = this.desk ? null : goal
     if (Object.keys(goal).length > 1 && this.desk) this.arrive(goal)
-    else this.enter(goal.to, this.tops[goal.to])
+    else this.enter(goal.to, this.left(goal.to))
   }
 
   /** What is on its way goes on; its answer is told in a toast. */
@@ -311,14 +304,14 @@ export class Windows {
     if (!this.isOpen) return
     if (this.desk) this.leave()
     this.home()
-    Object.assign(this, { isOpen: false, said: null, undo: null, news: null, menu: null })
+    Object.assign(this, { isOpen: false, said: null, undo: null, news: null })
   }
 
   /** A click on the rail: where the person left it, with their own filters. */
   show(tab: Name) {
     if (this.desk) this.leave()
     this.home()
-    this.enter(tab, this.tops[tab])
+    this.enter(tab, this.left(tab))
   }
 
   go(goal: Goal) {
@@ -334,8 +327,7 @@ export class Windows {
     if (!step) return false
     this.states = step.states
     this.own = step.own
-    this.enter(step.tab, step.top)
-    this.focus = step.focus
+    this.enter(step.tab, { top: step.top, isAsLeft: true }, step.focus)
     return true
   }
 
@@ -357,12 +349,14 @@ export class Windows {
     this.enter(goal.to)
   }
 
-  private enter(tab: Name, top?: Top) {
-    this.tab = tab
-    this.menu = null
-    this.focus = ''
-    this.wants = top ?? 'chosen'
-    this.changes++
+  private left(tab: Name) {
+    const top = this.tops[tab]
+    return top ? { top } : {}
+  }
+
+  private enter(tab: Name, wants: NonNullable<Windows['wants']> = {}, focus = '') {
+    Object.assign(this, { tab, wants, focus })
+    this.bump()
     if (!this.desk) return
     this.check()
     this.groups = this.listed = this.view.list(this.s, this.desk)
@@ -372,7 +366,6 @@ export class Windows {
     const { ask: _, ...s } = this.s
     this.states[this.tab] = this.view.leave?.(s) ?? s
     this.tops[this.tab] = this.around.top()
-    this.menu = null
   }
 
   // No way back any more: every window shows the person's own again.
@@ -395,16 +388,14 @@ export class Windows {
 
   set(next: Partial<Place>) {
     if (!this.desk) return
-    const wasAsking = this.s.ask
     this.states[this.tab] = { ...this.s, ...next }
-    if (this.s.ask && this.s.ask !== wasAsking) this.askedAt = Date.now()
-    this.changes++
+    this.bump()
     const list = this.view.list(this.s, this.desk)
     if (same(list, this.listed)) return
     // Nothing can be done with one that is hidden now.
     const isHidden = keysOf(this.listed).includes(this.s.at) && !keysOf(list).includes(this.s.at)
     this.groups = this.listed = list
-    this.wants = 'chosen'
+    this.wants = {}
     if (isHidden) this.choose(keysOf(list)[0] ?? '')
   }
 
@@ -413,54 +404,44 @@ export class Windows {
     this.set(this.view.choose?.(this.s, key) ?? { at: key })
   }
 
-  arrow(key: string, columns: number, page: number): boolean {
-    const to = this.desk && step(rowsOf(this.groups, columns), this.s.at, key, page)
-    if (!to) return false
-    this.choose(to)
-    this.wants = 'near'
+  /**
+   * Escape, once nothing that the kit has laid over the window is open: what the view has open goes, then what is searched
+   * for, then the way back is taken. False: nothing is left, and the window closes.
+   */
+  escape(): boolean {
+    const s = this.desk && (this.view.escape?.(this.s) ?? (this.s.q ? { q: '' } : null))
+    if (!s) return this.back()
+    this.set(s)
     return true
   }
 
-  /** The topmost layer goes. False: there was none, and the window closes. @param isIn a text field has the keyboard. */
-  escape(isIn: string | null): boolean {
-    if (this.menu) return (this.closeMenu(), true)
-    if (!this.desk) return false
-    if (this.s.ask) return (this.set({ ask: undefined }), true)
-    const s = this.view.escape?.(this.s)
-    if (s) return (this.set(s), (this.focus = ''), true)
-    if (isIn === 'q' && this.s.q) return (this.set({ q: '' }), true)
-    if (this.back()) return true
-    return this.s.q ? (this.set({ q: '' }), true) : false
-  }
-
-  openMenu(at: Point) {
-    if (!this.choices().length) return
-    this.menu = at
-    this.changes++
-  }
-  closeMenu() {
-    this.menu = null
-    this.changes++
-  }
   choices = (): Choice<any>[] => (this.desk && this.view.menu?.(this.s, this.desk)) || []
   question = (): Question | null => (this.desk && this.s.ask ? (this.view.question?.(this.s, this.desk) ?? null) : null)
 
   /** The yes to what is asked. */
   yes() {
     const question = this.question()
-    // The second half of the double click that opened it is no yes.
-    if (!question || since(this.askedAt) < PRESS_MS) return
-    if (this.act(question.act)) this.set({ ask: undefined })
+    if (question && this.act(question.act)) this.set({ ask: undefined })
+  }
+
+  /** Before the window opens anew at another size: it goes on as it is. */
+  keep() {
+    Object.assign(this, { wants: { top: this.around.top(), isAsLeft: true }, focus: this.around.focus() })
+  }
+
+  /** On the fixed line. */
+  say(text: string) {
+    this.said = { text, isBad: false }
+    this.bump()
   }
 
   // ── Acts ──
 
   /** Answers whether the game was asked. */
   act(act: Act, isUndo = false): boolean {
-    if (this.off || this.doing || since(this.pressedAt) < PRESS_MS) return false
-    this.pressedAt = Date.now()
+    if (this.off || this.doing) return false
     const doing = (this.doing = { act, at: Date.now(), told: '' })
-    this.changes++
+    this.bump()
     this.around
       .act(act)
       .catch((err): Answer => ({ text: err instanceof Error ? err.message : String(err), isDone: false }))
@@ -468,9 +449,10 @@ export class Windows {
         if (this.doing !== doing) return
         this.doing = null
         this.mine = { act, at: Date.now() }
-        this.changes++
+        this.bump()
         if (!answer) return void (this.said = { text: 'Another change is still being saved. Try again.', isBad: true })
         const { isDone, isUnsure, undo } = answer
+        if (act.do === 'sail' && isDone && this.isOpen) return this.around.sailed()
         const text = isUndo && isDone ? `Undone. ${answer.text}` : answer.text
         if (!this.isOpen) return this.around.toast(text)
         this.said = { text, isBad: !isDone }
@@ -486,7 +468,7 @@ export class Windows {
     if (!text) return void this.act(this.undo, true)
     this.undo = null
     this.said = { text, isBad: true }
-    this.changes++
+    this.bump()
   }
 
   /** What the fixed line has to say; null for nothing of its own. */
@@ -500,14 +482,15 @@ export class Windows {
 
   deal(choice: Choice<any>): Deal {
     const isAct = 'act' in choice
+    const isWaiting = isAct && Boolean(this.doing?.told) && same(this.doing!.act, choice.act)
+    const off = choice.off ?? (isAct ? (this.off ?? (this.doing?.told ? 'One moment' : undefined)) : undefined)
     return {
-      label: isAct && this.doing?.told && same(this.doing.act, choice.act) ? 'Saving…' : choice.label,
-      off: choice.off ?? (isAct ? this.off : null),
-      isBad: Boolean(choice.isBad),
-      isBusy: isAct && this.doing !== null,
-      press: () => {
+      label: isWaiting ? 'Saving…' : choice.label,
+      ...(off ? { off } : {}),
+      ...(isWaiting ? { isWaiting } : {}),
+      ...(choice.isBad ? { isBad: true } : {}),
+      onPress: () => {
         if (choice.off) return
-        if (this.menu) this.closeMenu()
         if ('act' in choice) this.act(choice.act)
         else if ('go' in choice) this.go(choice.go)
         else this.set(choice.set)
@@ -515,28 +498,17 @@ export class Windows {
     }
   }
 
-  family(number: number): EvoStep[] | 'looking' | 'failed' {
-    const rev = this.desk?.rev ?? 0
-    const kept = this.families.get(number) ?? { rev: -1, steps: 'looking' as const, isAsking: false }
-    if (kept.rev === rev || kept.isAsking) return kept.steps
-    // What was found stays in sight while it is looked up again: only which of them are seen can be new.
-    const asked = { ...kept, rev, isAsking: true }
-    this.families.set(number, asked)
-    const found = (steps: EvoStep[] | 'failed') => {
-      asked.isAsking = false
-      if (steps === 'failed' && Array.isArray(asked.steps)) return
-      if (!same(steps, asked.steps)) this.changes++
-      asked.steps = steps
-    }
-    this.around.lookUp(number).then(found, () => found('failed'))
-    return asked.steps
+  family(number: number): EvoStep[] {
+    const known = this.families.get(number) ?? this.around.family(this.desk!, number)
+    this.families.set(number, known)
+    return known
   }
 
   // ── Time ──
 
   closeNews() {
     this.news = null
-    this.changes++
+    this.bump()
   }
 
   /** Looks what is new. Does next to nothing when nothing is. */
@@ -545,7 +517,7 @@ export class Windows {
     const [desk, trouble] = [this.around.desk(), this.around.trouble()]
     if (trouble !== this.trouble) {
       this.trouble = trouble
-      this.changes++
+      this.bump()
     }
     // While the game starts again, what was known stays in sight.
     if (desk && desk !== this.desk) this.settle(desk)
@@ -554,7 +526,7 @@ export class Windows {
       const told = ms < SAVING_MS ? '' : ms < LONG_MS ? 'Saving…' : 'Still waiting for an answer…'
       if (told !== this.doing.told) {
         this.doing.told = told
-        this.changes++
+        this.bump()
       }
     }
     if (this.news && since(this.news.at) >= NEWS_MS) this.closeNews()
@@ -563,8 +535,9 @@ export class Windows {
   private settle(desk: Desk) {
     const was = this.desk
     this.desk = desk
-    this.changes++
-    if (!was) return this.enter(this.tab)
+    this.families.clear()
+    this.bump()
+    if (!was) return this.open(this.goal ?? { to: this.tab })
     const news = newsOf(was, desk, id => this.isMine(id))
     if (news) this.news = { ...news, at: Date.now() }
     this.check(was)
