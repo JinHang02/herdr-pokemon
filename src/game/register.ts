@@ -3128,6 +3128,11 @@ function menuData(m: Member): MenuData {
   const stage = (item: string) => m.next?.find(st => st.way.kind === 'item' && st.way.item === item)
   const into = (st: Stage | undefined) => (st ? speciesName(st.species) : undefined)
   const due = isReady && readyContext ? dueIn(s, m, readyContext) : []
+  // Named by its form, as the command would pick it. Looks (Vivillon's patterns) go by the species: which is its own.
+  const formOf = (st: Stage) => evolvedForm(st, m.form, Object.keys(SPECIES[st.species]?.forms ?? {}))
+  const pool = regionPool(due, formOf, m.form, s.region)
+  const forms = new Set(pool.map(st => displayName(st.species, formOf(st))))
+  const evolvesNow = [...(forms.size > MAX_FORM_PICKS ? new Set(pool.map(st => speciesName(st.species))) : forms)]
   const types = SPECIES[m.species]?.types ?? []
   // SPECIES is in the downloaded list's order, Pokédex order: no wait for the download.
   const dex = Object.keys(SPECIES).indexOf(m.species)
@@ -3147,7 +3152,7 @@ function menuData(m: Member): MenuData {
     partySize: s.party.length,
     box: s.box ?? [],
     bag: ITEMS.filter(i => (s.bag?.[i.id] ?? 0) > 0).map(i => [i.id, i.name, s.bag?.[i.id] ?? 0, into(stage(i.id))]),
-    evolvesNow: [...new Set(due.map(st => speciesName(st.species)))],
+    evolvesNow,
     canEvolve: Boolean(m.next?.some(st => st.way.kind !== 'shed')),
     isStopped: m.heldItem === 'everstone',
     evolves,

@@ -9,6 +9,7 @@ import type { Member, Save } from '../../src/game/save'
 import type { TextRun } from '../../src/game/sprite'
 import { begin, cellIn, cmd, commit, hourAt, KIT, LIST, lv, member, mountBand, seenIn } from './world'
 import type { Net } from './world'
+import { CHAIN_OF, CHAINS as ALL_CHAINS, LIST as ALL } from './fixtures/evolutions'
 
 const SLOW = { timeoutMs: 180_000 }
 type Hit = { y: number; x0: number; x1: number; act: unknown }
@@ -493,3 +494,58 @@ test('a click on a dozing Pokémon wakes the party as any click does, and opens 
   expect(await isMenuOpen(band)).toBe(true)
   expect(await cellIn(band, EEVEE[0])).not.toBeNull()
 })
+
+// ── What the menu names, and when it opens ──
+
+const chainsOf = (...names: string[]) => Object.fromEntries(names.map(n => [n, ALL_CHAINS[CHAIN_OF[n] ?? -1]]))
+const spriteOf = (species: string) => ({ [species]: halves(...CHARMANDER) })
+const READY = [
+  ['koffing', 35, 'galar', 'WEEZING (GALAR)', 'galar'],
+  ['koffing', 35, undefined, 'WEEZING', 'regular'],
+  ['quilava', 36, 'hisui', 'TYPHLOSION (HISUI)', 'hisui'],
+  ['quilava', 36, undefined, 'TYPHLOSION', 'regular'],
+  // At night there is only the one of Alola.
+  ['cubone', 28, undefined, 'MAROWAK (ALOLA)', 'alola'],
+] as const
+for (const [species, at, region, row, form] of READY)
+  test(`${species} in region ${region}: menu, command and by itself make the same ${row}`, SLOW, async ($, on) => {
+    const saved = (extra: Partial<Save>): Save => ({
+      ...emptySave(),
+      ...(region ? { region } : {}),
+      party: [member('pikachu', { next: [] }), member(species, { id: 'x', xp: xpForLevel(at) })],
+      ...extra,
+    })
+    const world: Net = {
+      ...net(),
+      now: hourAt(23),
+      list: JSON.stringify(ALL),
+      chains: chainsOf(species),
+      genderRates: {},
+      sprites: { pikachu: halves(...PIKA), ...spriteOf(species) },
+    }
+    const w = await begin($ as never, on as never, saved({}), undefined, undefined, world)
+    const evolved = () => w.saveNow().party.find(m => m.id === 'x')!
+    const wait = async (done: () => boolean) => {
+      for (let i = 0; i < 200 && !done(); i++) await w.clock.advance(250)
+      expect(done()).toBe(true)
+    }
+    await wait(() => w.toasts.some(t => t.includes('ready to evolve')))
+    await cmd($, 'pokemon-play', 'day')
+    const band = await mountBand($, 30, 140)
+    await clickOn(band, CHARMANDER[0], w.clock)
+    await choose(band, 'EVOLVE')
+    expect(await menuText(band)).toContain(`EVOLVE INTO ${row} NOW`)
+    await choose(band, 'EVOLVE INTO')
+    await wait(() => evolved().species !== species)
+    const byMenu = [evolved().species, evolved().form]
+    expect(byMenu[1]).toBe(form)
+    // The command, then left to itself, each from the save as it was.
+    for (const how of [`evolve ${species}`, 'evolve auto']) {
+      w.store.set('save', saved({}))
+      await wait(() => evolved().species === species && evolved().next !== undefined)
+      // With no region chosen and two forms to pick from, the command asks which.
+      if ((await cmd($, 'pokemon', how)).includes('Pick one')) await cmd($, 'pokemon', `${how} ${byMenu[0]}`)
+      await wait(() => evolved().species !== species)
+      expect([how, evolved().species, evolved().form]).toEqual([how, ...byMenu])
+    }
+  })
