@@ -102,6 +102,20 @@ describe('places', () => {
       }
     assert.ok(moves > 100, `${moves}`)
   })
+  test('an undo puts it behind the neighbour it had, and without that one at the nearest place', () => {
+    const s = saveOf('ab', box(5))
+    const it = did(s, { do: 'move', id: 'b3', to: 'party' })
+    const after = (...gone: string[]) => {
+      const box = it.save.box!.filter(m => !gone.includes(m.id))
+      return places(did({ ...it.save, box }, it.undo!).save)[1]
+    }
+    assert.equal(after('b0', 'b1'), 'b2,b3,b4')
+    assert.equal(after('b4'), 'b0,b1,b2,b3')
+    assert.equal(after('b2'), 'b0,b1,b3,b4')
+    assert.equal(after('b0', 'b1', 'b2', 'b4'), 'b3')
+    const first = did(s, { do: 'move', id: 'b0', to: 'party' })
+    assert.equal(places(did({ ...first.save, box: first.save.box!.slice(2) }, first.undo!).save)[1], 'b0,b3,b4')
+  })
   test('a move that has no place is refused in words, and so is one made already', () => {
     refused(saveOf('a'), { do: 'move', id: 'a', to: 'box' }, 'Your party needs at least one.')
     refused(saveOf('ab', box(MAX_BOX)), { do: 'move', id: 'a', to: 'box' }, /no more room in your PC box! Release one/)

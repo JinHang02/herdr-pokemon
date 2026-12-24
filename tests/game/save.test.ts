@@ -24,6 +24,7 @@ import {
   MAX_BOX,
   nameOf,
   putInBag,
+  MAX_ACTS,
   recordCaught,
   recordSeen,
   speciesName,
@@ -919,4 +920,10 @@ test('a species from another version may be called as something every object has
   expect(Object.entries(save.dex)).toEqual([['constructor', { seen: 1, shiny: 0, first: 0, caught: 1 }]])
   const more = recordCaught(recordSeen(emptySave(), 'constructor', false, 5), 'constructor', 5)
   expect(more.dex['constructor']).toEqual({ seen: 1, shiny: 0, first: 5, caught: 1 })
+})
+
+test("the windows' last changes are kept by their ids, and no more than are needed", () => {
+  const ids = Array.from({ length: MAX_ACTS + 5 }, (_, i) => `id${i}`)
+  expect(loadSave({ acts: [3, ...ids, null] }).acts).toEqual(ids.slice(0, MAX_ACTS))
+  for (const acts of [undefined, 'id0', [], [null]]) expect(Object.hasOwn(loadSave({ acts }), 'acts')).toBe(false)
 })

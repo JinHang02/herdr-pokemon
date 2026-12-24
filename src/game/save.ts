@@ -1,3 +1,4 @@
+import type { Near } from './desk'
 import { FRIENDSHIP_MS } from './evolution'
 import { DEFAULT_EVOLUTION_STYLE, isEvolutionStyle } from './evolution-style'
 import type { EvolutionStyle } from './evolution-style'
@@ -80,7 +81,11 @@ export type Save = {
   earned?: number
   foldedMoney?: Record<string, number>
   journey: Journey
+  // The windows' last changes, newest first, by an id each asked with: one whose answer was lost is never made twice.
+  // No reason for a new SAVE_VERSION: a release that drops them loses only that.
+  acts?: string[]
 }
+export const MAX_ACTS = 30
 
 // The XP one session has earned, by member id: only that session ever writes it, so sessions running side by
 // side can't lose each other's XP. `at`: when it last wrote. `friendship`: its work credit by member id, in ms of time
@@ -264,6 +269,7 @@ export function loadSave(raw: unknown, copy?: unknown): Save {
         first: count(e.first),
         ...(count(e.caught) ? { caught: count(e.caught) } : {}),
       }
+  const acts = Array.isArray(s.acts) ? s.acts.filter(id => typeof id === 'string').slice(0, MAX_ACTS) : []
   // What you own you have seen. An evolution counts as caught; a save from before that counts the evolved ones it still
   // has, once each.
   for (const m of [...party, ...box]) {
@@ -287,6 +293,7 @@ export function loadSave(raw: unknown, copy?: unknown): Save {
     ...(count(s.spent) ? { spent: count(s.spent) } : {}),
     ...(count(s.earned) ? { earned: count(s.earned) } : {}),
     ...(Object.keys(foldedMoney).length ? { foldedMoney } : {}),
+    ...(acts.length ? { acts } : {}),
   }
 }
 
@@ -478,6 +485,7 @@ export function releaseMember(
  * A Pokémon to another place, everyone else in the same order. Of the party, 0 leads.
  * @param at from 0; last without it.
  * @param was where it must still be, for an undo.
+ * @param near who stood before and behind it, for an undo: `at` counts only once both are gone.
  * @returns the save, and where the Pokémon came from; or why not.
  */
 export function moveMember(
@@ -486,10 +494,13 @@ export function moveMember(
   to: 'party' | 'box',
   at = Infinity,
   was?: 'party' | 'box',
-): { save: Save; from: { place: 'party' | 'box'; at: number } } | string {
+  near?: Near,
+): { save: Save; from: { place: 'party' | 'box'; at: number; near?: Near } } | string {
   const place = save.party.some(m => m.id === id) ? 'party' : 'box'
   const lists = { party: [...save.party], box: [...(save.box ?? [])] }
-  const from = { place, at: lists[place].findIndex(m => m.id === id) } as const
+  const index = lists[place].findIndex(m => m.id === id)
+  const [before, behind] = [lists[place][index - 1], lists[place][index + 1]]
+  const from = { place, at: index, ...(before ? { near: [before.id, behind?.id] as Near } : {}) } as const
   if (was && (from.at < 0 || place !== was)) return "Can't undo: that Pokémon has moved since."
   if (from.at < 0) return 'That Pokémon is no longer there.'
   if (place !== to && to === 'box') {
@@ -499,7 +510,9 @@ export function moveMember(
   if (place !== to && to === 'party' && save.party.length >= MAX_PARTY)
     return `Your party is full (${MAX_PARTY}). Swap it with one of them.`
   const [m] = lists[place].splice(from.at, 1) as [Member]
-  const next = Math.min(Math.max(0, at), lists[to].length)
+  const [iBefore = -1, iBehind = -1] = (near ?? []).map(it => lists[to].findIndex(o => o.id === it))
+  const beside = iBefore >= 0 ? iBefore + 1 : iBehind >= 0 ? iBehind : at
+  const next = Math.min(Math.max(0, beside), lists[to].length)
   // A press made twice.
   if (place === to && (at === Infinity || next === from.at)) return `${nameOf(m)} is there already.`
   lists[to].splice(next, 0, m)
