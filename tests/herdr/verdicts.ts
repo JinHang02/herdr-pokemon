@@ -114,6 +114,12 @@ export const CASES: Case[] = [
     'Test Suites: 1 passed, 1 total\nTests:       5 passed, 5 total\nSnapshots:   2 passed, 2 total',
   ],
   ['playwright | grep passed', 'failed', 'npx playwright test | grep passed', '  4 passed (3.2s)'],
+  [
+    'playwright | grep passed or failed',
+    'passed',
+    'npx playwright test 2>&1 | grep -E "passed|failed|flaky"',
+    '  2 passed (406ms)',
+  ],
   ['mocha | grep passing', 'failed', 'npx mocha | grep passing', '  1 passing (8ms)'],
   ['mocha | grep -v fail', 'failed', 'npx mocha | grep -v failing', '  1 passing (8ms)'],
   // Cut from a file, not by a pipe.

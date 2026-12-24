@@ -86,7 +86,9 @@ function isCut(command        , output        ) {
   const filters = ran.slice(ran.findIndex(c => expand(c).some(isTestRun))).filter(c => FILTER.test(c))
   // `head` cut nothing off when it had room for more, the blank lines that an agent drops at both ends too.
   const most = (c        ) => (c.startsWith('head') ? Number(/^head (?:-n ?|-|--lines=)(\d+)/.exec(c)?.[1] ?? 10) : 1e9)
-  return filters.some(c => PASSES.test(c) || CUT.test(output) || output.split('\n').length + 3 >= most(c))
+  return filters.some(
+    c => PASSES.test(c) || (!/fail/i.test(c) && CUT.test(output)) || output.split('\n').length + 3 >= most(c),
+  )
 }
 
 // How a test run went by what it printed: any failure counts, wherever it stands and whatever passed after it. Null
