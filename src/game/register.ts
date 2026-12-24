@@ -2830,6 +2830,7 @@ async function chooseSaveNow($: EngineInterface, asked: FreshDialog | null, how:
     how === 'fresh',
   )
   if ('failure' in applied) return applied.failure
+  if (how === 'fresh') background($, refreshParty($))
   openDueDialog($)
   startScreen($)
   return applied.change.text

@@ -8,7 +8,20 @@ import type { DexEntry, Member, Save } from '../../src/game/save'
 import { speciesIn, TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import type { Journey, TravelRegion } from '../../src/game/travel-regions'
 import { otherWindow } from './other-window'
-import { ART, begin, clientOf, cmd, findNode, hourAt, LIST, member, mountBand, preFeature } from './world'
+import {
+  ART,
+  begin,
+  clientOf,
+  cmd,
+  findNode,
+  hourAt,
+  LIST,
+  member,
+  mountBand,
+  preFeature,
+  seenIn,
+  solid,
+} from './world'
 import type { Net, PreFeatureSave, TextBand } from './world'
 
 const SLOW = { timeoutMs: 90_000 }
@@ -668,5 +681,23 @@ test(
     expect(await cmd($, 'pokemon', 'travel johto')).toBe('You have no Johto ferry ticket.')
     expect(await cmd($, 'pokemon', 'keep')).toBe('Kept your save.')
     expect(w.saveNow().journey).toEqual(KEPT)
+  },
+)
+
+test(
+  'a journey started over leaves none of the old party in the strip, also with the choice put off',
+  SLOW,
+  async ($, on) => {
+    const PIKACHU = 0x040506
+    const w = await play($, on, player(KEPT), net({ sprites: { pikachu: solid('4;5;6', 6) } }))
+    const band = await mount($)
+    await seenIn(w, band as never, PIKACHU)
+    await restartIn($, band)
+    await cmd($, 'pokemon', 'restart yes')
+    await band.redraw()
+    await act(band, 'close')
+    await w.clock.advance(1000)
+    expect(w.saveNow().party).toEqual([])
+    expect((await band.picture()).pixels.includes(PIKACHU)).toBe(false)
   },
 )
