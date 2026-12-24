@@ -12,7 +12,9 @@ const names = Object.keys(SPECIES)
 const MAX_BOX = 960
 export const cap = 240_000
 // Herdr stops a drawing after some 50 ms, and a timer after 500. A busy Mac makes any of them long once: only what is
-// so in two steps or more is slow.
+// so in two steps or more is slow. Some 25 s after its start macOS leaves an app nobody sees little of the Mac: from then
+// on it stands for a slow computer, where only what Herdr had to stop counts, and that fails the run by its log.
+const JUDGED_MS = 20_000
 const mostOf = what => (['a beat', 'a look at the save'].includes(what) ? 100 : 30)
 // As full as a save gets.
 export const store = {
@@ -36,12 +38,14 @@ export default async function (box) {
   const desk = check => till(s => s.desk && check(s.desk))
   // Behind a locked screen Herdr draws only for a capture, and a key goes by what was drawn last.
   const slow = {}
+  const from = Date.now()
   const look = async name => {
     for (let n = 0; n < 2; n++) (shot(name), await sleep(300))
     const { longest } = now()
+    const isJudged = Date.now() - from < JUDGED_MS
     console.log(`${name}: at most ${Object.entries(longest).map(([what, ms]) => `${ms} ms for ${what}`)}`)
     for (const [what, ms] of Object.entries(longest))
-      if (ms > mostOf(what)) (slow[what.replace(/ at [\d.]+$/, '')] ??= []).push(`${ms} ms, ${name}`)
+      if (isJudged && ms > mostOf(what)) (slow[what.replace(/ at [\d.]+$/, '')] ??= []).push(`${ms} ms, ${name}`)
     run('pokemon.timed')
   }
   // The kit takes a second press within half a second for the first.
