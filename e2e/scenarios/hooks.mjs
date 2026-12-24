@@ -1,5 +1,5 @@
-// Claude Code's hooks: the entries the dialog wrote, run in an agent's terminal with the payloads its documentation
-// gives, and what the party, the save and a restart make of them. No agent is started.
+// Claude Code's hooks (and, by another name, Codex's and Pi's): the entries the dialog wrote, run in an agent's terminal
+// with the payloads its documentation gives, and what the party, the save and a restart make of them. No agent is started.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -15,10 +15,13 @@ const SECRET = 'ghp_s3cr3tT0ken'
 export const hooksOf = agent => async box => {
   const { root, home, app, env, run, shot } = box
   const { w, now, till, earned, earns, later, git, repository, commit, agent: open, agents, mood, total } = crew(box)
-  const isClaude = agent === 'claude'
-  const config = isClaude ? `${home}/.claude/settings.json` : `${home}/.codex/hooks.json`
+  const [isClaude, isPi] = [agent === 'claude', agent === 'pi']
+  const files = [`${home}/.claude/settings.json`, `${home}/.codex/hooks.json`]
+  files.push(`${home}/.pi/agent/extensions/pokemon-herdr.js`)
+  const config = files[['claude', 'codex', 'pi'].indexOf(agent)]
   const events = `${home}/.local/state/pokemon-herdr/events.jsonl`
-  fs.mkdirSync(config.replace(/\/[^/]*$/, ''), { recursive: true })
+  fs.mkdirSync(isPi ? `${home}/.pi/agent` : config.replace(/\/[^/]*$/, ''), { recursive: true })
+  fs.copyFileSync(new URL('../pi-call.mjs', import.meta.url), `${root}/pi-call.mjs`)
   fs.mkdirSync(`${root}/bin`)
   fs.symlinkSync(process.execPath, `${root}/bin/node`)
 
@@ -36,15 +39,17 @@ export const hooksOf = agent => async box => {
   run('pokemon.connect')
   const page = file => till(s => s.connect?.file === file && s.connect.buttons.length)
   const press = async key => (await sleep(700), w.key(key))
-  await page(`${home}/.claude/settings.json`)
-  if (!isClaude) await press('enter')
+  for (const file of files.slice(0, files.indexOf(config))) {
+    await page(file)
+    await press('enter')
+  }
   await page(config)
   w.key('right')
   await press('enter')
   await till(s => s.connect?.text.startsWith('Connected.'))
   w.key('escape')
   await till(s => !s.connect)
-  const { hooks } = JSON.parse(fs.readFileSync(config, 'utf8'))
+  const { hooks } = isPi ? {} : JSON.parse(fs.readFileSync(config, 'utf8'))
   console.log(`connected: ${config.replace(root, '…')}`)
 
   // One call of the agent's hook for a payload, as the agent makes it: the entry whose event and matcher fit, by a shell.
@@ -55,7 +60,12 @@ export const hooksOf = agent => async box => {
   let count = 0
   const scriptOf = payload => {
     const [file, command] = [`${root}/tmp/payload${++count}.json`, `${root}/tmp/command${count}`]
-    fs.writeFileSync(file, JSON.stringify(payload))
+    fs.writeFileSync(
+      file,
+      JSON.stringify(isPi ? { mode: 'tui', ...(payload.events ? payload : { events: payload }) } : payload),
+    )
+    // Pi goes on with something else meanwhile.
+    if (isPi) return `node ${root}/pi-call.mjs ${config} ${file}${payload.isAside ? ' &' : ''}\necho "$?"`
     fs.writeFileSync(command, commandOf(payload) ?? assert.fail(`no entry for ${payload.hook_event_name}`))
     return `${isClaude ? 'sh -c' : '/bin/sh -lc'} "$(cat ${command})" < ${file}; echo "$?"`
   }
@@ -63,7 +73,11 @@ export const hooksOf = agent => async box => {
     assert.equal(await by.calls(payloads.map(scriptOf).join('\n')), '0\n'.repeat(payloads.length), 'exit 0, not a word')
   }
   const secret = run => ({ ...run, command: `T=${SECRET} ${run.command}`, output: `${SECRET}\n${run.output ?? ''}` })
-  const ran = (by, name, more) => hook(by, after(agent, { ...secret(RUNS[name]), more }))
+  const ran = (by, name, more) => {
+    const payload = after(agent, { ...secret(RUNS[name]), more })
+    // A subagent of Pi's is a Pi without a screen.
+    return hook(by, isPi && more ? { mode: 'json', events: payload } : payload)
+  }
   // Nothing earned and nothing shown in the time the file is read twice.
   const still = async what => {
     for (let n = 0; n < 15; n++, await sleep(300)) {
@@ -106,7 +120,7 @@ export const hooksOf = agent => async box => {
   await hook(a, after(agent, { command: 'npm run build', output: 'Found 3 errors.', fails: true }))
   await mood(s => s.mood === 'faint')
   await mood(s => !s.mood)
-  if (isClaude) {
+  if (agent !== 'codex') {
     await hook(a, event(agent, 'PostToolUseFailure', { tool_name: 'Edit', tool_input: {}, error: 'No match found.' }))
     await mood(s => s.mood === 'faint')
     await mood(s => !s.mood)
@@ -133,7 +147,7 @@ export const hooksOf = agent => async box => {
   await hook(a, miss, miss)
   await still('two commands failed in a row')
   await hook(a, miss)
-  if (isClaude) await mood(s => s.mood === 'faint')
+  if (agent !== 'codex') await mood(s => s.mood === 'faint')
   else await still("Codex's third: it doesn't say that a command failed")
   await sleep(3000)
   for (const [name, shows] of [
@@ -162,7 +176,10 @@ export const hooksOf = agent => async box => {
 
   // What lasts.
   const startedAt = Date.now()
-  await hook(a, before(agent, `T=${SECRET} npm test`))
+  const passed = after(agent, secret(RUNS.passed))
+  const over = `${root}/over`
+  if (isPi) await hook(a, { events: [passed[0], { type: 'wait', file: over }, passed[1]], isAside: true })
+  else await hook(a, before(agent, `T=${SECRET} npm test`))
   await hook(a, event(agent, 'PreCompact', { trigger: 'auto' }))
   await mood(s => s.isCompacting)
   await sleep(700)
@@ -184,9 +201,11 @@ export const hooksOf = agent => async box => {
   await sleep(4500)
   assert.deepEqual(now().shows, [])
   await earns("a subagent's own tests and push", 0)
-  await hook(a, event(agent, 'SubagentStop', { agent_id: 'agent-2', agent_type: '' }))
-  await sleep(2500)
-  assert.equal(now().clones, 1, 'a side question is none of them')
+  if (!isPi) {
+    await hook(a, event(agent, 'SubagentStop', { agent_id: 'agent-2', agent_type: '' }))
+    await sleep(2500)
+    assert.equal(now().clones, 1, 'a side question is none of them')
+  }
   await hook(a, event(agent, 'SubagentStop', { ...sub, last_assistant_message: SECRET }))
   await mood(s => s.clones === 0)
   assert.ok(Date.now() - startedAt < 29_000, 'the 30 s are not over yet')
@@ -194,7 +213,8 @@ export const hooksOf = agent => async box => {
   console.log(`Strength after ${Math.round((Date.now() - startedAt) / 1000)} s`)
   await sleep(1500)
   shot(`hooks-${agent}-strength`)
-  await ran(a, 'passed')
+  if (isPi) fs.writeFileSync(over, '')
+  else await hook(a, passed)
   await mood(s => s.mood === 'cheer')
   await earns('the long test passed', 5)
   await till(s => !s.shows.length)
@@ -280,12 +300,12 @@ export const hooksOf = agent => async box => {
   // While Herdr is closed: paid once after it, and nothing of before is paid again.
   const outside = payload =>
     assert.equal(
-      execFileSync('/bin/sh', ['-c', `${commandOf(payload)} 2>&1`], {
+      execFileSync('/bin/sh', ['-c', `{ ${scriptOf(payload)}\n} 2>&1`], {
         env: { ...env, HC_TERMINAL_ID: a.terminal },
-        input: JSON.stringify(payload),
         encoding: 'utf8',
+        timeout: 10_000,
       }),
-      '',
+      '0\n',
     )
   await w.again(async () => {
     await box.quit()

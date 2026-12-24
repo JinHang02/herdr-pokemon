@@ -302,6 +302,33 @@ test('however long a command or its output, it is read soon, and its two ends co
   assert.deepEqual(says('claude', long, `${'ok\n'.repeat(100_000)}5 passed`), ['boulder-end', 'cheer'])
 })
 
+test('a failure in the middle of a long output counts, and what an agent left out of it is not taken for a pass', () => {
+  const [bad, good] = ['ℹ pass 0\nℹ fail 1\n', 'ℹ pass 1\nℹ fail 0\n']
+  const filler = 'an ordinary line of a build\n'
+  for (const agent of AGENTS)
+    for (const lines of [0, 2000, 2140, 20_000]) {
+      const long = filler.repeat(lines)
+      assert.deepEqual(
+        says(agent, 'npm test; ls', `${long}${bad}${long}${good}`),
+        ['boulder-end', 'tool-error'],
+        `${lines}`,
+      )
+      assert.deepEqual(says(agent, 'npm test; ls', `${long}${good}${long}${good}`), ['boulder-end', 'cheer'])
+    }
+  const long = filler.repeat(20_000)
+  for (const mark of [
+    '[... 4096 bytes omitted ...]',
+    '[Showing lines 5-20 of 3000 (50.0KB limit). Full output: /tmp/x.log]',
+    '[Showing last 50.0KB of line 7 (line is 2.0MB). Full output: /tmp/x.log]',
+  ])
+    for (const around of ['', long]) {
+      const output = `${around}\n\n${mark}\n\n${around}${good}`
+      assert.deepEqual(says('claude', 'npm test; ls', output), ['boulder-end'], mark)
+      // Its own exit tells.
+      assert.deepEqual(says('claude', 'npm test', output), ['boulder-end', 'cheer'], mark)
+    }
+})
+
 test("a command of Claude Code's PowerShell tool counts as one of Bash", () => {
   const { tool_name: _, ...payload } = after('claude', RUNS.passed!) as Record<string, unknown>
   const { t: _t, ...outcome } = outcomeOf({ ...payload, tool_name: 'PowerShell' }, { HC_TERMINAL_ID: 't7' }, 0)!

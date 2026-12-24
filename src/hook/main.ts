@@ -1,4 +1,4 @@
-// The hook of Claude Code and Codex: one JSON payload in, at most one line appended to the events file. Whatever comes
+// The hook of Claude Code, Codex and Pi: one JSON payload in, at most one line appended to the events file. Whatever comes
 // in, it prints nothing and exits 0: the agent must never notice it.
 import fs from 'node:fs'
 import { homedir } from 'node:os'

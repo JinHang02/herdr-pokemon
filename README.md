@@ -49,7 +49,7 @@ Uninstall the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/UNIN
 - **You need** a Mac or a Windows PC with the [Herdr](https://herdr.dev) desktop app, opened at least once. It was tried with Herdr 0.1.21. On Windows you also need [Git for Windows](https://gitforwindows.org), and with Herdr set to use WSL the mod doesn't work.
 - **It runs** `git log` in your agents' folders, to find new commits, and a few small commands of the system.
 - **It reads** the Claude Code mod's save, once, to bring your party over. It never writes there.
-- **It writes** its save, pictures and notes in folders of its own. Your layout, and the settings of Claude Code or Codex, change only after you say yes to what is shown. [What is recorded](docs/INSTALL.md#what-is-recorded) has the details.
+- **It writes** its save, pictures and notes in folders of its own. Your layout, the settings of Claude Code or Codex, and Pi's extensions change only after you say yes to what is shown. [What is recorded](docs/INSTALL.md#what-is-recorded) has the details.
 - **It downloads** sprites and Pokémon data from gitlab.com and pokeapi.co, and the windows' large pictures from cdn.jsdelivr.net or, when that has none to give, raw.githubusercontent.com. These sites see which Pokémon are asked for. Apart from a party you share with your own computers, the mod sends nothing about you or your work.
 
 ## Play
@@ -77,7 +77,7 @@ The command palette (⇧⌘P, on Windows Ctrl+Shift+P) has these. It spells them
 
 Every agent that Herdr lists feeds the party, with nothing to set up: 2 XP for a finished turn and 10 for a commit, for each Pokémon in the party.
 
-**Pokémon: connect agents** adds more for Claude Code, and for Codex on a Mac. The party cheers when tests pass (5 XP), faints when they fail, and reacts to pushes, installs, conflicts and more. It is optional and needs Node.js 22.18 or newer: [how to connect them](docs/INSTALL.md#5-connect-the-agents-if-they-want).
+**Pokémon: connect agents** adds more for Claude Code and Pi, and for Codex on a Mac. The party cheers when tests pass (5 XP), faints when they fail, and reacts to pushes, installs, conflicts and more. It is optional and needs Node.js 22.18 or newer: [how to connect them](docs/INSTALL.md#5-connect-the-agents-if-they-want).
 
 ## Limits
 

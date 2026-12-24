@@ -125,6 +125,7 @@ function machine(id: string, own?: Store, files = filesOf(own)) {
     dataDir: '/data',
     claudeDir: '/claude',
     codexDir: '/codex',
+    piDir: '/pi',
     hook: '/hook',
   }
   const away: string[] = []
