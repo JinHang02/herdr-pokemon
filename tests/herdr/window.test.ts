@@ -36,9 +36,10 @@ const plain = (key: 'dex' | 'mart' | 'region'): View<Place, any> => ({
 let clock = 0
 let desk: Desk
 let trouble: Trouble | null
-let asked: { act: Act; answer(a: Answer | null): void; fail(err: Error): void }[]
+let asked: { act: Act; id: string; answer(a: Answer | null): void; fail(err: Error): void }[]
 let toasts: string[]
-let reads: { done(desk: Desk): void; fail(err: Error): void }[]
+let reads: { id: string; done(isMade: boolean): void; fail(err: Error): void }[]
+let noted: string | null = null
 let look: (number: number) => EvoStep[]
 let redraws = 0
 let sailed = 0
@@ -53,6 +54,7 @@ beforeEach(t => {
   asked = []
   toasts = []
   reads = []
+  noted = null
   top = { offset: 0, height: 400 }
   focus = ''
   look = () => []
@@ -62,8 +64,10 @@ beforeEach(t => {
     {
       desk: () => desk,
       trouble: () => trouble,
-      act: act => new Promise((answer, fail) => void asked.push({ act, answer, fail })),
-      look: () => new Promise((done, fail) => void reads.push({ done, fail })),
+      act: (act, id) => new Promise((answer, fail) => void asked.push({ act, id, answer, fail })),
+      settle: id => new Promise((done, fail) => void reads.push({ id, done, fail })),
+      note: id => void (noted = id),
+      noted: () => noted,
       family: (_desk, n) => look(n),
       toast: text => void toasts.push(text),
       top: () => top,
@@ -295,7 +299,7 @@ test('an act that fails, or that the game was too busy for, says so and frees th
   assert.match(w.line().text!, /still being saved/)
 })
 
-test('a change of which nobody knows whether it was made: nothing can be pressed until the save has been read again', async () => {
+test('a change of which nobody knows whether it was made: nothing can be pressed until it is known, and said', async () => {
   w.open({ to: 'box' })
   w.act(swap)
   await answer({ text: 'It may have been saved.', isDone: false, isUnsure: true })
@@ -310,9 +314,18 @@ test('a change of which nobody knows whether it was made: nothing can be pressed
   later(5000)
   later(5000)
   assert.equal(reads.length, 3, 'one that never answers is asked again')
-  reads[1]!.done(desk)
+  assert.deepEqual([...reads.map(r => r.id), noted], Array(4).fill(asked[0]!.id))
+  reads[1]!.done(true)
   await soon()
+  assert.deepEqual([w.line().text, w.line().isBad, noted], ['Your last change was saved.', false, null])
   assert.deepEqual([off(), w.act(swap)], [undefined, true])
+  // The same once more is another change.
+  assert.notEqual(asked[1]!.id, asked[0]!.id)
+  await answer({ isDone: false, isUnsure: true })
+  reads.at(-1)!.done(false)
+  await soon()
+  assert.match(w.line().text!, /^Your last change was not saved: nothing was changed\.$/)
+  assert.equal(off(), undefined)
 })
 
 test('a question names who it is about, and acts once', async () => {
