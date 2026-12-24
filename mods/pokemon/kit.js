@@ -8,7 +8,7 @@ import { window as herdrWindow } from 'herdr'
 import { zoom } from './cells.js'
                                        
 import { fitText, mix, widthOf } from './look.js'
-                                                                       
+                                                                              
 import { Ui } from './ui.js'
                                                                    
 
@@ -982,6 +982,11 @@ export function list   (ui    , props              )          {
                     
                 
  
+// Pale enough for a nearly black item and deep enough for a nearly white one, on a light card and a dark one.
+const ITEM_DISC = '#8fb0f2'
+/** How wide an item of the Mart is drawn: in its row, or large, where it stays under the name, however long that is. */
+export const itemSide = ({ isSmall, isShort }       , isLarge = false) =>
+  isLarge ? (isSmall ? (isShort ? 82 : 112) : 164) : isSmall ? 30 : 36
 /** A row of the Mart as a list draws it, with no handlers of its own. */
 export function itemFace(ui    , item           , { isChosen, isFocused }           = {})          {
   const { p, size } = ui
@@ -1001,7 +1006,18 @@ export function itemFace(ui    , item           , { isChosen, isFocused }       
     .hover(s => s.bg(pointedAt(p.card, p)))
     .text_color(p.ink)
     .text_size(size.text.strong)
-    .when(item.picture !== undefined, el => el.child(pictureOf(ui, item.picture , size.isSmall ? 36 : 44)))
+    .when(item.picture !== undefined, el =>
+      el.child(
+        h_flex()
+          .flex_none()
+          .size(size.isSmall ? 40 : 48)
+          .items_center()
+          .justify_center()
+          .rounded_full()
+          .bg(ITEM_DISC)
+          .child(pictureOf(ui, item.picture , itemSide(size))),
+      ),
+    )
     .child(
       v_flex()
         .flex_1()
@@ -1285,6 +1301,8 @@ export function empty(ui    , { title, text, action }            )          {
                
                                                       
                  
+                                                                 
+                  
  
 /** The coloured panel with the big picture. */
 export function artwork(ui    , art          )          {
@@ -1301,7 +1319,9 @@ export function artwork(ui    , art          )          {
         ? 172
         : 212
       : 276
-  const picture = Math.round(height * (size.isSmall ? 0.82 : art.isLow ? 0.98 : 0.885))
+  const picture = art.isItem
+    ? itemSide(size, true)
+    : Math.round(height * (size.isSmall ? 0.82 : art.isLow ? 0.98 : 0.885))
   const disc = Math.round(height * (art.isLow ? 1.28 : 1.13))
   const width = ui.sideWidth
   const pad = size.isSmall ? 14 : 24
@@ -1346,8 +1366,8 @@ export function artwork(ui    , art          )          {
       div()
         .absolute()
         // A low one reaches as high as the close button.
-        .right(size.isSmall ? 0 : art.isLow ? 40 : -6)
-        .bottom(art.picture.path ? 2 : 0)
+        .right(art.isItem ? pad - 6 : size.isSmall ? 0 : art.isLow ? 40 : -6)
+        .bottom(art.isItem ? 4 : art.picture.path ? 2 : 0)
         .child(pictureOf(ui, art.picture, picture, paint.ink)),
     )
     .child(
