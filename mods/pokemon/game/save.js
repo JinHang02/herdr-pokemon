@@ -109,6 +109,8 @@ export const STARTING_MONEY = 3000
 export const MAX_LEVEL = 100
 // The most one heartbeat adds to time together: a closed laptop isn't time together.
 export const TOGETHER_CAP_MS = 120_000
+// How far apart the clocks of two Macs that share a party may be.
+const SKEW_MS = 10 * 60_000
 const TIMES         = ['day', 'night', 'dusk', 'full-moon']
 const SIZES         = ['auto', 'normal', 'small']
 
@@ -495,7 +497,9 @@ export function addTogether(t          , save      , now        )           {
     for (const m of save.party)
       ms[m.id] =
         (Object.hasOwn(ms, m.id) ? (ms[m.id] ?? 0) : 0) + Math.round(m.heldItem === 'soothe-bell' ? gap * 1.5 : gap)
-  return { at: now, ms }
+  // A Mac whose clock is behind another's doesn't take the stamp back, or the other would count that time again. Further
+  // ahead, the clock was set back.
+  return { at: t.at > now && t.at - now <= SKEW_MS ? t.at : now, ms }
 }
 
 // A member with its time together from `ms` (by member id), and how much of it came from work (`work`), for showing

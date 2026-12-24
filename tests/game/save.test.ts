@@ -881,3 +881,22 @@ test("the evolution setting and a member's announcement survive a reload; anythi
   expect(loadSave({ ...emptySave(), evolution: 'sometimes' }).evolution).toBe('manual')
   expect(loadSave({ ...emptySave(), party: [{ ...pikachu, isAnnounced: 'yes' }] }).party[0]).toEqual(pikachu)
 })
+
+test('time together of two Macs is counted once, however far apart their clocks are', () => {
+  const save = loadSave({
+    party: [{ id: 'a', species: 'pichu', form: 'regular', isShiny: false, xp: 0, evolutions: 0 }],
+  })
+  const MIN = 60_000
+  for (const skew of [0, 1000, 30_000, 2 * MIN, 5 * MIN]) {
+    let t = { at: 1_000_000, ms: {} as Record<string, number> }
+    for (let n = 1; n <= 60; n++) {
+      t = addTogether(t, save, 1_000_000 + n * MIN)
+      t = addTogether(t, save, 1_000_000 + n * MIN + 20_000 + skew)
+    }
+    // Their first beats may add what lies between the clocks, at most the cap.
+    expect(Math.abs(t.ms.a! - 60 * MIN) <= 20_000 + Math.min(skew, TOGETHER_CAP_MS)).toBe(true)
+  }
+  // A clock set back a day goes on counting from there.
+  const back = addTogether({ at: 86_400_000 * 9, ms: { a: 5 } }, save, 86_400_000 * 8)
+  expect(addTogether(back, save, 86_400_000 * 8 + MIN).ms.a).toBe(5 + MIN)
+})
