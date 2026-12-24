@@ -174,6 +174,8 @@ export class Shell {
     this.isDirty = true
     this.lookedAt = -Infinity
     if (!windows.desk) return
+    // The first to ask for all about one waits for its tables, as long as for the rest of a drawing, which Herdr would stop.
+    windows.desk.detail(windows.s.at)
     for (const [id, field] of this.fields) {
       const [name, key] = id.split(' ')               
       const text = name === windows.tab ? (windows.s[key] ?? '') : field.text

@@ -157,6 +157,19 @@ test('closed, it gives back every list, field and keyboard it had, once', () => 
   assert.equal(herdr.held, before)
 })
 
+test('all about the chosen one is asked for before the drawing, which has no time for it', () => {
+  // The plain box asks for nothing itself.
+  const asked: string[] = []
+  const { detail } = desk
+  desk = { ...desk, detail: id => (asked.push(id), detail(id)) }
+  open({ to: 'box' })
+  assert.equal(asked[0], windows.s.at)
+  const [first, second] = windows.groups.flatMap(g => g.keys)
+  const other = windows.s.at === first ? second! : first!
+  windows.choose(other)
+  assert.equal(asked.at(-1), other)
+})
+
 test('stopped by Herdr while it was made, it is no window: the next press opens one', t => {
   const { mock } = (t as TestContext).mock.method(game, 'desk', () => {
     throw new Error('interrupted')
