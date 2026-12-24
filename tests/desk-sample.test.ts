@@ -1,9 +1,10 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { Desk, EvoStep } from '../src/game/desk'
+import { familyOf } from '../src/game/desk-read'
 import { MAX_BOX, speciesName } from '../src/game/save'
 import { SPECIES } from '../src/game/species-data'
-import { deskOf, familyOf, SAVES, SCENES } from './desk-sample'
+import { deskFor, SAVES, SCENES } from './desk-sample'
 
 const NAMES = Object.keys(SPECIES)
 // Everything a window can get at, but for the first partners on offer, which are named on purpose.
@@ -17,7 +18,7 @@ const told = (desk: Desk) =>
 
 for (const [name, save] of Object.entries(SAVES))
   test(`the sample desk "${name}" holds together`, { timeoutMs: 30_000 }, () => {
-    const desk = deskOf(save)
+    const desk = deskFor(save)
     const mons = [...desk.party, ...desk.box]
     expect(new Set(mons.map(m => m.id)).size).toBe(mons.length)
     for (const r of desk.regions) {
@@ -32,14 +33,14 @@ for (const [name, save] of Object.entries(SAVES))
 
     const unseen = NAMES.filter((_, i) => desk.page(i + 1)?.state === 'unseen')
     const secret = new RegExp(`(?<![\\w-])(?:${[...unseen, ...unseen.map(speciesName)].join('|')})(?![\\w-])`, 'g')
-    const families = JSON.stringify(NAMES.map((_, i) => familyOf(save, i + 1)))
+    const families = JSON.stringify(NAMES.map((_, i) => familyOf(desk, i + 1)))
     expect(unseen.length ? [...`${told(desk)}${families}`.matchAll(secret)].map(m => m[0]) : []).toEqual([])
   })
 
 test('every species is in its own family', { timeoutMs: 30_000 }, () => {
   const isIn = (steps: EvoStep[], number: number): boolean =>
     steps.some(s => s.number === number || isIn(s.next, number))
-  expect(NAMES.filter((_, i) => !isIn(familyOf(SAVES.kanto, i + 1), i + 1))).toEqual([])
+  expect(NAMES.filter((_, i) => !isIn(familyOf(deskFor(SAVES.kanto), i + 1), i + 1))).toEqual([])
 })
 
 test('the samples show what they are for', () => {
