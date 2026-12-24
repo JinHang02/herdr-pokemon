@@ -333,6 +333,14 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   assert.match(connectState()!.text, /Claude Code isn't connected/)
   clock += 700
   await press(view, 'enter')
+  const ours = { type: 'command', command: "node '/app/mods/pokemon/hook.mjs' " }
+  const shared = JSON.stringify({
+    hooks: { PostToolUse: [{ hooks: [ours, { type: 'command', command: './mine.sh' }] }] },
+  })
+  for (const how of ['connect', 'disconnect'] as const) {
+    const { notes } = await agentPages(how)[1]!.look({ ...io, read: async () => shared } as any)
+    assert.match(notes[0]!, /trust your own hooks again; until then they don't run/)
+  }
   files['/x/hooks.json'] += ' '
   clock += 700
   await press(view, 'right', 'enter')

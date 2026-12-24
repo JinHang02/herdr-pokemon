@@ -22,7 +22,10 @@ const of = (payload: unknown, streak = 0) => {
   assert.equal(terminal, 't7')
   return rest
 }
-const ran = (agent: Agent, run: Run, streak?: number) => of(after(agent, run), streak)
+const ran = (agent: Agent, run: Run, streak?: number) =>
+  of(agent === 'codex' ? withEnd(after(agent, run), logOf(run)) : after(agent, run), streak)
+// Without its log.
+const untold = (run: Run, streak?: number) => of(after('codex', run), streak)
 const says = (agent: Agent, command: string, output = '', fails = false) =>
   ran(agent, { command, output, fails })?.happenings ?? []
 
@@ -35,8 +38,8 @@ for (const agent of AGENTS) {
       commit: { happenings: ['cheer'], commit: ID.slice(0, 7) },
       push: { happenings: ['push'] },
       boxes: { happenings: ['boxes'] },
-      // Claude Code says the merge failed: that is one of three that make a faint.
-      conflict: agent === 'claude' ? { happenings: ['confused'], streak: 1 } : { happenings: ['confused'] },
+      // The merge failed: that is one of three that make a faint.
+      conflict: { happenings: ['confused'], streak: 1 },
       stash: { happenings: ['stash'] },
       rebase: { happenings: ['rebase'] },
       lint: { happenings: ['boulder-end', 'sparkle'] },
@@ -55,6 +58,9 @@ for (const agent of AGENTS) {
       if (got?.happenings.includes('tool-error')) assert.equal(went, 'failed', title)
       if (went !== 'passed') assert.ok(!got?.tests, title)
       else if (!silent.includes(name)) assert.ok(got?.tests, title)
+      const alone = untold({ command, output })
+      if (alone?.happenings.includes('tool-error')) assert.equal(went, 'failed', title)
+      assert.ok(!alone?.tests, title)
     }
   })
 
@@ -198,7 +204,7 @@ test('Claude Code: a run stopped or gone to the background says only that it no 
 })
 
 test("Codex: another agent's failures in the same terminal are none of its own", () => {
-  assert.equal(ran('codex', { command: 'grep errors log.txt', output: 'the build had 2 errors' }, 2), null)
+  assert.equal(untold({ command: 'grep errors log.txt', output: 'the build had 2 errors' }, 2), null)
 })
 
 test('Codex: tests of Node itself are told by its own summary, whatever a failure prints after it', () => {
@@ -218,7 +224,7 @@ test('Codex: tests of Node itself are told by its own summary, whatever a failur
       sums(4, 0, 1),
       `${sums(4, 1)}${sums(5, 0)}`,
     ])
-      assert.deepEqual(says('codex', 'npm test', output), ['boulder-end', 'tool-error'], output)
+      assert.deepEqual(says('codex', 'npm test', output, true), ['boulder-end', 'tool-error'], output)
     assert.deepEqual(says('codex', 'npm test', sums(0, 0)), ['boulder-end'])
   }
 })
@@ -239,10 +245,11 @@ test("Codex: a commit's message is not taken for the result of the tests before 
 })
 
 test('Codex: what its output does not prove is left out, never guessed', () => {
-  assert.deepEqual(says('codex', 'npm test'), ['boulder-end'])
-  assert.deepEqual(says('codex', 'npm test', "Error: Cannot find module 'x'"), ['boulder-end'])
-  assert.deepEqual(says('codex', 'pytest; echo', '1 failed, 3 passed'), ['boulder-end', 'tool-error'])
-  assert.deepEqual(says('codex', 'npm run build', 'Found 3 errors.'), ['boulder-end', 'tool-error'])
+  const says = (command: string, output = '') => untold({ command, output })?.happenings ?? []
+  assert.deepEqual(says('npm test'), ['boulder-end'])
+  assert.deepEqual(says('npm test', "Error: Cannot find module 'x'"), ['boulder-end'])
+  assert.deepEqual(says('pytest; echo', '1 failed, 3 passed'), ['boulder-end', 'tool-error'])
+  assert.deepEqual(says('npm run build', 'Found 3 errors.'), ['boulder-end', 'tool-error'])
   for (const [command, output] of [
     ['git push', ''],
     ['git push', "fatal: unable to access 'https://x/': Could not resolve host"],
@@ -254,9 +261,9 @@ test('Codex: what its output does not prove is left out, never guessed', () => {
     ['git rebase main', 'error: cannot rebase: You have unstaged changes.'],
     ['grep -r x .', '2 errors'],
   ] as const)
-    assert.deepEqual(says('codex', command, output), [], `${command}: ${output}`)
-  assert.deepEqual(says('codex', 'eslint .'), ['boulder-end', 'sparkle'], 'a linter with nothing to say')
-  assert.deepEqual(says('codex', 'eslint .', '/x/a.js\n  1:1  error  no-undef'), ['boulder-end'])
+    assert.deepEqual(says(command, output), [], `${command}: ${output}`)
+  assert.deepEqual(says('eslint .'), ['boulder-end', 'sparkle'], 'a linter with nothing to say')
+  assert.deepEqual(says('eslint .', '/x/a.js\n  1:1  error  no-undef'), ['boulder-end'])
 })
 
 test('Codex: how a command ended, and all it printed, come from its log of the session', () => {
@@ -302,8 +309,9 @@ test('Codex: how a command ended, and all it printed, come from its log of the s
     }),
   ])
     assert.deepEqual(withEnd(payload, log), payload, log)
-  const claude = after('claude', RUNS.passed!)
-  assert.equal(withEnd(claude, logOf(RUNS.failed!, 'toolu_01ABC123')), claude)
+  // Its message alone proves no pass: of a long run it has the end, and the first of two may have failed.
+  assert.deepEqual(of(CODEX.workspaces!.payload), { happenings: ['boulder-end'] })
+  assert.deepEqual(of(CODEX.passed!.payload), { happenings: ['boulder-end'] })
 })
 
 test('whatever else comes in gives nothing', () => {
@@ -390,7 +398,7 @@ const mode = (file: string) => (fs.statSync(file).mode & 0o777).toString(8)
 
 test('the hook writes outcomes for this user alone, and counts failures from one call to the next', t => {
   const { dir, file, call, lines } = home(t)
-  call(after('codex', RUNS.passed!))
+  call(after('claude', RUNS.passed!))
   assert.deepEqual([mode(dir), mode(file)], ['700', '600'])
   const miss = after('claude', { command: 'grep x y', fails: true })
   call(miss)
@@ -454,6 +462,7 @@ test('nothing of the command, its output, a path or a prompt is in the line, wha
     }
   const words = new Set(text().match(/[a-z_\d-]+/gi))
   for (const word of [...words]) if (/^\d+$/.test(word)) words.delete(word)
+  words.delete(folderKey(fs.realpathSync(process.cwd())))
   const known = [
     't',
     'terminal',

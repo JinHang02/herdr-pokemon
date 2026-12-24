@@ -22,6 +22,10 @@ export const hooksOf = agent => async box => {
   fs.mkdirSync(`${root}/bin`)
   fs.symlinkSync(process.execPath, `${root}/bin/node`)
 
+  // Herdr knows an agent by the name it reports.
+  const stand = `${root}/agent.sh`
+  if (!isClaude) fs.writeFileSync(stand, fs.readFileSync(stand, 'utf8').replace('app=claude-code', 'app=codex'))
+
   await w.ready()
   const work = repository('work')
   const plain = `${home}/plain`

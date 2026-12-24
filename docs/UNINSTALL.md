@@ -84,7 +84,7 @@ Only if step 1 said `SHARED`. Ask the person to choose **Pokémon: stop sharing*
 
 ## 4. Disconnect the agents
 
-Only if step 1 listed a file of Claude Code or Codex. Ask the person to choose **Pokémon: disconnect agents** and to say yes for each agent. The mod takes out its own entries; the rest of the file stays as it was. Don't edit these files yourself.
+Only if step 1 listed a file of Claude Code or Codex. Ask the person to choose **Pokémon: disconnect agents** and to say yes for each agent. The mod takes out its own entries; the rest of the file stays as it was. In Codex's file an entry of the mod can stay, emptied, where a hook of the person's stands after it: Codex trusts that one by its place. Don't edit these files yourself.
 
 **Check:** the window said "Disconnected." for each agent that was connected. Then run the look of step 1 again: it lists neither file any more. If it still lists one, nothing was taken out of that file: show the strip and choose the command again. A file that only the mod wrote to can be left with an empty `{ }`. That is harmless.
 

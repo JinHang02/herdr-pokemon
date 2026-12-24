@@ -149,8 +149,21 @@ test("Codex's sessions share one server, with the terminal it was started in: it
   box.watched = 't3'
   add({ ...call, folder: folderKey('/a') })
   assert.deepEqual(await see(), ['+5', 'cheer'], 'of two in a folder, the one at work')
-  add({ ...call, folder: folderKey('/elsewhere') }, { ...call, folder: 'x' })
+  add({ ...call, folder: folderKey('/elsewhere') }, { ...call, folder: 7 })
   assert.deepEqual(await see(), [], 'outside Herdr, or no folder')
+  box.agents = [agent('t3', 'working', { folder: '/a' })]
+  add({ ...call, folder: folderKey('/a') })
+  assert.deepEqual(await see(), [], 'a Codex outside Herdr, in the folder of a Claude Code')
+  const [first, second] = ['t2', 't1'].map(t => agent(t, 'working', { folder: '/a', isCodex }))
+  box.agents = [first!, second!]
+  box.watched = 't1'
+  assert.deepEqual(await see(), ['+5', 'cheer'], 'one that waited still knows the terminal it came with')
+})
+
+test('folders that are alike have keys that are not', () => {
+  const names = 'abcdefghijklmnopqrstuvwxyz0123456789'.split('')
+  const paths = names.flatMap(a => names.flatMap(b => names.map(c => `/work/app-${a}${b}${c}`)))
+  assert.equal(new Set(paths.map(folderKey)).size, paths.length)
 })
 
 test('each reply is told once, for every agent, and none from before the game was there', async () => {

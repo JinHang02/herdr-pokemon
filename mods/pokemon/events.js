@@ -58,7 +58,7 @@ function outcomeIn(line        )                 {
   try {
     const { t, terminal, happenings, tests, commit, reply, folder } = JSON.parse(line)
     if (!Number.isSafeInteger(t) || t < 0 || typeof terminal !== 'string' || !Array.isArray(happenings)) return null
-    if (folder !== undefined && !Number.isInteger(folder)) return null
+    if (folder !== undefined && !/^[0-9a-z]{1,13}$/.test(String(folder))) return null
     return {
       t,
       terminal,
@@ -77,8 +77,8 @@ function outcomeIn(line        )                 {
 // folder it is one at work.
 function terminalOf({ terminal, folder }         , agents        ) {
   if (folder === undefined) return terminal
-  const there = agents.filter(a => a.isLocal && a.folder !== null && folderKey(a.folder) === folder)
-  const rank = (a      ) => [a.isCodex === true, a.status === 'working', a.address === terminal].map(Number).join('')
+  const there = agents.filter(a => a.isLocal && a.isCodex && a.folder !== null && folderKey(a.folder) === folder)
+  const rank = (a      ) => [a.status === 'working', a.address === terminal].map(Number).join('')
   return there.sort((a, b) => rank(b).localeCompare(rank(a)))[0]?.address ?? ''
 }
 
@@ -208,9 +208,10 @@ export function createEvents(out
       readAt = now
       pause = READ_MS
       const found = [...unlisted, ...(await read()).map(o => ({ o, until: now + UNLISTED_MS }))]
-      for (const { o } of found) o.terminal = terminalOf(o, agents)
-      unlisted = found.filter(({ o, until }) => !isKnown(o.terminal) && now < until)
-      const all = found.map(({ o }) => o).filter(o => isKnown(o.terminal) && o.t < now + AHEAD_MS)
+      unlisted = found.filter(({ o, until }) => !isKnown(terminalOf(o, agents)) && now < until)
+      const all = found
+        .map(({ o }) => ({ ...o, terminal: terminalOf(o, agents) }))
+        .filter(o => isKnown(o.terminal) && o.t < now + AHEAD_MS)
       xp = pay(all)
       for (const o of all) {
         follow(o, now - o.t < NEWS_MS)

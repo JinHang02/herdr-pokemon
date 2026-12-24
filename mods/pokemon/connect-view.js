@@ -65,7 +65,9 @@ const NOTES = {
   ],
 }
 const CODEX =
-  "Codex runs nothing new until you trust it: it asks at its next start, or in /hooks. Whether a command failed is read from Codex's own log of the session, and a number made from the folder is kept to find its terminal. Hooks in config.toml are left as they are."
+  "Codex runs nothing new until you trust it: it asks at its next start, or in /hooks. Whether a command failed is read from Codex's own log of the session, and a short code made from the folder is kept to find its terminal. Hooks in config.toml are left as they are."
+
+const MOVES = "Codex may ask you to trust your own hooks again; until then they don't run: type /hooks there."
 
 export const agentPages = (how     )         =>
   AGENTS.map(agent => ({
@@ -73,13 +75,14 @@ export const agentPages = (how     )         =>
     name: NAMES[agent],
     title: `${how === 'connect' ? 'Connect' : 'Disconnect'} ${NAMES[agent]}`,
     verb: how,
-    look: async io => ({
-      ...(await planFor(io, agent, how)),
-      notes:
+    look: async io => {
+      const plan = await planFor(io, agent, how)
+      const notes =
         how === 'connect' && agent === 'codex'
           ? [...NOTES[how].map(note => note.replace('failed edits, each finished reply, ', '')), CODEX]
-          : NOTES[how],
-    }),
+          : NOTES[how]
+      return { ...plan, notes: plan.moves ? [MOVES, ...notes] : notes }
+    },
     apply: (io, plan) => apply(io, plan                    ).then(() => DONE[how][agent]),
   }))
 

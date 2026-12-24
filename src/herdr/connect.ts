@@ -98,15 +98,21 @@ function check(config: string) {
 
 const newlineOf = (text: string) => (text.includes('\r\n') ? '\r\n' : '\n')
 
-function add(text: string, event: string, group: object): string {
-  const root = scan(text)
-  const hooks = field(root, 'hooks')
-  const list = field(hooks, event)
+// How the file is written, for what goes into it.
+function styleOf(text: string, root = scan(text)) {
   const isOneLine = root.items.length > 0 && !text.trim().includes('\n')
   const unit = /\n([ \t]+)\S/.exec(text)?.[1] ?? '  '
   const pad = (depth: number) => (isOneLine ? '' : newlineOf(text) + unit.repeat(depth))
   const json = (value: object, depth: number) =>
     isOneLine ? JSON.stringify(value) : JSON.stringify(value, null, unit).replaceAll('\n', pad(depth))
+  return { isOneLine, pad, json }
+}
+
+function add(text: string, event: string, group: object): string {
+  const root = scan(text)
+  const hooks = field(root, 'hooks')
+  const list = field(hooks, event)
+  const { isOneLine, pad, json } = styleOf(text, root)
   // What is made here ends in a space of some kind, as no container that stood empty before does: see `take`.
   const list1 = (depth: number) => `[${pad(depth + 1)}${json(group, depth + 1)}${pad(depth) || ' '}]`
   const named = (key: string, value: string) => `${JSON.stringify(key)}:${isOneLine ? '' : ' '}${value}`
@@ -134,12 +140,8 @@ const isMade = (text: string, span: Span) =>
   span.items.length === 1 && text.slice(span.items[0]!.end, span.end - 1) !== ''
 
 // Claude Code writes its file anew with the keys in an order of its own, which changes nothing.
-const inOrder = (entries: unknown[][]) =>
-  JSON.stringify(
-    entries
-      .map(e => JSON.stringify(e, (_, v) => (isObject(v) ? Object.fromEntries(Object.entries(v).sort()) : v)))
-      .sort(),
-  )
+const inOrder = (entry: object) =>
+  JSON.stringify(entry, (_, v) => (isObject(v) ? Object.fromEntries(Object.entries(v).sort()) : v))
 
 /** The text with the entries in it: the same text if it has them. Throws, in words for the person, what it can't take. */
 export function connect(config: string, agent: Agent, script: string): string {
@@ -155,23 +157,36 @@ export function connect(config: string, agent: Agent, script: string): string {
     throw new Error(
       "is valid JSON, but its hooks aren't written as the agent's own documentation has them. Correct or remove them, then try again",
     )
-  const ours = isEmpty ? [] : oursIn(config)
-  if (inOrder(ours) === inOrder(entries.map(({ event, group }) => [event, group]))) return config
-  let text = isEmpty ? '{}' : disconnect(config)
-  for (const { event, group } of entries) text = add(text, event, group)
+  let text = isEmpty ? '{}' : config
+  for (const { event, group } of entries) {
+    const span = aloneIn(text, event)
+    if (!span) text = add(text, event, group)
+    // Where it stands: Codex trusts the hooks after it by their places.
+    else if (inOrder(read(text, span)) !== inOrder(group))
+      text = text.slice(0, span.start) + styleOf(text).json(group, 3) + text.slice(span.end)
+  }
+  const isKept = (text: string, { list, group }: Spot) =>
+    entries.some(({ event }) => event === list.key) && aloneIn(text, list.key!)?.at === group.at
+  text = remove(text, agent, isKept)
   return isEmpty ? `${text.slice(0, -1)}\n}\n` : text
 }
 
 /** The text without them. */
-export function disconnect(config: string): string {
+export function disconnect(config: string, agent: Agent): string {
   if (!config.trim()) return config
   check(config)
-  for (let text = config; ;) {
-    const spot = find(text)
+  return remove(config, agent, () => false)
+}
+
+function remove(text: string, agent: Agent, isKept: (text: string, spot: Spot) => boolean): string {
+  for (;;) {
+    const spot = [...handlersIn(text)].findLast(s => isOurs(text, s.handler) && !isKept(text, s))
     if (!spot) return text
     const { root, hooks, list, group, handlers, handler } = spot
+    // Codex trusts a hook by its place, and then doesn't run one that moved up: ours, emptied, keeps the place.
+    const isPlace = agent === 'codex' && list.items.at(-1) !== group
     text =
-      handlers.items.length > 1
+      handlers.items.length > 1 || isPlace
         ? take(text, handlers, handler)
         : !isMade(text, list)
           ? take(text, list, group)
@@ -181,7 +196,8 @@ export function disconnect(config: string): string {
   }
 }
 
-function* handlersIn(text: string) {
+type Spot = Record<'root' | 'hooks' | 'list' | 'group' | 'handlers' | 'handler', Span>
+function* handlersIn(text: string): Generator<Spot> {
   const root = scan(text)
   const hooks = field(root, 'hooks')
   for (const list of hooks?.items ?? [])
@@ -195,11 +211,20 @@ const read = (text: string, { start, end }: Span) => JSON.parse(text.slice(start
 // By the end of its path: the mod may have moved, or be in another Herdr's home, and one entry is enough.
 const isOurs = (text: string, handler: Span) =>
   /\/mods\/pokemon\/(hook\.mjs|before\.sh)' /.test(read(text, handler)?.command)
-const find = (text: string) => [...handlersIn(text)].find(spot => isOurs(text, spot.handler))
-const oursIn = (text: string) =>
+// The first of ours for an event in a group of its own.
+const aloneIn = (text: string, event: string) =>
+  [...handlersIn(text)].find(
+    ({ hooks, list, handlers, handler }) =>
+      list === field(hooks, event) && handlers.items.length === 1 && isOurs(text, handler),
+  )?.group
+// The person's own, each with its place.
+const theirsIn = (text: string) =>
   [...handlersIn(text)]
-    .filter(spot => isOurs(text, spot.handler))
-    .map(({ list, group }) => [list.key, read(text, group)])
+    .filter(({ handler }) => !isOurs(text, handler))
+    .map(({ list, group, handlers, handler }) =>
+      [list.key, list.items.indexOf(group), handlers.items.indexOf(handler)].join(),
+    )
+    .join(' ')
 
 export const TRUST =
   'If nothing happens, trust it: start Codex again, type /hooks there and press t to trust these entries.'
@@ -213,6 +238,8 @@ export type Plan = {
   refusal?: string
   text: string | null
   next: string
+  /** Hooks of the person's change their places, by which Codex trusts them. */
+  moves: boolean
 }
 type Mac = Pick<Io, 'read' | 'write' | 'exec' | 'claudeDir' | 'codexDir' | 'hook'>
 
@@ -241,7 +268,15 @@ export async function planFor(io: Mac, agent: Agent, how: How): Promise<Plan> {
   const name = NAMES[agent]
   const file = agent === 'claude' ? `${io.claudeDir}/settings.json` : `${io.codexDir}/hooks.json`
   const hooks = Object.fromEntries(entriesOf(agent, io.hook).map(({ event, group }) => [event, [group]]))
-  const plan: Plan = { agent, how, file, entries: JSON.stringify({ hooks }, null, 2), text: null, next: '' }
+  const plan: Plan = {
+    agent,
+    how,
+    file,
+    entries: JSON.stringify({ hooks }, null, 2),
+    text: null,
+    next: '',
+    moves: false,
+  }
   const no = (refusal: string) => ({ ...plan, refusal })
   // It runs them with PowerShell there, or cmd.exe where that is missing, and neither can read the entries.
   if (agent === 'codex' && how === 'connect' && isWindows())
@@ -264,11 +299,17 @@ export async function planFor(io: Mac, agent: Agent, how: How): Promise<Plan> {
     if (at !== 'new' && at !== 'ok')
       return no("The file can't be changed: it, or its folder, is closed to writing. Allow it, then try again.")
     const text = await io.read(file)
-    const next = isOut ? disconnect(text ?? '') : connect(text ?? '', agent, io.hook)
+    const next = isOut ? disconnect(text ?? '', agent) : connect(text ?? '', agent, io.hook)
     if (next === (text ?? ''))
       return no(`${name} ${isOut ? "isn't" : 'is already'} connected.${!isOut && agent === 'codex' ? ` ${TRUST}` : ''}`)
     const refusal = isOut ? undefined : await nodeRefusal(io)
-    return refusal ? no(refusal) : { ...plan, text, next }
+    if (refusal) return no(refusal)
+    return {
+      ...plan,
+      text,
+      next,
+      moves: agent === 'codex' && !!text?.trim() && theirsIn(text) !== theirsIn(next),
+    }
   } catch (err) {
     return no(`The file ${messageOf(err)}. Nothing was written.`)
   }

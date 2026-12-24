@@ -94,7 +94,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | +2 XP for a turn, +10 for a commit, once                  | agents:48, 121        |                     | ok        |
 | Nothing for an empty commit                               | agents:189            |                     | ok        |
 | A commit of a turn that ends in an error is paid          | agents:199            | agents-error-commit | ok        |
-| +5 XP for tests that pass                                 | hooks:95, hooks-codex |                     | ok        |
+| +5 XP for tests that pass                                 | hooks:99, hooks-codex |                     | ok        |
 | ₽10 for each XP                                           | agents:49             |                     | ok        |
 | A level by work                                           | agents:223            |                     | ok        |
 | Lucky Egg: half as much again                             | agents:234            |                     | ok        |
@@ -270,26 +270,26 @@ Each with the payloads of Claude Code (`hooks`) and of Codex (`hooks-codex`, whi
 
 | Feature                                                            | Check                       | Capture                           | Result    |
 | ------------------------------------------------------------------ | --------------------------- | --------------------------------- | --------- |
-| Tests pass: a cheer                                                | hooks:92                    | hooks-claude-passed               | ok        |
-| Tests or a build fail: a faint                                     | hooks:101, 114              | hooks-claude-failed               | ok        |
-| A run that prints its failure first is no pass                     | hooks:110, 111              |                                   | to run    |
-| 111 real-looking outputs: no wrong pay, no wrong faint             | tests/herdr/outcome.test:48 |                                   | unit only |
-| An edit that fails: a faint (Claude Code; Codex doesn't tell)      | hooks:118                   |                                   | ok        |
-| Three failures in a row: a faint                                   | hooks:152                   |                                   | ok        |
-| Push: Pidgey with a letter                                         | hooks:162                   | hooks-claude-push                 | ok        |
-| Install: boxes                                                     | hooks:162                   | hooks-claude-boxes                | ok        |
-| Stash: dug in                                                      | hooks:162                   | hooks-claude-stash                | ok        |
-| Rebase: a warp                                                     | hooks:162                   | hooks-claude-rebase               | ok        |
-| Lint passes: a sparkle                                             | hooks:162                   | hooks-claude-lint                 | ok        |
-| Conflict: confused                                                 | hooks:172                   | hooks-claude-conflict             | ok        |
-| `rm -rf`: eyes covered                                             | hooks:172                   | hooks-claude-rm                   | ok        |
-| A test or build of 30 s: Strength, until it ends                   | hooks:208, 215              | hooks-claude-strength             | ok        |
-| Compaction, and the spring at its end                              | hooks:182, 191              | hooks-claude-compacting           | ok        |
-| Subagents                                                          | hooks:194, 206              | hooks-claude-subagent             | ok        |
-| A turn of 10 minutes: the campfire                                 | hooks:217, rest:58          | hooks-claude-camp, agents-camp    | ok        |
-| A commit: a cheer, paid once with git                              | hooks:229, 232, 240         |                                   | ok        |
-| Each reply of a Claude Code that stays at work: +2 and a hop, once | hooks:256, 266              | hooks-claude-reply                | ok        |
-| A commit in the middle of a turn: paid within a minute, once       | hooks:264, 266              |                                   | ok        |
+| Tests pass: a cheer                                                | hooks:96                    | hooks-claude-passed               | ok        |
+| Tests or a build fail: a faint                                     | hooks:105, 118              | hooks-claude-failed               | ok        |
+| A run that prints its failure first is no pass                     | hooks:114, 115              |                                   | to run    |
+| 111 real-looking outputs: no wrong pay, no wrong faint             | tests/herdr/outcome.test:52 |                                   | unit only |
+| An edit that fails: a faint (Claude Code; Codex doesn't tell)      | hooks:122                   |                                   | ok        |
+| Three failures in a row: a faint                                   | hooks:156                   |                                   | ok        |
+| Push: Pidgey with a letter                                         | hooks:166                   | hooks-claude-push                 | ok        |
+| Install: boxes                                                     | hooks:166                   | hooks-claude-boxes                | ok        |
+| Stash: dug in                                                      | hooks:166                   | hooks-claude-stash                | ok        |
+| Rebase: a warp                                                     | hooks:166                   | hooks-claude-rebase               | ok        |
+| Lint passes: a sparkle                                             | hooks:166                   | hooks-claude-lint                 | ok        |
+| Conflict: confused                                                 | hooks:176                   | hooks-claude-conflict             | ok        |
+| `rm -rf`: eyes covered                                             | hooks:176                   | hooks-claude-rm                   | ok        |
+| A test or build of 30 s: Strength, until it ends                   | hooks:212, 219              | hooks-claude-strength             | ok        |
+| Compaction, and the spring at its end                              | hooks:186, 195              | hooks-claude-compacting           | ok        |
+| Subagents                                                          | hooks:198, 210              | hooks-claude-subagent             | ok        |
+| A turn of 10 minutes: the campfire                                 | hooks:221, rest:58          | hooks-claude-camp, agents-camp    | ok        |
+| A commit: a cheer, paid once with git                              | hooks:233, 236, 244         |                                   | ok        |
+| Each reply of a Claude Code that stays at work: +2 and a hop, once | hooks:260, 270              | hooks-claude-reply                | ok        |
+| A commit in the middle of a turn: paid within a minute, once       | hooks:268, 270              |                                   | ok        |
 | `/pokemon-play` for each of them                                   | plays:61                    | plays-normal-push-2 …             | ok        |
 | Connecting and disconnecting                                       | connect:137, 170            | connect-claude, disconnect-claude | ok        |
 

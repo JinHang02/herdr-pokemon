@@ -17,7 +17,7 @@ export type Outcome = {
   // Plain commands failed in a row, for the next call to count on from.
   streak?: number
   // Of a Codex: its folder, by `folderKey`.
-  folder?: number
+  folder?: string
 }
 
 const PLAIN: Record<string, Shown> = {
@@ -54,7 +54,7 @@ const ends = (text: string, most: number) =>
  */
 export function withEnd(payload: unknown, log: string): unknown {
   const e = recordOf(payload)
-  if (typeof e.turn_id !== 'string' || e.hook_event_name !== 'PostToolUse') return payload
+  if (e.hook_event_name !== 'PostToolUse') return payload
   const id = textOf(e.tool_use_id)
   const line = log.split('\n').findLast(l => l.includes('"CommandExecution"') && l.includes(`"${id}"`))
   try {
@@ -110,11 +110,17 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
   const isUntold = !isFailure && typeof result.stdout !== 'string'
   const said = textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n')
   const output = stripVTControlCharacters(ends(said, 60_000)).replace(/\r\n?/g, '\n')
-  const verdict = isUntold && testVerdict(output)
   // The count in this terminal may be another agent's.
-  const outcome = classify(tool, command, isFailure || verdict === 'failed', isUntold ? 0 : streak, output)
+  const outcome = classify(
+    tool,
+    command,
+    isFailure || (isUntold && testVerdict(output) === 'failed'),
+    isUntold ? 0 : streak,
+    output,
+  )
 
-  const isTests = outcome.xp % XP.commit === XP.tests && (!isUntold || verdict === 'passed')
+  // Untold, it may be the end of a long run alone, whose failures came before.
+  const isTests = outcome.xp % XP.commit === XP.tests && !isUntold
   // One that prints no id is git's to see once the turn ends.
   const commit = outcome.xp >= XP.commit ? [...output.matchAll(COMMIT_ID)].at(-1)?.[1] : undefined
   const happenings = outcome.happenings.filter(h =>

@@ -38,17 +38,20 @@ function open(dir: string, file: string) {
   return { fd, at }
 }
 
-function endOf(file: string, most: number) {
-  // Anything else, a pipe say, could keep it waiting.
-  const at = fs.statSync(file)
-  if (!at.isFile()) return ''
-  const fd = fs.openSync(file, 'r')
-  const tail = Buffer.alloc(Math.min(most, at.size))
-  fs.readSync(fd, tail, 0, tail.length, at.size - tail.length)
-  return tail.toString()
+function endOf(fd: number, most: number) {
+  const { size } = fs.fstatSync(fd)
+  const tail = Buffer.alloc(Math.min(most, size))
+  fs.readSync(fd, tail, 0, tail.length, size - tail.length)
+  return tail
 }
 
-function streakIn(tail: string, terminal?: string, folder?: number) {
+function logOf(file: string) {
+  // Anything else, a pipe say, could keep it waiting.
+  if (!fs.statSync(file).isFile()) return ''
+  return endOf(fs.openSync(file, 'r'), LOG_TAIL).toString()
+}
+
+function streakIn(tail: string, terminal?: string, folder?: string) {
   for (const line of tail.split('\n').reverse()) {
     if (!line.includes('"streak"')) continue
     try {
@@ -67,7 +70,7 @@ async function main() {
   // Its sessions share one server, which has the terminal it was started in: their folder tells them apart.
   const folder = typeof payload?.turn_id === 'string' ? folderKey(process.cwd()) : undefined
   try {
-    if (folder !== undefined) payload = withEnd(payload, endOf(payload.transcript_path, LOG_TAIL))
+    if (folder !== undefined) payload = withEnd(payload, logOf(payload.transcript_path))
   } catch {}
   // Nothing to tell, whatever failed before: the file isn't touched.
   if (!outcomeOf(payload, { HC_TERMINAL_ID }, 1)) return
@@ -79,9 +82,7 @@ async function main() {
     fs.renameSync(file, `${dir}/events.old.jsonl`)
     ;({ fd, at } = open(dir, file))
   }
-  const tail = Buffer.alloc(Math.min(TAIL, at.size))
-  fs.readSync(fd, tail, 0, tail.length, at.size - tail.length)
-  const text = tail.toString('latin1')
+  const text = endOf(fd, TAIL).toString('latin1')
   const outcome = outcomeOf(payload, { HC_TERMINAL_ID }, streakIn(text, HC_TERMINAL_ID, folder))
   // After a line cut short, on a line of its own.
   if (outcome)
