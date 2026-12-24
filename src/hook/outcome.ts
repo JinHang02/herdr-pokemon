@@ -1,6 +1,6 @@
 // What a hook's payload means to the game: the outcome alone, never the command, its output or a path.
 import { stripVTControlCharacters } from 'node:util'
-import { classify, isTestOrBuild, testVerdict } from '../game/reactions'
+import { classify, isTestOrBuild, OMITTED, testVerdict } from '../game/reactions'
 import { XP } from '../game/save'
 import type { Happening } from '../game/scene'
 
@@ -45,6 +45,19 @@ const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 // Both ends of a long text: on an odd one, what reads it takes the square of its length.
 const ends = (text: string, most: number) =>
   text.length > most ? `${text.slice(0, most / 2)}\n${text.slice(-most / 2)}` : text
+const plain = (text: string) => stripVTControlCharacters(text).replace(/\r\n?/g, '\n')
+const MOST = 60_000
+// Of the middle of a long output, the piece that forbids a pass: one with a failure, else one where the agent left some out.
+function middleOf(said: string) {
+  let cut = ''
+  // They overlap by more than a line that says so.
+  for (let at = MOST / 2; at < said.length - MOST / 2; at += MOST / 2 - 1000) {
+    const piece = plain(said.slice(at, at + MOST / 2)).replace(/^.*\n/, '')
+    if (testVerdict(piece) === 'failed') return piece
+    if (OMITTED.test(piece)) cut = piece
+  }
+  return cut
+}
 
 /** @param streak plain commands of this terminal failed in a row before this call. */
 export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, streak: number): Outcome | null {
@@ -85,7 +98,10 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
   // Claude Code is known by its own field: whatever another agent gives, it has to prove.
   const isUntold = !isFailure && typeof result.stdout !== 'string'
   const said = textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n')
-  const output = stripVTControlCharacters(ends(said, 60_000)).replace(/\r\n?/g, '\n')
+  const output =
+    said.length > MOST
+      ? [said.slice(0, MOST / 2), middleOf(said), said.slice(-MOST / 2)].map(plain).join('\n')
+      : plain(said)
   const verdict = isUntold && testVerdict(output)
   // The count in this terminal may be another agent's.
   const outcome = classify(tool, command, isFailure || verdict === 'failed', isUntold ? 0 : streak, output)
