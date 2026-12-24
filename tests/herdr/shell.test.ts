@@ -10,7 +10,13 @@ import type { Act, Answer, Desk } from '../../src/game/desk'
 import type { Trouble } from '../../src/herdr/game'
 import { SCENES } from '../desk-sample'
 
-const herdr = { opened: [] as any[], closed: [] as string[], ran: [] as string[], rows: [] as any[] }
+const herdr = {
+  background: '#101010',
+  opened: [] as any[],
+  closed: [] as string[],
+  ran: [] as string[],
+  rows: [] as any[],
+}
 Object.assign(globalThis, { herdrs: herdr, offsets: { y: 0 } })
 const KIT = `
   const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : (...a) => {
@@ -31,7 +37,7 @@ const KIT = `
     let text = ''; const on = {}
     return { on: (e, fn) => (on[e] = fn), focus() {}, release() {}, value: () => text, set_value: t => void (text = t), set_selected_range() { text = '' }, replace(t) { text += t; on.change?.({}, { notify() {} }) } }
   } }
-  export const settings = () => ({ zoom: 1 }), theme = () => ({ background: '#101010' }), window = () => ({ platform: 'macos', visible: true })
+  export const settings = () => ({ zoom: 1 }), theme = () => ({ background: h.background }), window = () => ({ platform: 'macos', visible: true })
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push(name + ' ' + (args?.pane ?? ''))
   export const closeOverlay = id => void h.closed.push(id), openOverlay = spec => (h.opened.push(spec), 'o' + h.opened.length)
   export const fonts = () => [], notify = () => {}`
@@ -56,7 +62,12 @@ let shell: InstanceType<typeof Shell> | null = null
 let notified = 0
 let beat = () => {}
 const afters: ((cx: any) => void)[] = []
-Object.assign(globalThis, { window: { viewport_size: () => size } })
+const stored = new Map<string, string>()
+const localStorage = {
+  getItem: (key: string) => stored.get(key) ?? null,
+  setItem: (key: string, text: string) => void stored.set(key, text),
+}
+Object.assign(globalThis, { window: { viewport_size: () => size }, localStorage })
 
 beforeEach(t => {
   const { mock } = t as TestContext
@@ -70,7 +81,8 @@ beforeEach(t => {
   commands = []
   Object.assign(globalThis, { offsets: { y: 0 } })
   Object.assign(windows, { states: {}, own: {}, tops: {}, steps: [], tab: 'dex', desk: null, doing: null })
-  for (const list of [...Object.values(herdr), told]) list.length = 0
+  for (const list of [herdr.opened, herdr.closed, herdr.ran, herdr.rows, told]) list.length = 0
+  stored.clear()
   mock.method(Date, 'now', () => clock)
   mock.method(game, 'desk', () => (looks++, desk))
   mock.method(game, 'trouble', () => trouble)
@@ -316,6 +328,76 @@ test('the mod loaded again under an open window: it goes on in the same one of t
   assert.deepEqual([windows.isOpen, deskState()!.tab], [true, 'mart'])
   openDesk({ to: 'mart' })
   assert.deepEqual(herdr.closed, ['o1'])
+})
+
+// What a new start of the mod leaves: Herdr's window with its props, and what was stored.
+const reload = () => {
+  Object.assign(windows, { states: {}, own: {}, tops: {}, steps: [], tab: 'dex', desk: null, isOpen: false })
+  mount()
+}
+
+test('loaded again under what is half typed: the text, the one chosen and the keyboard are where they were', () => {
+  open({ to: 'dex' })
+  windows.go({ to: 'box' })
+  windows.choose(desk.box[7]!.id)
+  windows.set({ name: 'Sir Moch' } as any)
+  wait(300)
+  const { at } = windows.s
+  const field = deskState()!.at
+  reload()
+  wait(300)
+  assert.deepEqual([windows.tab, windows.s.at, (windows.s as any).name], ['box', at, 'Sir Moch'])
+  assert.deepEqual([deskState()!.at, windows.own, windows.steps], [field, {}, []])
+  windows.set({ q: 'e', name: undefined } as any)
+  shell!.ui.go('search', cx)
+  wait(300)
+  const found = windows.groups[0]!.keys
+  // The save comes after the window this time.
+  const { desk: was } = windows
+  desk = null as any
+  reload()
+  wait(300)
+  assert.equal(deskState()!.s, null)
+  desk = was!
+  wait(300)
+  assert.deepEqual([windows.s.q, windows.groups[0]!.keys, deskState()!.at], ['e', found, 'search'])
+  play('key', 'v', 'v')
+  assert.equal(windows.s.q, 'ev')
+})
+
+test('what an older version of the mod has stored never keeps the window from opening', () => {
+  for (const text of [
+    '{',
+    'null',
+    '{"to":"bag","at":"1","typed":{},"focus":""}',
+    '{"to":"box"}',
+    '{"to":"box","at":"gone","typed":{"q":"zzz"},"focus":"old"}',
+  ]) {
+    herdr.opened.push({ props: { view: 'desk', to: 'mart' } })
+    stored.set('desk', text)
+    reload()
+    wait(300)
+    assert.ok(deskState()!.s, text)
+    shell!.close()
+  }
+})
+
+test('with another theme every window is drawn at once as if it had been so from the start', () => {
+  const drawn = () => JSON.stringify(shell!.render(), (_, value) => (value?.of ? value.of : value))
+  for (const to of ['dex', 'box', 'mart', 'region'] as const) {
+    herdr.background = '#101010'
+    open({ to })
+    const dark = drawn()
+    herdr.background = '#ffffff'
+    const light = drawn()
+    assert.notEqual(light, dark)
+    shell!.close()
+    open({ to })
+    assert.equal(light, drawn(), to)
+    herdr.background = '#101010'
+    assert.equal(drawn(), dark, `${to}, and back`)
+    shell!.close()
+  }
 })
 
 test('without a save yet it says so, and has no part that fails', () => {

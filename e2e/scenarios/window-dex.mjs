@@ -35,7 +35,6 @@ export default async function (box) {
     for (const c of text) await ask('key', c, c)
   }
   const ready = async () => {
-    await w.ready()
     run('space.new', { name: 'e2e', folder: box.home, argv: ['/bin/cat'] })
     await sleep(800)
     await open()
@@ -51,9 +50,11 @@ export default async function (box) {
     await until(() => !windows())
   }
   const anew = async save => {
-    await quit()
-    put(save)
-    await start()
+    await w.again(async () => {
+      await quit()
+      put(save)
+      await start()
+    })
     await ready()
   }
   // Nothing is asked of the sites with the large pictures.
@@ -64,6 +65,7 @@ export default async function (box) {
     fs.rmSync(to, { recursive: true, force: true })
     fs.cpSync(POKEMON_ART, to, { recursive: true, filter: file => !/\.\w+$/.test(file) || file.endsWith('.png') })
   }
+  await w.ready()
   await ready()
 
   // Looking: the first one caught, in a region of 151, and on by keys.

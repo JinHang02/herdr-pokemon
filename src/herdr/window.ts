@@ -115,6 +115,8 @@ export type Hands<S extends Place> = {
   field(key: keyof S & string): Field
 }
 
+export type Rest = { to: Name; at: string; typed: Partial<Place>; focus: string }
+
 // ── The list ──
 
 const keysOf = (groups: Group[]) => groups.flatMap(g => g.keys)
@@ -263,6 +265,7 @@ export class Windows {
   said: { text: string; isBad: boolean; at: number } | null = null
   /** Whether that was said a moment ago: where a view has no fixed line it is told that long, over the list. */
   isFresh = false
+  private resumes: Pick<Rest, 'typed' | 'focus'> | null = null
   undo: Act | null = null
   news: (News & { at: number }) | null = null
   doing: { act: Act; at: number; told: string } | null = null
@@ -313,6 +316,25 @@ export class Windows {
     this.goal = this.desk ? null : goal
     if (Object.keys(goal).length > 1 && this.desk) this.arrive(goal)
     else this.enter(goal.to, this.left(goal.to))
+    if (!this.desk || !this.resumes) return
+    const { typed, focus } = this.resumes
+    this.resumes = null
+    // Not by a link: there is nothing to go back to.
+    this.own = {}
+    this.set(typed)
+    this.focus = focus
+  }
+
+  /** For when the mod is loaded again under the window: where it is, and what is typed. */
+  rest(): Rest | null {
+    if (!this.desk) return null
+    const typed = Object.keys(this.view.fields ?? {}).map(key => [key, (this.s as Record<string, unknown>)[key]])
+    return { to: this.tab, at: this.s.at, typed: Object.fromEntries(typed), focus: this.around.focus() }
+  }
+
+  resume({ to, at, ...rest }: Rest) {
+    this.resumes = rest
+    this.open({ to, at } as Goal)
   }
 
   /** What is on its way goes on; its answer is told in a toast. */
