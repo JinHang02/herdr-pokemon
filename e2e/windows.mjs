@@ -13,13 +13,18 @@ export function sights(box, tab) {
   const w = person(box)
   const { till, windows } = w
   let slowest = { ms: 0, name: '' }
-  const desk = check => till(s => s.desk && check(s.desk)).then(s => s.desk)
   // Behind a locked screen Herdr draws only for a capture, and a picture new to it is there a capture later.
+  const desk = check => {
+    const nudge = setInterval(() => shot('now'), 1000)
+    return till(s => s.desk && check(s.desk))
+      .then(s => s.desk)
+      .finally(() => clearInterval(nudge))
+  }
   const look = async name => {
     for (let n = 0; n < 2; n++) (shot(`${tab}-${name}`), await sleep(300))
     shot(`${tab}-${name}`)
-    const [render = 0] = w.now().desk?.slowest ?? []
-    if (render > slowest.ms) slowest = { ms: render, name }
+    for (const [what, ms] of Object.entries(w.now().longest ?? {}))
+      if (/^window|^the rows/.test(what) && ms > slowest.ms) slowest = { ms, name: `${what}, by ${name}` }
   }
   // The kit takes a second press within half a second for the first.
   const ask = async (how, what, char = '') => {
@@ -79,8 +84,8 @@ export function sights(box, tab) {
       await sleep(3000)
       const last = await desk(d => d)
       assert.equal(last.renders, renders)
-      console.log(`${tab}: the longest render took ${slowest.ms} ms, at or before ${slowest.name}`)
-      assert.ok(slowest.ms < MOST_MS)
+      console.log(`${tab}: the longest render took ${slowest.ms} ms: ${slowest.name}`)
+      assert.ok(slowest.ms && slowest.ms < MOST_MS)
     },
   }
 }
