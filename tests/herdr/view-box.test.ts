@@ -1,0 +1,866 @@
+// The PC Box window: what it lists, what it lets a person do and with which words, on every sample save.
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+import { beforeEach, test } from 'node:test'
+import type { TestContext } from 'node:test'
+import { setImmediate as soon } from 'node:timers/promises'
+
+import type { Act, Answer, Desk, Mon } from '../../src/game/desk'
+import type { Member, Save } from '../../src/game/save'
+import type { Spot } from '../../src/herdr/ui'
+import type { BoxPlace } from '../../src/herdr/view-box'
+import type { Choice, Hands, Name, View } from '../../src/herdr/window'
+import { deskFor, SAVES, SCENES } from '../desk-sample'
+
+// A stand-in for Herdr: elements keep what they were told, a field its text.
+const KIT = `
+  const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : (...a) => {
+    if (k === 'when') return a[0] ? a[1](el(of)) : el(of)
+    if (k === 'child' || k === 'children' || k === 'content') of.kids.push(...a.flat(9))
+    else of[k === 'on_mouse_down' ? k + ':' + a[0] : k] = a
+    return el(of)
+  } })
+  export const div = () => el({ kids: [] }), h_flex = div, v_flex = div, image = div, svg = div
+  export class View {}
+  export const Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: (_id, trigger) => div().child(trigger) }
+  export const v_virtual_list = (_id, count, sizes, key, rows) => div().children(rows({ start: 0, end: Math.min(count, 6) }))
+  const handle = () => ({ offset: () => ({ x: 0, y: 0 }), content_size: () => ({ height: 900 }), viewport_size: () => ({ height: 300 }), scroll_to_item() {}, release() {} })
+  export const ScrollHandle = { new: handle }, VirtualListScrollHandle = { new: handle }
+  export const InputState = { new() {
+    let text = ''; const on = {}
+    return { heard: on, on: (e, fn) => (on[e] = fn), focus() {}, release() {}, value: () => text, set_value: t => void (text = t), set_selected_range() { text = '' }, replace(t) { text += t; on.change?.({}, { notify() {} }) } }
+  } }
+  export const settings = () => ({ zoom: 1 }), theme = () => ({ background: '#101010' }), window = () => ({ platform: 'macos', visible: true })`
+registerHooks({
+  resolve: (name, context, next) =>
+    /^gpui-|^herdr$/.test(name)
+      ? { url: `data:text/javascript,${encodeURIComponent(KIT)}`, format: 'module', shortCircuit: true }
+      : next(name, context),
+})
+const K = await import('../../src/herdr/kit')
+const { Windows } = await import('../../src/herdr/window')
+const { actionsOf, badName, box, dropOf, joins, namedBy, nothing, restOf, slotsOf } =
+  await import('../../src/herdr/view-box')
+
+const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
+const at = (desk: Desk, more: Partial<BoxPlace> = {}): BoxPlace => ({ ...box.start(desk), ...more })
+const keys = (s: BoxPlace, desk: Desk) => box.list(s, desk).flatMap(g => g.keys)
+const all = (desk: Desk) => [...desk.party, ...desk.box]
+const labels = (list: Choice<BoxPlace>[]) => list.map(c => c.label)
+const mon = (desk: Desk, id: string) => all(desk).find(m => m.id === id)!
+const kanto = SCENES.kanto.desk!
+const change = (save: Save, to: (s: Save) => Partial<Save>) => deskFor({ ...save, ...to(save) })
+const withLead = (more: Partial<Member>, save = SAVES.kanto) =>
+  change(save, s => ({ party: [{ ...s.party[0]!, ...more }, ...s.party.slice(1)] }))
+
+// ── The list ──
+
+for (const [name, desk] of DESKS)
+  test(`"${name}": all of the box is listed, latest first, and somebody is chosen where there is anybody`, () => {
+    const s = box.start(desk)
+    assert.deepEqual(keys(s, desk), desk.box.map(m => m.id).reverse())
+    assert.equal(s.at, (desk.box.at(-1) ?? desk.party[0])?.id ?? '')
+    for (const m of all(desk)) assert.equal(box.nameOf(m.id, desk), m.name)
+    assert.equal(box.nameOf('gone', desk), null)
+  })
+
+test('a search finds nicknames and kinds, whatever is typed between the letters, and the party apart', () => {
+  assert.deepEqual(box.list(at(kanto, { q: 'mochi' }), kanto), [{ keys: ['b93'] }])
+  assert.ok(keys(at(kanto, { q: ' EEVEE' }), kanto).includes('b93'), 'by its kind though it has a nickname')
+  assert.deepEqual(box.list(at(kanto, { q: 'volt' }), kanto), [
+    { title: 'In your party', keys: ['p2'] },
+    { title: 'In your box', keys: [] },
+  ])
+  const mime = change(SAVES.kanto, s => ({ box: [{ ...s.box![0]!, id: 'm', species: 'mr-mime' }] }))
+  for (const q of ['mr mime', 'mr. mime', 'mrmime', 'Mr-M']) assert.deepEqual(keys(at(mime, { q }), mime), ['m'], q)
+  assert.deepEqual(keys(at(kanto, { q: '?!' }), kanto), [])
+  assert.equal(keys(at(kanto, { q: '  ' }), kanto).length, 94)
+})
+
+test('while the one who takes a place is picked, the party is not in the list', () => {
+  assert.deepEqual(keys(at(kanto, { q: 'volt', aim: 'p0' }), kanto), [])
+})
+
+test('the filters hold together, and each leaves only what it says', () => {
+  const desk = SCENES.allRegions.desk!
+  const of = (more: Partial<BoxPlace>) => keys(at(desk, more), desk).map(id => mon(desk, id))
+  const every = (list: Mon[], is: (m: Mon) => boolean) => assert.ok(list.length > 0 && list.every(is))
+  every(of({ only: 'shiny' }), m => m.isShiny)
+  every(of({ only: 'item' }), m => m.held !== undefined)
+  every(of({ type: 'water' }), m => m.types.includes('water'))
+  every(of({ region: 'hoenn' }), m => m.region === 'hoenn')
+  every(of({ region: 'kanto', type: 'fire' }), m => m.region === 'kanto' && m.types.includes('fire'))
+  const { species } = desk.box[0]!
+  every(of({ species }), m => m.species === species)
+})
+
+test('sorted by level, number and name, with the higher level first among equals and strangers last', () => {
+  const desk = SCENES.allRegions.desk!
+  const of = (sort: BoxPlace['sort']) => keys(at(desk, { sort }), desk).map(id => mon(desk, id))
+  const inOrder = (list: Mon[], isBefore: (a: Mon, b: Mon) => boolean) =>
+    list.slice(1).every((m, i) => isBefore(list[i]!, m))
+  assert.ok(inOrder(of('level'), (a, b) => a.level >= b.level))
+  assert.ok(
+    inOrder(
+      of('number').slice(0, -1),
+      (a, b) => a.number! < b.number! || (a.number === b.number && a.level >= b.level),
+    ),
+  )
+  assert.equal(of('number').at(-1)!.number, null)
+  assert.ok(inOrder(of('name'), (a, b) => a.name.toLowerCase() <= b.name.toLowerCase()))
+})
+
+test('nothing found names what was asked, and nothing there says what will come', () => {
+  assert.deepEqual(nothing(at(kanto, { q: 'eeve ', only: 'shiny', type: 'fire', region: 'kanto' }), kanto), {
+    title: 'Nothing for “eeve”, Fire, Kanto and Shiny',
+    isAll: false,
+  })
+  assert.equal(nothing(at(kanto, { species: 'mew' }), kanto).title, 'No Mew in your box')
+  const { onePokemon, newPlayer } = SCENES
+  assert.deepEqual(nothing(at(onePokemon.desk!), onePokemon.desk!), {
+    title: 'Your box is empty',
+    text: 'When your party has three, new catches come here.',
+    isAll: true,
+  })
+  assert.equal(nothing(at(newPlayer.desk!), newPlayer.desk!).text, 'It fills with the Pokémon you catch.')
+})
+
+test('a link brings its own filter over a clean one', () => {
+  const s = at(kanto, { q: 'x', only: 'shiny', sort: 'level', aim: 'p1', name: 'a' })
+  const eevees = box.arrive(s, { to: 'box', species: 'eevee' }, kanto)
+  assert.deepEqual(
+    [eevees.q, eevees.only, eevees.sort, eevees.aim, eevees.name],
+    ['', '', 'level', undefined, undefined],
+  )
+  assert.equal(mon(kanto, eevees.at).species, 'eevee')
+  assert.equal(box.arrive(s, { to: 'box', at: 'p2' }, kanto).at, 'p2')
+  // Only in the party: that one, not nobody.
+  const pikachu = change(SAVES.kanto, () => ({ box: [] }))
+  assert.equal(box.arrive(at(pikachu), { to: 'box', species: 'pikachu' }, pikachu).at, 'p2')
+  assert.equal(box.arrive(s, { to: 'box' }, kanto).at, s.at)
+})
+
+test('another one chosen, or left: nothing half done stays', () => {
+  const s = at(kanto, { name: 'Bis', edit: 'item', aim: 'p1', over: 'b93>0', partner: 'mew', q: 'e' })
+  assert.deepEqual(box.choose!(s, 'b3'), { ...box.start(kanto), at: 'b3', aim: 'p1', q: 'e' })
+  assert.deepEqual(box.leave!(s), { ...box.start(kanto), q: 'e' })
+})
+
+test('Escape takes off one layer at a time', () => {
+  const s = at(kanto, { name: 'Bis', aim: 'p1' })
+  const one = box.escape!(s)!
+  assert.deepEqual([one.name, one.aim], [undefined, 'p1'])
+  const two = box.escape!(one)!
+  assert.equal(two.aim, undefined)
+  assert.equal(box.escape!(two), null)
+  assert.equal(box.escape!(at(kanto, { edit: 'item' }))!.edit, undefined)
+})
+
+// ── The swap ──
+
+test('a boxed one has a press for each of the party of three, by ids, and what it says beforehand', () => {
+  const s = at(kanto, { at: 'b93' })
+  const slots = slotsOf(s, kanto)
+  assert.deepEqual(
+    slots.map(slot => slot.choice),
+    [0, 1, 2].map(i => ({
+      label: `Swap with ${['Charmeleon, Lv 24', 'Kakuna, Lv 12', 'Volt, Lv 19'][i]}`,
+      act: { do: 'swap', out: `p${i}`, in: 'b93' },
+    })),
+  )
+  const eevee = mon(kanto, 'b93')
+  assert.equal(joins(eevee, kanto.party[1], kanto, true), 'Mochi Lv 14 joins. Kakuna Lv 12 goes to the box.')
+  assert.equal(
+    joins(eevee, kanto.party[0], kanto, false),
+    'Mochi Lv 14 joins and leads. Charmeleon Lv 24 goes to the box with its Lucky Egg. Boxed ones earn no XP.',
+  )
+  const { roomInParty } = SCENES
+  const two = slotsOf(at(roomInParty.desk!), roomInParty.desk!)
+  assert.deepEqual(two[2]!.choice, { label: 'Move to party', act: { do: 'move', id: 'b11', to: 'party' } })
+  assert.equal(two[2]!.mon, undefined)
+  assert.match(joins(roomInParty.desk!.box[0]!, undefined, roomInParty.desk!, true), / joins\. Nobody leaves\.$/)
+})
+
+test('one that would evolve by itself as soon as it joins says so first', () => {
+  const eager = (more: Partial<Save>) =>
+    change(SAVES.kanto, s => ({ ...more, box: [{ ...s.box![0]!, id: 'm', species: 'charmander', xp: 1e6 }] }))
+  const text = (desk: Desk) => joins(desk.box[0]!, desk.party[1], desk, true)
+  assert.match(text(eager({ evolution: 'auto' })), /It may evolve as soon as it joins\.$/)
+  assert.doesNotMatch(text(eager({})), /evolve/)
+  assert.doesNotMatch(text(eager({ evolution: 'auto', isOff: true })), /evolve/)
+})
+
+test('party members alike in name and level are told apart by their place', () => {
+  const twins = change(SAVES.kanto, s => ({ party: [s.party[0]!, s.party[1]!, { ...s.party[1]!, id: 'p2' }] }))
+  assert.deepEqual(
+    slotsOf(at(twins), twins).map(slot => slot.choice!.label),
+    ['Swap with Charmeleon, Lv 24', 'Swap with Kakuna, Lv 12, second', 'Swap with Kakuna, Lv 12, third'],
+  )
+})
+
+test('from the party: who takes its place is picked in the box, and only its Swap is the one meant', () => {
+  const s = at(kanto, { at: 'p2' })
+  const { swap } = actionsOf(s, kanto)
+  assert.deepEqual(swap, { label: 'Swap with a boxed one', set: { aim: 'p2' } })
+  const aimed = slotsOf(at(kanto, { at: 'b93', aim: 'p2' }), kanto)
+  assert.deepEqual(
+    aimed.map(slot => slot.isAimed),
+    [false, false, true],
+  )
+  assert.ok(
+    slotsOf(s, kanto).every(slot => !slot.choice),
+    'a party member has none of its own',
+  )
+  assert.equal(actionsOf(at(SCENES.onePokemon.desk!), SCENES.onePokemon.desk!).swap!.off, 'Your box is empty.')
+})
+
+test('make lead and move to box, and why not', () => {
+  const second = actionsOf(at(kanto, { at: 'p1' }), kanto)
+  assert.deepEqual(second.lead, { label: 'Make lead', act: { do: 'move', id: 'p1', to: 'party', at: 0 } })
+  assert.deepEqual(second.toBox, { label: 'Move to box', act: { do: 'move', id: 'p1', to: 'box' } })
+  assert.deepEqual(actionsOf(at(kanto, { at: 'p0' }), kanto).lead, {
+    label: 'Leads now',
+    off: 'It leads now.',
+    act: { do: 'move', id: 'p0', to: 'party', at: 0 },
+  })
+  const one = SCENES.onePokemon.desk!
+  assert.equal(actionsOf(at(one), one).toBox!.off, 'Your party needs at least one.')
+  assert.equal(actionsOf(at(one), one).release.off, 'Your party needs at least one.')
+  assert.equal(restOf(at(one), one, null), "Your party needs at least one, so this one can't move or be released.")
+  const full = SCENES.sinnoh.desk!
+  assert.match(actionsOf(at(full, { at: 'p1' }), full).toBox!.off!, /^Your box is full/)
+  assert.match(restOf(at(full, { at: 'p1' }), full, null), /^Your box is full/)
+  assert.ok(
+    slotsOf(at(full), full).every(slot => slot.choice && !slot.choice.off),
+    'a swap needs no room',
+  )
+})
+
+test('the fixed line says how things stand when nothing has happened', () => {
+  const of = (desk: Desk, more: Partial<BoxPlace> = {}, off: string | null = null) => restOf(at(desk, more), desk, off)
+  assert.equal(of(kanto), 'You can undo a swap.')
+  assert.equal(of(kanto, { at: 'p1' }), 'Swaps and moves can be undone.')
+  assert.equal(of(kanto, {}, 'Waiting for studio.'), 'Waiting for studio. Changes are off for now.')
+  assert.equal(of(SCENES.roomInParty.desk!), 'There is room in your party.')
+  assert.equal(of(SCENES.newPlayer.desk!), 'Your party is empty.')
+  assert.equal(of(kanto, { at: '' }), 'Your party is up to date.')
+})
+
+// ── Evolving ──
+
+test('one that is ready evolves after its question, by its name, and only as it was seen', () => {
+  const desk = withLead({ species: 'charmander', heldItem: undefined as never, xp: 1e4 })
+  const s = at(desk, { at: 'p0' })
+  const [evolve] = actionsOf(s, desk).grow
+  assert.deepEqual(evolve, { label: 'Evolve', set: { ask: 'evolve 5 regular' } })
+  const q = box.question!({ ...s, ask: 'evolve 5 regular' }, desk)!
+  assert.deepEqual(
+    [q.title, q.text, q.keep, q.yes, q.isBad],
+    ['Evolve Charmander?', "It becomes Charmeleon. It can't change back.", 'Not now', 'Evolve Charmander', undefined],
+  )
+  assert.deepEqual(q.act, {
+    do: 'evolve',
+    id: 'p0',
+    into: { number: 5, form: 'regular' },
+    as: 'charmander|regular',
+  })
+})
+
+test('a stone you own is used, one you lack is a link to the Mart, and one not seen is not named', () => {
+  const s = at(kanto, { at: 'p2' })
+  const { grow, lacks } = actionsOf(s, kanto)
+  assert.deepEqual(labels(grow), ['Use Thunder Stone'])
+  assert.deepEqual(lacks, [])
+  const q = box.question!({ ...s, ask: (grow[0] as { set: Partial<BoxPlace> }).set.ask! }, kanto)!
+  const isSeen = kanto.page(26)!.name !== null
+  assert.equal(
+    q.text,
+    `${isSeen ? 'It becomes Raichu.' : "You haven't seen what it becomes yet."} It can't change back. This uses one Thunder Stone.`,
+  )
+  assert.equal((q.act as { item: string }).item, 'thunder-stone')
+  const eevee = withLead({ species: 'eevee', nickname: 'Bee', heldItem: undefined as never, togetherMs: 0 })
+  const bee = actionsOf(at(eevee, { at: 'p0' }), eevee)
+  assert.deepEqual(labels(bee.grow), ['Use Thunder Stone'])
+  assert.ok(labels(bee.lacks).includes('Water Stone') && labels(bee.lacks).includes('Fire Stone'))
+  assert.deepEqual(
+    bee.lacks.find(c => c.label === 'Fire Stone'),
+    {
+      label: 'Fire Stone',
+      go: { to: 'mart', at: 'fire-stone' },
+    },
+  )
+})
+
+test('more than one way to go: each is named, an unseen one by its number', () => {
+  const desk = withLead({ species: 'wurmple', heldItem: undefined as never, xp: 1e6 })
+  const { grow } = actionsOf(at(desk, { at: 'p0' }), desk)
+  assert.equal(grow.length, 2)
+  for (const { label } of grow) assert.match(label, /^Evolve into (Silcoon|Cascoon|No\. \d+)$/)
+})
+
+test('an evolution that is off stays, and says why: at night, Everstone, resting, in the box', () => {
+  const night = withLead({ species: 'charmander', heldItem: 'everstone', xp: 1e4 })
+  const held = actionsOf(at(night, { at: 'p0' }), night)
+  assert.match(held.grow[0]!.off!, /Everstone/)
+  assert.ok(held.why.includes(held.grow[0]!.off!))
+  const resting = SCENES.resting.desk!
+  assert.equal(actionsOf(at(resting, { at: 'p2' }), resting).grow[0]!.off, 'Your Pokémon are resting.')
+  const boxed = change(SAVES.kanto, s => ({ box: [{ ...s.box![0]!, id: 'm', species: 'pikachu', nickname: 'Pip' }] }))
+  const inBox = actionsOf(at(boxed), boxed)
+  assert.deepEqual([inBox.grow, inBox.lacks], [[], []])
+  assert.deepEqual(inBox.why, ['Your Thunder Stone works on Pip. Swap it into your party first.'])
+})
+
+test('a question that can no longer be asked is none', () => {
+  assert.equal(box.question!(at(kanto, { at: 'p2', ask: 'evolve 5 regular' }), kanto), null)
+  assert.equal(box.question!(at(kanto, { at: 'gone', ask: 'release' }), kanto), null)
+  const one = SCENES.onePokemon.desk!
+  assert.equal(box.question!(at(one, { ask: 'release' }), one), null)
+  assert.equal(box.question!(at(kanto), kanto), null)
+})
+
+test('the Everstone stops one that could evolve and lets it go again', () => {
+  const holds = (heldItem?: string) => {
+    const desk = withLead({ heldItem: heldItem as string })
+    return actionsOf(at(desk, { at: 'p0' }), desk)
+  }
+  assert.deepEqual(holds().still, { label: 'Stop it evolving', act: { do: 'give', id: 'p0', item: 'everstone' } })
+  assert.deepEqual(holds('everstone').still, { label: 'Let it evolve', act: { do: 'take', id: 'p0' } })
+  assert.equal(holds('everstone').item, undefined, 'taking it is that same press')
+  const last = withLead({ species: 'charizard' })
+  assert.equal(actionsOf(at(last, { at: 'p0' }), last).still, undefined)
+  assert.equal(actionsOf(at(kanto), kanto).still, undefined)
+})
+
+// ── Looking after one ──
+
+test('a Rare Candy says the level it brings and what comes of it', () => {
+  const { candy } = actionsOf(at(kanto, { at: 'p1' }), kanto)
+  assert.deepEqual(candy!.choice, { label: 'Use Rare Candy', act: { do: 'candy', id: 'p1', level: 13 } })
+  assert.match(candy!.text, /^Becomes Lv 13( and can then evolve into .+)?\. You have 3\. This can't be undone\.$/)
+  // The XP of the last level before it evolves.
+  const [xp] = Array.from({ length: 900 }, (_, i) => i * 10).filter(xp => withLead({ xp }).party[0]!.level === 15)
+  const text = (more: Partial<Save>) => {
+    const desk = change(SAVES.kanto, s => ({
+      ...more,
+      party: [{ ...s.party[0]!, species: 'charmander', heldItem: undefined as never, xp: xp! }],
+    }))
+    return actionsOf(at(desk, { at: 'p0' }), desk).candy!.text
+  }
+  assert.match(text({}), /^Becomes Lv 16 and can then evolve into Charmeleon\./)
+  assert.match(text({ evolution: 'auto' }), /^Becomes Lv 16 and evolves into Charmeleon\./)
+  const top = SCENES.allRegions.desk!
+  const most = actionsOf(at(top, { at: 'p2' }), top).candy!
+  assert.deepEqual([most.choice.off, most.text], ['Already at the top level, 100.', 'Already at the top level, 100.'])
+  const none = SCENES.onePokemon.desk!
+  assert.equal(actionsOf(at(none), none).candy!.text, 'You have no Rare Candy.')
+  assert.equal(actionsOf(at(kanto), kanto).candy, undefined, 'for the party only')
+})
+
+test('items: taken from both, given in the party, only those that are held', () => {
+  const lead = actionsOf(at(kanto, { at: 'p0' }), kanto)
+  assert.deepEqual(lead.item, { label: 'Take Lucky Egg', act: { do: 'take', id: 'p0' } })
+  const pikachu = actionsOf(at(kanto, { at: 'p2', edit: 'item' }), kanto)
+  assert.deepEqual(pikachu.item, { label: 'Give item', set: { edit: 'item', name: undefined } })
+  assert.deepEqual(pikachu.gifts, [{ label: 'Lucky Egg, 1 in bag', act: { do: 'give', id: 'p2', item: 'lucky-egg' } }])
+  const boxed = kanto.box.find(m => m.held)!
+  assert.match(actionsOf(at(kanto, { at: boxed.id }), kanto).item!.label, /^Take /)
+  assert.equal(actionsOf(at(kanto, { at: 'b93' }), kanto).item, undefined)
+  const crammed = change(SAVES.kanto, () => ({ bag: { 'lucky-egg': 999 } }))
+  const full = actionsOf(at(crammed, { at: 'p0' }), crammed)
+  assert.match(full.item!.off!, /can't hold another Lucky Egg/)
+  assert.equal(full.why.filter(w => /Lucky Egg/.test(w)).length, 1, 'said once, for taking and for releasing')
+})
+
+test('a nickname: what is typed is saved, cleared, or refused with its reason', () => {
+  const of = (name: string, id = 'p1') => namedBy(at(kanto, { at: id, name }), kanto)
+  assert.deepEqual(of(' Bean '), { act: { do: 'name', id: 'p1', name: 'Bean' } })
+  assert.equal(of('Biscuit12345').off, undefined)
+  assert.match(of('Biscuit123456').off!, /at most 12/)
+  assert.match(of('two words').off!, /one word/)
+  assert.match(of('123').off!, /needs a letter/)
+  assert.match(of('mochi').off!, /already called/)
+  assert.match(of('Pidgey').off!, /species/)
+  assert.match(of('release').off!, /command/)
+  assert.deepEqual(of('', 'p2'), { act: { do: 'name', id: 'p2', name: '' } })
+  // As it was: nothing to save.
+  assert.deepEqual([of(''), of('Volt', 'p2')], [{}, {}])
+  assert.deepEqual(namedBy(at(kanto), kanto), {})
+  assert.equal(badName('Volt', kanto.party[2]!, kanto), null)
+  assert.deepEqual(actionsOf(at(kanto, { at: 'p2' }), kanto).name, {
+    label: 'Change nickname',
+    set: { name: 'Volt', edit: undefined },
+  })
+  assert.equal(actionsOf(at(kanto, { at: 'p1' }), kanto).name.label, 'Give nickname')
+})
+
+test('release asks by name, tells what is lost, and names what goes back', () => {
+  const ask = (desk: Desk, id: string) => box.question!(at(desk, { at: id, ask: 'release' }), desk)!
+  const q = ask(kanto, 'p0')
+  assert.deepEqual(
+    [q.title, q.keep, q.yes, q.isBad],
+    ['Release Charmeleon, Lv 24?', 'Keep', 'Release Charmeleon', true],
+  )
+  assert.match(q.text, /It goes back to the wild\. This can't be undone\. Its Lucky Egg goes back to your bag\.$/)
+  assert.deepEqual(q.act, { do: 'release', id: 'p0', as: 'charmeleon|regular', name: 'Charmeleon', place: 'party' })
+  const eevees = kanto.box.filter(m => m.species === 'eevee').length
+  assert.equal(/It is your only Eevee/.test(ask(kanto, 'b93').text), eevees === 1)
+  const shiny = kanto.box.find(m => m.isShiny)!
+  assert.match(ask(kanto, shiny.id).text, /^It is shiny\. /)
+})
+
+test('one from a newer version can be moved, and is not said to be known', () => {
+  const desk = SCENES.allRegions.desk!
+  const a = actionsOf(at(desk, { at: 'b600' }), desk)
+  assert.deepEqual([a.dex, a.grow, a.lacks, a.still], [undefined, [], [], undefined])
+  assert.ok(slotsOf(at(desk, { at: 'b600' }), desk)[0]!.choice)
+})
+
+// ── The menu ──
+
+for (const [name, desk] of DESKS)
+  test(`"${name}": the menu of each has the buttons that work, in the same words, and no two alike`, () => {
+    for (const { id } of [...desk.party, ...desk.box.slice(0, 40), ...desk.box.slice(-3)]) {
+      const s = at(desk, { at: id })
+      const menu = box.menu!(s, desk)
+      assert.ok(menu.length)
+      assert.ok(menu.every(c => !c.off))
+      assert.equal(new Set(labels(menu)).size, menu.length, labels(menu).join())
+      for (const c of menu)
+        if ('set' in c && c.set.ask)
+          assert.ok(box.question!({ ...s, ...c.set }, desk), `${id}: ${c.label} asks nothing`)
+    }
+    assert.deepEqual(box.menu!(at(desk, { at: '' }), desk), [])
+  })
+
+// ── Drawn ──
+
+let clock = 1_000_000
+const cx = {
+  notify() {},
+  timer: { after: (_ms: number, then: (cx: any) => void) => then(cx) },
+  stop_propagation: () => void stopped++,
+} as any
+let stopped = 0
+// The shell in short: the state is held by the real Windows, the parts are the real kit's.
+function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
+  const asked: Act[] = []
+  let answer: (a: Answer | null) => void = () => {}
+  const other: View<any, any> = { ...box, draw: () => null as any }
+  const w = new Windows({ dex: other, box, mart: other, region: other } as any, {
+    desk: () => desk,
+    trouble: () => null,
+    act: act => (asked.push(act), new Promise(done => (answer = done))),
+    family: () => [],
+    toast() {},
+    top: () => ({ offset: 0, height: 400 }),
+    focus: () => '',
+    changed() {},
+    sailed() {},
+  })
+  const ui = new K.Ui(
+    {
+      bind_keys() {},
+      timer: cx.timer,
+      new: () => ({ set_props() {}, release() {} }),
+      focus_handle: () => ({ focus() {}, is_focused: () => true, release() {} }),
+    } as any,
+    size[0]!,
+    size[1]!,
+  )
+  const shelf = new K.Shelf()
+  const fields = Object.fromEntries(['q', 'name'].map(key => [key, new K.Field('', text => w.set({ [key]: text }))]))
+  w.open({ to: 'box' })
+  w.set(more)
+  const texts: string[] = []
+  const pictures: string[] = []
+  const it = {
+    pictures,
+    w,
+    ui,
+    asked,
+    fields,
+    texts,
+    line: '',
+    preview: undefined as string | undefined,
+    get s() {
+      return w.s as BoxPlace
+    },
+    async answer(to: Desk, a: Partial<Answer> = {}) {
+      desk = to
+      answer({ text: 'Done.', isDone: true, ...a })
+      await soon()
+      clock += 600
+      w.tick()
+      it.draw()
+    },
+    see(to: Desk) {
+      desk = to
+      clock += 600
+      w.tick()
+      it.draw()
+    },
+    draw() {
+      const hands: Hands<BoxPlace> = {
+        desk: w.desk!,
+        s: it.s,
+        ui,
+        off: w.off,
+        set: next => w.set(next),
+        act: act => void w.act(act),
+        go: goal => w.go(goal),
+        deal: choice => w.deal(choice),
+        isLinked: Boolean(w.own.box),
+        unlink: () => w.unlink(),
+        family: () => [],
+        picture: (species, { size, form, isShiny, gender }) => (
+          pictures.push([species, form, isShiny, gender, size].join()),
+          `${species}.svg`
+        ),
+        back: undefined,
+        field: key => fields[key]!,
+        line: (rest, preview) => {
+          Object.assign(it, { line: preview ?? w.line().text ?? rest, preview })
+          return K.message(ui, { text: it.line })
+        },
+        list: how =>
+          K.list(ui, {
+            ...how,
+            id: 'list',
+            shelf,
+            groups: w.groups.map(({ title, keys }) => ({ ...(title ? { title } : {}), items: keys })),
+            keyOf: key => key,
+            face: (key, look) => box.cell!(key, hands, look),
+            chosen: it.s.at,
+            onChoose: key => w.choose(key),
+            onOpen: () => box.enter!(hands),
+          }),
+      }
+      for (const [key, line] of Object.entries(fields))
+        if (line.text !== ((it.s as any)[key] ?? '')) line.set((it.s as any)[key] ?? '')
+      ui.begin('box' as Name)
+      const parts = box.draw(hands)
+      texts.length = 0
+      const read = (el: any) => {
+        if (typeof el === 'string') texts.push(el)
+        else for (const kid of el?.of?.kids ?? el?.kids ?? []) read(kid)
+      }
+      read(
+        K.frame(ui, {
+          ...parts,
+          money: '',
+          onGo() {},
+          onShut() {},
+          onEscape: () => w.escape(),
+          drag: box.drag!(hands),
+        }),
+      )
+      return hands
+    },
+    has: (id: string) => ui.stops.some(stop => stop.id === id),
+    press(id: string) {
+      clock += 600
+      const stop = ui.stops.find(stop => stop.id === id)
+      assert.ok(stop?.press, `${id} can be pressed`)
+      stop.press(cx)
+      it.draw()
+    },
+    key(key: string, char = '') {
+      clock += 600
+      const modifiers = { shift: false, control: false, alt: false, platform: false, function: false }
+      ui.press({ key, keystroke: key, key_char: char, is_held: false, modifiers } as any, cx)
+      it.draw()
+    },
+    drop(from: Spot, to: Spot) {
+      clock += 600
+      const dragging = box.drag!(it.draw())
+      assert.ok(dragging.picture(from))
+      if (!dragging.canDrop(from, to)) return false
+      dragging.onDrop(from, to, cx)
+      it.draw()
+      return true
+    },
+  }
+  it.draw()
+  return it
+}
+const swapped = (d: Desk, out: string, into: string): Desk => {
+  const [a, b] = [mon(d, out), mon(d, into)]
+  const party = d.party.map(m => (m === a ? { ...b, place: a.place, at: a.at } : m))
+  return deskWith(
+    d,
+    party,
+    d.box.map(m => (m === b ? { ...a, place: b.place, at: b.at } : m)),
+  )
+}
+const deskWith = (d: Desk, party: Mon[], boxed: Mon[]): Desk => ({
+  ...d,
+  rev: d.rev + 1,
+  party,
+  box: boxed,
+  detail: id => {
+    const m = [...party, ...boxed].find(m => m.id === id)
+    return m ? { ...d.detail(id)!, ...m, off: {} } : null
+  },
+})
+beforeEach(t => void (t as TestContext).mock.method(Date, 'now', () => clock))
+
+for (const [name, desk] of DESKS)
+  for (const size of [
+    [960, 640],
+    [640, 480],
+  ])
+    test(`"${name}" at ${size[0]}: everyone can be drawn, each part once, and what is off is said`, () => {
+      const ids = [...desk.party, ...desk.box.slice(0, 5), ...desk.box.slice(-2)].map(m => m.id)
+      for (const at of ids.length ? ids : [''])
+        for (const more of [{}, { name: 'a b' }, { edit: 'item' }, { aim: desk.party[0]?.id }] as Partial<BoxPlace>[]) {
+          const it = open(desk, { at, ...more }, size)
+          const parts = it.ui.stops.map(s => s.id)
+          assert.equal(new Set(parts).size, parts.length, parts.join())
+          assert.ok(it.has('search') && it.has('sort') && it.line)
+        }
+    })
+
+test('choose, Swap: two presses, the words before it, one act, and the newcomer stays chosen', async () => {
+  const it = open(kanto)
+  it.w.choose('b7')
+  it.draw()
+  assert.equal(it.preview, undefined)
+  it.w.set({ over: '1 b7' } as Partial<BoxPlace>)
+  it.draw()
+  assert.match(it.line, new RegExp(`^${mon(kanto, 'b7').name} Lv \\d+ joins\\. Kakuna Lv 12 goes to the box`))
+  it.press('swap-1')
+  it.press('swap-1')
+  assert.deepEqual(it.asked, [{ do: 'swap', out: 'p1', in: 'b7' }])
+  await it.answer(swapped(kanto, 'p1', 'b7'))
+  assert.deepEqual(
+    [it.s.at, it.preview, it.line, it.has('swap-1'), it.has('aim')],
+    ['b7', undefined, 'Done.', false, true],
+  )
+  it.w.choose('b8')
+  it.draw()
+  assert.equal(it.preview, undefined, 'what was pointed at before is not any more')
+  it.w.set({ over: '0 b8' } as Partial<BoxPlace>)
+  it.draw()
+  assert.doesNotMatch(it.line, /earn no XP/, 'said once')
+})
+
+test('by keys alone: search, down, Enter, a card, Enter; the keyboard stays with the newcomer', async () => {
+  const it = open(kanto)
+  it.ui.go('list', cx)
+  it.key('m', 'm')
+  it.fields.q!.input.replace('ochi')
+  it.draw()
+  assert.deepEqual([it.s.q, it.s.at, it.ui.at], ['mochi', 'b93', 'search'])
+  it.key('down')
+  assert.equal(it.ui.at, 'list')
+  it.key('enter')
+  assert.deepEqual([it.ui.at, it.asked.length], ['swap-2', 0], 'the last place, never the lead')
+  assert.match(it.line, /^Mochi Lv 14 joins\. Volt/)
+  it.key('escape')
+  assert.deepEqual([it.ui.at, it.s.q], ['list', 'mochi'], 'one layer back')
+  it.key('enter')
+  it.key('enter')
+  assert.deepEqual(it.asked, [{ do: 'swap', out: 'p2', in: 'b93' }])
+  await it.answer(swapped(kanto, 'p2', 'b93'))
+  assert.deepEqual([it.s.at, it.ui.at], ['b93', 'b93'])
+  it.key('escape')
+  assert.equal(it.s.q, '', 'the swap is over: no Escape is spent on it')
+})
+
+test('Enter joins at once where nobody has to leave', () => {
+  const it = open(SCENES.roomInParty.desk!)
+  it.ui.go('list', cx)
+  it.key('enter')
+  assert.deepEqual(it.asked, [{ do: 'move', id: 'b11', to: 'party' }])
+})
+
+test("from the party's side: its place is kept, one is picked, and Enter or its Swap finishes it", () => {
+  for (const how of ['enter', 'press']) {
+    const it = open(kanto, { at: 'p0' })
+    it.press('aim')
+    assert.deepEqual([it.s.aim, it.ui.at], ['p0', 'list'])
+    assert.ok(it.texts.includes("Pick the one who takes Charmeleon's place"))
+    it.w.choose('b93')
+    it.draw()
+    assert.match(it.line, /^Mochi Lv 14 joins and leads\./, 'said before any press')
+    if (how === 'enter') it.key('enter')
+    else it.press('swap-0')
+    assert.deepEqual(it.asked, [{ do: 'swap', out: 'p0', in: 'b93' }])
+    assert.equal(it.s.aim, undefined)
+  }
+  const it = open(kanto, { at: 'p0' })
+  it.press('aim')
+  it.press('noaim')
+  assert.equal(it.s.aim, undefined)
+  it.press('aim')
+  it.press('p1')
+  assert.deepEqual(
+    [it.s.aim, it.s.at],
+    [undefined, 'p1'],
+    'another of the party is looked at: nobody is meant any more',
+  )
+})
+
+test('dragged both ways, into an empty place and to the box; anywhere else nothing', () => {
+  const [list, party] = ['list', 'party'].map(zone => (key: string) => ({ zone, key }))
+  const of = (from: Spot, to: Spot, desk = kanto) => {
+    const it = open(desk)
+    return [it.drop(from, to), it.asked[0], it.s.at]
+  }
+  const swap = { do: 'swap', out: 'p1', in: 'b7' }
+  assert.deepEqual(of(list!('b7'), party!('p1')), [true, swap, 'b7'])
+  assert.deepEqual(of(party!('p1'), list!('b7')), [true, swap, 'b7'])
+  assert.deepEqual(of(party!('p1'), list!('')), [true, { do: 'move', id: 'p1', to: 'box' }, 'p1'])
+  assert.deepEqual(of(list!('b7'), list!('b8'))[0], false)
+  assert.deepEqual(of(party!('p1'), party!('p2'))[0], false)
+  const room = SCENES.roomInParty.desk!
+  assert.deepEqual(of(list!('b7'), party!('empty 2'), room), [true, { do: 'move', id: 'b7', to: 'party' }, 'b7'])
+  const one = SCENES.onePokemon.desk!
+  assert.equal(of(party!('p0'), list!(''), one)[0], false, 'the last one stays')
+  assert.equal(dropOf('p0', list!(''), kanto, true)!.text, 'Charmeleon Lv 24 goes to the box. Kakuna leads then.')
+  assert.equal(dropOf('gone', party!('p0'), kanto, true), null)
+})
+
+test('a nickname: typed, saved by Enter, by its button or by clicking away; one that is none holds the click', () => {
+  const away = (it: ReturnType<typeof open>) => {
+    // Its element is the one told of presses outside it.
+    let out: any
+    const read = (el: any) => {
+      const of = el?.of ?? el
+      out ??= of?.on_mouse_down_out?.[0] && of.id?.[0] === 'naming' ? of.on_mouse_down_out[0] : undefined
+      for (const kid of of?.kids ?? []) read(kid)
+    }
+    const hands = it.draw()
+    it.ui.begin('box')
+    read(box.draw(hands).side)
+    clock += 600
+    out({}, cx)
+    it.draw()
+  }
+  const typed = (text: string) => {
+    const it = open(kanto, { at: 'p1' })
+    it.press('nick')
+    assert.deepEqual([it.s.name, it.ui.at], ['', 'name'])
+    it.fields.name!.input.replace(text)
+    it.draw()
+    return it
+  }
+  const act = { do: 'name', id: 'p1', name: 'Bean' }
+  let it = typed('Bean')
+  ;(it.fields.name!.input as any).heard.submit({}, cx)
+  assert.deepEqual([it.asked, it.s.name, it.ui.at], [[act], undefined, 'nick'])
+  it = typed('Bean')
+  it.press('save')
+  assert.deepEqual([it.asked, it.s.name], [[act], undefined])
+  it = typed('Bean')
+  away(it)
+  assert.deepEqual([it.asked, it.s.name], [[act], undefined])
+  it = typed('two words')
+  stopped = 0
+  away(it)
+  assert.deepEqual([it.asked, it.s.name, stopped], [[], 'two words', 1])
+  assert.ok(it.texts.some(text => /one word/.test(text)))
+  it.key('escape')
+  assert.deepEqual([it.s.name, it.ui.at, it.asked], [undefined, 'nick', []])
+  it = typed('')
+  away(it)
+  assert.deepEqual([it.asked, it.s.name], [[], undefined], 'as it was: nothing is saved')
+})
+
+test('an item is given from what is in the bag, and the keyboard is back at its button', () => {
+  const it = open(kanto, { at: 'p2' })
+  it.press('item')
+  it.press('gift-0')
+  assert.deepEqual([it.asked, it.s.edit, it.ui.at], [[{ do: 'give', id: 'p2', item: 'lucky-egg' }], undefined, 'item'])
+})
+
+test('one of many of a kind is compared with the highest dozen, itself among them', () => {
+  const many = change(SAVES.kanto, s => ({
+    box: Array.from({ length: 30 }, (_, i) => ({ ...s.box![0]!, id: `z${i}`, species: 'zubat', xp: i * 400 })),
+  }))
+  const it = open(many, { at: 'z0' })
+  const twins = it.ui.stops.filter(s => /^twin-/.test(s.id)).map(s => s.id)
+  assert.deepEqual([twins.length, twins.at(-1), it.has('twins')], [12, 'twin-z0', true])
+  it.press('twin-z29')
+  assert.equal(it.s.at, 'z29')
+})
+
+test('the first partner is picked, then chosen by its name', () => {
+  const it = open(SCENES.newPlayer.desk!)
+  it.press('partner')
+  assert.deepEqual(it.asked, [])
+  it.press('partner-squirtle')
+  assert.ok(it.texts.includes('Choose Squirtle'))
+  it.press('partner')
+  assert.deepEqual(it.asked, [{ do: 'partner', region: 'kanto', species: 'squirtle' }])
+})
+
+test('found nothing: one press shows all again', () => {
+  const it = open(kanto, { q: 'zzz', only: 'shiny' })
+  it.press('empty')
+  assert.deepEqual([it.s.q, it.s.only, keys(it.s, kanto).length], ['', '', 94])
+})
+
+test('who is given away is picked from some: a search that found only the party goes', () => {
+  const it = open(kanto, { q: 'volt', at: 'p2' })
+  assert.equal(keys({ ...it.s, aim: 'p2' }, kanto).length, 0)
+  it.press('aim')
+  assert.deepEqual([it.s.aim, it.s.q, keys(it.s, kanto).length], ['p2', '', 94])
+  const some = open(kanto, { q: 'mochi', at: 'p2' })
+  some.press('aim')
+  assert.deepEqual([some.s.aim, some.s.q], ['p2', 'mochi'], 'one that finds some stays')
+})
+
+test('each picture is of its own form, shiny or not, and drags along', () => {
+  const m = kanto.box.find(m => m.isShiny)!
+  const it = open(kanto, { at: m.id })
+  assert.ok(it.pictures.includes([m.species, m.form, true, m.gender, 208].join()))
+  const drag = box.drag!(it.draw())
+  assert.equal(drag.picture({ zone: 'list', key: m.id }), `${m.species}.svg`)
+})
+
+test('a female one is drawn as female: in the list, in the party, large, and while dragged', () => {
+  const [her, him] = [mon(kanto, 'b7'), mon(kanto, 'p1')]
+  const as = (m: Mon) => ({ ...m, species: 'pyroar', gender: 'female' as const })
+  const it = open(deskWith(kanto, [as(him)], [as(her)]), { at: 'b7' })
+  it.pictures.length = 0
+  box.drag!(it.draw()).picture({ zone: 'list', key: 'b7' })
+  assert.ok(it.pictures.length >= 4)
+  for (const asked of it.pictures) assert.match(asked, /^pyroar,.*,female,\d+$/)
+})
+
+test('release: renamed or moved by another computer while it is asked, it is refused by what was shown, and says why', async () => {
+  const was = mon(kanto, 'b7')
+  for (const change of [{ name: 'Rex' }, { place: 'party' as const }, { species: 'jynx' }]) {
+    const it = open(kanto, { at: 'b7' })
+    it.press('release')
+    assert.ok(it.w.question())
+    const now = deskWith(
+      kanto,
+      kanto.party,
+      kanto.box.map(m => (m === was ? { ...m, ...change } : m)),
+    )
+    it.see(now)
+    assert.equal(it.w.question()!.title, `Release ${was.name}, Lv ${was.level}?`)
+    it.w.yes()
+    assert.deepEqual(it.asked, [
+      { do: 'release', id: 'b7', as: `${was.species}|${was.form}`, name: was.name, place: 'box' },
+    ])
+    const text = `${was.name} has changed since. Look again.`
+    await it.answer(now, { text, isDone: false })
+    assert.deepEqual([it.w.question(), it.line, it.s.at], [null, text, 'b7'])
+  }
+})
+
+test('the first partner is shown once it has joined, and can be used at once', async () => {
+  const it = open(SCENES.newPlayer.desk!)
+  it.press('partner-squirtle')
+  it.press('partner')
+  const now = SCENES.onePokemon.desk!
+  await it.answer(now)
+  assert.ok(!it.texts.includes('Nobody chosen'))
+  assert.ok(it.has('nick'))
+  it.press('nick')
+  assert.equal(it.s.at, now.party[0]!.id)
+})
