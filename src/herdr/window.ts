@@ -239,6 +239,8 @@ const SAVING_MS = 300
 const LONG_MS = 5000
 // The game answers after 40 s, whatever has happened, unless Herdr has cut that off.
 const CUT_MS = 45_000
+// The save keeps the ids of the last 30 changes: by then others may have pushed one out.
+const OLD_MS = 10 * 60_000
 const NEWS_MS = 10_000
 // How often a save that can't be read, or doesn't answer, is asked for again.
 const CHECK_MS = 5000
@@ -510,7 +512,8 @@ export class Windows {
   /** Answers whether the game was asked. */
   act(act: Act, isUndo = false): boolean {
     if (this.off || this.doing) return false
-    const id = newId()
+    // With the time it was made at in front.
+    const id = `${Date.now().toString(36)}-${newId()}`
     const doing = (this.doing = { act, id, at: Date.now(), told: '' })
     this.around.note(id)
     this.bump()
@@ -544,7 +547,11 @@ export class Windows {
         if (this.unsure !== unsure) return
         this.unsure = null
         this.around.note(null)
-        const text = isMade ? 'Your last change was saved.' : 'Your last change was not saved: nothing was changed.'
+        const text = isMade
+          ? 'Your last change was saved.'
+          : since(parseInt(unsure.id, 36)) < OLD_MS
+            ? 'Your last change was not saved: nothing was changed.'
+            : 'Nobody can tell any more whether your last change was saved. Look before you do it again.'
         if (this.isOpen) this.say(text)
         else this.around.toast(text)
       },

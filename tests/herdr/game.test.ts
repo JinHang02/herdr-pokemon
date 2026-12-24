@@ -757,6 +757,30 @@ test("the game's own first-partner dialog waits while a window is open, also one
   await until(() => game.screen() === 'dialog')
 })
 
+test('a crossing under an open window, which nobody sees, is drawn once a second; closed, at once again', async t => {
+  const tickets = {
+    ...save,
+    journey: { current: 'kanto', tickets: ['johto'], starters: { johto: { species: 'chikorita' } } },
+  }
+  const { game, copy, until, view } = await open(claude(JSON.stringify({ save: tickets })))
+  t.after(copy())
+  game.view('screen', 100, 24)
+  await until(view)
+  await sleep(500)
+  game.opened(true)
+  await game.command('pokemon', 'travel johto')
+  const drawn = async (ms: number) => {
+    const from = game.changes('screen')
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) game.view('screen', 100, 24)
+    return game.changes('screen') - from
+  }
+  await until(() => game.screen() === 'scene')
+  const under = await drawn(1500)
+  game.opened(false)
+  const seen = await drawn(1500)
+  assert.ok(under <= 2 && seen > 4, `${under} under it, ${seen} after it`)
+})
+
 test("the game's messages wait while a window is open; after it those come that are still so, each once", async t => {
   const { game, copy, until, view, box, io } = await open(claude(JSON.stringify({ save })))
   t.after(copy())

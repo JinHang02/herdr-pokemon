@@ -160,6 +160,23 @@ test('the mod loaded again in the middle of a change: nothing can be pressed unt
   }
 })
 
+test('looked for only long after, the save may have forgotten it: then it is not said to be undone', async () => {
+  for (const [ms, says] of [
+    [60_000, /^Your last change was not saved/],
+    [60 * 60_000, /^Nobody can tell/],
+  ] as const) {
+    w.act(buy)
+    w.close()
+    w = loaded()
+    clock += ms
+    w.open({ to: 'mart' })
+    w.tick()
+    reads.at(-1)!.done(false)
+    await soon()
+    assert.match(w.line().text!, says)
+  }
+})
+
 test('closed before it is known whether it was made, a toast tells once it is', async () => {
   w.act(buy)
   w.close()

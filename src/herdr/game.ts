@@ -119,9 +119,15 @@ const begin = (isAgain = false) => {
   return engine.call('session.start', { surface: 'terminal', isInteractive: true, isAgain })
 }
 
+let filmedAt = 0
 function isDue(place: Place, now: number) {
   const it = drawings[place]
   if (it.answered === asked || now < it.at) return false
+  // A film under an open window is seen by nobody: only now and then, for its end.
+  if (place === 'screen') {
+    if (hasDesk && game.screen() === 'scene' && Math.abs(now - filmedAt) < 1000) return false
+    filmedAt = now
+  }
   // Nothing to draw, and no need of a timer to do so, once the game knows the screen's size.
   if (place === 'screen' && sizeTold === sizes.screen && !hasScreen() && !drawn.screen && !isSceneShut) {
     it.answered = asked
