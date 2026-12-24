@@ -103,6 +103,14 @@ export default async function (box) {
   for (const c of 'pi') await ask('key', c, c)
   await desk(d => d.s.q === 'pi' && d.keys < MAX_BOX)
   await look('windows-search')
+  // Who leaves the party under a search that doesn't find it is told of.
+  const order = () => saved().party.map(m => m.id)
+  await ask('press', 'swap-2')
+  await isSaved(() => !order().includes('c'))
+  await desk(d => d.toast === 'Charmander is in the box, hidden by your filter.')
+  await look('windows-hidden')
+  await ask('press', 'undo')
+  await isSaved(() => order().join() === 'a,b,c')
   await ask('key', 'escape')
   await desk(d => d.s.q === '' && d.keys === MAX_BOX)
   await ask('press', 'release')
@@ -112,7 +120,6 @@ export default async function (box) {
   await desk(d => !d.question)
 
   // A swap, and its Undo.
-  const order = () => saved().party.map(m => m.id)
   await ask('choose', 'x5')
   await ask('press', 'swap-0')
   await isSaved(() => order().join() === 'x5,b,c')

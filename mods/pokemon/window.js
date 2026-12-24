@@ -589,11 +589,14 @@ export class Windows {
 
   /** What the fixed line has to say; null for nothing of its own. */
   line()                                                            {
-    const said = this.isFresh || this.undo ? this.said : null
+    // While nothing can be changed, only why something couldn't be: the last change and its Undo are there again after it.
+    const isOff = this.off !== null
+    const isShown = isOff ? this.isFresh && this.said?.isBad : this.isFresh || this.undo
+    const said = isShown ? this.said : null
     return {
       text: this.doing?.told || (said?.text ?? null),
       isBad: !this.doing?.told && Boolean(said?.isBad),
-      canUndo: this.undo !== null,
+      canUndo: this.undo !== null && !isOff,
     }
   }
 
@@ -687,14 +690,20 @@ export class Windows {
     this.families.clear()
     this.bump()
     if (!was) return this.open(this.goal ?? { to: this.tab })
-    const news = newsOf(was, desk, id => this.isMine(id))
-    if (news && this.news?.joy && !news.joy) this.next = news
-    else if (news) this.news = { ...news, at: Date.now() }
     const { at } = this.s
     const [keys, isEmpty] = [keysOf(this.groups), !keysOf(this.listed).length]
     this.check(was)
     this.listed = this.view.list(this.s, desk)
     this.groups = steady(this.groups, this.listed)
+    // Whom the person sent to the box, out of sight there by a filter or the search.
+    const isHidden = ({ id }     ) => desk.box.some(m => m.id === id) && !keysOf(this.listed).includes(id)
+    const hidden = this.tab === 'box' && was.party.find(m => this.isMine(m.id) && isHidden(m))
+    // Of the chosen one the fixed line has told that it is gone.
+    const news              = hidden
+      ? { text: `${hidden.name} is in the box, hidden by your filter.`, goal: { to: 'box', at: hidden.id } }
+      : newsOf(was, desk, id => this.isMine(id) || (id === at && !this.s.at))
+    if (news && this.news?.joy && !news.joy) this.next = news
+    else if (news) this.news = { ...news, at: Date.now() }
     // One taken away elsewhere leaves nobody chosen: the next press was meant for that one.
     if (this.s.at || !(isEmpty || this.isMine(at))) return
     const now = keysOf(this.listed)

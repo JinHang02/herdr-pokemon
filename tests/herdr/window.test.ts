@@ -544,12 +544,40 @@ test('one released elsewhere is not chosen any more, its question closes, and no
   w.open({ to: 'box' })
   w.choose('b40')
   w.set({ ask: 'release' })
-  const name = desk.box[40]!.name
+  const was = desk
+  const { name } = was.box[40]!
   const { groups } = w
   change(d => ({ box: d.box.filter(m => m.id !== 'b40') }))
   assert.deepEqual([s().at, w.question(), w.line().text], ['', null, `${name} is no longer here.`])
+  assert.equal(w.news, null, 'told once, in the fixed line')
   assert.equal(w.groups[0]!.keys[40], '')
   assert.equal(w.groups[0]!.keys[41], groups[0]!.keys[41])
+  change(d => ({ box: d.box.filter(m => m.id !== 'b41') }))
+  assert.equal(w.news!.text, `${was.box[41]!.name} is no longer here.`)
+})
+
+test('one sent to the box out of sight of a search is told of, with the way to it', async () => {
+  w.open({ to: 'box' })
+  const [leaver, q] = [desk.party[2]!, desk.box[93]!.name]
+  w.set({ q })
+  w.choose('b93')
+  w.act(swap)
+  change(swapped)
+  await answer({ text: 'Mochi joined.', undo })
+  assert.equal(w.line().text, 'Mochi joined.')
+  assert.equal(w.news!.text, `${leaver.name} is in the box, hidden by your filter.`)
+  w.go(w.news!.goal!)
+  assert.deepEqual([s().at, s().q], [leaver.id, ''])
+  w.back()
+  assert.equal(s().q, q)
+})
+
+test('one sent to the box in sight needs no word of its own', async () => {
+  w.open({ to: 'box' })
+  w.act(swap)
+  change(swapped)
+  await answer({ text: 'Mochi joined.', undo })
+  assert.equal(w.news, null)
 })
 
 test("after a release of one's own the next one is chosen", async () => {

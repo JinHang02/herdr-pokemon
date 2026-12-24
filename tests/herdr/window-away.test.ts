@@ -199,9 +199,10 @@ test('Undo pressed again and again is asked once, and not at all while the party
   trouble = AWAY
   later()
   w.takeBack()
-  assert.deepEqual([asked.length, w.line().canUndo], [1, true], 'it stays for when the party is back')
+  assert.deepEqual([asked.length, w.line()], [1, { text: null, isBad: false, canUndo: false }], 'nothing it could do')
   trouble = null
   later()
+  assert.deepEqual(w.line(), { text: 'Mochi joined.', isBad: false, canUndo: true }, 'there again')
   for (let n = 0; n < 3; n++) w.takeBack()
   assert.deepEqual(
     asked.map(a => a.act),
