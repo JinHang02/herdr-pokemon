@@ -329,6 +329,8 @@ function sheet(hands: Hands<MartPlace>): Element {
   const { item, works, uses, state } = ware
   const isTicket = item.ticket !== undefined
   const paint = paintOf(ui, item.color as Color)
+  // In a small window what it does for yours comes first, or it would be out of sight.
+  const about = () => words(ui, item.text)
   return side(ui, {
     paint,
     art: artwork(ui, {
@@ -339,7 +341,7 @@ function sheet(hands: Hands<MartPlace>): Element {
       ...(isTicket ? {} : { facts: [{ value: `${item.owned}`, label: 'In your bag' }] }),
     }),
     parts: [
-      () => words(ui, item.text),
+      !ui.size.isSmall && about,
       state &&
         (() =>
           note(ui, { text: state.text, kind: state.isGood ? 'good' : 'plain', icon: state.isGood ? 'ok' : 'lock' })),
@@ -350,6 +352,7 @@ function sheet(hands: Hands<MartPlace>): Element {
           : []),
         ...(works.notes.length ? [() => note(ui, { text: works.notes.join(' ') })] : []),
       ],
+      ui.size.isSmall && about,
       uses.length > 0 &&
         (() =>
           section(ui, 'Evolves', [

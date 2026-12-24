@@ -183,8 +183,8 @@ const [TOP, BOTTOM] = [5, 88]
 const NEAREST = 24
 const RATIO = 136 / 94
 const LABEL = 26
-// The label lies on its own island's shallows.
-const OVER = 7
+// So much of an island is over its label, which lies on the shallows.
+const OVER = 0.87
 
 type Box = { x: number; y: number; width: number; height: number }
 export type Spot = { island: Box; label: Box; text: string; icon: IconName }
@@ -196,7 +196,7 @@ export function mapOf(desk: Desk, width: number, height: number): Spot[] {
   const share = NEAREST / (BOTTOM - TOP)
   const tall = Math.min(132, (share * height - 2) / (1 + share))
   const half = width / 2
-  const islandHeight = Math.max(8, Math.min(tall - LABEL + OVER, (half - 8) / RATIO))
+  const islandHeight = Math.max(8, Math.min((tall - LABEL) / OVER, (half - 8) / RATIO))
   const islandWidth = islandHeight * RATIO
   return desk.regions.map((r, i) => {
     const [atX, atY] = AT[i]!
@@ -208,10 +208,10 @@ export function mapOf(desk: Desk, width: number, height: number): Spot[] {
     const wide = (text: string) => Math.ceil(widthOf(text) * 13) + 42
     const text = texts.find(text => wide(text) <= half - 6) ?? label.name
     const labelWidth = Math.min(wide(text), half - 6)
-    const y = ((atY - TOP) / (BOTTOM - TOP)) * (height - tall) + (tall - islandHeight - LABEL + OVER) / 2
+    const y = ((atY - TOP) / (BOTTOM - TOP)) * (height - tall) + (tall - islandHeight * OVER - LABEL) / 2
     return {
       island: { x: inside(islandWidth), y, width: islandWidth, height: islandHeight },
-      label: { x: inside(labelWidth), y: y + islandHeight - OVER, width: labelWidth, height: LABEL },
+      label: { x: inside(labelWidth), y: y + islandHeight * OVER, width: labelWidth, height: LABEL },
       text,
       icon: label.icon,
     }
@@ -421,11 +421,6 @@ function map(hands: Hands<RegionPlace>): Element {
     .bg(fill)
 }
 
-/**
- * The path of a large picture, null until it is there: that of `art.ts`, which the shell puts here. `size`: in points.
- */
-export const pictures: { of(species: string, wanted: { size: number }): string | null } = { of: () => null }
-
 const no = (n: number) => `${n}`.padStart(3, '0')
 const DONE: Color = '#0f7a3d'
 
@@ -475,7 +470,7 @@ function sheet(hands: Hands<RegionPlace>): Element {
             id: `partner-${of.species}`,
             name: of.name ?? '???',
             picture: {
-              path: pictures.of(of.species, { size: size.picture }),
+              path: hands.picture(of.species, { size: size.picture }),
               mark: of.name ? typeIcon(of.types[0]!) : 'ask',
               isSilhouette: !of.name,
             },

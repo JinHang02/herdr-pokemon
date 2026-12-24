@@ -49,9 +49,11 @@ export function sights(box, tab) {
       for (const c of text) await ask('key', c, c)
     },
     async anew(save) {
-      await quit()
-      fs.writeFileSync(`${app}/data/pokemon/store.json`, JSON.stringify({ save }))
-      await start()
+      await w.again(async () => {
+        await quit()
+        fs.writeFileSync(`${app}/data/pokemon/store.json`, JSON.stringify({ save }))
+        await start()
+      })
       await open()
     },
     async resize(to) {

@@ -92,6 +92,7 @@ export function drawn(
     back: undefined,
     list: () => div().children(view.list(s, desk).flatMap(g => g.keys.map(key => view.cell!(key, hands, {})))),
     line: rest => div().child(rest),
+    picture: () => null,
     field: () => new Field('', () => {}),
   }
   const { children, side } = view.draw(hands)
