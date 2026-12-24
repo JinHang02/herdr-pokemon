@@ -1,4 +1,4 @@
-// What each agent hands its hooks: Claude Code's in the shape its page of 2.1.355 gives, Codex's as codex-cli 0.180.0
+// What each agent hands its hooks: Claude Code's in the shape its page of 2.1.357 gives, Codex's as codex-cli 0.180.0
 // handed them over (codex.json, with the folders renamed). Codex gives a command's last output as one text and never says
 // whether it failed: its log of the session does. Pi has events in the place of hooks: here as 1.11.0 sends them.
 import fs from 'node:fs'
@@ -102,6 +102,26 @@ export function after(agent: Agent | 'pi', run: Run) {
         duration_ms: 12,
         ...more,
       })
+}
+
+/**
+ * What Claude Code 2.1.357 handed over of a long output: of a command that went through its start alone, which a field
+ * tells and no line of it; of one that failed the two ends of that start, around a line that does.
+ */
+export function afterLong({ command, output = '', fails = false }: Run) {
+  const error = `Exit code 1\n${output}`.slice(0, 30_000)
+  const mark = `\n\n... [${error.length - 10_000} characters truncated] ...\n\n`
+  const tool_response = {
+    stdout: output.slice(0, 30_000),
+    stderr: '',
+    interrupted: false,
+    isImage: false,
+    noOutputExpected: false,
+    persistedOutputPath: '/Users/nobody/.claude/projects/x/abc123/tool-results/baox9cscf.txt',
+    persistedOutputSize: output.length,
+  }
+  const more = fails ? { error: error.slice(0, 5000) + mark + error.slice(-5000) } : { tool_response }
+  return after('claude', { command, fails, more })
 }
 
 /** The line of Codex's log for such a command. */
