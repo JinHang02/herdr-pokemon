@@ -6,6 +6,8 @@ import { checking, layout, nextCommand, props, run, setShared, window } from 'he
 
                                            
 import { fitSheets } from './game/weather.js'
+import { createArt } from './art.js'
+                                
 import { boxState, Box, openBox, pickRow, typeKey } from './box.js'
 import { ballButton, labelOf, pressBall } from './button.js'
 import { fontFamily, reread, scene, textLines, theme, viewport, zoom } from './cells.js'
@@ -66,6 +68,8 @@ let clicked       = { x: 0, bottom: 0 }
 // Set by the e2e tests: the window counts as in sight, as nothing can uncover it on a locked screen.
 let isWatched = false
 let pictures                      
+// The windows' pictures.
+let art                 
 // What the e2e tests follow, in a test's Herdr only.
              
                
@@ -131,7 +135,12 @@ export default class Pokemon extends View {
       const { how } = given
       const pages =
         how === 'add' || how === 'remove'
-          ? [layoutPage(how, herdr, async () => pictures?.clear())]
+          ? [
+              layoutPage(how, herdr, async () => {
+                await art?.clear()
+                await pictures?.clear()
+              }),
+            ]
           : how === 'connect' || how === 'disconnect'
             ? agentPages(how)
             : sharePages(how , { ...game, restart: () => this.restart() })
@@ -150,6 +159,7 @@ export default class Pokemon extends View {
       const later = Number((await io.exec('printenv', ['POKEMON_E2E'], { timeout: 5000 })).stdout)
       if (later && !test) this.follow(io, later)
       pictures ??= createPictures({ exec: io.exec, writeTextFile: herdr.writeTextFile, appHome: herdr.appHome })
+      art ??= createArt(io, herdr.appHome())
       if (!this.isAdding) game.start(io)
       if (this.box instanceof ConnectView) void this.box.show(io)
       this.goOn(cx)
@@ -173,6 +183,7 @@ export default class Pokemon extends View {
       // The leader's beats alone, or a frame drawn on another copy's would come early and the next one late.
       if (!leader || leader === this) game.beat(work => cx.timer.after(0, work))
       pictures .make()
+      art .make()
       this.watch(cx)
       if (leader === this) ledAt = Date.now()
     })

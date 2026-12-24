@@ -4,5 +4,6 @@ mods/pokemon/hook.mjs
 # Data, a line for each
 src/game/item-icons.ts
 src/game/species-data.ts
+src/herdr/art-forms.ts
 tests/game/fixtures/
 tests/herdr/guard.json
