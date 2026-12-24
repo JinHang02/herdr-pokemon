@@ -7,6 +7,7 @@ import Dialog from './game/dialog.js'
                                                 
 import Mart, { martRows } from './game/mart.js'
 import { glance, hasScreen, isBatched, isVisited, look as deskNow, register } from './game/register.js'
+import { UNSURE } from './game/save.js'
 import Pill from './game/shop.js'
                                            
                                              
@@ -16,7 +17,7 @@ import { createFeed, gitIn } from './feed.js'
 import { piecesOf } from './grid.js'
 import { createHost, fileKeeper, importSave, messageOf, sleep } from './host.js'
                                                  
-import { Away, createCore, findHome, noticeOf, UNREACHED, UNSURE } from './shared.js'
+import { Away, createCore, findHome, noticeOf, UNREACHED } from './shared.js'
                                                 
 import { isSameScene, prepare } from './strip.js'
 
@@ -463,7 +464,6 @@ function keeper(file        )         {
 
 // A write may try for 30 s, and one from before a new start never answers.
 const ACT_MS = 40_000
-const LOST = 'It may have been saved, but no answer came. Look before you do it again.'
 let isActing = false
 // One of the four windows is open.
 let hasDesk = false
@@ -591,7 +591,7 @@ export const game = {
     isActing = true
     try {
       return await new Promise        (answer => {
-        const late = io.after(ACT_MS, () => answer({ text: LOST, isDone: false, isUnsure: true }))
+        const late = io.after(ACT_MS, () => answer({ text: UNSURE, isDone: false, isUnsure: true }))
         const end = (it        ) => (late.cancel(), answer(it))
         io.after(0, () => {
           engine 

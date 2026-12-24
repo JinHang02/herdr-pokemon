@@ -105,6 +105,68 @@ test('the party goes away in the middle of a purchase: nothing is asked twice, a
   assert.equal(asked.length, 1)
 })
 
+test('what waited for a change that comes to nothing is told of by its name, and never made later', async () => {
+  const name: Act = { do: 'name', id: 'b40', name: 'Bolt' }
+  const joined: Answer = { text: 'Mochi joined.', isDone: true }
+  const LOST = 'The nickname Bolt was not saved.'
+  const ways: [string, () => unknown, string][] = [
+    ['nobody can tell', () => answer(UNSURE), `${UNSURE.text} ${LOST}`],
+    ['no answer', () => later(50_000), `It may have been saved, but no answer came. ${LOST}`],
+    ['the party goes away', () => ((trouble = AWAY), later(), answer(joined)), `Mochi joined. ${LOST}`],
+    [
+      'the party goes away, before it was saved',
+      () => ((trouble = AWAY), answer({ text: 'Nothing was changed: no line (silent)', isDone: false })),
+      `Nothing was changed: no line (silent). ${LOST}`,
+    ],
+  ]
+  for (const isOpen of [true, false])
+    for (const [how, end, says] of ways) {
+      if (!isOpen && how === 'no answer') continue
+      trouble = null
+      toasts = []
+      w = loaded()
+      w.open({ to: 'box' })
+      const { length } = asked
+      w.act(swap)
+      assert.ok(w.act(name))
+      if (!isOpen) w.close()
+      await end()
+      if (isOpen) assert.deepEqual([how, w.line().text, w.line().isBad], [how, says, true])
+      else assert.deepEqual([how, toasts.at(-1)], [how, LOST])
+      // The answer, long after.
+      if (how === 'no answer') await answer(joined)
+      w.open({ to: 'box' })
+      if (w.unsure) {
+        trouble = AWAY
+        later()
+        trouble = null
+        later(6000)
+        reads.at(-1)!.done(true)
+        await soon()
+        assert.deepEqual([how, w.line().text], [how, `Your last change was saved. ${LOST}`])
+      }
+      assert.equal(asked.length, length + 1, how)
+    }
+})
+
+test('an answer that comes after all, just as the party goes away, hides no notice', async () => {
+  w.act(buy)
+  later(50_000)
+  trouble = AWAY
+  await answer({ text: 'Bought a Fire Stone!', isDone: true })
+  const { changes } = w
+  w.tick()
+  assert.ok(w.changes > changes)
+})
+
+test('the second of two quick presses, when the first comes to nothing, is told of too', async () => {
+  w.act(buy)
+  w.act(swap)
+  w.act({ ...buy, qty: 2 })
+  await answer(UNSURE)
+  assert.equal(w.line().text, `${UNSURE.text} The next swap was not made. The next purchase was not made.`)
+})
+
 test('closed and opened again before the answer: it is told in the window, with its Undo, and asked once', async () => {
   w.act(swap)
   w.close()

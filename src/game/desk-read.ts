@@ -50,7 +50,7 @@ const NAMES = Object.keys(SPECIES)
 const numberOf = (species: string) => (DEX_INDEX.get(species) ?? -1) + 1
 const formsOf = (species: string) => Object.keys(SPECIES[species]?.forms ?? {})
 // More forms of one species than this to evolve into are only looks, which the game picks (Vivillon's patterns).
-const MAX_FORM_PICKS = 3
+export const MAX_FORM_PICKS = 3
 const RESTING = 'Your Pokémon are resting.'
 
 const thing = (id: string): Thing => {

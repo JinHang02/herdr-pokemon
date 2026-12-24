@@ -9,7 +9,7 @@ import { newId, TOO_NEW } from './game/save.js'
                                                       
                                      
 import { messageOf } from './host.js'
-import { UNREACHED } from './shared.js'
+import { Away } from './shared.js'
                                      
                                             
                                                              
@@ -239,8 +239,8 @@ export function undoOff(undo     , desk      )                {
                                                     
                                                  
                                      
-// `at`: when it was last looked for. `why`: that it can't be, in words; '' for once.
-                                                      
+// `at`: when it was last looked for. `why`: that it can't be, in words; '' for once. `lost`: what waited for it.
+                                                                     
                                                         
                                                                                
 /** What the windows need of the game and of what draws them. */
@@ -283,6 +283,17 @@ const BUSY = 'Another change is still being saved. Try again.'
 const STARTING = 'The game is starting. Changes come back in a moment.'
 const since = (at        ) => Math.abs(Date.now() - at)
 const same = (a         , b         ) => JSON.stringify(a) === JSON.stringify(b)
+const NOUNS                                   = {
+  swap: 'swap',
+  move: 'move',
+  evolve: 'evolution',
+  release: 'release',
+  buy: 'purchase',
+}
+const notMade = (act     ) =>
+  act.do === 'name' && act.name
+    ? `The nickname ${act.name} was not saved.`
+    : `The next ${NOUNS[act.do] ?? 'change'} was not made.`
 const idsOf = (act     ) => (act.do === 'swap' ? [act.out, act.in] : 'id' in act ? [act.id] : [])
 
 /** Outlives the window: closed and opened again, everyone is where they were. */
@@ -619,9 +630,27 @@ export class Windows {
         else if (isUndo && this.undo)
           this.undo = UNWRITTEN.test(text) || this.around.trouble() ? { act: this.undo.act, said } : null
       })
-      // The first of them is asked now, and the others wait for it in turn.
-      .then(() => doing.todo.forEach(act => this.act(act)))
+      .then(() => this.goOn(doing.todo))
     return true
+  }
+
+  // The first of those that waited is asked now, and the others wait for it in turn. None waits for longer than one
+  // change: it would be made when nobody thinks of it any more.
+          goOn(todo       ) {
+    if (!todo.length) return
+    // Closed, the window doesn't look by itself.
+    this.trouble = this.around.trouble()
+    const lost = todo
+      .splice(0)
+      .filter(act => !this.act(act))
+      .map(notMade)
+      .join(' ')
+    if (!lost) return
+    if (this.unsure) this.unsure.lost = lost
+    const said = this.said?.text.replace(/[^.!?]$/, '$&.')
+    if (this.isOpen) this.tell([said, lost].join(' ').trim(), true)
+    else this.around.toast(lost)
+    this.bump()
   }
 
   // No press may make a second time what was made already: nothing goes on before it is known, and said.
@@ -638,13 +667,14 @@ export class Windows {
           : since(parseInt(unsure.id, 36)) < OLD_MS
             ? 'Your last change was not saved: nothing was changed.'
             : 'Nobody can tell any more whether your last change was saved. Look before you do it again.'
-        if (this.isOpen) this.say(text)
-        else this.around.toast(text)
+        const says = [text, unsure.lost].join(' ').trim()
+        if (this.isOpen) this.say(says)
+        else this.around.toast(says)
       },
       err => {
-        const text = messageOf(err)
         // The party is away, or nobody can tell: no fault of the save's.
-        if (this.around.trouble() || text.includes(UNREACHED) || text.includes('Look before you do it again')) return
+        if (this.around.trouble() || err instanceof Away || ['Conflict', 'Unsure'].includes(err?.name)) return
+        const text = messageOf(err)
         const why =
           text === TOO_NEW
             ? text
@@ -726,7 +756,7 @@ export class Windows {
     if (trouble !== this.trouble) {
       this.trouble = trouble
       // Looked for at once, as soon as it is back.
-      if (this.unsure) this.unsure = { id: this.unsure.id, at: 0 }
+      if (this.unsure) this.unsure = { ...this.unsure, at: 0, why: undefined }
       this.bump()
     }
     // While the game starts again, what was known stays in sight.
@@ -752,9 +782,11 @@ export class Windows {
         this.bump()
       }
       if (ms >= CUT_MS) {
-        this.unsure = { id: this.doing.id, at: 0 }
+        const { id, todo } = this.doing
+        this.unsure = { id, at: 0 }
         this.doing = this.undo = null
         this.tell('It may have been saved, but no answer came.', true)
+        this.goOn(todo)
         this.bump()
       }
     }
