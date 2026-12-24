@@ -194,7 +194,7 @@ export type Spot = { island: Box; label: Box; text: string; icon: IconName }
  */
 export function mapOf(desk: Desk, width: number, height: number): Spot[] {
   const share = NEAREST / (BOTTOM - TOP)
-  const tall = Math.min(112, (share * height - 2) / (1 + share))
+  const tall = Math.min(132, (share * height - 2) / (1 + share))
   const half = width / 2
   const islandHeight = Math.max(8, Math.min(tall - LABEL + OVER, (half - 8) / RATIO))
   const islandWidth = islandHeight * RATIO
@@ -312,7 +312,7 @@ export const region = {
 } satisfies View<RegionPlace, 'region'>
 
 // The shell lays its notices here, and Kanto isn't to be under them.
-const NOTICES = 60
+const NOTICES = 66
 const FAR: Color = '#ffffff99'
 // On white and on the medal's gold, in light and dark alike.
 const INK: Color = '#17131a'
@@ -421,6 +421,11 @@ function map(hands: Hands<RegionPlace>): Element {
     .bg(fill)
 }
 
+/**
+ * The path of a large picture, null until it is there: that of `art.ts`, which the shell puts here. `size`: in points.
+ */
+export const pictures: { of(species: string, wanted: { size: number }): string | null } = { of: () => null }
+
 const no = (n: number) => `${n}`.padStart(3, '0')
 const DONE: Color = '#0f7a3d'
 
@@ -469,10 +474,14 @@ function sheet(hands: Hands<RegionPlace>): Element {
           card(ui, {
             id: `partner-${of.species}`,
             name: of.name ?? '???',
-            picture: { path: null, mark: of.name ? typeIcon(of.types[0]!) : 'ask' },
+            picture: {
+              path: pictures.of(of.species, { size: size.picture }),
+              mark: of.name ? typeIcon(of.types[0]!) : 'ask',
+              isSilhouette: !of.name,
+            },
             state: of.name ? 'seen' : 'unseen',
             paint: paintOf(of.types, p.isDark),
-            isChosen: s.pick === of.species,
+            isChosen: it.kind === 'partner' && s.pick === of.species,
             onPress: () => press(of),
             speech: of.name ?? `Not seen, number ${no(of.number)}`,
           }),

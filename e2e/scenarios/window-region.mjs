@@ -32,7 +32,7 @@ export default async function (box) {
   await ask('press', 'main')
   await ask('press', 'yes')
   await isSaved(() => saved().journey.starters.kanto?.species === 'charmander')
-  await desk(d => !d.isWaiting && d.s.at === 'johto')
+  await desk(d => !d.isWaiting && d.s.at === 'kanto')
   await look('chosen')
 
   // The map by keys, there and back.

@@ -344,9 +344,12 @@ function sheet(hands: Hands<MartPlace>): Element {
         (() =>
           note(ui, { text: state.text, kind: state.isGood ? 'good' : 'plain', icon: state.isGood ? 'ok' : 'lock' })),
       state && !state.isGood && (() => words(ui, `Price: ${yen(item.price)}`)),
-      works.choices.length > 0 &&
-        (() => section(ui, works.title, [choices(hands, 'works', works.title, works.choices)])),
-      works.notes.length > 0 && (() => note(ui, { text: works.notes.join(' ') })),
+      [
+        ...(works.choices.length
+          ? [() => section(ui, works.title, [choices(hands, 'works', works.title, works.choices)])]
+          : []),
+        ...(works.notes.length ? [() => note(ui, { text: works.notes.join(' ') })] : []),
+      ],
       uses.length > 0 &&
         (() =>
           section(ui, 'Evolves', [
