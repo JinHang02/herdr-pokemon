@@ -30,6 +30,7 @@ By hand it works too: you are then "the person", and run the commands yourself.
 | Pictures the mod drew                                       | `APP/mods/pokemon-pictures`                                                                                           | steps 5 and 6                 |
 | The mod                                                     | `APP/mods/pokemon`, `APP/mods/pokemon-add`                                                                            | step 6                        |
 | Notes of the connected agents                               | `~/.local/state/pokemon-herdr`                                                                                        | step 6                        |
+| The mod's file among Pi's extensions                        | `~/.pi/agent/extensions/pokemon-herdr.js`, or in the folder that `PI_CODING_AGENT_DIR` says                           | step 4                        |
 | A copy of Herdr's layout that the mod made                  | `APP/layouts/main-copy.json` or the like                                                                              | step 6, if the person wants   |
 | The save, its copies and those put aside, and the downloads | `APP/data/pokemon` (`store.json` and more; the downloads are in `claude-code-pokemon` in it)                          | step 7, only with a clear yes |
 | The last shared party                                       | the document `pokemon` in Herdr's core, on the Mac that kept it                                                       | step 7, only with a clear yes |
@@ -47,7 +48,7 @@ for p in "$app/mods/pokemon" "$app/mods/pokemon-add" "$app/mods/pokemon-pictures
   if [ -e "$p" ]; then echo "$p"; fi
 done
 find "$app/layouts" -maxdepth 1 -name '*.json' -exec grep -lE '"(id|mod)": *"pokemon(-add|-ball|-column)?"' {} + 2>/dev/null
-grep -lE '/mods/pokemon/(hook\.mjs|before\.sh)' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" "${CODEX_HOME:-$HOME/.codex}/hooks.json" 2>/dev/null
+grep -lE '/mods/pokemon/(hook\.mjs|before\.sh|pi\.mjs)' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" "${CODEX_HOME:-$HOME/.codex}/hooks.json" "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/extensions/pokemon-herdr.js" 2>/dev/null
 grep -HnE 'mod\.open:pokemon|pokemon\.' "$app/keys.json" 2>/dev/null
 ```
 
@@ -57,9 +58,10 @@ On Windows, in PowerShell:
 $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
 $claude = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.claude" }
 $codex = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$HOME\.codex" }
+$pi = if ($env:PI_CODING_AGENT_DIR) { $env:PI_CODING_AGENT_DIR } else { "$HOME\.pi\agent" }
 "$app\mods\pokemon", "$app\mods\pokemon-add", "$app\mods\pokemon-pictures", "$app\data\pokemon", "$HOME\.local\state\pokemon-herdr" | Where-Object { Test-Path $_ }
 Select-String -List -Pattern '"(id|mod)": *"pokemon(-add|-ball|-column)?"' -Path "$app\layouts\*.json" -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }
-Select-String -List -Pattern '/mods/pokemon/(hook\.mjs|before\.sh)' -Path "$claude\settings.json", "$codex\hooks.json" -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }
+Select-String -List -Pattern '/mods/pokemon/(hook\.mjs|before\.sh|pi\.mjs)' -Path "$claude\settings.json", "$codex\hooks.json", "$pi\extensions\pokemon-herdr.js" -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }
 Select-String -Pattern 'mod\.open:pokemon|pokemon\.' -Path "$app\keys.json" -ErrorAction SilentlyContinue
 ```
 
@@ -84,11 +86,11 @@ Only if step 1 said `SHARED`. Ask the person to choose **Pokémon: stop sharing*
 
 ## 4. Disconnect the agents
 
-Only if step 1 listed a file of Claude Code or Codex. Ask the person to choose **Pokémon: disconnect agents** and to say yes for each agent. The mod takes out its own entries; the rest of the file stays as it was. Don't edit these files yourself.
+Only if step 1 listed a file of Claude Code, Codex or Pi. Ask the person to choose **Pokémon: disconnect agents** and to say yes for each agent. The mod takes out its own entries; the rest of the file stays as it was. For Pi it deletes its one file; the other extensions stay. Don't edit these files yourself. A Pi that is open goes on telling until the person types `/reload` there or starts it again.
 
-**Check:** the window said "Disconnected." for each agent that was connected. Then run the look of step 1 again: it lists neither file any more. If it still lists one, nothing was taken out of that file: show the strip and choose the command again. A file that only the mod wrote to can be left with an empty `{ }`. That is harmless.
+**Check:** the window said "Disconnected" for each agent that was connected. Then run the look of step 1 again: it lists none of these files any more. If it still lists one, nothing was taken out of that file: show the strip and choose the command again. A file that only the mod wrote to can be left with an empty `{ }`. That is harmless, and so is an empty `extensions` folder of Pi's.
 
-If the mod's folders are gone already, its entries do nothing, but they are still there. To take them out, do steps 2 and 3 of [INSTALL.md](INSTALL.md) again, then come back here.
+If the mod's folders are gone already, its entries and its file for Pi do nothing, but they are still there. To take them out, do steps 2 and 3 of [INSTALL.md](INSTALL.md) again, then come back here.
 
 ## 5. Take the strip out of the layouts
 

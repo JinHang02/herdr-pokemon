@@ -85,6 +85,7 @@ async function open(save?: object, screen = [100, 24] as const) {
     dataDir: '/data',
     claudeDir: '/claude',
     codexDir: '/codex',
+    piDir: '/pi',
     hook: '/hook.mjs',
   }
   const strip = () => game.view('strip', 200, 14) as Extract<Drawn, { kind: 'pixels' }> | null

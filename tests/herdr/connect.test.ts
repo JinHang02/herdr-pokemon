@@ -7,12 +7,13 @@ import { test } from 'node:test'
 import type { TestContext } from 'node:test'
 
 import { isTestOrBuild } from '../../src/game/reactions'
-import { apply, connect, disconnect, planFor } from '../../src/herdr/connect'
+import { apply, connect, disconnect, extensionOf, planFor } from '../../src/herdr/connect'
 import type { Agent, How } from '../../src/herdr/connect'
+import { commandsOf } from './words'
 
 const SCRIPT = '/Users/nobody/.config/herdr-app/mods/pokemon/hook.mjs'
 const AGENTS = ['claude', 'codex'] as const
-const on = (text: string, agent: Agent = 'claude') => connect(text, agent, SCRIPT)
+const on = (text: string, agent: 'claude' | 'codex' = 'claude') => connect(text, agent, SCRIPT)
 const off = (text: string, _agent?: Agent) => disconnect(text)
 
 const theirs = { type: 'command', command: "echo '}],[{\"' && ./x.sh", timeout: 5 }
@@ -150,27 +151,6 @@ test("Codex isn't connected on Windows, where it runs hooks without sh; its entr
   assert.match((await plan('codex')).refusal!, /can't be connected on Windows/)
   assert.doesNotMatch((await plan('codex', 'disconnect')).refusal ?? '', /Windows/)
 })
-
-// Every command the game's own TEST and BUILD take, from the words of their patterns.
-function commandsOf(name: string): string[] {
-  const text = fs.readFileSync(path.join(import.meta.dirname, '../../src/game/reactions.ts'), 'utf8')
-  const pattern = new RegExp(`^const ${name} =\\s+/\\^\\((.*)\\)\\(\\\\s\\|\\$\\)/$`, 'm').exec(text)![1]!
-  const plain = pattern.replace('(?:[:.-][\\w:.-]*)?', '').replaceAll('\\', '')
-  const parts = ['']
-  let depth = 0
-  for (const c of plain) {
-    depth += c === '(' ? 1 : c === ')' ? -1 : 0
-    if (c === '|' && !depth) parts.push('')
-    else parts.push(parts.pop() + c)
-  }
-  const each = (part: string): string[] => {
-    const [group, words, isOptional] = /\(([^()]*)\)(\?)?/.exec(part) ?? []
-    return group
-      ? [...words!.split('|'), ...(isOptional ? [''] : [])].flatMap(word => each(part.replace(group, word)))
-      : [part]
-  }
-  return parts.flatMap(each)
-}
 
 for (const agent of AGENTS)
   test(`${agent}: before a command Node starts only for a test or a build, and for each of them`, t => {
@@ -311,6 +291,7 @@ function mac(t: TestContext) {
     async write(file: string, text: string, expected: string | null) {
       box.before()
       if ((await io.read(file)) !== expected) throw new Error('The file changed outside Herdr. Reload before saving')
+      fs.mkdirSync(path.dirname(file), { recursive: true })
       fs.writeFileSync(file, text)
     },
     exec: (cmd: string, args: string[]) =>
@@ -318,15 +299,20 @@ function mac(t: TestContext) {
         ? box.node === null
           ? Promise.reject(new Error('No such file or directory'))
           : Promise.resolve({ code: 0, stdout: `${box.node}\n` })
-        : new Promise<{ code: number; stdout: string }>(resolve =>
+        : new Promise<{ code: number; stdout: string; stderr?: string }>(resolve =>
             execFile(cmd, args, (err, stdout) => resolve({ code: err ? 1 : 0, stdout })),
           ),
     claudeDir: `${root}/claude`,
     codexDir: `${root}/codex`,
+    piDir: `${root}/pi`,
     hook: SCRIPT,
   }
-  const files = { claude: `${root}/claude/settings.json`, codex: `${root}/codex/hooks.json` }
-  for (const dir of [io.claudeDir, io.codexDir]) fs.mkdirSync(dir)
+  const files = {
+    claude: `${root}/claude/settings.json`,
+    codex: `${root}/codex/hooks.json`,
+    pi: `${root}/pi/extensions/pokemon-herdr.js`,
+  }
+  for (const dir of [io.claudeDir, io.codexDir, io.piDir]) fs.mkdirSync(dir)
   const plan = (agent: Agent = 'claude', how: How = 'connect') => planFor(io, agent, how)
   return { root, box, io, files, plan }
 }
@@ -436,6 +422,84 @@ test('a file changed, or turned into a link, since the plan was shown is left as
   fs.symlinkSync(`${root}/real.json`, files.claude)
   await assert.rejects(apply(io, third), /is a link/)
   assert.equal(fs.readFileSync(`${root}/real.json`, 'utf8'), '{"b":1}')
+})
+
+test("Pi gets one file among its extensions, shown before; disconnect deletes it and leaves a person's own", async t => {
+  const { io, files, plan } = mac(t)
+  const extensions = path.dirname(files.pi)
+  const first = await plan('pi')
+  assert.deepEqual([first.file, first.refusal, first.entries], [files.pi, undefined, extensionOf(SCRIPT)])
+  assert.ok(!fs.existsSync(extensions), 'a plan writes nothing')
+  await apply(io, first)
+  assert.equal(fs.readFileSync(files.pi, 'utf8'), first.entries)
+  assert.match((await plan('pi')).refusal!, /^Pi is already connected\.$/)
+  fs.writeFileSync(`${extensions}/theirs.ts`, 'theirs')
+  fs.writeFileSync(`${io.piDir}/settings.json`, '{ "theirs":1 }')
+  const last = await plan('pi', 'disconnect')
+  assert.equal(last.entries, first.entries)
+  await apply(io, last)
+  assert.deepEqual(fs.readdirSync(extensions), ['theirs.ts'])
+  assert.equal(fs.readFileSync(`${io.piDir}/settings.json`, 'utf8'), '{ "theirs":1 }')
+  assert.match((await plan('pi', 'disconnect')).refusal!, /Pi isn't connected/)
+})
+
+test("Pi's file of an earlier version, or of a mod since moved, is renewed; what goes is shown as it is there", async t => {
+  const { io, files, plan } = mac(t)
+  fs.mkdirSync(path.dirname(files.pi))
+  for (const old of [extensionOf('/elsewhere/mods/pokemon/hook.mjs'), `${extensionOf(SCRIPT)}// by hand\n`]) {
+    fs.writeFileSync(files.pi, old)
+    assert.equal((await plan('pi', 'disconnect')).entries, old)
+    await apply(io, await plan('pi'))
+    assert.equal(fs.readFileSync(files.pi, 'utf8'), extensionOf(SCRIPT))
+  }
+})
+
+test("a file of Pi's folder that isn't the mod's, a link, and a closed or missing folder are left as they are", async t => {
+  const { root, io, files, plan } = mac(t)
+  const extensions = path.dirname(files.pi)
+  const refused = async (why: RegExp, how: How = 'connect') => assert.match((await plan('pi', how)).refusal!, why)
+  fs.chmodSync(io.piDir, 0o555)
+  await refused(/can't be changed.*try again/)
+  fs.chmodSync(io.piDir, 0o755)
+  fs.writeFileSync(extensions, 'a file')
+  await refused(/can't be changed/)
+  fs.rmSync(extensions)
+  fs.mkdirSync(extensions)
+  fs.writeFileSync(files.pi, 'export default () => {}')
+  await refused(/isn't the mod's.*try again.*Nothing was written/)
+  await refused(/Pi isn't connected/, 'disconnect')
+  assert.equal(fs.readFileSync(files.pi, 'utf8'), 'export default () => {}')
+  fs.writeFileSync(files.pi, extensionOf(SCRIPT), { mode: 0o444 })
+  fs.chmodSync(files.pi, 0o444)
+  await refused(/can't be changed/, 'disconnect')
+  fs.chmodSync(files.pi, 0o644)
+  const seen = await plan('pi', 'disconnect')
+  fs.appendFileSync(files.pi, '// more')
+  await assert.rejects(apply(io, seen), /changed meanwhile/)
+  assert.ok(fs.existsSync(files.pi))
+  fs.renameSync(files.pi, `${root}/real.js`)
+  fs.symlinkSync(`${root}/real.js`, files.pi)
+  await refused(/is a link/)
+  await refused(/is a link/, 'disconnect')
+  fs.rmSync(io.piDir, { recursive: true })
+  await refused(/no folder .*\/pi\. Start Pi once/)
+  await refused(/Pi isn't connected/, 'disconnect')
+  assert.ok(!fs.existsSync(io.piDir))
+})
+
+test('a file of Pi that the system keeps is not said to be gone', async t => {
+  const { io, files, plan } = mac(t)
+  await apply(io, await plan('pi'))
+  const exec: typeof io.exec = async (cmd, args) =>
+    cmd === 'rm' ? { code: 1, stdout: '', stderr: 'rm: busy' } : io.exec(cmd, args)
+  await assert.rejects(apply({ ...io, exec }, await plan('pi', 'disconnect')), /can't be deleted: rm: busy/)
+  assert.ok(fs.existsSync(files.pi))
+})
+
+test('Pi is connected on Windows too', async t => {
+  const { plan } = mac(t)
+  asOn(t, 'windows')
+  assert.equal((await plan('pi')).refusal, undefined)
 })
 
 test('Node missing or older than 22.18 is said, to connect only', async t => {

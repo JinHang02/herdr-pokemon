@@ -14,12 +14,12 @@
     {
       "title": "Pokemon: connect agents",
       "command": "pokemon.connect",
-      "words": "claude code codex hooks tests commits"
+      "words": "claude code codex pi hooks extension tests commits"
     },
     {
       "title": "Pokemon: disconnect agents",
       "command": "pokemon.disconnect",
-      "words": "claude code codex hooks remove"
+      "words": "claude code codex pi hooks extension remove"
     },
     {
       "title": "Pokemon: share this party",

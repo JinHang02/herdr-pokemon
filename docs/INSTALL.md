@@ -88,11 +88,27 @@ Who played in Claude Code gets that party by itself, the first time the game sta
 
 ## 5. Connect the agents, if they want
 
-It is optional and needs Node.js 22.18 or newer (`node --version`). With it the party reacts to tests, pushes and installs of Claude Code and Codex; on Windows, of Claude Code only. Ask the person to choose **Pokémon: connect agents** and to answer it: it changes their agent's own settings file, so don't do that yourself. The dialog shows the entries it adds to the agent's own file, and asks for each agent.
+It is optional and needs Node.js 22.18 or newer (`node --version`). With it the party reacts to tests, pushes and installs of Claude Code, Codex and Pi; on Windows, of Claude Code and Pi. Ask the person to choose **Pokémon: connect agents** and to answer it: it changes a file of their agent's, so don't do that yourself. The dialog shows what it adds and where, and asks for each agent.
 
 - **Claude Code:** its turns are then paid at each finished reply, while it has background jobs too. It was tried in one short live session (2.1.355: a test run and a commit). On Windows it works for the commands it runs with Bash and with PowerShell.
 - **Codex** also has to trust the entries: the person types `/hooks` in Codex. It was tried only with the messages its documentation describes.
+- **Pi** gets one small file, `pokemon-herdr.js`, in the `extensions` folder of `~/.pi/agent`, or of the folder that `PI_CODING_AGENT_DIR` names. The person then types `/reload` in each Pi that is open, or starts it again. It was tried on a Mac with Pi 1.11.0 and a stand-in for the model, not yet on Windows. A Pi started with `--agent-dir` doesn't load it.
 - **Codex on Windows** can't be connected: it runs hooks in a way the mod's don't work with. Its finished turns and commits still earn XP.
+
+**Check, for Pi:** this prints the path of the file once Pi is connected, and nothing if it isn't. On a Mac:
+
+```sh
+grep -l '/mods/pokemon/pi\.mjs' "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/extensions/pokemon-herdr.js" 2>/dev/null
+```
+
+On Windows, in PowerShell:
+
+```powershell
+$pi = if ($env:PI_CODING_AGENT_DIR) { $env:PI_CODING_AGENT_DIR } else { "$HOME\.pi\agent" }
+Select-String -List -Pattern '/mods/pokemon/pi\.mjs' -Path "$pi\extensions\pokemon-herdr.js" -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }
+```
+
+Then the person lets Pi run a test that passes, in Herdr: the party cheers.
 
 ## 6. Tell the person
 
@@ -106,9 +122,9 @@ It is optional and needs Node.js 22.18 or newer (`node --version`). With it the 
 
 Where this guide or the mod says "Mac", a Windows PC works too, unless it says otherwise. On Windows `~` is the person's own folder (`$HOME`).
 
-- The mod runs small commands of the system: `sh`, `date`, `ls`, `printenv`, `rm` for pictures it drew, `node --version` before it connects an agent, and Herdr's own `herdr-core` for a shared party. On Windows it takes them from Git for Windows.
+- The mod runs small commands of the system: `sh`, `date`, `ls`, `printenv`, `rm` for pictures it drew and for its file in Pi's folder, `node --version` before it connects an agent, and Herdr's own `herdr-core` for a shared party. On Windows it takes them from Git for Windows.
 - For any agent on this Mac, the mod runs `git log` in its folder when a turn ends, and once a minute while one goes on, to find new commits. The save keeps the ids of the last 200, and nothing else of them.
-- A connected agent also tells a script on your Mac each shell command and its result, subagents and compactions; Claude Code tells it failed edits and each finished reply too. The script keeps none of the text, only what happened (such as "tests passed" or a finished reply), when, in which terminal, failures in a row and a commit's short id.
+- A connected agent also tells a script on your Mac each shell command and its result, subagents and compactions; Claude Code and Pi tell it failed edits too, and Claude Code each finished reply. The script keeps none of the text, only what happened (such as "tests passed" or a finished reply), when, in which terminal, failures in a row and a commit's short id.
 - The notes are in `~/.local/state/pokemon-herdr`, your save in `~/.config/herdr-app/data/pokemon`. Beside it is a copy (`store.json.last`), made at each start and once an hour: should the save ever be damaged, the game goes on from that and tells you.
 - If you share a party, Herdr on the main Mac keeps it, and the Macs that use it read and write it: Pokémon, items, ₽, Pokédex, journey, how much XP each Mac earned and when, and an id for each Mac. No folder, command, commit or prompt is in it. Each Mac also has `shared.json.last` (a copy) and `request.json` (the last request, often the whole party) beside your save.
 - Apart from a party you share with your own Macs, the mod sends nothing about you or your work. It downloads sprites and Pokémon data from gitlab.com and pokeapi.co. The two sites see which Pokémon are asked for.
@@ -120,5 +136,6 @@ Where this guide or the mod says "Mac", a Windows PC works too, unless it says o
 - The party lives on the Mac whose Herdr window you look at. Other machines connected to that Herdr need nothing installed.
 - Commits and connected agents count on the Mac they run on, with the Herdr app open there. Agents on machines without the mod earn XP for their turns.
 - Codex doesn't say whether a command failed, so some failed tests, builds and linters go unnoticed.
+- Pi tells only what the Pi on the screen does: not `pi -p`, not the Pi that a subagent runs in, and not commands you type yourself after `!`. Pi has no subagents of its own: one shows when an extension's tool is called `subagent`.
 - The Poké Ball needs a row at the bottom of the window or the sidebar. Herdr's own layouts have none: use "hide / show" there.
 - If the strip is inside a column you hid, "show" can't bring it into sight. Show the column first.
