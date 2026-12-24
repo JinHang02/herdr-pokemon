@@ -58,7 +58,8 @@ let shell: InstanceType<typeof Shell> | null = null
 let notified = 0
 let beat = () => {}
 const afters: ((cx: any) => void)[] = []
-Object.assign(globalThis, { window: { viewport_size: () => size } })
+const line: any = new Proxy({ of: { kids: [] } }, { get: (at, k) => (k === 'of' ? at.of : () => line) })
+Object.assign(globalThis, { window: { viewport_size: () => size, paint_path: () => line } })
 
 beforeEach(t => {
   const { mock } = t as TestContext

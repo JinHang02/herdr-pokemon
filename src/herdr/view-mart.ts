@@ -297,11 +297,11 @@ export const mart = {
   },
 } satisfies View<MartPlace, 'mart'>
 
-// On the window's own colour, with a disc of the item's in it.
-const paintOf = (ui: Ui, colour?: Color): Paint => {
+// The same for all, so that nothing jumps when a real picture comes: a nearly black item and the white name both read on it.
+const DISC = '#5b8def'
+const paintOf = (ui: Ui): Paint => {
   const { fill, ink } = ui.p.family.mart
-  const disc = mix(fill, colour ?? '#000000', 0.28)
-  return { field: fill, disc, tint: disc, ink }
+  return { field: fill, disc: DISC, tint: DISC, ink }
 }
 const words = (ui: Ui, text: string) => div().text_size(ui.size.text.body).text_color(ui.p.ink).child(text)
 
@@ -337,7 +337,7 @@ function sheet(hands: Hands<MartPlace>): Element {
     })
   const { item, works, uses, state } = ware
   const isTicket = item.ticket !== undefined
-  const paint = paintOf(ui, item.color as Color)
+  const paint = paintOf(ui)
   // In a small window what it does for yours comes first, or it would be out of sight.
   const about = () => words(ui, item.text)
   return side(ui, {
@@ -345,7 +345,9 @@ function sheet(hands: Hands<MartPlace>): Element {
     art: artwork(ui, {
       paint,
       picture: {
-        path: hands.picture(item.id, { size: ui.size.isSmall ? 154 : 244 }) ?? goodPath(item.id, true),
+        path:
+          hands.picture(item.id, { size: ui.size.isSmall ? (ui.size.isShort ? 121 : 154) : 244 }) ??
+          goodPath(item.id, true),
         mark: isTicket ? 'region' : 'item',
       },
       over: ware.over,
