@@ -24,6 +24,8 @@ export type Palette = {
   card: Color
   /** Edges that carry no meaning by themselves. */
   line: Color
+  /** Round what is typed in or opens: seen on the ground and on a card. */
+  edge: Color
   /** Chips and quiet buttons at rest; pointed at, they take `line`. */
   off: Color
   good: Color
@@ -75,6 +77,7 @@ const LIGHT: Palette = {
   ground: '#efeef2',
   card: WHITE,
   line: '#d2cfd9',
+  edge: '#85808f',
   off: '#e6e4eb',
   good: '#0b6b3a',
   bad: fillOf('#a31a17'),
@@ -90,6 +93,7 @@ const DARK: Palette = {
   ground: '#17151b',
   card: '#26232c',
   line: '#47424f',
+  edge: '#7c7588',
   off: '#35313c',
   good: '#7fdda6',
   bad: fillOf('#ff9c93', '#26232c'),
@@ -167,7 +171,7 @@ export function sizesFor(width: number, height: number) {
     /** Round the list and the header. */
     pad: isSmall ? 12 : 20,
     gap: isSmall ? 6 : 8,
-    columns: isSmall ? 3 : Math.max(4, Math.floor((list - 40) / 150)),
+    columns: list < 270 ? 2 : isSmall ? 3 : Math.max(4, Math.floor((list - 40) / 150)),
     /** A row of cards with its gap. */
     cardRow: isSmall ? 104 : 124,
     /** A row of the Mart with its gap. */
