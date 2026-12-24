@@ -481,6 +481,9 @@ export function releaseMember(
   }
 }
 
+/** Why the last change isn't undone; without `m` it is nowhere any more. */
+export const movedSince = (m?: Member) => `Can't undo: ${m ? callOf(m) : 'that Pokémon'} has moved since.`
+
 /**
  * A Pokémon to another place, everyone else in the same order. Of the party, 0 leads.
  * @param at from 0; last without it.
@@ -501,7 +504,7 @@ export function moveMember(
   const index = lists[place].findIndex(m => m.id === id)
   const [before, behind] = [lists[place][index - 1], lists[place][index + 1]]
   const from = { place, at: index, ...(before ? { near: [before.id, behind?.id] as Near } : {}) } as const
-  if (was && (from.at < 0 || place !== was)) return "Can't undo: that Pokémon has moved since."
+  if (was && (from.at < 0 || place !== was)) return movedSince(lists[place][from.at])
   if (from.at < 0) return 'That Pokémon is no longer there.'
   if (place !== to && to === 'box') {
     if (save.party.length === 1) return 'Your party needs at least one.'
