@@ -100,7 +100,6 @@ Where this guide or the mod says "Mac", a Windows PC works too, unless it says o
 
 - Unless you connect the agent, only commits in the folder it was started in count: not those in another worktree or a submodule.
 - Claude Code shows as working in Herdr for as long as it has background jobs. Unless you connect it, all its replies till then count as one turn.
-- A `claude -p` run from a connected agent's terminal is paid as a reply of its own.
 - The party lives on the Mac whose Herdr window you look at. Other machines connected to that Herdr need nothing installed.
 - Commits and connected agents count on the Mac they run on, with the Herdr app open there. Agents on machines without the mod earn XP for their turns.
 - Codex doesn't say whether a command failed, so some failed tests, builds and linters go unnoticed.

@@ -80,7 +80,7 @@ Every agent that Herdr lists feeds the party, with nothing to set up: 2 XP for a
 
 ## Limits
 
-- It costs some CPU while you can see it. On a MacBook Pro with an M2 Pro we measured about 5 to 8% of one core while the party strolls, 9 to 15% while it runs (most in rain), and under 1% while it is hidden. The Poké Ball hides it.
+- It costs some CPU while you can see it. On a MacBook Pro with an M2 Pro we measured 4 to 5% of one core while the party sleeps, 9 to 11% while it is at work, and about 0.5% while it is hidden. The Poké Ball hides it.
 - The strip is in the layouts you added it to. While another layout is shown, the game stands still, and only what connected agents do is paid, once you are back.
 - Each computer has a party of its own, unless you [share one](docs/SHARE.md).
 - Herdr sends a mod's commands only to its parts in sight. "Switch size", "about", "connect", "disconnect" and "remove from my layout" need the strip or the Poké Ball in sight. "Hide / show" works whenever the strip is in the layout. There are a few [more limits](docs/INSTALL.md#more-limits).

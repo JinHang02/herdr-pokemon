@@ -14,6 +14,7 @@ By hand it works too: you are then "the person", and run the commands yourself.
 - Delete only the exact paths written here, never with a wildcard such as `pokemon*`: other mods can have such names.
 - Never touch `~/.claude/plugins`: the Claude Code mod and its save are there. Leave other entries in settings files, and the person's other layouts and mods, as they are.
 - **The person answers every Pokémon window**, and chooses what is written here in bold in Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P on Windows). Tell them what to choose, then wait. The palette spells the names without the accent: **Pokemon: …**.
+- **For steps 3 to 5 the strip or the Poké Ball has to be in sight**, in the layout that is shown. Otherwise Herdr doesn't pass the commands on, and nothing happens, without a word. Ask the person to go to a layout that has the strip (Ctrl+Shift+L) and to show it with **Pokémon: hide / show**. Each command opens a window that asks. No window means that it did nothing: show the strip and choose it again.
 - Ask everything in step 2 before you delete anything. No clear answer means: keep it.
 - If a check doesn't hold, stop and tell the person what you saw.
 
@@ -77,9 +78,7 @@ Then see which Pokémon there are, with the script in [step 1 of MIGRATE.md](MIG
 
 ## 3. Stop sharing
 
-Only if step 1 said `SHARED`. For this step and the next two, the strip or the Poké Ball has to be in sight, or Herdr doesn't pass the commands on and nothing happens. Ask the person to show the strip first, with **Pokémon: hide / show**.
-
-Ask them to choose **Pokémon: stop sharing**, and to wait until Herdr is back and says that the party is no longer shared, or that this Mac's own is back.
+Only if step 1 said `SHARED`. Ask the person to choose **Pokémon: stop sharing**, and to wait until Herdr is back and says that the party is no longer shared, or that this Mac's own is back.
 
 **Check:** the script of MIGRATE.md no longer says `SHARED`.
 
@@ -87,17 +86,17 @@ Ask them to choose **Pokémon: stop sharing**, and to wait until Herdr is back a
 
 Only if step 1 listed a file of Claude Code or Codex. Ask the person to choose **Pokémon: disconnect agents** and to say yes for each agent. The mod takes out its own entries; the rest of the file stays as it was. Don't edit these files yourself.
 
-**Check:** run the look of step 1 again. It lists neither file any more. A file that only the mod wrote to can be left with an empty `{ }`. That is harmless.
+**Check:** the window said "Disconnected." for each agent that was connected. Then run the look of step 1 again: it lists neither file any more. If it still lists one, nothing was taken out of that file: show the strip and choose the command again. A file that only the mod wrote to can be left with an empty `{ }`. That is harmless.
 
 If the mod's folders are gone already, its entries do nothing, but they are still there. To take them out, do steps 2 and 3 of [INSTALL.md](INSTALL.md) again, then come back here.
 
 ## 5. Take the strip out of the layouts
 
-For each layout that step 1 listed: ask the person to switch to it with Ctrl+Shift+L, to choose **Pokémon: remove from my layout** and to say yes. This also deletes the pictures the mod drew.
+For each layout that step 1 listed: ask the person to switch to it with Ctrl+Shift+L, to show the strip if it is hidden there, to choose **Pokémon: remove from my layout** and to say yes. This also deletes the pictures the mod drew.
 
 At the end, ask them to step to a layout they want to keep, such as Herdr's own, with Ctrl+Shift+L.
 
-**Check:** the look of step 1 lists no layout any more. If it still lists one, look for the block. `pokemon-column` stays where the person changed that column: it is harmless, and holds their terminals. A block they placed or renamed themselves, they take out by hand.
+**Check:** the window said "Removed from" and the layout's name, each time. Then the look of step 1 lists no layout any more. If it still lists one, and the window did open there, look for the block. `pokemon-column` stays where the person changed that column: it is harmless, and holds their terminals. A block they placed or renamed themselves, they take out by hand.
 
 ## 6. Delete the mod, then restart Herdr
 
@@ -111,7 +110,7 @@ On Windows, in PowerShell:
 
 ```powershell
 $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
-Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$app\mods\pokemon", "$app\mods\pokemon-add", "$app\mods\pokemon-pictures", "$HOME\.local\state\pokemon-herdr"
+if ($app) { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$app\mods\pokemon", "$app\mods\pokemon-add", "$app\mods\pokemon-pictures", "$HOME\.local\state\pokemon-herdr" }
 ```
 
 If the person wants the copy of the layout gone, and it isn't the one shown, delete that one file by its full name, such as `APP/layouts/main-copy.json`.
@@ -124,7 +123,21 @@ Then ask the person to quit Herdr and to open it again. The terminals keep runni
 
 Only if the person chose "delete everything". **It can't be undone.**
 
-1. Offer the copy. On a Mac: `cp -R "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon" ~/Desktop/pokemon-save`. In PowerShell: `Copy-Item -Recurse "$app\data\pokemon" $HOME\pokemon-save`. Look that `store.json` is in it.
+1. Offer the copy, in a folder that isn't there yet. On a Mac:
+
+   ```sh
+   cp -R "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon" ~/Desktop/pokemon-save
+   ```
+
+   On Windows, in PowerShell:
+
+   ```powershell
+   $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+   if ($app) { Copy-Item -Recurse "$app\data\pokemon" "$HOME\pokemon-save" }
+   ```
+
+   Look that `store.json` is in it.
+
 2. Tell them once more what goes: the path, and the Pokémon in it. Files that were put aside there, such as `own-party-…json` or `store.json.before-migration-…`, are parties too. Wait for a clear yes.
 3. Delete that one folder. On a Mac:
 
@@ -135,7 +148,8 @@ Only if the person chose "delete everything". **It can't be undone.**
    On Windows, in PowerShell:
 
    ```powershell
-   Remove-Item -Recurse -Force "$app\data\pokemon"
+   $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+   if ($app) { Remove-Item -Recurse -Force "$app\data\pokemon" }
    ```
 
 4. **Only on a Mac that kept a shared party:** Herdr's core there still has the last shared copy. Look at it:
@@ -159,7 +173,7 @@ If they still have a party in Claude Code, that one stays. A later install would
 Ask before each of these:
 
 - **A key** that step 1 found in `keys.json`: take out that one entry. The rest stays.
-- **The clone of the repo.** `git remote get-url origin` in it must name `JinHang02/herdr-pokemon`. `git status --short` and `git log --branches --not --remotes --oneline` must print nothing, or there is work in it that exists nowhere else: then leave it. Otherwise delete that one folder.
+- **The clone of the repo.** `git remote get-url origin` in it must name `JinHang02/herdr-pokemon`. `git status --short`, `git stash list` and `git log HEAD --branches --not --remotes --oneline` must all print nothing, or there is work in it that exists nowhere else: then leave it. Otherwise delete that one folder.
 - **The other Mac in Herdr:** `hc machine rm studio`, with its real name. Only if the person doesn't work on it from here; its terminals keep running there.
 - **On the Mac that kept the party**, the person can turn back what they changed in **System Settings** for it: Remote Login, sleep, and automatic macOS updates. Only they know whether something else needs it. The ssh key in the keychain and the host key are theirs too, and can stay.
 - Git for Windows, Node.js and Herdr itself stay.

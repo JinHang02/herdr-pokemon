@@ -87,7 +87,13 @@ Ask the person to do it. Until then the old version can go on running.
 
 **Check:** `herdr-app status` answers again and shows no error of `pokemon`, and the person sees the strip with their Pokémon. If the strip isn't there, **Pokémon: hide / show** in the palette (⇧⌘P on a Mac, Ctrl+Shift+P on Windows) brings it back. If they never added it, go on with [step 3 of INSTALL.md](INSTALL.md#3-the-person-adds-the-strip).
 
-## 5. The other computers
+## 5. The connected agents
+
+If the person connected Claude Code or Codex, ask them to choose **Pokémon: connect agents** once more, with the strip or the Poké Ball in sight. A new version can need other entries in the agent's file. The update doesn't change that file, and the mod doesn't say by itself that they are old.
+
+**Check:** a window opens. Either it says that the agent is already connected: then nothing is left to do. Or it shows the entries: a yes renews them. For Codex the person then types `/hooks` in Codex and trusts them.
+
+## 6. The other computers
 
 If the person [shares a party](SHARE.md), all computers that share it need the same version. Tell them to update the others too, at once: the same line, pasted to an agent there.
 
