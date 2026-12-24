@@ -439,3 +439,24 @@ test('the Tickets tab fits every band from 40 columns: each line exactly as wide
           expect(text(drawn[buy!.y]!).slice(buy!.x0, buy!.x1)).toContain(label)
         }
 })
+
+test('how many items are above and below reads against the paper', () => {
+  const items = Array.from({ length: 30 }, (_, i): MartItem => ({
+    ...props().items[0]!,
+    id: `i${i}`,
+    name: `Item ${i}`,
+  }))
+  const p = props({ items })
+  const light = (hex: string) => {
+    const [r = 0, g = 0, b = 0] = [1, 3, 5].map(at => {
+      const c = parseInt(hex.slice(at, at + 2), 16) / 255
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const runs = martRows(p, { ...START, sel: 15, top: 10 }).lines.flat()
+  for (const says of ['above', 'more']) {
+    const [, fg, bg] = runs.find(([t]) => t.includes(says))!
+    expect((light(bg) + 0.05) / (light(fg) + 0.05)).toBeGreaterThan(4.5)
+  }
+})

@@ -2,7 +2,7 @@ import { h } from 'claude-code'
 import type { ClientModule } from 'claude-code'
 
 import type { TicketState } from './travel-regions'
-import { clip, RED, width } from './dialogs'
+import { clip, HINT_GREY, RED, width } from './dialogs'
 import { commas as fmt, MAX_BAG } from './items'
 import type { TextRun } from './sprite'
 import { isShifted, typedBy } from './typing'
@@ -253,7 +253,7 @@ export function martRows(p: MartProps, s: MartState = p.state): { lines: TextRun
     const lead: Action[] =
       ticket.state === 'unavailable'
         ? [
-            ['Unavailable', GREY, PAPER],
+            ['Unavailable', HINT_GREY, PAPER],
             ['  ', INK, PAPER],
           ]
         : []
@@ -313,10 +313,10 @@ export function martRows(p: MartProps, s: MartState = p.state): { lines: TextRun
     } else {
       // The ▲ ▼ row under the list.
       const below = Math.max(0, items.length - s.top - list)
-      if (s.top) r.put(`▲ ${s.top} above`, GREY, PAPER, 'up')
+      if (s.top) r.put(`▲ ${s.top} above`, HINT_GREY, PAPER, 'up')
       const more = below ? `▼ ${below} more ` : ''
       r.pad(left - width(more), PAPER)
-      if (more) r.put(more, GREY, PAPER, 'down')
+      if (more) r.put(more, HINT_GREY, PAPER, 'down')
     }
     r.put('│', BLUE, PAPER)
     if (icon) {

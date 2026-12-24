@@ -2,7 +2,7 @@ import { h } from '../engine/claude-code.js'
                                                
 
                                                    
-import { clip, RED, width } from './dialogs.js'
+import { clip, HINT_GREY, RED, width } from './dialogs.js'
 import { commas as fmt, MAX_BAG } from './items.js'
                                        
 import { isShifted, typedBy } from './typing.js'
@@ -253,7 +253,7 @@ export function martRows(p           , s            = p.state)                  
     const lead           =
       ticket.state === 'unavailable'
         ? [
-            ['Unavailable', GREY, PAPER],
+            ['Unavailable', HINT_GREY, PAPER],
             ['  ', INK, PAPER],
           ]
         : []
@@ -313,10 +313,10 @@ export function martRows(p           , s            = p.state)                  
     } else {
       // The ▲ ▼ row under the list.
       const below = Math.max(0, items.length - s.top - list)
-      if (s.top) r.put(`▲ ${s.top} above`, GREY, PAPER, 'up')
+      if (s.top) r.put(`▲ ${s.top} above`, HINT_GREY, PAPER, 'up')
       const more = below ? `▼ ${below} more ` : ''
       r.pad(left - width(more), PAPER)
-      if (more) r.put(more, GREY, PAPER, 'down')
+      if (more) r.put(more, HINT_GREY, PAPER, 'down')
     }
     r.put('│', BLUE, PAPER)
     if (icon) {
