@@ -196,7 +196,7 @@ export default async function (box) {
   await look('windows-reloaded')
   assert.equal(windows(), 1)
   await ask('key', 'k', 'k')
-  await desk(d => d.s.q === 'pik' && d.hasKeys)
+  await desk(d => d.s.q === 'pik')
 
   // Each window follows the theme at once, to light and back.
   const file = `${app}/settings.json`

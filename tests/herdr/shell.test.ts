@@ -162,6 +162,21 @@ test('nothing is drawn or asked for while nothing happens, and closed it does no
   assert.equal(looks, before)
 })
 
+test('rows whose drawing Herdr has stopped are drawn once more, and no oftener', t => {
+  open({ to: 'box' })
+  wait(1000)
+  const { view } = windows
+  const { mock } = t as TestContext
+  const cell = mock.method(view, 'cell', () => {
+    throw new Error('interrupted')
+  })
+  assert.throws(() => shell!.render(), /interrupted/)
+  cell.mock.restore()
+  const { renders } = shell!
+  wait(5000)
+  assert.equal(shell!.renders, renders + 1)
+})
+
 test('what is typed is searched for; a link starts with none of it, and the way back brings it to the field again', () => {
   open({ to: 'box' })
   for (const c of 'pi') play('key', c, c)

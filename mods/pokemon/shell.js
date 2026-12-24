@@ -115,6 +115,8 @@ export class Shell {
   picture            = () => null
   rowsPicture                   = null
   rowsSince = 0
+  // Left so by a drawing of rows that Herdr stopped for taking too long: the list would stay without them.
+  isCut = false
   rest = ''
   // What the e2e tests press, on the next beat.
   asked        = []
@@ -162,6 +164,7 @@ export class Shell {
     if (Math.abs(now - this.lookedAt) >= LOOK_MS || windows.doing || windows.isTakingIn) {
       windows.tick()
       this.lookedAt = now
+      if (this.isCut) this.isDirty = !(this.isCut = false)
       const rest = JSON.stringify(windows.rest())
       if (windows.desk && rest !== this.rest) localStorage.setItem(REST, (this.rest = rest))
       // The one that takes over goes on from here.
@@ -266,7 +269,9 @@ export class Shell {
           this.rowsSince = Date.now()
           queueMicrotask(() => (this.rowsSince = 0))
         }
+        this.isCut = true
         const cell = view.cell (key, hands, look)
+        this.isCut = false
         took('the rows of the list', this.rowsSince)
         return cell
       },
