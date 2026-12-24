@@ -165,7 +165,8 @@ export function newsOf(was: Desk, now: Desk, mine: (id: string) => boolean): New
     const old = before.get(m.id)
     before.delete(m.id)
     if (mine(m.id) || old === m) continue
-    const isNew = m.number !== null && was.page(m.number)?.state === 'unseen'
+    // A page is dear, and a change can make every Pokémon anew.
+    const isNew = old?.kind !== m.kind && m.number !== null && was.page(m.number)?.state === 'unseen'
     const more: Partial<News> = isNew ? { joy: 'New in your Pokédex!', goal: { to: 'dex', at: `${m.number}` } } : {}
     if (!old) came.push({ text: `${m.name} is in your ${m.place} now.`, goal: { to: 'box', at: m.id }, ...more })
     else if (old.kind !== m.kind) evolved.push({ text: `${old.name} evolved into ${m.kind}.`, ...more })

@@ -30,6 +30,9 @@ export default async function (box) {
     for (let n = 0; n < 2; n++) (shot(name), await sleep(300))
     if (now()?.desk)
       console.log(`${name}: drawn in at most ${now().desk.slowest[0]} ms, read in ${now().desk.slowest[1]}`)
+    // Herdr stops a drawing after some 60 ms, a timer after 500; the first read after a start is the longest.
+    const [draw, read] = now()?.desk?.slowest ?? [0, 0]
+    assert.ok(draw < 50 && read < 150, `drawn in ${draw} ms, read in ${read}`)
   }
   // The kit takes a second press within half a second for the first.
   const ask = async (...how) => {
@@ -143,8 +146,9 @@ export default async function (box) {
   // The mod loaded again.
   const { startedAt } = now()
   fs.appendFileSync(`${app}/mods/pokemon/main.js`, '\n')
-  await until(() => (shot('windows-now'), now()?.startedAt !== startedAt && now()?.isDrawn && now().desk?.renders))
-  await w.ready()
+  await till(s => s.startedAt !== startedAt)
+  run('pokemon.watched yes')
+  await until(() => (shot('windows-now'), now()?.isDrawn && now().desk?.renders))
   await desk(d => d.tab === 'mart' && d.s)
   await look('windows-reloaded')
   assert.equal(windows(), 1)
