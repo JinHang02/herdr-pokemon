@@ -112,7 +112,9 @@ export default async function (box) {
     // Found by name, swapped, and taken back.
     await type('mochi')
     await desk(d => d.s.q === 'mochi' && d.s.at === 'b93')
-    await key('down', 'enter')
+    await key('enter')
+    await desk(d => d.at === 'list' && d.s.at === 'b93')
+    await key('enter')
     await desk(d => d.at === 'swap-2')
     await look('window-box-preview')
     await key('escape')
@@ -252,11 +254,12 @@ export default async function (box) {
   if (parts.includes('light')) {
     // Two whose females look nothing like the males.
     const her = species => ({ ...SAVES.kanto.box[0], id: species, species, gender: 'female', isShiny: false })
-    // And a lead with all a small card can have on it.
-    const [lead, ...others] = SAVES.kanto.party
+    // A lead with a white picture and all that a card and the words over it can have, and one of as long a name as there is.
+    const [lead, second, third] = SAVES.kanto.party
+    const galar = { species: 'darmanitan', form: 'galar', gender: 'female', isShiny: true, xp: 2e6 }
     await load({
       ...SAVES.kanto,
-      party: [{ ...lead, xp: 2e6, isShiny: true }, ...others],
+      party: [{ ...lead, ...galar }, { ...second, species: 'eevee', nickname: 'W'.repeat(12) }, third],
       box: [...SAVES.kanto.box, her('pyroar'), her('unfezant')],
     })
     await ask('choose', 'unfezant')
@@ -270,7 +273,13 @@ export default async function (box) {
       await look(`window-box-normal-${theme}`)
       await ask('choose', 'p2')
       await look(`window-box-party-${theme}`)
+      await ask('choose', 'p0')
+      await look(`window-box-lead-${theme}`)
+      await ask('choose', 'p1')
+      await look(`window-box-long-${theme}`)
       await zoom(9)
+      await look(`window-box-small-long-${theme}`)
+      await ask('choose', 'p2')
       await look(`window-box-small-party-${theme}`)
       await ask('choose', 'p0')
       await look(`window-box-small-lead-${theme}`)

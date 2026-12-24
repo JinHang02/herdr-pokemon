@@ -70,6 +70,8 @@ export default async function (box) {
   await type('kings')
   await desk(d => d.s.q === 'kings' && d.keys === 1)
   await look('search')
+  await ask('key', 'enter')
+  await desk(d => d.at === 'list' && d.s.at === 'kings-rock')
   await ask('key', 'escape')
   await desk(d => d.s.q === '' && d.s.at === 'kings-rock' && d.keys === 18)
   await type('zzz')
@@ -96,6 +98,18 @@ export default async function (box) {
   await idle(d => !d.parts.includes('works-do-0'))
   assert.equal(has('thunder-stone'), 0)
   await look('evolved')
+
+  // One to hold, given to whom one likes, and taken back.
+  await ask('press', 'shelves-other')
+  await ask('choose', 'lucky-egg')
+  await look('to-give')
+  await ask('press', 'works-do-1')
+  await isSaved(() => saved().party[1].heldItem === 'lucky-egg' && !has('lucky-egg'))
+  await idle(d => d.line.canUndo)
+  await look('given')
+  await ask('press', 'undo')
+  await isSaved(() => !saved().party[1].heldItem && has('lucky-egg') === 1)
+  await idle(d => d)
 
   // Links, there and back.
   await ask('choose', 'leaf-stone')

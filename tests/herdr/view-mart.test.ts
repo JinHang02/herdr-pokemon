@@ -109,6 +109,7 @@ test('why it is off, in the order that matters', () => {
   assert.equal(ware(old, 'metal-coat').why, 'You need ₽2,000 more.')
   const waiting = ware(all, 'fire-stone', {}, 'Waiting for studio.')
   assert.deepEqual([waiting.why, waiting.main.off, waiting.isBad], ['Waiting for studio.', 'Waiting for studio.', true])
+  assert.deepEqual(ware(kanto, 'thunder-stone', {}, 'Waiting for studio.').works.notes, [], 'said once')
   // Exactly enough is enough.
   const exact = { ...old, money: 3000 }
   assert.deepEqual([ware(exact, 'fire-stone').isBad, ware(exact, 'fire-stone').why], [false, "You'll have ₽0 left"])
@@ -132,12 +133,19 @@ test('what works on yours: a button for one owned, a link for the others, or tha
     notes: ['None of yours can use it now.'],
   })
   assert.match(ware(all, 'tart-apple').works.notes[0]!, /as far as this version knows\.$/)
+  // One to hold is given right there, to whom one likes: not again to one that has it.
+  const held = kanto.party.find(m => m.held?.id === 'lucky-egg')!
   const egg = ware(kanto, 'lucky-egg').works
   assert.deepEqual(
-    [labels(egg.choices), egg.notes],
-    [['Give it to one in your party'], ['Anyone in your party can hold it.']],
+    egg.choices,
+    kanto.party.map(m => ({
+      label: `Give to ${m.name}`,
+      act: { do: 'give', id: m.id, item: 'lucky-egg' },
+      ...(m === held ? { off: `${m.name} holds one already.` } : {}),
+    })),
   )
-  assert.deepEqual(egg.choices[0], { label: 'Give it to one in your party', go: { to: 'box', at: 'p1' } })
+  assert.deepEqual(egg.notes, [`${held.name} holds one already.`, 'Anyone in your party can hold it.'])
+  assert.deepEqual(ware(none, 'lucky-egg').works.choices, [])
   assert.deepEqual(labels(ware(kanto, 'rare-candy').works.choices), [
     'Charmeleon, Lv 24',
     'Kakuna, Lv 12',
@@ -176,6 +184,27 @@ test('when an item works is said before it is paid for', () => {
   ])
 })
 
+test('what an item that is called one to hold does here is said first, at every size', () => {
+  for (const i of kanto.shelf()) {
+    const { does } = ware(kanto, i.id)
+    const isEvolving = i.tab === 'Hold items'
+    assert.equal(
+      does,
+      !isEvolving ? undefined : i.kind === 'hold' ? "Here it's held to evolve." : "Here it's used to evolve, not held.",
+      i.id,
+    )
+    // Whatever the games' own words promise of holding it, it can be held or this says that it can't.
+    if (/held/.test(i.text) && i.kind !== 'hold') assert.match(does!, /not held/, i.id)
+    if (does)
+      for (const size of WINDOWS) {
+        const { texts } = drawn(mart, kanto, on(kanto, i.id), size)
+        const before = texts.slice(0, texts.indexOf(does))
+        const after = [i.text, 'Works on', ...texts.filter(t => /Anyone in|None of yours|Buy for/.test(t))]
+        assert.ok(texts.includes(does) && !after.some(t => before.includes(t)), `${i.id} ${size}`)
+      }
+  }
+})
+
 test('in a low window the time stands before what the item is', () => {
   const desk = having({ party: [inParty('p0', 'sneasel', 40)], bag: {} })
   const s = on(desk, 'razor-claw')
@@ -194,9 +223,9 @@ test('in a low window the time stands before what the item is', () => {
 test('an item is given to the one it works on, and a candy only to one that can grow', () => {
   const party = [inParty('p0', 'pidgey', 9), inParty('p1', 'sneasel', 100), inParty('p2', 'abra', 9)]
   const desk = having({ party, bag: { 'razor-claw': 1, 'lucky-egg': 1, 'rare-candy': 1 } })
-  const give = (id: string) => ware(desk, id).works.choices.find(c => c.label === 'Give it to one in your party')
-  assert.deepEqual(give('razor-claw'), { label: 'Give it to one in your party', go: { to: 'box', at: 'p1' } })
-  assert.deepEqual(give('lucky-egg'), { label: 'Give it to one in your party', go: { to: 'box', at: 'p0' } })
+  const gives = (id: string) => labels(ware(desk, id).works.choices)
+  assert.deepEqual(gives('razor-claw'), ['Give to Sneasel', 'Give to Pidgey', 'Give to Abra'])
+  assert.deepEqual(gives('lucky-egg'), ['Give to Pidgey', 'Give to Sneasel', 'Give to Abra'])
   assert.deepEqual(labels(ware(desk, 'rare-candy').works.choices), ['Pidgey, Lv 9', 'Abra, Lv 9'])
   const grown = having({ party: [party[1]!], bag: { 'rare-candy': 1 } })
   assert.deepEqual(ware(grown, 'rare-candy').works, {

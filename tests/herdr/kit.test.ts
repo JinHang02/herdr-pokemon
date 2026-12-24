@@ -35,7 +35,7 @@ const pictures: string[] = []
 Object.assign(globalThis, { rows, pictures })
 const K = await import('../../src/herdr/kit')
 const { SPECIES } = await import('../../src/game/species-data')
-const { speciesName, titleCase } = await import('../../src/game/save')
+const { displayName, speciesName, titleCase } = await import('../../src/game/save')
 
 const TYPES =
   'fire water grass electric normal fighting flying poison ground rock bug ghost steel psychic ice dragon dark fairy'.split(
@@ -130,6 +130,32 @@ test('under a name, a long line gets smaller too, so that it stays inside the fr
   assert.deepEqual([sizeOf('Lv 9', 73), sizeOf('Lead, Lv 100', 73), sizeOf('Lead, Lv 100', 120)], [12, 11, 12])
 })
 
+test('a name that is cut is in the middle too, and the signs beside the picture on every card', () => {
+  for (const [width, height] of SIZES) {
+    const small = new K.Ui(context, width, height)
+    small.begin('box')
+    const side = (small.sideWidth - (small.size.isSmall ? 28 : 44) - 16) / 3 - 8
+    const list = (small.size.list - 2 * small.size.pad + small.size.gap) / small.size.columns - small.size.gap
+    for (const [room, more] of [
+      [side, { sub: 'Lv 9' }],
+      [list, { corner: 'Lv 9' }],
+    ] as const) {
+      const props = {
+        name: 'W'.repeat(12),
+        picture: { path: null, mark: 'ask' as const },
+        marks: ['gift', 'shiny', 'female'],
+      }
+      const [, signs, picture, name] = (
+        K.cardFace(small, { ...props, ...more, speech: '' } as any, { width: room }) as any
+      ).of.kids
+      assert.ok(name.of.text_center)
+      // A picture is empty round its edge.
+      const over = room / 2 + boxOf(picture).w / 2 - (room - signs.of.right[0] - boxOf(signs).w)
+      assert.ok(over <= boxOf(picture).w / 8, `${width} ${JSON.stringify(more)}: ${over} over the picture`)
+    }
+  }
+})
+
 // How wide and high an element is drawn, as Herdr lays it out, in `room` points; what is placed over it counts for nothing.
 type Box = { w: number; h: number }
 function boxOf(el: any, room = Infinity, size = 14, lead: number | string = 1.618): Box {
@@ -209,6 +235,64 @@ test('every word over the picture of every species fits its panel, at every size
       }
     }
   assert.deepEqual([low.length, low.slice(0, 8)], [0, []])
+})
+test('nothing to be read lies on the picture, for every species, form and nickname, at every size', () => {
+  const low: string[] = []
+  const least = new Map<string, number>()
+  const names = Object.entries(SPECIES).flatMap(([id, { forms, types }], i) =>
+    ['regular', ...Object.keys(forms)].map(form => ({ id, no: i + 1, types, name: displayName(id, form) })),
+  )
+  const kinds = (it: (typeof names)[number]) => ({
+    dex: {
+      over: `No. ${it.no}`,
+      name: it.name,
+      facts: [
+        { value: '9999', label: 'Seen' },
+        { value: '9999', label: 'Times caught' },
+      ],
+    },
+    ...Object.fromEntries(
+      ['Lead', 'In your party', 'Box, no. 960'].map(label => [
+        label,
+        {
+          over: `${speciesName(it.id)}, No. ${it.no}`,
+          onOver() {},
+          name: label === 'Lead' ? 'W'.repeat(12) : it.name,
+          facts: [
+            { value: 'Lv 100', label },
+            { value: '', label: 'Female', icon: 'female' as const },
+            { value: '', label: 'Shiny', icon: 'shiny' as const },
+          ],
+          isLow: true,
+        },
+      ]),
+    ),
+  })
+  for (const [width, height] of SIZES)
+    for (const it of names)
+      for (const [kind, props] of Object.entries(kinds(it))) {
+        const ui = new K.Ui(context, width, height)
+        ui.begin(kind === 'dex' ? 'dex' : 'box')
+        const { of } = artOf(ui, { ...props, types: it.types as any })
+        const [panel, [, place, words]] = [of.h[0], of.kids]
+        const side = boxOf(place).w
+        const [left, top] = [ui.sideWidth - place.of.right[0] - side, panel - place.of.bottom[0] - side]
+        const [over, name, ...others] = words.of.kids
+        const rows = [
+          { what: 'over', el: over, under: words.of.pt[0] + boxOf(over).h },
+          { what: 'name', el: name, under: words.of.pt[0] + boxOf(over).h + boxOf(name).h },
+          { what: 'facts', el: others.at(-1), under: panel },
+        ]
+        for (const { what, el, under } of rows)
+          if (words.of.px[0] + boxOf(el).w > left && under > top) low.push(`${width} ${kind} ${it.name}: ${what}`)
+        least.set(`${width} ${kind}`, Math.min(least.get(`${width} ${kind}`) ?? 999, side / panel))
+      }
+  assert.deepEqual([low.length, low.slice(0, 8)], [0, []])
+  // And it is still a picture.
+  assert.deepEqual(
+    [...least].filter(([, share]) => share < 0.5),
+    [],
+  )
 })
 test('in a low window as much of the side is left to scroll as three of its rows and their heading take', () => {
   const ui = new K.Ui(context, 650, 408)

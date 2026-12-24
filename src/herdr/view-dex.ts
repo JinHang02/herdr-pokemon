@@ -345,7 +345,7 @@ function regions({ ui, s, desk, set }: H): Element {
   const { p, size } = ui
   const ids = [...desk.regions.map(r => r.id), 'all' as const]
   // All nine in sight, unless the window is lower than Herdr lets it be.
-  const height = Math.max(38, Math.min(60, Math.floor((size.height - (size.isSmall ? 74 : 86)) / ids.length) - 5))
+  const height = Math.max(40, Math.min(60, Math.floor((size.height - (size.isSmall ? 74 : 86)) / ids.length) - 5))
   const at = ids.findIndex(id => ui.at === `region-${id}`)
   if (at >= 0) ui.menuScroll.scroll_to_item(at)
   const one = (id: DexPlace['region']) => {
@@ -367,7 +367,8 @@ function regions({ ui, s, desk, set }: H): Element {
         .h(height)
         .px(12)
         .justify_center()
-        .gap(size.isSmall ? 1 : 4)
+        .gap(height < 54 ? 1 : 4)
+        .when(height < 54, el => el.line_height(1.2))
         .rounded(14)
         .bg(p.card)
         .border(3)

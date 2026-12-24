@@ -488,6 +488,7 @@ function sheet(hands: Hands<RegionPlace>): Element {
         ),
       )
   const [first, ...rest] = it.notes
+  const common = `Most common ${row.isHere ? 'here' : 'there'}`
   return side(ui, {
     paint,
     art: artwork(ui, {
@@ -540,10 +541,10 @@ function sheet(hands: Hands<RegionPlace>): Element {
       isPlain && rest.length > 0 && (() => words(rest.join(' '))),
       isPlain &&
         (() =>
-          section(ui, 'Most common there', [
+          section(ui, common, [
             chips(ui, {
               id: 'types',
-              label: 'Most common there',
+              label: common,
               chips: commonIn(row).map(type => ({ id: type, label: titleCase(type), icon: typeIcon(type) })),
             }),
           ])),
