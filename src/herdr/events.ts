@@ -2,6 +2,7 @@
 // happened, never what it is worth.
 import type { Happening } from '../game/scene'
 import { XP } from '../game/save'
+import { folderKey } from '../hook/folder'
 import type { Outcome, Shown } from '../hook/outcome'
 import type { Seen } from './feed'
 
@@ -55,8 +56,9 @@ const LASTING = new Set<Shown>(SHOWN.slice(0, 6))
 function outcomeIn(line: string): Outcome | null {
   if (!line || line.length > LONGEST) return null
   try {
-    const { t, terminal, happenings, tests, commit, reply } = JSON.parse(line)
+    const { t, terminal, happenings, tests, commit, reply, folder } = JSON.parse(line)
     if (!Number.isSafeInteger(t) || t < 0 || typeof terminal !== 'string' || !Array.isArray(happenings)) return null
+    if (folder !== undefined && !Number.isInteger(folder)) return null
     return {
       t,
       terminal,
@@ -64,10 +66,20 @@ function outcomeIn(line: string): Outcome | null {
       ...(tests === true && { tests }),
       ...(typeof commit === 'string' && /^[0-9a-f]{7,40}$/.test(commit) && { commit }),
       ...(reply === true && { reply }),
+      ...(folder !== undefined && { folder }),
     }
   } catch {
     return null
   }
+}
+
+// Whose a call of Codex is: its sessions share one server, whose terminal may be another's or closed. Of several in the
+// folder it is one at work.
+function terminalOf({ terminal, folder }: Outcome, agents: Seen[]) {
+  if (folder === undefined) return terminal
+  const there = agents.filter(a => a.isLocal && a.folder !== null && folderKey(a.folder) === folder)
+  const rank = (a: Seen) => [a.isCodex === true, a.status === 'working', a.address === terminal].map(Number).join('')
+  return there.sort((a, b) => rank(b).localeCompare(rank(a)))[0]?.address ?? ''
 }
 
 /** The outcomes after `offset`, and where the next ones will start: a last line still being written waits. */
@@ -196,6 +208,7 @@ export function createEvents(out: {
       readAt = now
       pause = READ_MS
       const found = [...unlisted, ...(await read()).map(o => ({ o, until: now + UNLISTED_MS }))]
+      for (const { o } of found) o.terminal = terminalOf(o, agents)
       unlisted = found.filter(({ o, until }) => !isKnown(o.terminal) && now < until)
       const all = found.map(({ o }) => o).filter(o => isKnown(o.terminal) && o.t < now + AHEAD_MS)
       xp = pay(all)

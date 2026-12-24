@@ -3,6 +3,7 @@ import { test } from 'node:test'
 
 import { createEvents, readNew } from '../../src/herdr/events'
 import type { Seen } from '../../src/herdr/feed'
+import { folderKey } from '../../src/hook/folder'
 
 const agent = (address: string, status = 'working', more: Partial<Seen> = {}): Seen => ({
   address,
@@ -123,6 +124,33 @@ test('what a call did shows for the agent looked at, and is paid for every agent
   add({ happenings: ['stash'], terminal: 't2' })
   assert.deepEqual(await see(), ['stash'])
   assert.deepEqual(await see(), [])
+})
+
+test("Codex's sessions share one server, with the terminal it was started in: its folder tells whose a call is", async () => {
+  const { box, see, add } = open()
+  const isCodex = true
+  box.agents = [
+    agent('t1', 'idle', { folder: '/a', isCodex }),
+    agent('t2', 'working', { folder: '/b', isCodex }),
+    agent('t3', 'working', { folder: '/a' }),
+  ]
+  const call = { ...tests, terminal: 't1', folder: folderKey('/b') }
+  add(call)
+  assert.deepEqual(await see(), ['+5'], 'not the one looked at')
+  box.watched = 't2'
+  add(call)
+  assert.deepEqual(await see(), ['+5', 'cheer'])
+  add({ ...call, terminal: 'closed' })
+  assert.deepEqual(await see(), ['+5', 'cheer'], 'the terminal it was started in is closed')
+  box.watched = 't1'
+  add({ ...call, folder: folderKey('/a') })
+  assert.deepEqual(await see(), ['+5', 'cheer'], 'another agent in the folder is not Codex')
+  box.agents[2]!.isCodex = true
+  box.watched = 't3'
+  add({ ...call, folder: folderKey('/a') })
+  assert.deepEqual(await see(), ['+5', 'cheer'], 'of two in a folder, the one at work')
+  add({ ...call, folder: folderKey('/elsewhere') }, { ...call, folder: 'x' })
+  assert.deepEqual(await see(), [], 'outside Herdr, or no folder')
 })
 
 test('each reply is told once, for every agent, and none from before the game was there', async () => {

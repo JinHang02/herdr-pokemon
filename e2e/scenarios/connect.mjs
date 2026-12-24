@@ -113,7 +113,7 @@ export default async function (box) {
   await enter()
   page = await at('codex')
   assert.equal(page.at, 0)
-  assert.match(page.notes.join(), /trust it in \/hooks/)
+  assert.match(page.notes.join(), /until you trust it: .*\/hooks/)
   await sleep(300)
   shot('connect-codex')
   await till(s => s.connect.scrolled < 17)

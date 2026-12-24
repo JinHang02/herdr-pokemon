@@ -16,6 +16,8 @@ export type Outcome = {
   reply?: true
   // Plain commands failed in a row, for the next call to count on from.
   streak?: number
+  // Of a Codex: its folder, by `folderKey`.
+  folder?: number
 }
 
 const PLAIN: Record<string, Shown> = {
@@ -28,7 +30,7 @@ const PLAIN: Record<string, Shown> = {
 // of its id no more is taken than tells it apart.
 const COMMIT_ID =
   /^\[(?:detached HEAD|\S+)(?: \(root-commit\))? ([0-9a-f]{7})[0-9a-f]{0,33}\] .*\n(?: (?:Author|Date): .*\n)* \d+ files? changed\b/gm
-// Codex gives a command's output and not whether it failed: these show only when the output proves them.
+// Where it isn't known whether a command failed, these show only when the output proves them.
 const PROOF: Partial<Record<Shown, RegExp>> = {
   push: /^\s.*\S -> \S/m,
   boxes:
@@ -45,6 +47,28 @@ const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 // Both ends of a long text: on an odd one, what reads it takes the square of its length.
 const ends = (text: string, most: number) =>
   text.length > most ? `${text.slice(0, most / 2)}\n${text.slice(-most / 2)}` : text
+
+/**
+ * Codex's message has only what a command printed last, and not whether it failed; its log of the session has both. Its
+ * shape is no promise of Codex's: without what is looked for, the message stays as it is.
+ */
+export function withEnd(payload: unknown, log: string): unknown {
+  const e = recordOf(payload)
+  if (typeof e.turn_id !== 'string' || e.hook_event_name !== 'PostToolUse') return payload
+  const id = textOf(e.tool_use_id)
+  const line = log.split('\n').findLast(l => l.includes('"CommandExecution"') && l.includes(`"${id}"`))
+  try {
+    const { item } = JSON.parse(line ?? '').payload
+    const { exit_code: code, aggregated_output: output } = item
+    if (item.type !== 'CommandExecution' || item.id !== id || !Number.isInteger(code) || typeof output !== 'string')
+      return payload
+    return code
+      ? { ...e, hook_event_name: 'PostToolUseFailure', error: output }
+      : { ...e, tool_response: { stdout: output } }
+  } catch {
+    return payload
+  }
+}
 
 /** @param streak plain commands of this terminal failed in a row before this call. */
 export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, streak: number): Outcome | null {

@@ -116,7 +116,7 @@ Ask the person to do it. Until then the old version can go on running.
 
 If step 1 found one, ask the person to choose **Pokémon: connect agents** once more, with the strip or the Poké Ball in sight. A new version can need other entries in the agent's file. The update doesn't change that file, and the mod doesn't say by itself that they are old.
 
-**Check:** a window opens. Either it says that the agent is already connected: then nothing is left to do. Or it shows the entries: a yes renews them. For Codex the person then types `/hooks` in Codex and trusts them.
+**Check:** a window opens. Either it says that the agent is already connected: then nothing is left to do. Or it shows the entries: a yes renews them. For Codex the person then starts Codex again and trusts them: it asks, or `/hooks` shows them.
 
 ## 6. The other computers
 

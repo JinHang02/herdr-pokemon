@@ -4,12 +4,15 @@ import fs from 'node:fs'
 import { homedir } from 'node:os'
 
 import { STREAK } from '../game/reactions'
-import { outcomeOf } from './outcome'
+import { folderKey } from './folder'
+import { outcomeOf, withEnd } from './outcome'
 
 const LONGEST = 8 << 20
 const FULL = 256 << 10
 // Of the end of the file: some 50 lines, among which the terminal's last count of failures is looked for.
 const TAIL = 4096
+// Of the end of Codex's log: a command's line has at most 64 KiB of its output, and is one of the last.
+const LOG_TAIL = 1 << 20
 const { O_APPEND, O_CREAT, O_NOFOLLOW, O_RDWR } = fs.constants
 
 async function input() {
@@ -35,12 +38,23 @@ function open(dir: string, file: string) {
   return { fd, at }
 }
 
-function streakIn(tail: string, terminal?: string) {
+function endOf(file: string, most: number) {
+  // Anything else, a pipe say, could keep it waiting.
+  const at = fs.statSync(file)
+  if (!at.isFile()) return ''
+  const fd = fs.openSync(file, 'r')
+  const tail = Buffer.alloc(Math.min(most, at.size))
+  fs.readSync(fd, tail, 0, tail.length, at.size - tail.length)
+  return tail.toString()
+}
+
+function streakIn(tail: string, terminal?: string, folder?: number) {
   for (const line of tail.split('\n').reverse()) {
     if (!line.includes('"streak"')) continue
     try {
       const { streak, ...o } = JSON.parse(line)
-      if (o.terminal === terminal && Number.isInteger(streak)) return Math.max(0, Math.min(STREAK - 1, streak))
+      if (o.terminal === terminal && o.folder === folder && Number.isInteger(streak))
+        return Math.max(0, Math.min(STREAK - 1, streak))
     } catch {}
   }
   return 0
@@ -49,7 +63,12 @@ function streakIn(tail: string, terminal?: string) {
 async function main() {
   const { HOME, HC_TERMINAL_ID } = process.env
   if (!HOME || !HC_TERMINAL_ID) return
-  const payload = await input()
+  let payload = await input()
+  // Its sessions share one server, which has the terminal it was started in: their folder tells them apart.
+  const folder = typeof payload?.turn_id === 'string' ? folderKey(process.cwd()) : undefined
+  try {
+    if (folder !== undefined) payload = withEnd(payload, endOf(payload.transcript_path, LOG_TAIL))
+  } catch {}
   // Nothing to tell, whatever failed before: the file isn't touched.
   if (!outcomeOf(payload, { HC_TERMINAL_ID }, 1)) return
   // Not HOME itself: on Windows Git's sh can set it to another drive, where the game doesn't look.
@@ -63,9 +82,10 @@ async function main() {
   const tail = Buffer.alloc(Math.min(TAIL, at.size))
   fs.readSync(fd, tail, 0, tail.length, at.size - tail.length)
   const text = tail.toString('latin1')
-  const outcome = outcomeOf(payload, { HC_TERMINAL_ID }, streakIn(text, HC_TERMINAL_ID))
+  const outcome = outcomeOf(payload, { HC_TERMINAL_ID }, streakIn(text, HC_TERMINAL_ID, folder))
   // After a line cut short, on a line of its own.
-  if (outcome) fs.writeSync(fd, `${text && !text.endsWith('\n') ? '\n' : ''}${JSON.stringify(outcome)}\n`)
+  if (outcome)
+    fs.writeSync(fd, `${text && !text.endsWith('\n') ? '\n' : ''}${JSON.stringify({ ...outcome, folder })}\n`)
 }
 
 setTimeout(() => process.exit(), 5000)

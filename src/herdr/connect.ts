@@ -201,7 +201,8 @@ const oursIn = (text: string) =>
     .filter(spot => isOurs(text, spot.handler))
     .map(({ list, group }) => [list.key, read(text, group)])
 
-export const TRUST = 'If nothing happens, trust it: start Codex again, type /hooks there and trust these entries.'
+export const TRUST =
+  'If nothing happens, trust it: start Codex again, type /hooks there and press t to trust these entries.'
 export type Plan = {
   agent: Agent
   how: How
@@ -242,7 +243,7 @@ export async function planFor(io: Mac, agent: Agent, how: How): Promise<Plan> {
   const hooks = Object.fromEntries(entriesOf(agent, io.hook).map(({ event, group }) => [event, [group]]))
   const plan: Plan = { agent, how, file, entries: JSON.stringify({ hooks }, null, 2), text: null, next: '' }
   const no = (refusal: string) => ({ ...plan, refusal })
-  // It runs them with cmd.exe there, which can't read the entries.
+  // It runs them with PowerShell there, or cmd.exe where that is missing, and neither can read the entries.
   if (agent === 'codex' && how === 'connect' && isWindows())
     return no(
       "Codex can't be connected on Windows yet: it runs hooks in a way the mod's don't work with. Its finished turns and commits still earn XP.",

@@ -47,7 +47,7 @@ const DONE = {
   connect: {
     claude: "Connected. Open sessions pick it up by themselves. If one doesn't, restart it.",
     codex:
-      'Connected. Now start Codex again, type /hooks there and trust these entries: until then it runs none of them.',
+      'Connected. Now start Codex again and trust these entries: it asks by itself, or type /hooks there. Until then it runs none of them.',
   },
   disconnect: {
     claude: 'Disconnected. The rest of its settings.json is as it was.',
@@ -65,7 +65,7 @@ const NOTES = {
   ],
 }
 const CODEX =
-  "Codex runs nothing new until you trust it in /hooks. It doesn't say whether a command failed, so some tests, builds and linters go unnoticed. Hooks in config.toml are left as they are."
+  "Codex runs nothing new until you trust it: it asks at its next start, or in /hooks. Whether a command failed is read from Codex's own log of the session, and a number made from the folder is kept to find its terminal. Hooks in config.toml are left as they are."
 
 export const agentPages = (how     )         =>
   AGENTS.map(agent => ({

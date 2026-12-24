@@ -21,7 +21,7 @@ const builtPath = file =>
 // One file, for an agent to run on its own: its parts one after another. Of the save's code it needs one line.
 function hook() {
   const [xp] = /^export const XP = .*$/m.exec(read('game/save.ts'))
-  const parts = [xp, read('game/reactions.ts'), read('hook/outcome.ts'), read('hook/main.ts')]
+  const parts = [xp, read('game/reactions.ts'), read('hook/folder.ts'), read('hook/outcome.ts'), read('hook/main.ts')]
   const text = parts
     .join('\n')
     .replace(IMPORT_LINE, all => (all.includes("'node:") ? all : ''))

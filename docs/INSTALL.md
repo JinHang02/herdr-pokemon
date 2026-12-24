@@ -91,8 +91,8 @@ Who played in Claude Code gets that party by itself, the first time the game sta
 It is optional and needs Node.js 22.18 or newer (`node --version`). With it the party reacts to tests, pushes and installs of Claude Code and Codex; on Windows, of Claude Code only. Ask the person to choose **Pokémon: connect agents** and to answer it: it changes their agent's own settings file, so don't do that yourself. The dialog shows the entries it adds to the agent's own file, and asks for each agent.
 
 - **Claude Code:** its turns are then paid at each finished reply, while it has background jobs too. It was tried in one short live session (2.1.355: a test run and a commit). On Windows it works for the commands it runs with Bash and with PowerShell.
-- **Codex** also has to trust the entries: the person types `/hooks` in Codex. It was tried only with the messages its documentation describes.
-- **Codex on Windows** can't be connected: it runs hooks in a way the mod's don't work with. Its finished turns and commits still earn XP.
+- **Codex** also has to trust the entries. At its next start it says "Hooks need review": the person looks at them there and presses `t`, or does it later with `/hooks`. It was tried with the real Codex 0.180.0 on a Mac, with a stand-in for OpenAI's model.
+- **Codex on Windows** can't be connected: it runs hooks with PowerShell, and the mod's entries are for a Mac's shell. Its finished turns and commits still earn XP.
 
 ## 6. Tell the person
 
@@ -108,7 +108,7 @@ Where this guide or the mod says "Mac", a Windows PC works too, unless it says o
 
 - The mod runs small commands of the system: `sh`, `date`, `ls`, `printenv`, `rm` for pictures it drew, `node --version` before it connects an agent, and Herdr's own `herdr-core` for a shared party. On Windows it takes them from Git for Windows.
 - For any agent on this Mac, the mod runs `git log` in its folder when a turn ends, and once a minute while one goes on, to find new commits. The save keeps the ids of the last 200, and nothing else of them.
-- A connected agent also tells a script on your Mac each shell command and its result, subagents and compactions; Claude Code tells it failed edits and each finished reply too. The script keeps none of the text, only what happened (such as "tests passed" or a finished reply), when, in which terminal, failures in a row and a commit's short id.
+- A connected agent also tells a script on your Mac each shell command and its result, subagents and compactions; Claude Code tells it failed edits and each finished reply too. The script keeps none of the text, only what happened (such as "tests passed" or a finished reply), when, in which terminal, failures in a row and a commit's short id. For Codex it also reads the end of Codex's own log of the session, to learn whether the command failed, and keeps a number made from the folder.
 - The notes are in `~/.local/state/pokemon-herdr`, your save in `~/.config/herdr-app/data/pokemon`. Beside it is a copy (`store.json.last`), made at each start and once an hour: should the save ever be damaged, the game goes on from that and tells you.
 - If you share a party, Herdr on the main Mac keeps it, and the Macs that use it read and write it: Pokémon, items, ₽, Pokédex, journey, how much XP each Mac earned and when, and an id for each Mac. No folder, command, commit or prompt is in it. Each Mac also has `shared.json.last` (a copy) and `request.json` (the last request, often the whole party) beside your save.
 - Apart from a party you share with your own Macs, the mod sends nothing about you or your work. It downloads sprites and Pokémon data from gitlab.com and pokeapi.co. The two sites see which Pokémon are asked for.
@@ -119,6 +119,8 @@ Where this guide or the mod says "Mac", a Windows PC works too, unless it says o
 - Claude Code shows as working in Herdr for as long as it has background jobs. Unless you connect it, all its replies till then count as one turn.
 - The party lives on the Mac whose Herdr window you look at. Other machines connected to that Herdr need nothing installed.
 - Commits and connected agents count on the Mac they run on, with the Herdr app open there. Agents on machines without the mod earn XP for their turns.
-- Codex doesn't say whether a command failed, so some failed tests, builds and linters go unnoticed.
+- Codex's windows share one server in the background, so a call is known by its folder. With two Codex in one folder, a reaction can show for the other one. With `codex -C` or `--worktree` the folder is another, and the call isn't counted.
+- If that server was started outside Herdr, the party hears nothing from Codex: run `codex app-server daemon restart` in a terminal of Herdr. It can cut off what Codex is doing, so do it when it rests.
+- Codex doesn't tell failed edits, nor how a command ended that you stopped. In a session it keeps no log of (`--ephemeral`), some failed commands go unnoticed.
 - The Poké Ball needs a row at the bottom of the window or the sidebar. Herdr's own layouts have none: use "hide / show" there.
 - If the strip is inside a column you hid, "show" can't bring it into sight. Show the column first.
