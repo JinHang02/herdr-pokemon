@@ -125,7 +125,7 @@ describe('places', () => {
   })
   test('a move that has no place is refused in words, and so is one made already', () => {
     refused(saveOf('a'), { do: 'move', id: 'a', to: 'box' }, 'Your party needs at least one.')
-    refused(saveOf('ab', box(MAX_BOX)), { do: 'move', id: 'a', to: 'box' }, /no more room in your PC box! Release one/)
+    refused(saveOf('ab', box(MAX_BOX)), { do: 'move', id: 'a', to: 'box' }, /no more room in your PC Box! Release one/)
     refused(saveOf('abc', box(1)), { do: 'move', id: 'b0', to: 'party' }, /^Your party is full \(3\)/)
     refused(saveOf('a'), { do: 'move', id: 'zz', to: 'party', at: 0 }, GONE)
     for (const [s, act] of [
@@ -139,7 +139,7 @@ describe('places', () => {
     const s = saveOf('ab', [], {})
     s.party[1]!.nickname = 'Volt'
     const it = did(s, { do: 'move', id: 'a', to: 'box' })
-    assert.equal(it.text, 'Eevee went to the PC box. Volt leads the party now.')
+    assert.equal(it.text, 'Eevee went to the PC Box. Volt leads the party now.')
     assert.deepEqual(places(did(it.save, it.undo!).save), ['a,b', ''])
     assert.equal(did(s, { do: 'move', id: 'b', to: 'party', at: 0 }).text, 'Volt leads the party now.')
   })
@@ -254,7 +254,7 @@ describe('a release', () => {
     const it = did(saveOf('a', [mon('i')]), release(saveOf('a', [mon('i')]), 'i'), {
       'xp:1': { at: 1, xp: { i: xpForLevel(7) }, money: 0 },
     })
-    assert.match(it.text, /Eevee \(Lv 7, PC box\)/)
+    assert.match(it.text, /Eevee \(Lv 7, PC Box\)/)
   })
 })
 

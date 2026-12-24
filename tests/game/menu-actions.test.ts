@@ -15,7 +15,7 @@ const twins = () => {
 test('deposit, release and lead by id act on that twin only', KIT, async ($, on) => {
   const { a, b, s } = twins()
   const w = await begin($, on, s)
-  expect(await cmd($, 'pokemon', `deposit ${memberQuery(b)}`)).toBe('Eevee (Lv 1) went into the PC box.')
+  expect(await cmd($, 'pokemon', `deposit ${memberQuery(b)}`)).toBe('Eevee (Lv 1) went into the PC Box.')
   expect(w.saveNow().party.map(m => m.id)).toEqual([s.party[0]?.id, a.id])
   expect(w.saveNow().box?.map(m => m.id)).toEqual([b.id])
   expect(await cmd($, 'pokemon', `release ${memberQuery(b)}`)).toContain('Eevee')
@@ -52,7 +52,7 @@ test('swap keeps the slot, lead included, even with a full box', KIT, async ($, 
   const full = Array.from({ length: MAX_BOX - 1 }, () => member('rattata'))
   const w = await begin($, on, { ...emptySave(), party: [lead, other], box: [boxed, ...full] } as Save)
   expect(await swapMember(engineOver(w.store), lead.id, boxed.id)).toBe(
-    'Pikachu went to the PC box, and Mew joined the party!',
+    'Pikachu went to the PC Box, and Mew joined the party!',
   )
   expect(w.saveNow().party.map(m => m.id)).toEqual([boxed.id, other.id])
   expect(w.saveNow().box?.map(m => m.id)).toContain(lead.id)

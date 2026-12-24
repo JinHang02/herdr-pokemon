@@ -34,7 +34,7 @@ test('twins get a row each, numbered among the places the command looks in', () 
   expect(rows('/pokemon release ee')).toEqual([
     { text: 'eevee 1', label: 'eevee 1', description: 'Eevee ♂ · Lv 12 · party · holds Lucky Egg' },
     { text: 'eevee 2', label: 'eevee 2', description: 'Eevee ♀ · Lv 1 · party' },
-    { text: 'eevee 3', label: 'eevee 3', description: '✨ Eevee ♂ · Lv 1 · PC box' },
+    { text: 'eevee 3', label: 'eevee 3', description: '✨ Eevee ♂ · Lv 1 · PC Box' },
   ])
   // The party alone: the box's Eevee is no third.
   expect(rows('/pokemon deposit ee').map(r => r.text)).toEqual(['eevee 1', 'eevee 2'])
@@ -49,14 +49,14 @@ test('twins get a row each, numbered among the places the command looks in', () 
   ).toEqual([
     ['eevee 1', 'Eevee ♂ · Lv 12 · party · holds Lucky Egg · make it lead'],
     ['eevee 2', 'Eevee ♀ · Lv 1 · party · make it lead'],
-    ['eevee 3', '✨ Eevee ♂ · Lv 1 · PC box · make it lead'],
+    ['eevee 3', '✨ Eevee ♂ · Lv 1 · PC Box · make it lead'],
   ])
   // `box eevee 2` would be a page, and find reads no number: one row each.
   expect(rows('/pokemon box ee').map(r => r.text)).toEqual(['eevee'])
   expect(rows('/pokemon find ee').map(r => r.text)).toEqual(['eevee'])
   // One of a name keeps its plain row.
   expect(rows('/pokemon release char')).toEqual([
-    { text: 'charmander', label: 'charmander', description: 'Charmander ♂ · Lv 1 · PC box' },
+    { text: 'charmander', label: 'charmander', description: 'Charmander ♂ · Lv 1 · PC Box' },
   ])
   expect(rows('/pokemon deposit pika').map(r => r.text)).toEqual(['pikachu'])
 })
@@ -106,7 +106,7 @@ test('a twin row run as the command acts on that one, without asking which', KIT
   expect(held()).toBe('p:- e1:lucky-egg e2:- e3:- c:-')
   const lead = rows('/pokemon ee', w.saveNow()).map(r => r.text)
   expect(await cmd($, 'pokemon', lead[2])).toBe(
-    '✨ Eevee ♂ (Lv 1) came out of the PC box to lead your party. Pikachu ♀ (Lv 1) went into the PC box.',
+    '✨ Eevee ♂ (Lv 1) came out of the PC Box to lead your party. Pikachu ♀ (Lv 1) went into the PC Box.',
   )
   expect(w.saveNow().party.map(m => m.id)).toEqual(['e3', 'e1', 'e2'])
 })
@@ -126,46 +126,46 @@ const many = (): Save => ({
 })
 const find = (query: string, s = many(), columns = Infinity) => formatFind(s, query, levelOf, columns)
 
-test('find searches the party and the PC box together, by name, shiny, level or all of them', () => {
+test('find searches the party and the PC Box together, by name, shiny, level or all of them', () => {
   expect(find('eevee')).toBe(
     [
-      '2 Eevee in your party and PC box:',
+      '2 Eevee in your party and PC Box:',
       '  ✨ Eevee ♂  Lv 5   party #2',
-      '  Eevee ♀     Lv 30  PC box #1  holds Everstone',
+      '  Eevee ♀     Lv 30  PC Box #1  holds Everstone',
     ].join('\n'),
   )
   expect(find('shiny')).toBe(
     [
-      '2 shiny Pokémon in your party and PC box:',
+      '2 shiny Pokémon in your party and PC Box:',
       '  ✨ Eevee ♂      Lv 5   party #2',
-      '  ✨ Charizard ♂  Lv 36  PC box #2',
+      '  ✨ Charizard ♂  Lv 36  PC Box #2',
     ].join('\n'),
   )
   expect(find('lv 5').split('\n')).toEqual([
-    '2 Pokémon at Lv 5 in your party and PC box:',
+    '2 Pokémon at Lv 5 in your party and PC Box:',
     '  ✨ Eevee ♂    Lv 5  party #2',
     '  Charmander ♀  Lv 5  party #3',
   ])
   expect(find('lv 30').split('\n')[1]).toBe('  Pikachu ♀  Lv 30  lead       holds Lucky Egg')
   expect(find('shiny eevee').split('\n')).toEqual([
-    '1 shiny Eevee in your party and PC box:',
+    '1 shiny Eevee in your party and PC Box:',
     '  ✨ Eevee ♂  Lv 5  party #2',
   ])
-  expect(find('eevee lv 30').split('\n')[0]).toBe('1 Eevee at Lv 30 in your party and PC box:')
+  expect(find('eevee lv 30').split('\n')[0]).toBe('1 Eevee at Lv 30 in your party and PC Box:')
   // The start of a name: every one it starts.
   expect(find('char').split('\n')).toEqual([
-    '2 Pokémon named char… in your party and PC box:',
+    '2 Pokémon named char… in your party and PC Box:',
     '  Charmander ♀    Lv 5   party #3',
-    '  ✨ Charizard ♂  Lv 36  PC box #2',
+    '  ✨ Charizard ♂  Lv 36  PC Box #2',
   ])
   // A form, by its own words or plainly by the species.
-  expect(find('alolan vulpix').split('\n')[0]).toBe('1 Vulpix (Alola) in your party and PC box:')
-  expect(find('vulpix').split('\n')[1]).toBe('  Vulpix (Alola) ♀  Lv 1  PC box #3')
+  expect(find('alolan vulpix').split('\n')[0]).toBe('1 Vulpix (Alola) in your party and PC Box:')
+  expect(find('vulpix').split('\n')[1]).toBe('  Vulpix (Alola) ♀  Lv 1  PC Box #3')
   expect(find('eevve')).toBe('Did you mean Eevee? Run /pokemon find eevee')
   expect(find('shiny eevve')).toBe('Did you mean Eevee? Run /pokemon find shiny eevee')
-  expect(find('shiny charmander')).toBe('No shiny Charmander in your party or PC box.')
-  expect(find('lv 99')).toBe('No Pokémon at Lv 99 in your party or PC box.')
-  expect(find('mewtwo')).toBe('No Pokémon called "mewtwo" in your party or PC box.')
+  expect(find('shiny charmander')).toBe('No shiny Charmander in your party or PC Box.')
+  expect(find('lv 99')).toBe('No Pokémon at Lv 99 in your party or PC Box.')
+  expect(find('mewtwo')).toBe('No Pokémon called "mewtwo" in your party or PC Box.')
   expect(find('')).toContain('/pokemon find <name>')
   expect(find('???')).toBe('No Pokémon called "???".')
   expect(find('eevee', emptySave())).toBe('You have no Pokémon yet. /pokemon <name> picks a lead.')
@@ -183,7 +183,7 @@ test('more than ten: the first ten, how many more and how to narrow them; a box 
   )
   const s: Save = { ...emptySave(), party: [member('eevee', { id: 'e', gender: 'male' })], box }
   const lines = find('pikachu', s).split('\n')
-  expect(lines[0]).toBe('35 Pikachu in your party and PC box:')
+  expect(lines[0]).toBe('35 Pikachu in your party and PC Box:')
   expect(lines.slice(1, 11).every(l => l.includes('Pikachu'))).toBe(true)
   expect(lines.slice(11)).toEqual([
     '  … and 25 more. Fewer:',
@@ -191,8 +191,8 @@ test('more than ten: the first ten, how many more and how to narrow them; a box 
     '    /pokemon find pikachu lv 3',
   ])
   expect(find('shiny pikachu', s).split('\n').slice(1)).toEqual([
-    '  ✨ Pikachu ♂  Lv 4  PC box #34, page 2',
-    '  ✨ Pikachu ♂  Lv 4  PC box #35, page 2',
+    '  ✨ Pikachu ♂  Lv 4  PC Box #34, page 2',
+    '  ✨ Pikachu ♂  Lv 4  PC Box #35, page 2',
   ])
   expect(find('lv 3', s).split('\n').pop()).toBe('  … and 10 more. Add a name or shiny for fewer.')
 })

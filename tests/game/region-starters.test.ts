@@ -399,7 +399,7 @@ test('a Galar arrival offers Grookey, Scorbunny, Sobble', SLOW, async ($, on) =>
 
 // ── Room ──
 
-test('a full party: Totodile goes to the PC box as caught, and a toast says so', SLOW, async ($, on) => {
+test('a full party: Totodile goes to the PC Box as caught, and a toast says so', SLOW, async ($, on) => {
   const full = Array.from({ length: MAX_PARTY }, () => member('pikachu', { next: [] }))
   const w = await play($, on, player(JOHTO_DUE, { party: full }), net())
   await cmd($, 'pokemon', 'party')
@@ -408,7 +408,7 @@ test('a full party: Totodile goes to the PC box as caught, and a toast says so',
   await act(band, 'yes')
   expect(w.saveNow().party).toHaveLength(MAX_PARTY)
   expect((w.saveNow().box ?? []).map(m => [m.species, m.isCaught])).toEqual([['totodile', true]])
-  expect(w.toasts).toContain('Totodile was sent to the PC box.')
+  expect(w.toasts).toContain('Totodile was sent to the PC Box.')
   expect(await dialogOf(band)).toBeNull()
 })
 
@@ -679,7 +679,7 @@ for (const [name, saved] of [
     await act(band, 'enter')
     await act(band, 'close')
     expect(await dialogOf(band)).toBeNull()
-    expect(w.toasts).toEqual(['Choose your partner later: open “Pokemon…” in the palette and type choose.'])
+    expect(w.toasts).toEqual(['Choose your partner later, in the Region window.'])
     expect(await cmd($, 'pokemon', 'choose')).toMatch(/^Choose your .* starter: /)
     expect(textOf(await dialogOf(band))).toContain(name)
   })

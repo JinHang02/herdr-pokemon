@@ -80,8 +80,8 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | A throw by click, and a miss                                  | catch:62, 76                               | catch-missed               | ok        |
 | It breaks free and stays                                      | catch:82, 85                               | catch-broke-free           | ok        |
 | It flees                                                      | catch:87, 89                               | catch-fled                 | ok        |
-| Caught: into the party, else the PC box                       | catch:97, 102                              | catch-party, catch-box     | ok        |
-| With no one in the party it has its own size, and is caught   | catch:135, 136                             | catch-empty-party          | to run    |
+| Caught: into the party, else the PC Box                       | catch:97, 102                              | catch-party, catch-box     | ok        |
+| With no one in the party it has its own size, and is caught   | catch:146, 147                             | catch-empty-party          | to run    |
 | No room: no ball flies                                        | catch:111, 112                             | catch-full                 | ok        |
 | Seen and caught in the Pokédex                                | catch:68, 97                               |                            | ok        |
 | The odds by species                                           | catch.test:71                              |                            | unit only |
@@ -211,7 +211,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | `add`, `deposit`                                   | commands:112, evolve:67, 77 |                       | ok     |
 | `release`: asked first, the right one of two, once | journey:92, 101, 104        | journey-release-asked | ok     |
 | `nickname`                                         | commands:112                |                       | ok     |
-| There after a restart                              | commands:165, catch:124     |                       | ok     |
+| There after a restart                              | commands:165, catch:135     |                       | ok     |
 
 ## 11. Starting out
 
@@ -222,7 +222,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | The game goes on from the copy of the last good save                                | save:61, 62                                      | save-damaged                           | ok        |
 | The copy is damaged too: the party of Claude Code comes again                       | save:74, 75                                      |                                        | ok        |
 | The copy never undoes a restart                                                     | save:87, 89                                      | save-restarted-damaged                 | ok        |
-| The copy is made again once an hour                                                 | tests/herdr/host.test:569                        |                                        | unit only |
+| The copy is made again once an hour                                                 | tests/herdr/host.test:578                        |                                        | unit only |
 | After Herdr cut some of the game off, it starts anew: nothing undone, nothing twice | tests/herdr/cut.test:16                          |                                        | unit only |
 | Nothing to bring over: try again, start new                                         | save:109, 121, 130                               | save-failed, save-asking, save-new     | ok        |
 | Herdr's save put aside, Claude Code's party comes again (docs/MIGRATE.md)           | save:133                                         | save-migrated                          | ok        |
@@ -360,7 +360,7 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 
 ## 15. Toasts and sounds
 
-`told` waits for the toast's text in the game's state, which is written just before Herdr is asked to show it. That Herdr is asked is `tests/herdr/host.test:340`; that it shows is in the captures.
+`told` waits for the toast's text in the game's state, which is written just before Herdr is asked to show it. That Herdr is asked is `tests/herdr/host.test:349`; that it shows is in the captures.
 
 | Feature                                          | Check                      | Capture      | Result            |
 | ------------------------------------------------ | -------------------------- | ------------ | ----------------- |

@@ -198,25 +198,25 @@ test('a seen-before starter adds one more seen and caught to its entry', () => {
   expect(r.save.dex.totodile).toEqual({ seen: 4, shiny: 1, first: 7, caught: 1 })
 })
 
-test('with a full party the starter goes to the PC box, and the reply says so (A90)', () => {
+test('with a full party the starter goes to the PC Box, and the reply says so (A90)', () => {
   const party = Array.from({ length: MAX_PARTY }, (_, i) => member(`p${i}`, 'pikachu'))
   const save = { ...withJohto({ starters: { johto: 'due' } }), party }
   const r = chooseStarter(save, JOHTO, member('t1', 'totodile'), 1)
   expect(r.isError).toBe(false)
-  expect(r.text).toBe('Totodile was sent to the PC box.')
+  expect(r.text).toBe('Totodile was sent to the PC Box.')
   expect(r.save.party).toEqual(party)
   expect(r.save.box).toEqual([{ ...member('t1', 'totodile'), isCaught: true }])
   expect(r.save.journey.starters.johto).toEqual({ species: 'totodile' })
 })
 
-test('with no room in the party or the PC box the choice is refused and stays due', () => {
+test('with no room in the party or the PC Box the choice is refused and stays due', () => {
   const party = Array.from({ length: MAX_PARTY }, (_, i) => member(`p${i}`, 'pikachu'))
   const box = Array.from({ length: MAX_BOX }, (_, i) => member(`b${i}`, 'pikachu'))
   const save = { ...withJohto({ starters: { johto: 'due' } }), party, box }
   const r = chooseStarter(save, JOHTO, member('t1', 'totodile'), 1)
   expect(r.isError).toBe(true)
   expect(r.save).toBe(save)
-  expect(r.text).toContain("There's no more room in your PC box!")
+  expect(r.text).toContain("There's no more room in your PC Box!")
 })
 
 test('a choice already made is refused, naming the starter chosen (A91, A98)', () => {

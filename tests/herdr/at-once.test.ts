@@ -187,7 +187,7 @@ test('one caught on the other computer in the middle of a change is there, and s
   }
 })
 
-test('the last place in the PC box: a catch and one put in at once, nobody is lost', async () => {
+test('the last place in the PC Box: a catch and one put in at once, nobody is lost', async () => {
   const box = Array.from({ length: MAX_BOX - 1 }, (_, i) => eevee(`b${i}`))
   for (const isCatchFirst of [true, false]) {
     fill({ party: [eevee('p'), eevee('q'), eevee('r')], box })

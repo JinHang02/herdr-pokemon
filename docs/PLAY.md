@@ -6,7 +6,7 @@ This is for the person who plays, once the mod is [installed](INSTALL.md).
 
 | Do this                               | And                                                           |
 | ------------------------------------- | ------------------------------------------------------------- |
-| Click a Pokémon                       | its menu opens: summary, items, pet, evolve, nickname, PC box |
+| Click a Pokémon                       | its menu opens: summary, items, pet, evolve, nickname, PC Box |
 | Click a wild Pokémon                  | you throw a Poké Ball                                         |
 | Click a sign                          | the Pokédex, the PC Box, the Mart or the map opens            |
 | Drag the strip's upper edge           | it snaps to small or normal                                   |
@@ -17,7 +17,7 @@ The status row is the thin row at the bottom of the window or the sidebar, if yo
 
 - **XP and ₽:** your agents earn both, ₽10 for each XP. [What pays how much](INSTALL.md#5-connect-the-agents-if-they-want). Up to three Pokémon are in the party, and only those get XP; the PC Box has room for 960 more.
 - **Evolving:** a Pokémon that glows gold is ready. Click it and choose EVOLVE. After `evolve auto` in the command box they evolve by themselves.
-- **When nobody sees it:** while the strip is hidden, behind another window, or on a locked screen, XP and time together go on, and wild Pokémon wait. `off` in the command box lets your Pokémon rest and stops all motion; `on` brings them back.
+- **When nobody sees it:** while the strip is hidden, behind another window, or on a locked screen, XP and time together go on, and wild Pokémon wait. They also wait while one of the four windows is open: the next one comes some seconds after it, and one that is there already stands still for up to 5 minutes. `off` in the command box lets your Pokémon rest and stops all motion; `on` brings them back.
 
 ## Catch a wild one
 
@@ -38,7 +38,7 @@ The palette has the mod's other commands too. Type `pokemon`: it spells them wit
 | Window  | On the strip       | In the palette       | In the command box |
 | ------- | ------------------ | -------------------- | ------------------ |
 | Pokédex | "Pokédex"          | **Pokemon: Pokedex** | `dex`              |
-| PC Box  | "Box"              | **Pokemon: PC box**  | `box`              |
+| PC Box  | "Box"              | **Pokemon: PC Box**  | `box`              |
 | Mart    | the ₽, top right   | **Pokemon: Mart**    | `mart`             |
 | Region  | its name, top left | **Pokemon: regions** | none               |
 

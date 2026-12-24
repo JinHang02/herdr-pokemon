@@ -50,7 +50,7 @@ test('a name that fits several lists them, party first; a number picks one', () 
     spot: { place: 'party', at: 1, member: girl },
   })
   const out = findMembers(s, 'eevee 3', both, 'release ', levelOf)
-  expect('error' in out && out.error).toContain('#1 Eevee ♀ Lv 24 (party)\n  #2 ✨ Eevee ♂ Lv 3 (PC box)')
+  expect('error' in out && out.error).toContain('#1 Eevee ♀ Lv 24 (party)\n  #2 ✨ Eevee ♂ Lv 3 (PC Box)')
   expect(findMembers(s, 'pikachu', both, 'release ', levelOf)).toEqual({
     spot: { place: 'party', at: 0, member: s.party[0] },
   })
@@ -81,7 +81,7 @@ test('a last word that is a form stays the form', () => {
 test('only the places a command allows; a near miss gets a suggestion naming the command', () => {
   const s = { ...emptySave(), party: [member('pikachu')], box: [member('eevee')] }
   expect(ids(findMembers(s, 'eevee', ['party'], 'deposit ', levelOf))).toMatch(/^No eevee in your party\. Your party:/)
-  expect(ids(findMembers(s, 'pikachu', ['box'], '', levelOf))).toBe('No pikachu in your PC box.')
+  expect(ids(findMembers(s, 'pikachu', ['box'], '', levelOf))).toBe('No pikachu in your PC Box.')
   expect(ids(findMembers(s, 'eeve', ['box'], 'add ', levelOf))).toBe('Did you mean Eevee? Run /pokemon add eevee')
   expect(ids(findMembers(s, 'pikachoo', ['party'], 'everstone ', levelOf))).toBe(
     'Did you mean Pikachu? Run /pokemon everstone pikachu',
@@ -93,7 +93,7 @@ test('only the places a command allows; a near miss gets a suggestion naming the
   )
 })
 
-test('a plain name reaches another form in the party only; one in the PC box it points at, picking none', () => {
+test('a plain name reaches another form in the party only; one in the PC Box it points at, picking none', () => {
   const alolan = member('vulpix', { form: 'alola' })
   expect(ids(findMembers({ ...emptySave(), party: [alolan] }, 'vulpix', ['party'], '', levelOf))).toBe(alolan.id)
   expect(ids(findMembers({ ...emptySave(), box: [alolan] }, 'vulpix', ['box'], 'release ', levelOf))).toBe(
@@ -115,11 +115,11 @@ test('the numbered list: gender, shiny, level, what it holds and where it is', (
     { place: 'box', at: 0, member: boy },
   ]
   expect(formatChoices(choices, 'eevee', 'release ', levelOf)).toBe(
-    'Which Eevee?\n  #1 Eevee ♀ Lv 24 (party)\n  #2 ✨ Eevee ♂ Lv 3 (PC box)\nAdd the number: /pokemon release eevee 2',
+    'Which Eevee?\n  #1 Eevee ♀ Lv 24 (party)\n  #2 ✨ Eevee ♂ Lv 3 (PC Box)\nAdd the number: /pokemon release eevee 2',
   )
   const held = [{ ...choices[0], member: { ...girl, heldItem: 'everstone' } } as Spot, choices[1] as Spot]
   expect(formatChoices(held, 'eevee', 'give water-stone ', levelOf)).toBe(
-    'Which Eevee?\n  #1 Eevee ♀ Lv 24 holding Everstone (party)\n  #2 ✨ Eevee ♂ Lv 3 (PC box)\nAdd the number: /pokemon give water-stone eevee 2',
+    'Which Eevee?\n  #1 Eevee ♀ Lv 24 holding Everstone (party)\n  #2 ✨ Eevee ♂ Lv 3 (PC Box)\nAdd the number: /pokemon give water-stone eevee 2',
   )
 })
 
@@ -144,16 +144,16 @@ test('a number that is part of a name stays in the name; a suggestion keeps a nu
   const lone = { ...emptySave(), party: [member('pikachu')], box: [member('porygon', { id: 'lone' })] }
   const owned: ('party' | 'box')[] = ['party', 'box']
   expect(ids(findMembers(lone, 'porygon 2', owned, '', levelOf, NAMES))).toMatch(
-    /^No porygon 2 in your party or PC box\./,
+    /^No porygon 2 in your party or PC Box\./,
   )
-  expect(ids(findMembers(lone, 'porygon 2', ['box'], 'add ', levelOf, NAMES))).toBe('No porygon 2 in your PC box.')
+  expect(ids(findMembers(lone, 'porygon 2', ['box'], 'add ', levelOf, NAMES))).toBe('No porygon 2 in your PC Box.')
   expect(ids(findMembers(lone, 'porygon 3', owned, '', levelOf, NAMES))).toBe(
-    'Which Porygon?\n  #1 Porygon Lv 1 (PC box)\nAdd the number: /pokemon porygon 1',
+    'Which Porygon?\n  #1 Porygon Lv 1 (PC Box)\nAdd the number: /pokemon porygon 1',
   )
   expect(ids(findMembers(lone, 'porygon 1', owned, '', levelOf, NAMES))).toBe('lone')
   const zygarde = { ...emptySave(), party: [member('zygarde', { id: 'plain' })] }
   expect(ids(findMembers(zygarde, 'zygarde 10', owned, '', levelOf, NAMES))).toMatch(
-    /^No zygarde 10 in your party or PC box\./,
+    /^No zygarde 10 in your party or PC Box\./,
   )
   expect(ids(findMembers(zygarde, 'zygarde 1', owned, '', levelOf, NAMES))).toBe('plain')
   // Two plain Zygarde: 10 is past their end and a form of its own, so it is that form (none of yours); 2 is the second.
@@ -265,7 +265,7 @@ test('`shiny` anywhere, a number before or after it: the list is of shiny ones a
   for (const query of ['eevee 3 shiny', 'shiny eevee 3', 'eevee shiny 3'])
     expect([query, ids(findMembers(s, query, both, 'release ', levelOf))]).toEqual([
       query,
-      'Which Eevee?\n  #1 ✨ Eevee Lv 1 (party)\n  #2 ✨ Eevee Lv 1 (PC box)\nAdd the number: /pokemon release shiny eevee 2',
+      'Which Eevee?\n  #1 ✨ Eevee Lv 1 (party)\n  #2 ✨ Eevee Lv 1 (PC Box)\nAdd the number: /pokemon release shiny eevee 2',
     ])
   for (const query of ['eevee 2 shiny', 'shiny eevee 2', 'eevee shiny 2'])
     expect([query, ids(findMembers(s, query, both, 'release ', levelOf))]).toEqual([query, 's2'])
@@ -273,7 +273,7 @@ test('`shiny` anywhere, a number before or after it: the list is of shiny ones a
     expect(ids(findMembers(s, query, both, 'release ', levelOf))).toMatch(/^Which Eevee\?\n/)
 })
 
-test('a suggestion is only of someone it then finds: another form only in the PC box, never a shiny you lack', () => {
+test('a suggestion is only of someone it then finds: another form only in the PC Box, never a shiny you lack', () => {
   const s = {
     ...emptySave(),
     party: [member('pikachu'), member('eevee')],
@@ -284,14 +284,14 @@ test('a suggestion is only of someone it then finds: another form only in the PC
   )
   expect(ids(findMembers(s, 'typhlosion hisui', both, 'release ', levelOf, NAMES))).toBe('ty')
   expect(ids(findMembers(s, 'shiny eevve', both, 'release ', levelOf, NAMES))).toMatch(
-    /^No shiny Eevee in your party or PC box\. Your party:/,
+    /^No shiny Eevee in your party or PC Box\. Your party:/,
   )
   // Spelled right, with only another form boxed: that one is pointed at (an add goes on to catch a plain one).
   expect(ids(findMembers(s, 'typhlosion', ['box'], 'add ', levelOf, NAMES))).toBe(
     'Did you mean Typhlosion (Hisui)? Run /pokemon add typhlosion hisui',
   )
   // A name of its own that none of yours is: no guess at another one.
-  expect(ids(findMembers(s, 'pikachu', ['box'], 'add ', levelOf, NAMES))).toBe('No pikachu in your PC box.')
+  expect(ids(findMembers(s, 'pikachu', ['box'], 'add ', levelOf, NAMES))).toBe('No pikachu in your PC Box.')
 })
 
 test('a number past the end of one answers with the list of one', () => {
@@ -443,7 +443,7 @@ test('`lv 30` anywhere narrows a name to those at that level; a number then pick
     'Did you mean Eevee? Run /pokemon release lv 5 eevee',
   )
   expect(ids(findMembers(s, 'eevee lv 9', both, 'release ', levelOf, NAMES))).toMatch(
-    /^No eevee lv 9 in your party or PC box\./,
+    /^No eevee lv 9 in your party or PC Box\./,
   )
 })
 
@@ -454,7 +454,7 @@ test('a long list shows the first ten, says how many more, and how to narrow the
   expect(text).toBe(
     [
       'Which Eevee?',
-      ...box.slice(0, 10).map((_, i) => `  ${`#${i + 1}`.padStart(3)} Eevee Lv ${(i % 5) + 1} (PC box)`),
+      ...box.slice(0, 10).map((_, i) => `  ${`#${i + 1}`.padStart(3)} Eevee Lv ${(i % 5) + 1} (PC Box)`),
       '  … and 15 more. Fewer:',
       '    /pokemon release shiny eevee',
       '    /pokemon release eevee lv 1',
@@ -533,8 +533,8 @@ test('a long "Which …?" list is labelled #1 … #10, which Claude Code doesn\'
   const found = findMembers({ ...emptySave(), box }, 'eevee', both, 'release ', levelOf)
   const lines = ('choices' in found ? formatChoices(found.choices, 'eevee', 'release ', levelOf) : '').split('\n')
   expect(lines.filter(l => /^ {0,3}\d{1,9}[.)]( |\t|$)/.test(l))).toEqual([])
-  expect(lines.slice(1, 3)).toEqual(['   #1 Eevee Lv 1 (PC box)', '   #2 Eevee Lv 2 (PC box)'])
-  expect(lines[10]).toBe('  #10 Eevee Lv 10 (PC box)')
+  expect(lines.slice(1, 3)).toEqual(['   #1 Eevee Lv 1 (PC Box)', '   #2 Eevee Lv 2 (PC Box)'])
+  expect(lines[10]).toBe('  #10 Eevee Lv 10 (PC Box)')
   expect(lines.at(-1)).toBe('Add the number: /pokemon release eevee 10')
 })
 
@@ -545,8 +545,8 @@ test('a narrowing that would leave one is never offered: a lone shiny gets its o
   const text = 'choices' in found ? formatChoices(found.choices, 'eevee', 'release ', levelOf) : ''
   // No `shiny` hint (it would release that one at once); `lv 5` still lists thirteen.
   expect(text.split('\n').slice(-5)).toEqual([
-    '  #10 Eevee Lv 5 (PC box)',
-    '  #14 ✨ Eevee Lv 6 (PC box)',
+    '  #10 Eevee Lv 5 (PC Box)',
+    '  #14 ✨ Eevee Lv 6 (PC Box)',
     '  … and 3 more. Fewer:',
     '    /pokemon release eevee lv 5',
     'Add the number: /pokemon release eevee 10',
@@ -554,7 +554,7 @@ test('a narrowing that would leave one is never offered: a lone shiny gets its o
   expect(ids(findMembers({ ...emptySave(), box }, 'eevee 14', both, 'release ', levelOf))).toBe('lone')
 })
 
-test('a search compares few names, however misspelt or long, over every species and a full PC box', () => {
+test('a search compares few names, however misspelt or long, over every species and a full PC Box', () => {
   const species = Object.keys(SPECIES)
   const box = Array.from({ length: 960 }, (_, i) => member(species[i % species.length]!, { id: `b${i}` }))
   const s = { ...emptySave(), party: [member('koffing', { id: 'k' })], box }
