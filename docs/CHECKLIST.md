@@ -45,6 +45,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | SUMMARY                                                      | menu:70                  | menu-summary                         | ok           |
 | ITEM: its pages, by mouse and by key                         | menu:81, 84, 87          | menu-items, menu-items-2             | ok           |
 | ITEM: one it can't use is refused, and kept                  | menu:89, 91              | menu-item-refused                    | ok           |
+| ITEM: a stone's row names the form it gives in the region    | party-menu-flow.test:557 |                                      | unit only    |
 | ITEM: give, take, swap for the one held                      | menu:97, 103, 122        | menu-take, menu-item-swapped         | ok           |
 | ITEM: a Rare Candy is a level                                | menu:131                 | menu-rare-candy                      | ok           |
 | PET, which writes nothing                                    | menu:138, 140            | menu-pet                             | ok           |
@@ -55,6 +56,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | EVOLVE: why not yet                                          | hours:73                 | hours-refused                        | ok           |
 | LEAD, which the lead has not                                 | menu:38, 165             | menu-lead                            | ok           |
 | SWAP W/ PC: pages, search, no match                          | menu:172, 177, 195       | menu-swap, menu-swap-none            | ok           |
+| Its search: ♀, ♂, accents, letters of any language           | party-menu.test:240      |                                      | unit only    |
 | SWAP W/ PC: a name typed without its signs                   | menu:188                 | menu-swap-mr-mime, menu-swap-flabebe | to run       |
 | NICKNAME: typed, pasted, refused, cancelled, cleared         | menu:204, 214, 225, 241  | menu-nickname                        | ok           |
 | MOVE TO PC: no and yes                                       | menu:249, 252            | menu-move                            | ok           |
@@ -143,31 +145,31 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 
 ## 7. The PokéMart
 
-| Feature                                                     | Check                          | Capture                                      | Result |
-| ----------------------------------------------------------- | ------------------------------ | -------------------------------------------- | ------ |
-| Opened by the wallet's pill, by `mart`                      | screens:54, commands:140       | screens-mart, commands-mart                  | ok     |
-| Tab Stones                                                  | screens:66                     | screens-mart-tab-1                           | ok     |
-| Tab Hold items                                              | screens:130                    | screens-mart-metal-coat                      | ok     |
-| Tab Special                                                 | screens:130                    | screens-mart-linking-cord                    | ok     |
-| Tab Other                                                   | screens:130                    | screens-mart-lucky-egg                       | ok     |
-| Tab Tickets, opened by the region's pill                    | screens:150                    | screens-tickets                              | ok     |
-| How many, Max, the buy, by mouse                            | screens:64, 72, 66             | screens-mart-bought                          | ok     |
-| Tabs, rows, how many, the buy, x, by key                    | screens:98, 109, 111, 114, 167 | screens-mart-scrolled                        | ok     |
-| Not enough ₽; no more than 999                              | screens:140, 77                | screens-mart-too-dear, screens-mart-bag-full | ok     |
-| By typing: `buy`                                            | commands:112                   |                                              | ok     |
-| Shut while a visitor is out                                 | catch:70                       |                                              | ok     |
-| A click on a Pokémon beside it opens no menu, then or later | screens:83, 87                 | screens-mart-clicked-beside                  | to run |
+| Feature                                                     | Check                           | Capture                                      | Result |
+| ----------------------------------------------------------- | ------------------------------- | -------------------------------------------- | ------ |
+| Opened by the wallet's pill, by `mart`                      | screens:54, commands:140        | screens-mart, commands-mart                  | ok     |
+| Tab Stones                                                  | screens:66                      | screens-mart-tab-1                           | ok     |
+| Tab Hold items                                              | screens:136                     | screens-mart-metal-coat                      | ok     |
+| Tab Special                                                 | screens:136                     | screens-mart-linking-cord                    | ok     |
+| Tab Other                                                   | screens:136                     | screens-mart-lucky-egg                       | ok     |
+| Tab Tickets, opened by the region's pill                    | screens:156                     | screens-tickets                              | ok     |
+| How many, Max, the buy, by mouse                            | screens:64, 72, 66              | screens-mart-bought                          | ok     |
+| Tabs, rows, how many, the buy, x, by key                    | screens:104, 115, 117, 120, 173 | screens-mart-scrolled                        | ok     |
+| Not enough ₽; no more than 999                              | screens:146, 77                 | screens-mart-too-dear, screens-mart-bag-full | ok     |
+| By typing: `buy`                                            | commands:112                    |                                              | ok     |
+| Shut while a visitor is out                                 | catch:70                        |                                              | ok     |
+| A click on a Pokémon beside it opens no menu, then or later | screens:84, 88, 91              | screens-mart-clicked-beside                  | to run |
 
 ## 8. Regions
 
 | Feature                                                             | Check                   | Capture                                       | Result |
 | ------------------------------------------------------------------- | ----------------------- | --------------------------------------------- | ------ |
-| A ticket: refused, bought, owned                                    | screens:154, 161, 162   | screens-ticket-refused, screens-ticket-bought | ok     |
-| No ticket, no crossing                                              | screens:147             |                                               | ok     |
+| A ticket: refused, bought, owned                                    | screens:160, 167, 168   | screens-ticket-refused, screens-ticket-bought | ok     |
+| No ticket, no crossing                                              | screens:153             |                                               | ok     |
 | `travel` to Kanto, Johto, Hoenn, Sinnoh, Unova, Kalos, Alola, Galar | catch:46                |                                               | ok     |
-| The ferry's screen, to its end and closed early                     | screens:173, 182, 227   | screens-ferry, screens-ferry-late             | ok     |
-| The region's name in the strip                                      | screens:149 (its click) | screens-johto                                 | ok     |
-| There after a restart                                               | screens:206             |                                               | ok     |
+| The ferry's screen, to its end and closed early                     | screens:179, 188, 233   | screens-ferry, screens-ferry-late             | ok     |
+| The region's name in the strip                                      | screens:155 (its click) | screens-johto                                 | ok     |
+| There after a restart                                               | screens:212             |                                               | ok     |
 
 ## 9. Land, sky and weather
 
@@ -219,19 +221,19 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | The game goes on from the copy of the last good save                                | save:61, 62                                      | save-damaged                           | ok        |
 | The copy is damaged too: the party of Claude Code comes again                       | save:74, 75                                      |                                        | ok        |
 | The copy never undoes a restart                                                     | save:87, 89                                      | save-restarted-damaged                 | ok        |
-| The copy is made again once an hour                                                 | tests/herdr/host.test:538                        |                                        | unit only |
+| The copy is made again once an hour                                                 | tests/herdr/host.test:557                        |                                        | unit only |
 | After Herdr cut some of the game off, it starts anew: nothing undone, nothing twice | tests/herdr/cut.test:16                          |                                        | unit only |
 | Nothing to bring over: try again, start new                                         | save:109, 121, 130                               | save-failed, save-asking, save-new     | ok        |
 | Herdr's save put aside, Claude Code's party comes again (docs/MIGRATE.md)           | save:133                                         | save-migrated                          | ok        |
-| Keep or fresh, for a save from before the regions                                   | screens:49, 270                                  | screens-keep-or-fresh, screens-fresh   | ok        |
+| Keep or fresh, for a save from before the regions                                   | screens:49, 276                                  | screens-keep-or-fresh, screens-fresh   | ok        |
 | `keep`, `fresh`                                                                     | journey:79, 178                                  |                                        | ok        |
-| The starter screen, by mouse and by key                                             | screens:261, 219                                 | screens-starter, screens-starter-asked | ok        |
+| The starter screen, by mouse and by key                                             | screens:267, 225                                 | screens-starter, screens-starter-asked | ok        |
 | `choose`                                                                            | journey:165                                      |                                        | ok        |
-| `choose` for a starter put off: told once, then opened again, with the keys         | screens:191, 197, 198                            | screens-starter-later                  | ok        |
+| `choose` for a starter put off: told once, then opened again, with the keys         | screens:197, 203, 204                            | screens-starter-later                  | ok        |
 | `choose` for the first partner of a new player, put off                             | install:347                                      | install-fresh-later                    | ok        |
-| The starters of Kanto and Johto                                                     | screens:252, 219                                 |                                        | ok        |
+| The starters of Kanto and Johto                                                     | screens:258, 225                                 |                                        | ok        |
 | The starters of the six other regions                                               | region-starters.test:375, travel-regions.test:40 |                                        | unit only |
-| `restart`: no and yes                                                               | screens:241, 244; journey:150, 156               | screens-restart                        | ok        |
+| `restart`: no and yes                                                               | screens:247, 250; journey:150, 156               | screens-restart                        | ok        |
 | After it the strip is empty, also with the choice put off                           | journey:160                                      | journey-restarted-empty                | to run    |
 
 ## 12. Settings
@@ -266,29 +268,30 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 
 Each with the payloads of Claude Code (`hooks`) and of Codex (`hooks-codex`, which runs the same lines).
 
-| Feature                                                            | Check               | Capture                           | Result |
-| ------------------------------------------------------------------ | ------------------- | --------------------------------- | ------ |
-| Tests pass: a cheer                                                | hooks:84            | hooks-claude-passed               | ok     |
-| Tests or a build fail: a faint                                     | hooks:93, 107       | hooks-claude-failed               | ok     |
-| A run that prints its failure first is no pass                     | hooks:102, 103      |                                   | to run |
-| An edit that fails: a faint (Claude Code; Codex doesn't tell)      | hooks:111           |                                   | ok     |
-| Three failures in a row: a faint (Claude Code; Codex doesn't tell) | hooks:136           |                                   | ok     |
-| Push: Pidgey with a letter                                         | hooks:147           | hooks-claude-push                 | ok     |
-| Install: boxes                                                     | hooks:147           | hooks-claude-boxes                | ok     |
-| Stash: dug in                                                      | hooks:147           | hooks-claude-stash                | ok     |
-| Rebase: a warp                                                     | hooks:147           | hooks-claude-rebase               | ok     |
-| Lint passes: a sparkle                                             | hooks:147           | hooks-claude-lint                 | ok     |
-| Conflict: confused                                                 | hooks:157           | hooks-claude-conflict             | ok     |
-| `rm -rf`: eyes covered                                             | hooks:157           | hooks-claude-rm                   | ok     |
-| A test or build of 30 s: Strength, until it ends                   | hooks:193, 200      | hooks-claude-strength             | ok     |
-| Compaction, and the spring at its end                              | hooks:167, 176      | hooks-claude-compacting           | ok     |
-| Subagents                                                          | hooks:179, 191      | hooks-claude-subagent             | ok     |
-| A turn of 10 minutes: the campfire                                 | hooks:202, rest:58  | hooks-claude-camp, agents-camp    | ok     |
-| A commit: a cheer, paid once with git                              | hooks:214, 217, 225 |                                   | ok     |
-| Each reply of a Claude Code that stays at work: +2 and a hop, once | hooks:241, 251      | hooks-claude-reply                | ok     |
-| A commit in the middle of a turn: paid within a minute, once       | hooks:249, 251      |                                   | ok     |
-| `/pokemon-play` for each of them                                   | plays:61            | plays-normal-push-2 …             | ok     |
-| Connecting and disconnecting                                       | connect:137, 170    | connect-claude, disconnect-claude | ok     |
+| Feature                                                            | Check                       | Capture                           | Result    |
+| ------------------------------------------------------------------ | --------------------------- | --------------------------------- | --------- |
+| Tests pass: a cheer                                                | hooks:84                    | hooks-claude-passed               | ok        |
+| Tests or a build fail: a faint                                     | hooks:93, 107               | hooks-claude-failed               | ok        |
+| A run that prints its failure first is no pass                     | hooks:102, 103              |                                   | to run    |
+| 86 real-looking outputs: no wrong pay, no wrong faint              | tests/herdr/outcome.test:48 |                                   | unit only |
+| An edit that fails: a faint (Claude Code; Codex doesn't tell)      | hooks:111                   |                                   | ok        |
+| Three failures in a row: a faint (Claude Code; Codex doesn't tell) | hooks:136                   |                                   | ok        |
+| Push: Pidgey with a letter                                         | hooks:147                   | hooks-claude-push                 | ok        |
+| Install: boxes                                                     | hooks:147                   | hooks-claude-boxes                | ok        |
+| Stash: dug in                                                      | hooks:147                   | hooks-claude-stash                | ok        |
+| Rebase: a warp                                                     | hooks:147                   | hooks-claude-rebase               | ok        |
+| Lint passes: a sparkle                                             | hooks:147                   | hooks-claude-lint                 | ok        |
+| Conflict: confused                                                 | hooks:157                   | hooks-claude-conflict             | ok        |
+| `rm -rf`: eyes covered                                             | hooks:157                   | hooks-claude-rm                   | ok        |
+| A test or build of 30 s: Strength, until it ends                   | hooks:193, 200              | hooks-claude-strength             | ok        |
+| Compaction, and the spring at its end                              | hooks:167, 176              | hooks-claude-compacting           | ok        |
+| Subagents                                                          | hooks:179, 191              | hooks-claude-subagent             | ok        |
+| A turn of 10 minutes: the campfire                                 | hooks:202, rest:58          | hooks-claude-camp, agents-camp    | ok        |
+| A commit: a cheer, paid once with git                              | hooks:214, 217, 225         |                                   | ok        |
+| Each reply of a Claude Code that stays at work: +2 and a hop, once | hooks:241, 251              | hooks-claude-reply                | ok        |
+| A commit in the middle of a turn: paid within a minute, once       | hooks:249, 251              |                                   | ok        |
+| `/pokemon-play` for each of them                                   | plays:61                    | plays-normal-push-2 …             | ok        |
+| Connecting and disconnecting                                       | connect:137, 170            | connect-claude, disconnect-claude | ok        |
 
 ## 14. Commands
 
@@ -359,7 +362,7 @@ Each with the payloads of Claude Code (`hooks`) and of Codex (`hooks-codex`, whi
 | Ready to evolve                                  | evolve:82                  | evolve-rays  | ok                |
 | An evolution that has happened                   | evolve:104                 | evolve-white | ok                |
 | The menu's: refused, petted, named               | menu:89, 138, 204, 240     | menu-pet     | ok                |
-| A starter, a save kept                           | screens:218, 48            |              | ok                |
+| A starter, a save kept                           | screens:224, 48            |              | ok                |
 | An answer that comes with the box shut           | box:164                    |              | ok                |
 | A damaged save                                   | save:66                    | save-damaged | ok                |
 | None at rest, none twice                         | agents:222, save:54        |              | ok                |
@@ -376,10 +379,10 @@ Two cores on one Mac stand for two Macs; the test restarts Herdr itself. A real 
 | After the yes and a restart: that party, and a toast that says so  | share:134, 135           | share-used                      | ok        |
 | What one Mac changes, the other shows; no change is lost           | share:148, 174           | share-both                      | ok        |
 | “Waiting for …”, and back by itself                                | share:171, 174           | share-waiting, share-back       | ok        |
-| “Stop sharing”: this Mac's own party, untouched                    | share:230, 235           | share-stop, share-own           | ok        |
-| A catch while the line is down: the visitor is back, or it says so | share:185                | share-catch-lost                | to run    |
-| A new Mac still gets its first starter after it                    | share:282                | share-new-mac                   | to run    |
-| “Share this party”, a restart, and “stop sharing” here             | share:246, 247, 266, 267 | share-this, share-shared        | ok        |
+| “Stop sharing”: this Mac's own party, untouched                    | share:232, 237           | share-stop, share-own           | ok        |
+| A catch while the line is down: the visitor is back, or it says so | share:187                | share-catch-lost                | to run    |
+| A new Mac still gets its first starter after it                    | share:284                | share-new-mac                   | to run    |
+| “Share this party”, a restart, and “stop sharing” here             | share:248, 249, 268, 269 | share-this, share-shared        | ok        |
 | Each agent is paid once                                            | share:84                 | share-agents, share-agents-both | ok        |
 | Killed at any step of share, use and stop: one whole party         | tests/herdr/shared.test  |                                 | unit only |
 | A line that drops during a purchase, a catch or XP: made once      | tests/herdr/shared.test  |                                 | unit only |
@@ -390,9 +393,10 @@ Two cores on one Mac stand for two Macs; the test restarts Herdr itself. A real 
 | Feature                                                 | Check                           | Capture | Result    |
 | ------------------------------------------------------- | ------------------------------- | ------- | --------- |
 | CPU: calm, walking, hidden, covered                     | cpu, cpu-lake, cpu-forest, cost |         | ok        |
+| A misspelt name compares few of the 905 names           | members.test:557                |         | unit only |
 | A screen that stands still is not drawn again           | menu:43, screens:59             |         | ok        |
 | 10 pictures a second at work, 5 strolling, 3.3 asleep   | beat.test:126, 159, 160         |         | unit only |
-| An evolution and the ferry: 10 redraws a second at most | evolve:98, screens:181          |         | ok        |
+| An evolution and the ferry: 10 redraws a second at most | evolve:98, screens:187          |         | ok        |
 
 `cpu`, measured on 2026-12-23 on an M2 Pro, in points of one core. Over the hidden strip: walking in rain +11.1, in clear weather +9.0, calm +6.4 and +5.5. Hidden, over a layout without it: +0.7. `cpu-lake` and `cpu-forest` last ran before the clean-up of the code.
 
