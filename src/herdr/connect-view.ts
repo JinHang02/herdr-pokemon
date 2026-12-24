@@ -57,7 +57,7 @@ const DONE = {
   },
 }
 const TOLD =
-  'Your Pokémon react to tests, commits, pushes and more. For that a Node.js script on this Mac is told each shell command and its result, failed edits, each finished reply, subagents and compactions.'
+  'Your Pokémon react to tests, commits, pushes and more. For that a Node.js script on this computer is told each shell command and its result, failed edits, each finished reply, subagents and compactions.'
 const KEPT =
   "It keeps only what happened, when, in which terminal, failures in a row and, from the result, a commit's short id, in ~/.local/state/pokemon-herdr. The game's save keeps the last 200 of those ids."
 const LEFT =
@@ -66,7 +66,7 @@ const ENTRIES = {
   connect: [
     TOLD,
     KEPT,
-    'These entries are added to the file, or renewed where it has them; the rest stays, and no copy is kept. For agents on this Mac, inside Herdr. Disconnect before you remove the mod.',
+    'These entries are added to the file, or renewed where it has them; the rest stays, and no copy is kept. For agents on this computer, inside Herdr. Disconnect before you remove the mod.',
   ],
   disconnect: [`These entries are taken out of the file; the rest stays, and no copy is kept. ${LEFT}`],
 }
@@ -80,7 +80,7 @@ const NOTES = {
     pi: [
       TOLD.replace('each finished reply, ', ''),
       KEPT,
-      'This file, a small extension, is put among your Pi extensions, or renewed if it is there. Your other extensions and your settings stay as they are. For Pi on this Mac, inside Herdr. Disconnect before you remove the mod.',
+      'This file, a small extension, is put among your Pi extensions, or renewed if it is there. Your other extensions and your settings stay as they are. For Pi on this computer, inside Herdr. Disconnect before you remove the mod.',
       'Only a Pi that you see in a terminal tells: not pi -p, and not the Pi that a subagent runs in, whose work is its own.',
     ],
   },

@@ -288,7 +288,7 @@ async function nodeRefusal(io     ) {
   const said = await io.exec('node', ['--version'], { timeout: 5000 }).catch(() => null)
   const [version, major, minor] = /^v(\d+)\.(\d+)\S*/.exec(said?.stdout ?? '') ?? []
   if (Number(major) > 22 || (Number(major) === 22 && Number(minor) >= 18)) return
-  return `The hook runs on Node.js 22.18 or newer, and ${version ? `this Mac has ${version}` : 'Herdr finds none on this Mac'}. ${version ? 'Install it, then try again.' : 'Install it, then quit Herdr and open it again.'}`
+  return `The hook runs on Node.js 22.18 or newer, and ${version ? `this computer has ${version}` : 'Herdr finds none on this computer'}. ${version ? 'Install it, then try again.' : 'Install it, then quit Herdr and open it again.'}`
 }
 
 /** What a yes would do to the agent's file. Writes nothing. */

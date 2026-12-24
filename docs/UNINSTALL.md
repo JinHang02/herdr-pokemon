@@ -80,7 +80,7 @@ Then see which Pokémon there are, with the script in [step 1 of MIGRATE.md](MIG
 
 ## 3. Stop sharing
 
-Only if step 1 said `SHARED`. Ask the person to choose **Pokémon: stop sharing**, and to wait until Herdr is back and says that the party is no longer shared, or that this Mac's own is back.
+Only if step 1 said `SHARED`. Ask the person to choose **Pokémon: stop sharing**, and to wait until Herdr is back and says that the party is no longer shared, or that this computer's own is back (older versions say "this Mac's own").
 
 **Check:** the script of MIGRATE.md no longer says `SHARED`.
 

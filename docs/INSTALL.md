@@ -133,7 +133,7 @@ Then the person lets Pi run a test that passes, in Herdr: the party cheers.
 
 ## What is recorded
 
-Where this guide or the mod says "Mac", a Linux or Windows computer is meant too, unless it says otherwise. On Windows `~` is the person's own folder (`$HOME`).
+Where this guide says "Mac", a Linux or Windows computer is meant too, unless it says otherwise. The mod says "computer"; an older version of it says "Mac". On Windows `~` is the person's own folder (`$HOME`).
 
 - **Nothing about you or your work leaves the computer.** A party you share goes to your own computers only. What the download sites see is [below](#what-is-loaded-from-the-net).
 - **The save** is in `~/.config/herdr-app/data/pokemon`. Beside it is a copy (`store.json.last`), made at each start and once an hour: should the save ever be damaged, the game goes on from that and tells you.

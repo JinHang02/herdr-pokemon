@@ -560,8 +560,8 @@ test('Node missing or older than 22.18 is said, to connect only', async t => {
   fs.writeFileSync(files.claude, on('{}'))
   for (const [version, why] of [
     [null, /Node.js 22.18 or newer.*finds none.*quit Herdr and open it again/],
-    ['v22.17.1', /this Mac has v22.17.1/],
-    ['v18.20.0', /this Mac has v18/],
+    ['v22.17.1', /this computer has v22.17.1/],
+    ['v18.20.0', /this computer has v18/],
     ['what?', /finds none/],
   ] as const) {
     box.node = version

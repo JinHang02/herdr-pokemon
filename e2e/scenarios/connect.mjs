@@ -234,7 +234,7 @@ export default async function (box) {
   node(null)
   await refused('no node', /Node.js 22.18 or newer, and Herdr finds none/)
   node('v22.17.0')
-  await refused('an old node', /this Mac has v22\.17\.0/)
+  await refused('an old node', /this computer has v22\.17\.0/)
   node('real')
   put('{ "a": 1, } // mine')
   await refused('comments', /isn't valid JSON/)

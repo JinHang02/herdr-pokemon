@@ -3,7 +3,7 @@
 
                                           
 import { stateOf } from './connect.js'
-import { isWindows } from './host.js'
+import { isMac } from './host.js'
                                      
 import { SIZES } from './strip.js'
 
@@ -93,6 +93,8 @@ const write = (tree      , text        ) => JSON.stringify(tree, null, 2) + (tex
 const stays = (tree      , text        ) =>
   `Everything else in it stays${write(tree, text) === text ? '' : ', but for line breaks and spaces set by hand'}.`
 
+const layoutKeys = () => (isMac() ? 'Cmd+Shift+L' : 'Ctrl+Shift+L')
+
 async function planFor(io     , herdr      , how           ) {
   const name = String(herdr.shared('layout') ?? 'main')
   const file = `${herdr.appHome()}/layouts/${name}.json`
@@ -108,7 +110,7 @@ async function planFor(io     , herdr      , how           ) {
     )
   if (at !== 'ok' && !isShipped)
     return no(
-      `The file can't be changed: it isn't there, or it or its folder is closed to writing. ${isWindows() ? 'Allow it' : 'In Finder choose Get Info on it and set “Read & Write”'}, then try again.`,
+      `The file can't be changed: it isn't there, or it or its folder is closed to writing. ${isMac() ? 'In Finder choose Get Info on it and set “Read & Write”' : 'Allow it'}, then try again.`,
     )
   const text = (await io.read(file)) ?? ''
   let tree      
@@ -127,7 +129,9 @@ async function planFor(io     , herdr      , how           ) {
         `The block “${left.id ?? 'without an id'}” shows Pokémon too, and you placed or renamed it yourself: take it out of the file by hand first.`,
       )
     if (!ours.length)
-      return no("The strip isn't in this layout. Switch to the layout that has it with Ctrl+Shift+L, then try again.")
+      return no(
+        `The strip isn't in this layout. Switch to the layout that has it with ${layoutKeys()}, then try again.`,
+      )
     const notes = [
       `What goes out of the file is shown below. ${stays(tree, text)}`,
       'The pictures the mod drew, in mods/pokemon-pictures, go too. Your party stays, in data/pokemon.',
@@ -141,7 +145,7 @@ async function planFor(io     , herdr      , how           ) {
   const next = addTo(tree)
   if (!next)
     return no(
-      "This layout doesn't show terminals in a place the strip can go under. Switch to another with Ctrl+Shift+L, then try again.",
+      `This layout doesn't show terminals in a place the strip can go under. Switch to another with ${layoutKeys()}, then try again.`,
     )
   // An id is there once: of the blocks that go in, one of the person's own may have it.
   const ids = nodesIn(next).map(node => node.id)
@@ -160,7 +164,7 @@ async function planFor(io     , herdr      , how           ) {
     blocks.length > 1 || nodes.some(isBall)
       ? 'Your Pokémon walk in a strip under the terminals. The Poké Ball at the right end of the status row hides and shows it.'
       : 'Your Pokémon walk in a strip under the terminals. This layout has no status row for the Poké Ball that hides it: “Pokémon: hide / show” in the palette does that.',
-    `“Pokémon: remove from my layout” takes it out again${isShipped ? ', and Ctrl+Shift+L steps back to this layout' : ''}.`,
+    `“Pokémon: remove from my layout” takes it out again${isShipped ? `, and ${layoutKeys()} steps back to this layout` : ''}.`,
   ]
   return { ...plan, entries: JSON.stringify(blocks, null, 2), notes, text, next: write(next, text), isShipped }
 }
@@ -200,7 +204,7 @@ export function layoutPage(how           , herdr      , clear                   
       if (strip() .hidden) herdr.run('layout.show', { id: STRIP.id })
       return plan.name === name
         ? `Added to “${name}”. Look under the terminals.`
-        : `Added to “${plan.name}” (layouts/${plan.name}.json), which is shown now. “${name}” is unchanged: Ctrl+Shift+L steps back to it.`
+        : `Added to “${plan.name}” (layouts/${plan.name}.json), which is shown now. “${name}” is unchanged: ${layoutKeys()} steps back to it.`
     },
   }
 }

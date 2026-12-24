@@ -458,7 +458,8 @@ test('a crossing plays on the first screen there is: the game has been told its 
   await until(() => game.screen() === 'scene')
 })
 
-const WAITING = "Waiting for den. Your Pokémon are safe there. To play with this Mac's own: “Pokémon: stop sharing”."
+const WAITING =
+  "Waiting for den. Your Pokémon are safe there. To play with this computer's own: “Pokémon: stop sharing”."
 const EVENTS = '/home/.local/state/pokemon-herdr/events.jsonl'
 const agent = (status: Seen['status']): Seen => ({ address: 'a', status, focused: true, folder: null, isLocal: true })
 
