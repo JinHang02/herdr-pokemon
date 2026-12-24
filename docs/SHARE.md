@@ -57,7 +57,7 @@ On `studio`, with the strip or the Poké Ball in sight, open the command palette
 
 ## 5. Use it on the other Macs
 
-On each of them, also with the strip or the Poké Ball in sight, choose **Pokémon: use a shared party**. If the strip asks a new Mac for a first partner, you don't have to choose one; it asks again if you stop sharing. The window shows whose party it is, such as `studio · Squirtle, Persian, Geodude · 8 in the box`. Choose **Yes, use it**. If more than one Mac shares, **No** shows the next one. Herdr restarts here too, and a message says "This Mac now plays with the party on studio."
+On each of them, also with the strip or the Poké Ball in sight, choose **Pokémon: use a shared party**. If the strip asks a new Mac for a first partner, you don't have to choose one; it asks again if you stop sharing. The window shows whose party it is, such as `studio · Squirtle, Persian, Geodude · 8 in the box`. Choose **Yes, use it**. If more than one Mac shares, **No** shows the next one. Herdr restarts here too, and a message says "This computer now plays with the party on studio." (An older version of the mod says "this Mac" where it now says "this computer".)
 
 ![The window “Use the party on den”: Squirtle, Persian, Geodude, 8 in the box, with the buttons No and Yes, use it](share.png)
 
@@ -70,7 +70,7 @@ It worked when both Macs show the same Pokémon and the same ₽. What you do on
 - **This Mac's own party is kept.** It is put aside when you use a shared one, and comes back with **Pokémon: stop sharing**.
 - **"Waiting for studio":** that Mac is off, asleep or can't be reached. Your Pokémon are safe there. The strip comes back by itself; until then this Mac's agents earn nothing. If `studio` is on, `hc machine ls` tells why.
 - **"studio needs a login":** run `hc machine login studio`. If your ssh key has a passphrase, on a Mac `ssh-add --apple-use-keychain ~/.ssh/id_ed25519` (or your key's name) before that saves you from typing it each time.
-- **"Update the mod on this Mac":** another one has a newer version whose party this one can't read. Update this one.
+- **"Update the mod on this computer"** (older versions: "on this Mac"): another one has a newer version whose party this one can't read. Update this one.
 - **After `studio` restarts**, such as for a macOS update, someone has to log in there and open Herdr before its agents earn again. To choose the time yourself, turn off **System Settings → General → Software Update → Automatic Updates → Install macOS updates**.
 - **XP:** each Mac pays for the agents that run on it, so nothing is paid twice. For that the Herdr app must be open on it, with the strip or the Poké Ball in its layout. A locked screen is fine. [Connect agents](INSTALL.md#5-connect-the-agents-if-they-want) on each Mac by itself.
 - **Agents on machines without the mod** earn XP for their turns, but only those the main Mac is connected to.

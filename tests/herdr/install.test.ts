@@ -366,3 +366,18 @@ test('an edit made at the last moment is never written over, neither by the yes 
   await assert.rejects(late.yes('add'), /changed/)
   assert.equal(late.files[late.file('zed')], theirs)
 })
+
+test("the key that switches layouts is named as the person's system has it", async t => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+  t.after(() => Object.defineProperty(process, 'platform', platform))
+  for (const [value, key] of [
+    ['darwin', 'Cmd'],
+    ['linux', 'Ctrl'],
+    ['win32', 'Ctrl'],
+    ['windows', 'Ctrl'],
+  ]) {
+    Object.defineProperty(process, 'platform', { ...platform, value })
+    const { refusal } = await desk('zed', JSON.stringify(zed)).look('remove')
+    assert.ok(refusal!.includes(`with ${key}+Shift+L,`), `${value}: ${refusal}`)
+  }
+})

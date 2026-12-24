@@ -90,7 +90,7 @@ export default async function (box) {
   let page = await open('use a shared party')
   assert.match(
     page.text,
-    /^No connected Mac shares a party\. On the Mac that has the party, choose “Pokémon: share this party”\. Then add/,
+    /^No connected computer shares a party\. On the computer that has the party, choose “Pokémon: share this party”\. Then add/,
   )
   shot('share-none')
   await shut()
@@ -131,7 +131,7 @@ export default async function (box) {
     await sleep(700)
   }
   await yes('share-use-yes')
-  assert.deepEqual(now().toasts, ['This Mac now plays with the party on den.'])
+  assert.deepEqual(now().toasts, ['This computer now plays with the party on den.'])
   assert.equal(names(), 'squirtle,persian,geodude')
   assert.equal(Object.keys(den.get().writers).length, 1, 'there before it has anything to save')
   await sleep(500)
@@ -174,7 +174,7 @@ export default async function (box) {
   assert.equal(den.store().save.party[0].nickname, 'Shelly')
   await sleep(500)
   shot('share-back')
-  assert.deepEqual(now().toasts, ['This Mac now plays with the party on den.'])
+  assert.deepEqual(now().toasts, ['This computer now plays with the party on den.'])
 
   // Lost in the middle of a catch: nothing is said while no one knows, and it is kept once den is back. Or it was known
   // that nothing was written: the visitor is back.
@@ -229,12 +229,12 @@ export default async function (box) {
   shot('share-agents')
 
   page = await open('stop sharing')
-  assert.equal(page.entries, 'This Mac · Eevee, Pidgey')
+  assert.equal(page.entries, 'This computer · Eevee, Pidgey')
   shot('share-stop')
   assert.equal(Object.keys(den.get().writers).length, 1)
   await yes()
   assert.equal(names(), 'eevee,pidgey')
-  assert.deepEqual(now().toasts, ["This Mac's own party is back."])
+  assert.deepEqual(now().toasts, ["This computer's own party is back."])
   await sleep(500)
   shot('share-own')
   const untouched = ({ save: { party, earned } }) => ({ party, earned })
@@ -245,7 +245,7 @@ export default async function (box) {
 
   // And this Mac's own.
   page = await open('share this party')
-  assert.equal(page.entries, 'This Mac · Eevee, Pidgey')
+  assert.equal(page.entries, 'This computer · Eevee, Pidgey')
   shot('share-this')
   await yes()
   assert.equal(names(), 'eevee,pidgey')
@@ -265,7 +265,7 @@ export default async function (box) {
   await turnEarns(box.doc.store, 4, "this party, den doesn't play it: both agents")
   shot('share-agents-both')
   page = await open('stop sharing')
-  assert.equal(page.entries, 'This Mac · Kept, Pidgey')
+  assert.equal(page.entries, 'This computer · Kept, Pidgey')
   shot('share-stop-here')
   await yes()
   await till(s => s.party[0].name.includes('Kept'))

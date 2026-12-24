@@ -61,6 +61,7 @@ export type Outside = Omit<Io, 'after' | 'redraw'>
 
 // Herdr calls it `windows`, Node `win32`; a browser (e2e/web) has no `process`.
 export const isWindows = () => typeof process !== 'undefined' && /^win/.test(process.platform)
+export const isMac = () => typeof process !== 'undefined' && /^(darwin|mac)/.test(process.platform)
 
 const NEEDS_GIT =
   "it needs Git for Windows (https://gitforwindows.org). Install it, then quit Herdr and open it again. With Herdr set to use WSL it doesn't work."
