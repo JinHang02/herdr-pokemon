@@ -1,7 +1,9 @@
-// Builds the mod into mods/pokemon/: every file its entry imports, types stripped, and the agents' hook as one file.
+// Builds the mod into mods/pokemon/: every file its entry imports, types stripped, the windows' icons, and the agents' hook as one file.
 import fs from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
+
+import { iconFiles } from './src/herdr/icons.ts'
 
 const SRC = path.join(import.meta.dirname, 'src')
 const ENGINE = path.join(SRC, 'engine/claude-code.ts')
@@ -29,7 +31,8 @@ function hook() {
   return `// Built from src/hook/: see build.mjs.\n${text}`
 }
 
-export function build(out) {
+/** `entry`: what is built, with all it imports: the mod, or for a test a part of it. */
+export function build(out, entry = ENTRY) {
   const files = new Map()
   const add = file => {
     if (files.has(file)) return
@@ -43,13 +46,15 @@ export function build(out) {
     })
     files.set(file, text)
   }
-  add(ENTRY)
+  add(entry)
   for (const f of fs.readdirSync(out, { recursive: true })) if (f.endsWith('.js')) fs.rmSync(path.join(out, f))
   for (const [file, text] of files) {
     const to = path.join(out, builtPath(file))
     fs.mkdirSync(path.dirname(to), { recursive: true })
     fs.writeFileSync(to, text)
   }
+  fs.mkdirSync(path.join(out, 'icons'), { recursive: true })
+  for (const [name, svg] of Object.entries(iconFiles())) fs.writeFileSync(path.join(out, 'icons', name), svg)
   fs.writeFileSync(path.join(out, 'hook.mjs'), hook())
   fs.copyFileSync(path.join(SRC, 'hook/before.sh'), path.join(out, 'before.sh'))
 }
