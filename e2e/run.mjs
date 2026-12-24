@@ -1,5 +1,5 @@
 // Runs e2e scenarios in a second Herdr of their own, beside the owner's: see README.md.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -286,9 +286,21 @@ exec sh -c "$last"
 function owner() {
   // The app, the core (named either way) and the holders, which keep their terminals alive.
   const program = /^ *\d+ .{24} +(\/\S*\/Herdr$|\/\S*( Core\.app\/\S*)?\/herdr-core (serve|hold|--hc-launchd)\b)/
-  const herdrs = exec('ps', ['-axo', 'pid=,lstart=,command='])
+  const running = exec('ps', ['-axo', 'pid=,lstart=,command='])
     .split('\n')
     .filter(line => program.test(line))
+  // Another run's have their log in its folder. lsof fails too when one of them has ended meanwhile, after telling of the rest.
+  const { stdout } = spawnSync('lsof', ['-p', running.map(line => parseInt(line)).join(), '-Fpn'], {
+    encoding: 'utf8',
+    timeout: 10_000,
+  })
+  const others = new Set(
+    (stdout ?? '')
+      .split(/^p/m)
+      .filter(files => files.includes('\nn/private/tmp/herdr-e2e-'))
+      .map(files => parseInt(files)),
+  )
+  const herdrs = running.filter(line => !others.has(parseInt(line)))
   const files = {}
   const list = file => (files[file] = quietly(() => fs.statSync(file).mtimeMs))
   const config = path.join(os.homedir(), '.config/herdr-app')
