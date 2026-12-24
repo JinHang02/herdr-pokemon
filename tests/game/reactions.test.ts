@@ -62,6 +62,8 @@ test('only a command that runs a test counts, wherever it sits in a chain or beh
     'make test',
     'deno test',
     './gradlew test',
+    './mvnw test',
+    'bundle exec rspec',
     'npx playwright test',
     'docker compose run --rm app pytest -q',
     'docker exec web sh -c "cd /app && npm test"',

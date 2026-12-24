@@ -16,8 +16,11 @@ const JEST =
 const JEST_BAD =
   'FAIL src/a.test.ts\n  ● adds\n\nTest Suites: 1 failed, 1 total\nTests:       1 failed, 4 passed, 5 total\nSnapshots:   2 passed, 2 total\nTime:        0.6 s\nRan all test suites.'
 const TITLE = '    [chromium] › a.spec.ts:3:1 › adds ─────────────'
-const PLAYWRIGHT = 'Running 4 tests using 1 worker\n....\n\n  4 passed (3.2s)'
-const PLAYWRIGHT_BAD = `Running 5 tests using 1 worker\n..F..\n\n  1) a.spec.ts\n\n  1 failed\n${TITLE}\n  4 passed (3.2s)`
+// Its dots, the default where CI is set, and its list: as 1.66.1 printed them.
+const PLAYWRIGHT = 'Running 5 tests using 1 worker\n·····\n  5 passed (237ms)'
+const PLAYWRIGHT_LIST =
+  'Running 3 tests using 1 worker\n\n  ✓  1 a.spec.js:1:49 › one (1ms)\n  ✓  2 a.spec.js:1:68 › two (0ms)\n  -  3 a.spec.js:1:92 › three\n\n  1 skipped\n  2 passed (214ms)'
+const PLAYWRIGHT_BAD = `Running 5 tests using 1 worker\n··F··\n\n  1) a.spec.ts\n\n  1 failed\n${TITLE}\n  4 passed (3.2s)`
 const PYTEST = 'tests/test_a.py ....    [100%]\n\n============== 4 passed in 0.12s =============='
 const PYTEST_BAD =
   'tests/test_a.py .F..\n=========== FAILURES ===========\nE   assert 1 == 2\n=========== short test summary info ===========\nFAILED tests/test_a.py::test_b - assert 1 == 2\n========= 1 failed, 3 passed in 0.12s ========='
@@ -27,6 +30,7 @@ const MOCHA_BAD =
 const GO = 'ok  \texample.com/a\t0.012s\nok  \texample.com/b\t(cached)'
 const GO_BAD =
   '--- FAIL: TestX (0.00s)\n    a_test.go:9: no\nFAIL\nFAIL\texample.com/a\t0.012s\nok  \texample.com/b\t0.010s\nFAIL'
+const GO_LONG = 'ok  \texample.com/a\t0.012s\n'.repeat(20).trimEnd()
 const CARGO =
   'running 3 tests\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n\n   Doc-tests x\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out'
 const CARGO_BAD =
@@ -35,6 +39,7 @@ const CARGO_BAD =
 const LINE = (n: number, of: number) => `${E}1A${E}2K[${n}/${of}] [chromium] › a.spec.ts:${n}:1 › adds\n`
 const PLAYWRIGHT_LINE = `Running 2 tests using 1 worker\n\n${LINE(1, 2)}${LINE(2, 2)}${E}1A${E}2K  2 passed (3.2s)`
 const VITEST_CHANGED = VITEST.replace('\n', '\n   Affected  2 of 9 test files (related to 3 changed files)\n')
+const noBlank = (text: string) => text.replace(/^\n/gm, '')
 const last = (text: string, n: number) => text.split('\n').slice(-n).join('\n')
 const first = (text: string, n: number) => text.split('\n').slice(0, n).join('\n')
 const COMMITTED = '[main 1a2b3c4] Fix 2 failing tests\n 1 file changed, 1 insertion(+)'
@@ -126,6 +131,7 @@ export const CASES: Case[] = [
   ],
   ['mocha | grep passing', 'failed', 'npx mocha | grep passing', '  1 passing (8ms)'],
   ['mocha | grep -v fail', 'failed', 'npx mocha | grep -v failing', '  1 passing (8ms)'],
+  ['mocha | grep -v, more than the empty lines', 'failed', "npx mocha | grep -v '^$\\|failing'", '  1 passing (8ms)'],
   // Cut from a file, not by a pipe.
   [
     'playwright > file; tail',
@@ -187,6 +193,12 @@ export const CASES: Case[] = [
     'npx playwright test | tail',
     `${TITLE}\n`.repeat(9) + '  4 passed (3.2s)',
   ],
+  ["go | sed -n '1,20p'", 'failed', "go test ./... 2>&1 | sed -n '1,20p'", GO_LONG],
+  ["go | sed -n '11,30p'", 'failed', "go test ./... 2>&1 | sed -n '11,30p'", GO_LONG],
+  ['go | sed 20q', 'failed', 'go test ./... 2>&1 | sed 20q', GO_LONG],
+  ["go | awk 'NR<=20'", 'failed', "go test ./... 2>&1 | awk 'NR<=20'", GO_LONG],
+  ['go > file; sed', 'failed', "go test ./... > o.txt 2>&1; sed -n '1,20p' o.txt", GO_LONG],
+  ['go | sed, with room for more', 'passed', "go test ./... 2>&1 | sed -n '1,200p'", GO],
   ['go | grep ok', 'failed', 'go test ./... | grep ^ok', 'ok  \texample.com/a\t0.012s'],
   ['playwright | sed passed', 'failed', "npx playwright test | sed -n '/passed/p'", '  4 passed (3.2s)'],
   // The failures first, or in part of the run.
@@ -312,17 +324,59 @@ export const CASES: Case[] = [
     'npx jest | tail; git log --oneline -3',
     `${JEST_BAD}\n1a2b3c4 All 10 passed\n1234567 10 passed`,
   ],
+  // Whose filter takes nothing from the tests.
+  [
+    'the log after | head',
+    'passed',
+    'npx jest | tail -20; git log --oneline | head -3',
+    `${JEST}\n1a2b3c4 one\n2b3c4d5 two\n3c4d5e6 three`,
+  ],
+  ['the files after | head', 'passed', 'npx jest | tail -20; ls | head -2', `${JEST}\na.txt\nb.txt`],
+  [
+    'the status between > file and tail',
+    'failed',
+    'npx jest > o.txt 2>&1; git status; tail -4 o.txt',
+    `On branch main\n${last(JEST, 4)}`,
+  ],
+  [
+    'the newest of the logs',
+    'failed',
+    'npx jest > logs/2.txt 2>&1; ls -t logs/* | head -1 | xargs tail -4',
+    last(JEST, 4),
+  ],
   ['a line of a log', 'passed', 'npx jest | tail', `validate: 2 errors expected\n${JEST}`],
   ['a commit refused after', 'passed', 'npx jest && git commit -m x', `${JEST}\nerror: pre-commit hook failed`, 1],
   // Lines that a runner sometimes puts before its counts.
   ['playwright, line by line', 'passed', 'npx playwright test --reporter=line | tail -5', PLAYWRIGHT_LINE],
-  ['playwright, a flaky one', 'passed', 'npx playwright test | tail', `..\n\n  1 flaky\n${TITLE}\n  4 passed (3.2s)`],
+  ['playwright, a flaky one', 'passed', 'npx playwright test | tail', `×±··\n\n  1 flaky\n${TITLE}\n  4 passed (3.2s)`],
   [
     'playwright, a slow file',
     'passed',
     'npx playwright test | tail',
-    '..\n\n  Slow test file: a.spec.ts (16.2s)\n  Consider running tests from slow files in parallel.\n  4 passed (20.1s)',
+    '··\n  Slow test file: a.spec.ts (16.2s)\n  Consider running tests from slow files in parallel.\n  4 passed (20.1s)',
   ],
+  [
+    'playwright, one skipped',
+    'passed',
+    'CI=1 npx playwright test 2>&1 | tail -5',
+    '··°\n  1 skipped\n  2 passed (218ms)',
+  ],
+  ['playwright, its list', 'passed', 'npx playwright test 2>&1 | tail -4', last(PLAYWRIGHT_LIST, 4)],
+  [
+    'playwright, its count cut off below another line',
+    'failed',
+    'echo DRAFT; npx playwright test | tail -1',
+    'DRAFT\n  4 passed (3.2s)',
+  ],
+  ['playwright, its list | grep -v', 'passed', 'npx playwright test | grep -v "^$"', noBlank(PLAYWRIGHT_LIST)],
+  [
+    "playwright, line by line and a test's own log | grep -v",
+    'passed',
+    "npx playwright test --reporter=line 2>&1 | grep -v '^$'",
+    noBlank(PLAYWRIGHT_LINE.replace(`${E}1A${E}2K  2`, 'bye\n  2')),
+  ],
+  ['playwright | grep -v', 'failed', 'npx playwright test | grep -v "^$"', noBlank(PLAYWRIGHT_BAD)],
+  ['playwright | grep -v | tail', 'failed', 'npx playwright test | grep -v "^$" | tail -1', last(PLAYWRIGHT_BAD, 1)],
   ['vitest, of what changed', 'passed', 'npx vitest run --changed | tail -20', VITEST_CHANGED],
   ['pest', 'passed', 'make test | tail -3', '\n  Tests:    5 passed (10 assertions)\n  Duration: 0.12s'],
   ['pest', 'failed', 'make test | tail -3', '\n  Tests:    1 failed, 4 passed (10 assertions)\n  Duration: 0.12s'],
