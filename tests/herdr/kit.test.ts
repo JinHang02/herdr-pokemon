@@ -316,12 +316,12 @@ test('Tab goes round the window, a group at a time, and comes to what is on', ()
   assert.equal(ui.at, 'filter-x')
   assert.equal(tab(), 'list')
 })
-test('what the keyboard comes to in the side is scrolled into view, past the picture, and what is pressed stays put', () => {
+test('what the keyboard comes to in the side is scrolled into view, and what is pressed stays put', () => {
   find(root, 'mine')['on_mouse_down:left']({ position: { x: 5, y: 5 } }, cx)
   assert.deepEqual([ui.at, rows], ['mine', []])
   ui.go('p0', cx)
   tab()
-  assert.equal(rows.at(-1), 2)
+  assert.equal(rows.at(-1), 1)
 })
 test('the list is gone through, opened and searched by keys', () => {
   ui.go('list', cx)
@@ -577,23 +577,30 @@ test('a menu is inside the window, whatever its reasons are', () => {
 
 test('Down and Up on the side bring the next part that is out of sight', () => {
   const at = (offset: number) => Object.assign(globalThis, { offset })
-  // The picture and two parts, of which 300 points are seen.
-  for (const [i, height] of [276, 100, 400].entries())
-    find(root, `side-${i}`).on_size_change[0]({ width: 0, height }, cx)
+  // Two parts, of which 300 points are seen.
+  for (const [i, height] of [100, 400].entries()) find(root, `side-${i}`).on_size_change[0]({ width: 0, height }, cx)
   ui.go('side', cx)
   rows.length = 0
   try {
     key('down')
     at(76)
     key('down')
-    at(476)
+    at(100)
     key('up')
     key('home')
     key('end')
-    assert.deepEqual(rows, [1, 2, 2, 0, 2])
+    assert.deepEqual(rows, [1, 1, 0, 0, 1])
   } finally {
     at(0)
   }
+})
+test('the picture stays over what scrolls, so that nothing passes under the close button', () => {
+  ui.begin('dex')
+  const art = K.artwork(ui, { paint: K.paintOf([], false), name: 'Eevee', picture: { path: null, mark: 'ask' } })
+  const drawn = K.side(ui, { paint: K.paintOf([], false), art, parts: [() => K.section(ui, 'Evolution', [])] })
+  const isIn = (el: any): boolean => el === art || Boolean((el?.of?.kids ?? el?.kids)?.some(isIn))
+  assert.equal(isIn(drawn), true)
+  assert.equal(isIn(find(drawn, 'side-scroll')), false)
 })
 test('each way of a long evolution is a part of the side of its own', () => {
   const step = (id: string) => ({
@@ -612,7 +619,7 @@ test('each way of a long evolution is a part of the side of its own', () => {
   K.side(ui, { paint, art: null, parts: [many] })
   assert.deepEqual(
     ui.stops.filter(s => s.id.startsWith('step-')).map(s => s.child),
-    [1, 2, 3, 4],
+    [0, 1, 2, 3],
   )
   assert.equal(K.evolutionParts(ui, { paint, stages: [[step('a')], [step('b')]] }).length, 1)
 })

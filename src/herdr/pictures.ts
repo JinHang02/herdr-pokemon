@@ -21,13 +21,15 @@ const DRAWS = 10
 const LOAD_MS = 2000
 // After a write that failed, for want of room perhaps.
 const RETRY_MS = 60_000
-// After a render that Herdr stopped: about as long as a sky lasts.
+// Herdr stops a drawing after some 50 ms: a busy Mac that takes this long for one may take that for the next.
+const LONG_MS = 20
+// After a render that Herdr stopped, or nearly: about as long as a sky lasts.
 const SLOW_MS = 60 * 60_000
 
 export type Pictures = {
   /** How a picture is shown, or null while it has to be drawn. `scale`: points a pixel, or its edges would blur. */
   of(img: Pixels, scale: number, tint?: number): { path: string; isLoaded: boolean } | null
-  /** Whether Herdr stopped a render not long ago, so that the next must be a simpler one. */
+  /** Whether Herdr stopped a render not long ago, or nearly, so that the next must be a simpler one. */
   isSlow(): boolean
   /** Says that a render drew what it asked for: only then does Herdr begin to load it. */
   shown(): void
@@ -61,6 +63,7 @@ export function createPictures(
   const wanted: (() => void)[] = []
   let fresh: File[] = []
   let isDrawing = false
+  let since = 0
   let [count, uses, retryAt, slowUntil] = [0, 0, 0, 0]
   // A file that can't be removed costs its memory, no more.
   const remove = (script: string, ...args: string[]) =>
@@ -111,6 +114,7 @@ export function createPictures(
   return {
     isSlow: () => now() < slowUntil,
     of(img, scale, tint) {
+      if (!isDrawing) since = now()
       isDrawing = true
       if (runsOf(img).length < BLOCKS) return null
       const key = `${scale} ${tint}`
@@ -133,6 +137,7 @@ export function createPictures(
     shown() {
       for (const file of fresh) file.shownAt ||= now()
       fresh = []
+      if (isDrawing && now() - since >= LONG_MS) slowUntil = now() + SLOW_MS
       isDrawing = false
     },
     make() {

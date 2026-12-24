@@ -177,7 +177,7 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
     }
     if (Object.hasOwn(ITEMS, id)) {
       const crop = ITEMS[id]
-      return wish(`item-${id}`, [`items/${crop ? '' : 'dream-world/'}${id}.png`], crop)
+      return wish(`item-${id}`, [`items/${crop ? '' : 'dream-world/'}${id}.png`], crop ?? WHOLE)
     }
     const number = NUMBERS.get(id)
     if (!number) return null

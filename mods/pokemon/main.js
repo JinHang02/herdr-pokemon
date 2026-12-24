@@ -10,7 +10,7 @@ import { createArt } from './art.js'
                                 
 import { boxState, Box, openBox, pickRow, typeKey } from './box.js'
 import { ballButton, labelOf, pressBall } from './button.js'
-import { fontFamily, reread, scene, textLines, theme, viewport, zoom } from './cells.js'
+import { fontFamily, longest, reread, scene, textLines, theme, took, viewport, zoom } from './cells.js'
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view.js'
 import { BEAT_MS, game } from './game.js'
                                             
@@ -97,8 +97,10 @@ let later = 0
 const { random } = Math
 // Left so by a render that Herdr stopped for taking too long: it tells the person, in red over the strip, and no one else.
 let rendering = ''
+let renderedAt = 0
 function tellStopped() {
   if (!rendering) return
+  took(rendering, renderedAt)
   const { sky, mood } = game.state()                                      
   console.error(
     `Pokémon: Herdr stopped a render of the ${rendering}${test ? ` after "${test.command}"` : ''}, ${sky?.join(' ')} ${mood ?? ''}`,
@@ -187,6 +189,7 @@ export default class Pokemon extends View {
     cx.timer.after(ms, cx => {
       // Herdr runs a timer that was due when it closed the copy, which must not lead again.
       if (!copies.includes(this)) return
+      const from = Date.now()
       this.goOn(cx)
       tellStopped()
       if (leader !== this && Math.abs(Date.now() - ledAt) >= SILENT_MS) leader = null
@@ -195,6 +198,7 @@ export default class Pokemon extends View {
       pictures .make()
       this.watch(cx)
       if (leader === this) ledAt = Date.now()
+      took('a beat', from)
     })
   }
 
@@ -283,6 +287,7 @@ export default class Pokemon extends View {
     this.isOwn = false
     const { box, screen } = this
     rendering = `${this.isButton ? 'ball' : box instanceof Shell ? 'window' : box ? 'box' : screen ? 'screen' : 'strip'} at ${zoom()}`
+    renderedAt = Date.now()
     try {
       return this.draw()
     } catch (err) {
@@ -290,6 +295,7 @@ export default class Pokemon extends View {
       throw err
     } finally {
       // Not reached by a stop, which no code can catch.
+      took(rendering, renderedAt)
       rendering = ''
     }
   }
@@ -491,6 +497,7 @@ export default class Pokemon extends View {
   // For the e2e tests, as nothing outside can click a mod: `pokemon.<command>` does what the click would.
   async play(test      , name        , args          ) {
     test.command = [name, ...args].join(' ')
+    if (name === 'timed') for (const what of Object.keys(longest)) delete longest[what]
     if (name === 'watched') isWatched = args[0] === 'yes'
     else if (name === 'click') this.click(this.eventAt(Number(args[0]), Number(args[1])))
     else if (name === 'down' || name === 'move') {
@@ -593,6 +600,7 @@ export default class Pokemon extends View {
       box: boxState(),
       connect: connectState(),
       desk: deskState(),
+      longest: { ...longest },
       balls,
       label: labelOf(blockIn(layout()         )),
     }

@@ -12,7 +12,10 @@ import type { Place, View } from '../../src/herdr/window'
 import { deskFor, SAVES, SCENES } from '../desk-sample'
 import type { BoxPlace } from '../../src/herdr/view-plain'
 
-const NAMES = 'div,button,cardFace,empty,field,FAMILIES,foot,header,section,side,top'.split(',')
+const NAMES =
+  'div,button,cardFace,empty,field,FAMILIES,foot,header,section,side,top,h_flex,v_flex,artwork,bar,chips,evolutionParts,icon,message,note,paintOf,pressable,regionDot,row,widthOf'.split(
+    ',',
+  )
 registerHooks({
   resolve: (name, context, next) =>
     /^gpui-|\/kit$/.test(name)
@@ -24,6 +27,7 @@ registerHooks({
       : next(name, context),
 })
 const { plainBox } = await import('../../src/herdr/view-plain')
+const { dex } = await import('../../src/herdr/view-dex')
 
 const plain = (key: 'dex' | 'mart' | 'region'): View<Place, any> => ({
   start: () => ({ at: '4', q: '' }),
@@ -76,9 +80,14 @@ beforeEach(t => {
 const s = () => w.s as BoxPlace
 const later = (ms: number) => ((clock += ms), w.tick())
 // The desk as another computer, or the game, left it.
+// As often as a change needs to be taken in.
+const takeIn = () => {
+  do w.tick()
+  while (w.isTakingIn)
+}
 const change = (to: (d: Desk) => Partial<Desk>) => {
   desk = { ...desk, rev: desk.rev + 1, ...to(desk) }
-  w.tick()
+  takeIn()
 }
 const answer = async (a: Partial<Answer> | null) => {
   asked.at(-1)!.answer(a && { text: 'Done.', isDone: true, ...a })
@@ -189,6 +198,8 @@ test('one hidden by a search is not chosen any more; one that is no part of the 
   assert.equal(s().at, w.groups[0]!.keys[0])
   w.set({ q: 'nobody' })
   assert.equal(s().at, '')
+  w.set({ q: 'mochi' })
+  assert.equal(s().at, 'b93', 'found again after nobody was')
   w.set({ q: '' })
   w.choose('p1')
   w.set({ q: 'pid' })
@@ -383,6 +394,22 @@ test('before the save is there it waits; while the game starts again it shows wh
 
 // ── What changes by itself ──
 
+test('a change is taken in over several looks, and one that comes meanwhile after it', () => {
+  w.open({ to: 'box' })
+  const was = w.desk
+  const made: string[] = []
+  const slow = (rev: number): Desk =>
+    Object.defineProperties({ ...desk, rev }, { box: { get: () => (made.push(`box ${rev}`), was!.box) } })
+  desk = slow(90)
+  w.tick()
+  assert.deepEqual([made, w.desk === was, w.isTakingIn], [['box 90'], true, true])
+  desk = slow(91)
+  for (let n = 0; n < 9 && w.desk!.rev !== 90; n++) w.tick()
+  assert.equal(w.desk!.rev, 90)
+  for (let n = 0; n < 9; n++) w.tick()
+  assert.deepEqual([w.desk!.rev, w.isTakingIn], [91, false])
+})
+
 test('one released elsewhere is not chosen any more, its question closes, and nobody takes its place', () => {
   w.open({ to: 'box' })
   w.choose('b40')
@@ -393,6 +420,78 @@ test('one released elsewhere is not chosen any more, its question closes, and no
   assert.deepEqual([s().at, w.question(), w.line().text], ['', null, `${name} is no longer here.`])
   assert.equal(w.groups[0]!.keys[40], '')
   assert.equal(w.groups[0]!.keys[41], groups[0]!.keys[41])
+})
+
+test("after a release of one's own the next one is chosen", async () => {
+  w.open({ to: 'box' })
+  w.choose('b40')
+  w.act({ do: 'release', id: 'b40', as: '', name: '', place: 'box' })
+  change(d => ({ box: d.box.filter(m => m.id !== 'b40') }))
+  assert.equal(s().at, 'b41')
+  await answer({})
+  w.choose('b93')
+  w.act({ do: 'release', id: 'b93', as: '', name: '', place: 'box' })
+  await answer({})
+  change(d => ({ box: d.box.filter(m => m.id !== 'b93') }))
+  assert.equal(s().at, 'b92', 'or the one before the last')
+})
+
+test('whenever there are cards one of them is chosen, until another computer takes that very one away', async () => {
+  let seed = 7
+  const below = (n: number) => (seed = (seed * 48_271) % 2_147_483_647) % n
+  const any = <T>(of: readonly T[]): T => of[below(of.length)]!
+  const cards = () => w.view.list(w.s, desk).flatMap(g => g.keys)
+  const drop = (id: string) => change(d => ({ box: d.box.filter(m => m.id !== id) }))
+  const small = { ...SCENES.kanto.desk!, box: SCENES.kanto.desk!.box.slice(0, 6) }
+  const around = (w as unknown as { around: ConstructorParameters<typeof Windows>[1] }).around
+  const steps: Record<string, () => unknown> = {
+    search: () => w.set({ q: any(['', 'e', 'pid', 'mochi', 'zzz', 'greninja', '25']) }),
+    show: () => w.set({ show: any(['all', 'unseen', 'seen', 'caught']) } as Partial<Place>),
+    choose: () => cards().length && w.choose(any(cards())),
+    escape: () => w.escape(),
+    tab: () => w.show(any(['dex', 'box'])),
+    link: () =>
+      w.go(
+        any([
+          { to: 'dex', at: '700' },
+          { to: 'box', species: 'eevee' },
+          { to: 'dex', isUnseen: true },
+        ]),
+      ),
+    back: () => w.back(),
+    unlink: () => w.unlink(),
+    reopen: () => (w.close(), w.open({ to: any(['dex', 'box']) })),
+    release: async () => {
+      const m = desk.box.find(m => m.id === w.s.at)
+      if (!m || !w.act({ do: 'release', id: m.id, as: '', name: m.name, place: 'box' })) return
+      drop(m.id)
+      await answer({})
+    },
+    taken: () => desk.box.length && drop(any([w.s.at, any(desk.box).id])),
+    caught: () => change(d => ({ box: [...d.box, { ...any(SCENES.kanto.desk!.box), id: `new${d.rev}` }] })),
+  }
+  for (let walk = 0; walk < 400; walk++) {
+    desk = small
+    w = new Windows({ dex, box: plainBox, mart: plain('mart'), region: plain('region') }, around)
+    w.open({ to: any(['dex', 'box']) })
+    const way: string[] = []
+    let isTaken = false
+    for (let n = 0; n < 25; n++) {
+      const [name, step] = any(Object.entries(steps))
+      const before = [w.tab, w.s.at, cards().join()]
+      clock += 3000
+      way.push(name)
+      await step()
+      const [tab, at, was] = before
+      if (name === 'taken' && at && !w.s.at) isTaken = true
+      else if (w.s.at || ['tab', 'link', 'reopen'].includes(name) || tab !== w.tab || was !== cards().join())
+        isTaken &&= name === 'taken' || name === 'caught'
+      const { at: now } = w.s
+      const all = way.join(', ')
+      if (now) assert.notEqual(w.view.nameOf(now, desk), null, `${all}: ${now} is gone`)
+      else assert.ok(isTaken || !cards().length, `${all}: nobody chosen of ${cards().length}`)
+    }
+  }
 })
 
 test('swapped elsewhere, the choice stays on it and the list stands still', () => {

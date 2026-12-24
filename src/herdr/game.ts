@@ -190,7 +190,11 @@ const lastingIo = (outside: Outside): Io => ({
   // Of a read that failed, the notice on the strip tells, should the next one fail too; and of a write that nobody asked
   // for. What a person asked for has an answer of its own.
   toast: (text, ms) =>
-    void (text.includes(UNREACHED) || text === `Pokémon: ${UNSURE}` || outside.toast(outsideBox(text), ms)),
+    void (
+      text.includes(UNREACHED) ||
+      text === `Pokémon: ${UNSURE}` ||
+      (hasDesk ? held.set(text, ms) : outside.toast(outsideBox(text), ms))
+    ),
   redraw,
 })
 
@@ -446,6 +450,13 @@ const LOST = 'It may have been saved, but no answer came. Look before you do it 
 let isActing = false
 // One of the four windows is open.
 let hasDesk = false
+// What the game had to say meanwhile, which would lie over its buttons.
+const held = new Map<string, number | undefined>()
+// Two ask for a click on the strip, which may be too late by then.
+const isStillSo = (text: string) =>
+  text.includes(' is ready to evolve!')
+    ? Boolean(game.desk()?.party.some(m => m.ready === 'yes' && text.startsWith(m.name)))
+    : !text.includes(' appeared! Click it') || Boolean((game.state() as { wild?: unknown }).wild)
 
 export const game = {
   /** Why no copy could start it, which a command then answers. */
@@ -515,9 +526,15 @@ export const game = {
   },
   /** What the four windows show, the same object until something did change; null until the save is there. */
   desk: (): Desk | null => (engine ? deskNow() : null),
+  /** Whether one of the four windows is open. */
+  hasDesk: () => hasDesk,
   /** While one of the four windows is open, it asks for a first partner, and the game's own dialog waits. */
   opened(isOpen: boolean) {
     hasDesk = isOpen
+    if (!isOpen) {
+      for (const [text, ms] of held) if (isStillSo(text)) io.toast(text, ms)
+      held.clear()
+    }
     if (engine) io.after(0, () => tell('desk.open', { isOpen }))
   },
   /** Reads the save anew, for `desk`: on the game's own beat, as Herdr never answers what a closed window asked. */

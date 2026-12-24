@@ -1449,77 +1449,80 @@ export function side(ui: Ui, { paint, art, parts, foot }: SideProps): Element {
       .id(`side-${i}`)
       .flex_none()
       .on_size_change(({ height }) => (ui.sideHeights[i] = height / zoom()))
-  return v_flex()
-    .id('side')
-    .role('region')
-    .accessibility_label('Details')
-    .when(ui.isActive('side'), el => el.aria_active_descendant())
-    .relative()
-    .flex_none()
-    .w(ui.sideWidth)
-    .when(isCard, el =>
-      el
-        .h(size.height - 2 * gap)
-        .my(gap)
-        .mr(gap)
-        .rounded(round)
-        .shadow_lg(),
-    )
-    .when(!isCard, el => el.h_full().rounded_tr(round).rounded_br(round))
-    .min_h(0)
-    .bg(paint.field)
-    .child(
-      v_flex()
-        .id('side-scroll')
-        .flex_1()
-        .min_h(0)
-        .overflow_y_scroll()
-        .track_scroll(ui.sideScroll)
-        .child(part(0).when(art !== null, el => el.child(art!)))
-        .children(
-          made.map((el, i) =>
-            part(i + 1)
+  return (
+    v_flex()
+      .id('side')
+      .role('region')
+      .accessibility_label('Details')
+      .when(ui.isActive('side'), el => el.aria_active_descendant())
+      .relative()
+      .flex_none()
+      .w(ui.sideWidth)
+      .when(isCard, el =>
+        el
+          .h(size.height - 2 * gap)
+          .my(gap)
+          .mr(gap)
+          .rounded(round)
+          .shadow_lg(),
+      )
+      .when(!isCard, el => el.h_full().rounded_tr(round).rounded_br(round))
+      .min_h(0)
+      .bg(paint.field)
+      // Over what scrolls, or that would pass under the close button.
+      .when(art !== null, el => el.child(art!))
+      .child(
+        v_flex()
+          .id('side-scroll')
+          .flex_1()
+          .min_h(0)
+          .overflow_y_scroll()
+          .track_scroll(ui.sideScroll)
+          .children(
+            made.map((el, i) =>
+              part(i)
+                .px(pad)
+                .pt(heads.has(i) ? (size.isSmall ? 12 : 16) : 6)
+                .bg(p.card)
+                .when(i === 0, el => el.rounded_t(size.isSmall ? 18 : ROUND))
+                .child(el),
+            ),
+          )
+          .child(div().flex_1().min_h(12).bg(p.card)),
+      )
+      .child(
+        foot
+          ? v_flex()
+              .flex_none()
               .px(pad)
-              .pt(heads.has(i) ? (size.isSmall ? 12 : 16) : 6)
+              .pt(10)
+              .pb(14)
+              .gap(8)
               .bg(p.card)
-              .when(i === 0, el => el.rounded_t(size.isSmall ? 18 : ROUND))
-              .child(el),
-          ),
-        )
-        .child(div().flex_1().min_h(12).bg(p.card)),
-    )
-    .child(
-      foot
-        ? v_flex()
-            .flex_none()
-            .px(pad)
-            .pt(10)
-            .pb(14)
-            .gap(8)
-            .bg(p.card)
-            .border_t(2)
-            .border_color(p.off)
-            .rounded_br(round)
-            .when(isCard, el => el.rounded_bl(round))
-            .child(foot())
-        : div()
-            .flex_none()
-            .h(round)
-            .bg(p.card)
-            .rounded_br(round)
-            .when(isCard, el => el.rounded_bl(round)),
-    )
-    .child(Scrollbar.vertical('side-scroll').absolute().inset_0())
-    .when(ui.isAt('side'), el =>
-      el.child(
-        div()
-          .absolute()
-          .inset(4)
-          .rounded(round - 4)
-          .border(3)
-          .border_color(p.ink),
-      ),
-    )
+              .border_t(2)
+              .border_color(p.off)
+              .rounded_br(round)
+              .when(isCard, el => el.rounded_bl(round))
+              .child(foot())
+          : div()
+              .flex_none()
+              .h(round)
+              .bg(p.card)
+              .rounded_br(round)
+              .when(isCard, el => el.rounded_bl(round)),
+      )
+      .child(Scrollbar.vertical('side-scroll').absolute().inset_0())
+      .when(ui.isAt('side'), el =>
+        el.child(
+          div()
+            .absolute()
+            .inset(4)
+            .rounded(round - 4)
+            .border(3)
+            .border_color(p.ink),
+        ),
+      )
+  )
 }
 
 /** The foot of the right half: buttons in a row, and over them why they are off or what they cost. */
@@ -1532,6 +1535,16 @@ export function foot(
     .when(why !== undefined, el => el.child(note(ui, { text: why!, kind: isBad ? 'bad' : 'plain' })))
     .child(h_flex().gap(8).items_center().children(children))
 }
+
+/** The mark of a region, before its name. */
+export const regionDot = (ui: Ui, color: string, size = 12): Element =>
+  div()
+    .size(size)
+    .flex_none()
+    .rounded_full()
+    .bg(color as Color)
+    .border(1)
+    .border_color(ui.p.ink)
 
 /** A heading and what is under it. */
 export function section(ui: Ui, title: string, children: (Element | string)[]): Element {
@@ -1549,8 +1562,8 @@ export type EvolutionStep = {
   name: string
   picture: Picture
   isHere: boolean
-  /** Of the region of the species shown it isn't. */
-  region?: string
+  /** Where it lives, when that isn't where the species shown does. */
+  region?: { name: string; color: string }
   /** How it comes about: any of them. A stone is a link. */
   ways: Way[]
   onPress: Act
@@ -1565,6 +1578,14 @@ export function evolution(ui: Ui, props: EvolutionProps): Element {
 /** The same as parts of a `side`, after a heading: a row for each stage where there are many, for the keyboard. */
 export function evolutionParts(ui: Ui, { paint, stages }: EvolutionProps): (() => Element)[] {
   const { p, size } = ui
+  const where = ({ name, color }: NonNullable<EvolutionStep['region']>) =>
+    h_flex()
+      .gap(4)
+      .items_center()
+      .text_size(size.text.note)
+      .text_color(p.muted)
+      .child(regionDot(ui, color, 10))
+      .child(name)
   const way = (step: EvolutionStep) => (w: Way, i: number) =>
     w.onPress
       ? button(ui, { id: `way-${step.id}-${i}`, label: w.text, kind: 'link', isSmall: true, onPress: w.onPress })
@@ -1589,9 +1610,7 @@ export function evolutionParts(ui: Ui, { paint, stages }: EvolutionProps): (() =
           .justify_end()
           .gap_x(6)
           .items_center()
-          .when(step.region !== undefined, el =>
-            el.child(div().text_size(size.text.note).text_color(p.muted).child(step.region!)),
-          )
+          .when(step.region !== undefined, el => el.child(where(step.region!)))
           .children(ways),
       )
     })
@@ -1624,9 +1643,7 @@ export function evolutionParts(ui: Ui, { paint, stages }: EvolutionProps): (() =
       .text_center()
       .child(face)
       .children(step.ways.map(way(step)))
-      .when(step.region !== undefined, el =>
-        el.child(div().text_size(size.text.note).text_color(p.muted).child(step.region!)),
-      )
+      .when(step.region !== undefined, el => el.child(where(step.region!)))
   }
   return [
     () =>
@@ -1837,7 +1854,17 @@ export function frame(ui: Ui, props: FrameProps): Element {
               .min_w(0)
               .h_full()
               .when(isSea, el => el.text_color(fam.ink))
-              .children(props.children),
+              .children(props.children)
+              // Under the list, that no card is half covered; the map has room for it.
+              .when(Boolean(toast) && !isSea, el =>
+                el.child(
+                  div()
+                    .flex_none()
+                    .px(size.pad)
+                    .py(10)
+                    .child(toast as Element),
+                ),
+              ),
           )
           .child(props.side)
           .child(
@@ -1848,7 +1875,7 @@ export function frame(ui: Ui, props: FrameProps): Element {
               .child(shut),
           ),
       )
-      .when(Boolean(toast), el =>
+      .when(Boolean(toast) && isSea, el =>
         el.child(
           div()
             .absolute()

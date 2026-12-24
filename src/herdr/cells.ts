@@ -17,6 +17,10 @@ export const viewport = () =>
 let kept: { settings?: ReturnType<typeof settings>; theme?: Record<string, Color> } = {}
 export const reread = () => void (kept = {})
 const settingsNow = () => (kept.settings ??= settings())
+/** For the e2e tests: the longest, in ms, that each kind of call from Herdr took. It stops a drawing after some 50. */
+export const longest: Record<string, number> = {}
+export const took = (what: string, from: number) =>
+  void (longest[what] = Math.max(longest[what] ?? 0, Date.now() - from))
 export const zoom = () => Number(settingsNow().zoom) || 1
 export const fontFamily = () => String(settingsNow().font_family)
 

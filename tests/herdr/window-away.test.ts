@@ -163,17 +163,15 @@ test('the game starts again under a question: the yes asks nothing, and the ques
   assert.deepEqual([asked.length, w.question()], [1, null])
 })
 
-test('the way back to one that was let go of meanwhile leads to its window, with nobody chosen', () => {
+test('the way back to one that was let go of meanwhile leads to its window, with the first one chosen', () => {
   w.choose('b40')
   w.go({ to: 'dex', at: 'p1' })
   w.go({ to: 'mart' })
   desk = { ...kanto, box: kanto.box.filter(m => m.id !== 'b40') }
   later()
   assert.deepEqual([w.back(), w.tab, w.s.at], [true, 'dex', 'p1'])
-  assert.deepEqual([w.back(), w.tab, w.s.at], [true, 'box', ''])
+  assert.deepEqual([w.back(), w.tab, w.s.at], [true, 'box', w.groups[0]!.keys[0]])
   assert.ok(!w.groups[0]!.keys.includes('b40'))
-  w.set({ ask: 'release' })
-  assert.equal(w.question(), null)
 })
 
 test('started over on another computer: the question goes, Undo says why not, and every window can still be opened', async () => {

@@ -1,5 +1,5 @@
 // The window with the Pokédex, the PC Box, the Mart and the Region: ways in and out, links and back, changes and Undo,
-// closed in the middle of one, a smaller app window, a crossing over it, and the mod loaded again under it.
+// closed in the middle of one, a smaller app window, a crossing under it, and the mod loaded again under it.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -9,14 +9,19 @@ import { journey, member } from '../party.mjs'
 import { person } from '../person.mjs'
 
 const names = Object.keys(SPECIES)
+const MAX_BOX = 960
 export const cap = 240_000
+// Herdr stops a drawing after some 50 ms, and a timer after 500. A busy Mac makes any of them long once: only what is
+// so in two steps or more is slow.
+const mostOf = what => (['a beat', 'a look at the save'].includes(what) ? 100 : 30)
+// As full as a save gets.
 export const store = {
   save: {
     party: [member('a', 'pikachu', 400), member('b', 'eevee', 100), member('c', 'charmander', 100)],
-    box: Array.from({ length: 300 }, (_, i) => member(`x${i}`, names[(i * 7) % 600], 100 + i)),
+    box: Array.from({ length: MAX_BOX }, (_, i) => member(`x${i}`, names[(i * 7) % 900], 100 + i)),
     earned: 200_000,
     journey: { ...journey, tickets: ['johto'], starters: { ...journey.starters, johto: { species: 'cyndaquil' } } },
-    dex: Object.fromEntries(names.slice(0, 120).map(name => [name, { seen: 1, caught: 1, firstSeen: 1 }])),
+    dex: Object.fromEntries(names.slice(0, 905).map(name => [name, { seen: 1, caught: 1, firstSeen: 1 }])),
   },
 }
 
@@ -26,13 +31,14 @@ export default async function (box) {
   const { now, till, saved, isSaved, told, windows } = w
   const desk = check => till(s => s.desk && check(s.desk))
   // Behind a locked screen Herdr draws only for a capture, and a key goes by what was drawn last.
+  const slow = {}
   const look = async name => {
     for (let n = 0; n < 2; n++) (shot(name), await sleep(300))
-    if (now()?.desk)
-      console.log(`${name}: drawn in at most ${now().desk.slowest[0]} ms, read in ${now().desk.slowest[1]}`)
-    // Herdr stops a drawing after some 60 ms, a timer after 500; the first read after a start is the longest.
-    const [draw, read] = now()?.desk?.slowest ?? [0, 0]
-    assert.ok(draw < 50 && read < 150, `drawn in ${draw} ms, read in ${read}`)
+    const { longest } = now()
+    console.log(`${name}: at most ${Object.entries(longest).map(([what, ms]) => `${ms} ms for ${what}`)}`)
+    for (const [what, ms] of Object.entries(longest))
+      if (ms > mostOf(what)) (slow[what.replace(/ at [\d.]+$/, '')] ??= []).push(`${ms} ms, ${name}`)
+    run('pokemon.timed')
   }
   // The kit takes a second press within half a second for the first.
   const ask = async (...how) => {
@@ -69,7 +75,8 @@ export default async function (box) {
   const { desk: was } = await desk(d => d.s.at === 'x204' && d.offset > 0)
   await ask('press', 'see')
   await look('windows-dex')
-  await ask('press', 'on')
+  await ask('choose', '133')
+  await ask('press', 'way-0-134-regular-0')
   await look('windows-mart')
   await ask('press', 'on')
   await look('windows-region')
@@ -85,10 +92,10 @@ export default async function (box) {
 
   // Typed, searched, and Escape a layer at a time.
   for (const c of 'pi') await ask('key', c, c)
-  await desk(d => d.s.q === 'pi' && d.keys < 300)
+  await desk(d => d.s.q === 'pi' && d.keys < MAX_BOX)
   await look('windows-search')
   await ask('key', 'escape')
-  await desk(d => d.s.q === '' && d.keys === 300)
+  await desk(d => d.s.q === '' && d.keys === MAX_BOX)
   await ask('press', 'release')
   await desk(d => d.question)
   await look('windows-question')
@@ -117,10 +124,11 @@ export default async function (box) {
   await isShut()
   await isSaved(() => order().join() === 'x5,b,c')
   await told('joined the party')
+  await look('windows-shut')
 
   // Half as many points to draw on: it opens anew to fit, where it was.
   run('pokemon.mart')
-  await look('windows-now')
+  await look('windows-again')
   await desk(d => d.tab === 'mart' && d.renders)
   const { size } = now().desk
   for (let n = 0; n < 9; n++) run('app.zoom_in')
@@ -133,27 +141,51 @@ export default async function (box) {
   await sleep(500)
   shot('windows-now')
   await desk(d => d.size[0] === size[0])
+  await look('windows-large-again')
 
-  // A crossing over the open window, which is there again after it.
+  // A crossing asked for elsewhere: the window tells where the party is, and nothing lies over it.
   run('pokemon.run pokemon travel johto')
   await till(s => s.screen === 'scene')
   await sleep(1500)
   await look('windows-crossing')
+  assert.equal(windows(), 1)
   await till(s => !s.screen, 30_000)
   await desk(d => d.tab === 'mart')
   await look('windows-after-crossing')
 
-  // The mod loaded again.
+  // The mod loaded again under half a word: it can be typed to its end.
+  await ask('press', 'tab-box')
+  for (const c of 'pi') await ask('key', c, c)
+  await desk(d => d.s.q === 'pi' && d.at === 'search')
   const { startedAt } = now()
   fs.appendFileSync(`${app}/mods/pokemon/main.js`, '\n')
   await till(s => s.startedAt !== startedAt)
   run('pokemon.watched yes')
   await until(() => (shot('windows-now'), now()?.isDrawn && now().desk?.renders))
-  await desk(d => d.tab === 'mart' && d.s)
+  await desk(d => d.tab === 'box' && d.s?.q === 'pi' && d.at === 'search')
   await look('windows-reloaded')
   assert.equal(windows(), 1)
-  await sleep(700)
-  run('pokemon.mart')
+  await ask('key', 'k', 'k')
+  await desk(d => d.s.q === 'pik' && d.hasKeys)
+
+  // Each window follows the theme at once, to light and back.
+  const file = `${app}/settings.json`
+  const appear = appearance =>
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), appearance }))
+  for (const tab of ['dex', 'box', 'mart', 'region']) {
+    await ask('press', `tab-${tab}`)
+    await desk(d => d.tab === tab && d.isDark)
+    appear('light')
+    run('app.theme', { name: 'paper' })
+    await sleep(700)
+    await look(`windows-light-${tab}`)
+    await desk(d => !d.isDark)
+    appear('dark')
+    await sleep(700)
+    await look(`windows-dark-${tab}`)
+    await desk(d => d.isDark)
+  }
+  await ask('press', 'shut')
   await isShut()
   assert.ok(state()['pokemon.state'])
 
@@ -165,4 +197,8 @@ export default async function (box) {
   await ask('key', 'escape')
   await isShut()
   assert.equal(box.status().focused_pane, pane)
+  assert.deepEqual(
+    Object.entries(slow).filter(([, times]) => times.length > 1),
+    [],
+  )
 }
