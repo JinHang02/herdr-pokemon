@@ -86,8 +86,14 @@ export const sideOf = (n        ) => n + (n % 2)
  * The scene as boxes, from the bottom up: a layer is its picture, or a block per run of a colour while it has none to show.
  * What may be late waits for the landscape's picture or its own, the fog for its own alone: in blocks they would take too long.
  * @param isSlow a landscape without its picture is a block a row.
+ * @param before the picture of the landscape that stands until this one's has loaded.
  */
-export function boxesOf({ layers, width }                                  , shown            , isSlow = false)        {
+export function boxesOf(
+  { layers, width }                                  ,
+  shown            ,
+  isSlow = false,
+  before                = null,
+)        {
   const loading        = []
   const out        = []
   let hasLand = false
@@ -103,20 +109,24 @@ export function boxesOf({ layers, width }                                  , sho
     const height = Math.min(img.height, clip + 1 - top)
     if (height <= 0 || left >= width || left + img.width <= 0) continue
     const file = shown?.(img, tint)
-    const picture = file && { path: file.path, w: sideOf(img.width), h: sideOf(img.height) }
+    const pictured = (path        ) => ({ path, w: sideOf(img.width), h: sideOf(img.height) })
+    const picture = file && pictured(file.path)
     if (i === 0) hasLand = !!file?.isLoaded
-    if (picture && file.isLoaded)
+    const shows = file?.isLoaded ? picture : i === 0 && before ? pictured(before) : null
+    // Under the landscape, where it loads unseen.
+    if (picture && !file.isLoaded) loading.push({ x: 0, y: 0, w: picture.w, h: picture.h, picture })
+    if (shows)
       out.push({
         x: left,
         y: top,
         w: img.width,
-        h: height < img.height ? height : picture.h,
-        picture,
+        h: height < img.height ? height : shows.h,
+        picture: shows,
         ...(glide && { glide }),
       })
     else {
-      // Under the landscape, where it loads unseen.
-      if (picture) loading.push({ x: 0, y: 0, w: picture.w, h: picture.h, picture })
+      // Its clouds would drift over the old night.
+      if (i > 0 && before && img.width === layers[0] .img.width) continue
       if (isLate && (!hasLand || runsOf(img).length > 400)) continue
       for (const [x, y, w, c] of i > 0 ? runsOf(img) : isSlow ? coverOf(img).slice(0, img.height) : coverOf(img))
         if (y < height && top + y >= 0 && left + x < width && left + x + w > 0)

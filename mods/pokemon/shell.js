@@ -49,8 +49,6 @@ let isMoving = false
 
 // For the e2e tests: what becomes of answers. `late`: none comes; else nobody can tell.
 let loses = ''
-// And where the next drawing goes on until Herdr stops it.
-let stopsAt = ''
 // Herdr keeps it when the mod is loaded again and when the app quits.
 const NOTE = 'pokemon.change'
 // Outlives every copy of the window.
@@ -299,7 +297,6 @@ export class Shell {
           queueMicrotask(() => (this.rowsSince = 0))
         }
         this.isCut = true
-        if (stopsAt === 'rows') for (stopsAt = ''; ;);
         const cell = view.cell (key, hands, look)
         this.isCut = false
         took('the rows of the list', this.rowsSince)
@@ -376,7 +373,6 @@ export class Shell {
     this.hasLine = false
     this.isCut = true
     ui.begin(windows.tab)
-    if (stopsAt === 'window') for (stopsAt = ''; ;);
     const { desk } = windows
     const drawn = desk
       ? windows.view.draw(this.hands())
@@ -415,7 +411,6 @@ export function playDesk(how        , what        , char = '') {
     // Several with commas between them: in the same moment.
     if (how === 'press') for (const id of what.split(',')) ui.stops.find(s => s.id === id)?.press?.(cx)
     else if (how === 'lose') loses = what
-    else if (how === 'stop') stopsAt = what
     else if (what === 'tab') ui.step(1, cx)
     else if (how === 'choose') (windows.choose(what), shell .shelf.show(what))
     else {
