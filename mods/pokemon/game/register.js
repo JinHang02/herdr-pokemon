@@ -17,6 +17,11 @@ import {
 } from './evolution.js'
                                                            
 import { ALL_HELP, ANIMATION_ABOUT, outsideBox, POKEMON_HELP, suggest } from './commands.js'
+                                               
+import { changeOf, feed, grow, hold, noItem, noSale, purchase, rename, RESTING, swap, take, TICKET_ID } from './desk-do.js'
+                                     
+import { deskOf } from './desk-read.js'
+                                           
 import { formatDexEntry, readDexQuery } from './dex-entry.js'
                                                 
 import { formatFind } from './find.js'
@@ -24,10 +29,9 @@ import { ICONS } from './item-icons.js'
 import { forSale, isForSale, itemById, itemName, ITEMS, MAX_BAG, splitGive, TABS, withArticle } from './items.js'
                                    
 import { act, isAct, START } from './mart.js'
-                                                                 
+                                                                            
 import { didYouMean, findMembers, formatChoices, inBox, isList, memberQuery, readLevel } from './members.js'
                                                    
-import { nicknameError } from './nickname.js'
 import { act as menuAct, isMenuAct, MENU_IDLE_MS, menuHeight, menuView, openMenu } from './party-menu.js'
                                                                     
 import { distance, guessItem, lookup, randomPick, readName, slug, spell, typedRest } from './lookup.js'
@@ -35,15 +39,7 @@ import { distance, guessItem, lookup, randomPick, readName, slug, spell, typedRe
 import { isFrom, readRegion, REGION_TEXT, REGIONAL, REGION_WORDS, regionPool } from './region.js'
 import { befriend, foldWork, loadWork, pruneWork, timesOf, WORK, WORK_MS } from './friendship.js'
                                         
-import {
-  ALREADY_CHOSEN,
-  buyTicket,
-  chooseStarter,
-  keepSave,
-  startFresh,
-  startFreshIfUndecided,
-  travelTo,
-} from './journey.js'
+import { ALREADY_CHOSEN, chooseStarter, keepSave, startFresh, startFreshIfUndecided, travelTo } from './journey.js'
                                        
 import {
   dueStarter,
@@ -60,11 +56,9 @@ import {
                                                               
 import {
   addTogether,
-  bagFull,
   balanceOf,
   BOX_FULL,
   boxPages,
-  buy,
   displayName,
   emptySave,
   formatBag,
@@ -93,7 +87,6 @@ import {
   callOf,
   nameOf,
   newId,
-  putInBag,
   recordCaught,
   recordSeen,
   releaseMember,
@@ -234,8 +227,6 @@ function countLedgers(ledgers                        ) {
   cash = extraMoney(ledgers, save.folded, save.foldedMoney)
   countTimes({ ledgers })
 }
-// Why an item can't be given: the Bag has none.
-const noItem = (name        ) => `You don't have ${withArticle(name)}. Buy one at the PokéMart: /pokemon mart`
 // A ledger nobody has written to for this long belongs to a session that has ended: it's folded into the save.
 const LEDGER_STALE_MS = 24 * 60 * 60_000
 // How many syncs apart stale ledgers are folded, and folded ones removed.
@@ -560,6 +551,8 @@ function queued   (work                  )             {
 
 // Another machine's write came first, and nothing was written (see src/herdr/host.ts).
 const isConflict = (err         ) => err instanceof Error && err.name === 'Conflict'
+// The write may have landed, but no answer came.
+const isUnsure = (err         ) => err instanceof Error && err.name === 'Unsure'
 // `work`, done again on what stands now after a conflict.
 async function again   (work                  )             {
   for (let tries = 1; ; tries++)
@@ -657,6 +650,24 @@ function mutate($                 , change            , withLedgers = false) {
     // A held item taken, a partner deposited or released: who is ready may have changed.
     recheck($)
   })
+}
+
+// `change` made on the latest save and stored; a string is why not.
+async function make(
+  $                 ,
+  change                                                               ,
+)                  {
+  let made         = { save, text: '', isError: true }
+  await mutate(
+    $,
+    (s, ledgers) => {
+      const it = change(s, ledgers)
+      made = typeof it === 'string' ? { save: s, text: it, isError: true } : it
+      return made.save
+    },
+    true,
+  )
+  return made
 }
 
 // Picks up what other sessions changed: party, levels, Pokédex, size, on/off.
@@ -975,30 +986,14 @@ export async function setNickname($                 , id        , name        ) 
   const names = await loadSpecies($).catch(() => null)
   if (!names) return 'Pokémon names are still loading. Try again in a moment.'
   await sync($)
-  let text = ''
-  await mutate($, s => {
-    const kind = s.party.some(m => m.id === id) ? 'party' : 'box'
-    const m = s[kind]?.find(x => x.id === id)
-    if (!m) {
-      text = 'That Pokémon is no longer there.'
-      return s
-    }
-    const error = nicknameError(
+  const { text } = await make($, s =>
+    rename(
       s,
-      m,
+      id,
       name,
       names.map(n => n.name),
-    )
-    if (error) {
-      text = error
-      return s
-    }
-    const label = displayName(m.species, m.form)
-    text = name ? `${label} is now called ${name}.` : `${label} has no nickname now.`
-    const { nickname: _, ...rest } = m
-    const renamed = name ? { ...rest, nickname: name } : rest
-    return { ...s, [kind]: s[kind]?.map(x => (x.id === id ? renamed : x)) }
-  })
+    ),
+  )
   await refreshParty($)
   return text
 }
@@ -1025,27 +1020,8 @@ export async function swapMember($                 , partyId        , boxId     
   // Another session may have put the party to rest or changed it since the last sync.
   await sync($)
   if (save.isOff) return RESTING
-  let text = ''
-  let isMoved = false
-  await mutate($, s => {
-    text = ''
-    isMoved = false
-    const out = s.party.findIndex(m => m.id === partyId)
-    const inn = (s.box ?? []).findIndex(m => m.id === boxId)
-    const [leaving, joining] = [s.party[out], s.box?.[inn]]
-    if (!leaving || !joining) {
-      text = 'That Pokémon is no longer there.'
-      return s
-    }
-    isMoved = true
-    text = `${nameOf(leaving)} went to the PC box, and ${nameOf(joining)} joined the party!`
-    return {
-      ...s,
-      party: s.party.map((m, i) => (i === out ? joining : m)),
-      box: (s.box ?? []).map((m, i) => (i === inn ? leaving : m)),
-    }
-  })
-  if (isMoved) {
+  const { text, isError } = await make($, s => swap(s, partyId, boxId))
+  if (!isError) {
     await refreshParty($)
     background($, learnEvolutions($))
   }
@@ -1193,43 +1169,9 @@ async function giveItem($                 , args        )                  {
 
 // The member `query` names holds `item` from the Bag (an Everstone is free); what it held goes back to the Bag.
 async function holdItem($                 , query        , item      , command        )                  {
-  let text = ''
-  await mutate($, s => {
+  const { text } = await make($, s => {
     const spot = pickIn(s, query, ['party'], command)
-    if (typeof spot === 'string') {
-      text = spot
-      return s
-    }
-    const at = spot.at
-    const m = s.party[at]
-    if (!m) return s
-    const name = callOf(m)
-    const isFree = item.id === 'everstone'
-    if (!isFree && !s.bag?.[item.id]) {
-      text = noItem(item.name)
-      return s
-    }
-    if (m.heldItem === item.id) {
-      text = `${name} is already holding ${withArticle(item.name)}.`
-      return s
-    }
-    let after = isFree ? s : takeFromBag(s, item.id)
-    const old = m.heldItem
-    if (old && old !== 'everstone') {
-      const back = putInBag(after, old)
-      if (!back) {
-        text = bagFull(itemName(old))
-        return s
-      }
-      after = back
-    }
-    text = isFree ? `${name} holds an everstone: it won't evolve.` : `${name} is now holding ${withArticle(item.name)}.`
-    if (old)
-      text +=
-        old === 'everstone'
-          ? ' It dropped its everstone and can evolve again.'
-          : ` Its ${itemName(old)} went back to your Bag.`
-    return { ...after, party: after.party.map((p, i) => (i === at ? { ...p, heldItem: item.id } : p)) }
+    return typeof spot === 'string' ? spot : hold(s, spot.member.id, item)
   })
   // A held item may be what it was waiting for.
   background($, learnEvolutions($))
@@ -1241,45 +1183,17 @@ async function holdItem($                 , query        , item      , command  
 // is, else which one.
 async function takeItem($                 , query        , places          = ['party', 'box'])                  {
   if (!query.trim()) return 'Which one? /pokemon take <name>'
-  let text = ''
   let isDropped = false
-  await mutate($, s => {
-    isDropped = false
+  const { text, isError } = await make($, s => {
     const found = find(s, query, places, 'take ')
     const holders = 'choices' in found ? found.choices.filter(c => c.member.heldItem) : []
     const spot = holders[0] && holders.length === 1 ? holders[0] : spotOf(found, query, 'take ')
-    if (typeof spot === 'string') {
-      text = spot
-      return s
-    }
-    const { at } = spot
-    const isInBox = spot.place === 'box'
-    const m = isInBox ? s.box?.[at] : s.party[at]
-    if (!m) return s
-    const name = callOf(m)
-    const { heldItem, ...rest } = m
-    if (!heldItem) {
-      text = `${name} isn't holding anything.`
-      return s
-    }
-    let after = s
-    if (heldItem === 'everstone') {
-      text = `${name} dropped its everstone and can evolve again.`
-      isDropped = true
-    } else {
-      const back = putInBag(s, heldItem)
-      if (!back) {
-        text = bagFull(itemName(heldItem))
-        return s
-      }
-      after = back
-      text = `${name}'s ${itemName(heldItem)} went back to your Bag.`
-    }
-    const without = (list          ) => list.map((p, i) => (i === at ? rest : p))
-    return isInBox ? { ...after, box: without(after.box ?? []) } : { ...after, party: without(after.party) }
+    if (typeof spot === 'string') return spot
+    isDropped = spot.member.heldItem === 'everstone'
+    return take(s, spot.member.id)
   })
   // Already past its level: it evolves now.
-  if (isDropped) background($, learnEvolutions($))
+  if (isDropped && !isError) background($, learnEvolutions($))
   return text
 }
 
@@ -1295,89 +1209,18 @@ async function toggleEverstone($                 , query        )               
 
 // A Rare Candy: one level, up to MAX_LEVEL; the level may bring an evolution.
 async function feedCandy($                 , query        , item      )                  {
-  let text = ''
-  let grew = false
-  const feed             = (s, ledgers) => {
-    grew = false
+  const { text, isError } = await make($, (s, ledgers) => {
     const spot = pickIn(s, query, ['party'], `give ${item.id} `)
-    if (typeof spot === 'string') {
-      text = spot
-      return s
-    }
-    const at = spot.at
-    const m = s.party[at]
-    if (!m) return s
-    const name = callOf(m)
-    if (!s.bag?.[item.id]) {
-      text = noItem(item.name)
-      return s
-    }
-    const xp = m.xp + (extraXp(ledgers, s.folded, s.foldedXp)[m.id] ?? 0)
-    const lv = level(xp)
-    if (lv >= MAX_LEVEL) {
-      text = `${name} is already Lv ${MAX_LEVEL}.`
-      return s
-    }
-    text = `${name} grew to Lv ${lv + 1}!`
-    grew = true
-    const after = takeFromBag(s, item.id)
-    return { ...after, party: after.party.map((p, i) => (i === at ? { ...p, xp: p.xp + xpForLevel(lv + 1) - xp } : p)) }
-  }
-  await mutate($, feed, true)
-  if (grew) background($, learnEvolutions($))
+    return typeof spot === 'string' ? spot : feed(s, ledgers, spot.member.id, item)
+  })
+  if (!isError) background($, learnEvolutions($))
   return text
 }
 
-// `qty` of the item `id`, as the Mart posts it: anything but an item for sale and a whole 1..MAX_BAG changes nothing.
-export async function buyItem(
-  $                 ,
-  id         ,
-  qty         ,
-)                                              {
-  if (typeof id === 'string' && id.startsWith(TICKET_ID)) return buyTicketItem($, ticketRegion(id), qty)
-  const item = typeof id === 'string' ? itemById(id) : undefined
-  if (!item || !isForSale(item)) return { text: "That isn't for sale.", isError: true }
-  if (typeof qty !== 'number' || !Number.isInteger(qty) || qty < 1 || qty > MAX_BAG)
-    return { text: "That isn't a quantity you can buy.", isError: true }
-  let result = { text: '', isError: true }
-  await mutate(
-    $,
-    (s, ledgers) => {
-      const bought = buy(s, extraMoney(ledgers, s.folded, s.foldedMoney), item, qty)
-      result = { text: bought.text, isError: bought.isError }
-      return bought.save
-    },
-    true,
-  )
-  return result
-}
-
-const TICKET_ID = 'ticket-'
-const ticketRegion = (id        )                           => TRAVEL_REGIONS.find(r => `${TICKET_ID}${r.id}` === id)
-
-/**
- * @param r undefined for an id that names no ticket.
- * @param qty as posted or typed: anything but 1 buys nothing.
- * @returns the reply, and whether it is a refusal.
- */
-async function buyTicketItem(
-  $                 ,
-  r                          ,
-  qty         ,
-)                                              {
-  if (!r) return { text: "That isn't for sale.", isError: true }
-  if (qty !== 1) return { text: "That isn't a quantity you can buy.", isError: true }
-  let result = { text: '', isError: true }
-  await mutate(
-    $,
-    (s, ledgers) => {
-      const bought = buyTicket(s, extraMoney(ledgers, s.folded, s.foldedMoney), r)
-      result = { text: bought.text, isError: bought.isError }
-      return bought.save
-    },
-    true,
-  )
-  return result
+// `qty` of the item or ticket `id`, as the Mart posts it.
+export async function buyItem($                 , id         , qty         )                                {
+  const why = noSale(id, qty)
+  return why ? { text: why, isError: true } : make($, (s, ledgers) => purchase(s, ledgers, String(id), Number(qty)))
 }
 
 // The Mart by tab with prices, for a bare `/pokemon buy`.
@@ -1412,7 +1255,7 @@ async function buyCommand($                 , args        )                  {
     .filter(Boolean)
   const ticket = readTicketWords(words)
   if (ticket) {
-    const bought = await buyTicketItem($, ticket, count)
+    const bought = await buyItem($, `${TICKET_ID}${ticket.id}`, count)
     if (bought.isError) return bought.text
     await sync($).catch(() => {})
     return `${bought.text} Sail with /pokemon travel ${ticket.id}\n${formatMoney(balanceOf(save, cash))} left.`
@@ -1529,14 +1372,13 @@ async function travelCommand($                 , word        )                  
   if (!said) return `Sail where? You can visit ${regionNames(unlockedOf(save.journey))}: /pokemon travel <region>`
   const to = findRegion(word.trim())
   if (!to) return `There's no region called ${said}. Regions: ${regionNames(TRAVEL_REGIONS)}.`
-  let change         = { save, text: '', isError: true }
-  let from = currentRegion()
-  await mutate($, s => {
-    from = regionById(s.journey.current)
-    change = travelTo(s, to)
-    return change.save
-  })
-  if (change.isError) return change.text
+  const from = currentRegion()
+  const change = await make($, s => travelTo(s, to))
+  return change.isError ? change.text : setSail($, from, to)
+}
+
+// The crossing, once it is saved.
+function setSail($                 , from              , to              )         {
   wildHeld = null
   dismissStrayVisitor($)
   closeMart($)
@@ -1550,7 +1392,7 @@ async function travelCommand($                 , word        )                  
   voyage = { from, to, party: cachedParty(), startTick: tickNo, isShort }
   wake()
   $.ui.invalidate('ui.render')
-  return isShort ? `Sailed to ${to.name}.` : change.text
+  return isShort ? `Sailed to ${to.name}.` : `Sailing to ${to.name}…`
 }
 
 // What `member` can evolve into and how, as in the games (empty at a final stage), its species' gender ratio, and the
@@ -1785,7 +1627,6 @@ async function announceReady($                 ) {
     $.ui.toast(`${callOf(m)} is ready to evolve! Click it in the strip, then EVOLVE.`, { timeoutMs: 6000 })
 }
 
-const RESTING = 'Your Pokémon are resting. To bring them back, use the command: /pokemon on.'
 // More forms of one species than this to evolve into are only looks, not a pick (Vivillon's twenty patterns).
 const MAX_FORM_PICKS = 3
 // An evolution of its own stopped by a switch to manual; nobody reads it, the Pokémon is marked ready instead.
@@ -2092,49 +1933,15 @@ async function evolveNow(
         return s
       }
       outcome = ''
-      const { next: __, heldItem, isAnnounced: ___, ...kept } = latest
-      // A held item that made it evolve is used up; any other stays held.
-      const keeps = heldItem && !(next.way.kind === 'hold' && next.way.item === heldItem)
-      const grown         = {
-        ...kept,
-        ...(keeps ? { heldItem } : {}),
-        species: next.species,
-        form,
-        isShiny,
-        evolutions: latest.evolutions + 1,
-        evolvedAt,
-      }
-      evolvedHere.add(lookOf(grown))
-      // The species it becomes counts as caught, as one caught with a Poké Ball does.
-      const now = Date.now()
-      const seen = recordCaught(
-        recordSeen(given ? takeFromBag(s, given) : s, next.species, isShiny, now),
-        next.species,
-        now,
-      )
-      const after = { ...seen, party: seen.party.map((m, j) => (j === i ? grown : m)) }
-      if (!shed) return after
-      const shedinja         = {
-        id: newId(),
-        species: shed.species,
-        form: 'regular',
-        isShiny,
-        // Its ledger XP too: the same level as Ninjask.
-        xp: latest.xp + (extra[member.id] ?? 0),
-        evolutions: 1,
-        // From a Poké Ball if Nincada was.
-        ...(latest.isCaught ? { isCaught: true          } : {}),
-      }
-      const shedName = displayName(shed.species)
-      // As in the games, it comes along only where there's room for it.
-      if (after.party.length >= MAX_PARTY && isBoxFull(after)) {
-        shedText = ` ${shedName} didn't come along: there's no more room in your PC box.`
-        return after
-      }
-      const found = recordCaught(recordSeen(after, shed.species, isShiny, Date.now()), shed.species, Date.now())
-      const stored = storeCaught(found, shedinja)
-      shedText = stored.isInParty ? ` ${shedName} joined your party!` : ` ${shedName} went to the PC box.`
-      return stored.save
+      const to = { ...evolved, evolvedAt }
+      evolvedHere.add(lookOf(to))
+      const done = grow(s, latest, next, to, {
+        ...(given ? { given } : {}),
+        ...(shed ? { shed } : {}),
+        extra: extra[member.id] ?? 0,
+      })
+      shedText = done.shedText
+      return done.save
     })
     // Its new form is ready only once the next check says so.
     if (!outcome) readyKeys.delete(readyKey(member))
@@ -2357,10 +2164,9 @@ async function keepCatch($                 ) {
     })
   } catch (err) {
     // One that may be in the party already isn't there to be caught a second time.
-    const isUnsure = err instanceof Error && err.name === 'Unsure'
-    if (!isUnsure) breakFree()
+    if (!isUnsure(err)) breakFree()
     $.ui.toast(
-      isUnsure
+      isUnsure(err)
         ? `${mon.name} may have been saved, but no answer came. Look in your party and your PC box.`
         : `${mon.name} couldn't be kept: the save can't be written now.`,
     )
@@ -2502,7 +2308,7 @@ function openedTab(element                    , data         )                {
 
 // A click or key in the Mart: the selection moves, a buy goes through, ✕ closes it. Answers the Mart's
 // next props while it stays open.
-async function martAct($                 , a     )                                       {
+async function martAct($                 , a         )                                       {
   const was = mart.view
   const p = martProps()
   // Enter straight after a buy, or on a ticket to sail with, asks first: Enter ends every line typed, and the Mart keeps
@@ -2534,7 +2340,7 @@ async function martAct($                 , a     )                              
   if (done.post) {
     try {
       if ('sail' in done.post) {
-        const text = await travelCommand($, ticketRegion(done.post.sail) .id)
+        const text = await travelCommand($, done.post.sail.slice(TICKET_ID.length))
         if (!mart.isOpen) return null
         mart = { ...mart, message: text, isError: true }
         return { props: martProps() }
@@ -2796,7 +2602,7 @@ async function dialogActOn($                 , a           ) {
     $.ui.toast(await chooseSaveNow($, next, 'keep' in post ? 'keep' : 'fresh'))
 }
 
-                                                       
+                                                                     
 
 /**
  * `change` made on the latest save, `asked` closed while it is written.
@@ -2826,7 +2632,7 @@ async function applyChoice(
   } catch (err) {
     if (asked) dialog ??= asked
     $.ui.invalidate('ui.render')
-    return { failure: `Couldn't do that: ${err instanceof Error ? err.message : String(err)}` }
+    return { failure: `Couldn't do that: ${err instanceof Error ? err.message : String(err)}`, err }
   }
   return { change: made }
 }
@@ -3275,6 +3081,129 @@ function screenTree($                 , e     ) {
   return h(elements.Client, { key: 'menu', module: './dialog.tsx', width: total, height: rows, props: panel })
 }
 
+// What the windows ask for (Act in desk.ts), one thing at a time: a second press while the first is being saved does
+// nothing.
+let doing             = null
+async function doAct($                 , act     )                  {
+  if (doing) return { text: 'One moment: the last change is still being saved.', isDone: false }
+  doing = act
+  try {
+    feel('activity')
+    await ready
+    await settled($)
+    let answer = await changeAct($, act)
+    // A change made is compared with what stands, but a refusal goes by the last look, which may be seconds old.
+    if (!answer.isDone && !answer.isUnsure) {
+      const was = JSON.stringify(save)
+      const isRead = await $.store
+        .get('save', true)
+        .then(() => sync($))
+        .then(
+          () => true,
+          () => false,
+        )
+      if (isRead && JSON.stringify(save) !== was) answer = await changeAct($, act)
+    }
+    return { ...answer, text: outsideBox(answer.text) }
+  } catch (err) {
+    // Of what comes before a write: `lost` is told of the rest.
+    return lost($, err, () => null)
+  } finally {
+    // A new start may have let go of this one.
+    if (doing === act) doing = null
+  }
+}
+
+/**
+ * What to say of a change whose write failed.
+ * @param landed the answer if the save, read anew, shows that it is there.
+ */
+async function lost($                 , err         , landed                     )                  {
+  if (!isUnsure(err))
+    return { text: `Nothing was changed: ${err instanceof Error ? err.message : String(err)}`, isDone: false }
+  const isRead = await sync($).then(
+    () => true,
+    () => false,
+  )
+  return (
+    (isRead && landed()) || {
+      text: 'It may have been saved, but no answer came. Look before you do it again.',
+      isDone: false,
+      isUnsure: true,
+    }
+  )
+}
+
+async function changeAct($                 , act     )                  {
+  // The species names are what a nickname is checked against: without them, nothing is let through.
+  const names = act.do === 'name' ? await loadSpecies($).catch(() => null) : []
+  if (!names) return { text: 'Pokémon names are still loading. Try again in a moment.', isDone: false }
+  await readClock($)
+  const change = changeOf(act, {
+    names: names.map(n => n.name),
+    standingOf: (s, ledgers) =>
+      standingOf(s, extraXp(ledgers, s.folded, s.foldedXp), extraMoney(ledgers, s.folded, s.foldedMoney)),
+    now: Date.now(),
+  })
+  // The game's own dialog asks the same: answered here, it goes.
+  const isAnswer =
+    act.do === 'partner'
+      ? dialog?.kind === 'starter' && dialog.region === act.region
+      : (act.do === 'keep' || act.do === 'fresh') && dialog?.kind === 'fresh' && !dialog.isRestart
+  const asked = isAnswer ? dialog : null
+  let from = currentRegion()
+  let made       = { save, text: '', isError: true }
+  const applied = await applyChoice(
+    $,
+    asked,
+    (s, ledgers) => {
+      from = regionById(s.journey.current)
+      return (made = change(s, ledgers))
+    },
+    true,
+  )
+  const answer         = { text: made.text, isDone: !made.isError, ...(made.undo ? { undo: made.undo } : {}) }
+  if ('failure' in applied) {
+    // As it would be read back, so that the two compare.
+    const wanted = JSON.stringify(loadSave(JSON.parse(JSON.stringify(made.save))))
+    const told = await lost($, applied.err, () => (JSON.stringify(save) === wanted ? answer : null))
+    if (!told.isDone) return told
+  }
+  if (!answer.isDone) {
+    if (asked && act.do === 'partner' && save.journey.starters[act.region] === 'due') dialog ??= asked
+    $.ui.invalidate('ui.render')
+    return answer
+  }
+  if (act.do === 'sail') answer.text = setSail($, from, regionById(act.to))
+  if (act.do === 'keep' || act.do === 'fresh') openDueDialog($)
+  if (asked) startScreen($)
+  background(
+    $,
+    refreshParty($).then(() => learnEvolutions($)),
+  )
+  return answer
+}
+
+// What the windows show is made from this. The hour and the place as they are, whatever /pokemon-play shows.
+const whereAndWhen = ()                                  => ({
+  now: { landscape: landscapeAt(localHour()), phase: phaseAt(((localHour() % 24) + 24) % 24) },
+  isFullMoon: isFullMoonAt(clockMs ?? Date.now()),
+})
+const standingOf = (s      , more                        , money        )           => ({
+  save: withTogether(withExtra(s, more), times, works),
+  cash: money,
+  ...whereAndWhen(),
+})
+let looked                                       = null
+/** What the windows read, null until the save is there; the same object while nothing it shows is different. */
+export function look()              {
+  if (!isSaveLoaded) return null
+  const at = whereAndWhen()
+  const of = [save, extra, cash, times, works, at.now.landscape, at.now.phase, at.isFullMoon]
+  if (!looked || of.some((it, i) => it !== looked .of[i])) looked = { of, desk: deskOf(standingOf(save, extra, cash)) }
+  return looked.desk
+}
+
 // The game as it stands, for a test to follow: nothing here changes it.
 export const glance = () => ({
   party: view().party.map((m, i) => ({
@@ -3670,6 +3599,7 @@ export const register           = on => {
     // Started again after Herdr cut some of it off (see `recover` in src/herdr/game.ts): what was being waited for may
     // never end. An evolution saved but not shown yet is shown as another session's would be.
     saving = learning = evolutions = Promise.resolve()
+    doing = null
     retrying = speciesLoading = cardSpritesLoading = null
     evolvedHere.clear()
     for (const beat of beats) beat.cancel()
@@ -3752,6 +3682,9 @@ export const register           = on => {
       }),
     }
   })
+
+  on('desk.do', async ($, e) => doAct($, e.act))
+  on('desk.look', async () => look())
 
   // Herdr's agents (src/herdr/feed.ts). A turn's pay and its hop come apart there: every agent earns, and only the one
   // looked at moves the party.

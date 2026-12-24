@@ -272,7 +272,7 @@ export function createHost(io: Io, keeper = fileKeeper(io)) {
     store: {
       async get(e) {
         const at = keeperOf(e.key)
-        const { store } = await at.load()
+        const { store } = await at.load(e.isFresh)
         if (at === keeper) latest = store
         const value = store[e.key]
         seen.set(e.key, { [e.key]: value })

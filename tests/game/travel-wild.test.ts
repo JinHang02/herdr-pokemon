@@ -161,9 +161,10 @@ test(
     release()
     expect(await said).toBe('No wild Pokémon showed up.')
     expect(w.toasts.filter(t => /appeared! Click it to throw a ball\.$/.test(t))).toEqual([])
-    expect(seenOf(w, KANTO)).toBe(0)
+    // The Eevee in the party.
+    expect(Object.keys(w.saveNow().dex).filter(n => n !== 'eevee')).toEqual([])
     expect(await cmd($, 'pokemon-play', 'wild')).toBe('A wild Chikorita wanders by.')
-    expect(seenOf(w, KANTO)).toBe(0)
+    expect(Object.keys(w.saveNow().dex).filter(n => n !== 'eevee')).toEqual(['chikorita'])
     expect(seenOf(w, JOHTO)).toBe(1)
   },
 )
@@ -302,7 +303,11 @@ test('/pokemon-play wild notamon gets the same unknown-Pokémon reply as before 
 // ── Summons and owned Pokémon ──
 
 test('/pokemon pikachu counts Pikachu seen, Kanto up by one', KIT, async ($, on) => {
-  const w = await begin($, on, { ...emptySave(), party: [member('eevee')] })
+  const w = await begin($, on, {
+    ...emptySave(),
+    dex: { eevee: { seen: 1, shiny: 0, first: 0 } },
+    party: [member('eevee')],
+  })
   const kanto = seenOf(w, KANTO)
   expect(await cmd($, 'pokemon', 'pikachu')).toContain('Pikachu')
   expect(w.saveNow().party[0]?.species).toBe('pikachu')
