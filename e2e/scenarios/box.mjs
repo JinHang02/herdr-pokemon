@@ -33,7 +33,7 @@ export default async function (box) {
     now()
       .box.rows.map(row => row.split(' ')[0])
       .join(),
-    'party,bag,mart,give,box,add,dex,help',
+    'party,evolve,bag,mart,box,add,dex,help',
   )
   await sleep(300)
   shot('box-open')

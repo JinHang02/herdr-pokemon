@@ -1825,29 +1825,15 @@ async function announceReady($                 ) {
   // one whose partner or item went in another session isn't told about at all.
   const isNew = (s      ) => viewOf(s).party.filter(m => readyKeys.has(readyKey(m)) && !m.isAnnounced && isDueIn(s, m))
   if (!isNew(save).length) return
-  let told                              = []
+  let told           = []
   await mutate($, s => {
-    told = s.isOff || s.evolution === 'auto' ? [] : isNew(s).map(m => ({ m, as: nameIn(s, m) }))
-    const ids = told.map(t => t.m.id)
+    told = s.isOff || s.evolution === 'auto' ? [] : isNew(s)
+    const ids = told.map(m => m.id)
     return told.length
       ? { ...s, party: s.party.map(m => (ids.includes(m.id) ? { ...m, isAnnounced: true          } : m)) }
       : s
   })
-  for (const { m, as } of told)
-    $.ui.toast(`${callOf(m)} is ready to evolve! /pokemon evolve ${as}`, { timeoutMs: 6000 })
-}
-
-// The words that name `m` in the party for /pokemon evolve: its spelling, with its number among twins
-// (`charmander 2`).
-function nameIn(s      , m        )         {
-  const words = spell(m)
-  const spot = pickIn(s, words, ['party'], 'evolve ')
-  if (typeof spot !== 'string' && spot.member.id === m.id) return words
-  for (let n = 1; n <= s.party.length; n++) {
-    const numbered = pickIn(s, `${words} ${n}`, ['party'], 'evolve ')
-    if (typeof numbered !== 'string' && numbered.member.id === m.id) return `${words} ${n}`
-  }
-  return words
+  for (const m of told) $.ui.toast(`${callOf(m)} is ready to evolve! Click it, then EVOLVE.`, { timeoutMs: 6000 })
 }
 
 const RESTING = 'Your Pokémon are resting. To bring them back, use the command: /pokemon on.'

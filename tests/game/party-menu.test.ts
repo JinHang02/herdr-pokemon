@@ -38,10 +38,9 @@ test('the command list is the ten choices, with the spec rules for when each sho
   ])
   const bare = labels(openMenu('p1', 0), data({ isLead: true, canEvolve: false, box: [], partySize: 1 }))
   expect(bare).toEqual(['SUMMARY', 'ITEM', 'PET', 'NICKNAME', 'CANCEL'])
-  expect(entries(openMenu('p1', 0), data({ evolvesNow: ['raichu'] })).find(e => e.label === 'EVOLVE')?.tone).toBe(
-    'gold',
-  )
-  expect(entries(openMenu('p1', 0), data()).find(e => e.label === 'EVOLVE')?.tone).toBeUndefined()
+  const evolve = (d: MenuData) => entries(openMenu('p1', 0), d).find(e => e.label === 'EVOLVE')
+  expect(evolve(data({ evolvesNow: ['raichu'] }))).toMatchObject({ tone: 'gold', tag: 'READY' })
+  expect(evolve(data())).toEqual({ label: 'EVOLVE', tag: undefined, tone: undefined })
 })
 
 test('the item list starts with TAKE when holding, then the bag with counts and evolving stones', () => {
@@ -98,7 +97,7 @@ test('back from a screen, by x, CANCEL, NO or Enter on SUMMARY, puts the cursor 
   expect(act(open(8), 'enter', d, 1).menu).toMatchObject({ screen: 'cmd', sel: 8 })
   expect(act(open(0), 'enter', d, 1).menu).toMatchObject({ screen: 'cmd', sel: 0 })
   const evolve = act(at('cmd'), { pick: 3 }, d, 1).menu!
-  expect(act({ ...evolve, sel: 1 }, 'enter', d, 1).menu).toMatchObject({ screen: 'cmd', sel: 3 })
+  expect(act(evolve, 'enter', d, 1).menu).toMatchObject({ screen: 'cmd', sel: 3 })
 })
 
 test('close goes back one screen, then closes; the idle limit closes too', () => {
@@ -145,9 +144,11 @@ test('the evolve screen: evolve now, the Everstone toggle, cancel', () => {
     'CANCEL',
   ])
   expect(act(at('evolve', { sel: 1 }), 'enter', d, 1).run).toEqual({ kind: 'evolve', into: 'raichu-alola' })
-  expect(labels(at('evolve'), data({ isStopped: true }))).toEqual(['LET IT EVOLVE AGAIN', 'CANCEL'])
-  expect(act(at('evolve', { sel: 0 }), 'enter', data({ isStopped: true }), 1).run).toEqual({ kind: 'everstone' })
-  expect(act(at('evolve', { sel: 1 }), 'enter', data({ isStopped: true }), 1).menu?.screen).toBe('cmd')
+  expect(labels(at('evolve'), data({ isStopped: true }))).toEqual(['CANCEL', 'LET IT EVOLVE AGAIN'])
+  expect(act(at('evolve', { sel: 1 }), 'enter', data({ isStopped: true }), 1).run).toEqual({ kind: 'everstone' })
+  // Not ready, Enter alone never stops it.
+  expect(labels(at('evolve'), data())).toEqual(['CANCEL', 'STOP EVOLVING'])
+  expect(act(at('evolve'), 'enter', data(), 1)).toMatchObject({ menu: { screen: 'cmd' } })
 })
 
 test('deposit and release start on NO; YES runs it', () => {

@@ -104,7 +104,7 @@ function rows(m: Menu, d: MenuData): Row[] {
           ? [
               {
                 label: 'EVOLVE',
-                tone: d.evolvesNow.length ? ('gold' as const) : undefined,
+                ...(d.evolvesNow.length ? { tag: 'READY', tone: 'gold' as const } : {}),
                 go: (m: Menu) => to(m, 'evolve'),
               },
             ]
@@ -133,16 +133,23 @@ function rows(m: Menu, d: MenuData): Row[] {
           go: () => run({ kind: 'give', item }),
         })),
       ]
-    case 'evolve':
+    case 'evolve': {
+      const stop: Row = {
+        label: d.isStopped ? 'LET IT EVOLVE AGAIN' : 'STOP EVOLVING',
+        go: () => run({ kind: 'everstone' }),
+      }
+      // The first row is the one chosen: Enter alone never stops it.
+      if (!d.evolvesNow.length) return [CANCEL, stop]
       return [
         ...d.evolvesNow.map((into): Row => ({
           label: `EVOLVE INTO ${into.toUpperCase()} NOW`,
           tone: 'gold',
           go: () => run({ kind: 'evolve', into }),
         })),
-        { label: d.isStopped ? 'LET IT EVOLVE AGAIN' : 'STOP EVOLVING', go: () => run({ kind: 'everstone' }) },
+        stop,
         CANCEL,
       ]
+    }
     case 'swap': {
       const want = m.typed.toLowerCase()
       // Match the nickname or the species, as `/pokemon box eevee` does.
@@ -248,6 +255,7 @@ const TEXT_KEYS = without('x', ',', '.')
 
 const EDGE = `#${PANEL_EDGE.toString(16).padStart(6, '0')}`
 const GOLD_INK = '#6b4a00'
+const GOLD = '#ffe28a'
 const TONE = { gold: GOLD_INK, red: RED, blue: BLUE }
 const WRAP = 44
 // A piece of an info line: [text, fg, bg].
@@ -390,7 +398,7 @@ export function menuView(menu: Menu, d: MenuData, band: TextRun[][]): DialogProp
     }
   })
   at.opts.forEach((o, i) => {
-    const bg = i === menu.sel ? BUTTON : PANEL_BG
+    const bg = i === menu.sel ? BUTTON : o.tone === 'gold' ? GOLD : PANEL_BG
     // Ink on the cursor's colour: blue and red on it fall short of WCAG AA.
     const fg = o.tone && i !== menu.sel ? TONE[o.tone] : INK
     // Column-major, as `act` moves the cursor: down a column, then across.

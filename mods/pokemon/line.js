@@ -8,7 +8,7 @@ const WRITTEN = /^\/?(pokemon-play|pokemon-help|pokedex|pokemon)(?=\s|$)/i
 // The Pokédex has no word of its own in the game's lists.
 const DEX             = { text: 'dex ', label: 'dex [name]', description: 'all you have seen, or one species' }
 // Offered before a word is typed: what a person asks for first, and nothing that gives a Pokémon away.
-const FIRST = ['party', 'bag', 'mart', 'give', 'box', 'add', 'dex', 'help'].map(word => {
+const FIRST = ['party', 'evolve', 'bag', 'mart', 'box', 'add', 'dex', 'help'].map(word => {
   const sub = POKEMON.find(s => s.word === word)
   return sub ? { text: word + (sub.args ? ' ' : ''), label: sub.usage, description: sub.about } : DEX
 })

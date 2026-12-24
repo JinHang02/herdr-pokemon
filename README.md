@@ -200,7 +200,7 @@ While the strip can't be seen (hidden, behind another window, or on a locked scr
 
 The palette has these. It spells them **Pokemon**, so that they are found as you type:
 
-- **Pokémon…**: a box for commands. Try `party`, `bag`, `mart`, `dex pikachu` and `box`. `add pikachu`, or any other name, brings that Pokémon into the party while it has fewer than three. Then `buy thunder-stone` and `give thunder-stone pikachu`. `help` lists them all.
+- **Pokémon…**: a box for commands. Try `party`, `evolve pikachu`, `bag`, `mart`, `dex pikachu` and `box`. `add pikachu`, or any other name, brings that Pokémon into the party while it has fewer than three. Then `buy thunder-stone` and `give thunder-stone pikachu`. `help` lists them all.
 - **Pokémon: hide / show**, **switch size**, **about**
 - **Pokémon: connect agents**, **disconnect agents**
 - **Pokémon: add to my layout**, **remove from my layout**

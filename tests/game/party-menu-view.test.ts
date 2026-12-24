@@ -162,6 +162,16 @@ test('EVOLVE with nothing ready says how it evolves, as SUMMARY does; with one r
   expect(ready).not.toContain('Evolves with a Thunder Stone')
 })
 
+test('a ready EVOLVE stands out in gold, and says READY', () => {
+  const backs = (evolvesNow: string[]) =>
+    menuView(at('cmd'), data({ evolvesNow }), band(140, 11))!.lines.flatMap(l =>
+      l.filter(([t]) => t.includes('EVOLVE')).map(([, , bg]) => bg),
+    )
+  expect(backs(['raichu'])).toEqual(['#ffe28a'])
+  expect(text(menuView(at('cmd'), data(), band(140, 11))!).join('\n')).toMatch(/EVOLVE READY/)
+  expect(backs([])).toEqual(['#f8f8f0'])
+})
+
 test('the name screen shows the field with its text, and hands that text to the client as it opens', () => {
   const p = menuView(at('name', { typed: 'Sparky' }), data(), band(60, 11))!
   expect(text(p).join('\n')).toContain('Sparky▏')

@@ -64,7 +64,7 @@ const ask = async (text: string) => {
 const labels = async (line: string) => (await rowsFor(line, ask)).map(r => r.label ?? r.text)
 
 test('what can be typed next is offered for a line as for the command it stands for', async () => {
-  const first = ['party', 'bag', 'mart', 'give <item> <name>', 'box [name] [page]', 'add [name]', 'dex [name]', 'help']
+  const first = ['party', 'evolve <name> [n]', 'bag', 'mart', 'box [name] [page]', 'add [name]', 'dex [name]', 'help']
   for (const line of ['', '/', '/pokemon', 'pokemon']) assert.deepEqual(await labels(line), first)
   assert.deepEqual(
     await labels('/pokemon '),
