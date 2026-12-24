@@ -14,7 +14,7 @@ import type {
   ViewClass,
 } from 'gpui-kit'
 
-import { theme, viewport, zoom } from './cells'
+import { reread, theme, viewport, zoom } from './cells'
 import type { IconName } from './icons'
 import { paletteFor, sizesFor } from './look'
 import type { Family, Palette, Sizes } from './look'
@@ -27,8 +27,9 @@ type Stop = {
   /** Answers whether the key is the part's own. */
   onKey?(key: string, cx: Context): boolean
   field?: Field
-  /** Arrow keys go between the parts of one group. */
+  /** One stop of the Tab key: arrow keys go between its parts, and Tab comes to the one that is on. */
   group?: string
+  isOn?: boolean
   /** The part of the scrolled side it is in. */
   child?: number
   isIdle?(): boolean
@@ -45,6 +46,11 @@ export type Dragging = {
 /** What the window answers to, whatever part has the keyboard. */
 export type WindowKeys = {
   onShut: Act
+  /**
+   * Escape, once nothing of the kit's own is open: whether there was something else to take off, such as a name being
+   * typed or what is searched for. If not, the window shuts.
+   */
+  onEscape?: ((cx: Context) => boolean) | undefined
   /** Backspace and the mouse's back button. */
   onBack?: Act | undefined
   /** Cmd+Z or Ctrl+Z. */
@@ -183,6 +189,7 @@ export class Ui {
   /** The first thing in every render, before any part is made. */
   begin(family: Family) {
     this.family = family
+    reread()
     this.p = paletteFor(theme().background!)
     this.stops = []
     this.no = null
@@ -196,7 +203,8 @@ export class Ui {
   /** Makes the parts of the scrolled side, remembering which of them each stop is in. */
   inside(parts: (() => Element)[]) {
     return parts.map((part, i) => {
-      this.child = i
+      // The picture is before them.
+      this.child = i + 1
       try {
         return part()
       } finally {
@@ -208,6 +216,13 @@ export class Ui {
   /** Whether to draw a part's ring. */
   isAt(id: string) {
     return this.isByKeys && this.at === id
+  }
+
+  private sideAt = 0
+  /** By so many of its parts, of `count`; the picture above them is none. */
+  scrollSide(by: number, count: number) {
+    this.sideAt = Math.max(0, Math.min(count, this.sideAt + by))
+    this.sideScroll.scroll_to_item(this.sideAt)
   }
 
   /** Gives a part the keyboard. */
@@ -230,7 +245,10 @@ export class Ui {
     cx.notify()
   }
 
-  /** Called by the frame once all is made: with a question asked, the keyboard is in it, and afterwards where it was. */
+  /**
+   * Called by the frame once all but the question is made: with one asked, the keyboard is in it, and afterwards where
+   * it was.
+   */
   settle(asking: string | null) {
     if (asking !== null && !this.wasAsking) {
       this.atBefore = this.at
@@ -239,14 +257,21 @@ export class Ui {
       this.pressedAt = Date.now()
     } else if (asking === null && this.wasAsking) this.at = this.atBefore
     this.wasAsking = asking !== null
-    if (!this.stops.some(s => s.id === this.at)) this.at = ''
+    if (asking === null && !this.stops.some(s => s.id === this.at)) this.at = ''
   }
 
   /** By Tab: a part that has nothing to do is passed over. */
   step(by: 1 | -1, cx: Context) {
     this.isByKeys = true
     this.shutMenus()
-    const stops = this.stops.filter(s => s.id === this.at || !s.isIdle?.())
+    const at = this.stops.find(s => s.id === this.at)
+    const entrance = (of: Stop) => {
+      const group = this.stops.filter(s => s.group === of.group)
+      return group.find(s => s.isOn) ?? group[0]
+    }
+    const stops = this.stops.filter(
+      s => s === at || (!s.isIdle?.() && (!s.group || (s.group !== at?.group && s === entrance(s)))),
+    )
     if (!stops.length) return
     const from = stops.findIndex(s => s.id === this.at)
     const to = from < 0 ? (by > 0 ? 0 : stops.length - 1) : (from + by + stops.length) % stops.length
@@ -273,7 +298,7 @@ export class Ui {
     const isPress = key === 'enter' || (key === 'space' && !isTyping)
     if (e.is_held && (isPress || key === 'escape')) return true
     if (key === 'escape') return (this.escape(cx), true)
-    if (this.menu) return this.menuKey(key, this.menu.items, cx)
+    if (this.menu) return ((this.isByKeys = true), this.menuKey(key, this.menu.items, cx))
     const isPlain = !e.modifiers.control && !e.modifiers.alt && !e.modifiers.platform
     if (/^(cmd|ctrl)-z$/.test(e.keystroke) && !isTyping && this.keys.onUndo && !this.no)
       return (this.fire(this.keys.onUndo, cx), true)
@@ -298,15 +323,10 @@ export class Ui {
 
   /** One layer at a time. */
   escape(cx: Context) {
-    const search = this.stops.find(s => s.id === 'search')?.field
     if (this.drag) this.endDrag()
     else if (this.menu || this.open) this.shutMenus()
     else if (this.no) this.no(cx)
-    else if (search?.text) {
-      search.input.set_selected_range({ start: 0, end: search.text.length })
-      // Unlike `set_value`, it is told as typing is.
-      search.input.replace('')
-    } else this.keys.onShut(cx)
+    else if (!this.keys.onEscape?.(cx)) this.keys.onShut(cx)
     cx.notify()
   }
 
