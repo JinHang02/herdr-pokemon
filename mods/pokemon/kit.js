@@ -649,6 +649,7 @@ export function cardFace(
   const radius = size.isSmall ? 14 : 18
   const under = card.under !== undefined
   const width = look.width ?? (size.list - 2 * size.pad + size.gap) / size.columns - size.gap
+  const room = width - 2 * border - (size.isSmall ? 4 : 10)
   return v_flex()
     .relative()
     .size_full()
@@ -693,12 +694,18 @@ export function cardFace(
         .max_w_full()
         .px(size.isSmall ? 2 : 5)
         .truncate()
-        .text_size(fitText(card.name, width - 2 * border - (size.isSmall ? 4 : 10), size.text.label, 11))
+        .text_size(fitText(card.name, room, size.text.label, 11))
         .line_height(`${size.text.label + 6}px`)
         .child(card.name),
     )
     .when(card.sub !== undefined, el =>
-      el.child(div().text_size(12).line_height('15px').whitespace_nowrap().child(card.sub )),
+      el.child(
+        div()
+          .text_size(fitText(card.sub , room, 12, 11))
+          .line_height('15px')
+          .whitespace_nowrap()
+          .child(card.sub ),
+      ),
     )
     .when(card.isNew === true, el =>
       el.child(

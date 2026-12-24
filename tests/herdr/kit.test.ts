@@ -122,6 +122,14 @@ test('a name is made as small as it must be, and no smaller than allowed', () =>
   assert.equal(K.fitText('W'.repeat(80), 100, 46, 18), 18)
 })
 
+test('under a name, a long line gets smaller too, so that it stays inside the frame of a small card', () => {
+  const sizeOf = (sub: string, width: number) => {
+    const face = K.cardFace(ui, { name: 'Mew', sub, picture: { path: null, mark: 'ask' } }, { isChosen: true, width })
+    return (face as any).of.kids.at(-1).of.text_size[0]
+  }
+  assert.deepEqual([sizeOf('Lv 9', 73), sizeOf('Lead, Lv 100', 73), sizeOf('Lead, Lv 100', 120)], [12, 11, 12])
+})
+
 // How wide and high an element is drawn, as Herdr lays it out, in `room` points; what is placed over it counts for nothing.
 type Box = { w: number; h: number }
 function boxOf(el: any, room = Infinity, size = 14, lead: number | string = 1.618): Box {
