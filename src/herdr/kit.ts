@@ -982,11 +982,11 @@ export type ItemProps = {
   endIcon?: IconName
   speech: string
 }
-// Pale enough for a nearly black item and deep enough for a nearly white one, on a light card and a dark one.
-const ITEM_DISC = '#8fb0f2'
+// Behind every item, whatever the theme is: some are nearly black, and the nearly white ones have a dark edge.
+const ITEM_DISC = '#dbe2f1'
 /** How wide an item of the Mart is drawn: in its row, or large, where it stays under the name, however long that is. */
 export const itemSide = ({ isSmall, isShort }: Sizes, isLarge = false) =>
-  isLarge ? (isSmall ? (isShort ? 82 : 112) : 164) : isSmall ? 30 : 36
+  isLarge ? (isSmall ? (isShort ? 80 : 112) : 160) : isSmall ? 32 : 36
 /** A row of the Mart as a list draws it, with no handlers of its own. */
 export function itemFace(ui: Ui, item: ItemProps, { isChosen, isFocused }: CardLook = {}): Element {
   const { p, size } = ui
@@ -1322,7 +1322,8 @@ export function artwork(ui: Ui, art: ArtProps): Element {
   const picture = art.isItem
     ? itemSide(size, true)
     : Math.round(height * (size.isSmall ? 0.82 : art.isLow ? 0.98 : 0.885))
-  const disc = Math.round(height * (art.isLow ? 1.28 : 1.13))
+  // An item's is no larger than it needs, as white words can't be read on it.
+  const disc = Math.round(art.isItem ? picture * 1.12 : height * (art.isLow ? 1.28 : 1.13))
   const width = ui.sideWidth
   const pad = size.isSmall ? 14 : 24
   const most = Math.round(size.text.name * (art.isLow ? 0.8 : 1))
@@ -1356,11 +1357,11 @@ export function artwork(ui: Ui, art: ArtProps): Element {
     .child(
       div()
         .absolute()
-        .right(Math.round(disc * -0.15))
-        .bottom(Math.round(disc * -0.22))
+        .right(art.isItem ? pad - 6 - (disc - picture) / 2 : Math.round(disc * -0.15))
+        .bottom(art.isItem ? 4 - (disc - picture) / 2 : Math.round(disc * -0.22))
         .size(disc)
         .rounded_full()
-        .bg(paint.disc),
+        .bg(art.isItem ? ITEM_DISC : paint.disc),
     )
     .child(
       div()

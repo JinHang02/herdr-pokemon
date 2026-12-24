@@ -298,11 +298,10 @@ export const mart = {
   },
 } satisfies View<MartPlace, 'mart'>
 
-// The same for all, so that nothing jumps when a real picture comes: a nearly black item and the white name both read on it.
-const DISC = '#5b8def'
 const paintOf = (ui: Ui): Paint => {
   const { fill, ink } = ui.p.family.mart
-  return { field: fill, disc: DISC, tint: DISC, ink }
+  const disc = mix(fill, '#000000', 0.28)
+  return { field: fill, disc, tint: disc, ink }
 }
 const words = (ui: Ui, text: string) => div().text_size(ui.size.text.body).text_color(ui.p.ink).child(text)
 
