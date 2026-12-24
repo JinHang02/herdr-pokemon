@@ -101,7 +101,7 @@ test(
     expect(w.saveNow().party.map(m => m.species)).toEqual(['eevee', 'pikachu'])
     const text = await cmd($, 'pokemon', 'charizard')
     expect(text).toContain("It's your new lead.")
-    expect(text).toContain('Eevee (Lv 6) went into the PC box.')
+    expect(text).toContain('Eevee (Lv 6) went into the PC Box.')
     expect(w.saveNow().party.map(m => m.species)).toEqual(['charizard', 'pikachu'])
     expect(w.saveNow().box?.map(m => [m.species, m.xp])).toEqual([['eevee', 100]])
     expect(await cmd($, 'pokemon', 'agumon')).toBe('No Pokémon called "agumon".')
@@ -513,7 +513,7 @@ const boxOf = (n: number, species = 'caterpie') =>
 const fullParty = () => ['pikachu', 'eevee', 'charmander'].map(s => member(s, { next: [] }))
 
 test(
-  'a full party and a full PC box: no ball is thrown, the visitor stays, and once there is room it can be caught',
+  'a full party and a full PC Box: no ball is thrown, the visitor stays, and once there is room it can be caught',
   KIT,
   async ($, on) => {
     const { w, aim, cell } = await visited($, on, 'caterpie', { ...emptySave(), party: fullParty(), box: boxOf(960) })
@@ -524,9 +524,7 @@ test(
       if (colorsIn(w.band.cells).has(BALL_RED)) flew = true
     }
     expect(flew).toBe(false)
-    expect(w.toasts).toContain(
-      "There's no more room in your PC box! Your party is full too. Make room with /pokemon release <name>.",
-    )
+    expect(w.toasts).toContain("There's no more room in your PC Box! Your party is full too. Make room in the PC Box.")
     expect(await cellIn(aim, CYAN)).not.toBeNull()
     expect(w.saveNow().box).toHaveLength(960)
     expect(w.saveNow().dex.caterpie?.caught).toBeUndefined()
@@ -535,13 +533,13 @@ test(
     const again = await seenIn(w, aim, CYAN)
     await aim.pointer({ type: 'down', ...again, button: 'left' })
     await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
-    expect(w.toasts.some(t => /^Gotcha! (✨ )?Caterpie was caught! It was sent to the PC box\.$/.test(t))).toBe(true)
+    expect(w.toasts.some(t => /^Gotcha! (✨ )?Caterpie was caught! It was sent to the PC Box\.$/.test(t))).toBe(true)
     expect(w.saveNow().box).toHaveLength(960)
   },
 )
 
 test(
-  'a PC box another session fills while the ball wobbles: the catch breaks free, nothing is kept, and it can be aimed at again',
+  'a PC Box another session fills while the ball wobbles: the catch breaks free, nothing is kept, and it can be aimed at again',
   KIT,
   async ($, on) => {
     const { w, aim, cell } = await visited($, on, 'caterpie', { ...emptySave(), party: fullParty(), box: boxOf(959) })
@@ -559,7 +557,7 @@ test(
 )
 
 test(
-  'a full PC box refuses a new lead, a reroll and a deposit, and changes nothing; swaps and releases still work',
+  'a full PC Box refuses a new lead, a reroll and a deposit, and changes nothing; swaps and releases still work',
   KIT,
   async ($, on) => {
     const party = [member('pikachu', { next: [] }), member('eevee', { next: [] })]
@@ -568,31 +566,31 @@ test(
     await cmd($, 'pokemon', 'party')
     const before = JSON.stringify(w.saveNow())
     expect(await cmd($, 'pokemon', 'raichu')).toBe(
-      "There's no more room in your PC box! Pikachu can't go there to make way for a new lead. Make room with /pokemon release <name>.",
+      "There's no more room in your PC Box! Pikachu can't go there to make way for a new lead. Make room in the PC Box.",
     )
-    expect(await cmd($, 'pokemon', '')).toMatch(/^There's no more room in your PC box! Pikachu /)
+    expect(await cmd($, 'pokemon', '')).toMatch(/^There's no more room in your PC Box! Pikachu /)
     expect(await cmd($, 'pokemon', 'deposit eevee')).toBe(
-      "There's no more room in your PC box! Eevee stays in your party. Make room with /pokemon release <name>.",
+      "There's no more room in your PC Box! Eevee stays in your party. Make room in the PC Box.",
     )
     expect(JSON.stringify(w.saveNow())).toBe(before)
-    expect(await cmd($, 'pokemon', 'box')).toMatch(/^Your PC box \(960 \/ 960\) · page 1 of 32:\n/)
+    expect(await cmd($, 'pokemon', 'box')).toMatch(/^Your PC Box \(960 \/ 960\) · page 1 of 32:\n/)
     // A boxed one leading swaps places with the lead: the box stays at 960.
     expect(await cmd($, 'pokemon', 'charmander')).toBe(
-      'Charmander (Lv 1) came out of the PC box to lead your party. Pikachu (Lv 1) went into the PC box.',
+      'Charmander (Lv 1) came out of the PC Box to lead your party. Pikachu (Lv 1) went into the PC Box.',
     )
     expect(w.saveNow().box).toHaveLength(960)
     expect(await cmd($, 'pokemon', 'release caterpie 1')).toContain('Bye bye, Caterpie')
-    expect(await cmd($, 'pokemon', 'deposit eevee')).toBe('Eevee (Lv 1) went into the PC box.')
+    expect(await cmd($, 'pokemon', 'deposit eevee')).toBe('Eevee (Lv 1) went into the PC Box.')
     expect(w.saveNow().box).toHaveLength(960)
   },
 )
 
-test('an older save with more than 960 in the PC box keeps them all; only adding is refused', KIT, async ($, on) => {
+test('an older save with more than 960 in the PC Box keeps them all; only adding is refused', KIT, async ($, on) => {
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [] })], box: boxOf(1000) })
-  expect(await cmd($, 'pokemon', 'box')).toMatch(/^Your PC box \(1000 \/ 960\) · page 1 of 34:\n/)
+  expect(await cmd($, 'pokemon', 'box')).toMatch(/^Your PC Box \(1000 \/ 960\) · page 1 of 34:\n/)
   expect(await cmd($, 'pokemon', 'release caterpie 1')).toContain('Bye bye, Caterpie')
   expect(w.saveNow().box).toHaveLength(999)
-  expect(await cmd($, 'pokemon', 'raichu')).toMatch(/^There's no more room in your PC box!/)
+  expect(await cmd($, 'pokemon', 'raichu')).toMatch(/^There's no more room in your PC Box!/)
   expect(w.saveNow().box).toHaveLength(999)
 })
 
@@ -723,7 +721,7 @@ test('a name made only of symbols catches nothing, releases no one and holds no 
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { xp: 400 }), member('eevee')] })
   expect(await cmd($, 'pokemon', '✨')).toBe('No Pokémon called "✨".')
   expect(await cmd($, 'pokemon', 'add ピカチュウ')).toBe('No Pokémon called "ピカチュウ".')
-  expect(await cmd($, 'pokemon', 'remove ♀')).toContain('No ♀ in your party or PC box.')
+  expect(await cmd($, 'pokemon', 'remove ♀')).toContain('No ♀ in your party or PC Box.')
   expect(await cmd($, 'pokemon', 'everstone')).toBe('Which one? /pokemon everstone <name>')
   expect(w.partyNow().map(m => [m.species, m.xp, m.heldItem === 'everstone'])).toEqual([
     ['pikachu', 400, false],
@@ -1063,7 +1061,7 @@ test('a Dawn Stone given to a male Kirlia whose gender was still unknown makes a
 })
 
 test(
-  'the PC box: listed with /pokemon box; a boxed Pokémon can lead (the old lead takes its place) or rejoin',
+  'the PC Box: listed with /pokemon box; a boxed Pokémon can lead (the old lead takes its place) or rejoin',
   KIT,
   async ($, on) => {
     const w = await begin($, on, {
@@ -1071,38 +1069,38 @@ test(
       party: [member('pikachu', { xp: 100 }), member('charmander')],
       box: [member('eevee', { xp: 40, isCaught: true })],
     })
-    expect(await cmd($, 'pokemon', 'box')).toMatch(/^Your PC box \(1 \/ 960\):\n {2}#1 {2}Eevee ◓ {2}Lv 4 /)
+    expect(await cmd($, 'pokemon', 'box')).toMatch(/^Your PC Box \(1 \/ 960\):\n {2}#1 {2}Eevee ◓ {2}Lv 4 /)
     expect(await cmd($, 'pokemon', 'eevee')).toBe(
-      'Eevee (Lv 4) came out of the PC box to lead your party. Pikachu (Lv 6) went into the PC box.',
+      'Eevee (Lv 4) came out of the PC Box to lead your party. Pikachu (Lv 6) went into the PC Box.',
     )
     expect(w.saveNow().party.map(m => m.species)).toEqual(['eevee', 'charmander'])
     expect(w.saveNow().box?.map(m => m.species)).toEqual(['pikachu'])
-    expect(await cmd($, 'pokemon', 'add pikachu')).toBe('Pikachu came out of the PC box and joined your party!')
+    expect(await cmd($, 'pokemon', 'add pikachu')).toBe('Pikachu came out of the PC Box and joined your party!')
     expect(w.saveNow().party.map(m => m.species)).toEqual(['eevee', 'charmander', 'pikachu'])
-    expect(await cmd($, 'pokemon', 'box')).toBe('Your PC box is empty.')
+    expect(await cmd($, 'pokemon', 'box')).toBe('Your PC Box is empty.')
   },
 )
 
-test('deposit moves a member into the PC box with its XP; the lead too, never the last one', KIT, async ($, on) => {
+test('deposit moves a member into the PC Box with its XP; the lead too, never the last one', KIT, async ($, on) => {
   const w = await begin($, on, {
     ...emptySave(),
     party: [member('pikachu', { xp: 100 }), member('eevee', { xp: 40 }), member('charmander')],
   })
   expect(await cmd($, 'pokemon', 'deposit')).toBe('Which one? /pokemon deposit <name>')
   expect(await cmd($, 'pokemon', 'deposit vaporeon')).toContain('No vaporeon in your party')
-  expect(await cmd($, 'pokemon', 'deposit eevee')).toBe('Eevee (Lv 4) went into the PC box.')
-  expect(await cmd($, 'pokemon', 'deposit pikachu')).toBe('Pikachu (Lv 6) went into the PC box.')
+  expect(await cmd($, 'pokemon', 'deposit eevee')).toBe('Eevee (Lv 4) went into the PC Box.')
+  expect(await cmd($, 'pokemon', 'deposit pikachu')).toBe('Pikachu (Lv 6) went into the PC Box.')
   expect(w.saveNow().party.map(m => m.species)).toEqual(['charmander'])
   expect(w.saveNow().box?.map(m => [m.species, m.xp])).toEqual([
     ['eevee', 40],
     ['pikachu', 100],
   ])
   expect(await cmd($, 'pokemon', 'deposit charmander')).toContain('would leave your party empty')
-  expect(await cmd($, 'pokemon', 'add eevee')).toBe('Eevee came out of the PC box and joined your party!')
+  expect(await cmd($, 'pokemon', 'add eevee')).toBe('Eevee came out of the PC Box and joined your party!')
 })
 
 test(
-  'a shiny named in the PC box comes out of it: the lead goes into the box, not back to the wild',
+  'a shiny named in the PC Box comes out of it: the lead goes into the box, not back to the wild',
   KIT,
   async ($, on) => {
     const w = await begin($, on, {
@@ -1111,7 +1109,7 @@ test(
       box: [member('eevee', { id: 'boxed', isShiny: true })],
     })
     expect(await cmd($, 'pokemon', 'shiny eevee')).toBe(
-      '✨ Eevee (Lv 1) came out of the PC box to lead your party. Pikachu (Lv 6) went into the PC box.',
+      '✨ Eevee (Lv 1) came out of the PC Box to lead your party. Pikachu (Lv 6) went into the PC Box.',
     )
     expect(w.saveNow().party.map(m => m.id)).toEqual(['boxed'])
     expect(w.saveNow().box?.map(m => m.species)).toEqual(['pikachu'])
@@ -1124,7 +1122,7 @@ test('shiny twins asked for when neither is shiny: a new shiny one leads, and bo
     party: [member('pikachu', { id: 'p' }), member('eevee', { id: 'e1' }), member('eevee', { id: 'e2' })],
   })
   expect(await cmd($, 'pokemon', 'shiny eevee')).toBe(
-    "✨ A wild Eevee appeared! It's your new lead. Pikachu (Lv 1) went into the PC box.",
+    "✨ A wild Eevee appeared! It's your new lead. Pikachu (Lv 1) went into the PC Box.",
   )
   expect(
     w
@@ -1135,7 +1133,7 @@ test('shiny twins asked for when neither is shiny: a new shiny one leads, and bo
   expect(w.saveNow().box?.map(m => m.id)).toEqual(['p'])
 })
 
-test('a plain name never takes a regional form out of the PC box', KIT, async ($, on) => {
+test('a plain name never takes a regional form out of the PC Box', KIT, async ($, on) => {
   const w = await begin($, on, {
     ...emptySave(),
     party: [member('pikachu'), member('mr-mime')],
@@ -1162,7 +1160,7 @@ test(
       box: [member('eevee', { id: 'boxed' }), member('raichu', { id: 'boxed-raichu' })],
     })
     expect(await cmd($, 'pokemon', 'eevee')).toMatch(
-      /^Which Eevee\?\n {2}#1 Eevee.* Lv 1 \(party\)\n {2}#2 Eevee.* Lv 1 \(PC box\)\nAdd the number: \/pokemon eevee 2$/,
+      /^Which Eevee\?\n {2}#1 Eevee.* Lv 1 \(party\)\n {2}#2 Eevee.* Lv 1 \(PC Box\)\nAdd the number: \/pokemon eevee 2$/,
     )
     expect(await cmd($, 'pokemon', 'eevee 1')).toBe('Eevee leads the party again (Lv 1).')
     expect(await cmd($, 'pokemon', 'add raichu')).toContain('Your party is full (3)')
@@ -1222,20 +1220,20 @@ test('everstone, take, deposit, a lead and add each act on the one the number pi
   expect(await cmd($, 'pokemon', 'take eevee 2')).toBe('Eevee dropped its everstone and can evolve again.')
   expect(held()).toEqual(['', 'everstone', ''])
   expect(await cmd($, 'pokemon', 'deposit eevee')).toContain('Which Eevee?')
-  expect(await cmd($, 'pokemon', 'deposit eevee 2')).toBe('Eevee (Lv 1) went into the PC box.')
+  expect(await cmd($, 'pokemon', 'deposit eevee 2')).toBe('Eevee (Lv 1) went into the PC Box.')
   expect(ids()).toEqual([['p', 'e1'], ['e2']])
   // Party first, then the PC box.
   expect(await cmd($, 'pokemon', 'eevee')).toMatch(
-    /#1 Eevee.* holding Everstone \(party\)\n {2}#2 Eevee.* Lv 1 \(PC box\)/,
+    /#1 Eevee.* holding Everstone \(party\)\n {2}#2 Eevee.* Lv 1 \(PC Box\)/,
   )
   expect(await cmd($, 'pokemon', 'eevee 2')).toBe(
-    'Eevee (Lv 1) came out of the PC box to lead your party. Pikachu (Lv 1) went into the PC box.',
+    'Eevee (Lv 1) came out of the PC Box to lead your party. Pikachu (Lv 1) went into the PC Box.',
   )
   expect(ids()).toEqual([['e2', 'e1'], ['p']])
   expect(await cmd($, 'pokemon', 'eevee 2')).toBe('Eevee leads the party again (Lv 1).')
   expect(ids()).toEqual([['e1', 'e2'], ['p']])
-  expect(await cmd($, 'pokemon', 'deposit eevee 1')).toBe('Eevee (Lv 1) went into the PC box.')
-  expect(await cmd($, 'pokemon', 'add eevee')).toBe('Eevee came out of the PC box and joined your party!')
+  expect(await cmd($, 'pokemon', 'deposit eevee 1')).toBe('Eevee (Lv 1) went into the PC Box.')
+  expect(await cmd($, 'pokemon', 'add eevee')).toBe('Eevee came out of the PC Box and joined your party!')
   expect(ids()).toEqual([['e2', 'e1'], ['p']])
 })
 
@@ -1383,7 +1381,7 @@ test(
     expect(w.saveNow().box?.map(m => m.id)).toEqual(['lone', 'plain', 'p'])
     // 1 is the one there is.
     expect(await said('porygon 1')).toBe(
-      'Porygon (Lv 1) came out of the PC box to lead your party. Porygon2 (Lv 1) went into the PC box.',
+      'Porygon (Lv 1) came out of the PC Box to lead your party. Porygon2 (Lv 1) went into the PC Box.',
     )
   },
 )
@@ -1396,7 +1394,7 @@ test('two Porygon: the number picks one of them, even with a Porygon2 there', KI
   }
   const w = await begin($, on, saved, ART, undefined, { isOnline: true, list: JSON.stringify(NUMBERED) })
   expect(await cmd($, 'pokemon', 'porygon 2')).toBe(
-    'Porygon (Lv 1) came out of the PC box to lead your party. Pikachu (Lv 1) went into the PC box.',
+    'Porygon (Lv 1) came out of the PC Box to lead your party. Pikachu (Lv 1) went into the PC Box.',
   )
   expect(w.saveNow().party[0]?.id).toBe('second')
 })
@@ -1408,12 +1406,12 @@ test('a boxed Pokémon comes out by name even when the party holds another form 
     box: [member('mr-mime', { id: 'boxed' })],
   })
   expect(await cmd($, 'pokemon', 'mr mime')).toBe(
-    'Mr. Mime (Lv 1) came out of the PC box to lead your party. Mr. Mime (Galar) (Lv 11) went into the PC box.',
+    'Mr. Mime (Lv 1) came out of the PC Box to lead your party. Mr. Mime (Galar) (Lv 11) went into the PC Box.',
   )
   expect(w.saveNow().party[0]?.id).toBe('boxed')
   expect(w.saveNow().box?.map(m => m.id)).toEqual(['gal'])
   expect(await cmd($, 'pokemon', 'add galarian mr mime')).toBe(
-    'Mr. Mime (Galar) came out of the PC box and joined your party!',
+    'Mr. Mime (Galar) came out of the PC Box and joined your party!',
   )
   expect(w.saveNow().party.map(m => m.id)).toContain('gal')
 })
@@ -1523,7 +1521,7 @@ test('Pancham evolves at Lv 32 only with a Dark-type in the party', KIT, async (
 })
 
 test(
-  'Nincada becomes Ninjask at Lv 20, and Shedinja comes along: to the party, or the PC box when full',
+  'Nincada becomes Ninjask at Lv 20, and Shedinja comes along: to the party, or the PC Box when full',
   KIT,
   async ($, on) => {
     const w = await begin($, on, {
@@ -1586,7 +1584,7 @@ test('a plain Rattata is no Dark-type: Pancham waits', KIT, async ($, on) => {
   expect(w.toasts).toEqual([])
 })
 
-test('with a full party, Shedinja goes to the PC box', KIT, async ($, on) => {
+test('with a full party, Shedinja goes to the PC Box', KIT, async ($, on) => {
   const w = await begin($, on, {
     ...emptySave(),
     evolution: 'auto',
@@ -1599,11 +1597,11 @@ test('with a full party, Shedinja goes to the PC box', KIT, async ($, on) => {
   await until($, () => w.saveNow().party[0]?.next !== undefined)
   await commit($)
   await until($, () => w.toasts.length === 1)
-  expect(w.toasts).toEqual(['What? Nincada evolved into Ninjask! Shedinja went to the PC box.'])
+  expect(w.toasts).toEqual(['What? Nincada evolved into Ninjask! Shedinja went to the PC Box.'])
   expect(w.saveNow().box?.map(m => m.species)).toEqual(['shedinja'])
 })
 
-test('with a full party and a full PC box, Nincada still evolves, and Shedinja stays behind', KIT, async ($, on) => {
+test('with a full party and a full PC Box, Nincada still evolves, and Shedinja stays behind', KIT, async ($, on) => {
   const box = Array.from({ length: 960 }, (_, i) => member('caterpie', { id: `b${i}`, next: [] }))
   const w = await begin($, on, {
     ...emptySave(),
@@ -1619,7 +1617,7 @@ test('with a full party and a full PC box, Nincada still evolves, and Shedinja s
   await commit($)
   await until($, () => w.toasts.length === 1)
   expect(w.toasts).toEqual([
-    "What? Nincada evolved into Ninjask! Shedinja didn't come along: there's no more room in your PC box.",
+    "What? Nincada evolved into Ninjask! Shedinja didn't come along: there's no more room in your PC Box.",
   ])
   expect(w.saveNow().party[0]?.species).toBe('ninjask')
   expect(w.saveNow().box).toHaveLength(960)
@@ -1650,9 +1648,7 @@ test('a stone not in the Bag changes nothing and plays no evolution', KIT, async
   const w = await begin($, on, { ...emptySave(), party: [member('eevee')] })
   await until($, () => w.saveNow().party[0]?.next !== undefined)
   const before = JSON.stringify(w.saveNow())
-  expect(await cmd($, 'pokemon', 'give eevee water stone')).toBe(
-    "You don't have a Water Stone. Buy one at the PokéMart: /pokemon mart",
-  )
+  expect(await cmd($, 'pokemon', 'give eevee water stone')).toBe("You don't have a Water Stone. Buy one in the Mart.")
   await cmd($, 'pokemon', 'party')
   expect(JSON.stringify(w.saveNow())).toBe(before)
   expect(w.toasts).toEqual([])
@@ -1669,9 +1665,7 @@ test('give refuses what it cannot do, and changes nothing', KIT, async ($, on) =
   // Start-up's own lookup of how they evolve lands first.
   await until($, () => w.saveNow().party.every(m => m.next !== undefined))
   const before = JSON.stringify(w.saveNow())
-  expect(await cmd($, 'pokemon', 'give fire-stone eevee')).toBe(
-    "You don't have a Fire Stone. Buy one at the PokéMart: /pokemon mart",
-  )
+  expect(await cmd($, 'pokemon', 'give fire-stone eevee')).toBe("You don't have a Fire Stone. Buy one in the Mart.")
   expect(await cmd($, 'pokemon', 'give water-stone charmander')).toBe("Charmander can't use a Water Stone.")
   expect(await cmd($, 'pokemon', 'give water-stone mewtwo')).toMatch(/^No mewtwo in your party\./)
   expect(await cmd($, 'pokemon', 'give water-stone')).toBe(
@@ -1726,7 +1720,7 @@ test('holding: one item each, a new one sends the old back to the Bag; take puts
 })
 
 test(
-  'take reaches a PC box member holding an item; of two holders it asks which, the party one first',
+  'take reaches a PC Box member holding an item; of two holders it asks which, the party one first',
   KIT,
   async ($, on) => {
     const w = await begin($, on, {
@@ -1750,7 +1744,7 @@ test(
     expect(await cmd($, 'pokemon', 'take eevee')).toBe("Eevee's Soothe Bell went back to your Bag.")
     expect(w.saveNow().box?.map(m => m.heldItem)).toEqual([undefined, undefined, 'metal-coat', undefined])
     expect(await cmd($, 'pokemon', 'take pikachu')).toBe(
-      'Which Pikachu?\n  #1 Pikachu Lv 1 holding Lucky Egg (party)\n  #2 Pikachu Lv 1 holding Metal Coat (PC box)\nAdd the number: /pokemon take pikachu 2',
+      'Which Pikachu?\n  #1 Pikachu Lv 1 holding Lucky Egg (party)\n  #2 Pikachu Lv 1 holding Metal Coat (PC Box)\nAdd the number: /pokemon take pikachu 2',
     )
     expect(await cmd($, 'pokemon', 'take pikachu 1')).toBe("Pikachu's Lucky Egg went back to your Bag.")
     expect(w.saveNow().box?.[2]?.heldItem).toBe('metal-coat')
@@ -1914,7 +1908,7 @@ test('Eevee by day becomes Espeon', KIT, async ($, on) => {
 })
 
 test(
-  'only party time counts: none while off, none in the PC box; a Soothe Bell makes it 1.5 times; a long gap counts 2 minutes',
+  'only party time counts: none while off, none in the PC Box; a Soothe Bell makes it 1.5 times; a long gap counts 2 minutes',
   KIT,
   async ($, on) => {
     const w = await begin($, on, {
@@ -2540,7 +2534,7 @@ const kept = (s: Save) => ({
   dex: s.dex,
 })
 
-test('release from the PC box: bye bye, its item back to the Bag, the Pokédex kept', KIT, async ($, on) => {
+test('release from the PC Box: bye bye, its item back to the Bag, the Pokédex kept', KIT, async ($, on) => {
   const w = await begin($, on, {
     ...emptySave(),
     party: [member('pikachu', { id: 'p' })],
@@ -2549,14 +2543,14 @@ test('release from the PC box: bye bye, its item back to the Bag, the Pokédex k
   })
   const dex = w.saveNow().dex
   expect(await cmd($, 'pokemon', 'release eevee')).toBe(
-    'Bye bye, Eevee (Lv 1, PC box)! It went back to the wild. Its Fire Stone went back to the Bag.',
+    'Bye bye, Eevee (Lv 1, PC Box)! It went back to the wild. Its Fire Stone went back to the Bag.',
   )
   expect(w.saveNow().box ?? []).toEqual([])
   expect(w.saveNow().party.map(m => m.id)).toEqual(['p'])
   expect(w.saveNow().bag).toEqual({ 'fire-stone': 1 })
   expect(w.saveNow().dex).toEqual(dex)
   // Gone: a second release finds no one.
-  expect(await cmd($, 'pokemon', 'release eevee')).toContain('No eevee in your party or PC box.')
+  expect(await cmd($, 'pokemon', 'release eevee')).toContain('No eevee in your party or PC Box.')
 })
 
 test(
@@ -2595,10 +2589,10 @@ test('twins: release asks which one; the number releases that one', KIT, async (
     box: [member('eevee', { id: 'e2', gender: 'male' })],
   })
   expect(await cmd($, 'pokemon', 'release eevee')).toBe(
-    'Which Eevee?\n  #1 Eevee Lv 1 (party)\n  #2 Eevee ♂ Lv 1 (PC box)\nAdd the number: /pokemon release eevee 2',
+    'Which Eevee?\n  #1 Eevee Lv 1 (party)\n  #2 Eevee ♂ Lv 1 (PC Box)\nAdd the number: /pokemon release eevee 2',
   )
   expect(w.saveNow().box?.map(m => m.id)).toEqual(['e2'])
-  expect(await cmd($, 'pokemon', 'release eevee 2')).toBe('Bye bye, Eevee ♂ (Lv 1, PC box)! It went back to the wild.')
+  expect(await cmd($, 'pokemon', 'release eevee 2')).toBe('Bye bye, Eevee ♂ (Lv 1, PC Box)! It went back to the wild.')
   expect(w.saveNow().party.map(m => m.id)).toEqual(['p', 'e1'])
   expect(w.saveNow().box ?? []).toEqual([])
 })

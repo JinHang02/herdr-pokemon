@@ -98,7 +98,7 @@ test('a malformed save is cleaned field by field: numbers, flags, names and Pok�
   expect(loadSave({ party: [pikachu, pikachu] }).party.map(m => m.id)).toEqual(['p1', 'p1-1'])
 })
 
-test('party members past the third, from an older save, go into the PC box instead of being lost', () => {
+test('party members past the third, from an older save, go into the PC Box instead of being lost', () => {
   const m = (id: string, species: string) => ({ id, species, form: 'regular', isShiny: false, xp: 900, evolutions: 0 })
   const s = loadSave({
     party: [m('a', 'pikachu'), m('b', 'eevee'), m('c', 'mew'), m('d', 'ditto')],
@@ -431,7 +431,7 @@ test('a 1.0.0 save loads with no box and no caught counts; box entries that are 
   expect(loadSave({ ...old, party: [{ ...pikachu, isCaught: 'yes' }] }).party[0]).toEqual(pikachu)
 })
 
-test('a catch joins the party while it has room, twin or not, else goes to the PC box; the Pokédex counts it', () => {
+test('a catch joins the party while it has room, twin or not, else goes to the PC Box; the Pokédex counts it', () => {
   const eevee: Member = { ...pikachu, id: 'e1', species: 'eevee', isCaught: true }
   const roomy = storeCaught({ ...emptySave(), party: [pikachu] }, eevee)
   expect(roomy.isInParty).toBe(true)
@@ -458,12 +458,12 @@ test('a catch joins the party while it has room, twin or not, else goes to the P
   expect(recordCaught(emptySave(), 'abra', 9).dex.abra).toEqual({ seen: 1, shiny: 0, first: 9, caught: 1 })
 })
 
-test('the PC box lists its Pokémon like the party; ◓ marks the ones caught with a ball', () => {
+test('the PC Box lists its Pokémon like the party; ◓ marks the ones caught with a ball', () => {
   const boxed: Member = { ...pikachu, id: 'b1', species: 'eevee', xp: 40, isCaught: true }
   const save = { ...emptySave(), party: [{ ...pikachu, isCaught: true as const }], box: [boxed] }
   expect(formatParty(save)).toContain('Lead  Pikachu ◓  Lv 1')
-  expect(formatBox(save)).toBe(['Your PC box (1 / 960):', '  #1  Eevee ◓  Lv 4  (24 xp to Lv 5)'].join('\n'))
-  expect(formatBox(emptySave())).toBe('Your PC box is empty.')
+  expect(formatBox(save)).toBe(['Your PC Box (1 / 960):', '  #1  Eevee ◓  Lv 4  (24 xp to Lv 5)'].join('\n'))
+  expect(formatBox(emptySave())).toBe('Your PC Box is empty.')
   expect(withExtra(save, { b1: 24 }).box?.[0]?.xp).toBe(64)
   const dex = recordCaught(recordSeen(emptySave(), 'eevee', false, 1), 'eevee', 2)
   expect(formatDex(dex)).toContain('Pokédex: 1 / 905 seen · 1 caught · 0 shiny')
@@ -669,18 +669,18 @@ test('the party says how each one evolves, and the Bag lists what you have', () 
     'Bag · ₽3,000',
     '  Held        Eevee holds a Lucky Egg',
     ...Array.from({ length: 10 }, () => '              Pichu (box) holds an Everstone'),
-    '              … and 4 more in the PC box.',
+    '              … and 4 more in the PC Box.',
   ])
 })
 
-test('a release: from the party or the PC box, named with its level and place, its held item back to the Bag, the Pokédex kept', () => {
+test('a release: from the party or the PC Box, named with its level and place, its held item back to the Bag, the Pokédex kept', () => {
   const eevee: Member = { ...pikachu, id: 'e1', species: 'eevee', heldItem: 'fire-stone', xp: 400 }
   const dex = { pikachu: { seen: 1, shiny: 0, first: 1 }, eevee: { seen: 2, shiny: 0, first: 2, caught: 1 } }
   const s = loadSave({ party: [pikachu], box: [eevee], dex })
   const boxed = releaseMember(s, { place: 'box', at: 0 }, 'eevee')
   expect(boxed).toEqual({
     save: { ...s, box: undefined, bag: { 'fire-stone': 1 } },
-    text: 'Bye bye, Eevee (Lv 11, PC box)! It went back to the wild. Its Fire Stone went back to the Bag.',
+    text: 'Bye bye, Eevee (Lv 11, PC Box)! It went back to the wild. Its Fire Stone went back to the Bag.',
   })
   // The lead: the next one leads. Nothing held: no Bag line. Its level as the party stands, XP not yet saved too.
   const two = loadSave({ party: [{ ...eevee, heldItem: undefined }, pikachu] })
@@ -721,7 +721,7 @@ test('the level stops at 100 everywhere it shows, however much XP comes after', 
   const top = { ...emptySave(), party: [{ ...pikachu, xp: 40_010, next: [] }] }
   expect(formatParty(top)).toBe(['Your party:', '  Lead  Pikachu  Lv 100  (max level)  · final form'].join('\n'))
   expect(formatBox({ ...emptySave(), box: [{ ...pikachu, xp: 1e12 }] })).toBe(
-    ['Your PC box (1 / 960):', '  #1  Pikachu  Lv 100  (max level)'].join('\n'),
+    ['Your PC Box (1 / 960):', '  #1  Pikachu  Lv 100  (max level)'].join('\n'),
   )
 })
 
@@ -823,7 +823,7 @@ test('in a narrow terminal each row keeps its name and level on one line, the re
       ])
   const box = { ...emptySave(), box: save.party }
   expect(formatBox(box, 1, undefined, 60).split('\n').slice(0, 3)).toEqual([
-    'Your PC box (2 / 960):',
+    'Your PC Box (2 / 960):',
     '  #1  Pikachu ♀              Lv 11   (84 xp to Lv 12)',
     "      together 3h · holds a King's Rock",
   ])
@@ -832,7 +832,7 @@ test('in a narrow terminal each row keeps its name and level on one line, the re
 // A line Markdown takes for a numbered list item (CommonMark: up to three spaces, up to nine digits, `.` or `)`).
 const LIST_ITEM = /^ {0,3}\d{1,9}[.)]( |\t|$)/
 
-test("the PC box rows are labelled #1, #10, which Claude Code doesn't render as a Markdown list", () => {
+test("the PC Box rows are labelled #1, #10, which Claude Code doesn't render as a Markdown list", () => {
   const box = Array.from({ length: 31 }, (_, i) => ({ ...pikachu, id: `b${i}`, xp: 40 }))
   const save = { ...emptySave(), box }
   for (const columns of [Infinity, 60])

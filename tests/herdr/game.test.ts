@@ -45,7 +45,7 @@ test('the party comes over, is drawn, and a click on it opens its menu on the sc
   await until(() => game.state().screen === null)
 })
 
-test('a full PC box is not worked out anew for each picture of an open menu', async t => {
+test('a full PC Box is not worked out anew for each picture of an open menu', async t => {
   const box = Array.from({ length: 960 }, (_, i) => member('eevee', { id: `pc${i}` }))
   const { game, copy, until, view } = await open({
     [STORE]: JSON.stringify({ save: { ...save, box }, imported: true }),
@@ -854,10 +854,11 @@ test('a crossing under an open window, which nobody sees, is drawn once a second
 })
 
 test("the game's messages wait while a window is open; after it those come that are still so, each once", async t => {
-  const { game, copy, until, view, box, io } = await open(claude(JSON.stringify({ save })))
+  const { game, copy, until, view, box } = await open(claude(JSON.stringify({ save })))
   t.after(copy())
   await until(view)
   const [a] = game.desk()!.party
+  box.later += 3000
   box.toasts.length = 0
   game.opened(true)
   for (const text of [
@@ -882,9 +883,111 @@ test("the game's messages wait while a window is open; after it those come that 
   ])
   game.toast('Hello')
   assert.equal(box.toasts.at(-1), 'Hello')
-  const toast = mock.method(io, 'toast', () => {})
-  game.toast('Kakuna is ready to evolve! Click it in the strip, then EVOLVE.')
-  assert.equal(toast.mock.calls[0]!.arguments[1], 3000, 'gone soon: the next window opens under it')
+})
+
+test('a window takes down what the game has just said, and what nobody had time to read comes after it', async t => {
+  const { game, copy, until, view, box } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  game.toast('Eevee evolved!')
+  box.later += 3000
+  const full = "There's no more room in your PC Box! Your party is full too. Make room in the PC Box."
+  for (const text of ['Gotcha! Abra was caught!', full, 'Bo joined your party!']) game.toast(text)
+  const were = [...box.toasts]
+  game.opened(true)
+  assert.deepEqual(box.hidden, were)
+  // Drawn anew in the middle of it, as when the window is moved.
+  game.opened(true)
+  game.opened(false)
+  assert.deepEqual(box.toasts, [...were, 'Bo joined your party!'])
+  assert.deepEqual(box.hidden, were)
+})
+
+// The visitor, and where it is.
+const wildIn = (game: { state(): object }) =>
+  (game.state() as { wild: { name: string; x: number; isOut: boolean } | null }).wild
+const DUE_MS = 10 * 60_000
+
+test('a wild Pokémon due while a window is open comes a moment after it, once, however long that was', async t => {
+  const { game, copy, until, view, box } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  // Asleep it has no visitors.
+  box.agents = [agent('working')]
+  await until(() => (game.state() as any).isWorking)
+  box.later += 3000
+  game.opened(true)
+  box.later += 5 * 60 * 60_000
+  await sleep(800)
+  assert.equal(wildIn(game), null)
+  box.toasts.length = 0
+  game.opened(false)
+  await sleep(800)
+  assert.equal(wildIn(game), null, 'not at the same instant')
+  box.later += 5000
+  await until(() => wildIn(game))
+  assert.match(box.toasts.join(), /^(✨ )?A wild \S.* appeared! Click it to throw a ball\.$/)
+})
+
+test('a window opened while a visitor is still being drawn: it comes after the window, no other ten minutes later', async t => {
+  // No visitor of Kanto's is one of the party: its picture has to be downloaded.
+  const { game, copy, until, view, box } = await open(
+    claude(JSON.stringify({ save: { ...save, party: [member('mantyke')] } })),
+  )
+  t.after(copy())
+  await until(view)
+  box.agents = [agent('working')]
+  await until(() => (game.state() as any).isWorking)
+  const answers: (() => void)[] = []
+  box.download = () => new Promise(resolve => answers.push(resolve))
+  box.later += DUE_MS
+  await until(() => answers.length)
+  game.opened(true)
+  await sleep(200)
+  box.download = () => null
+  answers.forEach(answer => answer())
+  await sleep(500)
+  assert.equal(wildIn(game), null)
+  game.opened(false)
+  await sleep(200)
+  box.later += 5000
+  await until(() => wildIn(game))
+})
+
+test('a visitor that is there waits under an open window, but not for good', async t => {
+  const { game, copy, until, view, box } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  await game.command('pokemon-play', 'wild raichu')
+  const at = () => wildIn(game)!.x
+  const from = at()
+  await until(() => at() !== from)
+  game.opened(true)
+  await sleep(300)
+  const stood = at()
+  await sleep(1000)
+  assert.equal(at(), stood)
+  box.later += 5 * 60_000
+  await until(() => at() !== stood)
+  game.opened(false)
+})
+
+test('one asked for under an open window comes at once, and is told of after it', async t => {
+  const { game, copy, until, view, box } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  box.later += 3000
+  game.opened(true)
+  await sleep(300)
+  box.toasts.length = 0
+  await game.command('pokemon-play', 'wild raichu')
+  await until(() => wildIn(game))
+  // It steps out of the grass there, and waits.
+  await sleep(3000)
+  assert.ok(wildIn(game)!.isOut)
+  assert.deepEqual(box.toasts, [])
+  game.opened(false)
+  assert.match(box.toasts.join(), /^(✨ )?A wild Raichu appeared!/)
 })
 
 test('a change from a window is made and answered though the window has closed, one at a time', async t => {

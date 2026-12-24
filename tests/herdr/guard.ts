@@ -79,7 +79,7 @@ async function open(save?: object, screen = [100, 24] as const) {
     fetch: async url => ({ status: 200, text: answerTo(url) }),
     agents: () => [],
     now: () => Date.now(),
-    toast: text => void toasts.push(text),
+    toast: text => (toasts.push(text), () => {}),
     fill: () => {},
     home: '/home',
     dataDir: '/data',

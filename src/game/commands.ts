@@ -48,16 +48,16 @@ type Sub = {
 }
 
 export const POKEMON: Sub[] = [
-  { word: 'random', usage: 'random', about: 'a random new lead; old to PC box' },
+  { word: 'random', usage: 'random', about: 'a random new lead; old to PC Box' },
   { word: '', usage: '<name>', about: 'lead with it; shiny <name>' },
   { word: 'add', usage: 'add [name]', about: 'any Pokémon you name joins', args: ['species'] },
   { word: 'release', usage: 'release <name> [n]', about: 'back to the wild (also: remove)', args: ['owned'] },
   { word: 'remove', usage: 'remove <name> [n]', about: 'back to the wild', args: ['owned'], only: 'typeahead' },
-  { word: 'deposit', usage: 'deposit <name>', about: 'into the PC box', args: ['party'] },
+  { word: 'deposit', usage: 'deposit <name>', about: 'into the PC Box', args: ['party'] },
   { word: 'nickname', usage: 'nickname <name> […]', about: 'name one; none clears', args: ['owned'] },
   { word: 'party', usage: 'party', about: 'your party' },
-  { word: 'box', usage: 'box [name] [page]', about: 'the PC box, 30 a page', args: ['box'] },
-  { word: 'find', usage: 'find <name>', about: 'search party and PC box', args: ['search'] },
+  { word: 'box', usage: 'box [name] [page]', about: 'the PC Box, 30 a page', args: ['box'] },
+  { word: 'find', usage: 'find <name>', about: 'search party and PC Box', args: ['search'] },
   { word: 'bag', usage: 'bag', about: 'your items and ₽' },
   { word: 'give', usage: 'give <item> <name>', about: 'evolve, level up or hold', args: ['bag', 'party'] },
   { word: 'take', usage: 'take <name>', about: 'take back what it holds', args: ['owned'] },
@@ -395,7 +395,7 @@ function members(
   return list
     .filter(m => isLong(typedName(m)) && slug(typedName(m)).startsWith(want))
     .map(m => {
-      const where = owned.party.includes(m) ? (owned.party[0] === m ? 'lead' : 'party') : 'PC box'
+      const where = owned.party.includes(m) ? (owned.party[0] === m ? 'lead' : 'party') : 'PC Box'
       const holds = m.heldItem ? ` · holds ${ITEMS.find(i => i.id === m.heldItem)?.name ?? m.heldItem}` : ''
       const lead = then && where !== 'lead' ? ` · make it ${then}` : ''
       const twins = list.filter(o => typedName(o) === typedName(m))

@@ -189,7 +189,7 @@ test(
 // Claude Code draws the Mart again only when the plugin says it changed (`ui.invalidate`); the test world counts
 // those and draws on request, so each step checks both.
 test(
-  'the Mart is redrawn with the Bag a release from the PC box, a take or a buy by command leaves',
+  'the Mart is redrawn with the Bag a release from the PC Box, a take or a buy by command leaves',
   KIT,
   async ($, on) => {
     const w = await begin($, on, {

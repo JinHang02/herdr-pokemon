@@ -154,7 +154,7 @@ async function open(save: object = {}) {
     },
     agents: () => [],
     now: () => Date.now() + NOON,
-    toast: text => void toasts.push(text),
+    toast: text => (toasts.push(text), () => {}),
     fill: text => void (filled += text),
     home: '/home',
     dataDir: '/data',

@@ -85,7 +85,7 @@ function labelled(label        , items          , room        )           {
 
 // Where one of yours is, as a list line says it: the lead, the party, or its place in the PC box.
 const placeOf = (save      , m        ) =>
-  save.party[0] === m ? 'lead' : save.party.includes(m) ? 'party' : `PC box #${(save.box ?? []).indexOf(m) + 1}`
+  save.party[0] === m ? 'lead' : save.party.includes(m) ? 'party' : `PC Box #${(save.box ?? []).indexOf(m) + 1}`
 
                         
             

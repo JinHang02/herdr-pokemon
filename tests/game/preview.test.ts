@@ -93,7 +93,7 @@ test('each word that names one of yours previews the right ones', () => {
   expect(texts('/pokemon deposit ')).toEqual(['pikachu', 'eevee'])
   expect(texts('/pokemon release ')).toEqual(['pikachu', 'eevee', 'charmander'])
   expect(texts('/pokemon box ')).toEqual(['charmander'])
-  expect(rows('/pokemon box c')[0]?.description).toBe('Charmander · Lv 1 · PC box')
+  expect(rows('/pokemon box c')[0]?.description).toBe('Charmander · Lv 1 · PC Box')
   expect(texts('/pokemon evolve ')).toEqual(['pikachu', 'eevee', 'manual', 'auto'])
   expect(texts('/pokemon size ')).toEqual(['small', 'normal', 'auto'])
   expect(texts('/pokemon evolution g')).toEqual(['gradient'])

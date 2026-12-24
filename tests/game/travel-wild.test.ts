@@ -328,7 +328,7 @@ test('an owned Johto Pokémon in the box leads in Kanto with Johto locked', KIT,
     party: [member('eevee')],
     box: [member('crobat', { id: 'bat', next: [] })],
   })
-  expect(await cmd($, 'pokemon', 'crobat')).toMatch(/^Crobat \(Lv 1\) came out of the PC box to lead your party\./)
+  expect(await cmd($, 'pokemon', 'crobat')).toMatch(/^Crobat \(Lv 1\) came out of the PC Box to lead your party\./)
   expect(w.saveNow().party[0]?.id).toBe('bat')
   expect(unlockedOf(w.saveNow().journey)).toEqual([KANTO])
 })
@@ -348,7 +348,7 @@ test(
     const list = [...LIST, { name: 'snivy', forms: ['regular'] }, { name: 'servine', forms: ['regular'] }]
     const net: Net = { isOnline: true, list: JSON.stringify(list), chains: { ...CHAINS, snivy: leaf, servine: leaf } }
     const w = await begin($, on, preFeature(saved), undefined, undefined, net)
-    expect(await cmd($, 'pokemon', 'add snivy')).toBe('Snivy came out of the PC box and joined your party!')
+    expect(await cmd($, 'pokemon', 'add snivy')).toBe('Snivy came out of the PC Box and joined your party!')
     expect(await cmd($, 'pokemon', 'give rare candy snivy')).toBe('Snivy grew to Lv 17!')
     await until($, () => w.saveNow().party.find(m => m.id === 'leaf')?.species === 'servine')
     expect(unlockedOf(w.saveNow().journey)).toEqual([KANTO])
