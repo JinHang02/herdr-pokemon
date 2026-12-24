@@ -106,9 +106,11 @@ const ALL = Object.keys(SPECIES)
 
 test('a picture is not there yet, then a file that holds the whole PNG at the size asked for, and that is told once', async t => {
   const h = home(t, fine)
-  assert.deepEqual(show(h, ['charizard']), [null])
+  assert.deepEqual(show(h, ['charizard']), [''])
   assert.equal(h.commands.length, 0, 'a render starts nothing')
   await until(h, () => h.art.changes())
+  assert.deepEqual(show(h, ['charizard']), [null])
+  await until(h, () => h.art.changes() > 1)
   const [file] = show(h, ['charizard'])
   assert.match(file!, /^mods\/pokemon-pictures\/[\w-]+\.svg$/)
   assert.equal(
@@ -118,10 +120,46 @@ test('a picture is not there yet, then a file that holds the whole PNG at the si
   assert.deepEqual(h.asked, ['home/6.png'])
   assert.deepEqual([h.kept(), h.wraps().length], [['6.png'], 1], 'nothing half made is left')
   await beats(h)
-  assert.equal(h.art.changes(), 1)
+  assert.equal(h.art.changes(), 2)
   show(h, ['charizard'], 240)
   await until(h, () => show(h, ['charizard'], 240)[0])
   assert.equal(h.asked.length, 1, 'another size needs no other download')
+})
+
+test('a kept file of any length is known as whole, and one without its last byte as broken', async t => {
+  const h = home(t, () => ({ status: 0 }))
+  const names = ALL.slice(0, 6)
+  fs.mkdirSync(`${h.dir}/${ART}`, { recursive: true })
+  names.forEach((_, i) => {
+    const whole = png(100 + (i % 3))
+    fs.writeFileSync(`${h.dir}/${ART}/${i + 1}.png`, i < 3 ? whole : whole.subarray(0, -1))
+  })
+  await until(h, () => show(h, names).slice(0, 3).every(Boolean) && h.kept().length === 3)
+  await beats(h)
+  const paths = show(h, names)
+  assert.deepEqual(paths.slice(3), [null, null, null])
+  for (const i of [0, 1, 2])
+    assert.ok(fs.readFileSync(`${h.dir}/${paths[i]}`, 'utf8').endsWith(`,${png(100 + i).toString('base64')}"/></svg>`))
+})
+
+test('a silhouette is a file of its own in its colour, never the one in full colour while it is being made', async t => {
+  const h = home(t, fine)
+  const [dark, light] = ['#141217', '#b6b5b8']
+  const mew = (ink?: string) => h.art.draw()('mew', { size: 64, ...(ink ? { ink: ink as `#${string}` } : {}) })
+  await until(h, () => mew())
+  const colour = mew()
+  assert.equal(mew(dark), '')
+  await until(h, () => mew(dark))
+  const shape = mew(dark)
+  assert.notEqual(shape, colour)
+  assert.match(
+    fs.readFileSync(`${h.dir}/${shape}`, 'utf8'),
+    /flood-color="#141217".*<image width="512" height="512" filter="url\(#ink\)" href="data:image\/png;base64,/,
+  )
+  assert.equal(mew(light), '', 'another theme has another')
+  await until(h, () => mew(light))
+  await beats(h)
+  assert.deepEqual([h.wraps().length, h.asked.length], [1, 1])
 })
 
 test('forms and shinies have the names their files have, and a stranger none', async t => {
@@ -269,6 +307,80 @@ test('4 downloads at once, the newest wish first, and those scrolled away never'
   assert.equal(h.asked.length, 8)
 })
 
+test("one kept from before leaves its place empty for a moment, one that isn't there or is broken has its mark", async t => {
+  let status = 0
+  const h = home(t, () => ({ status, body: png() }))
+  keep(h, [
+    [1, 100, 1],
+    [2, 99, 1],
+  ])
+  const seen = new Map<string, unknown[]>()
+  const look = () =>
+    show(h, ['bulbasaur', 'ivysaur', 'mew']).forEach((path, i) => {
+      const was = seen.get(`${i}`) ?? []
+      const now = path && 'picture'
+      if (was.at(-1) !== now) seen.set(`${i}`, [...was, now])
+    })
+  const come = (n: number) =>
+    until(h, () => {
+      const changes = h.art.changes()
+      if (changes !== drawn) (look(), (drawn = changes))
+      return seen.get(`${n}`)?.at(-1) === 'picture'
+    })
+  // Drawn again only when told to, as the window is.
+  let drawn = h.art.changes()
+  look()
+  await come(0)
+  await beats(h, 40)
+  if (h.art.changes() !== drawn) (look(), (drawn = h.art.changes()))
+  assert.deepEqual(
+    [...seen.values()],
+    [
+      ['', 'picture'],
+      ['', null],
+      ['', null],
+    ],
+  )
+  status = 200
+  h.host.time += 60_000
+  await come(1)
+  await come(2)
+  assert.deepEqual(
+    [...seen.values()],
+    [
+      ['', 'picture'],
+      ['', null, 'picture'],
+      ['', null, 'picture'],
+    ],
+    'and no blink',
+  )
+})
+
+test('one kept from before that no file can be made of has its mark until it is tried again, and so when nothing can be listed', async t => {
+  const h = home(t, () => ({ status: 0 }))
+  keep(h, [[1, 100, 1]])
+  for (const [what, changes] of [
+    ['<svg', 2],
+    ['ls -tn', 1],
+  ] as const) {
+    const exec: typeof h.host.exec = async (cmd, args) =>
+      args.some(arg => arg.includes(what)) ? { code: 1, stdout: '' } : h.host.exec(cmd, args)
+    const it = { ...h, art: createArt({ ...h.host, exec }, h.dir) }
+    assert.deepEqual(show(it, ['bulbasaur']), [''])
+    await until(it, () => show(it, ['bulbasaur'])[0] === null)
+    assert.equal(it.art.changes(), changes, 'and the window is told to draw it')
+  }
+})
+
+test('the large picture of the one chosen comes before those of the list, which asks after it', async t => {
+  const h = home(t, fine)
+  show(h, ['mew'], 244)
+  const row = h.art.draw('list')
+  for (const name of ALL.slice(0, 30)) row(name, { size: 76 })
+  await until(h, () => h.asked.length)
+  assert.equal(h.asked[0], 'home/151.png')
+})
+
 test('a list that draws itself again leaves the wishes of the rest of the window', async t => {
   const h = home(t, fine)
   h.art.draw()('mew', { size: 240 })
@@ -388,11 +500,12 @@ test('closed, it starts nothing, its files for Herdr go, and opened again it dow
   await h.art.close()
   const { length } = h.commands
   go()
+  await until(h, () => h.kept().includes('25.png'))
   await beats(h)
   assert.equal(h.commands.length, length)
   assert.deepEqual(h.wraps(), [])
   assert.deepEqual(h.kept(), ['133.png', '151.png', '25.png'], 'what was under way is kept')
-  assert.deepEqual(show(h, ['mew', 'pikachu']), [null, null], 'no path of a file that is gone')
+  assert.deepEqual(show(h, ['mew', 'pikachu']), ['', ''], 'no path of a file that is gone')
   await until(h, () => show(h, ['mew', 'pikachu']).every(Boolean))
   assert.equal(h.asked.length, 3)
 })
@@ -412,7 +525,7 @@ test('a file for Herdr still being made at the close goes too', async t => {
   assert.equal(h.wraps().length, 1)
   go!()
   await until(h, () => !h.wraps().length)
-  assert.equal(art.draw()('mew', { size: 64 }), null)
+  assert.equal(art.draw()('mew', { size: 64 }), '')
 })
 
 // Herdr never answers what a copy was waiting for when it closed, nor what it cut off for taking too long.
@@ -535,8 +648,7 @@ test('cleared, the downloads and the files for Herdr are gone, one still under w
   await h.art.clear()
   assert.deepEqual([h.wraps(), h.kept()], [[], []])
   go()
-  await beats(h)
-  assert.deepEqual(h.kept(), [])
+  await until(h, () => h.commands.at(-1)!.includes('25.png') && !h.kept().length)
   show(h, ['mew'])
   await until(h, () => show(h, ['mew'])[0])
 })

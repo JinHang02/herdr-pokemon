@@ -206,7 +206,8 @@ const lastingIo = (outside         )     => ({
     void (
       text.includes(UNREACHED) ||
       text === `Pokémon: ${UNSURE}` ||
-      (hasDesk ? held.set(text, ms) : outside.toast(outsideBox(text), ms))
+      // Herdr can't take a message back, and the next window opens under it: the longest one stands no longer than need be.
+      (hasDesk ? held.set(text, ms) : outside.toast(outsideBox(text), isReady(text) ? 3000 : ms))
     ),
   redraw,
 })
@@ -470,10 +471,11 @@ let isActing = false
 let hasDesk = false
 // What the game had to say meanwhile, which would lie over its buttons.
 const held = new Map                            ()
+const isReady = (text        ) => text.includes(' is ready to evolve!')
 // Two ask for a click on the strip, which may be too late by then. One more in the box the window tells by itself.
 const isStillSo = (text        ) =>
   !text.startsWith('Gotcha! ') &&
-  (text.includes(' is ready to evolve!')
+  (isReady(text)
     ? Boolean(game.desk()?.party.some(m => m.ready === 'yes' && text.startsWith(m.name)))
     : !text.includes(' appeared! Click it') ||
       text.includes(`A wild ${(game.state()                                      ).wild?.name} appeared!`))
@@ -551,6 +553,8 @@ export const game = {
   desk: ()              => (engine ? deskNow() : null),
   /** Whether one of the four windows is open. */
   hasDesk: () => hasDesk,
+  /** Whether a crossing just begun is to be seen: not at rest, nor with the strip hidden. */
+  isCrossing: () => hasScreen() && sizes.strip.columns > 0,
   /** While one of the four windows is open, it asks for a first partner, and the game's own dialog waits. */
   opened(isOpen         ) {
     hasDesk = isOpen

@@ -1,5 +1,5 @@
 import { h_flex, v_flex, v_virtual_list, VirtualListScrollHandle } from 'gpui-base'
-import { div, image, svg, View } from 'gpui-kit'
+import { div, image, View } from 'gpui-kit'
 import * as herdr from 'herdr'
 
 import { createArt } from './art.js'
@@ -65,14 +65,17 @@ export default class Pictures extends View {
   render() {
     if (win !== this) return div()
     const t = herdr.theme()
-    const large = art.draw()('charizard', { size: 240, form: 'mega-x', isShiny })
+    const picture = art.draw()
+    const [large, shape] = [{}, { ink: '#808080' }].map(how =>
+      picture('charizard', { size: 240, form: 'mega-x', isShiny, ...how }),
+    )
     const list = v_virtual_list('list', ROWS, SIDE, String, ({ start, end }) => {
       const picture = art.draw('list')
       const rows = Array.from({ length: end - start }, (_, i) =>
         NAMES.slice((start + i) * COLUMNS, (start + i + 1) * COLUMNS).map(name => picture(name, { size: 64, isShiny })),
       )
       const shown = rows.flat()
-      this.shown = { start, end, isLarge: Boolean(large), missing: shown.filter(path => !path).length }
+      this.shown = { start, end, isLarge: Boolean(large && shape), missing: shown.filter(path => !path).length }
       return rows.map(row =>
         h_flex()
           .h(SIDE)
@@ -100,7 +103,8 @@ export default class Pictures extends View {
       .child(
         v_flex()
           .p(20)
-          .when(large, el => el.child(image(large).size(240)).child(svg(large).size(240).text_color(t.muted))),
+          .when(large, el => el.child(image(large).size(240)))
+          .when(shape, el => el.child(image(shape).size(240))),
       )
   }
 }

@@ -803,6 +803,31 @@ test("the game's own first-partner dialog waits while a window is open, also one
   await until(() => game.screen() === 'dialog')
 })
 
+test('a crossing plays only over a strip in sight, with the party out', async () => {
+  const journey = {
+    current: 'kanto',
+    tickets: ['johto'],
+    starters: { kanto: { species: 'eevee' }, johto: { species: 'chikorita' } },
+  }
+  for (const [name, isOff, columns, plays] of [
+    ['out', false, 160, true],
+    ['at rest', true, 160, false],
+    ['strip hidden', false, 0, false],
+  ] as const) {
+    const { game, copy, until, view } = await open(claude(JSON.stringify({ save: { ...save, journey, isOff } })))
+    const close = copy()
+    game.view('screen', 100, 24)
+    await until(() => (isOff ? game.desk() : view()))
+    await sleep(500)
+    game.opened(true)
+    game.view('strip', columns, 14)
+    await sleep(200)
+    const answer = await game.act({ do: 'sail', to: 'johto' }, 'id')
+    assert.deepEqual([name, answer!.isDone, game.isCrossing()], [name, true, plays])
+    close()
+  }
+})
+
 test('a crossing under an open window, which nobody sees, is drawn once a second; closed, at once again', async t => {
   const tickets = {
     ...save,
@@ -856,6 +881,9 @@ test("the game's messages wait while a window is open; after it those come that 
   ])
   game.toast('Hello')
   assert.equal(box.toasts.at(-1), 'Hello')
+  const toast = mock.method(io, 'toast', () => {})
+  game.toast('Kakuna is ready to evolve! Click it in the strip, then EVOLVE.')
+  assert.equal(toast.mock.calls[0]!.arguments[1], 3000, 'gone soon: the next window opens under it')
 })
 
 test('a change from a window is made and answered though the window has closed, one at a time', async t => {

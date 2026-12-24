@@ -14,14 +14,14 @@ import { empty, FAMILIES, frame, linesOf, list, message, Shelf, top } from './ki
 import type { MessageProps } from './kit'
 import { Field, Ui } from './ui'
 import type { Act, MenuItem } from './ui'
+import { box } from './view-box'
 import { dex } from './view-dex'
 import { mart } from './view-mart'
-import { plainBox } from './view-plain'
 import { region } from './view-region'
 import { rowTo, Windows } from './window'
 import type { Goal, Hands, Name, Place, Rest, Top, View, Views } from './window'
 
-const views: Views = { dex, box: plainBox, mart, region }
+const views: Views = { dex, box, mart, region }
 
 const WATCH_MS = 50
 // How often it asks what the save holds and how large the app's window is.
@@ -68,7 +68,11 @@ export const windows = new Windows(views, {
   top: () => (shell ? { offset: shell.shelf.scroll.offset().y, height: shell.shelf.height } : NOWHERE),
   focus: () => shell?.ui.at ?? '',
   changed: () => shell?.changed(),
-  sailed: () => shut(),
+  sailed() {
+    const plays = game.isCrossing()
+    if (plays) shut()
+    return plays
+  },
 })
 
 const overlay = (to: Name) => {
