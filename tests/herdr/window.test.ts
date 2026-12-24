@@ -49,6 +49,7 @@ let noted: string | null = null
 let look: (number: number) => EvoStep[]
 let redraws = 0
 let sailed = 0
+let crosses = true
 let w: Windows
 let top = { offset: 0, height: 400 }
 let focus = ''
@@ -65,6 +66,7 @@ beforeEach(t => {
   focus = ''
   look = () => []
   redraws = sailed = 0
+  crosses = true
   w = new Windows(
     { dex: plain('dex'), box: plainBox, mart: plain('mart'), region: plain('region') },
     {
@@ -79,7 +81,7 @@ beforeEach(t => {
       top: () => top,
       focus: () => focus,
       changed: () => void redraws++,
-      sailed: () => void sailed++,
+      sailed: () => (sailed++, crosses),
     },
   )
 })
@@ -706,6 +708,10 @@ test('sailed, the window makes room for the crossing; refused, it stays and says
   w.act(sail)
   await answer({ text: 'Sailing to Johto…' })
   assert.equal(sailed, 1)
+  crosses = false
+  w.act(sail)
+  await answer({ text: 'Sailed to Johto.' })
+  assert.deepEqual([sailed, w.isOpen, w.line().text], [2, true, 'Sailed to Johto.'], 'at rest none plays')
 })
 
 test('nothing changes while nothing happens, and closed it looks at nothing', () => {
