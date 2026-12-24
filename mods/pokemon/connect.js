@@ -1,15 +1,17 @@
 // The entries that make Claude Code and Codex run the mod's hook, put into the person's own file and taken out again as
-// text: whatever else is in it keeps every byte.
+// text: whatever else is in it keeps every byte. Pi has no such file, but a folder for extensions: it gets one there.
 import { isObject } from './game/travel-regions.js'
 import { isWindows, messageOf } from './host.js'
                                 
 
-                                      
+                                             
+                                  
                                           
-export const NAMES = { claude: 'Claude Code', codex: 'Codex' }
+export const NAMES = { claude: 'Claude Code', codex: 'Codex', pi: 'Pi' }
+const FILES = { claude: 'settings.json', codex: 'hooks.json', pi: 'extensions/pokemon-herdr.js' }
 
 // What each event is asked for; without a matcher all of it. Claude Code tells of a failure by an event of its own.
-const EVENTS                                                    = {
+const EVENTS                                                     = {
   claude: {
     PreToolUse: 'Bash',
     PostToolUse: 'Bash',
@@ -33,7 +35,7 @@ const commandOf = (program        , script        ) =>
 // Before a command, a look in the shell saves most of Node's starts.
 const runOf = (event        , script        ) =>
   event === 'PreToolUse' ? commandOf('sh', script.replace(/hook\.mjs$/, 'before.sh')) : commandOf('node', script)
-const entriesOf = (agent       , script        ) =>
+const entriesOf = (agent        , script        ) =>
   Object.entries({ ...EVENTS[agent], ...BOTH }).map(([event, matcher]) => ({
     event,
     // Claude Code has a second shell there. Only there: entries that change ask to be connected again.
@@ -133,8 +135,16 @@ function take(text        , from      , item      )         {
 const isMade = (text        , span      ) =>
   span.items.length === 1 && text.slice(span.items[0] .end, span.end - 1) !== ''
 
+// Claude Code writes its file anew with the keys in an order of its own, which changes nothing.
+const inOrder = (entries             ) =>
+  JSON.stringify(
+    entries
+      .map(e => JSON.stringify(e, (_, v) => (isObject(v) ? Object.fromEntries(Object.entries(v).sort()) : v)))
+      .sort(),
+  )
+
 /** The text with the entries in it: the same text if it has them. Throws, in words for the person, what it can't take. */
-export function connect(config        , agent       , script        )         {
+export function connect(config        , agent        , script        )         {
   const isEmpty = !config.trim()
   const { hooks } = isEmpty ? {} : (check(config) ?? { hooks: null })
   const entries = entriesOf(agent, script)
@@ -148,7 +158,7 @@ export function connect(config        , agent       , script        )         {
       "is valid JSON, but its hooks aren't written as the agent's own documentation has them. Correct or remove them, then try again",
     )
   const ours = isEmpty ? [] : oursIn(config)
-  if (JSON.stringify(ours) === JSON.stringify(entries.map(({ event, group }) => [event, group]))) return config
+  if (inOrder(ours) === inOrder(entries.map(({ event, group }) => [event, group]))) return config
   let text = isEmpty ? '{}' : disconnect(config)
   for (const { event, group } of entries) text = add(text, event, group)
   return isEmpty ? `${text.slice(0, -1)}\n}\n` : text
@@ -193,6 +203,31 @@ const oursIn = (text        ) =>
     .filter(spot => isOurs(text, spot.handler))
     .map(({ list, group }) => [list.key, read(text, group)])
 
+// An extension of ours is known by how it begins.
+const MARK = '// Made by “Pokémon: connect agents”'
+/** Pi's extension. What it does is in the mod, so an update of the mod needs no other file here. */
+export const extensionOf = (script        ) => `${MARK} in Herdr.
+// “Pokémon: disconnect agents” takes it away again.
+// It tells your Pokémon how Pi's commands went.
+// Outside Herdr, or without the mod, it does nothing.
+import { pathToFileURL } from 'url'
+
+const MOD = ${JSON.stringify(script.replace(/hook\.mjs$/, 'pi.mjs'))}
+
+export default async function (pi) {
+  if (!process.env.HC_TERMINAL_ID) return
+  try {
+    const mod = await import(pathToFileURL(MOD).href)
+    mod.default(pi)
+  } catch {}
+}
+`
+function connectPi(text        , script        ) {
+  if (text.trim() && !text.startsWith(MARK)) throw new Error("isn't the mod's. Give it another name, then try again")
+  return extensionOf(script)
+}
+const disconnectPi = (text        ) => (text.startsWith(MARK) ? null : text)
+
 export const TRUST = 'If nothing happens, trust it: start Codex again, type /hooks there and trust these entries.'
                     
               
@@ -203,9 +238,10 @@ export const TRUST = 'If nothing happens, trust it: start Codex again, type /hoo
                                  
                   
                      
-              
+                             
+                     
  
-                                                                                  
+                                                                                            
 
 // Herdr puts a new file in the old one's place: a link would become a plain file, and one closed to writing would open.
 const LOOK = `f=$1 d=\${1%/*}
@@ -230,9 +266,14 @@ async function nodeRefusal(io     ) {
 /** What a yes would do to the agent's file. Writes nothing. */
 export async function planFor(io     , agent       , how     )                {
   const name = NAMES[agent]
-  const file = agent === 'claude' ? `${io.claudeDir}/settings.json` : `${io.codexDir}/hooks.json`
-  const hooks = Object.fromEntries(entriesOf(agent, io.hook).map(({ event, group }) => [event, [group]]))
-  const plan       = { agent, how, file, entries: JSON.stringify({ hooks }, null, 2), text: null, next: '' }
+  const dir = { claude: io.claudeDir, codex: io.codexDir, pi: io.piDir }[agent]
+  const file = `${dir}/${FILES[agent]}`
+  const plan       = { agent, how, file, entries: '', text: null, next: '' }
+  if (agent === 'pi') plan.entries = extensionOf(io.hook)
+  else {
+    const hooks = Object.fromEntries(entriesOf(agent, io.hook).map(({ event, group }) => [event, [group]]))
+    plan.entries = JSON.stringify({ hooks }, null, 2)
+  }
   const no = (refusal        ) => ({ ...plan, refusal })
   // It runs them with cmd.exe there, which can't read the entries.
   if (agent === 'codex' && how === 'connect' && isWindows())
@@ -240,14 +281,16 @@ export async function planFor(io     , agent       , how     )                {
       "Codex can't be connected on Windows yet: it runs hooks in a way the mod's don't work with. Its finished turns and commits still earn XP.",
     )
   try {
-    const at = await stateOf(io, file)
     const isOut = how === 'disconnect'
+    let at = await stateOf(io, file)
+    // Pi makes no folder for its extensions: it is made with the file.
+    if (agent === 'pi' && at === 'absent') {
+      at = await stateOf(io, file.replace(/\/[^/]*$/, ''))
+      // A plain file in the folder's place.
+      if (at === 'ok') at = 'closed'
+    }
     if (at === 'absent')
-      return no(
-        isOut
-          ? `${name} isn't connected.`
-          : `There is no folder ${file.replace(/\/[^/]*$/, '')}. Start ${name} once, then try again.`,
-      )
+      return no(isOut ? `${name} isn't connected.` : `There is no folder ${dir}. Start ${name} once, then try again.`)
     if (at === 'link')
       return no(
         `The file is a link to another one, and is left alone. Put the file itself in its place, ${how}, then link it again.`,
@@ -255,8 +298,12 @@ export async function planFor(io     , agent       , how     )                {
     if (at !== 'new' && at !== 'ok')
       return no("The file can't be changed: it, or its folder, is closed to writing. Allow it, then try again.")
     const text = await io.read(file)
-    const next = isOut ? disconnect(text ?? '') : connect(text ?? '', agent, io.hook)
-    if (next === (text ?? ''))
+    const was = text ?? ''
+    // What goes is what is there, whatever a person made of it.
+    if (agent === 'pi' && isOut) plan.entries = was
+    const put = () => (agent === 'pi' ? connectPi(was, io.hook) : connect(was, agent, io.hook))
+    const next = !isOut ? put() : agent === 'pi' ? disconnectPi(was) : disconnect(was)
+    if (next === was)
       return no(`${name} ${isOut ? "isn't" : 'is already'} connected.${!isOut && agent === 'codex' ? ` ${TRUST}` : ''}`)
     const refusal = isOut ? undefined : await nodeRefusal(io)
     return refusal ? no(refusal) : { ...plan, text, next }
@@ -271,5 +318,7 @@ export async function apply(io     , plan      )                {
   if (now.refusal) throw new Error(now.refusal)
   if (now.text !== plan.text || now.next !== plan.next)
     throw new Error(`The file has changed meanwhile. Nothing was written. Choose “Pokémon: ${plan.how} agents” again.`)
-  await io.write(plan.file, plan.next, plan.text)
+  if (plan.next !== null) return io.write(plan.file, plan.next, plan.text)
+  const { code, stderr } = await io.exec('rm', [plan.file], { timeout: 5000 })
+  if (code) throw new Error(`The file can't be deleted: ${stderr?.trim()}`)
 }

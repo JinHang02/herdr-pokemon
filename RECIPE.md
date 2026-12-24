@@ -21,7 +21,7 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 - While none waits, the party follows the agent looked at last. Every agent earns.
 - A click on a Pokémon opens its menu, on a wild one throws a ball, on a sign opens its shop. In a screen, arrows choose, Enter presses, Escape closes.
 - Dragged by its upper edge, the strip snaps to the nearer size after 0.4 s.
-- Optional entries in Claude Code's and Codex's own hook files add reactions to tests, pushes, installs and more.
+- Optional entries in Claude Code's and Codex's own hook files, and an optional extension for Pi, add reactions to tests, pushes, installs and more.
 
 ## Built from
 
@@ -36,6 +36,7 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
   - It reads the Claude Code mod's save in `~/.claude/plugins/store` while there is no party here, to take that one over. It never writes there.
   - It reads Herdr's `installed.json` and the shown layout, `layouts/*.json`, and writes the layout, or a copy of Herdr's own, after a yes.
   - It reads `~/.claude/settings.json` and `~/.codex/hooks.json` for the dialogs that connect and disconnect agents, and writes them after a yes. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are used in place of `~/.claude` and `~/.codex` where they are set.
+  - For Pi it writes `~/.pi/agent/extensions/pokemon-herdr.js` after a yes, or deletes it after another. `PI_CODING_AGENT_DIR` is used in place of `~/.pi/agent` where it is set.
   - The agents' hooks write their notes in `~/.local/state/pokemon-herdr`, and the mod reads them.
 
 ## Watch out

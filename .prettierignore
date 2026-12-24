@@ -1,6 +1,6 @@
 # Built from src/
 mods/pokemon/**/*.js
-mods/pokemon/hook.mjs
+mods/pokemon/*.mjs
 # Data, a line for each
 src/game/item-icons.ts
 src/game/species-data.ts

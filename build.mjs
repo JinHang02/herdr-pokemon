@@ -1,4 +1,5 @@
-// Builds the mod into mods/pokemon/: every file its entry imports, types stripped, the windows' icons, and the agents' hook as one file.
+// Builds the mod into mods/pokemon/: every file its entry imports, types stripped, the windows' icons, the agents' hook
+// as one file, and what Pi's extension runs.
 import fs from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
@@ -56,6 +57,7 @@ export function build(out, entry = ENTRY) {
   fs.mkdirSync(path.join(out, 'icons'), { recursive: true })
   for (const [name, svg] of Object.entries(iconFiles())) fs.writeFileSync(path.join(out, 'icons', name), svg)
   fs.writeFileSync(path.join(out, 'hook.mjs'), hook())
+  fs.writeFileSync(path.join(out, 'pi.mjs'), read('hook/pi.ts'))
   fs.copyFileSync(path.join(SRC, 'hook/before.sh'), path.join(out, 'before.sh'))
 }
 

@@ -6,9 +6,10 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 
+import { ICONS } from '../../src/game/item-icons'
 import { SPECIES } from '../../src/game/species-data'
 import { createArt } from '../../src/herdr/art'
-import { COMMIT, FEMALE, FORMS } from '../../src/herdr/art-forms'
+import { COMMIT, FEMALE, FORMS, ITEMS } from '../../src/herdr/art-forms'
 
 const FOLDER = 'mods/pokemon-pictures'
 const ART = 'data/pokemon/claude-code-pokemon/art'
@@ -20,7 +21,7 @@ const png = (bytes = 100, width = 512, height = width) => {
   sides.writeUInt32BE(height, 4)
   return Buffer.concat([START, sides, Buffer.alloc(bytes - 36, 7), END])
 }
-const PATH = `${COMMIT}/sprites/pokemon/other/`
+const PATH = `${COMMIT}/sprites/`
 const CDN = `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@${PATH}`
 const GITHUB = `https://raw.githubusercontent.com/PokeAPI/sprites/${PATH}`
 type Answer = { status: number; body?: Buffer }
@@ -50,7 +51,7 @@ printf %s "$STATUS"`,
       const env: Record<string, string> = { PATH: `${dir}/bin:${process.env.PATH}`, CURLED: `${dir}/curled` }
       const url = args.find(arg => arg.startsWith('https://'))
       if (url) {
-        asked.push(url.replace(CDN, '').replace(GITHUB, 'github '))
+        asked.push(url.replace(CDN, '').replace(GITHUB, 'github ').replace('pokemon/other/', ''))
         const { status, body } = await web(asked.at(-1)!)
         env.STATUS = String(status).padStart(3, '0')
         if (body) fs.writeFileSync((env.BODY = `${dir}/body-${asked.length}`), body)
@@ -182,6 +183,28 @@ test('a female has the picture of her own where there is one, shiny too, and els
   await until(h, () => h.kept().includes('3-female.png'))
   assert.equal(h.asked.at(-1), 'home/3.png')
   assert.equal([...FEMALE].filter(file => Number(file) <= ALL.length).length, 101)
+})
+
+test('an item has its picture the same way, and one without a large picture, a ticket and a stranger have none', async t => {
+  const h = home(t, url => (url.includes('everstone') ? { status: 404 } : { status: 200, body: png(100, 88, 90) }))
+  const none = ['ice-stone', 'ticket-johto', 'constructor', '../fire-stone', 'fire-stone"; touch hacked; "']
+  await until(h, () => show(h, ['fire-stone', 'mew', 'everstone', ...none])[0] && h.asked.length === 4)
+  await beats(h)
+  assert.deepEqual(h.asked.sort(), [
+    'github items/dream-world/everstone.png',
+    'home/151.png',
+    'items/dream-world/everstone.png',
+    'items/dream-world/fire-stone.png',
+  ])
+  assert.deepEqual(h.kept(), ['151.png', 'item-fire-stone.png'])
+  assert.deepEqual(show(h, ['everstone', ...none]).filter(Boolean), [])
+  await h.art.close()
+  await until(h, () => show(h, ['fire-stone'], 130)[0])
+  assert.equal(h.asked.length, 4, 'kept for the next window')
+  await h.art.clear()
+  assert.deepEqual([h.kept(), h.wraps()], [[], []])
+  assert.equal(ITEMS.size, 28)
+  for (const id of ITEMS) assert.ok(ICONS[id] && !SPECIES[id], id)
 })
 
 test('4 downloads at once, the newest wish first, and those scrolled away never', async t => {

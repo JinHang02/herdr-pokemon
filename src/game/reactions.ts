@@ -80,7 +80,10 @@ const NO_TESTS = oneOf(
 const FILTER = /^(?:head|tail|sed|awk|rg|[ef]?grep)\b/
 const PASSES = /^(?:sed|awk|rg|[ef]?grep)(?:(?!.*fail).*(?:pass|\bok\b)|(?=.*fail).* -\w*v)/i
 const CUT = /^(?:(?: {2,}\S.*\n)* {2}\d+ passed \(|[ \t]*Tests:?[ \t])/
+// What an agent left out of a long output, in its own words.
+export const OMITTED = /^\[(?:\.\.\. \d+ bytes omitted \.\.\.\]|Showing (?:lines|last) .* of )/m
 function isCut(command: string, output: string) {
+  if (OMITTED.test(output)) return true
   const ran = split(command).map(p => commandAt(p.text))
   const filters = ran.slice(ran.findIndex(c => expand(c).some(isTestRun))).filter(c => FILTER.test(c))
   // `head` cut nothing off when it had room for more, the blank lines that an agent drops at both ends too.

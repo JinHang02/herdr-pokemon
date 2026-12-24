@@ -1,7 +1,7 @@
-// The windows' large pictures of Pokémon: downloaded once one is to be seen, kept in data/, and put for Herdr into SVG
-// files as large as they are shown, or each would take twelve times the memory.
+// The windows' large pictures of Pokémon and items: downloaded once one is to be seen, kept in data/, and put for
+// Herdr into SVG files as large as they are shown, or each would take twelve times the memory.
 import { SPECIES } from './game/species-data.js'
-import { COMMIT, FEMALE, FORMS } from './art-forms.js'
+import { COMMIT, FEMALE, FORMS, ITEMS } from './art-forms.js'
                                      
 import { FOLDER } from './pictures.js'
 
@@ -11,6 +11,7 @@ const SITES = [
   `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@${COMMIT}`,
   `https://raw.githubusercontent.com/PokeAPI/sprites/${COMMIT}`,
 ]
+const POKEMON = 'pokemon/other'
 // The most room they may take on the disk, in bytes.
 const MOST = 100 * 2 ** 20
 // Downloads under way, and as many files being made.
@@ -66,9 +67,9 @@ const REMOVE = 'cd "$1" && shift && rm -f "$@"'
  
 /**
  * The path of a picture, or null while it isn't there: then draw a neutral mark. `image(path)` shows it in colour, and
- * `svg(path)` as a silhouette in the text's colour.
+ * `svg(path)` as a silhouette in the text's colour. An item is asked for by its id; some, and all tickets, have none.
  */
-                                                                          
+                                                                     
                    
      
                                                                                                                           
@@ -143,18 +144,19 @@ export function createArt({ exec, dataDir, now }                                
     return pic
   }
 
-  function wishOf(species        , { size, form = '', isShiny, gender }        )              {
-    const number = NUMBERS.get(species)
+  function wishOf(id        , { size, form = '', isShiny, gender }        )              {
+    if (ITEMS.has(id)) return { pic: picOf(`item-${id}`), size, sources: [`items/dream-world/${id}.png`], since: draws }
+    const number = NUMBERS.get(id)
     if (!number) return null
-    const forms = Object.hasOwn(FORMS, species) ? FORMS[species]  : {}
+    const forms = Object.hasOwn(FORMS, id) ? FORMS[id]  : {}
     const file = Object.hasOwn(forms, form) ? forms[form]  : number
     const shiny = isShiny ? 'shiny/' : ''
     const isHers = gender === 'female' && FEMALE.has(file)
     const sources = [...new Set([file, number])].flatMap(name => [
-      `home/${shiny}${name}.png`,
-      `official-artwork/${shiny}${name}.png`,
+      `${POKEMON}/home/${shiny}${name}.png`,
+      `${POKEMON}/official-artwork/${shiny}${name}.png`,
     ])
-    if (isHers) sources.unshift(`home/${shiny}female/${file}.png`)
+    if (isHers) sources.unshift(`${POKEMON}/home/${shiny}female/${file}.png`)
     return { pic: picOf(`${file}${isHers ? '-female' : ''}${isShiny ? '-shiny' : ''}`), size, sources, since: draws }
   }
 
@@ -210,7 +212,7 @@ export function createArt({ exec, dataDir, now }                                
   async function load(pic     , file        , at        ) {
     const site = sites[at] 
     const to = `${downloads}/${pic.name}.png`
-    const { stdout, isWanted } = await run(pic, true, LOAD_MS, LOAD, `${site.url}/sprites/pokemon/other/${file}`, to)
+    const { stdout, isWanted } = await run(pic, true, LOAD_MS, LOAD, `${site.url}/sprites/${file}`, to)
     const [status, bytes = 0] = stdout.trim().split(/\s+/).map(Number)
     if (!isWanted) {
       if (pics.get(pic.name) !== pic) void remove(downloads, [`${pic.name}.png`])
@@ -274,9 +276,9 @@ export function createArt({ exec, dataDir, now }                                
       if (place === undefined) places.clear()
       const asked = new Set        ()
       places.set(place ?? '', asked)
-      return (species, wanted) => {
-        const key = JSON.stringify([species, wanted.form, wanted.gender, wanted.isShiny, wanted.size])
-        const wish = wishes.get(key) ?? wishOf(species, wanted)
+      return (id, wanted) => {
+        const key = JSON.stringify([id, wanted.form, wanted.gender, wanted.isShiny, wanted.size])
+        const wish = wishes.get(key) ?? wishOf(id, wanted)
         if (!wish) return null
         wishes.set(key, wish)
         asked.add(key)
