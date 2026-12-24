@@ -632,6 +632,90 @@ test("after a release of one's own the next one is chosen", async () => {
   assert.equal(s().at, 'b92', 'or the one before the last')
 })
 
+// Volt, a Pikachu, evolves from its page, by the yes to its question.
+const onPage = (of: Partial<Place> & { region?: string } = {}) => {
+  w = new Windows({ ...w.views, dex: dex as View<any, any> }, w.around)
+  w.open({ to: 'dex', at: '25' })
+  w.set(of)
+  w.set({ ask: JSON.stringify(['p2', 26, 'regular', 'thunder-stone']) })
+  w.yes()
+  assert.deepEqual([asked.at(-1)?.act.do, w.s.at], ['evolve', '25'])
+}
+const [bagged, ...kept] = [SAVES.kanto.party[2]!, ...SAVES.kanto.party.slice(0, 2)]
+const evolved = () => ({ ...deskFor({ ...SAVES.kanto, party: [...kept, { ...bagged, species: 'raichu' }] }) })
+const DONE = { text: 'Volt evolved into Raichu!' }
+
+test('evolved from its page, the page is that of what it is now, whichever comes first, the answer or the change', async () => {
+  onPage()
+  await answer(DONE)
+  assert.equal(w.s.at, '25')
+  top = { offset: 700, height: 400 }
+  change(evolved)
+  assert.deepEqual([w.s.at, w.line().text, w.news], ['26', DONE.text, null])
+  assert.deepEqual(w.wants, { top }, 'and the list goes to it, if it is out of sight')
+  // It goes on once, not with what others do.
+  change(() => deskFor(SAVES.kanto))
+  assert.equal(w.s.at, '26')
+  onPage()
+  change(evolved)
+  await answer(DONE)
+  assert.deepEqual([w.s.at, w.news], ['26', null])
+})
+
+test('refused, or evolved elsewhere, or with another one chosen meanwhile, the page stays', async () => {
+  onPage()
+  await answer({ text: "Volt can't evolve like that now.", isDone: false })
+  assert.equal(w.s.at, '25')
+  later(5000)
+  change(evolved)
+  assert.equal(w.s.at, '25', 'by another computer')
+  change(() => deskFor(SAVES.kanto))
+  onPage()
+  await answer(null)
+  change(evolved)
+  assert.equal(w.s.at, '25', 'not even asked')
+  change(() => deskFor(SAVES.kanto))
+  onPage()
+  w.choose('7')
+  await answer(DONE)
+  change(evolved)
+  assert.equal(w.s.at, '7')
+})
+
+test('its answer lost, the page goes on once the change comes, and never if it was not made', async () => {
+  onPage()
+  later(45_000)
+  later(0)
+  change(d => ({ money: d.money + 1 }))
+  assert.equal(w.s.at, '25')
+  reads.at(-1)!.done(true)
+  await soon()
+  later(3000)
+  change(evolved)
+  assert.deepEqual([w.s.at, w.line().text], ['26', 'Your last change was saved.'])
+  change(() => deskFor(SAVES.kanto))
+  onPage()
+  await answer({ text: UNSURE, isDone: false, isUnsure: true })
+  reads.at(-1)!.done(false)
+  await soon()
+  later(3000)
+  change(evolved)
+  assert.equal(w.s.at, '25')
+})
+
+test('evolved into one that the search, a filter or the region hides, it is told where that is, with the way to it', async () => {
+  onPage({ q: 'pikachu' })
+  change(evolved)
+  await answer(DONE)
+  assert.equal(w.s.at, '25')
+  const text = 'Volt evolved into Raichu. It is in Kanto, hidden by your filter.'
+  assert.deepEqual([w.news!.text, w.news!.goal, w.news!.isOwn], [text, { to: 'dex', at: '26' }, true])
+  w.go(w.news!.goal!)
+  assert.deepEqual([w.s.at, w.s.q], ['26', ''])
+  w.back()
+  assert.deepEqual([w.s.at, w.s.q], ['25', 'pikachu'])
+})
+
 test('whenever there are cards one of them is chosen, until another computer takes that very one away', async () => {
   let seed = 7
   const below = (n: number) => (seed = (seed * 48_271) % 2_147_483_647) % n
