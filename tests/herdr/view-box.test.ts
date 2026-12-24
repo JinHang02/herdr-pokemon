@@ -514,7 +514,7 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
         ui,
         off: w.off,
         set: next => w.set(next),
-        act: act => void w.act(act),
+        act: act => w.act(act),
         go: goal => w.go(goal),
         deal: choice => w.deal(choice),
         isLinked: Boolean(w.own.box),
@@ -815,6 +815,28 @@ test('a nickname that could not be saved is still there, and nobody is held by i
   assert.deepEqual([it.s.name, stopped], [undefined, 2])
 })
 
+test('a nickname still being typed is saved as one goes on, by the rail, a link or closing: once, and only a good one', async () => {
+  const act = { do: 'name', id: 'p1', name: 'Bean' }
+  for (const go of [it => it.w.show('mart'), it => it.w.go({ to: 'dex', at: '1' }), it => it.w.close()] as ((
+    it: ReturnType<typeof open>,
+  ) => void)[]) {
+    let it = typed('Bean')
+    go(it)
+    assert.deepEqual(it.asked, [act])
+    it = typed('two words')
+    go(it)
+    assert.deepEqual(it.asked, [])
+    it = typed('Bean')
+    enter(it)
+    go(it)
+    assert.deepEqual(it.asked, [act], 'already on its way')
+    it = typed('Bean')
+    it.key('escape')
+    go(it)
+    assert.deepEqual(it.asked, [], 'taken back')
+  }
+})
+
 test('a name is checked once, however often it is drawn, and again for another one or another save', () => {
   let looks = 0
   const desk = () =>
@@ -847,6 +869,19 @@ test('asked for while another change is seen to be saved, a swap keeps its aim, 
   box.enter!(it.draw())
   it.drop({ zone: 'list', key: 'b7' }, { zone: 'party', key: 'p1' })
   assert.deepEqual([it.s.aim, it.s.at, it.asked.length], ['p2', 'b7', 1])
+})
+
+test('asked for in the same moment as another change, a swap keeps its aim, and the line says to do it again', async () => {
+  const it = open(kanto, { at: 'b7', aim: 'p2' })
+  it.w.act({ do: 'take', id: 'p0' })
+  box.enter!(it.draw())
+  assert.deepEqual([it.s.aim, it.asked.length], ['p2', 1])
+  await it.answer(kanto, { text: 'Took it.' })
+  // Under what the swap would do, which stands there while it is aimed at one.
+  assert.match(it.line, /^Tauros Lv 7 joins/)
+  it.w.set({ aim: undefined } as Partial<BoxPlace>)
+  it.draw()
+  assert.equal(it.line, 'Took it. What you did next came too soon: do it again.')
 })
 
 test('an open question about an evolution stays as it was asked; it is done so, or the game says why not', async () => {

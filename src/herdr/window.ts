@@ -60,6 +60,8 @@ export type View<S extends Place, N extends Name = Name> = {
   escape?(s: S): S | null
   /** Without what is only for the moment, for coming back to. `ask` goes by itself. */
   leave?(s: S): S
+  /** What was typed and not saved: asked of the game as the person goes on by a link, the rail or closing. */
+  unsaved?(s: S, desk: Desk): Act | undefined
   /** A right click's menu: the actions of the buttons, in the same words. */
   menu?(s: S, desk: Desk): Choice<S>[]
   /** The lines to type in, by the part of the state they fill, and what stands in them while empty. */
@@ -89,8 +91,8 @@ export type Hands<S extends Place> = {
   off: string | null
   /** Changes the place. */
   set(next: Partial<S>): void
-  /** Asks the game: one change at a time; asked meanwhile, nothing happens. */
-  act(act: Act): void
+  /** Asks the game, one change at a time. Answers whether it was asked. */
+  act(act: Act): boolean
   /** A link, with a way back. */
   go(goal: Goal): void
   deal(choice: Choice<S>): Deal
@@ -282,7 +284,7 @@ export class Windows {
   news: (News & { at: number }) | null = null
   // Told after news of joy.
   next: News | null = null
-  doing: { act: Act; id: string; at: number; told: string } | null = null
+  doing: { act: Act; id: string; at: number; told: string; isPressed?: true } | null = null
   mine: { act: Act; at: number } | null = null
   // The last change may or may not have been made.
   unsure: Unsure | null = null
@@ -421,6 +423,8 @@ export class Windows {
   }
 
   private leave() {
+    const typed = this.view.unsaved?.(this.s, this.desk!)
+    if (typed) this.act(typed)
     const { ask: _, ...s } = this.s
     this.states[this.tab] = this.view.leave?.(s) ?? s
     this.tops[this.tab] = this.around.top()
@@ -511,10 +515,12 @@ export class Windows {
 
   /** Answers whether the game was asked. */
   act(act: Act, isUndo = false): boolean {
+    // Another one, before the buttons could say that they wait: told with the answer.
+    if (this.doing && !same(act, this.doing.act)) this.doing.isPressed = true
     if (this.off || this.doing) return false
     // With the time it was made at in front.
     const id = `${Date.now().toString(36)}-${newId()}`
-    const doing = (this.doing = { act, id, at: Date.now(), told: '' })
+    const doing: NonNullable<Windows['doing']> = (this.doing = { act, id, at: Date.now(), told: '' })
     this.around.note(id)
     this.bump()
     this.around
@@ -530,7 +536,8 @@ export class Windows {
         const { isDone, isUnsure, undo } = answer
         if (isUnsure) this.readAgain((this.unsure = { id, at: 0 }))
         if (act.do === 'sail' && isDone && this.isOpen) return this.around.sailed()
-        const text = isUndo && isDone ? `Undone. ${answer.text}` : answer.text
+        const early = doing.isPressed ? ' What you did next came too soon: do it again.' : ''
+        const text = `${isUndo && isDone ? 'Undone. ' : ''}${answer.text}${early}`
         if (!this.isOpen) return this.around.toast(text)
         this.tell(text, !isDone)
         // What was refused changed nothing: the one before can still be undone.

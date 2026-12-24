@@ -118,7 +118,6 @@ export class Shell {
   artSeen = 0
   picture: PictureOf = () => null
   rowsPicture: PictureOf | null = null
-  rowsSince = 0
   // Left so by a drawing, or one of the list's rows, that Herdr stopped for taking too long: it would stay half done.
   isCut = false
   cutAt = -Infinity
@@ -260,7 +259,7 @@ export class Shell {
       ui,
       off: windows.off,
       set: next => windows.set(next),
-      act: act => void windows.act(act),
+      act: act => windows.act(act),
       go: goal => windows.go(goal),
       deal: choice => windows.deal(choice),
       isLinked: Boolean(windows.own[windows.tab]),
@@ -291,16 +290,14 @@ export class Shell {
       shelf,
       groups,
       keyOf: key => key,
-      face: (key, look) => {
-        if (!this.rowsSince) {
-          this.rowsSince = Date.now()
-          queueMicrotask(() => (this.rowsSince = 0))
-        }
+      face: (key, look) => view.cell!(key, hands, look),
+      call: make => {
+        const from = Date.now()
         this.isCut = true
-        const cell = view.cell!(key, hands, look)
+        const rows = make()
         this.isCut = false
-        took('the rows of the list', this.rowsSince)
-        return cell
+        took('the rows of the list', from)
+        return rows
       },
       chosen: s.at,
       onChoose: key => windows.choose(key),

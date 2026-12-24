@@ -620,7 +620,7 @@ export function select(ui    , { id, label, value, options, onPick }            
 /** A card as a list draws it, with no handlers of its own. It fills what it is put in. */
 export function cardFace(
   ui    ,
-  card           ,
+  card                                                 ,
   { isChosen, isFocused, isInset, drag, ...look }           = {},
 )          {
   const { p, size } = ui
@@ -673,13 +673,15 @@ export function cardFace(
         .child(card.corner ?? '')
         .when(under, el => el.child(div().font_normal().child(card.under ))),
     )
-    .child(
-      h_flex()
-        .absolute()
-        .right(8 - border)
-        .top(7 - border)
-        .gap(2)
-        .children((card.marks ?? []).map(mark => icon(mark, size.isSmall || card.marks .length > 2 ? 13 : 16, ink))),
+    .when(Boolean(card.marks?.length), el =>
+      el.child(
+        h_flex()
+          .absolute()
+          .right(8 - border)
+          .top(7 - border)
+          .gap(2)
+          .children(card.marks .map(mark => icon(mark, size.isSmall || card.marks .length > 2 ? 13 : 16, ink))),
+      ),
     )
     .child(pictureOf(ui, card.picture, Math.round(size.picture * (card.sub ? 0.82 : under ? 0.76 : 1)), muted))
     .child(
@@ -819,10 +821,12 @@ export function entryBy   (lines           , at        , key        , page      
                   
                                
                     
+                                                                            
+                                         
  
 /** The list of any window: only the rows in view are made. It is one stop, and its arrow keys move what is chosen. */
 export function list   (ui    , props              )          {
-  const { id, shelf, groups, keyOf, face, chosen, onChoose, onOpen, zone } = props
+  const { id, shelf, groups, keyOf, face, chosen, onChoose, onOpen, zone, call = make => make() } = props
   const { size } = ui
   if (chosen) ui.showing.key = chosen
   const columns = props.columns ?? size.columns
@@ -924,52 +928,54 @@ export function list   (ui    , props              )          {
           return 'items' in line ? `r${line.from}` : `t${line.title}`
         },
         ({ start, end }) =>
-          lines.slice(start, end).map(line => {
-            if (!('items' in line))
+          call(() =>
+            lines.slice(start, end).map(line => {
+              if (!('items' in line))
+                return h_flex()
+                  .h(line.height)
+                  .px(size.pad)
+                  .items_end()
+                  .pb(8)
+                  .text_size(size.text.heading)
+                  .font_bold()
+                  .text_color(ui.p.ink)
+                  .child(line.title)
               return h_flex()
                 .h(line.height)
+                .w_full()
                 .px(size.pad)
-                .items_end()
-                .pb(8)
-                .text_size(size.text.heading)
-                .font_bold()
-                .text_color(ui.p.ink)
-                .child(line.title)
-            return h_flex()
-              .h(line.height)
-              .w_full()
-              .px(size.pad)
-              .pt(5)
-              .pb(size.gap - 5)
-              .gap(size.gap)
-              .children(
-                line.items.map((entry, i) => {
-                  const key = keyOf(entry)
-                  if (!key)
+                .pt(5)
+                .pb(size.gap - 5)
+                .gap(size.gap)
+                .children(
+                  line.items.map((entry, i) => {
+                    const key = keyOf(entry)
+                    if (!key)
+                      return div()
+                        .id(`${id}- ${line.from + i}`)
+                        .flex_none()
+                        .w(cell - size.gap)
+                    const isChosen = key === chosen
                     return div()
-                      .id(`${id}- ${line.from + i}`)
+                      .id(`${id}-${key}`)
+                      .role('grid_cell')
+                      .aria_selected(isChosen)
+                      .set_position(line.from + i + 1, entries.length)
+                      .when(isChosen && ui.isActive(id), el => el.aria_active_descendant())
                       .flex_none()
                       .w(cell - size.gap)
-                  const isChosen = key === chosen
-                  return div()
-                    .id(`${id}-${key}`)
-                    .role('grid_cell')
-                    .aria_selected(isChosen)
-                    .set_position(line.from + i + 1, entries.length)
-                    .when(isChosen && ui.isActive(id), el => el.aria_active_descendant())
-                    .flex_none()
-                    .w(cell - size.gap)
-                    .h_full()
-                    .child(
-                      face(entry, {
-                        isChosen,
-                        isFocused: isChosen && isFocused,
-                        drag: zone ? ui.dragOf(zone, key) : '',
-                      }),
-                    )
-                }),
-              )
-          }),
+                      .h_full()
+                      .child(
+                        face(entry, {
+                          isChosen,
+                          isFocused: isChosen && isFocused,
+                          drag: zone ? ui.dragOf(zone, key) : '',
+                        }),
+                      )
+                  }),
+                )
+            }),
+          ),
       )
         .track_scroll(shelf.scroll)
         .size_full(),

@@ -60,6 +60,8 @@ import { UNREACHED } from './shared.js'
                          
                                                                                        
                  
+                                                                                                              
+                                             
                                                                              
                                       
                                                                                                        
@@ -89,8 +91,8 @@ import { UNREACHED } from './shared.js'
                     
                            
                              
-                                                                               
-                     
+                                                                           
+                        
                                  
                       
                                
@@ -282,7 +284,7 @@ export class Windows {
   news                                 = null
   // Told after news of joy.
   next              = null
-  doing                                                            = null
+  doing                                                                              = null
   mine                                  = null
   // The last change may or may not have been made.
   unsure                = null
@@ -421,6 +423,8 @@ export class Windows {
   }
 
           leave() {
+    const typed = this.view.unsaved?.(this.s, this.desk )
+    if (typed) this.act(typed)
     const { ask: _, ...s } = this.s
     this.states[this.tab] = this.view.leave?.(s) ?? s
     this.tops[this.tab] = this.around.top()
@@ -511,10 +515,12 @@ export class Windows {
 
   /** Answers whether the game was asked. */
   act(act     , isUndo = false)          {
+    // Another one, before the buttons could say that they wait: told with the answer.
+    if (this.doing && !same(act, this.doing.act)) this.doing.isPressed = true
     if (this.off || this.doing) return false
     // With the time it was made at in front.
     const id = `${Date.now().toString(36)}-${newId()}`
-    const doing = (this.doing = { act, id, at: Date.now(), told: '' })
+    const doing                                = (this.doing = { act, id, at: Date.now(), told: '' })
     this.around.note(id)
     this.bump()
     this.around
@@ -530,7 +536,8 @@ export class Windows {
         const { isDone, isUnsure, undo } = answer
         if (isUnsure) this.readAgain((this.unsure = { id, at: 0 }))
         if (act.do === 'sail' && isDone && this.isOpen) return this.around.sailed()
-        const text = isUndo && isDone ? `Undone. ${answer.text}` : answer.text
+        const early = doing.isPressed ? ' What you did next came too soon: do it again.' : ''
+        const text = `${isUndo && isDone ? 'Undone. ' : ''}${answer.text}${early}`
         if (!this.isOpen) return this.around.toast(text)
         this.tell(text, !isDone)
         // What was refused changed nothing: the one before can still be undone.

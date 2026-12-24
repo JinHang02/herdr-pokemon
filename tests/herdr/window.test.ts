@@ -234,6 +234,17 @@ test('one act at a time: asked twice before the answer it is made once', async (
   assert.equal(asked.length, 2)
 })
 
+test('another act right after the first is not made, and the answer to the first says so', async () => {
+  w.open({ to: 'box' })
+  w.act(swap)
+  assert.equal(w.act(undo), false)
+  await answer({ text: 'Mochi joined.' })
+  assert.equal(w.line().text, 'Mochi joined. What you did next came too soon: do it again.')
+  w.act(undo)
+  await answer({ text: 'Volt joined.' })
+  assert.deepEqual([w.line().text, asked.length], ['Volt joined.', 2])
+})
+
 test('what is waited for is told only when it takes long, on the button and on the line', async () => {
   w.open({ to: 'box' })
   const button = () => w.deal({ label: 'Swap', act: swap })

@@ -75,12 +75,27 @@ const plain = (text: string) =>
     .replace(/[^a-z0-9♀♂]/g, '')
 // All that can be seen of one on its card.
 const looksOf = (m: Mon) => [m.name, m.level, m.gender, m.isShiny, m.held?.id].join()
-type Known = { byId: Map<string, Mon>; words: Map<Mon, string>; looks: Map<string, number>; kinds: Map<string, Mon[]> }
+type Known = {
+  byId: Map<string, Mon>
+  words: Map<Mon, string>
+  looks: Map<string, number>
+  kinds: Map<string, Mon[]>
+  // What there is to choose by, in the box.
+  types: Set<Mon['types'][number]>
+  regions: Set<string | null>
+}
 const known = new WeakMap<Desk, Known>()
 function read(desk: Desk): Known {
   const was = known.get(desk)
   if (was) return was
-  const now: Known = { byId: new Map(), words: new Map(), looks: new Map(), kinds: new Map() }
+  const now: Known = {
+    byId: new Map(),
+    words: new Map(),
+    looks: new Map(),
+    kinds: new Map(),
+    types: new Set(desk.box.flatMap(m => m.types)),
+    regions: new Set(desk.box.map(m => m.region)),
+  }
   for (const m of [...desk.party, ...desk.box]) {
     now.byId.set(m.id, m)
     now.words.set(m, plain(m.name) + (m.name === m.kind ? '' : ` ${plain(m.kind)}`))
@@ -473,22 +488,19 @@ const marksOf = (m: Mon): IconName[] => [
   ...(m.held ? ['item' as const] : []),
   ...(m.gender ? [m.gender] : []),
 ]
-const faceOf = (hands: Box, m: Mon): CardProps => ({
+const faceOf = (hands: Box, m: Mon): Omit<CardProps, 'speech'> => ({
   marks: marksOf(m),
   picture: pictureFor(hands, m),
   name: m.name,
-  speech: speechOf(m),
 })
 
 const press = (hands: Box, id: string, choice: Offer, how: Partial<ButtonProps> = {}) =>
   button(hands.ui, { id, isSmall: true, ...hands.deal(choice), ...how })
 const wrapped = (children: Element[]) => h_flex().flex_wrap().gap(8).items_center().children(children)
 
-const isBusy = (hands: Box, act: Act) => hands.deal({ label: '', act }).off !== undefined
 const doDrop = (hands: Box, drop: ReturnType<typeof dropOf>) => {
-  if (!drop || isBusy(hands, drop.act)) return
-  hands.set({ at: drop.at, aim: undefined, over: undefined, ...(drop.act.do === 'swap' ? { isTold: true } : {}) })
-  hands.act(drop.act)
+  if (drop && hands.act(drop.act))
+    hands.set({ at: drop.at, aim: undefined, over: undefined, ...(drop.act.do === 'swap' ? { isTold: true } : {}) })
 }
 const showAll = (hands: Box) => {
   if (hands.isLinked) hands.unlink()
@@ -499,12 +511,13 @@ function left(hands: Box): Element[] {
   const { desk, s, ui } = hands
   const { size } = ui
   const species = kindOf(s)
-  const found = list(s, desk).at(-1)!.keys.length
+  const groups = list(s, desk)
+  const found = groups.at(-1)!.keys.length
   const isAll = !species && !s.q.trim() && !s.type && !s.region && !s.only
-  const isInParty = !found && list(s, desk).length > 1
+  const isInParty = !found && groups.length > 1
   const aim = desk.party.find(m => m.id === s.aim)
-  const has = (is: (m: Mon) => boolean) => desk.box.some(is)
-  const types = [...new Set(desk.box.flatMap(m => m.types))].filter(t => t !== s.type)
+  const has = read(desk)
+  const types = [...has.types].filter(t => t !== s.type)
   const only = (id: 'shiny' | 'item', label: string) => ({
     id,
     label,
@@ -550,7 +563,7 @@ function left(hands: Box): Element[] {
             options: [
               { value: '', label: 'All regions' },
               ...desk.regions
-                .filter(r => r.id === s.region || has(m => m.region === r.id))
+                .filter(r => r.id === s.region || has.regions.has(r.id))
                 .map(r => ({ value: r.id, label: r.name })),
             ],
             onPick: region => hands.set({ region }),
@@ -606,7 +619,7 @@ function left(hands: Box): Element[] {
 }
 
 // The three, each over its own press, in one place whoever is chosen.
-function party(hands: Box, m: Mon | undefined): Element {
+function party(hands: Box, m?: Mon, a?: Actions): Element {
   const { desk, s, ui } = hands
   const { size, p } = ui
   const slots = slotsOf(s, desk)
@@ -616,6 +629,7 @@ function party(hands: Box, m: Mon | undefined): Element {
     if (mon)
       return card(ui, {
         ...faceOf(hands, mon),
+        speech: speechOf(mon),
         id: mon.id,
         zone: PARTY,
         height,
@@ -677,8 +691,7 @@ function party(hands: Box, m: Mon | undefined): Element {
         }),
       )
   }
-  const acts = () => {
-    const { swap, lead, toBox } = actionsOf(s, desk)
+  const acts = ({ swap, lead, toBox }: Actions) => {
     const aiming = hands.deal(swap!)
     return h_flex()
       .gap(8)
@@ -722,7 +735,7 @@ function party(hands: Box, m: Mon | undefined): Element {
             .when(isBoxed, el => el.child(swapOf(slots[i]!, i))),
         ),
       ),
-    ...(m && !isBoxed ? [acts()] : []),
+    ...(a && !isBoxed ? [acts(a)] : []),
   ])
 }
 
@@ -754,8 +767,7 @@ function naming(hands: Box, m: Mon): Element {
     const { act, off } = namedBy({ ...s, name }, desk)
     if (off || hands.off) return
     if (!act) return close(cx)
-    hands.set({ sent: name })
-    hands.act(act)
+    if (hands.act(act)) hands.set({ sent: name })
   }
   onEnter = save
   if (!heard.has(line)) {
@@ -838,9 +850,8 @@ function gifts(hands: Box, m: Mon, a: Actions): Element {
 }
 
 type Parts = Parameters<typeof side>[1]['parts']
-function care(hands: Box, m: Mon): Parts {
+function care(hands: Box, m: Mon, a: Actions): Parts {
   const { desk, s, ui } = hands
-  const a = actionsOf(s, desk)
   if (s.name !== undefined) return [() => naming(hands, m)]
   if (s.edit === 'item' && m.place === 'party') return [() => gifts(hands, m, a)]
   const twins = twinsOf(desk, m)
@@ -987,11 +998,13 @@ function right(hands: Box): Element {
     const paint = paintOf([], ui.p.isDark)
     if (desk.partner && !desk.party.length && !desk.box.length)
       return side(ui, { paint, art: bare(ui, 'Your partner'), parts: [...partners(hands, desk.partner), line] })
-    const parts = [[() => party(hands, m), line], () => note(ui, { text: 'Choose a Pokémon to see it here.' })]
+    const parts = [[() => party(hands), line], () => note(ui, { text: 'Choose a Pokémon to see it here.' })]
     return side(ui, { paint, art: bare(ui, 'Nobody chosen'), parts })
   }
   const place = m.place === 'box' ? `Box, no. ${m.at + 1}` : m.at ? 'In your party' : 'Leads your party'
-  const { dex } = actionsOf(s, desk)
+  // Once a drawing: it is the dearest part of one.
+  const a = actionsOf(s, desk)
+  const { dex } = a
   const art = artwork(ui, {
     paint: paintOf(m.types, ui.p.isDark),
     picture: pictureFor(hands, m, ui.size.isSmall ? 123 : 208),
@@ -1009,7 +1022,7 @@ function right(hands: Box): Element {
   return side(ui, {
     paint: paintOf(m.types, ui.p.isDark),
     art,
-    parts: [[() => party(hands, m), line], ...care(hands, m)],
+    parts: [[() => party(hands, m, a), line], ...care(hands, m, a)],
   })
 }
 
@@ -1050,6 +1063,7 @@ export const box: View<BoxPlace, 'box'> = {
     const { aim: _, ...rest } = still(s)
     return rest
   },
+  unsaved: (s, desk) => (s.name === s.sent ? undefined : namedBy(s, desk).act),
   menu,
   fields: { q: 'Search', name: 'Nickname' },
   drag,

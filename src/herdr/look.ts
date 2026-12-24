@@ -40,9 +40,18 @@ export type Palette = {
 const INK = '#17131a'
 const WHITE = '#ffffff'
 
+/** Remembers its answers, for what the window asks again at every drawing. Only for a few different ones. */
+const kept = <A extends unknown[], T>(make: (...asked: A) => T) => {
+  const known = new Map<string, T>()
+  return (...asked: A): T => {
+    const key = asked.join('|')
+    if (!known.has(key)) known.set(key, make(...asked))
+    return known.get(key)!
+  }
+}
 const channels = (c: Color) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))
 /** `share` of the second colour in the first. */
-export const mix = (a: Color, b: Color, share: number): Color => {
+export const mix = kept((a: Color, b: Color, share: number): Color => {
   const to = channels(b)
   return `#${channels(a)
     .map((v, i) =>
@@ -51,7 +60,7 @@ export const mix = (a: Color, b: Color, share: number): Color => {
         .padStart(2, '0'),
     )
     .join('')}`
-}
+})
 const luminance = (c: Color) => {
   const [r, g, b] = channels(c).map(v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
@@ -192,8 +201,9 @@ const WIDTHS: [RegExp, number][] = [
   [/[mwMW]/, 0.93],
   [/[A-Z♀♂0-9]/, 0.7],
 ]
-export const widthOf = (text: string) =>
-  [...text.normalize('NFC')].reduce((sum, c) => sum + (WIDTHS.find(([of]) => of.test(c))?.[1] ?? 0.61), 0)
+export const widthOf = kept((text: string) =>
+  [...text.normalize('NFC')].reduce((sum, c) => sum + (WIDTHS.find(([of]) => of.test(c))?.[1] ?? 0.61), 0),
+)
 /** The size, from `most` down to `least`, at which a bold line fits `room` points. */
 export const fitText = (text: string, room: number, most: number, least: number) =>
   Math.max(least, Math.min(most, Math.floor(room / Math.max(widthOf(text), 0.1))))

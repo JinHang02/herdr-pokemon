@@ -12,9 +12,11 @@ const { SAVES } = await import('../../tests/desk-sample.ts')
 const parts = process.env.BOX?.split(',') ?? ['keys', 'light', 'saves']
 export const cap = 300_000
 export const store = { save: SAVES.kanto }
-// As in windows.mjs: only what is so in two pictures or more is slow. The time of the rows runs on over the calls of two
-// frames, with the wait between them: a call alone took 11 ms at most where it said 46.
-const mostOf = what => (['a beat', 'a look at the save', 'the rows of the list'].includes(what) ? 100 : 30)
+// As in windows.mjs: only what is so in two pictures or more is slow.
+const mostOf = what => (['a beat', 'a look at the save'].includes(what) ? 100 : 30)
+// Then macOS gives a Herdr nobody sees so little of the computer that everything takes 2 to 3 times as long. From there on
+// it stands for a slow PC: slower is fine, but `quit` throws when Herdr has stopped a drawing, which it does after 50 ms.
+const EARLY_MS = 25_000
 
 export default async function (box) {
   const { app, run, shot, quit, start, until } = box
@@ -29,10 +31,13 @@ export default async function (box) {
     shot(name)
     if (name === 'window-box-now') return
     // By the clock: on a busy Mac it takes longer.
-    const { longest } = now()
-    console.log(`${name}: ${JSON.stringify(longest)}, load ${os.loadavg()[0].toFixed(1)}`)
+    const { longest, startedAt } = now()
+    const age = Date.now() - startedAt
+    console.log(
+      `${name}: ${JSON.stringify(longest)}, ${Math.round(age / 1000)} s old, load ${os.loadavg()[0].toFixed(1)}`,
+    )
     for (const [what, ms] of Object.entries(longest))
-      if (ms > mostOf(what)) (slow[what.replace(/ at [\d.]+$/, '')] ??= []).push(`${ms} ms, ${name}`)
+      if (age < EARLY_MS && ms > mostOf(what)) (slow[what.replace(/ at [\d.]+$/, '')] ??= []).push(`${ms} ms, ${name}`)
     run('pokemon.timed')
   }
   // The kit takes a second press within half a second for the first.
@@ -72,7 +77,7 @@ export default async function (box) {
     await look('window-box-now')
     await desk(d => d.renders && d.at === 'list')
   }
-  const load = async save => {
+  const load = async (save = saved()) => {
     if (now().desk) {
       // Opened and shut at once would be a double press.
       await sleep(700)
@@ -142,6 +147,8 @@ export default async function (box) {
     await isSaved(() => party() === 'p0,p1,p2')
 
     // Its name.
+    await load()
+    await ask('choose', 'p2')
     await pressIt('nick')
     await desk(d => d.s.name === 'Volt' && d.at === 'name')
     await look('window-box-name')
@@ -182,6 +189,7 @@ export default async function (box) {
     await isSaved(() => !of('p0').heldItem)
 
     // A Rare Candy, a stone, a release.
+    await load()
     const { xp } = of('p1')
     await ask('choose', 'p1')
     await pressIt('candy')
