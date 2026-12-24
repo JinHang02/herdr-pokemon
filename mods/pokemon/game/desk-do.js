@@ -76,8 +76,8 @@ export function swap(s      , out        , into        )       {
   }
 }
 
-function move(s      , { id, to, at, was }                              )       {
-  const moved = moveMember(s, id, to, at, was)
+function move(s      , { id, to, at, was, near }                              )       {
+  const moved = moveMember(s, id, to, at, was, near)
   if (typeof moved === 'string') return refuse(s, moved)
   const { save, from } = moved
   const name = nameOf(memberOf(s, id) )
@@ -86,7 +86,7 @@ function move(s      , { id, to, at, was }                              )       
   const leads = lead.id === s.party[0]?.id ? '' : `${nameOf(lead)} leads the party now.`
   return {
     ...done(save, [text, leads].filter(Boolean).join(' ') || `${name} has another place in the party.`),
-    undo: { do: 'move', id, to: from.place, at: from.at, was: to },
+    undo: { do: 'move', id, to: from.place, at: from.at, was: to, ...(from.near ? { near: from.near } : {}) },
   }
 }
 
