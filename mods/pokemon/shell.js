@@ -16,11 +16,12 @@ import { Field, Ui } from './ui.js'
                                          
 import { box } from './view-box.js'
 import { dex } from './view-dex.js'
-import { plain } from './view-plain.js'
+import { mart } from './view-mart.js'
+import { region } from './view-region.js'
 import { rowTo, Windows } from './window.js'
                                                                                 
 
-const views        = { dex, box, mart: plain('mart'), region: plain('region') }
+const views        = { dex, box, mart, region }
 
 const WATCH_MS = 50
 // How often it asks what the save holds and how large the app's window is.

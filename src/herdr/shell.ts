@@ -16,11 +16,12 @@ import { Field, Ui } from './ui'
 import type { Act, MenuItem } from './ui'
 import { box } from './view-box'
 import { dex } from './view-dex'
-import { plain } from './view-plain'
+import { mart } from './view-mart'
+import { region } from './view-region'
 import { rowTo, Windows } from './window'
 import type { Goal, Hands, Name, Place, Rest, Top, View, Views } from './window'
 
-const views: Views = { dex, box, mart: plain('mart'), region: plain('region') }
+const views: Views = { dex, box, mart, region }
 
 const WATCH_MS = 50
 // How often it asks what the save holds and how large the app's window is.

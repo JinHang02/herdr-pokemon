@@ -6,6 +6,7 @@ import type { Outside } from '../../src/herdr/host'
 import type { Seen } from '../../src/herdr/feed'
 import { emptySave } from '../../src/game/save'
 import { ART, fox, LIST, member } from '../game/world'
+import { createCores } from './core'
 import { NOON } from './scenes'
 
 export const STORE = '/data/store.json'
@@ -116,3 +117,20 @@ export async function open(files: Record<string, string>) {
 }
 export const claude = (text: string) => ({ [CLAUDE]: text })
 export const stored = (files: Record<string, string>) => JSON.parse(files[STORE] ?? '{}')
+
+// This machine is `me`, and plays with the party on a.
+export async function away(isDown: boolean, me = 'b', cores = createCores('a', me)) {
+  cores.names.a = 'den'
+  cores.isDown = isDown
+  const theirs = { ...save, party: [member('pikachu', { id: 'p' }), member('eevee', { id: 'e' })] }
+  if (!cores.get('a').version)
+    cores.put('a', { format: 1, state: 'live', writers: {}, store: JSON.stringify({ save: theirs }) })
+  const own = { save: { ...save, party: [member('mew', { id: 'mine' })] }, shared: { id: 'a', name: 'Mac a' } }
+  const opened = await open({ [STORE]: JSON.stringify(own) })
+  const { box, until } = opened
+  box.cores = cores.execOn(me, { read: async () => box.request })
+  const doc = () => JSON.parse(cores.get('a').value.store)
+  const xp = () =>
+    Object.entries(doc()).reduce((sum, [key, l]: any) => sum + (key.startsWith('xp:') ? (l.xp.p ?? 0) : 0), 0)
+  return { ...opened, cores, own, doc, xp, party: () => (opened.game.state() as any).party?.map((m: any) => m.id) }
+}

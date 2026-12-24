@@ -214,12 +214,17 @@ const intoName = (into      ) => into.name ?? `No. ${into.number}`
 const orOf = (names          ) =>
   names.length < 2 ? names.join() : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
 
+// It is held against every species' name, too slow for more than once a letter.
+let checked                                                                          
 /** Why what is typed can't be its nickname; null when it can. */
 export function badName(name        , m     , desk      )                {
+  if (checked?.name === name && checked.id === m.id && checked.desk === desk) return checked.why
   // Of a save it looks at the nicknames alone.
   const nicked = (list       ) => list.map(o => ({ id: o.id, ...(o.name === o.kind ? {} : { nickname: o.name }) }))
   const save = { party: nicked(desk.party), box: nicked(desk.box) }                   
-  return nicknameError(save, { id: m.id }                         , name, NAMES)
+  const why = nicknameError(save, { id: m.id }                         , name, NAMES)
+  checked = { name, id: m.id, desk, why }
+  return why
 }
 /** What becomes of the nickname being typed: nothing when it is as it was. */
 export function namedBy(s          , desk      )                                                                  {

@@ -329,6 +329,27 @@ test('a failure in the middle of a long output counts, and what an agent left ou
     }
 })
 
+test('wherever a long output is cut to be read, no line of it is read in part, and none is left out', () => {
+  const end = '# pass 9\n# fail 0\n'
+  const lines = [
+    'ok 1 - an ordinary test, with a title as long as they often are\n',
+    'not ok 2 - what is still to be done, and is known to fail until then # TODO later\n',
+    'not ok 3 - what this computer has no use for, and so never ran # SKIP elsewhere\n',
+  ].join('')
+  for (let shift = 0; shift < lines.length; shift++) {
+    const output = `${'x'.repeat(shift)}\n${lines.repeat(700)}${end}`
+    for (const agent of AGENTS) assert.deepEqual(says(agent, 'npm test', output), ['boulder-end', 'cheer'], `${shift}`)
+  }
+  // Around each cut, by whatever way: from the front in pieces, and the end by its own length.
+  const [ok, bad] = ['ok 1 - an ordinary test\n', 'not ok 7 - one that broke\n']
+  for (const near of [30_000, 59_000, 60_000, 90_000, 120_000])
+    for (let at = near - 40; at < near + 40; at++) {
+      const before = `${'x'.repeat(at % ok.length)}\n${ok.repeat(at / ok.length)}`
+      const output = `${before}${bad}${ok.repeat((150_000 - before.length) / ok.length)}${end}`
+      assert.deepEqual(says('claude', 'npm test; ls', output), ['boulder-end', 'tool-error'], `${at}`)
+    }
+})
+
 test("a command of Claude Code's PowerShell tool counts as one of Bash", () => {
   const { tool_name: _, ...payload } = after('claude', RUNS.passed!) as Record<string, unknown>
   const { t: _t, ...outcome } = outcomeOf({ ...payload, tool_name: 'PowerShell' }, { HC_TERMINAL_ID: 't7' }, 0)!

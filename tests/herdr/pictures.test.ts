@@ -68,6 +68,30 @@ test('what stays the same from frame to frame is the same picture, and only a ch
   assert.ok(!isSameScene(at(100), at(140)))
 })
 
+test('the boxes of a visitor know its place between two pixels, and a move within a pixel is drawn', () => {
+  const visit = (x: number, more: Partial<Status> = {}, of = {}) => {
+    const { status } = shots(SIZES[0]!).next().value!
+    const wild = { x, facing: 1 as const, stride: 0, pause: 1, hasPaused: true, rustle: 0, ...of }
+    return layersOf({ ...status, ...more, wild }, lefts, WIDTH, 14, { phase: 'day', wild: lefts[1]! }, TOTAL)
+  }
+  const glides = (x: number) => boxesOf(visit(x)).flatMap(box => box.glide ?? [])
+  assert.ok(glides(60.3).length > 20)
+  for (const glide of glides(60.3))
+    assert.deepEqual(glide, { id: 'wild', isSmooth: false, left: 60, top: 9, x: 60.3, y: 9 })
+  // Moved by Herdr itself while it steps out, breaks free or runs, not for the minute of its stroll.
+  const smooth = (more: Partial<Status>, wild = {}) => boxesOf(visit(60.3, more, wild)).some(box => box.glide?.isSmooth)
+  assert.deepEqual(
+    [smooth({}), smooth({ alert: 9 }), smooth({}, { hop: 3 }), smooth({}, { isFleeing: true })],
+    [false, true, true, true],
+  )
+  assert.ok(isSameScene(visit(60.3), visit(60.3)))
+  // Where drawings take long they are simpler, but not under a visitor: only a landscape without its picture is.
+  const scene = visit(60.3)
+  const overLand: PictureOf = (img, tint) => (img === scene.layers[0]!.img ? allPictures(img, tint) : null)
+  assert.deepEqual(boxesOf(scene, overLand, true), boxesOf(scene, overLand))
+  assert.ok(!isSameScene(visit(60.3), visit(60.4)))
+})
+
 // Herdr stops a render of some 60 ms, and says so on the strip: a block takes some 10 µs, twice that on a Mac that saves power.
 test('no scene takes more than 1700 blocks, nor 2700 on a window as wide as they come at half the zoom', () => {
   for (const [total, most] of [
