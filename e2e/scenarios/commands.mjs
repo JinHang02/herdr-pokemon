@@ -110,7 +110,7 @@ export default async function (box) {
   for (const [line, answer, check] of LINES) {
     const said = await ask(line)
     if (typeof answer === 'string') assert.equal(said, answer, line)
-    else assert.match(said, answer, line)
+    else assert.match(said, answer, `${line}: ${said}`)
     if (check) await isSaved(check)
     console.log(`${line}: ${said.split('\n')[0]}`)
     if (line === 'help') shot('commands-help')
