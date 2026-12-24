@@ -372,8 +372,7 @@ export class Ui {
       return (e.is_held || this.fire(this.keys.onUndo, cx, false), true)
     if (!isPlain) return false
     this.isByKeys = true
-    // A letter is no part's own, though the list takes any key while the one chosen is not in it.
-    if (key.length > 1 && stop?.onKey?.(key, cx)) return (cx.notify(), true)
+    if (stop?.onKey?.(key, cx)) return (cx.notify(), true)
     if (isPress) return stop?.press ? (stop.press(cx), true) : false
     if (stop?.group && /^(left|right|up|down)$/.test(key)) {
       const row = this.stops.filter(s => s.group === stop.group)

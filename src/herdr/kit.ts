@@ -857,8 +857,9 @@ export function list<T>(ui: Ui, props: ListProps<T>): Element {
       if (key === 'space') return true
       // With nobody chosen it goes on from where one went, or begins.
       const from = at < 0 ? keys.indexOf('') : at
-      const to = from < 0 ? 0 : entryBy(lines, from, key, page)
-      if (to === null) return false
+      const by = entryBy(lines, Math.max(from, 0), key, page)
+      if (by === null) return false
+      const to = from < 0 ? 0 : by
       const next =
         key !== 'home' && (key === 'end' || to < from)
           ? keys.slice(0, to + 1).findLast(Boolean)

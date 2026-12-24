@@ -227,6 +227,29 @@ test('a letter is a search, also when the one chosen is not in the list', () => 
   assert.deepEqual([windows.s.q, windows.s.at], ['p', desk!.party[0]!.id])
 })
 
+for (const to of ['dex', 'box', 'mart', 'region'] as const)
+  test(`with the one chosen out of the list (${to}) only the keys that move choose another, and no other is taken`, () => {
+    open({ to })
+    const keys = windows.groups.flatMap(g => g.keys)
+    const [first, out] = [keys[0]!, keys.at(-1)!]
+    assert.notEqual(first, out)
+    const press = (key: string) => {
+      windows.states[to] = { ...windows.s, q: '', at: out }
+      windows.groups = windows.listed = [{ keys: keys.slice(0, 5) }]
+      shell!.render()
+      shell!.ui.go('list', cx)
+      const isTaken = shell!.ui.press({ key, keystroke: key, is_held: false, modifiers: {} } as any, cx)
+      return [windows.s.at, isTaken]
+    }
+    // The map shows every region always: none is ever out of it.
+    if (to !== 'region')
+      for (const key of ['up', 'down', 'left', 'right', 'home', 'end', 'pageup', 'pagedown'])
+        assert.notEqual(press(key)[0], out, key)
+    for (const key of ['backspace', 'delete', 'insert', 'f1', 'f12', 'tab', 'capslock', 'menu', 'volumeup', 'a', '/'])
+      assert.deepEqual(press(key), [out, false], key)
+    for (const key of ['enter', 'space']) assert.equal(press(key)[0], out, key)
+  })
+
 test('typed before the other window is drawn, a letter changes nothing there', () => {
   open({ to: 'dex' })
   for (const c of 'char') play('key', c, c)
