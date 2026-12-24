@@ -118,8 +118,20 @@ test("the agents' folders are where their own variables say, or in the home fold
   process.env.CODEX_HOME = '/somewhere/codex'
   assert.equal((await open()).codexDir, '/somewhere/codex')
   delete process.env.CODEX_HOME
-  const { codexDir, hook } = await open()
-  assert.deepEqual([codexDir, hook], [`${root}/.codex`, `${root}/app/mods/pokemon/hook.mjs`])
+  const { codexDir, piDir, hook } = await open()
+  assert.deepEqual(
+    [codexDir, piDir, hook],
+    [`${root}/.codex`, `${root}/.pi/agent`, `${root}/app/mods/pokemon/hook.mjs`],
+  )
+  t.after(() => delete process.env.PI_CODING_AGENT_DIR)
+  for (const [given, dir] of [
+    ['/somewhere/pi', '/somewhere/pi'],
+    ['~/pi', `${root}/pi`],
+    ['/a/~/pi', '/a/~/pi'],
+  ]) {
+    process.env.PI_CODING_AGENT_DIR = given
+    assert.equal((await open()).piDir, dir)
+  }
 })
 
 test("on Windows every program is started through Git's own sh; without Git, the start says what is missing", async t => {
