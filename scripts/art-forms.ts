@@ -1,12 +1,13 @@
 // Writes src/herdr/art-forms.ts from the list of the files of PokeAPI/sprites at COMMIT, and PokeAPI's ids. Run it when
-// SPECIES changes or a newer commit has pictures that are missing:
+// SPECIES or ICONS change or a newer commit has pictures that are missing:
 //   node --import ./tests/loader.mjs scripts/art-forms.ts
 import fs from 'node:fs'
 
+import { ICONS } from '../src/game/item-icons'
 import { SPECIES } from '../src/game/species-data'
 
 const COMMIT = 'd7b009d97244ac1454f6ef44ed808ad5b9f8edab'
-const FILES = `https://api.github.com/repos/PokeAPI/sprites/git/trees/${COMMIT}:sprites/pokemon/other?recursive=1`
+const TREES = `https://api.github.com/repos/PokeAPI/sprites/git/trees/${COMMIT}:sprites`
 const IDS = 'https://pokeapi.co/api/v2/pokemon?limit=100000'
 // Forms that PokeAPI has by another name.
 const ALIAS: Record<string, string> = {
@@ -23,9 +24,15 @@ async function get<T>(url: string): Promise<T> {
   return (await res.json()) as T
 }
 
-const { tree, truncated } = await get<{ tree: { path: string }[]; truncated: boolean }>(FILES)
-if (truncated) throw new Error('GitHub cut the list of files short')
-const files = new Set(tree.map(({ path }) => path))
+async function filesIn(folder: string) {
+  const { tree, truncated } = await get<{ tree: { path: string }[]; truncated: boolean }>(
+    `${TREES}/${folder}?recursive=1`,
+  )
+  if (truncated) throw new Error('GitHub cut the list of files short')
+  return new Set(tree.map(({ path }) => path))
+}
+const files = await filesIn('pokemon/other')
+const drawn = await filesIn('items/dream-world')
 const { results } = await get<{ results: { name: string; url: string }[] }>(IDS)
 const ids = new Map(results.map(({ name, url }) => [name, url.split('/').at(-2)!]))
 
@@ -47,6 +54,7 @@ const forms = Object.entries(SPECIES).flatMap(([species, info], i) => {
   })
   return own.length ? [[species, Object.fromEntries(own)]] : []
 })
+const items = Object.keys(ICONS).filter(id => drawn.has(`${id}.png`))
 const female = [...files].flatMap(path => /^home\/female\/(\d+)\.png$/.exec(path)?.[1] ?? [])
 fs.writeFileSync(
   new URL('../src/herdr/art-forms.ts', import.meta.url),
@@ -56,5 +64,7 @@ export const COMMIT = '${COMMIT}'
 export const FORMS: Record<string, Record<string, string>> = ${JSON.stringify(Object.fromEntries(forms))}
 // The pictures that a female has one of her own beside.
 export const FEMALE = new Set(${JSON.stringify(female.sort((a, b) => Number(a) - Number(b)))})
+// The items that have a smooth picture of some 90 pixels.
+export const ITEMS = new Set(${JSON.stringify(items)})
 `,
 )
