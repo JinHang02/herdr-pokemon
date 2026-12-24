@@ -280,7 +280,7 @@ export class Windows {
   said                                                      = null
   /** Whether that was said a moment ago: where a view has no fixed line it is told that long, over the list. */
   isFresh = false
-          resumes                                       = null
+          resumes                          = null
   undo             = null
   news                                 = null
   // Told after news of joy.
@@ -337,11 +337,13 @@ export class Windows {
     if (Object.keys(goal).length > 1 && this.desk) this.arrive(goal)
     else this.enter(goal.to, this.left(goal.to))
     if (!this.desk || !this.resumes) return
-    const { typed, focus } = this.resumes
+    const { at, typed, focus } = this.resumes
+    const isThere = this.s.at === at
     this.resumes = null
     // Not by a link: there is nothing to go back to.
     this.own = {}
     this.set(typed)
+    if (!isThere) this.states[this.tab] = this.with(this.s, this.s.at)
     this.focus = focus
   }
 
@@ -352,9 +354,9 @@ export class Windows {
     return { to: this.tab, at: this.s.at, typed: Object.fromEntries(typed), focus: this.around.focus() }
   }
 
-  resume({ to, at, ...rest }      ) {
+  resume({ to, ...rest }      ) {
     this.resumes = rest
-    this.open({ to, at }        )
+    this.open({ to, at: rest.at }        )
   }
 
   /** What is on its way goes on; its answer is told in a toast. */
@@ -451,7 +453,8 @@ export class Windows {
 
   set(next                ) {
     if (!this.desk) return
-    this.states[this.tab] = { ...this.s, ...next }
+    const s = { ...this.s, ...next }
+    this.states[this.tab] = s.at === this.s.at ? s : this.with(s, s.at)
     this.bump()
     const list = this.view.list(this.s, this.desk)
     if (same(list, this.listed)) return
@@ -465,7 +468,12 @@ export class Windows {
 
   choose(key        ) {
     if (!this.desk || key === this.s.at) return
-    this.set(this.view.choose?.(this.s, key) ?? { at: key })
+    this.set({ at: key })
+  }
+
+  /** `s` with that one chosen: nothing begun with another, such as a nickname half typed, goes over to it. */
+          with(s       , at        )        {
+    return this.view.choose?.(s, at) ?? { ...s, at }
   }
 
   /**
@@ -596,11 +604,14 @@ export class Windows {
 
   /** What the fixed line has to say; null for nothing of its own. */
   line()                                                            {
-    const said = this.isFresh || this.undo ? this.said : null
+    // While nothing can be changed, only why something couldn't be: the last change and its Undo are there again after it.
+    const isOff = this.off !== null
+    const isShown = isOff ? this.isFresh && this.said?.isBad : this.isFresh || this.undo
+    const said = isShown ? this.said : null
     return {
       text: this.doing?.told || (said?.text ?? null),
       isBad: !this.doing?.told && Boolean(said?.isBad),
-      canUndo: this.undo !== null,
+      canUndo: this.undo !== null && !isOff,
     }
   }
 
@@ -694,14 +705,20 @@ export class Windows {
     this.families.clear()
     this.bump()
     if (!was) return this.open(this.goal ?? { to: this.tab })
-    const news = newsOf(was, desk, id => this.isMine(id))
-    if (news && this.news?.joy && !news.joy) this.next = news
-    else if (news) this.news = { ...news, at: Date.now() }
     const { at } = this.s
     const [keys, isEmpty] = [keysOf(this.groups), !keysOf(this.listed).length]
     this.check(was)
     this.listed = this.view.list(this.s, desk)
     this.groups = steady(this.groups, this.listed)
+    // Whom the person sent to the box, out of sight there by a filter or the search.
+    const isHidden = ({ id }     ) => desk.box.some(m => m.id === id) && !keysOf(this.listed).includes(id)
+    const hidden = this.tab === 'box' && was.party.find(m => this.isMine(m.id) && isHidden(m))
+    // Of the chosen one the fixed line has told that it is gone.
+    const news              = hidden
+      ? { text: `${hidden.name} is in the box, hidden by your filter.`, goal: { to: 'box', at: hidden.id } }
+      : newsOf(was, desk, id => this.isMine(id) || (id === at && !this.s.at))
+    if (news && this.news?.joy && !news.joy) this.next = news
+    else if (news) this.news = { ...news, at: Date.now() }
     // One taken away elsewhere leaves nobody chosen: the next press was meant for that one.
     if (this.s.at || !(isEmpty || this.isMine(at))) return
     const now = keysOf(this.listed)
@@ -722,7 +739,7 @@ export class Windows {
     if (at && this.view.nameOf(at, this.desk ) === null) {
       const name = was && this.view.nameOf(at, was)
       if (name && !this.isMine(at)) this.tell(`${name} is no longer here.`, true)
-      this.states[this.tab] = { ...this.s, at: '', ask: undefined }
+      this.states[this.tab] = { ...this.with(this.s, ''), ask: undefined }
     } else if (ask && !this.question()) {
       this.states[this.tab] = { ...this.s, ask: undefined }
       this.tell('It has changed since: look again.', true)
