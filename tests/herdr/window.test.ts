@@ -6,6 +6,7 @@ import type { TestContext } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 
 import type { Act, Answer, Desk, EvoStep, Mon } from '../../src/game/desk'
+import { TOO_NEW } from '../../src/game/save'
 import type { Trouble } from '../../src/herdr/game'
 import { newsOf, rowTo, steady, undoOff, Windows } from '../../src/herdr/window'
 import type { Place, View } from '../../src/herdr/window'
@@ -40,9 +41,10 @@ const plain = (key: 'dex' | 'mart' | 'region'): View<Place, any> => ({
 let clock = 0
 let desk: Desk
 let trouble: Trouble | null
-let asked: { act: Act; answer(a: Answer | null): void; fail(err: Error): void }[]
+let asked: { act: Act; id: string; answer(a: Answer | null): void; fail(err: Error): void }[]
 let toasts: string[]
-let reads: { done(desk: Desk): void; fail(err: Error): void }[]
+let reads: { id: string; done(isMade: boolean): void; fail(err: Error): void }[]
+let noted: string | null = null
 let look: (number: number) => EvoStep[]
 let redraws = 0
 let sailed = 0
@@ -57,6 +59,7 @@ beforeEach(t => {
   asked = []
   toasts = []
   reads = []
+  noted = null
   top = { offset: 0, height: 400 }
   focus = ''
   look = () => []
@@ -66,8 +69,10 @@ beforeEach(t => {
     {
       desk: () => desk,
       trouble: () => trouble,
-      act: act => new Promise((answer, fail) => void asked.push({ act, answer, fail })),
-      look: () => new Promise((done, fail) => void reads.push({ done, fail })),
+      act: (act, id) => new Promise((answer, fail) => void asked.push({ act, id, answer, fail })),
+      settle: id => new Promise((done, fail) => void reads.push({ id, done, fail })),
+      note: id => void (noted = id),
+      noted: () => noted,
       family: (_desk, n) => look(n),
       toast: text => void toasts.push(text),
       top: () => top,
@@ -306,7 +311,37 @@ test('an act that fails, or that the game was too busy for, says so and frees th
   assert.match(w.line().text!, /still being saved/)
 })
 
-test('a change of which nobody knows whether it was made: nothing can be pressed until the save has been read again', async () => {
+test('while the save can not be written the buttons say why and what to do, and work again once it is over', async () => {
+  const off = () => w.deal({ label: 'Swap', act: swap }).off
+  for (const [why, says] of [
+    ['No space left on device.', /^Your save can't be written now: No space left on device\. Make room on the disk/],
+    [TOO_NEW, /Update the mod\.$/],
+  ] as const) {
+    reads.length = 0
+    w.open({ to: 'box' })
+    w.act(swap)
+    await answer({ text: 'It may have been saved.', isDone: false, isUnsure: true })
+    reads[0]!.fail(new Error(why))
+    await soon()
+    assert.equal(off(), 'Checking your save…', 'once may be over by the next time')
+    later(5000)
+    reads[1]!.fail(new Error(why))
+    await soon()
+    assert.match(off()!, says)
+    later(5000)
+    const { changes } = w
+    assert.match(off()!, says)
+    reads[2]!.fail(new Error(why))
+    await soon()
+    assert.equal(w.changes, changes, 'nothing is drawn anew for the same words')
+    later(5000)
+    reads[3]!.done(false)
+    await soon()
+    assert.deepEqual([off(), w.line().text], [undefined, 'Your last change was not saved: nothing was changed.'])
+  }
+})
+
+test('a change of which nobody knows whether it was made: nothing can be pressed until it is known, and said', async () => {
   w.open({ to: 'box' })
   w.act(swap)
   await answer({ text: 'It may have been saved.', isDone: false, isUnsure: true })
@@ -321,9 +356,18 @@ test('a change of which nobody knows whether it was made: nothing can be pressed
   later(5000)
   later(5000)
   assert.equal(reads.length, 3, 'one that never answers is asked again')
-  reads[1]!.done(desk)
+  assert.deepEqual([...reads.map(r => r.id), noted], Array(4).fill(asked[0]!.id))
+  reads[1]!.done(true)
   await soon()
+  assert.deepEqual([w.line().text, w.line().isBad, noted], ['Your last change was saved.', false, null])
   assert.deepEqual([off(), w.act(swap)], [undefined, true])
+  // The same once more is another change.
+  assert.notEqual(asked[1]!.id, asked[0]!.id)
+  await answer({ isDone: false, isUnsure: true })
+  reads.at(-1)!.done(false)
+  await soon()
+  assert.match(w.line().text!, /^Your last change was not saved: nothing was changed\.$/)
+  assert.equal(off(), undefined)
 })
 
 test('a question names who it is about, and acts once', async () => {
