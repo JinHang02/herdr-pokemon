@@ -150,6 +150,7 @@ import {
   react,
   startWild,
   step,
+  STROLL_EVERY,
   TICK_MS,
   paintedBy,
   pet,
@@ -3350,12 +3351,11 @@ async function tick($: EngineInterface) {
     isButtonHidden = !isButtonHidden
     $.ui.invalidate('ui.render')
   }
-  const isDue = isStirred || tickNo % CALM_EVERY === 0
+  // The places draw the frame themselves. A Pokémon that stops for a moment changes no rate: the rain would stutter.
+  const isPlaying = voyage || pitch || screen || menu || !isCalm(status)
+  const every = isPlaying ? AIM_EVERY : isAsleep(status) ? CALM_EVERY : STROLL_EVERY
+  if (isStirred || tickNo % every === 0) $.ui.invalidate('ui.render')
   isStirred = false
-  // Awake, the sky moves too: a Pokémon that stops for a moment must not make the rain stutter.
-  if (!voyage && !pitch && isCalm(status) && !isDue && isAsleep(status)) return
-  // The places draw the frame themselves, at most every other tick.
-  if (isDue || tickNo % AIM_EVERY === 0) $.ui.invalidate('ui.render')
 }
 
 // Plays one animation on demand, for trying them out.

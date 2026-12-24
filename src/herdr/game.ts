@@ -543,7 +543,7 @@ export const game = {
     }
   },
   changes: (place: Place) => changes[place],
-  /** The party sleeps, and only every fourth tick is drawn. */
+  /** The party sleeps, and only every sixth tick is drawn. */
   isDozing: isBatched,
   /** The element the screen shows. */
   screen: () => (drawn.screen?.kind === 'cells' ? drawn.screen.element : null),

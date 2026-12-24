@@ -141,13 +141,30 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     assert.deepEqual(herdr.runs, ['layout.resize'], 'not back 1.2 s later')
     herdr.px = 197
   }
-  assert.deepEqual(await between(strip, 'sleep'), new Set([200]), 'asleep')
+  // Strolling, fewer pictures of the same walk: how far they go in 10 s is what it was at 10 a second.
+  play('work')
+  await pass(8000)
+  // In rain, as some of a stroll in clear weather looks the same twice and is drawn once.
+  play('night rain lake')
+  await pass(500)
+  const lead = () => (game.state() as any).party[0].x
+  strip.frames.length = 0
+  let walked = 0
+  for (let i = 0, x = lead(); i < 200; i++) {
+    await pass(50)
+    walked += Math.abs(lead() - x)
+    x = lead()
+  }
+  assert.equal(walked.toFixed(4), '22.0875')
+  assert.deepEqual(new Set(strip.frames.slice(1).map((at, i) => at - strip.frames[i]!)), new Set([200]), 'strolling')
+  assert.deepEqual(await between(strip, 'sleep'), new Set([300]), 'asleep')
   assert.ok((await timersOf(5000)) <= 17, 'the same asleep')
-  for (const what of ['work', 'sleep'])
+  for (const what of ['work', 'stroll', 'sleep'])
     for (const target of ['shop', 'menu'])
       for (const wait of [0, 50, 100, 150]) {
-        play(what)
-        await pass(3000 + wait)
+        play(what === 'stroll' ? 'work' : what)
+        // The work asked for is over after 6 s.
+        await pass((what === 'stroll' ? 8000 : 3000) + wait)
         const at = now
         if (target === 'shop') strip.press('shop')
         else {
@@ -162,7 +179,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
         for (let i = 0; i < 20; i++) await soon()
         while (!herdr.opened && now - at < 500) await pass(10)
         assert.ok(herdr.opened, `${target} is open, ${what}`)
-        assert.ok(now - at <= (what === 'work' ? 100 : 150), `${target} opened ${now - at} ms after a click, ${what}`)
+        assert.ok(now - at <= (what === 'sleep' ? 150 : 100), `${target} opened ${now - at} ms after a click, ${what}`)
         await pass(1000)
         // A key in the window, which then closes: what goes on is not the window's.
         const window = (running = { isDropped: false })
@@ -207,7 +224,11 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   // Neither when the party stops for a moment, as it does by chance.
   let seed = 7
   t.mock.method(Math, 'random', () => (seed = (seed * 16807) % 2147483647) / 2147483647)
-  for (let i = 0; i < 12; i++) assert.deepEqual(await between(strip, 'work'), new Set([100]), 'the party stops')
+  for (let i = 0; i < 12; i++) {
+    // The end of the work asked for before, 6 s on, would end this one too.
+    await pass(2000)
+    assert.deepEqual(await between(strip, 'work'), new Set([100]), 'the party stops')
+  }
   t.mock.method(Math, 'random', () => 0.5)
 
   // Dropped at any moment between two looks of the one left.

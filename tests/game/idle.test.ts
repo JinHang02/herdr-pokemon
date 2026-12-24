@@ -25,7 +25,7 @@ test('asleep, the band still draws its Zs at the calm rate and wakes for a turn 
   for (let i = 0; i < 20; i++) await w.clock.advance(1000)
   // Asleep: the Zs and the sky still move, at the calm rate.
   const asleep = (w.band.invalidated - before) / 20
-  expect(asleep > 2 && asleep <= 5).toBe(true)
+  expect(asleep > 2 && asleep <= 3.5).toBe(true)
   await $.agent.mood({ mood: 'turn-start' })
   await w.clock.advance(100)
   expect(decode(w.band.cells).some((v, i) => i % 3 !== 0 && v === BUBBLE)).toBe(true)

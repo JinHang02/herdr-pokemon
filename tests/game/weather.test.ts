@@ -240,7 +240,7 @@ test('/pokemon-play rain shows rain for 15 seconds, with a time and a place too'
 // The plugin's hour at clock 0, as world.tsx works it out.
 const offsetHours = (-new Date().getTimezoneOffset() || 480) / 60
 
-test('asleep in the rain, the band still draws at most five frames a second', KIT, async ($, on) => {
+test('asleep in the rain, the band still draws at most 3.5 frames a second', KIT, async ($, on) => {
   // An hour of rain from its start, with the landscape it falls on.
   const hour = Array.from({ length: 24 * 60 }, (_, h) => offsetHours + h).find(
     h => weatherAt(h, landscapeAt(h)) === 'rain',
@@ -258,7 +258,7 @@ test('asleep in the rain, the band still draws at most five frames a second', KI
   const before = w.band.invalidated
   for (let i = 0; i < 20; i++) await w.clock.advance(1000)
   const asleep = (w.band.invalidated - before) / 20
-  expect(asleep > 2 && asleep <= 5).toBe(true)
+  expect(asleep > 2 && asleep <= 3.5).toBe(true)
   // The rain is still falling on the sleeping band.
   const cells = decode(w.band.cells)
   expect(Object.values(SHADES).some(s => cells.includes(s.rain))).toBe(true)

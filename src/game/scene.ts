@@ -9,8 +9,9 @@ import { drawOvercast, fallingAt, FOG_ROLL, fogAt, fogDrift, fogTop, layDown, SH
 import type { Weather } from './weather'
 
 export const TICK_MS = 50
-// Calm scenes (nothing moving) draw one tick in this many.
-export const CALM_EVERY = 4
+// While nothing plays, one tick in this many is drawn: of a sleeping party, and of one that strolls or stands about.
+export const CALM_EVERY = 6
+export const STROLL_EVERY = 4
 // Pixels kept clear above the sprites for hops, stretches and floating Zs.
 export const HEADROOM = 5
 export const MAX_CLONES = 3
@@ -30,8 +31,8 @@ const SPARK = [0xffffff, 0xfff27a, 0xffd84a]
 // Ready-to-evolve motes: gold as they rise, paler higher up, a white twinkle near the top.
 const MOTE = [0xffdf5e, 0xfff1a8, 0xfffbe8]
 const MOTES = 6
-// They move every other calm frame: a ready Pokémon can wait for days, and each move is a redraw.
-const MOTE_STEP = CALM_EVERY * 2
+// They move every other frame of a stroll: a ready Pokémon can wait for days, and each move is a redraw.
+const MOTE_STEP = STROLL_EVERY * 2
 const MOTE_LIFE = ticks(3600)
 const DUST = [0xb5ab99, 0x968d7e, 0x6f685e]
 // A pat's heart, 5 by 4, and how far it floats up in its life.
@@ -677,8 +678,10 @@ export function step(
   return out
 }
 
-// Nothing moves but slow Zs: the band may draw at a lower rate.
+// Nothing plays and no one works, they stroll, stand or sleep: the band may draw at a lower rate.
 export const isCalm = (s: Status) =>
+  !s.isWorking &&
+  !s.agents &&
   !s.mood &&
   !s.isCompacting &&
   !s.wild &&
@@ -691,9 +694,8 @@ export const isCalm = (s: Status) =>
   s.sparkle === undefined &&
   !s.camp &&
   // A skip that sleep cut short stays frozen mid-air, as still as the rest.
-  s.actors.every(a => a.v === 0 && (a.roam.kind !== 'skip' || isAsleep(s))) &&
-  s.fx.every(p => p.kind === 'z') &&
-  s.clones.every(born => s.t - born > EMERGE)
+  s.actors.every(a => a.roam.kind !== 'skip' || isAsleep(s)) &&
+  s.fx.every(p => p.kind === 'z')
 
 // The same picture for the same pose, not only an equal one: whoever draws it can keep what it made of it.
 function kept(make: (img: Pixels, by: number) => Pixels) {

@@ -378,11 +378,12 @@ Two cores on one Mac stand for two Macs; the test restarts Herdr itself. A real 
 
 ## Speed
 
-| Feature                                                 | Check                           | Capture | Result |
-| ------------------------------------------------------- | ------------------------------- | ------- | ------ |
-| CPU: calm, walking, hidden, covered                     | cpu, cpu-lake, cpu-forest, cost |         | ok     |
-| A screen that stands still is not drawn again           | menu:42, screens:59             |         | ok     |
-| An evolution and the ferry: 10 redraws a second at most | evolve:92, screens:174          |         | ok     |
+| Feature                                                 | Check                           | Capture | Result    |
+| ------------------------------------------------------- | ------------------------------- | ------- | --------- |
+| CPU: calm, walking, hidden, covered                     | cpu, cpu-lake, cpu-forest, cost |         | ok        |
+| A screen that stands still is not drawn again           | menu:42, screens:59             |         | ok        |
+| 10 pictures a second at work, 5 strolling, 3.3 asleep   | beat.test:126, 159, 160         |         | unit only |
+| An evolution and the ferry: 10 redraws a second at most | evolve:92, screens:174          |         | ok        |
 
 `cpu`, measured on 2026-12-23 on an M2 Pro, in points of one core. Over the hidden strip: walking in rain +11.1, in clear weather +9.0, calm +6.4 and +5.5. Hidden, over a layout without it: +0.7. `cpu-lake` and `cpu-forest` last ran before the clean-up of the code.
 

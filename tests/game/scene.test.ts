@@ -297,10 +297,11 @@ test('the hour sets the light: stars, moon and fireflies at night, warm grass at
   expect(count(night, 0xabcdef)).toBe(0)
 })
 
-test('a still scene counts as calm, so the band can draw less often', () => {
+test('a scene in which nothing plays counts as calm, so the band can draw less often', () => {
   expect(CALM_EVERY).toBeGreaterThan(1)
   expect(isCalm(still)).toBe(true)
-  expect(isCalm(run(walkingRight, 5))).toBe(false)
+  expect(isCalm(run(walkingRight, 5))).toBe(true)
+  expect(isCalm(react(still, 'turn-start'))).toBe(false)
   expect(isCalm(react(still, 'turn-answer'))).toBe(false)
   expect(isCalm(startWild(still, W, 4))).toBe(false)
   expect(isCalm(run(still, SLEEP_TICKS + 30))).toBe(true)

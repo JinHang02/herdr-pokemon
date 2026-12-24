@@ -346,5 +346,5 @@ test('after them the party still falls asleep, drawing at the calm rate', { time
   const before = w.band.invalidated
   for (let i = 0; i < 20; i++) await w.clock.advance(1000)
   const rate = (w.band.invalidated - before) / 20
-  expect(rate > 2 && rate <= 5).toBe(true)
+  expect(rate > 2 && rate <= 3.5).toBe(true)
 })
