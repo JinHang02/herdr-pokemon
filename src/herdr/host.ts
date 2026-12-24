@@ -123,7 +123,7 @@ export async function createIo(
       }
     },
     agents: () =>
-      herdr.agents().map(({ address, pane, status, focused }) => ({
+      herdr.agents().map(({ address, pane, status, focused, app }) => ({
         address,
         // Herdr counts an agent that failed as one that needs the person: only its terminal tells the two apart.
         status:
@@ -133,6 +133,7 @@ export async function createIo(
         focused,
         // Another machine's: `machine/t1`.
         isLocal: !address.includes('/'),
+        isCodex: app === 'codex',
         // Herdr goes on listing the agents of a machine it can't reach, as they last were.
         get isAway() {
           return herdr.machines().some(m => m.layout === 'unavailable' && address.startsWith(`${m.name}/`))

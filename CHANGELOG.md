@@ -4,7 +4,7 @@
 
 - Pokémon Journey as a mod for the Herdr desktop app, from [the one for Claude Code](https://github.com/JinHang02/claude-code-pokemon): the strip under the terminals, every screen and every command.
 - Guides for agents, each with one line to paste: docs/INSTALL.md, UPDATE.md, MIGRATE.md, SHARE.md and UNINSTALL.md.
-- Every agent Herdr shows feeds the party. Claude Code, Codex and Pi can be connected for more: tests, pushes, installs.
+- Every agent Herdr shows feeds the party. Claude Code, Codex and Pi can be connected for more: tests, pushes, installs. Codex and Pi were tried with the real programs: with Codex, failed and long commands are told right, and with several open each one's calls go to its own terminal.
 - Claude Code, once connected, earns for each finished reply, also while it has background jobs. Commits are found once a minute during a turn, for every agent.
 - "Pokémon: add to my layout" and "Pokémon: remove from my layout", and a Poké Ball that hides the strip.
 - Windows, with Git for Windows.
@@ -20,3 +20,4 @@
 - A thrown ball flies at once, and a visitor can be aimed at as soon as it stands still, however slow the network is.
 - Tests pay only when nothing in what they print looks like a failure: not one before a later pass, nor when a pipe cut the failures away, nor when no test ran.
 - Wild Pokémon still come after the computer's clock was set back, and time together counts once on two Macs whose clocks differ.
+- The weather no longer comes round every 11 days: for a year at a time, an hour of the day could have fog on every third day and never rain.

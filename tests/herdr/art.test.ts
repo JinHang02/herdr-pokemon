@@ -43,6 +43,7 @@ printf %s "$STATUS"`,
   )
   const asked: string[] = []
   const commands: string[][] = []
+  let running = 0
   const host = {
     dataDir: `${dir}/data/pokemon`,
     time: 1_000_000,
@@ -57,15 +58,26 @@ printf %s "$STATUS"`,
         env.STATUS = String(status).padStart(3, '0')
         if (body) fs.writeFileSync((env.BODY = `${dir}/body-${asked.length}`), body)
       }
+      running++
       return new Promise<{ code: number; stdout: string }>(resolve =>
-        execFile(cmd, args, { env, encoding: 'utf8' }, (err, stdout) =>
-          resolve({ code: Number(err?.code ?? 0), stdout }),
-        ),
+        execFile(cmd, args, { env, encoding: 'utf8' }, (err, stdout) => {
+          running--
+          resolve({ code: Number(err?.code ?? 0), stdout })
+        }),
       )
     },
   }
   const list = (folder: string) => (fs.existsSync(`${dir}/${folder}`) ? fs.readdirSync(`${dir}/${folder}`).sort() : [])
-  return { dir, host, asked, commands, art: createArt(host, dir), wraps: () => list(FOLDER), kept: () => list(ART) }
+  return {
+    dir,
+    host,
+    asked,
+    commands,
+    running: () => running,
+    art: createArt(host, dir),
+    wraps: () => list(FOLDER),
+    kept: () => list(ART),
+  }
 }
 type Home = ReturnType<typeof home>
 
@@ -77,10 +89,12 @@ async function until({ art }: Home, done: () => unknown) {
   }
   assert.ok(done(), `never came: ${done}`)
 }
-async function beats({ art }: Home, n = 15) {
+// Each beat lasts until the programs it started have ended, or on a busy computer their answers would come after a later one.
+async function beats({ art, running }: Home, n = 15) {
   for (let i = 0; i < n; i++) {
     art.make()
-    await sleep(10)
+    do await sleep(10)
+    while (running())
   }
 }
 const show = ({ art }: Home, names: string[], size = 64) => {
@@ -324,10 +338,16 @@ for (const status of [429, 403])
     let now: Answer = { status }
     const h = home(t, () => now)
     keep(h, [[151, 100, 1]])
+    // Both are asked once more, up to 4 times each: fewer when the first refusal is there before the last has started.
+    const isAskedAgain = async () => {
+      const { length } = h.asked
+      const isGithub = (url: string) => url.startsWith('github')
+      await until(h, () => h.asked.slice(length).some(isGithub) && !h.asked.slice(length).every(isGithub))
+      await beats(h)
+      assert.ok(h.asked.length <= length + 8, `${h.asked.slice(length)}`)
+    }
     show(h, ALL.slice(0, 40))
-    await until(h, () => h.asked.length === 8)
-    await beats(h)
-    assert.equal(h.asked.length, 8, '4 at each')
+    await isAskedAgain()
     await until(h, () => show(h, [...ALL.slice(0, 40), 'mew'])[40])
     show(h, ALL.slice(0, 40))
     for (const minutes of [1, 2, 4, 8, 16, 32, 60, 60]) {
@@ -336,8 +356,7 @@ for (const status of [429, 403])
       await beats(h, 3)
       assert.equal(h.asked.length, length, `${minutes} minutes`)
       h.host.time++
-      await until(h, () => h.asked.length === length + 8)
-      await beats(h)
+      await isAskedAgain()
     }
     now = fine()
     h.host.time += 3_600_000
@@ -345,7 +364,7 @@ for (const status of [429, 403])
     now = { status }
     const { length } = h.asked
     show(h, ALL.slice(50, 60))
-    await until(h, () => h.asked.length >= length + 4)
+    await until(h, () => h.asked.length > length)
     await beats(h)
     h.host.time += 60_000
     const cdn = () => h.asked.filter(url => !url.startsWith('github')).length

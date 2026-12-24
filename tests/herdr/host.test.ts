@@ -189,7 +189,7 @@ test('an agent is what Herdr says of it, its folder asked for only when wanted',
     ]
   )
   const agents = () => [
-    { address: 't1', pane: 'p1', status: 'working', focused: true, title: 'secret' },
+    { address: 't1', pane: 'p1', status: 'working', focused: true, title: 'secret', app: 'codex' },
     { address: 'vps/t1', pane: 'vps/p1', status: 'done', focused: false },
     { address: 't2', pane: 'p2', status: 'blocked', focused: false },
     { address: 't3', pane: 'p2', status: 'blocked', focused: false },
@@ -202,11 +202,11 @@ test('an agent is what Herdr says of it, its folder asked for only when wanted',
   assert.equal(asked, 0)
   assert.deepEqual(
     { ...here },
-    { address: 't1', status: 'working', focused: true, isLocal: true, isAway: false, folder: '/work' },
+    { address: 't1', status: 'working', focused: true, isLocal: true, isCodex: true, isAway: false, folder: '/work' },
   )
   assert.deepEqual(
     { ...there },
-    { address: 'vps/t1', status: 'done', focused: false, isLocal: false, isAway: false, folder: null },
+    { address: 'vps/t1', status: 'done', focused: false, isLocal: false, isCodex: false, isAway: false, folder: null },
   )
   assert.deepEqual(
     rest.map(a => a.status),

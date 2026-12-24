@@ -47,7 +47,7 @@ const DONE = {
   connect: {
     claude: "Connected. Open sessions pick it up by themselves. If one doesn't, restart it.",
     codex:
-      'Connected. Now start Codex again, type /hooks there and trust these entries: until then it runs none of them.',
+      'Connected. Now start Codex again and trust these entries: it asks by itself, or type /hooks there. Until then it runs none of them.',
     pi: 'Connected. Now type /reload in each Pi that is open, or start it again: until then it tells nothing.',
   },
   disconnect: {
@@ -75,7 +75,7 @@ const NOTES = {
     claude: ENTRIES.connect,
     codex: [
       ...ENTRIES.connect.map(note => note.replace('failed edits, each finished reply, ', '')),
-      "Codex runs nothing new until you trust it in /hooks. It doesn't say whether a command failed, so some tests, builds and linters go unnoticed. Hooks in config.toml are left as they are.",
+      "Codex runs nothing new until you trust it: it asks at its next start, or in /hooks. Whether a command failed is read from Codex's own log of the session, and a short code made from the folder is kept to find its terminal. Hooks in config.toml are left as they are.",
     ],
     pi: [
       TOLD.replace('each finished reply, ', ''),
@@ -90,6 +90,7 @@ const NOTES = {
     pi: [`This file is deleted, as it is shown here. Your other extensions and your settings stay. ${LEFT}`],
   },
 }
+const MOVES = "Codex may ask you to trust your own hooks again; until then they don't run: type /hooks there."
 
 export const agentPages = (how: How): Page[] =>
   AGENTS.map(agent => ({
@@ -97,7 +98,10 @@ export const agentPages = (how: How): Page[] =>
     name: NAMES[agent],
     title: `${how === 'connect' ? 'Connect' : 'Disconnect'} ${NAMES[agent]}`,
     verb: how,
-    look: async io => ({ ...(await planFor(io, agent, how)), notes: NOTES[how][agent] }),
+    look: async io => {
+      const plan = await planFor(io, agent, how)
+      return { ...plan, notes: plan.moves ? [MOVES, ...NOTES[how][agent]] : NOTES[how][agent] }
+    },
     apply: (io, plan) => apply(io, plan as Plan & AgentPlan).then(() => DONE[how][agent]),
   }))
 
