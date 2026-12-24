@@ -21,6 +21,10 @@ const DRAWS = 10
 const LOAD_MS = 2000
 // After a write that failed, for want of room perhaps.
 const RETRY_MS = 60_000
+// A landscape in blocks that takes this long is felt, and may be stopped the next time.
+const LONG_MS = 20
+// So long an old landscape stands for a new one: by then its picture has failed.
+const STANDS_MS = 8000
 // After a render that Herdr stopped: about as long as a sky lasts.
 const SLOW_MS = 60 * 60_000
 
@@ -29,6 +33,13 @@ export type Pictures = {
   of(img: Pixels, scale: number, tint?: number): { path: string; isLoaded: boolean } | null
   /** Whether Herdr stopped a render not long ago, so that the next must be a simpler one. */
   isSlow(): boolean
+  /**
+   * The picture of the landscape before `img`, which stands where drawing is slow until the one of `img` has loaded; null
+   * for none. To be called for every render.
+   */
+  before(img: Pixels, scale: number): string | null
+  /** Whether an old landscape stands: it must be drawn on until the new one shows, though nothing else changes. */
+  isBehind(): boolean
   /** Says that a render drew what it asked for: only then does Herdr begin to load it. */
   shown(): void
   /** Makes the next picture asked for. Never in a render: Herdr stops one that takes too long. */
@@ -61,6 +72,12 @@ export function createPictures(
   const wanted: (() => void)[] = []
   let fresh: File[] = []
   let isDrawing = false
+  let since = 0
+  let isLong = false
+  type Land = { img: Pixels; scale: number }
+  let land: (Land & { at: number }) | null = null
+  let old: Land | null = null
+  const hasLoaded = (file?: File) => Boolean(file?.shownAt) && Math.abs(now() - file!.shownAt) >= LOAD_MS
   let [count, uses, retryAt, slowUntil] = [0, 0, 0, 0]
   // A file that can't be removed costs its memory, no more.
   const remove = (script: string, ...args: string[]) =>
@@ -108,9 +125,22 @@ export function createPictures(
     return file
   }
 
-  return {
+  const pictures: Pictures = {
     isSlow: () => now() < slowUntil,
+    before(img, scale) {
+      if (img !== land?.img || scale !== land.scale) {
+        if (hasLoaded(land ? seen.get(land.img)?.file : undefined)) old = land
+        land = { img, scale, at: now() }
+        // Decided once, or one drawn in blocks would give way to the old one.
+        if (!isLong || old?.scale !== scale || old.img.width !== img.width || old.img.height !== img.height) old = null
+      }
+      if (hasLoaded(seen.get(img)?.file) || Math.abs(now() - land.at) >= STANDS_MS) old = null
+      const file = old && pictures.of(old.img, scale)
+      return file?.isLoaded ? file.path : (old = null)
+    },
+    isBehind: () => old !== null,
     of(img, scale, tint) {
+      if (!isDrawing) since = now()
       isDrawing = true
       if (runsOf(img).length < BLOCKS) return null
       const key = `${scale} ${tint}`
@@ -128,11 +158,12 @@ export function createPictures(
       if (!file?.isWritten) return null
       file.usedAt = ++uses
       if (!file.shownAt) fresh.push(file)
-      return { path: file.path, isLoaded: file.shownAt > 0 && Math.abs(now() - file.shownAt) >= LOAD_MS }
+      return { path: file.path, isLoaded: hasLoaded(file) }
     },
     shown() {
       for (const file of fresh) file.shownAt ||= now()
       fresh = []
+      if (isDrawing && now() - since >= LONG_MS) isLong = true
       isDrawing = false
     },
     make() {
@@ -149,4 +180,5 @@ export function createPictures(
       await remove('rm -f "$1"/*.svg; rmdir "$1"', `${appHome()}/${FOLDER}`)
     },
   }
+  return pictures
 }

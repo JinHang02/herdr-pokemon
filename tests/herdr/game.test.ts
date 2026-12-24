@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import type { Seen } from '../../src/herdr/feed'
@@ -11,7 +11,7 @@ import { piecesOf } from '../../src/herdr/grid'
 import { runsOf } from '../../src/herdr/strip'
 import { ART, member } from '../game/world'
 import { createCores } from './core'
-import { CLAUDE, claude, open, save, STORE, stored } from './opened'
+import { away, CLAUDE, claude, open, save, STORE, stored } from './opened'
 import { pictureOf } from './scenes'
 
 test('the party comes over, is drawn, and a click on it opens its menu on the screen', async t => {
@@ -439,23 +439,7 @@ test('a crossing plays on the first screen there is: the game has been told its 
   await until(() => game.screen() === 'scene')
 })
 
-// This machine is b, and plays with the party on a.
 const WAITING = "Waiting for den. Your Pokémon are safe there. To play with this Mac's own: “Pokémon: stop sharing”."
-async function away(isDown: boolean) {
-  const cores = createCores('a', 'b')
-  cores.names.a = 'den'
-  cores.isDown = isDown
-  const theirs = { ...save, party: [member('pikachu', { id: 'p' }), member('eevee', { id: 'e' })] }
-  cores.put('a', { format: 1, state: 'live', writers: {}, store: JSON.stringify({ save: theirs }) })
-  const own = { save: { ...save, party: [member('mew', { id: 'mine' })] }, shared: { id: 'a', name: 'Mac a' } }
-  const opened = await open({ [STORE]: JSON.stringify(own) })
-  const { box, until } = opened
-  box.cores = cores.execOn('b', { read: async () => box.request })
-  const doc = () => JSON.parse(cores.get('a').value.store)
-  const xp = () =>
-    Object.entries(doc()).reduce((sum, [key, l]: any) => sum + (key.startsWith('xp:') ? (l.xp.p ?? 0) : 0), 0)
-  return { ...opened, cores, own, doc, xp, party: () => (opened.game.state() as any).party?.map((m: any) => m.id) }
-}
 const EVENTS = '/home/.local/state/pokemon-herdr/events.jsonl'
 const agent = (status: Seen['status']): Seen => ({ address: 'a', status, focused: true, folder: null, isLocal: true })
 
@@ -773,6 +757,61 @@ test("the game's own first-partner dialog waits while a window is open, also one
   await until(() => game.screen() === 'dialog')
 })
 
+test('a crossing under an open window, which nobody sees, is drawn once a second; closed, at once again', async t => {
+  const tickets = {
+    ...save,
+    journey: { current: 'kanto', tickets: ['johto'], starters: { johto: { species: 'chikorita' } } },
+  }
+  const { game, copy, until, view } = await open(claude(JSON.stringify({ save: tickets })))
+  t.after(copy())
+  game.view('screen', 100, 24)
+  await until(view)
+  await sleep(500)
+  game.opened(true)
+  await game.command('pokemon', 'travel johto')
+  const drawn = async (ms: number) => {
+    const from = game.changes('screen')
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) game.view('screen', 100, 24)
+    return game.changes('screen') - from
+  }
+  await until(() => game.screen() === 'scene')
+  const under = await drawn(1500)
+  game.opened(false)
+  const seen = await drawn(1500)
+  assert.ok(under <= 2 && seen > 4, `${under} under it, ${seen} after it`)
+})
+
+test("the game's messages wait while a window is open; after it those come that are still so, each once", async t => {
+  const { game, copy, until, view, box, io } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  const [a] = game.desk()!.party
+  box.toasts.length = 0
+  game.opened(true)
+  for (const text of [
+    'Eevee evolved!',
+    'Eevee evolved!',
+    'Nobody is ready to evolve! Click it in the strip, then EVOLVE.',
+  ])
+    game.toast(text)
+  game.toast('A wild Mew appeared! Click it to throw a ball.')
+  game.toast('A wild Abra appeared! Click it to throw a ball.')
+  const { state } = game
+  mock.method(game, 'state', () => ({ ...state(), wild: { name: 'Abra' } }))
+  game.toast('Gotcha! Abra was caught!')
+  mock.method(game, 'desk', () => ({ party: [{ ...a, name: 'Kakuna', ready: 'yes' }] }))
+  game.toast('Kakuna is ready to evolve! Click it in the strip, then EVOLVE.')
+  assert.deepEqual(box.toasts, [])
+  game.opened(false)
+  assert.deepEqual(box.toasts, [
+    'Eevee evolved!',
+    'A wild Abra appeared! Click it to throw a ball.',
+    'Kakuna is ready to evolve! Click it in the strip, then EVOLVE.',
+  ])
+  game.toast('Hello')
+  assert.equal(box.toasts.at(-1), 'Hello')
+})
+
 test('a change from a window is made and answered though the window has closed, one at a time', async t => {
   const { game, copy, until, view, box } = await open(claude(JSON.stringify({ save })))
   assert.equal(game.desk(), null)
@@ -785,9 +824,9 @@ test('a change from a window is made and answered though the window has closed, 
   assert.equal(await game.act({ do: 'name', id: a!.id, name: 'Bo' }), null)
   close()
   t.after(copy())
-  const read = game.look()
+  const read = game.settle('another')
   assert.equal((await swap)!.isDone, true)
-  await read
+  assert.equal(await read, false)
   assert.deepEqual(
     stored(box.files).save.party.map((m: any) => m.id),
     [b!.id, a!.id],

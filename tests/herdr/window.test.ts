@@ -6,13 +6,18 @@ import type { TestContext } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 
 import type { Act, Answer, Desk, EvoStep, Mon } from '../../src/game/desk'
+import { TOO_NEW } from '../../src/game/save'
 import type { Trouble } from '../../src/herdr/game'
+import { UNREACHED, UNSURE } from '../../src/herdr/shared'
 import { newsOf, rowTo, steady, undoOff, Windows } from '../../src/herdr/window'
 import type { Place, View } from '../../src/herdr/window'
 import { deskFor, SAVES, SCENES } from '../desk-sample'
 import type { BoxPlace } from '../../src/herdr/view-plain'
 
-const NAMES = 'div,button,cardFace,empty,field,FAMILIES,foot,header,section,side,top'.split(',')
+const NAMES =
+  'div,button,cardFace,empty,field,FAMILIES,foot,header,section,side,top,h_flex,v_flex,artwork,bar,chips,evolutionParts,icon,message,note,paintOf,pressable,regionDot,row,widthOf'.split(
+    ',',
+  )
 registerHooks({
   resolve: (name, context, next) =>
     /^gpui-|\/kit$/.test(name)
@@ -24,6 +29,7 @@ registerHooks({
       : next(name, context),
 })
 const { plainBox } = await import('../../src/herdr/view-plain')
+const { dex } = await import('../../src/herdr/view-dex')
 
 const plain = (key: 'dex' | 'mart' | 'region'): View<Place, any> => ({
   start: () => ({ at: '4', q: '' }),
@@ -36,9 +42,10 @@ const plain = (key: 'dex' | 'mart' | 'region'): View<Place, any> => ({
 let clock = 0
 let desk: Desk
 let trouble: Trouble | null
-let asked: { act: Act; answer(a: Answer | null): void; fail(err: Error): void }[]
+let asked: { act: Act; id: string; answer(a: Answer | null): void; fail(err: Error): void }[]
 let toasts: string[]
-let reads: { done(desk: Desk): void; fail(err: Error): void }[]
+let reads: { id: string; done(isMade: boolean): void; fail(err: Error): void }[]
+let noted: string | null = null
 let look: (number: number) => EvoStep[]
 let redraws = 0
 let sailed = 0
@@ -53,6 +60,7 @@ beforeEach(t => {
   asked = []
   toasts = []
   reads = []
+  noted = null
   top = { offset: 0, height: 400 }
   focus = ''
   look = () => []
@@ -62,8 +70,10 @@ beforeEach(t => {
     {
       desk: () => desk,
       trouble: () => trouble,
-      act: act => new Promise((answer, fail) => void asked.push({ act, answer, fail })),
-      look: () => new Promise((done, fail) => void reads.push({ done, fail })),
+      act: (act, id) => new Promise((answer, fail) => void asked.push({ act, id, answer, fail })),
+      settle: id => new Promise((done, fail) => void reads.push({ id, done, fail })),
+      note: id => void (noted = id),
+      noted: () => noted,
       family: (_desk, n) => look(n),
       toast: text => void toasts.push(text),
       top: () => top,
@@ -76,9 +86,14 @@ beforeEach(t => {
 const s = () => w.s as BoxPlace
 const later = (ms: number) => ((clock += ms), w.tick())
 // The desk as another computer, or the game, left it.
+// As often as a change needs to be taken in.
+const takeIn = () => {
+  do w.tick()
+  while (w.isTakingIn)
+}
 const change = (to: (d: Desk) => Partial<Desk>) => {
   desk = { ...desk, rev: desk.rev + 1, ...to(desk) }
-  w.tick()
+  takeIn()
 }
 const answer = async (a: Partial<Answer> | null) => {
   asked.at(-1)!.answer(a && { text: 'Done.', isDone: true, ...a })
@@ -189,6 +204,8 @@ test('one hidden by a search is not chosen any more; one that is no part of the 
   assert.equal(s().at, w.groups[0]!.keys[0])
   w.set({ q: 'nobody' })
   assert.equal(s().at, '')
+  w.set({ q: 'mochi' })
+  assert.equal(s().at, 'b93', 'found again after nobody was')
   w.set({ q: '' })
   w.choose('p1')
   w.set({ q: 'pid' })
@@ -275,6 +292,61 @@ test('Undo that no longer fits asks nothing and says why', async () => {
   assert.match(undoOff({ do: 'move', id: 'p0', to: 'box', was: 'box' }, desk)!, /has moved since/)
 })
 
+test('Undo right after the answer, before the window has taken the change in', async () => {
+  w.open({ to: 'box' })
+  w.act(swap)
+  desk = { ...desk, rev: desk.rev + 1, ...swapped(desk) }
+  await answer({ text: 'Mochi joined.', undo })
+  w.takeBack()
+  assert.deepEqual([asked.length, asked.at(-1)!.act], [2, undo])
+})
+
+test('what is said leaves the fixed line after a while, unless its Undo is there', async () => {
+  w.open({ to: 'mart' })
+  w.act({ do: 'use', id: 'p0', item: 'thunder-stone' } as unknown as Act)
+  await answer({ text: 'Volt evolved into Raichu!' })
+  later(9000)
+  assert.equal(w.line().text, 'Volt evolved into Raichu!')
+  later(1000)
+  assert.equal(w.line().text, null)
+  w.act(swap)
+  await answer({ text: 'Mochi joined.', undo })
+  later(20_000)
+  assert.deepEqual(w.line(), { text: 'Mochi joined.', isBad: false, canUndo: true })
+})
+
+test('an act right after a release of your own: the one let go of is not missed, and the next one is chosen', async () => {
+  w.open({ to: 'box', at: 'b5' })
+  w.act({ do: 'release', id: 'b5' } as unknown as Act)
+  await answer({ text: 'Bye.' })
+  w.act({ do: 'name', id: 'p0', name: 'Bo' })
+  change(d => ({ box: d.box.filter(m => m.id !== 'b5') }))
+  assert.deepEqual([w.s.at, w.line().text], ['b6', 'Bye.'])
+})
+
+test('an answer that is cut off: after a while the window finds out by itself, and says it', async () => {
+  w.open({ to: 'box' })
+  w.act(swap)
+  later(44_000)
+  assert.equal(w.line().text, 'Still waiting for an answer…')
+  later(1000)
+  later(0)
+  assert.deepEqual([w.doing, reads.at(-1)!.id, w.off], [null, asked[0]!.id, 'Checking your save…'])
+  reads.at(-1)!.done(true)
+  await answer({ text: 'Too late.' })
+  assert.deepEqual([w.off, w.line().text], [null, 'Your last change was saved.'])
+})
+
+test('a click on the rail before the save is there is where it opens', () => {
+  const there = desk
+  desk = null as unknown as Desk
+  w.open({ to: 'box' })
+  w.show('mart')
+  desk = there
+  later(250)
+  assert.equal(w.tab, 'mart')
+})
+
 test('closed in the middle of an act: it goes on, and a toast tells', async () => {
   w.open({ to: 'box' })
   w.act(swap)
@@ -295,7 +367,65 @@ test('an act that fails, or that the game was too busy for, says so and frees th
   assert.match(w.line().text!, /still being saved/)
 })
 
-test('a change of which nobody knows whether it was made: nothing can be pressed until the save has been read again', async () => {
+test('while the save can not be written the buttons say why and what to do, and work again once it is over', async () => {
+  const off = () => w.deal({ label: 'Swap', act: swap }).off
+  for (const [why, says] of [
+    ['No space left on device.', /^Your save can't be written now: No space left on device\. Make room on the disk/],
+    [TOO_NEW, /Update the mod\.$/],
+  ] as const) {
+    reads.length = 0
+    w.open({ to: 'box' })
+    w.act(swap)
+    await answer({ text: 'It may have been saved.', isDone: false, isUnsure: true })
+    reads[0]!.fail(new Error(why))
+    await soon()
+    assert.equal(off(), 'Checking your save…', 'once may be over by the next time')
+    later(5000)
+    reads[1]!.fail(new Error(why))
+    await soon()
+    assert.match(off()!, says)
+    later(5000)
+    const { changes } = w
+    assert.match(off()!, says)
+    reads[2]!.fail(new Error(why))
+    await soon()
+    assert.equal(w.changes, changes, 'nothing is drawn anew for the same words')
+    later(5000)
+    reads[3]!.done(false)
+    await soon()
+    assert.deepEqual([off(), w.line().text], [undefined, 'Your last change was not saved: nothing was changed.'])
+  }
+})
+
+test('nobody can tell because the party is away, or something else was saved first: that is no full disk', async () => {
+  const off = () => w.deal({ label: 'Swap', act: swap }).off
+  w.open({ to: 'box' })
+  w.act(swap)
+  await answer({ text: 'It may have been saved.', isDone: false, isUnsure: true })
+  trouble = { text: 'Waiting for studio.', isAsking: false, isAway: true }
+  const fails = async (why: string) => {
+    later(5000)
+    reads.at(-1)!.fail(new Error(why))
+    await soon()
+  }
+  for (let n = 0; n < 3; n++) await fails('Waiting for studio.')
+  assert.equal(off(), 'Waiting for studio.')
+  trouble = null
+  const { length } = reads
+  later(50)
+  assert.deepEqual([off(), reads.length], ['Checking your save…', length + 1], 'looked for as soon as it is back')
+  for (const why of [
+    `${UNREACHED} (silent)`,
+    UNSURE,
+    'it could not be saved: something else was saved first. Look before you do it again',
+  ])
+    for (let n = 0; n < 2; n++) {
+      await fails(why)
+      assert.equal(off(), 'Checking your save…')
+    }
+})
+
+test('a change of which nobody knows whether it was made: nothing can be pressed until it is known, and said', async () => {
   w.open({ to: 'box' })
   w.act(swap)
   await answer({ text: 'It may have been saved.', isDone: false, isUnsure: true })
@@ -310,9 +440,18 @@ test('a change of which nobody knows whether it was made: nothing can be pressed
   later(5000)
   later(5000)
   assert.equal(reads.length, 3, 'one that never answers is asked again')
-  reads[1]!.done(desk)
+  assert.deepEqual([...reads.map(r => r.id), noted], Array(4).fill(asked[0]!.id))
+  reads[1]!.done(true)
   await soon()
+  assert.deepEqual([w.line().text, w.line().isBad, noted], ['Your last change was saved.', false, null])
   assert.deepEqual([off(), w.act(swap)], [undefined, true])
+  // The same once more is another change.
+  assert.notEqual(asked[1]!.id, asked[0]!.id)
+  await answer({ isDone: false, isUnsure: true })
+  reads.at(-1)!.done(false)
+  await soon()
+  assert.match(w.line().text!, /^Your last change was not saved: nothing was changed\.$/)
+  assert.equal(off(), undefined)
 })
 
 test('a question names who it is about, and acts once', async () => {
@@ -383,6 +522,22 @@ test('before the save is there it waits; while the game starts again it shows wh
 
 // ── What changes by itself ──
 
+test('a change is taken in over several looks, and one that comes meanwhile after it', () => {
+  w.open({ to: 'box' })
+  const was = w.desk
+  const made: string[] = []
+  const slow = (rev: number): Desk =>
+    Object.defineProperties({ ...desk, rev }, { box: { get: () => (made.push(`box ${rev}`), was!.box) } })
+  desk = slow(90)
+  w.tick()
+  assert.deepEqual([made, w.desk === was, w.isTakingIn], [['box 90'], true, true])
+  desk = slow(91)
+  for (let n = 0; n < 9 && w.desk!.rev !== 90; n++) w.tick()
+  assert.equal(w.desk!.rev, 90)
+  for (let n = 0; n < 9; n++) w.tick()
+  assert.deepEqual([w.desk!.rev, w.isTakingIn], [91, false])
+})
+
 test('one released elsewhere is not chosen any more, its question closes, and nobody takes its place', () => {
   w.open({ to: 'box' })
   w.choose('b40')
@@ -393,6 +548,78 @@ test('one released elsewhere is not chosen any more, its question closes, and no
   assert.deepEqual([s().at, w.question(), w.line().text], ['', null, `${name} is no longer here.`])
   assert.equal(w.groups[0]!.keys[40], '')
   assert.equal(w.groups[0]!.keys[41], groups[0]!.keys[41])
+})
+
+test("after a release of one's own the next one is chosen", async () => {
+  w.open({ to: 'box' })
+  w.choose('b40')
+  w.act({ do: 'release', id: 'b40', as: '', name: '', place: 'box' })
+  change(d => ({ box: d.box.filter(m => m.id !== 'b40') }))
+  assert.equal(s().at, 'b41')
+  await answer({})
+  w.choose('b93')
+  w.act({ do: 'release', id: 'b93', as: '', name: '', place: 'box' })
+  await answer({})
+  change(d => ({ box: d.box.filter(m => m.id !== 'b93') }))
+  assert.equal(s().at, 'b92', 'or the one before the last')
+})
+
+test('whenever there are cards one of them is chosen, until another computer takes that very one away', async () => {
+  let seed = 7
+  const below = (n: number) => (seed = (seed * 48_271) % 2_147_483_647) % n
+  const any = <T>(of: readonly T[]): T => of[below(of.length)]!
+  const cards = () => w.view.list(w.s, desk).flatMap(g => g.keys)
+  const drop = (id: string) => change(d => ({ box: d.box.filter(m => m.id !== id) }))
+  const small = { ...SCENES.kanto.desk!, box: SCENES.kanto.desk!.box.slice(0, 6) }
+  const around = (w as unknown as { around: ConstructorParameters<typeof Windows>[1] }).around
+  const steps: Record<string, () => unknown> = {
+    search: () => w.set({ q: any(['', 'e', 'pid', 'mochi', 'zzz', 'greninja', '25']) }),
+    show: () => w.set({ show: any(['all', 'unseen', 'seen', 'caught']) } as Partial<Place>),
+    choose: () => cards().length && w.choose(any(cards())),
+    escape: () => w.escape(),
+    tab: () => w.show(any(['dex', 'box'])),
+    link: () =>
+      w.go(
+        any([
+          { to: 'dex', at: '700' },
+          { to: 'box', species: 'eevee' },
+          { to: 'dex', isUnseen: true },
+        ]),
+      ),
+    back: () => w.back(),
+    unlink: () => w.unlink(),
+    reopen: () => (w.close(), w.open({ to: any(['dex', 'box']) })),
+    release: async () => {
+      const m = desk.box.find(m => m.id === w.s.at)
+      if (!m || !w.act({ do: 'release', id: m.id, as: '', name: m.name, place: 'box' })) return
+      drop(m.id)
+      await answer({})
+    },
+    taken: () => desk.box.length && drop(any([w.s.at, any(desk.box).id])),
+    caught: () => change(d => ({ box: [...d.box, { ...any(SCENES.kanto.desk!.box), id: `new${d.rev}` }] })),
+  }
+  for (let walk = 0; walk < 400; walk++) {
+    desk = small
+    w = new Windows({ dex, box: plainBox, mart: plain('mart'), region: plain('region') }, around)
+    w.open({ to: any(['dex', 'box']) })
+    const way: string[] = []
+    let isTaken = false
+    for (let n = 0; n < 25; n++) {
+      const [name, step] = any(Object.entries(steps))
+      const before = [w.tab, w.s.at, cards().join()]
+      clock += 3000
+      way.push(name)
+      await step()
+      const [tab, at, was] = before
+      if (name === 'taken' && at && !w.s.at) isTaken = true
+      else if (w.s.at || ['tab', 'link', 'reopen'].includes(name) || tab !== w.tab || was !== cards().join())
+        isTaken &&= name === 'taken' || name === 'caught'
+      const { at: now } = w.s
+      const all = way.join(', ')
+      if (now) assert.notEqual(w.view.nameOf(now, desk), null, `${all}: ${now} is gone`)
+      else assert.ok(isTaken || !cards().length, `${all}: nobody chosen of ${cards().length}`)
+    }
+  }
 })
 
 test('swapped elsewhere, the choice stays on it and the list stands still', () => {
@@ -430,6 +657,22 @@ test('what is news: caught, evolved, new in the Pokédex, a region complete', ()
   )
   const regions = kanto.regions.map((r, i) => (i ? r : { ...r, caught: r.total }))
   assert.equal(newsOf(kanto, with_({ regions }), no)!.joy, 'Kanto is complete!')
+})
+
+test('news of joy stays its time, and what comes meanwhile is told after it', () => {
+  w.open({ to: 'mart' })
+  const unseen = desk.dex('kanto').find(r => r.state === 'unseen')!
+  const caught: Mon = { ...desk.box[0]!, id: 'new', name: 'Mew', kind: 'Mew', number: unseen.number }
+  change(d => ({ box: [...d.box, caught] }))
+  const grow = () => change(d => ({ party: d.party.map(m => (m.id === 'p0' ? { ...m, level: m.level + 1 } : m)) }))
+  clock += 1000
+  grow()
+  assert.deepEqual([w.news!.joy, w.news!.text], ['New in your Pokédex!', 'Mew is in your box now.'])
+  later(9000)
+  assert.match(w.news!.text, /grew to Lv/)
+  grow()
+  later(10_000)
+  assert.equal(w.news, null)
 })
 
 test("a species' family is worked out once, and again when something changed", () => {

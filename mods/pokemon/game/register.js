@@ -251,10 +251,19 @@ let tickNo = 0
 // `isRandom`: drawn for the current region, not named.
                                                                         
 let wild                 = null
-// The visitor's capture rate, once PokeAPI has said (null until then: no throws yet).
-let wildRate                = DEFAULT_RATE
+let wildRate = DEFAULT_RATE
 // A Poké Ball in flight or playing out, at most one.
 let pitch               = null
+// The catch in it, from its first wobble on. Its id is chosen once: written again after an answer that never came, or by
+// a new start, it is no second one.
+// `isUnknown`: a write of it had no answer, so it may be kept already. `refusal`: why it could not be kept, told as the
+// ball opens.
+                                                                                        
+let catching               = null
+// What can wait does while a ball is out, as a look at the save holds up the drawing. Not for ever: a ball can wait too.
+const landed = async ($                 ) => {
+  for (let n = 0; pitch && n < 25; n++) await $.clock.sleep(200)
+}
 // The ₽ button's corner: the strip's right this many columns, landscape only, the button's label laid over its top. The
 // label is as large as the text around the strip: a sprite pixel there is under a letter.
 const STRIP_BUTTON_COLUMNS = 24
@@ -280,14 +289,13 @@ const shut = ()           => ({
   typed: 0,
 })
 let mart = shut()
-// The strip is drawn anew at most this often, in ticks.
+// The strip is drawn anew this often, in ticks: a ball on its arc at each, all else at most every other one.
 const AIM_EVERY = 2
 // A wild Pokémon is out (rustling, aimable or in a ball): no ₽ button and no Mart then, as the Mart would cover it.
-const isVisited = () => Boolean(status.wild || pitch)
+export const isVisited = () => Boolean(status.wild || pitch)
 // The band was last drawn without its button for a visitor; it is drawn again when the visitor comes or goes.
 let isButtonHidden = false
-const isWildAimable = () =>
-  Boolean(wild && wildRate !== null && status.wild && status.wild.rustle === 0 && !status.wild.isFleeing && !pitch)
+const isWildAimable = () => Boolean(wild && status.wild && status.wild.rustle === 0 && !status.wild.isFleeing && !pitch)
 // The party menu open on one of the party (party-menu.ts).
 let menu              = null
 // The open menu's Pokémon by name, as last seen: the menu says who left when it leaves the party under it.
@@ -590,6 +598,14 @@ async function writeSave($                 , change            , withLedgers    
   })
 }
 
+// The save last read, by its text: working out a full box takes Herdr some 20 ms, and most reads find it as it was.
+let worked                                      = null
+function saveIn(raw         )       {
+  const text = JSON.stringify(raw)
+  if (!worked || worked.text !== text) worked = { text, save: loadSave(raw) }
+  return worked.save
+}
+
 const hasLostJourney = (raw         )          => isObject(raw) && !Object.hasOwn(raw, 'journey')
 
 /**
@@ -598,7 +614,7 @@ const hasLostJourney = (raw         )          => isObject(raw) && !Object.hasOw
  */
 async function readSave($                 )                                          {
   const raw          = await $.store.get('save')
-  if (!hasLostJourney(raw)) return { raw, latest: loadSave(raw) }
+  if (!hasLostJourney(raw)) return { raw, latest: saveIn(raw) }
   const copy          = await $.store.get(JOURNEY_COPY)
   if (copy !== undefined) lastCopiedJourneyJson = JSON.stringify(copy)
   return { raw, latest: loadSave(raw, copy) }
@@ -801,7 +817,7 @@ async function together($                 ) {
   await queued(async () => {
     const raw = await $.store.get('save')
     await seedTogether($, raw)
-    const latest = loadSave(raw)
+    const latest = saveIn(raw)
     if (latest.isOff || !latest.party.length) return
     const added = addTogether(loadTogether(await $.store.get(TOGETHER)), latest, now)
     await $.store.set(TOGETHER, added)
@@ -1533,6 +1549,7 @@ const learnEvolutions = ($                 ) => (learning = learning.catch(() =>
 // Looks up how every party member that doesn't know it yet evolves, then evolves any already due, one animation
 // at a time; with manual evolution they're marked ready and announced instead. Nothing evolves while the party is off.
 async function checkEvolutions($                 ) {
+  await landed($)
   checkedInputs = inputsOf(save)
   // One member's lookup failing (offline, nothing cached) doesn't keep the others from being checked; it is reported
   // after them.
@@ -1965,13 +1982,14 @@ async function evolveNow(
 // passing test run or a commit, which also counts as WORK_MS of time together (in the same ledger, so once).
 async function earn($                 , amount        , isWork = false) {
   await ready
+  await landed($)
   let leveledUp = false
   let isBefriended = false
   let isPaid = false
   let isRedrawn = false
   await queued(() =>
     again(async () => {
-      const latest = loadSave(await $.store.get('save'))
+      const latest = saveIn(await $.store.get('save'))
       // Off in another session since this one last synced: no XP either.
       if (latest.isOff) return
       const before = withExtra(latest, extra).party.map(m => level(m.xp))
@@ -2047,7 +2065,13 @@ async function spawnWild($                 , query = '')                        
       drawWild(list, { landscape: landscapeNow(), phase: phaseNow(), dex: save.dex, region, moon: moonNow() })
     if (!pick) return null
     const wantsShiny = named.wantsShiny || (held?.isShiny ?? Math.random() < SHINY_ODDS)
-    const { art, isShiny } = await fetchArt($, fileOf(pick), wantsShiny)
+    // All a throw needs is there before it shows. The table has every listed species' rate; only one it doesn't know is
+    // downloaded.
+    const [{ art, isShiny }, rate] = await Promise.all([
+      fetchArt($, fileOf(pick), wantsShiny),
+      SPECIES[pick.species]?.rate ??
+        captureRateOf($, pick.species).catch(err => report($, err).then(() => DEFAULT_RATE)),
+    ])
     // Another visitor may have stepped out, or an evolution's screen begun, during the downloads.
     if (!band || !fitted || status.wild || pitch) return null
     if (isRandom) await sync($)
@@ -2061,22 +2085,7 @@ async function spawnWild($                 , query = '')                        
     }
     const mon      = { key: 'wild', name: displayName(pick.species, pick.form), isShiny, ...art }
     wild = { mon, left: fitWild(mon), pick, isRandom }
-    // The table has every listed species' rate; only one it doesn't know is downloaded.
-    const known = SPECIES[pick.species]?.rate
-    if (known === undefined) {
-      wildRate = null
-      background(
-        $,
-        captureRateOf($, pick.species)
-          .catch((err         ) => {
-            if (wild?.pick === pick) wildRate = DEFAULT_RATE
-            throw err
-          })
-          .then(rate => {
-            if (wild?.pick === pick) wildRate = rate
-          }),
-      )
-    } else wildRate = known
+    wildRate = rate
     status = startWild(status, band.total, wild.left.width)
     wake()
     closeMart($)
@@ -2107,23 +2116,20 @@ function throwAt($                 , click       ) {
   const to = { x, y: ys[ys.length - 1] ?? 0 }
   // The ball comes to rest with its bottom on the ground row, in front of the Pokémon's middle.
   const rest = restSpot(place.left, place.img.width, band.total, height)
-  pitch = startThrow({ x: -3, y: height - 2 }, to, rest, isHit, wildRate ?? DEFAULT_RATE)
+  pitch = startThrow({ x: -3, y: height - 2 }, to, rest, isHit, wildRate)
   if (isHit) status = holdWild(status, true)
+  $.ui.invalidate('ui.render')
 }
 
 // No room for a catch: the party and the PC box are both full.
 const isNoRoom = (s      ) => s.party.length >= MAX_PARTY && isBoxFull(s)
 const NO_ROOM_TO_CATCH = `${BOX_FULL} Your party is full too. ${MAKE_ROOM}`
 
-// The Pokémon in the ball is kept: in the party while it has room, else the PC box. When another session has filled
-// both since the throw, it breaks free instead, and can be aimed at again.
-async function keepCatch($                 ) {
-  if (!wild) return
-  const visitor = wild
-  const scene = status.wild
+const isOwned = (s      , id        ) => [...s.party, ...(s.box ?? [])].some(m => m.id === id)
+
+function startCatch($                 ) {
+  if (!wild || !pitch) return
   const { pick, mon } = wild
-  status = { ...status, wild: null }
-  wild = null
   const caught         = {
     id: newId(),
     species: pick.species,
@@ -2133,58 +2139,63 @@ async function keepCatch($                 ) {
     evolutions: 0,
     isCaught: true,
   }
-  // Back out of the ball, unless another visitor has come meanwhile.
-  const breakFree = () => {
-    if (!scene || status.wild || wild) return
-    wild = visitor
-    status = hopWild({ ...status, wild: scene })
-    if (pitch) pitch = { ...pitch, phase: 'burst', t: 0, isCaught: false, flees: false }
-    else status = holdWild(status, false)
+  catching = { visitor: wild, caught }
+  pitch = { ...pitch, isSaving: true }
+  background($, keepCatch($, catching))
+}
+
+// The Pokémon in the ball is kept: in the party while it has room, else the PC box. The ball wobbles until that is
+// known. When another session has filled both since the throw, it breaks free instead, and can be aimed at again.
+async function keepCatch($                 , it       ) {
+  const { visitor, caught } = it
+  const { pick, mon } = visitor
+  const end = (refusal         , flees = false) => {
+    if (catching !== it || !pitch?.isSaving) return
+    it.refusal = refusal
+    pitch = { ...pitch, isSaving: false, isCaught: !refusal, flees }
   }
-  let isInParty = false
   let isStored = true
   let isStray = false
-  try {
-    await mutate($, s => {
-      isStray = isStrayIn(visitor, s.journey.current)
-      if (isStray) return s
-      isStored = !isNoRoom(s)
-      if (!isStored) return s
-      const kept = storeCaught(recordCaught(s, pick.species, Date.now()), caught)
-      isInParty = kept.isInParty
-      return kept.save
-    })
-  } catch (err) {
-    // One that may be in the party already isn't there to be caught a second time.
-    if (!isUnsure(err)) breakFree()
-    $.ui.toast(
-      isUnsure(err)
-        ? `${mon.name} may have been saved, but no answer came. Look in your party and your PC box.`
-        : `${mon.name} couldn't be kept: the save can't be written now.`,
-    )
-    return
-  }
-  if (!isStored) {
-    breakFree()
-    $.ui.toast(NO_ROOM_TO_CATCH)
-    return
-  }
-  if (isStray) {
-    if (scene && !status.wild && !wild) {
-      wild = visitor
-      status = { ...status, wild: scene }
-      if (pitch) pitch = { ...pitch, phase: 'burst', t: 0, isCaught: false, flees: true }
-      else status = fleeWild(status, band?.total ?? 0, visitor.left.width)
+  for (;;)
+    try {
+      await mutate($, s => {
+        // A new start has taken over.
+        if (catching !== it) return s
+        // Written by a try before this one. Released since, it is known by its id alone: it must not come back.
+        isStored = Boolean(s.acts?.includes(caught.id)) || isOwned(s, caught.id)
+        isStray = !isStored && isStrayIn(visitor, s.journey.current)
+        if (isStored || isStray || isNoRoom(s)) return s
+        isStored = true
+        const kept = storeCaught(recordCaught(s, pick.species, Date.now()), caught).save
+        return { ...kept, acts: [caught.id, ...(s.acts ?? [])].slice(0, MAX_ACTS) }
+      })
+      break
+    } catch (err) {
+      // It may be there already: only a read of the save can tell.
+      it.isUnknown ||= isUnsure(err)
+      if (!it.isUnknown) return end(`${mon.name} couldn't be kept: the save can't be written now.`)
+      await $.clock.sleep(1000)
     }
-    $.ui.toast(ranOff(visitor, save.journey.current))
-    return
-  }
-  const where = isInParty ? 'It joined your party.' : 'It was sent to the PC box.'
-  $.ui.toast(`Gotcha! ${mon.isShiny ? '✨ ' : ''}${mon.name} was caught! ${where}`)
+  if (isStray) return end(ranOff(visitor, save.journey.current), true)
+  end(isStored ? undefined : NO_ROOM_TO_CATCH)
+}
+
+function showCatch($                 ) {
+  if (!catching) return
+  const { caught, visitor } = catching
+  const { mon } = visitor
+  catching = wild = null
+  status = { ...status, wild: null }
+  // In neither, it was released before the ball had shut.
+  const isInParty = save.party.some(m => m.id === caught.id)
+  const where = isInParty ? ' It joined your party.' : isOwned(save, caught.id) ? ' It was sent to the PC box.' : ''
+  $.ui.toast(`Gotcha! ${mon.isShiny ? '✨ ' : ''}${mon.name} was caught!${where}`)
   feel('cheer')
-  if (!isInParty) return
-  await refreshParty($)
-  background($, learnEvolutions($))
+  if (isInParty)
+    background(
+      $,
+      refreshParty($).then(() => learnEvolutions($)),
+    )
 }
 
 const isStrayIn = (visitor         , current          )          =>
@@ -2193,17 +2204,30 @@ const ranOff = (visitor         , current          )         =>
   `The wild ${visitor.mon.name} ran off: you're in ${regionById(current).name} now.`
 
 function dismissStrayVisitor($                 ) {
-  if (!wild || !status.wild || status.wild.isFleeing || pitch?.flees || !isStrayIn(wild, save.journey.current)) return
+  // One being kept is seen to there.
+  if (
+    catching ||
+    !wild ||
+    !status.wild ||
+    status.wild.isFleeing ||
+    pitch?.flees ||
+    !isStrayIn(wild, save.journey.current)
+  )
+    return
   if (pitch?.isHit) pitch = { ...pitch, isCaught: false, flees: true }
   else status = fleeWild(status, band?.total ?? 0, wild.left.width)
   $.ui.toast(ranOff(wild, save.journey.current))
 }
 
 function afterThrow($                 , event            ) {
-  if (event === 'broke-free') status = hopWild(status)
-  else if (event === 'released') status = holdWild(status, false)
+  if (event === 'broke-free') {
+    status = hopWild(status)
+    if (catching?.refusal) $.ui.toast(catching.refusal)
+    catching = null
+  }
+  if (event === 'released') status = holdWild(status, false)
   else if (event === 'fled') status = fleeWild(status, band?.total ?? 0, wild?.left.width ?? 0)
-  else background($, keepCatch($))
+  else if (event === 'caught') showCatch($)
 }
 
 function openMart($                 , tab = 0) {
@@ -2734,12 +2758,14 @@ function startScreen($                 ) {
   }
 }
 
-// The screen has played: the band comes back with the new form where the old one stood (a preview's old form
-// stays), and the next screen may start. Nothing is written: the evolution was saved before it began.
+// The screen has played, or its Pokémon has left the party: the band comes back with the new form where the old one
+// stood (a preview's old form stays), and the next screen may start. Nothing is written: the evolution was saved
+// before it began.
 async function endScreen($                 ) {
   const done = screen
   if (!done) return
   screen = null
+  if (status.mood?.kind === 'evolve') status = { ...status, mood: null }
   if (!done.isPreview) {
     const list = await update($, party, all => all.map(m => (m.key === done.key ? done.to : m)))
     // Drawn in its new form from this very frame, not only once the band is next laid out.
@@ -3063,9 +3089,8 @@ function screenTree($                 , e     ) {
 // What the windows ask for (Act in desk.ts), one thing at a time: a second press while the first is being saved does
 // nothing.
 let doing             = null
-// The change whose answer never came. Asked for again it goes by the same id, which the save holds once it is there.
-let unsure                                                 = null
-async function doAct($                 , act     )                  {
+/** @param id the save holds it once `act` is made. */
+async function doAct($                 , act     , id = newId())                  {
   if (doing) return { text: 'One moment: the last change is still being saved.', isDone: false }
   doing = act
   try {
@@ -3075,7 +3100,7 @@ async function doAct($                 , act     )                  {
     // Taken before the first try, which itself counts what was earned just after it was judged.
     const standing = () => JSON.stringify([save, cash, extra])
     const was = standing()
-    let answer = await changeAct($, act)
+    let answer = await changeAct($, act, id)
     // A change made is compared with what stands, but a refusal goes by the last look, which may be seconds old.
     if (!answer.isDone && !answer.isUnsure) {
       const isRead = await $.store
@@ -3085,7 +3110,7 @@ async function doAct($                 , act     )                  {
           () => true,
           () => false,
         )
-      if (isRead && standing() !== was) answer = await changeAct($, act)
+      if (isRead && standing() !== was) answer = await changeAct($, act, id)
     }
     return { ...answer, text: outsideBox(answer.text) }
   } catch (err) {
@@ -3117,7 +3142,26 @@ async function lost($                 , err         , landed                    
   )
 }
 
-async function changeAct($                 , act     )                  {
+const withAct = (s      , id        )       => ({ ...s, acts: [id, ...(s.acts ?? [])].slice(0, MAX_ACTS) })
+// Asked about by `settleAct`: one whose turn comes only then is not made any more.
+const givenUp = new Set        ()
+/**
+ * What became of the change `id`, whose answer never came: made, or never to be. Fails while the save can't be read or
+ * written.
+ */
+async function settleAct($                 , id        )                   {
+  await ready
+  givenUp.add(id)
+  let isMade = false
+  await mutate($, s => {
+    isMade = Boolean(s.acts?.includes(id))
+    // Something is written all the same: a write still on its way finds another save than it goes by, and is refused.
+    return isMade ? s : withAct(s, newId())
+  })
+  return isMade
+}
+
+async function changeAct($                 , act     , id        )                  {
   await readClock($)
   const change = changeOf(act, {
     standingOf: (s, ledgers) =>
@@ -3131,24 +3175,21 @@ async function changeAct($                 , act     )                  {
       : (act.do === 'keep' || act.do === 'fresh') && dialog?.kind === 'fresh' && !dialog.isRestart
   const asked = isAnswer ? dialog : null
   let from = currentRegion()
-  const isAgain = unsure?.act === JSON.stringify(act)
-  const id = isAgain ? unsure .id : newId()
-  let made       = isAgain ? unsure .made : { save, text: '', isError: true }
+  let made       = { save, text: '', isError: true }
   const applied = await applyChoice($, asked, (s, ledgers) => {
     if (s.acts?.includes(id)) return { ...made, save: s }
     from = regionById(s.journey.current)
-    made = change(s, ledgers)
-    if (!made.isError) made.save = { ...made.save, acts: [id, ...(s.acts ?? [])].slice(0, MAX_ACTS) }
+    made = givenUp.has(id)
+      ? { save: s, text: 'It came too late, and was not done.', isError: true }
+      : change(s, ledgers)
+    if (!made.isError) made.save = withAct(made.save, id)
     return made
   })
   const answer         = { text: made.text, isDone: !made.isError, ...(made.undo ? { undo: made.undo } : {}) }
   if ('failure' in applied) {
     const told = await lost($, applied.err, () => (save.acts?.includes(id) ? answer : null))
-    if (told.isUnsure) unsure = { act: JSON.stringify(act), id, made }
     if (!told.isDone) return told
   }
-  // Whatever is made after it was made on a save that showed it, or that it can't get into any more.
-  if (answer.isDone) unsure = null
   if (!answer.isDone) {
     if (asked && act.do === 'partner' && save.journey.starters[act.region] === 'due') dialog ??= asked
     $.ui.invalidate('ui.render')
@@ -3267,9 +3308,10 @@ async function tick($                 ) {
     const { pitch: next, event } = stepThrow(pitch)
     pitch = next
     if (event) afterThrow($, event)
+    else if (pitch?.phase === 'wobble' && pitch.isCaught && !catching) startCatch($)
   }
   if (!status.wild) wild = null
-  if (screen && !isScreenPlaying()) {
+  if (screen && (!isScreenPlaying() || !save.party.some(m => m.id === screen .key))) {
     await endScreen($)
     if (!band) return
   }
@@ -3282,7 +3324,7 @@ async function tick($                 ) {
   // The places draw the frame themselves. A Pokémon that stops for a moment changes no rate, or the rain would stutter;
   // one that skips does, for as long as it skips.
   const isPlaying = voyage || pitch || screen || menu || !isCalm(status)
-  const every = isPlaying ? AIM_EVERY : isAsleep(status) ? CALM_EVERY : STROLL_EVERY
+  const every = pitch ? 1 : isPlaying ? AIM_EVERY : isAsleep(status) ? CALM_EVERY : STROLL_EVERY
   if (isStirred || tickNo % every === 0) $.ui.invalidate('ui.render')
   isStirred = false
 }
@@ -3595,6 +3637,7 @@ export const register           = on => {
     evolvedHere.clear()
     for (const beat of beats) beat.cancel()
     ready = load($)
+    if (catching && pitch?.isSaving) background($, keepCatch($, (catching = { ...catching, isUnknown: true })))
     startupSettled = ready
       .then(() => start($, e.isAgain))
       .catch(err => report($, err))
@@ -3606,7 +3649,7 @@ export const register           = on => {
       $.clock.every(ms, () =>
         background(
           $,
-          startupSettled.then(() => work($)),
+          startupSettled.then(() => landed($)).then(() => work($)),
         ),
       )
     beats = [every(SYNC_MS, retry), every(TOGETHER_EVERY_MS, together)]
@@ -3674,8 +3717,9 @@ export const register           = on => {
     }
   })
 
-  on('desk.do', async ($, e) => doAct($, e.act))
-  // Read anew, for a window that must know what became of a change; fails when it can't be.
+  on('desk.do', async ($, e) => doAct($, e.act, e.id))
+  on('desk.settle', async ($, e) => settleAct($, e.id))
+  // Read anew, for a test; fails when it can't be.
   on('desk.look', async $ => {
     await ready
     await $.store.get('save', true)

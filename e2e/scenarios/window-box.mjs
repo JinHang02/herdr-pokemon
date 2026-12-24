@@ -1,0 +1,283 @@
+// The PC Box window on the sample saves: every action by keys alone, held against the save, and pictures of it empty,
+// full, in the first minute, in light and dark and at three sizes. Part of it: BOX=keys, BOX=light or BOX=saves.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import '../../tests/loader.mjs'
+import { person } from '../person.mjs'
+
+const { SAVES } = await import('../../tests/desk-sample.ts')
+const parts = process.env.BOX?.split(',') ?? ['keys', 'light', 'saves']
+export const cap = 300_000
+export const store = { save: SAVES.kanto }
+// As in windows.mjs: only what is so in two pictures or more is slow. The time of the rows runs on over the calls of two
+// frames, with the wait between them: a call alone took 11 ms at most where it said 46.
+const mostOf = what => (['a beat', 'a look at the save', 'the rows of the list'].includes(what) ? 100 : 30)
+
+export default async function (box) {
+  const { app, run, shot, quit, start, until } = box
+  const w = person(box)
+  const { now, till, saved, isSaved, windows } = w
+  const desk = check => till(s => s.desk && check(s.desk))
+  // Behind a locked screen Herdr draws only for a capture, and a key goes by what was drawn last.
+  const slow = {}
+  const look = async name => {
+    shot(name)
+    await sleep(300)
+    shot(name)
+    if (name === 'window-box-now') return
+    // By the clock: on a busy Mac it takes longer.
+    const { longest } = now()
+    console.log(`${name}: ${JSON.stringify(longest)}, load ${os.loadavg()[0].toFixed(1)}`)
+    for (const [what, ms] of Object.entries(longest))
+      if (ms > mostOf(what)) (slow[what.replace(/ at [\d.]+$/, '')] ??= []).push(`${ms} ms, ${name}`)
+    run('pokemon.timed')
+  }
+  // The kit takes a second press within half a second for the first.
+  const ask = async (...how) => {
+    await sleep(520)
+    run(`pokemon.desk ${how.join(' ')}`)
+    for (let n = 0; n < 2; n++) (await sleep(200), shot('window-box-now'))
+    await sleep(200)
+  }
+  const key = (...keys) =>
+    keys.reduce((before, k) => before.then(() => ask('key', k, k.length === 1 ? k : '')), Promise.resolve())
+  const type = text => key(...text)
+  // Tab until a part has the keyboard: what a person without a mouse does.
+  const goTo = async part => {
+    for (let n = 0; n < 40 && now().desk.at !== part; n++) {
+      run('pokemon.desk key tab')
+      await sleep(150)
+      shot('window-box-now')
+      await sleep(200)
+    }
+    assert.equal(now().desk.at, part)
+  }
+  const pressIt = async part => (await goTo(part), await key('enter'))
+  const party = () =>
+    saved()
+      .party.map(m => m.id)
+      .join()
+  const boxed = () => saved().box.map(m => m.id)
+  const of = id => [...saved().party, ...saved().box].find(m => m.id === id)
+  const done = () => desk(d => !d.isWaiting && d.line.text)
+  const open = async before => {
+    await till(s => s.startedAt && s.startedAt !== before, 30_000)
+    run('pokemon.watched yes')
+    run('space.new', { name: 'e2e', folder: box.home, argv: ['/bin/cat'] })
+    await sleep(1000)
+    run('pokemon.box')
+    await look('window-box-now')
+    await desk(d => d.renders && d.at === 'list')
+  }
+  const load = async save => {
+    if (now().desk) {
+      // Opened and shut at once would be a double press.
+      await sleep(700)
+      run('pokemon.box')
+      await sleep(500)
+      shot('window-box-now')
+      await till(s => !s.desk)
+    }
+    const { startedAt } = now()
+    await quit()
+    fs.writeFileSync(`${app}/data/pokemon/store.json`, JSON.stringify({ save }))
+    await start()
+    await open(startedAt)
+  }
+  const light = async isLight => {
+    const file = `${app}/settings.json`
+    const was = JSON.parse(fs.readFileSync(file, 'utf8'))
+    fs.writeFileSync(file, JSON.stringify({ ...was, appearance: isLight ? 'light' : 'dark' }))
+    if (isLight) run('app.theme', { name: 'paper' })
+    await sleep(1000)
+  }
+  const zoom = async by => {
+    for (let n = 0; n < Math.abs(by); n++) run(by > 0 ? 'app.zoom_in' : 'app.zoom_out')
+    await sleep(700)
+    await look('window-box-now')
+    await sleep(700)
+  }
+  await w.ready()
+
+  if (parts.includes('keys')) {
+    await load(SAVES.kanto)
+    await look('window-box-kanto-dark')
+    // Found by name, swapped, and taken back.
+    await type('mochi')
+    await desk(d => d.s.q === 'mochi' && d.s.at === 'b93')
+    await key('down', 'enter')
+    await desk(d => d.at === 'swap-2')
+    await look('window-box-preview')
+    await key('escape')
+    await desk(d => d.at === 'list' && d.s.q === 'mochi')
+    await key('enter', 'enter')
+    await isSaved(() => party() === 'p0,p1,b93' && boxed()[93] === 'p2')
+    await desk(d => d.at === 'b93' && d.line.canUndo)
+    await look('window-box-swapped')
+    await pressIt('undo')
+    await isSaved(() => party() === 'p0,p1,p2' && boxed()[93] === 'b93')
+    await key('escape')
+    await desk(d => d.s.q === '')
+    await ask('choose', 'p2')
+
+    // Of the party: its place given away, the lead, the box and back.
+    await pressIt('aim')
+    await desk(d => d.s.aim === 'p2' && d.at === 'list')
+    await look('window-box-aim')
+    await ask('choose', 'b7')
+    await look('window-box-aimed')
+    await key('enter')
+    await isSaved(() => party() === 'p0,p1,b7')
+    await pressIt('lead')
+    await isSaved(() => party() === 'b7,p0,p1')
+    await pressIt('tobox')
+    await isSaved(() => party() === 'p0,p1')
+    await desk(d => !d.isWaiting)
+    await look('window-box-room')
+    await ask('choose', 'p2')
+    await pressIt('swap-2')
+    await isSaved(() => party() === 'p0,p1,p2')
+
+    // Its name.
+    await pressIt('nick')
+    await desk(d => d.s.name === 'Volt' && d.at === 'name')
+    await look('window-box-name')
+    await type('abcdefghijklm')
+    await key('enter')
+    await desk(d => d.s.name === 'abcdefghijklm')
+    await look('window-box-name-bad')
+    await key('escape')
+    await desk(d => d.s.name === null && d.at === 'nick' && d.hasKeys)
+    await key('enter')
+    await type('Zap')
+    // Saved in the same moment as another change: refused, and still there to be saved after it.
+    await ask('press', 'lead,save')
+    await isSaved(() => party() === 'p2,p0,p1')
+    await desk(d => !d.isWaiting && d.s.name?.endsWith('Zap') && d.at === 'name')
+    await look('window-box-name-kept')
+    await key('enter')
+    await until(() => of('p2').nickname?.endsWith('Zap') || of('p2').nickname === 'Zap')
+    await done()
+    await desk(d => d.s.name === null && d.at === 'nick' && d.hasKeys)
+
+    // What it holds.
+    await pressIt('item')
+    await look('window-box-item')
+    await key('escape')
+    await ask('choose', 'p0')
+    await pressIt('item')
+    await isSaved(s => !of('p0').heldItem && s.bag['lucky-egg'] === 2)
+    await ask('choose', 'p2')
+    await pressIt('item')
+    await pressIt('gift-0')
+    await isSaved(() => of('p2').heldItem === 'lucky-egg')
+    await ask('choose', 'p0')
+    await pressIt('still')
+    await isSaved(() => of('p0').heldItem === 'everstone')
+    await look('window-box-everstone')
+    await pressIt('still')
+    await isSaved(() => !of('p0').heldItem)
+
+    // A Rare Candy, a stone, a release.
+    const { xp } = of('p1')
+    await ask('choose', 'p1')
+    await pressIt('candy')
+    await isSaved(s => of('p1').xp > xp && s.bag['rare-candy'] === 2)
+    await look('window-box-candy')
+    await ask('choose', 'b3')
+    await pressIt('release')
+    await desk(d => d.question)
+    await look('window-box-release')
+    await key('enter')
+    await desk(d => !d.question)
+    assert.ok(of('b3'), 'Enter keeps it')
+    await key('enter', 'tab', 'enter')
+    await isSaved(() => !of('b3'))
+    await desk(d => d.s.at && d.s.at !== 'b3')
+    await look('window-box-released')
+    await ask('choose', 'p2')
+    await pressIt('grow-0')
+    await desk(d => d.question)
+    await look('window-box-evolve')
+    await key('tab', 'enter')
+    await isSaved(s => of('p2').species === 'raichu' && !s.bag['thunder-stone'])
+    await sleep(6000)
+    await look('window-box-evolved')
+
+    // Filters, nothing found, and the way out.
+    await ask('press', 'only-shiny')
+    await look('window-box-shiny')
+    await type('zzz')
+    await desk(d => d.keys === 0)
+    await look('window-box-nothing')
+    await ask('press', 'empty')
+    await desk(d => d.keys === boxed().length)
+    // At rest nothing is drawn.
+    await sleep(2000)
+    const { renders } = now().desk
+    await sleep(3000)
+    assert.equal(now().desk.renders, renders)
+  }
+
+  if (parts.includes('light')) {
+    // Two whose females look nothing like the males.
+    const her = species => ({ ...SAVES.kanto.box[0], id: species, species, gender: 'female', isShiny: false })
+    await load({ ...SAVES.kanto, box: [...SAVES.kanto.box, her('pyroar'), her('unfezant')] })
+    await ask('choose', 'unfezant')
+    await sleep(3000)
+    await look('window-box-female')
+    for (const theme of ['dark', 'light']) {
+      await light(theme === 'light')
+      await ask('choose', 'b93')
+      await look(`window-box-normal-${theme}`)
+      await ask('choose', 'p2')
+      await look(`window-box-party-${theme}`)
+      await zoom(9)
+      await look(`window-box-small-party-${theme}`)
+      // What is left under the close button at each end.
+      await goTo('side')
+      await key('end')
+      await look(`window-box-small-end-${theme}`)
+      await key('home')
+      await ask('choose', 'b93')
+      await look(`window-box-small-${theme}`)
+      console.log('small', now().desk.size)
+      await zoom(-12)
+      await look(`window-box-large-${theme}`)
+      console.log('large', now().desk.size)
+      await zoom(3)
+    }
+    await light(false)
+  }
+
+  if (parts.includes('saves'))
+    for (const [name, at] of [['newPlayer'], ['onePokemon'], ['roomInParty'], ['sinnoh'], ['allRegions', 'b600']]) {
+      await load(SAVES[name])
+      if (at) await ask('choose', at)
+      await look(`window-box-${name}`)
+      if (name === 'newPlayer') {
+        await pressIt('partner-squirtle')
+        await look('window-box-partner')
+        await key('tab')
+        await pressIt('partner')
+        await isSaved(s => s.party[0]?.species === 'squirtle')
+        await look('window-box-first')
+      }
+      if (name === 'sinnoh' || name === 'allRegions') {
+        await type('e')
+        await key('escape')
+        await ask('choose', 'b2')
+        await key('end', 'home', 'pagedown')
+        await look(`window-box-${name}-end`)
+      }
+    }
+  console.log('slow', JSON.stringify(slow))
+  assert.deepEqual(
+    Object.entries(slow).filter(([, times]) => times.length > 1),
+    [],
+  )
+  assert.equal(windows(), 1)
+}

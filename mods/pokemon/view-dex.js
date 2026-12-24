@@ -2,9 +2,11 @@
 // and on the right the page of the one chosen.
 import { h_flex, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
-                                              
+                                       
 
-                                                                               
+                                                                                                
+import { soughtIn } from './game/desk-read.js'
+import { typesOf } from './game/encounter.js'
 import { itemName } from './game/items.js'
 import { titleCase } from './game/save.js'
 import { SPECIES } from './game/species-data.js'
@@ -25,6 +27,7 @@ import {
   note,
   paintOf,
   pressable,
+  regionDot,
   row,
   section,
   side,
@@ -66,7 +69,7 @@ const isAs = (show      ) => (r        ) => show === 'all' || r.state === show
 const isNew = (r        ) => r.firstSeen !== null && Date.now() - r.firstSeen < DAY_MS && !looked.has(r.number)
 const regionIn = (desk      , id          ) => desk.regions.find(r => r.id === id) 
 const rowOf = (key        , desk      )                     => (/^\d+$/.test(key) ? desk.dex()[+key - 1] : undefined)
-const typed = (s          ) => s.q.trim().replace(/^#/, '')
+const typed = (s          ) => soughtIn(s.q)
 
 // ── What it lists ──
 
@@ -189,29 +192,35 @@ function waysOf({ ways }         )        {
                  
              
                                                                   
-                 
+                                  
              
  
-/** The families it is in, each a list of stages; none for one that doesn't evolve. */
+// One for each way through a family that goes on after it parts: only one of the two Mr. Mime becomes Mr. Rime.
+const linesOf = (it         , form = it.form)                                          =>
+  it.next.some(to => to.next.length)
+    ? it.next.flatMap(to =>
+        linesOf(to, it.next.length > 1 ? to.form : form).map(line => ({ ...line, stages: [[it], ...line.stages] })),
+      )
+    : [{ form, stages: it.next.length ? [[it], it.next] : [[it]] }]
+/** The lines it is in, each a list of stages; none for one that doesn't evolve. */
 export function chainsOf(page         , families           , desk      )                                        {
-  const all = families.map((family, i) => {
-    const stages           = []
-    const add = (it         , depth        ) => {
-      ;(stages[depth] ??= []).push({
-        id: `${i}-${it.number}-${it.form}`,
-        number: it.number,
-        form: it.form,
-        name: it.name ?? '???',
-        isHere: it.number === page.number,
-        row: it,
-        ...(it.region === page.region ? {} : { region: regionIn(desk, it.region).name }),
-        ways: waysOf(it),
-      })
-      for (const next of it.next) add(next, depth + 1)
-    }
-    add(family, 0)
-    return { form: family.form, stages }
-  })
+  const all = families
+    .flatMap(family => linesOf(family))
+    .map(({ form, stages }, i) => ({
+      form,
+      stages: stages.map(stage =>
+        stage.map((it)       => ({
+          id: `${i}-${it.number}-${it.form}`,
+          number: it.number,
+          form: it.form,
+          name: it.name ?? '???',
+          isHere: it.number === page.number,
+          row: it,
+          ...(it.region === page.region ? {} : { region: regionIn(desk, it.region) }),
+          ways: waysOf(it),
+        })),
+      ),
+    }))
   const its = all.filter(({ stages }) => stages.flat().some(it => it.isHere))
   const mine = its.filter(({ stages }) => stages.length > 1)
   return mine.map(({ form, stages }) => {
@@ -223,29 +232,38 @@ export function chainsOf(page         , families           , desk      )        
   })
 }
 
-// Those of yours that can evolve now by a press: ready, or by an item in the Bag.
-function growthsOf(page         , desk      )                                           {
+const intoName = ({ number, form, name }      ) =>
+  name ?? `No. ${no(number)}${form === 'regular' ? '' : ', other form'}`
+// Into which, where it could become several by itself.
+const evolves = (name        , { into, item }        , ways          ) =>
+  `Evolve ${name}${!item && ways.filter(g => !g.item).length > 1 ? ` into ${intoName(into)}` : ''}`
+const placeOf = (m     ) => `${m.place === 'party' ? 'Party' : 'Box'}, no. ${m.at + 1}`
+// With its level, and with its place if that is the same as well.
+function longName(mon     , desk      ) {
+  const hasTwin = desk.party.some(m => m.id !== mon.id && m.name === mon.name && m.level === mon.level)
+  return `${mon.name}, Lv ${mon.level}${hasTwin ? ` (${placeOf(mon)})` : ''}`
+}
+const nameOf = (mon     , desk      ) =>
+  desk.party.some(m => m.id !== mon.id && m.name === mon.name) ? longName(mon, desk) : mon.name
+
+// Those of yours that can evolve now by a press: ready, or by an item in the Bag. `short`: under its name.
+function growthsOf(page         , desk      )                                                          {
   return page.yours
     .filter(m => m.place === 'party')
     .flatMap(mon => {
       const ways = (desk.detail(mon.id)?.growth ?? []).filter(g => !g.item || g.item.count > 0)
-      const isTwin = desk.party.some(m => m.id !== mon.id && m.name === mon.name)
-      const name = isTwin ? `${mon.name}, Lv ${mon.level}` : mon.name
-      const isUnclear = ways.filter(g => !g.item).length > 1
-      return ways.map(({ into, item, off }) => ({
-        mon,
-        choice: {
-          label: item
-            ? `Use ${item.name} on ${name}`
-            : `Evolve ${name}${isUnclear ? ` into ${into.name ?? '???'}` : ''}`,
-          ...(off ? { off } : {}),
-          set: { ask: JSON.stringify([mon.id, into.number, into.form, item?.id]) },
-        },
-      }))
+      const name = nameOf(mon, desk)
+      return ways.map(way => {
+        const { into, item, off } = way
+        const label = item ? `Use ${item.name} on ${name}` : evolves(name, way, ways)
+        const short = item ? `Use ${item.name}` : label === `Evolve ${name}` ? 'Evolve' : `Into ${intoName(into)}`
+        const set = { ask: JSON.stringify([mon.id, into.number, into.form, item?.id]) }
+        return { mon, short, choice: { label, ...(off ? { off } : {}), set } }
+      })
     })
 }
 // What `ask` asks about, if that can still be done.
-function askedOf(ask        , desk      )                                      {
+function askedOf(ask        , desk      )                                            {
   const [id, number, form, item] = JSON.parse(ask)                                           
   const mon = desk.detail(id)
   const growth = mon?.growth?.find(
@@ -272,7 +290,7 @@ function pictureOf({ ui, picture }   , r        , size = ui.size.picture, form =
   const isUnseen = r.state === 'unseen'
   return {
     path: picture(NAMES[r.number - 1] , { size, form }),
-    mark: r.types[0] ? (`type_${r.types[0]}`            ) : 'ask',
+    mark: isUnseen ? 'ask' : (`type_${typesOf(NAMES[r.number - 1] , form)[0]}`            ),
     ...(isUnseen ? { isSilhouette: true } : {}),
   }
 }
@@ -282,15 +300,7 @@ const small = (ui    , words        ) => div().text_size(ui.size.text.label).tex
 const bold = (words        ) => div().font_bold().child(words)
 
 const dot = (ui    , desk      , region                    ) =>
-  region === 'all'
-    ? icon('region', 16, ui.p.ink)
-    : div()
-        .size(12)
-        .flex_none()
-        .rounded_full()
-        .bg(regionIn(desk, region).color         )
-        .border(1)
-        .border_color(ui.p.ink)
+  region === 'all' ? icon('region', 16, ui.p.ink) : regionDot(ui, regionIn(desk, region).color)
 const nameIn = (desk      , region                    ) =>
   region === 'all' ? 'All regions' : regionIn(desk, region).name
 
@@ -611,7 +621,7 @@ function chain(hands   , page         , { title, stages }                       
   )
   // A part each, or the keys would pass over what a low window doesn't show of a long one.
   return [
-    () => section(ui, title, []),
+    ...(title ? [() => section(ui, title, [])] : []),
     ...evolutionParts(ui, { paint: paintOf(page.types, ui.p.isDark), stages: steps }).map((part, i) =>
       // A row's ground is as dark as a silhouette: these get that of the cards in the list.
       isLong && stages.flat()[i] .row.state === 'unseen' ? () => part().bg(ui.p.off) : part,
@@ -625,20 +635,21 @@ function growths({ ui, desk, off, deal }   , page         )                    {
   const all = growthsOf(page, desk)
   const whyOf = ({ choice }                      ) => choice.off ?? off ?? undefined
   const buttons = all.map((it, i) => () => {
-    const { choice, mon } = it
+    const { choice, mon, short } = it
     const why = whyOf(it)
     const next = all[i + 1]
     const { label, ...rest } = deal({ ...choice, ...(why ? { off: why } : {}) })
-    const isShort = isTight(label)
+    // One in words and one short would look like two kinds.
+    const isShort = all.some(g => g.mon === mon && isTight(g.choice.label))
     return (
       v_flex()
         .gap(4)
         .items_start()
-        .when(isShort, el => el.child(note(ui, { text: `${mon.name}, Lv ${mon.level}` })))
+        .when(isShort && all[i - 1]?.mon !== mon, el => el.child(note(ui, { text: longName(mon, desk) })))
         .child(
           button(ui, {
             id: `evolve-${i}`,
-            label: isShort ? label.replace(/ on .*|(?<=^Evolve) .*/, '') : label,
+            label: isShort ? short : label,
             speech: label,
             isSmall: true,
             icon: label.startsWith('Use') ? 'gem' : 'up',
@@ -663,7 +674,7 @@ function yours({ ui, go }   , page         )                    {
   if (!all.length) return page.caught ? [() => section(ui, 'You have none now', [])] : []
   const rows = all.slice(0, MOST_YOURS).map(m => () => {
     const marks = [m.gender, m.isShiny && 'shiny', m.held && 'item'].filter(Boolean)              
-    const place = m.place === 'party' ? 'Party' : `Box, no. ${m.at + 1}`
+    const place = placeOf(m)
     const about = [m.gender, m.isShiny && 'shiny', m.held && `holding ${m.held.name}`]
     return row(ui, {
       id: `mine-${m.id}`,
@@ -740,7 +751,10 @@ function right(hands   )          {
         }
       : { line: 'Not seen yet' }),
   })
-  const chains = chainsOf(page, hands.family(page.number), desk).map(it => chain(hands, page, it))
+  const chains = chainsOf(page, hands.family(page.number), desk).map((it, i, all) =>
+    // Two lines of one name are under one heading.
+    chain(hands, page, { ...it, title: it.title === all[i - 1]?.title ? '' : it.title }),
+  )
   const look = where(hands, page)
   const { forms } = page
   const more = forms.length - MOST_FORMS
@@ -790,10 +804,10 @@ export const dex                        = {
     if (!asked) return null
     const { mon, growth } = asked
     const { into, item } = growth
-    const becomes = into.name ? `It becomes ${into.name}.` : "You haven't seen what it becomes yet."
+    const unseen = into.name ? '' : ", which you haven't seen yet"
     return {
-      title: `Evolve ${mon.name}?`,
-      text: `${becomes} It can't change back.${item ? ` This uses one ${item.name}.` : ''}`,
+      title: `${evolves(nameOf(mon, desk), growth, mon.growth ?? [])}?`,
+      text: `It becomes ${intoName(into)}${unseen}. It can't change back.${item ? ` This uses one ${item.name}.` : ''}`,
       keep: 'Not now',
       yes: `Evolve ${mon.name}`,
       act: {

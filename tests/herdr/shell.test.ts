@@ -10,8 +10,15 @@ import type { Act, Answer, Desk } from '../../src/game/desk'
 import type { Trouble } from '../../src/herdr/game'
 import { SCENES } from '../desk-sample'
 
-const herdr = { opened: [] as any[], closed: [] as string[], ran: [] as string[], rows: [] as any[] }
-Object.assign(globalThis, { herdrs: herdr, offsets: { y: 0 } })
+const herdr = {
+  background: '#101010',
+  opened: [] as any[],
+  closed: [] as string[],
+  ran: [] as string[],
+  rows: [] as any[],
+}
+const shared: Record<string, unknown> = {}
+Object.assign(globalThis, { herdrs: Object.assign(herdr, { shared }), offsets: { y: 0 } })
 const KIT = `
   const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : (...a) => {
     if (k === 'when') return a[0] ? a[1](el(of)) : el(of)
@@ -31,10 +38,13 @@ const KIT = `
     let text = ''; const on = {}
     return { on: (e, fn) => (on[e] = fn), focus() {}, release() {}, value: () => text, set_value: t => void (text = t), set_selected_range() { text = '' }, replace(t) { text += t; on.change?.({}, { notify() {} }) } }
   } }
-  export const settings = () => ({ zoom: 1 }), theme = () => ({ background: '#101010' }), window = () => ({ platform: 'macos', visible: true })
+  export const settings = () => ({ zoom: 1 }), theme = () => ({ background: h.background }), window = () => ({ platform: 'macos', visible: true })
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push(name + ' ' + (args?.pane ?? ''))
   export const closeOverlay = id => void h.closed.push(id), openOverlay = spec => (h.opened.push(spec), 'o' + h.opened.length)
-  export const fonts = () => [], notify = () => {}`
+  const path = () => new Proxy({}, { get: () => path })
+  export const PathBuilder = { stroke: path }
+  export const fonts = () => [], notify = () => {}
+  export const shared = key => h.shared[key], setShared = (key, value) => void (h.shared[key] = value)`
 registerHooks({
   resolve: (name, context, next) =>
     /^gpui-|^herdr$/.test(name)
@@ -43,6 +53,8 @@ registerHooks({
 })
 const { deskState, lendArt, openDesk, playDesk, Shell, windows } = await import('../../src/herdr/shell')
 const { game } = await import('../../src/herdr/game')
+// The shell is tried on a window of a few plain parts: the PC Box has tests of its own.
+windows.views.box = (await import('../../src/herdr/view-plain')).plainBox
 
 let clock = 1_000_000
 let size = { width: 1280, height: 820 }
@@ -56,7 +68,13 @@ let shell: InstanceType<typeof Shell> | null = null
 let notified = 0
 let beat = () => {}
 const afters: ((cx: any) => void)[] = []
-Object.assign(globalThis, { window: { viewport_size: () => size } })
+const line: any = new Proxy({ of: { kids: [] } }, { get: (at, k) => (k === 'of' ? at.of : () => line) })
+const stored = new Map<string, string>()
+const localStorage = {
+  getItem: (key: string) => stored.get(key) ?? null,
+  setItem: (key: string, text: string) => void stored.set(key, text),
+}
+Object.assign(globalThis, { window: { viewport_size: () => size, paint_path: () => line }, localStorage })
 
 beforeEach(t => {
   const { mock } = t as TestContext
@@ -70,12 +88,13 @@ beforeEach(t => {
   commands = []
   Object.assign(globalThis, { offsets: { y: 0 } })
   Object.assign(windows, { states: {}, own: {}, tops: {}, steps: [], tab: 'dex', desk: null, doing: null })
-  for (const list of [...Object.values(herdr), told]) list.length = 0
+  for (const list of [herdr.opened, herdr.closed, herdr.ran, herdr.rows, told]) list.length = 0
+  stored.clear()
   mock.method(Date, 'now', () => clock)
   mock.method(game, 'desk', () => (looks++, desk))
   mock.method(game, 'trouble', () => trouble)
   mock.method(game, 'act', (_act: Act) => new Promise<Answer>(done => (answer = done)))
-  mock.method(game, 'look', async () => desk)
+  mock.method(game, 'settle', async () => true)
   mock.method(game, 'opened', (isOpen: boolean) => void told.push(isOpen))
   mock.method(game, 'toast', (text: string) => void toasts.push(text))
   mock.method(game, 'command', async (_: string, args: string) => (commands.push(args), 'They are out again.'))
@@ -146,6 +165,124 @@ test('nothing is drawn or asked for while nothing happens, and closed it does no
   const before = looks
   for (let n = 0; n < 20; n++) ((clock += 50), beat())
   assert.equal(looks, before)
+})
+
+// Herdr stops a drawing after some 50 ms, wherever it is.
+const stopped = (t: unknown, part: 'draw' | 'cell') =>
+  (t as TestContext).mock.method(windows.view, part, () => {
+    throw new Error('interrupted')
+  })
+const letter = (key: string) =>
+  shell!.ui.press({ key, keystroke: key, key_char: key, is_held: false, modifiers: {} } as any, cx)
+
+for (const part of ['draw', 'cell'] as const)
+  test(`after a drawing that Herdr has stopped (${part}) the keys go on by the last whole one, and it is drawn once more`, t => {
+    open({ to: 'box' })
+    wait(1000)
+    const { stops } = shell!.ui
+    const it = stopped(t, part)
+    assert.throws(() => shell!.render(), /interrupted/)
+    it.mock.restore()
+    const { renders } = shell!
+    assert.ok(letter('p'))
+    assert.equal(windows.s.q, 'p')
+    wait(50)
+    assert.equal(shell!.renders, renders + 1)
+    wait(5000)
+    assert.equal(shell!.renders, renders + 1, 'and no oftener')
+    assert.equal(shell!.ui.stops.length, stops.length)
+  })
+
+test('where Herdr stops every drawing it is tried ever more seldom, and right once one is whole', t => {
+  open({ to: 'box' })
+  wait(1000)
+  const it = stopped(t, 'draw')
+  let tried = 0
+  const go = (ms: number) => {
+    for (; ms > 0; ms -= 50) {
+      clock += 50
+      const was = notified
+      beat()
+      if (notified === was) continue
+      tried++
+      try {
+        shell!.render()
+      } catch {}
+    }
+  }
+  windows.choose('b5')
+  go(60_000)
+  assert.ok(tried > 5 && tried < 15, `${tried}`)
+  it.mock.restore()
+  go(8000)
+  assert.ok(has('list'))
+  tried = 0
+  go(20_000)
+  assert.equal(tried, 0)
+})
+
+test('a letter is a search, also when the one chosen is not in the list', () => {
+  open({ to: 'box' })
+  windows.choose(desk!.party[0]!.id)
+  wait(100)
+  play('key', 'p', 'p')
+  assert.deepEqual([windows.s.q, windows.s.at], ['p', desk!.party[0]!.id])
+})
+
+for (const to of ['dex', 'box', 'mart', 'region'] as const)
+  test(`with the one chosen out of the list (${to}) only the keys that move choose another, and no other is taken`, () => {
+    open({ to })
+    const keys = windows.groups.flatMap(g => g.keys)
+    const [first, out] = [keys[0]!, keys.at(-1)!]
+    assert.notEqual(first, out)
+    const press = (key: string) => {
+      windows.states[to] = { ...windows.s, q: '', at: out }
+      windows.groups = windows.listed = [{ keys: keys.slice(0, 5) }]
+      shell!.render()
+      shell!.ui.go('list', cx)
+      const isTaken = shell!.ui.press({ key, keystroke: key, is_held: false, modifiers: {} } as any, cx)
+      return [windows.s.at, isTaken]
+    }
+    // The map shows every region always: none is ever out of it.
+    if (to !== 'region')
+      for (const key of ['up', 'down', 'left', 'right', 'home', 'end', 'pageup', 'pagedown'])
+        assert.notEqual(press(key)[0], out, key)
+    for (const key of ['backspace', 'delete', 'insert', 'f1', 'f12', 'tab', 'capslock', 'menu', 'volumeup', 'a', '/'])
+      assert.deepEqual(press(key), [out, false], key)
+    for (const key of ['enter', 'space']) assert.equal(press(key)[0], out, key)
+  })
+
+test('typed before the other window is drawn, a letter changes nothing there', () => {
+  open({ to: 'dex' })
+  for (const c of 'char') play('key', c, c)
+  const { input } = shell!.fields.get('dex q')!
+  windows.show('box')
+  input.replace('p')
+  wait(100)
+  assert.deepEqual([windows.tab, windows.s.q], ['box', ''])
+  windows.show('dex')
+  wait(100)
+  assert.deepEqual([windows.s.q, shell!.fields.get('dex q')!.text], ['char', 'char'])
+})
+
+test('Herdr fails to open the window anew at another size: the one there goes on', () => {
+  open({ to: 'box' })
+  size = { width: 900, height: 700 }
+  Object.assign(herdr.opened, {
+    push() {
+      throw new Error('no room')
+    },
+  })
+  try {
+    wait(300)
+  } catch {}
+  delete (herdr.opened as { push?: unknown }).push
+  wait(600)
+  assert.equal(herdr.opened.length, 2, 'tried again')
+  mount()
+  wait(100)
+  play('key', 'p', 'p')
+  assert.equal(windows.s.q, 'p')
 })
 
 test('what is typed is searched for; a link starts with none of it, and the way back brings it to the field again', () => {
@@ -239,10 +376,21 @@ test('a double press acts once; closed before the answer, a toast tells it', asy
   wait(400)
   assert.deepEqual([deskState()!.isWaiting, deskState()!.line.text], [true, 'Saving…'])
   assert.equal((game.act as any).mock.callCount(), 1)
+  assert.equal((game.act as any).mock.calls[0].arguments[1], shared['pokemon.change'])
   shell!.close()
   answer({ text: 'Mochi joined.', isDone: true })
   await soon()
+  assert.equal(shared['pokemon.change'], null)
   assert.deepEqual(toasts, ['Mochi joined.'])
+})
+
+test('where no line tells it, what happened is told for a while and leaves', async () => {
+  open({ to: 'dex' })
+  windows.say('Volt evolved into Raichu!')
+  wait(600)
+  assert.equal(deskState()!.toast, 'Volt evolved into Raichu!')
+  wait(10_000)
+  assert.equal(deskState()!.toast, undefined)
 })
 
 test('Undo is on the line, and Cmd+Z does the same', async () => {
@@ -263,7 +411,7 @@ test('Undo is on the line, and Cmd+Z does the same', async () => {
   }
   wait(500)
   play('key', 'cmd-z')
-  assert.deepEqual((game.act as any).mock.calls.at(-1).arguments, [undo])
+  assert.deepEqual((game.act as any).mock.calls.at(-1).arguments[0], undo)
 })
 
 test("the app's window made smaller: once it stands still, ours opens anew to fit, as it was", () => {
@@ -300,13 +448,87 @@ test('the same, with the old one closed before the new one is there', () => {
   assert.deepEqual([deskState()!.tab, deskState()!.steps, herdr.opened.length, herdr.ran], ['dex', 1, 2, []])
 })
 
-test('the mod loaded again under an open window: it goes on in the same one of the four', () => {
+test('the mod loaded again under an open window: it goes on in the same one of the four, and says what became of a change', async () => {
+  shared['pokemon.change'] = 'one'
   herdr.opened.push({ props: { view: 'desk', to: 'mart' } })
   mount()
   wait(300)
   assert.deepEqual([windows.isOpen, deskState()!.tab], [true, 'mart'])
+  assert.deepEqual((game.settle as any).mock.calls[0].arguments, ['one'])
+  await soon()
+  assert.deepEqual([deskState()!.line.text, shared['pokemon.change']], ['Your last change was saved.', null])
   openDesk({ to: 'mart' })
   assert.deepEqual(herdr.closed, ['o1'])
+})
+
+// What a new start of the mod leaves: Herdr's window with its props, and what was stored.
+const reload = () => {
+  Object.assign(windows, { states: {}, own: {}, tops: {}, steps: [], tab: 'dex', desk: null, isOpen: false })
+  mount()
+}
+
+test('loaded again under what is half typed: the text, the one chosen and the keyboard are where they were', () => {
+  open({ to: 'dex' })
+  windows.go({ to: 'box' })
+  windows.choose(desk.box[7]!.id)
+  windows.set({ name: 'Sir Moch' } as any)
+  wait(300)
+  const { at } = windows.s
+  const field = deskState()!.at
+  reload()
+  wait(300)
+  assert.deepEqual([windows.tab, windows.s.at, (windows.s as any).name], ['box', at, 'Sir Moch'])
+  assert.deepEqual([deskState()!.at, windows.own, windows.steps], [field, {}, []])
+  windows.set({ q: 'e', name: undefined } as any)
+  shell!.ui.go('search', cx)
+  wait(300)
+  const found = windows.groups[0]!.keys
+  // The save comes after the window this time.
+  const { desk: was } = windows
+  desk = null as any
+  reload()
+  wait(300)
+  assert.equal(deskState()!.s, null)
+  desk = was!
+  wait(300)
+  assert.deepEqual([windows.s.q, windows.groups[0]!.keys, deskState()!.at], ['e', found, 'search'])
+  play('key', 'v', 'v')
+  assert.equal(windows.s.q, 'ev')
+})
+
+test('what an older version of the mod has stored never keeps the window from opening', () => {
+  for (const text of [
+    '{',
+    'null',
+    '{"to":"bag","at":"1","typed":{},"focus":""}',
+    '{"to":"box"}',
+    '{"to":"box","at":"gone","typed":{"q":"zzz"},"focus":"old"}',
+  ]) {
+    herdr.opened.push({ props: { view: 'desk', to: 'mart' } })
+    stored.set('desk', text)
+    reload()
+    wait(300)
+    assert.ok(deskState()!.s, text)
+    shell!.close()
+  }
+})
+
+test('with another theme every window is drawn at once as if it had been so from the start', () => {
+  const drawn = () => JSON.stringify(shell!.render(), (_, value) => (value?.of ? value.of : value))
+  for (const to of ['dex', 'box', 'mart', 'region'] as const) {
+    herdr.background = '#101010'
+    open({ to })
+    const dark = drawn()
+    herdr.background = '#ffffff'
+    const light = drawn()
+    assert.notEqual(light, dark)
+    shell!.close()
+    open({ to })
+    assert.equal(light, drawn(), to)
+    herdr.background = '#101010'
+    assert.equal(drawn(), dark, `${to}, and back`)
+    shell!.close()
+  }
 })
 
 test('without a save yet it says so, and has no part that fails', () => {

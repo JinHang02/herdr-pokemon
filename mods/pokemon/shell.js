@@ -2,24 +2,26 @@
 // views what window.ts knows and kit.ts draws.
 import { v_flex } from 'gpui-base'
                                                                
-import { closeOverlay, focused, openOverlay, run } from 'herdr'
+import { closeOverlay, focused, openOverlay, run, setShared, shared } from 'herdr'
 
 import { familyOf } from './game/desk-read.js'
 import { walletLabel } from './game/shop.js'
                                            
-import { reread, zoom } from './cells.js'
+import { reread, took, zoom } from './cells.js'
 import { game } from './game.js'
 import { focusOf } from './grid.js'
 import { empty, FAMILIES, frame, linesOf, list, message, Shelf, top } from './kit.js'
                                          
 import { Field, Ui } from './ui.js'
                                          
+import { box } from './view-box.js'
 import { dex } from './view-dex.js'
-import { plain, plainBox } from './view-plain.js'
+import { mart } from './view-mart.js'
+import { region } from './view-region.js'
 import { rowTo, Windows } from './window.js'
-                                                                          
+                                                                                
 
-const views        = { dex, box: plainBox, mart: plain('mart'), region: plain('region') }
+const views        = { dex, box, mart, region }
 
 const WATCH_MS = 50
 // How often it asks what the save holds and how large the app's window is.
@@ -28,7 +30,11 @@ const LOOK_MS = 250
 const KEYS_LATE_MS = 600
 // The second click of a double one on a sign doesn't close what the first has opened.
 const DOUBLE_MS = 500
+// So long after a drawing that Herdr stopped, the next one it stops is the first again.
+const CALM_MS = 10_000
 const LIST = 'list'
+// Outlives the mod's code, and is the window's own.
+const REST = 'desk'
 const NOWHERE      = { offset: 0, height: 0 }
 
 let shell               = null
@@ -41,12 +47,22 @@ let openedAt = -Infinity
 // Opened anew at another size, it goes on where it was.
 let isMoving = false
 
+// For the e2e tests: what becomes of answers. `late`: none comes; else nobody can tell.
+let loses = ''
+// Herdr keeps it when the mod is loaded again and when the app quits.
+const NOTE = 'pokemon.change'
 // Outlives every copy of the window.
 export const windows = new Windows(views, {
   desk: () => game.desk(),
   trouble: () => game.trouble(),
-  act: act => game.act(act),
-  look: () => game.look(),
+  async act(act, id) {
+    const answer = await game.act(act, id)
+    if (loses === 'late') return new Promise(() => {})
+    return loses ? { text: 'It may have been saved.', isDone: false, isUnsure: true } : answer
+  },
+  settle: id => game.settle(id),
+  note: id => void setShared(NOTE, id),
+  noted: () => (shared(NOTE)                             ) ?? null,
   family: familyOf,
   toast: text => game.toast(text),
   top: () => (shell ? { offset: shell.shelf.scroll.offset().y, height: shell.shelf.height } : NOWHERE),
@@ -75,6 +91,16 @@ export function openDesk(goal       = { to: windows.tab }) {
 
 const shut = () => void (shell && closeOverlay(shell.id))
 
+// Perhaps by another version of the mod.
+function restStored()              {
+  try {
+    const { to, at, typed, focus } = JSON.parse(localStorage.getItem(REST) )
+    return to in views && typeof at === 'string' && typed && typeof focus === 'string' ? { to, at, typed, focus } : null
+  } catch {
+    return null
+  }
+}
+
 export class Shell {
   id        
   ui    
@@ -92,8 +118,14 @@ export class Shell {
   artSeen = 0
   picture            = () => null
   rowsPicture                   = null
-  // For the e2e tests: the longest drawing and the longest look at the save, in ms. Herdr stops a drawing after some 60.
-  slowest = [0, 0]
+  rowsSince = 0
+  // Left so by a drawing, or one of the list's rows, that Herdr stopped for taking too long: it would stay half done.
+  isCut = false
+  cutAt = -Infinity
+  // How many in a row, and when it is drawn again.
+  cuts = 0
+  againAt = Infinity
+  rest = ''
   // What the e2e tests press, on the next beat.
   asked        = []
 
@@ -103,13 +135,24 @@ export class Shell {
     this.ui = new Ui(cx, this.room.width, this.room.height)
     for (const [name, view] of Object.entries(views)                         )
       for (const [key, placeholder] of Object.entries(view.fields ?? {}))
-        this.fields.set(`${name} ${key}`, new Field(placeholder          , text => windows.set({ [key]: text })))
+        this.fields.set(
+          `${name} ${key}`,
+          new Field(placeholder          , text => name === windows.tab && windows.set({ [key]: text })),
+        )
     shell = this
-    // The mod was loaded again under it: its props are all that is left.
-    if (!windows.isOpen) windows.open({ to: to ?? 'dex' })
+    // The mod was loaded again under it.
+    if (!windows.isOpen) {
+      const rest = restStored()
+      if (rest) windows.resume(rest)
+      else windows.open({ to: to ?? 'dex' })
+    }
     game.opened(true)
     this.changed()
-    cx.timer.every(WATCH_MS, cx => this.watch(cx))
+    cx.timer.every(WATCH_MS, cx => {
+      const from = Date.now()
+      this.watch(cx)
+      took('a look at the save', from)
+    })
   }
 
   /** Not in a render, where no field may be written to. */
@@ -129,12 +172,25 @@ export class Shell {
     const now = Date.now()
     if (now - this.bornAt < KEYS_LATE_MS && !this.ui.stops.some(s => s.id === this.ui.at && s.field))
       this.ui.handle.focus()
-    if (Math.abs(now - this.lookedAt) >= LOOK_MS || windows.doing) {
+    if (Math.abs(now - this.lookedAt) >= LOOK_MS || windows.doing || windows.isTakingIn) {
       windows.tick()
-      this.slowest[1] = Math.max(this.slowest[1] , Date.now() - now)
       this.lookedAt = now
+      const rest = JSON.stringify(windows.rest())
+      if (windows.desk && rest !== this.rest) localStorage.setItem(REST, (this.rest = rest))
       // The one that takes over goes on from here.
       if (this.fit()) return
+    }
+    if (this.isCut) {
+      this.isCut = false
+      this.ui.mend()
+      if (now - this.cutAt > CALM_MS) this.cuts = 0
+      this.cutAt = now
+      // At once, then ever more seldom: where it stops them all Herdr would have time for nothing else.
+      this.againAt = now + Math.min(8000, this.cuts++ && 250 * 2 ** this.cuts)
+    }
+    if (now >= this.againAt) {
+      this.againAt = Infinity
+      this.isDirty = true
     }
     art?.make()
     if (art && this.artSeen !== art.changes()) {
@@ -158,7 +214,12 @@ export class Shell {
     if (room !== JSON.stringify(this.room) && room === this.roomSeen) {
       isMoving = true
       windows.keep()
-      overlay(windows.tab)
+      try {
+        overlay(windows.tab)
+      } catch (err) {
+        isMoving = false
+        throw err
+      }
     }
     this.roomSeen = room
     return isMoving
@@ -219,8 +280,6 @@ export class Shell {
     const hands = this.hands(this.pictureInRow)
     const columns = how.columns ?? ui.size.columns
     const groups = windows.groups.map(({ title, keys }) => ({ ...(title ? { title } : {}), items: keys }))
-    // Under the notice that stays there is a row of nothing, for the last ones to be scrolled out from under it.
-    if (this.notice()) groups.push({ items: Array.from({ length: columns }, () => '') })
     const lines = linesOf(groups, columns, how.rowHeight ?? ui.size.cardRow)
     if (windows.wants && !isMoving) {
       this.scroll(windows.wants, lines)
@@ -232,7 +291,17 @@ export class Shell {
       shelf,
       groups,
       keyOf: key => key,
-      face: (key, look) => view.cell (key, hands, look),
+      face: (key, look) => {
+        if (!this.rowsSince) {
+          this.rowsSince = Date.now()
+          queueMicrotask(() => (this.rowsSince = 0))
+        }
+        this.isCut = true
+        const cell = view.cell (key, hands, look)
+        this.isCut = false
+        took('the rows of the list', this.rowsSince)
+        return cell
+      },
       chosen: s.at,
       onChoose: key => windows.choose(key),
       onOpen: () => view.enter?.(hands),
@@ -284,7 +353,7 @@ export class Shell {
 
   toast()                           {
     const { news, trouble } = windows
-    if (!this.hasLine) {
+    if (!this.hasLine && (windows.isFresh || windows.doing)) {
       const { text, ...more } = this.said()
       if (text) return { text, ...more }
     }
@@ -298,18 +367,18 @@ export class Shell {
 
   render()          {
     const { ui } = this
-    const from = Date.now()
     this.renders++
     const asked = art?.draw() ?? null
     this.picture = (species, wanted) => pictureIn(asked, species, wanted)
     this.hasLine = false
+    this.isCut = true
     ui.begin(windows.tab)
     const { desk } = windows
     const drawn = desk
       ? windows.view.draw(this.hands())
       : { children: [top(ui, []), empty(ui, { title: 'Your Pokémon are on their way' })], side: v_flex() }
     const question = windows.question()
-    const drawing = frame(ui, {
+    const whole = frame(ui, {
       ...drawn,
       money: desk ? walletLabel(desk.money).replace('🛒', '').trim() : '',
       onGo: to => windows.show(to),
@@ -328,8 +397,8 @@ export class Shell {
           }
         : undefined,
     })
-    this.slowest[0] = Math.max(this.slowest[0] , Date.now() - from)
-    return drawing
+    this.isCut = false
+    return whole
   }
 }
 
@@ -341,6 +410,8 @@ export function playDesk(how        , what        , char = '') {
     const key = { key: what === 'cmd-z' ? 'z' : what, keystroke: what, key_char: char, is_held: false, modifiers }
     // Several with commas between them: in the same moment.
     if (how === 'press') for (const id of what.split(',')) ui.stops.find(s => s.id === id)?.press?.(cx)
+    else if (how === 'lose') loses = what
+    else if (what === 'tab') ui.step(1, cx)
     else if (how === 'choose') (windows.choose(what), shell .shelf.show(what))
     else {
       // Herdr gives a letter to the field that has the keyboard.
@@ -358,6 +429,7 @@ export const deskState = () =>
     at: shell.ui.at,
     parts: shell.ui.stops.map(s => s.id),
     line: windows.line(),
+    off: windows.off,
     toast: shell.toast()?.text,
     question: windows.question()?.title,
     isWaiting: windows.doing !== null,
@@ -366,7 +438,7 @@ export const deskState = () =>
     offset: shell.shelf.scroll.offset().y,
     height: shell.shelf.height,
     keys: windows.groups.flatMap(g => g.keys).length,
+    isDark: shell.ui.p.isDark,
     hasKeys: shell.ui.handle.is_focused(),
     renders: shell.renders,
-    slowest: shell.slowest,
   }

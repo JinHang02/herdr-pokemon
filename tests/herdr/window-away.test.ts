@@ -38,7 +38,9 @@ let clock = 0
 let desk: Desk | null
 let trouble: Trouble | null
 let asked: { act: Act; answer(a: Answer | null): void }[]
-let reads: { done(): void; fail(err: Error): void }[]
+let reads: { done(isMade: boolean): void; fail(err: Error): void }[]
+// What Herdr keeps when the mod is loaded again.
+let noted: string | null = null
 let toasts: string[]
 let w: Windows
 beforeEach(t => {
@@ -49,13 +51,21 @@ beforeEach(t => {
   asked = []
   reads = []
   toasts = []
-  w = new Windows(
+  noted = null
+  w = loaded()
+  w.open({ to: 'box' })
+})
+// As the mod makes it when it is loaded.
+const loaded = () =>
+  new Windows(
     { dex: all, box: all, mart: all, region: all },
     {
       desk: () => desk,
       trouble: () => trouble,
       act: act => new Promise(answer => void asked.push({ act, answer })),
-      look: () => new Promise<void>((done, fail) => void reads.push({ done, fail })),
+      settle: () => new Promise((done, fail) => void reads.push({ done, fail })),
+      note: id => void (noted = id),
+      noted: () => noted,
       family: () => [],
       toast: text => void toasts.push(text),
       top: () => ({ offset: 0, height: 400 }),
@@ -64,8 +74,6 @@ beforeEach(t => {
       sailed() {},
     },
   )
-  w.open({ to: 'box' })
-})
 // A change may be taken in over several looks.
 const later = (ms = 1000) => {
   for (let n = 0; n < 10; n++) ((clock += ms / 10), w.tick())
@@ -91,7 +99,7 @@ test('the party goes away in the middle of a purchase: nothing is asked twice, a
   assert.deepEqual([off(), w.act(buy)], ['Checking your save…', false])
   later(6000)
   assert.ok(reads.length > 1)
-  reads.at(-1)!.done()
+  reads.at(-1)!.done(true)
   await soon()
   assert.equal(off(), undefined)
   assert.equal(asked.length, 1)
@@ -119,9 +127,63 @@ test('closed, and no one knows whether it was made: a toast says so, and opened 
   w.open({ to: 'mart' })
   assert.deepEqual([off(), w.act(buy)], ['Checking your save…', false])
   later(6000)
-  reads.at(-1)!.done()
+  reads.at(-1)!.done(true)
   await soon()
   assert.deepEqual([off(), w.act(buy)], [undefined, true])
+})
+
+test('the mod loaded again in the middle of a change: nothing can be pressed until the window says what became of it', async () => {
+  for (const [isMade, says] of [
+    [true, 'Your last change was saved.'],
+    [false, 'Your last change was not saved: nothing was changed.'],
+  ] as const) {
+    w = loaded()
+    w.open({ to: 'mart' })
+    w.act(buy)
+    assert.ok(noted)
+    w = loaded()
+    desk = null
+    w.open({ to: 'mart' })
+    const were = reads.length
+    later(20_000)
+    assert.equal(reads.length, were, 'the game has not started yet')
+    desk = kanto
+    later()
+    assert.deepEqual([off(), w.act(buy), reads.length], ['Checking your save…', false, were + 1])
+    reads.at(-1)!.done(isMade)
+    await soon()
+    assert.deepEqual([w.line().text, off(), noted], [says, undefined, null])
+    // Nothing more to tell the next time.
+    w = loaded()
+    w.open({ to: 'mart' })
+    assert.equal(off(), undefined)
+  }
+})
+
+test('looked for only long after, the save may have forgotten it: then it is not said to be undone', async () => {
+  for (const [ms, says] of [
+    [60_000, /^Your last change was not saved/],
+    [60 * 60_000, /^Nobody can tell/],
+  ] as const) {
+    w.act(buy)
+    w.close()
+    w = loaded()
+    clock += ms
+    w.open({ to: 'mart' })
+    w.tick()
+    reads.at(-1)!.done(false)
+    await soon()
+    assert.match(w.line().text!, says)
+  }
+})
+
+test('closed before it is known whether it was made, a toast tells once it is', async () => {
+  w.act(buy)
+  w.close()
+  await answer(UNSURE)
+  reads[0]!.done(true)
+  await soon()
+  assert.deepEqual([toasts, noted], [[UNSURE.text, 'Your last change was saved.'], null])
 })
 
 test('Undo pressed again and again is asked once, and not at all while the party is away', async () => {
@@ -163,17 +225,15 @@ test('the game starts again under a question: the yes asks nothing, and the ques
   assert.deepEqual([asked.length, w.question()], [1, null])
 })
 
-test('the way back to one that was let go of meanwhile leads to its window, with nobody chosen', () => {
+test('the way back to one that was let go of meanwhile leads to its window, with the first one chosen', () => {
   w.choose('b40')
   w.go({ to: 'dex', at: 'p1' })
   w.go({ to: 'mart' })
   desk = { ...kanto, box: kanto.box.filter(m => m.id !== 'b40') }
   later()
   assert.deepEqual([w.back(), w.tab, w.s.at], [true, 'dex', 'p1'])
-  assert.deepEqual([w.back(), w.tab, w.s.at], [true, 'box', ''])
+  assert.deepEqual([w.back(), w.tab, w.s.at], [true, 'box', w.groups[0]!.keys[0]])
   assert.ok(!w.groups[0]!.keys.includes('b40'))
-  w.set({ ask: 'release' })
-  assert.equal(w.question(), null)
 })
 
 test('started over on another computer: the question goes, Undo says why not, and every window can still be opened', async () => {

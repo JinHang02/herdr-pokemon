@@ -1,6 +1,6 @@
                                      
 
-                                           
+                                                  
 import { CLEAR } from './game/sprite.js'
                                             
 
@@ -78,37 +78,65 @@ export const sideOf = (n        ) => n + (n % 2)
            
                 
                                                   
+                                                                                                  
+                                                                                            
  
 
 /**
  * The scene as boxes, from the bottom up: a layer is its picture, or a block per run of a colour while it has none to show.
  * What may be late waits for the landscape's picture or its own, the fog for its own alone: in blocks they would take too long.
  * @param isSlow a landscape without its picture is a block a row.
+ * @param before the picture of the landscape that stands until this one's has loaded.
  */
-export function boxesOf({ layers, width }                                  , shown            , isSlow = false)        {
+export function boxesOf(
+  { layers, width }                                  ,
+  shown            ,
+  isSlow = false,
+  before                = null,
+)        {
   const loading        = []
   const out        = []
   let hasLand = false
-  for (const [i, { img, left, top, clip, tint, isLate }] of layers.entries()) {
+  for (const [i, { img, left, top, clip, tint, isLate, glide: to }] of layers.entries()) {
+    const glide = to && {
+      id: to.id,
+      isSmooth: Boolean(to.isSmooth),
+      left,
+      top,
+      x: to.left,
+      y: to.floor + 1 - img.height,
+    }
     const height = Math.min(img.height, clip + 1 - top)
     if (height <= 0 || left >= width || left + img.width <= 0) continue
     const file = shown?.(img, tint)
-    const picture = file && { path: file.path, w: sideOf(img.width), h: sideOf(img.height) }
+    const pictured = (path        ) => ({ path, w: sideOf(img.width), h: sideOf(img.height) })
+    const picture = file && pictured(file.path)
     if (i === 0) hasLand = !!file?.isLoaded
-    if (picture && file.isLoaded)
-      out.push({ x: left, y: top, w: img.width, h: height < img.height ? height : picture.h, picture })
+    const shows = file?.isLoaded ? picture : i === 0 && before ? pictured(before) : null
+    // Under the landscape, where it loads unseen.
+    if (picture && !file.isLoaded) loading.push({ x: 0, y: 0, w: picture.w, h: picture.h, picture })
+    if (shows)
+      out.push({
+        x: left,
+        y: top,
+        w: img.width,
+        h: height < img.height ? height : shows.h,
+        picture: shows,
+        ...(glide && { glide }),
+      })
     else {
-      // Under the landscape, where it loads unseen.
-      if (picture) loading.push({ x: 0, y: 0, w: picture.w, h: picture.h, picture })
+      // Its clouds would drift over the old night.
+      if (i > 0 && before && img.width === layers[0] .img.width) continue
       if (isLate && (!hasLand || runsOf(img).length > 400)) continue
       for (const [x, y, w, c] of i > 0 ? runsOf(img) : isSlow ? coverOf(img).slice(0, img.height) : coverOf(img))
         if (y < height && top + y >= 0 && left + x < width && left + x + w > 0)
-          out.push({ x: left + x, y: top + y, w, h: 1, colour: colourOf(c, tint) })
+          out.push({ x: left + x, y: top + y, w, h: 1, colour: colourOf(c, tint), ...(glide && { glide }) })
     }
   }
   return [...loading, ...out]
 }
 
+const isSameGlide = (a        , b        ) => a?.left === b?.left && a?.floor === b?.floor
 const isSameImg = (a        , b        ) => {
   if (a === b) return true
   const [was, now] = [runsOf(a), runsOf(b)]
@@ -122,5 +150,12 @@ export const isSameScene = (a        , b        ) =>
   a.layers.length === b.layers.length &&
   a.layers.every((l, i) => {
     const m = b.layers[i] 
-    return l.left === m.left && l.top === m.top && l.clip === m.clip && l.tint === m.tint && isSameImg(l.img, m.img)
+    return (
+      l.left === m.left &&
+      l.top === m.top &&
+      l.clip === m.clip &&
+      l.tint === m.tint &&
+      isSameGlide(l.glide, m.glide) &&
+      isSameImg(l.img, m.img)
+    )
   })

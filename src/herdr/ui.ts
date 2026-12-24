@@ -191,13 +191,34 @@ export class Ui {
     return this.family === 'region' ? this.size.sideCard : this.size.side
   }
 
+  // Of the last whole drawing, while another is under way: Herdr can stop one half way.
+  private whole: Pick<Ui, 'stops' | 'no'> | null = null
+  /** After a drawing that was stopped the keys go by the last whole one. */
+  mend() {
+    Object.assign(this, this.whole)
+    this.whole = null
+  }
+
   /** The first thing in every render, before any part is made. */
   begin(family: Family) {
     this.family = family
+    this.whole ??= { stops: this.stops, no: this.no }
     reread()
     this.p = paletteFor(theme().background!)
     this.stops = []
     this.no = null
+    this.showing = { name: '' }
+  }
+
+  /** The one that is drawn: its key in the list, if there is one, and the name over its picture. */
+  showing: { key?: string; name: string } = { name: '' }
+  private shown: { family?: Family; key?: string; name?: string } = {}
+  /** Called by the frame: the side starts at the top for another one, and stays where it is while the same one changes. */
+  startSide() {
+    const { family, showing, shown } = this
+    const isSame = showing.key === undefined ? showing.name === shown.name : showing.key === shown.key
+    if ((family !== shown.family || !isSame) && this.sideScroll.offset().y > 0) this.sideScroll.scroll_to_item(0)
+    this.shown = { ...shown, family, ...showing }
   }
 
   /** A part that takes the keyboard, in the order of the Tab key. */
@@ -208,8 +229,7 @@ export class Ui {
   /** Makes the parts of the scrolled side, remembering which of them each stop is in. */
   inside(parts: (() => Element)[]) {
     return parts.map((part, i) => {
-      // The picture is before them.
-      this.child = i + 1
+      this.child = i
       try {
         return part()
       } finally {
@@ -228,17 +248,17 @@ export class Ui {
     return this.at === id && !this.open && !this.menu
   }
 
-  /** How high the picture of the side and each of its parts are, in points. */
+  /** How high each part of the side is, in points. */
   sideHeights: number[] = []
-  /** To the next of `count` parts, by the picture above them, that isn't all in sight. */
+  /** To the next of `count` parts that isn't all in sight. */
   scrollSide(key: 'up' | 'down' | 'home' | 'end', count: number) {
     const top = this.sideScroll.offset().y
     const bottom = top + this.sideScroll.viewport_size().height
     let end = 0
-    const parts = Array.from({ length: count + 1 }, (_, i) => ({ from: end, to: (end += this.sideHeights[i] ?? 0) }))
+    const parts = Array.from({ length: count }, (_, i) => ({ from: end, to: (end += this.sideHeights[i] ?? 0) }))
     const at = {
       home: 0,
-      end: count,
+      end: count - 1,
       down: parts.findIndex(part => part.to > bottom + 1),
       up: parts.findLastIndex(part => part.from < top - 1),
     }[key]
@@ -282,6 +302,7 @@ export class Ui {
    * and afterwards where it was. When the part that had it is gone, the list has it.
    */
   settle(asking: string | null) {
+    this.whole = null
     const was = this.at
     if (asking !== null && asking !== this.asking) {
       if (this.asking === null) this.atBefore = this.at
@@ -303,6 +324,7 @@ export class Ui {
 
   /** By Tab: a part that has nothing to do is passed over. */
   step(by: 1 | -1, cx: Context) {
+    this.mend()
     this.isByKeys = true
     this.shutMenus()
     const at = this.stops.find(s => s.id === this.at)
@@ -336,6 +358,7 @@ export class Ui {
 
   /** Answers whether the key was the window's own. */
   press(e: Pick<KeyEvent, 'key' | 'keystroke' | 'key_char' | 'is_held' | 'modifiers'>, cx: Context): boolean {
+    this.mend()
     const { key } = e
     const stop = this.stops.find(s => s.id === this.at)
     const isTyping = Boolean(stop?.field)

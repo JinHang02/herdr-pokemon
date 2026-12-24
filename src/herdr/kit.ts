@@ -8,7 +8,7 @@ import { window as herdrWindow } from 'herdr'
 import { zoom } from './cells'
 import type { IconName } from './icons'
 import { fitText, mix, widthOf } from './look'
-import type { Family, Fill, Paint, Palette, PokemonType } from './look'
+import type { Family, Fill, Paint, Palette, PokemonType, Sizes } from './look'
 import { Ui } from './ui'
 import type { Act, Field, MenuItem, Shelf, WindowKeys } from './ui'
 
@@ -28,6 +28,8 @@ export const FAMILIES: [Family, string][] = [
 const ICONS = 'mods/pokemon/icons'
 const ROUND = 24
 const TARGET = 32
+// What a ring takes outside its element, and a point.
+const RING = 6
 
 // Herdr's own face has no bold: 600 and 700 are the only ones the system's has beside the regular.
 const font = () =>
@@ -149,6 +151,7 @@ export function button(ui: Ui, props: ButtonProps): Element {
       ui,
       h_flex()
         .flex_none()
+        .max_w_full()
         .min_h(TARGET)
         .gap(5)
         .items_center()
@@ -158,6 +161,7 @@ export function button(ui: Ui, props: ButtonProps): Element {
         .when(props.icon !== undefined, el => el.child(icon(props.icon!, 15, ink)))
         .child(
           div()
+            .min_w(0)
             .border_b(2)
             .border_color(off ? '#00000000' : ink)
             .hover(s => s.border_b(4))
@@ -820,6 +824,7 @@ export type ListProps<T> = {
 export function list<T>(ui: Ui, props: ListProps<T>): Element {
   const { id, shelf, groups, keyOf, face, chosen, onChoose, onOpen, zone } = props
   const { size } = ui
+  if (chosen) ui.showing.key = chosen
   const columns = props.columns ?? size.columns
   const rowHeight = props.rowHeight ?? size.cardRow
   const lines = linesOf(groups, columns, rowHeight)
@@ -852,8 +857,9 @@ export function list<T>(ui: Ui, props: ListProps<T>): Element {
       if (key === 'space') return true
       // With nobody chosen it goes on from where one went, or begins.
       const from = at < 0 ? keys.indexOf('') : at
-      const to = from < 0 ? 0 : entryBy(lines, from, key, page)
-      if (to === null) return false
+      const by = entryBy(lines, Math.max(from, 0), key, page)
+      if (by === null) return false
+      const to = from < 0 ? 0 : by
       const next =
         key !== 'home' && (key === 'end' || to < from)
           ? keys.slice(0, to + 1).findLast(Boolean)
@@ -982,6 +988,11 @@ export type ItemProps = {
   endIcon?: IconName
   speech: string
 }
+// Behind every item, whatever the theme is: some are nearly black, and the nearly white ones have a dark edge.
+const ITEM_DISC = '#dbe2f1'
+/** How wide an item of the Mart is drawn: in its row, or large, where it stays under the name, however long that is. */
+export const itemSide = ({ isSmall, isShort }: Sizes, isLarge = false) =>
+  isLarge ? (isSmall ? (isShort ? 74 : 112) : 160) : isSmall ? 32 : 36
 /** A row of the Mart as a list draws it, with no handlers of its own. */
 export function itemFace(ui: Ui, item: ItemProps, { isChosen, isFocused }: CardLook = {}): Element {
   const { p, size } = ui
@@ -1001,7 +1012,18 @@ export function itemFace(ui: Ui, item: ItemProps, { isChosen, isFocused }: CardL
     .hover(s => s.bg(pointedAt(p.card, p)))
     .text_color(p.ink)
     .text_size(size.text.strong)
-    .when(item.picture !== undefined, el => el.child(pictureOf(ui, item.picture!, size.isSmall ? 36 : 44)))
+    .when(item.picture !== undefined, el =>
+      el.child(
+        h_flex()
+          .flex_none()
+          .size(size.isSmall ? 40 : 48)
+          .items_center()
+          .justify_center()
+          .rounded_full()
+          .bg(ITEM_DISC)
+          .child(pictureOf(ui, item.picture!, itemSide(size))),
+      ),
+    )
     .child(
       v_flex()
         .flex_1()
@@ -1098,7 +1120,8 @@ export type BarProps = {
 }
 export function bar(ui: Ui, { total, seen, caught, goal, family = 'dex', speech, isThin }: BarProps): Element {
   const { p } = ui
-  const share = (n: number): `${number}%` => `${Math.round((Math.min(n, total) / Math.max(total, 1)) * 1000) / 10}%`
+  const share = (n: number, most = 100): `${number}%` =>
+    `${Math.min(most, Math.round((n / Math.max(total, 1)) * 1000) / 10)}%`
   const height = isThin ? 10 : 16
   const part = (n: number, colour: Color) =>
     div()
@@ -1106,12 +1129,15 @@ export function bar(ui: Ui, { total, seen, caught, goal, family = 'dex', speech,
       .left(0)
       .top(0)
       .h_full()
-      .w(share(n))
+      // One short of all is seen to be.
+      .w(share(n, n < total ? 98 : 100))
       .rounded(height / 2)
       .bg(colour)
-  // Its white end tells it from the paler part, and in the dark from the rest of the bar.
+  // Its white end tells it from the paler part, and in the dark from the rest of the bar, if there is any.
   const done = (n: number) =>
-    part(n, p.family[family].fill).when(p.isDark || n < seen, el => el.border_r(2).border_color('#ffffff'))
+    part(n, p.family[family].fill).when(n < seen || (p.isDark && n < total), el =>
+      el.border_r(2).border_color('#ffffff'),
+    )
   return div()
     .id(`bar-${speech}`)
     .role('progress_indicator')
@@ -1285,14 +1311,17 @@ export type ArtProps = {
   line?: string
   /** The Box's is lower, as the party is under it. */
   isLow?: boolean
+  /** An item fills its picture to the edge, so it is smaller. */
+  isItem?: boolean
 }
 /** The coloured panel with the big picture. */
 export function artwork(ui: Ui, art: ArtProps): Element {
   const { size } = ui
   const { paint } = art
+  ui.showing.name = art.name
   const height = size.isSmall
     ? size.isShort
-      ? 148
+      ? 132
       : art.isLow
         ? 150
         : 188
@@ -1301,8 +1330,11 @@ export function artwork(ui: Ui, art: ArtProps): Element {
         ? 172
         : 212
       : 276
-  const picture = Math.round(height * (size.isSmall ? 0.82 : art.isLow ? 0.98 : 0.885))
-  const disc = Math.round(height * (art.isLow ? 1.28 : 1.13))
+  // A large Pokémon no wider than this keeps off its name, whichever of the 905 it is.
+  const share = size.isSmall ? 0.82 : !art.isLow ? 0.76 : art.types && !size.isShort ? 0.85 : 0.98
+  const picture = art.isItem ? itemSide(size, true) : Math.round(height * share)
+  // An item's is no larger than it needs, as white words can't be read on it.
+  const disc = Math.round(art.isItem ? picture * 1.12 : height * (art.isLow ? 1.28 : 1.13))
   const width = ui.sideWidth
   const pad = size.isSmall ? 14 : 24
   const most = Math.round(size.text.name * (art.isLow ? 0.8 : 1))
@@ -1312,9 +1344,9 @@ export function artwork(ui: Ui, art: ArtProps): Element {
     h_flex()
       .flex_none()
       .h(size.isSmall ? 24 : 28)
-      .pl(8)
-      .pr(11)
-      .gap(6)
+      .pl(size.isSmall ? 7 : 8)
+      .pr(size.isSmall ? 9 : 11)
+      .gap(size.isSmall ? 4 : 6)
       .items_center()
       .rounded(14)
       .bg(paint.ink)
@@ -1323,9 +1355,13 @@ export function artwork(ui: Ui, art: ArtProps): Element {
       .font_bold()
       .child(icon(name, 15, paint.field))
       .child(label)
+  const isLowest = size.isSmall && size.isShort
+  const tags = (art.tags ?? []).map(tag => pill(tag.label, tag.icon))
+  // There is room for one row of them in the lowest panel: what isn't a type is beside the number.
+  const beside = isLowest && !art.isLow && art.over !== undefined ? tags : []
   const pills = [
     ...(art.types ?? []).map(type => pill(type[0]!.toUpperCase() + type.slice(1), typeIcon(type))),
-    ...(art.tags ?? []).map(tag => pill(tag.label, tag.icon)),
+    ...(beside.length ? [] : tags),
   ]
   return div()
     .relative()
@@ -1336,18 +1372,18 @@ export function artwork(ui: Ui, art: ArtProps): Element {
     .child(
       div()
         .absolute()
-        .right(Math.round(disc * -0.15))
-        .bottom(Math.round(disc * -0.22))
+        .right(art.isItem ? pad - 6 - (disc - picture) / 2 : Math.round(disc * -0.15))
+        .bottom(art.isItem ? 4 - (disc - picture) / 2 : Math.round(disc * -0.22))
         .size(disc)
         .rounded_full()
-        .bg(paint.disc),
+        .bg(art.isItem ? ITEM_DISC : paint.disc),
     )
     .child(
       div()
         .absolute()
         // A low one reaches as high as the close button.
-        .right(size.isSmall ? 0 : art.isLow ? 40 : -6)
-        .bottom(art.picture.path ? 2 : 0)
+        .right(art.isItem ? pad - 6 : size.isSmall ? 0 : art.isLow ? 40 : -6)
+        .bottom(art.isItem ? 4 : art.picture.path ? 2 : 0)
         .child(pictureOf(ui, art.picture, picture, paint.ink)),
     )
     .child(
@@ -1355,20 +1391,27 @@ export function artwork(ui: Ui, art: ArtProps): Element {
         .relative()
         .size_full()
         .px(pad)
-        .pt(size.isSmall ? 8 : art.isLow ? 12 : 16)
+        .pt(isLowest ? 6 : size.isSmall ? 8 : art.isLow ? 12 : 16)
         .pb(size.isSmall ? 8 : 14)
+        .when(size.isSmall, el => el.line_height(1.25))
         .items_start()
         .text_color(paint.ink)
         .when(art.over !== undefined, el =>
           el.child(
-            art.onOver
-              ? // As high as the words, though it is easier to hit.
-                h_flex()
-                  .h(24)
-                  .child(
-                    button(ui, { id: 'over', label: art.over!, kind: 'link', ink: paint.ink, onPress: art.onOver }),
-                  )
-              : div().text_size(size.text.strong).font_semibold().child(art.over!),
+            h_flex()
+              .gap(8)
+              .items_center()
+              .child(
+                art.onOver
+                  ? // As high as the words, though it is easier to hit.
+                    h_flex()
+                      .h(24)
+                      .child(
+                        button(ui, { id: 'over', label: art.over!, kind: 'link', ink: paint.ink, onPress: art.onOver }),
+                      )
+                  : div().text_size(size.text.strong).font_semibold().child(art.over!),
+              )
+              .children(beside),
           ),
         )
         .child(
@@ -1382,7 +1425,7 @@ export function artwork(ui: Ui, art: ArtProps): Element {
         .when(art.line !== undefined, el => el.child(div().mt(4).text_size(16).font_bold().child(art.line!)))
         .when(pills.length > 0, el =>
           el.child(
-            (art.isLow ? h_flex().flex_wrap() : v_flex())
+            (art.isLow || isLowest ? h_flex().flex_wrap() : v_flex())
               .mt(size.isSmall ? 4 : 7)
               .gap(5)
               .items_start()
@@ -1449,78 +1492,84 @@ export function side(ui: Ui, { paint, art, parts, foot }: SideProps): Element {
     div()
       .id(`side-${i}`)
       .flex_none()
-      .on_size_change(({ height }) => (ui.sideHeights[i] = height / zoom()))
-  return v_flex()
-    .id('side')
-    .role('region')
-    .accessibility_label('Details')
-    .when(ui.isActive('side'), el => el.aria_active_descendant())
-    .relative()
-    .flex_none()
-    .w(ui.sideWidth)
-    .when(isCard, el =>
-      el
-        .h(size.height - 2 * gap)
-        .my(gap)
-        .mr(gap)
-        .rounded(round)
-        .shadow_lg(),
-    )
-    .when(!isCard, el => el.h_full().rounded_tr(round).rounded_br(round))
-    .min_h(0)
-    .bg(paint.field)
-    .child(
-      v_flex()
-        .id('side-scroll')
-        .flex_1()
-        .min_h(0)
-        .overflow_y_scroll()
-        .track_scroll(ui.sideScroll)
-        .child(part(0).when(art !== null, el => el.child(art!)))
-        .children(
-          made.map((el, i) =>
-            part(i + 1)
+      // Under it room for a ring, over the next one's.
+      .pb(RING)
+      .mb(-RING)
+      .on_size_change(({ height }) => (ui.sideHeights[i] = height / zoom() - RING))
+  return (
+    v_flex()
+      .id('side')
+      .role('region')
+      .accessibility_label('Details')
+      .when(ui.isActive('side'), el => el.aria_active_descendant())
+      .relative()
+      .flex_none()
+      .w(ui.sideWidth)
+      .when(isCard, el =>
+        el
+          .h(size.height - 2 * gap)
+          .my(gap)
+          .mr(gap)
+          .rounded(round)
+          .shadow_lg(),
+      )
+      .when(!isCard, el => el.h_full().rounded_tr(round).rounded_br(round))
+      .min_h(0)
+      .bg(paint.field)
+      // Over what scrolls, or that would pass under the close button.
+      .when(art !== null, el => el.child(art!))
+      .child(
+        v_flex()
+          .id('side-scroll')
+          .flex_1()
+          .min_h(0)
+          .overflow_y_scroll()
+          .track_scroll(ui.sideScroll)
+          .bg(p.card)
+          .rounded_t(size.isSmall ? 18 : ROUND)
+          .children(
+            made.map((el, i) =>
+              part(i)
+                .px(pad)
+                .pt(heads.has(i) ? (size.isSmall ? 12 : 16) : 6)
+                .child(el),
+            ),
+          )
+          .child(div().flex_none().h(12)),
+      )
+      .child(
+        foot
+          ? v_flex()
+              .flex_none()
               .px(pad)
-              .pt(heads.has(i) ? (size.isSmall ? 12 : 16) : 6)
+              .pt(10)
+              .pb(14)
+              .gap(8)
               .bg(p.card)
-              .when(i === 0, el => el.rounded_t(size.isSmall ? 18 : ROUND))
-              .child(el),
-          ),
-        )
-        .child(div().flex_1().min_h(12).bg(p.card)),
-    )
-    .child(
-      foot
-        ? v_flex()
-            .flex_none()
-            .px(pad)
-            .pt(10)
-            .pb(14)
-            .gap(8)
-            .bg(p.card)
-            .border_t(2)
-            .border_color(p.off)
-            .rounded_br(round)
-            .when(isCard, el => el.rounded_bl(round))
-            .child(foot())
-        : div()
-            .flex_none()
-            .h(round)
-            .bg(p.card)
-            .rounded_br(round)
-            .when(isCard, el => el.rounded_bl(round)),
-    )
-    .child(Scrollbar.vertical('side-scroll').absolute().inset_0())
-    .when(ui.isAt('side'), el =>
-      el.child(
-        div()
-          .absolute()
-          .inset(4)
-          .rounded(round - 4)
-          .border(3)
-          .border_color(p.ink),
-      ),
-    )
+              .border_t(2)
+              .border_color(p.off)
+              .rounded_br(round)
+              .when(isCard, el => el.rounded_bl(round))
+              .child(foot())
+          : div()
+              .flex_none()
+              .h(round)
+              .bg(p.card)
+              .rounded_br(round)
+              .when(isCard, el => el.rounded_bl(round)),
+      )
+      .child(Scrollbar.vertical('side-scroll').absolute().inset_0())
+      .when(ui.isAt('side'), el =>
+        el.child(
+          div()
+            .absolute()
+            .inset(4)
+            .rounded(round - 4)
+            .border(3)
+            .border_color(p.ink),
+        ),
+      )
+  )
 }
 
 /** The foot of the right half: buttons in a row, and over them why they are off or what they cost. */
@@ -1533,6 +1582,16 @@ export function foot(
     .when(why !== undefined, el => el.child(note(ui, { text: why!, kind: isBad ? 'bad' : 'plain' })))
     .child(h_flex().gap(8).items_center().children(children))
 }
+
+/** The mark of a region, before its name. */
+export const regionDot = (ui: Ui, color: string, size = 12): Element =>
+  div()
+    .size(size)
+    .flex_none()
+    .rounded_full()
+    .bg(color as Color)
+    .border(1)
+    .border_color(ui.p.ink)
 
 /** A heading and what is under it. */
 export function section(ui: Ui, title: string, children: (Element | string)[]): Element {
@@ -1550,8 +1609,8 @@ export type EvolutionStep = {
   name: string
   picture: Picture
   isHere: boolean
-  /** Of the region of the species shown it isn't. */
-  region?: string
+  /** Where it lives, when that isn't where the species shown does. */
+  region?: { name: string; color: string }
   /** How it comes about: any of them. A stone is a link. */
   ways: Way[]
   onPress: Act
@@ -1566,6 +1625,14 @@ export function evolution(ui: Ui, props: EvolutionProps): Element {
 /** The same as parts of a `side`, after a heading: a row for each stage where there are many, for the keyboard. */
 export function evolutionParts(ui: Ui, { paint, stages }: EvolutionProps): (() => Element)[] {
   const { p, size } = ui
+  const where = ({ name, color }: NonNullable<EvolutionStep['region']>) =>
+    h_flex()
+      .gap(4)
+      .items_center()
+      .text_size(size.text.note)
+      .text_color(p.muted)
+      .child(regionDot(ui, color, 10))
+      .child(name)
   const way = (step: EvolutionStep) => (w: Way, i: number) =>
     w.onPress
       ? button(ui, { id: `way-${step.id}-${i}`, label: w.text, kind: 'link', isSmall: true, onPress: w.onPress })
@@ -1590,9 +1657,7 @@ export function evolutionParts(ui: Ui, { paint, stages }: EvolutionProps): (() =
           .justify_end()
           .gap_x(6)
           .items_center()
-          .when(step.region !== undefined, el =>
-            el.child(div().text_size(size.text.note).text_color(p.muted).child(step.region!)),
-          )
+          .when(step.region !== undefined, el => el.child(where(step.region!)))
           .children(ways),
       )
     })
@@ -1625,9 +1690,7 @@ export function evolutionParts(ui: Ui, { paint, stages }: EvolutionProps): (() =
       .text_center()
       .child(face)
       .children(step.ways.map(way(step)))
-      .when(step.region !== undefined, el =>
-        el.child(div().text_size(size.text.note).text_color(p.muted).child(step.region!)),
-      )
+      .when(step.region !== undefined, el => el.child(where(step.region!)))
   }
   return [
     () =>
@@ -1718,6 +1781,7 @@ export function frame(ui: Ui, props: FrameProps): Element {
   const { p, size, family } = ui
   const fam = p.family[family]
   ui.keys = props
+  ui.startSide()
   const parts = ui.stops
   ui.stops = []
   const tab = ([to, name]: [Family, string]): Element => {
@@ -1838,7 +1902,17 @@ export function frame(ui: Ui, props: FrameProps): Element {
               .min_w(0)
               .h_full()
               .when(isSea, el => el.text_color(fam.ink))
-              .children(props.children),
+              .children(props.children)
+              // Under the list, that no card is half covered; the map has room for it.
+              .when(Boolean(toast) && !isSea, el =>
+                el.child(
+                  div()
+                    .flex_none()
+                    .px(size.pad)
+                    .py(10)
+                    .child(toast as Element),
+                ),
+              ),
           )
           .child(props.side)
           .child(
@@ -1849,7 +1923,7 @@ export function frame(ui: Ui, props: FrameProps): Element {
               .child(shut),
           ),
       )
-      .when(Boolean(toast), el =>
+      .when(Boolean(toast) && isSea, el =>
         el.child(
           div()
             .absolute()

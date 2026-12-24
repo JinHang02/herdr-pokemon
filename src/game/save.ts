@@ -81,7 +81,8 @@ export type Save = {
   earned?: number
   foldedMoney?: Record<string, number>
   journey: Journey
-  // The windows' last changes, newest first, by an id each asked with: one whose answer was lost is never made twice.
+  // The last catches and the windows' last changes, newest first, by an id each came with: one whose answer was lost is
+  // never made twice.
   // No reason for a new SAVE_VERSION: a release that drops them loses only that.
   acts?: string[]
 }

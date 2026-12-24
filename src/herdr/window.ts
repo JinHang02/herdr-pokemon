@@ -4,8 +4,11 @@ import type { PictureOf } from './art'
 import type { Element } from 'gpui-kit'
 
 import type { Act, Answer, Desk, EvoStep, Mon } from '../game/desk'
+import { newId, TOO_NEW } from '../game/save'
 import type { RegionId } from '../game/travel-regions'
 import type { Trouble } from './game'
+import { messageOf } from './host'
+import { UNREACHED } from './shared'
 import type { CardLook } from './kit'
 import type { Family as Name } from './look'
 import type { Act as Press, Dragging, Field, Ui } from './ui'
@@ -115,6 +118,8 @@ export type Hands<S extends Place> = {
   field(key: keyof S & string): Field
 }
 
+export type Rest = { to: Name; at: string; typed: Partial<Place>; focus: string }
+
 // ── The list ──
 
 const keysOf = (groups: Group[]) => groups.flatMap(g => g.keys)
@@ -204,15 +209,20 @@ export function undoOff(undo: Act, desk: Desk): string | null {
 export type Top = { offset: number; height: number }
 export type Views = { [N in Name]: View<any, N> }
 type States = { [N in Name]?: Place }
+// `at`: when it was last looked for. `why`: that it can't be, in words; '' for once.
+type Unsure = { id: string; at: number; why?: string }
 type Step = { tab: Name; states: States; own: States; top: Top; focus: string }
 /** What the windows need of the game and of what draws them. */
 export type Around = {
   desk(): Desk | null
   trouble(): Trouble | null
   /** Null: another one is still on its way, and this one wasn't asked. */
-  act(act: Act): Promise<Answer | null>
-  /** Reads the save anew: `desk` is as it stands once this is done. Fails when it can't be read. */
-  look(): Promise<unknown>
+  act(act: Act, id: string): Promise<Answer | null>
+  /** Whether the change `id` was made; if not, it never will be. Fails while nobody can tell. */
+  settle(id: string): Promise<boolean>
+  /** Keeps the id of the change on its way, also when the mod is loaded again; null once it is known what became of it. */
+  note(id: string | null): void
+  noted(): string | null
   family(desk: Desk, number: number): EvoStep[]
   toast(text: string): void
   /** Of the list and the keyboard now. */
@@ -227,6 +237,10 @@ export type Around = {
 // Under this nobody needs to be told that something is waited for.
 const SAVING_MS = 300
 const LONG_MS = 5000
+// The game answers after 40 s, whatever has happened, unless Herdr has cut that off.
+const CUT_MS = 45_000
+// The save keeps the ids of the last 30 changes: by then others may have pushed one out.
+const OLD_MS = 10 * 60_000
 const NEWS_MS = 10_000
 // How often a save that can't be read, or doesn't answer, is asked for again.
 const CHECK_MS = 5000
@@ -260,13 +274,20 @@ export class Windows {
   wants: { top?: Top; isAsLeft?: true } | null = null
   /** Which part gets the keyboard next, '' for the list. */
   focus: string | null = null
-  said: { text: string; isBad: boolean } | null = null
+  said: { text: string; isBad: boolean; at: number } | null = null
+  /** Whether that was said a moment ago: where a view has no fixed line it is told that long, over the list. */
+  isFresh = false
+  private resumes: Pick<Rest, 'typed' | 'focus'> | null = null
   undo: Act | null = null
   news: (News & { at: number }) | null = null
-  doing: { act: Act; at: number; told: string } | null = null
+  // Told after news of joy.
+  next: News | null = null
+  doing: { act: Act; id: string; at: number; told: string } | null = null
   mine: { act: Act; at: number } | null = null
-  // The last change may or may not have been made. `at`: when it was last looked for.
-  unsure: { at: number } | null = null
+  // The last change may or may not have been made.
+  unsure: Unsure | null = null
+  // A change being taken in, and what is still to be worked out for it.
+  coming: { desk: Desk; todo: ((desk: Desk) => unknown)[] } | null = null
   posed: { of: string; question: Question } | null = null
   families = new Map<number, EvoStep[]>()
 
@@ -289,7 +310,7 @@ export class Windows {
   get off(): string | null {
     if (this.trouble) return this.trouble.text
     if (!this.around.desk()) return STARTING
-    return this.unsure && 'Checking your save…'
+    return this.unsure && (this.unsure.why || 'Checking your save…')
   }
 
   // ── Opening, links and back ──
@@ -304,11 +325,33 @@ export class Windows {
     else {
       this.families.clear()
       Object.assign(this, { isOpen: true, desk: this.around.desk() ?? this.desk, trouble: this.around.trouble() })
+      // The mod was loaded again in the middle of it.
+      const id = this.doing ? null : this.around.noted()
+      if (id) this.unsure ??= { id, at: 0 }
     }
     // Without a save yet, it goes there once there is one.
     this.goal = this.desk ? null : goal
     if (Object.keys(goal).length > 1 && this.desk) this.arrive(goal)
     else this.enter(goal.to, this.left(goal.to))
+    if (!this.desk || !this.resumes) return
+    const { typed, focus } = this.resumes
+    this.resumes = null
+    // Not by a link: there is nothing to go back to.
+    this.own = {}
+    this.set(typed)
+    this.focus = focus
+  }
+
+  /** For when the mod is loaded again under the window: where it is, and what is typed. */
+  rest(): Rest | null {
+    if (!this.desk) return null
+    const typed = Object.keys(this.view.fields ?? {}).map(key => [key, (this.s as Record<string, unknown>)[key]])
+    return { to: this.tab, at: this.s.at, typed: Object.fromEntries(typed), focus: this.around.focus() }
+  }
+
+  resume({ to, at, ...rest }: Rest) {
+    this.resumes = rest
+    this.open({ to, at } as Goal)
   }
 
   /** What is on its way goes on; its answer is told in a toast. */
@@ -316,13 +359,15 @@ export class Windows {
     if (!this.isOpen) return
     if (this.desk) this.leave()
     this.home()
-    Object.assign(this, { isOpen: false, said: null, undo: null, news: null })
+    Object.assign(this, { isOpen: false, said: null, undo: null, news: null, next: null, coming: null })
   }
 
   /** A click on the rail: where the person left it, with their own filters. */
   show(tab: Name) {
     if (this.desk) this.leave()
     this.home()
+    // Without a save yet, it goes there once there is one.
+    if (!this.desk) this.goal = { to: tab }
     this.enter(tab, this.left(tab))
   }
 
@@ -372,6 +417,7 @@ export class Windows {
     if (!this.desk) return
     this.check()
     this.groups = this.listed = this.view.list(this.s, this.desk)
+    if (!this.s.at) this.choose(keysOf(this.listed)[0] ?? '')
   }
 
   private leave() {
@@ -404,8 +450,9 @@ export class Windows {
     this.bump()
     const list = this.view.list(this.s, this.desk)
     if (same(list, this.listed)) return
-    // Nothing can be done with one that is hidden now.
-    const isHidden = keysOf(this.listed).includes(this.s.at) && !keysOf(list).includes(this.s.at)
+    // Nothing can be done with one that is hidden now, nor with nobody.
+    const { at } = this.s
+    const isHidden = (!at || keysOf(this.listed).includes(at)) && !keysOf(list).includes(at)
     this.groups = this.listed = list
     this.wants = {}
     if (isHidden) this.choose(keysOf(list)[0] ?? '')
@@ -451,8 +498,13 @@ export class Windows {
 
   /** On the fixed line. */
   say(text: string) {
-    this.said = { text, isBad: false }
+    this.tell(text)
     this.bump()
+  }
+
+  private tell(text: string, isBad = false) {
+    this.said = { text, isBad, at: Date.now() }
+    this.isFresh = true
   }
 
   // ── Acts ──
@@ -460,56 +512,82 @@ export class Windows {
   /** Answers whether the game was asked. */
   act(act: Act, isUndo = false): boolean {
     if (this.off || this.doing) return false
-    const doing = (this.doing = { act, at: Date.now(), told: '' })
+    // With the time it was made at in front.
+    const id = `${Date.now().toString(36)}-${newId()}`
+    const doing = (this.doing = { act, id, at: Date.now(), told: '' })
+    this.around.note(id)
     this.bump()
     this.around
-      .act(act)
+      .act(act, id)
       .catch((err): Answer => ({ text: err instanceof Error ? err.message : String(err), isDone: false }))
       .then(answer => {
         if (this.doing !== doing) return
         this.doing = null
+        if (!answer?.isUnsure) this.around.note(null)
         this.mine = { act, at: Date.now() }
         this.bump()
-        if (!answer) return void (this.said = { text: 'Another change is still being saved. Try again.', isBad: true })
+        if (!answer) return this.tell('Another change is still being saved. Try again.', true)
         const { isDone, isUnsure, undo } = answer
-        if (isUnsure) this.readAgain((this.unsure = { at: 0 }))
+        if (isUnsure) this.readAgain((this.unsure = { id, at: 0 }))
         if (act.do === 'sail' && isDone && this.isOpen) return this.around.sailed()
         const text = isUndo && isDone ? `Undone. ${answer.text}` : answer.text
         if (!this.isOpen) return this.around.toast(text)
-        this.said = { text, isBad: !isDone }
+        this.tell(text, !isDone)
         // What was refused changed nothing: the one before can still be undone.
         if (isDone || isUnsure) this.undo = (!isUndo && undo) || null
       })
     return true
   }
 
-  // No press may make a second time what was made already: nothing goes on before the save has been read again.
-  private readAgain(unsure: { at: number }) {
+  // No press may make a second time what was made already: nothing goes on before it is known, and said.
+  private readAgain(unsure: Unsure) {
     unsure.at = Date.now()
-    this.around.look().then(
-      () => {
+    this.around.settle(unsure.id).then(
+      isMade => {
         if (this.unsure !== unsure) return
         this.unsure = null
+        this.around.note(null)
+        const text = isMade
+          ? 'Your last change was saved.'
+          : since(parseInt(unsure.id, 36)) < OLD_MS
+            ? 'Your last change was not saved: nothing was changed.'
+            : 'Nobody can tell any more whether your last change was saved. Look before you do it again.'
+        if (this.isOpen) this.say(text)
+        else this.around.toast(text)
+      },
+      err => {
+        const text = messageOf(err)
+        // The party is away, or nobody can tell: no fault of the save's.
+        if (this.around.trouble() || text.includes(UNREACHED) || text.includes('Look before you do it again')) return
+        const why =
+          text === TOO_NEW
+            ? text
+            : `Your save can't be written now: ${text.replace(/\.$/, '')}. Make room on the disk if it is full: then this goes on by itself.`
+        // One that fails once may be over by the next time.
+        const says = unsure.why === undefined ? '' : why
+        if (this.unsure !== unsure || says === unsure.why) return
+        unsure.why = says
         this.bump()
       },
-      () => {},
     )
   }
 
   takeBack() {
     if (!this.undo || !this.desk || this.doing || this.off) return
-    const text = undoOff(this.undo, this.desk)
+    // Right after an answer the window may not have taken the change in yet.
+    const text = undoOff(this.undo, this.around.desk() ?? this.desk)
     if (!text) return void this.act(this.undo, true)
     this.undo = null
-    this.said = { text, isBad: true }
+    this.tell(text, true)
     this.bump()
   }
 
   /** What the fixed line has to say; null for nothing of its own. */
   line(): { text: string | null; isBad: boolean; canUndo: boolean } {
+    const said = this.isFresh || this.undo ? this.said : null
     return {
-      text: this.doing?.told || (this.said?.text ?? null),
-      isBad: !this.doing?.told && Boolean(this.said?.isBad),
+      text: this.doing?.told || (said?.text ?? null),
+      isBad: !this.doing?.told && Boolean(said?.isBad),
       canUndo: this.undo !== null,
     }
   }
@@ -541,8 +619,13 @@ export class Windows {
   // ── Time ──
 
   closeNews() {
-    this.news = null
+    this.news = this.next && { ...this.next, at: Date.now() }
+    this.next = null
     this.bump()
+  }
+
+  get isTakingIn() {
+    return this.coming !== null
   }
 
   /** Looks what is new. Does next to nothing when nothing is. */
@@ -551,10 +634,25 @@ export class Windows {
     const [desk, trouble] = [this.around.desk(), this.around.trouble()]
     if (trouble !== this.trouble) {
       this.trouble = trouble
+      // Looked for at once, as soon as it is back.
+      if (this.unsure) this.unsure = { id: this.unsure.id, at: 0 }
       this.bump()
     }
     // While the game starts again, what was known stays in sight.
-    if (desk && desk !== this.desk) this.settle(desk)
+    if (desk && !this.desk) this.settle(desk)
+    // Worked out piece by piece, each kept by the desk: in one go it holds the strip up when the box is full.
+    else if (this.coming || (desk && desk !== this.desk)) {
+      const { desk: next, todo } = (this.coming ??= {
+        desk: desk!,
+        todo: [d => d.box, d => d.regions, d => this.view.list(this.s, d)],
+      })
+      const work = todo.shift()
+      if (work) work(next)
+      else {
+        this.coming = null
+        this.settle(next)
+      }
+    }
     if (this.doing) {
       const ms = since(this.doing.at)
       const told = ms < SAVING_MS ? '' : ms < LONG_MS ? 'Saving…' : 'Still waiting for an answer…'
@@ -562,9 +660,19 @@ export class Windows {
         this.doing.told = told
         this.bump()
       }
+      if (ms >= CUT_MS) {
+        this.unsure = { id: this.doing.id, at: 0 }
+        this.doing = this.undo = null
+        this.tell('It may have been saved, but no answer came.', true)
+        this.bump()
+      }
     }
-    if (this.unsure && since(this.unsure.at) >= CHECK_MS) this.readAgain(this.unsure)
+    if (this.unsure && desk && since(this.unsure.at) >= CHECK_MS) this.readAgain(this.unsure)
     if (this.news && since(this.news.at) >= NEWS_MS) this.closeNews()
+    if (this.isFresh && since(this.said?.at ?? 0) >= NEWS_MS) {
+      this.isFresh = false
+      this.bump()
+    }
   }
 
   private settle(desk: Desk) {
@@ -574,16 +682,25 @@ export class Windows {
     this.bump()
     if (!was) return this.open(this.goal ?? { to: this.tab })
     const news = newsOf(was, desk, id => this.isMine(id))
-    if (news) this.news = { ...news, at: Date.now() }
+    if (news && this.news?.joy && !news.joy) this.next = news
+    else if (news) this.news = { ...news, at: Date.now() }
+    const { at } = this.s
+    const [keys, isEmpty] = [keysOf(this.groups), !keysOf(this.listed).length]
     this.check(was)
     this.listed = this.view.list(this.s, desk)
     this.groups = steady(this.groups, this.listed)
+    // One taken away elsewhere leaves nobody chosen: the next press was meant for that one.
+    if (this.s.at || !(isEmpty || this.isMine(at))) return
+    const now = keysOf(this.listed)
+    const i = keys.indexOf(at)
+    const next = [...keys.slice(i + 1), ...keys.slice(0, Math.max(i, 0)).reverse()].find(key => now.includes(key))
+    this.choose(next ?? now[0] ?? '')
   }
 
   private isMine(id: string) {
-    const act = this.doing?.act ?? (this.mine && since(this.mine.at) < MINE_MS ? this.mine.act : null)
+    const acts = [this.doing?.act, this.mine && since(this.mine.at) < MINE_MS ? this.mine.act : null]
     // Those that bring or take Pokémon whose ids aren't known beforehand.
-    return act !== null && (idsOf(act).includes(id) || ['partner', 'keep', 'fresh'].includes(act.do))
+    return acts.some(act => act && (idsOf(act).includes(id) || ['partner', 'keep', 'fresh'].includes(act.do)))
   }
 
   // Nobody stays chosen, and nothing asked, who isn't there any more.
@@ -591,11 +708,11 @@ export class Windows {
     const { at, ask } = this.s
     if (at && this.view.nameOf(at, this.desk!) === null) {
       const name = was && this.view.nameOf(at, was)
-      if (name && !this.isMine(at)) this.said = { text: `${name} is no longer here.`, isBad: true }
+      if (name && !this.isMine(at)) this.tell(`${name} is no longer here.`, true)
       this.states[this.tab] = { ...this.s, at: '', ask: undefined }
     } else if (ask && !this.question()) {
       this.states[this.tab] = { ...this.s, ask: undefined }
-      this.said = { text: 'It has changed since: look again.', isBad: true }
+      this.tell('It has changed since: look again.', true)
     }
   }
 }

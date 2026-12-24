@@ -12,7 +12,7 @@ const KIT = `
     else of[k] = a
     return el(of)
   } })
-  export const div = () => el({ kids: [] }), h_flex = div, v_flex = div
+  export const div = () => el({ kids: [] }), h_flex = () => el({ kids: [], isRow: true }), v_flex = div
   export const image = path => (globalThis.pictures.push(path), div()), svg = path => { if (!path.startsWith('mods/')) throw new Error(path); return div() }
   export class View {}
   export const Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: (_id, trigger) => div().child(trigger) }
@@ -34,6 +34,8 @@ const rows: number[] = []
 const pictures: string[] = []
 Object.assign(globalThis, { rows, pictures })
 const K = await import('../../src/herdr/kit')
+const { SPECIES } = await import('../../src/game/species-data')
+const { speciesName, titleCase } = await import('../../src/game/save')
 
 const TYPES =
   'fire water grass electric normal fighting flying poison ground rock bug ghost steel psychic ice dragon dark fairy'.split(
@@ -113,6 +115,132 @@ test('a name is made as small as it must be, and no smaller than allowed', () =>
   assert.equal(K.fitText('Mew', 300, 46, 18), 46)
   assert.ok(K.fitText('Crabominable', 200, 46, 18) < 46)
   assert.equal(K.fitText('W'.repeat(80), 100, 46, 18), 18)
+})
+
+// How wide and high an element is drawn, as Herdr lays it out, in `room` points; what is placed over it counts for nothing.
+type Box = { w: number; h: number }
+function boxOf(el: any, room = Infinity, size = 14, lead: number | string = 1.618): Box {
+  if (typeof el === 'string') {
+    return { w: K.widthOf(el) * size, h: typeof lead === 'number' ? lead * size : parseFloat(lead) }
+  }
+  const { of } = el
+  const get = (...names: string[]): number => names.map(name => of[name]?.[0]).find(v => typeof v === 'number') ?? 0
+  const [font, line] = [of.text_size?.[0] ?? size, of.line_height?.[0] ?? lead]
+  const [x, y] = [get('pl', 'px', 'p') + get('pr', 'px', 'p'), get('pt', 'py', 'p') + get('pb', 'py', 'p')]
+  const gap = get('gap')
+  const kids: Box[] = of.kids.filter((it: any) => !it.of?.absolute).map((it: any) => boxOf(it, room - x, font, line))
+  const lines: Box[] = []
+  for (const kid of kids) {
+    const last = lines.at(-1)
+    if (!last || !of.isRow || (of.flex_wrap && last.w + gap + kid.w > room - x)) lines.push({ ...kid })
+    else Object.assign(last, { w: last.w + gap + kid.w, h: Math.max(last.h, kid.h) })
+  }
+  const w = Math.max(0, ...lines.map(it => it.w)) + x
+  const h = lines.reduce((sum, it) => sum + it.h, 0) + gap * Math.max(0, lines.length - 1) + y
+  const own = of.size?.[0]
+  return { w: own ?? w, h: (own ?? of.h?.[0] ?? h) + get('mt') }
+}
+const SIZES = [
+  [616, 376],
+  [650, 408],
+  [640, 480],
+  [960, 640],
+  [1180, 780],
+] as const
+const artOf = (ui: InstanceType<typeof K.Ui>, props: Partial<Parameters<typeof K.artwork>[1]> & { name: string }) =>
+  K.artwork(ui, { paint: K.paintOf([], false), picture: { path: null, mark: 'ask' }, ...props }) as any
+
+test('every word over the picture of every species fits its panel, at every size', () => {
+  const seen = [
+    { value: '999', label: 'Seen' },
+    { value: '999', label: 'Times caught' },
+  ]
+  const inBox = [
+    { value: 'Lv 100', label: 'Box, no. 960' },
+    { value: '', label: 'Female', icon: 'female' as const },
+  ]
+  const low: string[] = []
+  for (const [width, height] of SIZES)
+    for (const [i, [id, { types, tier }]] of Object.entries(SPECIES).entries()) {
+      const kinds = {
+        dex: {
+          over: `No. ${i + 1}`,
+          name: speciesName(id),
+          tags: tier === 'common' ? [] : [{ label: titleCase(tier), icon: 'crown' as const }],
+          facts: seen,
+        },
+        box: {
+          over: `${speciesName(id)}, No. ${i + 1}`,
+          onOver() {},
+          name: 'W'.repeat(12),
+          tags: [{ label: 'Shiny', icon: 'shiny' as const }],
+          facts: inBox,
+          isLow: true,
+        },
+      }
+      for (const [family, props] of Object.entries(kinds)) {
+        const ui = new K.Ui(context, width, height)
+        ui.begin(family as 'dex' | 'box')
+        const panel = artOf(ui, { ...props, types: types as any })
+        const words = panel.of.kids.at(-1)
+        const pad = words.of.px[0]
+        const { h } = boxOf(words, ui.sideWidth)
+        const rows = words.of.kids.map((it: any) => boxOf(it, ui.sideWidth - 2 * pad).w)
+        // The first line is beside the close button, and what is under it has the panel's width.
+        const [first, ...others] = rows
+        const shut = ui.size.isSmall ? 8 + 36 : 14 + 40
+        // A margin at the foot may be used, but 4 points of it.
+        if (h - words.of.pb[0] + 4 > panel.of.h[0]) low.push(`${width} ${family} ${id}: ${h} of ${panel.of.h[0]} high`)
+        if (first > ui.sideWidth - pad - shut - 4) low.push(`${width} ${family} ${id}: the first line is ${first} wide`)
+        if (Math.max(...others) > ui.sideWidth - 2 * pad) low.push(`${width} ${family} ${id}: ${others} wide`)
+      }
+    }
+  assert.deepEqual([low.length, low.slice(0, 8)], [0, []])
+})
+test('in a low window as much of the side is left to scroll as three of its rows and their heading take', () => {
+  const ui = new K.Ui(context, 650, 408)
+  ui.begin('dex')
+  assert.ok(408 - artOf(ui, { name: 'Eevee' }).of.h[0] - 66 >= 36 + 3 * 50 + 12)
+})
+test('a long way to evolve is broken between its words, inside its column', () => {
+  const ui = new K.Ui(context, 650, 408)
+  const step = {
+    id: 'a',
+    name: 'Urshifu',
+    picture: { path: null, mark: 'ask' as const },
+    isHere: true,
+    ways: [{ text: 'Scroll of Darkness', onPress() {} }],
+    onPress() {},
+    speech: 'Urshifu',
+  }
+  const link = find(K.evolution(ui, { paint: K.paintOf([], false), stages: [[step]] }), 'way-a-0')
+  assert.ok(link.max_w_full)
+  assert.deepEqual([link.kids[0].of.min_w, link.whitespace_nowrap], [[0], undefined])
+})
+test('a bar is full when everything is, and only then', () => {
+  for (const background of ['#ffffff', '#101010']) {
+    const ui = new K.Ui(context, 960, 640)
+    ui.begin('dex')
+    ui.p = K.paletteFor(background)
+    const ends = (seen: number, caught: number) =>
+      (K.bar(ui, { total: 905, seen, caught, speech: '' }) as any).of.kids.map(({ of }: any) => [
+        of.w[0],
+        Boolean(of.border_r),
+      ])
+    assert.deepEqual(ends(905, 905), [
+      ['100%', false],
+      ['100%', false],
+    ])
+    assert.deepEqual(ends(905, 904), [
+      ['100%', false],
+      ['98%', true],
+    ])
+    assert.deepEqual(ends(904, 904), [
+      ['98%', false],
+      ['98%', ui.p.isDark],
+    ])
+    assert.deepEqual(ends(181, 0), [['20%', false]])
+  }
 })
 
 const groups = [
@@ -316,12 +444,12 @@ test('Tab goes round the window, a group at a time, and comes to what is on', ()
   assert.equal(ui.at, 'filter-x')
   assert.equal(tab(), 'list')
 })
-test('what the keyboard comes to in the side is scrolled into view, past the picture, and what is pressed stays put', () => {
+test('what the keyboard comes to in the side is scrolled into view, and what is pressed stays put', () => {
   find(root, 'mine')['on_mouse_down:left']({ position: { x: 5, y: 5 } }, cx)
   assert.deepEqual([ui.at, rows], ['mine', []])
   ui.go('p0', cx)
   tab()
-  assert.equal(rows.at(-1), 2)
+  assert.equal(rows.at(-1), 1)
 })
 test('the list is gone through, opened and searched by keys', () => {
   ui.go('list', cx)
@@ -359,6 +487,8 @@ test('an empty place can not be chosen, and the arrow keys pass over it', () => 
       onChoose: k => void chosen.push((at = k)),
       face: k => (assert.ok(k), K.itemFace(ui, { title: k, speech: k })),
     })
+    // As the frame does at its end.
+    ui.settle(null)
     ui.go('list', cx)
   }
   const go = (k: string) => (show(), ui.press({ key: k, keystroke: k, modifiers: {} } as any, cx), at)
@@ -577,23 +707,33 @@ test('a menu is inside the window, whatever its reasons are', () => {
 
 test('Down and Up on the side bring the next part that is out of sight', () => {
   const at = (offset: number) => Object.assign(globalThis, { offset })
-  // The picture and two parts, of which 300 points are seen.
-  for (const [i, height] of [276, 100, 400].entries())
-    find(root, `side-${i}`).on_size_change[0]({ width: 0, height }, cx)
+  // Two parts of 100 and 400, each with the 6 for a ring that lie over the next, of which 300 are seen.
+  for (const [i, height] of [106, 406].entries()) find(root, `side-${i}`).on_size_change[0]({ width: 0, height }, cx)
   ui.go('side', cx)
   rows.length = 0
   try {
     key('down')
     at(76)
     key('down')
-    at(476)
+    at(100)
     key('up')
     key('home')
     key('end')
-    assert.deepEqual(rows, [1, 2, 2, 0, 2])
+    assert.deepEqual(rows, [1, 1, 0, 0, 1])
   } finally {
     at(0)
   }
+})
+test('the picture stays over what scrolls, so that nothing passes under the close button', () => {
+  ui.begin('dex')
+  const art = K.artwork(ui, { paint: K.paintOf([], false), name: 'Eevee', picture: { path: null, mark: 'ask' } })
+  const drawn = K.side(ui, { paint: K.paintOf([], false), art, parts: [() => K.section(ui, 'Evolution', [])] })
+  const isIn = (el: any): boolean => el === art || Boolean((el?.of?.kids ?? el?.kids)?.some(isIn))
+  assert.equal(isIn(drawn), true)
+  assert.equal(isIn(find(drawn, 'side-scroll')), false)
+  // And its sheet keeps its round top: what scrolls has no ground of its own.
+  assert.ok(find(drawn, 'side-scroll').rounded_t)
+  assert.equal(find(drawn, 'side-0').bg, undefined)
 })
 test('each way of a long evolution is a part of the side of its own', () => {
   const step = (id: string) => ({
@@ -612,7 +752,7 @@ test('each way of a long evolution is a part of the side of its own', () => {
   K.side(ui, { paint, art: null, parts: [many] })
   assert.deepEqual(
     ui.stops.filter(s => s.id.startsWith('step-')).map(s => s.child),
-    [1, 2, 3, 4],
+    [0, 1, 2, 3],
   )
   assert.equal(K.evolutionParts(ui, { paint, stages: [[step('a')], [step('b')]] }).length, 1)
 })
@@ -680,4 +820,65 @@ test('a narrow list has two columns, and a long name on a button has the width i
     ['Release', 'Release Crabominable', `Release ${'W'.repeat(12)}`].map(yes => K.isStacked(ui, ['Keep', yes])),
     [false, true, true],
   )
+})
+
+test('the side starts at the top for another one, and stays where it is while the same one changes', () => {
+  const dexUi = new K.Ui(context, 960, 640)
+  const paint = K.paintOf([], false)
+  // What a window shows: the one chosen in its list, if the list is there, and the words over its picture.
+  const show = (family: 'dex' | 'box' | 'region', name: string, chosen?: string, over = '') => {
+    rows.length = 0
+    dexUi.begin(family)
+    const list =
+      chosen !== undefined &&
+      K.list(dexUi, {
+        id: 'list',
+        label: 'All',
+        shelf,
+        groups,
+        keyOf: key => key,
+        chosen,
+        onChoose() {},
+        face: (key, look) => K.cardFace(dexUi, { name: key, picture: { path: null, mark: 'ask' }, speech: key }, look),
+      })
+    const art = K.artwork(dexUi, { paint, picture: { path: null, mark: 'ask' }, name, over })
+    const side = K.side(dexUi, { paint, art, parts: [() => K.section(dexUi, 'Evolution', [])] })
+    K.frame(dexUi, { money: '1', onGo() {}, onShut() {}, children: list ? [list] : [], side })
+    return rows.length > 0
+  }
+  const steps: [boolean, ...Parameters<typeof show>][] = [
+    [true, 'dex', 'Tyrogue', 'a'],
+    [true, 'dex', 'Wurmple', 'b'],
+    // Its level, its count, a list that is searched or gone for a while.
+    [false, 'dex', 'Wurmple', 'b', 'No. 265'],
+    [false, 'dex', 'Wurmple', undefined, 'No. 265'],
+    [false, 'dex', 'Wurmple', 'b', 'No. 265'],
+    [true, 'dex', 'Nobody chosen'],
+    // Another window, and back; two of a name; a new nickname.
+    [true, 'box', 'Pikachu', 'b'],
+    [true, 'box', 'Pikachu', 'c'],
+    [false, 'box', 'Sparky', 'c'],
+    [true, 'dex', 'Wurmple', 'b', 'No. 265'],
+    // A map is no list.
+    [true, 'region', 'Kanto'],
+    [false, 'region', 'Kanto'],
+    [true, 'region', 'Johto'],
+  ]
+  Object.assign(globalThis, { offset: 90 })
+  try {
+    for (const [i, [isNew, ...how]] of steps.entries()) assert.equal(show(...how), isNew, `${i}: ${how}`)
+  } finally {
+    Object.assign(globalThis, { offset: 0 })
+  }
+})
+test('the ring of what has the keyboard has room in the side, wherever its part is brought into view', () => {
+  ui.begin('dex')
+  const part = () => K.button(ui, { id: 'use', label: 'Use Thunder Stone', onPress() {} })
+  const drawn = K.side(ui, { paint: K.paintOf([], false), art: null, parts: [[part, part], part] })
+  for (const i of [0, 1, 2]) {
+    const { pt, pb, px, mb } = find(drawn, `side-${i}`)
+    assert.ok(pt[0] >= 5 && pb[0] >= 5 && px[0] >= 5, `part ${i}`)
+    // Which moves nothing.
+    assert.equal(mb[0], -pb[0])
+  }
 })
