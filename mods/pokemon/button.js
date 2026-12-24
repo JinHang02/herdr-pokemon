@@ -6,6 +6,7 @@ import { focused, notify, run } from 'herdr'
 
 import { theme, zoom } from './cells.js'
 import { focusOf } from './grid.js'
+import { openDesk } from './shell.js'
 
 // `o` is the outline, all there is of it while the strip is hidden.
 const ART = [
@@ -54,7 +55,7 @@ export function ballButton(strip       )          {
   return (
     Button.new('ball')
       .accessibility_label(labelOf(strip))
-      .tooltip(labelOf(strip))
+      .tooltip(`${labelOf(strip)}. Right-click: Pokédex and Box`)
       .tab_index(0)
       .size_full()
       .flex()
@@ -68,6 +69,7 @@ export function ballButton(strip       )          {
       .cursor_pointer()
       .hover(s => s.bg(t.hover ))
       .focus(s => s.border(1).pb(0).border_color(t.accent ))
+      .on_mouse_down('right', (_e, cx) => (cx.stop_propagation(), openDesk()))
       .on_mouse_down('left', () => void (isPointer = true))
       // A press that was let go elsewhere is over.
       .on_key_down(() => void (isPointer = false))

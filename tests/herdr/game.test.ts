@@ -758,3 +758,53 @@ test('a copy of the shared party put in store.json is played on, with nothing lo
   await over.until(() => over.game.state().trouble === null && (over.game.state() as any).ticks !== undefined)
   assert.deepEqual([over.box.lists, stored(over.box.files).save.party, over.box.toasts], [0, [], []])
 })
+
+test("the game's own first-partner dialog waits while a window is open, also one opened before the save was there", async t => {
+  const due = { ...save, journey: { current: 'kanto', tickets: [], starters: { kanto: 'due' } } }
+  const { game, copy, until, view } = await open(claude(JSON.stringify({ save: due })))
+  game.opened(true)
+  t.after(copy())
+  await until(view)
+  await sleep(300)
+  game.view('screen', 100, 24)
+  await sleep(300)
+  assert.equal(game.screen(), null)
+  game.opened(false)
+  await until(() => game.screen() === 'dialog')
+})
+
+test('a change from a window is made and answered though the window has closed, one at a time', async t => {
+  const { game, copy, until, view, box } = await open(claude(JSON.stringify({ save })))
+  assert.equal(game.desk(), null)
+  const close = copy()
+  await until(view)
+  const desk = game.desk()!
+  assert.equal(game.desk(), desk, 'the same until something changes')
+  const [a, b] = desk.party
+  const swap = game.act({ do: 'move', id: b!.id, to: 'party', at: 0 })
+  assert.equal(await game.act({ do: 'name', id: a!.id, name: 'Bo' }), null)
+  close()
+  t.after(copy())
+  const read = game.look()
+  assert.equal((await swap)!.isDone, true)
+  await read
+  assert.deepEqual(
+    stored(box.files).save.party.map((m: any) => m.id),
+    [b!.id, a!.id],
+  )
+  assert.equal(game.desk()!.party[0]!.id, b!.id)
+  assert.equal((await game.act({ do: 'name', id: a!.id, name: 'Bo' }))!.isDone, true)
+})
+
+test('no answer for 40 s: the next change can be asked for, and it is said that the last may have been saved', async t => {
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  box.hold = true
+  const lost = game.act({ do: 'name', id: game.desk()!.party[0]!.id, name: 'Bo' })
+  await until(() => box.writes)
+  box.later += 41_000
+  const answer = await lost
+  assert.deepEqual([answer!.isDone, answer!.isUnsure], [false, true])
+  assert.match(answer!.text, /may have been saved/)
+})

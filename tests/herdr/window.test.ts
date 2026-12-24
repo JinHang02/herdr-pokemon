@@ -38,6 +38,7 @@ let desk: Desk
 let trouble: Trouble | null
 let asked: { act: Act; answer(a: Answer | null): void; fail(err: Error): void }[]
 let toasts: string[]
+let reads: { done(desk: Desk): void; fail(err: Error): void }[]
 let look: (number: number) => EvoStep[]
 let redraws = 0
 let sailed = 0
@@ -51,6 +52,7 @@ beforeEach(t => {
   trouble = null
   asked = []
   toasts = []
+  reads = []
   top = { offset: 0, height: 400 }
   focus = ''
   look = () => []
@@ -61,6 +63,7 @@ beforeEach(t => {
       desk: () => desk,
       trouble: () => trouble,
       act: act => new Promise((answer, fail) => void asked.push({ act, answer, fail })),
+      look: () => new Promise((done, fail) => void reads.push({ done, fail })),
       family: (_desk, n) => look(n),
       toast: text => void toasts.push(text),
       top: () => top,
@@ -290,6 +293,26 @@ test('an act that fails, or that the game was too busy for, says so and frees th
   w.act(swap)
   await answer(null)
   assert.match(w.line().text!, /still being saved/)
+})
+
+test('a change of which nobody knows whether it was made: nothing can be pressed until the save has been read again', async () => {
+  w.open({ to: 'box' })
+  w.act(swap)
+  await answer({ text: 'It may have been saved.', isDone: false, isUnsure: true })
+  const off = () => w.deal({ label: 'Swap', act: swap }).off
+  assert.deepEqual([off(), w.act(swap), w.line().text], ['Checking your save…', false, 'It may have been saved.'])
+  assert.equal(w.deal({ label: 'Pokédex', go: { to: 'dex' } }).off, undefined)
+  reads[0]!.fail(new Error('offline'))
+  await soon()
+  assert.equal(off(), 'Checking your save…')
+  later(1000)
+  assert.equal(reads.length, 1)
+  later(5000)
+  later(5000)
+  assert.equal(reads.length, 3, 'one that never answers is asked again')
+  reads[1]!.done(desk)
+  await soon()
+  assert.deepEqual([off(), w.act(swap)], [undefined, true])
 })
 
 test('a question names who it is about, and acts once', async () => {
