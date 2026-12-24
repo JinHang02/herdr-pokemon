@@ -8,7 +8,7 @@ import { window as herdrWindow } from 'herdr'
 import { zoom } from './cells'
 import type { IconName } from './icons'
 import { fitText, mix, widthOf } from './look'
-import type { Family, Fill, Paint, Palette, PokemonType } from './look'
+import type { Family, Fill, Paint, Palette, PokemonType, Sizes } from './look'
 import { Ui } from './ui'
 import type { Act, Field, MenuItem, Shelf, WindowKeys } from './ui'
 
@@ -987,6 +987,11 @@ export type ItemProps = {
   endIcon?: IconName
   speech: string
 }
+// Behind every item, whatever the theme is: some are nearly black, and the nearly white ones have a dark edge.
+const ITEM_DISC = '#dbe2f1'
+/** How wide an item of the Mart is drawn: in its row, or large, where it stays under the name, however long that is. */
+export const itemSide = ({ isSmall, isShort }: Sizes, isLarge = false) =>
+  isLarge ? (isSmall ? (isShort ? 74 : 112) : 160) : isSmall ? 32 : 36
 /** A row of the Mart as a list draws it, with no handlers of its own. */
 export function itemFace(ui: Ui, item: ItemProps, { isChosen, isFocused }: CardLook = {}): Element {
   const { p, size } = ui
@@ -1006,7 +1011,18 @@ export function itemFace(ui: Ui, item: ItemProps, { isChosen, isFocused }: CardL
     .hover(s => s.bg(pointedAt(p.card, p)))
     .text_color(p.ink)
     .text_size(size.text.strong)
-    .when(item.picture !== undefined, el => el.child(pictureOf(ui, item.picture!, size.isSmall ? 36 : 44)))
+    .when(item.picture !== undefined, el =>
+      el.child(
+        h_flex()
+          .flex_none()
+          .size(size.isSmall ? 40 : 48)
+          .items_center()
+          .justify_center()
+          .rounded_full()
+          .bg(ITEM_DISC)
+          .child(pictureOf(ui, item.picture!, itemSide(size))),
+      ),
+    )
     .child(
       v_flex()
         .flex_1()
@@ -1294,6 +1310,8 @@ export type ArtProps = {
   line?: string
   /** The Box's is lower, as the party is under it. */
   isLow?: boolean
+  /** An item fills its picture to the edge, so it is smaller. */
+  isItem?: boolean
 }
 /** The coloured panel with the big picture. */
 export function artwork(ui: Ui, art: ArtProps): Element {
@@ -1313,8 +1331,9 @@ export function artwork(ui: Ui, art: ArtProps): Element {
       : 276
   // A large Pokémon no wider than this keeps off its name, whichever of the 905 it is.
   const share = size.isSmall ? 0.82 : !art.isLow ? 0.76 : art.types && !size.isShort ? 0.85 : 0.98
-  const picture = Math.round(height * share)
-  const disc = Math.round(height * (art.isLow ? 1.28 : 1.13))
+  const picture = art.isItem ? itemSide(size, true) : Math.round(height * share)
+  // An item's is no larger than it needs, as white words can't be read on it.
+  const disc = Math.round(art.isItem ? picture * 1.12 : height * (art.isLow ? 1.28 : 1.13))
   const width = ui.sideWidth
   const pad = size.isSmall ? 14 : 24
   const most = Math.round(size.text.name * (art.isLow ? 0.8 : 1))
@@ -1352,18 +1371,18 @@ export function artwork(ui: Ui, art: ArtProps): Element {
     .child(
       div()
         .absolute()
-        .right(Math.round(disc * -0.15))
-        .bottom(Math.round(disc * -0.22))
+        .right(art.isItem ? pad - 6 - (disc - picture) / 2 : Math.round(disc * -0.15))
+        .bottom(art.isItem ? 4 - (disc - picture) / 2 : Math.round(disc * -0.22))
         .size(disc)
         .rounded_full()
-        .bg(paint.disc),
+        .bg(art.isItem ? ITEM_DISC : paint.disc),
     )
     .child(
       div()
         .absolute()
         // A low one reaches as high as the close button.
-        .right(size.isSmall ? 0 : art.isLow ? 40 : -6)
-        .bottom(art.picture.path ? 2 : 0)
+        .right(art.isItem ? pad - 6 : size.isSmall ? 0 : art.isLow ? 40 : -6)
+        .bottom(art.isItem ? 4 : art.picture.path ? 2 : 0)
         .child(pictureOf(ui, art.picture, picture, paint.ink)),
     )
     .child(

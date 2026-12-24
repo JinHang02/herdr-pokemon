@@ -15,11 +15,13 @@ import { empty, FAMILIES, frame, linesOf, list, message, Shelf, top } from './ki
 import { Field, Ui } from './ui.js'
                                          
 import { dex } from './view-dex.js'
-import { plain, plainBox } from './view-plain.js'
+import { mart } from './view-mart.js'
+import { plainBox } from './view-plain.js'
+import { region } from './view-region.js'
 import { rowTo, Windows } from './window.js'
                                                                                 
 
-const views        = { dex, box: plainBox, mart: plain('mart'), region: plain('region') }
+const views        = { dex, box: plainBox, mart, region }
 
 const WATCH_MS = 50
 // How often it asks what the save holds and how large the app's window is.
