@@ -60,11 +60,24 @@ export function distance(a: string, b: string, max: number): number {
 }
 
 const typos = (text: string) => (text.length <= 5 ? 1 : 2)
+// The letters a name has, a bit each.
+const lettersOf = (text: string) => [...text].reduce((bits, c) => bits | (1 << (c.charCodeAt(0) & 31)), 0)
+const letters = new Map<string, number>()
 
 function closest(names: string[], wanted: string): number {
-  let [best, bestAt] = [typos(wanted) + 1, -1]
+  const most = typos(wanted)
+  const own = lettersOf(wanted)
+  let [best, bestAt] = [most + 1, -1]
   names.forEach((name, at) => {
-    const d = distance(wanted, name, typos(wanted))
+    if (Math.abs(name.length - wanted.length) > most) return
+    let bits = letters.get(name)
+    if (bits === undefined) letters.set(name, (bits = lettersOf(name)))
+    // One typo changes two letters at most: this leaves few of the 905 names to compare, as Herdr cuts off what takes
+    // over 50 ms.
+    let off = 0
+    for (let rest = own ^ bits; rest; rest &= rest - 1) off++
+    if (off > 2 * most) return
+    const d = distance(wanted, name, most)
     if (d < best) [best, bestAt] = [d, at]
   })
   return bestAt
@@ -72,8 +85,35 @@ function closest(names: string[], wanted: string): number {
 
 type Match = 'exact' | 'prefix' | 'typo'
 
+// What of a list every lookup in it asks for: where each name is, what each species and form is called with its words
+// run together (`porygon2`), the words of forms, and how many a species and a form take at most.
+function indexed(list: Species[]) {
+  const at = new Map(list.map((p, dex) => [p.name, dex]))
+  const joined = new Map<string, Pick>()
+  const formWords = new Set(Object.keys(ADJECTIVES))
+  let [longest, longestForm] = [1, 1]
+  list.forEach((p, dex) => {
+    longest = Math.max(longest, p.name.split('-').length)
+    for (const form of ['regular', ...p.forms]) {
+      const words = form.split('-')
+      longestForm = Math.max(longestForm, words.length)
+      for (const w of words) formWords.add(w)
+      const pick = pickOf(list, dex, form)
+      const name = spell(pick).replace(/ /g, '')
+      if (!joined.has(name)) joined.set(name, pick)
+    }
+  })
+  return { at, joined, formWords, longest, longestForm }
+}
+const indexes = new WeakMap<Species[], ReturnType<typeof indexed>>()
+function indexOf(list: Species[]) {
+  const index = indexes.get(list) ?? indexed(list)
+  indexes.set(list, index)
+  return index
+}
+
 function findSpecies(list: Species[], name: string, match: Match): number {
-  if (match === 'exact') return list.findIndex(p => p.name === name)
+  if (match === 'exact') return indexOf(list).at.get(name) ?? -1
   if (match === 'prefix') return name.length >= 3 ? list.findIndex(p => p.name.startsWith(name)) : -1
   return closest(
     list.map(p => p.name),
@@ -115,7 +155,7 @@ const sameWords = (a: string[], b: string[]) => a.length === b.length && a.every
 
 // The most words a run of a query's words can take to name a species: its longest name's (`tapu-koko`: 2), and one
 // more for a name typed spaced apart (`porygon 2`).
-const longest = (list: Species[]) => list.reduce((n, p) => Math.max(n, p.name.split('-').length), 1) + 1
+const longest = (list: Species[]) => indexOf(list).longest + 1
 // More words than any name and form take together is a sentence pasted by mistake, not a name: each run of them
 // would be tried against every species, which a long one makes slow enough to hold the plugin up for seconds.
 const MAX_QUERY_WORDS = 12
@@ -141,11 +181,13 @@ function exact(list: Species[], words: string[]): Pick | null {
 // the query as `typed` (the words by default).
 function closestPick(list: Species[], words: string[], typed = words.join(' ')): Pick | string {
   let failure: string | undefined
-  const formWords = new Set([...Object.keys(ADJECTIVES), ...list.flatMap(p => p.forms.flatMap(f => f.split('-')))])
+  const { formWords, longestForm } = indexOf(list)
   const most = Math.min(words.length, longest(list))
   for (const match of ['exact', 'prefix', 'typo'] as const)
     for (let len = most; len > 0; len--)
       for (let at = 0; at + len <= words.length; at++) {
+        // More words left over than any form has.
+        if (match !== 'exact' && words.length - len > longestForm) continue
         // With other words to be the species, a form word (`mega`) is the form, not the start of a name.
         if (match === 'prefix' && len === 1 && words.length > 1 && formWords.has(words[at] ?? '')) continue
         const dex = findSpecies(list, words.slice(at, at + len).join('-'), match)
@@ -165,11 +207,15 @@ function closestPick(list: Species[], words: string[], typed = words.join(' ')):
   return failure ?? `No Pokémon called "${typed}".`
 }
 
+/** What `words` name for sure: a species and form spelled right, or only spaced apart (`porygon 2` is Porygon2). */
+export const namedPick = (list: Species[], words: string[]): Pick | null =>
+  words.length > MAX_QUERY_WORDS ? null : (exact(list, words) ?? indexOf(list).joined.get(words.join('')) ?? null)
+
 // Only an exact spelling picks a Pokémon; a near miss or a partial name comes back as a guess to confirm. `typed`: the
 // query as typed, for the answer that names it.
 export function lookup(list: Species[], words: string[], typed?: string): Lookup {
   if (words.length > MAX_QUERY_WORDS) return { error: `No Pokémon called "${typed ?? words.join(' ')}".` }
-  const pick = exact(list, words)
+  const pick = namedPick(list, words)
   if (pick) return { pick }
   const guess = closestPick(list, words, typed)
   return typeof guess === 'string' ? { error: guess } : { guess }
@@ -195,8 +241,7 @@ export function readName(
     .join(' ')
   const found = lookup(list, named, typed)
   if ('error' in found) return found
-  if ('guess' in found && !isSpacedOut(found.guess, named)) return { guess: found.guess, wantsShiny }
-  return { pick: 'pick' in found ? found.pick : found.guess, wantsShiny }
+  return { ...found, wantsShiny }
 }
 
 // The item a give most likely meant when none is spelled exactly (`thunderstone`, `upgrade`, `fire ston`): a run of
@@ -227,19 +272,6 @@ export function guessItem(
 // The words that pick `p` exactly: "charizard mega x". A party member, which has no dex number, spells the same way.
 export const spell = (p: Omit<Pick, 'dex'> & { dex?: number }) =>
   [p.species, ...(p.form === 'regular' ? [] : [p.form])].join(' ').replace(/-/g, ' ')
-
-// Whether `words` spell `p` right, only spaced apart: `porygon 2` is Porygon2.
-export const isSpacedOut = (p: Pick, words: string[]) => spell(p).replace(/ /g, '') === words.join('')
-
-// What `words` name for sure: an exact pick, or a guess only spaced apart from them (`porygon 2`); null otherwise.
-export const namedPick = (found: Lookup | null, words: string[]): Pick | null =>
-  !found
-    ? null
-    : 'pick' in found
-      ? found.pick
-      : 'guess' in found && isSpacedOut(found.guess, words)
-        ? found.guess
-        : null
 
 // Any species; now and then one of its alternate forms.
 export function randomPick(list: Species[], rand = Math.random): Pick {

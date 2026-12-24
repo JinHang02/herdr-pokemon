@@ -1,7 +1,7 @@
 // `/pokemon find <query>`: one search over the party and the PC box together, by name, `shiny`, a level, or any of
 // them at once, listing where each one is. It only reads the save.
 import { itemName } from './items'
-import { lookup, namedPick, slug, spell } from './lookup'
+import { lookup, slug, spell } from './lookup'
 import { didYouMean, isNicknamed, LIST_MAX, namesOf, readLevel } from './members'
 import type { Spot } from './members'
 import { BOX_PAGE, boxPages, displayName, lineUp, nameOf, REPLY_INDENT, widthOf } from './save'
@@ -55,7 +55,7 @@ export function formatFind(s: Save, query: string, levelOf: (m: Member) => numbe
   let who = 'Pokémon'
   if (named.length) {
     const found = lookup(namesOf(all.map(p => p.member)), named, named.join(' '))
-    const pick = namedPick(found, named)
+    const pick = 'pick' in found ? found.pick : null
     const start = named.join('-')
     if (all.some(p => isNicknamed(p.member, named))) {
       isNamed = m => isNicknamed(m, named)

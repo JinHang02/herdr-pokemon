@@ -1,10 +1,12 @@
 import { expect, test } from 'claude-code/testing'
 
+import { readName } from '../../src/game/lookup'
 import type { Species } from '../../src/game/lookup'
 import { findMembers, formatChoices, isList } from '../../src/game/members'
 import type { Place, Spot } from '../../src/game/members'
 import { emptySave, level } from '../../src/game/save'
 import type { Member, Save } from '../../src/game/save'
+import { SPECIES } from '../../src/game/species-data'
 import { member } from './world'
 
 const levelOf = (m: Member) => level(m.xp)
@@ -550,4 +552,32 @@ test('a narrowing that would leave one is never offered: a lone shiny gets its o
     'Add the number: /pokemon release eevee 10',
   ])
   expect(ids(findMembers({ ...emptySave(), box }, 'eevee 14', both, 'release ', levelOf))).toBe('lone')
+})
+
+test('a search compares few names, however misspelt or long, over every species and a full PC box', () => {
+  const species = Object.keys(SPECIES)
+  const box = Array.from({ length: 960 }, (_, i) => member(species[i % species.length]!, { id: `b${i}` }))
+  const s = { ...emptySave(), party: [member('koffing', { id: 'k' })], box }
+  const list = species.map(name => ({ name, forms: ['regular', ...Object.keys(SPECIES[name]!.forms)] }))
+  // Each comparison makes one array of this kind.
+  const { from } = Array
+  let compared = 0
+  Array.from = ((...args: Parameters<typeof from>) => (compared++, from(...args))) as typeof from
+  try {
+    const most = (query: string) => {
+      compared = 0
+      findMembers(s, query, both, '', levelOf, list)
+      readName(list, query)
+      return compared
+    }
+    expect(most('porygon 2')).toBe(0)
+    // As the menu's EVOLVE and ITEM ask: what follows an id is no name to look for.
+    compared = 0
+    findMembers(s, 'id k weezing galar', both, '', levelOf, list)
+    expect(compared).toBe(0)
+    for (const query of ['charzard mega y 2', 'alolan nintails', 'pikachoo raichoo charzard bulbasor eevei gengr a b'])
+      expect(most(query)).toBeLessThan(400)
+  } finally {
+    Array.from = from
+  }
 })

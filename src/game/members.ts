@@ -16,13 +16,9 @@ export const didYouMean = (guess: Pick, command: string) =>
 
 // The species and forms among `members`, for looking a name up among them.
 export function namesOf(members: Member[]): Species[] {
-  const names: Species[] = []
-  for (const m of members) {
-    const known = names.find(n => n.name === m.species)
-    if (known) known.forms.push(m.form)
-    else names.push({ name: m.species, forms: [m.form] })
-  }
-  return names
+  const names = new Map<string, Set<string>>()
+  for (const m of members) names.set(m.species, (names.get(m.species) ?? new Set()).add(m.form))
+  return [...names].map(([name, forms]) => ({ name, forms: [...forms] }))
 }
 
 const wordsOf = (query: string) => slug(query).split('-').filter(Boolean)
@@ -53,8 +49,8 @@ export function readLevel(query: string): { level?: number; rest: string } {
 // spaced apart (`porygon 2`) pick it too. The lookup when it picks nothing.
 function matching(pool: Spot[], named: string[], wantsShiny: boolean): Spot[] | Lookup | null {
   const found = named.length && pool.length ? lookup(namesOf(pool.map(p => p.member)), named) : null
-  const pick = namedPick(found, named)
-  if (!pick) return found
+  if (!found || !('pick' in found)) return found
+  const pick = found.pick
   const { species, form } = pick
   const exact = pool.filter(p => p.member.species === species && p.member.form === form)
   const spots = exact.length ? exact : pool.filter(p => p.place === 'party' && p.member.species === species)
@@ -64,10 +60,7 @@ function matching(pool: Spot[], named: string[], wantsShiny: boolean): Spot[] | 
 const isSpots = (found: Spot[] | Lookup | null): found is Spot[] => Array.isArray(found) && found.length > 0
 
 // Whether `words` are a name of their own among `names` (every species and form), spelled right or only spaced apart.
-function isName(names: Species[], words: string[]): boolean {
-  const found = names.length && words.length ? lookup(names, words) : null
-  return Boolean(namedPick(found, words))
-}
+const isName = (names: Species[], words: string[]) => words.length > 0 && Boolean(namedPick(names, words))
 
 // The members `query` names in `places`, party first then the PC box, each in its stored order. `shiny` anywhere asks
 // for a shiny one, `lv 30` for one at that level. A last word that is a number picks the nth of the list the words before it name, when they name
@@ -88,8 +81,9 @@ export function findMembers(
 ): Found {
   const where = places.includes('party') ? (places.includes('box') ? 'party or PC box' : 'party') : 'PC box'
   // `id <id>` names exactly one member, whatever its name or twins; read before the level, so `lv123456` stays an id.
-  // As typed: one made from an old save has hyphens (`0-eevee-regular`).
-  const id = /^\s*id\s+(\S+)\s*$/i.exec(query)?.[1]?.toLowerCase()
+  // As typed: one made from an old save has hyphens (`0-eevee-regular`). With words after it, it names no one, and is not
+  // looked up as a name either.
+  const id = /^\s*id\s+(\S.*?)\s*$/i.exec(query)?.[1]?.toLowerCase()
   if (id) {
     const at = (['party', 'box'] as const)
       .filter(p => places.includes(p))
@@ -143,7 +137,8 @@ export function findMembers(
   // What a guess finds typed back as suggested: the guess, or else another form of it that is here (a plain name never
   // takes one out of the PC box), and how many.
   const reach = (guess: Pick, isShiny: boolean) => {
-    for (const form of [guess.form, ...pool.filter(p => p.member.species === guess.species).map(p => p.member.form)]) {
+    const own = pool.filter(p => p.member.species === guess.species)
+    for (const form of new Set([guess.form, ...own.map(p => p.member.form)])) {
       const found = matching(pool, wordsOf(spell({ ...guess, form })), isShiny)
       if (isSpots(found)) return { guess: { ...guess, form }, many: found.length }
     }
@@ -156,9 +151,9 @@ export function findMembers(
     [whole, named, ''],
     [before, named.slice(0, -1), ` ${last}`],
   ] as const) {
-    const exactly = Array.isArray(found) && pool.length ? lookup(namesOf(pool.map(p => p.member)), [...words]) : null
-    const other = exactly && 'pick' in exactly ? reach(exactly.pick, wantsShiny) : null
-    if (other && exactly && 'pick' in exactly && other.guess.form !== exactly.pick.form)
+    const exactly = Array.isArray(found) ? namedPick(namesOf(pool.map(p => p.member)), words) : null
+    const other = exactly && reach(exactly, wantsShiny)
+    if (other && other.guess.form !== exactly.form)
       return { error: `${didYouMean(other.guess, `${command}${keep}`)}${number && inRange(other.many) ? number : ''}` }
   }
   // A name of its own that none of yours is (`zygarde 10`, `porygon 2`): no list, and no guess at another one.
@@ -200,7 +195,7 @@ export function inBox(
   if (!words.length && !lv) return { error: `No Pokémon called "${query.trim()}" in your PC box.` }
   const none = { error: `No ${query.trim()} in your PC box.` }
   const found = named.length && box.length ? lookup(namesOf(box), named) : null
-  const pick = namedPick(found, named)
+  const pick = found && 'pick' in found ? found.pick : null
   if (named.length && !pick)
     return found && 'guess' in found
       ? { error: didYouMean(found.guess, `${command}${wantsShiny ? 'shiny ' : ''}${lv ? `${lv} ` : ''}`) }
