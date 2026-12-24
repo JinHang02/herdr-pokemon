@@ -15,11 +15,13 @@ import type { MessageProps } from './kit'
 import { Field, Ui } from './ui'
 import type { Act, MenuItem } from './ui'
 import { dex } from './view-dex'
-import { plain, plainBox } from './view-plain'
+import { mart } from './view-mart'
+import { plainBox } from './view-plain'
+import { region } from './view-region'
 import { rowTo, Windows } from './window'
 import type { Goal, Hands, Name, Place, Rest, Top, View, Views } from './window'
 
-const views: Views = { dex, box: plainBox, mart: plain('mart'), region: plain('region') }
+const views: Views = { dex, box: plainBox, mart, region }
 
 const WATCH_MS = 50
 // How often it asks what the save holds and how large the app's window is.

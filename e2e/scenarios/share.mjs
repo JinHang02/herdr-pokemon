@@ -176,19 +176,23 @@ export default async function (box) {
   shot('share-back')
   assert.deepEqual(now().toasts, ['This Mac now plays with the party on den.'])
 
-  // Lost in the middle of a catch: the visitor is back, or it says that no one knows.
+  // Lost in the middle of a catch: nothing is said while no one knows, and it is kept once den is back. Or it was known
+  // that nothing was written: the visitor is back.
   w.say('pokemon-play wild eevee')
   await till(s => s.wild, 20_000)
   await w.hit('0.1')
   den.cut()
-  const lost = s => s.toasts.find(t => /couldn't be kept|may have been saved/.test(t))
-  const toast = lost(await till(lost, 60_000))
-  console.log(`a catch while den is gone: ${toast}`)
-  if (toast.includes("couldn't be kept")) await till(s => s.wild?.name === 'Eevee')
+  const told = s => s.toasts.find(t => /couldn't be kept|Gotcha! Eevee/.test(t))
+  await till(s => s.trouble, 60_000)
+  assert.ok(!told(now())?.startsWith('Gotcha'))
   shot('share-catch-lost')
   den.mend()
   await till(s => !s.trouble && s.party.length === 3 && s.isDrawn, 30_000)
-  assert.equal(den.store().save.box.length, 8)
+  const toast = told(await till(told))
+  console.log(`a catch while den is gone: ${toast}`)
+  const isKept = toast.startsWith('Gotcha')
+  if (!isKept) assert.equal(now().wild?.name, 'Eevee')
+  assert.equal(den.store().save.box.length, isKept ? 9 : 8)
 
   // The longest notice, on the small strip; and a press on its button.
   // As long as Herdr lets a name be.

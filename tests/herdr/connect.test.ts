@@ -487,6 +487,21 @@ test("a file of Pi's folder that isn't the mod's, a link, and a closed or missin
   assert.ok(!fs.existsSync(io.piDir))
 })
 
+test("Pi's file with something of the person's on top is still ours to Pi: neither way touches it, and both say what to do", async t => {
+  const { files, plan } = mac(t)
+  fs.mkdirSync(path.dirname(files.pi), { recursive: true })
+  const ours = extensionOf(SCRIPT)
+  for (const text of [`// @ts-nocheck\n${ours}`, `\n${ours}`, `\ufeff${ours}`, ours.slice(ours.indexOf('\n') + 1)]) {
+    fs.writeFileSync(files.pi, text)
+    for (const how of ['connect', 'disconnect'] as const) {
+      const { file, refusal } = await plan('pi', how)
+      assert.equal(file, files.pi)
+      assert.match(refusal!, /^The file was changed by hand.* Delete it yourself, .*Nothing was written/)
+    }
+    assert.equal(fs.readFileSync(files.pi, 'utf8'), text)
+  }
+})
+
 test('a file of Pi that the system keeps is not said to be gone', async t => {
   const { io, files, plan } = mac(t)
   await apply(io, await plan('pi'))

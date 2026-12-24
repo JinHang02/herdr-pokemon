@@ -8,7 +8,7 @@ import { window as herdrWindow } from 'herdr'
 import { zoom } from './cells.js'
                                        
 import { fitText, mix, widthOf } from './look.js'
-                                                                       
+                                                                              
 import { Ui } from './ui.js'
                                                                    
 
@@ -28,6 +28,8 @@ export const FAMILIES                     = [
 const ICONS = 'mods/pokemon/icons'
 const ROUND = 24
 const TARGET = 32
+// What a ring takes outside its element, and a point.
+const RING = 6
 
 // Herdr's own face has no bold: 600 and 700 are the only ones the system's has beside the regular.
 const font = () =>
@@ -149,6 +151,7 @@ export function button(ui    , props             )          {
       ui,
       h_flex()
         .flex_none()
+        .max_w_full()
         .min_h(TARGET)
         .gap(5)
         .items_center()
@@ -158,6 +161,7 @@ export function button(ui    , props             )          {
         .when(props.icon !== undefined, el => el.child(icon(props.icon , 15, ink)))
         .child(
           div()
+            .min_w(0)
             .border_b(2)
             .border_color(off ? '#00000000' : ink)
             .hover(s => s.border_b(4))
@@ -820,6 +824,7 @@ export function entryBy   (lines           , at        , key        , page      
 export function list   (ui    , props              )          {
   const { id, shelf, groups, keyOf, face, chosen, onChoose, onOpen, zone } = props
   const { size } = ui
+  if (chosen) ui.showing.key = chosen
   const columns = props.columns ?? size.columns
   const rowHeight = props.rowHeight ?? size.cardRow
   const lines = linesOf(groups, columns, rowHeight)
@@ -982,6 +987,11 @@ export function list   (ui    , props              )          {
                     
                 
  
+// Behind every item, whatever the theme is: some are nearly black, and the nearly white ones have a dark edge.
+const ITEM_DISC = '#dbe2f1'
+/** How wide an item of the Mart is drawn: in its row, or large, where it stays under the name, however long that is. */
+export const itemSide = ({ isSmall, isShort }       , isLarge = false) =>
+  isLarge ? (isSmall ? (isShort ? 74 : 112) : 160) : isSmall ? 32 : 36
 /** A row of the Mart as a list draws it, with no handlers of its own. */
 export function itemFace(ui    , item           , { isChosen, isFocused }           = {})          {
   const { p, size } = ui
@@ -1001,7 +1011,18 @@ export function itemFace(ui    , item           , { isChosen, isFocused }       
     .hover(s => s.bg(pointedAt(p.card, p)))
     .text_color(p.ink)
     .text_size(size.text.strong)
-    .when(item.picture !== undefined, el => el.child(pictureOf(ui, item.picture , size.isSmall ? 36 : 44)))
+    .when(item.picture !== undefined, el =>
+      el.child(
+        h_flex()
+          .flex_none()
+          .size(size.isSmall ? 40 : 48)
+          .items_center()
+          .justify_center()
+          .rounded_full()
+          .bg(ITEM_DISC)
+          .child(pictureOf(ui, item.picture , itemSide(size))),
+      ),
+    )
     .child(
       v_flex()
         .flex_1()
@@ -1098,7 +1119,8 @@ export function row(ui    , { id, picture, title, cells, speech, isChosen, onPre
  
 export function bar(ui    , { total, seen, caught, goal, family = 'dex', speech, isThin }          )          {
   const { p } = ui
-  const share = (n        )               => `${Math.round((Math.min(n, total) / Math.max(total, 1)) * 1000) / 10}%`
+  const share = (n        , most = 100)               =>
+    `${Math.min(most, Math.round((n / Math.max(total, 1)) * 1000) / 10)}%`
   const height = isThin ? 10 : 16
   const part = (n        , colour       ) =>
     div()
@@ -1106,12 +1128,15 @@ export function bar(ui    , { total, seen, caught, goal, family = 'dex', speech,
       .left(0)
       .top(0)
       .h_full()
-      .w(share(n))
+      // One short of all is seen to be.
+      .w(share(n, n < total ? 98 : 100))
       .rounded(height / 2)
       .bg(colour)
-  // Its white end tells it from the paler part, and in the dark from the rest of the bar.
+  // Its white end tells it from the paler part, and in the dark from the rest of the bar, if there is any.
   const done = (n        ) =>
-    part(n, p.family[family].fill).when(p.isDark || n < seen, el => el.border_r(2).border_color('#ffffff'))
+    part(n, p.family[family].fill).when(n < seen || (p.isDark && n < total), el =>
+      el.border_r(2).border_color('#ffffff'),
+    )
   return div()
     .id(`bar-${speech}`)
     .role('progress_indicator')
@@ -1285,14 +1310,17 @@ export function empty(ui    , { title, text, action }            )          {
                
                                                       
                  
+                                                                 
+                  
  
 /** The coloured panel with the big picture. */
 export function artwork(ui    , art          )          {
   const { size } = ui
   const { paint } = art
+  ui.showing.name = art.name
   const height = size.isSmall
     ? size.isShort
-      ? 148
+      ? 132
       : art.isLow
         ? 150
         : 188
@@ -1301,8 +1329,11 @@ export function artwork(ui    , art          )          {
         ? 172
         : 212
       : 276
-  const picture = Math.round(height * (size.isSmall ? 0.82 : art.isLow ? 0.98 : 0.885))
-  const disc = Math.round(height * (art.isLow ? 1.28 : 1.13))
+  // A large Pokémon no wider than this keeps off its name, whichever of the 905 it is.
+  const share = size.isSmall ? 0.82 : !art.isLow ? 0.76 : art.types && !size.isShort ? 0.85 : 0.98
+  const picture = art.isItem ? itemSide(size, true) : Math.round(height * share)
+  // An item's is no larger than it needs, as white words can't be read on it.
+  const disc = Math.round(art.isItem ? picture * 1.12 : height * (art.isLow ? 1.28 : 1.13))
   const width = ui.sideWidth
   const pad = size.isSmall ? 14 : 24
   const most = Math.round(size.text.name * (art.isLow ? 0.8 : 1))
@@ -1312,9 +1343,9 @@ export function artwork(ui    , art          )          {
     h_flex()
       .flex_none()
       .h(size.isSmall ? 24 : 28)
-      .pl(8)
-      .pr(11)
-      .gap(6)
+      .pl(size.isSmall ? 7 : 8)
+      .pr(size.isSmall ? 9 : 11)
+      .gap(size.isSmall ? 4 : 6)
       .items_center()
       .rounded(14)
       .bg(paint.ink)
@@ -1323,9 +1354,13 @@ export function artwork(ui    , art          )          {
       .font_bold()
       .child(icon(name, 15, paint.field))
       .child(label)
+  const isLowest = size.isSmall && size.isShort
+  const tags = (art.tags ?? []).map(tag => pill(tag.label, tag.icon))
+  // There is room for one row of them in the lowest panel: what isn't a type is beside the number.
+  const beside = isLowest && !art.isLow && art.over !== undefined ? tags : []
   const pills = [
     ...(art.types ?? []).map(type => pill(type[0] .toUpperCase() + type.slice(1), typeIcon(type))),
-    ...(art.tags ?? []).map(tag => pill(tag.label, tag.icon)),
+    ...(beside.length ? [] : tags),
   ]
   return div()
     .relative()
@@ -1336,18 +1371,18 @@ export function artwork(ui    , art          )          {
     .child(
       div()
         .absolute()
-        .right(Math.round(disc * -0.15))
-        .bottom(Math.round(disc * -0.22))
+        .right(art.isItem ? pad - 6 - (disc - picture) / 2 : Math.round(disc * -0.15))
+        .bottom(art.isItem ? 4 - (disc - picture) / 2 : Math.round(disc * -0.22))
         .size(disc)
         .rounded_full()
-        .bg(paint.disc),
+        .bg(art.isItem ? ITEM_DISC : paint.disc),
     )
     .child(
       div()
         .absolute()
         // A low one reaches as high as the close button.
-        .right(size.isSmall ? 0 : art.isLow ? 40 : -6)
-        .bottom(art.picture.path ? 2 : 0)
+        .right(art.isItem ? pad - 6 : size.isSmall ? 0 : art.isLow ? 40 : -6)
+        .bottom(art.isItem ? 4 : art.picture.path ? 2 : 0)
         .child(pictureOf(ui, art.picture, picture, paint.ink)),
     )
     .child(
@@ -1355,20 +1390,27 @@ export function artwork(ui    , art          )          {
         .relative()
         .size_full()
         .px(pad)
-        .pt(size.isSmall ? 8 : art.isLow ? 12 : 16)
+        .pt(isLowest ? 6 : size.isSmall ? 8 : art.isLow ? 12 : 16)
         .pb(size.isSmall ? 8 : 14)
+        .when(size.isSmall, el => el.line_height(1.25))
         .items_start()
         .text_color(paint.ink)
         .when(art.over !== undefined, el =>
           el.child(
-            art.onOver
-              ? // As high as the words, though it is easier to hit.
-                h_flex()
-                  .h(24)
-                  .child(
-                    button(ui, { id: 'over', label: art.over , kind: 'link', ink: paint.ink, onPress: art.onOver }),
-                  )
-              : div().text_size(size.text.strong).font_semibold().child(art.over ),
+            h_flex()
+              .gap(8)
+              .items_center()
+              .child(
+                art.onOver
+                  ? // As high as the words, though it is easier to hit.
+                    h_flex()
+                      .h(24)
+                      .child(
+                        button(ui, { id: 'over', label: art.over , kind: 'link', ink: paint.ink, onPress: art.onOver }),
+                      )
+                  : div().text_size(size.text.strong).font_semibold().child(art.over ),
+              )
+              .children(beside),
           ),
         )
         .child(
@@ -1382,7 +1424,7 @@ export function artwork(ui    , art          )          {
         .when(art.line !== undefined, el => el.child(div().mt(4).text_size(16).font_bold().child(art.line )))
         .when(pills.length > 0, el =>
           el.child(
-            (art.isLow ? h_flex().flex_wrap() : v_flex())
+            (art.isLow || isLowest ? h_flex().flex_wrap() : v_flex())
               .mt(size.isSmall ? 4 : 7)
               .gap(5)
               .items_start()
@@ -1449,7 +1491,10 @@ export function side(ui    , { paint, art, parts, foot }           )          {
     div()
       .id(`side-${i}`)
       .flex_none()
-      .on_size_change(({ height }) => (ui.sideHeights[i] = height / zoom()))
+      // Under it room for a ring, over the next one's.
+      .pb(RING)
+      .mb(-RING)
+      .on_size_change(({ height }) => (ui.sideHeights[i] = height / zoom() - RING))
   return (
     v_flex()
       .id('side')
@@ -1479,17 +1524,17 @@ export function side(ui    , { paint, art, parts, foot }           )          {
           .min_h(0)
           .overflow_y_scroll()
           .track_scroll(ui.sideScroll)
+          .bg(p.card)
+          .rounded_t(size.isSmall ? 18 : ROUND)
           .children(
             made.map((el, i) =>
               part(i)
                 .px(pad)
                 .pt(heads.has(i) ? (size.isSmall ? 12 : 16) : 6)
-                .bg(p.card)
-                .when(i === 0, el => el.rounded_t(size.isSmall ? 18 : ROUND))
                 .child(el),
             ),
           )
-          .child(div().flex_1().min_h(12).bg(p.card)),
+          .child(div().flex_none().h(12)),
       )
       .child(
         foot
@@ -1735,6 +1780,7 @@ export function frame(ui    , props            )          {
   const { p, size, family } = ui
   const fam = p.family[family]
   ui.keys = props
+  ui.startSide()
   const parts = ui.stops
   ui.stops = []
   const tab = ([to, name]                  )          => {

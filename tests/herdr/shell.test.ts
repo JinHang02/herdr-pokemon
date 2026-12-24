@@ -41,6 +41,8 @@ const KIT = `
   export const settings = () => ({ zoom: 1 }), theme = () => ({ background: h.background }), window = () => ({ platform: 'macos', visible: true })
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push(name + ' ' + (args?.pane ?? ''))
   export const closeOverlay = id => void h.closed.push(id), openOverlay = spec => (h.opened.push(spec), 'o' + h.opened.length)
+  const path = () => new Proxy({}, { get: () => path })
+  export const PathBuilder = { stroke: path }
   export const fonts = () => [], notify = () => {}
   export const shared = key => h.shared[key], setShared = (key, value) => void (h.shared[key] = value)`
 registerHooks({
@@ -64,12 +66,13 @@ let shell: InstanceType<typeof Shell> | null = null
 let notified = 0
 let beat = () => {}
 const afters: ((cx: any) => void)[] = []
+const line: any = new Proxy({ of: { kids: [] } }, { get: (at, k) => (k === 'of' ? at.of : () => line) })
 const stored = new Map<string, string>()
 const localStorage = {
   getItem: (key: string) => stored.get(key) ?? null,
   setItem: (key: string, text: string) => void stored.set(key, text),
 }
-Object.assign(globalThis, { window: { viewport_size: () => size }, localStorage })
+Object.assign(globalThis, { window: { viewport_size: () => size, paint_path: () => line }, localStorage })
 
 beforeEach(t => {
   const { mock } = t as TestContext
