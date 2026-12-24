@@ -96,14 +96,14 @@ const toasts: string[] = []
 let later = 0
 const { random } = Math
 // Left so by a render that Herdr stopped for taking too long: it tells the person, in red over the strip, and no one else.
-let isRendering = false
+let rendering = ''
 function tellStopped() {
-  if (!isRendering) return
-  isRendering = false
+  if (!rendering) return
   const { sky, mood } = game.state() as { sky?: unknown[]; mood?: string }
   console.error(
-    `Pokémon: Herdr stopped a render${test ? ` after "${test.command}"` : ''}, ${sky?.join(' ')} ${mood ?? ''}`,
+    `Pokémon: Herdr stopped a render of the ${rendering}${test ? ` after "${test.command}"` : ''}, ${sky?.join(' ')} ${mood ?? ''}`,
   )
+  rendering = ''
 }
 const startedAt = Date.now()
 // As the game colours its two.
@@ -281,7 +281,8 @@ export default class Pokemon extends View {
     tellStopped()
     if (!this.isOwn) reread()
     this.isOwn = false
-    isRendering = true
+    const { box, screen } = this
+    rendering = `${this.isButton ? 'ball' : box instanceof Shell ? 'window' : box ? 'box' : screen ? 'screen' : 'strip'} at ${zoom()}`
     try {
       return this.draw()
     } catch (err) {
@@ -289,7 +290,7 @@ export default class Pokemon extends View {
       throw err
     } finally {
       // Not reached by a stop, which no code can catch.
-      isRendering = false
+      rendering = ''
     }
   }
 
