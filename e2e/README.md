@@ -17,6 +17,8 @@ It may export `mod` (a mod folder; the built game without it) `store` (the game'
 
 `pictures` shows the windows' large pictures in a window of its own mod, from a server on this Mac that stands in for both sites: the throwaway home's `.curlrc` sends every request there. `cpu`, and `cpu-lake` and `cpu-forest` for more skies, need the screen unlocked and the window in sight for some 4 and a half minutes each; they fail when the strip costs more than it may. `cpu-catch` needs the same and tells what a visitor and balls cost, without a limit. `cost` needs the same and sets no limit: it prints what Herdr charges for each way of drawing. `kit` draws the parts of the four windows (`src/herdr/kit.ts`) on sample pages, in light and dark and at three sizes. `plays` shows every sky and animation, and fails when one doesn't come or Herdr stops its render. What checks which feature is in [docs/CHECKLIST.md](../docs/CHECKLIST.md).
 
+To play with a new version by hand before installing it: `node e2e/run.mjs try` opens this Herdr in front, with a made-up party, no test clock and no time limit, and removes it when you quit it (Cmd+Q) or press Ctrl+C.
+
 ## What it keeps apart
 
 One folder, `/private/tmp/herdr-e2e-*`, holds its Herdr home, OS home, Claude folder, core state and temporary files, and its core runs in a session of that name. Sounds, updates and telemetry are off. Programs that mods and terminals start get that home too, so an import never sees your save, and the dialog of the agents never reaches your `~/.claude`, `~/.codex` or `~/.pi`: `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `PI_CODING_AGENT_DIR` are in there as well. There is no `node` in its `PATH` unless a scenario puts one in `root/bin`. The app and core programs are the installed ones, only run.
