@@ -128,6 +128,8 @@ export default class Pokemon extends View {
   isInSight = false
   // The next render was asked for here, and not by Herdr, whose settings or theme may then be others.
   isOwn = false
+  // What it is to show, as its views have it: the game may have gone on by then.
+  ready: Drawn | null = null
   block: Block | undefined
   // The height last asked for, and one the person dragged to: how long it has stayed.
   height = 0
@@ -262,8 +264,8 @@ export default class Pokemon extends View {
     this.glideMs = Math.min(150, Math.max(BEAT_MS, now - was)) * 1.2
     this.drawnAt = now
     if (test) test.asked++
-    const drawn = this.view()
-    if (drawn?.kind === 'pixels') (this.sheets ??= createSheets(pictures!)).prepare(drawn.scene, cx)
+    this.ready = this.view()
+    if (this.ready?.kind === 'pixels') (this.sheets ??= createSheets(pictures!)).prepare(this.ready.scene, cx)
     this.isOwn = true
     cx.notify()
   }
@@ -313,13 +315,14 @@ export default class Pokemon extends View {
   render(_cx: Context): Element {
     tellStopped()
     if (!this.isOwn) reread()
+    const { box, screen, ready } = this
     this.isOwn = false
-    const { box, screen } = this
+    this.ready = null
     const what = `${this.isButton ? 'ball' : box instanceof Shell ? 'window' : box ? 'box' : screen ? 'screen' : 'strip'} at ${zoom()}`
-    return timed(what, () => this.draw())
+    return timed(what, () => this.draw(ready))
   }
 
-  draw(): Element {
+  draw(ready?: Drawn | null): Element {
     if (this.screen) return this.screen.render()
     if (this.box) return this.box.render()
     if (this.isButton) {
@@ -340,7 +343,7 @@ export default class Pokemon extends View {
     if (this.error) return root.child(this.notice(this.error, [['Try again', cx => this.startAgain(cx)]]))
     const trouble = game.trouble()
     if (trouble) return root.child(this.trouble(trouble))
-    const drawn = this.view()
+    const drawn = ready ?? this.view()
     if (drawn?.kind !== 'pixels')
       return game.state().isOff
         ? root.child(

@@ -12,7 +12,7 @@ import type { Blocks } from './strip'
 // Fewer blocks than this cost no more than a view: the stars and clouds, new with every step, stay below it.
 const LEAST = 60
 // Enough for the landscape and some poses of each of the party.
-const MOST = 16
+const MOST = 24
 
 /** `shownIn`: the last drawing of the strip that has it, as Herdr takes a view once in each. */
 type Slot = { of: Blocks; entity?: Entity; usedAt: number; shownIn: number }

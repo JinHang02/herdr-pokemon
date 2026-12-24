@@ -89,8 +89,8 @@ export const BLOCKS = 20
 /** How much of a layer is to be seen, from its top down. */
 export const heightOf = ({ img, top, clip }: Pick<Layer, 'img' | 'top' | 'clip'>) =>
   Math.min(img.height, clip + 1 - top)
-// The most blocks one view draws: 9 ms on a Mac at rest, four times that on a slow PC, and Herdr stops it at 50.
-const PART = 600
+// The most blocks one view draws: some 8 ms on a Mac at rest, four times that on a slow PC, and Herdr stops it at 50.
+const PART = 400
 /** A layer without a picture, or one part of it. `isSlow`: a landscape in a block a row. */
 export type Blocks = { img: Pixels; height: number; tint?: number; isLand: boolean; isSlow: boolean; part?: number }
 export function blocksOf({ img, height, isLand, isSlow, part }: Blocks) {

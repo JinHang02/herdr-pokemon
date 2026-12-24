@@ -71,14 +71,14 @@ const sceneOf = ({ status, look }: Shot, lefts: Pixels[], total: number, rows = 
   layersOf(status, lefts, total - 24, rows, look, total)
 
 // Herdr stops a drawing of 50 ms. On a Mac at rest an element takes some 20 µs, on the PC it was slow on four times that.
-test('no drawing of the strip takes more than 250 elements itself nor one of its views more than 600, whoever is in the party and however wide the window', () => {
+test('no drawing of the strip takes more than 250 elements itself nor one of its views more than 400, whoever is in the party and however wide the window', () => {
   const dear = [creature(40, 28, 3), creature(38, 27, 5), creature(41, 28, 7)]
   assert.ok(runsOf(dear[0]!).length > 634, 'more blocks than 19 of 20 Pokémon have')
   for (const total of [324, 688]) {
     const it = strip()
     for (const shot of shots(SIZES[0]!)) {
       const { own, apart } = it.draw(sceneOf(shot, dear, total))
-      assert.ok(Math.max(0, ...apart) <= 600, `${shot.name}, ${total} columns: ${apart} elements in its views`)
+      assert.ok(Math.max(0, ...apart) <= 400, `${shot.name}, ${total} columns: ${apart} elements in its views`)
       assert.ok(own <= 250, `${shot.name}, ${total} columns: ${own} elements`)
     }
   }
@@ -95,8 +95,8 @@ test('a landscape and a pose are drawn once, however long the party walks over t
     const actors = status.actors.map(a => ({ ...a, x: a.x + t }))
     assert.deepEqual(it.draw(layersOf({ ...status, actors, t }, lefts, 300, 14, look, 324)).apart, [])
   }
-  // Another landscape, over the same three.
-  const { apart } = it.draw(sceneOf({ ...shot!, look: { ...look, landscape: 'lake' } }, lefts, 324))
+  // Another light, over the same three.
+  const { apart } = it.draw(sceneOf({ ...shot!, look: { ...look, phase: 'dusk' } }, lefts, 324))
   assert.equal(apart.length, 1)
   it.sheets.release()
   assert.equal(it.drawnAs.size, 0)
@@ -105,10 +105,10 @@ test('a landscape and a pose are drawn once, however long the party walks over t
 test('two alike have a view each, and what finds none is drawn with the strip', () => {
   const it = strip()
   const img = creature(20, 20, 3)
-  const layers = Array.from({ length: 18 }, (_, i) => ({ img, left: i, top: 0, clip: 27, who: 0 }))
+  const layers = Array.from({ length: 26 }, (_, i) => ({ img, left: i, top: 0, clip: 27, who: 0 }))
   const land = { img: creature(60, 28, 5), left: 0, top: 0, clip: 27, who: 0 }
   const { views, own } = it.draw({ layers: [land, ...layers], width: 60, height: 28 })
-  assert.equal(views.length, 16)
+  assert.equal(views.length, 24)
   assert.ok(own > 3 * runsOf(img).length)
 })
 

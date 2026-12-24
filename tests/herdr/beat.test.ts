@@ -34,7 +34,8 @@ Object.assign(globalThis, {
 })
 const KIT = `
   const h = globalThis.herdrs
-  export const div = () => ({}), h_flex = div, v_flex = div, image = div, Button = {}, Input = {}, InputState = {}, ScrollHandle = {}, PathBuilder = {}, VirtualListScrollHandle = {}, Scrollbar = {}, Popup = {}, svg = div, v_virtual_list = div, View = class {}
+  const el = new Proxy(() => {}, { get: (_, k) => k === 'then' ? undefined : () => el })
+  export const div = () => el, h_flex = div, v_flex = div, image = div, Button = { new: div }, Input = {}, InputState = {}, ScrollHandle = {}, PathBuilder = {}, VirtualListScrollHandle = {}, Scrollbar = {}, Popup = {}, svg = div, v_virtual_list = div, View = class {}
   export const settings = () => (h.reads++, { zoom: h.zoom }), theme = () => (h.reads++, {}), window = () => ({ visible: h.isVisible }), props = () => h.given
   export const checking = () => false, nextCommand = () => new Promise(() => {}), focused = () => null, closeOverlay = () => {}, openOverlay = () => (h.opened++, 'o1'), run = name => void h.runs.push(name), notify = () => {}, setShared = () => {}, shared = () => null
   export const layout = () => ({ children: [{ id: 'pokemon', hidden: h.isHidden, size: { px: h.px }, content: { mod: 'pokemon' } }] })
@@ -61,6 +62,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   type Copy = {
     frames: number[]
     view(): unknown
+    render(): unknown
     press(element: string): void
     click(at: any): void
     isDropped: boolean
@@ -73,6 +75,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     const of: Copy = {
       frames: [],
       view: () => copy.view(),
+      render: () => copy.render(cx),
       press: e => copy.press(e),
       click: at => copy.click(at, cx),
       isDropped: false,
@@ -164,6 +167,15 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   }
   assert.equal(walked.toFixed(4), '22.0875')
   assert.deepEqual(new Set(strip.frames.slice(1).map((at, i) => at - strip.frames[i]!)), new Set([200]), 'strolling')
+  // The game may go on before Herdr draws: a frame shows the scene its views were made for, and Herdr's own the newest.
+  strip.frames.length = 0
+  while (!strip.frames.length) await pass(10)
+  const { mock: newest } = t.mock.method(game, 'view')
+  strip.render()
+  assert.equal(newest.callCount(), 0, 'a frame asked for here')
+  strip.render()
+  assert.equal(newest.callCount(), 1, "Herdr's own")
+  newest.restore()
   assert.deepEqual(await between(strip, 'sleep'), new Set([300]), 'asleep')
   assert.ok((await timersOf(5000)) <= 17, 'the same asleep')
   for (const what of ['work', 'stroll', 'sleep'])
