@@ -1794,6 +1794,29 @@ test('a Rare Candy is one level, and the evolution that level brings', KIT, asyn
   expect(w.saveNow().dex.charmeleon).toMatchObject({ seen: 1, caught: 1 })
 })
 
+// Before each of the reads a command starts with, and after the last.
+for (const nth of [1, 2, 3])
+  test(`a Rare Candy is one level too when another session's XP is folded in after read ${nth}`, KIT, async ($, on) => {
+    const xp = { p: 100 }
+    let left = 0
+    on('store.get', async (_$, e, next) => {
+      const read = await next(e)
+      if (e.key === 'work' && left && !--left) {
+        const { party, ...save } = w.saveNow()
+        const grown = party.map(m => ({ ...m, xp: m.xp + xp.p }))
+        w.store.set('save', { ...save, party: grown, folded: ['xp:old'], foldedXp: { 'xp:old': xp } })
+      }
+      return read
+    })
+    const party = [member('pikachu', { id: 'p', next: [], xp: 100 })]
+    const w = await begin($, on, { ...emptySave(), party, bag: { 'rare-candy': 1 } })
+    w.store.set('xp:old', { at: Date.now(), xp })
+    left = nth
+    expect(await cmd($, 'pokemon', 'give rare candy pikachu')).toBe('Pikachu grew to Lv 9!')
+    const [grown] = w.saveNow().party
+    expect((grown?.xp ?? 0) + (left ? xp.p : 0)).toBe(xpForLevel(9))
+  })
+
 test('Rare Candies through two stages count each stage caught once', KIT, async ($, on) => {
   const w = await begin($, on, {
     ...emptySave(),

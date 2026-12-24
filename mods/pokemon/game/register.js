@@ -1299,7 +1299,7 @@ async function toggleEverstone($                 , query        )               
 async function feedCandy($                 , query        , item      )                  {
   let text = ''
   let grew = false
-  await mutate($, s => {
+  const feed             = (s, ledgers) => {
     grew = false
     const spot = pickIn(s, query, ['party'], `give ${item.id} `)
     if (typeof spot === 'string') {
@@ -1314,7 +1314,7 @@ async function feedCandy($                 , query        , item      )         
       text = noItem(item.name)
       return s
     }
-    const xp = m.xp + (extra[m.id] ?? 0)
+    const xp = m.xp + (extraXp(ledgers, s.folded, s.foldedXp)[m.id] ?? 0)
     const lv = level(xp)
     if (lv >= MAX_LEVEL) {
       text = `${name} is already Lv ${MAX_LEVEL}.`
@@ -1324,7 +1324,8 @@ async function feedCandy($                 , query        , item      )         
     grew = true
     const after = takeFromBag(s, item.id)
     return { ...after, party: after.party.map((p, i) => (i === at ? { ...p, xp: p.xp + xpForLevel(lv + 1) - xp } : p)) }
-  })
+  }
+  await mutate($, feed, true)
   if (grew) background($, learnEvolutions($))
   return text
 }
