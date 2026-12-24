@@ -68,7 +68,11 @@ export const windows = new Windows(views, {
   top: () => (shell ? { offset: shell.shelf.scroll.offset().y, height: shell.shelf.height } : NOWHERE),
   focus: () => shell?.ui.at ?? '',
   changed: () => shell?.changed(),
-  sailed: () => shut(),
+  sailed() {
+    const plays = game.isCrossing()
+    if (plays) shut()
+    return plays
+  },
 })
 
 const overlay = (to      ) => {

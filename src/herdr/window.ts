@@ -230,8 +230,8 @@ export type Around = {
   focus(): string
   /** Something changed that a drawing would show. */
   changed(): void
-  /** The person sailed: the crossing plays where the window was. */
-  sailed(): void
+  /** The person sailed. Answers whether the crossing plays, where the window was; else it stays, to say so. */
+  sailed(): boolean
 }
 
 // Under this nobody needs to be told that something is waited for.
@@ -246,6 +246,7 @@ const NEWS_MS = 10_000
 const CHECK_MS = 5000
 // The desk can show a change a moment after its answer.
 const MINE_MS = 1000
+const BUSY = 'Another change is still being saved. Try again.'
 const STARTING = 'The game is starting. Changes come back in a moment.'
 const since = (at: number) => Math.abs(Date.now() - at)
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -488,7 +489,11 @@ export class Windows {
   /** The yes to what is asked. */
   yes() {
     const question = this.question()
-    if (question && this.act(question.act)) this.set({ ask: undefined })
+    if (!question) return
+    const why = this.off ?? (this.doing && BUSY)
+    if (why) this.tell(why, true)
+    else this.act(question.act)
+    this.set({ ask: undefined })
   }
 
   /** Before the window opens anew at another size: it goes on as it is. */
@@ -526,10 +531,10 @@ export class Windows {
         if (!answer?.isUnsure) this.around.note(null)
         this.mine = { act, at: Date.now() }
         this.bump()
-        if (!answer) return this.tell('Another change is still being saved. Try again.', true)
+        if (!answer) return this.tell(BUSY, true)
         const { isDone, isUnsure, undo } = answer
         if (isUnsure) this.readAgain((this.unsure = { id, at: 0 }))
-        if (act.do === 'sail' && isDone && this.isOpen) return this.around.sailed()
+        if (act.do === 'sail' && isDone && this.isOpen && this.around.sailed()) return
         const text = isUndo && isDone ? `Undone. ${answer.text}` : answer.text
         if (!this.isOpen) return this.around.toast(text)
         this.tell(text, !isDone)
@@ -593,8 +598,9 @@ export class Windows {
   }
 
   deal(choice: Choice<any>): Deal {
-    const isAct = 'act' in choice
-    const isWaiting = isAct && Boolean(this.doing?.told) && same(this.doing!.act, choice.act)
+    // Also what only leads to the question.
+    const isAct = 'act' in choice || ('set' in choice && Boolean(choice.set.ask))
+    const isWaiting = 'act' in choice && Boolean(this.doing?.told) && same(this.doing!.act, choice.act)
     const off = choice.off ?? (isAct ? (this.off ?? (this.doing?.told ? 'One moment' : undefined)) : undefined)
     return {
       label: isWaiting ? 'Saving…' : choice.label,
@@ -605,7 +611,7 @@ export class Windows {
         if (choice.off) return
         if ('act' in choice) this.act(choice.act)
         else if ('go' in choice) this.go(choice.go)
-        else this.set(choice.set)
+        else if (!isAct || !this.off) this.set(choice.set)
       },
     }
   }

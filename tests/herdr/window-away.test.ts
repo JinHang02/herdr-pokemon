@@ -212,17 +212,35 @@ test('Undo pressed again and again is asked once, and not at all while the party
   assert.equal(asked.length, 2)
 })
 
-test('the game starts again under a question: the yes asks nothing, and the question is there when it is back', () => {
-  w.choose('b93')
+test('the party goes away, or the game starts again, under a question: the yes asks nothing, closes it and says why', () => {
+  for (const [why, goes] of [
+    ['Waiting for studio.', () => (trouble = AWAY)],
+    ['The game is starting. Changes come back in a moment.', () => (desk = null)],
+  ] as const) {
+    w.choose('b93')
+    w.set({ ask: 'release' })
+    goes()
+    later()
+    w.yes()
+    assert.deepEqual([asked.length, w.question(), w.line()], [0, null, { text: why, isBad: true, canUndo: false }])
+    ;[desk, trouble] = [kanto, null]
+    later()
+  }
   w.set({ ask: 'release' })
-  desk = null
-  later()
-  w.yes()
-  assert.deepEqual([asked.length, w.question()?.title], [0, 'Release Mochi?'])
-  desk = kanto
-  later()
   w.yes()
   assert.deepEqual([asked.length, w.question()], [1, null])
+})
+
+test('what leads to a question is off like the act itself, on a button and in a menu; the rest is not', () => {
+  const ask = () => w.deal({ label: 'Release…', set: { ask: 'release' } })
+  const early = ask()
+  assert.equal(early.off, undefined)
+  trouble = AWAY
+  later()
+  assert.equal(ask().off, 'Waiting for studio.')
+  early.onPress(null as any)
+  assert.equal(w.question(), null, 'pressed before it was drawn anew')
+  assert.equal(w.deal({ label: 'Rename', set: { q: 'a' } }).off, undefined)
 })
 
 test('the way back to one that was let go of meanwhile leads to its window, with the first one chosen', () => {

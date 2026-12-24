@@ -78,7 +78,8 @@ export default async function (box) {
   await ask('choose', '133')
   await ask('press', 'way-0-134-regular-0')
   await look('windows-mart')
-  await ask('press', 'on')
+  await ask('press', 'shelves-tickets')
+  await ask('press', 'map')
   await look('windows-region')
   await desk(d => d.tab === 'region' && d.steps === 3)
   for (const tab of ['mart', 'dex', 'box']) {
