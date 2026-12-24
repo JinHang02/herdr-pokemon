@@ -1,5 +1,5 @@
 // The window with the Pokédex, the PC Box, the Mart and the Region: ways in and out, links and back, changes and Undo,
-// closed in the middle of one, a smaller app window, a crossing over it, and the mod loaded again under it.
+// closed in the middle of one, a smaller app window, a crossing under it, and the mod loaded again under it.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -142,11 +142,12 @@ export default async function (box) {
   await desk(d => d.size[0] === size[0])
   await look('windows-large-again')
 
-  // A crossing over the open window, which is there again after it.
+  // A crossing asked for elsewhere: the window tells where the party is, and nothing lies over it.
   run('pokemon.run pokemon travel johto')
   await till(s => s.screen === 'scene')
   await sleep(1500)
   await look('windows-crossing')
+  assert.equal(windows(), 1)
   await till(s => !s.screen, 30_000)
   await desk(d => d.tab === 'mart')
   await look('windows-after-crossing')

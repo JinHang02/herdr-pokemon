@@ -260,7 +260,9 @@ export class Windows {
   wants: { top?: Top; isAsLeft?: true } | null = null
   /** Which part gets the keyboard next, '' for the list. */
   focus: string | null = null
-  said: { text: string; isBad: boolean } | null = null
+  said: { text: string; isBad: boolean; at: number } | null = null
+  /** Whether that was said a moment ago: where a view has no fixed line it is told that long, over the list. */
+  isFresh = false
   undo: Act | null = null
   news: (News & { at: number }) | null = null
   doing: { act: Act; at: number; told: string } | null = null
@@ -406,8 +408,9 @@ export class Windows {
     this.bump()
     const list = this.view.list(this.s, this.desk)
     if (same(list, this.listed)) return
-    // Nothing can be done with one that is hidden now.
-    const isHidden = keysOf(this.listed).includes(this.s.at) && !keysOf(list).includes(this.s.at)
+    // Nothing can be done with one that is hidden now, nor with nobody.
+    const { at } = this.s
+    const isHidden = (!at || keysOf(this.listed).includes(at)) && !keysOf(list).includes(at)
     this.groups = this.listed = list
     this.wants = {}
     if (isHidden) this.choose(keysOf(list)[0] ?? '')
@@ -453,8 +456,13 @@ export class Windows {
 
   /** On the fixed line. */
   say(text: string) {
-    this.said = { text, isBad: false }
+    this.tell(text)
     this.bump()
+  }
+
+  private tell(text: string, isBad = false) {
+    this.said = { text, isBad, at: Date.now() }
+    this.isFresh = true
   }
 
   // ── Acts ──
@@ -472,13 +480,13 @@ export class Windows {
         this.doing = null
         this.mine = { act, at: Date.now() }
         this.bump()
-        if (!answer) return void (this.said = { text: 'Another change is still being saved. Try again.', isBad: true })
+        if (!answer) return this.tell('Another change is still being saved. Try again.', true)
         const { isDone, isUnsure, undo } = answer
         if (isUnsure) this.readAgain((this.unsure = { at: 0 }))
         if (act.do === 'sail' && isDone && this.isOpen) return this.around.sailed()
         const text = isUndo && isDone ? `Undone. ${answer.text}` : answer.text
         if (!this.isOpen) return this.around.toast(text)
-        this.said = { text, isBad: !isDone }
+        this.tell(text, !isDone)
         // What was refused changed nothing: the one before can still be undone.
         if (isDone || isUnsure) this.undo = (!isUndo && undo) || null
       })
@@ -503,7 +511,7 @@ export class Windows {
     const text = undoOff(this.undo, this.desk)
     if (!text) return void this.act(this.undo, true)
     this.undo = null
-    this.said = { text, isBad: true }
+    this.tell(text, true)
     this.bump()
   }
 
@@ -584,6 +592,10 @@ export class Windows {
     }
     if (this.unsure && since(this.unsure.at) >= CHECK_MS) this.readAgain(this.unsure)
     if (this.news && since(this.news.at) >= NEWS_MS) this.closeNews()
+    if (this.isFresh && since(this.said?.at ?? 0) >= NEWS_MS) {
+      this.isFresh = false
+      this.bump()
+    }
   }
 
   private settle(desk: Desk) {
@@ -610,11 +622,11 @@ export class Windows {
     const { at, ask } = this.s
     if (at && this.view.nameOf(at, this.desk!) === null) {
       const name = was && this.view.nameOf(at, was)
-      if (name && !this.isMine(at)) this.said = { text: `${name} is no longer here.`, isBad: true }
+      if (name && !this.isMine(at)) this.tell(`${name} is no longer here.`, true)
       this.states[this.tab] = { ...this.s, at: '', ask: undefined }
     } else if (ask && !this.question()) {
       this.states[this.tab] = { ...this.s, ask: undefined }
-      this.said = { text: 'It has changed since: look again.', isBad: true }
+      this.tell('It has changed since: look again.', true)
     }
   }
 }

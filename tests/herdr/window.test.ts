@@ -194,6 +194,8 @@ test('one hidden by a search is not chosen any more; one that is no part of the 
   assert.equal(s().at, w.groups[0]!.keys[0])
   w.set({ q: 'nobody' })
   assert.equal(s().at, '')
+  w.set({ q: 'mochi' })
+  assert.equal(s().at, 'b93', 'found again after nobody was')
   w.set({ q: '' })
   w.choose('p1')
   w.set({ q: 'pid' })

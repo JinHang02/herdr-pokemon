@@ -526,6 +526,8 @@ export const game = {
   },
   /** What the four windows show, the same object until something did change; null until the save is there. */
   desk: ()              => (engine ? deskNow() : null),
+  /** Whether one of the four windows is open. */
+  hasDesk: () => hasDesk,
   /** While one of the four windows is open, it asks for a first partner, and the game's own dialog waits. */
   opened(isOpen         ) {
     hasDesk = isOpen

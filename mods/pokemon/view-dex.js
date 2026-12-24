@@ -2,7 +2,7 @@
 // and on the right the page of the one chosen.
 import { h_flex, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
-                                              
+                                       
 
                                                                                
 import { itemName } from './game/items.js'
@@ -25,6 +25,7 @@ import {
   note,
   paintOf,
   pressable,
+  regionDot,
   row,
   section,
   side,
@@ -189,7 +190,7 @@ function waysOf({ ways }         )        {
                  
              
                                                                   
-                 
+                                  
              
  
 /** The families it is in, each a list of stages; none for one that doesn't evolve. */
@@ -204,7 +205,7 @@ export function chainsOf(page         , families           , desk      )        
         name: it.name ?? '???',
         isHere: it.number === page.number,
         row: it,
-        ...(it.region === page.region ? {} : { region: regionIn(desk, it.region).name }),
+        ...(it.region === page.region ? {} : { region: regionIn(desk, it.region) }),
         ways: waysOf(it),
       })
       for (const next of it.next) add(next, depth + 1)
@@ -282,15 +283,7 @@ const small = (ui    , words        ) => div().text_size(ui.size.text.label).tex
 const bold = (words        ) => div().font_bold().child(words)
 
 const dot = (ui    , desk      , region                    ) =>
-  region === 'all'
-    ? icon('region', 16, ui.p.ink)
-    : div()
-        .size(12)
-        .flex_none()
-        .rounded_full()
-        .bg(regionIn(desk, region).color         )
-        .border(1)
-        .border_color(ui.p.ink)
+  region === 'all' ? icon('region', 16, ui.p.ink) : regionDot(ui, regionIn(desk, region).color)
 const nameIn = (desk      , region                    ) =>
   region === 'all' ? 'All regions' : regionIn(desk, region).name
 

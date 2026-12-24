@@ -208,8 +208,7 @@ export class Ui {
   /** Makes the parts of the scrolled side, remembering which of them each stop is in. */
   inside(parts                   ) {
     return parts.map((part, i) => {
-      // The picture is before them.
-      this.child = i + 1
+      this.child = i
       try {
         return part()
       } finally {
@@ -228,17 +227,17 @@ export class Ui {
     return this.at === id && !this.open && !this.menu
   }
 
-  /** How high the picture of the side and each of its parts are, in points. */
+  /** How high each part of the side is, in points. */
   sideHeights           = []
-  /** To the next of `count` parts, by the picture above them, that isn't all in sight. */
+  /** To the next of `count` parts that isn't all in sight. */
   scrollSide(key                                , count        ) {
     const top = this.sideScroll.offset().y
     const bottom = top + this.sideScroll.viewport_size().height
     let end = 0
-    const parts = Array.from({ length: count + 1 }, (_, i) => ({ from: end, to: (end += this.sideHeights[i] ?? 0) }))
+    const parts = Array.from({ length: count }, (_, i) => ({ from: end, to: (end += this.sideHeights[i] ?? 0) }))
     const at = {
       home: 0,
-      end: count,
+      end: count - 1,
       down: parts.findIndex(part => part.to > bottom + 1),
       up: parts.findLastIndex(part => part.from < top - 1),
     }[key]

@@ -221,8 +221,6 @@ export class Shell {
     const hands = this.hands(this.pictureInRow)
     const columns = how.columns ?? ui.size.columns
     const groups = windows.groups.map(({ title, keys }) => ({ ...(title ? { title } : {}), items: keys }))
-    // Under the notice that stays there is a row of nothing, for the last ones to be scrolled out from under it.
-    if (this.notice()) groups.push({ items: Array.from({ length: columns }, () => '') })
     const lines = linesOf(groups, columns, how.rowHeight ?? ui.size.cardRow)
     if (windows.wants && !isMoving) {
       this.scroll(windows.wants, lines)
@@ -294,7 +292,7 @@ export class Shell {
 
   toast()                           {
     const { news, trouble } = windows
-    if (!this.hasLine) {
+    if (!this.hasLine && (windows.isFresh || windows.doing)) {
       const { text, ...more } = this.said()
       if (text) return { text, ...more }
     }
@@ -348,6 +346,7 @@ export function playDesk(how        , what        , char = '') {
     const key = { key: what === 'cmd-z' ? 'z' : what, keystroke: what, key_char: char, is_held: false, modifiers }
     // Several with commas between them: in the same moment.
     if (how === 'press') for (const id of what.split(',')) ui.stops.find(s => s.id === id)?.press?.(cx)
+    else if (what === 'tab') ui.step(1, cx)
     else if (how === 'choose') (windows.choose(what), shell .shelf.show(what))
     else {
       // Herdr gives a letter to the field that has the keyboard.

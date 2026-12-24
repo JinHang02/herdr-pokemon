@@ -54,7 +54,8 @@ export const overlay = () => open?.id || null
  */
 export function openScreen(click      ) {
   const drawn = cells()
-  if (!drawn) return closeScreen()
+  // An open window tells of an evolution itself, and of a crossing where the party is.
+  if (!drawn || (drawn.element === 'scene' && game.hasDesk())) return closeScreen()
   const app = viewport()
   const isMenu = drawn.element === 'menu'
   const size = isMenu
