@@ -205,6 +205,7 @@ export function docKeeper(io    , core      , on               , me        , onA
       if (text === textOf(over.store) && (on === null || doc.writers?.[me])) return true
       const id = newId()
       const end = io.now() + WRITE_MS
+      const unsure = (err         ) => new Away(err instanceof Away ? err.kind : 'silent', UNSURE)
       const written      = { ...doc, writers: { ...doc.writers, [me]: id }, store: text }
       for (let tries = 1; ; tries++) {
         let lost                  
@@ -215,9 +216,10 @@ export function docKeeper(io    , core      , on               , me        , onA
             return true
           }
         } catch (err) {
-          if (!(err instanceof Away)) throw err
+          // The first one was refused; before a later one, one may have landed.
+          if (!(err instanceof Away)) throw tries > 1 ? unsure(err) : err
           lost = err
-          if (tries > 1 && io.now() >= end) throw new Away(lost.kind, UNSURE)
+          if (tries > 1 && io.now() >= end) throw unsure(err)
         }
         // It may have landed all the same: Herdr can run a request twice, and refuses the second.
         try {
@@ -225,12 +227,12 @@ export function docKeeper(io    , core      , on               , me        , onA
           if (now.doc.writers?.[me] === id) return true
           if (now.version !== version || !lost) return false
         } catch (err) {
-          if (!(err instanceof Away) || !['silent', 'unavailable', 'needs_login'].includes(err.kind)) throw err
+          if (!(err instanceof Away) || !['silent', 'unavailable', 'needs_login'].includes(err.kind)) throw unsure(err)
           lost = err
           if (tries < TRIES) await sleep(io, LOOK_MS)
         }
         // Not seen, but it may be there or land yet. So the very same one again, id and version: only one of the two can.
-        if (tries >= TRIES || io.now() >= end) throw new Away(lost.kind, UNSURE)
+        if (tries >= TRIES || io.now() >= end) throw unsure(lost)
       }
     },
   }

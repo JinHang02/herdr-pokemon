@@ -2716,7 +2716,7 @@ for (const status of [429, 503])
     await until($, () => w.saveNow().party[0]?.next !== undefined)
     net.statusOf = url => (url.includes('/shiny/') ? status : undefined)
     await cmd($, 'pokemon', 'evolve charmander')
-    await cmd($, 'pokemon', 'add shiny eevee')
+    expect(await cmd($, 'pokemon', 'add shiny eevee')).toContain('the site with the pictures is busy')
     expect(w.saveNow().party.map(m => [m.species, m.isShiny])).toEqual([['charmander', true]])
     // Only a 404 says that there is no shiny one; the host well again, it evolves as it is.
     delete net.statusOf

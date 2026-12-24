@@ -318,7 +318,7 @@ describe('a write with no answer', () => {
       cores.put('a', { ...doc(), writers: { b: 'newer' } })
     }
     const write = host.store.set({ key: 'save', value: { party: [], spent: 1 } })
-    await assert.rejects(answered(write), (err: Error) => err.constructor === Error)
+    await assert.rejects(answered(write), (err: Error) => err.name === 'Unsure')
     assert.equal(saved().spent, 1)
   })
 
@@ -374,6 +374,25 @@ describe('a write with no answer', () => {
     }
     const { ms } = await written()
     assert.ok(ms >= 20_000 && ms <= 35_000, `${ms} ms`)
+  })
+
+  test('refused, or looked for in a document that is damaged, after one with no answer may have landed', async () => {
+    for (const isRefused of [true, false]) {
+      const { io, host } = machine('b')
+      await host.store.get({ key: 'save' })
+      const { exec } = io
+      let sets = 0
+      io.exec = async (cmd, args, opts) => {
+        const isSet = (await io.read(args[4] ?? ''))?.includes('doc.set')
+        if (isSet && ++sets > 1) return { code: 0, stdout: '{"error":{"data":{"kind":"full"}}}' }
+        if (isSet) cores.dropNext = 'before'
+        else if (sets && !isRefused) cores.put('a', { ...doc(), store: '{' })
+        return exec(cmd, args, opts)
+      }
+      const write = host.store.set({ key: 'save', value: { party: [] } })
+      await assert.rejects(answered(write), (err: Error) => err.name === 'Unsure')
+      cores.put('a', live())
+    }
   })
 
   test('that nobody can tell of fails, and says who is away', async () => {

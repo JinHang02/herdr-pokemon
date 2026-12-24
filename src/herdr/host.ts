@@ -30,7 +30,8 @@ export type Io = {
 }
 export type Store = Record<string, unknown>
 
-// The key changed since the game read it. The game knows it by its name: it imports nothing from here.
+// The key changed since the game read it. The game knows it by its name, as an error called 'Unsure', of a write that
+// may have landed: it imports nothing from here.
 export class Conflict extends Error {
   name = 'Conflict'
 }
@@ -205,9 +206,12 @@ export function fileKeeper(io: Io, hasCopy = true): Keeper {
       try {
         await io.write(path, next, over.mark as string | null)
       } catch (err) {
-        // With the file as it was, the write itself failed.
-        if ((await io.read(path)) === over.mark) throw err
-        return false
+        const now = await io.read(path).catch(() => {
+          throw Object.assign(new Error(messageOf(err)), { name: 'Unsure' })
+        })
+        // With the file as it was, the write itself failed; and it can fail once the file is there.
+        if (now === over.mark) throw err
+        if (now !== next) return false
       }
       loaded = { store, mark: next }
       // Started over, or a first party chosen: an older copy would undo that.
@@ -240,7 +244,7 @@ export function createHost(io: Io, keeper = fileKeeper(io)) {
       if (tries > WRITES || (read && JSON.stringify(read[key]) !== JSON.stringify(kept.store[key]))) {
         const why = 'it could not be saved: something else was saved first. Look before you do it again'
         // From before a new start, it may be its own write that it finds: the game must not make that one again.
-        throw start === starts ? new Conflict(why) : new Error(why)
+        throw start === starts ? new Conflict(why) : Object.assign(new Error(why), { name: 'Unsure' })
       }
       const store = { ...kept.store, [key]: value }
       if (value === undefined) delete store[key]

@@ -544,7 +544,7 @@ async function fetchArt(
       return { art, isShiny: shiny }
     }
     // Only a 404 says that there is none: a host that is busy must not take the shine off for good.
-    if (res.status !== 404) break
+    if (res.status !== 404) throw new Error('the site with the pictures is busy. Try again in a minute')
   }
   throw new Error(`no sprite for ${file}`)
 }
@@ -560,8 +560,6 @@ function queued   (work                  )             {
 
 // Another machine's write came first, and nothing was written (see src/herdr/host.ts).
 const isConflict = (err         ) => err instanceof Error && err.name === 'Conflict'
-// No answer came to a write: it may have landed (see src/herdr/shared.ts).
-const isUnsure = (err         )               => err instanceof Error && err.name === 'Unsure'
 // `work`, done again on what stands now after a conflict.
 async function again   (work                  )             {
   for (let tries = 1; ; tries++)
@@ -2359,10 +2357,14 @@ async function keepCatch($                 ) {
     })
   } catch (err) {
     // One that may be in the party already isn't there to be caught a second time.
-    if (isUnsure(err)) return $.ui.toast(`${mon.name}: ${err.message}`)
-    breakFree()
-    $.ui.toast(`${mon.name} couldn't be kept: the save can't be written now.`)
-    throw err
+    const isUnsure = err instanceof Error && err.name === 'Unsure'
+    if (!isUnsure) breakFree()
+    $.ui.toast(
+      isUnsure
+        ? `${mon.name} may have been saved, but no answer came. Look in your party and your PC box.`
+        : `${mon.name} couldn't be kept: the save can't be written now.`,
+    )
+    return
   }
   if (!isStored) {
     breakFree()

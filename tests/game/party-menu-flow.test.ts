@@ -629,11 +629,16 @@ for (const [name, message] of [
     delete w.net.beforeSet
     expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee'])
     if (name === 'Unsure') {
-      expect(w.toasts.at(-1)).toBe(`Caterpie: ${message}`)
+      expect(w.toasts.at(-1)).toBe(
+        'Caterpie may have been saved, but no answer came. Look in your party and your PC box.',
+      )
       expect(await caterpie()).toBeNull()
       return
     }
-    expect(w.toasts).toContain("Caterpie couldn't be kept: the save can't be written now.")
+    // Told once.
+    expect(w.toasts.slice(w.toasts.findLastIndex(t => t.includes('appeared')) + 1)).toEqual([
+      "Caterpie couldn't be kept: the save can't be written now.",
+    ])
     // It is back, and the next ball catches it.
     await band.pointer((await caterpie())!)
     await w.clock.advance(12_000)

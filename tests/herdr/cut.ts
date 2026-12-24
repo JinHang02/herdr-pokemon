@@ -118,6 +118,26 @@ async function stall({ until }: Opened) {
   await sleep(300)
 }
 
+// Balls at the visitor until one catches it; every ball that hits does.
+async function throwAt({ game, view }: Opened, isCaught: () => unknown) {
+  for (let i = 0; i < 200 && !isCaught(); i++) {
+    const drawn = view()
+    const at = drawn?.kind === 'pixels' && drawn.scene.layers.find(l => l.who === VISITOR)
+    // Every ball that hits catches.
+    const { random } = Math
+    Math.random = () => 0
+    if (at && !(game.state() as { ball?: string }).ball) {
+      // At a pixel it has: its rows in turn went round in step with the misses.
+      const n = at.img.pixels.findIndex(c => c !== CLEAR)
+      const { width } = at.img
+      game.input('strip', { x: at.left + (n % width) + 0.5, y: at.top + Math.floor(n / width) + 0.5 })
+    }
+    await new Promise(setImmediate)
+    Math.random = random
+    await sleep(50)
+  }
+}
+
 const cases: Record<string, () => Promise<unknown>> = {
   'a tick, once it is due': () =>
     goesOn(
@@ -257,22 +277,7 @@ const cases: Record<string, () => Promise<unknown>> = {
           const { game, until, saved } = opened
           await game.command('pokemon-play', 'wild raichu')
           const landing = write(opened, isIn)
-          for (let i = 0; i < 200 && !landing.goOn; i++) {
-            const drawn = opened.view()
-            const at = drawn?.kind === 'pixels' && drawn.scene.layers.find(l => l.who === VISITOR)
-            // Every ball that hits catches.
-            const { random } = Math
-            Math.random = () => 0
-            if (at && !(game.state() as { ball?: string }).ball) {
-              // At a pixel it has: its rows in turn went round in step with the misses.
-              const n = at.img.pixels.findIndex(c => c !== CLEAR)
-              const { width } = at.img
-              game.input('strip', { x: at.left + (n % width) + 0.5, y: at.top + Math.floor(n / width) + 0.5 })
-            }
-            await new Promise(setImmediate)
-            Math.random = random
-            await sleep(50)
-          }
+          await throwAt(opened, () => landing.goOn)
           assert.ok(landing.goOn, 'caught')
           await cut(opened, landing.goOn)
           await until(() => names(partyOf(opened)).length === 3)
@@ -293,6 +298,27 @@ const cases: Record<string, () => Promise<unknown>> = {
     // There are 10 s between two new starts.
     await sleep(10_000)
     await stall(opened)
+  },
+
+  async 'nothing, and a catch lands though its write fails, and can not be looked for'() {
+    const opened = await start()
+    const { game, box, until, saved } = opened
+    await game.command('pokemon-play', 'wild raichu')
+    let isCaught = false
+    box.landing = isIn => {
+      if (!isIn || !names(saved().party).includes('raichu') || isCaught) return null
+      isCaught = true
+      box.wait = () => {
+        box.wait = () => null
+        return Promise.reject(new Error('No answer'))
+      }
+      return Promise.reject(new Error('No answer'))
+    }
+    await throwAt(opened, () => isCaught)
+    await until(() => names(partyOf(opened)).length === 3)
+    await sleep(1500)
+    assert.equal((game.state() as unknown as { wild: unknown }).wild, null)
+    assert.deepEqual([names(saved().party), names(saved().box)], [['eevee', 'pikachu', 'raichu'], []])
   },
 
   async 'nothing, and a visitor was on its way'() {

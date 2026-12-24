@@ -282,6 +282,25 @@ describe('the store', () => {
     assert.deepEqual(stored(), claudeStore('eevee'))
   })
 
+  test('a write that lands and fails is made once, and is unsure when it can not be looked for', async () => {
+    const io = await open()
+    const { read, write } = io
+    io.write = async (...args) => {
+      await write(...args)
+      io.write = write
+      throw new Error('No answer')
+    }
+    const { store } = createHost(io)
+    await store.set({ key: 'work', value: 1 })
+    assert.deepEqual(stored(), { work: 1 })
+    io.write = async () => {
+      io.read = () => Promise.reject(new Error('No answer'))
+      throw new Error('No answer')
+    }
+    await assert.rejects(store.set({ key: 'work', value: 2 }), (err: Error) => err.name === 'Unsure')
+    io.read = read
+  })
+
   test('a store that cannot be read or is damaged fails every call, and nothing is written over it', async () => {
     for (const content of ['x'.repeat(MIB + 1), '{"save":{"par', '{"save":null}', '[]', '']) {
       put(file(), content)
