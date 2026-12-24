@@ -8,11 +8,10 @@ import { emptySave, loadSave, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
 import { begin, cmd, engineOver, KIT, member, until } from './world'
 
-test('with the species list not loaded, a nickname is refused until it is', KIT, async () => {
-  const store = new Map<string, unknown>()
-  expect(await setNickname(engineOver(store), 'x', 'Bolt')).toBe(
-    'Pokémon names are still loading. Try again in a moment.',
-  )
+test('with the species list not loaded, a nickname is given all the same, but never a species', KIT, async () => {
+  const store = new Map<string, unknown>([['save', { ...emptySave(), party: [member('pikachu', { id: 'x' })] }]])
+  expect(await setNickname(engineOver(store), 'x', 'Mewtwo')).toBe('"Mewtwo" is a species name.')
+  expect(await setNickname(engineOver(store), 'x', 'Bolt')).toBe('Pikachu is now called Bolt.')
 })
 
 test(

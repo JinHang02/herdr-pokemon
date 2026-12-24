@@ -2,14 +2,28 @@
 import assert from 'node:assert/strict'
 import { beforeEach, describe, test } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
+import { isDeepStrictEqual } from 'node:util'
 
 import { createEngine } from '../../src/engine/claude-code'
 import { WORK_MS } from '../../src/game/friendship'
-import { itemById } from '../../src/game/items'
-import { emptySave, extraMoney, level, SAVE_VERSION, xpForLevel } from '../../src/game/save'
+import {
+  callOf,
+  emptySave,
+  extraMoney,
+  extraXp,
+  level,
+  loadLedger,
+  loadSave,
+  SAVE_VERSION,
+  withExtra,
+  xpForLevel,
+} from '../../src/game/save'
+import type { Ledger, Save } from '../../src/game/save'
 import { newJourney, speciesIn, TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import { Conflict, createHost, fileKeeper } from '../../src/herdr/host'
 import type { Act, Answer } from '../../src/game/desk'
+import { changeOf } from '../../src/game/desk-do'
+import type { Made } from '../../src/game/desk-do'
 import type { Io, Store } from '../../src/herdr/host'
 import { Away, createCore, docKeeper, findHome, FORMAT, noticeOf, sharePages, UNSURE } from '../../src/herdr/shared'
 import type { Wish } from '../../src/herdr/shared'
@@ -133,8 +147,9 @@ function machine(id: string, own?: Store, files = filesOf(own)) {
 }
 let copies = 0
 // `register` keeps its state in module variables: each machine plays its own copy.
-async function player(id: string, own?: Store) {
+async function player(id: string, own?: Store, isOffline = false) {
   const it = machine(id, own)
+  if (isOffline) it.io.fetch = async () => Promise.reject(new Error('no network'))
   const { register, look } = await import(`../../src/game/register.ts?test=${++copies}`)
   const engine = createEngine(register, it.host)
   await answered(engine.call('session.start', { surface: 'terminal', isInteractive: true }))
@@ -1363,7 +1378,9 @@ describe('what the windows ask for', () => {
   const ids = () => [saved().party, saved().box ?? []].map(list => list.map((m: any) => m.id).join(''))
   const vaporeon = { number: 134, form: 'regular' }
   const evolve = { do: 'evolve', id: 'q', into: vaporeon, item: 'water-stone', as: 'eevee|regular' } as const
-  const release = (id: string, as = 'eevee|regular') => ({ do: 'release', id, as }) as const
+  // As the desk shows it.
+  const release = (id: string, place: 'party' | 'box', of: any = { species: 'eevee', form: 'regular' }) =>
+    ({ do: 'release', id, as: `${of.species}|${of.form}`, name: callOf(of), place }) as const
   const swap = (out: string, into: string) => ({ do: 'swap', out, in: into }) as const
   const johto = { journey: { current: 'kanto', tickets: ['johto'], starters: {} } }
   const undecided = { journey: { current: 'kanto', tickets: [], starters: {}, isUndecided: true } }
@@ -1388,7 +1405,7 @@ describe('what the windows ask for', () => {
       () => [saved().party[1].species, saved().bag['water-stone'], saved().dex.vaporeon.caught],
       ['vaporeon', 1, 1],
     ],
-    ['release', release('y'), () => [ids(), saved().bag['lucky-egg']], [['pq', 'xz'], 1]],
+    ['release', release('y', 'box'), () => [ids(), saved().bag['lucky-egg']], [['pq', 'xz'], 1]],
     ['buy', { do: 'buy', id: 'fire-stone', qty: 3 }, () => [saved().bag['fire-stone'], saved().spent], [3, 9000]],
     [
       'buy a ticket',
@@ -1495,23 +1512,87 @@ describe('what the windows ask for', () => {
     })
   }
 
-  test('a purchase that never landed is not told as made because another computer made the same one', async () => {
+  test('what never landed is not told as made because another computer made the same one', async () => {
+    const buy = { do: 'buy', id: 'fire-stone', qty: 3 } as const
+    const candy = { do: 'candy', id: 'p', level: 2 } as const
+    assert.deepEqual(await sameElsewhere(candy), [false, 'It has changed since: look again. Nothing was done.'])
+    assert.deepEqual([saved().party[0].xp, saved().bag['rare-candy']], [4, 1])
+    assert.equal((await sameElsewhere(buy))[0], true)
+    assert.deepEqual([saved().bag['fire-stone'], saved().spent], [6, 18_000])
+  })
+  // What a second press is told, once the first never landed and the other computer made the same.
+  async function sameElsewhere(act: Act) {
     fill()
     const [a, b] = [await player('a'), await player('b')]
-    const buy = { do: 'buy', id: 'fire-stone', qty: 3 } as const
     silence(b, 10, false)
     const { exec } = b.io
     let theirs: Promise<Answer> | undefined
     b.io.exec = async (...all) => {
       const text = all[1][4] && (await b.io.read(all[1][4]))
-      if (text?.includes('doc.set')) await (theirs ??= a.act(buy))
+      if (text?.includes('doc.set')) await (theirs ??= a.act(act))
       return exec(...all)
     }
-    const said = await b.act(buy)
+    const said = await b.act(act)
     assert.ok((await theirs!).isDone)
-    assert.deepEqual([said.isDone, said.isUnsure, saved().spent], [false, true, 9000], said.text)
-    assert.ok((await b.act(buy)).isDone)
-    assert.deepEqual([saved().bag['fire-stone'], saved().spent], [6, 18_000])
+    assert.deepEqual([said.isDone, said.isUnsure], [false, true], said.text)
+    const { isDone, text } = await b.act(act)
+    return [isDone, text]
+  }
+
+  test('a picture that never comes holds up no look at the desk', async () => {
+    fill()
+    const [a, b] = [await player('a'), await player('b')]
+    b.io.fetch = () => new Promise(() => {})
+    await a.run('add caterpie')
+    const at = now
+    assert.equal((await b.desk()).party.length, 3)
+    assert.ok(now - at < 2000, `${now - at} ms`)
+  })
+
+  test('a nickname is given with no network and no list of names ever downloaded', async () => {
+    fill()
+    const b = await player('b', undefined, true)
+    assert.ok((await b.act({ do: 'name', id: 'x', name: 'Volt' })).isDone)
+    assert.match((await b.act({ do: 'name', id: 'y', name: 'Mew' })).text, /name/)
+    assert.equal(await b.run('nickname pikachu Sparky'), 'Pikachu is now called Sparky.')
+  })
+
+  test('₽ that another computer just earned pays here, though the save is the same', async () => {
+    // Earned before the action, or while its first try is being judged.
+    for (const isDuring of [false, true]) {
+      fill({ earned: 0, spent: 3000 })
+      const [a, b] = [await player('a'), await player('b')]
+      // Its last look is new.
+      await b.desk()
+      const { keys } = b.host.store
+      const earn = () => a.earn(300).then(() => advance(10_000))
+      if (isDuring)
+        b.host.store.keys = async () => {
+          b.host.store.keys = keys
+          const read = await keys()
+          // The first try judges by `read`; what it counts after has more.
+          await earn()
+          return read
+        }
+      else await a.earn(300).then(() => advance(100))
+      assert.ok((await b.act({ do: 'buy', id: 'fire-stone', qty: 1 })).isDone, `during: ${isDuring}`)
+      const poor = await b.act({ do: 'buy', id: 'fire-stone', qty: 1 })
+      assert.deepEqual([poor.isDone, saved().spent], [false, 6000])
+    }
+  })
+
+  test('one renamed, or put in the party or the box elsewhere, is not released on an older question', async () => {
+    for (const act of [
+      { do: 'name', id: 'x', name: 'Volt' },
+      { do: 'move', id: 'x', to: 'party' },
+    ] as const) {
+      fill()
+      const [a, b] = [await player('a'), await player('b')]
+      assert.ok((await a.act(act)).isDone)
+      const said = await b.act(release('x', 'box'))
+      assert.deepEqual([said.isDone, ids().join('').includes('x')], [false, true])
+      assert.match(said.text, /^(Volt|Eevee) has changed since\. Look again\.$/)
+    }
   })
 
   test('once another action is made, the same purchase is a new one', async () => {
@@ -1530,7 +1611,7 @@ describe('what the windows ask for', () => {
     fill()
     const [a, b] = [await player('a'), await player('b')]
     const { undo } = await a.act({ do: 'move', id: 'z', to: 'party' })
-    await b.act(release('x'))
+    await b.act(release('x', 'box'))
     assert.ok((await b.act({ do: 'move', id: 'q', to: 'box' })).isDone)
     assert.ok((await a.act(undo!)).isDone)
     assert.deepEqual(ids(), ['p', 'yzq'])
@@ -1549,14 +1630,20 @@ describe('what the windows ask for', () => {
     for (const isSwapFirst of [true, false]) {
       fill()
       const [a, b] = [await player('a'), await player('b')]
-      const [first, second] = isSwapFirst ? [swap('p', 'x'), release('x')] : [release('x'), swap('p', 'x')]
+      const [first, second] = isSwapFirst
+        ? [swap('p', 'x'), release('x', 'box')]
+        : [release('x', 'box'), swap('p', 'x')]
       cores.beforeSet = async by => {
         if (by !== 'b') return
         cores.beforeSet = async () => {}
         assert.ok((await a.act(first)).isDone)
       }
       const said = await b.act(second)
-      if (isSwapFirst) assert.deepEqual([said.isDone, ids()], [true, ['q', 'pyz']])
+      if (isSwapFirst)
+        assert.deepEqual(
+          [said.isDone, said.text, ids()],
+          [false, 'Eevee has changed since. Look again.', ['xq', 'pyz']],
+        )
       else assert.deepEqual([said.isDone, said.text, ids()], [false, 'That Pokémon is no longer there.', ['pq', 'yz']])
     }
   })
@@ -1573,8 +1660,8 @@ describe('what the windows ask for', () => {
       assert.deepEqual(all(), before)
     }
     const { undo } = await a.act(swap('p', 'x'))
-    await b.act(release('p', 'pikachu|regular'))
-    assert.equal((await a.act(undo!)).text, 'That Pokémon is no longer there.')
+    await b.act(release('p', 'box', { species: 'pikachu', form: 'regular' }))
+    assert.equal((await a.act(undo!)).text, "Can't undo: that Pokémon has moved since.")
     assert.deepEqual(ids(), ['xq', 'yz'])
   })
 
@@ -1582,9 +1669,9 @@ describe('what the windows ask for', () => {
     fill()
     const [a, b] = [await player('a'), await player('b')]
     assert.ok((await a.act(evolve)).isDone)
-    for (const act of [evolve, release('q')]) {
+    for (const act of [evolve, release('q', 'party')]) {
       const said = await b.act(act)
-      assert.ok(!said.isDone && /already evolved|has changed since: look again/.test(said.text), said.text)
+      assert.ok(!said.isDone && /already evolved|has changed since(: look|\. Look) again/.test(said.text), said.text)
     }
     assert.ok((await b.act({ do: 'move', id: 'q', to: 'box' })).isDone)
     assert.deepEqual([saved().box.at(-1).species, saved().bag['water-stone']], ['vaporeon', 1])
@@ -1784,7 +1871,7 @@ describe('what the windows ask for', () => {
   })
 
   // Run again with the seed that a failure names: SEED=123.
-  test('two thousand random actions on two computers with lost answers: everyone, every item and ₽ adds up', async t => {
+  test('random actions on two computers with lost answers: the save is always some order of what was told as made', async t => {
     const seed = Number(process.env.SEED ?? Math.floor(Math.random() * 1e9))
     let state = seed
     // mulberry32.
@@ -1796,64 +1883,119 @@ describe('what the windows ask for', () => {
     }
     ;(t as any).mock.method(Math, 'random', random)
     const pick = <T>(all: readonly T[]) => all[Math.floor(random() * all.length)]!
-    fill({ box: Array.from({ length: 12 }, (_, i) => eevee(`o${i}`)), earned: 50_000_000 })
-    const both = [await player('a'), await player('b')]
-    const everyone = () => [...saved().party, ...(saved().box ?? [])] as any[]
-
-    type Count = { mons: number; items: Record<string, number>; spent: number }
-    const counted = (): Count => {
-      const items: Record<string, number> = { ...saved().bag }
-      for (const { heldItem: it } of everyone()) if (it && it !== 'everstone') items[it] = (items[it] ?? 0) + 1
-      return { mons: everyone().length, items, spent: saved().spent ?? 0 }
-    }
-    const after = (c: Count, act: Act | 'add'): Count => {
-      const more = (id: string, n: number) => ({ ...c, items: { ...c.items, [id]: (c.items[id] ?? 0) + n } })
-      if (act === 'add') return { ...c, mons: c.mons + 1 }
-      if (act.do === 'release') return { ...c, mons: c.mons - 1 }
-      if (act.do === 'candy') return more('rare-candy', -1)
-      if (act.do === 'evolve') return more('water-stone', -1)
-      if (act.do !== 'buy') return c
-      return { ...more(act.id, act.qty), spent: c.spent + act.qty * itemById(act.id)!.price }
-    }
-    const flat = ({ mons, spent, items }: Count) =>
-      JSON.stringify([
-        mons,
-        spent,
-        ...Object.entries(items)
-          .filter(([, n]) => n)
-          .sort(),
+    const STONES = { 'water-stone': 134, 'dawn-stone': 475, 'thunder-stone': 26 }
+    const HELD = ['lucky-egg', 'soothe-bell', 'everstone']
+    const ledgers = () => Object.fromEntries(Object.entries(store()).filter(([key]) => key.startsWith('xp:')))
+    const read = () => Object.fromEntries(Object.entries(ledgers()).map(([key, l]) => [key, loadLedger(l)]))
+    const xpOf = (m: any, of: Record<string, Ledger>) =>
+      Object.values(of).reduce((sum, l) => sum + (l.xp[m.id] ?? 0), m.xp)
+    const everyone = (s: any): any[] => [...s.party, ...(s.box ?? [])]
+    // An Everstone is free, and dropped.
+    const itemsOf = (s: any) =>
+      Object.values<number>(s.bag ?? {}).reduce((sum, n) => sum + n, 0) +
+      everyone(s).filter(m => m.heldItem && m.heldItem !== 'everstone').length
+    let made = 0
+    const some = (n: number) =>
+      Array.from({ length: n }, () =>
+        member(pick(['eevee', 'eevee', 'charmander', 'pikachu', 'nincada', 'kirlia']), {
+          id: `m-${made++}`,
+          gender: pick(['male', 'female'] as const),
+          next: [],
+          isShiny: random() < 0.2,
+          xp: xpForLevel(pick([1, 19, 20, 99, 100])),
+          ...(random() < 0.4 ? { heldItem: pick(HELD) } : {}),
+        }),
+      )
+    async function startOver() {
+      const kanto = { current: 'kanto', tickets: [], starters: {} }
+      const box = some(pick([0, 1, 5, 12]))
+      const journey = pick([
+        { ...kanto, starters: { kanto: 'due' } },
+        { ...kanto, tickets: ['johto'] },
+        { ...kanto, isUndecided: true },
+        kanto,
       ])
+      const counts = [...Object.keys(STONES), 'rare-candy', ...HELD.slice(0, 2)].map(id => [
+        id,
+        pick([0, 1, 5, 998, 999]),
+      ])
+      const bag = Object.fromEntries(counts.filter(([, n]) => n))
+      const earned = pick([0, 5000, 200_000, 5e6])
+      fill({ party: some(pick([1, 2, 3])), box, journey, bag, earned })
+      cores.put('a', live({ ...ledgers(), ...store() }))
+      await advance(10_000)
+    }
+    await startOver()
+    const both = [await player('a'), await player('b')]
 
     const undos: (Act | undefined)[] = []
-    const KINDS = ['swap', 'swap', 'move', 'move', 'lead', 'name', 'give', 'take', 'candy', 'evolve', 'release', 'buy']
-    const next = (who: number): Act | 'add' => {
-      const nobody = { id: 'none', species: 'eevee', form: 'regular', xp: 0 }
+    const nobody = { id: 'none', species: 'eevee', form: 'regular', xp: 0 }
+    const next = (who: number): Act => {
       const { party, box = [] } = saved()
-      const [m, p, x] = [everyone(), party, box].map(list => pick([...list, ...(list.length ? [] : [nobody])]))
-      const kind = pick([...KINDS, 'evolve', 'release', 'undo', 'undo', 'add', 'add', 'add'])
-      if (kind === 'swap') return swap(p.id, x.id)
-      if (kind === 'move') return { do: 'move', id: m.id, to: pick(['party', 'box'] as const) }
-      if (kind === 'name') return { do: 'name', id: m.id, name: pick(['', `N${Math.floor(random() * 40)}`]) }
-      if (kind === 'give') return { do: 'give', id: p.id, item: pick(['lucky-egg', 'soothe-bell', 'everstone']) }
-      if (kind === 'take') return { do: 'take', id: m.id }
-      if (kind === 'candy') return { do: 'candy', id: p.id, level: level(p.xp) + 1 }
-      if (kind === 'evolve') {
-        const it = party.find((m: any) => m.species === 'eevee') ?? p
-        return { ...evolve, id: it.id, as: `${it.species}|${it.form}` as typeof evolve.as }
-      }
-      if (kind === 'release' && everyone().length > 6)
-        return release(m.id, `${m.species}|${m.form}` as typeof evolve.as)
-      if (kind === 'buy')
-        return { do: 'buy', id: pick(['lucky-egg', 'soothe-bell', 'rare-candy', 'water-stone']), qty: pick([1, 2]) }
-      if (kind === 'undo' && undos[who]) return undos[who]
-      if (kind === 'add' && everyone().length < 30) return 'add'
-      return { do: 'move', id: p.id, to: 'party', at: 0 }
+      // Often the two of them go for the same few.
+      const one = (list: any[]) => pick(list.length ? (random() < 0.6 ? list.slice(0, 2) : list) : [nobody])
+      const [m, p, x] = [one([...party, ...box]), one(party), one(box)]
+      const as = `${p.species}|${p.form}` as const
+      const item = pick(Object.keys(STONES) as (keyof typeof STONES)[])
+      const all: (() => Act)[] = [
+        () => swap(p.id, x.id),
+        () => swap(p.id, x.id),
+        () => ({ do: 'move', id: m.id, to: pick(['party', 'box'] as const) }),
+        () => ({ do: 'move', id: m.id, to: pick(['party', 'box'] as const), at: pick([0, 1, 2]) }),
+        () => ({ do: 'name', id: m.id, name: pick(['', 'Volt', 'Mochi', 'volt', 'constructor']) }),
+        () => ({ do: 'give', id: m.id, item: pick(HELD) }),
+        () => ({ do: 'take', id: m.id }),
+        () => ({ do: 'candy', id: p.id, level: level(xpOf(p, read())) + 1 }),
+        () => ({ do: 'evolve', id: p.id, as, into: { number: STONES[item], form: 'regular' }, item }),
+        () => ({ do: 'evolve', id: p.id, as, into: { number: pick([5, 291]), form: 'regular' } }),
+        () => release(m.id, party.includes(m) ? 'party' : 'box', m),
+        () => ({ do: 'buy', id: pick(['lucky-egg', 'rare-candy', 'water-stone']), qty: pick([1, 2, 50]) }),
+        () => ({ do: 'buy', id: 'ticket-johto', qty: 1 }),
+        () => ({ do: 'sail', to: pick(['kanto', 'johto'] as const) }),
+        () => ({ do: 'partner', region: 'kanto', species: 'charmander' }),
+        () => ({ do: pick(['keep', 'fresh'] as const) }),
+        () => undos[who] ?? swap(p.id, x.id),
+        () => undos[who] ?? swap(p.id, x.id),
+      ]
+      return pick(all)()
     }
 
+    // What the game adds by itself meanwhile, and the ids of newcomers, left out.
+    const tidy = ({ evolvedAt, isAnnounced, next, gender, ...m }: any) => ({
+      ...m,
+      id: m.id.startsWith('m-') ? m.id : 'new',
+    })
+    const flat = (raw: unknown) => {
+      const { party, box = [], bag = {}, dex, spent, earned, journey, evolution } = loadSave(raw)
+      const seen = Object.entries(dex).map(([name, { first, ...e }]) => [name, e])
+      return {
+        party: party.map(tidy),
+        box: box.map(tidy),
+        bag,
+        dex: Object.fromEntries(seen),
+        spent,
+        earned,
+        journey,
+        evolution,
+      }
+    }
+    const around = {
+      now,
+      standingOf: (s: Save, l: Record<string, Ledger>) => ({
+        save: withExtra(s, extraXp(l, s.folded, s.foldedXp)),
+        cash: 0,
+        now: { landscape: 'lake', phase: 'day' } as const,
+        isFullMoon: false,
+      }),
+    }
     const tally: Record<string, number> = { unsure: 0 }
-    for (let round = 0; round < 1000; round++) {
-      const before = counted()
-      const had = everyone().map(m => m.id)
+    for (let round = 0; round < 700; round++) {
+      if (round % 15 === 14) await startOver()
+      if (random() < 0.1) {
+        await pick(both).earn(pick([5, 200]))
+        await advance(6000)
+      }
+      const [before, earned] = [loadSave(saved()), read()]
       const acts = both.map((_, who) => next(who))
       const luck = random()
       if (luck < 0.3) cores.dropNext = pick(['before', 'after'] as const)
@@ -1873,52 +2015,53 @@ describe('what the windows ask for', () => {
           cores.whenDropped = fall
         }
       }
-      const said = await Promise.all(
-        both.map(async (it, who): Promise<Answer> => {
-          const act = acts[who]!
-          if (act !== 'add') return it.act(act)
-          const text = await it.run('add caterpie')
-          return {
-            text,
-            isDone: /Caterpie joined your party!/.test(text),
-            ...(/may have/.test(text) && { isUnsure: true }),
-          }
-        }),
-      )
+      const said = await Promise.all(both.map((it, who) => it.act(acts[who]!)))
       if (cores.isDown) await advance(8000)
       Object.assign(cores, { beforeSet: async () => {}, dropNext: null, whenDropped: () => {} })
+      const where = () => `SEED=${seed}, round ${round}: ${JSON.stringify([acts, said])}`
       // Pressed again: made now if it wasn't, and never twice.
       for (const [who, act] of acts.entries())
-        if (said[who]!.isUnsure && act !== 'add') {
+        if (said[who]!.isUnsure) {
           tally.unsure!++
           said[who] = await both[who]!.act(act)
-          assert.ok(!said[who]!.isUnsure, `SEED=${seed}, round ${round}`)
+          assert.ok(!said[who]!.isUnsure, where())
         }
-      const where = `SEED=${seed}, round ${round}: ${JSON.stringify([acts, said])}`
-      // What is told as made is there, once; what is told as refused isn't; of a command nobody could tell of, one of the two.
-      let could = [before]
-      let released: string[] = []
-      for (const [who, act] of acts.entries()) {
-        const { isDone, isUnsure, undo } = said[who]!
-        const kind = act === 'add' ? act : act.do
-        if (isDone) tally[kind] = (tally[kind] ?? 0) + 1
-        if (isUnsure) tally.unsure!++
-        if (isDone && act !== 'add') undos[who] = undo
-        if (isDone || isUnsure) could = could.flatMap(c => [after(c, act), ...(isUnsure ? [c] : [])])
-        if ((isDone || isUnsure) && act !== 'add' && act.do === 'release') released.push(act.id)
+      const done = acts.filter((_, who) => said[who]!.isDone)
+      for (const act of done) tally[act.do] = (tally[act.do] ?? 0) + 1
+      for (const [who, { isDone, undo }] of said.entries()) if (isDone) undos[who] = undo
+      const is = flat(saved())
+      const could = [done, done.toReversed()].map(order => {
+        let s: Save | null = before
+        for (const act of order) {
+          const it: Made | null = s && changeOf(act, around)(s, earned)
+          s = it && !it.isError ? it.save : null
+        }
+        return s && flat(JSON.parse(JSON.stringify(s)))
+      })
+      if (!could.some(it => isDeepStrictEqual(it, is))) assert.deepEqual(is, could[0] ?? could[1], where())
+      // And without the game's own word for it: nobody doubled, lost or changed but by an action on them, and every item
+      // bought or used up.
+      if (done.some(act => act.do === 'fresh')) continue
+      const [had, has] = [everyone(before), everyone(saved())]
+      assert.equal(new Set(has.map(m => m.id)).size, has.length, `doubled: ${where()}`)
+      for (const m of had) {
+        const on = done.find(act => 'id' in act && act.id === m.id && act.do !== 'move')
+        const it = has.find(o => o.id === m.id)
+        if (!on) assert.deepEqual(it && tidy(it), tidy(m), where())
+        else
+          assert.equal(
+            it === undefined,
+            done.some(act => act.do === 'release' && act.id === m.id),
+            where(),
+          )
+        if (on?.do === 'candy' && it) assert.equal(level(xpOf(it, earned)), on.level, where())
       }
-      const is = flat(counted())
-      assert.ok(
-        could.some(c => flat(c) === is),
-        `${where}\nis ${is}\nnot ${could.map(flat)}`,
-      )
-      const has = everyone().map(m => m.id)
-      assert.equal(new Set(has).size, has.length, `doubled: ${where}`)
-      for (const id of had) assert.ok(has.includes(id) || released.includes(id), `${id} is lost: ${where}`)
-      assert.ok(saved().party.length >= 1 && saved().party.length <= 3, where)
+      const bought = done.reduce((n, act) => n + (act.do === 'buy' && act.id !== 'ticket-johto' ? act.qty : 0), 0)
+      const eaten = done.filter(act => act.do === 'candy' || (act.do === 'evolve' && act.item)).length
+      assert.equal(itemsOf(saved()), itemsOf(before) + bought - eaten, where())
     }
     t.diagnostic(`seed ${seed}: ${JSON.stringify(tally)}`)
-    for (const kind of ['swap', 'move', 'name', 'give', 'take', 'candy', 'evolve', 'release', 'buy', 'add', 'unsure'])
-      assert.ok(tally[kind], `never made: ${kind}, with SEED=${seed}`)
+    for (const [, { do: kind }] of ACTS) assert.ok(tally[kind], `never made: ${kind}, with SEED=${seed}`)
+    assert.ok(tally.unsure, `never unsure, with SEED=${seed}`)
   })
 })
