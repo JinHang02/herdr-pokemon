@@ -8,7 +8,7 @@ Paste this to an agent in Herdr, on the computer that will **use** the party. It
 Set up one Pokémon party for my computers with the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/SHARE.md
 ```
 
-Where this guide says "Mac", a Linux or Windows computer should be able to use the party too, but that wasn't tried. Let a Mac keep it: step 1 is written for one.
+Where this guide says "Mac", a Windows PC can use the party too. A Linux computer should be able to, but that wasn't tried. Let a Mac keep it: step 1 is written for one.
 
 ## Rules for the agent
 

@@ -3,7 +3,7 @@
 ## Unreleased
 
 - The Pokédex, the PC Box, the Mart and a map of the regions have a window of their own. The signs on the strip, a right click on the Poké Ball, the palette and `dex`, `box` and `mart` in the command box open it. It works by mouse and by keys, with links from one to the next and back.
-- In the PC Box window you find a Pokémon by its name or nickname and swap it into the party by a click, a key or a drag. Undo takes back the last swap or move.
+- In the PC Box window you find a Pokémon by its name or nickname and swap it into the party by a click, a key or a drag. In a window's search, Enter goes to the first one found. Undo takes back the last swap or move.
 - The Pokédex window shows how far each region is, the family of each Pokémon and how it evolves, and where to look for one you miss. The Mart shows what an item does for yours. The map has the tickets, the crossing and the first partners.
 - The windows have large pictures of Pokémon and items, loaded when they are first seen, 100 MB at most. All 43 items have their real pictures.
 - Wild Pokémon wait while a window is open. A window takes the game's last message off the screen, and tells it again after it closes when there was no time to read it.
@@ -14,7 +14,7 @@
 - Every agent Herdr shows feeds the party. Claude Code, Codex and Pi can be connected for more: tests, pushes, installs. Codex and Pi were tried with the real programs: with Codex, failed and long commands are told right, and with several open each one's calls go to its own terminal.
 - Claude Code, once connected, earns for each finished reply, also while it has background jobs. Commits are found once a minute during a turn, for every agent.
 - "Pokémon: add to my layout" and "Pokémon: remove from my layout", and a Poké Ball that hides the strip.
-- Made to run on Windows too, with Git for Windows; not tried there yet.
+- Runs on Windows too, with Git for Windows; the four windows haven't been tried there yet. What the mod says suits each system: "computer", not "Mac", and your system's own keys.
 - One party on several computers that Herdr connects: "Pokémon: share this party", "use a shared party" and "stop sharing". While the computer that keeps it can't be reached, the strip says so and the Pokémon wait there.
 - EVOLVE in the menu names the form it gives, such as Weezing (Galar) with the region set to Galar, and gives that one.
 - The Bag in the menu names the form a stone gives in your region, such as Raichu (Alola).
