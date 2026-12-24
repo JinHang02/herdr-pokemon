@@ -28,6 +28,8 @@ export const FAMILIES                     = [
 const ICONS = 'mods/pokemon/icons'
 const ROUND = 24
 const TARGET = 32
+// What a ring takes outside its element, and a point.
+const RING = 6
 
 // Herdr's own face has no bold: 600 and 700 are the only ones the system's has beside the regular.
 const font = () =>
@@ -822,6 +824,7 @@ export function entryBy   (lines           , at        , key        , page      
 export function list   (ui    , props              )          {
   const { id, shelf, groups, keyOf, face, chosen, onChoose, onOpen, zone } = props
   const { size } = ui
+  if (chosen) ui.showing.key = chosen
   const columns = props.columns ?? size.columns
   const rowHeight = props.rowHeight ?? size.cardRow
   const lines = linesOf(groups, columns, rowHeight)
@@ -1296,6 +1299,7 @@ export function empty(ui    , { title, text, action }            )          {
 export function artwork(ui    , art          )          {
   const { size } = ui
   const { paint } = art
+  ui.showing.name = art.name
   const height = size.isSmall
     ? size.isShort
       ? 132
@@ -1468,7 +1472,10 @@ export function side(ui    , { paint, art, parts, foot }           )          {
     div()
       .id(`side-${i}`)
       .flex_none()
-      .on_size_change(({ height }) => (ui.sideHeights[i] = height / zoom()))
+      // Under it room for a ring, over the next one's.
+      .pb(RING)
+      .mb(-RING)
+      .on_size_change(({ height }) => (ui.sideHeights[i] = height / zoom() - RING))
   return (
     v_flex()
       .id('side')
@@ -1754,6 +1761,7 @@ export function frame(ui    , props            )          {
   const { p, size, family } = ui
   const fam = p.family[family]
   ui.keys = props
+  ui.startSide()
   const parts = ui.stops
   ui.stops = []
   const tab = ([to, name]                  )          => {

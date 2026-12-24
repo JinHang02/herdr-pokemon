@@ -705,8 +705,8 @@ test('a menu is inside the window, whatever its reasons are', () => {
 
 test('Down and Up on the side bring the next part that is out of sight', () => {
   const at = (offset: number) => Object.assign(globalThis, { offset })
-  // Two parts, of which 300 points are seen.
-  for (const [i, height] of [100, 400].entries()) find(root, `side-${i}`).on_size_change[0]({ width: 0, height }, cx)
+  // Two parts of 100 and 400, each with the 6 for a ring that lie over the next, of which 300 are seen.
+  for (const [i, height] of [106, 406].entries()) find(root, `side-${i}`).on_size_change[0]({ width: 0, height }, cx)
   ui.go('side', cx)
   rows.length = 0
   try {
@@ -818,4 +818,65 @@ test('a narrow list has two columns, and a long name on a button has the width i
     ['Release', 'Release Crabominable', `Release ${'W'.repeat(12)}`].map(yes => K.isStacked(ui, ['Keep', yes])),
     [false, true, true],
   )
+})
+
+test('the side starts at the top for another one, and stays where it is while the same one changes', () => {
+  const dexUi = new K.Ui(context, 960, 640)
+  const paint = K.paintOf([], false)
+  // What a window shows: the one chosen in its list, if the list is there, and the words over its picture.
+  const show = (family: 'dex' | 'box' | 'region', name: string, chosen?: string, over = '') => {
+    rows.length = 0
+    dexUi.begin(family)
+    const list =
+      chosen !== undefined &&
+      K.list(dexUi, {
+        id: 'list',
+        label: 'All',
+        shelf,
+        groups,
+        keyOf: key => key,
+        chosen,
+        onChoose() {},
+        face: (key, look) => K.cardFace(dexUi, { name: key, picture: { path: null, mark: 'ask' }, speech: key }, look),
+      })
+    const art = K.artwork(dexUi, { paint, picture: { path: null, mark: 'ask' }, name, over })
+    const side = K.side(dexUi, { paint, art, parts: [() => K.section(dexUi, 'Evolution', [])] })
+    K.frame(dexUi, { money: '1', onGo() {}, onShut() {}, children: list ? [list] : [], side })
+    return rows.length > 0
+  }
+  const steps: [boolean, ...Parameters<typeof show>][] = [
+    [true, 'dex', 'Tyrogue', 'a'],
+    [true, 'dex', 'Wurmple', 'b'],
+    // Its level, its count, a list that is searched or gone for a while.
+    [false, 'dex', 'Wurmple', 'b', 'No. 265'],
+    [false, 'dex', 'Wurmple', undefined, 'No. 265'],
+    [false, 'dex', 'Wurmple', 'b', 'No. 265'],
+    [true, 'dex', 'Nobody chosen'],
+    // Another window, and back; two of a name; a new nickname.
+    [true, 'box', 'Pikachu', 'b'],
+    [true, 'box', 'Pikachu', 'c'],
+    [false, 'box', 'Sparky', 'c'],
+    [true, 'dex', 'Wurmple', 'b', 'No. 265'],
+    // A map is no list.
+    [true, 'region', 'Kanto'],
+    [false, 'region', 'Kanto'],
+    [true, 'region', 'Johto'],
+  ]
+  Object.assign(globalThis, { offset: 90 })
+  try {
+    for (const [i, [isNew, ...how]] of steps.entries()) assert.equal(show(...how), isNew, `${i}: ${how}`)
+  } finally {
+    Object.assign(globalThis, { offset: 0 })
+  }
+})
+test('the ring of what has the keyboard has room in the side, wherever its part is brought into view', () => {
+  ui.begin('dex')
+  const part = () => K.button(ui, { id: 'use', label: 'Use Thunder Stone', onPress() {} })
+  const drawn = K.side(ui, { paint: K.paintOf([], false), art: null, parts: [[part, part], part] })
+  for (const i of [0, 1, 2]) {
+    const { pt, pb, px, mb } = find(drawn, `side-${i}`)
+    assert.ok(pt[0] >= 5 && pb[0] >= 5 && px[0] >= 5, `part ${i}`)
+    // Which moves nothing.
+    assert.equal(mb[0], -pb[0])
+  }
 })
