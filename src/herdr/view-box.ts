@@ -1063,7 +1063,7 @@ export const box: View<BoxPlace, 'box'> = {
   },
   unsaved: (s, desk) => (s.name === s.sent ? {} : namedBy(s, desk)),
   menu,
-  fields: { q: 'Search name or number', name: 'Nickname' },
+  fields: { q: 'Name or number', name: 'Nickname' },
   drag,
   // Of a joining one nobody has to leave for, it is all there is to say yes to.
   enter(hands) {

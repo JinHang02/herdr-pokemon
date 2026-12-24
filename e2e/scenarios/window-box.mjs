@@ -252,7 +252,13 @@ export default async function (box) {
   if (parts.includes('light')) {
     // Two whose females look nothing like the males.
     const her = species => ({ ...SAVES.kanto.box[0], id: species, species, gender: 'female', isShiny: false })
-    await load({ ...SAVES.kanto, box: [...SAVES.kanto.box, her('pyroar'), her('unfezant')] })
+    // And a lead with all a small card can have on it.
+    const [lead, ...others] = SAVES.kanto.party
+    await load({
+      ...SAVES.kanto,
+      party: [{ ...lead, xp: 2e6, isShiny: true }, ...others],
+      box: [...SAVES.kanto.box, her('pyroar'), her('unfezant')],
+    })
     await ask('choose', 'unfezant')
     await sleep(3000)
     await look('window-box-female')
@@ -266,6 +272,9 @@ export default async function (box) {
       await look(`window-box-party-${theme}`)
       await zoom(9)
       await look(`window-box-small-party-${theme}`)
+      await ask('choose', 'p0')
+      await look(`window-box-small-lead-${theme}`)
+      await ask('choose', 'p2')
       // What is left under the close button at each end.
       await goTo('side')
       await key('end')
