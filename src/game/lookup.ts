@@ -8,11 +8,13 @@ const FORM_CHANCE = 1 / 8
 const ADJECTIVES: Record<string, string> = { alolan: 'alola', galarian: 'galar', hisuian: 'hisui', gigantamax: 'gmax' }
 
 // Lowercase, hyphenated, accents and punctuation dropped: "Mr. Mime" -> "mr-mime", "Flabébé" -> "flabebe",
-// "Nidoran♀" -> "nidoran-f".
+// "Nidoran♀" -> "nidoran-f", "Unown ?" -> "unown-question".
 export const slug = (text: string) =>
   text
     .replace(/♀/g, ' f')
     .replace(/♂/g, ' m')
+    .replace(/(\bunown\b.*)\?/i, '$1 question')
+    .replace(/(\bunown\b.*)!/i, '$1 exclamation')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()

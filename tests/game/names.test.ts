@@ -601,3 +601,25 @@ test('a form an answer says a Pokémon lacks is quoted as typed', KIT, async ($,
   expect(await cmd($, 'pokemon', 'add burmy 1.5')).toBe('Burmy has no "1.5" form. Try: sandy.')
   expect(await cmd($, 'pokemon', 'add alolan rattata 1.5')).toBe('Rattata has no "alolan 1.5" form. Try: alola.')
 })
+
+test(
+  'an id with hyphens, as an old save has them, names its Pokémon in every command of the menu',
+  KIT,
+  async ($, on) => {
+    const id = '0-eevee-regular'
+    const party = [member('pikachu', { id: 'p' }), member('eevee', { id }), member('eevee', { id: 'ab12-1' })]
+    const w = await begin($, on, { ...emptySave(), party, bag: { 'lucky-egg': 1 } } as Save)
+    const of = () => w.saveNow().party.find(m => m.id === id)
+    await cmd($, 'pokemon', `give lucky-egg id ${id}`)
+    expect(of()?.heldItem).toBe('lucky-egg')
+    await cmd($, 'pokemon', `take id ${id}`)
+    await cmd($, 'pokemon', `everstone id ${id}`)
+    expect(of()?.heldItem).toBe('everstone')
+    await cmd($, 'pokemon', `id ${id}`)
+    expect(w.saveNow().party[0]?.id).toBe(id)
+    await cmd($, 'pokemon', `deposit id ${id}`)
+    expect(w.saveNow().box?.map(m => m.id)).toEqual([id])
+    await cmd($, 'pokemon', 'release id ab12-1')
+    expect(w.saveNow().party.map(m => m.id)).toEqual(['p'])
+  },
+)

@@ -2719,3 +2719,21 @@ for (const mate of ['morpeko', 'urshifu', 'umbreon'])
     await cmd($, 'pokemon', 'evolve pancham')
     await until($, () => w.saveNow().party[0]?.species === 'pangoro')
   })
+
+test('add unown ? and add unown ! bring those two', KIT, async ($, on) => {
+  const list = [...LIST, { name: 'unown', forms: ['regular', 'b', 'exclamation', 'question'] }]
+  const net: Net = { isOnline: true, list: JSON.stringify(list) }
+  const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] }, ART, undefined, net)
+  for (const [typed, form] of [
+    ['unown ?', 'question'],
+    ['Unown!', 'exclamation'],
+    ['shiny unown ?', 'question'],
+    ['unown b', 'b'],
+    ['unown', 'regular'],
+  ]) {
+    await cmd($, 'pokemon', `add ${typed}`)
+    const { id, ...got } = w.saveNow().party[1]!
+    expect([typed, got.species, got.form]).toEqual([typed, 'unown', form])
+    await cmd($, 'pokemon', `release id ${id}`)
+  }
+})

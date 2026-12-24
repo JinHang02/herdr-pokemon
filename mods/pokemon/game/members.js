@@ -87,14 +87,15 @@ export function findMembers(
   columns = Infinity,
 )        {
   const where = places.includes('party') ? (places.includes('box') ? 'party or PC box' : 'party') : 'PC box'
-  const ids = wordsOf(query)
   // `id <id>` names exactly one member, whatever its name or twins; read before the level, so `lv123456` stays an id.
-  if (ids.length === 2 && ids[0] === 'id') {
+  // As typed: one made from an old save has hyphens (`0-eevee-regular`).
+  const id = /^\s*id\s+(\S+)\s*$/i.exec(query)?.[1]?.toLowerCase()
+  if (id) {
     const at = (['party', 'box']         )
       .filter(p => places.includes(p))
       .flatMap(place =>
         (place === 'party' ? s.party : (s.box ?? [])).flatMap((member, i) =>
-          member.id === ids[1] ? [{ place, at: i, member }] : [],
+          member.id === id ? [{ place, at: i, member }] : [],
         ),
       )[0]
     return at ? { spot: at } : { error: `No Pokémon with that id in your ${where}.` }

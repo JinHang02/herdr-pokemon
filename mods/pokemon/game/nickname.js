@@ -7,8 +7,11 @@ import { slug } from './lookup.js'
 export const NICK_MAX = 12
 
 // Words a query reads before any name (`id <id>`, `shiny`, `lv 30`) and the help words, so a nickname never hides one.
-// Nor one the command box reads before a name.
-const QUERY_WORDS = ['id', 'shiny', 'help', '-h', '--help', 'dex', 'about']
+// Nor one the command box reads before a name, or a command after it (`evolve auto`, `release eevee yes`).
+const QUERY_WORDS = [
+  ...['id', 'shiny', 'help', '-h', '--help', 'dex', 'about'],
+  ...['auto', 'manual', 'yes', 'no', 'into', 'to'],
+]
 const SUBCOMMANDS = new Set([...[...POKEMON, ...PLAY].map(s => s.word.split(' ')[0]), ...QUERY_WORDS])
 const plain = (text        ) => text.toLowerCase().replace(/[^a-z0-9]/g, '')
 

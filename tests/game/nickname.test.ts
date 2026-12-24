@@ -6,7 +6,7 @@ import { nicknameError } from '../../src/game/nickname'
 import { setNickname, swapMember } from '../../src/game/register'
 import { emptySave, loadSave, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
-import { begin, cmd, engineOver, KIT, member } from './world'
+import { begin, cmd, engineOver, KIT, member, until } from './world'
 
 test('with the species list not loaded, a nickname is refused until it is', KIT, async () => {
   const store = new Map<string, unknown>()
@@ -79,7 +79,7 @@ test('/pokemon nickname sets, refuses with a reason, and clears', KIT, async ($,
   expect(nicknameError(w.saveNow(), a, 'a b', [])).toContain('one word')
   expect(await nick('eevee pikachu')).toBe('"pikachu" is a species name.')
   expect(await nick('eevee box')).toBe('"box" is a command word. Pick another name.')
-  for (const word of ['Wild', 'dex', 'about', 'Full'])
+  for (const word of ['Wild', 'dex', 'about', 'Full', 'Auto', 'MANUAL', 'Yes', 'no', 'Into', 'to'])
     expect(await nick(`eevee ${word}`)).toBe(`"${word}" is a command word. Pick another name.`)
   expect(await nick('eevee id')).toBe('"id" is a command word. Pick another name.')
   expect(await nick('eevee TAKEN')).toBe('Another of your Pokémon is already called TAKEN.')
@@ -130,4 +130,14 @@ test('a nickname needs a letter, and cannot spell another name once punctuation 
   expect(await nick('eevee', 'A.B')).toBe('Eevee is now called A.B.')
   expect(await nick('pikachu', 'AB')).toBe('Another of your Pokémon is already called AB.')
   expect(isNicknamed({ ...a, nickname: '.' }, [])).toBe(false)
+})
+
+test('one that was called Auto before that was refused can still be evolved and renamed', KIT, async ($, on) => {
+  const party = [member('charmander', { id: 'c', nickname: 'Auto', xp: xpForLevel(16) }), member('pikachu')]
+  const w = await begin($, on, { ...emptySave(), party } as Save)
+  expect(w.saveNow().party[0]?.nickname).toBe('Auto')
+  await cmd($, 'pokemon', 'evolve id c')
+  await until($, () => w.saveNow().party[0]?.species === 'charmeleon')
+  expect(w.saveNow().evolution).not.toBe('auto')
+  expect(await cmd($, 'pokemon', 'nickname auto Bolt')).toContain('is now called Bolt.')
 })
