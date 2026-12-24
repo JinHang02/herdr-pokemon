@@ -367,7 +367,9 @@ test('however long a command or its output, it is read soon, and its two ends co
     ['ssh a '.repeat(8000), ''],
     ['git commit -m x', '[\r'.repeat(100_000)],
     ['git pull', 'CONFLICT (\n'.repeat(60_000)],
-    ['npx playwright test | tail -9; ls', '  1 passed (\n'.repeat(60_000)],
+    [`npx playwright test${' | tail -9'.repeat(1500)}; ls`, '  1 passed (\n'.repeat(60_000)],
+    ['npm test; ls', `not ok ${'1'.repeat(29_000)} # TODO\n`.repeat(270)],
+    ['mvn test; ls', `Tests: 1,${' Failures: 1'.repeat(2300)} elapsed\n`.repeat(270)],
   ] as const)
     says('claude', command, output)
   assert.ok(Date.now() - from < 10_000)
@@ -424,6 +426,20 @@ test('Claude Code: what it left out of a long output is not taken for a pass, wh
       ...(!fails && { tests: true }),
     })
   }
+})
+
+test('Claude Code: a failure it saw itself in a hidden run counts, and its silence proves nothing', () => {
+  const says = (command: string, stdout: string, more: object = { hiddenRunFailure: 'tests' }) =>
+    of(after('claude', { command, more: { tool_response: { stdout, stderr: '', interrupted: false, ...more } } }))
+  const good = 'Tests:       5 passed, 5 total'
+  assert.deepEqual(says('npm test; npm run test:odd; true', `${good}\n3 out of 4 went well`), {
+    happenings: ['boulder-end', 'tool-error'],
+  })
+  assert.deepEqual(says('npm test; npm run test:odd; git commit -am x', `${good}\n${COMMIT}`), {
+    happenings: ['boulder-end', 'cheer'],
+    commit: ID.slice(0, 7),
+  })
+  assert.deepEqual(says('npm test | tail -1', good, {}), { happenings: ['boulder-end'] })
 })
 
 test('wherever a long output is cut to be read, no line of it is read in part, and none is left out', () => {
