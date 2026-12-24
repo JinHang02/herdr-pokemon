@@ -7,29 +7,29 @@ import { setImmediate as soon } from 'node:timers/promises'
 
 import type { Act, Answer, Desk, EvoStep, Mon } from '../../src/game/desk'
 import type { Trouble } from '../../src/herdr/game'
-import { newsOf, rowsOf, steady, step, undoOff, Windows } from '../../src/herdr/window'
+import { newsOf, rowTo, steady, undoOff, Windows } from '../../src/herdr/window'
 import type { Place, View } from '../../src/herdr/window'
-import { deskOf, SAVES, SCENES } from '../desk-sample'
-import type { NamesPlace } from './view-example'
+import { deskFor, SAVES, SCENES } from '../desk-sample'
+import type { BoxPlace } from '../../src/herdr/view-plain'
 
+const NAMES = 'div,button,cardFace,empty,field,FAMILIES,foot,header,section,side,top'.split(',')
 registerHooks({
   resolve: (name, context, next) =>
-    name.startsWith('gpui-')
+    /^gpui-|\/kit$/.test(name)
       ? {
-          url: 'data:text/javascript,export const div = 0, v_flex = 0, Input = 0',
+          url: `data:text/javascript,export const ${NAMES.map(n => `${n} = 0`).join()}`,
           format: 'module',
           shortCircuit: true,
         }
       : next(name, context),
 })
-const { names } = await import('./view-example')
+const { plainBox } = await import('../../src/herdr/view-plain')
 
 const plain = (key: 'dex' | 'mart' | 'region'): View<Place, any> => ({
   start: () => ({ at: '4', q: '' }),
   arrive: (s, goal) => ({ ...s, at: goal.at ?? s.at }),
   list: () => [{ keys: ['1', '4', '7'] }],
   nameOf: at => `${key} ${at}`,
-  grid: () => ({ columns: 3, row: 100 }),
   draw: () => null as any,
 })
 
@@ -38,7 +38,9 @@ let desk: Desk
 let trouble: Trouble | null
 let asked: { act: Act; answer(a: Answer | null): void; fail(err: Error): void }[]
 let toasts: string[]
-let look: (number: number) => Promise<EvoStep[]>
+let look: (number: number) => EvoStep[]
+let redraws = 0
+let sailed = 0
 let w: Windows
 let top = { offset: 0, height: 400 }
 let focus = ''
@@ -51,21 +53,24 @@ beforeEach(t => {
   toasts = []
   top = { offset: 0, height: 400 }
   focus = ''
-  look = async () => []
+  look = () => []
+  redraws = sailed = 0
   w = new Windows(
-    { dex: plain('dex'), box: names, mart: plain('mart'), region: plain('region') },
+    { dex: plain('dex'), box: plainBox, mart: plain('mart'), region: plain('region') },
     {
       desk: () => desk,
       trouble: () => trouble,
       act: act => new Promise((answer, fail) => void asked.push({ act, answer, fail })),
-      lookUp: n => look(n),
+      family: (_desk, n) => look(n),
       toast: text => void toasts.push(text),
       top: () => top,
       focus: () => focus,
+      changed: () => void redraws++,
+      sailed: () => void sailed++,
     },
   )
 })
-const s = () => w.s as NamesPlace
+const s = () => w.s as BoxPlace
 const later = (ms: number) => ((clock += ms), w.tick())
 // The desk as another computer, or the game, left it.
 const change = (to: (d: Desk) => Partial<Desk>) => {
@@ -96,35 +101,20 @@ test('one that goes leaves its place empty, and a new one takes it: nobody else 
   assert.deepEqual(steady(of('a', 'b'), of('a')), of('a'))
 })
 
-test('arrows go by row and column, over empty places and titles', () => {
-  const rows = rowsOf(
-    [
-      { title: 'Kanto', keys: ['a', 'b', 'c', 'd', '', 'f', 'g'] },
-      { title: 'Johto', keys: ['h'] },
-    ],
-    3,
-  )
-  assert.equal(rows.length, 6)
-  const go = (at: string, ...keys: string[]) => keys.reduce((at, key) => step(rows, at, key, 2)!, at)
-  assert.equal(go('a', 'right', 'right', 'right'), 'd')
-  assert.equal(go('b', 'down'), 'd', 'the empty place has a neighbour')
-  assert.equal(go('d', 'right'), 'f')
-  assert.equal(go('f', 'down'), 'g')
-  assert.equal(go('g', 'down', 'down'), 'h')
-  assert.equal(go('a', 'up', 'left'), 'a')
-  assert.equal(go('a', 'pagedown'), 'g')
-  assert.equal(go('a', 'end'), 'h')
-  assert.equal(go('h', 'home'), 'a')
-  assert.equal(go('gone', 'down'), 'a')
-  assert.equal(step(rows, 'a', 'x', 2), null)
-  assert.equal(step([], '', 'down', 2), null)
+test('a list goes back to where it stood by the least scrolling: up to its first row, down to its last', () => {
+  const rows = [36, 100, 100, 100, 100, 100, 100]
+  const top = { offset: 236, height: 300 }
+  assert.equal(rowTo(rows, top, 236), null)
+  assert.equal(rowTo(rows, top, 500), 3, 'the row that begins at 236')
+  assert.equal(rowTo(rows, top, 0), 5, 'the row that ends at 536')
+  assert.equal(rowTo(rows, { offset: 0, height: 300 }, 90), 0)
 })
 
 // ── Opening, links and back ──
 
 test('a link and back, three deep: search, filter, choice, scroll and keyboard are as they were', () => {
   w.open({ to: 'box' })
-  w.set({ q: 'e', isShiny: false } as Partial<Place>)
+  w.set({ q: 'e' } as Partial<Place>)
   w.choose('b93')
   top = { offset: 300, height: 400 }
   focus = 'species'
@@ -140,7 +130,7 @@ test('a link and back, three deep: search, filter, choice, scroll and keyboard a
   assert.deepEqual([w.back(), w.tab, w.s.at], [true, 'dex', '133'])
   assert.deepEqual([w.back(), w.tab], [true, 'box'])
   assert.deepEqual(s(), was)
-  assert.deepEqual(w.wants, { offset: 300, height: 400 })
+  assert.deepEqual(w.wants, { top: { offset: 300, height: 400 }, isAsLeft: true })
   assert.equal(w.focus, 'species')
   assert.equal(w.back(), false)
 })
@@ -168,7 +158,7 @@ test("a link's filter never stays: a click on the rail, its chip or closing brin
 test('closed and opened again it is where it was, with nothing of the moment', async () => {
   w.open({ to: 'box' })
   w.choose('b7')
-  w.set({ over: 'p1' } as Partial<Place>)
+  w.set({ isNaming: true, name: 'Vol' } as Partial<Place>)
   w.act(swap)
   await answer({ undo })
   top = { offset: 500, height: 400 }
@@ -176,13 +166,13 @@ test('closed and opened again it is where it was, with nothing of the moment', a
   top = { offset: 0, height: 0 }
   change(() => ({ money: 1 }))
   w.open({ to: 'box' })
-  assert.deepEqual([s().at, s().over, w.undo, w.said, w.news], ['b7', undefined, null, null, null])
-  assert.deepEqual(w.wants, { offset: 500, height: 400 })
+  assert.deepEqual([s().at, s().isNaming, w.undo, w.said, w.news], ['b7', undefined, null, null, null])
+  assert.deepEqual(w.wants, { top: { offset: 500, height: 400 } })
 })
 
 test('from outside it opens on the one asked for', () => {
   w.open({ to: 'box', at: 'b50' })
-  assert.deepEqual([w.tab, s().at, w.wants], ['box', 'b50', 'chosen'])
+  assert.deepEqual([w.tab, s().at, w.wants], ['box', 'b50', {}])
   w.open({ to: 'region' })
   assert.equal(w.tab, 'region')
 })
@@ -202,39 +192,24 @@ test('one hidden by a search is not chosen any more; one that is no part of the 
   assert.equal(s().at, 'p1')
 })
 
-test('Escape takes one layer at a time', async () => {
+test('Escape takes one layer at a time: what the view has open, the search, the way back', () => {
   w.open({ to: 'dex' })
   w.go({ to: 'box' })
-  w.set({ q: 'e', isPicking: true, ask: 'release' } as Partial<Place>)
-  w.openMenu({ x: 1, y: 1 })
-  assert.ok(w.menu)
-  assert.equal(w.escape('q'), true)
-  assert.equal(w.menu, null)
-  assert.ok(w.question())
-  w.escape('q')
-  assert.equal(w.question(), null)
-  assert.equal(s().isPicking, true)
-  w.escape('q')
-  assert.equal(s().isPicking, false)
-  assert.equal(s().q, 'e')
-  w.escape('q')
-  assert.equal(s().q, '')
-  assert.equal(w.tab, 'box')
-  w.escape('q')
-  assert.equal(w.tab, 'dex')
-  assert.equal(w.escape(null), false)
+  w.set({ q: 'e', isNaming: true } as Partial<Place>)
+  const left = () => [w.tab, s().q, Boolean(s().isNaming)]
+  assert.deepEqual([w.escape(), ...left()], [true, 'box', 'e', false])
+  assert.deepEqual([w.escape(), ...left()], [true, 'box', '', false])
+  assert.deepEqual([w.escape(), w.tab], [true, 'dex'])
+  assert.equal(w.escape(), false)
 })
 
 // ── Acts ──
 
-test('one act at a time: a double press is one, whether the answer came in between or not', async () => {
+test('one act at a time: asked twice before the answer it is made once', async () => {
   w.open({ to: 'box' })
   assert.equal(w.act(swap), true)
   assert.equal(w.act(swap), false)
   await answer({})
-  clock += 200
-  assert.equal(w.act(swap), false)
-  clock += 400
   assert.equal(w.act(swap), true)
   assert.equal(asked.length, 2)
 })
@@ -242,21 +217,23 @@ test('one act at a time: a double press is one, whether the answer came in betwe
 test('what is waited for is told only when it takes long, on the button and on the line', async () => {
   w.open({ to: 'box' })
   const button = () => w.deal({ label: 'Swap', act: swap })
-  button().press()
+  button().onPress(null as any)
   later(100)
-  assert.deepEqual([button().label, button().isBusy, button().off, w.line().text], ['Swap', true, null, null])
-  assert.equal(w.deal({ label: 'Take', act: { do: 'take', id: 'p0' } }).isBusy, true)
-  assert.equal(w.deal({ label: 'Pokédex', go: { to: 'dex' } }).isBusy, false)
+  assert.deepEqual(
+    [button().label, button().isWaiting, button().off, w.line().text],
+    ['Swap', undefined, undefined, null],
+  )
   later(300)
-  assert.deepEqual([button().label, w.line().text], ['Saving…', 'Saving…'])
-  assert.equal(w.deal({ label: 'Take', act: { do: 'take', id: 'p0' } }).label, 'Take')
+  assert.deepEqual([button().label, button().isWaiting, w.line().text], ['Saving…', true, 'Saving…'])
+  assert.equal(w.deal({ label: 'Pokédex', go: { to: 'dex' } }).off, undefined)
+  assert.equal(w.deal({ label: 'Take', act: { do: 'take', id: 'p0' } }).off, 'One moment')
   later(5000)
   assert.equal(w.line().text, 'Still waiting for an answer…')
   const { changes } = w
   later(60)
   assert.equal(w.changes, changes, 'and draws nothing while it waits')
   await answer({ text: 'Mochi joined.' })
-  assert.deepEqual([button().label, button().isBusy, w.line().text], ['Swap', false, 'Mochi joined.'])
+  assert.deepEqual([button().label, button().off, w.line().text], ['Swap', undefined, 'Mochi joined.'])
 })
 
 test('Undo stays through what changes by itself and through a refusal, and goes with the next change', async () => {
@@ -315,15 +292,11 @@ test('an act that fails, or that the game was too busy for, says so and frees th
   assert.match(w.line().text!, /still being saved/)
 })
 
-test('a question names who it is about, waits out a double click, and acts once', async () => {
+test('a question names who it is about, and acts once', async () => {
   w.open({ to: 'box' })
   w.choose('b93')
   w.set({ ask: 'release' })
   assert.equal(w.question()!.title, 'Release Mochi, Lv 14?')
-  clock += 200
-  w.yes()
-  assert.equal(asked.length, 0)
-  clock += 400
   w.yes()
   w.yes()
   assert.deepEqual(
@@ -339,7 +312,7 @@ test('offline, every act is off with its reason, and looking goes on', () => {
   w.tick()
   assert.equal(w.deal({ label: 'Swap', act: swap }).off, trouble!.text)
   assert.equal(w.act(swap), false)
-  assert.equal(w.deal({ label: 'Pokédex', go: { to: 'dex' } }).off, null)
+  assert.equal(w.deal({ label: 'Pokédex', go: { to: 'dex' } }).off, undefined)
   w.choose('b9')
   assert.equal(s().at, 'b9')
   trouble = null
@@ -351,11 +324,11 @@ test('before the save is there it waits; while the game starts again it shows wh
   const kanto = desk
   desk = null as any
   w.open({ to: 'box', at: 'b9' })
-  assert.deepEqual([w.desk, w.tab, w.deal({ label: 'Swap', act: swap }).off !== null], [null, 'box', true])
-  assert.equal(w.escape(null), false)
+  assert.deepEqual([w.desk, w.tab, w.deal({ label: 'Swap', act: swap }).off !== undefined], [null, 'box', true])
+  assert.equal(w.escape(), false)
   desk = kanto
   w.tick()
-  assert.ok(s().at)
+  assert.equal(s().at, 'b9', 'the one asked for, once there is a save')
   desk = null as any
   w.tick()
   assert.equal(w.desk, kanto)
@@ -388,9 +361,9 @@ test('swapped elsewhere, the choice stays on it and the list stands still', () =
 })
 
 test('what is news: caught, evolved, new in the Pokédex, a region complete', () => {
-  const kanto = deskOf(SAVES.kanto)
+  const kanto = deskFor(SAVES.kanto)
   const no = () => false
-  assert.equal(newsOf(kanto, deskOf(SAVES.kanto, 2), no), null)
+  assert.equal(newsOf(kanto, deskFor(SAVES.kanto), no), null)
   const with_ = (more: Partial<Desk>): Desk => ({ ...kanto, ...more })
   const unseen = kanto.dex('kanto').find(r => r.state === 'unseen')!
   const caught: Mon = { ...kanto.box[0]!, id: 'new', name: 'Mew', kind: 'Mew', number: unseen.number }
@@ -411,26 +384,26 @@ test('what is news: caught, evolved, new in the Pokédex, a region complete', ()
   assert.equal(newsOf(kanto, with_({ regions }), no)!.joy, 'Kanto is complete!')
 })
 
-test('a family is looked up once, again when something changed, and stays in sight meanwhile', async () => {
+test("a species' family is worked out once, and again when something changed", () => {
   w.open({ to: 'dex' })
   const looks: number[] = []
-  const steps = [{ number: 4 }] as EvoStep[]
-  look = async n => (looks.push(n), steps)
-  assert.equal(w.family(4), 'looking')
-  assert.equal(w.family(4), 'looking')
-  await soon()
-  const { changes } = w
-  assert.equal(w.family(4), steps)
-  assert.deepEqual(looks, [4])
-  look = async () => Promise.reject(new Error('offline'))
+  look = n => (looks.push(n), [])
+  w.family(4)
+  w.family(4)
   change(() => ({}))
-  assert.equal(w.family(4), steps)
-  await soon()
-  assert.equal(w.family(4), steps)
-  assert.equal(w.changes, changes + 1, 'only the new desk itself')
-  w.family(7)
-  await soon()
-  assert.equal(w.family(7), 'failed')
+  w.family(4)
+  assert.deepEqual(looks, [4, 4])
+})
+
+test('sailed, the window makes room for the crossing; refused, it stays and says why', async () => {
+  const sail: Act = { do: 'sail', to: 'johto' }
+  w.open({ to: 'region' })
+  w.act(sail)
+  await answer({ text: 'You need a ticket.', isDone: false })
+  assert.deepEqual([sailed, w.line().text], [0, 'You need a ticket.'])
+  w.act(sail)
+  await answer({ text: 'Sailing to Johto…' })
+  assert.equal(sailed, 1)
 })
 
 test('nothing changes while nothing happens, and closed it looks at nothing', () => {
