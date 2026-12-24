@@ -148,7 +148,20 @@ export default async function (box) {
 
     // Its name.
     await load()
+    // From the menu: the letters go to the name, in the old one's place, and not into the search.
+    await ask('choose', 'b7')
+    await ask('menu', 'nickname')
+    await desk(d => d.at === 'name' && d.s.name === '')
+    await type('boo')
+    await desk(d => d.s.name === 'boo' && d.s.q === '')
+    await key('escape')
     await ask('choose', 'p2')
+    await ask('menu', 'nickname')
+    await desk(d => d.s.name === 'Volt' && d.at === 'name')
+    await type('boo')
+    await desk(d => d.s.name === 'boo' && d.s.q === '')
+    await key('escape')
+    await desk(d => d.at === 'nick')
     await pressIt('nick')
     await desk(d => d.s.name === 'Volt' && d.at === 'name')
     await look('window-box-name')
@@ -237,6 +250,8 @@ export default async function (box) {
     await ask('choose', 'unfezant')
     await sleep(3000)
     await look('window-box-female')
+    await ask('choose', 'b5')
+    await look('window-box-shiny-two')
     for (const theme of ['dark', 'light']) {
       await light(theme === 'light')
       await ask('choose', 'b93')
@@ -252,6 +267,11 @@ export default async function (box) {
       await key('home')
       await ask('choose', 'b93')
       await look(`window-box-small-${theme}`)
+      // Below what is in sight when it opens.
+      await ask('menu', 'nickname')
+      await desk(d => d.at === 'name')
+      await look(`window-box-small-name-${theme}`)
+      await key('escape')
       console.log('small', now().desk.size)
       await zoom(-12)
       await look(`window-box-large-${theme}`)

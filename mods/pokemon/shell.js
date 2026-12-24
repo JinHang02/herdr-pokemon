@@ -403,7 +403,7 @@ export class Shell {
   }
 }
 
-/** For the e2e tests: presses a part, types a key, chooses in the list; and what the window shows. */
+/** For the e2e tests: presses a part, types a key, chooses in the list or from its menu; and what the window shows. */
 export function playDesk(how        , what        , char = '') {
   shell?.asked.push(cx => {
     const { ui } = shell 
@@ -413,6 +413,8 @@ export function playDesk(how        , what        , char = '') {
     if (how === 'press') for (const id of what.split(',')) ui.stops.find(s => s.id === id)?.press?.(cx)
     else if (how === 'lose') loses = what
     else if (what === 'tab') ui.step(1, cx)
+    // By a word of its label.
+    else if (how === 'menu') windows.deal(windows.choices().find(c => c.label.includes(what)) ).onPress(cx)
     else if (how === 'choose') (windows.choose(what), shell .shelf.show(what))
     else {
       // Herdr gives a letter to the field that has the keyboard.

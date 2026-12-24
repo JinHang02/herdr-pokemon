@@ -140,6 +140,9 @@ export function pressable(
              
                                                           
                  
+                       
+                
+                
  
 export function button(ui    , props             )          {
   const { id, label, kind = props.isBad ? 'risky' : 'quiet', isWaiting, isSmall, isWide } = props
@@ -675,7 +678,8 @@ export function cardFace(
     )
     .when(Boolean(card.marks?.length), el =>
       el.child(
-        h_flex()
+        // On a small one they would lie over the level.
+        (size.isSmall ? v_flex() : h_flex())
           .absolute()
           .right(8 - border)
           .top(7 - border)
@@ -693,7 +697,9 @@ export function cardFace(
         .line_height(`${size.text.label + 6}px`)
         .child(card.name),
     )
-    .when(card.sub !== undefined, el => el.child(div().text_size(12).line_height('15px').child(card.sub )))
+    .when(card.sub !== undefined, el =>
+      el.child(div().text_size(12).line_height('15px').whitespace_nowrap().child(card.sub )),
+    )
     .when(card.isNew === true, el =>
       el.child(
         div()
@@ -1533,6 +1539,7 @@ export function side(ui    , { paint, art, parts, foot }           )          {
           .track_scroll(ui.sideScroll)
           .bg(p.card)
           .rounded_t(size.isSmall ? 18 : ROUND)
+          .when(!foot, el => el.rounded_br(round).when(isCard, el => el.rounded_bl(round)))
           .children(
             made.map((el, i) =>
               part(i)
@@ -1543,26 +1550,21 @@ export function side(ui    , { paint, art, parts, foot }           )          {
           )
           .child(div().flex_none().h(12)),
       )
-      .child(
-        foot
-          ? v_flex()
-              .flex_none()
-              .px(pad)
-              .pt(10)
-              .pb(14)
-              .gap(8)
-              .bg(p.card)
-              .border_t(2)
-              .border_color(p.off)
-              .rounded_br(round)
-              .when(isCard, el => el.rounded_bl(round))
-              .child(foot())
-          : div()
-              .flex_none()
-              .h(round)
-              .bg(p.card)
-              .rounded_br(round)
-              .when(isCard, el => el.rounded_bl(round)),
+      .when(foot !== undefined, el =>
+        el.child(
+          v_flex()
+            .flex_none()
+            .px(pad)
+            .pt(10)
+            .pb(14)
+            .gap(8)
+            .bg(p.card)
+            .border_t(2)
+            .border_color(p.off)
+            .rounded_br(round)
+            .when(isCard, el => el.rounded_bl(round))
+            .child(foot ()),
+        ),
       )
       .child(Scrollbar.vertical('side-scroll').absolute().inset_0())
       .when(ui.isAt('side'), el =>

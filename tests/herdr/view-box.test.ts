@@ -26,7 +26,7 @@ const KIT = `
   export class View {}
   export const Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: (_id, trigger) => div().child(trigger) }
   export const v_virtual_list = (_id, count, sizes, key, rows) => div().children(rows({ start: 0, end: Math.min(count, 6) }))
-  const handle = () => ({ offset: () => ({ x: 0, y: 0 }), content_size: () => ({ height: 900 }), viewport_size: () => ({ height: 300 }), scroll_to_item() {}, release() {} })
+  const handle = () => ({ offset: () => ({ x: 0, y: 0 }), content_size: () => ({ height: 900 }), viewport_size: () => ({ height: 300 }), scroll_to_item(i) { this.to = i }, release() {} })
   export const ScrollHandle = { new: handle }, VirtualListScrollHandle = { new: handle }
   export const InputState = { new() {
     let text = ''; const on = {}
@@ -74,7 +74,11 @@ test('a search finds nicknames and kinds, whatever is typed between the letters,
     { title: 'In your box', keys: [] },
   ])
   const mime = change(SAVES.kanto, s => ({ box: [{ ...s.box![0]!, id: 'm', species: 'mr-mime' }] }))
-  for (const q of ['mr mime', 'mr. mime', 'mrmime', 'Mr-M']) assert.deepEqual(keys(at(mime, { q }), mime), ['m'], q)
+  for (const q of ['mr mime', 'mr. mime', 'mrmime', 'Mr-M', '122', '#122', 'No. 122', '12'])
+    assert.deepEqual(keys(at(mime, { q }), mime), ['m'], q)
+  for (const q of ['22', '1220']) assert.deepEqual(keys(at(mime, { q }), mime), [], q)
+  const early = change(SAVES.kanto, s => ({ box: [{ ...s.box![0]!, id: 'b', species: 'bulbasaur' }] }))
+  for (const q of ['1', '001', 'no 1']) assert.deepEqual(keys(at(early, { q }), early), ['b'], q)
   assert.deepEqual(keys(at(kanto, { q: '?!' }), kanto), [])
   assert.equal(keys(at(kanto, { q: '  ' }), kanto).length, 94)
 })
@@ -310,7 +314,20 @@ test('an evolution that is off stays, and says why: at night, Everstone, resting
   const boxed = change(SAVES.kanto, s => ({ box: [{ ...s.box![0]!, id: 'm', species: 'pikachu', nickname: 'Pip' }] }))
   const inBox = actionsOf(at(boxed), boxed)
   assert.deepEqual([inBox.grow, inBox.lacks], [[], []])
-  assert.deepEqual(inBox.why, ['Your Thunder Stone works on Pip. Swap it into your party first.'])
+  // Right under how it evolves.
+  assert.deepEqual(inBox.how.slice(1), ['Your Thunder Stone works on Pip. Swap it into your party first.'])
+  assert.match(inBox.how[0]!, /^Evolves with/)
+  assert.deepEqual(inBox.why, [])
+})
+
+test('one in the box whose level has come is said to be ready, not to evolve at a level it is past', () => {
+  const boxed = (more: Partial<Member>) => {
+    const desk = change(SAVES.kanto, s => ({ box: [{ ...s.box![0]!, id: 'm', species: 'gastly', ...more }] }))
+    return actionsOf(at(desk), desk).how
+  }
+  assert.deepEqual(boxed({ xp: 25 ** 3 * 2 }), ['Ready to evolve. Swap it into your party first.'])
+  assert.deepEqual(boxed({ xp: 100 }), ['Evolves at Lv 25.'])
+  assert.deepEqual(boxed({ xp: 25 ** 3 * 2, heldItem: 'everstone' }), [])
 })
 
 test('a question that can no longer be asked is none', () => {
@@ -731,7 +748,7 @@ test('dragged both ways, into an empty place and to the box; anywhere else nothi
 
 type Opened = ReturnType<typeof open>
 const enter = (it: Opened) => ((it.fields.name!.input as any).heard.submit({}, cx), it.draw())
-const away = (it: Opened) => {
+const away = (it: Opened, x = 500) => {
   // Its element is the one told of presses outside it.
   let out: any
   const read = (el: any) => {
@@ -743,7 +760,7 @@ const away = (it: Opened) => {
   it.ui.begin('box')
   read(box.draw(hands).side)
   clock += 600
-  out({}, cx)
+  out({ local_position: { x, y: 0 } }, cx)
   it.draw()
 }
 const typed = (text: string, before = (_: Opened) => {}) => {
@@ -788,6 +805,70 @@ test('a nickname: typed, saved by Enter, by its button or by clicking away, and 
   stopped = 0
   away(it)
   assert.deepEqual([it.asked, it.s.name, stopped], [[], undefined, 0], 'as it was: nothing is saved')
+})
+
+for (const id of ['p1', 'b7'])
+  test(`from the menu of ${id}, a nickname can be typed at once, in sight, over the old one, and not into the search`, () => {
+    const it = open(kanto, { at: id }, [640, 480])
+    const pick = (label: RegExp) => {
+      clock += 600
+      it.w.deal(it.w.choices().find(c => label.test(c.label))!).onPress(cx)
+      it.draw()
+    }
+    pick(/nickname$/)
+    assert.equal(it.ui.at, 'name')
+    assert.equal((it.ui.sideScroll as any).to, 2)
+    it.key('b', 'b')
+    assert.deepEqual([it.s.q, it.ui.at], ['', 'name'])
+    it.key('escape')
+    assert.deepEqual([it.s.name, it.ui.at], [undefined, 'nick'])
+    if (id !== 'p1') return
+    ;(it.ui.sideScroll as any).to = 0
+    pick(/^Give item$/)
+    assert.deepEqual([it.ui.at, (it.ui.sideScroll as any).to], ['gift-0', 2])
+    it.key('escape')
+    assert.deepEqual([it.s.edit, it.ui.at], [undefined, 'item'])
+  })
+
+test('a click on another one while a name is typed saves it and goes through; a name that is no good stays', async () => {
+  let it = typed('Bean')
+  stopped = 0
+  away(it, -50)
+  assert.deepEqual([it.asked, stopped], [[{ do: 'name', id: 'p1', name: 'Bean' }], 0])
+  it = typed('two words')
+  away(it, -50)
+  assert.deepEqual([it.asked, it.s.name, stopped], [[], 'two words', 1])
+  // Not saved, as another change is on its way: it stays too.
+  it = typed('Bean')
+  it.w.act({ do: 'take', id: 'p0' })
+  away(it, -50)
+  assert.deepEqual([it.asked.length, it.s.name, stopped], [1, 'Bean', 2])
+})
+
+test('arrows go between the three Swap buttons, which are one stop of the Tab key: never the lead first', () => {
+  const it = open(kanto, { at: 'b7' })
+  for (let n = 0; !it.ui.at.startsWith('swap-'); n++) (assert.ok(n < 40), it.key('tab'), it.ui.step(1, cx), it.draw())
+  assert.equal(it.ui.at, 'swap-2')
+  it.key('left')
+  assert.equal(it.ui.at, 'swap-1')
+  assert.match(it.preview!, /Kakuna Lv 12 goes to the box/)
+  it.key('left')
+  it.key('left')
+  assert.equal(it.ui.at, 'swap-0')
+  it.key('right')
+  it.ui.step(1, cx)
+  assert.doesNotMatch(it.ui.at, /^swap-/)
+})
+
+test('nothing of the party that leads to a change is on while the party is away', () => {
+  const it = open(kanto, { at: 'p1' })
+  it.w.trouble = { text: 'Waiting for the party.' } as any
+  it.draw()
+  for (const id of ['aim', 'item', 'nick', 'release']) it.press(id)
+  assert.deepEqual(
+    [it.s.aim, it.s.edit, it.s.name, it.s.ask, it.asked],
+    [undefined, undefined, undefined, undefined, []],
+  )
 })
 
 test('a nickname that could not be saved is still there, and nobody is held by it', async () => {
