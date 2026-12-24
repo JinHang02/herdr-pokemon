@@ -59,6 +59,8 @@ export function sights(box, tab) {
     ask,
     open,
     isShut: () => until(() => !windows()),
+    // Sailed: the window makes room for the crossing, which has one of its own, at once.
+    crosses: () => till(s => !s.desk && s.screen === 'scene'),
     async type(text) {
       for (const c of text) await ask('key', c, c)
     },

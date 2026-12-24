@@ -143,7 +143,7 @@ export default async function (box) {
   await look('to-sail')
   await ask('press', 'main')
   await isSaved(() => saved().journey.current === 'unova')
-  await w.isShut()
+  await w.crosses()
   await sleep(9000)
   await open()
 

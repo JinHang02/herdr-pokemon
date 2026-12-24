@@ -33,9 +33,10 @@ export function person(box) {
     await till(s => !s.screen && !s.menu && !s.overlay)
     await until(() => !windows())
   }
-  // Also with another one's menu open. The party walks: a click can miss, or land on one in front.
+  // Also with another one's menu open. The party walks: a click can miss, or land on one in front, which now and then
+  // walks along with it for ten seconds.
   const menuNow = async species => {
-    for (let tries = 0; tries < 20; tries++) {
+    for (let tries = 0; tries < 60; tries++) {
       const at = now().party.find(m => m.species === species)
       if (now().menu === at.id) return says('What will you do')
       run(`pokemon.click ${Math.round(at.x) + 7 + (tries % 3) * 4} ${18 + (tries % 2) * 4}`)

@@ -12,7 +12,7 @@ export const store = { save: SAVES.newPlayer }
 
 export default async function (box) {
   const w = sights(box, 'region')
-  const { ask, look, desk, saved, isSaved, anew, resize, light, open, isShut } = w
+  const { ask, look, desk, saved, isSaved, anew, resize, light, open, crosses } = w
   await open()
 
   // The first minute: one is picked, asked for by name, and only then chosen.
@@ -66,7 +66,7 @@ export default async function (box) {
   await look('sail')
   await ask('press', 'main')
   await isSaved(() => saved().journey.current === 'kanto')
-  await isShut()
+  await crosses()
   await sleep(9000)
   await open()
   await desk(d => d.tab === 'region')
