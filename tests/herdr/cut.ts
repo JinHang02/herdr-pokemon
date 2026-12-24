@@ -285,6 +285,16 @@ const cases: Record<string, () => Promise<unknown>> = {
     ]),
   ),
 
+  async 'nothing, and nothing a second time, with the clock set back an hour between them'() {
+    const opened = await start()
+    await stall(opened)
+    const { now } = Date
+    Date.now = () => now() - 60 * 60_000
+    // There are 10 s between two new starts.
+    await sleep(10_000)
+    await stall(opened)
+  },
+
   async 'nothing, and a visitor was on its way'() {
     const opened = await start()
     const { game, box, until } = opened

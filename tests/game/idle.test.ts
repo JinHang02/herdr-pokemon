@@ -4,7 +4,7 @@ import { expect, test } from 'claude-code/testing'
 import { initialStatus, isAsleep, isCalm, newScene, SLEEP_TICKS, step } from '../../src/game/scene'
 import type { Status } from '../../src/game/scene'
 import { emptySave } from '../../src/game/save'
-import { begin, cmd, decode, KIT, member, mountBand } from './world'
+import { begin, cmd, decode, KIT, LIST, member, mountBand } from './world'
 
 const BUBBLE = 0xf4f4f4
 
@@ -50,3 +50,21 @@ test(
     expect(w.toasts.length).toBe(told.length + 1)
   },
 )
+
+test('a wild Pokémon still comes by after the clock was set back a day', HALF_HOUR, async ($, on) => {
+  let back = 0
+  on('clock.now', async (_$, e, next) => ({ value: (await next(e)).value - back }))
+  const net = { isOnline: true, list: JSON.stringify(LIST), now: 10 * 86_400_000 }
+  const saved = { ...emptySave(), party: [member('pikachu', { next: [] })] }
+  const w = await begin($, on, saved, undefined, undefined, net)
+  await cmd($, 'pokemon', 'party')
+  await mountBand($)
+  await w.clock.advance(1000)
+  back = 86_400_000
+  const came = () => w.toasts.some(t => t.includes('appeared!'))
+  for (let i = 0; i < 1300 && !came(); i++) {
+    if (i % 60 === 0) await $.agent.mood({ mood: 'wake' })
+    await w.clock.advance(1000)
+  }
+  expect(came()).toBe(true)
+})

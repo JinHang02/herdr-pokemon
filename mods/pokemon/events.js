@@ -226,7 +226,8 @@ export function createEvents(out
   return {
     /** Once a second, one at a time. */
     async see(agents        , watched        , now        ) {
-      if (now < readingUntil) return
+      // Further off than it can be: the clock was set back.
+      if (now < readingUntil && readingUntil - now <= RETRY_MS) return
       // Herdr can cut a reading off, and then no `finally` runs.
       readingUntil = now + RETRY_MS
       try {

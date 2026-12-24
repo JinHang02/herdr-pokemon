@@ -3308,7 +3308,8 @@ async function tick($: EngineInterface) {
     turnSince = null
     feel('camp-start')
   }
-  wildAt ??= now + WILD_EVERY[0]
+  // Further off than it can be: the clock was set back.
+  if (wildAt === null || wildAt - now > WILD_EVERY[1]) wildAt = now + WILD_EVERY[0]
   // A menu left alone closes by itself, so it can't keep the band awake (and dear) for good.
   if (menu && now - menu.at > MENU_IDLE_MS) closeMenu($)
   // A visitor due while a screen plays, a menu is open or an agent waits comes once that is over: left alone, a

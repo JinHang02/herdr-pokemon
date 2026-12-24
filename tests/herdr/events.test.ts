@@ -434,3 +434,14 @@ test('a reading that Herdr cut off, so that it never ends, holds up the next one
   assert.deepEqual(await see(), [])
   assert.deepEqual(await see(60_000), ['+5'])
 })
+
+test('a clock set back while Herdr cut a reading off holds the next one up no longer', async () => {
+  const { box, see, add } = open()
+  await see()
+  box.wait = new Promise(() => {})
+  void see()
+  box.wait = null
+  await see(-3_600_000)
+  add(tests)
+  assert.deepEqual(await see(), ['+5', 'cheer'])
+})

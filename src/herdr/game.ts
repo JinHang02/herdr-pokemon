@@ -80,6 +80,7 @@ function tellTime(now: number) {
   toldAt = now
   for (const wait of waits) wait.due -= back
   lookedAt -= back
+  recoveredAt -= back
   for (const place of PLACES) drawings[place].at -= back
   if (cutAt !== null) cutAt -= back
   return now
