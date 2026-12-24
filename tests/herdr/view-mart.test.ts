@@ -11,10 +11,10 @@ import { speciesName } from '../../src/game/save'
 import type { MartPlace } from '../../src/herdr/view-mart'
 import { Windows } from '../../src/herdr/window'
 import type { Place, View } from '../../src/herdr/window'
-import { deskFor, SAVES, SCENES } from '../desk-sample'
+import { boxed, deskFor, inParty, SAVES, SCENES } from '../desk-sample'
 import { drawn, WINDOWS } from './stand-in'
 
-const { mart, rowOf, SHELVES, step, toShelf, wareOf } = await import('../../src/herdr/view-mart')
+const { mart, rowOf, SHELVES, step, toShelf, wareOf, yen } = await import('../../src/herdr/view-mart')
 
 const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
 const on = (desk: Desk, id: string, more: Partial<MartPlace> = {}): MartPlace => ({
@@ -28,6 +28,9 @@ const sinnoh = SCENES.sinnoh.desk!
 const all = SCENES.allRegions.desk!
 const old = SCENES.undecided.desk!
 const labels = (list: { label: string }[]) => list.map(c => c.label)
+const SEEN = Object.fromEntries(Object.keys(SPECIES).map(name => [name, { seen: 1, caught: 0, firstSeen: 1 }]))
+/** The Kanto save with others in it, and every species seen. */
+const having = (more: Partial<typeof SAVES.kanto>) => deskFor({ ...SAVES.kanto, dex: SEEN, ...more })
 
 for (const [name, desk] of DESKS)
   test(`${name}: every item is on a shelf, says what it does, and can be bought as often as the purse and the Bag allow`, () => {
@@ -143,6 +146,79 @@ test('what works on yours: a button for one owned, a link for the others, or tha
   assert.deepEqual(ware(none, 'rare-candy').works.notes, ['Works on anyone in your party below Lv 100.'])
 })
 
+test('when an item works is said before it is paid for', () => {
+  const party = [inParty('p0', 'ursaring', 40), inParty('p1', 'sneasel', 40)]
+  const desk = having({ party, bag: {} })
+  assert.deepEqual(ware(desk, 'peat-block').works, {
+    title: 'Works on',
+    choices: [{ label: 'Ursaring, in your party', go: { to: 'box', at: 'p0' } }],
+    notes: ['Only under a full moon.'],
+  })
+  // What holds up a use doesn't hold up a look.
+  assert.deepEqual(ware(desk, 'peat-block', {}, 'Waiting for studio.').works.notes, ['Only under a full moon.'])
+  const owned = ware(having({ party, bag: { 'peat-block': 1 } }), 'peat-block').works
+  assert.deepEqual([owned.choices[0]!.off, owned.notes], ['Only under a full moon.', ['Only under a full moon.']])
+  // One that is held says it of each that it evolves, also in the box.
+  const hisui = boxed('b0', 'sneasel', 20, { form: 'hisui' })
+  assert.deepEqual(ware(having({ party, box: [hisui], bag: {} }), 'razor-claw').works.notes, [
+    'Sneasel evolves only at night.',
+    'Sneasel (Hisui) evolves only by day.',
+    'Anyone in your party can hold it.',
+  ])
+  // Every one there is, of all the species; a Sweet works at any time.
+  const timed = desk.shelf().flatMap(i => labels(ware(desk, i.id).uses).filter(label => label.includes('only ')))
+  assert.deepEqual(timed.filter(label => !/male only$/.test(label)).sort(), [
+    'Gligar › Gliscor, only at night',
+    'Happiny › Chansey, only by day',
+    'Sneasel (Hisui) › Sneasler, only by day',
+    'Sneasel › Weavile, only at night',
+    'Ursaring › Ursaluna, only under a full moon',
+  ])
+})
+
+test('in a low window the time stands before what the item is', () => {
+  const desk = having({ party: [inParty('p0', 'sneasel', 40)], bag: {} })
+  const s = on(desk, 'razor-claw')
+  const { text } = desk.shelf().find(i => i.id === 'razor-claw')!
+  for (const [size, isLow] of [
+    [[640, 480], true],
+    [[960, 640], true],
+    [[1180, 780], false],
+  ] as const) {
+    const { texts } = drawn(mart, desk, s, [...size])
+    const time = texts.indexOf('Sneasel › Weavile, only at night')
+    assert.ok(time > 0 && time < texts.indexOf(text) === isLow, size.join())
+  }
+})
+
+test('an item is given to the one it works on, and a candy only to one that can grow', () => {
+  const party = [inParty('p0', 'pidgey', 9), inParty('p1', 'sneasel', 100), inParty('p2', 'abra', 9)]
+  const desk = having({ party, bag: { 'razor-claw': 1, 'lucky-egg': 1, 'rare-candy': 1 } })
+  const give = (id: string) => ware(desk, id).works.choices.find(c => c.label === 'Give it to one in your party')
+  assert.deepEqual(give('razor-claw'), { label: 'Give it to one in your party', go: { to: 'box', at: 'p1' } })
+  assert.deepEqual(give('lucky-egg'), { label: 'Give it to one in your party', go: { to: 'box', at: 'p0' } })
+  assert.deepEqual(labels(ware(desk, 'rare-candy').works.choices), ['Pidgey, Lv 9', 'Abra, Lv 9'])
+  const grown = having({ party: [party[1]!], bag: { 'rare-candy': 1 } })
+  assert.deepEqual(ware(grown, 'rare-candy').works, {
+    title: 'Use it on',
+    choices: [],
+    notes: ['Works on anyone in your party below Lv 100.'],
+  })
+})
+
+test('a link to some of a kind says of how many, as it opens them all', () => {
+  const slowpoke = (id: string, form = 'regular') => boxed(id, 'slowpoke', 20, { form })
+  const works = (box: ReturnType<typeof slowpoke>[], id: string) => labels(ware(having({ box }), id).works.choices)
+  const all = [slowpoke('b0', 'galar'), slowpoke('b1'), slowpoke('b2', 'galar')]
+  assert.deepEqual(works(all, 'galarica-cuff'), ['2 of 3 Slowpoke in your box'])
+  assert.deepEqual(works([all[0]!, all[2]!], 'galarica-cuff'), ['2 Slowpoke (Galar) in your box'])
+  assert.deepEqual(works(all.slice(0, 2), 'galarica-cuff'), ['Slowpoke (Galar), in your box'])
+})
+
+test('money is written out until it is too long for its place', () => {
+  assert.deepEqual([999_999_999, 1_000_000_000, 1_000_000_000_002].map(yen), ['₽999,999,999', '₽1B', '₽1T'])
+})
+
 test('many of one kind in the box are one link, and what it evolves is told eight at most', () => {
   for (const [name, desk] of DESKS)
     for (const { id, fits, uses } of desk.shelf()) {
@@ -216,6 +292,7 @@ test('a search goes over all shelves, whatever the signs in a name, and an owned
   assert.deepEqual(find('fire'), ['fire-stone'])
   assert.deepEqual(find(' KINGS rock '), ['kings-rock'])
   assert.deepEqual([find('up-grade'), find('upgrade')], [['up-grade'], ['up-grade']])
+  assert.deepEqual([find('firestone'), find('kingsrock')], [['fire-stone'], ['kings-rock']])
   assert.deepEqual(find('johto ticket'), ['ticket-johto'])
   assert.equal(find('ticket').length, 8)
   assert.deepEqual([find('zzz'), find('?'), find('  ').length], [[], [], 10])
@@ -317,6 +394,15 @@ test('every shelf and item is drawn in every save and size, with its button and 
 test('pressed as drawn: the stepper, the shelves, the link that evolves, and what a search found nothing for', () => {
   const s = on(kanto, 'fire-stone')
   assert.deepEqual(drawn(mart, kanto, s).press('count-more'), { count: 2, had: 0 })
+  assert.deepEqual(drawn(mart, kanto, s).press('most'), { count: 6, had: 0 })
+  assert.deepEqual(drawn(mart, kanto, s).key('count-more', 'end'), { count: 6, had: 0 })
+  // Of one there is no most.
+  for (const [desk, id] of [
+    [sinnoh, 'ticket-unova'],
+    [old, 'fire-stone'],
+    [all, 'fire-stone'],
+  ] as const)
+    assert.ok(!drawn(mart, desk, on(desk, id)).ids.includes('most'), id)
   assert.deepEqual(drawn(mart, kanto, s).press('main'), { act: { do: 'buy', id: 'fire-stone', qty: 1 } })
   assert.deepEqual(drawn(mart, kanto, s).press('shelves-tickets'), {
     tab: 'Tickets',

@@ -4,7 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import { sights } from '../windows.mjs'
 await import('../../tests/loader.mjs')
-const { SAVES } = await import('../../tests/desk-sample.ts')
+const { inParty, SAVES } = await import('../../tests/desk-sample.ts')
 
 export const cap = 290_000
 export const store = { save: SAVES.kanto }
@@ -55,8 +55,9 @@ export default async function (box) {
   await look('bought')
 
   // As many as the money allows, and then none.
-  for (let n = 0; n < 5; n++) await ask('press', 'count-more')
+  await ask('press', 'most')
   await desk(d => d.s.count === 3)
+  await look('most')
   await ask('press', 'main')
   await isSaved(() => has('water-stone') === 6 && money() === before - 18_000)
   await idle(d => d)
@@ -161,6 +162,20 @@ export default async function (box) {
   await look('many')
   await ask('press', 'shelves-tickets')
   await look('all-owned')
+  // What works only at some time says so before it is paid, and very much money has its place in the smallest window.
+  const party = [inParty('p0', 'ursaring', 40), inParty('p1', 'sneasel', 40)]
+  await anew({ ...SAVES.kanto, party, earned: 1_000_000_000_002 })
+  for (const to of ['normal', 'small']) {
+    if (to === 'small') await resize(to)
+    await ask('press', 'shelves-special')
+    await ask('choose', 'peat-block')
+    await look(`moon-${to}`)
+    await ask('press', 'shelves-hold')
+    await ask('choose', 'razor-claw')
+    await ask('press', 'most')
+    await look(`night-${to}`)
+  }
+  await resize('normal')
   await anew(SAVES.newPlayer)
   await look('first')
   await w.rests()

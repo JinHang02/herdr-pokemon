@@ -4,6 +4,8 @@ import { div, image, PathBuilder } from 'gpui-kit'
                                                                         
 
                                                         
+import { AFTER, WIPED } from './game/dialogs.js'
+import { MAX_BOX, MAX_PARTY } from './game/save.js'
 import { SPECIES } from './game/species-data.js'
 import { regionById, TICKET_PRICE } from './game/travel-regions.js'
                                                       
@@ -106,14 +108,17 @@ export function panelOf(s             , desk      , off                = null)  
     }
   if (desk.partner?.region === row.id) {
     const pick = desk.partner.choices.find(c => c.species === s.pick)
+    const isStuck = !hasRoom(desk)
     return {
       kind: 'partner',
       row,
       notes: ['You choose once. The other two can still turn up in the wild.'],
-      ...why,
-      main: pick
-        ? { label: `Choose ${pick.name}…`, set: { ask: 'partner' }, ...(off ? { off } : {}) }
-        : { label: 'Pick one above', set: {}, off: off ?? 'None is picked yet.' },
+      ...(isStuck ? { why: off ?? 'Your party and PC Box are full. Release one in PC Box first.' } : why),
+      main: isStuck
+        ? { label: 'Open PC Box', go: { to: 'box' } }
+        : pick
+          ? { label: `Choose ${pick.name}…`, set: { ask: 'partner' }, ...(off ? { off } : {}) }
+          : { label: 'Pick one above', set: {}, off: off ?? 'None is picked yet.' },
       ...(row.isHere ? {} : { more: sail }),
     }
   }
@@ -256,7 +261,7 @@ export const partnersOf = (r           , desk      )            =>
   })
 const NUMBERS = new Map(Object.keys(SPECIES).map((species, i) => [species, i + 1]))
 
-const totalOf = (desk      ) => desk.party.length + desk.box.length
+const hasRoom = (desk      ) => desk.party.length < MAX_PARTY || desk.box.length < MAX_BOX
 
 export const region = {
   start: desk => ({
@@ -271,14 +276,14 @@ export const region = {
     if (s.ask === 'fresh' && desk.isUndecided)
       return {
         title: 'Start fresh?',
-        text: `Your ${totalOf(desk)} Pokémon, your Pokédex and your ${yen(desk.money)} are wiped. This can't be undone.`,
+        text: `${WIPED} ${AFTER} This can't be undone.`,
         keep: 'Keep my save',
         yes: 'Wipe and start',
         isBad: true,
         act: { do: 'fresh' },
       }
     const pick = desk.partner?.region === s.at && desk.partner.choices.find(c => c.species === s.pick)
-    if (s.ask !== 'partner' || !pick) return null
+    if (s.ask !== 'partner' || !pick || !hasRoom(desk)) return null
     return {
       title: `Choose ${pick.name}?`,
       text: `Your first partner in ${rowOf(s.at, desk) .name}. You choose once. The other two can still turn up in the wild.`,
@@ -396,7 +401,7 @@ function map(hands                    )          {
             ask(cx)
             ui.asked = region.menu({ q: '', at: r.id }, desk).map(hands.deal)
           })
-          .child(place(image(islandPath(r.id, isFar)), inside(island)))
+          .child(place(image(islandPath(r.id, isFar ? 'far' : undefined)), inside(island)))
           .child(
             place(h_flex(), inside(label))
               .justify_center()
@@ -422,6 +427,7 @@ function map(hands                    )          {
     .bg(fill)
 }
 
+const typesOf = (of         ) => of.types.map(cap).join(', ')
 const no = (n        ) => `${n}`.padStart(3, '0')
 const DONE        = '#0f7a3d'
 
@@ -479,7 +485,8 @@ function sheet(hands                    )          {
             paint: paintOf(of.types, p.isDark),
             isChosen: it.kind === 'partner' && s.pick === of.species,
             onPress: () => press(of),
-            speech: of.name ?? `Not seen, number ${no(of.number)}`,
+            ...(of.name ? { sub: typesOf(of) } : {}),
+            speech: of.name ? `${of.name}, ${typesOf(of)}` : `Not seen, number ${no(of.number)}`,
           }),
         ),
       )
@@ -488,7 +495,7 @@ function sheet(hands                    )          {
     paint,
     art: artwork(ui, {
       paint,
-      picture: { path: islandPath(row.id), mark: 'region' },
+      picture: { path: islandPath(row.id, 'big'), mark: 'region' },
       name: row.name,
       line: `No. ${no(row.first)} to ${no(row.last)}`,
       isLow: true,

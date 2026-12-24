@@ -578,7 +578,7 @@ const OPTIONS                     = [
 ]
 const SHORT_LABELS = ['Keep', 'Fresh']         
 export const WIPED = 'This wipes your party, box, Pokédex, ₽, items, XP, stats and ferry tickets.'
-const AFTER = 'You start again in Kanto with ₽3,000 and a new starter.'
+export const AFTER = 'You start again in Kanto with ₽3,000 and a new starter.'
 const COMPACT_WIPED = 'Wipes party, box, Pokédex, ₽, items, XP, stats, ferry tickets.'
 const TOO_SMALL = 'Too small to show what this wipes'
 
