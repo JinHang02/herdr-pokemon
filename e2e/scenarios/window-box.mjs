@@ -185,7 +185,7 @@ export default async function (box) {
     await desk(d => d.s.name === 'Bolt')
     await ask('choose', 'b7')
     await isSaved(() => of('p2').nickname === 'Bolt' && !of('b7').nickname)
-    await desk(d => d.s.at === 'b7' && d.s.name === null)
+    await desk(d => d.s.at === 'b7' && d.at !== 'name' && (d.s.name ?? null) === null)
     await look('window-box-name-left')
     await ask('choose', 'p2')
 
