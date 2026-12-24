@@ -25,6 +25,7 @@ export type Io = {
   dataDir: string
   claudeDir: string
   codexDir: string
+  piDir: string
   // The script the agents' hooks run.
   hook: string
 }
@@ -100,6 +101,8 @@ export async function createIo(
   const exec = execOn((...all) => herdr.exec(...all))
   const env = async (name: string) => (await exec('printenv', [name], { timeout: 5000 })).stdout.trim()
   const [claudeDir, codexDir] = [await env('CLAUDE_CONFIG_DIR'), await env('CODEX_HOME')]
+  // Pi itself reads a `~` in it.
+  const piDir = (await env('PI_CODING_AGENT_DIR')).replace(/^~(?=$|[\\/])/, () => herdr.home())
   return {
     async read(path) {
       try {
@@ -145,6 +148,7 @@ export async function createIo(
     dataDir: `${herdr.appHome()}/data/pokemon`,
     claudeDir: claudeDir || `${herdr.home()}/.claude`,
     codexDir: codexDir || `${herdr.home()}/.codex`,
+    piDir: piDir || `${herdr.home()}/.pi/agent`,
     hook: `${herdr.appHome()}/mods/pokemon/hook.mjs`,
   }
 }

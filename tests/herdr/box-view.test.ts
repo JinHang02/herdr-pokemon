@@ -288,9 +288,11 @@ test('the ball hides and shows the strip; the keys go back to the terminal after
 test('the dialog of the agents: No comes first and writes nothing, a yes writes its one file, once', async t => {
   const wrote: string[] = []
   const files: Record<string, string> = { '/c/settings.json': '{}', '/x/hooks.json': '{}' }
+  const PI = '/p/extensions/pokemon-herdr.js'
   const io = {
     claudeDir: '/c',
     codexDir: '/x',
+    piDir: '/p',
     hook: '/app/mods/pokemon/hook.mjs',
     read: async (file: string) => files[file],
     write: async (file: string, text: string) => (wrote.push(file), void (files[file] = text)),
@@ -366,6 +368,20 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   )
   clock += 700
   await press(view, 'enter')
+  assert.deepEqual([connectState()!.file, connectState()!.at], [PI, 0])
+  assert.match(connectState()!.notes.join(), /failed edits, subagents.*Pi extensions.*not pi -p/)
+  assert.match(connectState()!.entries!, /pokemon\/pi\.mjs/)
+  // An empty line is a row as well.
+  assert.deepEqual(
+    [view.rows().join(''), view.rows().includes('')],
+    [connectState()!.entries!.replaceAll('\n', ''), true],
+  )
+  clock += 700
+  await press(view, 'right', 'enter')
+  assert.deepEqual(wrote, ['/x/hooks.json', PI])
+  assert.match(connectState()!.text, /type \/reload in each Pi/)
+  clock += 700
+  await press(view, 'enter')
   assert.deepEqual(herdr.closed, ['mod-connect'])
   view.render()
   view.close()
@@ -381,7 +397,7 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   clock += 700
   await press(view, 'right', 'enter')
   assert.match(connectState()!.text, /It didn't work: The file has changed meanwhile.*Choose /)
-  assert.equal(wrote.length, 1)
+  assert.equal(wrote.length, 2)
   herdr.closed.length = 0
   await press(view, 'escape')
   assert.deepEqual(herdr.closed, ['mod-connect'])
