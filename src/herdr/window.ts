@@ -267,6 +267,7 @@ export class Windows {
   mine: { act: Act; at: number } | null = null
   // The last change may or may not have been made. `at`: when it was last looked for.
   unsure: { at: number } | null = null
+  posed: { of: string; question: Question } | null = null
   families = new Map<number, EvoStep[]>()
 
   constructor(views: Views, around: Around) {
@@ -427,7 +428,15 @@ export class Windows {
   }
 
   choices = (): Choice<any>[] => (this.desk && this.view.menu?.(this.s, this.desk)) || []
-  question = (): Question | null => (this.desk && this.s.ask ? (this.view.question?.(this.s, this.desk) ?? null) : null)
+
+  /** As it was first shown, whatever changes elsewhere meanwhile: the yes is to that, and the game refuses it if need be. */
+  question(): Question | null {
+    const now = this.desk && this.s.ask ? this.view.question?.(this.s, this.desk) : null
+    if (!now) return (this.posed = null)
+    const of = JSON.stringify([this.tab, this.s])
+    if (this.posed?.of !== of) this.posed = { of, question: now }
+    return this.posed.question
+  }
 
   /** The yes to what is asked. */
   yes() {

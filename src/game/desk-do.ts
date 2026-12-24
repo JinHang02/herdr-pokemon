@@ -20,6 +20,7 @@ import {
   extraXp,
   level,
   MAX_LEVEL,
+  movedSince,
   moveMember,
   nameOf,
   newId,
@@ -59,10 +60,10 @@ const withMember = (s: Save, next: Member): Save => {
 }
 
 /** The boxed one takes the party member's slot, and gives it its own: a full box is fine. */
-export function swap(s: Save, out: string, into: string): Made {
+export function swap(s: Save, out: string, into: string, isUndo?: true): Made {
   const leaving = s.party.find(m => m.id === out)
   const joining = s.box?.find(m => m.id === into)
-  if (!leaving || !joining) return refuse(s, GONE)
+  if (!leaving || !joining) return refuse(s, isUndo ? movedSince(memberOf(s, leaving ? into : out)) : GONE)
   return {
     ...done(
       {
@@ -72,7 +73,7 @@ export function swap(s: Save, out: string, into: string): Made {
       },
       `${nameOf(leaving)} went to the PC box, and ${nameOf(joining)} joined the party!`,
     ),
-    undo: { do: 'swap', out: into, in: out },
+    undo: { do: 'swap', out: into, in: out, isUndo: true },
   }
 }
 
@@ -91,10 +92,10 @@ function move(s: Save, { id, to, at, was, near }: Extract<Act, { do: 'move' }>):
 }
 
 /** @param name the new nickname; an empty one clears it. */
-export function rename(s: Save, id: string, name: string, species: string[]): Made {
+export function rename(s: Save, id: string, name: string): Made {
   const m = memberOf(s, id)
   if (!m) return refuse(s, GONE)
-  const error = nicknameError(s, m, name, species)
+  const error = nicknameError(s, m, name, Object.keys(SPECIES))
   if (error) return refuse(s, error)
   const label = displayName(m.species, m.form)
   const { nickname: _, ...rest } = m
@@ -177,11 +178,11 @@ export function purchase(s: Save, ledgers: Ledgers, id: string, qty: number): Ma
   return region ? buyTicket(s, cash, region) : buy(s, cash, itemById(id)!, qty)
 }
 
-function release(s: Save, ledgers: Ledgers, id: string, as: string): Made {
+function release(s: Save, ledgers: Ledgers, { id, as, name, place }: Extract<Act, { do: 'release' }>): Made {
   const m = memberOf(s, id)
   if (!m) return refuse(s, GONE)
-  if (lookOf(m) !== as) return refuse(s, CHANGED)
-  const place = s.party.includes(m) ? 'party' : 'box'
+  if (lookOf(m) !== as || callOf(m) !== name || !s[place]?.includes(m))
+    return refuse(s, `${callOf(m)} has changed since. Look again.`)
   const extra = extraXp(ledgers, s.folded, s.foldedXp)
   const gone = releaseMember(s, { place, at: s[place]!.indexOf(m) }, '', p => level(p.xp + (extra[p.id] ?? 0)))
   return typeof gone === 'string' ? refuse(s, gone) : done(gone.save, gone.text)
@@ -285,19 +286,19 @@ function evolve(
   return done(save, `${name} evolved into ${displayName(to.species, to.form)}!${shedText}`)
 }
 
-// `names`: every species', for a nickname. `standingOf`: a save as the windows would read it.
-type Around = { names: string[]; standingOf: (s: Save, ledgers: Ledgers) => Standing; now: number }
+// `standingOf`: a save as the windows would read it.
+type Around = { standingOf: (s: Save, ledgers: Ledgers) => Standing; now: number }
 /** The change that `act` asks for, the same one however often it is made. */
 export function changeOf(act: Act, around: Around) {
   const joiner = newId()
   return (s: Save, ledgers: Ledgers): Made => {
     switch (act.do) {
       case 'swap':
-        return swap(s, act.out, act.in)
+        return swap(s, act.out, act.in, act.isUndo)
       case 'move':
         return move(s, act)
       case 'name':
-        return rename(s, act.id, act.name.normalize('NFKC').trim(), around.names)
+        return rename(s, act.id, act.name.normalize('NFKC').trim())
       case 'give': {
         const item = itemById(act.item)
         return item?.kind === 'hold' ? hold(s, act.id, item) : refuse(s, "That isn't something to hold.")
@@ -309,7 +310,7 @@ export function changeOf(act: Act, around: Around) {
       case 'evolve':
         return evolve(s, ledgers, act, around, joiner)
       case 'release':
-        return release(s, ledgers, act.id, act.as)
+        return release(s, ledgers, act)
       case 'buy':
         return purchase(s, ledgers, act.id, act.qty)
       case 'sail':

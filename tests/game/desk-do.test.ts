@@ -8,7 +8,7 @@ import { growthOf } from '../../src/game/desk-read'
 import { evolvers } from '../../src/game/evolutions'
 import { ITEMS } from '../../src/game/items'
 import type { Made } from '../../src/game/desk-do'
-import { loadSave, MAX_BOX, emptySave, xpForLevel } from '../../src/game/save'
+import { callOf, loadSave, MAX_BOX, emptySave, xpForLevel } from '../../src/game/save'
 import type { Ledger, Member, Save } from '../../src/game/save'
 import { DEX_INDEX, TRAVEL_REGIONS, speciesIn } from '../../src/game/travel-regions'
 
@@ -28,9 +28,8 @@ const saveOf = (party: string, boxed: Member[] = [], more: Partial<Save> = {}): 
   ...(boxed.length ? { box: boxed } : {}),
   ...more,
 })
-const make = (s: Save, act: Act, ledgers: Record<string, Ledger> = {}, species: string[] = []): Made =>
+const make = (s: Save, act: Act, ledgers: Record<string, Ledger> = {}): Made =>
   changeOf(act, {
-    names: species,
     standingOf: save => ({ save, cash: 0, now: { landscape: 'lake', phase: 'day' }, isFullMoon: false }),
     now: 1,
   })(s, ledgers)
@@ -60,6 +59,12 @@ const undone = (s: Save, act: Act) => {
   assert.deepEqual(did(it.save, it.undo!).save, s)
   return it
 }
+// As the desk shows it.
+const release = (s: Save, id: string): Act => {
+  const place = s.party.some(m => m.id === id) ? 'party' : 'box'
+  const m = s[place]!.find(m => m.id === id)!
+  return { do: 'release', id, as: `${m.species}|${m.form}`, name: callOf(m), place }
+}
 const GONE = 'That Pokémon is no longer there.'
 const CHANGED = 'It has changed since: look again. Nothing was done.'
 
@@ -80,8 +85,10 @@ describe('places', () => {
     refused(s, { do: 'swap', out: 'zz', in: 'b0' }, GONE)
     refused(s, { do: 'swap', out: 'a', in: 'zz' }, GONE)
     const it = did(s, { do: 'swap', out: 'a', in: 'b0' })
-    const released = did(it.save, { do: 'release', id: 'a', as: 'eevee|regular' }).save
-    refused(released, it.undo!, GONE)
+    const released = did(it.save, release(it.save, 'a')).save
+    refused(released, it.undo!, "Can't undo: that Pokémon has moved since.")
+    const boxed = did(it.save, { do: 'swap', out: 'b0', in: 'b1' }).save
+    refused(boxed, it.undo!, "Can't undo: Rattata has moved since.")
   })
   test('every move of every party and box size loses no one, and its undo gives back the exact order', () => {
     let moves = 0
@@ -137,10 +144,10 @@ describe('places', () => {
     assert.equal(did(s, { do: 'move', id: 'b', to: 'party', at: 0 }).text, 'Volt leads the party now.')
   })
   test('an undo is refused once its Pokémon is somewhere else, and works on one that grew, evolved or got a name', () => {
-    const moved = "Can't undo: that Pokémon has moved since."
+    const moved = /^Can't undo: (Eevee|that Pokémon) has moved since\.$/
     const it = did(saveOf('ab', box(1)), { do: 'move', id: 'a', to: 'box' })
     refused(did(it.save, { do: 'swap', out: 'b', in: 'a' }).save, it.undo!, moved)
-    refused(did(it.save, { do: 'release', id: 'a', as: 'eevee|regular' }).save, it.undo!, moved)
+    refused(did(it.save, release(it.save, 'a')).save, it.undo!, moved)
     refused(did(it.save, it.undo!).save, it.undo!, moved)
     const full = did(did(it.save, { do: 'move', id: 'b0', to: 'party' }).save, { do: 'move', id: 'a', to: 'party' })
     refused(
@@ -155,7 +162,7 @@ describe('places', () => {
 
 describe('a name', () => {
   const s = saveOf('ab', [mon('c', 'eevee', { nickname: 'Mochi' })])
-  const nameOf = (id: string, name: string) => make(s, { do: 'name', id, name }, {}, ['flabebe', 'mew'])
+  const nameOf = (id: string, name: string) => make(s, { do: 'name', id, name })
   test('is set, taken in plain letters and without spaces around it, and cleared', () => {
     assert.equal(nameOf('a', ' Ｖｏｌｔ ').save.party[0]!.nickname, 'Volt')
     assert.equal(nameOf('c', 'Abcdefghijkl').save.box![0]!.nickname, 'Abcdefghijkl')
@@ -201,7 +208,7 @@ describe('items', () => {
     const s = { ...saveOf('a', [holder], { bag }), party: [mon('a'), { ...holder, id: 'p' }] }
     refused(s, { do: 'give', id: 'p', item: 'lucky-egg' }, /can't hold another Soothe Bell/)
     refused(s, { do: 'take', id: 'h' }, /can't hold another Soothe Bell/)
-    refused(s, { do: 'release', id: 'h', as: 'eevee|regular' }, /can't hold another Soothe Bell/)
+    refused(s, release(s, 'h'), /can't hold another Soothe Bell/)
     refused(s, { do: 'give', id: 'h', item: 'lucky-egg' }, /^Only a Pokémon in your party/)
     refused(s, { do: 'give', id: 'zz', item: 'lucky-egg' }, GONE)
     refused(s, { do: 'take', id: 'a' }, "Eevee isn't holding anything.")
@@ -234,23 +241,19 @@ describe('items', () => {
 describe('a release', () => {
   test('lets go of the one that was asked about, as it was then, and keeps what it held', () => {
     const s = saveOf('a', [mon('h', 'eevee', { heldItem: 'lucky-egg' }), mon('i')])
-    const act: Act = { do: 'release', id: 'h', as: 'eevee|regular' }
-    refused(s, { ...act, as: 'vaporeon|regular' }, CHANGED)
-    refused(s, { ...act, as: 'eevee|gmax' }, CHANGED)
+    const act = release(s, 'h')
+    for (const more of [{ as: 'vaporeon|regular' }, { as: 'eevee|gmax' }, { name: 'Volt' }, { place: 'party' }])
+      refused(s, { ...act, ...more } as Act, 'Eevee has changed since. Look again.')
     const it = did(s, act)
     assert.deepEqual([places(it.save), it.save.bag, it.undo], [['a', 'i'], { 'lucky-egg': 1 }, undefined])
     refused(it.save, act, GONE)
-    refused(s, { do: 'release', id: 'a', as: 'eevee|regular' }, 'Pick a new lead first.')
-    assert.deepEqual(places(did(saveOf('ab'), { do: 'release', id: 'a', as: 'eevee|regular' }).save), ['b', ''])
+    refused(s, release(s, 'a'), 'Pick a new lead first.')
+    assert.deepEqual(places(did(saveOf('ab'), release(saveOf('ab'), 'a')).save), ['b', ''])
   })
   test('names the level it has with what the ledgers hold', () => {
-    const it = did(
-      saveOf('a', [mon('i')]),
-      { do: 'release', id: 'i', as: 'eevee|regular' },
-      {
-        'xp:1': { at: 1, xp: { i: xpForLevel(7) }, money: 0 },
-      },
-    )
+    const it = did(saveOf('a', [mon('i')]), release(saveOf('a', [mon('i')]), 'i'), {
+      'xp:1': { at: 1, xp: { i: xpForLevel(7) }, money: 0 },
+    })
     assert.match(it.text, /Eevee \(Lv 7, PC box\)/)
   })
 })
@@ -326,8 +329,8 @@ test("one from an old save and one this version doesn't know go through every ac
   did(s, { do: 'name', id: '0-futuremon-odd', name: 'Volt' })
   did(s, { do: 'candy', id: old, level: 2 })
   did(did(s, { do: 'give', id: old, item: 'lucky-egg' }).save, { do: 'take', id: old })
-  did(s, { do: 'release', id: old, as: 'eevee|regular' })
-  did(s, { do: 'release', id: '0-futuremon-odd', as: 'futuremon|odd' })
+  did(s, release(s, old))
+  did(s, release(s, '0-futuremon-odd'))
 })
 
 describe('evolving', () => {
@@ -372,7 +375,6 @@ describe('evolving', () => {
           const m = mon('a', species, { form, xp: xpForLevel(60), togetherMs: 1e12, ...(gender ? { gender } : {}) })
           const s = { ...saveOf('', [], { bag: all }), party: [m] }
           const around = {
-            names: [],
             standingOf: (save: Save) =>
               ({ save, cash: 0, now: { landscape: 'lake', phase }, isFullMoon: true }) as const,
             now: 1,
