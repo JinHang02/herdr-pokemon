@@ -276,7 +276,9 @@ exec sh -c "$last"
         if (tries > 1) for (const pid of all) quietly(() => process.kill(pid, tries > 6 ? 'SIGKILL' : 'SIGTERM'))
         await sleep(1000)
       }
-      if (fs.existsSync(downloads)) fs.cpSync(downloads, CACHE, { recursive: true })
+      // Not the windows' large pictures, which a scenario makes itself.
+      const isSmall = file => file !== `${downloads}/art`
+      if (fs.existsSync(downloads)) fs.cpSync(downloads, CACHE, { recursive: true, filter: isSmall })
       fs.rmSync(root, { recursive: true, force: true })
     },
   }

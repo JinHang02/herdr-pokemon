@@ -15,6 +15,9 @@ const ART = 'data/pokemon/claude-code-pokemon/art'
 const START = Buffer.from('89504e470d0a1a0a', 'hex')
 const END = Buffer.from('0000000049454e44ae426082', 'hex')
 const png = (bytes = 100) => Buffer.concat([START, Buffer.alloc(bytes - 20, 7), END])
+const COMMIT = 'd7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites/pokemon/other/'
+const CDN = `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@${COMMIT}`
+const GITHUB = `https://raw.githubusercontent.com/PokeAPI/sprites/${COMMIT}`
 type Answer = { status: number; body?: Buffer }
 
 // Herdr's calls, on a folder of its own: the mod's own shell commands run, with a curl that only gives what `web` says.
@@ -41,7 +44,7 @@ printf %s "$STATUS"`,
       const env: Record<string, string> = { PATH: `${dir}/bin:${process.env.PATH}` }
       const url = args.find(arg => arg.startsWith('https://'))
       if (url) {
-        asked.push(url.replace('https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/', ''))
+        asked.push(url.replace(CDN, '').replace(GITHUB, 'github '))
         const { status, body } = await web(asked.at(-1)!)
         env.STATUS = String(status).padStart(3, '0')
         if (body) fs.writeFileSync((env.BODY = `${dir}/body-${asked.length}`), body)
@@ -124,6 +127,7 @@ test('without a HOME render the official artwork is taken, then the species with
   assert.deepEqual(h.asked, ['home/10034.png', 'official-artwork/10034.png', 'home/6.png'])
   show(h, ['pikachu'])
   await until(h, () => h.asked.length === 5)
+  await beats(h)
   h.host.time += 3_600_000
   await beats(h)
   assert.deepEqual(h.asked.slice(3), ['home/25.png', 'official-artwork/25.png'], 'not asked again')
@@ -155,48 +159,69 @@ test('a list that draws itself again leaves the wishes of the rest of the window
   assert.deepEqual(h.asked.sort(), ['home/133.png', 'home/151.png'])
 })
 
-for (const [what, answer] of [
-  ['offline', { status: 0 }],
+const BAD = [
   ['a server that fails', { status: 500, body: Buffer.from('no') }],
   ['half a picture', { status: 200, body: png().subarray(0, 60) }],
   ['a login page', { status: 200, body: Buffer.from('<html>') }],
   ['an empty answer', { status: 200, body: Buffer.alloc(0) }],
-] as const)
-  test(`${what}: nothing is kept, those there show, and it is asked again after a minute or on opening again`, async t => {
+] as const
+for (const [what, answer] of BAD)
+  test(`${what}: nothing is kept, the other site is asked, and both again after a minute or on opening again`, async t => {
     let now: Answer = fine()
     const h = home(t, () => now)
     show(h, ['mew'])
     await until(h, () => show(h, ['mew'])[0])
     now = answer
     show(h, ['mew', 'pikachu'])
-    await until(h, () => h.asked.length === 2)
+    await until(h, () => h.asked.length === 3)
     await beats(h)
-    assert.equal(h.asked.length, 2)
+    assert.deepEqual(h.asked.slice(1), ['home/25.png', 'github home/25.png'])
     assert.deepEqual(h.kept(), ['151.png'])
     assert.equal(show(h, ['mew', 'pikachu']).filter(Boolean).length, 1)
     h.host.time += 60_000
-    await until(h, () => h.asked.length === 3)
+    await until(h, () => h.asked.length === 5)
     await beats(h)
     await h.art.close()
     now = fine()
-    show(h, ['mew', 'pikachu'])
     await until(h, () => show(h, ['mew', 'pikachu']).every(Boolean))
-    assert.equal(h.asked.length, 4)
+    assert.deepEqual(h.asked.slice(5), ['home/25.png'])
   })
 
+test('one site failing keeps no picture waiting: it comes from the other at once', async t => {
+  for (const [, answer] of BAD) {
+    const h = home(t, url => (url.startsWith('github') ? fine() : answer))
+    await until(h, () => show(h, ['mew'])[0])
+    assert.deepEqual(h.asked, ['home/151.png', 'github home/151.png'])
+  }
+})
+
+test('a site that does not answer is left alone for a minute, whatever else is wished for, or until the window opens again', async t => {
+  const isUp = { cdn: false, github: true }
+  const h = home(t, url => (isUp[url.startsWith('github') ? 'github' : 'cdn'] ? fine() : { status: 0 }))
+  await until(h, () => show(h, ALL.slice(0, 20)).every(Boolean))
+  const toCdn = () => h.asked.filter(url => !url.startsWith('github')).length
+  assert.equal(toCdn(), 4)
+  isUp.github = false
+  show(h, ALL.slice(20, 60))
+  await until(h, () => h.asked.length === 4 + 20 + 4)
+  await beats(h)
+  assert.equal(h.asked.length, 28, 'offline: the first ones asked, not all 40')
+  await h.art.close()
+  isUp.cdn = true
+  await until(h, () => show(h, ALL.slice(20, 60)).every(Boolean))
+  assert.equal(toCdn(), 44)
+})
+
 for (const status of [429, 403])
-  test(`told ${status}, it asks for nothing for a minute, then two, an hour at most, and one that comes ends that`, async t => {
+  test(`told ${status} by both, it asks for nothing for a minute, then two, an hour at most, and one that comes ends that`, async t => {
     let now: Answer = { status }
     const h = home(t, () => now)
-    // Kept from before: shown all the same.
-    fs.mkdirSync(`${h.dir}/${ART}`, { recursive: true })
-    fs.writeFileSync(`${h.dir}/${ART}/151.png`, png())
+    keep(h, [[151, 100, 1]])
     show(h, ALL.slice(0, 40))
-    await until(h, () => h.asked.length === 4)
+    await until(h, () => h.asked.length === 8)
     await beats(h)
-    assert.equal(h.asked.length, 4)
-    show(h, [...ALL.slice(0, 40), 'mew'])
-    await until(h, () => show(h, ['mew'])[0])
+    assert.equal(h.asked.length, 8, '4 at each')
+    await until(h, () => show(h, [...ALL.slice(0, 40), 'mew'])[40])
     show(h, ALL.slice(0, 40))
     for (const minutes of [1, 2, 4, 8, 16, 32, 60, 60]) {
       const { length } = h.asked
@@ -204,7 +229,7 @@ for (const status of [429, 403])
       await beats(h, 3)
       assert.equal(h.asked.length, length, `${minutes} minutes`)
       h.host.time++
-      await until(h, () => h.asked.length > length)
+      await until(h, () => h.asked.length === length + 8)
       await beats(h)
     }
     now = fine()
@@ -213,11 +238,22 @@ for (const status of [429, 403])
     now = { status }
     const { length } = h.asked
     show(h, ALL.slice(50, 60))
-    await until(h, () => h.asked.length === length + 4)
+    await until(h, () => h.asked.length >= length + 4)
     await beats(h)
     h.host.time += 60_000
-    await until(h, () => h.asked.length > length + 4)
+    const cdn = () => h.asked.filter(url => !url.startsWith('github')).length
+    const was = cdn()
+    await until(h, () => cdn() > was)
   })
+
+test('a site that has had enough stops itself alone: the other goes on, and an opened window does not ask it early', async t => {
+  const h = home(t, url => (url.startsWith('github') ? fine() : { status: 429 }))
+  await until(h, () => show(h, ALL.slice(0, 20)).every(Boolean))
+  assert.deepEqual(h.asked.filter(url => !url.startsWith('github')).length, 4)
+  await h.art.close()
+  await until(h, () => show(h, ALL.slice(20, 30)).every(Boolean))
+  assert.equal(h.asked.length, 34)
+})
 
 test('closed, it starts nothing, its files for Herdr go, and opened again it downloads nothing twice', async t => {
   let go = () => {}
@@ -251,6 +287,52 @@ test('a file for Herdr still being made at the close goes too', async t => {
   go!()
   await until(h, () => !h.wraps().length)
   assert.equal(art.draw()('mew', { size: 64 }), null)
+})
+
+// Herdr never answers what a copy was waiting for when it closed, nor what it cut off for taking too long.
+function lost(h: Home, isLost: () => boolean) {
+  const exec: typeof h.host.exec = async (cmd, args) => {
+    const done = await h.host.exec(cmd, args)
+    return isLost() ? new Promise(() => {}) : done
+  }
+  return { ...h, art: createArt({ ...h.host, exec }, h.dir) }
+}
+
+test('opened again after a close whose answers never came, it shows everything, and what came meanwhile is not asked for twice', async t => {
+  const h = home(t, fine)
+  let isLost = false
+  const it = lost(h, () => isLost)
+  await until(it, () => show(it, ALL.slice(0, 2)).every(Boolean))
+  isLost = true
+  show(it, ALL.slice(0, 12), 240)
+  await until(it, () => h.kept().length === 6 && h.wraps().length === 4)
+  void it.art.close()
+  await sleep(50)
+  assert.equal(h.asked.length, 6)
+  isLost = false
+  await until(it, () => show(it, ALL.slice(0, 12)).every(Boolean))
+  assert.equal(h.asked.length, 12)
+  assert.equal(h.wraps().length, 12, 'and what was left behind is gone')
+})
+
+test('an answer that never comes keeps nothing waiting for longer than it could take', async t => {
+  const h = home(t, fine)
+  let isLost = true
+  const it = lost(h, () => isLost)
+  show(it, ALL.slice(0, 12))
+  await beats(it)
+  isLost = false
+  h.host.time += 30_000
+  await beats(it)
+  isLost = true
+  h.host.time += 30_000
+  await until(it, () => h.kept().length >= 4)
+  isLost = false
+  for (let i = 0; i < 3; i++) {
+    h.host.time += 30_000
+    await beats(it, 30)
+  }
+  assert.ok(show(it, ALL.slice(0, 12)).every(Boolean))
 })
 
 test('a kept file that is broken or gone is downloaded again', async t => {

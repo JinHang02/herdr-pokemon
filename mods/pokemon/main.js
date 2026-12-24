@@ -183,7 +183,6 @@ export default class Pokemon extends View {
       // The leader's beats alone, or a frame drawn on another copy's would come early and the next one late.
       if (!leader || leader === this) game.beat(work => cx.timer.after(0, work))
       pictures .make()
-      art .make()
       this.watch(cx)
       if (leader === this) ledAt = Date.now()
     })
