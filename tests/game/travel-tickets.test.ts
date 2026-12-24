@@ -128,12 +128,23 @@ test('Sail closes the Mart and sails; in the region it goes to, it says so', KIT
   const w = await begin($, on, player(0, 95, { journey: { current: 'kanto', tickets: ['johto'], starters: {} } }))
   const band = await ticketsTab($)
   await clickMart(band, { pick: 0 })
-  await clickMart(band, 'buy')
+  await clickMart(band, 'sail')
   expect(await martOf(band)).toMatchObject({ message: "You're already in Kanto.", isError: true })
   await clickMart(band, { pick: 1 })
-  await clickMart(band, 'buy')
+  await clickMart(band, 'sail')
   expect(await martOf(band)).toBeNull()
   expect(w.saveNow().journey.current).toBe('johto')
+})
+
+test('Enter on a ticket owned long ago asks before it sails', KIT, async ($, on) => {
+  const w = await begin($, on, player(0, 95, { journey: { current: 'johto', tickets: ['johto'], starters: {} } }))
+  const band = await ticketsTab($)
+  await clickMart(band, { pick: 0 })
+  await band.key({ key: 'return', in: 'mart' })
+  expect((await martOf(band))?.message).toBe('Press Enter again to sail.')
+  expect(w.saveNow().journey.current).toBe('johto')
+  await band.key({ key: 'return', in: 'mart' })
+  expect(w.saveNow().journey.current).toBe('kanto')
 })
 
 test('buying does not travel: Kanto stays current, the Mart stays open, no ferry or dialog', KIT, async ($, on) => {

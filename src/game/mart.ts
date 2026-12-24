@@ -17,7 +17,7 @@ export type MartItem = {
   color: string
   text: string
   party?: string
-  ticket?: { state: TicketState }
+  ticket?: { state: TicketState; isHere?: boolean }
 }
 // `top`: the first list row shown.
 export type MartState = { tab: number; sel: number; top: number; qty: number }
@@ -45,6 +45,7 @@ export type Act =
   | 'more'
   | 'max'
   | 'buy'
+  | 'sail'
   | 'enter'
   | 'close'
   | { tab: number }
@@ -81,7 +82,7 @@ const PICKED = '#ffe28a'
 const GREY = '#888888'
 const WHITE = '#ffffff'
 const DARK_BLUE = '#2a4f78'
-const NAMES = ['up', 'down', 'left', 'right', 'less', 'more', 'max', 'buy', 'enter', 'close']
+const NAMES = ['up', 'down', 'left', 'right', 'less', 'more', 'max', 'buy', 'sail', 'enter', 'close']
 
 // Padded to `w`, or cut with … when longer.
 const fit = (text: string, w: number) => clip(text, w) + ' '.repeat(Math.max(0, w - width(text)))
@@ -126,8 +127,9 @@ export function act(p: MartProps, s: MartState, a: Act): { state: MartState; pos
   if (a === 'close') return { state: s, post: { close: true } }
   const item = picked(p, s)
   if (item?.ticket) {
-    if (a !== 'buy' && a !== 'enter') return { state: s }
-    return { state: s, post: item.ticket.state === 'owned' ? { sail: item.id } : { buy: { id: item.id, qty: 1 } } }
+    const does = item.ticket.state === 'owned' ? 'sail' : 'buy'
+    if (a !== does && a !== 'enter') return { state: s }
+    return { state: s, post: does === 'sail' ? { sail: item.id } : { buy: { id: item.id, qty: 1 } } }
   }
   if (a === 'less') return { state: { ...s, qty: Math.max(1, s.qty - 1) } }
   if (a === 'more') return { state: { ...s, qty: Math.min(room(p, s), s.qty + 1) } }
@@ -246,7 +248,7 @@ export function martRows(p: MartProps, s: MartState = p.state): { lines: TextRun
   ]
   const ticketTiers = (ticket: NonNullable<MartItem['ticket']>): Action[][] => {
     if (ticket.state === 'owned') {
-      const sail: Action = [' Sail ', WHITE, RED, 'buy']
+      const sail: Action = [' Sail ', WHITE, ticket.isHere ? GREY : RED, 'sail']
       return [[['  ', INK, PAPER], sail], [sail]]
     }
     const buy = (label: string): Action => [label, WHITE, canBuy && ticket.state === 'buyable' ? RED : GREY, 'buy']

@@ -367,9 +367,18 @@ test('an owned ticket says Owned and has a button to sail in place of Buy', () =
   const p = ticketProps('owned')
   expect(body(p)[0]?.slice(0, left)).toMatch(/^▶ Johto ferry ticket +Owned $/)
   expect(lines(p)[10]?.slice(left)).toMatch(/^│ {3}Sail +$/)
-  expect(hitAt(p, p.state, 'buy')).toBeDefined()
-  for (const a of ['buy', 'enter'] as const)
+  expect(hitAt(p, p.state, 'sail')).toBeDefined()
+  expect(hitAt(p, p.state, 'buy')).toBeUndefined()
+  for (const a of ['sail', 'enter'] as const)
     expect(act(p, p.state, a)).toEqual({ state: p.state, post: { sail: 'ticket-johto' } })
+  expect(isAct('sail')).toBe(true)
+  // A second click meant for the Buy that was there.
+  expect(act(p, p.state, 'buy')).toEqual({ state: p.state })
+  expect(act(ticketProps('buyable'), p.state, 'sail')).toEqual({ state: p.state })
+  // Red, but grey in the region it goes to.
+  const colour = (q: MartProps) => martRows(q).lines[10]?.find(r => r[0] === ' Sail ')?.[2]
+  const here = p.items.map(i => (i.ticket ? { ...i, ticket: { ...i.ticket, isHere: true } } : i))
+  expect([colour(p), colour({ ...p, items: here })]).toEqual(['#b3261e', '#888888'])
 })
 
 test("a ticket's details name it and say what it does, with no count in the bag", () => {
@@ -425,7 +434,7 @@ test('the Tickets tab fits every band from 40 columns: each line exactly as wide
           const { hits, lines: drawn } = martRows(p, s)
           expect(drawn).toHaveLength(rows)
           for (const l of drawn) expect([...text(l)]).toHaveLength(columns)
-          const buy = hits.find(h => h.act === 'buy')
+          const buy = hits.find(h => h.act === 'buy' || h.act === 'sail')
           const label = state === 'owned' && sel === 0 ? ' Sail ' : '₽150,000'
           expect(text(drawn[buy!.y]!).slice(buy!.x0, buy!.x1)).toContain(label)
         }
