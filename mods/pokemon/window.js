@@ -4,9 +4,10 @@
                                        
 
                                                                    
-import { newId } from './game/save.js'
+import { newId, TOO_NEW } from './game/save.js'
                                                       
                                      
+import { messageOf } from './host.js'
                                      
                                             
                                                              
@@ -207,6 +208,8 @@ export function undoOff(undo     , desk      )                {
                                                     
                                                  
                                      
+// `at`: when it was last looked for. `why`: that it can't be, in words; '' for once.
+                                                      
                                                                                
 /** What the windows need of the game and of what draws them. */
                       
@@ -274,8 +277,8 @@ export class Windows {
   news                                 = null
   doing                                                = null
   mine                                  = null
-  // The last change may or may not have been made. `at`: when it was last looked for.
-  unsure                                    = null
+  // The last change may or may not have been made.
+  unsure                = null
   // A change being taken in, and what is still to be worked out for it.
   coming                                                           = null
   posed                                            = null
@@ -300,7 +303,7 @@ export class Windows {
   get off()                {
     if (this.trouble) return this.trouble.text
     if (!this.around.desk()) return STARTING
-    return this.unsure && 'Checking your save…'
+    return this.unsure && (this.unsure.why || 'Checking your save…')
   }
 
   // ── Opening, links and back ──
@@ -527,7 +530,7 @@ export class Windows {
   }
 
   // No press may make a second time what was made already: nothing goes on before it is known, and said.
-          readAgain(unsure                            ) {
+          readAgain(unsure        ) {
     unsure.at = Date.now()
     this.around.settle(unsure.id).then(
       isMade => {
@@ -538,7 +541,18 @@ export class Windows {
         if (this.isOpen) this.say(text)
         else this.around.toast(text)
       },
-      () => {},
+      err => {
+        const text = messageOf(err)
+        const why =
+          text === TOO_NEW
+            ? text
+            : `Your save can't be written now: ${text.replace(/\.$/, '')}. Make room on the disk if it is full: then this goes on by itself.`
+        // One that fails once may be over by the next time.
+        const says = unsure.why === undefined ? '' : why
+        if (this.unsure !== unsure || says === unsure.why) return
+        unsure.why = says
+        this.bump()
+      },
     )
   }
 
