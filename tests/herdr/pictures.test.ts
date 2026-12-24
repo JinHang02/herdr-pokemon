@@ -85,6 +85,10 @@ test('the boxes of a visitor know its place between two pixels, and a move withi
     [false, true, true, true],
   )
   assert.ok(isSameScene(visit(60.3), visit(60.3)))
+  // Where drawings take long they are simpler, but not under a visitor: only a landscape without its picture is.
+  const scene = visit(60.3)
+  const overLand: PictureOf = (img, tint) => (img === scene.layers[0]!.img ? allPictures(img, tint) : null)
+  assert.deepEqual(boxesOf(scene, overLand, true), boxesOf(scene, overLand))
   assert.ok(!isSameScene(visit(60.3), visit(60.4)))
 })
 

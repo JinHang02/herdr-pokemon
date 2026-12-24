@@ -201,7 +201,15 @@ export default class Pokemon extends View {
       tellStopped()
       if (leader !== this && Math.abs(Date.now() - ledAt) >= SILENT_MS) leader = null
       // The leader's beats alone, or a frame drawn on another copy's would come early and the next one late.
-      if (!leader || leader === this) game.beat(work => cx.timer.after(0, work))
+      if (!leader || leader === this)
+        game.beat(work => {
+          cx.timer.after(0, cx => {
+            cx.spawn(async cx => {
+              await work()
+              if (game.isVisited()) this.watch(cx)
+            })
+          })
+        })
       pictures .make()
       this.watch(cx)
       if (leader === this) ledAt = Date.now()
@@ -228,6 +236,8 @@ export default class Pokemon extends View {
   }
 
   watch(cx              ) {
+    // Closed meanwhile, it must not lead again.
+    if (!copies.includes(this)) return
     if (test && chief() === this) this.publish(test)
     if (this.isButton || this.box) return
     if (

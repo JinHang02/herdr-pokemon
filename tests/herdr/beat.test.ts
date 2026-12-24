@@ -223,12 +223,18 @@ test('frames come evenly while the ball is there too, none while out of sight, a
       while (!strip.frames.length && now - at < 1000) await pass(10)
       assert.ok(now - at <= 250, `${what}: drawn ${now - at} ms after it was shown again`)
       await pass(1000)
-      assert.deepEqual(await between(strip, 'work'), new Set([100]), 'in sight again')
+      const { wild } = game.state() as any
+      const times = await between(strip, 'work')
+      // The picture a visitor comes with is there at once.
+      if ((game.state() as any).wild?.name === wild?.name) assert.deepEqual(times, new Set([100]), 'in sight again')
     }
 
   // A ball is drawn at every tick; once it is over, and beside a visitor alone, as seldom as before.
-  play('wild caterpie')
-  await pass(4000)
+  const visited = async () => {
+    if (!(game.state() as any).wild) play('wild caterpie')
+    await pass(4000)
+  }
+  await visited()
   const gaps = () => {
     const all = strip.frames.splice(0)
     return new Set(all.slice(1).map((at, i) => at - all[i]!))
@@ -236,8 +242,16 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   strip.frames.length = 0
   await pass(1000)
   assert.deepEqual(gaps(), new Set([100]), 'a visitor')
-  strip.click({ position: { x: 700, y: 20 }, local_position: { x: 700, y: 20 } })
-  await pass(200)
+  const throwBall = () => strip.click({ position: { x: 700, y: 20 }, local_position: { x: 700, y: 20 } })
+  const ballAt = () => (strip.view() as any).scene.layers.find((l: any) => l.glide?.id === 'ball')?.glide.left
+  throwBall()
+  for (let i = 0; i < 20; i++) await soon()
+  const from = ballAt()
+  assert.ok(Number.isFinite(from), 'no ball at once')
+  strip.frames.length = 0
+  await pass(60)
+  assert.ok(strip.frames.length && ballAt() > from, 'it hangs where it was thrown')
+  await pass(140)
   assert.equal((game.state() as any).ball, 'fly')
   strip.frames.length = 0
   await pass(350)
@@ -247,10 +261,27 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   strip.frames.length = 0
   await pass(1000)
   assert.deepEqual(gaps(), new Set([100]), 'the ball is gone')
+  // Whatever happens while it flies, the one ball goes on along its arc and lands; out of sight it waits.
+  for (const change of [{}, { zoom: 1.5 }, { px: 260 }, { isHidden: true }, { isVisible: false }]) {
+    await visited()
+    throwBall()
+    await pass(200)
+    throwBall()
+    Object.assign(herdr, change)
+    await pass(200)
+    if ('isHidden' in change || 'isVisible' in change) {
+      await pass(1500)
+      assert.equal((game.state() as any).ball, 'fly', 'it waits')
+    } else assert.equal(Math.round(ballAt()), 72, JSON.stringify(change))
+    Object.assign(herdr, { zoom: 1, px: 197, isHidden: false, isVisible: true })
+    await pass(3000)
+    assert.equal((game.state() as any).ball, null, JSON.stringify(change))
+  }
+  await visited()
   // Where timers come up to 16 ms late, as on Windows, it flies for 600 ms all the same, not for 750.
   herdr.step = 15.625
   await pass(500)
-  strip.click({ position: { x: 700, y: 20 }, local_position: { x: 700, y: 20 } })
+  throwBall()
   await pass(100)
   const thrownAt = now - 100
   while ((game.state() as any).ball === 'fly') await pass(1)

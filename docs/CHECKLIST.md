@@ -399,7 +399,7 @@ Two cores on one Mac stand for two Macs; the test restarts Herdr itself. A real 
 | A misspelt name compares few of the 905 names                                                  | members.test:557                     |         | unit only |
 | A screen that stands still is not drawn again                                                  | menu:43, screens:59                  |         | ok        |
 | 10 pictures a second at work, 5 strolling, 3.3 asleep                                          | beat.test:131, 164, 165              |         | unit only |
-| 20 a second while a ball flies, moved between them by Herdr; 600 ms also where timers are late | beat.test:244, 257, pictures.test:71 |         | unit only |
+| 20 a second while a ball flies, moved between them by Herdr; 600 ms also where timers are late | beat.test:258, 288, pictures.test:71 |         | unit only |
 | CPU: a visitor and balls, told without a limit                                                 | cpu-catch                            |         | to run    |
 | An evolution and the ferry: 10 redraws a second at most                                        | evolve:98, screens:187               |         | ok        |
 
