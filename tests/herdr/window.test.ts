@@ -6,9 +6,10 @@ import type { TestContext } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 
 import type { Act, Answer, Desk, EvoStep, Mon } from '../../src/game/desk'
-import { TOO_NEW } from '../../src/game/save'
+import { TOO_NEW, UNSURE } from '../../src/game/save'
 import type { Trouble } from '../../src/herdr/game'
-import { UNREACHED, UNSURE } from '../../src/herdr/shared'
+import { Conflict } from '../../src/herdr/host'
+import { Away } from '../../src/herdr/shared'
 import { newsOf, rowTo, steady, undoOff, Windows } from '../../src/herdr/window'
 import type { Place, View } from '../../src/herdr/window'
 import { deskFor, SAVES, SCENES } from '../desk-sample'
@@ -439,21 +440,22 @@ test('nobody can tell because the party is away, or something else was saved fir
   w.act(swap)
   await answer({ text: 'It may have been saved.', isDone: false, isUnsure: true })
   trouble = { text: 'Waiting for studio.', isAsking: false, isAway: true }
-  const fails = async (why: string) => {
+  const fails = async (err: Error) => {
     later(5000)
-    reads.at(-1)!.fail(new Error(why))
+    reads.at(-1)!.fail(err)
     await soon()
   }
-  for (let n = 0; n < 3; n++) await fails('Waiting for studio.')
+  for (let n = 0; n < 3; n++) await fails(new Error('Waiting for studio.'))
   assert.equal(off(), 'Waiting for studio.')
   trouble = null
   const { length } = reads
   later(50)
   assert.deepEqual([off(), reads.length], ['Checking your save…', length + 1], 'looked for as soon as it is back')
   for (const why of [
-    `${UNREACHED} (silent)`,
-    UNSURE,
-    'it could not be saved: something else was saved first. Look before you do it again',
+    new Away('silent'),
+    new Away('silent', UNSURE),
+    Object.assign(new Error(UNSURE), { name: 'Unsure' }),
+    new Conflict('it could not be saved: something else was saved first. Look before you do it again'),
   ])
     for (let n = 0; n < 2; n++) {
       await fails(why)

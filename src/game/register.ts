@@ -20,7 +20,7 @@ import { ALL_HELP, ANIMATION_ABOUT, outsideBox, POKEMON_HELP, suggest } from './
 import type { Act, Answer, Desk } from './desk'
 import { changeOf, feed, grow, hold, noItem, noSale, purchase, rename, RESTING, swap, take, TICKET_ID } from './desk-do'
 import type { Made } from './desk-do'
-import { deskOf } from './desk-read'
+import { deskOf, MAX_FORM_PICKS } from './desk-read'
 import type { Standing } from './desk-read'
 import { formatDexEntry, readDexQuery } from './dex-entry'
 import type { DexEvolutions } from './dex-entry'
@@ -81,7 +81,6 @@ import {
   loadSave,
   loadTogether,
   MAKE_ROOM,
-  MAX_ACTS,
   MAX_LEVEL,
   MAX_PARTY,
   MONEY_PER_XP,
@@ -101,6 +100,7 @@ import {
   TOGETHER,
   togetherOf,
   TOO_NEW,
+  UNSURE,
   versionOf,
   withExtra,
   withTime,
@@ -1642,8 +1642,6 @@ async function announceReady($: EngineInterface) {
     $.ui.toast(`${callOf(m)} is ready to evolve! Click it in the strip, then EVOLVE.`, { timeoutMs: 6000 })
 }
 
-// More forms of one species than this to evolve into are only looks, not a pick (Vivillon's twenty patterns).
-const MAX_FORM_PICKS = 3
 // An evolution of its own stopped by a switch to manual; nobody reads it, the Pokémon is marked ready instead.
 const WAITING = 'Evolution is manual now.'
 
@@ -2169,8 +2167,7 @@ async function keepCatch($: EngineInterface, it: Catch) {
         isStray = !isStored && isStrayIn(visitor, s.journey.current)
         if (isStored || isStray || isNoRoom(s)) return s
         isStored = true
-        const kept = storeCaught(recordCaught(s, pick.species, Date.now()), caught).save
-        return { ...kept, acts: [caught.id, ...(s.acts ?? [])].slice(0, MAX_ACTS) }
+        return withAct(storeCaught(recordCaught(s, pick.species, Date.now()), caught).save, caught.id)
       })
       break
     } catch (err) {
@@ -3136,16 +3133,10 @@ async function lost($: EngineInterface, err: unknown, landed: () => Answer | nul
     () => true,
     () => false,
   )
-  return (
-    (isRead && landed()) || {
-      text: 'It may have been saved, but no answer came. Look before you do it again.',
-      isDone: false,
-      isUnsure: true,
-    }
-  )
+  return (isRead && landed()) || { text: UNSURE, isDone: false, isUnsure: true }
 }
 
-const withAct = (s: Save, id: string): Save => ({ ...s, acts: [id, ...(s.acts ?? [])].slice(0, MAX_ACTS) })
+const withAct = (s: Save, id: string): Save => ({ ...s, acts: [id, ...(s.acts ?? [])] })
 // Asked about by `settleAct`: one whose turn comes only then is not made any more.
 const givenUp = new Set<string>()
 /**

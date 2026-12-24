@@ -314,6 +314,22 @@ describe('the store', () => {
     io.read = read
   })
 
+  test('refused as a new start has saved since, a write may have landed before that: also when nothing can be read then', async () => {
+    let isAway = false
+    const host = createHost(await open(), {
+      async load() {
+        if (isAway) throw new Error('No answer')
+        return { store: {}, mark: null }
+      },
+      async write() {
+        await host.store.letGo()
+        isAway = true
+        return false
+      },
+    })
+    await assert.rejects(host.store.set({ key: 'work', value: 1 }), (err: Error) => err.name === 'Unsure')
+  })
+
   test('a store that cannot be read or is damaged fails every call, and nothing is written over it', async () => {
     for (const content of ['x'.repeat(MIB + 1), '{"save":{"par', '{"save":null}', '[]', '']) {
       put(file(), content)

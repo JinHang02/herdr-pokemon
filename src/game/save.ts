@@ -241,6 +241,8 @@ function loadMembers(s: Record<string, unknown>): { party: Member[]; box: Member
 export const SAVE_VERSION = 3
 export const versionOf = (raw: unknown): number =>
   isObject(raw) && typeof raw.version === 'number' && Number.isInteger(raw.version) ? raw.version : 0
+// Of a write whose answer never came.
+export const UNSURE = 'It may have been saved, but no answer came. Look before you do it again.'
 export const TOO_NEW = 'A newer Pokémon Journey wrote your save, so this one changed nothing. Update the mod.'
 
 // One this version doesn't know may be called `constructor`.

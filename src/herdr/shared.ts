@@ -1,6 +1,6 @@
 // The save in a versioned document of a Herdr core, this machine's or another's, for several machines to play at once.
 import { isObject, newJourney } from '../game/travel-regions'
-import { callOf, loadSave, newId, SAVE_VERSION } from '../game/save'
+import { callOf, loadSave, newId, SAVE_VERSION, UNSURE } from '../game/save'
 import { COLUMNS } from './grid'
 import type { Page } from './connect-view'
 import { COPY_MS, fileKeeper, keepCopy, LOCAL, mended, messageOf, parse, safely, sleep, storePath } from './host'
@@ -19,8 +19,6 @@ export type Doc = {
 
 // Says no more than the notice on the strip does.
 export const UNREACHED = "the shared party can't be used now"
-// Of a write whose answer never came.
-export const UNSURE = 'it may have been saved, but no answer came. Look before you do it again'
 export class Away extends Error {
   kind: 'unavailable' | 'needs_login' | 'machine_unknown' | 'needs_update' | 'gone' | 'damaged' | 'too-new' | 'silent'
   constructor(kind: Away['kind'], message = `${UNREACHED} (${kind})`) {

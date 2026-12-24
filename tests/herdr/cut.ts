@@ -212,7 +212,8 @@ const cases: Record<string, () => Promise<unknown>> = {
     await stall(opened)
     assert.match(await game.command('pokemon', 'nickname pikachu Zap'), /Zap/)
     landing.goOn!()
-    assert.match(await first, /^Couldn't .*not be saved/)
+    // The game can't tell whether it was, from before the new start.
+    assert.match(await first, /^Couldn't .*may have been saved.*Look before you do it again/)
     const called = () => saved().party.map(m => m.nickname)
     assert.deepEqual(called(), ['Zap', undefined])
     await game.command('pokemon', 'nickname eevee Bo')

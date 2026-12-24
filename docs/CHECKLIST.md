@@ -101,7 +101,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Friendship by work, half as much again with a Soothe Bell | agents:235                       |                     | ok        |
 | Time together, half as much again with a Soothe Bell      | agents:237, 239                  |                     | ok        |
 | All of it is there after a restart                        | rest:94, 95                      |                     | ok        |
-| The `+₽` by the wallet                                    | commands.test:2305               | hooks-claude-passed | unit only |
+| The `+₽` by the wallet                                    | commands.test:2299               | hooks-claude-passed | unit only |
 
 ## 5. Evolution
 
@@ -114,17 +114,17 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | By a trade with an item                                         | evolve:158                     | evolve-trade                   | ok        |
 | By friendship                                                   | evolve:124                     | evolve-gradient                | ok        |
 | By friendship at night: Umbreon                                 | hours:54, 106                  | hours-umbreon                  | ok        |
-| By friendship by day: Espeon                                    | commands.test:1903             |                                | unit only |
+| By friendship by day: Espeon                                    | commands.test:1897             |                                | unit only |
 | By an item held at night, by day                                | hours:54, called at 83, 107    | hours-weavile, hours-chansey   | ok        |
 | Refused at the wrong time of day, told why                      | hours:69, 82                   | hours-refused                  | ok        |
 | Under a full moon: Ursaluna                                     | hours:54, called at 99         | hours-ursaluna                 | ok        |
 | Beside a species, beside a type in the party                    | evolve:168, hours:54           | evolve-party, hours-pangoro    | ok        |
-| By gender                                                       | commands.test:983, 1062        |                                | unit only |
+| By gender                                                       | commands.test:981, 1060        |                                | unit only |
 | One that brings another along: Shedinja                         | evolve:177                     | evolve-shed                    | ok        |
 | The form of the time of day: Midnight Lycanroc                  | hours:101                      | hours-lycanroc                 | ok        |
 | The form of the region chosen: Alola                            | evolve:132                     | evolve-alola                   | ok        |
 | The form of the region chosen: Hisui                            | region.test:131                |                                | unit only |
-| Everstone                                                       | menu:154, commands:112         | menu-evolve-stopped            | ok        |
+| Everstone                                                       | menu:154, commands:113         | menu-evolve-stopped            | ok        |
 | Manual: told when it is ready                                   | evolve:82                      | evolve-rays                    | ok        |
 | Auto                                                            | evolve:192, journey:124        | evolve-auto, journey-by-itself | ok        |
 | Two ready at once: one after the other                          | evolution-screen-band.test:385 |                                | unit only |
@@ -138,7 +138,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 
 | Feature                                                 | Check                | Capture               | Result |
 | ------------------------------------------------------- | -------------------- | --------------------- | ------ |
-| `bag`, `give`, `take`, `everstone`                      | commands:111, 112    |                       | ok     |
+| `bag`, `give`, `take`, `everstone`                      | commands:112, 113    |                       | ok     |
 | Give and take by the menu                               | menu:97, 103         | menu-items, menu-take | ok     |
 | What is used up leaves the Bag, what is held comes back | evolve:116, menu:122 |                       | ok     |
 | All of it is there after a restart                      | menu:286             | menu-restarted        | ok     |
@@ -156,7 +156,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | How many, Max, the buy, by mouse                            | screens:64, 72, 66              | screens-mart-bought                          | ok     |
 | Tabs, rows, how many, the buy, x, by key                    | screens:104, 115, 117, 120, 173 | screens-mart-scrolled                        | ok     |
 | Not enough ₽; no more than 999                              | screens:146, 77                 | screens-mart-too-dear, screens-mart-bag-full | ok     |
-| By typing: `buy`                                            | commands:112                    |                                              | ok     |
+| By typing: `buy`                                            | commands:113                    |                                              | ok     |
 | Shut while a visitor is out                                 | catch:70                        |                                              | ok     |
 | A click on a Pokémon beside it opens no menu, then or later | screens:84, 88, 91              | screens-mart-clicked-beside                  | to run |
 
@@ -201,16 +201,16 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Every weather at every hour         | weather.test:47                   |                              | unit only |
 | A Water type hops in the rain       | weather.test:214                  |                              | unit only |
 
-## 10. The PC box
+## 10. The PC Box
 
 | Feature                                            | Check                       | Capture               | Result |
 | -------------------------------------------------- | --------------------------- | --------------------- | ------ |
 | `box`, `box <name>`                                | commands:112                |                       | ok     |
 | 30 to a page                                       | catch:52, 53                |                       | ok     |
 | `find`                                             | commands:112                |                       | ok     |
-| `add`, `deposit`                                   | commands:112, evolve:67, 77 |                       | ok     |
+| `add`, `deposit`                                   | commands:113, evolve:67, 77 |                       | ok     |
 | `release`: asked first, the right one of two, once | journey:92, 101, 104        | journey-release-asked | ok     |
-| `nickname`                                         | commands:112                |                       | ok     |
+| `nickname`                                         | commands:113                |                       | ok     |
 | There after a restart                              | commands:165, catch:135     |                       | ok     |
 
 ## 11. Starting out
@@ -222,7 +222,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | The game goes on from the copy of the last good save                                | save:61, 62                                      | save-damaged                           | ok        |
 | The copy is damaged too: the party of Claude Code comes again                       | save:74, 75                                      |                                        | ok        |
 | The copy never undoes a restart                                                     | save:87, 89                                      | save-restarted-damaged                 | ok        |
-| The copy is made again once an hour                                                 | tests/herdr/host.test:578                        |                                        | unit only |
+| The copy is made again once an hour                                                 | tests/herdr/host.test:594                        |                                        | unit only |
 | After Herdr cut some of the game off, it starts anew: nothing undone, nothing twice | tests/herdr/cut.test:16                          |                                        | unit only |
 | Nothing to bring over: try again, start new                                         | save:109, 121, 130                               | save-failed, save-asking, save-new     | ok        |
 | Herdr's save put aside, Claude Code's party comes again (docs/MIGRATE.md)           | save:133                                         | save-migrated                          | ok        |
@@ -241,12 +241,12 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 
 | Feature                                                 | Check                         | Capture                               | Result    |
 | ------------------------------------------------------- | ----------------------------- | ------------------------------------- | --------- |
-| `off`, `on`                                             | commands:112                  |                                       | ok        |
-| "Let them out", the button in the strip while they rest | tests/herdr/box-view.test:255 | commands-off                          | unit only |
-| `size small`, `normal`, `auto`                          | commands:112, save:38         | save-changed                          | ok        |
-| `evolution <style>`                                     | commands:112, evolve:109      |                                       | ok        |
-| `region <name>`                                         | commands:112, evolve:128      |                                       | ok        |
-| `evolve auto`, `evolve manual`                          | commands:112                  |                                       | ok        |
+| `off`, `on`                                             | commands:113                  |                                       | ok        |
+| "Let them out", the button in the strip while they rest | tests/herdr/box-view.test:257 | commands-off                          | unit only |
+| `size small`, `normal`, `auto`                          | commands:113, save:38         | save-changed                          | ok        |
+| `evolution <style>`                                     | commands:113, evolve:109      |                                       | ok        |
+| `region <name>`                                         | commands:113, evolve:128      |                                       | ok        |
+| `evolve auto`, `evolve manual`                          | commands:113                  |                                       | ok        |
 | Palette: Pokémon…, about, hide / show, switch size      | box:31, 124, 172, 174         | box-open, box-about                   | ok        |
 | The Poké Ball in the bar                                | button:37, 45, 74             | button-shown-dark, button-hidden-dark | ok        |
 
@@ -374,39 +374,39 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 | None at rest, none twice                         | agents:222, save:54        |              | ok                |
 | Sounds                                           |                            |              | the game has none |
 
-## 16. One party on several Macs
+## 16. One party on several computers
 
-Two cores on one Mac stand for two Macs; the test restarts Herdr itself. It doesn't try a real second Mac, `ssh` or Herdr's own restart after a yes.
+Two cores on one computer stand for two computers; the test restarts Herdr itself. It doesn't try a real second computer, `ssh` or Herdr's own restart after a yes.
 
 | Feature                                                            | Check                       | Capture                                    | Result    |
 | ------------------------------------------------------------------ | --------------------------- | ------------------------------------------ | --------- |
 | “Use a shared party”: whose party it is, No first, Escape is a no  | share:47, 100, 107          | share-use                                  | ok        |
-| No Mac shares; one that can't be reached is named                  | share:91, 114               | share-none, share-use-one-away             | ok        |
+| No computer shares; one that can't be reached is named             | share:91, 114               | share-none, share-use-one-away             | ok        |
 | After the yes and a restart: that party, and a toast that says so  | share:134, 135              | share-used                                 | ok        |
-| What one Mac changes, the other shows; no change is lost           | share:148, 174              | share-both                                 | ok        |
+| What one computer changes, the other shows; no change is lost      | share:148, 174              | share-both                                 | ok        |
 | “Waiting for …”, and back by itself                                | share:171, 174              | share-waiting, share-back                  | ok        |
-| “Stop sharing”: this Mac's own party, untouched                    | share:236, 241              | share-stop, share-own                      | ok        |
+| “Stop sharing”: this computer's own party, untouched               | share:236, 241              | share-stop, share-own                      | ok        |
 | A catch when the line goes down: kept once, or the visitor is back | share:191                   | share-catch-lost                           | ok        |
-| A new Mac still gets its first starter after it                    | share:288                   | share-new-mac                              | ok        |
+| A new computer still gets its first starter after it               | share:288                   | share-new-mac                              | ok        |
 | “Share this party”, a restart, and “stop sharing” here             | share:252, 253, 272, 273    | share-this, share-shared                   | ok        |
 | Each agent is paid once                                            | share:84                    | share-agents, share-agents-both            | ok        |
-| A window opened while that Mac is away fills once it is back       | share-windows:53, 55        | box-share-start-away, box-share-start-back | ok        |
+| A window opened while that computer is away fills once it is back  | share-windows:53, 55        | box-share-start-away, box-share-start-back | ok        |
 | Swapped, undone and bought there from a window, with a full box    | share-windows:61, 67, 78    | box-share-swapped, box-share-bought        | ok        |
 | Changed there under a question, an Undo and the one chosen         | share-windows:87, 102, 110  | box-share-renamed, box-share-undo-refused  | ok        |
 | Away in the middle of a swap: all is off, then what became of it   | share-windows:120, 132, 136 | box-share-away, box-share-back             | ok        |
 | Killed at any step of share, use and stop: one whole party         | tests/herdr/shared.test     |                                            | unit only |
 | A line that drops during a purchase, a catch or XP: made once      | tests/herdr/shared.test     |                                            | unit only |
-| The move to another Mac by hand                                    | tests/herdr/game.test       |                                            | unit only |
+| The move to another computer by hand                               | tests/herdr/game.test       |                                            | unit only |
 
 ## 17. The four windows
 
-`desk` in the game's state says what the window shows: `tab`, the parts, what is chosen, the question, the line below. `window-dex`, `window-box`, `window-mart` and `window-region` hold what each change did against the save, on the sample saves of `tests/desk-sample.ts`; `windows` goes through all four with a full PC box.
+`desk` in the game's state says what the window shows: `tab`, the parts, what is chosen, the question, the line below. `window-dex`, `window-box`, `window-mart` and `window-region` hold what each change did against the save, on the sample saves of `tests/desk-sample.ts`; `windows` goes through all four with a full PC Box.
 
 | Feature                                                                     | Check                                       | Capture                             | Result    |
 | --------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------- | --------- |
 | Opened by the command, closed by the same; the keys go back to the terminal | windows:70, 75                              | windows-box                         | to run    |
 | Opened from the command box                                                 | windows:243, commands:146                   | windows-from-the-box                | to run    |
-| Right click on the Poké Ball                                                | tests/herdr/box-view.test:154               |                                     | unit only |
+| Right click on the Poké Ball                                                | tests/herdr/box-view.test:156               |                                     | unit only |
 | Links from Box to Pokédex to Mart to Region, and back to the same place     | windows:92, 98, 99                          | windows-region, windows-back        | to run    |
 | A letter searches; Escape takes one step back at a time                     | windows:104, 116, 121                       | windows-search                      | to run    |
 | Undo of a swap                                                              | windows:126, 130, 131                       | windows-swapped                     | to run    |
@@ -418,34 +418,34 @@ Two cores on one Mac stand for two Macs; the test restarts Herdr itself. It does
 | The mod loaded again under it: the word typed and the change are kept       | windows:212, 213, 217                       | windows-reloaded                    | to run    |
 | Light and dark, at once                                                     | windows:230, 234                            | windows-light-dex, windows-dark-dex | to run    |
 | Sailed while the Pokémon rest                                               | windows:258, 259                            | windows-sailed-at-rest              | to run    |
-| At rest nothing is drawn                                                    | windows:160, window-dex:218, window-box:222 |                                     | to run    |
+| At rest nothing is drawn                                                    | windows:160, window-dex:272, window-box:251 |                                     | to run    |
 
 ### Pokédex
 
 | Feature                                                                    | Check                    | Capture                             | Result |
 | -------------------------------------------------------------------------- | ------------------------ | ----------------------------------- | ------ |
-| The list by keys: on, to the end, to the start                             | window-dex:75, 77, 80    | dex-open, dex-end                   | to run |
-| Found by nickname, by an unseen one's whole name; nobody found             | window-dex:84, 94, 89    | dex-mochi, dex-greninja, dex-nobody | to run |
-| Only the unseen, and what opens the next region                            | window-dex:100, 103      | dex-unseen                          | to run |
-| One region, and all 905 at once                                            | window-dex:110, 119, 122 | dex-regions, dex-all                | to run |
-| A family of nine, all of it reached by keys, and a stone's way to the Mart | window-dex:180, 181, 131 | dex-eevee, dex-small-eevee-end      | to run |
-| Evolves after its question                                                 | window-dex:148, 154, 158 | dex-question, dex-evolved           | to run |
+| The list by keys: on, to the end, to the start                             | window-dex:94, 96, 99    | dex-open, dex-end                   | to run |
+| Found by nickname, by an unseen one's whole name; nobody found             | window-dex:103, 113, 108 | dex-mochi, dex-greninja, dex-nobody | to run |
+| Only the unseen, and what opens the next region                            | window-dex:119, 122      | dex-unseen                          | to run |
+| One region, and all 905 at once                                            | window-dex:129, 138, 141 | dex-regions, dex-all                | to run |
+| A family of nine, all of it reached by keys, and a stone's way to the Mart | window-dex:234, 235, 150 | dex-eevee, dex-small-eevee-end      | to run |
+| Evolves after its question                                                 | window-dex:187, 193, 197 | dex-question, dex-evolved           | to run |
 
 ### PC Box
 
 | Feature                                                | Check                         | Capture                                 | Result    |
 | ------------------------------------------------------ | ----------------------------- | --------------------------------------- | --------- |
-| Found by name, swapped in by Enter, taken back by Undo | window-box:110, 117, 121      | window-box-preview, window-box-swapped  | to run    |
-| A party member's place given away                      | window-box:128, 133           | window-box-aim, window-box-aimed        | to run    |
-| Make lead, to the box, back into the party             | window-box:135, 137, 142      | window-box-room                         | to run    |
-| Nickname: refused, cancelled, kept until it is saved   | window-box:150, 153, 159, 162 | window-box-name, window-box-name-bad    | to run    |
-| Held item: taken, given; Everstone on and off          | window-box:172, 176, 179, 182 | window-box-item, window-box-everstone   | to run    |
-| Rare Candy                                             | window-box:188                | window-box-candy                        | to run    |
-| Release: Enter alone keeps it, a yes lets it go        | window-box:196, 198           | window-box-release, window-box-released | to run    |
-| Evolves by a stone, after its question                 | window-box:203, 206           | window-box-evolve, window-box-evolved   | to run    |
-| Shiny only, nothing found, all again                   | window-box:214, 217           | window-box-shiny, window-box-nothing    | to run    |
-| The first partner, with an empty box                   | window-box:266                | window-box-partner, window-box-first    | to run    |
-| Dragged onto one of the party                          | tests/herdr/view-box.test:712 |                                         | unit only |
+| Found by name, swapped in by Enter, taken back by Undo | window-box:114, 123, 127      | window-box-preview, window-box-swapped  | to run    |
+| A party member's place given away                      | window-box:134, 139           | window-box-aim, window-box-aimed        | to run    |
+| Make lead, to the box, back into the party             | window-box:141, 143, 148      | window-box-room                         | to run    |
+| Nickname: refused, cancelled, kept until it is saved   | window-box:171, 174, 180, 182 | window-box-name, window-box-name-bad    | to run    |
+| Held item: taken, given; Everstone on and off          | window-box:200, 204, 207, 210 | window-box-item, window-box-everstone   | to run    |
+| Rare Candy                                             | window-box:217                | window-box-candy                        | to run    |
+| Release: Enter alone keeps it, a yes lets it go        | window-box:225, 227           | window-box-release, window-box-released | to run    |
+| Evolves by a stone, after its question                 | window-box:232, 235           | window-box-evolve, window-box-evolved   | to run    |
+| Shiny only, nothing found, all again                   | window-box:243, 246           | window-box-shiny, window-box-nothing    | to run    |
+| The first partner, with an empty box                   | window-box:318                | window-box-partner, window-box-first    | to run    |
+| Dragged onto one of the party                          | tests/herdr/view-box.test:795 |                                         | unit only |
 
 ### Mart
 
@@ -453,21 +453,21 @@ Two cores on one Mac stand for two Macs; the test restarts Herdr itself. It does
 | ---------------------------------------------------- | ------------------------------ | ------------------------------- | ------ |
 | Enter leads to the button and pays nothing           | window-mart:41, 43             | mart-keys                       | to run |
 | How many; paid once however often it is pressed      | window-mart:48, 51, 54         | mart-three, mart-bought         | to run |
-| No more than the money allows                        | window-mart:59, 66             | mart-poor                       | to run |
-| Search over all shelves; nothing found buys nothing  | window-mart:70, 75, 78         | mart-search, mart-nothing       | to run |
-| A stone used on one of the party, after its question | window-mart:87, 91, 94         | mart-works-on, mart-question    | to run |
-| Links to the Box, the Pokédex and the map, and back  | window-mart:102, 106, 112, 104 |                                 | to run |
-| A ticket bought, and the crossing from the map       | window-mart:126, 130, 133      | mart-unova-bought, mart-to-sail | to run |
+| No more than the money allows                        | window-mart:59, 67             | mart-poor                       | to run |
+| Search over all shelves; nothing found buys nothing  | window-mart:71, 78, 81         | mart-search, mart-nothing       | to run |
+| A stone used on one of the party, after its question | window-mart:90, 94, 97         | mart-works-on, mart-question    | to run |
+| Links to the Box, the Pokédex and the map, and back  | window-mart:114, 118, 124, 116 |                                 | to run |
+| A ticket bought, and the crossing from the map       | window-mart:138, 142, 145      | mart-unova-bought, mart-to-sail | to run |
 
 ### Region
 
-| Feature                                                               | Check                      | Capture                                       | Result |
-| --------------------------------------------------------------------- | -------------------------- | --------------------------------------------- | ------ |
-| The first partner: picked, asked, chosen                              | window-region:24, 27, 34   | region-picked, region-question, region-chosen | to run |
-| The map by keys                                                       | window-region:40, 44       | region-next, region-keys                      | to run |
-| Links to the Pokédex and the Mart, and back                           | window-region:51, 55, 63   | region-buyable                                | to run |
-| Sails, which closes the window                                        | window-region:68, 69       | region-sail                                   | to run |
-| A save from before the regions: keep, or start fresh after a question | window-region:94, 100, 109 | region-old, region-old-question, region-fresh | to run |
+| Feature                                                               | Check                       | Capture                                       | Result |
+| --------------------------------------------------------------------- | --------------------------- | --------------------------------------------- | ------ |
+| The first partner: picked, asked, chosen                              | window-region:24, 27, 34    | region-picked, region-question, region-chosen | to run |
+| The map by keys                                                       | window-region:40, 44        | region-next, region-keys                      | to run |
+| Links to the Pokédex and the Mart, and back                           | window-region:51, 55, 63    | region-buyable                                | to run |
+| Sails, which closes the window                                        | window-region:68, 69        | region-sail                                   | to run |
+| A save from before the regions: keep, or start fresh after a question | window-region:106, 112, 121 | region-old, region-old-question, region-fresh | to run |
 
 ### Their parts and pictures
 
