@@ -115,6 +115,9 @@ test('a commit message or heredoc never splits the command', () => {
   expect(xpFor(`git add . && git commit -m "$(cat <<'EOF'\nfix: it's done | ok; really\nEOF\n)"`).xp).toBe(10)
 })
 
+const dotnet = (how: string, project: string) =>
+  `${how}!  - Failed:     ${how === 'Failed' ? 1 : 0}, Passed:     3, Skipped:     0, Total:     4, Duration: 12 ms - ${project}.Tests.dll (net8.0)`
+
 test("each test runner's summary reads as passed or failed", () => {
   const passed = [
     '======================== 12 passed in 0.34s =========================',
@@ -126,6 +129,16 @@ test("each test runner's summary reads as passed or failed", () => {
     '5 examples, 0 failures',
     'Ran 4 tests in 0.001s\n\nOK',
     'Passed!  - Failed:     0, Passed:     5, Skipped:     0',
+    // Known to fail, or passed at the second try.
+    ' Test Files  1 passed (1)\n      Tests  3 passed | 1 expected fail (4)',
+    '======= 3 passed, 1 xfailed in 0.1s =======',
+    '  1 flaky\n    a.spec.ts:3:1 › slow\n  3 passed (2.1s)',
+    // Failed, then run again: the last run counts. A log's line is no summary.
+    'Tests:       1 failed, 4 passed, 5 total\nTime: 1 s\n\nTests:       5 passed, 5 total',
+    ' Test Files  1 failed (1)\n      Tests  1 failed (1)\n   Duration  1s\n\n Test Files  1 passed (1)\n      Tests  1 passed (1)',
+    '  1 failed\n    a.spec.ts:3:1 › one\n\nRunning 1 test using 1 worker\n\n  1 passed (1s)',
+    `${dotnet('Failed', 'A')}\n${dotnet('Passed', 'B')}\n${dotnet('Passed', 'A')}\n${dotnet('Passed', 'B')}`,
+    'validate: 2 errors expected\nTests:       5 passed, 5 total',
   ]
   const failed = [
     '=================== 1 failed, 11 passed in 0.40s ===================',
@@ -139,6 +152,13 @@ test("each test runner's summary reads as passed or failed", () => {
     'FAILED (failures=1)',
     'Failed!  - Failed:     2, Passed:     3',
     'npm ERR! Test failed.  See above for more details.',
+    // The failure first, what passed after it.
+    ' Test Files  1 failed | 3 passed (4)\n      Tests  10 passed (10)\n   Start at  10:00:00',
+    'Test Suites: 1 failed, 2 passed, 3 total\nTests:       5 passed, 5 total\nSnapshots:   0 total',
+    'Test Suites: 1 failed, 1 total\nTests:       1 failed, 5 passed, 6 total\nSnapshots:   2 passed, 2 total',
+    '  1 failed\n    [chromium] › a.spec.ts:3:1 › one ─────\n  1 flaky\n    a.spec.ts:9:1 › two\n  4 passed (5.2s)',
+    `${dotnet('Failed', 'A')}\nStarting test execution, please wait...\n${dotnet('Passed', 'B')}`,
+    'test result: FAILED. 1 passed; 1 failed\ntest result: ok. 3 passed; 0 failed\nerror: 1 target failed:\n    `--lib`',
   ]
   for (const out of passed) expect(testVerdict(out)).toBe('passed')
   for (const out of failed) expect(testVerdict(out)).toBe('failed')
@@ -206,6 +226,13 @@ test('a subshell, `timeout`, a path to the runner, a quoted env value and `test:
     'pnpm test:e2e',
   ])
     expect(xpFor(cmd)).toEqual(cheer)
+})
+
+test('a failed run that prints what passed last faints, by its exit or behind a pipe', () => {
+  const out = ' Test Files  1 failed | 3 passed (4)\n      Tests  10 passed (10)'
+  const faint = { happenings: ['tool-error'], xp: 0, streak: 0 }
+  expect(classify('Bash', 'npx vitest run', true, 0, out)).toEqual(faint)
+  expect(classify('Bash', 'npx vitest run | tail', false, 0, out)).toEqual(faint)
 })
 
 test('tests that passed before a later command failed are not a failed test run', () => {

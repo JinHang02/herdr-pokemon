@@ -61,21 +61,30 @@ const FAILED = [
   /^FAILED \(/m,
   /\bFailed:\s+[1-9]/,
   /npm (ERR!|error)/,
+  // Cargo told to go on after a failure: the last crate's `ok` comes before it.
+  /^error: \d+ targets? failed/,
 ]
 const PASSED = [/\b[1-9]\d* (passed|passing)\b/, /\b0 failures\b/, /^ok\s/m, /test result: ok\b/, /^OK\b/m, /\bPassed!/]
 
 // A runner that found nothing to run (pytest's exit 5): neither a pass nor a failure.
 const NO_TESTS = /\bno tests ran\b|\bno tests? (were )?found\b|\bcollected 0 items\b|\bRan 0 tests\b|\bno test files\b/i
 
+// One run's summary over several lines, the failures first: files, tests and snapshots (vitest, jest), and Playwright's
+// `1 failed`, its titles indented under it, then `4 passed`.
+const LABELS = /^([ \t]*(?:Test (?:Files|Suites)|Tests):?[ \t].*)\n(?=[ \t]*(?:Tests|Snapshots):?[ \t])/gm
+const TITLES = /^( +[1-9]\d* failed)\n(?: .*\n)*(?= +\d+ passed)/gm
+// Each project of `dotnet test` has a line of its own: one that failed and didn't pass later.
+const PROJECT = /^Failed! .* - (\S+\.dll.*)$(?![^]*^Passed! .* - \1$)/m
+
 // How a test run went by its output's summary: the last line that gives one decides, and a line that gives both
 // (`1 failed, 2 passed`) is a failure. A log line earlier on (`validate: 2 errors expected`) doesn't outweigh the
 // summary after it. Null when no line says either (cut off before it).
 function testVerdict(output        )                             {
-  const lines = output.split('\n')
+  const lines = output.replace(LABELS, '$1 ').replace(TITLES, '$1 ').split('\n')
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i] ?? ''
     if (FAILED.some(p => p.test(line))) return 'failed'
-    if (PASSED.some(p => p.test(line))) return 'passed'
+    if (PASSED.some(p => p.test(line))) return line.startsWith('Passed!') && PROJECT.test(output) ? 'failed' : 'passed'
   }
   return null
 }
