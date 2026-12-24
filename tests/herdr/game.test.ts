@@ -835,9 +835,9 @@ test("the game's messages wait while a window is open; after it those come that 
   ])
   game.toast('Hello')
   assert.equal(box.toasts.at(-1), 'Hello')
-  const { calls } = mock.method(io, 'toast', () => {}).mock
+  const toast = mock.method(io, 'toast', () => {})
   game.toast('Kakuna is ready to evolve! Click it in the strip, then EVOLVE.')
-  assert.equal((calls[0]!.arguments as unknown[])[1], 3000, 'gone soon: the next window opens under it')
+  assert.equal(toast.mock.calls[0]!.arguments[1], 3000, 'gone soon: the next window opens under it')
 })
 
 test('a change from a window is made and answered though the window has closed, one at a time', async t => {
