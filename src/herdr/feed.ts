@@ -120,17 +120,20 @@ export function createFeed(out: {
       const at = agents.find(a => a.address === watched)
       const turn = turns.get(watched)
       const isOver = !turn || (turn.answeredAt !== null && turn.restsSince !== null)
-      const next = at?.status === 'blocked' || at?.status === 'error' ? 'blocked' : isOver ? 'idle' : 'working'
-      const isBusy = agents.some(a => a.status === 'working') || next === 'blocked'
+      const isBusy = agents.some(a => a.status === 'working') || at?.status === 'blocked'
       if (isBusy) quietSince = null
       else if (isBack || watched !== before) quietSince = now
       else quietSince ??= now
+      const isQuiet = quietSince !== null && now - quietSince >= SLEEP_MS
+      // Left alone, one that failed doesn't keep the party awake.
+      const isBlocked = at?.status === 'blocked' || (at?.status === 'error' && !isQuiet)
+      const next = isBlocked ? 'blocked' : isOver ? 'idle' : 'working'
       let event: Mood | null = null
       if (ended.some(e => e.agent === at && e.isPaid)) event = 'turn-answer'
       else if (next !== shown || watched !== before)
         event = ({ idle: 'wake', working: 'turn-start', blocked: 'blocked' } as const)[next]
       else if (next === 'idle' && (isBack || (isBusy && (isAsleep || now - toldAt >= STIR_MS)))) event = 'wake'
-      else if (quietSince !== null && !isAsleep && now - quietSince >= SLEEP_MS) event = 'sleep'
+      else if (isQuiet && !isAsleep) event = 'sleep'
       shown = next
       isBack = false
       if (event) {

@@ -139,6 +139,18 @@ test('one that waits for the person keeps them awake only when it is the one loo
   assert.deepEqual(await see(6 * MIN, ...two('idle', 'blocked', 'b')), [])
 })
 
+test('one left in an error keeps them alert for 5 minutes, then lets them sleep', async () => {
+  const { see, says } = open()
+  await says('working', 'error')
+  assert.deepEqual(await see(4 * MIN, agent('a', 'error')), [])
+  assert.deepEqual(
+    [...(await see(MIN, agent('a', 'error'))), ...(await see(1000, agent('a', 'error')))],
+    ['wake', 'sleep'],
+  )
+  assert.deepEqual(await see(60 * MIN, agent('a', 'error')), [])
+  assert.deepEqual(await see(1000, agent('a', 'working')), ['turn-start'])
+})
+
 test('looking at another agent and coming back wake them, for 5 minutes more', async () => {
   const { see, feed } = open()
   const two = (at: string) => [agent('a', 'idle', { focused: at === 'a' }), agent('b', 'idle', { focused: at === 'b' })]
