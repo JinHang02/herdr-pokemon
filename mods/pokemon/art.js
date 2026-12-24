@@ -49,9 +49,26 @@ part="\${2%.svg}.part.svg"
 trap 'rm -f "$part"' EXIT
 touch "$1"
 mkdir -p "\${2%/*}" && {
-  printf '<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s" viewBox="0 0 512 512"><image width="512" height="512" href="data:image/png;base64,' "$3" "$3" &&
+  printf '%s' "$3" &&
   base64 < "$1" | tr -d '\\n' && printf '"/></svg>'
 } > "$part" && mv -f "$part" "$2"`
+// What to show of a small picture: `box`, its left, top, width and height in a file of `side` pixels. `pixel`: it is drawn
+// in pixels, each so many of the file's wide.
+                                                                                          
+// The file up to the picture's bytes.
+function headOf(size        , { side, box, pixel }      ) {
+  let view = box
+  if (pixel) {
+    // Herdr draws a file at twice its size. Each pixel gets as many whole ones of those as fit, or some look wider.
+    const [x, y, width, height] = box
+    const fit = (2 * size * pixel) / Math.max(width, height)
+    const scale = (Math.floor(fit) || fit) / pixel
+    const [left, top] = [width, height].map(length => Math.floor(size - (length * scale) / 2) / scale)
+    view = [x - left , y - top , (2 * size) / scale, (2 * size) / scale]
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${view.join(' ')}"><image width="${side}" height="${side}"${pixel ? ' image-rendering="optimizeSpeed"' : ''} href="data:image/png;base64,`
+}
+const WHOLE       = { side: 512, box: [0, 0, 512, 512] }
 // Newest first, and a last word, without which it isn't whole. What an earlier window left behind goes.
 const LIST = 'rm -f "$2"/*-art-*.svg; if cd "$1" 2>/dev/null; then rm -f *.part; ls -tn *.png; fi; echo listed'
 const CLEAR = 'rm -f "$2"/*-art-*.svg; rm -rf "$1"'
@@ -67,7 +84,7 @@ const REMOVE = 'cd "$1" && shift && rm -f "$@"'
  
 /**
  * The path of a picture, or null while it isn't there: then draw a neutral mark. `image(path)` shows it in colour, and
- * `svg(path)` as a silhouette in the text's colour. An item is asked for by its id; some, and all tickets, have none.
+ * `svg(path)` as a silhouette in the text's colour. An item is asked for by its id; a ticket has none.
  */
                                                                      
                    
@@ -97,7 +114,7 @@ const REMOVE = 'cd "$1" && shift && rm -f "$@"'
                 
  
                                               
-                                                                        
+                                                                                    
 
 const NUMBERS = new Map(Object.keys(SPECIES).map((species, i) => [species, `${i + 1}`]))
 
@@ -145,7 +162,11 @@ export function createArt({ exec, dataDir, now }                                
   }
 
   function wishOf(id        , { size, form = '', isShiny, gender }        )              {
-    if (ITEMS.has(id)) return { pic: picOf(`item-${id}`), size, sources: [`items/dream-world/${id}.png`], since: draws }
+    if (Object.hasOwn(ITEMS, id)) {
+      const crop = ITEMS[id]
+      const sources = [`items/${crop ? '' : 'dream-world/'}${id}.png`]
+      return { pic: picOf(`item-${id}`), size, sources, crop: crop ?? WHOLE, since: draws }
+    }
     const number = NUMBERS.get(id)
     if (!number) return null
     const forms = Object.hasOwn(FORMS, id) ? FORMS[id]  : {}
@@ -157,7 +178,8 @@ export function createArt({ exec, dataDir, now }                                
       `${POKEMON}/official-artwork/${shiny}${name}.png`,
     ])
     if (isHers) sources.unshift(`${POKEMON}/home/${shiny}female/${file}.png`)
-    return { pic: picOf(`${file}${isHers ? '-female' : ''}${isShiny ? '-shiny' : ''}`), size, sources, since: draws }
+    const name = `${file}${isHers ? '-female' : ''}${isShiny ? '-shiny' : ''}`
+    return { pic: picOf(name), size, sources, crop: WHOLE, since: draws }
   }
 
   async function run(pic     , isLoad         , timeout        , script        , ...args          ) {
@@ -234,10 +256,10 @@ export function createArt({ exec, dataDir, now }                                
     } else pic.siteAt[at] = now() + RETRY_MS
   }
 
-  async function wrap(pic     , size        ) {
+  async function wrap({ pic, size, crop }      ) {
     const name = `${born}-art-${count++}.svg`
     const [from, to] = [`${downloads}/${pic.name}.png`, `${appHome}/${FOLDER}/${name}`]
-    const { code, isWanted } = await run(pic, false, MAKE_MS, WRAP, from, to, `${size}`)
+    const { code, isWanted } = await run(pic, false, MAKE_MS, WRAP, from, to, headOf(size, crop))
     if (!isWanted) return void removeFiles([name])
     if (code) {
       if (code === 3) pic.bytes = 0
@@ -297,11 +319,12 @@ export function createArt({ exec, dataDir, now }                                
       for (const [pic, { lostAt }] of jobs) if (now() >= lostAt) jobs.delete(pic)
       const isFree = (isLoad         ) => [...jobs.values()].filter(job => job.isLoad === isLoad).length < AT_ONCE
       const due = [...wishes.values()].filter(({ pic, size }) => !pic.files.has(size)).sort((a, b) => b.since - a.since)
-      for (const { pic, size, sources } of due) {
+      for (const wish of due) {
+        const { pic, sources } = wish
         if (jobs.has(pic) || now() < pic.retryAt) continue
         const file = sources[pic.source]
         if (pic.bytes) {
-          if (isFree(false)) void wrap(pic, size)
+          if (isFree(false)) void wrap(wish)
         } else if (file && isFree(true)) {
           const at = sites.findIndex((site, i) => now() >= Math.max(site.pausedUntil, pic.siteAt[i] ))
           if (at >= 0) void load(pic, file, at)
