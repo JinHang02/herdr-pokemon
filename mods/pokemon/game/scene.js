@@ -208,7 +208,7 @@ const SEAT_GAP = 2
                   
                                                                                                  
                                   
-                                                                                            
+                                                                                 
                      
  
 
@@ -354,7 +354,7 @@ export const pet = (s        , actor        )         => ({
   fx: [...s.fx, { kind: 'heart', x: 0, y: 0, owner: actor, age: 0, life: HEART_LIFE }],
 })
 
-// Held (the agent looked at waits), each stands still facing the viewer, ending any hop it was in.
+// Held (an agent waits), each stands still facing the viewer, ending any hop it was in.
 const hold = (scene       )        => ({
   ...scene,
   v: 0,

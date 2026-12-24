@@ -211,10 +211,12 @@ test('agents move the party and earn, looked at once a second, with the strip ou
     LEDGERS(box.files)
       .map(l => Object.values(l.xp))
       .flat()
-  box.agents = [agent('a', 'working', true), agent('b', 'blocked', false)]
+  box.agents = [agent('a', 'working', true), agent('b', 'working', false)]
   await until(() => state().isWorking)
-  box.agents = [agent('a', 'working', false), agent('b', 'blocked', true)]
+  box.agents = [agent('a', 'working', true), agent('b', 'blocked', false)]
   await until(() => state().isBlocked && !state().isWorking)
+  box.agents = [agent('a', 'working', false), agent('b', 'working', true)]
+  await until(() => state().isWorking && !state().isBlocked)
   // Out of sight.
   game.view('strip', 0, 14)
   box.agents = [agent('a', 'done', false), agent('b', 'working', true)]

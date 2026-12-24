@@ -44,7 +44,10 @@ export function gitIn(exec                 ) {
   }
 }
 
-/** Turns what the agents report into what the game knows: turns and commits earn, the one looked at moves the party. */
+/**
+ * Turns what the agents report into what the game knows: turns and commits earn, and the one looked at moves the party,
+ * unless another waits for the person.
+ */
 export function createFeed(out   
                                                             
                                          
@@ -64,6 +67,8 @@ export function createFeed(out
   const isCounted = (id        ) => counted.some(c => c.startsWith(id) || id.startsWith(c))
   let watched = ''
   let shown                                 = 'idle'
+  // One waits that isn't the one looked at: a turn of that one ends without a hop, which would take the "!" away.
+  let isHeld = false
   let toldAt = -Infinity
   let quietSince                = null
   let isAsleep = false
@@ -120,16 +125,18 @@ export function createFeed(out
       const at = agents.find(a => a.address === watched)
       const turn = turns.get(watched)
       const isOver = !turn || (turn.answeredAt !== null && turn.restsSince !== null)
-      const isBusy = agents.some(a => a.status === 'working') || at?.status === 'blocked'
+      const waiting = agents.filter(a => a.status === 'blocked')
+      isHeld = waiting.some(a => a !== at)
+      const isBusy = waiting.length > 0 || agents.some(a => a.status === 'working')
       if (isBusy) quietSince = null
       else if (isBack || watched !== before) quietSince = now
       else quietSince ??= now
       const isQuiet = quietSince !== null && now - quietSince >= SLEEP_MS
       // Left alone, one that failed doesn't keep the party awake.
-      const isBlocked = at?.status === 'blocked' || (at?.status === 'error' && !isQuiet)
+      const isBlocked = waiting.length > 0 || (at?.status === 'error' && !isQuiet)
       const next = isBlocked ? 'blocked' : isOver ? 'idle' : 'working'
       let event              = null
-      if (ended.some(e => e.agent === at && e.isPaid)) event = 'turn-answer'
+      if (!isHeld && ended.some(e => e.agent === at && e.isPaid)) event = 'turn-answer'
       else if (next !== shown || watched !== before)
         event = ({ idle: 'wake', working: 'turn-start', blocked: 'blocked' }         )[next]
       else if (next === 'idle' && (isBack || (isBusy && (isAsleep || now - toldAt >= STIR_MS)))) event = 'wake'
@@ -153,7 +160,7 @@ export function createFeed(out
       if (isPaid) return
       const turn = turns.get(address)
       if (turn) turn.answeredAt = seenAt
-      if (address === watched) {
+      if (address === watched && !isHeld) {
         // Should it work on, the next look has the party run again.
         shown = 'idle'
         isAsleep = false

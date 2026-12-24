@@ -14,25 +14,25 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 
 ## 1. The party in the strip
 
-| Feature                                                | Check                     | Capture                          | Result    |
-| ------------------------------------------------------ | ------------------------- | -------------------------------- | --------- |
-| Up to three, the lead first                            | save:32, menu:165         | save-changed, menu-lead          | ok        |
-| They walk about by themselves                          | agents:68                 | agents-idle                      | ok        |
-| The lead is drawn in front; they keep inside the strip | scene.test:101, 93        | agents-idle                      | unit only |
-| An agent works: they run                               | agents:34                 | agents-working                   | ok        |
-| The thought bubble and its counting dots               | scene.test:338            | agents-working, agents-working-2 | unit only |
-| A turn ends: a hop                                     | agents:46                 | agents-done                      | ok        |
-| A commit: a cheer                                      | agents:118                | agents-commit                    | ok        |
-| The confetti of a cheer                                | scene.test:154            | plays-normal-cheer-2             | unit only |
-| An agent waits for the person: all stand still         | agents:52, 57             | agents-blocked                   | ok        |
-| The "!" over them                                      | scene.test:455            | agents-blocked                   | unit only |
-| An error stops the run                                 | agents:75                 | agents-error                     | ok        |
-| Asleep after 5 minutes at rest, not before             | rest:32, 34               | agents-asleep                    | ok        |
-| The Zs over a sleeper                                  | scene.test:190            | agents-asleep                    | unit only |
-| Woken by work, by another tab, by coming back in sight | agents:218, rest:41, 118  |                                  | ok        |
-| The party is with the agent looked at                  | agents:86, 88, 93, 97     | agents-three-blocked             | ok        |
-| It goes on while hidden and in no layout               | agents:209, button:66, 95 | button-hidden-dark               | ok        |
-| Gold motes round one that is ready to evolve           | scene.test:643            | evolve-rays                      | unit only |
+| Feature                                                | Check                      | Capture                          | Result    |
+| ------------------------------------------------------ | -------------------------- | -------------------------------- | --------- |
+| Up to three, the lead first                            | save:32, menu:165          | save-changed, menu-lead          | ok        |
+| They walk about by themselves                          | agents:68                  | agents-idle                      | ok        |
+| The lead is drawn in front; they keep inside the strip | scene.test:101, 93         | agents-idle                      | unit only |
+| An agent works: they run                               | agents:34                  | agents-working                   | ok        |
+| The thought bubble and its counting dots               | scene.test:338             | agents-working, agents-working-2 | unit only |
+| A turn ends: a hop                                     | agents:46                  | agents-done                      | ok        |
+| A commit: a cheer                                      | agents:118                 | agents-commit                    | ok        |
+| The confetti of a cheer                                | scene.test:154             | plays-normal-cheer-2             | unit only |
+| An agent waits, in view or not: all stand still        | agents:52, 57, 91; rest:30 | agents-blocked                   | ok        |
+| The "!" over them                                      | scene.test:455             | agents-blocked                   | unit only |
+| An error stops the run                                 | agents:75                  | agents-error                     | ok        |
+| Asleep after 5 minutes at rest, not before             | rest:36, 38                | agents-asleep                    | ok        |
+| The Zs over a sleeper                                  | scene.test:190             | agents-asleep                    | unit only |
+| Woken by work, by another tab, by coming back in sight | agents:219, rest:45, 124   |                                  | ok        |
+| With none waiting, it is with the one looked at        | agents:86, 94, 98          | agents-three-working             | ok        |
+| It goes on while hidden and in no layout               | agents:210, button:66, 95  | button-hidden-dark               | ok        |
+| Gold motes round one that is ready to evolve           | scene.test:643             | evolve-rays                      | unit only |
 
 ## 2. The party menu
 
@@ -86,15 +86,15 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Feature                                                   | Check                 | Capture             | Result    |
 | --------------------------------------------------------- | --------------------- | ------------------- | --------- |
 | +2 XP for a turn, +10 for a commit, once                  | agents:48, 121        |                     | ok        |
-| Nothing for an empty commit                               | agents:188            |                     | ok        |
-| A commit of a turn that ends in an error is paid          | agents:198            | agents-error-commit | ok        |
+| Nothing for an empty commit                               | agents:189            |                     | ok        |
+| A commit of a turn that ends in an error is paid          | agents:199            | agents-error-commit | ok        |
 | +5 XP for tests that pass                                 | hooks:87, hooks-codex |                     | ok        |
 | ₽10 for each XP                                           | agents:49             |                     | ok        |
-| A level by work                                           | agents:222            |                     | ok        |
-| Lucky Egg: half as much again                             | agents:233            |                     | ok        |
-| Friendship by work, half as much again with a Soothe Bell | agents:234            |                     | ok        |
-| Time together, half as much again with a Soothe Bell      | agents:236, 238       |                     | ok        |
-| All of it is there after a restart                        | rest:91, 92           |                     | ok        |
+| A level by work                                           | agents:223            |                     | ok        |
+| Lucky Egg: half as much again                             | agents:234            |                     | ok        |
+| Friendship by work, half as much again with a Soothe Bell | agents:235            |                     | ok        |
+| Time together, half as much again with a Soothe Bell      | agents:237, 239       |                     | ok        |
+| All of it is there after a restart                        | rest:97, 98           |                     | ok        |
 | The `+₽` by the wallet                                    | commands.test:2271    | hooks-claude-passed | unit only |
 
 ## 5. Evolution
@@ -276,7 +276,7 @@ Each with the payloads of Claude Code (`hooks`) and of Codex (`hooks-codex`, whi
 | A test or build of 30 s: Strength, until it ends                   | hooks:187, 194      | hooks-claude-strength             | ok     |
 | Compaction, and the spring at its end                              | hooks:161, 170      | hooks-claude-compacting           | ok     |
 | Subagents                                                          | hooks:173, 185      | hooks-claude-subagent             | ok     |
-| A turn of 10 minutes: the campfire                                 | hooks:196, rest:55  | hooks-claude-camp, agents-camp    | ok     |
+| A turn of 10 minutes: the campfire                                 | hooks:196, rest:61  | hooks-claude-camp, agents-camp    | ok     |
 | A commit: a cheer, paid once with git                              | hooks:208, 211, 219 |                                   | ok     |
 | Each reply of a Claude Code that stays at work: +2 and a hop, once | hooks:235, 245      | hooks-claude-reply                | ok     |
 | A commit in the middle of a turn: paid within a minute, once       | hooks:243, 245      |                                   | ok     |
@@ -355,7 +355,7 @@ Each with the payloads of Claude Code (`hooks`) and of Codex (`hooks-codex`, whi
 | A starter, a save kept                           | screens:211, 48             |              | ok                |
 | An answer that comes with the box shut           | box:164                     |              | ok                |
 | A damaged save                                   | save:66                     | save-damaged | ok                |
-| None at rest, none twice                         | agents:221, save:54         |              | ok                |
+| None at rest, none twice                         | agents:222, save:54         |              | ok                |
 | Sounds                                           |                             |              | the game has none |
 
 ## 16. One party on several Macs

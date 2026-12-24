@@ -208,7 +208,7 @@ export type Status = {
   sparkle?: number
   // A long turn's campfire: ticks it has burned, and its left column (placed on the first tick).
   camp?: { t: number; x?: number }
-  // The agent looked at waits for the person: all stand still under a "!" until it goes on.
+  // An agent waits for the person: all stand still under a "!" until it goes on.
   isBlocked?: boolean
 }
 
@@ -354,7 +354,7 @@ export const pet = (s: Status, actor: number): Status => ({
   fx: [...s.fx, { kind: 'heart', x: 0, y: 0, owner: actor, age: 0, life: HEART_LIFE }],
 })
 
-// Held (the agent looked at waits), each stands still facing the viewer, ending any hop it was in.
+// Held (an agent waits), each stands still facing the viewer, ending any hop it was in.
 const hold = (scene: Scene): Scene => ({
   ...scene,
   v: 0,
