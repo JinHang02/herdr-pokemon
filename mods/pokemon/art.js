@@ -45,16 +45,17 @@ status=$(curl -sSL --proto =https --connect-timeout 5 --max-time 20 --max-filesi
 [ $? != 23 ] || status=000
 printf '%s ' "$status"
 if [ "$status" = 200 ] && is_whole "$part" && mv -f "$part" "$2"; then wc -c < "$2"; fi`
-// Ends with 3 when the download it is made from is broken or gone.
-const WRAP = `${IS_WHOLE}
-is_whole "$1" || { rm -f "$1"; exit 3; }
-part="\${2%.svg}.part.svg"
-trap 'rm -f "$part"' EXIT
+// Ends with 3 when the download it is made from is broken or gone: its start and its end, as `is_whole` knows them, in base64.
+// With no program more than it needs: a window's first pictures wait for some 30 of these, and Windows is slow to start one.
+const WRAP = `bytes=$(base64 -w0 < "$1" 2>/dev/null || base64 < "$1")
+case "$bytes" in
+  iVBORw0KGgoAAAANSUhEUgAA*AAAAAElFTkSuQmCC | iVBORw0KGgoAAAANSUhEUgAA*AAAABJRU5ErkJggg== | iVBORw0KGgoAAAANSUhEUgAA*AAAAASUVORK5CYII=) ;;
+  *) rm -f "$1"; exit 3 ;;
+esac
 touch "$1"
-mkdir -p "\${2%/*}" && {
-  printf '%s' "$3" &&
-  base64 < "$1" | tr -d '\\n' && printf '"/></svg>'
-} > "$part" && mv -f "$part" "$2"`
+[ -d "\${2%/*}" ] || mkdir -p "\${2%/*}"
+part="\${2%.svg}.part.svg"
+printf '%s%s"/></svg>' "$3" "$bytes" > "$part" && mv -f "$part" "$2" || { rm -f "$part"; exit 1; }`
 // What to show of a small picture: `box`, its left, top, width and height in a file of `side` pixels. `pixel`: it is drawn
 // in pixels, each so many of the file's wide.
                                                                                           

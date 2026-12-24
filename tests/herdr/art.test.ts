@@ -112,6 +112,22 @@ test('a picture is not there yet, then a file that holds the whole PNG at the si
   assert.equal(h.asked.length, 1, 'another size needs no other download')
 })
 
+test('a kept file of any length is known as whole, and one without its last byte as broken', async t => {
+  const h = home(t, () => ({ status: 0 }))
+  const names = ALL.slice(0, 6)
+  fs.mkdirSync(`${h.dir}/${ART}`, { recursive: true })
+  names.forEach((_, i) => {
+    const whole = png(100 + (i % 3))
+    fs.writeFileSync(`${h.dir}/${ART}/${i + 1}.png`, i < 3 ? whole : whole.subarray(0, -1))
+  })
+  await until(h, () => show(h, names).slice(0, 3).every(Boolean) && h.kept().length === 3)
+  await beats(h)
+  const paths = show(h, names)
+  assert.deepEqual(paths.slice(3), [null, null, null])
+  for (const i of [0, 1, 2])
+    assert.ok(fs.readFileSync(`${h.dir}/${paths[i]}`, 'utf8').endsWith(`,${png(100 + i).toString('base64')}"/></svg>`))
+})
+
 test('a silhouette is a file of its own in its colour, never the one in full colour while it is being made', async t => {
   const h = home(t, fine)
   const [dark, light] = ['#141217', '#b6b5b8']
