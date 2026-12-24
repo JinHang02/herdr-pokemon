@@ -12,7 +12,7 @@ const KIT = `
     else of[k] = a
     return el(of)
   } })
-  export const div = () => el({ kids: [] }), h_flex = div, v_flex = div
+  export const div = () => el({ kids: [] }), h_flex = () => el({ kids: [], isRow: true }), v_flex = div
   export const image = path => (globalThis.pictures.push(path), div()), svg = path => { if (!path.startsWith('mods/')) throw new Error(path); return div() }
   export class View {}
   export const Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: (_id, trigger) => div().child(trigger) }
@@ -34,6 +34,8 @@ const rows: number[] = []
 const pictures: string[] = []
 Object.assign(globalThis, { rows, pictures })
 const K = await import('../../src/herdr/kit')
+const { SPECIES } = await import('../../src/game/species-data')
+const { speciesName, titleCase } = await import('../../src/game/save')
 
 const TYPES =
   'fire water grass electric normal fighting flying poison ground rock bug ghost steel psychic ice dragon dark fairy'.split(
@@ -113,6 +115,132 @@ test('a name is made as small as it must be, and no smaller than allowed', () =>
   assert.equal(K.fitText('Mew', 300, 46, 18), 46)
   assert.ok(K.fitText('Crabominable', 200, 46, 18) < 46)
   assert.equal(K.fitText('W'.repeat(80), 100, 46, 18), 18)
+})
+
+// How wide and high an element is drawn, as Herdr lays it out, in `room` points; what is placed over it counts for nothing.
+type Box = { w: number; h: number }
+function boxOf(el: any, room = Infinity, size = 14, lead: number | string = 1.618): Box {
+  if (typeof el === 'string') {
+    return { w: K.widthOf(el) * size, h: typeof lead === 'number' ? lead * size : parseFloat(lead) }
+  }
+  const { of } = el
+  const get = (...names: string[]): number => names.map(name => of[name]?.[0]).find(v => typeof v === 'number') ?? 0
+  const [font, line] = [of.text_size?.[0] ?? size, of.line_height?.[0] ?? lead]
+  const [x, y] = [get('pl', 'px', 'p') + get('pr', 'px', 'p'), get('pt', 'py', 'p') + get('pb', 'py', 'p')]
+  const gap = get('gap')
+  const kids: Box[] = of.kids.filter((it: any) => !it.of?.absolute).map((it: any) => boxOf(it, room - x, font, line))
+  const lines: Box[] = []
+  for (const kid of kids) {
+    const last = lines.at(-1)
+    if (!last || !of.isRow || (of.flex_wrap && last.w + gap + kid.w > room - x)) lines.push({ ...kid })
+    else Object.assign(last, { w: last.w + gap + kid.w, h: Math.max(last.h, kid.h) })
+  }
+  const w = Math.max(0, ...lines.map(it => it.w)) + x
+  const h = lines.reduce((sum, it) => sum + it.h, 0) + gap * Math.max(0, lines.length - 1) + y
+  const own = of.size?.[0]
+  return { w: own ?? w, h: (own ?? of.h?.[0] ?? h) + get('mt') }
+}
+const SIZES = [
+  [616, 376],
+  [650, 408],
+  [640, 480],
+  [960, 640],
+  [1180, 780],
+] as const
+const artOf = (ui: InstanceType<typeof K.Ui>, props: Partial<Parameters<typeof K.artwork>[1]> & { name: string }) =>
+  K.artwork(ui, { paint: K.paintOf([], false), picture: { path: null, mark: 'ask' }, ...props }) as any
+
+test('every word over the picture of every species fits its panel, at every size', () => {
+  const seen = [
+    { value: '999', label: 'Seen' },
+    { value: '999', label: 'Times caught' },
+  ]
+  const inBox = [
+    { value: 'Lv 100', label: 'Box, no. 960' },
+    { value: '', label: 'Female', icon: 'female' as const },
+  ]
+  const low: string[] = []
+  for (const [width, height] of SIZES)
+    for (const [i, [id, { types, tier }]] of Object.entries(SPECIES).entries()) {
+      const kinds = {
+        dex: {
+          over: `No. ${i + 1}`,
+          name: speciesName(id),
+          tags: tier === 'common' ? [] : [{ label: titleCase(tier), icon: 'crown' as const }],
+          facts: seen,
+        },
+        box: {
+          over: `${speciesName(id)}, No. ${i + 1}`,
+          onOver() {},
+          name: 'W'.repeat(12),
+          tags: [{ label: 'Shiny', icon: 'shiny' as const }],
+          facts: inBox,
+          isLow: true,
+        },
+      }
+      for (const [family, props] of Object.entries(kinds)) {
+        const ui = new K.Ui(context, width, height)
+        ui.begin(family as 'dex' | 'box')
+        const panel = artOf(ui, { ...props, types: types as any })
+        const words = panel.of.kids.at(-1)
+        const pad = words.of.px[0]
+        const { h } = boxOf(words, ui.sideWidth)
+        const rows = words.of.kids.map((it: any) => boxOf(it, ui.sideWidth - 2 * pad).w)
+        // The first line is beside the close button, and what is under it has the panel's width.
+        const [first, ...others] = rows
+        const shut = ui.size.isSmall ? 8 + 36 : 14 + 40
+        // A margin at the foot may be used, but 4 points of it.
+        if (h - words.of.pb[0] + 4 > panel.of.h[0]) low.push(`${width} ${family} ${id}: ${h} of ${panel.of.h[0]} high`)
+        if (first > ui.sideWidth - pad - shut - 4) low.push(`${width} ${family} ${id}: the first line is ${first} wide`)
+        if (Math.max(...others) > ui.sideWidth - 2 * pad) low.push(`${width} ${family} ${id}: ${others} wide`)
+      }
+    }
+  assert.deepEqual([low.length, low.slice(0, 8)], [0, []])
+})
+test('in a low window as much of the side is left to scroll as three of its rows and their heading take', () => {
+  const ui = new K.Ui(context, 650, 408)
+  ui.begin('dex')
+  assert.ok(408 - artOf(ui, { name: 'Eevee' }).of.h[0] - 66 >= 36 + 3 * 50 + 12)
+})
+test('a long way to evolve is broken between its words, inside its column', () => {
+  const ui = new K.Ui(context, 650, 408)
+  const step = {
+    id: 'a',
+    name: 'Urshifu',
+    picture: { path: null, mark: 'ask' as const },
+    isHere: true,
+    ways: [{ text: 'Scroll of Darkness', onPress() {} }],
+    onPress() {},
+    speech: 'Urshifu',
+  }
+  const link = find(K.evolution(ui, { paint: K.paintOf([], false), stages: [[step]] }), 'way-a-0')
+  assert.ok(link.max_w_full)
+  assert.deepEqual([link.kids[0].of.min_w, link.whitespace_nowrap], [[0], undefined])
+})
+test('a bar is full when everything is, and only then', () => {
+  for (const background of ['#ffffff', '#101010']) {
+    const ui = new K.Ui(context, 960, 640)
+    ui.begin('dex')
+    ui.p = K.paletteFor(background)
+    const ends = (seen: number, caught: number) =>
+      (K.bar(ui, { total: 905, seen, caught, speech: '' }) as any).of.kids.map(({ of }: any) => [
+        of.w[0],
+        Boolean(of.border_r),
+      ])
+    assert.deepEqual(ends(905, 905), [
+      ['100%', false],
+      ['100%', false],
+    ])
+    assert.deepEqual(ends(905, 904), [
+      ['100%', false],
+      ['98%', true],
+    ])
+    assert.deepEqual(ends(904, 904), [
+      ['98%', false],
+      ['98%', ui.p.isDark],
+    ])
+    assert.deepEqual(ends(181, 0), [['20%', false]])
+  }
 })
 
 const groups = [
@@ -601,6 +729,9 @@ test('the picture stays over what scrolls, so that nothing passes under the clos
   const isIn = (el: any): boolean => el === art || Boolean((el?.of?.kids ?? el?.kids)?.some(isIn))
   assert.equal(isIn(drawn), true)
   assert.equal(isIn(find(drawn, 'side-scroll')), false)
+  // And its sheet keeps its round top: what scrolls has no ground of its own.
+  assert.ok(find(drawn, 'side-scroll').rounded_t)
+  assert.equal(find(drawn, 'side-0').bg, undefined)
 })
 test('each way of a long evolution is a part of the side of its own', () => {
   const step = (id: string) => ({
