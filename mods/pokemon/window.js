@@ -4,6 +4,7 @@
                                        
 
                                                                    
+import { newId } from './game/save.js'
                                                       
                                      
                                      
@@ -210,9 +211,12 @@ export function undoOff(undo     , desk      )                {
                      
                            
                                                                           
-                                       
-                                                                                                    
-                          
+                                                   
+                                                                                                 
+                                      
+                                                                                                                           
+                               
+                        
                                                
                            
                                           
@@ -266,7 +270,7 @@ export class Windows {
   doing                                                = null
   mine                                  = null
   // The last change may or may not have been made. `at`: when it was last looked for.
-  unsure                        = null
+  unsure                                    = null
   posed                                            = null
   families = new Map                   ()
 
@@ -304,6 +308,9 @@ export class Windows {
     else {
       this.families.clear()
       Object.assign(this, { isOpen: true, desk: this.around.desk() ?? this.desk, trouble: this.around.trouble() })
+      // The mod was loaded again in the middle of it.
+      const id = this.doing ? null : this.around.noted()
+      if (id) this.unsure ??= { id, at: 0 }
     }
     // Without a save yet, it goes there once there is one.
     this.goal = this.desk ? null : goal
@@ -461,18 +468,21 @@ export class Windows {
   act(act     , isUndo = false)          {
     if (this.off || this.doing) return false
     const doing = (this.doing = { act, at: Date.now(), told: '' })
+    const id = newId()
+    this.around.note(id)
     this.bump()
     this.around
-      .act(act)
+      .act(act, id)
       .catch((err)         => ({ text: err instanceof Error ? err.message : String(err), isDone: false }))
       .then(answer => {
         if (this.doing !== doing) return
         this.doing = null
+        if (!answer?.isUnsure) this.around.note(null)
         this.mine = { act, at: Date.now() }
         this.bump()
         if (!answer) return void (this.said = { text: 'Another change is still being saved. Try again.', isBad: true })
         const { isDone, isUnsure, undo } = answer
-        if (isUnsure) this.readAgain((this.unsure = { at: 0 }))
+        if (isUnsure) this.readAgain((this.unsure = { id, at: 0 }))
         if (act.do === 'sail' && isDone && this.isOpen) return this.around.sailed()
         const text = isUndo && isDone ? `Undone. ${answer.text}` : answer.text
         if (!this.isOpen) return this.around.toast(text)
@@ -483,14 +493,17 @@ export class Windows {
     return true
   }
 
-  // No press may make a second time what was made already: nothing goes on before the save has been read again.
-          readAgain(unsure                ) {
+  // No press may make a second time what was made already: nothing goes on before it is known, and said.
+          readAgain(unsure                            ) {
     unsure.at = Date.now()
-    this.around.look().then(
-      () => {
+    this.around.settle(unsure.id).then(
+      isMade => {
         if (this.unsure !== unsure) return
         this.unsure = null
-        this.bump()
+        this.around.note(null)
+        const text = isMade ? 'Your last change was saved.' : 'Your last change was not saved: nothing was changed.'
+        if (this.isOpen) this.say(text)
+        else this.around.toast(text)
       },
       () => {},
     )
@@ -563,7 +576,7 @@ export class Windows {
         this.bump()
       }
     }
-    if (this.unsure && since(this.unsure.at) >= CHECK_MS) this.readAgain(this.unsure)
+    if (this.unsure && desk && since(this.unsure.at) >= CHECK_MS) this.readAgain(this.unsure)
     if (this.news && since(this.news.at) >= NEWS_MS) this.closeNews()
   }
 

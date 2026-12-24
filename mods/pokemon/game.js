@@ -520,16 +520,22 @@ export const game = {
     hasDesk = isOpen
     if (engine) io.after(0, () => tell('desk.open', { isOpen }))
   },
-  /** Reads the save anew, for `desk`: on the game's own beat, as Herdr never answers what a closed window asked. */
-  look: () =>
-    new Promise      ((done, fail) => {
+  /**
+   * Whether the change `id`, whose answer never came, was made; if not, it never will be. Fails while nobody can tell.
+   * On the game's own beat, as Herdr never answers what a closed window asked.
+   */
+  settle: (id        ) =>
+    new Promise         ((done, fail) => {
       io.after(0, () => {
         if (!engine || away) return fail(new Error(trouble?.text ?? 'The Pokémon are not here yet.'))
-        engine.call('desk.look', {}).then(() => done(), fail)
+        engine.call('desk.settle', { id }).then(done, fail)
       })
     }),
-  /** A change the four windows ask for, on the game's own beat: it goes on when they close. Null: one is on its way. */
-  async act(act     )                         {
+  /**
+   * A change the four windows ask for, on the game's own beat: it goes on when they close. Null: one is on its way.
+   * @param id for `settle`, when no one can tell whether it was made.
+   */
+  async act(act     , id         )                         {
     if (!engine || away) return { text: trouble?.text ?? 'The Pokémon are not here yet.', isDone: false }
     if (isActing) return null
     isActing = true
@@ -539,7 +545,7 @@ export const game = {
         const end = (it        ) => (late.cancel(), answer(it))
         io.after(0, () => {
           engine 
-            .call('desk.do', { act })
+            .call('desk.do', { act, id })
             .then(end, err => (logged(err), end({ text: `Couldn't do that: ${messageOf(err)}`, isDone: false })))
         })
       })
