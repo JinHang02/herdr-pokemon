@@ -37,7 +37,10 @@ const ITEMS = ['Fire', 'Water', 'Thunder', 'Leaf', 'Ice', 'Moon', 'Sun', 'Shiny'
   i,
 }))
 const no = n => String(n).padStart(3, '0')
-const picture = (n, isSilhouette = false) => ({ path: `mods/kit-pictures/${n}.svg`, mark: 'ask', isSilhouette })
+const picture = (n, isSilhouette = false) => ({
+  path: `mods/kit-pictures/${n}${isSilhouette ? '-ink' : ''}.svg`,
+  mark: 'ask',
+})
 const TALLY = { renders: 0, most: 0, faces: 0, mostRows: 0, said: [] }
 
 export default class Sample extends View {

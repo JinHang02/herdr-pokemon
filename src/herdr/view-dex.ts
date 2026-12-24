@@ -269,11 +269,10 @@ type H = Hands<DexPlace>
 const bigSize = (ui: Ui) => (ui.size.isSmall ? 154 : 244)
 
 function pictureOf({ ui, picture }: H, r: DexRow, size = ui.size.picture, form = 'regular'): Picture {
-  const isUnseen = r.state === 'unseen'
+  const ink = r.state === 'unseen' ? { ink: ui.p.silhouette } : {}
   return {
-    path: picture(NAMES[r.number - 1]!, { size, form }),
+    path: picture(NAMES[r.number - 1]!, { size, form, ...ink }),
     mark: r.types[0] ? (`type_${r.types[0]}` as IconName) : 'ask',
-    ...(isUnseen ? { isSilhouette: true } : {}),
   }
 }
 

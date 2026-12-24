@@ -17,7 +17,7 @@ export * from './ui'
 export type { IconName }
 
 /** A picture that may not be there yet: then `mark` stands in its place, at its size. */
-export type Picture = { path: string | null; mark: IconName; isSilhouette?: boolean }
+export type Picture = { path: string | null; mark: IconName }
 
 export const FAMILIES: [Family, string][] = [
   ['dex', 'Pokédex'],
@@ -45,8 +45,7 @@ export const icon = (name: IconName, size: number, colour: Color) =>
 export const typeIcon = (type: PokemonType) => `type_${type}` as IconName
 
 /** A picture `size` points wide and high. */
-export function pictureOf(ui: Ui, { path, mark, isSilhouette }: Picture, size: number, ink = ui.p.muted): Element {
-  if (path && isSilhouette) return svg(path).flex_none().size(size).text_color(ui.p.silhouette)
+export function pictureOf(ui: Ui, { path, mark }: Picture, size: number, ink = ui.p.muted): Element {
   if (path) return image(path).flex_none().size(size)
   return h_flex()
     .flex_none()

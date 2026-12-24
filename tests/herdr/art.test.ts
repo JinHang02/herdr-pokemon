@@ -109,6 +109,26 @@ test('a picture is not there yet, then a file that holds the whole PNG at the si
   assert.equal(h.asked.length, 1, 'another size needs no other download')
 })
 
+test('a silhouette is a file of its own in its colour, never the one in full colour while it is being made', async t => {
+  const h = home(t, fine)
+  const [dark, light] = ['#141217', '#b6b5b8']
+  const mew = (ink?: string) => h.art.draw()('mew', { size: 64, ...(ink ? { ink: ink as `#${string}` } : {}) })
+  await until(h, () => mew())
+  const colour = mew()
+  assert.equal(mew(dark), null)
+  await until(h, () => mew(dark))
+  const shape = mew(dark)
+  assert.notEqual(shape, colour)
+  assert.match(
+    fs.readFileSync(`${h.dir}/${shape}`, 'utf8'),
+    /flood-color="#141217".*<image width="512" height="512" filter="url\(#ink\)" href="data:image\/png;base64,/,
+  )
+  assert.equal(mew(light), null, 'another theme has another')
+  await until(h, () => mew(light))
+  await beats(h)
+  assert.deepEqual([h.wraps().length, h.asked.length], [1, 1])
+})
+
 test('forms and shinies have the names their files have, and a stranger none', async t => {
   const h = home(t, fine)
   const picture = h.art.draw()
@@ -222,6 +242,15 @@ test('4 downloads at once, the newest wish first, and those scrolled away never'
   await until(h, () => show(h, [ALL[8]!])[0])
   await beats(h)
   assert.equal(h.asked.length, 8)
+})
+
+test('the large picture of the one chosen comes before those of the list, which asks after it', async t => {
+  const h = home(t, fine)
+  show(h, ['mew'], 244)
+  const row = h.art.draw('list')
+  for (const name of ALL.slice(0, 30)) row(name, { size: 76 })
+  await until(h, () => h.asked.length)
+  assert.equal(h.asked[0], 'home/151.png')
 })
 
 test('a list that draws itself again leaves the wishes of the rest of the window', async t => {
@@ -352,7 +381,7 @@ test('a file for Herdr still being made at the close goes too', async t => {
   let go: (() => void) | undefined
   const exec: typeof h.host.exec = async (cmd, args) => {
     const done = await h.host.exec(cmd, args)
-    if (args.at(-1) === '64') await new Promise<void>(resolve => (go = resolve))
+    if (args.at(-1)!.startsWith('<svg ')) await new Promise<void>(resolve => (go = resolve))
     return done
   }
   const art = createArt({ ...h.host, exec }, h.dir)

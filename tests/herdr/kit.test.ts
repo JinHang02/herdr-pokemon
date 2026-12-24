@@ -228,7 +228,7 @@ const draw = () => {
             zone: 'party',
             name: 'P',
             speech: 'P',
-            picture: { path: 'mods/a.png', mark: 'ask', isSilhouette: true },
+            picture: { path: 'mods/a.png', mark: 'ask' },
             onPress: say('p0'),
           }),
         [

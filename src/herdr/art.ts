@@ -1,5 +1,7 @@
 // The windows' large pictures of Pokémon and items: downloaded once one is to be seen, kept in data/, and put for
 // Herdr into SVG files as large as they are shown, or each would take twelve times the memory.
+import type { Color } from 'gpui-kit'
+
 import { SPECIES } from '../game/species-data'
 import { COMMIT, FEMALE, FORMS, ITEMS } from './art-forms'
 import type { Outside } from './host'
@@ -14,8 +16,9 @@ const SITES = [
 const POKEMON = 'pokemon/other'
 // The most room they may take on the disk, in bytes.
 const MOST = 100 * 2 ** 20
-// Downloads under way, and as many files being made.
-const AT_ONCE = 4
+// Downloads under way, and files being made.
+const LOADS = 4
+const MAKES = 8
 const RETRY_MS = 60_000
 const LIST_RETRY_MS = 5000
 const LONGEST_PAUSE_MS = 60 * 60_000
@@ -49,9 +52,17 @@ part="\${2%.svg}.part.svg"
 trap 'rm -f "$part"' EXIT
 touch "$1"
 mkdir -p "\${2%/*}" && {
-  printf '<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s" viewBox="0 0 512 512"><image width="512" height="512" href="data:image/png;base64,' "$3" "$3" &&
+  printf '%s' "$3" &&
   base64 < "$1" | tr -d '\\n' && printf '"/></svg>'
 } > "$part" && mv -f "$part" "$2"`
+// The file up to the picture's bytes. A silhouette is a picture as well: `svg()` would make one too, but in the middle of a
+// drawing, 5 to 200 ms each. Herdr makes what `image()` shows beside it.
+function headOf(size: number, ink?: string) {
+  const shape =
+    ink &&
+    `<filter id="ink" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feFlood flood-color="${ink}"/><feComposite in2="SourceGraphic" operator="in"/></filter>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512">${shape ?? ''}<image width="512" height="512"${ink ? ' filter="url(#ink)"' : ''} href="data:image/png;base64,`
+}
 // Newest first, and a last word, without which it isn't whole. What an earlier window left behind goes.
 const LIST = 'rm -f "$2"/*-art-*.svg; if cd "$1" 2>/dev/null; then rm -f *.part; ls -tn *.png; fi; echo listed'
 const CLEAR = 'rm -f "$2"/*-art-*.svg; rm -rf "$1"'
@@ -64,10 +75,12 @@ type Wanted = {
   isShiny?: boolean
   /** A female of some species has a picture of her own. */
   gender?: 'female' | 'male' | null
+  /** Its shape alone, in this colour. */
+  ink?: Color
 }
 /**
- * The path of a picture, or null while it isn't there: then draw a neutral mark. `image(path)` shows it in colour, and
- * `svg(path)` as a silhouette in the text's colour. An item is asked for by its id; some, and all tickets, have none.
+ * The path of a picture for `image()`, or null while it isn't there: then draw a neutral mark. An item is asked for by its
+ * id; some, and all tickets, have none.
  */
 export type PictureOf = (id: string, wanted: Wanted) => string | null
 export type Art = {
@@ -85,19 +98,19 @@ export type Art = {
   /** Deletes them all, the downloads too. */
   clear(): Promise<void>
 }
-// `files`: those for Herdr, by size. `source`: which of the wish's files is next. `siteAt`: when each site may be
-// asked for it again. No `bytes`: not downloaded.
+// `files`: those for Herdr, by size and ink (`look`). `source`: which of the wish's files is next. `siteAt`: when each site
+// may be asked for it again. No `bytes`: not downloaded.
 type Pic = {
   name: string
   bytes: number
-  files: Map<number, string>
+  files: Map<string, string>
   source: number
   siteAt: number[]
   retryAt: number
   usedAt: number
 }
 type Job = { isLoad: boolean; lostAt: number }
-type Wish = { pic: Pic; size: number; sources: string[]; since: number }
+type Wish = { pic: Pic; size: number; look: string; head: string; sources: string[]; since: number }
 
 const NUMBERS = new Map(Object.keys(SPECIES).map((species, i) => [species, `${i + 1}`]))
 
@@ -144,8 +157,9 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
     return pic
   }
 
-  function wishOf(id: string, { size, form = '', isShiny, gender }: Wanted): Wish | null {
-    if (ITEMS.has(id)) return { pic: picOf(`item-${id}`), size, sources: [`items/dream-world/${id}.png`], since: draws }
+  function wishOf(id: string, { size, form = '', isShiny, gender, ink }: Wanted): Wish | null {
+    const how = { size, look: `${size} ${ink}`, head: headOf(size, ink), since: draws }
+    if (ITEMS.has(id)) return { pic: picOf(`item-${id}`), ...how, sources: [`items/dream-world/${id}.png`] }
     const number = NUMBERS.get(id)
     if (!number) return null
     const forms = Object.hasOwn(FORMS, id) ? FORMS[id]! : {}
@@ -157,7 +171,7 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
       `${POKEMON}/official-artwork/${shiny}${name}.png`,
     ])
     if (isHers) sources.unshift(`${POKEMON}/home/${shiny}female/${file}.png`)
-    return { pic: picOf(`${file}${isHers ? '-female' : ''}${isShiny ? '-shiny' : ''}`), size, sources, since: draws }
+    return { pic: picOf(`${file}${isHers ? '-female' : ''}${isShiny ? '-shiny' : ''}`), ...how, sources }
   }
 
   async function run(pic: Pic, isLoad: boolean, timeout: number, script: string, ...args: string[]) {
@@ -234,20 +248,20 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
     } else pic.siteAt[at] = now() + RETRY_MS
   }
 
-  async function wrap(pic: Pic, size: number) {
+  async function wrap({ pic, look, head }: Wish) {
     const name = `${born}-art-${count++}.svg`
     const [from, to] = [`${downloads}/${pic.name}.png`, `${appHome}/${FOLDER}/${name}`]
-    const { code, isWanted } = await run(pic, false, MAKE_MS, WRAP, from, to, `${size}`)
+    const { code, isWanted } = await run(pic, false, MAKE_MS, WRAP, from, to, head)
     if (!isWanted) return void removeFiles([name])
     if (code) {
       if (code === 3) pic.bytes = 0
       pic.retryAt = now() + RETRY_MS
       return
     }
-    pic.files.set(size, name)
+    pic.files.set(look, name)
     changes++
-    const sizes = [...wishes.values()].filter(wish => wish.pic === pic).map(wish => wish.size)
-    const old = [...pic.files].filter(([other]) => other !== size && !sizes.includes(other))
+    const looks = [...wishes.values()].filter(wish => wish.pic === pic).map(wish => wish.look)
+    const old = [...pic.files].filter(([other]) => other !== look && !looks.includes(other))
     for (const [other] of old) pic.files.delete(other)
     void removeFiles(old.map(([, file]) => file))
     trim()
@@ -277,13 +291,13 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
       const asked = new Set<string>()
       places.set(place ?? '', asked)
       return (id, wanted) => {
-        const key = JSON.stringify([id, wanted.form, wanted.gender, wanted.isShiny, wanted.size])
+        const key = JSON.stringify([id, wanted.form, wanted.gender, wanted.isShiny, wanted.size, wanted.ink])
         const wish = wishes.get(key) ?? wishOf(id, wanted)
         if (!wish) return null
         wishes.set(key, wish)
         asked.add(key)
         wish.pic.usedAt = ++uses
-        const name = wish.pic.files.get(wish.size)
+        const name = wish.pic.files.get(wish.look)
         return name ? `${FOLDER}/${name}` : null
       }
     },
@@ -295,13 +309,18 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
         return
       }
       for (const [pic, { lostAt }] of jobs) if (now() >= lostAt) jobs.delete(pic)
-      const isFree = (isLoad: boolean) => [...jobs.values()].filter(job => job.isLoad === isLoad).length < AT_ONCE
-      const due = [...wishes.values()].filter(({ pic, size }) => !pic.files.has(size)).sort((a, b) => b.since - a.since)
-      for (const { pic, size, sources } of due) {
+      const isFree = (isLoad: boolean) =>
+        [...jobs.values()].filter(job => job.isLoad === isLoad).length < (isLoad ? LOADS : MAKES)
+      // The large one of who is chosen first.
+      const due = [...wishes.values()]
+        .filter(({ pic, look }) => !pic.files.has(look))
+        .sort((a, b) => b.size - a.size || b.since - a.since)
+      for (const wish of due) {
+        const { pic, sources } = wish
         if (jobs.has(pic) || now() < pic.retryAt) continue
         const file = sources[pic.source]
         if (pic.bytes) {
-          if (isFree(false)) void wrap(pic, size)
+          if (isFree(false)) void wrap(wish)
         } else if (file && isFree(true)) {
           const at = sites.findIndex((site, i) => now() >= Math.max(site.pausedUntil, pic.siteAt[i]!))
           if (at >= 0) void load(pic, file, at)

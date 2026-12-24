@@ -51,7 +51,10 @@ export default async function ({ app, run, state, until, shot, status }) {
     shot(name)
   }
   fs.mkdirSync(`${app}/mods/kit-pictures`, { recursive: true })
-  for (let i = 1; i <= 960; i++) fs.writeFileSync(`${app}/mods/kit-pictures/${i}.svg`, standIn(i))
+  for (let i = 1; i <= 960; i++) {
+    fs.writeFileSync(`${app}/mods/kit-pictures/${i}.svg`, standIn(i))
+    fs.writeFileSync(`${app}/mods/kit-pictures/${i}-ink.svg`, standIn(i).replace(/fill="#\w+"/g, 'fill="#808080"'))
+  }
   run('space.new', { name: 'e2e' })
   await sleep(1200)
 
