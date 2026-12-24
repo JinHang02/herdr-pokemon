@@ -105,6 +105,7 @@ export default async function (box) {
   await look('windows-search')
   // Who leaves the party under a search that doesn't find it is told of.
   const order = () => saved().party.map(m => m.id)
+  await ask('choose', 'x18')
   await ask('press', 'swap-2')
   await isSaved(() => !order().includes('c'))
   await desk(d => d.toast === 'Charmander is in the box, hidden by your filter.')
