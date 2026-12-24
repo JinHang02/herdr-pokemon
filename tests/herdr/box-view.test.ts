@@ -13,7 +13,10 @@ const herdr = {
   rows: [] as number[],
   waiting: [] as ((command: string) => void)[],
 }
-Object.assign(globalThis, { herdrs: herdr })
+let isBroken = false
+// As on a Mac, wherever the tests run.
+Object.defineProperty(process, 'platform', { ...Object.getOwnPropertyDescriptor(process, 'platform'), value: 'darwin' })
+Object.assign(globalThis, { herdrs: herdr, isBroken: () => isBroken })
 // An element keeps the last arguments of each call on it.
 const KIT = `
   const el = of => new Proxy(of, { get: (_, k) => (k === 'of' ? of : (...a) => ((of[k] = a), el(of))) })
@@ -34,7 +37,7 @@ const KIT = `
   export const notify = ({ title }) => void h.told.push(title), closeOverlay = id => void h.closed.push(id)
   export const openOverlay = ({ props }) => (h.ran.push('open ' + props.how), 'o1')
   export const checking = () => false, props = () => ({}), window = () => ({ visible: true }), setShared = () => {}
-  export const exec = async () => ({ code: 0, stdout: '' }), home = () => '/home', appHome = () => '/app'
+  export const exec = async () => { if (globalThis.isBroken()) throw new Error('no Git'); return { code: 0, stdout: '' } }, home = () => '/home', appHome = () => '/app'
   export const layout = () => ({ children: [{ id: 'pokemon', size: { px: 197 }, content: { mod: 'pokemon' } }] })
   export const nextCommand = () => new Promise(done => h.waiting.push(done))`
 registerHooks({
@@ -50,6 +53,9 @@ const { default: Pokemon } = await import('../../src/herdr/main')
 const { closeScreen, hasKeys, openScreen, Screen } = await import('../../src/herdr/screen')
 const { game } = await import('../../src/herdr/game')
 const { sharePages } = await import('../../src/herdr/shared')
+
+// The game's own, before the tests' stand-in.
+const play = game.command
 
 let clock = 0
 let asked: string[] = []
@@ -430,6 +436,27 @@ test('the entries leave room for the buttons under them in the 85% of the window
     Object.assign(globalThis, { window })
     view.close()
   }
+})
+
+test('a start that fails is told in the dialog, which can be closed, and in the box', async t => {
+  t.mock.method(console, 'error', () => {})
+  t.after(() => (isBroken = false))
+  isBroken = true
+  const cx = {
+    focus_handle: () => ({ focus() {}, release() {} }),
+    timer: { every() {}, after() {} },
+    notify() {},
+  } as any
+  const view = new Pokemon()
+  view.box = new ConnectView('mod-connect', agentPages('connect'), cx)
+  await view.start(cx)
+  assert.match(connectState()!.text, /can't start: no Git/)
+  assert.deepEqual(connectState()!.buttons, ['Close'])
+  clock += 700
+  view.box.press('enter')
+  assert.deepEqual(herdr.closed, ['mod-connect'])
+  view.box.close()
+  assert.match(await play.call(game, 'pokemon', 'party'), /can't start: no Git/)
 })
 
 test('a render that Herdr stopped is told of at the next one, and one that threw is not called stopped', t => {

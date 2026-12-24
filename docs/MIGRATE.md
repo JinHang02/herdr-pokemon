@@ -1,6 +1,6 @@
 # Move a party from Claude Code to Herdr
 
-For a person who plays [Pokémon Journey in Claude Code](https://github.com/JinHang02/claude-code-pokemon) and wants to go on in Herdr. It is written for an agent to follow. Paste this to one:
+For a person who plays [Pokémon Journey in Claude Code](https://github.com/JinHang02/claude-code-pokemon) and wants to go on in Herdr. The steps are for a Mac. It is written for an agent to follow. Paste this to one:
 
 ```text
 Read https://github.com/JinHang02/herdr-pokemon/blob/main/docs/MIGRATE.md and move my Pokémon from Claude Code to Herdr.

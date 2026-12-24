@@ -1,7 +1,7 @@
 // The entries that make Claude Code and Codex run the mod's hook, put into the person's own file and taken out again as
 // text: whatever else is in it keeps every byte.
 import { isObject } from './game/travel-regions.js'
-import { messageOf } from './host.js'
+import { isWindows, messageOf } from './host.js'
                                 
 
                                       
@@ -19,7 +19,12 @@ const EVENTS                                                    = {
   },
   codex: { PreToolUse: '^Bash$', PostToolUse: '^Bash$' },
 }
-const BOTH = { PreCompact: undefined, PostCompact: undefined, SubagentStart: undefined, SubagentStop: undefined }
+const BOTH                                     = {
+  PreCompact: undefined,
+  PostCompact: undefined,
+  SubagentStart: undefined,
+  SubagentStop: undefined,
+}
 
 const quoted = (script        ) => `'${script.replaceAll("'", "'\\''")}'`
 // Silent and never a failure: outside Herdr, with the mod or Node gone, or whatever the hook does.
@@ -31,7 +36,11 @@ const runOf = (event        , script        ) =>
 const entriesOf = (agent       , script        ) =>
   Object.entries({ ...EVENTS[agent], ...BOTH }).map(([event, matcher]) => ({
     event,
-    group: { matcher, hooks: [{ type: 'command', command: runOf(event, script), async: true, timeout: 10 }] },
+    // Claude Code has a second shell there. Only there: entries that change ask to be connected again.
+    group: {
+      matcher: isWindows() ? matcher?.replace(/^Bash/, 'Bash|PowerShell') : matcher,
+      hooks: [{ type: 'command', command: runOf(event, script), async: true, timeout: 10 }],
+    },
   }))
 
 // A value of the text: where it stands, and what is in it. `at`: where an item begins, its key included.
@@ -215,7 +224,7 @@ async function nodeRefusal(io     ) {
   const said = await io.exec('node', ['--version'], { timeout: 5000 }).catch(() => null)
   const [version, major, minor] = /^v(\d+)\.(\d+)\S*/.exec(said?.stdout ?? '') ?? []
   if (Number(major) > 22 || (Number(major) === 22 && Number(minor) >= 18)) return
-  return `The hook runs on Node.js 22.18 or newer, and ${version ? `this Mac has ${version}` : 'Herdr finds none on this Mac'}. Install it, then try again.`
+  return `The hook runs on Node.js 22.18 or newer, and ${version ? `this Mac has ${version}` : 'Herdr finds none on this Mac'}. ${version ? 'Install it, then try again.' : 'Install it, then quit Herdr and open it again.'}`
 }
 
 /** What a yes would do to the agent's file. Writes nothing. */
@@ -225,6 +234,11 @@ export async function planFor(io     , agent       , how     )                {
   const hooks = Object.fromEntries(entriesOf(agent, io.hook).map(({ event, group }) => [event, [group]]))
   const plan       = { agent, how, file, entries: JSON.stringify({ hooks }, null, 2), text: null, next: '' }
   const no = (refusal        ) => ({ ...plan, refusal })
+  // It runs them with cmd.exe there, which can't read the entries.
+  if (agent === 'codex' && how === 'connect' && isWindows())
+    return no(
+      "Codex can't be connected on Windows yet: it runs hooks in a way the mod's don't work with. Its finished turns and commits still earn XP.",
+    )
   try {
     const at = await stateOf(io, file)
     const isOut = how === 'disconnect'

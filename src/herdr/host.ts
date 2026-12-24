@@ -57,18 +57,27 @@ export const messageOf = (err: unknown) => (err instanceof Error ? err.message :
 // What a copy of the mod can do for the game. The game brings the rest: it outlives the copy.
 export type Outside = Omit<Io, 'after' | 'redraw'>
 
+// Herdr calls it `windows`, Node `win32`; a browser (e2e/web) has no `process`.
+export const isWindows = () => typeof process !== 'undefined' && /^win/.test(process.platform)
+
+const NEEDS_GIT =
+  "it needs Git for Windows (https://gitforwindows.org). Install it, then quit Herdr and open it again. With Herdr set to use WSL it doesn't work."
+async function gitsSh(exec: Io['exec']) {
+  const { code, stdout, stderr } = await exec('git', ['--exec-path'], { timeout: 5000 }).catch(err => {
+    throw new Error(/not found/.test(messageOf(err)) ? NEEDS_GIT : `Git didn't answer: ${messageOf(err)}`)
+  })
+  if (code) throw new Error(`Git didn't answer: ${stderr?.trim()}`)
+  // Another Git, WSL's or MSYS2's, has its programs elsewhere.
+  const [, root] = /^(.+)\/[^/]+\/libexec\/git-core$/.exec(stdout.trim()) ?? []
+  if (!root) throw new Error(NEEDS_GIT)
+  return `${root}/bin/sh.exe`
+}
+
 /** `exec` as the mod's commands need it: Windows has no sh, env, date or printenv, but Git for Windows brings them all. */
 function execOn(exec: (typeof import('herdr'))['exec']): Io['exec'] {
-  // Herdr calls it `windows`, Node `win32`; a browser (e2e/web) has no `process`.
-  if (typeof process === 'undefined' || !/^win/.test(process.platform))
-    return (cmd, args, opts) => exec(cmd, args, opts)
-  const sh = exec('git', ['--exec-path'], { timeout: 5000 }).then(
-    ({ stdout }) => stdout.trim().replace(/\/[^/]+\/libexec\/git-core$/, '/bin/sh.exe'),
-    () => {
-      throw new Error('it needs Git for Windows (https://gitforwindows.org). Install it, then open Herdr again')
-    },
-  )
-  return async (cmd, args, opts) => exec(await sh, ['-c', 'exec "$0" "$@"', cmd, ...args], opts)
+  if (!isWindows()) return (cmd, args, opts) => exec(cmd, args, opts)
+  const sh = gitsSh(exec)
+  return async (cmd, args, opts) => exec(await sh, cmd === 'sh' ? args : ['-c', 'exec "$0" "$@"', cmd, ...args], opts)
 }
 
 export async function createIo(

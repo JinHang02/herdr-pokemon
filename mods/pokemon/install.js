@@ -3,6 +3,7 @@
 
                                           
 import { stateOf } from './connect.js'
+import { isWindows } from './host.js'
                                      
 import { SIZES } from './strip.js'
 
@@ -107,7 +108,7 @@ async function planFor(io     , herdr      , how           ) {
     )
   if (at !== 'ok' && !isShipped)
     return no(
-      "The file can't be changed: it isn't there, or it or its folder is closed to writing. In Finder choose Get Info on it and set “Read & Write”, then try again.",
+      `The file can't be changed: it isn't there, or it or its folder is closed to writing. ${isWindows() ? 'Allow it' : 'In Finder choose Get Info on it and set “Read & Write”'}, then try again.`,
     )
   const text = (await io.read(file)) ?? ''
   let tree      

@@ -438,9 +438,12 @@ function keeper(file        )         {
 }
 
 export const game = {
+  /** Why no copy could start it, which a command then answers. */
+  failed: '',
   // Once per app, whichever copy comes first; every copy then calls `beat`, so it goes on when one closes.
   start(outside         ) {
     if (host) return
+    game.failed = ''
     io = lastingIo(outside)
     core = createCore(io)
     host = createHost(io, keeper(fileKeeper(io)))
@@ -502,7 +505,7 @@ export const game = {
   },
   /** @param columns how wide the answer may be; any width without it. */
   async command(command        , args        , columns         )                  {
-    if (!engine || away) return trouble?.text ?? 'The Pokémon are not here yet.'
+    if (!engine || away) return trouble?.text ?? (game.failed || 'The Pokémon are not here yet.')
     try {
       return (await engine.call('command.run', { command, args, presentation: { columns } })).text ?? ''
     } catch (err) {

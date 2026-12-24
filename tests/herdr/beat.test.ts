@@ -11,6 +11,8 @@ import { save } from './opened'
 const LEAD = 2
 const files: Record<string, string> = { '/app/data/pokemon/store.json': JSON.stringify({ save, imported: true }) }
 const herdr = { files, given: {}, isVisible: true, zoom: 1, reads: 0, opened: 0 }
+// As on a Mac, wherever the tests run.
+Object.defineProperty(process, 'platform', { ...Object.getOwnPropertyDescriptor(process, 'platform'), value: 'darwin' })
 Object.assign(globalThis, {
   herdrs: herdr,
   fetch: async (url: string) => ({

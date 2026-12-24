@@ -1,6 +1,7 @@
 // The hook of Claude Code and Codex: one JSON payload in, at most one line appended to the events file. Whatever comes
 // in, it prints nothing and exits 0: the agent must never notice it.
 import fs from 'node:fs'
+import { homedir } from 'node:os'
 
 import { STREAK } from '../game/reactions'
 import { outcomeOf } from './outcome'
@@ -51,7 +52,8 @@ async function main() {
   const payload = await input()
   // Nothing to tell, whatever failed before: the file isn't touched.
   if (!outcomeOf(payload, { HC_TERMINAL_ID }, 1)) return
-  const dir = `${HOME}/.local/state/pokemon-herdr`
+  // Not HOME itself: on Windows Git's sh can set it to another drive, where the game doesn't look.
+  const dir = `${homedir()}/.local/state/pokemon-herdr`
   const file = `${dir}/events.jsonl`
   let { fd, at } = open(dir, file)
   if (at.size > FULL && fs.lstatSync(file).ino === at.ino) {

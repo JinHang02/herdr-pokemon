@@ -3,6 +3,7 @@ import type * as Herdr from 'herdr'
 
 import type { Page } from './connect-view'
 import { stateOf } from './connect'
+import { isWindows } from './host'
 import type { Outside } from './host'
 import { SIZES } from './strip'
 
@@ -107,7 +108,7 @@ async function planFor(io: Mac, herdr: Desk, how: LayoutHow) {
     )
   if (at !== 'ok' && !isShipped)
     return no(
-      "The file can't be changed: it isn't there, or it or its folder is closed to writing. In Finder choose Get Info on it and set “Read & Write”, then try again.",
+      `The file can't be changed: it isn't there, or it or its folder is closed to writing. ${isWindows() ? 'Allow it' : 'In Finder choose Get Info on it and set “Read & Write”'}, then try again.`,
     )
   const text = (await io.read(file)) ?? ''
   let tree: Node

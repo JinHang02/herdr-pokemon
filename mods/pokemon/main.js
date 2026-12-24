@@ -154,6 +154,8 @@ export default class Pokemon extends View {
     } catch (err) {
       console.error(`Pokémon: ${err}`)
       this.error = `The Pokémon can't start: ${err instanceof Error ? err.message : err}`
+      game.failed = this.error
+      if (this.box instanceof ConnectView) this.box.fail(this.error)
       cx.notify()
     }
   }

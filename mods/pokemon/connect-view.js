@@ -158,6 +158,13 @@ export class ConnectView {
     if (!this.isShut) this.rest(plan)
   }
 
+  /** What it needs didn't start: that alone is left to say. */
+  fail(refusal        ) {
+    if (this.isShut) return
+    this.pages = [this.pages[this.page] ]
+    this.rest({ file: '', entries: '', notes: [], refusal })
+  }
+
   rest(plan      , said = '') {
     Object.assign(this, { plan, said, isBusy: false, at: 0, shownAt: Date.now(), isDirty: true })
     this.scroll.scroll_to_item(0)

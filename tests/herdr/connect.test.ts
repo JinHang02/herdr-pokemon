@@ -122,6 +122,35 @@ test('the entries: each event the game needs and no other, in the background, si
   assert.equal(run({ HC_TERMINAL_ID: 't1' }), '0\n')
 })
 
+const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+const asOn = (t: TestContext, value: string) => {
+  t.after(() => Object.defineProperty(process, 'platform', platform))
+  Object.defineProperty(process, 'platform', { ...platform, value })
+}
+
+test('Claude Code is asked for its PowerShell commands too, on Windows alone', t => {
+  const matchers = () =>
+    ['PreToolUse', 'PostToolUse', 'PostToolUseFailure'].map(event => JSON.parse(on('{}')).hooks[event][0].matcher)
+  asOn(t, 'darwin')
+  const mac = on('{}')
+  assert.deepEqual(matchers(), ['Bash', 'Bash', 'Bash|Edit|Write|NotebookEdit'])
+  for (const value of ['win32', 'windows']) {
+    asOn(t, value)
+    assert.deepEqual(matchers(), ['Bash|PowerShell', 'Bash|PowerShell', 'Bash|PowerShell|Edit|Write|NotebookEdit'])
+    assert.notEqual(on(mac), mac, 'one connected before is renewed')
+    assert.equal(off(on(mac)), '{}')
+  }
+})
+
+test("Codex isn't connected on Windows, where it runs hooks without sh; its entries still come out", async t => {
+  const { files, plan } = mac(t)
+  asOn(t, 'windows')
+  assert.match((await plan('codex')).refusal!, /can't be connected on Windows/)
+  fs.writeFileSync(files.codex, on('{}', 'codex'))
+  assert.match((await plan('codex')).refusal!, /can't be connected on Windows/)
+  assert.doesNotMatch((await plan('codex', 'disconnect')).refusal ?? '', /Windows/)
+})
+
 // Every command the game's own TEST and BUILD take, from the words of their patterns.
 function commandsOf(name: string): string[] {
   const text = fs.readFileSync(path.join(import.meta.dirname, '../../src/game/reactions.ts'), 'utf8')
@@ -252,6 +281,7 @@ test('a file that is not what it should be is refused, not mended', () => {
 // A Mac as Herdr has it, over a folder of its own.
 function mac(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon connect '))
+  asOn(t, 'darwin')
   t.after(() => (execFileSync('chmod', ['-R', 'u+rwx', root]), fs.rmSync(root, { recursive: true, force: true })))
   const box = { node: 'v22.18.0' as string | null, before: () => {} }
   const io = {
@@ -392,7 +422,7 @@ test('Node missing or older than 22.18 is said, to connect only', async t => {
   const { box, files, plan } = mac(t)
   fs.writeFileSync(files.claude, on('{}'))
   for (const [version, why] of [
-    [null, /Node.js 22.18 or newer.*finds none/],
+    [null, /Node.js 22.18 or newer.*finds none.*quit Herdr and open it again/],
     ['v22.17.1', /this Mac has v22.17.1/],
     ['v18.20.0', /this Mac has v18/],
     ['what?', /finds none/],

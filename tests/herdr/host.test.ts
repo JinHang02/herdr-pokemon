@@ -143,7 +143,22 @@ test("on Windows every program is started through Git's own sh; without Git, the
     assert.deepEqual(calls, [
       ['C:/Program Files/Git/bin/sh.exe', ['-c', 'exec "$0" "$@"', 'date', '+%z'], { timeout: 5 }],
     ])
-    await assert.rejects(open({ exec: () => Promise.reject(new Error('not found')) }), /needs Git for Windows/)
+    calls.length = 0
+    await io.exec('sh', ['-c', 'ls "$1"', 'sh', '/x'], { timeout: 5 })
+    assert.deepEqual(calls, [['C:/Program Files/Git/bin/sh.exe', ['-c', 'ls "$1"', 'sh', '/x'], { timeout: 5 }]])
+    const git = (answer: object | Error) =>
+      open({ exec: async () => (answer instanceof Error ? Promise.reject(answer) : answer) })
+    const needed = /needs Git for Windows .*Install it/
+    // Herdr's own words.
+    await assert.rejects(git(new Error('`herdr.exec`: cannot run git: program not found')), needed)
+    // WSL's Git, and MSYS2's.
+    for (const stdout of ['/usr/lib/git-core\n', 'C:/msys64/usr/lib/git-core\n'])
+      await assert.rejects(git({ code: 0, stdout, stderr: '' }), needed)
+    for (const [answer, why] of [
+      [new Error('`herdr.exec`: git took longer than 5 s and was stopped'), /took longer than 5 s/],
+      [{ code: 128, stdout: '', stderr: 'fatal: bad config\n' }, /fatal: bad config/],
+    ] as const)
+      await assert.rejects(git(answer), (err: Error) => why.test(err.message) && !/Install/.test(err.message))
   }
   Object.defineProperty(process, 'platform', { ...platform, value: 'darwin' })
   const calls: unknown[][] = []

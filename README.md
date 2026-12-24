@@ -16,7 +16,7 @@ You need a Mac or a Windows PC with the [Herdr](https://herdr.dev) desktop app, 
 
 ### 1. Get the mod
 
-In a terminal:
+On a Mac, in a terminal:
 
 ```sh
 git clone https://github.com/JinHang02/herdr-pokemon.git
@@ -47,12 +47,14 @@ Choose **Pokémon: connect agents** in the palette. It's optional: [Agents](#age
 
 ### Update
 
-In the `herdr-pokemon` folder:
+On a Mac, in the `herdr-pokemon` folder:
 
 ```sh
 git pull
 cp -R mods/pokemon mods/pokemon-add ~/.config/herdr-app/mods/
 ```
+
+Then quit Herdr and open it again. Your terminals keep running.
 
 Installed by an agent? Paste this to one:
 
@@ -64,7 +66,7 @@ Your party stays. It isn't in these folders.
 
 ### Your party
 
-- **You have the Claude Code mod:** your party comes along by itself the first time the game starts. Its save is only read. From then on the two are separate. [Move a party from Claude Code to Herdr](docs/MIGRATE.md) has the steps, also for when Herdr has a party already. An agent can follow it for you.
+- **You have the Claude Code mod:** your party comes along by itself the first time the game starts. Its save is only read. From then on the two are separate. [Move a party from Claude Code to Herdr](docs/MIGRATE.md) has the steps, also for when Herdr has a party already. They are for a Mac. An agent can follow it for you.
 - **You start fresh:** the game asks you to choose your first partner: Bulbasaur, Charmander or Squirtle.
 - **You use Herdr on several Macs:** each has a party of its own, until you [share one](#use-one-party-on-several-macs).
 
@@ -77,6 +79,7 @@ You also need [Git for Windows](https://gitforwindows.org), with its usual setti
    ```powershell
    git clone https://github.com/JinHang02/herdr-pokemon.git
    cd herdr-pokemon
+   New-Item -ItemType Directory -Force $HOME\.config\herdr-app\mods
    Copy-Item -Recurse -Force mods\pokemon, mods\pokemon-add $HOME\.config\herdr-app\mods\
    ```
 
@@ -88,14 +91,14 @@ To update, run `git pull` and the `Copy-Item` line again, then quit Herdr and op
 To remove it, follow [Remove it](#remove-it), with this for its step 4:
 
 ```powershell
-Remove-Item -Recurse -Force $HOME\.config\herdr-app\mods\pokemon, $HOME\.config\herdr-app\mods\pokemon-add, $HOME\.config\herdr-app\mods\pokemon-pictures
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $HOME\.config\herdr-app\mods\pokemon, $HOME\.config\herdr-app\mods\pokemon-add, $HOME\.config\herdr-app\mods\pokemon-pictures
 ```
 
 Good to know:
 
-- Where this README or the mod says "Mac", a PC works too: it can use a party that a Mac shares. The steps in **System Settings** are for Macs only.
-- **Connect agents** was tried on Windows with Claude Code's entries only, not with Codex.
-- With Herdr set to use WSL, it wasn't tried.
+- Where this README or the mod says "Mac", a PC works too: it can use a party that a Mac shares. The steps in **System Settings** and those marked for a Mac are for Macs only.
+- **Connect agents** works with Claude Code, for the commands it runs with Bash and with PowerShell. Codex can't be connected on Windows: it runs hooks in a way the mod's don't work with. Its finished turns and commits still earn XP.
+- With Herdr set to use WSL, the mod doesn't work.
 
 ## Use one party on several Macs
 
@@ -154,7 +157,7 @@ It worked when both Macs show the same Pokémon and the same ₽. What you do on
 
 - **This Mac's own party is kept.** It is put aside when you use a shared one, and comes back with **Pokémon: stop sharing**.
 - **"Waiting for studio":** that Mac is off, asleep or can't be reached. Your Pokémon are safe there. The strip comes back by itself; until then this Mac's agents earn nothing. If `studio` is on, `hc machine ls` tells why.
-- **"studio needs a login":** run `hc machine login studio`. If your ssh key has a passphrase, `ssh-add --apple-use-keychain ~/.ssh/id_ed25519` (or your key's name) before that saves you from typing it each time.
+- **"studio needs a login":** run `hc machine login studio`. If your ssh key has a passphrase, on a Mac `ssh-add --apple-use-keychain ~/.ssh/id_ed25519` (or your key's name) before that saves you from typing it each time.
 - **After `studio` restarts**, such as for a macOS update, someone has to log in there and open Herdr before its agents earn again. To choose the time yourself, turn off **System Settings → General → Software Update → Automatic Updates → Install macOS updates**.
 - **XP:** each Mac pays for the agents that run on it, so nothing is paid twice. For that the Herdr app must be open on it, with the strip or the Poké Ball in its layout. A locked screen is fine. [Connect agents](#agents) on each Mac by itself.
 - **Each Mac has its own** strip size, `off` and wild Pokémon. The region is the same everywhere.
@@ -165,7 +168,7 @@ It worked when both Macs show the same Pokémon and the same ₽. What you do on
 
 ### Move the party to another Mac by hand
 
-For when `studio` is gone for good, or another Mac should keep the party. Each Mac that uses the party has a copy of it, made at each start and once an hour.
+These steps are for a Mac. For when `studio` is gone for good, or another Mac should keep the party. Each Mac that uses the party has a copy of it, made at each start and once an hour.
 
 1. If `studio` still works: quit and open Herdr on the new Mac and wait for your Pokémon, which makes a fresh copy. Then choose **Pokémon: stop sharing** on `studio`, and don't play or let agents work in between. Without `studio`, the copy can be an hour old or more.
 2. On the new Mac choose **Pokémon: stop sharing**, wait until Herdr is back, then quit it.
@@ -232,7 +235,7 @@ Show the strip first (**Pokémon: hide / show**): with neither it nor the Poké 
 1. **Pokémon: stop sharing**, if you share a party. Wait until Herdr is back and says that the party is no longer shared, or that this Mac's own is back. Herdr on the main Mac still keeps the last shared copy after that.
 2. **Pokémon: disconnect agents**, if you connected any. Only the mod can take its entries out for you.
 3. **Pokémon: remove from my layout**, in each layout that has the strip. This also deletes the pictures the mod drew.
-4. Delete the folders:
+4. Delete the folders, on a Mac with:
 
    ```sh
    rm -rf ~/.config/herdr-app/mods/pokemon ~/.config/herdr-app/mods/pokemon-add ~/.config/herdr-app/mods/pokemon-pictures

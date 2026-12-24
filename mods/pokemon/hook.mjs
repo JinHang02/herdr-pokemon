@@ -423,7 +423,8 @@ function outcomeOf(payload         , env                             , streak   
   // One that a Stop hook of the person's sends on stops again: it was told the first time.
   if (event === 'Stop') return e.stop_hook_active ? null : of([], { reply: true })
 
-  const tool = textOf(e.tool_name)
+  // Claude Code's second shell, on Windows.
+  const tool = textOf(e.tool_name).replace(/^PowerShell$/, 'Bash')
   const input = recordOf(e.tool_input)
   const command = tool === 'Bash' ? ends(textOf(input.command), 16_000) : undefined
   if (command === '') return null
@@ -466,6 +467,7 @@ function outcomeOf(payload         , env                             , streak   
 // The hook of Claude Code and Codex: one JSON payload in, at most one line appended to the events file. Whatever comes
 // in, it prints nothing and exits 0: the agent must never notice it.
 import fs from 'node:fs'
+import { homedir } from 'node:os'
 
 
 const LONGEST = 8 << 20
@@ -514,7 +516,8 @@ async function main() {
   const payload = await input()
   // Nothing to tell, whatever failed before: the file isn't touched.
   if (!outcomeOf(payload, { HC_TERMINAL_ID }, 1)) return
-  const dir = `${HOME}/.local/state/pokemon-herdr`
+  // Not HOME itself: on Windows Git's sh can set it to another drive, where the game doesn't look.
+  const dir = `${homedir()}/.local/state/pokemon-herdr`
   const file = `${dir}/events.jsonl`
   let { fd, at } = open(dir, file)
   if (at.size > FULL && fs.lstatSync(file).ino === at.ino) {

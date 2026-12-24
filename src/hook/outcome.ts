@@ -75,7 +75,8 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
   // One that a Stop hook of the person's sends on stops again: it was told the first time.
   if (event === 'Stop') return e.stop_hook_active ? null : of([], { reply: true })
 
-  const tool = textOf(e.tool_name)
+  // Claude Code's second shell, on Windows.
+  const tool = textOf(e.tool_name).replace(/^PowerShell$/, 'Bash')
   const input = recordOf(e.tool_input)
   const command = tool === 'Bash' ? ends(textOf(input.command), 16_000) : undefined
   if (command === '') return null

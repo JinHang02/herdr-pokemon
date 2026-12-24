@@ -274,6 +274,12 @@ test('however long a command or its output, it is read soon, and its two ends co
   assert.deepEqual(says('claude', long, `${'ok\n'.repeat(100_000)}5 passed`), ['boulder-end', 'cheer'])
 })
 
+test("a command of Claude Code's PowerShell tool counts as one of Bash", () => {
+  const { tool_name: _, ...payload } = after('claude', RUNS.passed!) as Record<string, unknown>
+  const { t: _t, ...outcome } = outcomeOf({ ...payload, tool_name: 'PowerShell' }, { HC_TERMINAL_ID: 't7' }, 0)!
+  assert.deepEqual(outcome, { terminal: 't7', happenings: ['boulder-end', 'cheer'], tests: true })
+})
+
 const HOOK = path.join(import.meta.dirname, '../../mods/pokemon/hook.mjs')
 function home(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon hook '))
@@ -286,7 +292,7 @@ function home(t: TestContext) {
       input: text,
       encoding: 'utf8',
       timeout: 10_000,
-      env: { HOME: root, HC_TERMINAL_ID: 't7', ...more },
+      env: { HOME: root, USERPROFILE: root, HC_TERMINAL_ID: 't7', ...more },
     })
     assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: '', stderr: '' })
   }
@@ -460,7 +466,7 @@ test('many at once each leave a whole line', async t => {
       () =>
         new Promise(resolve => {
           const child = spawn(process.execPath, [HOOK], {
-            env: { HOME: root, HC_TERMINAL_ID: 't7' },
+            env: { HOME: root, USERPROFILE: root, HC_TERMINAL_ID: 't7' },
             stdio: ['pipe', 'ignore', 'ignore'],
           })
           child.on('close', resolve)
@@ -475,7 +481,7 @@ test('many at once each leave a whole line', async t => {
 test('an agent that never closes the pipe is not waited for', async t => {
   const { root } = home(t)
   const child = spawn(process.execPath, [HOOK], {
-    env: { HOME: root, HC_TERMINAL_ID: 't7' },
+    env: { HOME: root, USERPROFILE: root, HC_TERMINAL_ID: 't7' },
     stdio: ['pipe', 'ignore', 'ignore'],
   })
   t.after(() => child.kill())
