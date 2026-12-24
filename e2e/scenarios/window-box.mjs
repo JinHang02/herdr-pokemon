@@ -67,7 +67,6 @@ export default async function (box) {
       .join()
   const boxed = () => saved().box.map(m => m.id)
   const of = id => [...saved().party, ...saved().box].find(m => m.id === id)
-  const done = () => desk(d => !d.isWaiting && d.line.text)
   const open = async before => {
     await till(s => s.startedAt && s.startedAt !== before, 30_000)
     run('pokemon.watched yes')
@@ -173,10 +172,12 @@ export default async function (box) {
     await desk(d => d.s.name === null && d.at === 'nick' && d.hasKeys)
     await key('enter')
     await type('Zap')
-    // Pressed in the same moment as another change: made after it.
-    await ask('press', 'lead,save')
-    await isSaved(() => party() === 'p2,p0,p1' && of('p2').nickname === 'Zap')
-    await done()
+    // Another change of the same one leaves it open.
+    await ask('press', 'lead')
+    await isSaved(() => party() === 'p2,p0,p1')
+    await desk(d => !d.isWaiting && d.s.name === 'Zap' && d.at === 'name')
+    await key('enter')
+    await isSaved(() => of('p2').nickname === 'Zap')
     await desk(d => d.s.name === null && d.at === 'nick' && d.hasKeys)
     // Another one chosen while it is typed: saved for the one it was typed for.
     await key('enter')
