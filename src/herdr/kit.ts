@@ -35,6 +35,10 @@ const font = () =>
 /** A colour under the pointer. */
 export const pointedAt = (c: Color, p: Palette) => mix(c, p.isDark ? '#ffffff' : p.ink, p.isDark ? 0.09 : 0.05)
 
+/** One of the rail's four under the pointer. */
+export const railHover = (family: Family, p: Palette) =>
+  mix(p.family[family].fill, family === 'box' ? '#ffffff' : '#000000', family === 'box' ? 0.3 : 0.18)
+
 export const icon = (name: IconName, size: number, colour: Color) =>
   svg(`${ICONS}/${name}.svg`).flex_none().size(size).text_color(colour)
 
@@ -69,10 +73,14 @@ export type Press = {
   /** Why it can't be pressed now, in words. */
   off?: string | undefined
   group?: string
+  /** Of its group, the one that Tab comes to. */
+  isOn?: boolean
   radius: number
   ring?: Color | undefined
   border?: number
   role?: Role
+  /** The button is down on it: a drag may start. Herdr keeps one such handler an element, and this part has it. */
+  onDown?: ((e: MouseButtonEvent) => void) | undefined
   /** Pressed twice within half a second, it acts twice. */
   isQuick?: boolean
 }
@@ -80,12 +88,12 @@ export type Press = {
 export function pressable(
   ui: Ui,
   el: Element,
-  { id, label, onPress, off, group, radius, isQuick, ...how }: Press,
+  { id, label, onPress, off, group, isOn, radius, isQuick, ...how }: Press,
 ): Element {
   const press: Act = cx => {
     if (!off) ui.fire(onPress, cx, !isQuick)
   }
-  ui.stop({ id, press, ...(group ? { group } : {}) })
+  ui.stop({ id, press, ...(group ? { group, isOn: isOn === true } : {}) })
   return el
     .id(id)
     .relative()
@@ -94,10 +102,11 @@ export function pressable(
     .when(ui.at === id, el => el.aria_active_descendant())
     .when(!off, el => el.cursor_pointer())
     .when(Boolean(off), el => el.tooltip(off!))
-    .on_mouse_down('left', (_e, cx) => {
+    .on_mouse_down('left', (e, cx) => {
       cx.stop_propagation()
       ui.isByKeys = false
       ui.go(id, cx)
+      how.onDown?.(e)
     })
     .on_click((_e, cx) => press(cx))
     .when(ui.isAt(id), el => el.child(ring(radius, how.ring ?? ui.p.ink, how.border)))
@@ -107,10 +116,15 @@ export type ButtonProps = {
   id: string
   label: string
   onPress: Act
-  /** `main`: the window's one action. `keep`: the safe answer to a question. `link`: underlined, among text. */
-  kind?: 'main' | 'quiet' | 'danger' | 'keep' | 'link'
+  /**
+   * `main`: the window's one action. `risky`: quiet, and leads to a question; `danger`: does it, `keep`: doesn't.
+   * `link`: underlined, among text.
+   */
+  kind?: 'main' | 'quiet' | 'risky' | 'danger' | 'keep' | 'link'
   /** On a window of another colour than the action's, such as a link to the Pokédex. */
   family?: Family
+  /** Leads to something that can't be undone: `risky`, unless another kind is given. */
+  isBad?: boolean
   icon?: IconName
   /** Why it is off: said by its tooltip and to a screen reader. Say it beside the button too, with `foot` or `note`. */
   off?: string | undefined
@@ -126,7 +140,7 @@ export type ButtonProps = {
   speech?: string
 }
 export function button(ui: Ui, props: ButtonProps): Element {
-  const { id, label, kind = 'quiet', isWaiting, isSmall, isWide } = props
+  const { id, label, kind = props.isBad ? 'risky' : 'quiet', isWaiting, isSmall, isWide } = props
   const { p, size } = ui
   const off = isWaiting ? 'Waiting for an answer' : props.off
   if (kind === 'link') {
@@ -138,7 +152,7 @@ export function button(ui: Ui, props: ButtonProps): Element {
         .min_h(TARGET)
         .gap(5)
         .items_center()
-        .text_size(size.text.strong)
+        .text_size(isSmall ? size.text.label : size.text.strong)
         .font_semibold()
         .text_color(ink)
         .when(props.icon !== undefined, el => el.child(icon(props.icon!, 15, ink)))
@@ -152,12 +166,14 @@ export function button(ui: Ui, props: ButtonProps): Element {
       { ...props, label: props.speech ?? label, off, radius: 6, ring: props.ink },
     )
   }
+  const quiet: Fill = { fill: p.off, hover: p.line, press: mix(p.line, p.ink, 0.1), ink: p.ink }
   const fill: Fill = off
     ? { fill: p.off, hover: p.off, press: p.off, ink: p.muted }
     : {
         main: p.family[props.family ?? ui.family],
         danger: p.bad,
-        quiet: { fill: p.off, hover: p.line, press: mix(p.line, p.ink, 0.1), ink: p.ink },
+        quiet,
+        risky: { ...quiet, press: p.line, ink: p.bad.fill },
         keep: { fill: p.ink, hover: mix(p.ink, p.ground, 0.15), press: mix(p.ink, p.ground, 0.25), ink: p.ground },
       }[kind]
   const height = isSmall ? (size.isSmall ? 33 : 36) : size.isSmall ? 40 : 44
@@ -365,7 +381,7 @@ export function chips(ui: Ui, { id, label, chips }: { id: string; label: string;
     const ground = isOn ? p.ink : chip.onPress ? p.off : p.ground
     const el = (isTall ? v_flex() : h_flex())
       .h(height)
-      .px(isTall ? (size.isSmall ? 4 : 8) : size.isSmall ? 9 : 11)
+      .px(isTall ? (size.isSmall ? 2 : 8) : size.isSmall ? 9 : 11)
       .gap(isTall ? 0 : 6)
       .items_center()
       .justify_center()
@@ -398,6 +414,7 @@ export function chips(ui: Ui, { id, label, chips }: { id: string; label: string;
         onPress: chip.onPress,
         off: chip.off,
         group: id,
+        isOn,
         radius,
         isQuick: true,
       },
@@ -408,7 +425,7 @@ export function chips(ui: Ui, { id, label, chips }: { id: string; label: string;
     .role('group')
     .accessibility_label(label)
     .flex_none()
-    .gap(chips[0]?.count === undefined ? 5 : 4)
+    .gap(chips[0]?.count === undefined ? 5 : size.isSmall ? 3 : 4)
     .when(chips[0]?.count === undefined, el => el.flex_wrap())
     .children(chips.map(one))
 }
@@ -543,7 +560,7 @@ export function select(ui: Ui, { id, label, value, options, onPick, ...props }: 
     return true
   }
   return Popup.new(`${id}-popup`, trigger)
-    .anchor('bottom_left')
+    .anchor('top_left')
     .when(isOpen, el =>
       el.content(
         div()
@@ -556,12 +573,14 @@ export function select(ui: Ui, { id, label, value, options, onPick, ...props }: 
 export type CardState = 'unseen' | 'seen' | 'caught'
 export type CardProps = {
   /** At the top left: a number, a level. */
-  corner: string
+  corner?: string
   /** Under the corner: the region of a search's find. */
   under?: string
   marks?: IconName[]
   picture: Picture
   name: string
+  /** Under the name: `Lead, Lv 12`. */
+  sub?: string
   /** Not seen: dashed, without colour. Caught: on its type's colour. */
   state?: CardState
   paint?: Paint
@@ -569,21 +588,44 @@ export type CardProps = {
   /** The whole card in one sentence, for a screen reader. */
   speech: string
 }
-export type CardLook = { isChosen?: boolean; isFocused?: boolean; drag?: 'lifted' | 'target' | 'over' | '' }
+export type CardLook = {
+  isChosen?: boolean
+  isFocused?: boolean
+  /** Of the card, for its name to fit; without it a list's. */
+  width?: number
+  /** On a sheet, which has a card's own colour. */
+  isInset?: boolean
+  drag?: 'lifted' | 'target' | 'over' | ''
+}
 /** A card as a list draws it, with no handlers of its own. It fills what it is put in. */
-export function cardFace(ui: Ui, card: CardProps, { isChosen, isFocused, drag }: CardLook = {}): Element {
+export function cardFace(
+  ui: Ui,
+  card: CardProps,
+  { isChosen, isFocused, isInset, drag, ...look }: CardLook = {},
+): Element {
   const { p, size } = ui
   const isUnseen = card.state === 'unseen'
   const isCaught = card.state === 'caught' && card.paint
   const yellow = p.family.box
   const ground =
-    drag === 'over' ? yellow.fill : isCaught ? card.paint!.tint : isUnseen ? (p.isDark ? p.off : p.ground) : p.card
+    drag === 'over'
+      ? yellow.fill
+      : isCaught
+        ? card.paint!.tint
+        : isUnseen
+          ? p.isDark
+            ? p.off
+            : p.ground
+          : isInset
+            ? p.ground
+            : p.card
   const ink = drag === 'over' ? yellow.ink : isCaught ? card.paint!.ink : p.ink
-  const muted = drag === 'over' || isCaught ? ink : p.muted
+  const muted = drag === 'over' || isCaught || !card.state ? ink : p.muted
   const isFramed = isChosen || drag === 'over' || drag === 'target'
   const border = isFramed ? (drag === 'target' && !isChosen ? 2 : size.isSmall ? 3 : 4) : isUnseen ? 2 : 0
   const radius = size.isSmall ? 14 : 18
   const under = card.under !== undefined
+  const width = look.width ?? (size.list - 2 * size.pad + size.gap) / size.columns - size.gap
   return v_flex()
     .relative()
     .size_full()
@@ -608,7 +650,7 @@ export function cardFace(ui: Ui, card: CardProps, { isChosen, isFocused, drag }:
         .text_size(12)
         .line_height('14px')
         .text_color(muted)
-        .child(card.corner)
+        .child(card.corner ?? '')
         .when(under, el => el.child(div().font_normal().child(card.under!))),
     )
     .child(
@@ -617,17 +659,19 @@ export function cardFace(ui: Ui, card: CardProps, { isChosen, isFocused, drag }:
         .right(8 - border)
         .top(7 - border)
         .gap(2)
-        .children((card.marks ?? []).map(mark => icon(mark, size.isSmall ? 13 : 16, ink))),
+        .children((card.marks ?? []).map(mark => icon(mark, size.isSmall || card.marks!.length > 2 ? 13 : 16, ink))),
     )
-    .child(pictureOf(ui, card.picture, Math.round(size.picture * (under ? 0.76 : 1)), muted))
+    .child(pictureOf(ui, card.picture, Math.round(size.picture * (card.sub ? 0.82 : under ? 0.76 : 1)), muted))
     .child(
       div()
         .max_w_full()
-        .px(5)
+        .px(size.isSmall ? 2 : 5)
         .truncate()
+        .text_size(fitText(card.name, width - 2 * border - (size.isSmall ? 4 : 10), size.text.label, 11))
         .line_height(`${size.text.label + 6}px`)
         .child(card.name),
     )
+    .when(card.sub !== undefined, el => el.child(div().text_size(12).line_height('15px').child(card.sub!)))
     .when(card.isNew === true, el =>
       el.child(
         div()
@@ -659,6 +703,8 @@ export type LoneCardProps = CardProps & {
 /** A card beside the list, such as one of the party. */
 export function card(ui: Ui, { id, isChosen, onPress, zone, menu, width, height, ...face }: LoneCardProps): Element {
   const spot = zone === undefined ? null : { zone, key: id }
+  // Three in a row on the side, each on a ground of its own.
+  const third = (ui.sideWidth - (ui.size.isSmall ? 28 : 44) - 16) / 3 - 8
   const drag = spot ? ui.dragOf(spot.zone, id) : ''
   const el = pressable(ui, div().h(height ?? ui.size.cardRow - ui.size.gap), {
     id,
@@ -666,31 +712,28 @@ export function card(ui: Ui, { id, isChosen, onPress, zone, menu, width, height,
     onPress,
     radius: ui.size.isSmall ? 14 : 18,
     isQuick: true,
-    ...(zone ? { group: zone } : {}),
+    ...(spot ? { group: spot.zone, onDown: e => ui.grab(spot, e.position) } : {}),
   })
   if (width) el.w(width).flex_none()
   else el.flex_1().min_w(0)
-  return dropPlace(ui, el.child(cardFace(ui, face, { isChosen: isChosen === true, drag })), spot, true).when(
+  el.child(cardFace(ui, face, { isChosen: isChosen === true, isInset: true, drag, width: width ?? third })).when(
     menu !== undefined,
     el => el.on_mouse_down('right', () => askMenu(ui, menu!())),
   )
+  return spot ? dropPlace(ui, el, spot) : el
 }
 
 // The frame opens it, as it knows where in the window the pointer is.
 const askMenu = (ui: Ui, items: MenuItem[]) => void (ui.asked = items)
 
-/** Lets something dragged be dropped on an element, and `isSource` lets it be dragged. */
-export function dropPlace(ui: Ui, el: Element, spot: { zone: string; key: string } | null, isSource = false): Element {
-  if (!spot) return el
-  return el
-    .when(isSource, el => el.on_mouse_down('left', (e, cx) => (cx.stop_propagation(), ui.grab(spot, e.position))))
-    .when(ui.drag !== null, el =>
-      el.on_window_mouse_move(({ local_position: { x, y }, bounds }, cx) => {
-        const isOver = x >= 0 && y >= 0 && x < bounds.width && y < bounds.height
-        ui.hoverSpot(spot, isOver, cx)
-      }),
-    )
-}
+/** Lets something dragged be dropped on an element. */
+export const dropPlace = (ui: Ui, el: Element, spot: { zone: string; key: string }): Element =>
+  el.when(ui.drag !== null, el =>
+    el.on_window_mouse_move(({ local_position: { x, y }, bounds }, cx) => {
+      const isOver = x >= 0 && y >= 0 && x < bounds.width && y < bounds.height
+      ui.hoverSpot(spot, isOver, cx)
+    }),
+  )
 
 export type Group<T> = { title?: string; items: T[] }
 type Line<T> = { title: string; height: number } | { items: T[]; from: number; height: number }
@@ -736,6 +779,7 @@ export type ListProps<T> = {
   label: string
   shelf: Shelf
   groups: Group<T>[]
+  /** `''`: an empty place, where one was that left by itself. Nothing is drawn there and it can't be chosen. */
   keyOf(entry: T): string
   /** Draws an entry: `cardFace` or `itemFace`. No handler may be put on it: Herdr refuses them in a list. */
   face(entry: T, look: CardLook): Element
@@ -761,7 +805,8 @@ export function list<T>(ui: Ui, props: ListProps<T>): Element {
   const rowHeight = props.rowHeight ?? size.cardRow
   const lines = linesOf(groups, columns, rowHeight)
   const entries = groups.flatMap(g => g.items)
-  const at = entries.findIndex(entry => keyOf(entry) === chosen)
+  const keys = entries.map(keyOf)
+  const at = chosen ? keys.indexOf(chosen) : -1
   const cell = (size.list - 2 * size.pad + size.gap) / columns
   const page = Math.max(1, Math.floor(shelf.height / rowHeight) - 1)
   shelf.rowOf = key => lines.findIndex(line => 'items' in line && line.items.some(entry => keyOf(entry) === key))
@@ -782,20 +827,27 @@ export function list<T>(ui: Ui, props: ListProps<T>): Element {
     onKey(key, cx) {
       if (!entries.length) return false
       if (key === 'enter') {
-        if (at >= 0) onOpen?.(chosen, cx)
+        if (at >= 0 && onOpen) ui.fire(cx => onOpen(chosen, cx), cx)
         return true
       }
       if (key === 'space') return true
-      const to = entryBy(lines, Math.max(0, at), key, page)
+      // With nobody chosen it goes on from where one went, or begins.
+      const from = at < 0 ? keys.indexOf('') : at
+      const to = from < 0 ? 0 : entryBy(lines, from, key, page)
       if (to === null) return false
-      go(keyOf(entries[at < 0 ? 0 : to]!), cx)
+      const next =
+        key !== 'home' && (key === 'end' || to < from)
+          ? keys.slice(0, to + 1).findLast(Boolean)
+          : keys.slice(to).find(Boolean)
+      if (next) go(next, cx)
       return true
     },
   })
   const hit = (local: { x: number; y: number } | undefined) => {
     if (!local) return null
     const entry = entryAt(lines, local.x / zoom() - size.pad, local.y / zoom() + shelf.scroll.offset().y, cell)
-    return entry === null ? null : keyOf(entry)
+    // An empty place is nobody.
+    return (entry !== null && keyOf(entry)) || null
   }
   const isFocused = ui.isAt(id)
   return div()
@@ -815,7 +867,7 @@ export function list<T>(ui: Ui, props: ListProps<T>): Element {
       const key = hit(e.local_position)
       if (key === null) return
       onChoose(key, cx)
-      if (e.click_count === 2) onOpen?.(key, cx)
+      if (e.click_count === 2) onOpen && ui.fire(cx => onOpen(key, cx), cx)
       else if (zone) ui.grab({ zone, key }, e.position)
       cx.notify()
     })
@@ -842,7 +894,7 @@ export function list<T>(ui: Ui, props: ListProps<T>): Element {
         lines.map(line => line.height),
         i => {
           const line = lines[i]!
-          return 'items' in line ? `r${keyOf(line.items[0]!)}` : `t${line.title}`
+          return 'items' in line ? `r${line.from}` : `t${line.title}`
         },
         ({ start, end }) =>
           lines.slice(start, end).map(line => {
@@ -866,6 +918,11 @@ export function list<T>(ui: Ui, props: ListProps<T>): Element {
               .children(
                 line.items.map((entry, i) => {
                   const key = keyOf(entry)
+                  if (!key)
+                    return div()
+                      .id(`${id}- ${line.from + i}`)
+                      .flex_none()
+                      .w(cell - size.gap)
                   const isChosen = key === chosen
                   return div()
                     .id(`${id}-${key}`)
@@ -1031,6 +1088,9 @@ export function bar(ui: Ui, { total, seen, caught, goal, family = 'dex', speech,
       .w(share(n))
       .rounded(height / 2)
       .bg(colour)
+  // Its white end tells it from the paler part, and in the dark from the rest of the bar.
+  const done = (n: number) =>
+    part(n, p.family[family].fill).when(p.isDark || n < seen, el => el.border_r(2).border_color('#ffffff'))
   return div()
     .id(`bar-${speech}`)
     .role('progress_indicator')
@@ -1040,10 +1100,8 @@ export function bar(ui: Ui, { total, seen, caught, goal, family = 'dex', speech,
     .h(height)
     .rounded(height / 2)
     .bg(p.off)
-    .when(seen > 0, el => el.child(part(seen, caught === undefined ? p.family[family].fill : p.seen)))
-    .when(Boolean(caught), el =>
-      el.child(part(caught!, p.family[family].fill).when(caught! < seen, el => el.border_r(2).border_color('#ffffff'))),
-    )
+    .when(seen > 0, el => el.child(caught === undefined ? done(seen) : part(seen, p.seen)))
+    .when(Boolean(caught), el => el.child(done(caught!)))
     .when(goal !== undefined, el =>
       el.child(
         div()
@@ -1088,6 +1146,7 @@ export function stepper(ui: Ui, { id, label, value, least = 1, most, onStep }: S
         onPress: cx => onStep(by, cx),
         off: isOff ? (by < 0 ? `${least} is the least` : `${most} is the most`) : undefined,
         group: id,
+        isOn: by > 0 && value <= least,
         radius: height / 2,
         isQuick: true,
       },
@@ -1282,7 +1341,12 @@ export function artwork(ui: Ui, art: ArtProps): Element {
         .when(art.over !== undefined, el =>
           el.child(
             art.onOver
-              ? button(ui, { id: 'over', label: art.over!, kind: 'link', ink: paint.ink, onPress: art.onOver })
+              ? // As high as the words, though it is easier to hit.
+                h_flex()
+                  .h(24)
+                  .child(
+                    button(ui, { id: 'over', label: art.over!, kind: 'link', ink: paint.ink, onPress: art.onOver }),
+                  )
               : div().text_size(size.text.strong).font_semibold().child(art.over!),
           ),
         )
@@ -1333,8 +1397,11 @@ export function artwork(ui: Ui, art: ArtProps): Element {
 export type SideProps = {
   paint: Paint
   art: Element | null
-  /** Each a direct child of what scrolls, so that the keyboard can bring it into view: many rows are many parts. */
-  parts: (false | null | undefined | (() => Element))[]
+  /**
+   * Each a direct child of what scrolls, so that the keyboard can bring it into view. A heading and its rows are one
+   * array, and lie closer together.
+   */
+  parts: (false | null | undefined | (() => Element) | (() => Element)[])[]
   /** Under what scrolls, always in sight. */
   foot?: (() => Element) | undefined
 }
@@ -1344,19 +1411,20 @@ export function side(ui: Ui, { paint, art, parts, foot }: SideProps): Element {
   const isCard = ui.family === 'region'
   const round = isCard ? 22 : ROUND
   const pad = size.isSmall ? 14 : 22
-  let at = 0
+  const gap = size.isSmall ? 8 : 12
+  const groups = parts.flatMap(part => (part ? [[part].flat()] : []))
+  const heads = new Set(groups.map((_, i) => groups.slice(0, i).flat().length))
   ui.stop({
     id: 'side',
     isIdle: () => ui.sideScroll.content_size().height <= ui.sideScroll.viewport_size().height + 1,
     onKey(key) {
       const by = { up: -1, down: 1, home: -99, end: 99 }[key]
       if (!by) return false
-      at = Math.max(0, Math.min(made.length, at + by))
-      ui.sideScroll.scroll_to_item(at)
+      ui.scrollSide(by, made.length)
       return true
     },
   })
-  const made = ui.inside(parts.filter(part => Boolean(part)) as (() => Element)[])
+  const made = ui.inside(groups.flat())
   return v_flex()
     .id('side')
     .relative()
@@ -1364,8 +1432,9 @@ export function side(ui: Ui, { paint, art, parts, foot }: SideProps): Element {
     .w(ui.sideWidth)
     .when(isCard, el =>
       el
-        .m(size.isSmall ? 8 : 12)
-        .ml(0)
+        .h(size.height - 2 * gap)
+        .my(gap)
+        .mr(gap)
         .rounded(round)
         .shadow_lg(),
     )
@@ -1379,13 +1448,13 @@ export function side(ui: Ui, { paint, art, parts, foot }: SideProps): Element {
         .min_h(0)
         .overflow_y_scroll()
         .track_scroll(ui.sideScroll)
-        .when(art !== null, el => el.child(art!))
+        .child(art ?? div())
         .children(
           made.map((part, i) =>
             div()
               .flex_none()
               .px(pad)
-              .pt(i ? (size.isSmall ? 12 : 16) : size.isSmall ? 12 : 16)
+              .pt(heads.has(i) ? (size.isSmall ? 12 : 16) : 6)
               .bg(p.card)
               .when(i === 0, el => el.rounded_t(size.isSmall ? 18 : ROUND))
               .child(part),
@@ -1404,9 +1473,15 @@ export function side(ui: Ui, { paint, art, parts, foot }: SideProps): Element {
             .bg(p.card)
             .border_t(2)
             .border_color(p.off)
-            .rounded_b(round)
+            .rounded_br(round)
+            .when(isCard, el => el.rounded_bl(round))
             .child(foot())
-        : div().flex_none().h(round).bg(p.card).rounded_b(round),
+        : div()
+            .flex_none()
+            .h(round)
+            .bg(p.card)
+            .rounded_br(round)
+            .when(isCard, el => el.rounded_bl(round)),
     )
     .child(Scrollbar.vertical('side-scroll').absolute().inset_0())
     .when(ui.isAt('side'), el =>
@@ -1460,7 +1535,7 @@ export function evolution(ui: Ui, { paint, stages }: { paint: Paint; stages: Evo
   const { p, size } = ui
   const way = (step: EvolutionStep) => (w: Way, i: number) =>
     w.onPress
-      ? button(ui, { id: `way-${step.id}-${i}`, label: w.text, kind: 'link', onPress: w.onPress })
+      ? button(ui, { id: `way-${step.id}-${i}`, label: w.text, kind: 'link', isSmall: true, onPress: w.onPress })
       : div().text_size(size.text.note).text_color(p.muted).child(w.text)
   if (stages.some(stage => stage.length > 2))
     return v_flex()
@@ -1527,11 +1602,12 @@ export function evolution(ui: Ui, { paint, stages }: { paint: Paint; stages: Evo
   }
   return h_flex()
     .w_full()
-    .items_center()
+    .items_start()
     .justify_between()
     .children(
       stages.flatMap((stage, i) => [
-        ...(i ? [icon('right', size.isSmall ? 13 : 18, p.muted)] : []),
+        // Beside the pictures.
+        ...(i ? [icon('right', size.isSmall ? 13 : 18, p.muted).mt(size.isSmall ? 25 : 30)] : []),
         v_flex().gap(8).children(stage.map(one)),
       ]),
     )
@@ -1607,7 +1683,6 @@ export function frame(ui: Ui, props: FrameProps): Element {
   const tab = ([to, name]: [Family, string]): Element => {
     const isHere = to === family
     const ink = isHere ? p.ink : fam.ink
-    const hover = family === 'box' ? mix(fam.fill, '#ffffff', 0.3) : mix(fam.fill, '#000000', 0.18)
     return pressable(
       ui,
       v_flex()
@@ -1620,7 +1695,7 @@ export function frame(ui: Ui, props: FrameProps): Element {
         .text_size(13)
         .text_color(ink)
         .when(isHere, el => el.bg(p.card).font_bold())
-        .when(!isHere, el => el.font_semibold().hover(s => s.bg(hover)))
+        .when(!isHere, el => el.font_semibold().hover(s => s.bg(railHover(family, p))))
         .child(icon(to, 24, ink))
         .child(name),
       {
@@ -1630,9 +1705,10 @@ export function frame(ui: Ui, props: FrameProps): Element {
           if (!isHere) props.onGo(to, cx)
         },
         group: 'tabs',
+        isOn: isHere,
         // The rail is narrow: inside the tab's own edge.
-        radius: size.isSmall ? 6 : 9,
-        border: -9,
+        radius: size.isSmall ? 9 : 12,
+        border: -6,
         ring: ink,
         isQuick: true,
         role: 'tab',
@@ -1665,13 +1741,13 @@ export function frame(ui: Ui, props: FrameProps): Element {
     { id: 'shut', label: 'Close', onPress: props.onShut, radius: 20, border: -6, ring: '#ffffff', isQuick: true },
   )
   const toast = props.toast && message(ui, { kind: 'loud', ...props.toast })
+  ui.settle(props.question ? 'keep' : null)
   let asked: Element | null = null
   if (props.question) {
     ui.stops = []
     asked = question(ui, props.question)
     ui.no = props.question.keep.onPress
   }
-  ui.settle(props.question ? 'keep' : null)
   const isSea = family === 'region'
   return h_flex()
     .id('window')

@@ -1,0 +1,496 @@
+// The look kit: every pair of colours it puts together can be read, and its keyboard, menus, drag and list work without a
+// screen, on a stand-in for Herdr that keeps what elements were told.
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+import { beforeEach, test } from 'node:test'
+
+const KIT = `
+  const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : (...a) => {
+    if (k === 'when') return a[0] ? a[1](el(of)) : el(of)
+    if (k === 'child' || k === 'children' || k === 'content') of.kids.push(...a.flat(9))
+    else if (/^on_(mouse_down|window_mouse_up|action)$/.test(k)) of[k + ':' + a[0]] = a[1]
+    else of[k] = a
+    return el(of)
+  } })
+  export const div = () => el({ kids: [] }), h_flex = div, v_flex = div
+  export const image = path => (globalThis.pictures.push(path), div()), svg = path => { if (!path.startsWith('mods/')) throw new Error(path); return div() }
+  export class View {}
+  export const Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: (_id, trigger) => div().child(trigger) }
+  export const v_virtual_list = (_id, count, sizes, key, rows) => { sizes.map((_, i) => key(i)); return div().children(rows({ start: 0, end: Math.min(count, 9) })) }
+  const handle = () => { let height = 900; return { offset: () => ({ x: 0, y: 0 }), content_size: () => ({ height }), viewport_size: () => ({ height: 300 }), scroll_to_item: i => void globalThis.rows.push(i), release() {} } }
+  export const ScrollHandle = { new: handle }, VirtualListScrollHandle = { new: handle }
+  export const InputState = { new() {
+    let text = ''; const on = {}
+    return { on: (e, fn) => (on[e] = fn), focus() {}, release() {}, value: () => text, set_value: t => void (text = t), set_selected_range() { text = '' }, replace(t) { text += t; on.change?.({}, { notify() {} }) } }
+  } }
+  export const settings = () => ({ zoom: 1 }), theme = () => ({ background: '#101010' }), window = () => ({ platform: 'macos', width: 1000, height: 800, viewport: { width: 1000, height: 800 } })`
+registerHooks({
+  resolve: (name, context, next) =>
+    /^gpui-|^herdr$/.test(name)
+      ? { url: `data:text/javascript,${encodeURIComponent(KIT)}`, format: 'module', shortCircuit: true }
+      : next(name, context),
+})
+const rows: number[] = []
+const pictures: string[] = []
+Object.assign(globalThis, { rows, pictures })
+const K = await import('../../src/herdr/kit')
+
+const TYPES =
+  'fire water grass electric normal fighting flying poison ground rock bug ghost steel psychic ice dragon dark fairy'.split(
+    ' ',
+  )
+
+for (const background of ['#ffffff', '#101010']) {
+  const p = K.paletteFor(background)
+  const name = p.isDark ? 'dark' : 'light'
+  const check = (least: number, pairs: [string, string, string][]) => {
+    const low = pairs
+      .map(([what, a, b]) => `${what}: ${a} on ${b} ${K.contrast(a, b).toFixed(2)}`)
+      .filter((_, i) => K.contrast(pairs[i]![1], pairs[i]![2]) < least)
+    assert.deepEqual(low, [])
+  }
+  const pressed = K.mix(p.line, p.ink, 0.1)
+
+  test(`every text can be read, ${name}`, () => {
+    const keep = [p.ink, K.mix(p.ink, p.ground, 0.15), K.mix(p.ink, p.ground, 0.25)]
+    check(4.5, [
+      ...[p.ground, p.card, p.off, p.line, pressed].flatMap((on): [string, string, string][] => [
+        ['text', p.ink, on],
+        ['text pointed at', p.ink, K.pointedAt(on, p)],
+      ]),
+      ...[p.ground, p.card, p.off, K.pointedAt(p.ground, p), K.pointedAt(p.card, p), K.pointedAt(p.off, p)].map(
+        (on): [string, string, string] => ['small text', p.muted, on],
+      ),
+      ...[p.off, p.line, p.card, p.ground].map((on): [string, string, string] => ['risky', p.bad.fill, on]),
+      ['good', p.good, p.card],
+      ['good', p.good, p.ground],
+      ...keep.map((on): [string, string, string] => ['on ink', p.ground, on]),
+      ...[...Object.values(p.family), p.bad].flatMap((f): [string, string, string][] => [
+        ['button', f.ink, f.fill],
+        ['button pointed at', f.ink, f.hover],
+        ['button pressed', f.ink, f.press],
+      ]),
+      ...K.FAMILIES.map(([of]): [string, string, string] => ['rail pointed at', p.family[of].ink, K.railHover(of, p)]),
+    ])
+  })
+  test(`every text can be read on every type's and region's colours, ${name}`, () => {
+    const paints = [
+      K.paintOf([], p.isDark),
+      ...TYPES.flatMap(a => TYPES.map(b => K.paintOf(a === b ? [a] : [a, b], p.isDark))),
+      ...['#e3350d', '#ffd75e', '#4dad5b', '#6cc5f0', '#444444', '#c0c0c0', '#8a4fff', '#ffffff', '#000000'].map(c =>
+        K.paintFrom(c),
+      ),
+      ...Object.values(p.family).map(f => K.paintFrom(f.fill)),
+    ]
+    check(
+      4.5,
+      paints.flatMap(({ field, disc, tint, ink }): [string, string, string][] => [
+        ['field', ink, field],
+        ['disc', ink, disc],
+        ['tint', ink, tint],
+        ['tint pointed at', ink, K.pointedAt(tint, p)],
+      ]),
+    )
+  })
+  test(`every mark and ring can be seen, ${name}`, () => {
+    check(3, [
+      ...[p.ground, p.card, p.off].map((on): [string, string, string] => ['ring', p.ink, on]),
+      ...Object.values(p.family).map((f): [string, string, string] => ['ring on the rail', f.ink, f.fill]),
+      // In the dark its white end tells it from the rest of the bar.
+      ['a bar, caught', p.isDark ? '#ffffff' : p.family.dex.fill, p.off],
+      ['a bar, seen', p.seen, p.off],
+      ['between them', '#ffffff', p.family.dex.fill],
+      ['between them', '#ffffff', p.seen],
+      ['a drop target', p.muted, p.ground],
+      ['over a drop target', p.family.box.ink, p.family.box.fill],
+    ])
+  })
+}
+
+test('a name is made as small as it must be, and no smaller than allowed', () => {
+  assert.equal(K.fitText('Mew', 300, 46, 18), 46)
+  assert.ok(K.fitText('Crabominable', 200, 46, 18) < 46)
+  assert.equal(K.fitText('W'.repeat(80), 100, 46, 18), 18)
+})
+
+const groups = [
+  { title: 'Kanto', items: ['a', 'b', 'c', 'd', 'e'] },
+  { title: 'Johto', items: [] },
+  { title: 'Hoenn', items: ['f', 'g'] },
+]
+test('a list is laid out, pointed at and gone through by keys, over the ends of its groups', () => {
+  const lines = K.linesOf(groups, 3, 100)
+  assert.deepEqual(
+    lines.map(line => ('items' in line ? [line.from, line.items.join('')] : line.title)),
+    ['Kanto', [0, 'abc'], [3, 'de'], 'Hoenn', [5, 'fg']],
+  )
+  const at = (x: number, y: number) => K.entryAt(lines, x, y, 50)
+  assert.deepEqual(
+    [at(10, 10), at(10, 40), at(149, 135), at(60, 137), at(120, 140), at(1, 300), at(1, 900)],
+    [null, 'a', 'c', 'e', null, 'f', null],
+  )
+  assert.deepEqual([at(-1, 40), at(151, 40)], [null, null])
+  const by = (from: number, key: string) => K.entryBy(lines, from, key, 2)
+  assert.deepEqual(
+    [by(0, 'left'), by(2, 'right'), by(2, 'down'), by(4, 'down'), by(6, 'up'), by(6, 'down')],
+    [0, 3, 4, 6, 4, 6],
+  )
+  assert.deepEqual([by(0, 'end'), by(6, 'home'), by(0, 'pagedown'), by(6, 'pageup'), by(0, 'x')], [6, 0, 5, 1, null])
+  assert.equal(K.entryBy([], 0, 'down', 2), null)
+})
+
+// A window of a list, some buttons and a question.
+let clock = 10_000
+let said: string[] = []
+const cx = { notify() {}, stop_propagation() {} } as any
+const context = {
+  bind_keys() {},
+  new: () => ({ set_props() {}, release() {} }),
+  focus_handle: () => ({ focus() {}, release() {} }),
+} as any
+let ui: InstanceType<typeof K.Ui>
+let shelf: InstanceType<typeof K.Shelf>
+let search: InstanceType<typeof K.Field>
+let state: { chosen: string; page: 'box' | 'region'; asks: boolean; off?: string; quantity: number }
+let root: any
+const say = (text: string) => () => void said.push(text)
+const draw = () => {
+  ui.begin(state.page)
+  const paint = K.paintOf(['fire'], false)
+  root = K.frame(ui, {
+    money: '1',
+    onGo: to => void said.push(`go ${to}`),
+    onShut: say('shut'),
+    onBack: say('back'),
+    onUndo: say('undo'),
+    drag: {
+      picture: () => 'mods/x.png',
+      canDrop: (from, to) => from.zone !== to.zone,
+      onDrop: (from, to) => void said.push(`${from.key} on ${to.key}`),
+    },
+    question: state.asks
+      ? {
+          title: 'Sure?',
+          text: '',
+          keep: { label: 'Keep', onPress: () => void (state.asks = false) },
+          yes: { label: 'Release', isDanger: true, onPress: say('released') },
+        }
+      : undefined,
+    children: [
+      K.select(ui, {
+        id: 'sort',
+        label: 'Sort',
+        value: 'b',
+        options: ['a', 'b', 'c'].map(v => ({ value: v, label: v })),
+        onPick: v => void said.push(`sort ${v}`),
+      }),
+      K.field(ui, { id: 'search', field: search, label: 'Search', leadsTo: 'list' }),
+      K.chips(ui, {
+        id: 'filter',
+        label: 'Show',
+        chips: ['x', 'y', 'z'].map(id => ({ id, label: id, isOn: id === 'y', onPress: say(id) })),
+      }),
+      K.list(ui, {
+        id: 'list',
+        label: 'All',
+        shelf,
+        groups,
+        columns: 3,
+        keyOf: key => key,
+        chosen: state.chosen,
+        zone: 'boxed',
+        onChoose: key => void (state.chosen = key),
+        onOpen: key => void said.push(`open ${key}`),
+        menu: key => [
+          { label: 'One', off: 'no', onPress: say('one') },
+          { label: 'Two', onPress: say(`two ${key}`) },
+        ],
+        face: (key, look) =>
+          K.cardFace(
+            ui,
+            { name: key, speech: key, picture: { path: null, mark: 'ask' }, state: 'caught', paint },
+            look,
+          ),
+      }),
+    ],
+    side: K.side(ui, {
+      paint,
+      art: K.artwork(ui, { paint, name: 'Mew', picture: { path: 'mods/a.png', mark: 'ask' } }),
+      parts: [
+        () =>
+          K.card(ui, {
+            id: 'p0',
+            zone: 'party',
+            name: 'P',
+            speech: 'P',
+            picture: { path: 'mods/a.png', mark: 'ask', isSilhouette: true },
+            onPress: say('p0'),
+          }),
+        [
+          () =>
+            K.row(ui, {
+              id: 'mine',
+              title: 'Mew',
+              cells: ['Lv 3', { icon: 'male' }],
+              speech: 'Mew',
+              onPress: say('mine'),
+            }),
+        ],
+        false,
+      ],
+      foot: () =>
+        K.foot(ui, {
+          why: 'why',
+          children: [
+            K.stepper(ui, {
+              id: 'q',
+              label: 'How many',
+              value: state.quantity,
+              most: 2,
+              onStep: by => void (state.quantity += by),
+            }),
+            K.button(ui, { id: 'buy', kind: 'main', label: 'Buy', off: state.off, onPress: say('buy') }),
+          ],
+        }),
+    }),
+  })
+}
+const key = (key: string, more = {}) => {
+  const isOurs = ui.press(
+    {
+      key,
+      keystroke: key,
+      is_held: false,
+      modifiers: {},
+      ...(key.length === 1 ? { key_char: key } : {}),
+      ...more,
+    } as any,
+    cx,
+  )
+  draw()
+  return isOurs
+}
+const tab = (by: 1 | -1 = 1) => (ui.step(by, cx), draw(), ui.at)
+const find = (el: any, id: string): any => {
+  const of = el?.of
+  if (!of?.kids) return null
+  if (of.id?.[0] === id) return of
+  for (const kid of of.kids) {
+    const found = find(kid, id)
+    if (found) return found
+  }
+  return null
+}
+beforeEach(t => {
+  ;(t as unknown as import('node:test').TestContext).mock.method(Date, 'now', () => clock)
+  clock += 10_000
+  said = []
+  rows.length = 0
+  state = { chosen: 'b', page: 'box', asks: false, quantity: 1 }
+  ui = new K.Ui(context, 960, 640)
+  shelf = new K.Shelf()
+  search = new K.Field('Search', () => {})
+  draw()
+})
+
+test('Tab goes round the window, a group at a time, and comes to what is on', () => {
+  const round = ['tab-box', 'sort', 'search', 'filter-y', 'list', 'side', 'p0', 'mine', 'q-more', 'buy', 'shut']
+  assert.deepEqual(
+    round.map(() => tab()),
+    round,
+  )
+  assert.equal(tab(), 'tab-box')
+  assert.equal(tab(-1), 'shut')
+  assert.equal(tab(-1), 'buy')
+  ui.go('filter-y', cx)
+  key('left')
+  assert.equal(ui.at, 'filter-x')
+  key('left')
+  assert.equal(ui.at, 'filter-x')
+  assert.equal(tab(), 'list')
+})
+test('what the keyboard comes to in the side is scrolled into view, past the picture', () => {
+  ui.go('mine', cx)
+  assert.equal(rows.at(-1), 2)
+})
+test('the list is gone through, opened and searched by keys', () => {
+  ui.go('list', cx)
+  for (const k of ['right', 'down', 'enter']) key(k)
+  assert.deepEqual([state.chosen, said], ['e', ['open e']])
+  key('q')
+  assert.deepEqual([ui.at, search.text], ['search', 'q'])
+  key('down')
+  assert.equal(ui.at, 'list')
+  key('escape')
+  assert.equal(said.at(-1), 'shut')
+})
+test('Escape asks the window what else is open before it shuts it', () => {
+  let layers = 1
+  ui.keys.onEscape = () => layers-- > 0
+  ui.escape(cx)
+  assert.deepEqual(said, [])
+  ui.escape(cx)
+  assert.deepEqual(said, ['shut'])
+})
+test('an empty place can not be chosen, and the arrow keys pass over it', () => {
+  const chosen: string[] = []
+  let at = 'a'
+  const items = ['a', '', 'c', '', 'e', 'f', '']
+  const show = () => {
+    ui.begin('box')
+    K.list(ui, {
+      id: 'list',
+      label: '',
+      shelf,
+      groups: [{ items }],
+      columns: 3,
+      keyOf: k => k,
+      chosen: at,
+      onChoose: k => void chosen.push((at = k)),
+      face: k => (assert.ok(k), K.itemFace(ui, { title: k, speech: k })),
+    })
+    ui.go('list', cx)
+  }
+  const go = (k: string) => (show(), ui.press({ key: k, keystroke: k, modifiers: {} } as any, cx), at)
+  assert.deepEqual([go('right'), go('left'), go('down'), go('end'), go('home')], ['c', 'a', 'e', 'f', 'a'])
+  // Its own place went empty: on from there.
+  at = ''
+  assert.equal(go('right'), 'c')
+  at = ''
+  assert.equal(go('left'), 'a')
+})
+test('a drop-down takes the arrows and Enter, and Escape closes it alone', () => {
+  ui.go('sort', cx)
+  key('enter')
+  assert.deepEqual([ui.open, ui.row], ['sort', 1])
+  key('escape')
+  assert.deepEqual([ui.open, said], ['', []])
+  for (const k of ['down', 'down', 'enter']) key(k)
+  assert.deepEqual([ui.open, said], ['', ['sort c']])
+})
+test('a press and its echo act once, a stepper as often as it is pressed, and what is off never', () => {
+  ui.go('buy', cx)
+  key('enter')
+  clock += 200
+  key('enter')
+  assert.deepEqual(said, ['buy'])
+  clock += 600
+  key('enter', { is_held: true })
+  state.off = 'No money'
+  draw()
+  key('enter')
+  assert.deepEqual(said, ['buy'])
+  ui.go('q-more', cx)
+  key('space')
+  assert.equal(state.quantity, 2)
+  key('space')
+  assert.equal(state.quantity, 2)
+  key('left')
+  key('space')
+  assert.equal(state.quantity, 1)
+})
+test('a question has the keyboard, on No, and gives it back', () => {
+  ui.go('mine', cx)
+  state.asks = true
+  draw()
+  assert.equal(ui.at, 'keep')
+  // Drawn with its ring at once, not at the next drawing.
+  assert.ok(find(root, 'keep').aria_active_descendant)
+  assert.deepEqual([tab(), tab()], ['yes', 'keep'])
+  key('z', { keystroke: 'cmd-z', modifiers: { platform: true } })
+  key('backspace')
+  key('q')
+  assert.deepEqual([said, search.text], [[], ''])
+  key('escape')
+  assert.deepEqual([state.asks, ui.at, said], [false, 'mine', []])
+})
+test('Cmd+Z undoes and Backspace goes back, but not in a field', () => {
+  key('z', { keystroke: 'cmd-z', modifiers: { platform: true } })
+  clock += 1000
+  key('backspace')
+  assert.deepEqual(said, ['undo', 'back'])
+  ui.go('search', cx)
+  clock += 1000
+  assert.equal(key('backspace'), false)
+  assert.equal(key('z', { keystroke: 'cmd-z', modifiers: { platform: true } }), false)
+  assert.deepEqual(said, ['undo', 'back'])
+})
+test('a card dragged onto another zone is dropped there, and a click drags nothing', () => {
+  const move = (x: number) => ui.moveDrag({ position: { x, y: 0 }, pressed_button: 'left' } as any, { x, y: 0 }, cx)
+  ui.grab({ zone: 'boxed', key: 'a' }, { x: 0, y: 0 })
+  move(3)
+  ui.hover('party', 'p0', cx)
+  ui.drop(cx)
+  assert.deepEqual([said, ui.drag], [[], null])
+  ui.grab({ zone: 'boxed', key: 'a' }, { x: 0, y: 0 })
+  move(30)
+  assert.deepEqual(
+    [ui.dragOf('boxed', 'a'), ui.dragOf('boxed', 'b'), ui.dragOf('party', 'p0')],
+    ['lifted', '', 'target'],
+  )
+  ui.hover('boxed', 'b', cx)
+  ui.hover('party', 'p0', cx)
+  // The place left tells after the one come to.
+  ui.hover('boxed', null, cx)
+  assert.equal(ui.dragOf('party', 'p0'), 'over')
+  draw()
+  ui.drop(cx)
+  assert.deepEqual(said, ['a on p0'])
+  ui.grab({ zone: 'boxed', key: 'a' }, { x: 0, y: 0 })
+  move(30)
+  ui.hover('party', 'p0', cx)
+  key('escape')
+  ui.drop(cx)
+  assert.deepEqual(said, ['a on p0'])
+})
+test('a press on a card of the party gives it the keyboard and may start a drag', () => {
+  find(root, 'p0')['on_mouse_down:left']({ position: { x: 5, y: 5 } }, cx)
+  assert.deepEqual([ui.at, ui.drag?.from], ['p0', { zone: 'party', key: 'p0' }])
+})
+test('the pointer chooses, opens with a double click, and asks for a menu', () => {
+  // The second column, in the first row under a title.
+  const at = {
+    local_position: { x: ui.size.pad + (ui.size.list - 2 * ui.size.pad) * 0.5, y: 60 },
+    position: { x: 0, y: 0 },
+  }
+  const down = (button: string, count = 1) => {
+    find(root, 'list-box')[`on_mouse_down:${button}`]({ ...at, click_count: count }, cx)
+    if (button === 'right') find(root, 'window')['on_mouse_down:right'](at, cx)
+    draw()
+  }
+  state.chosen = 'g'
+  draw()
+  down('left')
+  assert.equal(state.chosen, 'b')
+  assert.equal(ui.drag?.from.key, 'b')
+  ui.drop(cx)
+  down('left', 2)
+  down('left', 2)
+  assert.deepEqual(said, ['open b'])
+  down('right')
+  assert.equal(ui.menu?.items.length, 2)
+  key('enter')
+  assert.ok(ui.menu)
+  key('down')
+  clock += 1000
+  key('enter')
+  assert.deepEqual([said.at(-1), ui.menu], ['two b', null])
+  assert.ok(find(root, 'mine'))
+})
+test('an entry asked for before the list was drawn is brought into view when it is', () => {
+  const late = new K.Shelf()
+  late.show('g')
+  rows.length = 0
+  K.list(ui, {
+    id: 'late',
+    label: '',
+    shelf: late,
+    groups,
+    columns: 3,
+    keyOf: k => k,
+    chosen: 'g',
+    onChoose() {},
+    face: k => K.itemFace(ui, { title: k, speech: k }),
+  })
+  assert.deepEqual([rows, late.asked], [[4], null])
+})
