@@ -18,7 +18,8 @@ export const SNOWY              = ['mountains', 'hills', 'forest']
 // hours about 15 rain, 8 fog, 7 snow (10 in the night and dawn hours) and the rest clear. A snowy roll over the
 // meadow or the lake stays clear.
 export function weatherAt(hour        , landscape           )          {
-  const roll = hash(hour * 6007 + 4253) % 100
+  // One `hash` alone goes on by the same step each day, and the weather would come round every 11 days.
+  const roll = hash(hash(hour * 6007 + 4253) ** 2) % 100
   const h = ((hour % 24) + 24) % 24
   const isCold = h < 7 || h >= 19
   if (roll < 15) return 'rain'
