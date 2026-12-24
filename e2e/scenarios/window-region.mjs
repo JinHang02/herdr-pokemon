@@ -100,5 +100,23 @@ export default async function (box) {
   await isSaved(() => !saved().journey.isUndecided && saved().party.length === 3)
   await desk(d => !d.isWaiting && d.s.at)
   await look('kept')
+
+  // Fresh: all is gone, and a first partner is to be chosen.
+  await anew(SAVES.undecided)
+  await ask('press', 'more')
+  await desk(d => d.question === 'Start fresh?')
+  await ask('press', 'yes')
+  await isSaved(() => !saved().party.length && saved().journey.starters.kanto === 'due')
+  await desk(d => !d.isWaiting && d.parts.includes('partner-squirtle'))
+  await look('fresh')
+  await ask('press', 'partner-squirtle')
+  await ask('press', 'main')
+  await ask('press', 'yes')
+  await isSaved(
+    () =>
+      saved()
+        .party.map(m => m.species)
+        .join() === 'squirtle',
+  )
   await w.rests()
 }

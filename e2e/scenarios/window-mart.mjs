@@ -114,7 +114,12 @@ export default async function (box) {
   await look('unova-bought')
   await ask('press', 'main')
   await desk(d => d.tab === 'region' && d.s.at === 'unova')
-  await ask('press', 'back')
+  await look('to-sail')
+  await ask('press', 'main')
+  await isSaved(() => saved().journey.current === 'unova')
+  await w.isShut()
+  await sleep(9000)
+  await open()
 
   // Smaller, in light, and larger.
   await ask('press', 'shelves-stones')

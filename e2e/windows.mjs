@@ -4,19 +4,22 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import { person } from './person.mjs'
 
-// Longer than this, and Herdr begins to stop what a mod does.
-const MOST_MS = 50
+// Herdr stops what takes a mod some 50: a busy computer needs room.
+const MOST_MS = 30
 
 /** Presses, types and looks in one of the four windows, on one save after the other. */
 export function sights(box, tab) {
   const { app, run, shot, quit, start, until } = box
   const w = person(box)
   const { till, windows } = w
+  let slowest = { ms: 0, name: '' }
   const desk = check => till(s => s.desk && check(s.desk)).then(s => s.desk)
   // Behind a locked screen Herdr draws only for a capture, and a picture new to it is there a capture later.
   const look = async name => {
     for (let n = 0; n < 2; n++) (shot(`${tab}-${name}`), await sleep(300))
     shot(`${tab}-${name}`)
+    const [render = 0] = w.now().desk?.slowest ?? []
+    if (render > slowest.ms) slowest = { ms: render, name }
   }
   // The kit takes a second press within half a second for the first.
   const ask = async (how, what, char = '') => {
@@ -76,10 +79,8 @@ export function sights(box, tab) {
       await sleep(3000)
       const last = await desk(d => d)
       assert.equal(last.renders, renders)
-      if (last.slowest !== undefined) {
-        console.log('slowest drawing', last.slowest)
-        assert.ok(Math.max(...[last.slowest].flat(2).filter(Number.isFinite)) < MOST_MS)
-      }
+      console.log(`${tab}: the longest render took ${slowest.ms} ms, at or before ${slowest.name}`)
+      assert.ok(slowest.ms < MOST_MS)
     },
   }
 }
