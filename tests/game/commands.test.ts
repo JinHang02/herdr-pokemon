@@ -187,7 +187,7 @@ test('/pokedex shows sightings and the party', KIT, async ($, on) => {
   await cmd($, 'pokemon', 'add shiny vaporeon')
   const dex = await cmd($, 'pokedex')
   // Eevee may be a lucky shiny (1 in 32); the asked-for Vaporeon always is.
-  expect(dex).toMatch(/Pokédex: 2 \/ 905 seen · 0 caught · [12] shiny/)
+  expect(dex).toMatch(/Pokédex: 3 \/ 905 seen · 0 caught · [12] shiny/)
   expect(dex).toMatch(/Shinies: (Eevee, )?Vaporeon/)
   expect(dex).toMatch(/Lead {2}Pikachu +Lv 1 /)
 })
@@ -743,7 +743,8 @@ test('remove names the right one of two forms; leading again records no new sigh
   expect(await cmd($, 'pokemon', 'remove vulpix')).toBe('Bye bye, Vulpix (Lv 1, party)! It went back to the wild.')
   expect(w.saveNow().party.map(m => `${m.species}:${m.form}`)).toEqual(['vulpix:alola', 'pikachu:regular'])
   expect(await cmd($, 'pokemon', 'pikachu')).toBe('Pikachu leads the party again (Lv 1).')
-  expect(w.saveNow().dex).toEqual({})
+  const once = { seen: 1, shiny: 0, first: 0 }
+  expect(w.saveNow().dex).toEqual({ vulpix: once, pikachu: once })
   expect(w.saveNow().party[0]?.isShiny).toBe(false)
 })
 
@@ -2588,6 +2589,7 @@ test('a Bag full of its item keeps a holder from being released', KIT, async ($,
   const w = await begin($, on, {
     ...emptySave(),
     party: [member('pikachu'), member('eevee', { heldItem: 'fire-stone' })],
+    dex: { pikachu: { seen: 1, shiny: 0, first: 0 }, eevee: { seen: 1, shiny: 0, first: 0 } },
     bag: { 'fire-stone': 999 },
   })
   const before = w.saveNow()
