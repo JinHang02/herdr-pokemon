@@ -152,12 +152,16 @@ export class Ui {
   /** Set while a question is asked: Escape is its No. */
   no: Act | null = null
   private pressedAt = -Infinity
-  private wasAsking = false
+  private asking: string | null = null
   private atBefore = ''
+  private typing: Field | undefined
+  private isReleased = false
+  private cx: AsyncContext
   private child: number | undefined
 
   /** In `init`. The width and height the window was opened with, in points. */
   constructor(cx: AsyncContext, width: number, height: number) {
+    this.cx = cx
     if (!isBound)
       cx.bind_keys([
         { keystroke: 'tab', action: 'pokemon_next', context: CONTEXT },
@@ -173,6 +177,7 @@ export class Ui {
   }
 
   release() {
+    this.isReleased = true
     for (const it of [this.handle, this.sideScroll, this.menuScroll, this.ghost]) it.release()
   }
 
@@ -218,20 +223,47 @@ export class Ui {
     return this.isByKeys && this.at === id
   }
 
-  private sideAt = 0
-  /** By so many of its parts, of `count`; the picture above them is none. */
-  scrollSide(by: number, count: number) {
-    this.sideAt = Math.max(0, Math.min(count, this.sideAt + by))
-    this.sideScroll.scroll_to_item(this.sideAt)
+  /** Whether a screen reader is told that a part has the keyboard: under a menu none has. */
+  isActive(id: string) {
+    return this.at === id && !this.open && !this.menu
+  }
+
+  /** How high the picture of the side and each of its parts are, in points. */
+  sideHeights: number[] = []
+  /** To the next of `count` parts, by the picture above them, that isn't all in sight. */
+  scrollSide(key: 'up' | 'down' | 'home' | 'end', count: number) {
+    const top = this.sideScroll.offset().y
+    const bottom = top + this.sideScroll.viewport_size().height
+    let end = 0
+    const parts = Array.from({ length: count + 1 }, (_, i) => ({ from: end, to: (end += this.sideHeights[i] ?? 0) }))
+    const at = {
+      home: 0,
+      end: count,
+      down: parts.findIndex(part => part.to > bottom + 1),
+      up: parts.findLastIndex(part => part.from < top - 1),
+    }[key]
+    if (at >= 0) this.sideScroll.scroll_to_item(at)
+  }
+
+  // The line to type in that should have the keys: none under a menu.
+  private lineAt() {
+    return this.menu ? undefined : this.stops.find(s => s.id === this.at)?.field
+  }
+
+  /** Herdr sends the keys to a line that is typed in or to the window. */
+  private give(field: Field | undefined) {
+    if (field) field.input.focus()
+    else this.handle.focus()
+    this.typing = field
   }
 
   /** Gives a part the keyboard. */
   go(id: string, cx: Context) {
     const stop = this.stops.find(s => s.id === id)
     this.at = id
-    if (stop?.field) stop.field.input.focus()
-    else this.handle.focus()
-    if (stop?.child !== undefined) this.sideScroll.scroll_to_item(stop.child)
+    this.give(stop?.field)
+    // Under a mouse nothing moves away: its click would miss.
+    if (this.isByKeys && stop?.child !== undefined) this.sideScroll.scroll_to_item(stop.child)
     cx.notify()
   }
 
@@ -246,18 +278,27 @@ export class Ui {
   }
 
   /**
-   * Called by the frame once all but the question is made: with one asked, the keyboard is in it, and afterwards where
-   * it was.
+   * Called by the frame once all but the question is made, with its title: with one asked, the keyboard is on its No,
+   * and afterwards where it was. When the part that had it is gone, the list has it.
    */
   settle(asking: string | null) {
-    if (asking !== null && !this.wasAsking) {
-      this.atBefore = this.at
-      this.at = asking
+    const was = this.at
+    if (asking !== null && asking !== this.asking) {
+      if (this.asking === null) this.atBefore = this.at
+      this.at = 'keep'
       // Its buttons may lie where the last press was.
       this.pressedAt = Date.now()
-    } else if (asking === null && this.wasAsking) this.at = this.atBefore
-    this.wasAsking = asking !== null
-    if (asking === null && !this.stops.some(s => s.id === this.at)) this.at = ''
+    } else if (asking === null && this.asking !== null) this.at = this.atBefore
+    this.asking = asking
+    if (asking === null && this.at !== '' && !this.stops.some(s => s.id === this.at))
+      this.at = this.stops.some(s => s.id === 'list') ? 'list' : ''
+    if (this.at === was && this.lineAt() === this.typing) return
+    // Herdr doesn't move the keyboard while it draws, and the parts are drawn by now.
+    this.cx.timer.after(0, cx => {
+      if (this.isReleased) return
+      if (this.lineAt() !== this.typing) this.give(this.lineAt())
+      cx.notify()
+    })
   }
 
   /** By Tab: a part that has nothing to do is passed over. */
@@ -277,6 +318,9 @@ export class Ui {
     const to = from < 0 ? (by > 0 ? 0 : stops.length - 1) : (from + by + stops.length) % stops.length
     this.go(stops[to]!.id, cx)
   }
+
+  /** Where the press was that closed a drop-down: on its own button it is not to open it again. */
+  shutBy: { id: string; at: Point } | null = null
 
   shutMenus() {
     this.open = ''
@@ -301,7 +345,8 @@ export class Ui {
     if (this.menu) return ((this.isByKeys = true), this.menuKey(key, this.menu.items, cx))
     const isPlain = !e.modifiers.control && !e.modifiers.alt && !e.modifiers.platform
     if (/^(cmd|ctrl)-z$/.test(e.keystroke) && !isTyping && this.keys.onUndo && !this.no)
-      return (this.fire(this.keys.onUndo, cx), true)
+      // It may come right after the press that it takes back.
+      return (e.is_held || this.fire(this.keys.onUndo, cx, false), true)
     if (!isPlain) return false
     this.isByKeys = true
     if (stop?.onKey?.(key, cx)) return (cx.notify(), true)
@@ -389,9 +434,12 @@ export class Ui {
 
   drop(cx: Context) {
     const { drag } = this
+    if (!drag) return
     this.endDrag()
-    if (drag?.isOn && drag.over) this.keys.drag!.onDrop(drag.from, drag.over, cx)
-    if (drag) cx.notify()
+    // Another of your Herdrs may have changed the place meanwhile.
+    if (drag.isOn && drag.over && this.keys.drag?.canDrop(drag.from, drag.over))
+      this.keys.drag.onDrop(drag.from, drag.over, cx)
+    cx.notify()
   }
 
   endDrag() {

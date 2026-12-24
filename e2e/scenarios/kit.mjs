@@ -67,6 +67,8 @@ export default async function ({ app, run, state, until, shot, status }) {
       [960, 640],
       [640, 480],
       [1180, 780],
+      // The smallest of Herdr's windows at twice the size.
+      [616, 376],
     ]) {
       await ask('strip', 'open', { width, height })
       await sleep(200)
@@ -78,6 +80,24 @@ export default async function ({ app, run, state, until, shot, status }) {
       assert.deepEqual([Math.round(size.width), Math.round(size.height)], [width, height])
       spent.push(Math.ceil(most + mostRows))
       console.log(`${theme} ${width}: rows of ${faces} cards made, at most ${mostRows.toFixed(1)} ms at once`)
+      if (width === 640) {
+        // The side by its own keys, to its end and back: nothing of it is out of reach.
+        await set({ page: 'dex', isWide: true, chosen: '4' })
+        while ((await tally()).at !== 'side') await key('tab')
+        const seen = [(await tally()).sideOffset]
+        for (let i = 0; i < 20 && seen.at(-1) < (await tally()).sideEnd - 13; i++) {
+          await key('down')
+          seen.push((await tally()).sideOffset)
+          assert.ok(seen.at(-1) > seen.at(-2), `Down moves the side: ${seen}`)
+          if (i === 4) await picture(`kit-side-${theme}`)
+        }
+        assert.ok(seen.length > 8, `${seen}`)
+        await key('up')
+        await key('home')
+        assert.equal((await tally()).sideOffset, 0)
+        await set({ isWide: false, whom: 'Crabominable', asks: true })
+        await picture(`kit-long-question-${theme}`)
+      }
       if (width !== 960) {
         await ask('strip', 'shut')
         continue
@@ -110,6 +130,15 @@ export default async function ({ app, run, state, until, shot, status }) {
       const found = await tally()
       assert.deepEqual([found.at, found.search], ['search', 'c'])
       await picture(`kit-found-${theme}`)
+      // The keys go to the question, and back to the line they were typed in.
+      assert.equal(found.isRoot, false)
+      await set({ asks: true })
+      await picture(`kit-asked-${theme}`)
+      const asked = await tally()
+      assert.deepEqual([asked.at, asked.isRoot], ['keep', true])
+      await key('escape')
+      const back = await tally()
+      assert.deepEqual([back.at, back.isRoot], ['search', false])
       await set({ query: 'nobody' })
       await picture(`kit-empty-${theme}`)
       await set({ query: '', chosen: '4', page: 'box', isAway: true })
@@ -126,11 +155,13 @@ export default async function ({ app, run, state, until, shot, status }) {
       await picture(`kit-drag-${theme}`)
       await ask('window', 'letGo')
       assert.deepEqual((await tally()).said, ['boxed 4 on party p1'])
-      await ask('window', 'rightClick')
+      await ask('window', 'rightClick', [940, 620])
+      await picture(`kit-menu-edge-${theme}`)
+      await ask('window', 'rightClick', [200, 260])
       await key('down')
       await picture(`kit-menu-${theme}`)
       await key('enter')
-      await set({ asks: true })
+      await set({ asks: true, whom: 'Crabominable' })
       await picture(`kit-question-${theme}`)
       assert.equal((await tally()).at, 'keep')
       await key('escape')

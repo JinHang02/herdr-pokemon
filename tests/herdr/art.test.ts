@@ -8,16 +8,21 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import { SPECIES } from '../../src/game/species-data'
 import { createArt } from '../../src/herdr/art'
-import { FORMS } from '../../src/herdr/art-forms'
+import { COMMIT, FEMALE, FORMS } from '../../src/herdr/art-forms'
 
 const FOLDER = 'mods/pokemon-pictures'
 const ART = 'data/pokemon/claude-code-pokemon/art'
-const START = Buffer.from('89504e470d0a1a0a', 'hex')
+const START = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
 const END = Buffer.from('0000000049454e44ae426082', 'hex')
-const png = (bytes = 100) => Buffer.concat([START, Buffer.alloc(bytes - 20, 7), END])
-const COMMIT = 'd7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites/pokemon/other/'
-const CDN = `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@${COMMIT}`
-const GITHUB = `https://raw.githubusercontent.com/PokeAPI/sprites/${COMMIT}`
+const png = (bytes = 100, width = 512, height = width) => {
+  const sides = Buffer.alloc(8)
+  sides.writeUInt32BE(width)
+  sides.writeUInt32BE(height, 4)
+  return Buffer.concat([START, sides, Buffer.alloc(bytes - 36, 7), END])
+}
+const PATH = `${COMMIT}/sprites/pokemon/other/`
+const CDN = `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@${PATH}`
+const GITHUB = `https://raw.githubusercontent.com/PokeAPI/sprites/${PATH}`
 type Answer = { status: number; body?: Buffer }
 
 // Herdr's calls, on a folder of its own: the mod's own shell commands run, with a curl that only gives what `web` says.
@@ -28,6 +33,7 @@ function home(t: { after(fn: () => void): void }, web: (url: string) => Answer |
   fs.writeFileSync(
     `${dir}/bin/curl`,
     `#!/bin/sh
+echo >> "$CURLED"
 while [ $# -gt 0 ]; do [ "$1" != -o ] || out=$2; shift; done
 [ -z "$BODY" ] || cp "$BODY" "$out"
 printf %s "$STATUS"`,
@@ -41,7 +47,7 @@ printf %s "$STATUS"`,
     now: () => host.time,
     async exec(cmd: string, args: string[]) {
       commands.push(args)
-      const env: Record<string, string> = { PATH: `${dir}/bin:${process.env.PATH}` }
+      const env: Record<string, string> = { PATH: `${dir}/bin:${process.env.PATH}`, CURLED: `${dir}/curled` }
       const url = args.find(arg => arg.startsWith('https://'))
       if (url) {
         asked.push(url.replace(CDN, '').replace(GITHUB, 'github '))
@@ -61,9 +67,9 @@ printf %s "$STATUS"`,
 }
 type Home = ReturnType<typeof home>
 
-// Beats until `done`, 3 s at most.
+// Beats until `done`, 15 s at most: each picture starts programs, which a busy computer takes its time for.
 async function until({ art }: Home, done: () => unknown) {
-  for (let i = 0; i < 300 && !done(); i++) {
+  for (let i = 0; i < 1500 && !done(); i++) {
     art.make()
     await sleep(10)
   }
@@ -113,6 +119,9 @@ test('forms and shinies have the names their files have, and a stranger none', a
   await until(h, () => h.wraps().length === 3)
   assert.deepEqual(h.asked.sort(), ['home/201.png', 'home/6.png', 'home/shiny/10034.png'])
   assert.deepEqual(h.kept(), ['10034-shiny.png', '201.png', '6.png'])
+  // The game draws these as the core of that colour, without its shell.
+  for (const colour of ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'])
+    assert.equal(FORMS.minior![`${colour}-gen7`], FORMS.minior![colour])
   for (const [species, forms] of Object.entries(FORMS))
     for (const [form, file] of Object.entries(forms)) {
       assert.ok(SPECIES[species]?.forms[form], `${species} ${form}`)
@@ -124,13 +133,55 @@ test('without a HOME render the official artwork is taken, then the species with
   const h = home(t, url => (url === 'home/6.png' ? fine() : { status: 404, body: Buffer.from('404: Not Found') }))
   h.art.draw()('charizard', { size: 64, form: 'mega-x' })
   await until(h, () => h.wraps().length)
-  assert.deepEqual(h.asked, ['home/10034.png', 'official-artwork/10034.png', 'home/6.png'])
+  const both = (...files: string[]) => files.flatMap(file => [file, `github ${file}`])
+  assert.deepEqual(h.asked, [...both('home/10034.png', 'official-artwork/10034.png'), 'home/6.png'])
   show(h, ['pikachu'])
-  await until(h, () => h.asked.length === 5)
+  await until(h, () => h.asked.length === 9)
   await beats(h)
   h.host.time += 3_600_000
   await beats(h)
-  assert.deepEqual(h.asked.slice(3), ['home/25.png', 'official-artwork/25.png'], 'not asked again')
+  assert.deepEqual(h.asked.slice(5), both('home/25.png', 'official-artwork/25.png'), 'not asked again')
+})
+
+test('a 404 of the first site alone is not believed, and one of both only until the window is closed', async t => {
+  let isGone = true
+  const h = home(t, url => (isGone && !url.startsWith('github') ? { status: 404 } : { status: 200, body: png(111) }))
+  const mega = () => h.art.draw()('charizard', { size: 64, form: 'mega-x' })
+  await until(h, mega)
+  assert.deepEqual(h.asked, ['home/10034.png', 'github home/10034.png'])
+  const none = home(t, () => (isGone ? { status: 404 } : fine()))
+  show(none, ['mew'])
+  await until(none, () => none.asked.length === 4)
+  await beats(none)
+  isGone = false
+  await none.art.close()
+  await until(none, () => show(none, ['mew'])[0])
+  assert.equal(none.asked.at(-1), 'home/151.png')
+})
+
+test('a female has the picture of her own where there is one, shiny too, and else the usual one', async t => {
+  const h = home(t, url => (url.endsWith('female/3.png') ? { status: 404 } : fine()))
+  const picture = h.art.draw()
+  picture('unfezant', { size: 64, gender: 'female' })
+  picture('unfezant', { size: 64, gender: 'male' })
+  picture('unfezant', { size: 64, gender: 'female', isShiny: true })
+  picture('sneasel', { size: 64, gender: 'female', form: 'hisui' })
+  picture('mew', { size: 64, gender: 'female' })
+  picture('pikachu', { size: 64, gender: null })
+  await until(h, () => h.wraps().length === 6)
+  assert.deepEqual(h.asked.sort(), [
+    'home/151.png',
+    'home/25.png',
+    'home/521.png',
+    'home/female/10235.png',
+    'home/female/521.png',
+    'home/shiny/female/521.png',
+  ])
+  assert.ok(h.kept().includes('521-female-shiny.png'))
+  h.art.draw()('venusaur', { size: 64, gender: 'female' })
+  await until(h, () => h.kept().includes('3-female.png'))
+  assert.equal(h.asked.at(-1), 'home/3.png')
+  assert.equal([...FEMALE].filter(file => Number(file) <= ALL.length).length, 101)
 })
 
 test('4 downloads at once, the newest wish first, and those scrolled away never', async t => {
@@ -164,6 +215,8 @@ const BAD = [
   ['half a picture', { status: 200, body: png().subarray(0, 60) }],
   ['a login page', { status: 200, body: Buffer.from('<html>') }],
   ['an empty answer', { status: 200, body: Buffer.alloc(0) }],
+  ['too wide a picture', { status: 200, body: png(100, 1025, 512) }],
+  ['too high a picture', { status: 200, body: png(100, 512, 65_536) }],
 ] as const
 for (const [what, answer] of BAD)
   test(`${what}: nothing is kept, the other site is asked, and both again after a minute or on opening again`, async t => {
@@ -413,6 +466,49 @@ test('cleared, the downloads and the files for Herdr are gone, one still under w
   assert.deepEqual(h.kept(), [])
   show(h, ['mew'])
   await until(h, () => show(h, ['mew'])[0])
+})
+
+test('a listing that fails is made again, and hides nothing that was kept', async t => {
+  const h = home(t, () => ({ status: 0 }))
+  keep(h, [[151, 100, 1]])
+  let fails = 1
+  const exec: typeof h.host.exec = async (cmd, args) =>
+    args[1]!.includes('ls -tn') && fails-- > 0 ? assert.fail('timed out') : h.host.exec(cmd, args)
+  const it = { ...h, art: createArt({ ...h.host, exec }, h.dir) }
+  show(it, ['mew'])
+  await beats(it)
+  assert.deepEqual(h.asked, [])
+  h.host.time += 5000
+  await until(it, () => show(it, ['mew'])[0])
+  assert.deepEqual(h.asked, [])
+})
+
+test('a size no longer shown goes once the picture has another', async t => {
+  const h = home(t, fine)
+  for (const size of [64, 70, 77]) await until(h, () => show(h, ['mew', 'eevee'], size).every(Boolean))
+  h.art.draw()('mew', { size: 77 })
+  const both = () => {
+    const picture = h.art.draw()
+    return [picture('mew', { size: 77 }), picture('mew', { size: 240 })].every(Boolean)
+  }
+  await until(h, both)
+  await beats(h)
+  assert.equal(h.wraps().length, 3, 'two of Mew, one of Eevee')
+})
+
+test('where nothing can be kept, no site is asked, and it is tried again after a minute', async t => {
+  const h = home(t, fine)
+  fs.mkdirSync(h.host.dataDir, { recursive: true })
+  fs.chmodSync(h.host.dataDir, 0o555)
+  show(h, ALL.slice(0, 30))
+  await beats(h, 60)
+  assert.ok(!fs.existsSync(`${h.dir}/curled`))
+  const { length } = h.commands
+  await beats(h)
+  assert.equal(h.commands.length, length)
+  fs.chmodSync(h.host.dataDir, 0o755)
+  h.host.time += 60_000
+  await until(h, () => show(h, ALL.slice(0, 30)).every(Boolean))
 })
 
 test('a host whose commands fail stops nothing', async t => {
