@@ -2,7 +2,7 @@
 // views what window.ts knows and kit.ts draws.
 import { v_flex } from 'gpui-base'
 import type { AsyncContext, Element, KeyEvent } from 'gpui-kit'
-import { closeOverlay, focused, openOverlay, run } from 'herdr'
+import { closeOverlay, focused, openOverlay, run, setShared, shared } from 'herdr'
 
 import { familyOf } from '../game/desk-read'
 import { walletLabel } from '../game/shop'
@@ -44,12 +44,16 @@ let openedAt = -Infinity
 // Opened anew at another size, it goes on where it was.
 let isMoving = false
 
+// Herdr keeps it when the mod is loaded again and when the app quits.
+const NOTE = 'pokemon.change'
 // Outlives every copy of the window.
 export const windows = new Windows(views, {
   desk: () => game.desk(),
   trouble: () => game.trouble(),
-  act: act => game.act(act),
-  look: () => game.look(),
+  act: (act, id) => game.act(act, id),
+  settle: id => game.settle(id),
+  note: id => void setShared(NOTE, id),
+  noted: () => (shared(NOTE) as string | null | undefined) ?? null,
   family: familyOf,
   toast: text => game.toast(text),
   top: () => (shell ? { offset: shell.shelf.scroll.offset().y, height: shell.shelf.height } : NOWHERE),
