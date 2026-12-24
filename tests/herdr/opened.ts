@@ -94,6 +94,7 @@ export async function open(files: Record<string, string>) {
     dataDir: '/data',
     claudeDir: '/claude',
     codexDir: '/codex',
+    piDir: '/pi',
     hook: '/hook.mjs',
   }
   // One copy of the mod: its timers end with it.

@@ -17,6 +17,7 @@ const CAPTURES = path.join(import.meta.dirname, 'captures')
 // What the game downloaded in earlier runs: their hosts refuse a Mac that asks for the same files again and again.
 const CACHE = path.join(import.meta.dirname, '.cache')
 const CAP = 30_000
+const AGENT_DIRS = ['CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'PI_CODING_AGENT_DIR']
 // Unless a scenario has a `cap` of its own.
 const SCENARIO_CAP = 180_000
 
@@ -60,6 +61,7 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty }) {
     TMPDIR: `${root}/tmp`,
     CLAUDE_CONFIG_DIR: `${home}/.claude`,
     CODEX_HOME: `${home}/.codex`,
+    PI_CODING_AGENT_DIR: `${home}/.pi/agent`,
     HERDR_APP_HOME: app,
     HC_SESSION: path.basename(root),
     XDG_STATE_HOME: `${root}/state`,
@@ -100,7 +102,7 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty }) {
   // The only way a herdr-app or hc command leaves this file. `of`: the machine it is for.
   function herdr(bin, args, timeout, of = env) {
     // Its `vars` come after the folders above.
-    const isOurs = ['HERDR_APP_HOME', 'HOME', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'XDG_STATE_HOME'].every(name =>
+    const isOurs = ['HERDR_APP_HOME', 'HOME', ...AGENT_DIRS, 'XDG_STATE_HOME'].every(name =>
       of[name]?.startsWith(`${root}/`),
     )
     if (!isOurs || !of.HC_SESSION?.startsWith('herdr-e2e-')) throw new Error('refused: this would reach the real Herdr')
@@ -198,13 +200,14 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty }) {
       XDG_STATE_HOME: `${root}/${name}`,
       CLAUDE_CONFIG_DIR: `${root}/${name}/.claude`,
       CODEX_HOME: `${root}/${name}/.codex`,
+      PI_CODING_AGENT_DIR: `${root}/${name}/.pi/agent`,
       HC_SESSION: `${env.HC_SESSION}${machines.length}`,
       PATH: `${CORE}:${env.PATH}`,
     }
     const hc = (...args) => herdr(`${CORE}/herdr-core`, args, 15_000, den)
     const [via, cut] = [`${root}/${name}.sh`, `${root}/${name}.cut`]
     fs.mkdirSync(den.TMPDIR, { recursive: true })
-    const vars = ['HOME', 'TMPDIR', 'XDG_STATE_HOME', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'HC_SESSION', 'PATH']
+    const vars = ['HOME', 'TMPDIR', 'XDG_STATE_HOME', ...AGENT_DIRS, 'HC_SESSION', 'PATH']
     fs.writeFileSync(
       via,
       `#!/bin/sh
