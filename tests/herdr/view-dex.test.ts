@@ -5,8 +5,11 @@ import { registerHooks } from 'node:module'
 import { test } from 'node:test'
 
 import type { Desk } from '../../src/game/desk'
-import { familyOf } from '../../src/game/desk-read'
-import { speciesName } from '../../src/game/save'
+import { deskOf, familyOf } from '../../src/game/desk-read'
+import { evolvers } from '../../src/game/evolutions'
+import { ITEMS } from '../../src/game/items'
+import { speciesName, xpForLevel } from '../../src/game/save'
+import type { Member } from '../../src/game/save'
 import { SPECIES } from '../../src/game/species-data'
 import { speciesIn, TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import type { Choice, Goal, Hands } from '../../src/herdr/window'
@@ -21,7 +24,7 @@ const HERDR = `
     return el(of)
   } })
   export const div = () => el({ kids: [] }), h_flex = div, v_flex = div
-  export const image = path => div().colour(path), svg = () => div()
+  export const image = path => div().colour(path), svg = path => div().line(path)
   export class View {}
   export const Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: (_id, trigger) => div().child(trigger) }
   export const v_virtual_list = div
@@ -109,6 +112,14 @@ const press = ({ ui }: Drawn, id: string) => {
   stop.press!(cx)
 }
 
+// All that is drawn, and the words on one of them.
+const drawn = (it: any): any[] => (it?.of ? [it.of, ...it.of.kids.flatMap(drawn)] : [])
+const wordsOn = (it: any): string => (typeof it === 'string' ? it : ((it.of ?? it).kids ?? []).map(wordsOn).join(''))
+const buttonsOf = ({ hands }: ReturnType<typeof draw>, id: RegExp) =>
+  drawn(dex.draw(hands).side)
+    .filter(of => id.test(of.id?.[0]))
+    .map(wordsOn)
+
 // ── Where it starts, and the list ──
 
 test('it opens in the region you are in, on the first one caught there', () => {
@@ -176,6 +187,10 @@ test('a number with or without its #, a name, a nickname; one not seen only by i
   const name = NAMES[unseen.number - 1]!
   assert.ok(keys(at({ q: name }), desk).includes(`${unseen.number}`))
   assert.ok(!keys(at({ q: name.slice(0, -1) }), desk).includes(`${unseen.number}`))
+  for (const q of ['No. 25', 'No.025', 'no 025', '#25', '# 025'])
+    assert.equal(keys(at({ q }), desk)[0], '25', `“${q}”, as the window writes it`)
+  assert.ok(draw(at({ q: 'No. 906' }), desk).texts.includes('No Pokémon has number “906”'))
+  assert.deepEqual(keys(at({ q: 'nidoran' }), desks.newPlayer), ['29', '32'])
   // Nothing typed yet.
   for (const q of ['', '  ', '#']) assert.equal(keys(at({ q }), desk).length, 151)
 })
@@ -327,10 +342,9 @@ test('a chain with every way in the words of the window', () => {
       'Sylveon: Level 30',
     ],
   ])
-  assert.deepEqual(steps(desk, 265)[0]!.stages, [
-    ['Wurmple'],
-    ['Silcoon: Level 7', 'Cascoon: Level 7'],
-    ['Beautifly: Level 10', 'Dustox: Level 10'],
+  assert.deepEqual(steps(desk, 265), [
+    { title: 'Evolution', stages: [['Wurmple'], ['Silcoon: Level 7'], ['Beautifly: Level 10']] },
+    { title: 'Evolution', stages: [['Wurmple'], ['Cascoon: Level 7'], ['Dustox: Level 10']] },
   ])
   assert.deepEqual(steps(desk, 869)[0]!.stages[1], ['Alcremie: [Strawberry Sweet] held, by day, at night or at dusk'])
   assert.deepEqual(steps(desk, 292)[0]!.stages[1], ['Ninjask: Level 20', 'Shedinja: Comes along'])
@@ -359,6 +373,42 @@ test('a form with a family of its own has a chain of its own, on the pages it le
     'the plain one evolves into nothing',
   )
   assert.deepEqual(steps(desk, 128), [], 'Tauros')
+})
+
+test('every arrow is an evolution that can happen, from the very form it is drawn from', () => {
+  const desk = everything(true)
+  const mime = { title: 'Evolution', stages: [['Mime Jr.'], ['Mr. Mime: Level 30']] }
+  const rime = [['Mime Jr.'], ['Mr. Mime (Galar): Level 30'], ['Mr. Rime: Level 42']]
+  for (const n of [122, 439])
+    assert.deepEqual(steps(desk, n), [mime, { title: 'Evolution, Galarian form', stages: rime }])
+  assert.deepEqual(steps(desk, 866), [{ title: 'Evolution', stages: rime }])
+  // The table's own lines: from which form, into which.
+  const lines = new Map([...evolvers()].map(l => [`${l.species}:${l.form}`, l.stages]))
+  let arrows = 0
+  for (let n = 1; n <= 905; n++)
+    for (const { stages } of chainsOf(page(desk, n), familyOf(desk, n), desk))
+      stages.slice(1).forEach((stage, i) => {
+        assert.equal(stages[i]!.length, 1, `${n}: one arrow, from one`)
+        const { number, form } = stages[i]![0]!
+        const from = NAMES[number - 1]!
+        const can = lines.get(`${from}:${form}`) ?? lines.get(`${from}:regular`)
+        for (const to of stage) {
+          const into = NAMES[to.number - 1]!
+          const its = can?.filter(s => s.species === into) ?? []
+          // A form the table doesn't name is the plain one, or stays the one it was.
+          const isIt = its.some(s =>
+            s.form ? s.form.startsWith(`${into}-${to.form}`) : ['regular', form].includes(to.form),
+          )
+          assert.ok(
+            isIt || (its.length && to.form === 'regular'),
+            `${from} (${form}) never becomes ${into} (${to.form})`,
+          )
+          arrows++
+        }
+      })
+  assert.ok(arrows > 900, `${arrows}`)
+  // Two of one name are under one heading.
+  assert.equal(draw(at({ at: '265' }), desk).texts.filter(t => t === 'Evolution').length, 1)
 })
 
 test('every step leads somewhere, is told apart, and tells nothing of one not seen', () => {
@@ -500,6 +550,105 @@ test('one that is ready evolves; resting or offline the button stays, off, with 
   press(away, 'evolve-0')
   assert.deepEqual(away.set, [])
   assert.ok(away.texts.includes("Can't reach studio."))
+})
+
+const EVERY = saveOf({ sighted: NAMES }).dex
+// With all it takes: the level, the time together, every item, who has to be there, and the moon.
+const ready = (species: string, form: string, phase: 'day' | 'night' | 'dusk', sighted: string[]) => {
+  const mon = (id: string, species: string, more: Partial<Member> = {}): Member => ({
+    ...{ id, species, form: 'regular', isShiny: false, xp: xpForLevel(100), togetherMs: 1e12, evolutions: 0 },
+    ...more,
+  })
+  const others = ['remoraid', 'umbreon'].filter(it => it !== species).map(it => mon(it, it))
+  const party = [mon('a', species, { form }), ...others]
+  const dex = sighted.length === NAMES.length ? EVERY : saveOf({ sighted }).dex
+  const save = saveOf({ party, dex, bag: Object.fromEntries(ITEMS.map(i => [i.id, 1])) })
+  return deskOf({ save, cash: 0, now: { landscape: 'lake', phase }, isFullMoon: true })
+}
+const evolving = (s: DexPlace, desk: Desk) => dex.menu!(s, desk).filter(c => 'set' in c)
+
+test('no two ways to evolve on a page have the same words: in the menu, on the buttons, in the question', () => {
+  let several = 0
+  for (const { species, form } of evolvers())
+    for (const sighted of [[], NAMES])
+      for (const phase of ['day', 'night', 'dusk'] as const) {
+        const desk = ready(species, form, phase, sighted)
+        const s = at({ at: `${NAMES.indexOf(species) + 1}` })
+        const menu = evolving(s, desk)
+        if (menu.length < 2) continue
+        several++
+        const questions = menu.map(c => {
+          const { title, text } = dex.question!({ ...s, ...('set' in c ? c.set : {}) }, desk)!
+          return `${title} ${text}`
+        })
+        const buttons = [
+          [1280, 800],
+          [960, 640],
+          [640, 480],
+        ].map(size => buttonsOf(draw(s, desk, { size }), /^evolve-/))
+        for (const words of [menu.map(c => c.label), questions, ...buttons]) {
+          assert.equal(words.length, menu.length)
+          assert.equal(new Set(words).size, words.length, `${species} (${form}): ${words.join(' | ')}`)
+          assert.doesNotMatch(words.join(), /\?\?\?/)
+        }
+      }
+  assert.ok(several > 20, `${several}`)
+})
+
+test('of several it can become, one not seen is told by its number', () => {
+  const s = at({ at: '133' })
+  const eevee = ready('eevee', 'regular', 'day', [])
+  const [espeon] = evolving(s, eevee)
+  assert.equal(espeon!.label, 'Evolve Eevee into No. 196')
+  assert.deepEqual(buttonsOf(draw(s, eevee), /^evolve-[01]/), [
+    'Evolve Eevee into No. 196',
+    'Evolve Eevee into No. 700',
+  ])
+  const asked = dex.question!({ ...s, ...('set' in espeon! ? espeon!.set : {}) }, eevee)!
+  assert.equal(asked.title, 'Evolve Eevee into No. 196?')
+  assert.equal(asked.text, "It becomes No. 196, which you haven't seen yet. It can't change back.")
+  const small = { size: [640, 480] }
+  const hitmon = draw(at({ at: '236' }), ready('tyrogue', 'regular', 'day', ['hitmonlee', 'hitmontop']), small)
+  assert.deepEqual(buttonsOf(hitmon, /^evolve-/), ['Into Hitmonlee', 'Into No. 107', 'Into Hitmontop'])
+  assert.ok(hitmon.speech.includes('Evolve Tyrogue into Hitmonlee'))
+  // The same number twice.
+  const toxel = evolving(at({ at: '848' }), ready('toxel', 'regular', 'day', []))
+  assert.deepEqual(
+    toxel.map(c => c.label),
+    ['Evolve Toxel into No. 849', 'Evolve Toxel into No. 849, other form'],
+  )
+  // One way: nothing to tell apart.
+  assert.equal(evolving(at({ at: '16' }), ready('pidgey', 'regular', 'day', []))[0]!.label, 'Evolve Pidgey')
+})
+
+test('two of one name are told apart by their level, two of one level as well by their place', () => {
+  const mine = (more: Partial<Member>[]) => {
+    const party = more.map((it, i) => ({ ...SAVES.kanto.party[2]!, id: `t${i}`, nickname: undefined, ...it }) as Member)
+    return deskFor({ ...SAVES.kanto, party })
+  }
+  const s = at({ at: '25' })
+  const labels = (desk: Desk) => evolving(s, desk).map(c => c.label.replace('Use Thunder Stone on ', ''))
+  const [low, high] = [{ xp: xpForLevel(12) }, { xp: xpForLevel(14) }]
+  assert.deepEqual(labels(mine([low, high])), ['Pikachu, Lv 12', 'Pikachu, Lv 14'])
+  assert.deepEqual(labels(mine([low, { ...low, nickname: 'Volt' }])), ['Pikachu', 'Volt'])
+  const twins = mine([low, low, high])
+  assert.deepEqual(labels(twins), ['Pikachu, Lv 12 (Party, no. 1)', 'Pikachu, Lv 12 (Party, no. 2)', 'Pikachu, Lv 14'])
+  for (const size of [
+    [1280, 800],
+    [640, 480],
+  ]) {
+    const { texts, speech } = draw(s, twins, { size })
+    // Whose it is stands over a button too narrow for all its words, and the same place in the list of yours.
+    const first = texts.indexOf('Pikachu, Lv 12 (Party, no. 1)')
+    assert.deepEqual(texts.slice(first, first + 4), [
+      ...['Pikachu, Lv 12 (Party, no. 1)', 'Use Thunder Stone', 'Pikachu, Lv 12 (Party, no. 2)', 'Use Thunder Stone'],
+    ])
+    assert.ok(texts.includes('Party, no. 2'))
+    assert.ok(speech.includes('Use Thunder Stone on Pikachu, Lv 12 (Party, no. 2)'))
+  }
+  const [, second] = evolving(s, twins)
+  const asked = dex.question!({ ...s, ...('set' in second! ? second!.set : {}) }, twins)!
+  assert.equal(asked.title, 'Evolve Pikachu, Lv 12 (Party, no. 2)?')
 })
 
 test('one in the box only: a stone that works on it says what to do first', () => {
@@ -697,4 +846,12 @@ test("a silhouette in a long chain's row has the lighter ground of the cards, an
   assert.notEqual(ground('step-0-134-regular'), ground('step-0-135-regular'))
   assert.ok(draw(at({ at: '133' }), desks.kanto).texts.includes('Johto'))
   assert.ok(!draw(at({ at: '133' }), desks.kanto, { size: [640, 480] }).texts.includes('Johto'))
+})
+
+test("while a form's picture is missing its mark is of that form's type", () => {
+  const { hands } = draw(at({ at: '53' }), everything(true))
+  const { side } = dex.draw({ ...hands, picture: () => null })
+  const markOf = (id: string) =>
+    drawn({ of: drawn(side).find(of => of.id?.[0] === id) }).flatMap(of => of.line?.[0]?.match(/type_\w+/) ?? [])
+  assert.deepEqual([markOf('step-0-53-regular'), markOf('step-1-53-alola')], [['type_normal'], ['type_dark']])
 })
