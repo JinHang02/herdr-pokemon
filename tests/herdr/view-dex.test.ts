@@ -375,7 +375,7 @@ test('every step leads somewhere, is told apart, and tells nothing of one not se
       for (const s of all) {
         const { state, region } = page(desk, s.number)
         if (state === 'unseen') assert.equal(s.name, '???')
-        assert.equal(s.region, region === it.region ? undefined : desk.regions.find(r => r.id === region)!.name)
+        assert.equal(s.region?.name, region === it.region ? undefined : desk.regions.find(r => r.id === region)!.name)
         assert.ok(
           s.ways.every(w => w.text && !/undefined|\bLv\b/.test(w.text)),
           JSON.stringify(s.ways),

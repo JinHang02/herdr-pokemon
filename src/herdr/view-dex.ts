@@ -2,7 +2,7 @@
 // and on the right the page of the one chosen.
 import { h_flex, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
-import type { Color, Element } from 'gpui-kit'
+import type { Element } from 'gpui-kit'
 
 import type { Desk, DexPage, DexRow, EvoStep, Growth, Mon } from '../game/desk'
 import { itemName } from '../game/items'
@@ -25,6 +25,7 @@ import {
   note,
   paintOf,
   pressable,
+  regionDot,
   row,
   section,
   side,
@@ -189,7 +190,7 @@ type Step = {
   isHere: boolean
   row: DexRow
   /** Where it lives, when that isn't where the one shown does. */
-  region?: string
+  region?: Desk['regions'][number]
   ways: Way[]
 }
 /** The families it is in, each a list of stages; none for one that doesn't evolve. */
@@ -204,7 +205,7 @@ export function chainsOf(page: DexPage, families: EvoStep[], desk: Desk): { titl
         name: it.name ?? '???',
         isHere: it.number === page.number,
         row: it,
-        ...(it.region === page.region ? {} : { region: regionIn(desk, it.region).name }),
+        ...(it.region === page.region ? {} : { region: regionIn(desk, it.region) }),
         ways: waysOf(it),
       })
       for (const next of it.next) add(next, depth + 1)
@@ -282,15 +283,7 @@ const small = (ui: Ui, words: string) => div().text_size(ui.size.text.label).tex
 const bold = (words: string) => div().font_bold().child(words)
 
 const dot = (ui: Ui, desk: Desk, region: DexPlace['region']) =>
-  region === 'all'
-    ? icon('region', 16, ui.p.ink)
-    : div()
-        .size(12)
-        .flex_none()
-        .rounded_full()
-        .bg(regionIn(desk, region).color as Color)
-        .border(1)
-        .border_color(ui.p.ink)
+  region === 'all' ? icon('region', 16, ui.p.ink) : regionDot(ui, regionIn(desk, region).color)
 const nameIn = (desk: Desk, region: DexPlace['region']) =>
   region === 'all' ? 'All regions' : regionIn(desk, region).name
 

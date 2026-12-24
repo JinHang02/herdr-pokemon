@@ -248,6 +248,15 @@ test('a double press acts once; closed before the answer, a toast tells it', asy
   assert.deepEqual(toasts, ['Mochi joined.'])
 })
 
+test('where no line tells it, what happened is told for a while and leaves', async () => {
+  open({ to: 'dex' })
+  windows.say('Volt evolved into Raichu!')
+  wait(600)
+  assert.equal(deskState()!.toast, 'Volt evolved into Raichu!')
+  wait(10_000)
+  assert.equal(deskState()!.toast, undefined)
+})
+
 test('Undo is on the line, and Cmd+Z does the same', async () => {
   open({ to: 'box' })
   const undo: Act = { do: 'swap', out: desk.box[0]!.id, in: desk.party[0]!.id }

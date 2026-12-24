@@ -427,6 +427,24 @@ test('a screen that comes by itself waits until the dialog is closed', t => {
   closeScreen()
 })
 
+test('an evolution or a crossing never lies over an open window', t => {
+  const { window } = globalThis
+  Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
+  t.after(() => (game.opened(false), closeScreen(), Object.assign(globalThis, { window })))
+  t.mock.method(game, 'view', () => ({ kind: 'cells', element: 'scene', lines: [[['~~~', '', '']]], hits: [] }))
+  const opened = () => herdr.ran.filter(what => what.startsWith('open')).length
+  const was = opened()
+  openScreen({ x: 0, bottom: 0 })
+  assert.equal(opened(), was + 1)
+  herdr.closed.length = 0
+  game.opened(true)
+  openScreen({ x: 0, bottom: 0 })
+  assert.deepEqual([opened(), herdr.closed.length], [was + 1, 1], 'one that plays already goes too')
+  game.opened(false)
+  openScreen({ x: 0, bottom: 0 })
+  assert.equal(opened(), was + 2, 'and plays on after it')
+})
+
 test('after a yes to one of several shared parties there is no next one', async () => {
   const doc = { format: 1, state: 'live', writers: {}, store: '{"save":{}}' }
   const wished: unknown[] = []

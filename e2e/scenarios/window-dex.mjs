@@ -151,6 +151,7 @@ export default async function (box) {
   await ask('press', 'yes')
   await isSaved(() => saved().party.some(m => m.species === 'raichu'))
   await look('evolved')
+  assert.equal(windows(), 1, 'the evolution lies over the window')
   await desk(d => !d.isWaiting && !d.parts.includes('evolve-0'))
   assert.equal(saved().bag['thunder-stone'] ?? 0, 0)
 

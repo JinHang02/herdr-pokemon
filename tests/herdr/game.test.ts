@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import type { Seen } from '../../src/herdr/feed'
@@ -771,6 +771,29 @@ test("the game's own first-partner dialog waits while a window is open, also one
   assert.equal(game.screen(), null)
   game.opened(false)
   await until(() => game.screen() === 'dialog')
+})
+
+test("the game's messages wait while a window is open; after it those come that are still so, each once", async t => {
+  const { game, copy, until, view, box, io } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  const [a] = game.desk()!.party
+  box.toasts.length = 0
+  game.opened(true)
+  for (const text of [
+    'Eevee evolved!',
+    'Eevee evolved!',
+    'Nobody is ready to evolve! Click it in the strip, then EVOLVE.',
+  ])
+    game.toast(text)
+  game.toast('A wild Mew appeared! Click it to throw a ball.')
+  mock.method(game, 'desk', () => ({ party: [{ ...a, name: 'Kakuna', ready: 'yes' }] }))
+  game.toast('Kakuna is ready to evolve! Click it in the strip, then EVOLVE.')
+  assert.deepEqual(box.toasts, [])
+  game.opened(false)
+  assert.deepEqual(box.toasts, ['Eevee evolved!', 'Kakuna is ready to evolve! Click it in the strip, then EVOLVE.'])
+  game.toast('Hello')
+  assert.equal(box.toasts.at(-1), 'Hello')
 })
 
 test('a change from a window is made and answered though the window has closed, one at a time', async t => {
