@@ -75,14 +75,17 @@ const NO_TESTS = oneOf(
   String.raw`\b[Nn]o tests? (?:ran|(?:were )?found|files?|to run)\b|\bcollected 0 items\b|^Ran 0 tests\b|^running 0 tests`,
   String.raw`${count('Tests')}\d+ (?:skipped|deselected)\b|^[ \t]*0 passing\b|^0 examples\b|^[ℹ#] pass +0$`,
 )
-// What a pipe took away may be the failures: of all but the lines that say so, or of what stands above the first line
-// left, where Playwright, vitest and jest put them.
-const FILTER = /\|&?\s*(?:head|sed|awk|rg|[ef]?grep)\b([^]*)/
+// What a filter after the tests took away may be the failures: one that asks for the passes alone, or a summary whose
+// first line left isn't its first, where Playwright, vitest and jest put them.
+const FILTER = /^(?:head|tail|sed|awk|rg|[ef]?grep)\b/
+const PASSES = /^(?:sed|awk|rg|[ef]?grep)(?:(?!.*fail).*(?:pass|\bok\b)|(?=.*fail).* -\w*v)/i
 const CUT = /^(?:(?: {2,}\S.*\n)* {2}\d+ passed \(|[ \t]*Tests:?[ \t])/
 function isCut(command: string, output: string) {
-  const [, asked] = FILTER.exec(command) ?? []
-  if (asked !== undefined && (!/fail/i.test(asked) || /\s-\w*v/.test(asked))) return true
-  return /\|&?\s*tail\b/.test(command) && CUT.test(output)
+  const ran = split(command).map(p => commandAt(p.text))
+  const filters = ran.slice(ran.findIndex(c => expand(c).some(isTestRun))).filter(c => FILTER.test(c))
+  // `head` cut nothing off when it had room for more, the blank lines that an agent drops at both ends too.
+  const most = (c: string) => (c.startsWith('head') ? Number(/^head (?:-n ?|-|--lines=)(\d+)/.exec(c)?.[1] ?? 10) : 1e9)
+  return filters.some(c => PASSES.test(c) || CUT.test(output) || output.split('\n').length + 3 >= most(c))
 }
 
 // How a test run went by what it printed: any failure counts, wherever it stands and whatever passed after it. Null
@@ -330,19 +333,15 @@ function judge(tool: string, command: string | undefined, isError: boolean, stre
   if (tool !== 'Bash' || command === undefined) return { happenings: [], xp: 0, streak }
   const ran = deciders(command)
   const failed: Outcome = { happenings: ['tool-error'], xp: 0, streak: 0 }
+  const isCommitted = !isError && ran.some(isCommit)
+  const committed: Outcome = { happenings: ['cheer'], xp: XP.commit, streak: 0 }
   // A passing test; when the same call also committed (`npm test && git commit`), both events count.
-  const passed: Outcome = {
-    happenings: ['cheer'],
-    xp: XP.tests + (!isError && ran.some(isCommit) ? XP.commit : 0),
-    streak: 0,
-  }
+  const passed: Outcome = { ...committed, xp: XP.tests + (isCommitted ? XP.commit : 0) }
   const isTest = ran.some(isTestRun)
   if (isTest || everyRun(command).some(isTestRun)) {
     const read = testVerdict(output)
     // An exit tells of the last command: of a test that is the last one, for sure.
     const isKnown = isTest && (!isError || isTestRun(ran.at(-1)!))
-    const isCommitted = !isError && ran.some(isCommit)
-    const committed: Outcome = { happenings: ['cheer'], xp: XP.commit, streak: 0 }
     if (isTest && read === null && NO_TESTS.test(output))
       return isCommitted ? committed : { happenings: [], xp: 0, streak: isError ? streak : 0 }
     // A script can hide a failure too (`jest || true`): with an exit that says otherwise, neither.
@@ -351,10 +350,9 @@ function judge(tool: string, command: string | undefined, isError: boolean, stre
     if (isKnown ? isError : read === 'failed' || (isTest && read === null)) return isCommitted ? committed : failed
   }
   if (isError && ran.some(c => BUILD.test(c))) return { happenings: ['tool-error'], xp: 0, streak: 0 }
-  if (!isError && ran.some(isCommit)) return { happenings: ['cheer'], xp: XP.commit, streak: 0 }
+  if (isCommitted) return committed
   // A commit whose status a pipe hides (`git commit -m x | tail -3`) went through when git printed its summary.
-  const isHiddenCommit = split(command).some(p => expand(commandAt(p.text)).some(isCommit))
-  if (!isError && isHiddenCommit && COMMITTED.test(output)) return { happenings: ['cheer'], xp: XP.commit, streak: 0 }
+  if (!isError && everyRun(command).some(isCommit) && COMMITTED.test(output)) return committed
   if (!isError) return { happenings: [], xp: 0, streak: 0 }
   return streak + 1 >= STREAK
     ? { happenings: ['tool-error'], xp: 0, streak: 0 }

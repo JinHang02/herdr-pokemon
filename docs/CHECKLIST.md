@@ -273,7 +273,7 @@ Each with the payloads of Claude Code (`hooks`) and of Codex (`hooks-codex`, whi
 | Tests pass: a cheer                                                | hooks:84                    | hooks-claude-passed               | ok        |
 | Tests or a build fail: a faint                                     | hooks:93, 107               | hooks-claude-failed               | ok        |
 | A run that prints its failure first is no pass                     | hooks:102, 103              |                                   | to run    |
-| 86 real-looking outputs: no wrong pay, no wrong faint              | tests/herdr/outcome.test:48 |                                   | unit only |
+| 111 real-looking outputs: no wrong pay, no wrong faint             | tests/herdr/outcome.test:48 |                                   | unit only |
 | An edit that fails: a faint (Claude Code; Codex doesn't tell)      | hooks:111                   |                                   | ok        |
 | Three failures in a row: a faint (Claude Code; Codex doesn't tell) | hooks:136                   |                                   | ok        |
 | Push: Pidgey with a letter                                         | hooks:147                   | hooks-claude-push                 | ok        |
