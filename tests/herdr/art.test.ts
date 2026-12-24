@@ -29,7 +29,7 @@ type Answer = { status: number; body?: Buffer }
 // Herdr's calls, on a folder of its own: the mod's own shell commands run, with a curl that only gives what `web` says.
 function home(t: { after(fn: () => void): void }, web: (url: string) => Answer | Promise<Answer>) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon art '))
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 9, retryDelay: 20 }))
   fs.mkdirSync(`${dir}/bin`)
   fs.writeFileSync(
     `${dir}/bin/curl`,

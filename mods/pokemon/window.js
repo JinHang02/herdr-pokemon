@@ -376,6 +376,7 @@ export class Windows {
     if (!this.desk) return
     this.check()
     this.groups = this.listed = this.view.list(this.s, this.desk)
+    if (!this.s.at) this.choose(keysOf(this.listed)[0] ?? '')
   }
 
           leave() {
@@ -606,9 +607,17 @@ export class Windows {
     if (!was) return this.open(this.goal ?? { to: this.tab })
     const news = newsOf(was, desk, id => this.isMine(id))
     if (news) this.news = { ...news, at: Date.now() }
+    const { at } = this.s
+    const [keys, isEmpty] = [keysOf(this.groups), !keysOf(this.listed).length]
     this.check(was)
     this.listed = this.view.list(this.s, desk)
     this.groups = steady(this.groups, this.listed)
+    // One taken away elsewhere leaves nobody chosen: the next press was meant for that one.
+    if (this.s.at || !(isEmpty || this.isMine(at))) return
+    const now = keysOf(this.listed)
+    const i = keys.indexOf(at)
+    const next = [...keys.slice(i + 1), ...keys.slice(0, Math.max(i, 0)).reverse()].find(key => now.includes(key))
+    this.choose(next ?? now[0] ?? '')
   }
 
           isMine(id        ) {

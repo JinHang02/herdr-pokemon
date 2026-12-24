@@ -214,5 +214,5 @@ export default async function (box) {
   await sleep(3000)
   const last = await desk(d => d)
   assert.equal(last.renders, renders)
-  console.log('slowest drawing', last.slowest?.[0], 'ms')
+  console.log('longest', w.now().longest)
 }
