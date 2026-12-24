@@ -372,16 +372,19 @@ test('a failure in the middle of a long output counts, and what an agent left ou
       assert.deepEqual(says(agent, 'npm test; ls', `${long}${good}${long}${good}`), ['boulder-end', 'cheer'])
     }
   const long = filler.repeat(20_000)
-  for (const mark of [
-    '[... 4096 bytes omitted ...]',
-    '[Showing lines 5-20 of 3000 (50.0KB limit). Full output: /tmp/x.log]',
-    '[Showing last 50.0KB of line 7 (line is 2.0MB). Full output: /tmp/x.log]',
-  ])
+  for (const [agent, mark] of [
+    ['claude', '[... 4096 bytes omitted ...]'],
+    ['claude', '[Showing lines 5-20 of 3000 (50.0KB limit). Full output: /tmp/x.log]'],
+    ['claude', '[Showing last 50.0KB of line 7 (line is 2.0MB). Full output: /tmp/x.log]'],
+    // Past 1 MB, and past 64 KB in its log.
+    ['codex', '... 4096 bytes omitted ...'],
+    ['codex', '... command output truncated for persistence ...'],
+  ] as const)
     for (const around of ['', long]) {
       const output = `${around}\n\n${mark}\n\n${around}${good}`
-      assert.deepEqual(says('claude', 'npm test; ls', output), ['boulder-end'], mark)
+      assert.deepEqual(says(agent, 'npm test; ls', output), ['boulder-end'], mark)
       // Its own exit tells.
-      assert.deepEqual(says('claude', 'npm test', output), ['boulder-end', 'cheer'], mark)
+      assert.deepEqual(says(agent, 'npm test', output), ['boulder-end', 'cheer'], mark)
     }
 })
 
