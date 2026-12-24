@@ -76,9 +76,14 @@ beforeEach(t => {
 const s = () => w.s as BoxPlace
 const later = (ms: number) => ((clock += ms), w.tick())
 // The desk as another computer, or the game, left it.
+// As often as a change needs to be taken in.
+const takeIn = () => {
+  do w.tick()
+  while (w.isTakingIn)
+}
 const change = (to: (d: Desk) => Partial<Desk>) => {
   desk = { ...desk, rev: desk.rev + 1, ...to(desk) }
-  w.tick()
+  takeIn()
 }
 const answer = async (a: Partial<Answer> | null) => {
   asked.at(-1)!.answer(a && { text: 'Done.', isDone: true, ...a })
@@ -382,6 +387,22 @@ test('before the save is there it waits; while the game starts again it shows wh
 })
 
 // ── What changes by itself ──
+
+test('a change is taken in over several looks, and one that comes meanwhile after it', () => {
+  w.open({ to: 'box' })
+  const was = w.desk
+  const made: string[] = []
+  const slow = (rev: number): Desk =>
+    Object.defineProperties({ ...desk, rev }, { box: { get: () => (made.push(`box ${rev}`), was!.box) } })
+  desk = slow(90)
+  w.tick()
+  assert.deepEqual([made, w.desk === was, w.isTakingIn], [['box 90'], true, true])
+  desk = slow(91)
+  for (let n = 0; n < 9 && w.desk!.rev !== 90; n++) w.tick()
+  assert.equal(w.desk!.rev, 90)
+  for (let n = 0; n < 9; n++) w.tick()
+  assert.deepEqual([w.desk!.rev, w.isTakingIn], [91, false])
+})
 
 test('one released elsewhere is not chosen any more, its question closes, and nobody takes its place', () => {
   w.open({ to: 'box' })

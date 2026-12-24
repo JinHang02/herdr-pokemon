@@ -267,6 +267,8 @@ export class Windows {
   mine: { act: Act; at: number } | null = null
   // The last change may or may not have been made. `at`: when it was last looked for.
   unsure: { at: number } | null = null
+  // A change being taken in, and what is still to be worked out for it.
+  coming: { desk: Desk; todo: ((desk: Desk) => unknown)[] } | null = null
   posed: { of: string; question: Question } | null = null
   families = new Map<number, EvoStep[]>()
 
@@ -316,7 +318,7 @@ export class Windows {
     if (!this.isOpen) return
     if (this.desk) this.leave()
     this.home()
-    Object.assign(this, { isOpen: false, said: null, undo: null, news: null })
+    Object.assign(this, { isOpen: false, said: null, undo: null, news: null, coming: null })
   }
 
   /** A click on the rail: where the person left it, with their own filters. */
@@ -546,6 +548,10 @@ export class Windows {
   }
 
   /** Looks what is new. Does next to nothing when nothing is. */
+  get isTakingIn() {
+    return this.coming !== null
+  }
+
   tick() {
     if (!this.isOpen) return
     const [desk, trouble] = [this.around.desk(), this.around.trouble()]
@@ -554,7 +560,20 @@ export class Windows {
       this.bump()
     }
     // While the game starts again, what was known stays in sight.
-    if (desk && desk !== this.desk) this.settle(desk)
+    if (desk && !this.desk) this.settle(desk)
+    // Worked out piece by piece, each kept by the desk: in one go it holds the strip up when the box is full.
+    else if (this.coming || (desk && desk !== this.desk)) {
+      const { desk: next, todo } = (this.coming ??= {
+        desk: desk!,
+        todo: [d => d.box, d => d.regions, d => this.view.list(this.s, d)],
+      })
+      const work = todo.shift()
+      if (work) work(next)
+      else {
+        this.coming = null
+        this.settle(next)
+      }
+    }
     if (this.doing) {
       const ms = since(this.doing.at)
       const told = ms < SAVING_MS ? '' : ms < LONG_MS ? 'Saving…' : 'Still waiting for an answer…'
