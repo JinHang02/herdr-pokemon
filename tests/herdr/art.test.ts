@@ -481,6 +481,7 @@ test('closed, it starts nothing, its files for Herdr go, and opened again it dow
   await h.art.close()
   const { length } = h.commands
   go()
+  await until(h, () => h.kept().includes('25.png'))
   await beats(h)
   assert.equal(h.commands.length, length)
   assert.deepEqual(h.wraps(), [])
@@ -628,8 +629,7 @@ test('cleared, the downloads and the files for Herdr are gone, one still under w
   await h.art.clear()
   assert.deepEqual([h.wraps(), h.kept()], [[], []])
   go()
-  await beats(h)
-  assert.deepEqual(h.kept(), [])
+  await until(h, () => h.commands.at(-1)!.includes('25.png') && !h.kept().length)
   show(h, ['mew'])
   await until(h, () => show(h, ['mew'])[0])
 })
