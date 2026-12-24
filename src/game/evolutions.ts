@@ -4,8 +4,9 @@ import type { Gender, Stage, Time, Way } from './evolution'
 import { TABLE } from './evolution-table'
 import { isHoldItem } from './evolution'
 
+export type Only = 'female' | 'male'
 // `only`: the stages for one gender, by their place.
-export type Line = { species: string; form: string; stages: Stage[]; only: Map<number, Gender> }
+export type Line = { species: string; form: string; stages: Stage[]; only: Map<number, Only> }
 
 // "raichu:alola=thunder-stone", "lycanroc:dusk=25+dusk", "pangoro=32&dark", "gallade=dawn-stone/m"; "30?" is a level of
 // this game's own, where the games ask for what it hasn't.
@@ -45,7 +46,7 @@ function read() {
     const [name = '', ...texts] = line.split(' ')
     const [species = '', form = 'regular'] = name.split(':')
     const stages = texts.filter(Boolean).map(readStage)
-    const only = new Map<number, Gender>()
+    const only = new Map<number, Only>()
     texts.forEach((t, i) => /\/.$/.test(t) && only.set(i, t.endsWith('f') ? 'female' : 'male'))
     lines.set(name, { species, form, stages, only })
     for (const s of stages) from.set(s.species, species)
@@ -59,10 +60,20 @@ export const evolvers = (): Iterable<Line> => read().lines.values()
 /** The species `species` comes from. */
 export const comesFrom = (species: string): string | undefined => read().from.get(species)
 
+const lineFor = (species: string, form: string) =>
+  (form === 'regular' ? undefined : read().lines.get(`${species}:${form}`)) ?? read().lines.get(species)
+
+/** The one gender that takes `stage`; undefined where the other becomes that species the same way (Meowstic). */
+export function onlyFor(species: string, form: string, stage: Stage): Only | undefined {
+  const line = lineFor(species, form)
+  const only = line?.only.get(line.stages.indexOf(stage))
+  const isIt = (s: Stage) => s.species === stage.species && JSON.stringify(s.way) === JSON.stringify(stage.way)
+  return only && line?.stages.some((s, i) => line.only.get(i) !== only && isIt(s)) ? undefined : only
+}
+
 /** As nextStages (evolution.ts) reads them from PokeAPI. */
 export function stagesOf(species: string, form: string, gender?: Gender): Stage[] {
-  const { lines } = read()
-  const line = (form === 'regular' ? undefined : lines.get(`${species}:${form}`)) ?? lines.get(species)
+  const line = lineFor(species, form)
   if (!line) return []
   const { stages, only } = line
   return gender === undefined || !only.size ? stages : stages.filter((_, i) => (only.get(i) ?? gender) === gender)
