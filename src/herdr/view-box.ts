@@ -477,9 +477,7 @@ const faceOf = (hands: Box, m: Mon): CardProps => ({
 
 const press = (hands: Box, id: string, choice: Offer, how: Partial<ButtonProps> = {}) =>
   button(hands.ui, { id, isSmall: true, ...hands.deal(choice), ...how })
-// Under what can have the keyboard: the next part would cover the ring around it.
-const RING = 5
-const wrapped = (children: Element[]) => h_flex().pb(RING).flex_wrap().gap(8).items_center().children(children)
+const wrapped = (children: Element[]) => h_flex().flex_wrap().gap(8).items_center().children(children)
 
 const isBusy = (hands: Box, act: Act) => hands.deal({ label: '', act }).off !== undefined
 const doDrop = (hands: Box, drop: ReturnType<typeof dropOf>) => {
@@ -720,7 +718,7 @@ function party(hands: Box, m: Mon | undefined): Element {
         ),
       ),
     ...(m && !isBoxed ? [acts()] : []),
-  ]).pb(RING)
+  ])
 }
 
 /** What a press on the part pointed at would do. */
@@ -876,7 +874,6 @@ function care(hands: Box, m: Mon): Parts {
     a.candy !== undefined &&
       (() =>
         h_flex()
-          .pb(RING)
           .gap(12)
           .items_center()
           .child(press(hands, 'candy', a.candy!.choice))

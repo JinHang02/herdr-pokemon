@@ -477,9 +477,7 @@ const faceOf = (hands     , m     )            => ({
 
 const press = (hands     , id        , choice       , how                       = {}) =>
   button(hands.ui, { id, isSmall: true, ...hands.deal(choice), ...how })
-// Under what can have the keyboard: the next part would cover the ring around it.
-const RING = 5
-const wrapped = (children           ) => h_flex().pb(RING).flex_wrap().gap(8).items_center().children(children)
+const wrapped = (children           ) => h_flex().flex_wrap().gap(8).items_center().children(children)
 
 const isBusy = (hands     , act     ) => hands.deal({ label: '', act }).off !== undefined
 const doDrop = (hands     , drop                           ) => {
@@ -720,7 +718,7 @@ function party(hands     , m                 )          {
         ),
       ),
     ...(m && !isBoxed ? [acts()] : []),
-  ]).pb(RING)
+  ])
 }
 
 /** What a press on the part pointed at would do. */
@@ -876,7 +874,6 @@ function care(hands     , m     )        {
     a.candy !== undefined &&
       (() =>
         h_flex()
-          .pb(RING)
           .gap(12)
           .items_center()
           .child(press(hands, 'candy', a.candy .choice))
