@@ -31,7 +31,7 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 - **From `herdr`:** `agents`, `machines`, `panes`, `terminals`, `layout`, `shared`, `settings`, `theme`, `window`, `openOverlay`, `closeOverlay`, `notify`, `nextCommand`, `exec`, `readTextFile`, `writeTextFile`; commands `layout.clone`, `layout.resize`, `layout.show`, `layout.hide`, `layout.toggle`, `mod.open`, `pane.focus`.
 - **Programs:** `git log` in the agents' folders, started through `env`; `sh`, `date`, `ls`, `printenv`; on Windows all of them through the `sh.exe` of Git for Windows. For the agents' hooks only: Node.js 22.18 or newer, which `node --version` checks first.
 - **Art:** sprites downloaded from pokemon-colorscripts and kept in `data/pokemon`. Small item pictures are in the mod, from PokeAPI/sprites, PokéSprite and PokéRogue assets. Landscapes are drawn by the code.
-- **Hosts it asks:** gitlab.com and pokeapi.co. It sends nothing about the person.
+- **Hosts it asks:** gitlab.com, pokeapi.co, cdn.jsdelivr.net and raw.githubusercontent.com. It sends nothing about the person.
 - **Outside its own folders** (`mods/pokemon`, `mods/pokemon-add`, `mods/pokemon-pictures`, `data/pokemon`):
   - It reads the Claude Code mod's save in `~/.claude/plugins/store` while there is no party here, to take that one over. It never writes there.
   - It reads Herdr's `installed.json` and the shown layout, `layouts/*.json`, and writes the layout, or a copy of Herdr's own, after a yes.
