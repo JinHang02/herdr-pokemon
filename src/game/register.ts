@@ -2232,10 +2232,10 @@ async function earn($: EngineInterface, amount: number, isWork = false) {
   if (leveledUp || isBefriended) await learnEvolutions($)
 }
 
-// A wild visitor at most as tall as the party's tallest, so the band (sized to the party) never cuts it off.
+// A wild visitor at most as tall as the party's tallest, or as the strip lets it be with no one in the party.
 function fitWild(mon: Mon): Pixels {
-  const tallest = Math.max(2, ...(fitted?.lefts ?? []).map(l => l.height))
-  return fit(mon, Math.min(fitted?.budget ?? tallest, Math.floor(tallest / 2)))
+  const { budget, lefts } = fitted!
+  return fit(mon, lefts.length ? Math.min(budget, Math.floor(Math.max(...lefts.map(l => l.height)) / 2)) : budget)
 }
 
 // A species' capture rate, from the PokeAPI entry its evolution data comes from (and is cached with).

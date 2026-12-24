@@ -579,3 +579,17 @@ test('a menu open as the strip is hidden is gone when it shows again', KIT, asyn
   await w.clock.advance(61_000)
   expect(await isMenuOpen(band)).toBe(false)
 })
+
+test('with no one in the party a wild visitor has its size', KIT, async ($, on) => {
+  const { w, band } = await setUp($ as never, on as never, { ...emptySave(), party: [] })
+  await cmd($, 'pokemon-play', 'day')
+  await cmd($, 'pokemon-play', 'wild eevee')
+  const drawn = async () => (await band.picture()).pixels.filter(c => EEVEE.includes(c as never)).length
+  let most = 0
+  for (let i = 0; i < 60; i++) {
+    await w.clock.advance(100)
+    most = Math.max(most, await drawn())
+  }
+  // All 4 by 8 pixels of its picture.
+  expect(most).toBe(32)
+})
