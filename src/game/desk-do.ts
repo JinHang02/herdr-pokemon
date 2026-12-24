@@ -76,8 +76,8 @@ export function swap(s: Save, out: string, into: string): Made {
   }
 }
 
-function move(s: Save, { id, to, at, was }: Extract<Act, { do: 'move' }>): Made {
-  const moved = moveMember(s, id, to, at, was)
+function move(s: Save, { id, to, at, was, near }: Extract<Act, { do: 'move' }>): Made {
+  const moved = moveMember(s, id, to, at, was, near)
   if (typeof moved === 'string') return refuse(s, moved)
   const { save, from } = moved
   const name = nameOf(memberOf(s, id)!)
@@ -86,7 +86,7 @@ function move(s: Save, { id, to, at, was }: Extract<Act, { do: 'move' }>): Made 
   const leads = lead.id === s.party[0]?.id ? '' : `${nameOf(lead)} leads the party now.`
   return {
     ...done(save, [text, leads].filter(Boolean).join(' ') || `${name} has another place in the party.`),
-    undo: { do: 'move', id, to: from.place, at: from.at, was: to },
+    undo: { do: 'move', id, to: from.place, at: from.at, was: to, ...(from.near ? { near: from.near } : {}) },
   }
 }
 
