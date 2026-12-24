@@ -24,10 +24,10 @@ cd herdr-pokemon
 cp -R mods/pokemon mods/pokemon-add ~/.config/herdr-app/mods/
 ```
 
-Or paste this to an agent in Herdr, which reads the files first and then copies them:
+Or let an agent do it, on a Mac or a PC. It follows [a guide of its own](docs/INSTALL.md), which also covers updates. Paste this to one in Herdr:
 
 ```text
-Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/JinHang02/herdr-pokemon
+Clone https://github.com/JinHang02/herdr-pokemon, or run git pull in your copy of it. Read docs/INSTALL.md there and follow it to install the mod for me.
 ```
 
 Herdr sees the folders at once; no restart.
@@ -36,7 +36,7 @@ Herdr sees the folders at once; no restart.
 
 In Herdr:
 
-1. Open the command palette (⇧⌘P) and choose **Pokémon: add to my layout**.
+1. Open the command palette (⇧⌘P) and choose **Pokémon: add to my layout**. The palette spells the names without the accent: **Pokemon: …**.
 2. Read what goes into which file, and choose **Yes, add**. No is chosen first, and nothing is written before a yes.
 
 Herdr's own layouts can't be changed. If you use one, the dialog makes a copy of it, shows the copy and adds the strip there.
@@ -56,17 +56,13 @@ cp -R mods/pokemon mods/pokemon-add ~/.config/herdr-app/mods/
 
 Then quit Herdr and open it again. Your terminals keep running.
 
-Installed by an agent? Paste this to one:
-
-```text
-Update the Pokémon mod from https://github.com/JinHang02/herdr-pokemon: replace the folders pokemon and pokemon-add in ~/.config/herdr-app/mods with the new ones from its mods folder. Don't rename them.
-```
+Or paste the text of [step 1](#1-get-the-mod) to an agent again.
 
 Your party stays. It isn't in these folders.
 
 ### Your party
 
-- **You have the Claude Code mod:** your party comes along by itself the first time the game starts. Its save is only read. From then on the two are separate. [Move a party from Claude Code to Herdr](docs/MIGRATE.md) has the steps, also for when Herdr has a party already. They are for a Mac. An agent can follow it for you.
+- **You have the Claude Code mod:** your party comes along by itself the first time the game starts. Its save is only read. From then on the two are separate. [Move a party from Claude Code to Herdr](docs/MIGRATE.md) has the steps, also for when Herdr has a party already. An agent can follow it for you, on a Mac or a PC.
 - **You start fresh:** the game asks you to choose your first partner: Bulbasaur, Charmander or Squirtle.
 - **You use Herdr on several Macs:** each has a party of its own, until you [share one](#use-one-party-on-several-macs).
 

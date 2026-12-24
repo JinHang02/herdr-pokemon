@@ -1,9 +1,9 @@
 # Move a party from Claude Code to Herdr
 
-For a person who plays [Pokémon Journey in Claude Code](https://github.com/JinHang02/claude-code-pokemon) and wants to go on in Herdr. The steps are for a Mac. It is written for an agent to follow. Paste this to one:
+For a person who plays [Pokémon Journey in Claude Code](https://github.com/JinHang02/claude-code-pokemon) and wants to go on in Herdr. It is written for an agent to follow, on a Mac or a Windows PC. Paste this to one, on the computer that has the Pokémon:
 
 ```text
-Read https://github.com/JinHang02/herdr-pokemon/blob/main/docs/MIGRATE.md and move my Pokémon from Claude Code to Herdr.
+Clone https://github.com/JinHang02/herdr-pokemon, or run git pull in your copy of it. Read docs/MIGRATE.md there and follow it to move my Pokémon from Claude Code to Herdr.
 ```
 
 ## What moves
@@ -21,12 +21,13 @@ The game does the copying itself. Nothing is converted by hand.
 - Never write a `store.json` yourself, and never copy Claude Code's file over Herdr's. The game marks what it brings over; a copy by hand lacks that. The only files you move are Herdr's own save, in steps 3B and "Go back".
 - If the strip says "Couldn't bring your party over from Claude Code", tell the person the reason it gives. **Try again** is fine. Never choose **Start new**: it ends the move for good.
 - If the game asks **Keep my save** or **Start fresh**, leave the answer to the person. Start fresh wipes the party.
+- The person answers every Pokémon window. In Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P on Windows) they choose what is written here in bold. The palette spells the names without the accent: **Pokemon: …**.
 - Ask the person before step 3B, and before turning anything off in step 6.
 - If a check doesn't hold, stop and tell the person what you saw.
 
 ## 1. Look at both saves
 
-This only reads:
+This only reads. On a Mac:
 
 ```sh
 python3 - <<'PY'
@@ -43,7 +44,8 @@ for path in files + [app + '/data/pokemon/store.json']:
     try:
         store = json.load(open(path))
         save = store.get('save') or {}
-    except ValueError:
+        save.keys()
+    except (ValueError, AttributeError):
         print('  DAMAGED')
         continue
     if store.get('shared'):
@@ -54,28 +56,53 @@ for path in files + [app + '/data/pokemon/store.json']:
 PY
 ```
 
+On Windows, in PowerShell:
+
+```powershell
+$claude = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.claude" }
+$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+$files = @(Get-ChildItem "$claude\plugins\store\pokemon_claude-code-pokemon-*.json" -ErrorAction SilentlyContinue |
+  Sort-Object LastWriteTime -Descending | ForEach-Object { $_.FullName })
+foreach ($path in $files + "$app\data\pokemon\store.json") {
+  "`n$path"
+  if (-not (Test-Path $path)) { '  no save'; continue }
+  try {
+    $text = Get-Content -Raw -Encoding utf8 $path
+    if (-not "$text".Trim()) { throw 'empty' }
+    $store = $text | ConvertFrom-Json
+  } catch { '  DAMAGED'; continue }
+  if ($store.shared) { "  SHARED $($store.shared | ConvertTo-Json -Compress)" }
+  foreach ($place in 'party', 'box') {
+    $names = foreach ($m in $store.save.$place) { if ($m.nickname) { $m.nickname } else { $m.species } }
+    "  $place $($names -join ', ')"
+  }
+  $dex = if ($store.save.dex) { @($store.save.dex.PSObject.Properties).Count } else { 0 }
+  "  Bag $($store.save.bag | ConvertTo-Json -Compress) | Pokedex $dex"
+}
+```
+
 The game goes down this list of Claude Code's files and takes the first one with a Pokémon in it.
 
 - **Show the person the names in that file** and ask if this is the party they mean. If it is another file, stop: the game can't be told which to take.
 - **No file has a Pokémon:** there is nothing to move. Stop.
 - **A DAMAGED file comes before it:** stop and tell the person. The game doesn't pass over it. One further down doesn't matter.
-- **Herdr's own save is SHARED:** stop. This Mac plays or keeps a [shared party](../README.md#use-one-party-on-several-macs). If the person wants to go on, they choose **Pokémon: stop sharing** first; then begin again.
-- **Herdr's own save is DAMAGED:** stop. The game repairs it from its own copy when it starts; then begin again.
+- **Herdr's own save is SHARED:** stop. This computer plays or keeps a [shared party](../README.md#use-one-party-on-several-macs). If the person wants to go on, they choose **Pokémon: stop sharing** first; then begin again.
+- **Herdr's own save is DAMAGED:** tell the person. The game repairs it from its own copy when it starts: if the strip isn't there yet, follow [INSTALL.md](INSTALL.md) steps 2 and 3; if it is, ask the person to open Herdr again. Then run the script again. If it still says DAMAGED, stop.
 
 ## 2. Install the mod
 
-If the strip isn't in Herdr yet, follow [Install](../README.md#install) in the README. Ask the person to do "Add the strip" and to answer its dialog themselves.
+If the strip isn't in Herdr yet, follow [INSTALL.md](INSTALL.md) up to its step 3, then come back here.
 
 ## 3. Bring the party over
 
 **A. Herdr had no save in step 1.** The game brings the party over by itself when the strip first shows. A message says "Brought your party over from Claude Code." Go to step 4.
 
-If Herdr asks for a first partner instead, it didn't find Claude Code's save when it started. Choose none. Quit Herdr and open it again, as in B. If it asks again, stop: Herdr probably looks in another folder than step 1 did (`CLAUDE_CONFIG_DIR`).
+If Herdr asks for a first partner instead, it didn't find Claude Code's save when it started. Choose none. Quit Herdr and open it again, as in steps 1, 2 and 4 of B. If it asks again, stop: Herdr probably looks in another folder than step 1 did (`CLAUDE_CONFIG_DIR`).
 
 **B. Herdr has a save already.** It is one from before, or one with a new game. Bringing the party over again replaces it: what was earned or caught in Herdr since then is no longer in the game. Tell the person which Pokémon are in each save, and ask which one they want to keep. If it is Herdr's, change nothing and go to step 5. If it is Claude Code's:
 
-1. Quit Herdr, because a running game would write its own party back: `herdr-app do app.quit`, or ⌘Q. The terminals and the agents in them keep running.
-2. Check that it is closed: `herdr-app status` must fail. Try for up to 10 seconds. If it still answers, stop.
+1. Quit Herdr, because a running game would write its own party back: ask the person to do it. On a Mac you may run `herdr-app do app.quit` instead. The terminals and the agents in them keep running.
+2. Check that it is closed. `command -v herdr-app` (in PowerShell `Get-Command herdr-app`) must find the command, and `herdr-app status` must then fail because no window answers. Try for up to 10 seconds. If the command isn't found, or it still answers, stop.
 3. Put Herdr's save aside. Don't delete it:
 
    ```sh
@@ -83,20 +110,37 @@ If Herdr asks for a first partner instead, it didn't find Claude Code's save whe
      mv store.json "store.json.before-migration-$(date +%Y%m%d-%H%M%S)"
    ```
 
-4. Open Herdr again: `open -a Herdr`. With the strip in sight, the game brings the party over as in A.
+   On Windows, in PowerShell:
+
+   ```powershell
+   $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+   Rename-Item "$app\data\pokemon\store.json" "store.json.before-migration-$(Get-Date -Format yyyyMMdd-HHmmss)"
+   ```
+
+4. Open Herdr again: `open -a Herdr` on a Mac; on Windows the person opens it from the Start menu. With the strip in sight, the game brings the party over as in A.
 
 ## 4. Check
 
-Run the script of step 1 again. The names in Herdr's party and box, the Bag and the Pokédex must be those of Claude Code. If the person went on playing there meanwhile, small differences are fine. Then ask the person to look at the strip, and to type `party` in **Pokémon…** (⇧⌘P): it shows the levels.
+Run the script of step 1 again. The names in Herdr's party and box, the Bag and the Pokédex must be those of Claude Code. If the person went on playing there meanwhile, small differences are fine. Then ask the person to look at the strip, and to type `party` in **Pokémon…**: it shows the levels.
 
 ### Go back
 
-After 3B only, now or later. Quit Herdr and check that it is closed, as in 3B. Then, with the name of the file you put aside:
+After 3B only, now or later. Quit Herdr and check that it is closed, as in 3B. Then run this, with the name of the file you put aside in place of `store.json.before-migration-DATE`. It is in `data/pokemon` in Herdr's folder.
 
 ```sh
-cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon" &&
-  mv store.json store.json.from-claude-code &&
+cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon" && test -f store.json.before-migration-DATE &&
+  { test ! -e store.json || mv store.json "store.json.from-claude-code-$(date +%Y%m%d-%H%M%S)"; } &&
   mv store.json.before-migration-DATE store.json
+```
+
+On Windows, in PowerShell:
+
+```powershell
+$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+cd "$app\data\pokemon" -ErrorAction Stop
+Get-Item store.json.before-migration-DATE -ErrorAction Stop
+if (Test-Path store.json) { Rename-Item store.json "store.json.from-claude-code-$(Get-Date -Format yyyyMMdd-HHmmss)" }
+Rename-Item store.json.before-migration-DATE store.json
 ```
 
 Open Herdr again. Until the person is sure, keep the file put aside: it is the only copy of that party.
