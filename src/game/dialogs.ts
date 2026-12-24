@@ -76,7 +76,6 @@ export const PANEL_EDGE = 0x3a4a78
 const PANEL_TEXT = '#20232f'
 const TITLE_MESSAGE = '#d8ffd8'
 export const HINT_GREY = '#6f6a60'
-const YES_RED = '#e3350d'
 export const PANEL_BG = '#f8f8f0'
 const CHIP_NORMAL: [string, string] = ['#e8e6dc', '#3d3a30']
 // [background, text] of each type's chip; grass, fire and water from the mockup.
@@ -521,7 +520,7 @@ function starterStrip(d: Extract<Dialog, { kind: 'starter' }>, data: DialogData,
     return [...keys, { text: clip(hint, room), fg: HINT_GREY, bg: PAPER }]
   }
   const answers: Line = [
-    { text: ' Yes, take it ', fg: WHITE, bg: YES_RED, act: 'yes' },
+    { text: ' Yes, take it ', fg: WHITE, bg: RED, act: 'yes' },
     gap,
     { text: ' No ', fg: WHITE, bg: BLUE, act: 'no' },
     gap,
