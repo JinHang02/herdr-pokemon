@@ -210,6 +210,8 @@ test('every region is drawn in every save and size, with its button', () => {
           const it = panel(desk, id, {}, off)
           assert.ok(ids.includes('main') && ids.includes('list') && texts.includes(it.main.label), `${name} ${id}`)
           if (it.why) assert.ok(texts.includes(it.why), `${name} ${id}`)
+          const { isHere } = desk.regions.find(r => r.id === id)!
+          assert.ok(!texts.includes(`Most common ${isHere ? 'there' : 'here'}`), `${name} ${id}`)
         }
 })
 

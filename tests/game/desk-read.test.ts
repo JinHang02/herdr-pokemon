@@ -335,8 +335,9 @@ test('an Everstone stops what comes by itself, and no stone', () => {
       .slice(1)
       .map(([, off]) => off),
   ).toEqual(Array(5).fill(undefined))
+  // A stone is told by `growth`.
   expect(['pikachu', 'eevee', 'raichu'].map(s => of(s).evolves)).toEqual([
-    'evolves with a Thunder Stone',
+    '',
     "won't evolve by itself while it holds the Everstone",
     'final form',
   ])

@@ -271,3 +271,48 @@ test('started over on another computer: the question goes, Undo says why not, an
     assert.deepEqual([w.tab, w.s.at], [tab, ''])
   }
 })
+
+const SWAPPED = deskFor({
+  ...SAVES.kanto,
+  party: [...SAVES.kanto.party.slice(0, 2), SAVES.kanto.box![93]!],
+  box: [...SAVES.kanto.box!.slice(0, 93), SAVES.kanto.party[2]!],
+})
+const swappedHere = async () => {
+  w.act(swap)
+  desk = { ...SWAPPED, rev: kanto.rev + 1 }
+  later()
+  await answer({ text: 'Mochi joined.', isDone: true, undo: back })
+  assert.equal(w.line().canUndo, true)
+}
+
+test('an Undo that the game refused, as another computer was there first, is not offered again', async () => {
+  await swappedHere()
+  w.takeBack()
+  assert.equal(asked.length, 2)
+  await answer({ text: "Can't undo: Mochi has moved since.", isDone: false })
+  // The window sees now what the other computer did.
+  desk = { ...kanto, rev: kanto.rev + 2 }
+  later()
+  assert.deepEqual([w.line().text, w.line().canUndo], ["Can't undo: Mochi has moved since.", false])
+})
+
+test('the Undo of an earlier swap is not offered beside the word that another one was let go of elsewhere', async () => {
+  await swappedHere()
+  const gone = SWAPPED.box[5]!
+  w.choose(gone.id)
+  desk = { ...SWAPPED, rev: kanto.rev + 2, box: SWAPPED.box.filter(m => m !== gone) }
+  later()
+  assert.deepEqual([w.line().text, w.line().canUndo], [`${gone.name} is no longer here.`, false])
+  // By key it can be done all the while, and once the word is over it is back beside its own.
+  later(10_000)
+  assert.deepEqual(w.line(), { text: 'Mochi joined.', isBad: false, canUndo: true })
+  w.takeBack()
+  assert.deepEqual(asked.at(-1)!.act, back)
+})
+
+test('while a change is being saved, no Undo is offered that a press does nothing on', async () => {
+  await swappedHere()
+  w.act(buy)
+  later(3000)
+  assert.deepEqual([w.line().text, w.line().canUndo], ['Saving…', false])
+})

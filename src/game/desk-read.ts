@@ -22,6 +22,7 @@ import {
   MAX_BOX,
   MAX_LEVEL,
   MAX_PARTY,
+  orList,
   speciesName,
   TIME_TEXT,
   titleCase,
@@ -156,8 +157,12 @@ export function deskOf(standing: Standing): Desk {
 }
 
 /** The stages `m` is ready for: one in the box as if it stood in the party. */
-export function dueOf({ save: { party }, now, isFullMoon }: Standing, m: Member, lv = level(m.xp)): Stage[] {
-  const stages = stagesOf(m.species, m.form, m.gender)
+export function dueOf(
+  { save: { party }, now, isFullMoon }: Standing,
+  m: Member,
+  lv = level(m.xp),
+  stages = stagesOf(m.species, m.form, m.gender),
+): Stage[] {
   if (!stages.length) return stages
   return dueStages(stages, {
     level: lv,
@@ -275,7 +280,8 @@ function build(at: Standing, rev: number): Desk {
         const time = by.flatMap(({ way }) => ('time' in way && way.time ? [TIME_TEXT[way.time]] : []))[0]
         const off = stop ?? (usable.length ? undefined : `Only ${time}.`)
         const item = { ...thing(id), count: bag[id] ?? 0 }
-        return intosOf(usable.length ? usable : by, m).map(into => ({ into, item, ...(off ? { off } : {}) }))
+        const how = { item, ...(time ? { when: time } : {}), ...(off ? { off } : {}) }
+        return intosOf(usable.length ? usable : by, m).map(into => ({ into, ...how }))
       }),
     ]
   }
@@ -312,22 +318,36 @@ function build(at: Standing, rev: number): Desk {
     return { level: next, into: lv === next ? [] : intosOf(due(m, next), m), ...(off ? { off } : {}) }
   }
 
-  function evolvesOf({ heldItem, ...m }: Member): string {
+  function evolvesOf({ heldItem, ...m }: Member, isInParty: boolean): string {
     const mine = stagesOf(m.species, m.form, m.gender)
     if (heldItem === 'everstone' && mine.some(({ way }) => way.kind !== 'item' && way.kind !== 'shed'))
       return "won't evolve by itself while it holds the Everstone"
     // Of a male Combee: how a female does.
     const stages = mine.length ? mine : stagesOf(m.species, m.form)
-    const text = (some: Stage[]) => evolvesText({ ...m, next: some })
+    if (!stages.length) return 'final form'
     const isOwn = m.gender !== undefined && mine.length > 0
-    // A Burmy evolves at Lv 20 whatever its gender: a text both share has none.
-    const ways = new Map<string, Only | undefined>()
+    // The times of one way are told together: "at Lv 25 by day or at night". A Burmy evolves at Lv 20 whatever its gender:
+    // a way both share names none.
+    const ways = new Map<string, { text: string; times: Set<string>; only: Only | undefined }>()
     for (const s of stages) {
-      const [way, only] = [text([s]).replace('evolves ', ''), isOwn ? undefined : onlyFor(m.species, m.form, s)]
-      ways.set(way, ways.has(way) && ways.get(way) !== only ? undefined : only)
+      const only = isOwn ? undefined : onlyFor(m.species, m.form, s)
+      const isTold =
+        s.way.kind === 'item' ? isInParty && !only : mine.length > 0 && dueOf(at, m, undefined, [s]).length > 0
+      if (isTold || s.way.kind === 'shed') continue
+      const { time, ...way } = { time: undefined, ...s.way }
+      const isSplit = time && time !== 'full-moon'
+      const text = evolvesText({ ...m, next: [isSplit ? { ...s, way } : s] }).replace('evolves ', '')
+      const key = `${text} ${Boolean(isSplit)}`
+      const known = ways.get(key) ?? { text, times: new Set(), only }
+      if (isSplit) known.times.add(TIME_TEXT[time])
+      ways.set(key, { ...known, only: known.only === only ? only : undefined })
     }
-    if (![...ways.values()].some(Boolean)) return hush(text(stages))
-    return hush(`evolves ${[...ways].map(([way, only]) => (only ? `${way}, ${only} only` : way)).join(' or ')}`)
+    const texts = [...ways.values()].map(({ text, times, only }) => {
+      const when = times.size ? ` ${orList([...times])}` : ''
+      // Before how far a friendship is.
+      return text.replace(/( \(.*)?$/, `${when}$1`) + (only ? `, ${only} only` : '')
+    })
+    return texts.length ? hush(`evolves ${orList(texts)}`) : ''
   }
 
   function detail(id: string): MonDetail | null {
@@ -348,7 +368,7 @@ function build(at: Standing, rev: number): Desk {
       friendship: friendship(together),
       isByBall: m.isCaught === true,
       ...(m.evolvedAt ? { evolvedAt: m.evolvedAt } : {}),
-      evolves: isKnown ? evolvesOf(m) : '',
+      evolves: isKnown ? evolvesOf(m, isInParty) : '',
       growth: isKnown ? growth(m, isInParty) : null,
       ...(isInParty ? { candy: candyOf(m) } : {}),
       off: offOf(m, isInParty, isInParty && i === 0),

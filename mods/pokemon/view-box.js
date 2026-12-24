@@ -31,7 +31,7 @@ import {
   top,
   typeIcon,
 } from './kit.js'
-                                                                                                 
+                                                                                          
 import { evolveQuestion } from './window.js'
                                                                                  
 
@@ -264,7 +264,7 @@ export function namedBy(s          , desk      )                                
              
                 
              
-                                                                                   
+                                                                                  
                
                                                                  
                
@@ -284,10 +284,11 @@ export function actionsOf(s          , desk      )          {
     const label = isOne ? verb : `${verb}${g.item ? ':' : ' into'} ${intoName(g.into)}`
     return { label, ...(g.off ? { off: g.off } : {}), set: { ask: askOf(g) } }
   })
-  const missing = isIn ? all.flatMap(g => (g.item && !g.item.count ? [g.item] : [])) : []
+  const missing = isIn ? all.flatMap(g => (g.item && !g.item.count ? [{ ...g.item, when: g.when }] : [])) : []
   const lacks = missing
     .filter((it, i) => missing.findIndex(o => o.id === it.id) === i)
-    .map((it)        => ({ label: it.name, go: { to: 'mart', at: it.id } }))
+    .map((it)        => ({ label: it.name + (it.when ? `, only ${it.when}` : ''), go: { to: 'mart', at: it.id } }))
+  const isReady = !isIn && m.ready === 'yes'
   const works = !isIn && owned.find(g => g.item)?.item
   const withOff = (choice       , why         )        => (why ? { ...choice, off: why } : choice)
   const take                    = m.held && withOff({ label: `Take ${m.held.name}`, act: { do: 'take', id } }, off.take)
@@ -355,10 +356,9 @@ export function actionsOf(s          , desk      )          {
     release,
     ...(m.number === null ? {} : { dex: { label: 'Open in Pokédex', go: { to: 'dex', at: `${m.number}` } } }),
     how: [
-      m.evolves.startsWith('evolves') && !grow.length && !lacks.length
-        ? !isIn && m.ready === 'yes'
-          ? 'Ready to evolve. Swap it into your party first.'
-          : `E${m.evolves.slice(1)}.`
+      isReady ? 'Ready to evolve. Swap it into your party first.' : '',
+      m.evolves.startsWith('evolves')
+        ? `${isReady || grow.length || lacks.length ? 'Also e' : 'E'}${m.evolves.slice(1)}.`
         : '',
       works ? `Your ${works.name} works on ${m.name}. Swap it into your party first.` : '',
     ].filter(Boolean),
@@ -370,7 +370,7 @@ export function actionsOf(s          , desk      )          {
 /** What the fixed line says while nothing has happened. `off`: why nothing can be changed. */
 export function restOf(s          , desk      , off               )         {
   const m = monOf(desk, s.at)
-  if (off) return `${off} Changes are off for now.`
+  if (off) return off
   if (!desk.party.length) return 'Your party is empty.'
   if (!m) return 'Your party is up to date.'
   if (m.place === 'box') return desk.party.length < MAX_PARTY ? 'There is room in your party.' : 'You can undo a swap.'
@@ -732,9 +732,6 @@ function previewOf({ desk, s, ui }     )                     {
   return i === undefined ? undefined : joins(m, desk.party[Number(i)], desk, Boolean(s.isTold))
 }
 
-// Registered once a field: Enter is told by the field itself, not by a key.
-const heard = new WeakSet       ()
-let onEnter                        = () => {}
 function naming(hands     , m     )          {
   const { desk, s, ui } = hands
   const line = hands.field('name')
@@ -749,13 +746,8 @@ function naming(hands     , m     )          {
     if (!act) close(cx)
     else if (hands.act(act)) hands.set({ sent: name })
   }
-  onEnter = save
-  if (!heard.has(line)) {
-    heard.add(line)
-    line.input.on('submit', (_e, cx) => (onEnter(cx), cx.notify()))
-  }
+  line.onEnter = save
   const input = field(ui, { id: 'name', field: line, label: `Nickname for ${m.name}` })
-  ui.stops.at(-1) .press = save
   return (
     section(ui, 'Nickname', [
       h_flex()
@@ -793,7 +785,7 @@ function naming(hands     , m     )          {
 
 function gifts(hands     , m     , a         )          {
   const { ui } = hands
-  const shelf       = { to: 'mart', at: 'metal-coat' }
+  const shelf       = { to: 'mart', at: 'lucky-egg' }
   const done        = { label: 'Cancel', set: { edit: undefined } }
   return section(ui, `Give ${m.name} an item`, [
     a.gifts.length
@@ -964,7 +956,7 @@ function right(hands     )          {
     const parts = [[() => party(hands), line], () => note(ui, { text: 'Choose a Pokémon to see it here.' })]
     return side(ui, { paint, art: bare(ui, 'Nobody chosen'), parts })
   }
-  const place = m.place === 'box' ? `Box, no. ${m.at + 1}` : m.at ? 'In your party' : 'Leads your party'
+  const place = m.place === 'box' ? `Box, no. ${m.at + 1}` : m.at ? 'In your party' : 'Lead'
   // Once a drawing: it is the dearest part of one.
   const a = actionsOf(s, desk)
   const { dex } = a

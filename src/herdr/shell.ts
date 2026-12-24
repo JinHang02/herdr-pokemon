@@ -142,6 +142,9 @@ export class Shell {
           `${name} ${key}`,
           new Field(placeholder as string, text => name === windows.tab && windows.set({ [key]: text })),
         )
+    for (const [id, field] of this.fields)
+      // Once only, though it may be told by the key too, which would then press Enter in the list.
+      if (id.endsWith(' q')) field.onEnter = cx => this.ui.fire(cx => this.toFound(cx), cx)
     shell = this
     // The mod was loaded again under it.
     if (!windows.isOpen) {
@@ -168,6 +171,15 @@ export class Shell {
       const text = name === windows.tab ? (windows.s[key] ?? '') : field.text
       if (field.text !== text) field.set(text)
     }
+  }
+
+  /** To the first one found: as the window has it, for what was typed last may not be drawn yet. */
+  toFound(cx: Parameters<Act>[0]) {
+    const at = windows.groups.flatMap(g => g.keys).find(Boolean)
+    if (!at) return
+    if (windows.s.q?.trim()) windows.set({ at })
+    this.ui.isByKeys = true
+    this.ui.go(LIST, cx)
   }
 
   watch(cx: AsyncContext) {
@@ -261,7 +273,8 @@ export class Shell {
       desk: windows.desk!,
       s: windows.s,
       ui,
-      off: windows.off,
+      // Why is told by `notice`.
+      off: windows.trouble ? 'Changes are off for now.' : windows.off,
       set: next => windows.set(next),
       act: act => windows.act(act),
       go: goal => windows.go(goal),

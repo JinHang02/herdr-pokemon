@@ -134,6 +134,34 @@ test('it opens in the region you are in, on the first one caught there', () => {
   }
 })
 
+test('both lines of every region fit its row, at every size', () => {
+  const [high, tight]: [(of: any, name: string) => number, string[]] = [(of, name) => of[name]?.[0] ?? 0, []]
+  for (let [width, height] of [
+    [616, 376],
+    [640, 480],
+    [800, 640],
+    [801, 460],
+    [960, 640],
+    [1180, 780],
+  ] as [number, number][]) {
+    const { hands } = draw(at({ isPicking: true }), desks.sinnoh, { size: [width, height] })
+    const rows = dex
+      .draw(hands)
+      .children.flatMap(drawn)
+      .filter(of => /^region-/.test(of.id?.[0]))
+    assert.equal(rows.length, 9)
+    for (const of of rows) {
+      const lines = of.kids.map(({ of: line }: any) => {
+        const size = Math.max(...drawn({ of: line }).map(it => high(it, 'text_size')), 0) || high(of, 'text_size')
+        return Math.max(16, size * (high(of, 'line_height') || 1.618))
+      })
+      const needs = lines.reduce((sum: number, it: number) => sum + it, 0) + high(of, 'gap') + 2 * high(of, 'border')
+      if (needs > high(of, 'h')) tight.push(`${width}x${height} ${of.id[0]}: ${needs} in ${high(of, 'h')}`)
+    }
+  }
+  assert.deepEqual(tight, [])
+})
+
 test('every region lists its own numbers in order, and All lists the 905 under their regions', () => {
   for (const [, desk] of all) {
     for (const r of desk.regions) {

@@ -49,6 +49,7 @@ It is one window with four tabs. The same sign or command again closes it, and i
 | Tab, Shift+Tab                        | to the next part of the window, and back                                       |
 | Arrows, Home, End, Page Up, Page Down | move in the list; on the map, all but the page keys                            |
 | Any letter, or `/`                    | search by name or nickname; the map has no search                              |
+| Enter in the search                   | go to the first one found                                                      |
 | Enter, or a double click on an entry  | go to its buttons; in the Box, a boxed one joins a party with room at once     |
 | Space or Enter on a button            | press it                                                                       |
 | Escape                                | one step out: the question, the search, the link you followed, then the window |
