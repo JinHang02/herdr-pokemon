@@ -50,7 +50,7 @@ Uninstall the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/UNIN
 - **It runs** `git log` in your agents' folders, to find new commits, and a few small commands of the system.
 - **It reads** the Claude Code mod's save, once, to bring your party over. It never writes there.
 - **It writes** its save, pictures and notes in folders of its own. Your layout, the settings of Claude Code or Codex, and Pi's extensions change only after you say yes to what is shown. [What is recorded](docs/INSTALL.md#what-is-recorded) has the details.
-- **It downloads** sprites and Pokémon data from gitlab.com and pokeapi.co, and the windows' large pictures from cdn.jsdelivr.net or, when that has none to give, raw.githubusercontent.com. These sites see which Pokémon are asked for. Apart from a party you share with your own computers, the mod sends nothing about you or your work.
+- **It downloads** sprites and Pokémon data from gitlab.com and pokeapi.co, and the windows' large pictures from cdn.jsdelivr.net or, when that has none to give, raw.githubusercontent.com. These sites see which Pokémon and items are asked for. Apart from a party you share with your own computers, the mod sends nothing about you or your work.
 
 ## Play
 
@@ -94,7 +94,7 @@ Change `src/`, never `mods/`: it is built from `src/`. With Node.js 26, run `npm
 
 - Sprites: [pokemon-colorscripts](https://gitlab.com/phoneybadger/pokemon-colorscripts) by phoneybadger (MIT), built from [PokéSprite](https://github.com/msikma/pokesprite)
 - Item pictures: [PokeAPI/sprites](https://github.com/PokeAPI/sprites), PokéSprite, and [PokéRogue assets](https://github.com/pagefaultgames/pokerogue-assets) by Pagefault Games ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). Linking Cord, Black Augurite, Peat Block, Scroll of Darkness and Scroll of Waters are changed from PokéRogue assets and stay under CC BY-NC-SA 4.0.
-- Window artwork: Pokémon HOME renders and official artwork, downloaded from [PokeAPI/sprites](https://github.com/PokeAPI/sprites) while the mod runs; © Nintendo, Creatures Inc. and GAME FREAK Inc.
+- Window artwork: Pokémon HOME renders, official artwork and item pictures, downloaded from [PokeAPI/sprites](https://github.com/PokeAPI/sprites) while the mod runs; © Nintendo, Creatures Inc. and GAME FREAK Inc.
 - Evolutions: [PokeAPI](https://pokeapi.co)
 
 This is an unofficial, free fan project. It's not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures Inc. or The Pokémon Company. Pokémon and all related names are trademarks of their respective owners. The Pokémon sprites are not in the mod: it downloads them while it runs. The small item pictures are in it. Images of Pokémon and items are © Nintendo, Creatures Inc. and GAME FREAK Inc.

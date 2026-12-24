@@ -158,7 +158,7 @@ test('what is typed is searched for; a link starts with none of it, and the way 
   play('choose', id)
   play('press', 'see')
   assert.deepEqual([deskState()!.tab, has('back')], ['dex', true])
-  play('press', 'on')
+  play('press', 'goal')
   assert.equal(deskState()!.steps, 2)
   play('key', 'escape')
   play('press', 'back')

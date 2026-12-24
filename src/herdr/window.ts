@@ -109,7 +109,7 @@ export type Hands<S extends Place> = {
    * @param preview what a press would do, while one is pointed at.
    */
   line(rest: string, preview?: string): Element
-  /** The large picture of a species, null until it is there: then draw the mark. `size`: in points. */
+  /** The large picture of a species or an item, null until it is there: then draw the mark, or our own. `size`: in points. */
   picture: PictureOf
   /** The line of `fields` that fills `s[key]`, for `field` of the kit: `q`'s with the id `search`. */
   field(key: keyof S & string): Field
