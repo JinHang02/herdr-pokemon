@@ -6,8 +6,9 @@ import path from 'node:path'
 import { test } from 'node:test'
 import type { TestContext } from 'node:test'
 
-import { outcomeOf } from '../../src/hook/outcome'
-import { after, before, COMMIT, event, ID, RUNS } from './payloads'
+import { folderKey } from '../../src/hook/folder'
+import { outcomeOf, withEnd } from '../../src/hook/outcome'
+import { after, before, CODEX, COMMIT, event, ID, logOf, RUNS } from './payloads'
 import type { Agent, Run } from './payloads'
 import { CASES } from './verdicts'
 
@@ -21,7 +22,10 @@ const of = (payload: unknown, streak = 0) => {
   assert.equal(terminal, 't7')
   return rest
 }
-const ran = (agent: Agent, run: Run, streak?: number) => of(after(agent, run), streak)
+const ran = (agent: Agent, run: Run, streak?: number) =>
+  of(agent === 'codex' ? withEnd(after(agent, run), logOf(run)) : after(agent, run), streak)
+// Without its log.
+const untold = (run: Run, streak?: number) => of(after('codex', run), streak)
 const says = (agent: Agent, command: string, output = '', fails = false) =>
   ran(agent, { command, output, fails })?.happenings ?? []
 
@@ -34,8 +38,8 @@ for (const agent of AGENTS) {
       commit: { happenings: ['cheer'], commit: ID.slice(0, 7) },
       push: { happenings: ['push'] },
       boxes: { happenings: ['boxes'] },
-      // Claude Code says the merge failed: that is one of three that make a faint.
-      conflict: agent === 'claude' ? { happenings: ['confused'], streak: 1 } : { happenings: ['confused'] },
+      // The merge failed: that is one of three that make a faint.
+      conflict: { happenings: ['confused'], streak: 1 },
       stash: { happenings: ['stash'] },
       rebase: { happenings: ['rebase'] },
       lint: { happenings: ['boulder-end', 'sparkle'] },
@@ -54,6 +58,9 @@ for (const agent of AGENTS) {
       if (got?.happenings.includes('tool-error')) assert.equal(went, 'failed', title)
       if (went !== 'passed') assert.ok(!got?.tests, title)
       else if (!silent.includes(name)) assert.ok(got?.tests, title)
+      const alone = untold({ command, output })
+      if (alone?.happenings.includes('tool-error')) assert.equal(went, 'failed', title)
+      assert.ok(!alone?.tests, title)
     }
   })
 
@@ -197,7 +204,7 @@ test('Claude Code: a run stopped or gone to the background says only that it no 
 })
 
 test("Codex: another agent's failures in the same terminal are none of its own", () => {
-  assert.equal(ran('codex', { command: 'grep errors log.txt', output: 'the build had 2 errors' }, 2), null)
+  assert.equal(untold({ command: 'grep errors log.txt', output: 'the build had 2 errors' }, 2), null)
 })
 
 test('Codex: tests of Node itself are told by its own summary, whatever a failure prints after it', () => {
@@ -217,7 +224,7 @@ test('Codex: tests of Node itself are told by its own summary, whatever a failur
       sums(4, 0, 1),
       `${sums(4, 1)}${sums(5, 0)}`,
     ])
-      assert.deepEqual(says('codex', 'npm test', output), ['boulder-end', 'tool-error'], output)
+      assert.deepEqual(says('codex', 'npm test', output, true), ['boulder-end', 'tool-error'], output)
     assert.deepEqual(says('codex', 'npm test', sums(0, 0)), ['boulder-end'])
   }
 })
@@ -238,10 +245,11 @@ test("Codex: a commit's message is not taken for the result of the tests before 
 })
 
 test('Codex: what its output does not prove is left out, never guessed', () => {
-  assert.deepEqual(says('codex', 'npm test'), ['boulder-end'])
-  assert.deepEqual(says('codex', 'npm test', "Error: Cannot find module 'x'"), ['boulder-end'])
-  assert.deepEqual(says('codex', 'pytest; echo', '1 failed, 3 passed'), ['boulder-end', 'tool-error'])
-  assert.deepEqual(says('codex', 'npm run build', 'Found 3 errors.'), ['boulder-end', 'tool-error'])
+  const says = (command: string, output = '') => untold({ command, output })?.happenings ?? []
+  assert.deepEqual(says('npm test'), ['boulder-end'])
+  assert.deepEqual(says('npm test', "Error: Cannot find module 'x'"), ['boulder-end'])
+  assert.deepEqual(says('pytest; echo', '1 failed, 3 passed'), ['boulder-end', 'tool-error'])
+  assert.deepEqual(says('npm run build', 'Found 3 errors.'), ['boulder-end', 'tool-error'])
   for (const [command, output] of [
     ['git push', ''],
     ['git push', "fatal: unable to access 'https://x/': Could not resolve host"],
@@ -253,9 +261,57 @@ test('Codex: what its output does not prove is left out, never guessed', () => {
     ['git rebase main', 'error: cannot rebase: You have unstaged changes.'],
     ['grep -r x .', '2 errors'],
   ] as const)
-    assert.deepEqual(says('codex', command, output), [], `${command}: ${output}`)
-  assert.deepEqual(says('codex', 'eslint .'), ['boulder-end', 'sparkle'], 'a linter with nothing to say')
-  assert.deepEqual(says('codex', 'eslint .', '/x/a.js\n  1:1  error  no-undef'), ['boulder-end'])
+    assert.deepEqual(says(command, output), [], `${command}: ${output}`)
+  assert.deepEqual(says('eslint .'), ['boulder-end', 'sparkle'], 'a linter with nothing to say')
+  assert.deepEqual(says('eslint .', '/x/a.js\n  1:1  error  no-undef'), ['boulder-end'])
+})
+
+test('Codex: how a command ended, and all it printed, come from its log of the session', () => {
+  const got = (log: (name: string) => string) =>
+    Object.fromEntries(Object.entries(CODEX).map(([name, { payload }]) => [name, of(withEnd(payload, log(name)))]))
+  const same = {
+    passed: { happenings: ['boulder-end', 'cheer'], tests: true },
+    failed: { happenings: ['boulder-end', 'tool-error'] },
+    build: { happenings: ['boulder-end', 'tool-error'] },
+    commit: { happenings: ['cheer'], commit: 'e26ea99' },
+    push: { happenings: ['push'] },
+    PreToolUse: { happenings: ['boulder-start'] },
+    PreCompact: { happenings: ['compact-start'] },
+    PostCompact: { happenings: ['compact-end'] },
+    SubagentStart: { happenings: ['clone-start'] },
+    SubagentStop: { happenings: ['clone-end'] },
+  }
+  const line = (name: string) => JSON.stringify(CODEX[name]!.log ?? {})
+  assert.deepEqual(
+    got(name => `cut short"}\n${line(name)}\n${line('nothing')}\n${JSON.stringify({ quoted: line(name) })}\n`),
+    {
+      ...same,
+      nothing: { happenings: [], streak: 1 },
+      make: { happenings: ['boulder-end', 'tool-error'] },
+      refused: { happenings: [], streak: 1 },
+      // It ran for more than 10 s: the message has the end alone, where the second of two passed.
+      workspaces: { happenings: ['boulder-end', 'tool-error'] },
+    },
+  )
+  assert.match(CODEX.workspaces!.payload.tool_response, /pass 3\n.*fail 0/s)
+  // Codex promises no shape of its log: without what is looked for in it, the message alone counts.
+  const { payload } = CODEX.make!
+  const odd = [{ exit_code: null }, { exit_code: '0' }, { type: 'Other' }, { aggregated_output: null }]
+  for (const log of [
+    '',
+    'x',
+    line('nothing'),
+    `"CommandExecution" ${payload.tool_use_id}`,
+    ...odd.map(more => {
+      const log = structuredClone(CODEX.make!.log)
+      Object.assign(log.payload.item, more)
+      return JSON.stringify(log)
+    }),
+  ])
+    assert.deepEqual(withEnd(payload, log), payload, log)
+  // Its message alone proves no pass: of a long run it has the end, and the first of two may have failed.
+  assert.deepEqual(of(CODEX.workspaces!.payload), { happenings: ['boulder-end'] })
+  assert.deepEqual(of(CODEX.passed!.payload), { happenings: ['boulder-end'] })
 })
 
 test('whatever else comes in gives nothing', () => {
@@ -316,16 +372,19 @@ test('a failure in the middle of a long output counts, and what an agent left ou
       assert.deepEqual(says(agent, 'npm test; ls', `${long}${good}${long}${good}`), ['boulder-end', 'cheer'])
     }
   const long = filler.repeat(20_000)
-  for (const mark of [
-    '[... 4096 bytes omitted ...]',
-    '[Showing lines 5-20 of 3000 (50.0KB limit). Full output: /tmp/x.log]',
-    '[Showing last 50.0KB of line 7 (line is 2.0MB). Full output: /tmp/x.log]',
-  ])
+  for (const [agent, mark] of [
+    ['claude', '[... 4096 bytes omitted ...]'],
+    ['claude', '[Showing lines 5-20 of 3000 (50.0KB limit). Full output: /tmp/x.log]'],
+    ['claude', '[Showing last 50.0KB of line 7 (line is 2.0MB). Full output: /tmp/x.log]'],
+    // Past 1 MB, and past 64 KB in its log.
+    ['codex', '... 4096 bytes omitted ...'],
+    ['codex', '... command output truncated for persistence ...'],
+  ] as const)
     for (const around of ['', long]) {
       const output = `${around}\n\n${mark}\n\n${around}${good}`
-      assert.deepEqual(says('claude', 'npm test; ls', output), ['boulder-end'], mark)
+      assert.deepEqual(says(agent, 'npm test; ls', output), ['boulder-end'], mark)
       // Its own exit tells.
-      assert.deepEqual(says('claude', 'npm test', output), ['boulder-end', 'cheer'], mark)
+      assert.deepEqual(says(agent, 'npm test', output), ['boulder-end', 'cheer'], mark)
     }
 })
 
@@ -390,7 +449,7 @@ const mode = (file: string) => (fs.statSync(file).mode & 0o777).toString(8)
 
 test('the hook writes outcomes for this user alone, and counts failures from one call to the next', t => {
   const { dir, file, call, lines } = home(t)
-  call(after('codex', RUNS.passed!))
+  call(after('claude', RUNS.passed!))
   assert.deepEqual([mode(dir), mode(file)], ['700', '600'])
   const miss = after('claude', { command: 'grep x y', fails: true })
   call(miss)
@@ -413,6 +472,30 @@ test('the hook writes outcomes for this user alone, and counts failures from one
   assert.deepEqual([mode(dir), mode(file)], ['700', '600'], 'closed again')
 })
 
+test('a call of Codex is told by its log and its folder, for its terminal may be the one its server started in', t => {
+  const { root, call, lines } = home(t)
+  const log = `${root}/rollout.jsonl`
+  const more = { transcript_path: log }
+  const miss = { command: 'grep x y', fails: true, more }
+  fs.writeFileSync(log, `${'x'.repeat(3 << 20)}\n${logOf(miss)}\n`)
+  for (let n = 0; n < 3; n++) call(after('codex', miss))
+  fs.rmSync(log)
+  execFileSync('mkfifo', [log])
+  call(after('codex', { ...RUNS.push!, more }))
+  call(after('claude', RUNS.push!))
+  const folder = folderKey(fs.realpathSync(process.cwd()))
+  assert.deepEqual(
+    lines().map(({ t: _, terminal: __, ...rest }) => rest),
+    [
+      { happenings: [], streak: 1, folder },
+      { happenings: [], streak: 2, folder },
+      { happenings: ['tool-error'], streak: 0, folder },
+      { happenings: ['push'], folder },
+      { happenings: ['push'] },
+    ],
+  )
+})
+
 test('nothing of the command, its output, a path or a prompt is in the line, whatever the call', t => {
   const { call, text } = home(t)
   const secret = 'ghp_s3cr3tT0ken'
@@ -430,6 +513,7 @@ test('nothing of the command, its output, a path or a prompt is in the line, wha
     }
   const words = new Set(text().match(/[a-z_\d-]+/gi))
   for (const word of [...words]) if (/^\d+$/.test(word)) words.delete(word)
+  words.delete(folderKey(fs.realpathSync(process.cwd())))
   const known = [
     't',
     'terminal',
@@ -438,6 +522,7 @@ test('nothing of the command, its output, a path or a prompt is in the line, wha
     'true',
     'commit',
     'streak',
+    'folder',
     't7',
     ID.slice(0, 7),
     'boulder-start',

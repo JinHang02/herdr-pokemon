@@ -16,6 +16,8 @@ export type Outcome = {
   reply?: true
   // Plain commands failed in a row, for the next call to count on from.
   streak?: number
+  // Of a Codex: its folder, by `folderKey`.
+  folder?: string
 }
 
 const PLAIN: Record<string, Shown> = {
@@ -28,7 +30,7 @@ const PLAIN: Record<string, Shown> = {
 // of its id no more is taken than tells it apart.
 const COMMIT_ID =
   /^\[(?:detached HEAD|\S+)(?: \(root-commit\))? ([0-9a-f]{7})[0-9a-f]{0,33}\] .*\n(?: (?:Author|Date): .*\n)* \d+ files? changed\b/gm
-// Codex gives a command's output and not whether it failed: these show only when the output proves them.
+// Where it isn't known whether a command failed, these show only when the output proves them.
 const PROOF: Partial<Record<Shown, RegExp>> = {
   push: /^\s.*\S -> \S/m,
   boxes:
@@ -58,6 +60,28 @@ function read(said: string) {
     .map(plain)
   const bad = middle.find(piece => testVerdict(piece) === 'failed') ?? middle.find(piece => OMITTED.test(piece)) ?? ''
   return first + bad + plain(said.slice(from))
+}
+
+/**
+ * Codex's message has only what a command printed last, and not whether it failed; its log of the session has both. Its
+ * shape is no promise of Codex's: without what is looked for, the message stays as it is.
+ */
+export function withEnd(payload: unknown, log: string): unknown {
+  const e = recordOf(payload)
+  if (e.hook_event_name !== 'PostToolUse') return payload
+  const id = textOf(e.tool_use_id)
+  const line = log.split('\n').findLast(l => l.includes('"CommandExecution"') && l.includes(`"${id}"`))
+  try {
+    const { item } = JSON.parse(line ?? '').payload
+    const { exit_code: code, aggregated_output: output } = item
+    if (item.type !== 'CommandExecution' || item.id !== id || !Number.isInteger(code) || typeof output !== 'string')
+      return payload
+    return code
+      ? { ...e, hook_event_name: 'PostToolUseFailure', error: output }
+      : { ...e, tool_response: { stdout: output } }
+  } catch {
+    return payload
+  }
 }
 
 /** @param streak plain commands of this terminal failed in a row before this call. */
@@ -100,11 +124,17 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
   const isUntold = !isFailure && typeof result.stdout !== 'string'
   const said = textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n')
   const output = read(said)
-  const verdict = isUntold && testVerdict(output)
   // The count in this terminal may be another agent's.
-  const outcome = classify(tool, command, isFailure || verdict === 'failed', isUntold ? 0 : streak, output)
+  const outcome = classify(
+    tool,
+    command,
+    isFailure || (isUntold && testVerdict(output) === 'failed'),
+    isUntold ? 0 : streak,
+    output,
+  )
 
-  const isTests = outcome.xp % XP.commit === XP.tests && (!isUntold || verdict === 'passed')
+  // Untold, it may be the end of a long run alone, whose failures came before.
+  const isTests = outcome.xp % XP.commit === XP.tests && !isUntold
   // One that prints no id is git's to see once the turn ends.
   const commit = outcome.xp >= XP.commit ? [...output.matchAll(COMMIT_ID)].at(-1)?.[1] : undefined
   const happenings = outcome.happenings.filter(h =>

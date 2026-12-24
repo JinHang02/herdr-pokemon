@@ -1,0 +1,521 @@
+{
+  "passed": {
+    "payload": {
+      "session_id": "01a2a739-bfc8-7fd0-9798-af4074e27706",
+      "turn_id": "01a2a739-bfdb-71f0-ae56-f50cf2cab779",
+      "transcript_path": "/Users/nobody/.codex/sessions/2026/12/24/rollout-2026-12-24T16-45-09-01a2a739-bfc8-7fd0-9798-af4074e27706.jsonl",
+      "cwd": "/Users/nobody/work",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.2-sol",
+      "permission_mode": "bypassPermissions",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npm test"
+      },
+      "tool_response": "\n> x@1.0.0 test\n> node --test good.test.js\n\n✔ good 1 (0.32725ms)\n✔ good 2 (0.044667ms)\n✔ good 3 (0.0415ms)\nℹ tests 3\nℹ suites 0\nℹ pass 3\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 36.671166\n",
+      "tool_use_id": "exec-de582852-2978-448b-8b68-2e875eac0e3d"
+    },
+    "log": {
+      "timestamp": "2026-12-24T08:45:09.741Z",
+      "ordinal": 15,
+      "type": "event_msg",
+      "payload": {
+        "type": "item_completed",
+        "thread_id": "01a2a739-bfc8-7fd0-9798-af4074e27706",
+        "turn_id": "01a2a739-bfdb-71f0-ae56-f50cf2cab779",
+        "item": {
+          "type": "CommandExecution",
+          "id": "exec-de582852-2978-448b-8b68-2e875eac0e3d",
+          "process_id": "66204",
+          "command": ["/bin/zsh", "-lc", "npm test"],
+          "cwd": "file:///Users/nobody/work",
+          "parsed_cmd": [
+            {
+              "type": "unknown",
+              "cmd": "npm test"
+            }
+          ],
+          "source": "unified_exec_startup",
+          "status": "completed",
+          "aggregated_output": "\n> x@1.0.0 test\n> node --test good.test.js\n\n✔ good 1 (0.32725ms)\n✔ good 2 (0.044667ms)\n✔ good 3 (0.0415ms)\nℹ tests 3\nℹ suites 0\nℹ pass 3\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 36.671166\n",
+          "exit_code": 0,
+          "duration": {
+            "secs": 0,
+            "nanos": 63619542
+          }
+        },
+        "started_at_ms": 1798101909678,
+        "completed_at_ms": 1798101909741
+      }
+    }
+  },
+  "failed": {
+    "payload": {
+      "session_id": "01a2a739-c72e-7571-aa1a-93cac108a915",
+      "turn_id": "01a2a739-c741-7d53-96dc-f627732658cd",
+      "transcript_path": "/Users/nobody/.codex/sessions/2026/12/24/rollout-2026-12-24T16-45-11-01a2a739-c72e-7571-aa1a-93cac108a915.jsonl",
+      "cwd": "/Users/nobody/work",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.2-sol",
+      "permission_mode": "bypassPermissions",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npm run test:bad"
+      },
+      "tool_response": "\n> x@1.0.0 test:bad\n> node --test good.test.js bad/bad.test.js\n\n✖ bad one (0.579208ms)\n✔ good 1 (0.341375ms)\n✔ good 2 (0.046708ms)\n✔ good 3 (0.03925ms)\nℹ tests 4\nℹ suites 0\nℹ pass 3\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 40.474042\n\n✖ failing tests:\n\ntest at bad/bad.test.js:3:1\n✖ bad one (0.579208ms)\n  AssertionError [ERR_ASSERTION]: 1 == 2\n      at TestContext.<anonymous> (file:///Users/nobody/work/bad/bad.test.js:3:30)\n      at Test.runInAsyncScope (node:async_hooks:226:14)\n      at Test.run (node:internal/test_runner/test:1201:25)\n      at Test.start (node:internal/test_runner/test:1096:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 2,\n    operator: '==',\n    diff: 'simple'\n  }\n",
+      "tool_use_id": "exec-b76a4dc9-83bb-47ab-9413-ba6983603a84"
+    },
+    "log": {
+      "timestamp": "2026-12-24T08:45:11.582Z",
+      "ordinal": 15,
+      "type": "event_msg",
+      "payload": {
+        "type": "item_completed",
+        "thread_id": "01a2a739-c72e-7571-aa1a-93cac108a915",
+        "turn_id": "01a2a739-c741-7d53-96dc-f627732658cd",
+        "item": {
+          "type": "CommandExecution",
+          "id": "exec-b76a4dc9-83bb-47ab-9413-ba6983603a84",
+          "process_id": "75968",
+          "command": ["/bin/zsh", "-lc", "npm run test:bad"],
+          "cwd": "file:///Users/nobody/work",
+          "parsed_cmd": [
+            {
+              "type": "unknown",
+              "cmd": "npm run test:bad"
+            }
+          ],
+          "source": "unified_exec_startup",
+          "status": "failed",
+          "aggregated_output": "\n> x@1.0.0 test:bad\n> node --test good.test.js bad/bad.test.js\n\n✖ bad one (0.579208ms)\n✔ good 1 (0.341375ms)\n✔ good 2 (0.046708ms)\n✔ good 3 (0.03925ms)\nℹ tests 4\nℹ suites 0\nℹ pass 3\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 40.474042\n\n✖ failing tests:\n\ntest at bad/bad.test.js:3:1\n✖ bad one (0.579208ms)\n  AssertionError [ERR_ASSERTION]: 1 == 2\n      at TestContext.<anonymous> (file:///Users/nobody/work/bad/bad.test.js:3:30)\n      at Test.runInAsyncScope (node:async_hooks:226:14)\n      at Test.run (node:internal/test_runner/test:1201:25)\n      at Test.start (node:internal/test_runner/test:1096:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 2,\n    operator: '==',\n    diff: 'simple'\n  }\n",
+          "exit_code": 1,
+          "duration": {
+            "secs": 0,
+            "nanos": 11970750
+          }
+        },
+        "started_at_ms": 1798101911570,
+        "completed_at_ms": 1798101911582
+      }
+    }
+  },
+  "build": {
+    "payload": {
+      "session_id": "01a2a739-ce60-7373-8ae1-d418c99c69b9",
+      "turn_id": "01a2a739-ce73-70a2-842f-0d9b29e8fb9a",
+      "transcript_path": "/Users/nobody/.codex/sessions/2026/12/24/rollout-2026-12-24T16-45-13-01a2a739-ce60-7373-8ae1-d418c99c69b9.jsonl",
+      "cwd": "/Users/nobody/work",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.2-sol",
+      "permission_mode": "bypassPermissions",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npm run build"
+      },
+      "tool_response": "\n> x@1.0.0 build\n> node build.js\n\nFound 3 errors.\n",
+      "tool_use_id": "exec-88134807-d1f4-48c9-9d9a-29a8e9518b35"
+    },
+    "log": {
+      "timestamp": "2026-12-24T08:45:13.383Z",
+      "ordinal": 15,
+      "type": "event_msg",
+      "payload": {
+        "type": "item_completed",
+        "thread_id": "01a2a739-ce60-7373-8ae1-d418c99c69b9",
+        "turn_id": "01a2a739-ce73-70a2-842f-0d9b29e8fb9a",
+        "item": {
+          "type": "CommandExecution",
+          "id": "exec-88134807-d1f4-48c9-9d9a-29a8e9518b35",
+          "process_id": "58957",
+          "command": ["/bin/zsh", "-lc", "npm run build"],
+          "cwd": "file:///Users/nobody/work",
+          "parsed_cmd": [
+            {
+              "type": "unknown",
+              "cmd": "npm run build"
+            }
+          ],
+          "source": "unified_exec_startup",
+          "status": "failed",
+          "aggregated_output": "\n> x@1.0.0 build\n> node build.js\n\nFound 3 errors.\n",
+          "exit_code": 2,
+          "duration": {
+            "secs": 0,
+            "nanos": 3959
+          }
+        },
+        "started_at_ms": 1798101913383,
+        "completed_at_ms": 1798101913383
+      }
+    }
+  },
+  "nothing": {
+    "payload": {
+      "session_id": "01a2a739-d570-7e42-8883-3529b4c488c7",
+      "turn_id": "01a2a739-d582-7c53-b003-9f4d6623df16",
+      "transcript_path": "/Users/nobody/.codex/sessions/2026/12/24/rollout-2026-12-24T16-45-15-01a2a739-d570-7e42-8883-3529b4c488c7.jsonl",
+      "cwd": "/Users/nobody/work",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.2-sol",
+      "permission_mode": "bypassPermissions",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "grep nothing package.json"
+      },
+      "tool_response": "",
+      "tool_use_id": "exec-167973d8-b139-460d-8ac0-3dc611e32bbc"
+    },
+    "log": {
+      "timestamp": "2026-12-24T08:45:15.075Z",
+      "ordinal": 15,
+      "type": "event_msg",
+      "payload": {
+        "type": "item_completed",
+        "thread_id": "01a2a739-d570-7e42-8883-3529b4c488c7",
+        "turn_id": "01a2a739-d582-7c53-b003-9f4d6623df16",
+        "item": {
+          "type": "CommandExecution",
+          "id": "exec-167973d8-b139-460d-8ac0-3dc611e32bbc",
+          "process_id": "78580",
+          "command": ["/bin/zsh", "-lc", "grep nothing package.json"],
+          "cwd": "file:///Users/nobody/work",
+          "parsed_cmd": [
+            {
+              "type": "search",
+              "cmd": "grep nothing package.json",
+              "query": "nothing",
+              "path": "package.json"
+            }
+          ],
+          "source": "unified_exec_startup",
+          "status": "failed",
+          "aggregated_output": "",
+          "exit_code": 1,
+          "duration": {
+            "secs": 0,
+            "nanos": 6750
+          }
+        },
+        "started_at_ms": 1798101915075,
+        "completed_at_ms": 1798101915075
+      }
+    }
+  },
+  "make": {
+    "payload": {
+      "session_id": "01a2a739-dbf1-7e91-a7a5-e1db9538a5e3",
+      "turn_id": "01a2a739-dc03-7e00-bf34-2ae13384e0fd",
+      "transcript_path": "/Users/nobody/.codex/sessions/2026/12/24/rollout-2026-12-24T16-45-16-01a2a739-dbf1-7e91-a7a5-e1db9538a5e3.jsonl",
+      "cwd": "/Users/nobody/work",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.2-sol",
+      "permission_mode": "bypassPermissions",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "make"
+      },
+      "tool_response": "make: *** [all] Error 1\n",
+      "tool_use_id": "exec-0ad2b202-4aa2-4c25-94dd-4fbff96a9188"
+    },
+    "log": {
+      "timestamp": "2026-12-24T08:45:16.746Z",
+      "ordinal": 15,
+      "type": "event_msg",
+      "payload": {
+        "type": "item_completed",
+        "thread_id": "01a2a739-dbf1-7e91-a7a5-e1db9538a5e3",
+        "turn_id": "01a2a739-dc03-7e00-bf34-2ae13384e0fd",
+        "item": {
+          "type": "CommandExecution",
+          "id": "exec-0ad2b202-4aa2-4c25-94dd-4fbff96a9188",
+          "process_id": "99696",
+          "command": ["/bin/zsh", "-lc", "make"],
+          "cwd": "file:///Users/nobody/work",
+          "parsed_cmd": [
+            {
+              "type": "unknown",
+              "cmd": "make"
+            }
+          ],
+          "source": "unified_exec_startup",
+          "status": "failed",
+          "aggregated_output": "make: *** [all] Error 1\n",
+          "exit_code": 2,
+          "duration": {
+            "secs": 0,
+            "nanos": 3875
+          }
+        },
+        "started_at_ms": 1798101916746,
+        "completed_at_ms": 1798101916746
+      }
+    }
+  },
+  "commit": {
+    "payload": {
+      "session_id": "01a2a739-e298-7692-b896-02df244deec8",
+      "turn_id": "01a2a739-e2ac-71c1-8b8c-2828f5290101",
+      "transcript_path": "/Users/nobody/.codex/sessions/2026/12/24/rollout-2026-12-24T16-45-18-01a2a739-e298-7692-b896-02df244deec8.jsonl",
+      "cwd": "/Users/nobody/work",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.2-sol",
+      "permission_mode": "bypassPermissions",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git add -A && git commit -m \"add new\""
+      },
+      "tool_response": "[main e26ea99] add new\n 2 files changed, 3 insertions(+)\n create mode 100644 Makefile\n create mode 100644 new.txt\n",
+      "tool_use_id": "exec-ac0f8b6d-cada-4e3e-a77d-6f0829cd6c28"
+    },
+    "log": {
+      "timestamp": "2026-12-24T08:45:18.477Z",
+      "ordinal": 15,
+      "type": "event_msg",
+      "payload": {
+        "type": "item_completed",
+        "thread_id": "01a2a739-e298-7692-b896-02df244deec8",
+        "turn_id": "01a2a739-e2ac-71c1-8b8c-2828f5290101",
+        "item": {
+          "type": "CommandExecution",
+          "id": "exec-ac0f8b6d-cada-4e3e-a77d-6f0829cd6c28",
+          "process_id": "27572",
+          "command": ["/bin/zsh", "-lc", "git add -A && git commit -m \"add new\""],
+          "cwd": "file:///Users/nobody/work",
+          "parsed_cmd": [
+            {
+              "type": "unknown",
+              "cmd": "git add -A && git commit -m \"add new\""
+            }
+          ],
+          "source": "unified_exec_startup",
+          "status": "completed",
+          "aggregated_output": "[main e26ea99] add new\n 2 files changed, 3 insertions(+)\n create mode 100644 Makefile\n create mode 100644 new.txt\n",
+          "exit_code": 0,
+          "duration": {
+            "secs": 0,
+            "nanos": 7625
+          }
+        },
+        "started_at_ms": 1798101918477,
+        "completed_at_ms": 1798101918477
+      }
+    }
+  },
+  "push": {
+    "payload": {
+      "session_id": "01a2a739-e95e-7761-9fd7-84b2023043e3",
+      "turn_id": "01a2a739-e971-7e31-8264-1801823be40d",
+      "transcript_path": "/Users/nobody/.codex/sessions/2026/12/24/rollout-2026-12-24T16-45-20-01a2a739-e95e-7761-9fd7-84b2023043e3.jsonl",
+      "cwd": "/Users/nobody/work",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.2-sol",
+      "permission_mode": "bypassPermissions",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git push -u origin main"
+      },
+      "tool_response": "To /Users/nobody/remote.git\n * [new branch]      main -> main\nbranch 'main' set up to track 'origin/main'.\n",
+      "tool_use_id": "exec-16bdf481-9dda-4748-8f66-8c974093893a"
+    },
+    "log": {
+      "timestamp": "2026-12-24T08:45:20.235Z",
+      "ordinal": 15,
+      "type": "event_msg",
+      "payload": {
+        "type": "item_completed",
+        "thread_id": "01a2a739-e95e-7761-9fd7-84b2023043e3",
+        "turn_id": "01a2a739-e971-7e31-8264-1801823be40d",
+        "item": {
+          "type": "CommandExecution",
+          "id": "exec-16bdf481-9dda-4748-8f66-8c974093893a",
+          "process_id": "92067",
+          "command": ["/bin/zsh", "-lc", "git push -u origin main"],
+          "cwd": "file:///Users/nobody/work",
+          "parsed_cmd": [
+            {
+              "type": "unknown",
+              "cmd": "git push -u origin main"
+            }
+          ],
+          "source": "unified_exec_startup",
+          "status": "completed",
+          "aggregated_output": "To /Users/nobody/remote.git\n * [new branch]      main -> main\nbranch 'main' set up to track 'origin/main'.\n",
+          "exit_code": 0,
+          "duration": {
+            "secs": 0,
+            "nanos": 3667
+          }
+        },
+        "started_at_ms": 1798101920235,
+        "completed_at_ms": 1798101920235
+      }
+    }
+  },
+  "refused": {
+    "payload": {
+      "session_id": "01a2a739-f01b-7a91-9537-a7146b261c01",
+      "turn_id": "01a2a739-f02f-78e3-aaf3-f4bc96b3b4d4",
+      "transcript_path": "/Users/nobody/.codex/sessions/2026/12/24/rollout-2026-12-24T16-45-21-01a2a739-f01b-7a91-9537-a7146b261c01.jsonl",
+      "cwd": "/Users/nobody/work",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.2-sol",
+      "permission_mode": "bypassPermissions",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git push /nowhere/at/all main"
+      },
+      "tool_response": "fatal: '/nowhere/at/all' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n",
+      "tool_use_id": "exec-425c365b-3249-4146-a0d2-ed078e33a298"
+    },
+    "log": {
+      "timestamp": "2026-12-24T08:45:21.926Z",
+      "ordinal": 15,
+      "type": "event_msg",
+      "payload": {
+        "type": "item_completed",
+        "thread_id": "01a2a739-f01b-7a91-9537-a7146b261c01",
+        "turn_id": "01a2a739-f02f-78e3-aaf3-f4bc96b3b4d4",
+        "item": {
+          "type": "CommandExecution",
+          "id": "exec-425c365b-3249-4146-a0d2-ed078e33a298",
+          "process_id": "75720",
+          "command": ["/bin/zsh", "-lc", "git push /nowhere/at/all main"],
+          "cwd": "file:///Users/nobody/work",
+          "parsed_cmd": [
+            {
+              "type": "unknown",
+              "cmd": "git push /nowhere/at/all main"
+            }
+          ],
+          "source": "unified_exec_startup",
+          "status": "failed",
+          "aggregated_output": "fatal: '/nowhere/at/all' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n",
+          "exit_code": 128,
+          "duration": {
+            "secs": 0,
+            "nanos": 3292
+          }
+        },
+        "started_at_ms": 1798101921926,
+        "completed_at_ms": 1798101921926
+      }
+    }
+  },
+  "workspaces": {
+    "payload": {
+      "session_id": "01a2a739-f6b8-7de2-b969-e9c2e3362562",
+      "turn_id": "01a2a739-f6cc-7ec3-8bb1-519ffa9d8d17",
+      "transcript_path": "/Users/nobody/.codex/sessions/2026/12/24/rollout-2026-12-24T16-45-23-01a2a739-f6b8-7de2-b969-e9c2e3362562.jsonl",
+      "cwd": "/Users/nobody/many",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.2-sol",
+      "permission_mode": "bypassPermissions",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npm test --workspaces"
+      },
+      "tool_response": "✔ good 1 (0.318875ms)\n✔ good 2 (0.046708ms)\n✔ good 3 (0.038417ms)\nℹ tests 3\nℹ suites 0\nℹ pass 3\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 45.561417\n",
+      "tool_use_id": "exec-89bba829-4e2b-489c-9c5e-ac7e1bfbebed"
+    },
+    "log": {
+      "timestamp": "2026-12-24T08:45:34.886Z",
+      "ordinal": 15,
+      "type": "event_msg",
+      "payload": {
+        "type": "item_completed",
+        "thread_id": "01a2a739-f6b8-7de2-b969-e9c2e3362562",
+        "turn_id": "01a2a739-f6cc-7ec3-8bb1-519ffa9d8d17",
+        "item": {
+          "type": "CommandExecution",
+          "id": "exec-89bba829-4e2b-489c-9c5e-ac7e1bfbebed",
+          "process_id": "5029",
+          "command": ["/bin/zsh", "-lc", "npm test --workspaces"],
+          "cwd": "file:///Users/nobody/many",
+          "parsed_cmd": [
+            {
+              "type": "unknown",
+              "cmd": "npm test --workspaces"
+            }
+          ],
+          "source": "unified_exec_startup",
+          "status": "failed",
+          "aggregated_output": "\n> a@1.0.0 test\n> node --test\n\n✖ bad one (0.557417ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 42.0475\n\n✖ failing tests:\n\ntest at x.test.js:3:1\n✖ bad one (0.557417ms)\n  AssertionError [ERR_ASSERTION]: 1 == 2\n      at TestContext.<anonymous> (file:///Users/nobody/many/a/x.test.js:3:30)\n      at Test.runInAsyncScope (node:async_hooks:226:14)\n      at Test.run (node:internal/test_runner/test:1201:25)\n      at Test.start (node:internal/test_runner/test:1096:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 2,\n    operator: '==',\n    diff: 'simple'\n  }\nnpm error Lifecycle script `test` failed with error:\nnpm error code 1\nnpm error path /Users/nobody/many/a\nnpm error workspace a@1.0.0\nnpm error location /Users/nobody/many/a\nnpm error command failed\nnpm error command sh -c node --test\n\n\n> b@1.0.0 test\n> sleep 11; node --test\n\n✔ good 1 (0.318875ms)\n✔ good 2 (0.046708ms)\n✔ good 3 (0.038417ms)\nℹ tests 3\nℹ suites 0\nℹ pass 3\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 45.561417\n",
+          "exit_code": 1,
+          "duration": {
+            "secs": 11,
+            "nanos": 144019000
+          }
+        },
+        "started_at_ms": 1798101923742,
+        "completed_at_ms": 1798101934886
+      }
+    }
+  },
+  "PreToolUse": {
+    "payload": {
+      "session_id": "01a2a739-bfc8-7fd0-9798-af4074e27706",
+      "turn_id": "01a2a739-bfdb-71f0-ae56-f50cf2cab779",
+      "transcript_path": "/Users/nobody/.codex/sessions/2026/12/24/rollout-2026-12-24T16-45-09-01a2a739-bfc8-7fd0-9798-af4074e27706.jsonl",
+      "cwd": "/Users/nobody/work",
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-6.2-sol",
+      "permission_mode": "bypassPermissions",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npm test"
+      },
+      "tool_use_id": "exec-de582852-2978-448b-8b68-2e875eac0e3d"
+    }
+  },
+  "PreCompact": {
+    "payload": {
+      "session_id": "01a2a73a-3d97-7272-bd37-4e251c6c8393",
+      "turn_id": "01a2a73a-3daa-7313-906c-c29cc35987c1",
+      "transcript_path": "/Users/nobody/.codex/sessions/2026/12/24/rollout-2026-12-24T16-45-41-01a2a73a-3d97-7272-bd37-4e251c6c8393.jsonl",
+      "cwd": "/Users/nobody/work",
+      "hook_event_name": "PreCompact",
+      "model": "gpt-6.2-sol",
+      "trigger": "auto"
+    }
+  },
+  "PostCompact": {
+    "payload": {
+      "session_id": "01a2a73a-3d97-7272-bd37-4e251c6c8393",
+      "turn_id": "01a2a73a-3daa-7313-906c-c29cc35987c1",
+      "transcript_path": "/Users/nobody/.codex/sessions/2026/12/24/rollout-2026-12-24T16-45-41-01a2a73a-3d97-7272-bd37-4e251c6c8393.jsonl",
+      "cwd": "/Users/nobody/work",
+      "hook_event_name": "PostCompact",
+      "model": "gpt-6.2-sol",
+      "trigger": "auto"
+    }
+  },
+  "SubagentStart": {
+    "payload": {
+      "session_id": "01a2a73a-3720-72e1-9352-7dcf2c58680b",
+      "turn_id": "01a2a73a-3756-7693-bf5f-2d35196f1fc5",
+      "transcript_path": "/Users/nobody/.codex/sessions/2026/12/24/rollout-2026-12-24T16-45-40-01a2a73a-3748-78c3-bb9f-a67ab729c9af.jsonl",
+      "cwd": "/Users/nobody/work",
+      "hook_event_name": "SubagentStart",
+      "model": "gpt-6.2-sol",
+      "permission_mode": "bypassPermissions",
+      "agent_id": "01a2a73a-3748-78c3-bb9f-a67ab729c9af",
+      "agent_type": "default"
+    }
+  },
+  "SubagentStop": {
+    "payload": {
+      "session_id": "01a2a73a-3720-72e1-9352-7dcf2c58680b",
+      "turn_id": "01a2a73a-3756-7693-bf5f-2d35196f1fc5",
+      "transcript_path": "/Users/nobody/.codex/sessions/2026/12/24/rollout-2026-12-24T16-45-40-01a2a73a-3720-72e1-9352-7dcf2c58680b.jsonl",
+      "agent_transcript_path": "/Users/nobody/.codex/sessions/2026/12/24/rollout-2026-12-24T16-45-40-01a2a73a-3748-78c3-bb9f-a67ab729c9af.jsonl",
+      "cwd": "/Users/nobody/work",
+      "hook_event_name": "SubagentStop",
+      "model": "gpt-6.2-sol",
+      "permission_mode": "bypassPermissions",
+      "stop_hook_active": false,
+      "agent_id": "01a2a73a-3748-78c3-bb9f-a67ab729c9af",
+      "agent_type": "default",
+      "last_assistant_message": "done"
+    }
+  }
+}
