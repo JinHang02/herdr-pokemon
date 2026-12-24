@@ -315,9 +315,9 @@ const cases: Record<string, () => Promise<unknown>> = {
       return Promise.reject(new Error('No answer'))
     }
     await throwAt(opened, () => isCaught)
-    await until(() => names(partyOf(opened)).length === 3)
+    await until(() => !(game.state() as unknown as { wild: unknown }).wild)
     await sleep(1500)
-    assert.equal((game.state() as unknown as { wild: unknown }).wild, null)
+    assert.equal(box.toasts.filter(t => t.startsWith('Gotcha! Raichu')).length, 1, box.toasts.join())
     assert.deepEqual([names(saved().party), names(saved().box)], [['eevee', 'pikachu', 'raichu'], []])
   },
 

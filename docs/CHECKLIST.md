@@ -33,7 +33,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Woken by work, by another tab, by coming back in sight | agents:219, rest:40, 121   |                                  | ok        |
 | With none waiting, it is with the one looked at        | agents:86, 94, 98          | agents-three-working             | ok        |
 | It goes on while hidden and in no layout               | agents:210, button:69, 98  | button-hidden-dark               | ok        |
-| Gold motes round one that is ready to evolve           | scene.test:650             | evolve-rays                      | unit only |
+| Gold motes round one that is ready to evolve           | scene.test:653             | evolve-rays                      | unit only |
 
 ## 2. The party menu
 
@@ -49,7 +49,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | ITEM: give, take, swap for the one held                      | menu:97, 103, 122        | menu-take, menu-item-swapped         | ok           |
 | ITEM: a Rare Candy is a level                                | menu:131                 | menu-rare-candy                      | ok           |
 | PET, which writes nothing                                    | menu:138, 140            | menu-pet                             | ok           |
-| The hop and the heart of a PET                               | scene.test:744           | menu-pet                             | unit only    |
+| The hop and the heart of a PET                               | scene.test:747           | menu-pet                             | unit only    |
 | EVOLVE: now                                                  | evolve:85, 103           | menu-ready, menu-evolve              | ok           |
 | EVOLVE: the row names the form of the region, and gives it   | evolve:142, 146          | evolve-galar-row                     | to run       |
 | EVOLVE: stop it, let it again                                | menu:154, 160            | menu-evolve-stopped                  | ok           |
@@ -382,10 +382,10 @@ Two cores on one Mac stand for two Macs; the test restarts Herdr itself. A real 
 | After the yes and a restart: that party, and a toast that says so  | share:134, 135           | share-used                      | ok        |
 | What one Mac changes, the other shows; no change is lost           | share:148, 174           | share-both                      | ok        |
 | “Waiting for …”, and back by itself                                | share:171, 174           | share-waiting, share-back       | ok        |
-| “Stop sharing”: this Mac's own party, untouched                    | share:232, 237           | share-stop, share-own           | ok        |
-| A catch while the line is down: the visitor is back, or it says so | share:187                | share-catch-lost                | to run    |
-| A new Mac still gets its first starter after it                    | share:284                | share-new-mac                   | to run    |
-| “Share this party”, a restart, and “stop sharing” here             | share:248, 249, 268, 269 | share-this, share-shared        | ok        |
+| “Stop sharing”: this Mac's own party, untouched                    | share:236, 241           | share-stop, share-own           | ok        |
+| A catch when the line goes down: kept once, or the visitor is back | share:191                | share-catch-lost                | to run    |
+| A new Mac still gets its first starter after it                    | share:288                | share-new-mac                   | to run    |
+| “Share this party”, a restart, and “stop sharing” here             | share:252, 253, 272, 273 | share-this, share-shared        | ok        |
 | Each agent is paid once                                            | share:84                 | share-agents, share-agents-both | ok        |
 | Killed at any step of share, use and stop: one whole party         | tests/herdr/shared.test  |                                 | unit only |
 | A line that drops during a purchase, a catch or XP: made once      | tests/herdr/shared.test  |                                 | unit only |
@@ -393,13 +393,15 @@ Two cores on one Mac stand for two Macs; the test restarts Herdr itself. A real 
 
 ## Speed
 
-| Feature                                                 | Check                           | Capture | Result    |
-| ------------------------------------------------------- | ------------------------------- | ------- | --------- |
-| CPU: calm, walking, hidden, covered                     | cpu, cpu-lake, cpu-forest, cost |         | ok        |
-| A misspelt name compares few of the 905 names           | members.test:557                |         | unit only |
-| A screen that stands still is not drawn again           | menu:43, screens:59             |         | ok        |
-| 10 pictures a second at work, 5 strolling, 3.3 asleep   | beat.test:126, 159, 160         |         | unit only |
-| An evolution and the ferry: 10 redraws a second at most | evolve:98, screens:187          |         | ok        |
+| Feature                                                                                        | Check                                | Capture | Result    |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------ | ------- | --------- |
+| CPU: calm, walking, hidden, covered                                                            | cpu, cpu-lake, cpu-forest, cost      |         | ok        |
+| A misspelt name compares few of the 905 names                                                  | members.test:557                     |         | unit only |
+| A screen that stands still is not drawn again                                                  | menu:43, screens:59                  |         | ok        |
+| 10 pictures a second at work, 5 strolling, 3.3 asleep                                          | beat.test:131, 164, 165              |         | unit only |
+| 20 a second while a ball flies, moved between them by Herdr; 600 ms also where timers are late | beat.test:258, 288, pictures.test:71 |         | unit only |
+| CPU: a visitor and balls, told without a limit                                                 | cpu-catch                            |         | to run    |
+| An evolution and the ferry: 10 redraws a second at most                                        | evolve:98, screens:187               |         | ok        |
 
 `cpu`, measured on 2026-12-23 on an M2 Pro, in points of one core. Over the hidden strip: walking in rain +11.1, in clear weather +9.0, calm +6.4 and +5.5. Hidden, over a layout without it: +0.7. `cpu-lake` and `cpu-forest` last ran before the clean-up of the code.
 

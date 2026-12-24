@@ -12,7 +12,7 @@ import { boxState, Box, openBox, pickRow, typeKey } from './box'
 import { ballButton, labelOf, pressBall } from './button'
 import { fontFamily, longest, reread, scene, textLines, theme, took, viewport, zoom } from './cells'
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view'
-import { BEAT_MS, game } from './game'
+import { BEAT_MS, EARLY_MS, game } from './game'
 import type { Drawn, Trouble } from './game'
 import { createIo } from './host'
 import type { Outside } from './host'
@@ -132,6 +132,11 @@ export default class Pokemon extends View {
   // The height last asked for, and one the person dragged to: how long it has stayed.
   height = 0
   dragged: { px: number; since: number } | null = null
+  // When it was last drawn anew, and how long the time before that one: what glides is under way for about as long.
+  drawnAt = 0
+  glideMs = 0
+  // When its next beat is due.
+  beatAt = 0
 
   init(_props: unknown, cx: AsyncContext) {
     if (checking()) return
@@ -186,7 +191,12 @@ export default class Pokemon extends View {
       : this.isButton || this.box instanceof Shell
         ? BALL_MS
         : (game.isDozing() ? 2 : 1) * BEAT_MS
-    cx.timer.after(ms, cx => {
+    // A timer comes late, by up to 16 ms on Windows, and the game with it: while a visitor or a ball is there the next
+    // beat makes up for it, by less than the game takes for early.
+    const now = Date.now()
+    const late = game.isVisited() ? Math.min(EARLY_MS - 1, Math.max(0, now - this.beatAt)) : 0
+    this.beatAt = now + ms - late
+    cx.timer.after(ms - late, cx => {
       // Herdr runs a timer that was due when it closed the copy, which must not lead again.
       if (!copies.includes(this)) return
       const from = Date.now()
@@ -194,7 +204,15 @@ export default class Pokemon extends View {
       tellStopped()
       if (leader !== this && Math.abs(Date.now() - ledAt) >= SILENT_MS) leader = null
       // The leader's beats alone, or a frame drawn on another copy's would come early and the next one late.
-      if (!leader || leader === this) game.beat(work => cx.timer.after(0, work))
+      if (!leader || leader === this)
+        game.beat(work => {
+          cx.timer.after(0, cx => {
+            cx.spawn(async cx => {
+              await work()
+              if (game.isVisited()) this.watch(cx)
+            })
+          })
+        })
       pictures!.make()
       this.watch(cx)
       if (leader === this) ledAt = Date.now()
@@ -222,6 +240,8 @@ export default class Pokemon extends View {
   }
 
   watch(cx: AsyncContext) {
+    // Closed meanwhile, it must not lead again.
+    if (!copies.includes(this)) return
     if (test && chief() === this) this.publish(test)
     if (this.isButton || this.box) return
     if (
@@ -234,6 +254,10 @@ export default class Pokemon extends View {
     // Under an evolution or a crossing nothing moves, as when it covered the band.
     if (this.seen === game.changes('strip') || !this.isInSight || game.screen() === 'scene') return
     this.seen = game.changes('strip')
+    // A little longer, or it would stand still whenever a frame is late; the clock may have been set back.
+    const [now, was] = [Date.now(), this.drawnAt]
+    this.glideMs = Math.min(150, Math.max(BEAT_MS, now - was)) * 1.2
+    this.drawnAt = now
     if (test) test.asked++
     this.isOwn = true
     cx.notify()
@@ -340,8 +364,8 @@ export default class Pokemon extends View {
         .w(drawn.scene.width * P)
         .h(drawn.scene.height * P)
         .overflow_hidden()
-        .on_mouse_down('left', e => this.click(e))
-        .children(scene(drawn.scene, P, P * zoom(), test ? this.counted(test, drawn.scene) : pictures!)),
+        .on_mouse_down('left', (e, cx) => this.click(e, cx))
+        .children(scene(drawn.scene, P, P * zoom(), test ? this.counted(test, drawn.scene) : pictures!, this.glideMs)),
     )
     if (test) {
       test.frames++
@@ -364,11 +388,18 @@ export default class Pokemon extends View {
     }
   }
 
-  click({ position, local_position: at }: Pick<MouseButtonEvent, 'position' | 'local_position'>) {
+  click(
+    { position, local_position: at }: Pick<MouseButtonEvent, 'position' | 'local_position'>,
+    cx: Context | AsyncContext,
+  ) {
     if (!at) return
     const { width, height } = viewport()
     clicked = { x: position.x / width, bottom: (height - position.y + at.y) / zoom() }
-    game.input('strip', { x: at.x / zoom() / P, y: at.y / zoom() / P })
+    const spot = { x: at.x / zoom() / P, y: at.y / zoom() / P }
+    cx.spawn(async cx => {
+      await game.input('strip', spot)
+      this.watch(cx)
+    })
   }
 
   press(element: string) {
@@ -489,17 +520,17 @@ export default class Pokemon extends View {
         else if (name === 'about') openBox('about', true)
         else if (name === 'connect' || name === 'disconnect' || name === 'remove') openConnect(name)
         else if (name === 'share' || name === 'use' || name === 'stop') openConnect(name)
-        else if (test) await this.play(test, name, args)
+        else if (test) await this.play(test, name, args, cx)
       }
     })
   }
 
   // For the e2e tests, as nothing outside can click a mod: `pokemon.<command>` does what the click would.
-  async play(test: Test, name: string, args: string[]) {
+  async play(test: Test, name: string, args: string[], cx: AsyncContext) {
     test.command = [name, ...args].join(' ')
     if (name === 'timed') for (const what of Object.keys(longest)) delete longest[what]
     if (name === 'watched') isWatched = args[0] === 'yes'
-    else if (name === 'click') this.click(this.eventAt(Number(args[0]), Number(args[1])))
+    else if (name === 'click') this.click(this.eventAt(Number(args[0]), Number(args[1])), cx)
     else if (name === 'down' || name === 'move') {
       const [x, y] = args.map(n => (Number(n) + 0.5) * zoom())
       point(name, { x: x! * CELL.width, y: y! * CELL.height }, Number(args[2] ?? 1))

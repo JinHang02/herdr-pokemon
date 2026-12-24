@@ -8,6 +8,7 @@ import { settings, theme as herdrTheme } from 'herdr'
 import { CELL, piecesOf } from './grid.js'
                                           
 import { boxesOf } from './strip.js'
+                                  
 
 // The app's window, in its own pixels: `window` from 'herdr' has no size.
 export const viewport = () =>
@@ -31,8 +32,9 @@ export const theme = () => (kept.theme ??= herdrTheme()                         
 /**
  * The scene, `p` points a pixel.
  * @param scale the points of the screen a pixel takes, the zoom included.
+ * @param ms how long Herdr takes to move what glides to its new place, on its own, a picture each time the screen shows one.
  */
-export function scene(layers        , p        , scale        , pictures          )            {
+export function scene(layers        , p        , scale        , pictures          , ms        )            {
   const place = (it         , x        , y        , w        , h        ) =>
     it
       .absolute()
@@ -41,14 +43,15 @@ export function scene(layers        , p        , scale        , pictures        
       .w(w * p)
       .h(h * p)
   // An element costs more than what it shows: a picture has a box about it only to be cut off, the same as its neighbours'.
-  const out                                      = []
-  for (const { x, y, w, h, colour, picture } of boxesOf(
+  const out                                                           = []
+  for (const { x: left, y: top, w, h, colour, picture, glide } of boxesOf(
     layers,
     (img, tint) => pictures.of(img, scale, tint),
     pictures.isSlow(),
   )) {
-    const cut = picture && h < picture.h ? y + h : 0
-    if (out.at(-1)?.cut !== cut) out.push({ cut, parts: [] })
+    const [x, y] = [left - (glide?.left ?? 0), top - (glide?.top ?? 0)]
+    const cut = !glide && picture && h < picture.h ? y + h : 0
+    if (out.at(-1)?.cut !== cut || out.at(-1)?.glide !== glide) out.push({ cut, glide, parts: [] })
     out
       .at(-1) 
       .parts.push(
@@ -56,9 +59,18 @@ export function scene(layers        , p        , scale        , pictures        
       )
   }
   pictures.shown()
-  return out.flatMap(({ cut, parts }) =>
-    cut ? place(div(), 0, 0, layers.width, cut).overflow_hidden().children(parts) : parts,
-  )
+  const glided = { duration: ms, easing: 'linear' }         
+  return out.flatMap(({ cut, glide, parts }) => {
+    if (glide)
+      return div()
+        .id(glide.id)
+        .absolute()
+        .left(glide.x * p)
+        .top(glide.y * p)
+        .when(glide.isSmooth, it => it.transition('left', glided).transition('top', glided))
+        .children(parts)
+    return cut ? place(div(), 0, 0, layers.width, cut).overflow_hidden().children(parts) : parts
+  })
 }
 
 /** Coloured text, a row of runs per line. */

@@ -177,7 +177,10 @@ const SEAT_GAP = 2
               
  
 
-                                                                 
+// `glide`: where it really is, finer than its pixel; `id` tells it from the others. `isSmooth`: to be moved there from
+// where it was, at every picture the screen can show, which is dear: for what lasts a few seconds.
+                                                                                   
+                                                                                
 
                       
                                           
@@ -731,7 +734,8 @@ export const silhouette = kept(img => ({ ...img, pixels: img.pixels.map(c => (c 
 
 const easeOut = (p        ) => 1 - (1 - p) ** 2
 const easeIn = (p        ) => p * p
-export const arc = (p        , peak        ) => Math.round(4 * peak * p * (1 - p))
+export const curve = (p        , peak        ) => 4 * peak * p * (1 - p)
+export const arc = (p        , peak        ) => Math.round(curve(p, peak))
 
 // How a Pokémon shows this tick: stretched or squashed (`scale`), lifted, sunk below the grass,
 // shaken sideways and dimmed.
@@ -806,10 +810,16 @@ export function pose(s        , height        , actor = 0)       {
 
 // Where a wild Pokémon's sprite goes in a band `height` pixels tall: facing its way, feet on the ground, bobbing
 // as it walks and lifted while it hops.
-export function wildPlacement(w      , img        , height        )         {
+export function wildPlacement(w      , img        , height        )                            {
   const bob = w.pause || w.isHeld ? 0 : Math.floor(w.stride / 2.5) % 2
-  const hop = w.hop ? arc(1 - w.hop / WILD_HOP, 3) : 0
-  return { img: w.facing === 1 ? mirror(img) : img, left: Math.round(w.x), floor: height - 2 - bob - hop }
+  const hop = w.hop ? curve(1 - w.hop / WILD_HOP, 3) : 0
+  const floor = height - 2 - bob
+  return {
+    img: w.facing === 1 ? mirror(img) : img,
+    left: Math.round(w.x),
+    floor: floor - Math.round(hop),
+    glide: { id: 'wild', left: w.x, floor: floor - hop },
+  }
 }
 
 // One thing drawn: a picture with its upper left corner at (left, top), its rows below `clip` left out (sunk into the
@@ -824,6 +834,7 @@ export function wildPlacement(w      , img        , height        )         {
                
              
                   
+               
  
 // A picture made of layers, the last on top.
                                                                        
@@ -861,13 +872,14 @@ function paint(
   clip = into.height - 1,
   avoidBodies = false,
   who = NOBODY,
+  glide        ,
 ) {
   const top = floor + 1 - img.height
   if (avoidBodies) {
     const isOver = (i        ) => bodyAt(into, left + (i % img.width), top + Math.floor(i / img.width)) !== NOBODY
     img = { ...img, pixels: img.pixels.map((c, i) => (c !== CLEAR && isOver(i) ? CLEAR : c)) }
   }
-  into.layers.push({ img, left, top, clip, who })
+  into.layers.push({ img, left, top, clip, who, ...(glide && { glide }) })
 }
 
 /** Paints layers over a picture. */
@@ -1062,7 +1074,9 @@ export function layersOf(s        , lefts          , width        , rows        
 
   if (s.wild && look.wild) {
     const p = wildPlacement(s.wild, look.wild, out.height)
-    paint(out, dim(p.img, night), p.left, p.floor, ground, false, WILD_BODY)
+    // Not while it strolls, for a minute: it steps out, breaks free or runs.
+    const isSmooth = Boolean(s.alert || s.wild.hop || s.wild.isFleeing)
+    paint(out, dim(p.img, night), p.left, p.floor, ground, false, WILD_BODY, { ...p.glide, isSmooth })
   }
 
   // The boulder the lead pushes, on the ground a column ahead of its body (gone while it dusts off); a tall
@@ -1197,7 +1211,8 @@ export function layersOf(s        , lefts          , width        , rows        
     paint(out, dim(LETTER, night), left + 3, floor + LETTER.height)
   }
   if (s.warp !== undefined) shimmer(out, 1 - s.warp / WARP)
-  for (const o of look.overlays ?? []) paint(out, dim(o.img, night), o.left, o.floor)
+  for (const o of look.overlays ?? [])
+    paint(out, dim(o.img, night), o.left, o.floor, out.height - 1, false, NOBODY, o.glide)
   return out
 }
 

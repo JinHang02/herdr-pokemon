@@ -124,6 +124,27 @@ test('the ball flies in from off the bottom-left on an arc, spinning, and lands 
   expect(new Set(path.map(b => b?.img)).size).toBe(BALL_SPIN.length)
 })
 
+test('at every tick the ball says where on its arc it really is, finer than the pixel it shows on', () => {
+  const p = startThrow(A, B, C, false, 45, () => 0)
+  const path = Array.from({ length: FLY }, (_, t) => ballOverlays({ ...p, t })[0]!)
+  const steps = (of: number[]) => of.slice(1).map((n, i) => n - of[i]!)
+  // As far along at each tick, and up, over and down in one curve.
+  const along = steps(path.map(o => o.glide!.left))
+  expect(Math.max(...along) - Math.min(...along)).toBeLessThan(1e-9)
+  const bends = steps(steps(path.map(o => o.glide!.floor)))
+  expect(Math.max(...bends) - Math.min(...bends)).toBeLessThan(1e-9)
+  for (const { left, floor, glide } of path) {
+    expect(Math.abs(glide!.left - left)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(glide!.floor - floor)).toBeLessThanOrEqual(0.5)
+  }
+})
+
+test('a wobble sways a pixel to the left, then as far to the right, and rests before the next', () => {
+  const w: Throw = { ...startThrow(A, B, C, true, 255, () => 0), phase: 'wobble' }
+  const at = Array.from({ length: WOBBLE }, (_, t) => ballOverlays({ ...w, t })[0]!.left - C.x + 2)
+  expect(at.map(x => x + 0)).toEqual([0, -1, -1, 0, 1, 1, 0, 0, 0, 0])
+})
+
 test('a missed ball bounces where it landed, then blinks out', () => {
   const m: Throw = { ...startThrow(A, B, C, false, 45, () => 0), phase: 'miss' }
   const shown = Array.from({ length: MISS }, (_, t) => ballAt({ ...m, t }))
