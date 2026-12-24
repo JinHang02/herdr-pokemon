@@ -102,11 +102,7 @@ function growthOf(i           , id        , desk      ) {
 
 const forOnly = ({ only }      ) => (only ? `, ${only} only` : '')
 
-function worksOn(
-  i           ,
-  desk      ,
-  off               ,
-)                                                            {
+function worksOn(i           , desk      )                                                            {
   if (i.ticket) return { title: '', choices: [], notes: [] }
   if (i.kind === 'candy') {
     const choices = desk.party
@@ -120,9 +116,16 @@ function worksOn(
   const inBox = desk.box.filter(m => ids.has(m.id))
   const kinds = Map.groupBy(inBox, m => m.species)
   const notes           = []
-  const choices               = inParty.map(m => {
+  const isGiven = i.kind === 'hold' && i.owned > 0
+  // Those it does something for first.
+  const choices = (isGiven ? [...new Set([...inParty, ...desk.party])] : inParty).map((m)             => {
+    if (isGiven) {
+      const off = m.held?.id === i.id ? { off: `${m.name} holds one already.` } : {}
+      if (off.off) notes.push(off.off)
+      return { label: `Give to ${m.name}`, act: { do: 'give', id: m.id, item: i.id }, ...off }
+    }
     const growth = i.kind === 'evolve' ? growthOf(i, m.id, desk) : undefined
-    const why = growth && ((i.owned ? off : null) ?? growth.off)
+    const why = growth?.off
     if (why) notes.push(why)
     if (!growth || !i.owned) return { label: `${m.name}, in your party`, go: { to: 'box', at: m.id } }
     return { label: `Use on ${m.name}…`, set: { ask: `use ${m.id}` }, ...(why ? { off: why } : {}) }
@@ -146,8 +149,6 @@ function worksOn(
     for (const { id, kind } of [...inParty, ...inBox])
       if (times.get(id)) notes.push(`${kind} evolves only ${times.get(id)}.`)
     notes.push('Anyone in your party can hold it.')
-    const taker = [...inParty, ...desk.party].find(m => !m.held) ?? inParty[0] ?? desk.party[0]
-    if (i.owned && taker) choices.push({ label: 'Give it to one in your party', go: { to: 'box', at: taker.id } })
   } else if (!choices.length)
     notes.push(`None of yours can use it now${i.isPartial ? ', as far as this version knows' : ''}.`)
   return { title: 'Works on', choices, notes: [...new Set(notes)] }
@@ -158,6 +159,8 @@ function worksOn(
                                      
               
               
+                                                                            
+               
                                    
                     
                                                          
@@ -186,7 +189,10 @@ export function wareOf(s           , desk      , off                = null)     
     item,
     over: region ? 'Ferry ticket' : item.tab,
     name: region?.name ?? item.name,
-    works: worksOn(item, desk, off),
+    ...(item.tab === 'Hold items'
+      ? { does: item.kind === 'hold' ? "Here it's held to evolve." : "Here it's used to evolve, not held." }
+      : {}),
+    works: worksOn(item, desk),
     uses: item.uses.slice(0, MOST_LINKS).map(({ from, into, when })             => ({
       label: `${from.name ?? '???'} › ${into.name ?? '???'}${forOnly(into)}${when ? `, only ${when}` : ''}`,
       go: { to: 'dex', at: `${from.number}` },
@@ -339,7 +345,7 @@ function sheet(hands                  )          {
       art: artwork(ui, { paint: paintOf(ui), picture: { path: null, mark: 'mart' }, name: 'Nothing chosen' }),
       parts: [() => words(ui, 'Choose an item to see it here.')],
     })
-  const { item, works, uses, state } = ware
+  const { item, does, works, uses, state } = ware
   const isTicket = item.ticket !== undefined
   const paint = paintOf(ui)
   // In a low window what it does for yours, and when, comes first, or it would be out of sight.
@@ -359,7 +365,7 @@ function sheet(hands                  )          {
       ...(isTicket ? {} : { facts: [{ value: `${item.owned}`, label: 'In your bag' }] }),
     }),
     parts: [
-      !isLow && about,
+      [...(does ? [() => words(ui, does).font_semibold()] : []), ...(isLow ? [] : [about])],
       state &&
         (() =>
           note(ui, { text: state.text, kind: state.isGood ? 'good' : 'plain', icon: state.isGood ? 'ok' : 'lock' })),

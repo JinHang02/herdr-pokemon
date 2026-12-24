@@ -99,7 +99,7 @@ export default async function (box) {
     ;[s.party[0], s.box[at]] = [s.box[at], s.party[0]]
   })
   await ask('press', 'undo')
-  await desk(d => !d.isWaiting && /^Can't undo/.test(d.line.text))
+  await desk(d => !d.isWaiting && /^Can't undo/.test(d.line.text) && !d.line.canUndo)
   await look('share-undo-refused')
   assert.equal(party(), 'a,b,c')
 
@@ -107,7 +107,7 @@ export default async function (box) {
   await ask('choose', 'x9')
   await desk(d => d.s.at === 'x9')
   there(s => (s.box = s.box.filter(m => m.id !== 'x9')))
-  await slowly(d => d.s.at === '' && d.line.text === 'Kadabra is no longer here.')
+  await slowly(d => d.s.at === '' && d.line.text === 'Kadabra is no longer here.' && !d.line.canUndo)
   await look('share-released-there')
 
   // Den goes in the middle of a change: nothing can be changed, all can be looked at, and what became of it is said.

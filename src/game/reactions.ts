@@ -3,7 +3,7 @@ import { XP } from './save'
 
 // Each matches the start of one command, after any prefixes `commandAt` strips.
 const TEST =
-  /^(pytest|jest|vitest|mocha|rspec|phpunit|unittest|tox|nox|go test|cargo test|deno test|dotnet test|mvn test|gradle test|\.\/gradlew test|make test|playwright test|claude plugin test|(npm|pnpm|yarn|bun) t|(npm|pnpm|yarn|bun)( run)? test(?:[:.-][\w:.-]*)?)(\s|$)/
+  /^(pytest|jest|vitest|mocha|rspec|phpunit|unittest|tox|nox|go test|cargo test|deno test|dotnet test|mvn test|\.\/mvnw test|gradle test|\.\/gradlew test|make test|playwright test|claude plugin test|(npm|pnpm|yarn|bun) t|(npm|pnpm|yarn|bun)( run)? test(?:[:.-][\w:.-]*)?)(\s|$)/
 // Asks a runner about itself (version, help, the tests it would run) without running any.
 const NO_RUN =
   /\s(-h|--help|-V|--version|--co|--collect-only|--fixtures|--markers|--listTests|--showConfig|--no-run|-list|--list)(\s|=|$)/
@@ -34,7 +34,7 @@ const CONFLICT = /^CONFLICT \([^)]+\): |\bAutomatic merge failed\b/m
 // Words that run the command after them: `FOO=1 sudo npx jest`, `uv run pytest`, `python -m pytest`,
 // `timeout 300 pytest`, a subshell's `(`, and a path to the runner (`.venv/bin/pytest`).
 const PREFIX =
-  /^(?:(?:\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*|sudo|time|command|exec|env|nice|timeout(?: -[ks] [^-\s]\S*| -\S+)* \d\S*|npx|bunx|pnpm (?:exec|dlx)|yarn dlx|uv run|poetry run|pipenv run|hatch run|python3? -m)\s+|\(\s*|\S*\/\.?bin\/(?=\S))/
+  /^(?:(?:\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*|sudo|time|command|exec|env|nice|timeout(?: -[ks] [^-\s]\S*| -\S+)* \d\S*|npx|bunx|bundle exec|pnpm (?:exec|dlx)|yarn dlx|uv run|poetry run|pipenv run|hatch run|python3? -m)\s+|\(\s*|\S*\/\.?bin\/(?=\S))/
 // A script handed to a shell (`bash -lc "pytest"`) is classified as its own command.
 const SHELL = /^(?:\S*\/)?(?:ba|z|da)?sh\s+-[a-z]*c[a-z]*\s+(['"])([\s\S]*)\1\s*$/
 // Runs a command somewhere else: after the wrapper come its options (`value` ones take the next word), its
@@ -61,13 +61,13 @@ const FAILED = oneOf(
   `${count('Test (?:Files|Suites)|Tests|Snapshots|Errors')}[1-9]\\d* (?:fail(?:ed|ing|ures?)?|errors?|interrupted|did not run)\\b`,
   String.raw`^[ \t]*(?:--- )?FAIL(?:[ \t:]|$)`,
   String.raw`^FAILED (?:[(|]|\S+::)|^test result: FAILED|^error: (?:\d+ targets? failed|test failed)`,
-  String.raw`^[ \t]*not ok \d+(?!.*# (?:TODO|SKIP))|^[ℹ#] (?:fail|cancelled) +[1-9]`,
+  String.raw`^[ \t]*not ok (?!.*# (?:TODO|SKIP))\d|^[ℹ#] (?:fail|cancelled) +[1-9]`,
   String.raw`^(?:Jest|ERROR): .*\bnot (?:met|meet)\b|^Failed! |^npm (?:ERR!|error)`,
   // A build's.
   String.raw`^(?:Found |✖ .*\(|.*compiled with )[1-9]\d* errors?\b`,
   // Cargo, PHPUnit, pytest, make, Maven and Gradle. Maven's line with a time is of a try that may have a second one.
   String.raw`^error: could not compile |^(?:FAILURES|ERRORS)!|^ERROR: file or directory not found: |^\S*make(?:\[\d+\])?: \*\*\* `,
-  String.raw`^(?:\[\w+\] )?(?:BUILD FAIL(?:ED|URE)\b|Tests(?: run)?: \d+,.* (?:Failures|Errors): [1-9](?!.*elapsed))`,
+  String.raw`^(?:\[\w+\] )?(?:BUILD FAIL(?:ED|URE)\b|Tests(?: run)?: (?!.*elapsed)\d+,.* (?:Failures|Errors): [1-9])`,
 )
 const PASSED = oneOf(
   `${count('Test (?:Files|Suites)|Tests')}[1-9]\\d* pass(?:ed|ing)?\\b`,
@@ -79,16 +79,16 @@ const NO_TESTS = oneOf(
   String.raw`${count('Tests')}\d+ (?:skipped|deselected)\b|^[ \t]*0 passing\b|^0 examples\b|^[ℹ#] pass +0$`,
 )
 // What a filter after the tests took away may be the failures: one that asks for the passes alone, or that cut off the
-// start of a summary. PowerShell's have names of their own.
+// start of a summary. PowerShell's have names of their own. One that takes the empty lines alone hides nothing.
 const FILTER =
-  /^(?:head|tail|sed|awk|rg|[ef]?grep|findstr|sls|(?:gc|cat|get-content) .*-tail|(?:select|where)(?:-(?:object|string))?|\?)(?!\w)/i
+  /^(?!grep -v (['"])\^\$\1(?!\S))(?:head|tail|sed|awk|rg|[ef]?grep|findstr|sls|(?:gc|cat|get-content) .*-tail|(?:select|where)(?:-(?:object|string))?|\?)(?!\w)/i
 const PASSES =
   /^(?:sed|awk|rg|[ef]?grep|findstr|sls|select-string|where(?:-object)?|\?)(?!\w)(?:(?!.*fail).*(?:pass|\bok\b)|(?=.*fail).* (?:-\w*v|-c?not|\/v))/i
-const FIRST = /^(?:head (?:-n ?|-|--lines=)|select(?:-object)? (?:.* )?-first )(\d+)/i
+const FIRST =
+  /^(?:head (?:-n ?|-|--lines=)|select(?:-object)? (?:.* )?-first |sed -n \W?(?:(\d+),)?|sed \W?(?=\d+q)|awk \W?NR ?<=? ?)(\d+)/i
 // Failures stand first in a summary: jest and vitest tell the files' right before the tests', and Playwright's titles
-// are under their count, with an empty line or the last test of its line reporter above.
-function isCutSummary(output: string) {
-  const lines = output.split('\n')
+// are under their count, with an empty line or the last test above: one of its line reporter, or a dot that is no failure.
+function isCutSummary(lines: string[]) {
   return lines.some((line, i) => {
     if (/^[ \t]*Tests:?[ \t]+\d.*(?: total|\(\d+\))$/.test(line)) {
       while (/^ +(?:Affected|Last Failed) /.test(lines[i - 1] ?? '')) i--
@@ -96,7 +96,7 @@ function isCutSummary(output: string) {
     }
     if (!/^ {2}\d+ passed \(/.test(line)) return false
     while (/^ {2,}\S/.test(lines[i - 1] ?? '')) i--
-    return /^ {4}/.test(lines[i]!) || !/^(?:$|\[\d+\/\d+\] )/.test(lines[i - 1] ?? 'cut')
+    return /^ {4}/.test(lines[i]!) || !/^(?:$|\[\d+\/\d+\] )|[·°±]$/.test(lines[i - 1] ?? 'cut')
   })
 }
 // What an agent left out of a long output, in its own words.
@@ -104,12 +104,21 @@ export const OMITTED =
   /^(?:\[?\.\.\. (?:\d+ bytes omitted|command output truncated for persistence|\[\d+ characters truncated\]) \.\.\.|\[Showing (?:lines|last) .* of )/m
 function isCut(command: string, output: string) {
   if (OMITTED.test(output)) return true
-  const ran = split(command).map(p => commandAt(p.text))
-  const filters = ran.slice(ran.findIndex(c => expand(c).some(isTestRun))).filter(c => FILTER.test(c))
-  // `head` cut nothing off when it had room for more, the blank lines that an agent drops at both ends too.
-  const most = (c: string) => Number(FIRST.exec(c)?.[1] ?? (c.startsWith('head') ? 10 : 1e9))
+  const ran = split(command).map(p => ({ ...p, text: commandAt(p.text) }))
+  const filters = ran.slice(ran.findIndex(p => expand(p.text).some(isTestRun))).filter(({ text, op }, i, all) => {
+    // The end of what git or `ls` prints is none of the tests'.
+    const from = op !== '|' && all[i - 1]?.op === '|' ? all[i - 1]!.text : ''
+    return FILTER.test(text) && !/^(?:git|ls)\b/.test(from)
+  })
+  // One for the first lines cut nothing off when it had room for more, the blank lines that an agent drops at both ends too.
+  const most = (text: string) => {
+    const [, from = 1, to = text.startsWith('head') ? 10 : 1e9] = FIRST.exec(text) ?? []
+    return Number(to) - Number(from) + 1
+  }
+  const lines = output.split('\n')
+  const isShort = isCutSummary(lines)
   return filters.some(
-    c => PASSES.test(c) || (!/fail/i.test(c) && isCutSummary(output)) || output.split('\n').length + 3 >= most(c),
+    ({ text }) => PASSES.test(text) || (isShort && !/fail/i.test(text)) || lines.length + 3 >= most(text),
   )
 }
 

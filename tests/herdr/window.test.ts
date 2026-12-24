@@ -287,12 +287,29 @@ test('Undo stays through what changes by itself and through a refusal, and goes 
   assert.deepEqual([w.line().canUndo, w.line().text], [true, 'Mochi joined. Volt went to the box.'])
   w.act({ do: 'name', id: 'p0', name: 'Mochi' })
   await answer({ text: 'Another of your Pokémon is already called Mochi.', isDone: false })
-  assert.deepEqual([w.line().canUndo, w.line().isBad], [true, true])
-  clock += 1000
+  assert.deepEqual([w.line().canUndo, w.line().isBad], [false, true], 'beside its own words only')
+  later(10_000)
+  assert.deepEqual([w.line().canUndo, w.line().text], [true, 'Mochi joined. Volt went to the box.'])
   w.takeBack()
   assert.deepEqual(asked.at(-1)!.act, undo)
   await answer({ text: 'Volt joined.', undo: swap })
   assert.deepEqual([w.line().canUndo, w.line().text], [false, 'Undone. Volt joined.'])
+})
+
+test('Undo is gone once the game says that it can no longer be done, and stays where it can be tried again', async () => {
+  w.open({ to: 'box' })
+  for (const [text, stays] of [
+    ["Can't undo: Volt has moved since.", false],
+    ['Your party is full (3). Swap it with one of them.', false],
+    ['Nothing was changed: the disk is full.', true],
+  ] as const) {
+    w.act(swap)
+    await answer({ undo: { do: 'name', id: 'p0', name: 'Rex' } })
+    clock += 2000
+    w.takeBack()
+    await answer({ text, isDone: false })
+    assert.deepEqual([w.line().text, w.line().canUndo], [text, stays])
+  }
 })
 
 test('Undo that no longer fits asks nothing and says why', async () => {
@@ -626,6 +643,25 @@ test('one sent to the box out of sight of a search is told of, with the way to i
   assert.equal(s().q, q)
 })
 
+test('that one is hidden by a filter is told in its own window alone; other news goes along', async () => {
+  w.open({ to: 'box' })
+  w.set({ q: desk.box[93]!.name })
+  w.choose('b93')
+  w.act(swap)
+  change(swapped)
+  await answer({ text: 'Mochi joined.', undo })
+  assert.match(w.news!.text, /hidden by your filter/)
+  w.show('box')
+  assert.match(w.news!.text, /hidden by your filter/)
+  w.go({ to: 'mart' })
+  assert.equal(w.news, null)
+  change(d => ({ party: d.party.map(m => (m.id === 'p0' ? { ...m, level: m.level + 1 } : m)) }))
+  const { text } = w.news!
+  assert.match(text, /grew to Lv/)
+  w.back()
+  assert.equal(w.news!.text, text)
+})
+
 test('one sent to the box in sight needs no word of its own', async () => {
   w.open({ to: 'box' })
   w.act(swap)
@@ -831,6 +867,8 @@ test('what is news: caught, evolved, new in the Pokédex, a region complete', ()
     joy: 'New in your Pokédex!',
     goal: { to: 'dex', at: `${unseen.number}` },
   })
+  const shiny = with_({ box: [...kanto.box, { ...caught, isShiny: true }] })
+  assert.equal(newsOf(kanto, shiny, no)!.text, '✨ Mew is in your box now.')
   const [lead, ...rest] = kanto.party
   const evolved = with_({ party: [{ ...lead!, kind: 'Charizard', name: 'Charizard', level: 36 }, ...rest] })
   assert.equal(newsOf(kanto, evolved, no)!.text, 'Charmeleon evolved into Charizard.')

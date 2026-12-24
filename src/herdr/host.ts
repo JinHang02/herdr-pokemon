@@ -57,7 +57,10 @@ export const LOCAL = ['hooks', 'imported', 'shared', 'wish']
 export const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
 // What a copy of the mod can do for the game. The game brings the rest: it outlives the copy.
-export type Outside = Omit<Io, 'after' | 'redraw'>
+export type Outside = Omit<Io, 'after' | 'redraw' | 'toast'> & {
+  /** @returns takes it down again. */
+  toast(text: string, ms?: number): () => void
+}
 
 // Herdr calls it `windows`, Node `win32`; a browser (e2e/web) has no `process`.
 export const isWindows = () => typeof process !== 'undefined' && /^win/.test(process.platform)
@@ -90,6 +93,7 @@ export async function createIo(
     | 'writeTextFile'
     | 'exec'
     | 'notify'
+    | 'closeOverlay'
     | 'agents'
     | 'machines'
     | 'panes'
@@ -144,7 +148,10 @@ export async function createIo(
         },
       })),
     now: () => Date.now(),
-    toast: (title, timeout) => void herdr.notify({ title, timeout }),
+    toast(title, timeout) {
+      const id = herdr.notify({ title, timeout })
+      return () => void herdr.closeOverlay(id)
+    },
     fill,
     home: herdr.home(),
     dataDir: `${herdr.appHome()}/data/pokemon`,

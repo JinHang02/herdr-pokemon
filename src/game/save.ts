@@ -108,8 +108,8 @@ export const MAX_PARTY = 3
 export const MAX_BOX = 960
 export const isBoxFull = (save: Save) => (save.box?.length ?? 0) >= MAX_BOX
 // Why nothing more can go into the PC box, wherever something would: a catch, a new lead, a deposit.
-export const BOX_FULL = "There's no more room in your PC box!"
-export const MAKE_ROOM = 'Make room with /pokemon release <name>.'
+export const BOX_FULL = "There's no more room in your PC Box!"
+export const MAKE_ROOM = 'Make room in the PC Box.'
 export const XP = { reply: 2, tests: 5, commit: 10 }
 export const MONEY_PER_XP = 10
 export const STARTING_MONEY = 3000
@@ -469,7 +469,7 @@ export function releaseMember(
 ): { save: Save; text: string } | string {
   const isParty = spot.place === 'party'
   const m = isParty ? save.party[spot.at] : save.box?.[spot.at]
-  if (!m) return `No ${query.trim()} in your party or PC box.`
+  if (!m) return `No ${query.trim()} in your party or PC Box.`
   if (isParty && save.party.length === 1) return 'Pick a new lead first.'
   const item = m.heldItem === 'everstone' ? undefined : m.heldItem
   const held = item ? putInBag(save, item) : save
@@ -479,7 +479,7 @@ export function releaseMember(
   const back = item ? ` Its ${itemName(item)} went back to the Bag.` : ''
   return {
     save: { ...rest, party: save.party.filter((_, i) => !isParty || i !== spot.at), ...(box.length ? { box } : {}) },
-    text: `Bye bye, ${nameOf(m)} (Lv ${levelOf(m)}, ${isParty ? 'party' : 'PC box'})! It went back to the wild.${back}`,
+    text: `Bye bye, ${nameOf(m)} (Lv ${levelOf(m)}, ${isParty ? 'party' : 'PC Box'})! It went back to the wild.${back}`,
   }
 }
 
@@ -816,7 +816,7 @@ export function formatBag(save: Save, cash: number, columns = Infinity): string 
   const held = [
     ...save.party.flatMap(holding('')),
     ...boxed.slice(0, BAG_BOX_HOLDERS),
-    ...(more > 0 ? [`… and ${more} more in the PC box.`] : []),
+    ...(more > 0 ? [`… and ${more} more in the PC Box.`] : []),
   ]
   // One a line, under the first.
   held.forEach((text, i) => lines.push(`  ${(i ? '' : 'Held').padEnd(10)}  ${text}`))
@@ -836,12 +836,12 @@ export const boxPages = (count: number) => Math.max(1, Math.ceil(count / BOX_PAG
 // the box (`#1`: Claude Code would render `1.` as a Markdown list, see members.ts), then where the next page is.
 export function formatBox(save: Save, page = 1, picked?: BoxPick, columns = Infinity): string {
   const box = save.box ?? []
-  if (!box.length) return 'Your PC box is empty.'
+  if (!box.length) return 'Your PC Box is empty.'
   const at = picked?.at ?? box.map((_, i) => i)
   const pages = boxPages(at.length)
   const title = picked
-    ? `${picked.title} in your PC box (${at.length} of ${box.length})`
-    : `Your PC box (${box.length} / ${MAX_BOX})`
+    ? `${picked.title} in your PC Box (${at.length} of ${box.length})`
+    : `Your PC Box (${box.length} / ${MAX_BOX})`
   const rows = at
     .slice((page - 1) * BOX_PAGE, page * BOX_PAGE)
     .flatMap(i => (box[i] ? [[`#${i + 1}`, ...memberColumns(box[i])]] : []))

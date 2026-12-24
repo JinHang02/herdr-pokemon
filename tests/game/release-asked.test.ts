@@ -21,7 +21,7 @@ test('a release asks about the one it names, and only its yes lets that one go',
   expect(await ask('eevee 2 no')).toBe('Nothing changed: Eevee stays with you.')
   expect(await ask('eevee 2 yes')).toBe(ASKED)
   // Another one's yes asks about that one.
-  expect(await ask('charmander yes')).toContain('Release Charmander (Lv 1, PC box) back to the wild?')
+  expect(await ask('charmander yes')).toContain('Release Charmander (Lv 1, PC Box) back to the wild?')
   expect(await ask('eevee 2')).toBe(ASKED)
   expect(ids()).toBe('pabc')
   expect(await ask('eevee 2 YES')).toBe('Bye bye, Eevee (Lv 1, party)! It went back to the wild.')
@@ -57,7 +57,7 @@ test('a release that names no one, several, or the last one says so and asks not
   const w = await begin($, on, twins())
   expect(await cmd($, 'pokemon', 'ask-release')).toBe('Which one? /pokemon release <name>')
   expect(await cmd($, 'pokemon', 'ask-release eevee')).toMatch(/^Which Eevee\?[^]*release eevee 2/)
-  expect(await cmd($, 'pokemon', 'ask-release zzz')).toContain('No zzz in your party or PC box.')
+  expect(await cmd($, 'pokemon', 'ask-release zzz')).toContain('No zzz in your party or PC Box.')
   await cmd($, 'pokemon', 'deposit eevee 1')
   await cmd($, 'pokemon', 'deposit eevee 1')
   expect(await cmd($, 'pokemon', 'ask-release pikachu')).toBe('Pick a new lead first.')
@@ -66,6 +66,6 @@ test('a release that names no one, several, or the last one says so and asks not
 
 test('`random` takes a new lead, as the command alone does', KIT, async ($, on) => {
   const w = await begin($, on, twins())
-  expect(await cmd($, 'pokemon', 'random')).toContain("It's your new lead. Pikachu (Lv 1) went into the PC box.")
+  expect(await cmd($, 'pokemon', 'random')).toContain("It's your new lead. Pikachu (Lv 1) went into the PC Box.")
   expect(w.saveNow().party.length).toBe(3)
 })

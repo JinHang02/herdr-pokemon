@@ -79,7 +79,7 @@ export function findMembers(
   names            = [],
   columns = Infinity,
 )        {
-  const where = places.includes('party') ? (places.includes('box') ? 'party or PC box' : 'party') : 'PC box'
+  const where = places.includes('party') ? (places.includes('box') ? 'party or PC Box' : 'party') : 'PC Box'
   // `id <id>` names exactly one member, whatever its name or twins; read before the level, so `lv123456` stays an id.
   // As typed: one made from an old save has hyphens (`0-eevee-regular`). With words after it, it names no one, and is not
   // looked up as a name either.
@@ -192,8 +192,8 @@ export function inBox(
   const wantsShiny = words.includes('shiny')
   const named = words.filter(w => w !== 'shiny')
   const lv = atLevel === undefined ? '' : `lv ${atLevel}`
-  if (!words.length && !lv) return { error: `No Pokémon called "${query.trim()}" in your PC box.` }
-  const none = { error: `No ${query.trim()} in your PC box.` }
+  if (!words.length && !lv) return { error: `No Pokémon called "${query.trim()}" in your PC Box.` }
+  const none = { error: `No ${query.trim()} in your PC Box.` }
   const found = named.length && box.length ? lookup(namesOf(box), named) : null
   const pick = found && 'pick' in found ? found.pick : null
   if (named.length && !pick)
@@ -246,7 +246,7 @@ export function formatChoices(choices        , query        , command        , l
   const lines = at.map(i => {
     const { place, member: m } = choices[i]        
     const held = m.heldItem ? ` holding ${itemName(m.heldItem)}` : ''
-    const where = place === 'party' ? 'party' : 'PC box'
+    const where = place === 'party' ? 'party' : 'PC Box'
     return `  ${`#${i + 1}`.padStart(digits + 1)} ${nameOf(m)} Lv ${levelOf(m)}${held} (${where})`
   })
   const more = choices.length - at.length

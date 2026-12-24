@@ -46,8 +46,8 @@ for (const [name, save] of Object.entries(SAVES))
       const count = desk.bag.find(b => b.id === i.id)?.count
       expect(bag.includes(`${i.name} ×${count ?? ''}`), i.name).toBe(count !== undefined)
     }
-    if (desk.box.length) expect(box).toContain(`Your PC box (${desk.box.length} / 960)`)
-    else expect(box).toBe('Your PC box is empty.')
+    if (desk.box.length) expect(box).toContain(`Your PC Box (${desk.box.length} / 960)`)
+    else expect(box).toBe('Your PC Box is empty.')
     for (const [i, m] of desk.box.slice(0, 30).entries()) {
       const line = box.split('\n').find(l => l.trim().startsWith(`#${i + 1} `)) ?? ''
       expect(line.includes(m.name) && line.includes(`Lv ${m.level} `), `${line} is ${m.name} Lv ${m.level}`).toBe(true)
@@ -335,8 +335,9 @@ test('an Everstone stops what comes by itself, and no stone', () => {
       .slice(1)
       .map(([, off]) => off),
   ).toEqual(Array(5).fill(undefined))
+  // A stone is told by `growth`.
   expect(['pikachu', 'eevee', 'raichu'].map(s => of(s).evolves)).toEqual([
-    'evolves with a Thunder Stone',
+    '',
     "won't evolve by itself while it holds the Everstone",
     'final form',
   ])

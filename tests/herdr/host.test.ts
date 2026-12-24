@@ -81,7 +81,8 @@ const herdr = {
         err && typeof err.code !== 'number' ? reject(err) : resolve({ code: Number(err?.code ?? 0), stdout, stderr }),
       ),
     ),
-  notify: ({ title }: { title: string }) => (toasts.push(title), 'n1'),
+  notify: ({ title }: { title: string }) => `o${toasts.push(title)}`,
+  closeOverlay: (id: string) => void toasts.splice(Number(id.slice(1)) - 1, 1),
 }
 const mine = {
   after(ms: number, fn: () => void) {
@@ -327,6 +328,14 @@ describe('the store', () => {
   })
 })
 
+test('a message can be taken down again', async () => {
+  const io = await open()
+  const hide = io.toast('Hello')
+  io.toast('Bye')
+  hide()
+  assert.deepEqual(toasts, ['Bye'])
+})
+
 describe('the first start', () => {
   test("Claude Code's newest store comes over key for key, once, and stays as it was", async () => {
     put(claude('pokemon_claude-code-pokemon-old.json'), claudeStore('pikachu'), 60)
@@ -463,7 +472,7 @@ describe('the first start', () => {
     assert.deepEqual(stored(), { imported: true })
   })
 
-  test('a party only in the PC box is a save', async () => {
+  test('a party only in the PC Box is a save', async () => {
     put(claude('pokemon_claude-code-pokemon-a.json'), claudeStore('eevee'))
     put(file(), { save: { party: [], box: [member('pikachu')] } })
     assert.equal(await importSave(await open()), 'kept')

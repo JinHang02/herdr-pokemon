@@ -572,7 +572,7 @@ export default class Pokemon extends View {
     io.now = () => Date.now() + later
     io.toast = (text, ms) => {
       toasts.push(text)
-      toast(text, ms)
+      return toast(text, ms)
     }
     const all = (test = {
       asked: 0,

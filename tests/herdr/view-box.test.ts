@@ -7,10 +7,14 @@ import { setImmediate as soon } from 'node:timers/promises'
 
 import type { Act, Answer, Desk, Mon } from '../../src/game/desk'
 import { deskOf } from '../../src/game/desk-read'
+import { evolvers } from '../../src/game/evolutions'
+import { isForSale, itemById, itemName, ITEMS } from '../../src/game/items'
+import { speciesName, TIME_TEXT, titleCase, xpForLevel } from '../../src/game/save'
 import type { Member, Save } from '../../src/game/save'
+import { SPECIES } from '../../src/game/species-data'
 import type { Spot } from '../../src/herdr/ui'
 import type { BoxPlace } from '../../src/herdr/view-box'
-import type { Choice, Hands, Name, View } from '../../src/herdr/window'
+import type { Choice, Goal, Hands, Name, View } from '../../src/herdr/window'
 import { deskFor, SAVES, SCENES } from '../desk-sample'
 
 // A stand-in for Herdr: elements keep what they were told, a field its text.
@@ -245,7 +249,7 @@ test('the fixed line says how things stand when nothing has happened', () => {
   const of = (desk: Desk, more: Partial<BoxPlace> = {}, off: string | null = null) => restOf(at(desk, more), desk, off)
   assert.equal(of(kanto), 'You can undo a swap.')
   assert.equal(of(kanto, { at: 'p1' }), 'Swaps and moves can be undone.')
-  assert.equal(of(kanto, {}, 'Waiting for studio.'), 'Waiting for studio. Changes are off for now.')
+  assert.equal(of(kanto, {}, 'Changes are off for now.'), 'Changes are off for now.')
   assert.equal(of(SCENES.roomInParty.desk!), 'There is room in your party.')
   assert.equal(of(SCENES.newPlayer.desk!), 'Your party is empty.')
   assert.equal(of(kanto, { at: '' }), 'Your party is up to date.')
@@ -327,6 +331,68 @@ test('one in the box whose level has come is said to be ready, not to evolve at 
   assert.deepEqual(boxed({ xp: 25 ** 3 * 2 }), ['Ready to evolve. Swap it into your party first.'])
   assert.deepEqual(boxed({ xp: 100 }), ['Evolves at Lv 25.'])
   assert.deepEqual(boxed({ xp: 25 ** 3 * 2, heldItem: 'everstone' }), [])
+})
+
+test('every way that any species evolves by is told, in the party and in the box, with the item and without', () => {
+  const dex = Object.fromEntries(
+    Object.keys(SPECIES).map(species => [species, { seen: 1, caught: 1, shiny: 0, first: 1 }]),
+  )
+  const missing: string[] = []
+  const words = new Set<string>()
+  for (const { species, form, stages, only } of evolvers())
+    for (const gender of only.size ? (['female', 'male', undefined] as const) : ([null, undefined] as const))
+      for (const lv of [1, 60])
+        for (const count of [0, 3])
+          for (const place of ['party', 'box'] as const) {
+            const bag = Object.fromEntries(ITEMS.map(i => [i.id, count]))
+            const desk = change(SAVES.kanto, s => {
+              const { gender: _, heldItem: __, nickname: ___, ...m } = s.party[0]!
+              const it = {
+                ...m,
+                id: 'it',
+                species,
+                form,
+                xp: xpForLevel(lv),
+                togetherMs: 0,
+                ...(gender === undefined ? {} : { gender }),
+              }
+              return { bag, dex, party: place === 'party' ? [it] : [s.party[0]!], box: place === 'box' ? [it] : [] }
+            })
+            const { grow, lacks, how, why } = actionsOf(at(desk, { at: 'it' }), desk)
+            const told = [...labels(grow), ...labels(lacks), ...how, ...why].join(' | ')
+            for (const text of how) words.add(text)
+            const isReady = how.some(t => t.startsWith('Ready')) || grow.some(c => /^Evolve\b/.test(c.label))
+            if (isReady && stages.length === 1 && how.some(t => t.startsWith('Also')))
+              missing.push(`${species}: told twice`)
+            for (const [i, { way }] of stages.entries()) {
+              if (gender && (only.get(i) ?? gender) !== gender) continue
+              // A Shedinja comes along when the level is told.
+              const needs =
+                way.kind === 'level'
+                  ? isReady && lv >= way.level && !way.partyType
+                    ? []
+                    : [`Lv ${way.level}`, ...(way.partyType ? [titleCase(way.partyType)] : [])]
+                  : way.kind === 'item' || way.kind === 'hold'
+                    ? [itemName(way.item)]
+                    : way.kind === 'party'
+                      ? [speciesName(way.species)]
+                      : way.kind === 'friendship'
+                        ? ['friendship']
+                        : []
+              const time = 'time' in way && way.time && !(isReady && way.kind === 'level') ? [TIME_TEXT[way.time]] : []
+              for (const need of [...needs, ...time])
+                if (!told.includes(need))
+                  missing.push(`${species} ${form} ${gender} Lv ${lv} ${place} ${count}: ${need} in "${told}"`)
+            }
+          }
+  assert.deepEqual([missing.length, missing.slice(0, 5)], [0, []])
+  // Nor is one thing told twice in a sentence.
+  const twice = [...words].filter(
+    text => /(holding a.+|friendship.+|Lv \d+ (?:by|at).+)\1/.test(text) || text.split('holding').length > 2,
+  )
+  assert.deepEqual(twice, [])
+  assert.ok(words.has('Evolves holding a Strawberry Sweet by day, at night or at dusk.'))
+  assert.ok(words.has('Also evolves at Lv 37.'))
 })
 
 test('a question that can no longer be asked is none', () => {
@@ -829,6 +895,17 @@ for (const id of ['p1', 'b7'])
       assert.deepEqual([it.s.edit, it.ui.at], [undefined, 'item'], at)
     }
   })
+
+test('what the Mart is opened at for one that is to hold something can be held', () => {
+  const it = open(kanto, { at: 'p1' })
+  it.press('item')
+  const went: Goal[] = []
+  it.w.go = goal => void went.push(goal)
+  it.press('tohold')
+  const [{ to, at: id } = {}] = went as { to?: string; at?: string }[]
+  const item = itemById(id!)
+  assert.deepEqual([to, item?.kind, isForSale(item)], ['mart', 'hold', true], id)
+})
 
 test('arrows go between the three Swap buttons, which are one stop of the Tab key: never the lead first', () => {
   const it = open(kanto, { at: 'b7' })

@@ -39,7 +39,7 @@ const KIT = `
   export const InputState = { new() {
     let text = ''; const on = {}
     h.held++
-    return { on: (e, fn) => (on[e] = fn), focus() {}, release: () => void h.held--, value: () => text, set_value: t => void (text = t), set_selected_range() { text = '' }, replace(t) { text += t; on.change?.({}, { notify() {} }) } }
+    return { heard: on, on: (e, fn) => (on[e] = fn), focus() {}, release: () => void h.held--, value: () => text, set_value: t => void (text = t), set_selected_range() { text = '' }, replace(t) { text += t; on.change?.({}, { notify() {} }) } }
   } }
   export const settings = () => ({ zoom: 1 }), theme = () => ({ background: h.background }), window = () => ({ platform: 'macos', visible: true })
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push(name + ' ' + (args?.pane ?? ''))
@@ -363,6 +363,42 @@ test('what is typed is searched for; a link starts with none of it, and the way 
   assert.deepEqual(herdr.closed, ['o1'])
 })
 
+for (const [to, q] of [
+  ['dex', 'ee'],
+  ['box', 'ee'],
+  ['mart', 'st'],
+] as const)
+  for (const way of ['the field', 'a key', 'both'])
+    test(`Enter in the search (${to}, told by ${way}) goes to the first one found, and does nothing with it`, t => {
+      open({ to })
+      const enter = (t as TestContext).mock.method(windows.view, 'enter', () => {})
+      const [ui, line] = [shell!.ui, shell!.fields.get(`${to} q`)!]
+      const press = () => {
+        // In the same moment as the last letter: nothing of it is drawn yet.
+        if (way !== 'a key') (line.input as any).heard.submit({}, cx)
+        if (way !== 'the field')
+          ui.press({ key: 'enter', keystroke: 'enter', is_held: false, modifiers: {} } as any, cx)
+        wait(600)
+      }
+      ui.go('search', cx)
+      const { at } = windows.s
+      press()
+      assert.deepEqual([windows.s.at, ui.at], [at, 'list'], 'nothing is searched for')
+      ui.go('search', cx)
+      const last = windows.groups.flatMap(g => g.keys).at(-1)!
+      windows.choose(last)
+      wait(100)
+      line.input.replace(q)
+      press()
+      const found = windows.groups.flatMap(g => g.keys)
+      assert.ok(found.length > 1 && windows.s.q === q)
+      assert.deepEqual([windows.s.at, ui.at, ui.isByKeys, enter.mock.callCount()], [found[0], 'list', true, 0])
+      ui.go('search', cx)
+      line.input.replace('zzz')
+      press()
+      assert.deepEqual([windows.groups.flatMap(g => g.keys), ui.at], [[], 'search'], 'nobody is found')
+    })
+
 test('Escape: a question first, then a name being typed, then the window; the close button is at once', () => {
   open({ to: 'box' })
   play('press', 'rename')
@@ -434,6 +470,7 @@ test('offline: said at the bottom with a way to try again, and the last ones can
   wait(500)
   assert.equal(deskState()!.toast, 'Waiting for macbook.')
   assert.ok(has('again'))
+  assert.equal(shell!.hands().off, 'Changes are off for now.', 'why is said once')
   assert.equal(rows(), count, 'nothing is pushed away')
   play('press', 'swap')
   assert.equal(deskState()!.isWaiting, false)

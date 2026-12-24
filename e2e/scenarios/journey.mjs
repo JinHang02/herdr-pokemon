@@ -90,7 +90,7 @@ export default async function (box) {
       .join()
   assert.match(
     await ask('release eevee 2'),
-    /^Release Eevee.* \(Lv \d+, PC box\) back to the wild\? This can't be undone\./,
+    /^Release Eevee.* \(Lv \d+, PC Box\) back to the wild\? This can't be undone\./,
   )
   await sleep(300)
   shot('journey-release-asked')

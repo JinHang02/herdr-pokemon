@@ -926,7 +926,7 @@ async function setLead($                 , query        )                  {
     const s = recordSeen(latest, caught.species, caught.isShiny, Date.now())
     isCaught = true
     text = `${caught.isShiny ? '✨ ' : ''}A wild ${displayName(caught.species, caught.form)} appeared! It's your new lead.`
-    if (gone) text += ` ${nameOf(gone)} (Lv ${levelWithLedger(gone)}) went into the PC box.`
+    if (gone) text += ` ${nameOf(gone)} (Lv ${levelWithLedger(gone)}) went into the PC Box.`
     return {
       ...s,
       party: [caught, ...s.party.slice(1)],
@@ -946,8 +946,7 @@ const noRoomForLead = (lead        ) =>
 async function addMember($                 , query        )                  {
   // Another session may have made room since the last sync.
   await sync($)
-  if (save.party.length >= MAX_PARTY)
-    return `Your party is full (${MAX_PARTY}). Make room with /pokemon deposit <name> or remove <name>.`
+  if (save.party.length >= MAX_PARTY) return `Your party is full (${MAX_PARTY}). ${MAKE_ROOM}`
   const fromBox = query.trim() ? await addFromBox($, query) : null
   if (fromBox) return fromBox
   const caught = await catchOne($, query, 'add ')
@@ -956,8 +955,7 @@ async function addMember($                 , query        )                  {
   let text = ''
   await mutate($, s => {
     text = `${caught.isShiny ? '✨ ' : ''}${name} joined your party!`
-    if (s.party.length >= MAX_PARTY)
-      text = `Your party is full (${MAX_PARTY}). Make room with /pokemon deposit <name> or remove <name>.`
+    if (s.party.length >= MAX_PARTY) text = `Your party is full (${MAX_PARTY}). ${MAKE_ROOM}`
     else return { ...recordSeen(s, caught.species, caught.isShiny, Date.now()), party: [...s.party, caught] }
     return s
   })
@@ -991,8 +989,8 @@ async function leadOwned($                 , query        )                     
       return { ...s, party: [m, ...s.party.filter((_, i) => i !== spot.at)] }
     }
     const old = s.party[0]
-    text = `${nameOf(m)} (Lv ${lv(m)}) came out of the PC box to lead your party.`
-    if (old) text += ` ${nameOf(old)} (Lv ${lv(old)}) went into the PC box.`
+    text = `${nameOf(m)} (Lv ${lv(m)}) came out of the PC Box to lead your party.`
+    if (old) text += ` ${nameOf(old)} (Lv ${lv(old)}) went into the PC Box.`
     return {
       ...s,
       party: [m, ...s.party.slice(1)],
@@ -1063,7 +1061,7 @@ async function addFromBox($                 , query        )                    
     const m = box[spot.at]
     if (!m) return s
     isMoved = true
-    text = `${nameOf(m)} came out of the PC box and joined your party!`
+    text = `${nameOf(m)} came out of the PC Box and joined your party!`
     return { ...s, party: [...s.party, m], box: box.filter((_, i) => i !== spot.at) }
   })
   if (isMoved) {
@@ -1091,7 +1089,7 @@ async function askRelease($                 , typed        )                  {
   if (/no/i.test(answer)) return `Nothing changed: ${nameOf(m)} stays with you.`
   if (answer && asked === m.id) return releaseOne($, memberQuery(m), 'release')
   releasing = m.id
-  const where = `Lv ${levelWithLedger(m)}, ${isParty ? 'party' : 'PC box'}`
+  const where = `Lv ${levelWithLedger(m)}, ${isParty ? 'party' : 'PC Box'}`
   return `Release ${nameOf(m)} (${where}) back to the wild? This can't be undone. release ${query} yes lets it go, release ${query} no keeps it.`
 }
 
@@ -1131,7 +1129,7 @@ async function depositMember($                 , query        )                 
       text = 'That would leave your party empty. Pick a new lead with /pokemon <name> instead.'
     else if (m && isBoxFull(s)) text = `${BOX_FULL} ${nameOf(m)} stays in your party. ${MAKE_ROOM}`
     else if (m) {
-      text = `${nameOf(m)} (Lv ${levelWithLedger(m)}) went into the PC box.`
+      text = `${nameOf(m)} (Lv ${levelWithLedger(m)}) went into the PC Box.`
       return { ...s, party: s.party.filter((_, i) => i !== at), box: [...(s.box ?? []), m] }
     }
     return s
@@ -2081,7 +2079,7 @@ async function spawnWild($                 , query = '')                        
     if (!band || !fitted || status.wild || pitch) return null
     if (isRandom) await sync($)
     if (isRandom && regionOf(pick.species)?.id !== save.journey.current) return null
-    if (screen || voyage) {
+    if (screen || voyage || (deskSince !== null && !isAsked)) {
       if (isAsked) return voyage ? AT_SEA : 'No wild Pokémon comes by while an evolution is on screen.'
       // The timer's visitor isn't lost: the first tick after the screen brings it.
       wildHeld = { pick, isShiny }
@@ -2193,7 +2191,7 @@ function showCatch($                 ) {
   status = { ...status, wild: null }
   // In neither, it was released before the ball had shut.
   const isInParty = save.party.some(m => m.id === caught.id)
-  const where = isInParty ? ' It joined your party.' : isOwned(save, caught.id) ? ' It was sent to the PC box.' : ''
+  const where = isInParty ? ' It joined your party.' : isOwned(save, caught.id) ? ' It was sent to the PC Box.' : ''
   $.ui.toast(`Gotcha! ${mon.isShiny ? '✨ ' : ''}${mon.name} was caught!${where}`)
   feel('cheer')
   if (isInParty)
@@ -2551,7 +2549,7 @@ function showDialog($                 , d        , cards                = []) {
 /** @param region by default the current region's choice, else the first one due. */
 function openDueDialog($                 , region                       = dueStarter(save.journey)) {
   if (dialog) return
-  if (isDeskOpen) return void (isAskHeld = true)
+  if (deskSince !== null) return void (isAskHeld = true)
   if (save.journey.isUndecided) return showDialog($, { kind: 'fresh', isConfirming: false, isRestart: false })
   if (!region || save.journey.starters[region] !== 'due') return
   showDialog($, { kind: 'starter', region, sel: 0, isAsking: false }, starterCards(regionById(region)))
@@ -2575,7 +2573,7 @@ function putOff($                 ) {
   const isStarter = dialog?.kind === 'starter'
   isPutOff = true
   closeDialog($)
-  if (isStarter) $.ui.toast('Choose your partner later: open “Pokemon…” in the palette and type choose.')
+  if (isStarter) $.ui.toast('Choose your partner later, in the Region window.')
 }
 
 function reconcileDialog($                 ) {
@@ -3213,12 +3211,19 @@ async function changeAct($                 , act     , id        )              
   return answer
 }
 
-// While one of Herdr's windows is open it asks what the game's own screens would: those wait until it closes.
-let isDeskOpen = false
+// While one of Herdr's windows is open it asks what the game's own screens would: those wait until it closes, and a wild
+// Pokémon until a moment after.
+let deskSince                = null
+const AFTER_DESK_MS = 5000
+// One that is there already stands still so long: people make room for it. Then it walks on, or the strip never rests.
+const WILD_WAITS_MS = 5 * 60_000
 let isAskHeld = false
 function openDesk($                 , isOpen         ) {
-  isDeskOpen = isOpen
-  if (isOpen || !isAskHeld) return
+  const now = clockMs ?? 0
+  deskSince = isOpen ? (deskSince ?? now) : null
+  if (isOpen) return
+  if (wildAt !== null) wildAt = Math.max(wildAt, now + AFTER_DESK_MS)
+  if (!isAskHeld) return
   isAskHeld = false
   // A crossing asks when it ends.
   if (!voyage) openDueDialog($)
@@ -3262,7 +3267,7 @@ export const glance = () => ({
   balance: balanceOf(save, cash),
   region: save.journey.current,
   sky: [phaseNow(), landscapeNow(), weatherNow(), moonNow()],
-  wild: wild && { name: wild.mon.name, x: status.wild?.x },
+  wild: wild && { name: wild.mon.name, x: status.wild?.x, isOut: isWildAimable() },
   ball: pitch?.phase ?? null,
   menu: menu?.id ?? null,
   isDrawn: band !== null,
@@ -3282,7 +3287,7 @@ async function tick($                 ) {
   if (wildAt === null || wildAt - now > WILD_EVERY[1]) wildAt = now + WILD_EVERY[0]
   // A menu left alone closes by itself, so it can't keep the band awake (and dear) for good.
   if (menu && now - menu.at > MENU_IDLE_MS) closeMenu($)
-  // A visitor due while a screen plays, a menu is open or an agent waits comes once that is over: left alone, a
+  // A visitor due while a screen plays, a menu or window is open or an agent waits comes once that is over: left alone, a
   // question would bring them all night.
   if (
     now >= wildAt &&
@@ -3293,11 +3298,14 @@ async function tick($                 ) {
     !voyage &&
     !dialog &&
     !menu &&
+    deskSince === null &&
     save.party.length
   ) {
     wildAt = now + between(...WILD_EVERY)
     background($, spawnWild($))
   }
+  const isWaiting = deskSince !== null && now - deskSince < WILD_WAITS_MS && isWildAimable() && !status.wild .hop
+  const visitor = status.wild
   status = step(
     status,
     band.columns,
@@ -3306,6 +3314,7 @@ async function tick($                 ) {
     Math.random,
     band.total,
   )
+  if (isWaiting) status = { ...status, wild: visitor }
   status = stir(status, weatherNow(), actorsNow(), isAsleep(status))
   if (pitch) {
     const { pitch: next, event } = stepThrow(pitch)

@@ -182,8 +182,8 @@ export function rowTo(heights          , { offset, height }     , now        )  
 
 // ── What changed by itself ──
 
-// `isOwn`: of what the person just did, and it says more than the answer.
-                                                                            
+// `isOwn`: of what the person just did, and it says more than the answer. `tab`: of what that window alone hides.
+                                                                                        
 /** @param mine whose change the person asked for: that is told where it was asked. */
 export function newsOf(was      , now      , mine                         )              {
   const before = new Map([...was.party, ...was.box].map(m => [m.id, m]))
@@ -198,7 +198,12 @@ export function newsOf(was      , now      , mine                         )     
     // A page is dear, and a change can make every Pokémon anew.
     const isNew = old?.kind !== m.kind && m.number !== null && was.page(m.number)?.state === 'unseen'
     const more                = isNew ? { joy: 'New in your Pokédex!', goal: { to: 'dex', at: `${m.number}` } } : {}
-    if (!old) came.push({ text: `${m.name} is in your ${m.place} now.`, goal: { to: 'box', at: m.id }, ...more })
+    if (!old)
+      came.push({
+        text: `${m.isShiny ? '✨ ' : ''}${m.name} is in your ${m.place} now.`,
+        goal: { to: 'box', at: m.id },
+        ...more,
+      })
     else if (old.kind !== m.kind) evolved.push({ text: `${old.name} evolved into ${m.kind}.`, ...more })
     else if (old.place !== m.place) moved.push({ text: `${m.name} is in your ${m.place} now.` })
     else if (m.place === 'party' && m.level > old.level) grown.push({ text: `${m.name} grew to Lv ${m.level}.` })
@@ -236,6 +241,7 @@ export function undoOff(undo     , desk      )                {
                                      
 // `at`: when it was last looked for. `why`: that it can't be, in words; '' for once.
                                                       
+                                                        
                                                                                
 /** What the windows need of the game and of what draws them. */
                       
@@ -267,6 +273,8 @@ const CUT_MS = 45_000
 // The save keeps the ids of the last changes: by then others may have pushed one out.
 const OLD_MS = 10 * 60_000
 const NEWS_MS = 10_000
+// How an answer starts when the game had nothing against the change.
+const UNWRITTEN = /^(Nothing was changed|Couldn't do that|One moment)/
 // How often a save that can't be read, or doesn't answer, is asked for again.
 const CHECK_MS = 5000
 // The desk can show a change a moment after its answer.
@@ -300,11 +308,12 @@ export class Windows {
   wants                                        = null
   /** Which part gets the keyboard next, '' for the list. */
   focus                = null
-  said                                                      = null
+  said              = null
   /** Whether that was said a moment ago: where a view has no fixed line it is told that long, over the list. */
   isFresh = false
           resumes                          = null
-  undo             = null
+  // With the words its button stands beside, and no others.
+  undo                                  = null
   news                                 = null
   // Told after news of joy.
   next              = null
@@ -446,6 +455,9 @@ export class Windows {
 
           enter(tab      , wants                                = {}, focus = '') {
     Object.assign(this, { tab, wants, focus })
+    const isElsewhere = (news             ) => news?.tab !== undefined && news.tab !== tab
+    if (isElsewhere(this.next)) this.next = null
+    if (isElsewhere(this.news)) this.closeNews()
     this.bump()
     if (!this.desk) return
     this.check()
@@ -454,7 +466,7 @@ export class Windows {
   }
 
   /** Whatever leads away from a nickname that is typed, but Escape, saves it for the one it is of, or says why not. */
-          finish(tell = (text        ) => this.tell(text, true)) {
+          finish(tell                         = text => this.tell(text, true)) {
     const { act, off } = this.view.unsaved?.(this.s, this.desk ) ?? {}
     const why = off ?? (act && this.off)
     if (why) tell(`The nickname wasn't saved. ${why}`)
@@ -563,9 +575,9 @@ export class Windows {
     this.bump()
   }
 
-          tell(text        , isBad = false) {
-    this.said = { text, isBad, at: Date.now() }
+          tell(text        , isBad = false)       {
     this.isFresh = true
+    return (this.said = { text, isBad, at: Date.now() })
   }
 
   // ── Acts ──
@@ -594,15 +606,18 @@ export class Windows {
         if (act.do === 'evolve' && !answer?.isDone && !answer?.isUnsure) this.evolving = null
         this.mine = { act, at: Date.now() }
         this.bump()
-        if (!answer) return this.tell(BUSY, true)
+        if (!answer) return void this.tell(BUSY, true)
         const { isDone, isUnsure, undo } = answer
         if (isUnsure) this.readAgain((this.unsure = { id, at: 0 }))
         if (act.do === 'sail' && isDone && this.isOpen && this.around.sailed()) return
         const text = isUndo && isDone ? `Undone. ${answer.text}` : answer.text
         if (!this.isOpen) return this.around.toast(text)
-        this.tell(text, !isDone)
-        // What was refused changed nothing: the one before can still be undone.
-        if (isDone || isUnsure) this.undo = (!isUndo && undo) || null
+        const said = this.tell(text, !isDone)
+        // What was refused changed nothing: the one before can still be undone. An Undo refused can't, unless it only
+        // couldn't be written.
+        if (isDone || isUnsure) this.undo = !isUndo && undo ? { act: undo, said } : null
+        else if (isUndo && this.undo)
+          this.undo = UNWRITTEN.test(text) || this.around.trouble() ? { act: this.undo.act, said } : null
       })
       // The first of them is asked now, and the others wait for it in turn.
       .then(() => doing.todo.forEach(act => this.act(act)))
@@ -646,8 +661,8 @@ export class Windows {
   takeBack() {
     if (!this.undo || !this.desk || this.doing || this.off) return
     // Right after an answer the window may not have taken the change in yet.
-    const text = undoOff(this.undo, this.around.desk() ?? this.desk)
-    if (!text) return void this.act(this.undo, true)
+    const text = undoOff(this.undo.act, this.around.desk() ?? this.desk)
+    if (!text) return void this.act(this.undo.act, true)
     this.undo = null
     this.tell(text, true)
     this.bump()
@@ -657,12 +672,13 @@ export class Windows {
   line()                                                            {
     // While nothing can be changed, only why something couldn't be: the last change and its Undo are there again after it.
     const isOff = this.off !== null
-    const isShown = isOff ? this.isFresh && this.said?.isBad : this.isFresh || this.undo
-    const said = isShown ? this.said : null
+    const own = isOff ? null : this.undo?.said
+    const said = this.isFresh && (!isOff || this.said?.isBad) ? this.said : own
+    const told = this.doing?.told
     return {
-      text: this.doing?.told || (said?.text ?? null),
-      isBad: !this.doing?.told && Boolean(said?.isBad),
-      canUndo: this.undo !== null && !isOff,
+      text: told || (said?.text ?? null),
+      isBad: !told && Boolean(said?.isBad),
+      canUndo: !told && Boolean(own) && said === own,
     }
   }
 
@@ -766,7 +782,7 @@ export class Windows {
     const hidden = this.tab === 'box' && was.party.find(m => this.isMine(m.id) && isHidden(m))
     // Of the chosen one the fixed line has told that it is gone.
     const news              = hidden
-      ? { text: `${hidden.name} is in the box, hidden by your filter.`, goal: { to: 'box', at: hidden.id } }
+      ? { text: `${hidden.name} is in the box, hidden by your filter.`, goal: { to: 'box', at: hidden.id }, tab: 'box' }
       : (this.evolved(was, desk) ?? newsOf(was, desk, id => this.isMine(id) || (id === at && !this.s.at)))
     if (news && this.news?.joy && !news.joy) this.next = news
     else if (news) this.news = { ...news, at: Date.now() }
@@ -791,7 +807,7 @@ export class Windows {
     }
     const { name } = regionIn(desk, now.region) 
     const text = `${old.name} evolved into ${now.kind}. It is in ${name}, hidden by your filter.`
-    return { text, goal: { to: 'dex', at }, isOwn: true }
+    return { text, goal: { to: 'dex', at }, isOwn: true, tab: 'dex' }
   }
 
           isMine(id        ) {

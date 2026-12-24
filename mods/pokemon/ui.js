@@ -70,12 +70,14 @@ let isBound = false
 export class Field {
   input            
   hasKeys = false
-  constructor(placeholder        , onChange                                     , onEnter      ) {
+  /** Told by the input itself, and in tests by the key. */
+  onEnter      
+  constructor(placeholder        , onChange                                     ) {
     this.input = InputState.new({ placeholder })
     this.input.on('change', (_e, cx) => (onChange(this.input.value(), cx), cx.notify()))
     this.input.on('focus', (_e, cx) => ((this.hasKeys = true), cx.notify()))
     this.input.on('blur', (_e, cx) => ((this.hasKeys = false), cx.notify()))
-    if (onEnter) this.input.on('submit', (_e, cx) => (onEnter(cx), cx.notify()))
+    this.input.on('submit', (_e, cx) => (this.onEnter?.(cx), cx.notify()))
   }
   get text() {
     return this.input.value()

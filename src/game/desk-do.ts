@@ -49,7 +49,7 @@ const refuse = (save: Save, text: string): Made => ({ save, text, isError: true 
 const done = (save: Save, text: string): Made => ({ save, text, isError: false })
 
 /** Why an item can't be given: the Bag has none. */
-export const noItem = (name: string) => `You don't have ${withArticle(name)}. Buy one at the PokéMart: /pokemon mart`
+export const noItem = (name: string) => `You don't have ${withArticle(name)}. Buy one in the Mart.`
 const lookOf = (m: { species: string; form: string }) => `${m.species}|${m.form}`
 const notInParty = (s: Save, id: string) => (s.box?.some(m => m.id === id) ? PARTY_ONLY : GONE)
 
@@ -71,7 +71,7 @@ export function swap(s: Save, out: string, into: string, isUndo?: true): Made {
         party: s.party.map(m => (m === leaving ? joining : m)),
         box: s.box!.map(m => (m === joining ? leaving : m)),
       },
-      `${nameOf(leaving)} went to the PC box, and ${nameOf(joining)} joined the party!`,
+      `${nameOf(leaving)} went to the PC Box, and ${nameOf(joining)} joined the party!`,
     ),
     undo: { do: 'swap', out: into, in: out, isUndo: true },
   }
@@ -83,7 +83,7 @@ function move(s: Save, { id, to, at, was, near }: Extract<Act, { do: 'move' }>):
   const { save, from } = moved
   const name = nameOf(memberOf(s, id)!)
   const lead = save.party[0]!
-  const text = to === 'box' ? `${name} went to the PC box.` : from.place === 'box' ? `${name} joined the party!` : ''
+  const text = to === 'box' ? `${name} went to the PC Box.` : from.place === 'box' ? `${name} joined the party!` : ''
   const leads = lead.id === s.party[0]?.id ? '' : `${nameOf(lead)} leads the party now.`
   return {
     ...done(save, [text, leads].filter(Boolean).join(' ') || `${name} has another place in the party.`),
@@ -235,10 +235,10 @@ export function grow(
   const found = recordCaught(recordSeen(after, shed.species, isShiny, now), shed.species, now)
   const stored = storeCaught(found, shedinja)
   if (!stored.isStored)
-    return { save: after, shedText: ` ${name} didn't come along: there's no more room in your PC box.` }
+    return { save: after, shedText: ` ${name} didn't come along: there's no more room in your PC Box.` }
   return {
     save: stored.save,
-    shedText: stored.isInParty ? ` ${name} joined your party!` : ` ${name} went to the PC box.`,
+    shedText: stored.isInParty ? ` ${name} joined your party!` : ` ${name} went to the PC Box.`,
   }
 }
 

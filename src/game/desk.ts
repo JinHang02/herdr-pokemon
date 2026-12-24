@@ -77,7 +77,8 @@ export type Into = { number: number; form: string; name: string | null; only?: '
 
 // A way to evolve that a press can take. Without `item` it is ready now; with a `count` of 0 the item is still to buy.
 // `off`: why it can't be taken now.
-export type Growth = { into: Into; item?: Thing & { count: number }; off?: string }
+// `when`: the one time the item works at, in words.
+export type Growth = { into: Into; item?: Thing & { count: number }; when?: string; off?: string }
 
 export type MonDetail = Mon & {
   xp: number
@@ -89,7 +90,8 @@ export type MonDetail = Mon & {
   friendship: number
   isByBall: boolean
   evolvedAt?: number
-  // In words, or '' for a species this version doesn't know.
+  // In words: every way that `growth` doesn't tell, which has what it is ready for and, in the party, the items. '' when
+  // it tells them all, and for a species this version doesn't know.
   evolves: string
   // Null for one it doesn't know, too.
   growth: Growth[] | null

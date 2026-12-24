@@ -98,7 +98,7 @@ export default async function (box) {
   await till(s => s.party.length === 3 && !s.wild)
   await comes('shiny squirtle')
   await hit('0.1')
-  await told('Squirtle was caught! It was sent to the PC box.')
+  await told('Squirtle was caught! It was sent to the PC Box.')
   await isSaved(s => s.box.length === MAX_BOX && s.box.at(-1).species === 'squirtle' && s.box.at(-1).isShiny)
   shot('catch-box')
 
@@ -111,6 +111,17 @@ export default async function (box) {
   await told('Your party is full too')
   assert.equal(now().ball, null)
   shot('catch-full')
+  // The window where they make room takes that message down, and the visitor waits under it.
+  const { overlays } = box.status()
+  run('pokemon.box')
+  await till(s => s.desk)
+  shot('catch-window')
+  const { x } = now().wild
+  await sleep(2000)
+  assert.equal(now().wild.x, x)
+  console.log(`over the app: ${overlays}; then ${box.status().overlays}`)
+  run('pokemon.box')
+  await till(s => !s.desk)
   say('pokemon deposit pidgey')
   await till(s => s.answer.includes('stays in your party'))
   say('pokemon release pidgey')

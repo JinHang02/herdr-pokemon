@@ -324,6 +324,7 @@ export function field(ui: Ui, { id, field, label, leadsTo }: FieldProps): Elemen
   ui.stop({
     id,
     field,
+    ...(field.onEnter ? { press: field.onEnter } : {}),
     onKey(key, cx) {
       if (!leadsTo || !/^(up|down|pageup|pagedown)$/.test(key)) return false
       ui.go(leadsTo, cx)
@@ -681,10 +682,10 @@ export function cardFace(
     )
     .when(Boolean(card.marks?.length), el =>
       el.child(
-        // On a small one they would lie over the level.
-        (size.isSmall ? v_flex() : h_flex())
+        // In a row they would lie over the picture, and on a small card over the level.
+        v_flex()
           .absolute()
-          .right(8 - border)
+          .right((size.isSmall ? 4 : 6) - border)
           .top(7 - border)
           .gap(2)
           .children(card.marks!.map(mark => icon(mark, size.isSmall || card.marks!.length > 2 ? 13 : 16, ink))),
@@ -696,6 +697,8 @@ export function cardFace(
         .max_w_full()
         .px(size.isSmall ? 2 : 5)
         .truncate()
+        // Or a name that is cut starts at the left.
+        .text_center()
         .text_size(fitText(card.name, room, size.text.label, 11))
         .line_height(`${size.text.label + 6}px`)
         .child(card.name),
@@ -1359,16 +1362,40 @@ export function artwork(ui: Ui, art: ArtProps): Element {
         ? 172
         : 212
       : 276
-  // A large Pokémon no wider than this keeps off its name, whichever of the 905 it is.
   const share = size.isSmall ? 0.82 : !art.isLow ? 0.76 : art.types && !size.isShort ? 0.85 : 0.98
-  const picture = art.isItem ? itemSide(size, true) : Math.round(height * share)
-  // An item's is no larger than it needs, as white words can't be read on it.
-  const disc = Math.round(art.isItem ? picture * 1.12 : height * (art.isLow ? 1.28 : 1.13))
   const width = ui.sideWidth
   const pad = size.isSmall ? 14 : 24
+  const isLowest = size.isSmall && size.isShort
+  const top = isLowest ? 6 : size.isSmall ? 8 : art.isLow ? 12 : 16
+  // A low one reaches as high as the close button.
+  const right = art.isItem ? pad - 6 : size.isSmall ? 0 : art.isLow ? 40 : -6
   const most = Math.round(size.text.name * (art.isLow ? 0.8 : 1))
   // Beside the close button.
   const name = fitText(art.name, width - pad - 62, most, 18)
+  const number = Math.round(size.text.number * (art.isLow ? 0.78 : 1))
+  const gap = size.isSmall ? 10 : 16
+  const facts = (art.facts ?? []).map(({ value, label, icon }) =>
+    Math.max(icon ? number : widthOf(value) * number, widthOf(label) * size.text.label),
+  )
+  // No word lies on the picture, which is as narrow as leaves room beside the word, or as low as leaves it above.
+  const clear = (wide: number, bottom: number) => Math.max(width - pad - wide - right, height - bottom) - 4
+  const under = top + (art.over === undefined ? 0 : 24)
+  const picture = art.isItem
+    ? itemSide(size, true)
+    : Math.floor(
+        Math.min(
+          height * share,
+          clear(widthOf(art.over ?? '') * size.text.strong, under),
+          // An island lies low in its picture.
+          ui.family === 'region' ? height : clear(widthOf(art.name) * name, under + name * 1.08),
+          clear(
+            facts.reduce((sum, wide) => sum + wide + gap, -gap),
+            height,
+          ),
+        ),
+      )
+  // An item's is no larger than it needs, as white words can't be read on it.
+  const disc = Math.round(art.isItem ? picture * 1.12 : height * (art.isLow ? 1.28 : 1.13))
   const pill = (label: string, name: IconName) =>
     h_flex()
       .flex_none()
@@ -1384,7 +1411,6 @@ export function artwork(ui: Ui, art: ArtProps): Element {
       .font_bold()
       .child(icon(name, 15, paint.field))
       .child(label)
-  const isLowest = size.isSmall && size.isShort
   const tags = (art.tags ?? []).map(tag => pill(tag.label, tag.icon))
   // There is room for one row of them in the lowest panel: what isn't a type is beside the number.
   const beside = isLowest && !art.isLow && art.over !== undefined ? tags : []
@@ -1410,8 +1436,7 @@ export function artwork(ui: Ui, art: ArtProps): Element {
     .child(
       div()
         .absolute()
-        // A low one reaches as high as the close button.
-        .right(art.isItem ? pad - 6 : size.isSmall ? 0 : art.isLow ? 40 : -6)
+        .right(right)
         .bottom(art.isItem ? 4 : art.picture.path ? 2 : 0)
         .child(pictureOf(ui, art.picture, picture, paint.ink)),
     )
@@ -1420,7 +1445,7 @@ export function artwork(ui: Ui, art: ArtProps): Element {
         .relative()
         .size_full()
         .px(pad)
-        .pt(isLowest ? 6 : size.isSmall ? 8 : art.isLow ? 12 : 16)
+        .pt(top)
         .pb(size.isSmall ? 8 : 14)
         .when(size.isSmall, el => el.line_height(1.25))
         .items_start()
@@ -1465,16 +1490,16 @@ export function artwork(ui: Ui, art: ArtProps): Element {
         .when(Boolean(art.facts?.length), el =>
           el.child(
             h_flex()
-              .gap(size.isSmall ? 10 : 16)
+              .gap(gap)
               .items_end()
               .children(
                 art.facts!.map(fact =>
                   v_flex()
                     .child(
                       fact.icon
-                        ? icon(fact.icon, Math.round(size.text.number * (art.isLow ? 0.78 : 1)), paint.ink)
+                        ? icon(fact.icon, number, paint.ink)
                         : div()
-                            .text_size(Math.round(size.text.number * (art.isLow ? 0.78 : 1)))
+                            .text_size(number)
                             .line_height(`${size.text.number + 2}px`)
                             .font_bold()
                             .child(fact.value),
