@@ -150,6 +150,24 @@ export function deskOf(standing: Standing): Desk {
   return last.desk
 }
 
+/** The stages `m` is ready for: one in the box as if it stood in the party. */
+export function dueOf({ save: { party }, now, isFullMoon }: Standing, m: Member, lv = level(m.xp)): Stage[] {
+  const stages = stagesOf(m.species, m.form, m.gender)
+  if (!stages.length) return stages
+  return dueStages(stages, {
+    level: lv,
+    phase: now.phase,
+    isFullMoon,
+    ...(m.heldItem ? { heldItem: m.heldItem } : {}),
+    togetherMs: m.togetherMs ?? 0,
+    party: party.map(p => p.species),
+    partyTypes: party.flatMap(p => typesOf(p.species, p.form)),
+  })
+}
+
+/** `growth` for a change being made on a save that no window shows yet. */
+export const growthOf = (at: Standing, id: string): Growth[] | null => build(at, 0).detail(id)?.growth ?? null
+
 // ── The regions, as the species table has them ──
 
 const regionFacts = once(() =>
@@ -196,22 +214,7 @@ function build(at: Standing, rev: number): Desk {
         ).map(intoOf)
       : []
 
-  const inParty = party.map(p => p.species)
-  const partyTypes = party.flatMap(p => typesOf(p.species, p.form))
-  // One in the box as if it stood in the party.
-  const due = (m: Member, lv = level(m.xp)) => {
-    const stages = stagesOf(m.species, m.form, m.gender)
-    if (!stages.length) return stages
-    return dueStages(stages, {
-      level: lv,
-      phase: now.phase,
-      isFullMoon,
-      ...(m.heldItem ? { heldItem: m.heldItem } : {}),
-      togetherMs: m.togetherMs ?? 0,
-      party: inParty,
-      partyTypes,
-    })
-  }
+  const due = (m: Member, lv?: number) => dueOf(at, m, lv)
   const mon = (m: Member, place: Mon['place'], i: number): Mon => {
     const kind = displayName(m.species, m.form)
     return {

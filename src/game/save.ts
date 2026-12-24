@@ -474,6 +474,39 @@ export function releaseMember(
   }
 }
 
+/**
+ * A Pokémon to another place, everyone else in the same order. Of the party, 0 leads.
+ * @param at from 0; last without it.
+ * @param was where it must still be, for an undo.
+ * @returns the save, and where the Pokémon came from; or why not.
+ */
+export function moveMember(
+  save: Save,
+  id: string,
+  to: 'party' | 'box',
+  at = Infinity,
+  was?: 'party' | 'box',
+): { save: Save; from: { place: 'party' | 'box'; at: number } } | string {
+  const place = save.party.some(m => m.id === id) ? 'party' : 'box'
+  const lists = { party: [...save.party], box: [...(save.box ?? [])] }
+  const from = { place, at: lists[place].findIndex(m => m.id === id) } as const
+  if (was && (from.at < 0 || place !== was)) return "Can't undo: that Pokémon has moved since."
+  if (from.at < 0) return 'That Pokémon is no longer there.'
+  if (place !== to && to === 'box') {
+    if (save.party.length === 1) return 'Your party needs at least one.'
+    if (isBoxFull(save)) return `${BOX_FULL} Release one first, or swap.`
+  }
+  if (place !== to && to === 'party' && save.party.length >= MAX_PARTY)
+    return `Your party is full (${MAX_PARTY}). Swap it with one of them.`
+  const [m] = lists[place].splice(from.at, 1) as [Member]
+  const next = Math.min(Math.max(0, at), lists[to].length)
+  // A press made twice.
+  if (place === to && (at === Infinity || next === from.at)) return `${nameOf(m)} is there already.`
+  lists[to].splice(next, 0, m)
+  const { box: _, ...rest } = save
+  return { save: { ...rest, party: lists.party, ...(lists.box.length ? { box: lists.box } : {}) }, from }
+}
+
 // `qty` of `item` bought with what the wallet holds (`cash`: the ledgers' unfolded ₽), or why not.
 export function buy(save: Save, cash: number, item: Item, qty: number): { save: Save; text: string; isError: boolean } {
   if (!Number.isInteger(qty) || qty < 1) return { save, text: "That isn't a quantity you can buy.", isError: true }
