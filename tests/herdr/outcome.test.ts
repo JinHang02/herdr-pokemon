@@ -209,6 +209,21 @@ test('Codex: tests of Node itself are told by its own summary, whatever a failur
   }
 })
 
+test("Codex: a commit's message is not taken for the result of the tests before it", () => {
+  const run = (tests: string, message: string) =>
+    ran('codex', {
+      command: 'npm test && git commit -m x',
+      output: `${tests}\n${COMMIT.replace(/\].*/, `] ${message}`)}`,
+    })
+  const commit = ID.slice(0, 7)
+  assert.deepEqual(run('5 passed', 'Fix 2 failing tests'), {
+    happenings: ['boulder-end', 'cheer'],
+    tests: true,
+    commit,
+  })
+  assert.equal(run('1 failed, 4 passed', 'Now 10 passed')?.tests, undefined)
+})
+
 test('Codex: what its output does not prove is left out, never guessed', () => {
   assert.deepEqual(says('codex', 'npm test'), ['boulder-end'])
   assert.deepEqual(says('codex', 'npm test', "Error: Cannot find module 'x'"), ['boulder-end'])

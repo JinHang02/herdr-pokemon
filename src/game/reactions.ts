@@ -82,6 +82,8 @@ export function testVerdict(output: string): 'passed' | 'failed' | null {
   const lines = output.replace(LABELS, '$1 ').replace(TITLES, '$1 ').split('\n')
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i] ?? ''
+    // Git repeats the message of a commit made after the tests: `Fix 2 failing tests`.
+    if (COMMITTED.test(line)) continue
     if (FAILED.some(p => p.test(line))) return 'failed'
     if (PASSED.some(p => p.test(line))) return line.startsWith('Passed!') && PROJECT.test(output) ? 'failed' : 'passed'
   }

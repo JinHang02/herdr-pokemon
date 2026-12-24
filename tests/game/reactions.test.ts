@@ -235,6 +235,16 @@ test('a failed run that prints what passed last faints, by its exit or behind a 
   expect(classify('Bash', 'npx vitest run | tail', false, 0, out)).toEqual(faint)
 })
 
+test("a commit's message, which git prints again, says nothing about the tests before it", () => {
+  const told = (tests: string, message: string) => `${tests}\n[main 1a2b3c4] ${message}\n 1 file changed`
+  expect(testVerdict(told('5 passed', 'Fix 2 failing tests'))).toBe('passed')
+  expect(testVerdict(told('1 failed, 4 passed', 'Now 10 passed'))).toBe('failed')
+  expect(testVerdict(told('', '10 passed'))).toBeNull()
+  const run = (tests: string, message: string) =>
+    classify('Bash', 'npm test | tail; git commit -m x', false, 0, told(tests, message)).xp
+  expect([run('5 passed', 'Fix 2 failing tests'), run('1 failed', '10 passed')]).toEqual([15, 10])
+})
+
 test('tests that passed before a later command failed are not a failed test run', () => {
   const out = 'Tests:       5 passed, 5 total\nerror: pre-commit hook failed'
   expect(classify('Bash', 'npm test && git commit -m x', true, 0, out)).toEqual({ happenings: [], xp: 0, streak: 1 })
