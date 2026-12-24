@@ -3098,6 +3098,8 @@ function wake() {
 async function clickBand($                 , click       ) {
   if (isVisited()) return throwAt($, click)
   feel('activity')
+  // Under a screen the menu would come up by itself once that closes, and take the keys.
+  if (hasCover()) return
   const { x, ys } = clickPixels(click)
   const at = ys.map(y => paintedBy(x, y)).find(p => typeof p === 'object' && p !== null)
   const m = at && save.party.find(p => p.id === fitted?.keys[at.party])
@@ -3248,8 +3250,9 @@ function coverOf({ Client, Raster }     , b                                     
   return null
 }
 
+const hasCover = () => Boolean(mart.isOpen || voyage || dialog || screen)
 // Whether that screen has something to show.
-export const hasScreen = () => Boolean(mart.isOpen || voyage || dialog || screen || menu)
+export const hasScreen = () => hasCover() || Boolean(menu)
 
 // The screen beside the strip: what would cover or overlay a band, or null. The menu's panel stands on empty cells.
 function screenTree($                 , e     ) {
@@ -3828,8 +3831,9 @@ export const register           = on => {
       return null
     }
     if (!e.props.bodyColumns) {
-      // The strip is out of sight: nothing moves until it is back.
+      // The strip is out of sight: nothing moves until it is back, and a menu left open would then take the keys.
       band = null
+      closeMenu($)
       return null
     }
     const { Box, Client, Raster } = $.ui.resolve(e)

@@ -549,3 +549,33 @@ for (const [species, at, region, row, form] of READY)
       expect([how, evolved().species, evolved().form]).toEqual([how, ...byMenu])
     }
   })
+
+test('a Pokémon clicked beside an open Mart or question opens no menu, then or later', SLOW, async ($, on) => {
+  const { w, band } = await setUp($ as never, on as never, pair())
+  for (const [open, key] of [
+    ['mart', 'mart'],
+    ['restart', 'dialog'],
+  ] as const) {
+    await cmd($, 'pokemon', open)
+    expect(await band.node(key)).not.toBeNull()
+    await clickOn(band, EEVEE[0], w.clock)
+    await band.post({ act: 'close' }, { in: key })
+    expect([await band.node(key), await isMenuOpen(band)]).toEqual([null, false])
+    await w.clock.advance(1000)
+    expect(await isMenuOpen(band)).toBe(false)
+  }
+})
+
+test('a menu open as the strip is hidden is gone when it shows again', KIT, async ($, on) => {
+  const { w, band } = await setUp($ as never, on as never, pair())
+  await clickOn(band, EEVEE[0], w.clock)
+  expect(await isMenuOpen(band)).toBe(true)
+  await $.ui.mount({
+    surface: 'terminal',
+    component: 'AbovePrompt',
+    place: 'strip',
+    props: { maxRows: 14, bodyColumns: 0 },
+  } as never)
+  await w.clock.advance(61_000)
+  expect(await isMenuOpen(band)).toBe(false)
+})
