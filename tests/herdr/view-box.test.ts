@@ -815,6 +815,23 @@ test('a nickname that could not be saved is still there, and nobody is held by i
   assert.deepEqual([it.s.name, stopped], [undefined, 2])
 })
 
+test('a name is checked once, however often it is drawn, and again for another one or another save', () => {
+  let looks = 0
+  const desk = () =>
+    Object.defineProperty({ ...kanto }, 'box', { get: () => (looks++, kanto.box), enumerable: true }) as Desk
+  const one = desk()
+  const m = kanto.party[1]!
+  const taken = 'Another of your Pokémon is already called Volt.'
+  for (const [name, of, d, why, most] of [
+    ['Bean', m, one, null, 1],
+    ['Bean', m, one, null, 1],
+    ['Volt', m, one, taken, 2],
+    ['Volt', kanto.party[2]!, one, null, 3],
+    ['Volt', kanto.party[2]!, desk(), null, 4],
+  ] as const)
+    assert.deepEqual([badName(name, of, d), looks], [why, most])
+})
+
 test('Enter right after the last letter saves that letter too', () => {
   const it = typed('Bea')
   it.fields.name!.input.replace('n')

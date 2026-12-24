@@ -214,12 +214,17 @@ const intoName = (into: Into) => into.name ?? `No. ${into.number}`
 const orOf = (names: string[]) =>
   names.length < 2 ? names.join() : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
 
+// It is held against every species' name, too slow for more than once a letter.
+let checked: { name: string; id: string; desk: Desk; why: string | null } | undefined
 /** Why what is typed can't be its nickname; null when it can. */
 export function badName(name: string, m: Mon, desk: Desk): string | null {
+  if (checked?.name === name && checked.id === m.id && checked.desk === desk) return checked.why
   // Of a save it looks at the nicknames alone.
   const nicked = (list: Mon[]) => list.map(o => ({ id: o.id, ...(o.name === o.kind ? {} : { nickname: o.name }) }))
   const save = { party: nicked(desk.party), box: nicked(desk.box) } as unknown as Save
-  return nicknameError(save, { id: m.id } as Save['party'][number], name, NAMES)
+  const why = nicknameError(save, { id: m.id } as Save['party'][number], name, NAMES)
+  checked = { name, id: m.id, desk, why }
+  return why
 }
 /** What becomes of the nickname being typed: nothing when it is as it was. */
 export function namedBy(s: BoxPlace, desk: Desk): { act?: Extract<Offer, { act: unknown }>['act']; off?: string } {

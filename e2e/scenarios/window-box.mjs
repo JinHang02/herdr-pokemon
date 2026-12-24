@@ -12,8 +12,9 @@ const { SAVES } = await import('../../tests/desk-sample.ts')
 const parts = process.env.BOX?.split(',') ?? ['keys', 'light', 'saves']
 export const cap = 300_000
 export const store = { save: SAVES.kanto }
-// As in windows.mjs: only what is so in two pictures or more is slow.
-const mostOf = what => (['a beat', 'a look at the save'].includes(what) ? 100 : 30)
+// As in windows.mjs: only what is so in two pictures or more is slow. The time of the rows runs on over the calls of two
+// frames, with the wait between them: a call alone took 11 ms at most where it said 46.
+const mostOf = what => (['a beat', 'a look at the save', 'the rows of the list'].includes(what) ? 100 : 30)
 
 export default async function (box) {
   const { app, run, shot, quit, start, until } = box
