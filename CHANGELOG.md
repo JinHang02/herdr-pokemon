@@ -14,7 +14,7 @@
 - Every agent Herdr shows feeds the party. Claude Code, Codex and Pi can be connected for more: tests, pushes, installs. Codex and Pi were tried with the real programs: with Codex, failed and long commands are told right, and with several open each one's calls go to its own terminal.
 - Claude Code, once connected, earns for each finished reply, also while it has background jobs. Commits are found once a minute during a turn, for every agent.
 - "Pokémon: add to my layout" and "Pokémon: remove from my layout", and a Poké Ball that hides the strip.
-- Made to run on Windows too, with Git for Windows; not tried there yet. What the mod says suits each system: "computer", not "Mac", and your system's own keys.
+- Runs on Windows too, with Git for Windows; the four windows haven't been tried there yet. What the mod says suits each system: "computer", not "Mac", and your system's own keys.
 - One party on several computers that Herdr connects: "Pokémon: share this party", "use a shared party" and "stop sharing". While the computer that keeps it can't be reached, the strip says so and the Pokémon wait there.
 - EVOLVE in the menu names the form it gives, such as Weezing (Galar) with the region set to Galar, and gives that one.
 - The Bag in the menu names the form a stone gives in your region, such as Raichu (Alola).

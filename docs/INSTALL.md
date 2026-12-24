@@ -8,7 +8,7 @@ Install the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/INSTAL
 
 By hand it works too: you are then "the person", and run the commands yourself. The mod is here already? Then follow [UPDATE.md](UPDATE.md).
 
-The mod was tried on a Mac with Herdr 0.1.21. It is made for Linux and Windows too, but wasn't tried there: tell the person so. Commands marked "On a Mac or Linux" are for `sh`, `bash` or `zsh`.
+The mod was tried on a Mac with Herdr 0.1.21, and on a Windows PC all but the four new windows. It is made for Linux too, but wasn't tried there. Tell the person so if it is theirs. Commands marked "On a Mac or Linux" are for `sh`, `bash` or `zsh`.
 
 ## Rules
 
