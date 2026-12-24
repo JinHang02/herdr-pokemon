@@ -175,6 +175,13 @@ test('one of a species this version does not know breaks nothing, and says what 
   expect([0, 906, 1.5, NaN].map(n => [desk.page(n), familyOf(desk, n)])).toEqual(Array(4).fill([null, []]))
 })
 
+test('a species named as something every object has breaks nothing', () => {
+  const party = [member('constructor', { id: 'c', form: 'alola' }), member('pikachu', { form: 'constructor' })]
+  const desk = deskOf(at(withParty(party)))
+  expect(desk.party.map(m => m.types)).toEqual([[], ['electric']])
+  expect(desk.detail('c')).toMatchObject({ number: null, growth: null })
+})
+
 test('with known species only, no item is unsure', () => {
   expect(
     deskFor(SAVES.sinnoh)
@@ -317,6 +324,59 @@ test('what stops an evolution is said beside its button', () => {
   expect(boxed.detail('b')!.candy).toBe(undefined)
 })
 
+test('an Everstone stops what comes by itself, and no stone', () => {
+  const of = (species: string, level = 1) =>
+    deskOf(at(withParty([member(species, { id: 'e', heldItem: 'everstone', xp: xpForLevel(level) })]))).detail('e')!
+  const offs = (species: string) => of(species, 50).growth!.map(g => [g.item?.id, g.off])
+  expect(offs('pikachu')).toEqual([['thunder-stone', undefined]])
+  expect(offs('eevee')[0]).toEqual([undefined, "It holds an Everstone, so it won't evolve."])
+  expect(
+    offs('eevee')
+      .slice(1)
+      .map(([, off]) => off),
+  ).toEqual(Array(5).fill(undefined))
+  expect(['pikachu', 'eevee', 'raichu'].map(s => of(s).evolves)).toEqual([
+    'evolves with a Thunder Stone',
+    "won't evolve by itself while it holds the Everstone",
+    'final form',
+  ])
+})
+
+test('a way open to one gender says so, in the chain, the Mart and the Box', () => {
+  const desk = deskOf(at(saveOf({ sighted: NAMES })))
+  const only = (species: string) =>
+    familyOf(desk, numberOf(species))
+      .flatMap(function all(s): EvoStep[] {
+        return [s, ...s.next.flatMap(all)]
+      })
+      .flatMap(s => s.ways.flatMap(w => (w.only ? [`${s.name}: ${w.text} (${w.only})`] : [])))
+  expect(only('combee')).toEqual(['Vespiquen: at Lv 21, female only (female)'])
+  expect(only('salandit')).toEqual(['Salazzle: at Lv 33, female only (female)'])
+  expect(only('snorunt')).toEqual(['Froslass: with a Dawn Stone, female only (female)'])
+  expect(only('kirlia')).toEqual(['Gallade: with a Dawn Stone, male only (male)'])
+  expect(only('burmy')).toEqual(['Wormadam: at Lv 20, female only (female)', 'Mothim: at Lv 20, male only (male)'])
+  // Either becomes Meowstic, or Basculegion.
+  expect([only('espurr'), only('basculin'), only('eevee')]).toEqual([[], [], []])
+
+  const kirlia = (gender?: 'female' | 'male') => {
+    const save = withParty([member('kirlia', { id: 'k', ...(gender ? { gender } : {}) })])
+    const now = deskOf(at(save))
+    const { fits, uses } = now.shelf().find(i => i.id === 'dawn-stone')!
+    return [fits.map(f => f.into.only), uses.map(u => u.into.only), now.detail('k')!.growth!.map(g => g.into.only)]
+  }
+  expect(kirlia('female')).toEqual([[], ['male'], []])
+  expect(kirlia('male')).toEqual([[undefined], ['male'], [undefined]])
+  expect(kirlia()).toEqual([['male'], ['male'], ['male']])
+
+  const evolves = (species: string, gender?: 'female' | 'male') =>
+    deskOf(at(withParty([member(species, { id: 'g', ...(gender ? { gender } : {}) })]))).detail('g')!.evolves
+  expect(evolves('combee', 'male')).toBe('evolves at Lv 21, female only')
+  expect(evolves('combee', 'female')).toBe('evolves at Lv 21')
+  expect(evolves('kirlia')).toBe('evolves at Lv 30 or with a Dawn Stone, male only')
+  expect(evolves('kirlia', 'female')).toBe('evolves at Lv 30')
+  expect([evolves('burmy'), evolves('espurr')]).toEqual(['evolves at Lv 20', 'evolves at Lv 25'])
+})
+
 test('one in the box is ready as if it stood in the party', () => {
   const box = [
     member('pancham', { id: 'dark', xp: xpForLevel(32) }),
@@ -404,6 +464,14 @@ test('every region state', () => {
   expect(tickets(saveOf({ sighted: seenOf(0, 91), money: rich }))[1]).toBe('on sale')
   expect(tickets(saveOf({ sighted: seenOf(0, 91), money: rich - 1 }))[1]).toBe('You need ₽1 more.')
   expect(new Set(tickets(SAVES.undecided))).toEqual(new Set(['Choose first: keep your save, or start fresh.']))
+  // A gap from an old save: the one the game itself asks for first.
+  expect(tickets(saveOf({ tickets: ['hoenn'] })).slice(1, 5)).toEqual([
+    'Sinnoh comes first.',
+    'You own this ticket.',
+    'See 81 more Pokémon in Hoenn first.',
+    'Sinnoh comes first.',
+  ])
+  expect(tickets(saveOf({ tickets: ['galar'] }))[1]).toBe('See more Pokémon first.')
   const all = deskFor(SAVES.allRegions)
   expect(all.next).toBe(null)
   expect(all.regions.map(r => r.needed)).toEqual([91, 60, 81, 65, 94, 44, 53, null])

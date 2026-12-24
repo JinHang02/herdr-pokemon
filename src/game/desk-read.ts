@@ -4,7 +4,8 @@ import type { Desk, DexRow, EvoStep, Growth, Into, Mon, MonDetail, RegionRow, Sh
 import { typesOf, weightOf } from './encounter'
 import { dueStages, evolvedForm, FRIENDSHIP_MS, timeMatches } from './evolution'
 import type { Stage } from './evolution'
-import { comesFrom, evolvers, stagesOf } from './evolutions'
+import { comesFrom, evolvers, onlyFor, stagesOf } from './evolutions'
+import type { Only } from './evolutions'
 import { forSale, itemById, itemName, ITEMS, MAX_BAG } from './items'
 import { slug } from './lookup'
 import { isRegional, regionPool } from './region'
@@ -67,12 +68,23 @@ const once = <T>(make: () => T) => {
 
 const formAfter = (s: Stage, form: string) => evolvedForm(s, form, formsOf(s.species))
 
-// The species and forms `some` of the stages `all` lead to, those that are only looks as one.
-function targets(some: Stage[], all: Stage[], form: string) {
+type Evolver = Pick<Member, 'species' | 'form' | 'gender'>
+// The species and forms `some` of its stages lead to, those that are only looks as one.
+function targets(some: Stage[], { species: from, form, gender }: Evolver) {
+  const all = stagesOf(from, form, gender)
   const isLooks = (species: string) =>
     all.length > MAX_FORM_PICKS &&
     new Set(all.flatMap(s => (s.species === species ? [formAfter(s, form)] : []))).size > MAX_FORM_PICKS
-  return unique(some.map(s => ({ species: s.species, form: isLooks(s.species) ? 'regular' : formAfter(s, form) })))
+  return unique(
+    some.map(s => {
+      const only = gender === undefined ? onlyFor(from, form, s) : undefined
+      return {
+        species: s.species,
+        form: isLooks(s.species) ? 'regular' : formAfter(s, form),
+        ...(only ? { only } : {}),
+      }
+    }),
+  )
 }
 
 const itemOf = ({ way }: Stage) => (way.kind === 'item' || way.kind === 'hold' ? way.item : undefined)
@@ -169,18 +181,18 @@ function build(at: Standing, rev: number): Desk {
 
   // ── Pokémon ──
 
-  const intoOf = ({ species, form }: { species: string; form: string }): Into => ({
+  const intoOf = ({ species, form, only }: { species: string; form: string; only?: Only }): Into => ({
     number: numberOf(species),
     form,
     name: isSeen(species) ? displayName(species, form) : null,
+    ...(only ? { only } : {}),
   })
   // Of a regional form and the Pokémon's own, the one the game takes: a Thunder Stone has one result.
-  const intosOf = (some: Stage[], m: Pick<Member, 'species' | 'form' | 'gender'>): Into[] =>
+  const intosOf = (some: Stage[], m: Evolver): Into[] =>
     some.length
       ? targets(
           regionPool(some, s => formAfter(s, m.form), m.form, save.region),
-          stagesOf(m.species, m.form, m.gender),
-          m.form,
+          m,
         ).map(intoOf)
       : []
 
@@ -224,24 +236,24 @@ function build(at: Standing, rev: number): Desk {
     }
   }
   const partyMons = party.map((m, i) => mon(m, 'party', i))
+  const yoursThat = (isIt: (m: Member) => boolean) => [
+    ...party.flatMap((m, i) => (isIt(m) ? [mon(m, 'party', i)] : [])),
+    ...box.flatMap((m, i) => (isIt(m) ? [mon(m, 'box', i)] : [])),
+  ]
   const boxMons = once(() => box.map((m, i) => mon(m, 'box', i)))
 
   function growth(m: Member, isInParty: boolean): Growth[] {
     const isStopped = m.heldItem === 'everstone'
-    const stop = !isInParty
-      ? 'Only a Pokémon in your party can evolve.'
-      : save.isOff
-        ? RESTING
-        : isStopped
-          ? "It holds an Everstone, so it won't evolve."
-          : undefined
+    const stop = !isInParty ? 'Only a Pokémon in your party can evolve.' : save.isOff ? RESTING : undefined
     const stages = stagesOf(m.species, m.form, m.gender)
     const { heldItem: _, ...freed } = m
     const ready = due(isStopped ? freed : m)
     const items = new Set(stages.flatMap(({ way }) => (way.kind === 'item' ? [way.item] : [])))
     const isNow = ({ way }: Stage) => way.kind === 'item' && timeMatches(way.time, now.phase, isFullMoon)
+    // It holds back no stone, as in the game.
+    const wait = stop ?? (isStopped ? "It holds an Everstone, so it won't evolve." : undefined)
     return [
-      ...intosOf(ready, m).map(into => ({ into, ...(stop ? { off: stop } : {}) })),
+      ...intosOf(ready, m).map(into => ({ into, ...(wait ? { off: wait } : {}) })),
       ...[...items].flatMap(id => {
         const by = stages.filter(({ way }) => way.kind === 'item' && way.item === id)
         const usable = by.filter(isNow)
@@ -285,6 +297,24 @@ function build(at: Standing, rev: number): Desk {
     return { level: next, into: lv === next ? [] : intosOf(due(m, next), m), ...(off ? { off } : {}) }
   }
 
+  function evolvesOf({ heldItem, ...m }: Member): string {
+    const mine = stagesOf(m.species, m.form, m.gender)
+    if (heldItem === 'everstone' && mine.some(({ way }) => way.kind !== 'item' && way.kind !== 'shed'))
+      return "won't evolve by itself while it holds the Everstone"
+    // Of a male Combee: how a female does.
+    const stages = mine.length ? mine : stagesOf(m.species, m.form)
+    const text = (some: Stage[]) => evolvesText({ ...m, next: some })
+    const isOwn = m.gender !== undefined && mine.length > 0
+    // A Burmy evolves at Lv 20 whatever its gender: a text both share has none.
+    const ways = new Map<string, Only | undefined>()
+    for (const s of stages) {
+      const [way, only] = [text([s]).replace('evolves ', ''), isOwn ? undefined : onlyFor(m.species, m.form, s)]
+      ways.set(way, ways.has(way) && ways.get(way) !== only ? undefined : only)
+    }
+    if (![...ways.values()].some(Boolean)) return hush(text(stages))
+    return hush(`evolves ${[...ways].map(([way, only]) => (only ? `${way}, ${only} only` : way)).join(' or ')}`)
+  }
+
   function detail(id: string): MonDetail | null {
     // From `at`, not `save`: with the latest time together.
     const place = at.save.party.some(m => m.id === id) ? 'party' : 'box'
@@ -303,11 +333,7 @@ function build(at: Standing, rev: number): Desk {
       friendship: friendship(together),
       isByBall: m.isCaught === true,
       ...(m.evolvedAt ? { evolvedAt: m.evolvedAt } : {}),
-      evolves: !isKnown
-        ? ''
-        : m.heldItem === 'everstone'
-          ? "won't evolve while it holds the Everstone"
-          : hush(evolvesText({ ...m, next: stagesOf(m.species, m.form, m.gender) })),
+      evolves: isKnown ? evolvesOf(m) : '',
       growth: isKnown ? growth(m, isInParty) : null,
       ...(isInParty ? { candy: candyOf(m) } : {}),
       off: offOf(m, isInParty, isInParty && i === 0),
@@ -345,7 +371,6 @@ function build(at: Standing, rev: number): Desk {
       return list.filter((_, i) => odds[i]! > least)
     }
     const odds = (where: Partial<Desk['now']>) => weightOf(species, 'regular', { ...now, dex: {}, region, ...where })
-    const isIt = (m: Member) => m.species === species
     return {
       ...row(species),
       seen: seen?.seen ?? 0,
@@ -355,10 +380,7 @@ function build(at: Standing, rev: number): Desk {
       places: best(LANDSCAPES, landscape => odds({ landscape })),
       times: best(PHASES, phase => odds({ phase })),
       isRare: seen !== undefined && SPECIES[species]!.tier !== 'common',
-      yours: [
-        ...party.flatMap((m, i) => (isIt(m) ? [mon(m, 'party', i)] : [])),
-        ...box.flatMap((m, i) => (isIt(m) ? [mon(m, 'box', i)] : [])),
-      ],
+      yours: yoursThat(m => m.species === species),
     }
   }
 
@@ -366,11 +388,7 @@ function build(at: Standing, rev: number): Desk {
     const typed = slug(text.replace('#', ''))
     const want = joined(typed)
     if (!want) return { rows: [], yours: [] }
-    const isIt = (m: Member) => m.nickname !== undefined && joined(slug(m.nickname)).includes(want)
-    const yours = [
-      ...party.flatMap((m, i) => (isIt(m) ? [mon(m, 'party', i)] : [])),
-      ...box.flatMap((m, i) => (isIt(m) ? [mon(m, 'box', i)] : [])),
-    ]
+    const yours = yoursThat(m => m.nickname !== undefined && joined(slug(m.nickname)).includes(want))
     const nicked = new Set(yours.map(m => m.number))
     const isNumber = /^\d+$/.test(want)
     const isFound = (name: string, i: number) =>
@@ -387,7 +405,7 @@ function build(at: Standing, rev: number): Desk {
   // ── Mart and Region ──
 
   // By item: what each stage it is for leads to.
-  const usesOf = (m: Pick<Member, 'species' | 'form' | 'gender'>) => {
+  const usesOf = (m: Evolver) => {
     const stages = stagesOf(m.species, m.form, m.gender)
     return [...new Set(stages.map(itemOf))].flatMap(item =>
       item
@@ -407,7 +425,8 @@ function build(at: Standing, rev: number): Desk {
     }
     for (const it of evolvers())
       if (isSeen(it.species) && it.stages.some(itemOf))
-        for (const { item, into } of usesOf(it)) add(uses, item, { from: intoOf(it), into })
+        for (const { item, into } of usesOf(it))
+          add(uses, item, { from: intoOf({ species: it.species, form: it.form }), into })
     const fits = new Map<string, ShelfItem['fits']>()
     // Twins fit the same items.
     const known = new Map<string, ReturnType<typeof usesOf>>()
@@ -473,7 +492,9 @@ function build(at: Standing, rev: number): Desk {
         : state === 'unavailable'
           ? r === next
             ? `See ${before?.toSee} more Pokémon in ${before?.name} first.`
-            : `${before?.name} comes first.`
+            : next
+              ? `${next.name} comes first.`
+              : 'See more Pokémon first.'
           : money < TICKET_PRICE && `You need ${formatMoney(TICKET_PRICE - money)} more.`
     return {
       id: `ticket-${r.id}`,
@@ -549,14 +570,15 @@ export function familyOf(desk: Desk, number: number): EvoStep[] {
   if (!first) return []
   for (let before = comesFrom(first); before; before = comesFrom(before)) first = before
   const isSeen = (species: string) => rows[numberOf(species) - 1]?.state !== 'unseen'
-  const wayTo = (s: Stage): EvoStep['ways'][number] => ({
-    text:
-      s.way.kind === 'shed'
-        ? 'comes along'
-        : // Without how far one of yours is.
-          hushed(evolvesText({ ...BLANK, next: [s] }), isSeen).replace(/^evolves | \(.*/g, ''),
-    ...(itemOf(s) ? { item: itemOf(s)! } : {}),
-  })
+  const wayTo = (s: Stage, only?: Only): EvoStep['ways'][number] => {
+    // Without how far one of yours is.
+    const text = hushed(evolvesText({ ...BLANK, next: [s] }), isSeen).replace(/^evolves | \(.*/g, '')
+    return {
+      text: s.way.kind === 'shed' ? 'comes along' : `${text}${only ? `, ${only} only` : ''}`,
+      ...(itemOf(s) ? { item: itemOf(s)! } : {}),
+      ...(only ? { only } : {}),
+    }
+  }
   const step = (species: string, form: string, ways: EvoStep['ways']): EvoStep => {
     const known = rows[numberOf(species) - 1]!
     const stages = stagesOf(species, form)
@@ -565,10 +587,10 @@ export function familyOf(desk: Desk, number: number): EvoStep[] {
       name: known.name && displayName(species, form),
       form,
       ways,
-      next: targets(stages, stages, form)
+      next: targets(stages, { species, form })
         .map(to => {
-          const by = stages.filter(s => isSame(targets([s], stages, form)[0], to))
-          return step(to.species, to.form, unique(by.map(wayTo)))
+          const by = stages.filter(s => isSame(targets([s], { species, form })[0], to))
+          return step(to.species, to.form, unique(by.map(s => wayTo(s, to.only))))
         })
         .sort((a, b) => a.number - b.number),
     }
