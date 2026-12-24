@@ -48,6 +48,7 @@ const cx = {
   bind_keys() {},
   new: () => ({ set_props() {}, release() {} }),
   focus_handle: () => ({ focus() {}, is_focused: () => true, release() {} }),
+  timer: { after() {} },
   notify() {},
   stop_propagation() {},
 }

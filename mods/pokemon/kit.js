@@ -432,13 +432,13 @@ export function chips(ui    , { id, label, chips }                              
 
                                                                                                                       
 // What a drop-down and a menu open.
-function rows(ui    , id        , items       )          {
+function rows(ui    , id        , items       , most = 330)          {
   const { p, size } = ui
   return v_flex()
     .id(`${id}-list`)
     .role('list_box')
     .min_w(180)
-    .max_h(Math.min(330, size.height - 90))
+    .max_h(Math.min(most, size.height - 90))
     .overflow_y_scroll()
     .track_scroll(ui.menuScroll)
     .p(6)
@@ -451,7 +451,11 @@ function rows(ui    , id        , items       )          {
     .font_semibold()
     .font_family(font())
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
-    .on_mouse_down_out((_e, cx) => (ui.shutMenus(), cx.notify()))
+    .on_mouse_down_out((e, cx) => {
+      ui.shutBy = { id: ui.open, at: e.position }
+      ui.shutMenus()
+      cx.notify()
+    })
     .children(
       items.map((item, i) => {
         const ink = item.off ? p.muted : item.isBad ? p.bad.fill : p.ink
@@ -463,6 +467,7 @@ function rows(ui    , id        , items       )          {
           .flex_none()
           .min_h(36)
           .px(10)
+          .py(5)
           .gap(8)
           .items_center()
           .rounded(10)
@@ -479,6 +484,8 @@ function rows(ui    , id        , items       )          {
           )
           .child(
             v_flex()
+              .flex_auto()
+              .min_w(0)
               .child(item.label)
               .when(item.off !== undefined, el =>
                 el.child(div().text_size(size.text.note).font_normal().child(item.off )),
@@ -486,6 +493,19 @@ function rows(ui    , id        , items       )          {
           )
       }),
     )
+}
+
+const MENU = 260
+/** The menu of a right click: beside the pointer, on the side that has more room for it. */
+function menuAt(ui    , { items, x, y }                                             )          {
+  const { width, height } = ui.size
+  const isUp = y > height / 2
+  const list = rows(ui, 'menu', items, (isUp ? y : height - y) - 8).w(MENU)
+  const place = div()
+    .id('menu-place')
+    .absolute()
+    .left(Math.max(8, Math.min(x, width - MENU - 8)))
+  return (isUp ? place.bottom(height - y) : place.top(y)).child(list)
 }
 
                            
@@ -511,7 +531,10 @@ export function select(ui    , { id, label, value, options, onPick, ...props }  
   }))
   const open      = cx => {
     ui.shutMenus()
-    if (isOpen) return
+    // The press that led to this click has just closed it.
+    const isShut = ui.shutBy?.id === id && !ui.isByKeys
+    ui.shutBy = null
+    if (isOpen || isShut) return
     ui.open = id
     ui.row = Math.max(
       0,
@@ -551,6 +574,9 @@ export function select(ui    , { id, label, value, options, onPick, ...props }  
       border: 2,
       isQuick: true,
       role: 'combo_box',
+      onDown({ position: { x, y } }) {
+        if (ui.shutBy?.at.x !== x || ui.shutBy.at.y !== y) ui.shutBy = null
+      },
     },
   )
   ui.stops.at(-1) .onKey = (key, cx) => {
@@ -718,7 +744,12 @@ export function card(ui    , { id, isChosen, onPress, zone, menu, width, height,
   else el.flex_1().min_w(0)
   el.child(cardFace(ui, face, { isChosen: isChosen === true, isInset: true, drag, width: width ?? third })).when(
     menu !== undefined,
-    el => el.on_mouse_down('right', () => askMenu(ui, menu ())),
+    el =>
+      el.on_mouse_down('right', (_e, cx) => {
+        ui.isByKeys = false
+        ui.go(id, cx)
+        askMenu(ui, menu ())
+      }),
   )
   return spot ? dropPlace(ui, el, spot) : el
 }
@@ -874,6 +905,8 @@ export function list   (ui    , props              )          {
     .on_mouse_down('right', (e                  , cx) => {
       const key = hit(e.local_position)
       if (key === null || !props.menu) return
+      ui.isByKeys = false
+      ui.go(id, cx)
       onChoose(key, cx)
       askMenu(ui, props.menu(key))
       cx.notify()
@@ -1820,15 +1853,7 @@ export function frame(ui    , props            )          {
           .child(toast           ),
       ),
     )
-    .when(ui.menu !== null, el =>
-      el.child(
-        div()
-          .absolute()
-          .left(Math.min(ui.menu .x, size.width - 240))
-          .top(Math.max(8, Math.min(ui.menu .y, size.height - ui.menu .items.length * 40 - 24)))
-          .child(rows(ui, 'menu', ui.menu .items)),
-      ),
-    )
+    .when(ui.menu !== null, el => el.child(menuAt(ui, ui.menu )))
     .when(asked !== null, el => el.child(asked ))
     .child(ui.ghost)
 }

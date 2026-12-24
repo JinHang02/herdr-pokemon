@@ -304,14 +304,21 @@ const paintOf = (ui: Ui, colour?: Color): Paint => {
 const words = (ui: Ui, text: string) => div().text_size(ui.size.text.body).text_color(ui.p.ink).child(text)
 
 /** Choices in a row: what does something is a button, and a way elsewhere a chip. */
-export function choices<S extends Place>(hands: Hands<S>, id: string, label: string, list: Choice<S>[]): Element {
+function choices<S extends Place>(hands: Hands<S>, id: string, label: string, list: Choice<S>[]): Element {
   const { ui } = hands
   const does = list.filter(c => !('go' in c))
   const links = list.filter(c => 'go' in c)
-  return h_flex()
-    .flex_wrap()
+  // A column, as the chips wrap only at a width they are given.
+  return v_flex()
     .gap(6)
-    .children(does.map((c, i) => button(ui, { id: `${id}-do-${i}`, isSmall: true, ...hands.deal(c) })))
+    .when(does.length > 0, el =>
+      el.child(
+        h_flex()
+          .flex_wrap()
+          .gap(6)
+          .children(does.map((c, i) => button(ui, { id: `${id}-do-${i}`, isSmall: true, ...hands.deal(c) }))),
+      ),
+    )
     .when(links.length > 0, el =>
       el.child(chips(ui, { id, label, chips: links.map((c, i) => ({ id: `${i}`, ...hands.deal(c) })) })),
     )
