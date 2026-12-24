@@ -242,6 +242,26 @@ test('entries of an earlier version are changed for the ones of now, and what a 
   assert.deepEqual(left.PreCompact, [{ hooks: [theirs] }])
 })
 
+test('entries whose keys the agent put in another order are still connected; a changed value is not', () => {
+  const turned = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(turned)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(
+            Object.entries(v)
+              .reverse()
+              .map(([k, x]) => [k, turned(x)]),
+          )
+        : v
+  for (const agent of AGENTS) {
+    const text = JSON.stringify(turned(JSON.parse(on('{}', agent))), null, 2)
+    assert.equal(on(text, agent), text)
+    const slow = text.replace('"timeout": 10', '"timeout": 11')
+    assert.notEqual(slow, text)
+    assert.notEqual(on(slow, agent), slow)
+  }
+})
+
 test('the mod of another Herdr home, or of one since moved, is ours: its entries are changed for these, or taken out', () => {
   const other = connect('{}', 'claude', '/elsewhere/mods/pokemon/hook.mjs')
   assert.equal(off(other), '{}')

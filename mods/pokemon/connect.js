@@ -133,6 +133,14 @@ function take(text        , from      , item      )         {
 const isMade = (text        , span      ) =>
   span.items.length === 1 && text.slice(span.items[0] .end, span.end - 1) !== ''
 
+// Claude Code writes its file anew with the keys in an order of its own, which changes nothing.
+const inOrder = (entries             ) =>
+  JSON.stringify(
+    entries
+      .map(e => JSON.stringify(e, (_, v) => (isObject(v) ? Object.fromEntries(Object.entries(v).sort()) : v)))
+      .sort(),
+  )
+
 /** The text with the entries in it: the same text if it has them. Throws, in words for the person, what it can't take. */
 export function connect(config        , agent       , script        )         {
   const isEmpty = !config.trim()
@@ -148,7 +156,7 @@ export function connect(config        , agent       , script        )         {
       "is valid JSON, but its hooks aren't written as the agent's own documentation has them. Correct or remove them, then try again",
     )
   const ours = isEmpty ? [] : oursIn(config)
-  if (JSON.stringify(ours) === JSON.stringify(entries.map(({ event, group }) => [event, group]))) return config
+  if (inOrder(ours) === inOrder(entries.map(({ event, group }) => [event, group]))) return config
   let text = isEmpty ? '{}' : disconnect(config)
   for (const { event, group } of entries) text = add(text, event, group)
   return isEmpty ? `${text.slice(0, -1)}\n}\n` : text
