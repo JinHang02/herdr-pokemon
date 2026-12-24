@@ -689,7 +689,8 @@ async function sync($: EngineInterface) {
     isNewLook = latest.size !== wasSize || latest.isOff !== wasOff || (mart.isOpen && martLook(latest) !== was)
     countTimes({ together: loadTogether(await $.store.get(TOGETHER)), work: loadWork(await $.store.get(WORK)) })
   })
-  if (isNewParty) await refreshParty($)
+  // In the background: a stalled download holds up neither the next look nor an action.
+  if (isNewParty) background($, refreshParty($))
   if (isNewRegion) {
     wildHeld = null
     dismissStrayVisitor($)
@@ -983,18 +984,8 @@ async function leadOwned($: EngineInterface, query: string): Promise<string | nu
 
 // The menu's rename: `name` is the nickname of the member with `id`, or none when empty.
 export async function setNickname($: EngineInterface, id: string, name: string): Promise<string> {
-  // The species names are what a nickname is checked against: without them, nothing is let through.
-  const names = await loadSpecies($).catch(() => null)
-  if (!names) return 'Pokémon names are still loading. Try again in a moment.'
   await sync($)
-  const { text } = await make($, s =>
-    rename(
-      s,
-      id,
-      name,
-      names.map(n => n.name),
-    ),
-  )
+  const { text } = await make($, s => rename(s, id, name))
   await refreshParty($)
   return text
 }
@@ -2615,28 +2606,18 @@ async function applyChoice(
   $: EngineInterface,
   asked: Dialog | null,
   change: (s: Save, ledgers: Record<string, Ledger>) => Change,
-  withLedgers = false,
 ): Promise<Applied> {
   if (asked && dialog === asked) {
     dialog = null
     $.ui.invalidate('ui.render')
   }
-  let made: Change = { save, text: '', isError: true }
   try {
-    await mutate(
-      $,
-      (s, ledgers) => {
-        made = change(s, ledgers)
-        return made.save
-      },
-      withLedgers,
-    )
+    return { change: await make($, change) }
   } catch (err) {
     if (asked) dialog ??= asked
     $.ui.invalidate('ui.render')
     return { failure: `Couldn't do that: ${err instanceof Error ? err.message : String(err)}`, err }
   }
-  return { change: made }
 }
 
 /**
@@ -2645,12 +2626,8 @@ async function applyChoice(
  */
 async function chooseSaveNow($: EngineInterface, asked: FreshDialog | null, how: 'keep' | 'fresh'): Promise<string> {
   const isRestart = asked?.isRestart ?? false
-  const applied = await applyChoice(
-    $,
-    asked,
-    (s, ledgers) =>
-      how === 'keep' ? keepSave(s) : isRestart ? startFresh(s, ledgers) : startFreshIfUndecided(s, ledgers),
-    how === 'fresh',
+  const applied = await applyChoice($, asked, (s, ledgers) =>
+    how === 'keep' ? keepSave(s) : isRestart ? startFresh(s, ledgers) : startFreshIfUndecided(s, ledgers),
   )
   if ('failure' in applied) return applied.failure
   if (how === 'fresh') background($, refreshParty($))
@@ -3095,10 +3072,12 @@ async function doAct($: EngineInterface, act: Act): Promise<Answer> {
     feel('activity')
     await ready
     await settled($)
+    // Taken before the first try, which itself counts what was earned just after it was judged.
+    const standing = () => JSON.stringify([save, cash, extra])
+    const was = standing()
     let answer = await changeAct($, act)
     // A change made is compared with what stands, but a refusal goes by the last look, which may be seconds old.
     if (!answer.isDone && !answer.isUnsure) {
-      const was = JSON.stringify(save)
       const isRead = await $.store
         .get('save', true)
         .then(() => sync($))
@@ -3106,7 +3085,7 @@ async function doAct($: EngineInterface, act: Act): Promise<Answer> {
           () => true,
           () => false,
         )
-      if (isRead && JSON.stringify(save) !== was) answer = await changeAct($, act)
+      if (isRead && standing() !== was) answer = await changeAct($, act)
     }
     return { ...answer, text: outsideBox(answer.text) }
   } catch (err) {
@@ -3139,12 +3118,8 @@ async function lost($: EngineInterface, err: unknown, landed: () => Answer | nul
 }
 
 async function changeAct($: EngineInterface, act: Act): Promise<Answer> {
-  // The species names are what a nickname is checked against: without them, nothing is let through.
-  const names = act.do === 'name' ? await loadSpecies($).catch(() => null) : []
-  if (!names) return { text: 'Pokémon names are still loading. Try again in a moment.', isDone: false }
   await readClock($)
   const change = changeOf(act, {
-    names: names.map(n => n.name),
     standingOf: (s, ledgers) =>
       standingOf(s, extraXp(ledgers, s.folded, s.foldedXp), extraMoney(ledgers, s.folded, s.foldedMoney)),
     now: Date.now(),
@@ -3159,18 +3134,13 @@ async function changeAct($: EngineInterface, act: Act): Promise<Answer> {
   const isAgain = unsure?.act === JSON.stringify(act)
   const id = isAgain ? unsure!.id : newId()
   let made: Made = isAgain ? unsure!.made : { save, text: '', isError: true }
-  const applied = await applyChoice(
-    $,
-    asked,
-    (s, ledgers) => {
-      if (s.acts?.includes(id)) return { ...made, save: s }
-      from = regionById(s.journey.current)
-      made = change(s, ledgers)
-      if (!made.isError) made.save = { ...made.save, acts: [id, ...(s.acts ?? [])].slice(0, MAX_ACTS) }
-      return made
-    },
-    true,
-  )
+  const applied = await applyChoice($, asked, (s, ledgers) => {
+    if (s.acts?.includes(id)) return { ...made, save: s }
+    from = regionById(s.journey.current)
+    made = change(s, ledgers)
+    if (!made.isError) made.save = { ...made.save, acts: [id, ...(s.acts ?? [])].slice(0, MAX_ACTS) }
+    return made
+  })
   const answer: Answer = { text: made.text, isDone: !made.isError, ...(made.undo ? { undo: made.undo } : {}) }
   if ('failure' in applied) {
     const told = await lost($, applied.err, () => (save.acts?.includes(id) ? answer : null))

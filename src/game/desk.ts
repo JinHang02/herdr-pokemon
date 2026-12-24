@@ -15,7 +15,7 @@ export type Near = [before: string, behind?: string]
 // one that has changed since is left alone.
 export type Act =
   // `out` leaves the party for the place of `in` in the box.
-  | { do: 'swap'; out: string; in: string }
+  | { do: 'swap'; out: string; in: string; isUndo?: true }
   // No `at`: last. To lead: 'party', 0. For an undo, `was`: where it must still be; `near`: who stood before and behind
   // it, where `at` may be another place by now.
   | { do: 'move'; id: string; to: Place; at?: number; was?: Place; near?: Near }
@@ -28,7 +28,8 @@ export type Act =
   | { do: 'candy'; id: string; level: number }
   // `item`: used up for it; none for one that is ready.
   | { do: 'evolve'; id: string; into: Pick<Into, 'number' | 'form'>; item?: string; as: string }
-  | { do: 'release'; id: string; as: string }
+  // `name` and `place`: as the question showed them, for this can't be undone.
+  | { do: 'release'; id: string; as: string; name: string; place: Place }
   // A ticket too.
   | { do: 'buy'; id: string; qty: number }
   | { do: 'sail'; to: RegionId }
