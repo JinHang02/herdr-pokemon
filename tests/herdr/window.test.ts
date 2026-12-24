@@ -638,6 +638,8 @@ const onPage = (of: Partial<Place> & { region?: string } = {}) => {
   w.open({ to: 'dex', at: '25' })
   w.set(of)
   w.set({ ask: JSON.stringify(['p2', 26, 'regular', 'thunder-stone']) })
+  // Drawn, the list is where it was to go.
+  w.wants = null
   w.yes()
   assert.deepEqual([asked.at(-1)?.act.do, w.s.at], ['evolve', '25'])
 }
@@ -660,6 +662,19 @@ test('evolved from its page, the page is that of what it is now, whichever comes
   change(evolved)
   await answer(DONE)
   assert.deepEqual([w.s.at, w.news], ['26', null])
+})
+
+test('one chosen from a page, not in the list, is one that the list goes to', () => {
+  w = new Windows({ ...w.views, dex: dex as View<any, any> }, w.around)
+  w.open({ to: 'dex', at: '4' })
+  w.wants = null
+  w.choose('151')
+  assert.equal(w.wants, null, 'under the pointer nothing moves')
+  w.set({ q: '' })
+  assert.equal(w.wants, null)
+  top = { offset: 700, height: 400 }
+  w.set({ at: '5' })
+  assert.deepEqual([w.s.at, w.wants], ['5', { top }])
 })
 
 test('refused, or evolved elsewhere, or with another one chosen meanwhile, the page stays', async () => {

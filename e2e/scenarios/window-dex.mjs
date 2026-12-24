@@ -8,10 +8,29 @@ import { person } from '../person.mjs'
 await import('../../tests/loader.mjs')
 const { SAVES, saveOf } = await import('../../tests/desk-sample.ts')
 const { SPECIES } = await import('../../src/game/species-data.ts')
+const { speciesIn, TRAVEL_REGIONS } = await import('../../src/game/travel-regions.ts')
+const { sizesFor } = await import('../../src/herdr/look.ts')
 
 export const cap = 290_000
 export const store = { save: SAVES.kanto }
 const { POKEMON_ART } = process.env
+
+// Whether the card of the one chosen is all in sight, by the heights of the rows and titles over it.
+function isInSight({ s, size, offset, height }) {
+  const { columns, cardRow } = sizesFor(...size)
+  const [name, isAll] = [Object.keys(SPECIES)[s.at - 1], s.region === 'all']
+  let top = 0
+  for (const region of TRAVEL_REGIONS.filter(r => isAll || r.id === s.region)) {
+    const names = speciesIn(region)
+    if (isAll) top += 36
+    if (names.includes(name)) {
+      top += Math.floor(names.indexOf(name) / columns) * cardRow
+      return offset <= top + 1 && top + cardRow <= offset + height + 1
+    }
+    top += Math.ceil(names.length / columns) * cardRow
+  }
+  return false
+}
 
 export default async function (box) {
   const { app, run, shot, quit, start, until } = box
@@ -132,8 +151,28 @@ export default async function (box) {
   await ask('press', 'back')
   await desk(d => d.tab === 'dex' && d.s.at === '133')
   await ask('press', 'step-0-700-regular')
-  await desk(d => d.s.at === '700')
+  await desk(d => d.s.at === '700' && isInSight(d))
   await look('unseen-page')
+
+  // Links from the three other windows show the card they lead to, and Back what was in sight before.
+  const { offset: before } = await desk(d => d)
+  for (const [tab, at, id, to] of [
+    ['box', 'b81', 'over', '130'],
+    ['mart', 'water-stone', 'uses-0', ''],
+    ['region', 'galar', 'partner-sobble', '816'],
+  ]) {
+    await ask('press', `tab-${tab}`)
+    await desk(d => d.tab === tab)
+    await ask('choose', at)
+    await ask('press', id)
+    const { s } = await desk(d => d.tab === 'dex' && d.s.at !== '700' && isInSight(d))
+    if (to) assert.equal(s.at, to)
+    await look(`from-${tab}`)
+    await ask('press', 'back')
+    await desk(d => d.tab === tab)
+    await ask('press', 'tab-dex')
+    await desk(d => d.tab === 'dex' && d.s.at === '700' && Math.abs(d.offset - before) < 130)
+  }
   for (const [n, name] of [
     [265, 'wurmple'],
     [52, 'meowth'],

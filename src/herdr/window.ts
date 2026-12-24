@@ -450,7 +450,20 @@ export class Windows {
 
   // ── The place ──
 
+  /** The list goes to one chosen this way, if that is out of sight. */
   set(next: Partial<Place>) {
+    if (!this.desk) return
+    const { at } = this.s
+    this.change(next)
+    if (this.s.at !== at) this.wants ??= { top: this.around.top() }
+  }
+
+  /** In the list itself: under the pointer nothing moves. */
+  choose(key: string) {
+    if (this.desk && key !== this.s.at) this.change({ at: key })
+  }
+
+  private change(next: Partial<Place>) {
     if (!this.desk) return
     const s = { ...this.s, ...next }
     this.states[this.tab] = s.at === this.s.at ? s : this.with(s, s.at)
@@ -463,11 +476,6 @@ export class Windows {
     this.groups = this.listed = list
     this.wants = {}
     if (isHidden) this.choose(keysOf(list)[0] ?? '')
-  }
-
-  choose(key: string) {
-    if (!this.desk || key === this.s.at) return
-    this.set({ at: key })
   }
 
   /** `s` with that one chosen: nothing begun with another, such as a nickname half typed, goes over to it. */
@@ -733,8 +741,7 @@ export class Windows {
     if (this.tab !== 'dex' || this.s.at !== `${old.number}`) return null
     const at = `${now.number}`
     if (keysOf(this.listed).includes(at)) {
-      this.choose(at)
-      this.wants = { top: this.around.top() }
+      this.set({ at })
       return null
     }
     const { name } = desk.regions.find(r => r.id === now.region)!
