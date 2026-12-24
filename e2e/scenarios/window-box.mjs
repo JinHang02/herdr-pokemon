@@ -173,15 +173,20 @@ export default async function (box) {
     await desk(d => d.s.name === null && d.at === 'nick' && d.hasKeys)
     await key('enter')
     await type('Zap')
-    // Saved in the same moment as another change: refused, and still there to be saved after it.
+    // Pressed in the same moment as another change: made after it.
     await ask('press', 'lead,save')
-    await isSaved(() => party() === 'p2,p0,p1')
-    await desk(d => !d.isWaiting && d.s.name?.endsWith('Zap') && d.at === 'name')
-    await look('window-box-name-kept')
-    await key('enter')
-    await until(() => of('p2').nickname?.endsWith('Zap') || of('p2').nickname === 'Zap')
+    await isSaved(() => party() === 'p2,p0,p1' && of('p2').nickname === 'Zap')
     await done()
     await desk(d => d.s.name === null && d.at === 'nick' && d.hasKeys)
+    // Another one chosen while it is typed: saved for the one it was typed for.
+    await key('enter')
+    await type('Bolt')
+    await desk(d => d.s.name === 'Bolt')
+    await ask('choose', 'b7')
+    await isSaved(() => of('p2').nickname === 'Bolt' && !of('b7').nickname)
+    await desk(d => d.s.at === 'b7' && d.s.name === null)
+    await look('window-box-name-left')
+    await ask('choose', 'p2')
 
     // What it holds.
     await pressIt('item')

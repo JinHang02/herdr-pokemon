@@ -237,15 +237,20 @@ test('one act at a time: asked twice before the answer it is made once', async (
   assert.equal(asked.length, 2)
 })
 
-test('another act right after the first is not made, and the answer to the first says so', async () => {
+test('what else is asked while a change is being saved is made after it, each once', async () => {
   w.open({ to: 'box' })
+  const lead: Act = { do: 'move', id: 'p1', to: 'party', at: 0 }
   w.act(swap)
-  assert.equal(w.act(undo), false)
-  await answer({ text: 'Mochi joined.' })
-  assert.equal(w.line().text, 'Mochi joined. What you did next came too soon: do it again.')
-  w.act(undo)
+  assert.deepEqual([w.act(lead), w.act(lead), w.act(undo), asked.length], [true, false, true, 1])
+  await answer({ text: 'It was refused.', isDone: false })
+  await answer({ text: 'Kakuna leads.' })
   await answer({ text: 'Volt joined.' })
-  assert.deepEqual([w.line().text, asked.length], ['Volt joined.', 2])
+  assert.deepEqual([asked.map(a => a.act), w.doing, w.line().text], [[swap, lead, undo], null, 'Volt joined.'])
+  // Nobody knows what became of the first: what was built on it isn't tried.
+  w.act(swap)
+  w.act(lead)
+  await answer({ text: 'It may have been saved.', isDone: false, isUnsure: true })
+  assert.equal(asked.length, 4)
 })
 
 test('what is waited for is told only when it takes long, on the button and on the line', async () => {

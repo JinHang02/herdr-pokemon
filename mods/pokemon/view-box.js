@@ -45,8 +45,7 @@ import {
                           
                                   
                            
-                                                                                                      
-                           
+                                                     
                            
                            
                                                         
@@ -354,7 +353,7 @@ export function actionsOf(s          , desk      )          {
       : [],
     name: {
       label: nick ? 'Change nickname' : 'Give nickname',
-      set: { name: nick, sent: undefined, held: undefined, edit: undefined },
+      set: { name: nick, sent: undefined, edit: undefined },
     },
     release,
     ...(m.number === null ? {} : { dex: { label: 'Open in Pokédex', go: { to: 'dex', at: `${m.number}` } } }),
@@ -767,22 +766,20 @@ function previewOf({ desk, s, ui }     )                     {
 
 // Registered once a field: Enter is told by the field itself, not by a key.
 const heard = new WeakSet       ()
-let onEnter                           = () => {}
+let onEnter                        = () => {}
 function naming(hands     , m     )          {
   const { desk, s, ui } = hands
   const line = hands.field('name')
   const { act, off } = namedBy(s, desk)
   const close = (cx         ) => (hands.set({ name: undefined }), ui.go('nick', cx))
   // It stays open until the save has the name (`draw`): it may be refused.
-  const save = (cx         )          => {
+  const save = (cx         ) => {
     // A letter typed in the same moment isn't drawn yet.
     const name = line.text
     const { act, off } = namedBy({ ...s, name }, desk)
-    if (off || hands.off) return false
+    if (off || hands.off) return
     if (!act) close(cx)
-    else if (!hands.act(act)) return false
-    else hands.set({ sent: name })
-    return true
+    else if (hands.act(act)) hands.set({ sent: name })
   }
   onEnter = save
   if (!heard.has(line)) {
@@ -821,18 +818,8 @@ function naming(hands     , m     )          {
       ),
     ])
       .id('naming')
-      // Clicked away: the click only saves it, or shows why it can't be. Clicked again, it is left.
-      .on_mouse_down_out(({ local_position: at }, cx) => {
-        const name = line.text
-        const { act, off } = namedBy({ ...s, name }, desk)
-        if ((!act && !off) || s.held === name) close(cx)
-        // In the list a click changes nothing that was saved: it chooses another one as well.
-        else if (!save(cx) || !at || at.x >= 0) {
-          cx.stop_propagation()
-          hands.set({ held: name })
-        }
-        cx.notify()
-      })
+      // A click elsewhere saves it as Enter does, and does its own.
+      .on_mouse_down_out((_e, cx) => (save(cx), cx.notify()))
   )
 }
 
@@ -1074,7 +1061,7 @@ export const box                        = {
     const { aim: _, ...rest } = still(s)
     return rest
   },
-  unsaved: (s, desk) => (s.name === s.sent ? undefined : namedBy(s, desk).act),
+  unsaved: (s, desk) => (s.name === s.sent ? {} : namedBy(s, desk)),
   menu,
   fields: { q: 'Search name or number', name: 'Nickname' },
   drag,
