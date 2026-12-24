@@ -1612,6 +1612,16 @@ describe('what the windows ask for', () => {
     assert.deepEqual([saved().bag['fire-stone'], saved().spent], [2, 6000])
   })
 
+  test('a change whose answer was lost is known still after a hundred made elsewhere', async () => {
+    fill()
+    const [a, b] = [await player('a'), await player('b')]
+    const answer = silence(b, Infinity, true)
+    assert.ok((await b.act({ do: 'buy', id: 'fire-stone', qty: 1 }, 'one')).isUnsure)
+    for (let n = 0; n < 100; n++) assert.ok((await a.act({ do: 'name', id: 'x', name: `Volt${n}` })).isDone)
+    answer()
+    assert.equal(await b.settle('one'), true)
+  })
+
   // The mod is loaded again: nothing of the old one goes on but the write it has sent, which gets there at `lands`.
   for (const lands of ['before it is asked about', 'after it', 'never'] as const)
     test(`the mod loaded again in the middle of a change that lands ${lands}: it is made once or not at all, and known`, async () => {

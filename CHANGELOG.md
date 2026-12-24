@@ -21,3 +21,6 @@
 - Tests pay only when nothing in what they print looks like a failure: not one before a later pass, nor when a pipe cut the failures away, nor when no test ran.
 - Wild Pokémon still come after the computer's clock was set back, and time together counts once on two Macs whose clocks differ.
 - The weather no longer comes round every 11 days: for a year at a time, an hour of the day could have fog on every third day and never rain.
+- With a full PC box, an open menu and a catch are as quick as with an empty one.
+- The game starts too when Herdr was held up in the middle of its very first start, and never waits for ever for the Mac with the shared party while that one answers.
+- A change made in a window is known as saved also when its answer was lost and many more were made on other Macs meanwhile.

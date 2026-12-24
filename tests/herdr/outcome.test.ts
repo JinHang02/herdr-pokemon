@@ -8,7 +8,7 @@ import type { TestContext } from 'node:test'
 
 import { folderKey } from '../../src/hook/folder'
 import { outcomeOf, withEnd } from '../../src/hook/outcome'
-import { after, before, CODEX, COMMIT, event, ID, logOf, RUNS } from './payloads'
+import { after, afterLong, before, CODEX, COMMIT, event, ID, logOf, RUNS } from './payloads'
 import type { Agent, Run } from './payloads'
 import { CASES } from './verdicts'
 
@@ -62,6 +62,22 @@ for (const agent of AGENTS) {
       if (alone?.happenings.includes('tool-error')) assert.equal(went, 'failed', title)
       assert.ok(!alone?.tests, title)
     }
+  })
+
+  test(`${agent}: what else the command prints before or after its tests changes nothing of how they went`, () => {
+    for (const [name, went, command, output, exit] of CASES)
+      for (const [as, printed] of [
+        [`echo "== tests"; ${command}`, `== tests\n${output}`],
+        [`npm run build 2>&1 | tail -2 && ${command}`, `> tsc -p .\nbuilt in 2 s\n${output}`],
+        [`${command}; ls`, `${output}\na.txt\nb.txt`],
+        [`${command}; ${command}`, `${output}\n${output}`],
+      ] as const) {
+        // A grep for something else between the two is taken for one of the first's.
+        if (exit || !output || (as === `${command}; ${command}` && command.startsWith('ls | grep'))) continue
+        const got = ran(agent, { command: as, output: printed })
+        assert.equal(!!got?.tests, went === 'passed', `${name} (${went}): ${as}`)
+        if (got?.happenings.includes('tool-error')) assert.equal(went, 'failed', `${name}: ${as}`)
+      }
   })
 
   test(`${agent}: a test or a build is told as it starts, any other command is not`, () => {
@@ -351,6 +367,7 @@ test('however long a command or its output, it is read soon, and its two ends co
     ['ssh a '.repeat(8000), ''],
     ['git commit -m x', '[\r'.repeat(100_000)],
     ['git pull', 'CONFLICT (\n'.repeat(60_000)],
+    ['npx playwright test | tail -9; ls', '  1 passed (\n'.repeat(60_000)],
   ] as const)
     says('claude', command, output)
   assert.ok(Date.now() - from < 10_000)
@@ -386,6 +403,27 @@ test('a failure in the middle of a long output counts, and what an agent left ou
       // Its own exit tells.
       assert.deepEqual(says(agent, 'npm test', output), ['boulder-end', 'cheer'], mark)
     }
+})
+
+test('Claude Code: what it left out of a long output is not taken for a pass, whether a line of it or a field says so', () => {
+  const [bad, good] = ['ℹ pass 0\nℹ fail 1\n', 'ℹ pass 1\nℹ fail 0\n']
+  const filler = 'an ordinary line of a build\n'.repeat(2000)
+  for (const fails of [false, true]) {
+    const end = fails ? 'ls nowhere' : 'true'
+    const long = (command: string, output: string) => of(afterLong({ command, output, fails }))
+    const { streak: _, ...hidden } = long(`npm test; npm run b; npm run test:bad; ${end}`, good + filler + bad)!
+    assert.deepEqual(hidden, { happenings: ['boulder-end'] })
+    // What is there still counts.
+    assert.deepEqual(long(`npm run test:bad; npm run b; ${end}`, bad + filler)!.happenings, [
+      'boulder-end',
+      'tool-error',
+    ])
+    // Its own exit tells.
+    assert.deepEqual(long('npm run b; npm test', filler + good), {
+      happenings: ['boulder-end', fails ? 'tool-error' : 'cheer'],
+      ...(!fails && { tests: true }),
+    })
+  }
 })
 
 test('wherever a long output is cut to be read, no line of it is read in part, and none is left out', () => {

@@ -241,7 +241,7 @@ const SAVING_MS = 300
 const LONG_MS = 5000
 // The game answers after 40 s, whatever has happened, unless Herdr has cut that off.
 const CUT_MS = 45_000
-// The save keeps the ids of the last 30 changes: by then others may have pushed one out.
+// The save keeps the ids of the last changes: by then others may have pushed one out.
 const OLD_MS = 10 * 60_000
 const NEWS_MS = 10_000
 // How often a save that can't be read, or doesn't answer, is asked for again.

@@ -123,7 +123,8 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
   // Claude Code is known by its own field: whatever another agent gives, it has to prove.
   const isUntold = !isFailure && typeof result.stdout !== 'string'
   const said = textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n')
-  const output = read(said)
+  // Of a long output Claude Code gives the start alone, and says so in a field: here in the words it has for the others.
+  const output = read(result.persistedOutputPath ? `${said}\n... [1 characters truncated] ...` : said)
   // The count in this terminal may be another agent's.
   const outcome = classify(
     tool,

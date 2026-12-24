@@ -274,7 +274,7 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 | Tests pass: a cheer                                                                              | hooks:111                   | hooks-claude-passed               | ok        |
 | Tests or a build fail: a faint                                                                   | hooks:120, 133              | hooks-claude-failed               | ok        |
 | A run that prints its failure first is no pass                                                   | hooks:129, 130              |                                   | ok        |
-| 111 real-looking outputs: no wrong pay, no wrong faint                                           | tests/herdr/outcome.test:52 |                                   | unit only |
+| 146 real-looking outputs: no wrong pay, no wrong faint                                           | tests/herdr/outcome.test:52 |                                   | unit only |
 | An edit that fails: a faint (Codex doesn't tell)                                                 | hooks:137                   |                                   | ok        |
 | Three failures in a row: a faint                                                                 | hooks:171                   |                                   | ok        |
 | Push: Pidgey with a letter                                                                       | hooks:181                   | hooks-claude-push                 | ok        |
@@ -400,7 +400,7 @@ Two cores on one Mac stand for two Macs; the test restarts Herdr itself. A real 
 | A misspelt name compares few of the 905 names                                                  | members.test:557                     |         | unit only |
 | A screen that stands still is not drawn again                                                  | menu:43, screens:59                  |         | ok        |
 | 10 pictures a second at work, 5 strolling, 3.3 asleep                                          | beat.test:131, 164, 165              |         | unit only |
-| 20 a second while a ball flies, moved between them by Herdr; 600 ms also where timers are late | beat.test:258, 288, pictures.test:71 |         | unit only |
+| 20 a second while a ball flies, moved between them by Herdr; 600 ms also where timers are late | beat.test:258, 288, pictures.test:73 |         | unit only |
 | CPU: a visitor and balls, told without a limit                                                 | cpu-catch                            |         | to run    |
 | An evolution and the ferry: 10 redraws a second at most                                        | evolve:98, screens:187               |         | ok        |
 

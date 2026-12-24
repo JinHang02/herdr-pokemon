@@ -7,6 +7,8 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 
+import { ballOverlays, startThrow } from '../../src/game/catch'
+import type { Throw } from '../../src/game/catch'
 import { initialStatus, layersOf, newScene, phaseAt, step } from '../../src/game/scene'
 import type { Look, Status } from '../../src/game/scene'
 import type { Pixels } from '../../src/game/sprite'
@@ -77,12 +79,19 @@ test('the boxes of a visitor know its place between two pixels, and a move withi
   const glides = (x: number) => boxesOf(visit(x)).flatMap(box => box.glide ?? [])
   assert.ok(glides(60.3).length > 20)
   for (const glide of glides(60.3))
-    assert.deepEqual(glide, { id: 'wild', isSmooth: false, left: 60, top: 9, x: 60.3, y: 9 })
+    assert.deepEqual(glide, { id: 'wild', isSmooth: false, left: 60, top: 27, x: 60.3, y: 27 })
   // Moved by Herdr itself while it steps out, breaks free or runs, not for the minute of its stroll.
   const smooth = (more: Partial<Status>, wild = {}) => boxesOf(visit(60.3, more, wild)).some(box => box.glide?.isSmooth)
   assert.deepEqual(
-    [smooth({}), smooth({ alert: 9 }), smooth({}, { hop: 3 }), smooth({}, { isFleeing: true })],
-    [false, true, true, true],
+    [
+      smooth({}),
+      smooth({ alert: 9 }),
+      smooth({}, { isHeld: true, hop: 3 }),
+      // It lands from its hop.
+      smooth({}, { isHeld: true, hop: 0 }),
+      smooth({}, { isFleeing: true }),
+    ],
+    [false, true, true, true, true],
   )
   assert.ok(isSameScene(visit(60.3), visit(60.3)))
   // Where drawings take long they are simpler, but not under a visitor: only a landscape without its picture is.
@@ -90,6 +99,21 @@ test('the boxes of a visitor know its place between two pixels, and a move withi
   const overLand: PictureOf = (img, tint) => (img === scene.layers[0]!.img ? allPictures(img, tint) : null)
   assert.deepEqual(boxesOf(scene, overLand, true), boxesOf(scene, overLand))
   assert.ok(!isSameScene(visit(60.3), visit(60.4)))
+})
+
+test('the ball opens where it lies: a picture of another height stands on the same ground', () => {
+  const { status } = shots(SIZES[0]!).next().value!
+  const ballIn = (phase: Throw['phase']) => {
+    const rest = { x: 100, y: 25 }
+    const overlays = ballOverlays({ ...startThrow({ x: -3, y: 26 }, rest, rest, true, 1), phase, t: 0 })
+    const boxes = boxesOf(layersOf(status, lefts, WIDTH, 14, { phase: 'day', overlays }, TOTAL))
+    const ball = boxes.filter(box => box.glide?.id === 'ball')
+    const { x, y, top } = ball[0]!.glide!
+    return { height: overlays[0]!.img.height, at: [x, y], lowest: Math.max(...ball.map(box => box.y - top)) }
+  }
+  const [shut, open] = [ballIn('wobble'), ballIn('burst')]
+  assert.notEqual(shut.height, open.height)
+  assert.deepEqual([open.at, open.lowest], [shut.at, shut.lowest])
 })
 
 // Herdr stops a render of some 60 ms, and says so on the strip: a block takes some 10 µs, twice that on a Mac that saves power.
