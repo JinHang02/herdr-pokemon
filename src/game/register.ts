@@ -4,7 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Mon } from '../types'
 import { ballOverlays, clickPixels, DEFAULT_RATE, readClick, restSpot, startThrow, stepThrow, wildLook } from './catch'
 import type { Click, Throw, ThrowEvent } from './catch'
-import { drawWild } from './encounter'
+import { drawWild, typesOf } from './encounter'
 import {
   chooseStage,
   dueStages,
@@ -1586,31 +1586,6 @@ async function evolutionsOf(
   return { stages: stages.filter(n => list.some(s => s.name === n.species)), genderRate, chain }
 }
 
-// The types of a PokeAPI form (`rattata-alola` is Dark), cached. A form PokeAPI doesn't know has none, and isn't
-// asked again; a failed download is reported and gives none: an evolution that needs a type waits.
-const types = new Map<string, string[]>()
-async function typesOf($: EngineInterface, name: string): Promise<string[]> {
-  const known = types.get(name)
-  if (known) return known
-  try {
-    const res = await cachedFetch($, `${POKEAPI}/pokemon/${name}`, `pokeapi/pokemon-${name}.json`, isJson)
-    if (!res.ok) {
-      types.set(name, [])
-      return []
-    }
-    const raw = (JSON.parse(res.text) as { types?: unknown }).types
-    const found = (Array.isArray(raw) ? raw : []).flatMap((t: { type?: { name?: unknown } }) => {
-      const type = t.type?.name
-      return isName(type) ? [type] : []
-    })
-    types.set(name, found)
-    return found
-  } catch (err) {
-    await report($, err)
-    return []
-  }
-}
-
 const isEvolutionMode = (word: string): word is Evolution => word === 'manual' || word === 'auto'
 
 // `/pokemon evolve manual|auto`, or the mode in use and how to change it.
@@ -1684,9 +1659,7 @@ async function evolutionContext($: EngineInterface): Promise<Surroundings> {
   const moonDays = isFullMoon ? 0 : Math.max(1, Math.round((SYNODIC_DAYS * 1.5 - moonAge(ms)) % SYNODIC_DAYS))
   const party = save.party.map(m => m.species)
   const needsTypes = save.party.some(m => m.next?.some(s => s.way.kind === 'level' && s.way.partyType))
-  const partyTypes = needsTypes
-    ? (await Promise.all(save.party.map(m => typesOf($, pokeapiForm(m.species, m.form))))).flat()
-    : []
+  const partyTypes = needsTypes ? save.party.flatMap(m => typesOf(m.species, m.form)) : []
   return { phase: phaseAt(((hour % 24) + 24) % 24), isFullMoon, moonDays, party, partyTypes }
 }
 
@@ -1714,7 +1687,7 @@ const dueIn = (s: Save, m: Member, c: Surroundings): Stage[] =>
   dueFor(m, {
     ...c,
     party: s.party.map(p => p.species),
-    partyTypes: c.partyTypes.length ? s.party.flatMap(p => types.get(pokeapiForm(p.species, p.form)) ?? []) : [],
+    partyTypes: c.partyTypes.length ? s.party.flatMap(p => typesOf(p.species, p.form)) : [],
   })
 
 // Evolution checks run one at a time, so no Pokémon evolves twice. A failed check was already reported

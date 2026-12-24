@@ -2704,3 +2704,18 @@ for (const status of [429, 503])
     await cmd($, 'pokemon', 'add shiny eevee')
     expect(w.saveNow().party[1]?.isShiny).toBe(false)
   })
+
+for (const mate of ['morpeko', 'urshifu', 'umbreon'])
+  test(`Pancham evolves beside ${mate}, with no host to ask what type it is`, KIT, async ($, on) => {
+    const list = [...LIST, { name: 'morpeko', forms: ['regular'] }, { name: 'urshifu', forms: ['regular'] }]
+    const net: Net = {
+      isOnline: true,
+      list: JSON.stringify(list),
+      statusOf: url => (/\/pokemon\/[a-z-]+$/.test(url) ? 503 : undefined),
+    }
+    const party = [member('pancham', { xp: xpForLevel(32) }), member(mate, { next: [] })]
+    const w = await begin($, on, { ...emptySave(), party }, ART, undefined, net)
+    await until($, () => w.saveNow().party[0]?.next !== undefined)
+    await cmd($, 'pokemon', 'evolve pancham')
+    await until($, () => w.saveNow().party[0]?.species === 'pangoro')
+  })

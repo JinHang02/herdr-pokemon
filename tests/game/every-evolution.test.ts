@@ -27,7 +27,6 @@ const net = (now: number): Net => ({
   list: JSON.stringify(LIST),
   chains,
   genderRates: GENDER_RATES,
-  types: { umbreon: ['dark'] },
   now,
 })
 

@@ -151,13 +151,6 @@ export const kite = {
 export const GENDER_RATES: Record<string, number> = { combee: 8, vespiquen: 8, burmy: 0, mothim: 0 }
 // Capture rates PokeAPI answers, where a test fixes them. A species in the table goes by the table's rate instead.
 export const CAPTURE_RATES: Record<string, number> = { caterpie: 255, mewtwo: 0 }
-// Each species' types where a test needs one: Pancham evolves only with a Dark type in the party.
-// By PokeAPI form name: Alolan Rattata is Dark, plain Rattata isn't.
-export const TYPES: Record<string, string[]> = {
-  umbreon: ['dark'],
-  rattata: ['normal'],
-  'rattata-alola': ['dark', 'normal'],
-}
 // Each species' evolution chain, as PokeAPI links it.
 export const CHAINS: Record<string, unknown> = {
   charmander: fire,
@@ -210,7 +203,7 @@ const offsetHours = (-new Date().getTimezoneOffset() || 480) / 60
 export const hourAt = (hour: number) => ((((hour - offsetHours) % 24) + 24) % 24) * 3_600_000
 
 // What the fake network and store do: go offline, stall every download, serve another species list, refuse reads.
-// `sprites`: art by sprite file, where a test gives one its own. `chains`, `genderRates`, `captureRates`, `types`:
+// `sprites`: art by sprite file, where a test gives one its own. `chains`, `genderRates`, `captureRates`:
 // PokeAPI as a test wants it, over the made-up defaults. `now`: where the clock starts. `keys`: other store keys, as
 // earlier sessions left them (`together`). `beforeSet`: told each key the plugin is about to store, before it lands.
 export type Net = {
@@ -229,7 +222,6 @@ export type Net = {
   chains?: Record<string, unknown>
   genderRates?: Record<string, number>
   captureRates?: Record<string, number>
-  types?: Record<string, string[]>
   now?: number
   keys?: Record<string, unknown>
   beforeSet?: (key: string) => void
@@ -309,9 +301,6 @@ export function world(
       return ok(
         JSON.stringify({ chain: (net.chains ?? CHAINS)[chain] ?? { species: { name: chain }, evolves_to: [] } }),
       )
-    const mon = /\/pokemon\/([a-z0-9-]+)$/.exec(e.url)?.[1]
-    if (mon)
-      return ok(JSON.stringify({ types: ((net.types ?? TYPES)[mon] ?? ['normal']).map(name => ({ type: { name } })) }))
     const file = /\/colorscripts\/small\/(?:regular|shiny)\/([a-z0-9-]+)$/.exec(e.url)?.[1]
     if (file) await net.artStall?.(file)
     return ok((file && net.sprites?.[file]) || art)
