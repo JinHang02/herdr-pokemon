@@ -58,7 +58,7 @@ const chosen = (s           , desk      ) => {
 }
 
 /** What a row says of an item. */
-export function rowOf(i           , desk      )            {
+export function rowOf(i           , desk      , path = goodPath(i.id))            {
   const title = titleOf(i, desk)
   const isPoor = desk.money < i.price
   const sub = i.owned >= MAX_BAG ? `${MAX_BAG} in your bag, full` : `${i.owned} in your bag`
@@ -73,7 +73,7 @@ export function rowOf(i           , desk      )            {
             ...(isPoor ? { endSub: 'Too expensive' } : {}),
           }
   return {
-    picture: { path: goodPath(i.id), mark: i.ticket ? 'region' : 'item' },
+    picture: { path, mark: i.ticket ? 'region' : 'item' },
     title,
     ...said,
     speech: [title, said.sub, said.end, said.endSub].filter(Boolean).join(', '),
@@ -257,9 +257,11 @@ export const mart = {
   fields: { q: 'Search' },
   // It asks for nothing by itself: the button that pays has the keyboard then.
   enter: ({ ui }) => void Object.assign(ui, { at: 'main', isByKeys: true }),
-  cell(key, { desk, s, ui }, look) {
+  cell(key, { desk, s, ui, picture }, look) {
     const item = desk.shelf().find(i => i.id === key)
-    return item ? itemFace(ui, rowOf(item, desk), { ...look, isChosen: chosen(s, desk) === item }) : div()
+    // The games' own picture, and our drawing until it is there.
+    const path = picture(key, { size: ui.size.isSmall ? 36 : 44 }) ?? goodPath(key)
+    return item ? itemFace(ui, rowOf(item, desk, path), { ...look, isChosen: chosen(s, desk) === item }) : div()
   },
   draw(hands) {
     const { desk, s, ui } = hands
@@ -342,7 +344,10 @@ function sheet(hands                  )          {
     paint,
     art: artwork(ui, {
       paint,
-      picture: { path: goodPath(item.id, true), mark: isTicket ? 'region' : 'item' },
+      picture: {
+        path: hands.picture(item.id, { size: ui.size.isSmall ? 154 : 244 }) ?? goodPath(item.id, true),
+        mark: isTicket ? 'region' : 'item',
+      },
       over: ware.over,
       name: ware.name,
       ...(isTicket ? {} : { facts: [{ value: `${item.owned}`, label: 'In your bag' }] }),

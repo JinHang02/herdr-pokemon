@@ -328,3 +328,11 @@ test('pressed as drawn: the stepper, the shelves, the link that evolves, and wha
   assert.ok(none.texts.includes('The Mart has no “zzz”') && !none.ids.includes('main'))
   assert.equal((none.press('empty') as MartPlace).q, '')
 })
+
+test("the games' own picture of an item is asked for its row and the large one, and drawn", () => {
+  const asked: string[] = []
+  const s = on(kanto, 'fire-stone')
+  drawn(mart, kanto, s, undefined, null, id => (asked.push(id), null))
+  assert.equal(asked.filter(id => id === 'fire-stone').length, 2)
+  assert.throws(() => drawn(mart, kanto, s, undefined, null, () => 'theirs.png'), /no such picture: theirs.png/)
+})
