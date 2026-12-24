@@ -699,3 +699,51 @@ test('the hint rows name the typed answers, not ctrl+x tab', SLOW, async ($, on)
   expect(text).toContain('Pokémon… › choose')
   expect(text).not.toContain('ctrl+x')
 })
+
+// ── With one of Herdr's windows open ──
+
+test(
+  'with a window open no choice opens in the strip; closed without one, the game asks as before',
+  SLOW,
+  async ($, on) => {
+    const w = await play($, on, player(TO_JOHTO), net())
+    await cmd($, 'pokemon', 'party')
+    const band = await mountBand($, 9)
+    await $.desk.open({ isOpen: true })
+    expect((await $.desk.do({ act: { do: 'sail', to: 'johto' } })).isDone).toBe(true)
+    await w.clock.advance(SAILED_MS + 2000)
+    expect(await dialogOf(band)).toBeNull()
+    await $.desk.open({ isOpen: false })
+    expect(textOf(await dialogOf(band))).toContain('Johto · choose your partner')
+  },
+)
+
+test('chosen in the window, or put off before it opened, nothing is asked once it closes', SLOW, async ($, on) => {
+  const w = await play($, on, player(JOHTO_DUE), net())
+  await cmd($, 'pokemon', 'party')
+  const band = await mountBand($, 9)
+  await untilDialog(w, band, 2000)
+  await act(band, 'close')
+  await $.desk.open({ isOpen: true })
+  await $.desk.open({ isOpen: false })
+  expect(await dialogOf(band)).toBeNull()
+  await $.desk.open({ isOpen: true })
+  await cmd($, 'pokemon', 'choose')
+  expect(await dialogOf(band)).toBeNull()
+  await $.desk.do({ act: { do: 'partner', region: 'johto', species: 'cyndaquil' } })
+  await $.desk.open({ isOpen: false })
+  expect(await dialogOf(band)).toBeNull()
+})
+
+test('an old save kept or started over in a window leaves the first partner to it', SLOW, async ($, on) => {
+  const w = await play($, on, player({ ...emptySave().journey, isUndecided: true }), net())
+  await $.desk.open({ isOpen: true })
+  await cmd($, 'pokemon', 'party')
+  const band = await mountBand($, 9)
+  await w.clock.advance(20_000)
+  await $.desk.do({ act: { do: 'fresh' } })
+  await w.clock.advance(2000)
+  expect(await dialogOf(band)).toBeNull()
+  await $.desk.open({ isOpen: false })
+  expect(textOf(await dialogOf(band))).toContain('Kanto')
+})
