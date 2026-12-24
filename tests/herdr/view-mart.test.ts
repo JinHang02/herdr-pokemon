@@ -246,6 +246,8 @@ beforeEach(t => {
       focus: () => '',
       changed() {},
       sailed() {},
+      note() {},
+      noted: () => null,
     },
   )
   w.open({ to: 'mart', at: 'fire-stone' })
