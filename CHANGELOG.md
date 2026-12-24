@@ -15,6 +15,7 @@
 - A click on a Pokémon beside the open Mart or a question no longer opens its menu later by itself.
 - With an empty party a wild Pokémon has its normal size, and after `restart yes` the old party is gone from the strip at once.
 - A shiny Pokémon stays shiny when the site with the pictures is busy, and the message says so and to try again in a minute.
-- A catch that can't be saved gives the Pokémon back, or says that it may have been saved.
+- The ball wobbles on until the catch is saved, so "Gotcha!" is always true, and a catch that can't be saved gives the Pokémon back.
+- A thrown ball flies at once, and a visitor can be aimed at as soon as it stands still, however slow the network is.
 - Tests pay only when nothing in what they print looks like a failure: not one before a later pass, nor when a pipe cut the failures away, nor when no test ran.
 - Wild Pokémon still come after the computer's clock was set back, and time together counts once on two Macs whose clocks differ.

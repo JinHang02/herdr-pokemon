@@ -65,7 +65,7 @@ export default async function (box) {
   // Refused while it is out: the Mart. A ball beside it catches no one.
   await comes('eevee')
   shot('catch-visitor')
-  assert.equal(saved().dex.eevee.seen, 1)
+  await isSaved(s => s.dex.eevee.seen === 2) // In the box, and now.
   say('pokemon mart')
   await till(s => s.answer.includes('catch it or let it go first'))
   assert.equal(now().screen, null)

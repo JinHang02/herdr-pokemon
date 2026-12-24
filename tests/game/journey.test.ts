@@ -336,6 +336,10 @@ test('starting fresh wipes the game, keeps the settings and opens Kanto’s choi
   expect(balanceOf(r.save, 0)).toBe(STARTING_MONEY)
 })
 
+test('a fresh start still knows what was made before it: a catch whose answer was lost is not made again', () => {
+  expect(startFresh({ ...played(), acts: ['caught1'] }, {}).save.acts).toEqual(['caught1'])
+})
+
 test('after a fresh start the wallet is exactly ₽3,000 with the same ledgers, folded or not', () => {
   const ledgers: Record<string, Ledger> = {
     'xp:new': { at: 1, xp: { p1: 30 }, money: 12_345 },
