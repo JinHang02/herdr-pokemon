@@ -15,7 +15,7 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 ## How it behaves
 
 - **Working:** the party runs. After 10 minutes of one turn it makes a campfire.
-- **Blocked:** the party stops, alert.
+- **Blocked, or an error:** the party stops, alert.
 - **Done:** 2 XP for each of the party; 10 more for each new commit in the agent's folder.
 - **Idle:** the party strolls; after 5 minutes without any work it sleeps.
 - The party follows the agent looked at last. Every agent earns.

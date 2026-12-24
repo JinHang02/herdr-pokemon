@@ -120,7 +120,7 @@ export function createFeed(out
       const at = agents.find(a => a.address === watched)
       const turn = turns.get(watched)
       const isOver = !turn || (turn.answeredAt !== null && turn.restsSince !== null)
-      const next = at?.status === 'blocked' ? 'blocked' : isOver ? 'idle' : 'working'
+      const next = at?.status === 'blocked' || at?.status === 'error' ? 'blocked' : isOver ? 'idle' : 'working'
       const isBusy = agents.some(a => a.status === 'working') || next === 'blocked'
       if (isBusy) quietSince = null
       else if (isBack || watched !== before) quietSince = now

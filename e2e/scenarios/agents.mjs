@@ -72,7 +72,7 @@ export default async function (box) {
   await mood(s => s.isWorking)
   a.next()
   await agents('error*')
-  await mood(s => !s.isWorking && !s.isBlocked)
+  await mood(s => !s.isWorking && s.isBlocked)
   shot('agents-error')
   await earns('a turn that ended in an error', 0)
   a.next()

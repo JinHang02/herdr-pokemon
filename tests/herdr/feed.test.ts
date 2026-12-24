@@ -79,9 +79,9 @@ test('a turn that ends as the clock is set back is paid at the next look', async
   assert.deepEqual(await see(-60 * MIN, agent('a', 'done')), ['turn-answer', '+2'])
 })
 
-test('an error earns nothing and stops the run, and the next turn earns again', async () => {
+test('an error earns nothing and stops the party as a question does, and the next turn earns again', async () => {
   const { says } = open()
-  assert.deepEqual(await says('working', 'error', 'idle'), ['turn-start', 'wake'])
+  assert.deepEqual(await says('working', 'error', 'idle'), ['turn-start', 'blocked', 'wake'])
   assert.deepEqual(await says('working', 'done'), ['turn-start', 'turn-answer', '+2'])
 })
 
@@ -401,7 +401,7 @@ test('the commits of a turn that ends in an error earn and cheer, the turn itsel
   commit()
   await see('error')
   await see('error', Date.now() + 1000)
-  assert.deepEqual(at.did.splice(0), ['turn-start', 'wake', 'cheer', '+10 work'])
+  assert.deepEqual(at.did.splice(0), ['turn-start', 'blocked', 'cheer', '+10 work'])
   await see('working')
   await see('done')
   await see('done', Date.now() + 1000)
