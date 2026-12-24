@@ -115,6 +115,8 @@ export type Hands<S extends Place> = {
   field(key: keyof S & string): Field
 }
 
+export type Rest = { to: Name; at: string; typed: Partial<Place>; focus: string }
+
 // ── The list ──
 
 const keysOf = (groups: Group[]) => groups.flatMap(g => g.keys)
@@ -263,6 +265,7 @@ export class Windows {
   said: { text: string; isBad: boolean; at: number } | null = null
   /** Whether that was said a moment ago: where a view has no fixed line it is told that long, over the list. */
   isFresh = false
+  private resumes: Pick<Rest, 'typed' | 'focus'> | null = null
   undo: Act | null = null
   news: (News & { at: number }) | null = null
   doing: { act: Act; at: number; told: string } | null = null
@@ -313,6 +316,25 @@ export class Windows {
     this.goal = this.desk ? null : goal
     if (Object.keys(goal).length > 1 && this.desk) this.arrive(goal)
     else this.enter(goal.to, this.left(goal.to))
+    if (!this.desk || !this.resumes) return
+    const { typed, focus } = this.resumes
+    this.resumes = null
+    // Not by a link: there is nothing to go back to.
+    this.own = {}
+    this.set(typed)
+    this.focus = focus
+  }
+
+  /** For when the mod is loaded again under the window: where it is, and what is typed. */
+  rest(): Rest | null {
+    if (!this.desk) return null
+    const typed = Object.keys(this.view.fields ?? {}).map(key => [key, (this.s as Record<string, unknown>)[key]])
+    return { to: this.tab, at: this.s.at, typed: Object.fromEntries(typed), focus: this.around.focus() }
+  }
+
+  resume({ to, at, ...rest }: Rest) {
+    this.resumes = rest
+    this.open({ to, at } as Goal)
   }
 
   /** What is on its way goes on; its answer is told in a toast. */
@@ -376,6 +398,7 @@ export class Windows {
     if (!this.desk) return
     this.check()
     this.groups = this.listed = this.view.list(this.s, this.desk)
+    if (!this.s.at) this.choose(keysOf(this.listed)[0] ?? '')
   }
 
   private leave() {
@@ -606,9 +629,17 @@ export class Windows {
     if (!was) return this.open(this.goal ?? { to: this.tab })
     const news = newsOf(was, desk, id => this.isMine(id))
     if (news) this.news = { ...news, at: Date.now() }
+    const { at } = this.s
+    const [keys, isEmpty] = [keysOf(this.groups), !keysOf(this.listed).length]
     this.check(was)
     this.listed = this.view.list(this.s, desk)
     this.groups = steady(this.groups, this.listed)
+    // One taken away elsewhere leaves nobody chosen: the next press was meant for that one.
+    if (this.s.at || !(isEmpty || this.isMine(at))) return
+    const now = keysOf(this.listed)
+    const i = keys.indexOf(at)
+    const next = [...keys.slice(i + 1), ...keys.slice(0, Math.max(i, 0)).reverse()].find(key => now.includes(key))
+    this.choose(next ?? now[0] ?? '')
   }
 
   private isMine(id: string) {
