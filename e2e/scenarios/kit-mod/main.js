@@ -97,6 +97,8 @@ export default class Sample extends View {
       ...TALLY,
       at: this.ui?.at,
       size: this.ui?.size,
+      sideOffset: this.ui?.sideScroll.offset().y,
+      sideEnd: this.ui && this.ui.sideScroll.content_size().height - this.ui.sideScroll.viewport_size().height,
       offset: this.shelves?.[this.page]?.scroll.offset(),
       chosen: this.chosen,
       page: this.page,
@@ -173,10 +175,14 @@ export default class Sample extends View {
       onUndo: tell('undo'),
       toast: this.toast,
       question: this.asks && {
-        title: 'Release Charmander, Lv 23?',
+        title: `Release ${this.whom ?? 'Charmander'}, Lv 23?`,
         text: 'It goes back to the wild. This can’t be undone.',
         keep: { label: 'Keep', onPress: () => (this.asks = false) },
-        yes: { label: 'Release', isDanger: true, onPress: () => ((this.asks = false), TALLY.said.push('released')) },
+        yes: {
+          label: this.whom ? `Release ${this.whom}` : 'Release',
+          isDanger: true,
+          onPress: () => ((this.asks = false), TALLY.said.push('released')),
+        },
       },
       ...more,
     })
@@ -206,7 +212,6 @@ export default class Sample extends View {
             id: 'region',
             label: 'Region',
             value: this.home,
-            dot: '#e3350d',
             options: REGIONS.map(r => ({ value: r, label: r })),
             onPick: r => (this.home = r),
           }),
@@ -308,24 +313,24 @@ export default class Sample extends View {
           : { line: 'Not seen yet' }),
       }),
       parts: [
-        () =>
-          K.section(ui, 'Evolution', [
-            K.evolution(ui, {
-              paint,
-              stages: this.isWide
-                ? [
-                    [step(133, [{ text: 'First' }], true)],
-                    [134, 135, 136, 137].map((n, i) =>
-                      step(n, i % 2 ? [{ text: 'Friendship, by day' }] : [{ text: 'Water Stone', onPress() {} }]),
-                    ),
-                  ]
-                : [
-                    [step(4, [], true)],
-                    [step(5, [{ text: 'Level 16' }])],
-                    [step(6, [{ text: 'Fire Stone', onPress() {} }])],
-                  ],
-            }),
-          ]),
+        [
+          () => K.section(ui, 'Evolution', []),
+          ...K.evolutionParts(ui, {
+            paint,
+            stages: this.isWide
+              ? [
+                  [step(133, [{ text: 'First' }], true)],
+                  [134, 135, 136, 196, 197, 470, 471, 700].map((n, i) =>
+                    step(n, i % 2 ? [{ text: 'Friendship, by day' }] : [{ text: 'Water Stone', onPress() {} }]),
+                  ),
+                ]
+              : [
+                  [step(4, [], true)],
+                  [step(5, [{ text: 'Level 16' }])],
+                  [step(6, [{ text: 'Fire Stone', onPress() {} }])],
+                ],
+          }),
+        ],
         [
           () => K.section(ui, 'You have 5', []),
           ...[39, 34, 23].map(
