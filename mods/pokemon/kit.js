@@ -7,7 +7,7 @@ import { window as herdrWindow } from 'herdr'
 
 import { zoom } from './cells.js'
                                        
-import { fitText, mix } from './look.js'
+import { fitText, mix, widthOf } from './look.js'
                                                                        
 import { Ui } from './ui.js'
                                                                    
@@ -99,7 +99,7 @@ export function pressable(
     .relative()
     .role(how.role ?? 'button')
     .accessibility_label(off ? `${label}. ${off}` : label)
-    .when(ui.at === id, el => el.aria_active_descendant())
+    .when(ui.isActive(id), el => el.aria_active_descendant())
     .when(!off, el => el.cursor_pointer())
     .when(Boolean(off), el => el.tooltip(off ))
     .on_mouse_down('left', (e, cx) => {
@@ -287,6 +287,19 @@ export function count(ui    , number        , rest        , isFirst = true)     
     .children(isFirst ? [strong, small] : [small, strong])
 }
 
+// What is typed in, and what opens a drop-down.
+const well = ({ p, size }    , isOn         ) =>
+  h_flex()
+    .h(38)
+    .items_center()
+    .rounded(14)
+    .bg(p.card)
+    .border(2)
+    .border_color(isOn ? p.ink : p.edge)
+    .when(!isOn, el => el.hover(s => s.border_color(p.muted)))
+    .text_size(size.text.body)
+    .text_color(p.ink)
+
                           
                                                                  
             
@@ -294,10 +307,10 @@ export function count(ui    , number        , rest        , isFirst = true)     
                
                                                  
                   
-                    
  
-export function field(ui    , { id, field, label, leadsTo, isSearch = id === 'search' }            )          {
-  const { p, size } = ui
+export function field(ui    , { id, field, label, leadsTo }            )          {
+  const { p } = ui
+  const isSearch = id === 'search'
   const hasKeys = field.hasKeys || (ui.at === id && ui.isByKeys)
   ui.stop({
     id,
@@ -309,22 +322,13 @@ export function field(ui    , { id, field, label, leadsTo, isSearch = id === 'se
     },
   })
   return (
-    h_flex()
+    well(ui, hasKeys)
       .id(`${id}-box`)
       .flex_1()
       .min_w(90)
-      .h(38)
       .pl(10)
       .pr(3)
       .gap(8)
-      .items_center()
-      .rounded(14)
-      .bg(p.card)
-      .border(2)
-      .border_color(hasKeys ? p.ink : p.line)
-      .when(!hasKeys, el => el.hover(s => s.border_color(p.muted)))
-      .text_size(size.text.body)
-      .text_color(p.ink)
       // Before the input's own handler, which takes the keyboard.
       .on_mouse_down('left', (_e, cx) => {
         cx.stop_propagation()
@@ -392,6 +396,8 @@ export function chips(ui    , { id, label, chips }                              
       .font_semibold()
       .whitespace_nowrap()
       .when(isTall, el => el.flex_auto())
+      // Two and two, not three and one.
+      .when(isTall && size.columns === 2, el => el.min_w('45%'))
       .when(!isTall, el => el.flex_none())
       .when(isTall, el =>
         el.child(
@@ -426,7 +432,7 @@ export function chips(ui    , { id, label, chips }                              
     .accessibility_label(label)
     .flex_none()
     .gap(chips[0]?.count === undefined ? 5 : size.isSmall ? 3 : 4)
-    .when(chips[0]?.count === undefined, el => el.flex_wrap())
+    .flex_wrap()
     .children(chips.map(one))
 }
 
@@ -515,13 +521,10 @@ function menuAt(ui    , { items, x, y }                                         
                
                                              
                                                      
-                 
-                                                                    
-             
  
 /** A drop-down: Enter, Space or Down opens it, the arrows choose, Enter takes, Escape leaves it. */
-export function select(ui    , { id, label, value, options, onPick, ...props }             )          {
-  const { p, size } = ui
+export function select(ui    , { id, label, value, options, onPick }             )          {
+  const { p } = ui
   const isOpen = ui.open === id
   const items        = options.map(o => ({
     label: o.label,
@@ -545,25 +548,12 @@ export function select(ui    , { id, label, value, options, onPick, ...props }  
   }
   const trigger = pressable(
     ui,
-    h_flex()
+    well(ui, isOpen)
       .flex_none()
-      .h(38)
       .px(11)
       .gap(7)
-      .items_center()
-      .rounded(14)
-      .bg(p.card)
-      .border(2)
-      .border_color(isOpen ? p.ink : p.line)
-      .when(!isOpen, el => el.hover(s => s.border_color(p.muted)))
-      .text_size(size.text.body)
       .font_semibold()
-      .text_color(p.ink)
       .whitespace_nowrap()
-      .when(props.icon !== undefined, el => el.child(icon(props.icon , 16, p.ink)))
-      .when(props.dot !== undefined, el =>
-        el.child(div().size(12).flex_none().rounded_full().bg(props.dot ).border(1).border_color(p.ink)),
-      )
       .child(options.find(o => o.value === value)?.label ?? value)
       .child(icon('down', 13, p.ink)),
     {
@@ -825,8 +815,6 @@ export function entryBy   (lines           , at        , key        , page      
                   
                                
                     
-                                                               
-                      
  
 /** The list of any window: only the rows in view are made. It is one stop, and its arrow keys move what is chosen. */
 export function list   (ui    , props              )          {
@@ -962,7 +950,7 @@ export function list   (ui    , props              )          {
                     .role('grid_cell')
                     .aria_selected(isChosen)
                     .set_position(line.from + i + 1, entries.length)
-                    .when(isChosen, el => el.aria_active_descendant())
+                    .when(isChosen && ui.isActive(id), el => el.aria_active_descendant())
                     .flex_none()
                     .w(cell - size.gap)
                     .h_full()
@@ -1154,16 +1142,15 @@ export function bar(ui    , { total, seen, caught, goal, family = 'dex', speech,
             
                
                
-                
               
                                                   
  
 /** How many: two buttons and the number between them. */
-export function stepper(ui    , { id, label, value, least = 1, most, onStep }              )          {
+export function stepper(ui    , { id, label, value, most, onStep }              )          {
   const { p, size } = ui
   const height = size.isSmall ? 40 : 44
   const one = (by        )          => {
-    const isOff = by < 0 ? value <= least : value >= most
+    const isOff = by < 0 ? value <= 1 : value >= most
     return pressable(
       ui,
       h_flex()
@@ -1177,9 +1164,9 @@ export function stepper(ui    , { id, label, value, least = 1, most, onStep }   
         id: `${id}${by < 0 ? '-less' : '-more'}`,
         label: `${by < 0 ? 'One fewer' : 'One more'}. ${label}: ${value}`,
         onPress: cx => onStep(by, cx),
-        off: isOff ? (by < 0 ? `${least} is the least` : `${most} is the most`) : undefined,
+        off: isOff ? (by < 0 ? '1 is the least' : `${most} is the most`) : undefined,
         group: id,
-        isOn: by > 0 && value <= least,
+        isOn: by > 0 && value <= 1,
         radius: height / 2,
         isQuick: true,
       },
@@ -1358,7 +1345,8 @@ export function artwork(ui    , art          )          {
     .child(
       div()
         .absolute()
-        .right(art.isLow || size.isSmall ? 0 : -6)
+        // A low one reaches as high as the close button.
+        .right(size.isSmall ? 0 : art.isLow ? 40 : -6)
         .bottom(art.picture.path ? 2 : 0)
         .child(pictureOf(ui, art.picture, picture, paint.ink)),
     )
@@ -1451,15 +1439,22 @@ export function side(ui    , { paint, art, parts, foot }           )          {
     id: 'side',
     isIdle: () => ui.sideScroll.content_size().height <= ui.sideScroll.viewport_size().height + 1,
     onKey(key) {
-      const by = { up: -1, down: 1, home: -99, end: 99 }[key]
-      if (!by) return false
-      ui.scrollSide(by, made.length)
+      if (key !== 'up' && key !== 'down' && key !== 'home' && key !== 'end') return false
+      ui.scrollSide(key, made.length)
       return true
     },
   })
   const made = ui.inside(groups.flat())
+  const part = (i        ) =>
+    div()
+      .id(`side-${i}`)
+      .flex_none()
+      .on_size_change(({ height }) => (ui.sideHeights[i] = height / zoom()))
   return v_flex()
     .id('side')
+    .role('region')
+    .accessibility_label('Details')
+    .when(ui.isActive('side'), el => el.aria_active_descendant())
     .relative()
     .flex_none()
     .w(ui.sideWidth)
@@ -1481,16 +1476,15 @@ export function side(ui    , { paint, art, parts, foot }           )          {
         .min_h(0)
         .overflow_y_scroll()
         .track_scroll(ui.sideScroll)
-        .child(art ?? div())
+        .child(part(0).when(art !== null, el => el.child(art )))
         .children(
-          made.map((part, i) =>
-            div()
-              .flex_none()
+          made.map((el, i) =>
+            part(i + 1)
               .px(pad)
               .pt(heads.has(i) ? (size.isSmall ? 12 : 16) : 6)
               .bg(p.card)
               .when(i === 0, el => el.rounded_t(size.isSmall ? 18 : ROUND))
-              .child(part),
+              .child(el),
           ),
         )
         .child(div().flex_1().min_h(12).bg(p.card)),
@@ -1563,43 +1557,45 @@ export function section(ui    , title        , children                      )  
               
                 
  
+                                                                 
 /** The chain, a column a stage; with a stage of more than two, a row for each, so that every condition can be read. */
-export function evolution(ui    , { paint, stages }                                             )          {
+export function evolution(ui    , props                )          {
+  const parts = evolutionParts(ui, props).map(part => part())
+  return parts.length === 1 ? parts[0]  : v_flex().gap(4).children(parts)
+}
+/** The same as parts of a `side`, after a heading: a row for each stage where there are many, for the keyboard. */
+export function evolutionParts(ui    , { paint, stages }                )                    {
   const { p, size } = ui
   const way = (step               ) => (w     , i        ) =>
     w.onPress
       ? button(ui, { id: `way-${step.id}-${i}`, label: w.text, kind: 'link', isSmall: true, onPress: w.onPress })
       : div().text_size(size.text.note).text_color(p.muted).child(w.text)
   if (stages.some(stage => stage.length > 2))
-    return v_flex()
-      .gap(4)
-      .children(
-        stages.flat().map(step => {
-          const el = row(ui, {
-            id: `step-${step.id}`,
-            picture: step.picture,
-            title: step.name,
-            cells: [],
-            speech: step.speech,
-            isChosen: step.isHere,
-            onPress: step.onPress,
-          })
-          const ways = step.ways.map(way(step))
-          return el.child(
-            h_flex()
-              .flex_none()
-              .max_w('62%')
-              .flex_wrap()
-              .justify_end()
-              .gap_x(6)
-              .items_center()
-              .when(step.region !== undefined, el =>
-                el.child(div().text_size(size.text.note).text_color(p.muted).child(step.region )),
-              )
-              .children(ways),
+    return stages.flat().map(step => () => {
+      const el = row(ui, {
+        id: `step-${step.id}`,
+        picture: step.picture,
+        title: step.name,
+        cells: [],
+        speech: step.speech,
+        isChosen: step.isHere,
+        onPress: step.onPress,
+      })
+      const ways = step.ways.map(way(step))
+      return el.child(
+        h_flex()
+          .flex_none()
+          .max_w('62%')
+          .flex_wrap()
+          .justify_end()
+          .gap_x(6)
+          .items_center()
+          .when(step.region !== undefined, el =>
+            el.child(div().text_size(size.text.note).text_color(p.muted).child(step.region )),
           )
-        }),
+          .children(ways),
       )
+    })
   const width = size.isSmall ? 74 : 104
   const one = (step               )          => {
     const face = pressable(
@@ -1633,17 +1629,20 @@ export function evolution(ui    , { paint, stages }                             
         el.child(div().text_size(size.text.note).text_color(p.muted).child(step.region )),
       )
   }
-  return h_flex()
-    .w_full()
-    .items_start()
-    .justify_between()
-    .children(
-      stages.flatMap((stage, i) => [
-        // Beside the pictures.
-        ...(i ? [icon('right', size.isSmall ? 13 : 18, p.muted).mt(size.isSmall ? 25 : 30)] : []),
-        v_flex().gap(8).children(stage.map(one)),
-      ]),
-    )
+  return [
+    () =>
+      h_flex()
+        .w_full()
+        .items_start()
+        .justify_between()
+        .children(
+          stages.flatMap((stage, i) => [
+            // Beside the pictures.
+            ...(i ? [icon('right', size.isSmall ? 13 : 18, p.muted).mt(size.isSmall ? 25 : 30)] : []),
+            v_flex().gap(8).children(stage.map(one)),
+          ]),
+        ),
+  ]
 }
 
                              
@@ -1656,8 +1655,16 @@ export function evolution(ui    , { paint, stages }                             
                                   
                
  
+// Whether two buttons beside each other have too little room for what they say.
+export function isStacked({ size }    , labels          ) {
+  const pad = size.isSmall ? 18 + 14 : 24 + 18
+  const room = (Math.min(400, size.width - 32) - 8) / 2 - pad
+  return labels.some(label => widthOf(label) * size.text.strong > room)
+}
+
 function question(ui    , { title, text, keep, yes, top }               )          {
   const { p, size } = ui
+  const isWide = !isStacked(ui, [keep.label, yes?.label ?? ''])
   return h_flex()
     .id('scrim')
     .absolute()
@@ -1685,11 +1692,11 @@ function question(ui    , { title, text, keep, yes, top }               )       
         .child(div().text_size(24).line_height('28px').font_bold().child(title))
         .child(text)
         .child(
-          h_flex()
+          (isWide ? h_flex() : v_flex())
             .gap(8)
-            .child(button(ui, { id: 'keep', kind: 'keep', isWide: true, ...keep }))
+            .child(button(ui, { id: 'keep', kind: 'keep', isWide, ...keep }))
             .when(yes !== undefined, el =>
-              el.child(button(ui, { id: 'yes', kind: yes .isDanger ? 'danger' : 'main', isWide: true, ...yes  })),
+              el.child(button(ui, { id: 'yes', kind: yes .isDanger ? 'danger' : 'main', isWide, ...yes  })),
             ),
         ),
     )
@@ -1774,7 +1781,7 @@ export function frame(ui    , props            )          {
     { id: 'shut', label: 'Close', onPress: props.onShut, radius: 20, border: -6, ring: '#ffffff', isQuick: true },
   )
   const toast = props.toast && message(ui, { kind: 'loud', ...props.toast })
-  ui.settle(props.question ? 'keep' : null)
+  ui.settle(props.question?.title ?? null)
   let asked                 = null
   if (props.question) {
     ui.stops = []
@@ -1782,80 +1789,82 @@ export function frame(ui    , props            )          {
     ui.no = props.question.keep.onPress
   }
   const isSea = family === 'region'
-  return h_flex()
-    .id('window')
-    .role('dialog')
-    .accessibility_label(FAMILIES.find(([of]) => of === family) [1])
-    .key_context(Ui.context)
-    .track_focus(ui.handle)
-    .relative()
-    .size_full()
-    .overflow_hidden()
-    .rounded(ROUND)
-    .bg(fam.fill)
-    .font_family(font())
-    .text_color(p.ink)
-    .text_size(size.text.body)
-    .on_size_change((now, cx) => ui.resize(now.width / zoom(), now.height / zoom(), cx))
-    .on_action('pokemon_next', (_e, cx) => (cx.stop_propagation(), ui.step(1, cx)))
-    .on_action('pokemon_previous', (_e, cx) => (cx.stop_propagation(), ui.step(-1, cx)))
-    .on_key_down((e, cx) => {
-      if (ui.press(e, cx)) cx.stop_propagation()
-    })
-    .on_mouse_down('right', (e, cx) => {
-      cx.stop_propagation()
-      if (e.local_position) ui.openAsked(e.local_position.x / zoom(), e.local_position.y / zoom())
-      cx.notify()
-    })
-    .on_mouse_down('back', (_e, cx) => props.onBack && ui.fire(props.onBack, cx))
-    .when(ui.drag !== null, el =>
-      el
-        .on_window_mouse_move((e, cx) =>
+  return (
+    h_flex()
+      .id('window')
+      .role('dialog')
+      .accessibility_label(FAMILIES.find(([of]) => of === family) [1])
+      .key_context(Ui.context)
+      .track_focus(ui.handle)
+      .relative()
+      .size_full()
+      .overflow_hidden()
+      .rounded(ROUND)
+      .bg(fam.fill)
+      .font_family(font())
+      .text_color(p.ink)
+      .text_size(size.text.body)
+      .on_size_change((now, cx) => ui.resize(now.width / zoom(), now.height / zoom(), cx))
+      .on_action('pokemon_next', (_e, cx) => (cx.stop_propagation(), ui.step(1, cx)))
+      .on_action('pokemon_previous', (_e, cx) => (cx.stop_propagation(), ui.step(-1, cx)))
+      .on_key_down((e, cx) => {
+        if (ui.press(e, cx)) cx.stop_propagation()
+      })
+      .on_mouse_down('right', (e, cx) => {
+        cx.stop_propagation()
+        if (e.local_position) ui.openAsked(e.local_position.x / zoom(), e.local_position.y / zoom())
+        cx.notify()
+      })
+      .on_mouse_down('back', (_e, cx) => props.onBack && ui.fire(props.onBack, cx))
+      .when(ui.drag !== null, el =>
+        el.on_window_mouse_move((e, cx) =>
           ui.moveDrag(e, { x: e.local_position.x / zoom(), y: e.local_position.y / zoom() }, cx),
-        )
-        .on_window_mouse_up('left', (_e, cx) => ui.drop(cx)),
-    )
-    .child(rail)
-    .child(
-      h_flex()
-        .relative()
-        .flex_1()
-        .min_w(0)
-        .h_full()
-        .rounded(ROUND)
-        .bg(isSea ? fam.fill : p.ground)
-        .child(
-          v_flex()
-            .flex_1()
-            .min_w(0)
-            .h_full()
-            .when(isSea, el => el.text_color(fam.ink))
-            .children(props.children),
-        )
-        .child(props.side)
-        .child(
+        ),
+      )
+      // Always: a tap may be over before the window is drawn again.
+      .on_window_mouse_up('left', (_e, cx) => ui.drop(cx))
+      .child(rail)
+      .child(
+        h_flex()
+          .relative()
+          .flex_1()
+          .min_w(0)
+          .h_full()
+          .rounded(ROUND)
+          .bg(isSea ? fam.fill : p.ground)
+          .child(
+            v_flex()
+              .flex_1()
+              .min_w(0)
+              .h_full()
+              .when(isSea, el => el.text_color(fam.ink))
+              .children(props.children),
+          )
+          .child(props.side)
+          .child(
+            div()
+              .absolute()
+              .right(size.isSmall ? 8 : 14)
+              .top(size.isSmall ? 8 : 14)
+              .child(shut),
+          ),
+      )
+      .when(Boolean(toast), el =>
+        el.child(
           div()
             .absolute()
-            .right(size.isSmall ? 8 : 14)
-            .top(size.isSmall ? 8 : 14)
-            .child(shut),
+            .left(size.rail + 12)
+            .bottom(12)
+            .w(Math.min(420, size.list - 24))
+            .rounded(14)
+            .shadow_lg()
+            .child(toast           ),
         ),
-    )
-    .when(Boolean(toast), el =>
-      el.child(
-        div()
-          .absolute()
-          .left(size.rail + 12)
-          .bottom(12)
-          .w(Math.min(420, size.list - 24))
-          .rounded(14)
-          .shadow_lg()
-          .child(toast           ),
-      ),
-    )
-    .when(ui.menu !== null, el => el.child(menuAt(ui, ui.menu )))
-    .when(asked !== null, el => el.child(asked ))
-    .child(ui.ghost)
+      )
+      .when(ui.menu !== null, el => el.child(menuAt(ui, ui.menu )))
+      .when(asked !== null, el => el.child(asked ))
+      .child(ui.ghost)
+  )
 }
 
 /** The rows over a list: the header, a bar, the search, the chips. */
