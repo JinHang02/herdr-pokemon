@@ -63,7 +63,7 @@ export type Mon = {
   types: string[]
   held?: Thing
   // In the box: whether it would be, once in the party. There only for the warning before it joins one that evolves by
-  // itself.
+  // itself. Unknown for a species this version doesn't know.
   ready: 'yes' | 'no' | 'unknown'
 }
 
@@ -85,9 +85,9 @@ export type MonDetail = Mon & {
   friendship: number
   isByBall: boolean
   evolvedAt?: number
-  // In words, or '' when not looked up yet.
+  // In words, or '' for a species this version doesn't know.
   evolves: string
-  // Null: not looked up yet.
+  // Null for one it doesn't know, too.
   growth: Growth[] | null
   // In the party only. `into`: what that level makes it ready for; it evolves at once when Desk.isAuto.
   candy?: { level: number; into: Into[]; off?: string }
@@ -115,9 +115,10 @@ export type DexPage = DexRow & {
   caught: number
   shiny: number
   forms: string[]
-  // Where and when it comes most; empty: no matter.
+  // Where and when it comes most, told of an unseen one too; empty: no matter.
   places: Landscape[]
   times: Phase[]
+  // False until it is seen.
   isRare: boolean
   yours: Mon[]
 }
@@ -141,7 +142,7 @@ export type ShelfItem = Thing & {
   fits: { id: string; into: Into }[]
   // What it does for species you've seen.
   uses: { from: Into; into: Into }[]
-  // Some that `fits` or `uses` would name aren't looked up yet: "none" isn't sure.
+  // One of yours is of a species this version doesn't know: "none" isn't sure.
   isPartial: boolean
   ticket?: { region: RegionId; state: TicketState }
 }

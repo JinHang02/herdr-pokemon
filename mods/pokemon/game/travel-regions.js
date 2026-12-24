@@ -41,7 +41,7 @@ export const TRAVEL_REGIONS                          = [
 
 const KANTO               = TRAVEL_REGIONS[0]                
 const NAMES           = Object.keys(SPECIES)
-const DEX_INDEX                      = new Map(NAMES.map((name, i) => [name, i]))
+export const DEX_INDEX                      = new Map(NAMES.map((name, i) => [name, i]))
 const REGION_BY_ID                            = new Map(TRAVEL_REGIONS.map(r => [r.id, r]))
 
 export const isObject = (o         )                               =>
