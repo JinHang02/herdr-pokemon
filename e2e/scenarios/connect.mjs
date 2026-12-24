@@ -33,7 +33,7 @@ export default async function (box) {
   assert.ok(home.startsWith('/private/tmp/herdr-e2e-'))
   const { palette } = JSON.parse(fs.readFileSync(`${app}/mods/pokemon/mod.json`, 'utf8'))
   const open = async how => {
-    run(palette.find(p => p.title === `Pokémon: ${how} agents`).command)
+    run(palette.find(p => p.title === `Pokemon: ${how} agents`).command)
     await at('claude')
   }
   const at = agent =>

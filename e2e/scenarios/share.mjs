@@ -33,7 +33,7 @@ export default async function (box) {
       .join()
   // An entry of the palette, and what its page says.
   const open = async title => {
-    run(palette.find(p => p.title === `Pokémon: ${title}`).command)
+    run(palette.find(p => p.title === `Pokemon: ${title}`).command)
     await till(s => s.connect?.buttons.length)
     await sleep(700)
     return now().connect

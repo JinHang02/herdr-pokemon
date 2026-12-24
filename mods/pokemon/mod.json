@@ -4,31 +4,31 @@
   "overlay": { "kind": "dialog", "width": 640 },
   "palette": [
     {
-      "title": "Pokémon…",
+      "title": "Pokemon…",
       "command": "mod.open",
       "args": { "name": "pokemon" },
       "words": "command party mart pokedex"
     },
-    { "title": "Pokémon: hide / show", "command": "layout.toggle", "args": { "id": "pokemon" }, "words": "strip" },
-    { "title": "Pokémon: switch size", "command": "pokemon.size", "words": "strip small normal" },
+    { "title": "Pokemon: hide / show", "command": "layout.toggle", "args": { "id": "pokemon" }, "words": "strip" },
+    { "title": "Pokemon: switch size", "command": "pokemon.size", "words": "strip small normal" },
     {
-      "title": "Pokémon: connect agents",
+      "title": "Pokemon: connect agents",
       "command": "pokemon.connect",
       "words": "claude code codex hooks tests commits"
     },
     {
-      "title": "Pokémon: disconnect agents",
+      "title": "Pokemon: disconnect agents",
       "command": "pokemon.disconnect",
       "words": "claude code codex hooks remove"
     },
     {
-      "title": "Pokémon: share this party",
+      "title": "Pokemon: share this party",
       "command": "pokemon.share",
       "words": "sync machines macs"
     },
-    { "title": "Pokémon: use a shared party", "command": "pokemon.use", "words": "sync machines macs" },
-    { "title": "Pokémon: stop sharing", "command": "pokemon.stop", "words": "sync machines macs" },
-    { "title": "Pokémon: remove from my layout", "command": "pokemon.remove", "words": "uninstall strip button" },
-    { "title": "Pokémon: about", "command": "pokemon.about", "words": "credits help" }
+    { "title": "Pokemon: use a shared party", "command": "pokemon.use", "words": "sync machines macs" },
+    { "title": "Pokemon: stop sharing", "command": "pokemon.stop", "words": "sync machines macs" },
+    { "title": "Pokemon: remove from my layout", "command": "pokemon.remove", "words": "uninstall strip button" },
+    { "title": "Pokemon: about", "command": "pokemon.about", "words": "credits help" }
   ]
 }

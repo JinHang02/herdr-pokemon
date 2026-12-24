@@ -36,8 +36,8 @@ export default async function (box) {
     run(command, args)
     return (await till(s => s.connect?.buttons.length && s.connect.openedAt !== last)).connect
   }
-  const add = () => choose('pokemon-add', 'Pokémon: add to my layout')
-  const remove = () => choose('pokemon', 'Pokémon: remove from my layout')
+  const add = () => choose('pokemon-add', 'Pokemon: add to my layout')
+  const remove = () => choose('pokemon', 'Pokemon: remove from my layout')
   const shut = async () => {
     key('escape')
     await until(() => !w.windows())

@@ -35,7 +35,7 @@ test('the mod builds the same twice, from its own files alone, and the game in i
   }
   assert.deepEqual(
     first['hook.mjs']!.match(/^import .*/gm),
-    ["import fs from 'node:fs'"],
+    ["import fs from 'node:fs'", "import { homedir } from 'node:os'"],
     'the hook is whole in one file',
   )
   const committed = contents(path.join(import.meta.dirname, '../../mods/pokemon'))
@@ -43,4 +43,12 @@ test('the mod builds the same twice, from its own files alone, and the game in i
   assert.ok(isDeepStrictEqual(scripts(committed), scripts(first)), 'mods/pokemon is out of date: npm run build')
   const game = await import(pathToFileURL(path.join(out, 'game/register.js')).href)
   assert.equal(typeof game.register, 'function')
+})
+
+test("the palette's names have no é: Herdr finds none in what is typed, and lists them in any order", () => {
+  for (const mod of ['pokemon', 'pokemon-add']) {
+    const file = path.join(import.meta.dirname, `../../mods/${mod}/mod.json`)
+    for (const { title } of JSON.parse(fs.readFileSync(file, 'utf8')).palette)
+      assert.match(title, /^Pokemon(…|: [ -~]+)$/)
+  }
 })

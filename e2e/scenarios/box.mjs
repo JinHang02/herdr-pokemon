@@ -27,7 +27,7 @@ export default async function (box) {
   assert.ok(pane)
 
   // From the palette, and the same again closes it.
-  pick('Pokémon…')
+  pick('Pokemon…')
   await till(s => s.box?.rows.length === 8)
   assert.equal(
     now()
@@ -44,7 +44,7 @@ export default async function (box) {
   key('escape')
   await isBoxShut()
   await openBox()
-  pick('Pokémon…')
+  pick('Pokemon…')
   await isBoxShut()
   assert.equal(box.status().focused_pane, pane)
 
@@ -120,7 +120,7 @@ export default async function (box) {
   )
 
   // About, in the box there is; a long answer keeps to the window, and its rows scroll.
-  pick('Pokémon: about')
+  pick('Pokemon: about')
   await till(s => s.box?.answer.includes('PokeAPI') && s.box.answer.includes('not affiliated'))
   await sleep(300)
   shot('box-about')
@@ -168,11 +168,11 @@ export default async function (box) {
   await isBoxShut()
 
   // The palette's other entries, the strip hidden: they reach the button's copy.
-  pick('Pokémon: hide / show')
+  pick('Pokemon: hide / show')
   await till(s => s.label === 'Show Pokémon' && !s.isDrawn)
-  pick('Pokémon: switch size')
+  pick('Pokemon: switch size')
   await isSaved(s => s.size === 'normal')
-  pick('Pokémon: about')
+  pick('Pokemon: about')
   await till(s => s.box?.answer.includes('PokeAPI'))
   assert.match(await ask('party'), /^Your party:/)
   assert.match(
@@ -183,9 +183,9 @@ export default async function (box) {
   shot('box-strip-hidden')
   key('escape')
   await isBoxShut()
-  pick('Pokémon: hide / show')
+  pick('Pokemon: hide / show')
   await till(s => s.label === 'Hide Pokémon' && s.isDrawn)
-  pick('Pokémon: switch size')
+  pick('Pokemon: switch size')
   await isSaved(s => s.size === 'small')
   assert.equal(windows(), 0)
   assert.equal(box.status().focused_pane, pane)
