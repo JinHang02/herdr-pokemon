@@ -17,7 +17,7 @@ import type { Act, MenuItem } from './ui'
 import { dex } from './view-dex'
 import { plain, plainBox } from './view-plain'
 import { rowTo, Windows } from './window'
-import type { Goal, Hands, Name, Place, Top, View, Views } from './window'
+import type { Goal, Hands, Name, Place, Rest, Top, View, Views } from './window'
 
 const views: Views = { dex, box: plainBox, mart: plain('mart'), region: plain('region') }
 
@@ -29,6 +29,8 @@ const KEYS_LATE_MS = 600
 // The second click of a double one on a sign doesn't close what the first has opened.
 const DOUBLE_MS = 500
 const LIST = 'list'
+// Outlives the mod's code, and is the window's own.
+const REST = 'desk'
 const NOWHERE: Top = { offset: 0, height: 0 }
 
 let shell: Shell | null = null
@@ -75,6 +77,16 @@ export function openDesk(goal: Goal = { to: windows.tab }) {
 
 const shut = () => void (shell && closeOverlay(shell.id))
 
+// Perhaps by another version of the mod.
+function restStored(): Rest | null {
+  try {
+    const { to, at, typed, focus } = JSON.parse(localStorage.getItem(REST)!)
+    return to in views && typeof at === 'string' && typed && typeof focus === 'string' ? { to, at, typed, focus } : null
+  } catch {
+    return null
+  }
+}
+
 export class Shell {
   id: string
   ui: Ui
@@ -93,6 +105,7 @@ export class Shell {
   picture: PictureOf = () => null
   rowsPicture: PictureOf | null = null
   rowsSince = 0
+  rest = ''
   // What the e2e tests press, on the next beat.
   asked: Act[] = []
 
@@ -104,8 +117,12 @@ export class Shell {
       for (const [key, placeholder] of Object.entries(view.fields ?? {}))
         this.fields.set(`${name} ${key}`, new Field(placeholder as string, text => windows.set({ [key]: text })))
     shell = this
-    // The mod was loaded again under it: its props are all that is left.
-    if (!windows.isOpen) windows.open({ to: to ?? 'dex' })
+    // The mod was loaded again under it.
+    if (!windows.isOpen) {
+      const rest = restStored()
+      if (rest) windows.resume(rest)
+      else windows.open({ to: to ?? 'dex' })
+    }
     game.opened(true)
     this.changed()
     cx.timer.every(WATCH_MS, cx => {
@@ -135,6 +152,8 @@ export class Shell {
     if (Math.abs(now - this.lookedAt) >= LOOK_MS || windows.doing || windows.isTakingIn) {
       windows.tick()
       this.lookedAt = now
+      const rest = JSON.stringify(windows.rest())
+      if (windows.desk && rest !== this.rest) localStorage.setItem(REST, (this.rest = rest))
       // The one that takes over goes on from here.
       if (this.fit()) return
     }
@@ -372,6 +391,7 @@ export const deskState = () =>
     offset: shell.shelf.scroll.offset().y,
     height: shell.shelf.height,
     keys: windows.groups.flatMap(g => g.keys).length,
+    isDark: shell.ui.p.isDark,
     hasKeys: shell.ui.handle.is_focused(),
     renders: shell.renders,
   }
