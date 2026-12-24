@@ -88,7 +88,7 @@ Only if step 1 said `SHARED`. Ask the person to choose **Pokémon: stop sharing*
 
 Only if step 1 listed a file of Claude Code, Codex or Pi. Ask the person to choose **Pokémon: disconnect agents** and to say yes for each agent. The mod takes out its own entries; the rest of the file stays as it was. For Pi it deletes its one file; the other extensions stay. Don't edit these files yourself. A Pi that is open goes on telling until the person types `/reload` there or starts it again.
 
-**Check:** the window said "Disconnected" for each agent that was connected. Then run the look of step 1 again: it lists none of these files any more. If it still lists one, nothing was taken out of that file: show the strip and choose the command again. A file that only the mod wrote to can be left with an empty `{ }`. That is harmless, and so is an empty `extensions` folder of Pi's.
+**Check:** the window said "Disconnected" for each agent that was connected. Then run the look of step 1 again: it lists none of these files any more. If it still lists one, nothing was taken out of that file: show the strip and choose the command again. If the window says that Pi's file was changed by hand, the person deletes the file it names, and types `/reload` in each open Pi. A file that only the mod wrote to can be left with an empty `{ }`. That is harmless, and so is an empty `extensions` folder of Pi's.
 
 If the mod's folders are gone already, its entries and its file for Pi do nothing, but they are still there. To take them out, do steps 2 and 3 of [INSTALL.md](INSTALL.md) again, then come back here.
 

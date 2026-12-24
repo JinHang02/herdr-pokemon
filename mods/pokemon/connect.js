@@ -299,6 +299,11 @@ export async function planFor(io     , agent       , how     )                {
       return no("The file can't be changed: it, or its folder, is closed to writing. Allow it, then try again.")
     const text = await io.read(file)
     const was = text ?? ''
+    // Pi runs ours with a line of the person's on top all the same, and beside another of ours it would tell twice.
+    if (agent === 'pi' && !was.startsWith(MARK) && was.includes('/mods/pokemon/pi.mjs'))
+      throw new Error(
+        `was changed by hand, and is left alone: Pi still runs it. Delete it yourself, then ${isOut ? 'type /reload in each Pi that is open' : 'try again'}`,
+      )
     // What goes is what is there, whatever a person made of it.
     if (agent === 'pi' && isOut) plan.entries = was
     const put = () => (agent === 'pi' ? connectPi(was, io.hook) : connect(was, agent, io.hook))
