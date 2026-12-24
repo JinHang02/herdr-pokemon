@@ -189,6 +189,8 @@ const regionFacts = once(() =>
 // What a typed name is looked for in: without its hyphens, as `slug` drops some ("mr mime", "hooh").
 const joined = (name: string) => name.replaceAll('-', '')
 const searched = once(() => NAMES.map(joined))
+/** What is looked for, without what a number is written with: "#25", "No. 025". */
+export const soughtIn = (text: string) => text.trim().replace(/^(#|no\.?(?=\s*\d))\s*/i, '')
 
 function build(at: Standing, rev: number): Desk {
   const { save, now, isFullMoon } = at
@@ -388,8 +390,7 @@ function build(at: Standing, rev: number): Desk {
   }
 
   function search(text: string) {
-    const typed = slug(text.replace('#', ''))
-    const want = joined(typed)
+    const want = joined(slug(soughtIn(text)))
     if (!want) return { rows: [], yours: [] }
     const yours = yoursThat(m => m.nickname !== undefined && joined(slug(m.nickname)).includes(want))
     const nicked = new Set(yours.map(m => m.number))
@@ -401,7 +402,10 @@ function build(at: Standing, rev: number): Desk {
           String(i + 1)
             .padStart(3, '0')
             .startsWith(want)
-        : name === want || (name.includes(want) && isSeen(NAMES[i]!)))
+        : name === want ||
+          // The two Nidoran have one name.
+          joined(NAMES[i]!.replace(/-[fm]$/, '')) === want ||
+          (name.includes(want) && isSeen(NAMES[i]!)))
     return { rows: searched().flatMap((name, i) => (isFound(name, i) ? [row(NAMES[i]!)] : [])), yours }
   }
 
