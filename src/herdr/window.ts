@@ -4,9 +4,10 @@ import type { PictureOf } from './art'
 import type { Element } from 'gpui-kit'
 
 import type { Act, Answer, Desk, EvoStep, Mon } from '../game/desk'
-import { newId } from '../game/save'
+import { newId, TOO_NEW } from '../game/save'
 import type { RegionId } from '../game/travel-regions'
 import type { Trouble } from './game'
+import { messageOf } from './host'
 import type { CardLook } from './kit'
 import type { Family as Name } from './look'
 import type { Act as Press, Dragging, Field, Ui } from './ui'
@@ -207,6 +208,8 @@ export function undoOff(undo: Act, desk: Desk): string | null {
 export type Top = { offset: number; height: number }
 export type Views = { [N in Name]: View<any, N> }
 type States = { [N in Name]?: Place }
+// `at`: when it was last looked for. `why`: that it can't be, in words; '' for once.
+type Unsure = { id: string; at: number; why?: string }
 type Step = { tab: Name; states: States; own: States; top: Top; focus: string }
 /** What the windows need of the game and of what draws them. */
 export type Around = {
@@ -274,8 +277,8 @@ export class Windows {
   news: (News & { at: number }) | null = null
   doing: { act: Act; at: number; told: string } | null = null
   mine: { act: Act; at: number } | null = null
-  // The last change may or may not have been made. `at`: when it was last looked for.
-  unsure: { id: string; at: number } | null = null
+  // The last change may or may not have been made.
+  unsure: Unsure | null = null
   // A change being taken in, and what is still to be worked out for it.
   coming: { desk: Desk; todo: ((desk: Desk) => unknown)[] } | null = null
   posed: { of: string; question: Question } | null = null
@@ -300,7 +303,7 @@ export class Windows {
   get off(): string | null {
     if (this.trouble) return this.trouble.text
     if (!this.around.desk()) return STARTING
-    return this.unsure && 'Checking your save…'
+    return this.unsure && (this.unsure.why || 'Checking your save…')
   }
 
   // ── Opening, links and back ──
@@ -527,7 +530,7 @@ export class Windows {
   }
 
   // No press may make a second time what was made already: nothing goes on before it is known, and said.
-  private readAgain(unsure: { id: string; at: number }) {
+  private readAgain(unsure: Unsure) {
     unsure.at = Date.now()
     this.around.settle(unsure.id).then(
       isMade => {
@@ -538,7 +541,18 @@ export class Windows {
         if (this.isOpen) this.say(text)
         else this.around.toast(text)
       },
-      () => {},
+      err => {
+        const text = messageOf(err)
+        const why =
+          text === TOO_NEW
+            ? text
+            : `Your save can't be written now: ${text.replace(/\.$/, '')}. Make room on the disk if it is full: then this goes on by itself.`
+        // One that fails once may be over by the next time.
+        const says = unsure.why === undefined ? '' : why
+        if (this.unsure !== unsure || says === unsure.why) return
+        unsure.why = says
+        this.bump()
+      },
     )
   }
 

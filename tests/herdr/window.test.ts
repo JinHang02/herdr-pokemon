@@ -6,6 +6,7 @@ import type { TestContext } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 
 import type { Act, Answer, Desk, EvoStep, Mon } from '../../src/game/desk'
+import { TOO_NEW } from '../../src/game/save'
 import type { Trouble } from '../../src/herdr/game'
 import { newsOf, rowTo, steady, undoOff, Windows } from '../../src/herdr/window'
 import type { Place, View } from '../../src/herdr/window'
@@ -308,6 +309,36 @@ test('an act that fails, or that the game was too busy for, says so and frees th
   w.act(swap)
   await answer(null)
   assert.match(w.line().text!, /still being saved/)
+})
+
+test('while the save can not be written the buttons say why and what to do, and work again once it is over', async () => {
+  const off = () => w.deal({ label: 'Swap', act: swap }).off
+  for (const [why, says] of [
+    ['No space left on device.', /^Your save can't be written now: No space left on device\. Make room on the disk/],
+    [TOO_NEW, /Update the mod\.$/],
+  ] as const) {
+    reads.length = 0
+    w.open({ to: 'box' })
+    w.act(swap)
+    await answer({ text: 'It may have been saved.', isDone: false, isUnsure: true })
+    reads[0]!.fail(new Error(why))
+    await soon()
+    assert.equal(off(), 'Checking your save…', 'once may be over by the next time')
+    later(5000)
+    reads[1]!.fail(new Error(why))
+    await soon()
+    assert.match(off()!, says)
+    later(5000)
+    const { changes } = w
+    assert.match(off()!, says)
+    reads[2]!.fail(new Error(why))
+    await soon()
+    assert.equal(w.changes, changes, 'nothing is drawn anew for the same words')
+    later(5000)
+    reads[3]!.done(false)
+    await soon()
+    assert.deepEqual([off(), w.line().text], [undefined, 'Your last change was not saved: nothing was changed.'])
+  }
 })
 
 test('a change of which nobody knows whether it was made: nothing can be pressed until it is known, and said', async () => {

@@ -113,6 +113,29 @@ export default async function (box) {
   await isSaved(() => order().join() === 'a,b,c')
   await desk(d => !d.line.canUndo && d.line.text?.startsWith('Undone.'))
 
+  // An answer that is lost: found out, and said. Then with a save that can't be written, until it can.
+  await ask('lose', 'answer')
+  await ask('press', 'swap')
+  await desk(d => !d.off && d.line.text === 'Your last change was saved.')
+  assert.equal(order().join(), 'x5,b,c')
+  await ask('choose', 'a')
+  const folder = `${app}/data/pokemon`
+  fs.chmodSync(folder, 0o555)
+  try {
+    await ask('press', 'swap')
+    await desk(d => d.off?.startsWith("Your save can't be written now"))
+    console.log(now().desk.off)
+    await look('windows-unwritten')
+  } finally {
+    fs.chmodSync(folder, 0o755)
+  }
+  await desk(d => !d.off && d.line.text === 'Your last change was not saved: nothing was changed.')
+  assert.equal(order().join(), 'x5,b,c')
+  await ask('lose', '')
+  await ask('press', 'swap')
+  await isSaved(() => order().join() === 'a,b,c')
+  await ask('choose', 'x5')
+
   // At rest nothing is drawn.
   await sleep(2500)
   const { renders } = now().desk
@@ -153,16 +176,23 @@ export default async function (box) {
   await desk(d => d.tab === 'mart')
   await look('windows-after-crossing')
 
-  // The mod loaded again under half a word: it can be typed to its end.
+  // The mod loaded again under half a word, in the middle of a change: the word can be typed to its end, and what became
+  // of the change is said.
   await ask('press', 'tab-box')
   for (const c of 'pi') await ask('key', c, c)
   await desk(d => d.s.q === 'pi' && d.at === 'search')
+  const were = order().join()
+  await ask('lose', 'late')
+  await ask('press', 'swap')
+  await isSaved(() => order().join() !== were)
+  await desk(d => d.isWaiting && d.at === 'search')
   const { startedAt } = now()
   fs.appendFileSync(`${app}/mods/pokemon/main.js`, '\n')
   await till(s => s.startedAt !== startedAt)
   run('pokemon.watched yes')
   await until(() => (shot('windows-now'), now()?.isDrawn && now().desk?.renders))
   await desk(d => d.tab === 'box' && d.s?.q === 'pi' && d.at === 'search')
+  await desk(d => !d.off && d.line.text === 'Your last change was saved.')
   await look('windows-reloaded')
   assert.equal(windows(), 1)
   await ask('key', 'k', 'k')
