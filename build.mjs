@@ -13,7 +13,9 @@ const { goodsFiles } = await import('./src/herdr/goods.ts')
 const SRC = path.join(import.meta.dirname, 'src')
 const ENGINE = path.join(SRC, 'engine/claude-code.ts')
 const ENTRY = path.join(SRC, 'herdr/main.ts')
-const read = f => stripTypeScriptTypes(fs.readFileSync(path.join(SRC, f), 'utf8'))
+// Some versions of Node leave another blank where a type had an é or a ₽: the build is to be the same with all of them.
+const stripped = file => stripTypeScriptTypes(fs.readFileSync(file, 'utf8')).replace(/[\u00a0\u2002]/g, ' ')
+const read = f => stripped(path.join(SRC, f))
 const IMPORT_LINE = /^import\b[^'"]*'[^']+'\n/gm
 const IMPORT = /^((?:import|export)\b[^'";]*?\bfrom |import )'([^']+)'/gm
 
@@ -42,7 +44,7 @@ export function build(out, entry = ENTRY) {
   const add = file => {
     if (files.has(file)) return
     files.set(file, null)
-    const text = stripTypeScriptTypes(fs.readFileSync(file, 'utf8')).replace(IMPORT, (all, head, name) => {
+    const text = stripped(file).replace(IMPORT, (all, head, name) => {
       if (name !== 'claude-code' && !name.startsWith('.')) return all
       const target = name === 'claude-code' ? ENGINE : path.resolve(path.dirname(file), `${name}.ts`)
       add(target)
