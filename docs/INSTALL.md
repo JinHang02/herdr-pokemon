@@ -11,7 +11,7 @@ By hand it works too: you are then "the person", and run the commands yourself. 
 ## Rules
 
 - Write only to `mods/pokemon` and `mods/pokemon-add` in Herdr's folder, `~/.config/herdr-app`, or where `HERDR_APP_HOME` says. Never write to its `data` or `layouts`: the first holds the person's Pokémon.
-- Don't rename the two folders. The mod finds itself by their names. If another mod has one of these names already, stop and ask.
+- Don't rename the two folders. The mod finds itself by their names. Another mod can have one of these names already: step 1 looks, before anything is written.
 - **The person answers every Pokémon window**, and chooses what is written here in bold in Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P on Windows). Tell them what to choose, then wait. The palette spells the names without the accent: **Pokemon: …**.
 - The person quits and opens Herdr. The terminals keep running meanwhile, and you in one of them.
 - If the clone is refused, ask the person to sign in to GitHub (`gh auth login`). If `git` or `python3` asks to install developer tools on a Mac, ask them to accept, then wait.
@@ -23,7 +23,24 @@ This only reads. The commands of this page are for a terminal inside Herdr.
 
 1. `herdr-app status` answers: Herdr is open. If the command isn't found, ask the person to install the [Herdr](https://herdr.dev) desktop app and to open it once.
 2. Herdr's folder has a `mods` folder. If not, Herdr was never opened: ask the person to open it.
-3. Is `mods/pokemon` there already? Ask the person whether they ever added the strip. If they did, this is an update: follow [UPDATE.md](UPDATE.md) instead. If they didn't, go on here.
+3. Is `mods/pokemon` or `mods/pokemon-add` there already, and is it this mod? On a Mac:
+
+   ```sh
+   (cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods" && ls -d pokemon pokemon-add; grep -H '^  "title"' pokemon/mod.json pokemon-add/mod.json)
+   ```
+
+   On Windows, in PowerShell:
+
+   ```powershell
+   $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+   "$app\mods\pokemon", "$app\mods\pokemon-add" | Where-Object { Test-Path $_ }
+   Select-String -Pattern '^  "title"' -Path "$app\mods\pokemon\mod.json", "$app\mods\pokemon-add\mod.json" -ErrorAction SilentlyContinue | ForEach-Object { $_.Path + ' ' + $_.Line }
+   ```
+
+   The title of `pokemon` must be `Pokémon Journey` and that of `pokemon-add` must be `Pokémon Journey: add`. If a folder is there with another title or with none, it is someone else's mod: stop and tell the person, and write nothing to it. If neither folder is there, go on with 4.
+
+   If they are this mod's, ask the person whether they ever added the strip. If they did, this is an update: follow [UPDATE.md](UPDATE.md) instead. If they didn't, go on here.
+
 4. **On Windows only:** `git --exec-path` must end in `/libexec/git-core`, as `C:/Program Files/Git/mingw64/libexec/git-core` does. If it doesn't, the person needs [Git for Windows](https://gitforwindows.org) with its usual settings, and has to open Herdr again after installing it. Ask the person whether Herdr is set to use WSL. If it is, stop: the mod doesn't work with it.
 5. Is there a party of the [Claude Code mod](https://github.com/JinHang02/claude-code-pokemon) on this computer? The game brings it over as soon as the strip is there. Don't ask the person: [step 1 of MIGRATE.md](MIGRATE.md#1-look-at-both-saves) shows it. Do that step now, then come back here. If it lists no file of Claude Code, they have no party there. If it finds no Pokémon in Claude Code's files, or a DAMAGED `store.json` of Herdr's own with no strip yet, that is no reason to stop: go on with step 2. If it says to stop for anything else, stop.
 6. Tell the person what the mod runs, reads, writes and downloads: see [What is recorded](#what-is-recorded).

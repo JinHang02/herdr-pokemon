@@ -89,7 +89,9 @@ cd herdr-pokemon
 
 ## 3. Copy the two folders
 
-In the folder of the repo. On a Mac:
+First see that the two folders in Herdr are this mod's, with the look in [step 1 of INSTALL.md](INSTALL.md#1-look-first), number 3. The title of `pokemon` must be `Pokémon Journey` and that of `pokemon-add`, if it is there, `Pokémon Journey: add`. If a folder has another title or none, stop and tell the person: copy nothing over it.
+
+Then, in the folder of the repo. On a Mac:
 
 ```sh
 cp -R mods/pokemon mods/pokemon-add "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/"

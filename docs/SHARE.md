@@ -87,7 +87,7 @@ These steps are for a Mac. For when `studio` is gone for good, or another Mac sh
 3. In the Terminal app, put this Mac's own party aside and the copy in its place:
 
    ```sh
-   cd ~/.config/herdr-app/data/pokemon && test -f shared.json.last &&
+   cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon" && test -f shared.json.last &&
      mv store.json "own-party-$(date +%Y%m%d-%H%M%S).json" && cp shared.json.last store.json
    ```
 

@@ -151,10 +151,11 @@ On Windows, in PowerShell:
 
 ```powershell
 $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
-cd "$app\data\pokemon" -ErrorAction Stop
-Get-Item store.json.before-migration-DATE -ErrorAction Stop
-if (Test-Path store.json) { Rename-Item store.json "store.json.from-claude-code-$(Get-Date -Format yyyyMMdd-HHmmss)" }
-Rename-Item store.json.before-migration-DATE store.json
+$save = "$app\data\pokemon\store.json"
+if (Test-Path "$save.before-migration-DATE") {
+  if (Test-Path $save) { Rename-Item $save "store.json.from-claude-code-$(Get-Date -Format yyyyMMdd-HHmmss)" -ErrorAction Stop }
+  Rename-Item "$save.before-migration-DATE" store.json
+} else { "There is no $save.before-migration-DATE" }
 ```
 
 Open Herdr again. Until the person is sure, keep the file put aside: it is the only copy of that party.

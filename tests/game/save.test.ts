@@ -882,12 +882,12 @@ test("the evolution setting and a member's announcement survive a reload; anythi
   expect(loadSave({ ...emptySave(), party: [{ ...pikachu, isAnnounced: 'yes' }] }).party[0]).toEqual(pikachu)
 })
 
-test('time together of two Macs is counted once, however far apart their clocks are', () => {
+test('time together of two Macs is counted once, with clocks up to 10 minutes apart', () => {
   const save = loadSave({
     party: [{ id: 'a', species: 'pichu', form: 'regular', isShiny: false, xp: 0, evolutions: 0 }],
   })
   const MIN = 60_000
-  for (const skew of [0, 1000, 30_000, 2 * MIN, 5 * MIN]) {
+  for (const skew of [0, 1000, 30_000, 2 * MIN, 5 * MIN, 10 * MIN]) {
     let t = { at: 1_000_000, ms: {} as Record<string, number> }
     for (let n = 1; n <= 60; n++) {
       t = addTogether(t, save, 1_000_000 + n * MIN)

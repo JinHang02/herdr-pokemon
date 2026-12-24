@@ -100,7 +100,11 @@ At the end, ask them to step to a layout they want to keep, such as Herdr's own,
 
 ## 6. Delete the mod, then restart Herdr
 
-Herdr can stay open for this: with the strip out of every layout, the game no longer runs. Tell the person what you will delete. Then, on a Mac:
+Herdr can stay open for this: with the strip out of every layout, the game no longer runs.
+
+First see that the two folders are this mod's, with the look in [step 1 of INSTALL.md](INSTALL.md#1-look-first), number 3. The title of `pokemon` must be `Pokémon Journey` and that of `pokemon-add` must be `Pokémon Journey: add`. If a folder that is there has another title or none, stop and tell the person: delete nothing.
+
+Tell the person what you will delete. Then, on a Mac:
 
 ```sh
 (cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}" && rm -rf mods/pokemon mods/pokemon-add mods/pokemon-pictures ~/.local/state/pokemon-herdr)
@@ -173,7 +177,7 @@ If they still have a party in Claude Code, that one stays. A later install would
 Ask before each of these:
 
 - **A key** that step 1 found in `keys.json`: take out that one entry. The rest stays.
-- **The clone of the repo.** `git remote get-url origin` in it must name `JinHang02/herdr-pokemon`. `git status --short`, `git stash list` and `git log HEAD --branches --not --remotes --oneline` must all print nothing, or there is work in it that exists nowhere else: then leave it. Otherwise delete that one folder.
+- **The clone of the repo.** `git remote get-url origin` in it must name `JinHang02/herdr-pokemon`. `git status --short --ignored`, `git stash list` and `git log HEAD --branches --not --remotes --oneline` must all print nothing, or there is work in it that exists nowhere else: then leave it. Otherwise delete that one folder.
 - **The other Mac in Herdr:** `hc machine rm studio`, with its real name. Only if the person doesn't work on it from here; its terminals keep running there.
 - **On the Mac that kept the party**, the person can turn back what they changed in **System Settings** for it: Remote Login, sleep, and automatic macOS updates. Only they know whether something else needs it. The ssh key in the keychain and the host key are theirs too, and can stay.
 - Git for Windows, Node.js and Herdr itself stay.
