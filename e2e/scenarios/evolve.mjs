@@ -7,6 +7,7 @@ import { person } from '../person.mjs'
 
 const LV15 = 790
 const LV20 = 1700
+const LV35 = 4700
 const FRIENDS = 11 * 60 * 60_000
 const box = [
   member('pichu', 'pichu', 100, { togetherMs: FRIENDS }),
@@ -16,11 +17,15 @@ const box = [
   member('nincada', 'nincada', LV20),
   member('onix', 'onix', 100),
   member('haunter', 'haunter', 100),
+  member('koffing', 'koffing', LV35),
 ]
 const bag = { 'fire-stone': 1, 'thunder-stone': 1, 'metal-coat': 1, 'linking-cord': 1, 'rare-candy': 1 }
 export const store = {
   save: { party: [member('a', 'charmander', LV16), member('b', 'eevee', 100)], box, bag, evolution: 'manual', journey },
 }
+
+// It waits for eleven evolutions.
+export const cap = 240_000
 
 export default async function (sandbox) {
   const { run, shot, restart } = sandbox
@@ -126,8 +131,22 @@ export default async function (sandbox) {
   await plays('alola')
   await isSaved(s => s.party.some(m => m.species === 'raichu' && m.form === 'alola'))
 
-  // By a trade, and by one with an item.
+  // From the menu too, whose row names that form.
   await away('raichu')
+  say('pokemon region galar')
+  await isSaved(s => s.region === 'galar')
+  await out('koffing')
+  await told('Koffing is ready to evolve!')
+  await menuOf('koffing')
+  await click('EVOLVE')
+  await says('EVOLVE INTO WEEZING (GALAR) NOW')
+  shot('evolve-galar-row')
+  await click('EVOLVE INTO WEEZING (GALAR) NOW')
+  await plays('galar', 'either')
+  await isSaved(s => s.party.some(m => m.id === 'koffing' && m.species === 'weezing' && m.form === 'galar'))
+
+  // By a trade, and by one with an item.
+  await away('weezing')
   await out('haunter')
   say('pokemon give linking-cord haunter')
   await plays('cord')

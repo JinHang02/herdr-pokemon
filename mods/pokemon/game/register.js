@@ -3280,6 +3280,7 @@ export const glance = () => ({
     level: level(m.xp),
     x: status.actors[i]?.x,
   })),
+  walkers: fitted?.lefts.length,
   mood: status.mood?.kind ?? null,
   isWorking: status.isWorking,
   isBlocked: Boolean(status.isBlocked),

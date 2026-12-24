@@ -21,7 +21,7 @@ It may export `mod` (a mod folder; the built game without it) `store` (the game'
 
 One folder, `/private/tmp/herdr-e2e-*`, holds its Herdr home, OS home, Claude folder, core state and temporary files, and its core runs in a session of that name. Sounds, updates and telemetry are off. Programs that mods and terminals start get that home too, so an import never sees your save, and the dialog of the agents never reaches your `~/.claude` or `~/.codex`: `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are in there as well. There is no `node` in its `PATH` unless a scenario puts one in `root/bin`. The app and core programs are the installed ones, only run.
 
-It quits what it started and deletes the folder after success, failure, Ctrl+C or 3 minutes (`install` and `plays`: 4; `commands`, `journey`, `cost` and the three `cpu`: almost 5), and fails if your own Herdr stopped, or your layouts, keys, settings or mods changed, meanwhile. Only `kill -9` leaves things behind.
+It quits what it started and deletes the folder after success, failure, Ctrl+C or 3 minutes (`install`, `plays` and `evolve`: 4; `share`: 8; `commands`, `journey`, `cost` and the three `cpu`: almost 5), and fails if your own Herdr stopped, or your layouts, keys, settings or mods changed, meanwhile. Only `kill -9` leaves things behind.
 
 ## What you see
 

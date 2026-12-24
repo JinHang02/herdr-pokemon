@@ -43,6 +43,21 @@ export function person(box) {
     }
     throw new Error(`no menu for ${species}: ${JSON.stringify(now().party)}`)
   }
+  // It walks in, and the party can stand in front of it: some balls miss. A throw takes its chances as it starts; all
+  // else keeps its own.
+  const hit = async rolls => {
+    for (let tries = 0; tries < 30; tries++) {
+      const { wild } = await till(s => !s.ball)
+      run(`pokemon.dice ${rolls}`)
+      run(`pokemon.click ${Math.round(wild.x) + 5 + (tries % 3) * 3} ${20 + (tries % 2) * 3}`)
+      await sleep(300)
+      run('pokemon.dice')
+      if (!now().ball) continue
+      const { ball } = await till(s => s.ball !== 'fly')
+      if (ball && ball !== 'miss') return
+    }
+    throw new Error(`no ball hit: ${JSON.stringify(now())}`)
+  }
   const isBoxShut = () => till(s => !s.box)
   const openBox = async () => {
     if (now().box) return
@@ -89,7 +104,7 @@ export function person(box) {
     click: text => point('down', text),
     doubleClick: text => point('down', text, 2),
     hover: text => point('move', text),
-    type: text => [...text].forEach(c => key(c.toLowerCase(), c)),
+    type: text => [...text].forEach(c => (c === ' ' ? key('space') : key(c.toLowerCase(), c))),
     isSaved: check =>
       box
         .until(() => check(saved()), 20_000)
@@ -98,6 +113,7 @@ export function person(box) {
         }),
     isShut,
     menuNow,
+    hit,
     say: command => run(`pokemon.run ${command}`),
     async menuOf(species) {
       // The state shared may still be the one from before the last answer.

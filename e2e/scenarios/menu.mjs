@@ -5,7 +5,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { journey, LV16, member } from '../party.mjs'
 import { person } from '../person.mjs'
 
-const stored = Array.from({ length: 14 }, (_, i) => member(`pc${i}`, i === 13 ? 'pikachu' : 'eevee', 100 + i * 60))
+const species = ['mr-mime', 'flabebe', ...Array(11).fill('eevee'), 'pikachu']
+const stored = species.map((name, i) => member(`pc${i}`, name, 100 + i * 60))
 const bag = {
   'fire-stone': 1,
   'water-stone': 2,
@@ -178,6 +179,16 @@ export default async function (box) {
   shot('menu-swap-none')
   key('backspace')
   key('backspace')
+  // Without the signs of its name.
+  for (const [typed, name] of [
+    ['mr mime', 'Mr. Mime'],
+    ['flabebe', 'Flabébé'],
+  ]) {
+    type(typed)
+    await says(`Find: ${typed}`, `▸ ${name}`)
+    shot(`menu-swap-${typed.replace(' ', '-')}`)
+    for (const _ of typed) key('backspace')
+  }
   type('pika')
   await says('Find: pika', '▸ Pikachu')
   key('enter')

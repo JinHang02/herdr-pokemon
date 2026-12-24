@@ -76,8 +76,15 @@ export default async function (box) {
   await sleep(500)
   assert.equal(saved().bag['fire-stone'], 999, 'no more than 999 of one')
   shot('screens-mart-bag-full')
+  // A Pokémon clicked beside it opens no menu, then or once the Mart is shut.
+  for (const { x } of now().party) for (const dx of [7, 11, 15]) run(`pokemon.click ${Math.round(x) + dx} 20`)
+  await sleep(500)
+  shot('screens-mart-clicked-beside')
+  assert.deepEqual([now().menu, now().screen], [null, 'mart'])
   await click('✕')
   await isShut()
+  await sleep(1000)
+  assert.equal(now().menu, null)
 
   // By key: every tab, a tab's far end, a number, a buy, and x; a letter closes it and goes to the command box.
   await mart()

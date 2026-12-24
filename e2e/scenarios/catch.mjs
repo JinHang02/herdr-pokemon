@@ -1,5 +1,6 @@
 // A wild Pokémon: it comes, a click throws a ball, it breaks free, runs away or is caught, and there is room or not.
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { SPECIES } from '../../src/game/species-data.ts'
@@ -17,28 +18,13 @@ export const store = {
 }
 
 export default async function (box) {
-  const { run, shot, restart } = box
+  const { app, run, shot, start, quit, restart } = box
   const w = person(box)
-  const { now, till, told, say, saved, isSaved } = w
+  const { now, till, told, say, saved, isSaved, hit } = w
   const comes = async name => {
     await till(s => !s.ball && !s.wild)
     say(`pokemon-play wild ${name}`)
     await till(s => s.wild && s.toasts.at(-1)?.includes('appeared!'), 20_000)
-  }
-  // It walks in, and the party can stand in front of it: some balls miss. A throw takes its chances as it starts; all
-  // else keeps its own.
-  const hit = async rolls => {
-    for (let tries = 0; tries < 30; tries++) {
-      const { wild } = await till(s => !s.ball)
-      run(`pokemon.dice ${rolls}`)
-      run(`pokemon.click ${Math.round(wild.x) + 5 + (tries % 3) * 3} ${20 + (tries % 2) * 3}`)
-      await sleep(300)
-      run('pokemon.dice')
-      if (!now().ball) continue
-      const { ball } = await till(s => s.ball !== 'fly')
-      if (ball && ball !== 'miss') return
-    }
-    throw new Error(`no ball hit: ${JSON.stringify(now())}`)
   }
   const isBack = () => till(s => s.wild && !s.ball)
   await w.ready()
@@ -138,4 +124,15 @@ export default async function (box) {
   assert.deepEqual([saved().party, saved().box, saved().dex], [was.party, was.box, was.dex])
   await till(s => s.party[2]?.species === 'bulbasaur')
   shot('catch-restarted')
+
+  // With no one in the party it has its own size: a ball reaches it where it reaches any other.
+  await quit()
+  fs.writeFileSync(`${app}/data/pokemon/store.json`, JSON.stringify({ save: { ...store.save, party: [], box: [] } }))
+  await w.again(start)
+  await comes('pidgey')
+  await sleep(2000)
+  shot('catch-empty-party')
+  await hit('0.1')
+  await told('Pidgey was caught! It joined your party.')
+  await isSaved(s => s.party.length === 1 && s.party[0].species === 'pidgey')
 }

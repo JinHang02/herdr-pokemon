@@ -8,7 +8,7 @@ import { person } from '../person.mjs'
 import { vars } from './commands.mjs'
 
 export { vars }
-export const cap = 420_000
+export const cap = 480_000
 export const store = {
   save: { party: [member('a', 'eevee', 100), member('b', 'pidgey', 400)], earned: 5000, journey },
 }
@@ -176,6 +176,18 @@ export default async function (box) {
   shot('share-back')
   assert.deepEqual(now().toasts, ['This Mac now plays with the party on den.'])
 
+  // Lost in the middle of a catch: the visitor is back, or it says that no one knows.
+  w.say('pokemon-play wild eevee')
+  await till(s => s.wild, 20_000)
+  await w.hit('0.1')
+  den.cut()
+  const lost = s => s.toasts.find(t => /couldn't be kept|may have been saved/.test(t))
+  console.log(`a catch while den is gone: ${lost(await till(lost, 60_000))}`)
+  shot('share-catch-lost')
+  den.mend()
+  await till(s => !s.trouble && s.party.length === 3 && s.isDrawn, 30_000)
+  assert.equal(den.store().save.box.length, 8)
+
   // The longest notice, on the small strip; and a press on its button.
   // As long as Herdr lets a name be.
   const long = 'macbook-pro-in-the-living-room-2'
@@ -256,4 +268,17 @@ export default async function (box) {
   await until(() => file().save.version < 1000)
   await sleep(500)
   shot('share-stopped')
+
+  // A new Mac that played with den's party from its first day still gets its own first starter after it.
+  await box.quit()
+  fs.writeFileSync(`${app}/data/pokemon/store.json`, JSON.stringify({ shared: { id: den.id, name: 'attic' } }))
+  await w.again(box.start)
+  await till(s => s.party.length === 3)
+  // What stays with this Mac is written to its own file.
+  w.say('pokemon size small')
+  await until(() => file().save?.size === 'small')
+  await open('stop sharing')
+  await yes()
+  await w.says('KANTO · NEW PARTNER')
+  shot('share-new-mac')
 }

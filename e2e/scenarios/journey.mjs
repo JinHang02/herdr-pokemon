@@ -154,6 +154,12 @@ export default async function (box) {
   await opens('restart', 'Restart your journey')
   await opens('restart yes', 'KANTO · NEW PARTNER')
   await isSaved(s => !s.party.length && !s.box?.length && s.journey.starters.kanto === 'due')
+  // Put off: no one of the old party walks on in the strip.
+  key('x')
+  await isShut()
+  await till(s => !s.party.length && !s.walkers)
+  await sleep(500)
+  shot('journey-restarted-empty')
   await write('choose bulbasaur')
   await enter()
   await isSaved(

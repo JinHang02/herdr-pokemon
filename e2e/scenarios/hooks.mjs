@@ -96,6 +96,12 @@ export const hooksOf = agent => async box => {
   shot(`hooks-${agent}-failed`)
   await earns('tests failed', 0)
   await mood(s => !s.mood)
+  // One that prints its failure first, in a pipe that hides how it ended.
+  const output = '  1 failed\n    [chromium] › a.spec.ts:3:1 › adds\n  4 passed (3.2s)'
+  await hook(a, after(agent, { command: 'npx playwright test | tail', output }))
+  await mood(s => s.mood === 'faint')
+  await earns('one of five in a browser failed', 0)
+  await mood(s => !s.mood)
   // Codex tells a build that failed only by what it printed.
   await hook(a, after(agent, { command: 'npm run build', output: 'Found 3 errors.', fails: true }))
   await mood(s => s.mood === 'faint')
