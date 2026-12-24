@@ -26,7 +26,7 @@ const KIT = `
   export class View {}
   export const Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: (_id, trigger) => div().child(trigger) }
   export const v_virtual_list = (_id, count, sizes, key, rows) => div().children(rows({ start: 0, end: Math.min(count, 6) }))
-  const handle = () => ({ offset: () => ({ x: 0, y: 0 }), content_size: () => ({ height: 900 }), viewport_size: () => ({ height: 300 }), scroll_to_item() {}, release() {} })
+  const handle = () => ({ offset: () => ({ x: 0, y: 0 }), content_size: () => ({ height: 900 }), viewport_size: () => ({ height: 300 }), scroll_to_item(i) { this.to = i }, release() {} })
   export const ScrollHandle = { new: handle }, VirtualListScrollHandle = { new: handle }
   export const InputState = { new() {
     let text = ''; const on = {}
@@ -74,7 +74,11 @@ test('a search finds nicknames and kinds, whatever is typed between the letters,
     { title: 'In your box', keys: [] },
   ])
   const mime = change(SAVES.kanto, s => ({ box: [{ ...s.box![0]!, id: 'm', species: 'mr-mime' }] }))
-  for (const q of ['mr mime', 'mr. mime', 'mrmime', 'Mr-M']) assert.deepEqual(keys(at(mime, { q }), mime), ['m'], q)
+  for (const q of ['mr mime', 'mr. mime', 'mrmime', 'Mr-M', '122', '#122', 'No. 122', '12'])
+    assert.deepEqual(keys(at(mime, { q }), mime), ['m'], q)
+  for (const q of ['22', '1220']) assert.deepEqual(keys(at(mime, { q }), mime), [], q)
+  const early = change(SAVES.kanto, s => ({ box: [{ ...s.box![0]!, id: 'b', species: 'bulbasaur' }] }))
+  for (const q of ['1', '001', 'no 1']) assert.deepEqual(keys(at(early, { q }), early), ['b'], q)
   assert.deepEqual(keys(at(kanto, { q: '?!' }), kanto), [])
   assert.equal(keys(at(kanto, { q: '  ' }), kanto).length, 94)
 })
@@ -310,7 +314,20 @@ test('an evolution that is off stays, and says why: at night, Everstone, resting
   const boxed = change(SAVES.kanto, s => ({ box: [{ ...s.box![0]!, id: 'm', species: 'pikachu', nickname: 'Pip' }] }))
   const inBox = actionsOf(at(boxed), boxed)
   assert.deepEqual([inBox.grow, inBox.lacks], [[], []])
-  assert.deepEqual(inBox.why, ['Your Thunder Stone works on Pip. Swap it into your party first.'])
+  // Right under how it evolves.
+  assert.deepEqual(inBox.how.slice(1), ['Your Thunder Stone works on Pip. Swap it into your party first.'])
+  assert.match(inBox.how[0]!, /^Evolves with/)
+  assert.deepEqual(inBox.why, [])
+})
+
+test('one in the box whose level has come is said to be ready, not to evolve at a level it is past', () => {
+  const boxed = (more: Partial<Member>) => {
+    const desk = change(SAVES.kanto, s => ({ box: [{ ...s.box![0]!, id: 'm', species: 'gastly', ...more }] }))
+    return actionsOf(at(desk), desk).how
+  }
+  assert.deepEqual(boxed({ xp: 25 ** 3 * 2 }), ['Ready to evolve. Swap it into your party first.'])
+  assert.deepEqual(boxed({ xp: 100 }), ['Evolves at Lv 25.'])
+  assert.deepEqual(boxed({ xp: 25 ** 3 * 2, heldItem: 'everstone' }), [])
 })
 
 test('a question that can no longer be asked is none', () => {
@@ -391,7 +408,7 @@ test('a nickname: what is typed is saved, cleared, or refused with its reason', 
   assert.equal(badName('Volt', kanto.party[2]!, kanto), null)
   assert.deepEqual(actionsOf(at(kanto, { at: 'p2' }), kanto).name, {
     label: 'Change nickname',
-    set: { name: 'Volt', sent: undefined, held: undefined, edit: undefined },
+    set: { name: 'Volt', sent: undefined, edit: undefined },
   })
   assert.equal(actionsOf(at(kanto, { at: 'p1' }), kanto).name.label, 'Give nickname')
 })
@@ -441,12 +458,12 @@ let clock = 1_000_000
 const cx = {
   notify() {},
   timer: { after: (_ms: number, then: (cx: any) => void) => then(cx) },
-  stop_propagation: () => void stopped++,
+  stop_propagation() {},
 } as any
-let stopped = 0
 // The shell in short: the state is held by the real Windows, the parts are the real kit's.
 function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
   const asked: Act[] = []
+  const toasts: string[] = []
   let answer: (a: Answer | null) => void = () => {}
   const other: View<any, any> = { ...box, draw: () => null as any }
   const w = new Windows({ dex: other, box, mart: other, region: other } as any, {
@@ -457,7 +474,7 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
     note() {},
     noted: () => null,
     family: () => [],
-    toast() {},
+    toast: text => void toasts.push(text),
     top: () => ({ offset: 0, height: 400 }),
     focus: () => '',
     changed() {},
@@ -484,6 +501,7 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
     w,
     ui,
     asked,
+    toasts,
     fields,
     texts,
     line: '',
@@ -514,7 +532,7 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
         ui,
         off: w.off,
         set: next => w.set(next),
-        act: act => void w.act(act),
+        act: act => w.act(act),
         go: goal => w.go(goal),
         deal: choice => w.deal(choice),
         isLinked: Boolean(w.own.box),
@@ -743,7 +761,7 @@ const away = (it: Opened) => {
   it.ui.begin('box')
   read(box.draw(hands).side)
   clock += 600
-  out({}, cx)
+  out?.({}, cx)
   it.draw()
 }
 const typed = (text: string, before = (_: Opened) => {}) => {
@@ -765,9 +783,8 @@ test('a nickname: typed, saved by Enter, by its button or by clicking away, and 
   const act = { do: 'name', id: 'p1', name: 'Bean' }
   for (const save of [enter, (it: Opened) => it.press('save'), away]) {
     const it = typed('Bean')
-    stopped = 0
     save(it)
-    assert.deepEqual([it.asked, it.s.name, stopped], [[act], 'Bean', save === away ? 1 : 0])
+    assert.deepEqual([it.asked, it.s.name], [[act], 'Bean'])
     await it.answer(named('Bean'))
     assert.deepEqual([it.s.name, it.ui.at, it.has('name'), it.line], [undefined, 'nick', false, 'Done.'])
     // Nothing of it is left: neither for Escape nor for an undo.
@@ -778,41 +795,171 @@ test('a nickname: typed, saved by Enter, by its button or by clicking away, and 
     assert.deepEqual([it.s.name, it.has('name')], ['', true])
   }
   let it = typed('two words')
-  stopped = 0
   away(it)
-  assert.deepEqual([it.asked, it.s.name, stopped], [[], 'two words', 1])
+  assert.deepEqual([it.asked, it.s.name], [[], 'two words'])
   assert.ok(it.texts.some(text => /one word/.test(text)))
   it.key('escape')
   assert.deepEqual([it.s.name, it.ui.at, it.asked], [undefined, 'nick', []])
   it = typed('')
-  stopped = 0
   away(it)
-  assert.deepEqual([it.asked, it.s.name, stopped], [[], undefined, 0], 'as it was: nothing is saved')
+  assert.deepEqual([it.asked, it.s.name], [[], undefined], 'as it was: nothing is saved')
 })
 
-test('a nickname that could not be saved is still there, and nobody is held by it', async () => {
-  // While another change is on its way.
-  let it = typed('Bean', it => it.w.act({ do: 'take', id: 'p0' }))
+for (const id of ['p1', 'b7'])
+  test(`from the menu of ${id}, a nickname can be typed at once, in sight, over the old one, and not into the search`, () => {
+    const it = open(kanto, { at: id }, [640, 480])
+    const pick = (label: RegExp) => {
+      clock += 600
+      it.w.deal(it.w.choices().find(c => label.test(c.label))!).onPress(cx)
+      it.draw()
+    }
+    pick(/nickname$/)
+    assert.equal(it.ui.at, 'name')
+    assert.equal((it.ui.sideScroll as any).to, 2)
+    it.key('b', 'b')
+    assert.deepEqual([it.s.q, it.ui.at], ['', 'name'])
+    it.key('escape')
+    assert.deepEqual([it.s.name, it.ui.at], [undefined, 'nick'])
+    if (id !== 'p1') return
+    for (const at of ['gift-0', 'tohold', 'noitem']) {
+      ;(it.ui.sideScroll as any).to = 0
+      pick(/^Give item$/)
+      assert.deepEqual([it.ui.at, (it.ui.sideScroll as any).to], ['gift-0', 2])
+      it.ui.go(at, cx)
+      it.key('escape')
+      assert.deepEqual([it.s.edit, it.ui.at], [undefined, 'item'], at)
+    }
+  })
+
+test('arrows go between the three Swap buttons, which are one stop of the Tab key: never the lead first', () => {
+  const it = open(kanto, { at: 'b7' })
+  for (let n = 0; !it.ui.at.startsWith('swap-'); n++) (assert.ok(n < 40), it.key('tab'), it.ui.step(1, cx), it.draw())
+  assert.equal(it.ui.at, 'swap-2')
+  it.key('left')
+  assert.equal(it.ui.at, 'swap-1')
+  assert.match(it.preview!, /Kakuna Lv 12 goes to the box/)
+  it.key('left')
+  it.key('left')
+  assert.equal(it.ui.at, 'swap-0')
+  it.key('right')
+  it.ui.step(1, cx)
+  assert.doesNotMatch(it.ui.at, /^swap-/)
+})
+
+test('nothing of the party that leads to a change is on while the party is away', () => {
+  const it = open(kanto, { at: 'p1' })
+  it.w.trouble = { text: 'Waiting for the party.' } as any
+  it.draw()
+  for (const id of ['aim', 'item', 'nick', 'release']) it.press(id)
+  assert.deepEqual(
+    [it.s.aim, it.s.edit, it.s.name, it.s.ask, it.asked],
+    [undefined, undefined, undefined, undefined, []],
+  )
+})
+
+test('a nickname waits for the change before it, and is still there when the game refuses it', async () => {
+  const it = typed('Bean', it => it.w.act({ do: 'take', id: 'p0' }))
   enter(it)
   assert.deepEqual([it.asked.length, it.s.name], [1, 'Bean'])
   await it.answer(kanto)
-  assert.deepEqual([it.s.name, it.has('name')], ['Bean', true])
-  enter(it)
-  assert.deepEqual(it.asked[1], { do: 'name', id: 'p1', name: 'Bean' })
-  // Refused by the game.
+  assert.deepEqual([it.asked[1], it.s.name], [{ do: 'name', id: 'p1', name: 'Bean' }, 'Bean'])
   await it.answer(kanto, { text: 'Not saved: the disk is full.', isDone: false })
   assert.deepEqual([it.s.name, it.has('name'), it.line], ['Bean', true, 'Not saved: the disk is full.'])
-  // Clicked away: once to save it, then to leave it.
-  stopped = 0
-  away(it)
-  assert.deepEqual([it.asked.length, it.s.name, stopped], [3, 'Bean', 1])
+  enter(it)
+  assert.deepEqual([it.asked.length, it.s.name], [3, 'Bean'])
   await it.answer(kanto, { text: 'Not saved: the disk is full.', isDone: false })
+  // It holds nobody.
+  it.w.choose('b7')
+  it.draw()
+  assert.deepEqual([it.asked.length, it.s.name], [3, undefined])
+})
+
+// Whatever leads away from a name being typed.
+const WAYS: Record<string, (it: Opened) => unknown> = {
+  'a card of the list': it => (away(it), it.w.choose('b7')),
+  'a card of the party': it => (away(it), it.press('p2')),
+  'a card by the keys': it => it.w.choose('b7'),
+  'the rail': it => it.w.show('mart'),
+  'a link': it => it.w.go({ to: 'dex', at: '1' }),
+  'the way back': it => it.w.back(),
+  'the filter of a link taken off': it => it.w.unlink(),
+  'a word of the strip': it => it.w.open({ to: 'box', at: 'b7' }),
+  closing: it => it.w.close(),
+}
+for (const [way, go] of Object.entries(WAYS))
+  test(`a nickname still being typed is saved, once, by ${way}, and one that is no good is told`, async () => {
+    const act = { do: 'name', id: 'p1', name: 'Bean' }
+    const linked = (it: Opened) => {
+      it.w.go({ to: 'box', species: 'kakuna', at: 'p1' })
+      it.draw()
+    }
+    let it = typed('Bean', linked)
+    go(it)
+    assert.deepEqual(it.asked, [act])
+    assert.equal((it.w.states.box as BoxPlace).name, undefined)
+    it = typed('two words', linked)
+    go(it)
+    assert.deepEqual(it.asked, [])
+    const told = it.w.isOpen ? it.w.line().text : it.toasts.at(-1)
+    assert.match(told!, /^The nickname wasn't saved\. A nickname is one word/)
+    it = typed('Bean', linked)
+    enter(it)
+    go(it)
+    assert.deepEqual(it.asked, [act], 'already on its way')
+    it = typed('Bean', linked)
+    it.w.trouble = { text: 'Waiting for the party.' } as any
+    go(it)
+    assert.deepEqual(it.asked, [])
+    assert.match((it.w.isOpen ? it.w.line().text : it.toasts.at(-1))!, /^The nickname wasn't saved\. Waiting for/)
+    it = typed('Bean', linked)
+    it.key('escape')
+    go(it)
+    assert.deepEqual(it.asked, [], 'taken back')
+    assert.ok(it.toasts.length === 0 && !it.w.line().text)
+  })
+
+test('a search that hides the one whose name is typed saves it too; one that shows it leaves the name open', () => {
+  const it = open(kanto, { at: 'b7' })
+  it.press('nick')
+  it.fields.name!.input.replace('Bean')
+  it.draw()
+  it.w.set({ q: mon(kanto, 'b7').name } as Partial<BoxPlace>)
+  assert.deepEqual([it.asked, it.s.name], [[], 'Bean'])
+  it.w.set({ q: 'mochi' } as Partial<BoxPlace>)
+  assert.deepEqual([it.asked, it.s.name, it.s.at], [[{ do: 'name', id: 'b7', name: 'Bean' }], undefined, 'b93'])
+})
+
+test('what is pressed or dropped while a name is typed is done too, right after the name is saved', async () => {
+  const name = { do: 'name', id: 'p1', name: 'Bean' }
+  let it = typed('Bean')
   away(it)
-  assert.deepEqual([it.asked.length, it.s.name, stopped], [3, undefined, 1])
-  it = typed('two words')
+  it.press('lead')
+  assert.deepEqual(it.asked, [name])
+  await it.answer(named('Bean'))
+  assert.deepEqual(it.asked.slice(1), [{ do: 'move', id: 'p1', to: 'party', at: 0 }])
+  it = typed('Bean')
   away(it)
-  away(it)
-  assert.deepEqual([it.s.name, stopped], [undefined, 2])
+  assert.ok(it.drop({ zone: 'list', key: 'b7' }, { zone: 'party', key: 'p2' }))
+  assert.deepEqual([it.asked, it.s.at], [[name], 'b7'])
+  await it.answer(named('Bean'))
+  assert.deepEqual(it.asked.slice(1), [{ do: 'swap', out: 'p2', in: 'b7' }])
+})
+
+test('released elsewhere while its name is typed, the name goes with it, and that is said', () => {
+  const it = open(kanto, { at: 'b7' })
+  it.press('nick')
+  it.fields.name!.input.replace('Bean')
+  it.draw()
+  const { name } = mon(kanto, 'b7')
+  it.see(
+    deskWith(
+      kanto,
+      kanto.party,
+      kanto.box.filter(m => m.id !== 'b7'),
+    ),
+  )
+  assert.deepEqual([it.asked, it.s.name, it.has('name')], [[], undefined, false])
+  assert.equal(it.w.line().text, `${name} is no longer here, so the nickname wasn't saved.`)
 })
 
 test('a name is checked once, however often it is drawn, and again for another one or another save', () => {
@@ -839,14 +986,20 @@ test('Enter right after the last letter saves that letter too', () => {
   assert.deepEqual(it.asked, [{ do: 'name', id: 'p1', name: 'Bean' }])
 })
 
-test('asked for while another change is seen to be saved, a swap keeps its aim, by Enter and by drag', () => {
-  const it = open(kanto, { at: 'b7', aim: 'p2' })
-  it.w.act({ do: 'take', id: 'p0' })
-  it.see(kanto)
-  assert.equal(it.line, 'Saving…')
-  box.enter!(it.draw())
-  it.drop({ zone: 'list', key: 'b7' }, { zone: 'party', key: 'p1' })
-  assert.deepEqual([it.s.aim, it.s.at, it.asked.length], ['p2', 'b7', 1])
+test('asked for while another change is being saved, a swap by Enter or by a drag is made after it', async () => {
+  for (const isSeen of [false, true])
+    for (const go of [
+      (it: Opened) => box.enter!(it.draw()),
+      (it: Opened) => it.drop({ zone: 'list', key: 'b7' }, { zone: 'party', key: 'p2' }),
+    ]) {
+      const it = open(kanto, { at: 'b7', aim: 'p2' })
+      it.w.act({ do: 'take', id: 'p0' })
+      if (isSeen) it.see(kanto)
+      go(it)
+      assert.deepEqual([it.s.aim, it.s.at, it.asked.length], [undefined, 'b7', 1])
+      await it.answer(kanto)
+      assert.deepEqual(it.asked.slice(1), [{ do: 'swap', out: 'p2', in: 'b7' }])
+    }
 })
 
 test('an open question about an evolution stays as it was asked; it is done so, or the game says why not', async () => {

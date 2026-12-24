@@ -122,7 +122,6 @@ export class Shell {
   artSeen = 0
   picture            = () => null
   rowsPicture                   = null
-  rowsSince = 0
   // Left so by a drawing, or one of the list's rows, that Herdr stopped for taking too long: it would stay half done.
   isCut = false
   cutAt = -Infinity
@@ -264,7 +263,7 @@ export class Shell {
       ui,
       off: windows.off,
       set: next => windows.set(next),
-      act: act => void windows.act(act),
+      act: act => windows.act(act),
       go: goal => windows.go(goal),
       deal: choice => windows.deal(choice),
       isLinked: Boolean(windows.own[windows.tab]),
@@ -295,16 +294,14 @@ export class Shell {
       shelf,
       groups,
       keyOf: key => key,
-      face: (key, look) => {
-        if (!this.rowsSince) {
-          this.rowsSince = Date.now()
-          queueMicrotask(() => (this.rowsSince = 0))
-        }
+      face: (key, look) => view.cell (key, hands, look),
+      call: make => {
+        const from = Date.now()
         this.isCut = true
-        const cell = view.cell (key, hands, look)
+        const rows = make()
         this.isCut = false
-        took('the rows of the list', this.rowsSince)
-        return cell
+        took('the rows of the list', from)
+        return rows
       },
       chosen: s.at,
       onChoose: key => windows.choose(key),
@@ -407,7 +404,7 @@ export class Shell {
   }
 }
 
-/** For the e2e tests: presses a part, types a key, chooses in the list; and what the window shows. */
+/** For the e2e tests: presses a part, types a key, chooses in the list or from its menu; and what the window shows. */
 export function playDesk(how        , what        , char = '') {
   shell?.asked.push(cx => {
     const { ui } = shell 
@@ -417,6 +414,8 @@ export function playDesk(how        , what        , char = '') {
     if (how === 'press') for (const id of what.split(',')) ui.stops.find(s => s.id === id)?.press?.(cx)
     else if (how === 'lose') loses = what
     else if (what === 'tab') ui.step(1, cx)
+    // By a word of its label.
+    else if (how === 'menu') windows.deal(windows.choices().find(c => c.label.includes(what)) ).onPress(cx)
     else if (how === 'choose') (windows.choose(what), shell .shelf.show(what))
     else {
       // Herdr gives a letter to the field that has the keyboard.

@@ -53,6 +53,7 @@ registerHooks({
 })
 const { deskState, lendArt, openDesk, playDesk, Shell, windows } = await import('../../src/herdr/shell')
 const { game } = await import('../../src/herdr/game')
+const { longest } = await import('../../src/herdr/cells')
 // The shell is tried on a window of a few plain parts: the PC Box has tests of its own.
 windows.views.box = (await import('../../src/herdr/view-plain')).plainBox
 
@@ -174,6 +175,21 @@ const stopped = (t: unknown, part: 'draw' | 'cell') =>
   })
 const letter = (key: string) =>
   shell!.ui.press({ key, keystroke: key, key_char: key, is_held: false, modifiers: {} } as any, cx)
+
+test('each call of Herdr for the rows is timed by itself', t => {
+  open({ to: 'box' })
+  wait(1000)
+  const { cell } = windows.view
+  ;(t as TestContext).mock.method(windows.view, 'cell', (...of: Parameters<NonNullable<typeof cell>>) => {
+    clock += 1
+    return cell!(...of)
+  })
+  shell!.render()
+  const one = longest['the rows of the list']!
+  assert.ok(one > 0)
+  shell!.render()
+  assert.equal(longest['the rows of the list'], one)
+})
 
 for (const part of ['draw', 'cell'] as const)
   test(`after a drawing that Herdr has stopped (${part}) the keys go on by the last whole one, and it is drawn once more`, t => {

@@ -60,6 +60,8 @@ import { UNREACHED } from './shared.js'
                          
                                                                                        
                  
+                                                                                             
+                                                         
                                                                              
                                       
                                                                                                        
@@ -89,8 +91,8 @@ import { UNREACHED } from './shared.js'
                     
                            
                              
-                                                                               
-                     
+                                                                            
+                        
                                  
                       
                                
@@ -284,7 +286,8 @@ export class Windows {
   news                                 = null
   // Told after news of joy.
   next              = null
-  doing                                                            = null
+  // `todo`: what was asked for meanwhile.
+  doing                                                                         = null
   mine                                  = null
   // Who was asked to evolve, until it has or it is known that it won't.
   evolving                = null
@@ -363,7 +366,7 @@ export class Windows {
   /** What is on its way goes on; its answer is told in a toast. */
   close() {
     if (!this.isOpen) return
-    if (this.desk) this.leave()
+    if (this.desk) this.leave(text => this.around.toast(text))
     this.home()
     Object.assign(this, { isOpen: false, said: null, undo: null, news: null, next: null, coming: null })
   }
@@ -388,6 +391,7 @@ export class Windows {
   back()          {
     const step = this.steps.pop()
     if (!step) return false
+    this.finish()
     this.states = step.states
     this.own = step.own
     this.enter(step.tab, { top: step.top, isAsLeft: true }, step.focus)
@@ -398,6 +402,7 @@ export class Windows {
   unlink() {
     const own = this.own[this.tab]
     if (!own) return
+    this.finish()
     delete this.own[this.tab]
     this.states[this.tab] = this.mixed(own, this.s)
     this.enter(this.tab)
@@ -426,7 +431,16 @@ export class Windows {
     if (!this.s.at) this.choose(keysOf(this.listed)[0] ?? '')
   }
 
-          leave() {
+  /** Whatever leads away from a nickname that is typed, but Escape, saves it for the one it is of, or says why not. */
+          finish(tell = (text        ) => this.tell(text, true)) {
+    const { act, off } = this.view.unsaved?.(this.s, this.desk ) ?? {}
+    const why = off ?? (act && this.off)
+    if (why) tell(`The nickname wasn't saved. ${why}`)
+    else if (act) this.act(act)
+  }
+
+          leave(tell                         ) {
+    this.finish(tell)
     const { ask: _, ...s } = this.s
     this.states[this.tab] = this.view.leave?.(s) ?? s
     this.tops[this.tab] = this.around.top()
@@ -466,6 +480,7 @@ export class Windows {
           change(next                ) {
     if (!this.desk) return
     const s = { ...this.s, ...next }
+    if (s.at !== this.s.at) this.finish()
     this.states[this.tab] = s.at === this.s.at ? s : this.with(s, s.at)
     this.bump()
     const list = this.view.list(this.s, this.desk)
@@ -533,12 +548,18 @@ export class Windows {
 
   // ── Acts ──
 
-  /** Answers whether the game was asked. */
+  /** Answers whether the game is asked, now or after the change that is being saved. */
   act(act     , isUndo = false)          {
-    if (this.off || this.doing) return false
+    if (this.off) return false
+    if (this.doing) {
+      const { todo } = this.doing
+      const isNew = !same(act, todo.at(-1) ?? this.doing.act)
+      if (isNew) todo.push(act)
+      return isNew
+    }
     // With the time it was made at in front.
     const id = `${Date.now().toString(36)}-${newId()}`
-    const doing = (this.doing = { act, id, at: Date.now(), told: '' })
+    const doing                                = (this.doing = { act, id, at: Date.now(), told: '', todo: [] })
     this.around.note(id)
     this.bump()
     this.around
@@ -561,6 +582,8 @@ export class Windows {
         // What was refused changed nothing: the one before can still be undone.
         if (isDone || isUnsure) this.undo = (!isUndo && undo) || null
       })
+      // The first of them is asked now, and the others wait for it in turn.
+      .then(() => doing.todo.forEach(act => this.act(act)))
     return true
   }
 
@@ -760,7 +783,9 @@ export class Windows {
     const { at, ask } = this.s
     if (at && this.view.nameOf(at, this.desk ) === null) {
       const name = was && this.view.nameOf(at, was)
-      if (name && !this.isMine(at)) this.tell(`${name} is no longer here.`, true)
+      const typed = was && this.view.unsaved?.(this.s, was)
+      const lost = typed?.act || typed?.off ? ", so the nickname wasn't saved" : ''
+      if (name && !this.isMine(at)) this.tell(`${name} is no longer here${lost}.`, true)
       this.states[this.tab] = { ...this.with(this.s, ''), ask: undefined }
     } else if (ask && !this.question()) {
       this.states[this.tab] = { ...this.s, ask: undefined }

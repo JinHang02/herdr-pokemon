@@ -196,6 +196,9 @@ const joined = (name        ) => name.replaceAll('-', '')
 const searched = once(() => NAMES.map(joined))
 /** What is looked for, without what a number is written with: "#25", "No. 025". */
 export const soughtIn = (text        ) => text.trim().replace(/^(#|no\.?(?=\s*\d))\s*/i, '')
+/** Whether digits that were typed are, or begin, a species' number. */
+export const isNo = (typed        , n        ) =>
+  /^\d+$/.test(typed) && (String(n) === typed || String(n).padStart(3, '0').startsWith(typed))
 
 function build(at          , rev        )       {
   const { save, now, isFullMoon } = at
@@ -403,10 +406,7 @@ function build(at          , rev        )       {
     const isFound = (name        , i        ) =>
       nicked.has(i + 1) ||
       (isNumber
-        ? String(i + 1) === want ||
-          String(i + 1)
-            .padStart(3, '0')
-            .startsWith(want)
+        ? isNo(want, i + 1)
         : name === want ||
           // The two Nidoran have one name.
           joined(NAMES[i] .replace(/-[fm]$/, '')) === want ||

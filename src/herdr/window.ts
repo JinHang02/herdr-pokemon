@@ -60,6 +60,8 @@ export type View<S extends Place, N extends Name = Name> = {
   escape?(s: S): S | null
   /** Without what is only for the moment, for coming back to. `ask` goes by itself. */
   leave?(s: S): S
+  /** The nickname that is typed and not saved: `act` does it, `off` says why it can't be. */
+  unsaved?(s: S, desk: Desk): { act?: Act; off?: string }
   /** A right click's menu: the actions of the buttons, in the same words. */
   menu?(s: S, desk: Desk): Choice<S>[]
   /** The lines to type in, by the part of the state they fill, and what stands in them while empty. */
@@ -89,8 +91,8 @@ export type Hands<S extends Place> = {
   off: string | null
   /** Changes the place. */
   set(next: Partial<S>): void
-  /** Asks the game: one change at a time; asked meanwhile, nothing happens. */
-  act(act: Act): void
+  /** Asks the game, one change after the other. Answers whether it does. */
+  act(act: Act): boolean
   /** A link, with a way back. */
   go(goal: Goal): void
   deal(choice: Choice<S>): Deal
@@ -284,7 +286,8 @@ export class Windows {
   news: (News & { at: number }) | null = null
   // Told after news of joy.
   next: News | null = null
-  doing: { act: Act; id: string; at: number; told: string } | null = null
+  // `todo`: what was asked for meanwhile.
+  doing: { act: Act; id: string; at: number; told: string; todo: Act[] } | null = null
   mine: { act: Act; at: number } | null = null
   // Who was asked to evolve, until it has or it is known that it won't.
   evolving: string | null = null
@@ -363,7 +366,7 @@ export class Windows {
   /** What is on its way goes on; its answer is told in a toast. */
   close() {
     if (!this.isOpen) return
-    if (this.desk) this.leave()
+    if (this.desk) this.leave(text => this.around.toast(text))
     this.home()
     Object.assign(this, { isOpen: false, said: null, undo: null, news: null, next: null, coming: null })
   }
@@ -388,6 +391,7 @@ export class Windows {
   back(): boolean {
     const step = this.steps.pop()
     if (!step) return false
+    this.finish()
     this.states = step.states
     this.own = step.own
     this.enter(step.tab, { top: step.top, isAsLeft: true }, step.focus)
@@ -398,6 +402,7 @@ export class Windows {
   unlink() {
     const own = this.own[this.tab]
     if (!own) return
+    this.finish()
     delete this.own[this.tab]
     this.states[this.tab] = this.mixed(own, this.s)
     this.enter(this.tab)
@@ -426,7 +431,16 @@ export class Windows {
     if (!this.s.at) this.choose(keysOf(this.listed)[0] ?? '')
   }
 
-  private leave() {
+  /** Whatever leads away from a nickname that is typed, but Escape, saves it for the one it is of, or says why not. */
+  private finish(tell = (text: string) => this.tell(text, true)) {
+    const { act, off } = this.view.unsaved?.(this.s, this.desk!) ?? {}
+    const why = off ?? (act && this.off)
+    if (why) tell(`The nickname wasn't saved. ${why}`)
+    else if (act) this.act(act)
+  }
+
+  private leave(tell?: (text: string) => void) {
+    this.finish(tell)
     const { ask: _, ...s } = this.s
     this.states[this.tab] = this.view.leave?.(s) ?? s
     this.tops[this.tab] = this.around.top()
@@ -466,6 +480,7 @@ export class Windows {
   private change(next: Partial<Place>) {
     if (!this.desk) return
     const s = { ...this.s, ...next }
+    if (s.at !== this.s.at) this.finish()
     this.states[this.tab] = s.at === this.s.at ? s : this.with(s, s.at)
     this.bump()
     const list = this.view.list(this.s, this.desk)
@@ -533,12 +548,18 @@ export class Windows {
 
   // ── Acts ──
 
-  /** Answers whether the game was asked. */
+  /** Answers whether the game is asked, now or after the change that is being saved. */
   act(act: Act, isUndo = false): boolean {
-    if (this.off || this.doing) return false
+    if (this.off) return false
+    if (this.doing) {
+      const { todo } = this.doing
+      const isNew = !same(act, todo.at(-1) ?? this.doing.act)
+      if (isNew) todo.push(act)
+      return isNew
+    }
     // With the time it was made at in front.
     const id = `${Date.now().toString(36)}-${newId()}`
-    const doing = (this.doing = { act, id, at: Date.now(), told: '' })
+    const doing: NonNullable<Windows['doing']> = (this.doing = { act, id, at: Date.now(), told: '', todo: [] })
     this.around.note(id)
     this.bump()
     this.around
@@ -561,6 +582,8 @@ export class Windows {
         // What was refused changed nothing: the one before can still be undone.
         if (isDone || isUnsure) this.undo = (!isUndo && undo) || null
       })
+      // The first of them is asked now, and the others wait for it in turn.
+      .then(() => doing.todo.forEach(act => this.act(act)))
     return true
   }
 
@@ -760,7 +783,9 @@ export class Windows {
     const { at, ask } = this.s
     if (at && this.view.nameOf(at, this.desk!) === null) {
       const name = was && this.view.nameOf(at, was)
-      if (name && !this.isMine(at)) this.tell(`${name} is no longer here.`, true)
+      const typed = was && this.view.unsaved?.(this.s, was)
+      const lost = typed?.act || typed?.off ? ", so the nickname wasn't saved" : ''
+      if (name && !this.isMine(at)) this.tell(`${name} is no longer here${lost}.`, true)
       this.states[this.tab] = { ...this.with(this.s, ''), ask: undefined }
     } else if (ask && !this.question()) {
       this.states[this.tab] = { ...this.s, ask: undefined }
