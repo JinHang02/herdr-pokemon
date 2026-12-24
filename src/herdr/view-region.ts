@@ -4,8 +4,9 @@ import { div, image, PathBuilder } from 'gpui-kit'
 import type { Color, Element, MouseButtonEvent, Window } from 'gpui-kit'
 
 import type { Act, Desk, RegionRow } from '../game/desk'
+import { no, regionIn } from '../game/desk-read'
 import { AFTER, WIPED } from '../game/dialogs'
-import { MAX_BOX, MAX_PARTY } from '../game/save'
+import { MAX_BOX, MAX_PARTY, titleCase } from '../game/save'
 import { SPECIES } from '../game/species-data'
 import { regionById, TICKET_PRICE } from '../game/travel-regions'
 import type { RegionId } from '../game/travel-regions'
@@ -50,7 +51,6 @@ export type Panel = {
   more?: RegionChoice
 }
 
-const rowOf = (id: string, desk: Desk) => desk.regions.find(r => r.id === id)
 const hereOf = (desk: Desk) => desk.regions.find(r => r.isHere)!
 const before = (r: RegionRow, desk: Desk) => desk.regions[desk.regions.indexOf(r) - 1]
 const isFull = (r: RegionRow) => r.seen === r.total
@@ -91,7 +91,7 @@ function stepsTo(r: RegionRow, desk: Desk): Step[] {
 
 /** All the card says of the chosen region. @param off why nothing can be changed now. */
 export function panelOf(s: RegionPlace, desk: Desk, off: string | null = null): Panel | null {
-  const row = rowOf(s.at, desk)
+  const row = regionIn(desk, s.at)
   if (!row) return null
   const dex: RegionChoice = { label: 'Pokédex', go: { to: 'dex', region: row.id } }
   const act = (label: string, act: Act): RegionChoice => ({ label, act, ...(off ? { off } : {}) })
@@ -133,7 +133,7 @@ export function panelOf(s: RegionPlace, desk: Desk, off: string | null = null): 
     }
   }
   if (row.id !== desk.next) {
-    const next = desk.next && rowOf(desk.next, desk)
+    const next = desk.next && regionIn(desk, desk.next)
     const prior = before(row, desk)!
     return {
       kind: 'far',
@@ -234,7 +234,6 @@ export const along = (key: string, at: string, desk: Desk): RegionId | null => {
 
 // ── What lives there ──
 
-const cap = (text: string) => text[0]!.toUpperCase() + text.slice(1)
 const common = new Map<RegionId, string[]>()
 /** The three types most of a region's species have. */
 export function commonIn({ id, first, last }: Pick<RegionRow, 'id' | 'first' | 'last'>): string[] {
@@ -270,7 +269,7 @@ export const region = {
   }),
   arrive: ({ pick: _, ...s }, { at }) => ({ ...s, at: at ?? s.at }),
   list: (_s, desk) => [{ keys: desk.regions.map(r => r.id) }],
-  nameOf: (key, desk) => rowOf(key, desk)?.name ?? null,
+  nameOf: (key, desk) => regionIn(desk, key)?.name ?? null,
   choose: ({ pick: _, ...s }, key) => ({ ...s, at: key }),
   question(s, desk) {
     if (s.ask === 'fresh' && desk.isUndecided)
@@ -286,7 +285,7 @@ export const region = {
     if (s.ask !== 'partner' || !pick || !hasRoom(desk)) return null
     return {
       title: `Choose ${pick.name}?`,
-      text: `Your first partner in ${rowOf(s.at, desk)!.name}. You choose once. The other two can still turn up in the wild.`,
+      text: `Your first partner in ${regionIn(desk, s.at)!.name}. You choose once. The other two can still turn up in the wild.`,
       keep: 'Not yet',
       yes: `Choose ${pick.name}`,
       act: { do: 'partner', region: desk.partner!.region, species: pick.species },
@@ -427,8 +426,7 @@ function map(hands: Hands<RegionPlace>): Element {
     .bg(fill)
 }
 
-const typesOf = (of: Partner) => of.types.map(cap).join(', ')
-const no = (n: number) => `${n}`.padStart(3, '0')
+const typesOf = (of: Partner) => of.types.map(titleCase).join(', ')
 const DONE: Color = '#0f7a3d'
 
 function sheet(hands: Hands<RegionPlace>): Element {
@@ -546,7 +544,7 @@ function sheet(hands: Hands<RegionPlace>): Element {
             chips(ui, {
               id: 'types',
               label: 'Most common there',
-              chips: commonIn(row).map(type => ({ id: type, label: cap(type), icon: typeIcon(type) })),
+              chips: commonIn(row).map(type => ({ id: type, label: titleCase(type), icon: typeIcon(type) })),
             }),
           ])),
       isPlain &&

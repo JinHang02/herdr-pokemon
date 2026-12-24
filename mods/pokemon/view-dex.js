@@ -5,10 +5,10 @@ import { div } from 'gpui-kit'
                                        
 
                                                                                                 
-import { soughtIn } from './game/desk-read.js'
+import { no, regionIn, soughtIn } from './game/desk-read.js'
 import { typesOf } from './game/encounter.js'
 import { itemName } from './game/items.js'
-import { titleCase } from './game/save.js'
+import { orList, titleCase } from './game/save.js'
 import { SPECIES } from './game/species-data.js'
                                                       
 import {
@@ -35,6 +35,7 @@ import {
   widthOf,
 } from './kit.js'
                                                                 
+import { evolveQuestion } from './window.js'
                                                                 
 
                                           
@@ -62,12 +63,9 @@ const NAMES = Object.keys(SPECIES)
 /** Whose page was open since they were seen: no longer new. */
 export const looked = new Set        ()
 
-const no = (n        ) => `${n}`.padStart(3, '0')
-const or = (list          ) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} or ${list.at(-1)}`)
 const formName = (form        ) => FORMS[form] ?? form
 const isAs = (show      ) => (r        ) => show === 'all' || r.state === show
 const isNew = (r        ) => r.firstSeen !== null && Date.now() - r.firstSeen < DAY_MS && !looked.has(r.number)
-const regionIn = (desk      , id          ) => desk.regions.find(r => r.id === id) 
 const rowOf = (key        , desk      )                     => (/^\d+$/.test(key) ? desk.dex()[+key - 1] : undefined)
 const typed = (s          ) => soughtIn(s.q)
 
@@ -122,7 +120,7 @@ function opened(s          , region                    , desk      )           {
                                                      
  
 export function standingOf(region                    , desk      )           {
-  const of = region === 'all' ? desk.regions : [regionIn(desk, region)]
+  const of = region === 'all' ? desk.regions : [regionIn(desk, region) ]
   const sum = (key                             ) => of.reduce((n, r) => n + r[key], 0)
   const [seen, caught, total] = [sum('seen'), sum('caught'), sum('total')]
   const known = {
@@ -146,10 +144,10 @@ export function standingOf(region                    , desk      )           {
 /** Where to look, as far as the game's odds go. */
 export function whereOf(page         , desk      )                                                                     {
   const { places, times, isRare } = page
-  const r = regionIn(desk, page.region)
-  const where = places.length ? `Most often ${or(places.map(p => PLACES[p]))}` : 'Turns up anywhere'
+  const r = regionIn(desk, page.region) 
+  const where = places.length ? `Most often ${orList(places.map(p => PLACES[p]))}` : 'Turns up anywhere'
   const dark = times.filter(t => t !== 'day')
-  const when = [times.includes('day') && 'by day', dark.length > 0 && `at ${or(dark)}`].filter(Boolean).join(' or ')
+  const when = [times.includes('day') && 'by day', dark.length > 0 && `at ${orList(dark)}`].filter(Boolean).join(' or ')
   const text = `Lives in ${r.name}. ${where}${when && `, ${when}`}.${isRare ? ' Very rare.' : ''}`
   const go       = { to: 'region', at: r.id }
   if (r.ticket !== 'owned') return { text, link: { label: `How to open ${r.name}`, go } }
@@ -167,7 +165,7 @@ function waysOf({ ways }         )        {
   const items = [...new Set(ways.flatMap(w => w.item ?? []))]
   const byItem = items.map((item)        => {
     const texts = ways.flatMap(w => (w.item === item ? [w.text] : []))
-    const when = or(
+    const when = orList(
       texts.map(text => text.slice(text.indexOf(itemName(item)) + itemName(item).length).replace(/^,? /, '')),
     )
     const how = [texts[0] .startsWith('holding') && 'held', when].filter(Boolean).join(', ')
@@ -299,9 +297,9 @@ const small = (ui    , words        ) => div().text_size(ui.size.text.label).tex
 const bold = (words        ) => div().font_bold().child(words)
 
 const dot = (ui    , desk      , region                    ) =>
-  region === 'all' ? icon('region', 16, ui.p.ink) : regionDot(ui, regionIn(desk, region).color)
+  region === 'all' ? icon('region', 16, ui.p.ink) : regionDot(ui, regionIn(desk, region) .color)
 const nameIn = (desk      , region                    ) =>
-  region === 'all' ? 'All regions' : regionIn(desk, region).name
+  region === 'all' ? 'All regions' : regionIn(desk, region) .name
 
 // Opens the regions over the list, and shuts them.
 function picker({ ui, s, desk, set }   )          {
@@ -522,7 +520,7 @@ function welcome({ ui, s, desk, go }   )            {
           bold(
             isFirst
               ? 'Your Pokédex starts with your first partner.'
-              : `A partner waits for you in ${regionIn(desk, region).name}.`,
+              : `A partner waits for you in ${regionIn(desk, region) .name}.`,
           ),
         )
         .child(button(ui, { id: 'partner', kind: 'main', label: 'Choose your partner', onPress })),
@@ -802,21 +800,11 @@ export const dex                        = {
     const asked = ask ? askedOf(ask, desk) : null
     if (!asked) return null
     const { mon, growth } = asked
-    const { into, item } = growth
-    const unseen = into.name ? '' : ", which you haven't seen yet"
-    return {
+    const { into } = growth
+    return evolveQuestion(mon, growth, {
       title: `${evolves(nameOf(mon, desk), growth, mon.growth ?? [])}?`,
-      text: `It becomes ${intoName(into)}${unseen}. It can't change back.${item ? ` This uses one ${item.name}.` : ''}`,
-      keep: 'Not now',
-      yes: `Evolve ${mon.name}`,
-      act: {
-        do: 'evolve',
-        id: mon.id,
-        into: { number: into.number, form: into.form },
-        ...(item ? { item: item.id } : {}),
-        as: `${mon.species}|${mon.form}`,
-      },
-    }
+      ...(into.name ? {} : { becomes: `It becomes ${intoName(into)}, which you haven't seen yet.` }),
+    })
   },
   // The shell puts it over the state as it is, so what closes has to be said.
   escape: s => (s.isPicking ? { ...s, isPicking: false } : null),

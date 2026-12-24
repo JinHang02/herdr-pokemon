@@ -3,11 +3,11 @@ import { h_flex, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
                                                 
 
-                                                                           
-import { isNo, soughtIn } from './game/desk-read.js'
+                                                                
+import { isNo, no, regionIn, soughtIn } from './game/desk-read.js'
 import { stagesOf } from './game/evolutions.js'
 import { nicknameError } from './game/nickname.js'
-import { MAX_BOX, MAX_PARTY, speciesName, titleCase } from './game/save.js'
+import { MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from './game/save.js'
                                         
 import { SPECIES } from './game/species-data.js'
 import {
@@ -32,6 +32,7 @@ import {
   typeIcon,
 } from './kit.js'
                                                                                                  
+import { evolveQuestion } from './window.js'
                                                                                  
 
                                 
@@ -179,7 +180,7 @@ export function nothing(s          , desk      )                                
   const on = [
     s.q.trim() && `“${s.q.trim()}”`,
     s.type && titleCase(s.type),
-    s.region && regionOf(desk, s.region)?.name,
+    s.region && regionIn(desk, s.region)?.name,
     s.only && (s.only === 'shiny' ? 'Shiny' : 'Has item'),
   ].filter(Boolean)            
   if (desk.box.length && on.length) {
@@ -191,7 +192,6 @@ export function nothing(s          , desk      )                                
     : 'It fills with the Pokémon you catch.'
   return { title: 'Your box is empty', text, isAll: true }
 }
-const regionOf = (desk      , id        ) => desk.regions.find(r => r.id === id)
 
 // ── What can be done ──
 
@@ -226,8 +226,6 @@ export function slotsOf(s          , desk      )         {
 
 const askOf = ({ into, item }        ) => ['evolve', into.number, into.form, item?.id].filter(Boolean).join(' ')
 const intoName = (into      ) => into.name ?? `No. ${into.number}`
-const orOf = (names          ) =>
-  names.length < 2 ? names.join() : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
 
 // It is held against every species' name, too slow for more than once a letter.
 let checked                                                                          
@@ -300,7 +298,7 @@ export function actionsOf(s          , desk      )          {
       ? (take ?? (isIn ? { label: 'Give item', set: { edit: 'item'         , name: undefined } } : undefined))
       : undefined
   const { candy } = m
-  const becomes = candy && candy.into.length ? orOf(candy.into.map(into => into.name ?? '???')) : ''
+  const becomes = candy && candy.into.length ? orList(candy.into.map(into => into.name ?? '???')) : ''
   const why = [
     ...grow.map(c => c.off),
     item?.off,
@@ -381,18 +379,9 @@ export function restOf(s          , desk      , off               )         {
   return why ?? 'Swaps and moves can be undone.'
 }
 
-// Once asked it stays as it was asked, though night falls or its stone is used up elsewhere: the game does just that, or
-// says why it can't.
-let asked                                            = { of: '', question: null }
 function question(s          , desk      )                  {
   const m = desk.detail(s.at)
   if (!m || !s.ask) return null
-  const of = `${m.id} ${s.ask}`
-  if (asked.of !== of) asked = { of, question: null }
-  return (asked.question = questionOf(s, m, desk) ?? asked.question)
-}
-function questionOf(s          , m           , desk      )                  {
-  const as = `${m.species}|${m.form}`
   if (s.ask === 'release') {
     if (m.off.release) return null
     const isOnly = twinsOf(desk, m).length === 1
@@ -408,30 +397,11 @@ function questionOf(s          , m           , desk      )                  {
       keep: 'Keep',
       yes: `Release ${m.name}`,
       isBad: true,
-      act: { do: 'release', id: m.id, as, name: m.name, place: m.place },
+      act: { do: 'release', id: m.id, as: `${m.species}|${m.form}`, name: m.name, place: m.place },
     }
   }
   const way = m.place === 'party' ? m.growth?.find(g => !g.off && g.item?.count !== 0 && askOf(g) === s.ask) : undefined
-  if (!way) return null
-  const { into, item } = way
-  const text = [
-    into.name ? `It becomes ${into.name}.` : "You haven't seen what it becomes yet.",
-    "It can't change back.",
-    item && `This uses one ${item.name}.`,
-  ]
-  return {
-    title: `Evolve ${m.name}?`,
-    text: text.filter(Boolean).join(' '),
-    keep: 'Not now',
-    yes: `Evolve ${m.name}`,
-    act: {
-      do: 'evolve',
-      id: m.id,
-      into: { number: into.number, form: into.form },
-      ...(item ? { item: item.id } : {}),
-      as,
-    },
-  }
+  return way ? evolveQuestion(m, way) : null
 }
 
 function menu(s          , desk      )          {
@@ -473,7 +443,6 @@ export function dropOf(id        , { zone, key }      , desk      , isTold      
 
                           
 const AFTER_SWAP = /^swap-/
-const cap = (word        ) => word[0] .toUpperCase() + word.slice(1)
 
 const pictureFor = (
   { ui, picture }     ,
@@ -556,7 +525,7 @@ function left(hands     )            {
             value: s.type,
             options: [
               { value: '', label: 'All types' },
-              ...[...types, ...(s.type ? [s.type] : [])].sort().map(t => ({ value: t, label: cap(t) })),
+              ...[...types, ...(s.type ? [s.type] : [])].sort().map(t => ({ value: t, label: titleCase(t) })),
             ],
             onPick: type => hands.set({ type }),
           }),
@@ -940,7 +909,7 @@ function care(hands     , m     , a         )        {
 function partners(hands     , { region, choices }                              )        {
   const { desk, s, ui } = hands
   const one = choices.find(c => c.species === s.partner)
-  const first = region === 'kanto' && !desk.party.length ? 'first' : regionOf(desk, region)?.name
+  const first = region === 'kanto' && !desk.party.length ? 'first' : regionIn(desk, region)?.name
   const choice        = {
     label: one ? `Choose ${one.name}` : 'Pick one above',
     ...(one ? {} : { off: 'Pick one of the three first.' }),
@@ -957,7 +926,7 @@ function partners(hands     , { region, choices }                              )
                 id: `partner-${c.species}`,
                 picture: pictureFor(hands, c),
                 name: c.name,
-                sub: c.types.map(cap).join(', '),
+                sub: c.types.map(titleCase).join(', '),
                 isChosen: c === one,
                 speech: `${c.name}, ${c.types.join(' and ')}`,
                 onPress: () => hands.set({ partner: c.species }),
@@ -1002,13 +971,13 @@ function right(hands     )          {
   const art = artwork(ui, {
     paint: paintOf(m.types, ui.p.isDark),
     picture: pictureFor(hands, m, ui.size.isSmall ? 123 : 208),
-    over: dex ? `${speciesName(m.species)}, No. ${String(m.number).padStart(3, '0')}` : 'From a newer version',
+    over: dex ? `${speciesName(m.species)}, No. ${no(m.number )}` : 'From a newer version',
     ...(dex ? { onOver: hands.deal(dex).onPress } : {}),
     name: m.name,
     types: m.types,
     facts: [
       { value: `Lv ${m.level}`, label: place },
-      ...(m.gender ? [{ value: '', label: cap(m.gender), icon: m.gender }] : []),
+      ...(m.gender ? [{ value: '', label: titleCase(m.gender), icon: m.gender }] : []),
       // Not a pill beside the types, which would lie over its face.
       ...(m.isShiny ? [{ value: '', label: 'Shiny', icon: 'shiny'          }] : []),
     ],

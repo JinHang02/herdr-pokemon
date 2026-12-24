@@ -6,7 +6,6 @@ import type { TestContext } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 
 import type { Act, Answer, Desk, Mon } from '../../src/game/desk'
-import { changeOf } from '../../src/game/desk-do'
 import { deskOf } from '../../src/game/desk-read'
 import type { Member, Save } from '../../src/game/save'
 import type { Spot } from '../../src/herdr/ui'
@@ -1002,7 +1001,7 @@ test('asked for while another change is being saved, a swap by Enter or by a dra
     }
 })
 
-test('an open question about an evolution stays as it was asked; it is done so, or the game says why not', async () => {
+test('an open question about an evolution stays while that can be done, and is taken back, with a word, once it cannot', () => {
   const at = (save: Save, phase: 'day' | 'night') =>
     deskOf({ save, cash: 0, now: { landscape: 'lake', phase }, isFullMoon: false })
   const lead = (more: Partial<Member>, save = SAVES.kanto): Save => ({
@@ -1012,44 +1011,24 @@ test('an open question about an evolution stays as it was asked; it is done so, 
   const friend = lead({ species: 'eevee', nickname: 'Bee', togetherMs: 1e9 })
   const stone = lead({ species: 'pikachu', nickname: 'Pip' })
   const young = lead({ species: 'charmander', nickname: 'Cha', xp: 1e4 })
-  const cases: [string, Save, Save, 'day' | 'night', RegExp, boolean][] = [
-    ['night fell', friend, friend, 'night', /^Bee can't evolve like that now\.$/, false],
-    [
-      'the stone is used up',
-      stone,
-      { ...stone, bag: { ...stone.bag, 'thunder-stone': 0 } },
-      'day',
-      /Thunder Stone/,
-      false,
-    ],
-    ['it holds an Everstone', young, lead({ ...young.party[0]!, heldItem: 'everstone' }), 'day', /Everstone/, false],
-    [
-      'it went to the box',
-      young,
-      { ...young, party: young.party.slice(1), box: [young.party[0]!] },
-      'day',
-      /in your party/,
-      false,
-    ],
-    ['it grew', young, lead({ ...young.party[0]!, xp: 12_000 }), 'day', /^Cha evolved into Charmeleon!$/, true],
-    ['nothing', friend, friend, 'day', /^Bee evolved into Espeon!$/, true],
+  const cases: [string, Save, Save, 'day' | 'night', boolean][] = [
+    ['night fell', friend, friend, 'night', false],
+    ['the stone is used up', stone, { ...stone, bag: { ...stone.bag, 'thunder-stone': 0 } }, 'day', false],
+    ['it holds an Everstone', young, lead({ ...young.party[0]!, heldItem: 'everstone' }), 'day', false],
+    ['it went to the box', young, { ...young, party: young.party.slice(1), box: [young.party[0]!] }, 'day', false],
+    ['it grew', young, lead({ ...young.party[0]!, xp: 12_000 }), 'day', true],
+    ['nothing', friend, friend, 'day', true],
   ]
-  for (const [name, before, after, phase, says, isDone] of cases) {
+  for (const [name, before, after, phase, stays] of cases) {
     const it = open(at(before, 'day'), { at: 'p0' })
     it.press('grow-0')
     const asked = it.w.question()!
     assert.ok(asked, name)
     it.see(at(after, phase))
-    assert.deepEqual(it.w.question(), asked, name)
+    assert.deepEqual(it.w.question(), stays ? asked : null, name)
+    assert.equal(it.line, stays ? 'Swaps and moves can be undone.' : 'It has changed since: look again.', name)
     it.w.yes()
-    assert.deepEqual(it.asked, [asked.act], name)
-    const made = changeOf(asked.act, {
-      standingOf: save => ({ save, cash: 0, now: { landscape: 'lake', phase }, isFullMoon: false }),
-      now: 1,
-    })(after, {})
-    assert.match(made.text, says, name)
-    await it.answer(at(made.save, phase), { text: made.text, isDone: !made.isError })
-    assert.deepEqual([made.isError, it.w.question(), it.line], [!isDone, null, made.text], name)
+    assert.deepEqual(it.asked, stays ? [asked.act] : [], name)
   }
 })
 

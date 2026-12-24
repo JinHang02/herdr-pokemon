@@ -1,18 +1,14 @@
-// The four windows until each has a view of its own: their names, and enough to do for the shell's tests. An example of
-// what a view is made of, too.
+// A PC Box with just enough to do for the tests of the shell.
 import { div } from 'gpui-kit'
 
-import type { Desk } from '../game/desk'
-import { button, cardFace, empty, field, FAMILIES, foot, header, section, side, top } from './kit'
-import { paintOf } from './look'
-import type { Family } from './look'
-import type { Place, View } from './window'
+import type { Desk } from '../../src/game/desk'
+import { button, cardFace, field, foot, header, paintOf, section, side, top } from '../../src/herdr/kit'
+import type { Place, View } from '../../src/herdr/window'
 
 export type BoxPlace = Place & { species?: string; isNaming?: boolean; name?: string }
 
 const all = (desk: Desk) => [...desk.party, ...desk.box]
 const has = (name: string, q: string) => name.toLowerCase().includes(q.toLowerCase())
-const mark = (mark: Family) => ({ path: null, mark })
 
 export const plainBox: View<BoxPlace, 'box'> = {
   start: desk => ({ at: desk.box[0]?.id ?? desk.party[0]?.id ?? '', q: '' }),
@@ -48,7 +44,7 @@ export const plainBox: View<BoxPlace, 'box'> = {
     if (!m) return div()
     const paint = paintOf(m.types, ui.p.isDark)
     const about = { corner: `Lv ${m.level}`, name: m.name, speech: `${m.name}, level ${m.level}` }
-    return cardFace(ui, { ...about, picture: mark('box'), state: 'caught', paint }, look)
+    return cardFace(ui, { ...about, picture: { path: null, mark: 'box' }, state: 'caught', paint }, look)
   },
   draw(hands) {
     const { desk, s, ui } = hands
@@ -89,49 +85,4 @@ export const plainBox: View<BoxPlace, 'box'> = {
       }),
     }
   },
-}
-
-// The other three: what there is, and a link on.
-export const plain = <N extends 'dex' | 'mart' | 'region'>(name: N): View<Place, N> => {
-  let known: { desk: Desk; all: [string, string][] } | undefined
-  const entries = (desk: Desk) => (known?.desk === desk ? known : (known = { desk, all: read(desk) })).all
-  const read = (desk: Desk): [string, string][] =>
-    name === 'dex'
-      ? desk.dex().map(r => [`${r.number}`, r.name ?? `No. ${r.number}`])
-      : name === 'mart'
-        ? desk.shelf().map(i => [i.id, i.name])
-        : desk.regions.map(r => [r.id, r.name])
-  const nameOf = (key: string, desk: Desk) => entries(desk).find(([id]) => id === key)?.[1] ?? null
-  return {
-    start: desk => ({ at: entries(desk)[0]?.[0] ?? '', q: '' }),
-    arrive: (s, goal) => ({ ...s, q: '', at: ('at' in goal && goal.at) || s.at }),
-    list: (s, desk) => [{ keys: entries(desk).flatMap(([id, name]) => (has(name, s.q) ? [id] : [])) }],
-    nameOf,
-    fields: { q: 'Search' },
-    cell: (key, { desk, ui }, look) => {
-      const label = nameOf(key, desk) ?? key
-      return cardFace(ui, { corner: '', name: label, speech: label, picture: mark(name) }, look)
-    },
-    draw(hands) {
-      const { desk, s, ui } = hands
-      const on = { dex: 'mart', mart: 'region', region: 'box' }[name] as 'mart' | 'region' | 'box'
-      const search = field(ui, { id: 'search', field: hands.field('q'), label: 'Search', leadsTo: 'list' })
-      const title = FAMILIES.find(([id]) => id === name)![1]
-      const isEmpty = !entries(desk).some(([, label]) => has(label, s.q))
-      return {
-        children: [
-          top(ui, [header(ui, { title, back: hands.back }), search]),
-          isEmpty ? empty(ui, { title: 'Nothing found' }) : hands.list({ label: title }),
-        ],
-        side: side(ui, {
-          paint: paintOf([], ui.p.isDark),
-          art: null,
-          parts: [
-            () => section(ui, nameOf(s.at, desk) ?? 'Nothing chosen', []),
-            () => button(ui, { id: 'on', ...hands.deal({ label: 'Go on', go: { to: on } }) }),
-          ],
-        }),
-      }
-    },
-  }
 }

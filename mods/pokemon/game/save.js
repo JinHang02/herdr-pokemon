@@ -597,6 +597,8 @@ export const titleCase = (name        ) =>
     .split('-')
     .map(w => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ')
+export const orList = (names                   ) =>
+  names.length < 2 ? names.join() : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
 
 // The names the sprite list spells without the games' punctuation (every other one title-cases as it is).
 const SPECIES_NAMES                         = {

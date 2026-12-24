@@ -1,9 +1,10 @@
 // The Mart: shelves of items and tickets, what each does for yours, and buying.
 import { h_flex, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
-                                              
+                                       
 
                                                          
+import { regionIn } from './game/desk-read.js'
 import { commas, itemById, MAX_BAG, TABS } from './game/items.js'
 import { MAX_LEVEL, speciesName } from './game/save.js'
 import { walletLabel } from './game/shop.js'
@@ -27,6 +28,7 @@ import {
   top,
 } from './kit.js'
                                                  
+import { evolveQuestion } from './window.js'
                                                           
 
                                     
@@ -44,9 +46,9 @@ const MOST_LINKS = 8
 // "kings rock", "King's Rock" and "up-grade" find what they mean.
 const plain = (text        ) => text.toLowerCase().replace(/[^a-z0-9 ]/g, '')
 const shelfOf = (id        )        => itemById(id)?.tab ?? 'Tickets'
-const regionOf = (i           , desk      ) => desk.regions.find(r => r.id === i.ticket?.region)
 /** An item's name as the Mart says it: a ticket's is short. */
-export const titleOf = (i           , desk      ) => (i.ticket ? `${regionOf(i, desk) .name} ticket` : i.name)
+export const titleOf = (i           , desk      ) =>
+  i.ticket ? `${regionIn(desk, i.ticket.region) .name} ticket` : i.name
 
 function shown(s           , desk      )              {
   if (!s.q.trim()) return desk.shelf().filter(i => i.tab === s.tab)
@@ -175,7 +177,7 @@ function worksOn(
 export function wareOf(s           , desk      , off                = null)              {
   const item = chosen(s, desk)
   if (!item) return null
-  const region = regionOf(item, desk)
+  const region = regionIn(desk, item.ticket?.region)
   const see = (label        )             => ({ label, go: { to: 'region', at: item.ticket .region } })
   const isClosed = item.ticket !== undefined && (desk.isUndecided || item.ticket.state !== 'buyable')
   const most = item.ticket ? 1 : Math.max(1, item.most)
@@ -251,15 +253,7 @@ export const mart = {
     const item = chosen(s, desk)
     const m = desk.party.find(m => s.ask === `use ${m.id}`)
     const growth = item && m && item.owned > 0 && growthOf(item, m.id, desk)
-    if (!growth || growth.off) return null
-    const { name, number, form } = growth.into
-    return {
-      title: `Evolve ${m.name}?`,
-      text: `${name ? `It becomes ${name}.` : "You haven't seen what it becomes yet."} It can't change back. This uses one ${item.name}.`,
-      keep: 'Not now',
-      yes: `Evolve ${m.name}`,
-      act: { do: 'evolve', id: m.id, into: { number, form }, item: item.id, as: `${m.species}|${m.form}` },
-    }
+    return growth && !growth.off ? evolveQuestion(m, growth) : null
   },
   menu(s, desk) {
     const ware = wareOf(s, desk)
