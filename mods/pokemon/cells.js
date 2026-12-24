@@ -7,6 +7,7 @@ import { settings, theme as herdrTheme } from 'herdr'
                                              
 import { CELL, piecesOf } from './grid.js'
                                           
+                                      
 import { boxesOf } from './strip.js'
                                   
 
@@ -22,6 +23,20 @@ const settingsNow = () => (kept.settings ??= settings())
 export const longest                         = {}
 export const took = (what        , from        ) =>
   void (longest[what] = Math.max(longest[what] ?? 0, Date.now() - from))
+/** The render that goes on. Left so by one that Herdr stopped for taking too long, which no code can catch. */
+export const rendering = { what: '', at: 0 }
+export function timed(what        , draw               ) {
+  Object.assign(rendering, { what, at: Date.now() })
+  try {
+    return draw()
+  } catch (err) {
+    console.error(`Pokémon: a render failed: ${err}`)
+    throw err
+  } finally {
+    took(what, rendering.at)
+    rendering.what = ''
+  }
+}
 export const zoom = () => Number(settingsNow().zoom) || 1
 export const fontFamily = () => String(settingsNow().font_family)
 
@@ -32,9 +47,17 @@ export const theme = () => (kept.theme ??= herdrTheme()                         
 /**
  * The scene, `p` points a pixel.
  * @param scale the points of the screen a pixel takes, the zoom included.
+ * @param sheets the views that have some of the layers.
  * @param ms how long Herdr takes to move what glides to its new place, on its own, a picture each time the screen shows one.
  */
-export function scene(layers        , p        , scale        , pictures          , ms        )            {
+export function scene(
+  layers        ,
+  p        ,
+  scale        ,
+  pictures          ,
+  ms        ,
+  sheets         ,
+)            {
   const place = (it         , x        , y        , w        , h        ) =>
     it
       .absolute()
@@ -45,11 +68,12 @@ export function scene(layers        , p        , scale        , pictures        
   const land = layers.layers[0]
   // An element costs more than what it shows: a picture has a box about it only to be cut off, the same as its neighbours'.
   const out                                                           = []
-  for (const { x: left, y: top, w, h, colour, picture, glide } of boxesOf(
+  for (const { x: left, y: top, w, h, colour, picture, view, glide } of boxesOf(
     layers,
     (img, tint) => pictures.of(img, scale, tint),
     pictures.isSlow(),
     land && pictures.before(land.img, scale),
+    sheets?.drawing(),
   )) {
     const [x, y] = [left - (glide?.left ?? 0), top - (glide?.top ?? 0)]
     const cut = !glide && picture && h < picture.h ? y + h : 0
@@ -57,7 +81,11 @@ export function scene(layers        , p        , scale        , pictures        
     out
       .at(-1) 
       .parts.push(
-        picture ? place(image(picture.path), x, y, picture.w, picture.h) : place(div(), x, y, w, h).bg(colour ),
+        picture
+          ? place(image(picture.path), x, y, picture.w, picture.h)
+          : view
+            ? place(div(), x, y, w, h).child(view)
+            : place(div(), x, y, w, h).bg(colour ),
       )
   }
   pictures.shown()

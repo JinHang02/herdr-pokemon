@@ -10,7 +10,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { ballOverlays, startThrow } from '../../src/game/catch'
 import type { Throw } from '../../src/game/catch'
 import { initialStatus, layersOf, newScene, phaseAt, step } from '../../src/game/scene'
-import type { Look, Status } from '../../src/game/scene'
+import type { Layers, Look, Status } from '../../src/game/scene'
 import type { Pixels } from '../../src/game/sprite'
 import { fitSheets } from '../../src/game/weather'
 import { createPictures, svgOf } from '../../src/herdr/pictures'
@@ -31,12 +31,13 @@ for (const size of SIZES) {
     assert.deepEqual(now, Object.fromEntries(Object.entries(before).filter(([scene]) => scene.startsWith(size.name))))
   })
 
-  test(`the ${size.name} strip, in blocks or in pictures, shows what the game draws, the fog within 2 of 255 and in pictures alone, what may be late over the landscape's picture alone, a rebase within 1`, () => {
+  test(`the ${size.name} strip, in blocks or in pictures, shows what the game draws, what may be late in pictures alone, the fog within 2 of 255, a rebase within 1`, () => {
     for (const { name, status, look } of shots(size)) {
       const drawn = frame(status, size.lefts, WIDTH, size.rows, look, TOTAL).pixels
       const layers = layersOf(status, size.lefts, WIDTH, size.rows, look, TOTAL)
       const isFog = look.weather === 'fog'
-      const overLand: PictureOf = (img, tint) => (img === layers.layers[0]!.img ? allPictures(img, tint) : null)
+      const overLand: PictureOf = (img, tint) =>
+        layers.layers.some((l, i) => l.img === img && (l.isLate || i === 0)) ? allPictures(img, tint) : null
       const isLate = layers.layers.some(l => l.isLate)
       const least = name.startsWith('rebase') ? 1 : 0
       for (const [how, shown, most] of [
@@ -157,6 +158,12 @@ test('rain, snow, glints and fog come after their landscape, the fog with its ow
     const early = scene.layers.filter(l => !l.isLate)
     assert.ok(early.length < scene.layers.length)
     assert.deepEqual(boxesOf(scene), boxesOf({ ...scene, layers: early }))
+    // Over the landscape's picture, only what is too small for a picture of its own.
+    const overLand = (layers: Layers['layers']) =>
+      boxesOf({ ...scene, layers }, img =>
+        img === scene.layers[0]!.img ? { path: 'land.svg', isLoaded: true } : null,
+      ).filter(box => box.colour)
+    assert.deepEqual(overLand(scene.layers), overLand(scene.layers.filter(l => !l.isLate || runsOf(l.img).length < 20)))
   }
   const scene = at(100, 'fog')
   const fogIs = (isLoaded: boolean) => boxesOf(scene, img => (img.width > TOTAL ? { path: 'fog.svg', isLoaded } : null))

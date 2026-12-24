@@ -1,7 +1,7 @@
 // The strip's pictures, as SVG files for Herdr to show: a scene made of blocks alone costs too much to draw.
 import type { Pixels } from '../game/sprite'
 import type { Io } from './host'
-import { colourOf, runsOf, sideOf } from './strip'
+import { BLOCKS, colourOf, runsOf, sideOf } from './strip'
 
 // Under mods/, where alone Herdr lets go of a picture when its file is deleted, and beside the mod's own folder, where
 // a file saved would start the mod again. A hidden folder will not do: Herdr doesn't see its files change.
@@ -12,8 +12,6 @@ export const FOLDER = 'mods/pokemon-pictures'
 const MOST = 128 * 2 ** 20
 // A pixel's four bytes, on a screen of two pixels a point each way.
 const BYTES = 16
-// Fewer blocks than this are cheap enough.
-const BLOCKS = 20
 // Drawn this often, it is worth a picture.
 const DRAWS = 10
 // Herdr doesn't say when it has loaded one, and shows nothing until then: 1.2 s at most on a Mac with twice as much to
@@ -40,6 +38,8 @@ export type Pictures = {
   before(img: Pixels, scale: number): string | null
   /** Whether an old landscape stands: it must be drawn on until the new one shows, though nothing else changes. */
   isBehind(): boolean
+  /** Says that a render begins, if it asks for no picture. */
+  begin(): void
   /** Says that a render drew what it asked for: only then does Herdr begin to load it. */
   shown(): void
   /** Makes the next picture asked for. Never in a render: Herdr stops one that takes too long. */
@@ -139,9 +139,12 @@ export function createPictures(
       return file?.isLoaded ? file.path : (old = null)
     },
     isBehind: () => old !== null,
-    of(img, scale, tint) {
+    begin() {
       if (!isDrawing) since = now()
       isDrawing = true
+    },
+    of(img, scale, tint) {
+      pictures.begin()
       if (runsOf(img).length < BLOCKS) return null
       const key = `${scale} ${tint}`
       let it = seen.get(img)

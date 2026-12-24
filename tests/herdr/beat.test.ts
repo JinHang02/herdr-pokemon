@@ -79,7 +79,9 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     }
     const cx: any = {
       spawn: (work: any) => void work(cx),
-      notify: () => void of.frames.push(now),
+      new: () => ({ release() {} }),
+      // A layer's view is no frame of the strip.
+      notify: (view?: object) => void (view || of.frames.push(now)),
       timer: {
         after: (ms: number, fn: any) => {
           asked++

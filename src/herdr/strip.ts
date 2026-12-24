@@ -1,6 +1,6 @@
-import type { Color } from 'gpui-kit'
+import type { Color, Entity } from 'gpui-kit'
 
-import type { Glide, Layers } from '../game/scene'
+import type { Glide, Layer, Layers } from '../game/scene'
 import { CLEAR } from '../game/sprite'
 import type { Pixels } from '../game/sprite'
 
@@ -78,26 +78,48 @@ export type Box = {
   h: number
   colour?: Color
   picture?: { path: string; w: number; h: number }
+  /** Its blocks, drawn apart. */
+  view?: Entity
   /** The same for all boxes of a layer that glides: its lower left corner here, as its height may change, and where that really is. */
   glide?: { id: string; isSmooth: boolean; left: number; top: number; x: number; y: number }
 }
 
+/** Fewer blocks than this are cheap enough: no picture is made of them. */
+export const BLOCKS = 20
+/** How much of a layer is to be seen, from its top down. */
+export const heightOf = ({ img, top, clip }: Pick<Layer, 'img' | 'top' | 'clip'>) =>
+  Math.min(img.height, clip + 1 - top)
+// The most blocks one view draws: 9 ms on a Mac at rest, four times that on a slow PC, and Herdr stops it at 50.
+const PART = 600
+/** A layer without a picture, or one part of it. `isSlow`: a landscape in a block a row. */
+export type Blocks = { img: Pixels; height: number; tint?: number; isLand: boolean; isSlow: boolean; part?: number }
+export function blocksOf({ img, height, isLand, isSlow, part }: Blocks) {
+  const all = !isLand ? runsOf(img) : isSlow ? coverOf(img).slice(0, img.height) : coverOf(img)
+  return all.filter(([, y], i) => y < height && (part === undefined || Math.floor(i / PART) === part))
+}
+/** From the bottom up, as what a landscape's first part paints is under the rest. */
+export const partsOf = (of: Blocks): Blocks[] =>
+  Array.from({ length: Math.ceil(runsOf(of.img).length / PART) }, (_, part) => ({ ...of, part }))
+
 /**
  * The scene as boxes, from the bottom up: a layer is its picture, or a block per run of a colour while it has none to show.
- * What may be late waits for the landscape's picture or its own, the fog for its own alone: in blocks they would take too long.
+ * What may be late waits for the landscape's picture and for its own, if it gets one.
  * @param isSlow a landscape without its picture is a block a row.
  * @param before the picture of the landscape that stands until this one's has loaded.
+ * @param viewOf the view that has these blocks, or null for none.
  */
 export function boxesOf(
   { layers, width }: Pick<Layers, 'layers' | 'width'>,
   shown?: PictureOf,
   isSlow = false,
   before: string | null = null,
+  viewOf?: (of: Blocks) => Entity | null,
 ): Box[] {
   const loading: Box[] = []
   const out: Box[] = []
   let hasLand = false
-  for (const [i, { img, left, top, clip, tint, isLate, glide: to }] of layers.entries()) {
+  for (const [i, layer] of layers.entries()) {
+    const { img, left, top, tint, isLate, glide: to } = layer
     const glide = to && {
       id: to.id,
       isSmooth: Boolean(to.isSmooth),
@@ -106,7 +128,7 @@ export function boxesOf(
       x: to.left,
       y: to.floor + 1,
     }
-    const height = Math.min(img.height, clip + 1 - top)
+    const height = heightOf(layer)
     if (height <= 0 || left >= width || left + img.width <= 0) continue
     const file = shown?.(img, tint)
     const pictured = (path: string) => ({ path, w: sideOf(img.width), h: sideOf(img.height) })
@@ -127,10 +149,15 @@ export function boxesOf(
     else {
       // Its clouds would drift over the old night.
       if (i > 0 && before && img.width === layers[0]!.img.width) continue
-      if (isLate && (!hasLand || runsOf(img).length > 400)) continue
-      for (const [x, y, w, c] of i > 0 ? runsOf(img) : isSlow ? coverOf(img).slice(0, img.height) : coverOf(img))
-        if (y < height && top + y >= 0 && left + x < width && left + x + w > 0)
-          out.push({ x: left + x, y: top + y, w, h: 1, colour: colourOf(c, tint), ...(glide && { glide }) })
+      if (isLate && (!hasLand || runsOf(img).length >= BLOCKS)) continue
+      const of = { img, height, tint, isLand: i === 0, isSlow: i === 0 && isSlow }
+      const views = viewOf ? partsOf(of).map(viewOf) : [null]
+      if (views.every(view => view !== null))
+        for (const view of views) out.push({ x: left, y: top, w: img.width, h: height, view, ...(glide && { glide }) })
+      else
+        for (const [x, y, w, c] of blocksOf(of))
+          if (top + y >= 0 && left + x < width && left + x + w > 0)
+            out.push({ x: left + x, y: top + y, w, h: 1, colour: colourOf(c, tint), ...(glide && { glide }) })
     }
   }
   return [...loading, ...out]

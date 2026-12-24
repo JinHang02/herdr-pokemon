@@ -10,7 +10,7 @@ import { createArt } from './art.js'
                                 
 import { boxState, Box, openBox, pickRow, typeKey } from './box.js'
 import { ballButton, labelOf, pressBall } from './button.js'
-import { fontFamily, longest, reread, scene, textLines, theme, took, viewport, zoom } from './cells.js'
+import { fontFamily, longest, rendering, reread, scene, textLines, theme, timed, took, viewport, zoom } from './cells.js'
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view.js'
 import { BEAT_MS, EARLY_MS, game } from './game.js'
                                             
@@ -25,6 +25,8 @@ import { cells, closeScreen, hasKeys, openScreen, overlay, point, pressKey, Scre
                                      
 import { deskState, lendArt, openDesk, playDesk, Shell, windows } from './shell.js'
 import { sharePages } from './shared.js'
+import { createSheets } from './sheets.js'
+                                      
 import { P, SIZES, snapTo } from './strip.js'
                                     
 
@@ -95,17 +97,15 @@ let test              = null
 const toasts           = []
 let later = 0
 const { random } = Math
-// Left so by a render that Herdr stopped for taking too long: it tells the person, in red over the strip, and no one else.
-let rendering = ''
-let renderedAt = 0
+// Herdr tells the person that it stopped a render, in red over the strip, and no one else.
 function tellStopped() {
-  if (!rendering) return
-  took(rendering, renderedAt)
+  if (!rendering.what) return
+  took(rendering.what, rendering.at)
   const { sky, mood } = game.state()                                      
   console.error(
-    `Pokémon: Herdr stopped a render of the ${rendering}${test ? ` after "${test.command}"` : ''}, ${sky?.join(' ')} ${mood ?? ''}`,
+    `Pokémon: Herdr stopped a render of the ${rendering.what}${test ? ` after "${test.command}"` : ''}, ${sky?.join(' ')} ${mood ?? ''}`,
   )
-  rendering = ''
+  rendering.what = ''
 }
 const startedAt = Date.now()
 // As the game colours its two.
@@ -137,6 +137,7 @@ export default class Pokemon extends View {
   glideMs = 0
   // When its next beat is due.
   beatAt = 0
+  sheets         
 
   init(_props         , cx              ) {
     if (checking()) return
@@ -230,6 +231,7 @@ export default class Pokemon extends View {
   close() {
     if (this.screen) return this.screen.close()
     this.box?.close()
+    this.sheets?.release()
     copies = copies.filter(copy => copy !== this)
     if (leader === this) {
       leader = null
@@ -260,6 +262,8 @@ export default class Pokemon extends View {
     this.glideMs = Math.min(150, Math.max(BEAT_MS, now - was)) * 1.2
     this.drawnAt = now
     if (test) test.asked++
+    const drawn = this.view()
+    if (drawn?.kind === 'pixels') (this.sheets ??= createSheets(pictures )).prepare(drawn.scene, cx)
     this.isOwn = true
     cx.notify()
   }
@@ -311,18 +315,8 @@ export default class Pokemon extends View {
     if (!this.isOwn) reread()
     this.isOwn = false
     const { box, screen } = this
-    rendering = `${this.isButton ? 'ball' : box instanceof Shell ? 'window' : box ? 'box' : screen ? 'screen' : 'strip'} at ${zoom()}`
-    renderedAt = Date.now()
-    try {
-      return this.draw()
-    } catch (err) {
-      console.error(`Pokémon: a render failed: ${err}`)
-      throw err
-    } finally {
-      // Not reached by a stop, which no code can catch.
-      took(rendering, renderedAt)
-      rendering = ''
-    }
+    const what = `${this.isButton ? 'ball' : box instanceof Shell ? 'window' : box ? 'box' : screen ? 'screen' : 'strip'} at ${zoom()}`
+    return timed(what, () => this.draw())
   }
 
   draw()          {
@@ -366,7 +360,16 @@ export default class Pokemon extends View {
         .h(drawn.scene.height * P)
         .overflow_hidden()
         .on_mouse_down('left', (e, cx) => this.click(e, cx))
-        .children(scene(drawn.scene, P, P * zoom(), test ? this.counted(test, drawn.scene) : pictures , this.glideMs)),
+        .children(
+          scene(
+            drawn.scene,
+            P,
+            P * zoom(),
+            test ? this.counted(test, drawn.scene) : pictures ,
+            this.glideMs,
+            this.sheets,
+          ),
+        ),
     )
     if (test) {
       test.frames++
