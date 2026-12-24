@@ -58,7 +58,7 @@ function outcomeIn(line        )                 {
   try {
     const { t, terminal, happenings, tests, commit, reply, folder } = JSON.parse(line)
     if (!Number.isSafeInteger(t) || t < 0 || typeof terminal !== 'string' || !Array.isArray(happenings)) return null
-    if (folder !== undefined && !/^[0-9a-z]{1,13}$/.test(String(folder))) return null
+    if (folder !== undefined && !/^[0-9a-z]{1,7}-[0-9a-z]{1,7}$/.test(String(folder))) return null
     return {
       t,
       terminal,
