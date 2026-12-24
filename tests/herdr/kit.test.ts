@@ -17,7 +17,7 @@ const KIT = `
   export class View {}
   export const Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: (_id, trigger) => div().child(trigger) }
   export const v_virtual_list = (_id, count, sizes, key, rows) => { sizes.map((_, i) => key(i)); return div().children(rows({ start: 0, end: Math.min(count, 9) })) }
-  const handle = () => { let height = 900; return { offset: () => ({ x: 0, y: 0 }), content_size: () => ({ height }), viewport_size: () => ({ height: 300 }), scroll_to_item: i => void globalThis.rows.push(i), release() {} } }
+  const handle = () => { let height = 900; return { offset: () => ({ x: 0, y: globalThis.offset ?? 0 }), content_size: () => ({ height }), viewport_size: () => ({ height: 300 }), scroll_to_item: i => void globalThis.rows.push(i), release() {} } }
   export const ScrollHandle = { new: handle }, VirtualListScrollHandle = { new: handle }
   export const InputState = { new() {
     let text = ''; const on = {}
@@ -102,6 +102,8 @@ for (const background of ['#ffffff', '#101010']) {
       ['between them', '#ffffff', p.family.dex.fill],
       ['between them', '#ffffff', p.seen],
       ['a drop target', p.muted, p.ground],
+      ['the edge of what is typed in', p.edge, p.card],
+      ['the edge of what is typed in', p.edge, p.ground],
       ['over a drop target', p.family.box.ink, p.family.box.fill],
     ])
   })
@@ -153,7 +155,7 @@ const context = {
 let ui: InstanceType<typeof K.Ui>
 let shelf: InstanceType<typeof K.Shelf>
 let search: InstanceType<typeof K.Field>
-let state: { chosen: string; page: 'box' | 'region'; asks: boolean; off?: string; quantity: number }
+let state: { chosen: string; page: 'box' | 'region'; asks: boolean | string; off?: string; quantity: number }
 let root: any
 const hidden = new Set<string>()
 const say = (text: string) => () => void said.push(text)
@@ -168,12 +170,12 @@ const draw = () => {
     onUndo: say('undo'),
     drag: {
       picture: () => 'mods/x.png',
-      canDrop: (from, to) => from.zone !== to.zone,
+      canDrop: (from, to) => from.zone !== to.zone && !hidden.has(to.key),
       onDrop: (from, to) => void said.push(`${from.key} on ${to.key}`),
     },
     question: state.asks
       ? {
-          title: 'Sure?',
+          title: state.asks === true ? 'Sure?' : state.asks,
           text: '',
           keep: { label: 'Keep', onPress: () => void (state.asks = false) },
           yes: { label: 'Release', isDanger: true, onPress: say('released') },
@@ -571,4 +573,111 @@ test('a menu is inside the window, whatever its reasons are', () => {
     ui.shutMenus()
     draw()
   }
+})
+
+test('Down and Up on the side bring the next part that is out of sight', () => {
+  const at = (offset: number) => Object.assign(globalThis, { offset })
+  // The picture and two parts, of which 300 points are seen.
+  for (const [i, height] of [276, 100, 400].entries())
+    find(root, `side-${i}`).on_size_change[0]({ width: 0, height }, cx)
+  ui.go('side', cx)
+  rows.length = 0
+  try {
+    key('down')
+    at(76)
+    key('down')
+    at(476)
+    key('up')
+    key('home')
+    key('end')
+    assert.deepEqual(rows, [1, 2, 2, 0, 2])
+  } finally {
+    at(0)
+  }
+})
+test('each way of a long evolution is a part of the side of its own', () => {
+  const step = (id: string) => ({
+    id,
+    name: id,
+    picture: { path: null, mark: 'ask' as const },
+    isHere: false,
+    ways: [{ text: 'Stone', onPress() {} }],
+    onPress() {},
+    speech: id,
+  })
+  const paint = K.paintOf([], false)
+  const many = K.evolutionParts(ui, { paint, stages: [[step('a')], ['b', 'c', 'd'].map(step)] })
+  assert.equal(many.length, 4)
+  ui.begin('dex')
+  K.side(ui, { paint, art: null, parts: [many] })
+  assert.deepEqual(
+    ui.stops.filter(s => s.id.startsWith('step-')).map(s => s.child),
+    [1, 2, 3, 4],
+  )
+  assert.equal(K.evolutionParts(ui, { paint, stages: [[step('a')], [step('b')]] }).length, 1)
+})
+test('a second question straight after the first starts on No again', () => {
+  ui.go('mine', cx)
+  state.asks = true
+  draw()
+  assert.equal(tab(), 'yes')
+  state.asks = 'And this one?'
+  draw()
+  assert.equal(ui.at, 'keep')
+  state.asks = false
+  draw()
+  assert.equal(ui.at, 'mine')
+})
+test('nothing is dropped where it no longer can be', () => {
+  ui.grab({ zone: 'boxed', key: 'a' }, { x: 0, y: 0 })
+  ui.moveDrag({ position: { x: 30, y: 0 }, pressed_button: 'left' } as any, { x: 30, y: 0 }, cx)
+  ui.hover('party', 'p0', cx)
+  hidden.add('p0')
+  ui.drop(cx)
+  assert.deepEqual(said, [])
+})
+test('Cmd+Z right after a press is heard, and once however long it is held', () => {
+  const undo = (is_held = false) => key('z', { keystroke: 'cmd-z', modifiers: { platform: true }, is_held })
+  ui.go('buy', cx)
+  key('enter')
+  clock += 200
+  undo()
+  undo(true)
+  assert.deepEqual(said, ['buy', 'undo'])
+})
+test('a tap let go before the next drawing leaves no drag', () => {
+  find(root, 'p0')['on_mouse_down:left']({ position: { x: 5, y: 5 } }, cx)
+  assert.ok(ui.drag)
+  find(root, 'window')['on_window_mouse_up:left']({}, cx)
+  assert.equal(ui.drag, null)
+})
+test('a screen reader is told of one part that has the keyboard', () => {
+  const active = (el: any): string[] =>
+    el?.of?.kids ? [...(el.of.aria_active_descendant ? [el.of.id[0]] : []), ...el.of.kids.flatMap(active)] : []
+  for (const [at, id] of [
+    ['buy', 'buy'],
+    ['list', 'list-b'],
+    ['side', 'side'],
+  ] as const) {
+    ui.go(at, cx)
+    draw()
+    assert.deepEqual(active(root), [id])
+  }
+  assert.ok(find(root, 'side').role && find(root, 'side').accessibility_label)
+  ui.go('sort', cx)
+  key('enter')
+  assert.deepEqual(active(root), ['sort-1'])
+  key('escape')
+  rightPress(ui.size.pad + 5, 60)
+  assert.deepEqual(active(root), ['menu-0'])
+})
+test('a narrow list has two columns, and a long name on a button has the width it needs', () => {
+  assert.deepEqual(
+    [K.sizesFor(616, 376).columns, K.sizesFor(640, 480).columns, K.sizesFor(960, 640).columns],
+    [2, 3, 4],
+  )
+  assert.deepEqual(
+    ['Release', 'Release Crabominable', `Release ${'W'.repeat(12)}`].map(yes => K.isStacked(ui, ['Keep', yes])),
+    [false, true, true],
+  )
 })
