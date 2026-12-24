@@ -9,3 +9,11 @@
 - "Pokémon: add to my layout" and "Pokémon: remove from my layout", and a Poké Ball that hides the strip.
 - Windows, with Git for Windows.
 - One party on several Macs that Herdr connects: "Pokémon: share this party", "use a shared party" and "stop sharing". While the Mac that keeps it can't be reached, the strip says so and the Pokémon wait there.
+- EVOLVE in the menu names the form it gives, such as Weezing (Galar) with the region set to Galar, and gives that one.
+- The menu's search finds Mr. Mime, Flabébé, Ho-Oh and Nidoran♀ however you type them, and `add unown ?` and `!` bring those two.
+- A click on a Pokémon beside the open Mart or a question no longer opens its menu later by itself.
+- With an empty party a wild Pokémon has its normal size, and after `restart yes` the old party is gone from the strip at once.
+- A shiny Pokémon stays shiny when the picture host is busy.
+- A catch that can't be saved gives the Pokémon back, or says that it may have been saved.
+- A test run that prints its failures first, as Playwright's does, counts as failed.
+- Wild Pokémon still come after the computer's clock was set back, and time together counts once on two Macs whose clocks differ.

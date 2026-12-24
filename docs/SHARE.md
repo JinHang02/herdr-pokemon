@@ -55,7 +55,7 @@ On `studio`, with the strip or the Poké Ball in sight, open the command palette
 
 ## 5. Use it on the other Macs
 
-On each of them, also with the strip or the Poké Ball in sight, choose **Pokémon: use a shared party**. If the strip asks a new Mac for a first partner, you don't have to choose one. The window shows whose party it is, such as `studio · Squirtle, Persian, Geodude · 8 in the box`. Choose **Yes, use it**. If more than one Mac shares, **No** shows the next one. Herdr restarts here too, and a message says "This Mac now plays with the party on studio."
+On each of them, also with the strip or the Poké Ball in sight, choose **Pokémon: use a shared party**. If the strip asks a new Mac for a first partner, you don't have to choose one; it asks again if you stop sharing. The window shows whose party it is, such as `studio · Squirtle, Persian, Geodude · 8 in the box`. Choose **Yes, use it**. If more than one Mac shares, **No** shows the next one. Herdr restarts here too, and a message says "This Mac now plays with the party on studio."
 
 ![The window “Use the party on den”: Squirtle, Persian, Geodude, 8 in the box, with the buttons No and Yes, use it](share.png)
 
