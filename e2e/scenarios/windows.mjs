@@ -75,7 +75,8 @@ export default async function (box) {
   const { desk: was } = await desk(d => d.s.at === 'x204' && d.offset > 0)
   await ask('press', 'see')
   await look('windows-dex')
-  await ask('press', 'on')
+  await ask('choose', '133')
+  await ask('press', 'way-0-134-regular-0')
   await look('windows-mart')
   await ask('press', 'on')
   await look('windows-region')
@@ -152,17 +153,39 @@ export default async function (box) {
   await desk(d => d.tab === 'mart')
   await look('windows-after-crossing')
 
-  // The mod loaded again.
+  // The mod loaded again under half a word: it can be typed to its end.
+  await ask('press', 'tab-box')
+  for (const c of 'pi') await ask('key', c, c)
+  await desk(d => d.s.q === 'pi' && d.at === 'search')
   const { startedAt } = now()
   fs.appendFileSync(`${app}/mods/pokemon/main.js`, '\n')
   await till(s => s.startedAt !== startedAt)
   run('pokemon.watched yes')
   await until(() => (shot('windows-now'), now()?.isDrawn && now().desk?.renders))
-  await desk(d => d.tab === 'mart' && d.s)
+  await desk(d => d.tab === 'box' && d.s?.q === 'pi' && d.at === 'search')
   await look('windows-reloaded')
   assert.equal(windows(), 1)
-  await sleep(700)
-  run('pokemon.mart')
+  await ask('key', 'k', 'k')
+  await desk(d => d.s.q === 'pik' && d.hasKeys)
+
+  // Each window follows the theme at once, to light and back.
+  const file = `${app}/settings.json`
+  const appear = appearance =>
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), appearance }))
+  for (const tab of ['dex', 'box', 'mart', 'region']) {
+    await ask('press', `tab-${tab}`)
+    await desk(d => d.tab === tab && d.isDark)
+    appear('light')
+    run('app.theme', { name: 'paper' })
+    await sleep(700)
+    await look(`windows-light-${tab}`)
+    await desk(d => !d.isDark)
+    appear('dark')
+    await sleep(700)
+    await look(`windows-dark-${tab}`)
+    await desk(d => d.isDark)
+  }
+  await ask('press', 'shut')
   await isShut()
   assert.ok(state()['pokemon.state'])
 

@@ -5,7 +5,7 @@ import { follow } from './party.mjs'
 
 // What a person does: looks for words on the screen, clicks them, types; and what the save file holds after it.
 export function person(box) {
-  const { run, app, status, until } = box
+  const { run, app, shot, status, until } = box
   const { now, till } = follow(box)
   const words = () => (now().lines ?? []).join('\n')
   const says = (...texts) =>
@@ -124,7 +124,8 @@ export function person(box) {
     async ready() {
       await till(s => s.startedAt)
       run('pokemon.watched yes')
-      await till(s => s.isDrawn && s.party?.every(m => Number.isFinite(m.x)), 30_000)
+      // Behind a locked screen Herdr draws only for a capture.
+      await till(s => (shot('ready'), s.isDrawn && s.party?.every(m => Number.isFinite(m.x))), 30_000)
     },
     // What the last window shared is still there when the next one opens.
     async again(begin) {

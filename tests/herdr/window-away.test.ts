@@ -1,0 +1,192 @@
+// The four windows when something else happens in the middle: the party goes away, the window closes, the game starts
+// again, or the one it is about is gone.
+import assert from 'node:assert/strict'
+import { beforeEach, test } from 'node:test'
+import type { TestContext } from 'node:test'
+import { setImmediate as soon } from 'node:timers/promises'
+
+import type { Act, Answer, Desk } from '../../src/game/desk'
+import type { Trouble } from '../../src/herdr/game'
+import { Windows } from '../../src/herdr/window'
+import type { Place, View } from '../../src/herdr/window'
+import { deskFor, SAVES } from '../desk-sample'
+
+const mine = (desk: Desk) => [...desk.party, ...desk.box]
+// All of yours, each to be let go of after a question.
+const all: View<Place, any> = {
+  start: desk => ({ at: mine(desk)[0]?.id ?? '', q: '' }),
+  arrive: (s, goal) => ({ ...s, at: goal.at ?? s.at }),
+  list: (_s, desk) => [{ keys: mine(desk).map(m => m.id) }],
+  nameOf: (at, desk) => mine(desk).find(m => m.id === at)?.name ?? null,
+  question(s, desk) {
+    const m = mine(desk).find(m => m.id === s.at)
+    if (!m) return null
+    const act = { do: 'release', id: m.id, as: `${m.species}|${m.form}`, name: m.name, place: m.place } as const
+    return { title: `Release ${m.name}?`, text: '', keep: 'Keep', yes: 'Release', act }
+  },
+  draw: () => null as any,
+}
+
+const AWAY: Trouble = { text: 'Waiting for studio.', isAsking: false, isAway: true }
+const kanto = deskFor(SAVES.kanto)
+const buy: Act = { do: 'buy', id: 'fire-stone', qty: 1 }
+const swap: Act = { do: 'swap', out: 'p2', in: 'b93' }
+const back: Act = { do: 'swap', out: 'b93', in: 'p2', isUndo: true }
+const UNSURE = { text: 'It may have been saved, but no answer came.', isDone: false, isUnsure: true } as const
+
+let clock = 0
+let desk: Desk | null
+let trouble: Trouble | null
+let asked: { act: Act; answer(a: Answer | null): void }[]
+let reads: { done(): void; fail(err: Error): void }[]
+let toasts: string[]
+let w: Windows
+beforeEach(t => {
+  clock = 1_000_000
+  ;(t as TestContext).mock.method(Date, 'now', () => clock)
+  desk = kanto
+  trouble = null
+  asked = []
+  reads = []
+  toasts = []
+  w = new Windows(
+    { dex: all, box: all, mart: all, region: all },
+    {
+      desk: () => desk,
+      trouble: () => trouble,
+      act: act => new Promise(answer => void asked.push({ act, answer })),
+      look: () => new Promise<void>((done, fail) => void reads.push({ done, fail })),
+      family: () => [],
+      toast: text => void toasts.push(text),
+      top: () => ({ offset: 0, height: 400 }),
+      focus: () => '',
+      changed() {},
+      sailed() {},
+    },
+  )
+  w.open({ to: 'box' })
+})
+// A change may be taken in over several looks.
+const later = (ms = 1000) => {
+  for (let n = 0; n < 10; n++) ((clock += ms / 10), w.tick())
+}
+const answer = async (a: Answer) => {
+  asked.at(-1)!.answer(a)
+  await soon()
+}
+const off = () => w.deal({ label: 'Buy', act: buy }).off
+
+test('the party goes away in the middle of a purchase: nothing is asked twice, and all is on again once it was read', async () => {
+  w.act(buy)
+  trouble = AWAY
+  later()
+  assert.equal(off(), AWAY.text)
+  await answer(UNSURE)
+  assert.deepEqual([w.line().text, off(), w.act(buy)], [UNSURE.text, AWAY.text, false])
+  reads[0]!.fail(new Error('away'))
+  await soon()
+  // Back, but not read yet.
+  trouble = null
+  later()
+  assert.deepEqual([off(), w.act(buy)], ['Checking your save…', false])
+  later(6000)
+  assert.ok(reads.length > 1)
+  reads.at(-1)!.done()
+  await soon()
+  assert.equal(off(), undefined)
+  assert.equal(asked.length, 1)
+})
+
+test('closed and opened again before the answer: it is told in the window, with its Undo, and asked once', async () => {
+  w.act(swap)
+  w.close()
+  later()
+  w.open({ to: 'box' })
+  assert.equal(w.act(swap), false)
+  await answer({ text: 'Mochi joined.', isDone: true, undo: back })
+  assert.deepEqual([toasts, w.line().text, w.line().canUndo, asked.length], [[], 'Mochi joined.', true, 1])
+})
+
+test('closed, and no one knows whether it was made: a toast says so, and opened again it looks before any press', async () => {
+  w.act(buy)
+  w.close()
+  await answer(UNSURE)
+  assert.deepEqual(toasts, [UNSURE.text])
+  reads[0]!.fail(new Error('away'))
+  await soon()
+  later(60_000)
+  assert.equal(reads.length, 1, 'closed it asks for nothing')
+  w.open({ to: 'mart' })
+  assert.deepEqual([off(), w.act(buy)], ['Checking your save…', false])
+  later(6000)
+  reads.at(-1)!.done()
+  await soon()
+  assert.deepEqual([off(), w.act(buy)], [undefined, true])
+})
+
+test('Undo pressed again and again is asked once, and not at all while the party is away', async () => {
+  w.act(swap)
+  await answer({ text: 'Mochi joined.', isDone: true, undo: back })
+  const [out, joined] = [kanto.party[2]!, kanto.box[93]!]
+  desk = {
+    ...kanto,
+    party: [...kanto.party.slice(0, 2), { ...joined, place: 'party', at: 2 }],
+    box: [...kanto.box.slice(0, 93), { ...out, place: 'box' }],
+  }
+  later()
+  trouble = AWAY
+  later()
+  w.takeBack()
+  assert.deepEqual([asked.length, w.line().canUndo], [1, true], 'it stays for when the party is back')
+  trouble = null
+  later()
+  for (let n = 0; n < 3; n++) w.takeBack()
+  assert.deepEqual(
+    asked.map(a => a.act),
+    [swap, back],
+  )
+  await answer({ text: 'Volt joined.', isDone: true })
+  w.takeBack()
+  assert.equal(asked.length, 2)
+})
+
+test('the game starts again under a question: the yes asks nothing, and the question is there when it is back', () => {
+  w.choose('b93')
+  w.set({ ask: 'release' })
+  desk = null
+  later()
+  w.yes()
+  assert.deepEqual([asked.length, w.question()?.title], [0, 'Release Mochi?'])
+  desk = kanto
+  later()
+  w.yes()
+  assert.deepEqual([asked.length, w.question()], [1, null])
+})
+
+test('the way back to one that was let go of meanwhile leads to its window, with the first one chosen', () => {
+  w.choose('b40')
+  w.go({ to: 'dex', at: 'p1' })
+  w.go({ to: 'mart' })
+  desk = { ...kanto, box: kanto.box.filter(m => m.id !== 'b40') }
+  later()
+  assert.deepEqual([w.back(), w.tab, w.s.at], [true, 'dex', 'p1'])
+  assert.deepEqual([w.back(), w.tab, w.s.at], [true, 'box', w.groups[0]!.keys[0]])
+  assert.ok(!w.groups[0]!.keys.includes('b40'))
+})
+
+test('started over on another computer: the question goes, Undo says why not, and every window can still be opened', async () => {
+  w.act(swap)
+  await answer({ text: 'Mochi joined.', isDone: true, undo: back })
+  w.choose('b7')
+  w.set({ ask: 'release' })
+  desk = deskFor(SAVES.newPlayer)
+  later()
+  assert.deepEqual([w.question(), w.s.at, w.groups[0]!.keys], [null, '', []])
+  assert.match(w.news!.text, /no longer here\. And \d+ more\.$/)
+  w.takeBack()
+  assert.deepEqual([asked.length, w.line().text], [1, "Can't undo: that Pokémon is no longer here."])
+  for (const tab of ['dex', 'mart', 'region', 'box'] as const) {
+    w.show(tab)
+    assert.deepEqual([w.tab, w.s.at], [tab, ''])
+  }
+})
