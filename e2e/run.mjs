@@ -45,7 +45,7 @@ export async function until(check, ms = 10_000) {
 }
 
 // A throwaway Herdr: its folder, and what a scenario may do with it.
-function sandbox({ mod, store, claude, vars, isCold, isEmpty }) {
+function sandbox({ mod, store, claude, vars, isCold, isEmpty, isForPerson }) {
   // Under /private/tmp, as a core's socket path must stay under 104 bytes.
   const root = fs.mkdtempSync('/private/tmp/herdr-e2e-')
   const home = `${root}/home`
@@ -123,7 +123,9 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty }) {
         .filter(Boolean)
         .map(Number),
     )
-    const all = exec('ps', ['-axEww', '-o', 'pid=,ppid=,lstart=,command='])
+    // Ctrl+C in the terminal reaches this `ps` too, and a second one must not stop the cleaning up: once more.
+    const ps = () => exec('ps', ['-axEww', '-o', 'pid=,ppid=,lstart=,command='])
+    const all = (quietly(ps) ?? ps())
       .trimEnd()
       .split('\n')
       .map(line => {
@@ -145,8 +147,9 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty }) {
   async function start() {
     if (removing) throw new Error('refused: this Herdr is being removed')
     const vars = Object.entries(env).flatMap(([key, value]) => ['--env', `${key}=${value}`])
-    // -n: a second app; -g: behind the one in use.
-    exec('open', ['-n', '-g', ...vars, '--stdout', `${root}/log`, '--stderr', `${root}/log`, HERDR])
+    // -n: a second app; -g: behind the one in use, unless a person asked to play in it.
+    const behind = isForPerson && !process.env.TRY_BEHIND ? [] : ['-g']
+    exec('open', ['-n', ...behind, ...vars, '--stdout', `${root}/log`, '--stderr', `${root}/log`, HERDR])
     await until(function windowAnswers() {
       return quietly(() => herdr(HERDR_BIN, ['status'], 5000))
     }, CAP)
@@ -264,6 +267,7 @@ exec sh -c "$last"
       await start()
     },
     quit,
+    isOpen: () => ours().window.length > 0,
     // The window's and its core's.
     pids: () => ours().all,
     log,
@@ -342,16 +346,24 @@ async function main(names) {
         box
           .start()
           .then(() => scenario.default(box))
-          .then(() => box.quit()),
+          // A person has quit it already.
+          .then(() => scenario.isForPerson || box.quit()),
       ])
       console.log(`ok ${name}`)
     } catch (err) {
+      // Ctrl+C or a closed terminal is how a person ends it.
+      if (scenario.isForPerson && err.message.startsWith('stopped by')) {
+        console.log('Closing the test Herdr and deleting its folder, a few seconds…')
+        continue
+      }
       console.error(`FAILED ${name}: ${err.stack}\n${err.stderr ?? ''}\n--- Herdr's log\n${box.log().slice(-3000)}`)
       process.exitCode = 1
     } finally {
       clearTimeout(cap)
       await box.remove()
     }
+    // A person goes on using their own Herdr meanwhile, and may change or quit it.
+    if (scenario.isForPerson && !process.env.TRY_BEHIND) continue
     const after = owner()
     const gone = before.herdrs.filter(line => !after.herdrs.includes(line))
     if (gone.length) throw new Error(`the owner's Herdr is no longer running as it was: ${gone.join('\n')}`)
