@@ -883,6 +883,17 @@ test("the game's messages wait while a window is open; after it those come that 
   ])
   game.toast('Hello')
   assert.equal(box.toasts.at(-1), 'Hello')
+  // Chosen in the window meanwhile, or still to be chosen.
+  const later = 'Choose your partner later, in the Region window.'
+  for (const partner of [null, { region: 'johto', choices: [] }]) {
+    box.later += 3000
+    box.toasts.length = 0
+    game.opened(true)
+    game.toast(later)
+    mock.method(game, 'desk', () => ({ party: [], partner }))
+    game.opened(false)
+    assert.deepEqual(box.toasts, partner ? [later] : [])
+  }
 })
 
 test('a window takes down what the game has just said, and what nobody had time to read comes after it', async t => {
@@ -927,6 +938,29 @@ test('a wild Pokémon due while a window is open comes a moment after it, once, 
   box.later += 5000
   await until(() => wildIn(game))
   assert.match(box.toasts.join(), /^(✨ )?A wild \S.* appeared! Click it to throw a ball\.$/)
+})
+
+test('a party that dozed off under an open window is up again once it closes, and has its visitor; one at rest stays so', async t => {
+  const { game, copy, until, view, box } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  // Its first look at the clock, from which the visitor is due.
+  await until(() => (game.state() as any).ticks)
+  const isAsleep = () => (game.state() as any).isAsleep
+  game.opened(true)
+  await game.command('pokemon-play', 'sleep')
+  box.later += DUE_MS
+  await sleep(300)
+  assert.deepEqual([isAsleep(), wildIn(game)], [true, null])
+  game.opened(false)
+  await until(() => !isAsleep())
+  box.later += 5000
+  await until(() => wildIn(game))
+  await game.command('pokemon', 'off')
+  game.opened(true)
+  game.opened(false)
+  await sleep(300)
+  assert.ok((game.state() as any).isOff)
 })
 
 test('a window opened while a visitor is still being drawn: it comes after the window, no other ten minutes later', async t => {

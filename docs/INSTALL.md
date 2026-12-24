@@ -14,7 +14,7 @@ The mod was tried on a Mac with Herdr 0.1.21, and on a Windows PC all but the fo
 
 - Write only to `mods/pokemon` and `mods/pokemon-add` in Herdr's folder, `~/.config/herdr-app`, or where `HERDR_APP_HOME` says. Never write to its `data` or `layouts`: the first holds the person's Pokémon.
 - Don't rename the two folders. The mod finds itself by their names. Another mod can have one of these names already: step 1 looks, before anything is written.
-- **The person answers every Pokémon window**, and chooses what is written here in bold in Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere). Tell them what to choose, then wait. The palette spells the names without the accent: **Pokemon: …**.
+- **The person answers every Pokémon window**, and chooses what is written here in bold in Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere). Tell them what to choose, then wait. Typing `pokemon`, without the accent, finds them.
 - The person quits and opens Herdr. The terminals keep running meanwhile, and you in one of them.
 - If the clone is refused, ask the person to sign in to GitHub (`gh auth login`). If `git` or `python3` asks to install developer tools on a Mac, ask them to accept, then wait.
 - If a check doesn't hold, stop and tell the person what you saw.
@@ -73,7 +73,7 @@ Herdr sees the folders at once; no restart.
 
 ## 3. The person adds the strip
 
-Ask them to choose **Pokémon: add to my layout**, to read what goes into which file, and to choose **Yes, add**. No is chosen first, and nothing is written before a yes. Herdr's own layouts can't be changed: if they use one of Herdr's own layouts, the window makes a copy of it, shows the copy and adds the strip there.
+Ask them to choose **Pokemon: add to my layout**, to read what goes into which file, and to choose **Yes, add**. No is chosen first, and nothing is written before a yes. Herdr's own layouts can't be changed: if they use one of Herdr's own layouts, the window makes a copy of it, shows the copy and adds the strip there.
 
 **On Windows**, ask them to quit Herdr and to open it again now, once. Their terminals keep running. Until then two copies of the game can run side by side, and a turn can be paid twice.
 
@@ -99,7 +99,7 @@ Every agent that Herdr shows earns without this. Connected, Claude Code, Codex a
 | A run of tests that pass                                      | 5                        | 50  | yes                  |
 | Failed tests, pushes, installs, conflicts, subagents and more | none, but the party acts | 0   | yes                  |
 
-It is optional and needs Node.js 22.18 or newer (`node --version`). Ask the person to choose **Pokémon: connect agents**, with the strip or the Poké Ball in sight, and to answer it: it changes a file of their agent's, so don't do that yourself. The window shows what it adds and where, and asks for each agent on a page of its own: Claude Code, Codex, then Pi. For Pi alone, or with another connected already, a No or **Next** goes on to the next page. **Pokémon: disconnect agents** takes it all out again.
+It is optional and needs Node.js 22.18 or newer (`node --version`). Ask the person to choose **Pokemon: connect agents**, with the strip or the Poké Ball in sight, and to answer it: it changes a file of their agent's, so don't do that yourself. The window shows what it adds and where, and asks for each agent on a page of its own: Claude Code, Codex, then Pi. For Pi alone, or with another connected already, a No or **Next** goes on to the next page. **Pokemon: disconnect agents** takes it all out again.
 
 - **Claude Code** (`~/.claude/settings.json`, or in the folder of `CLAUDE_CONFIG_DIR`): nothing more to do. Its turns are then paid at each finished reply, while it has background jobs too. On Windows the entries are for the commands it runs with Bash and with PowerShell.
 - **Codex** (`~/.codex/hooks.json`, or in the folder of `CODEX_HOME`) also has to trust the entries. At its next start it says "Hooks need review": the person looks at them there and presses `t`, or does it later with `/hooks`. It trusts each hook by its place in the file. Connecting again and disconnecting leave the person's own hooks in their places: where one stands after an entry of the mod, that entry stays, emptied. The window says so when a place can't be kept: Codex then runs that hook only once the person trusts it again.
@@ -125,7 +125,7 @@ Then the person lets Pi run a test that passes, in Herdr: the party cheers.
 
 ## 6. Tell the person
 
-- The strip is in the layout they added it to. The Poké Ball in the status row hides and shows it; so does **Pokémon: hide / show**.
+- The strip is in the layout they added it to. The Poké Ball in the status row hides and shows it; so does **Pokemon: hide / show**.
 - A click on a Pokémon opens its menu, a click on a wild one throws a Poké Ball. The signs on the strip open the Pokédex, the PC Box, the Mart and the map of the regions. **Pokémon…** in the palette opens a box for commands: `help` lists them. The [README](../README.md#play) has the rest.
 - Finished turns and commits of any agent earn XP. Pokémon that glow gold are ready to evolve.
 - What you did, and what is left for them to do.
@@ -152,7 +152,7 @@ Where this guide says "Mac", a Linux or Windows computer is meant too, unless it
 
 Each is loaded when it is first needed, not before. These sites see which Pokémon and items are asked for, and your IP address as any site does.
 
-**Without a net** the game goes on with what it has: XP, items and the windows work, and one that is ready evolves from its window. On the strip, the gold glow of one that was never looked up waits for the net. In place of a large picture that isn't there yet stands a plain mark, or the mod's own drawing of the item; it is tried again after a minute. A Pokémon whose sprite was never loaded can't show in the strip or turn up until the net is back; a message says so. So the very first start needs the net. **Pokémon: remove from my layout** deletes the large pictures; the rest goes with the save, as in [UNINSTALL.md](UNINSTALL.md).
+**Without a net** the game goes on with what it has: XP, items and the windows work, and one that is ready evolves from its window. On the strip, the gold glow of one that was never looked up waits for the net. In place of a large picture that isn't there yet stands a plain mark, or the mod's own drawing of the item; it is tried again after a minute. A Pokémon whose sprite was never loaded can't show in the strip or turn up until the net is back; a message says so. So the very first start needs the net. **Pokemon: remove from my layout** deletes the large pictures; the rest goes with the save, as in [UNINSTALL.md](UNINSTALL.md).
 
 ## More limits
 

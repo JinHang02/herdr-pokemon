@@ -21,8 +21,8 @@ The status row is the thin row at the bottom of the window or the sidebar, if yo
 
 ## Catch a wild one
 
-1. It comes by itself, 10 to 20 minutes after the last one, while the strip is in sight, your party is awake and no agent waits for you. `wild` in the command box calls one now, and `wild pikachu` calls that one.
-2. The grass rustles, then it steps out, and a message says who appeared. **Click it as soon as it stands there**, on its body: a click beside it, or on one of yours in front of it, misses.
+1. It comes by itself, 10 to 20 minutes after the last one, while the strip is in sight, your party is awake and no agent waits for you. The party dozes off after 5 minutes in which no agent works and you do nothing in the game: a click on the strip wakes it. `wild` in the command box calls one now, and `wild pikachu` calls that one.
+2. The grass rustles, then it steps out, and a message says who appeared. The region's name and the ₽ are off the strip until it is gone. **Click it as soon as it stands there**, on its body: a click beside it, or on one of yours in front of it, misses.
 3. Three wobbles, and it is caught. If it breaks free, it mostly stays: click it again. Sometimes it runs away.
 
 Balls are free and never run out; one flies at a time. The one you caught joins the party while that has fewer than three, else it goes to the PC Box. With both full, no ball is thrown. Which Pokémon come depends on the region, the place, the time of day and the moon.

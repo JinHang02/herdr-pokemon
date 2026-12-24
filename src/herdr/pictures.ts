@@ -38,6 +38,8 @@ export type Pictures = {
   before(img: Pixels, scale: number): string | null
   /** Whether an old landscape stands: it must be drawn on until the new one shows, though nothing else changes. */
   isBehind(): boolean
+  /** Says that Herdr stopped a drawing: the landscape is drawn simpler for a while. */
+  stopped(): void
   /** Says that a render begins, if it asks for no picture. */
   begin(): void
   /** Says that a render drew what it asked for: only then does Herdr begin to load it. */
@@ -139,6 +141,7 @@ export function createPictures(
       return file?.isLoaded ? file.path : (old = null)
     },
     isBehind: () => old !== null,
+    stopped: () => void (slowUntil = now() + SLOW_MS),
     begin() {
       if (!isDrawing) since = now()
       isDrawing = true
@@ -172,7 +175,7 @@ export function createPictures(
     make() {
       // Stopped though drawn simpler, so the blocks alone are too many: shown unloaded, a hole for a moment, they are none.
       if (isDrawing && now() < slowUntil) for (const file of fresh) file.shownAt ||= now() - LOAD_MS
-      if (isDrawing) slowUntil = now() + SLOW_MS
+      if (isDrawing) pictures.stopped()
       isDrawing = false
       // Those a stopped render asked for.
       fresh = []

@@ -14,8 +14,14 @@ const LEAST = 60
 // Enough for the landscape and some poses of each of the party.
 const MOST = 24
 
-/** `shownIn`: the last drawing of the strip that has it, as Herdr takes a view once in each. */
-                                                                            
+// A view that Herdr stopped shows an error until it is asked for again: so often, for on some computers it never succeeds.
+const TRIES = 3
+
+/**
+ * `shownIn`: the last drawing of the strip that has it, as Herdr takes a view once in each. `stops`: how often in a row
+ * its own drawing was stopped, counted before it as no code can catch that.
+ */
+                                                                                           
 
 const isSame = (a        , b        ) =>
   a.img === b.img &&
@@ -47,14 +53,15 @@ export function createSheets(pictures          ) {
   let drawing = 0
 
   function add(cx              , of        ) {
-    const slot       = { of, usedAt: 0, shownIn: 0 }
+    const slot       = { of, usedAt: 0, shownIn: 0, stops: 0 }
     class Sheet extends View {
                render() {
         return timed('sheet', () => {
-          // One that Herdr stops is drawn simpler from then on, as when it stops the strip.
+          slot.stops++
           pictures.begin()
           const it = sheet(slot)
           pictures.shown()
+          slot.stops = 0
           return it
         })
       }
@@ -79,8 +86,12 @@ export function createSheets(pictures          ) {
           if (!slot && slots.length < MOST) slot = add(cx, of)
           else if (!slot && free.length) {
             slot = free.reduce((a, b) => (b.usedAt < a.usedAt ? b : a))
-            slot.of = of
+            Object.assign(slot, { of, stops: 0 })
             cx.notify(slot.entity)
+          }
+          if (slot?.stops) {
+            pictures.stopped()
+            if (slot.stops < TRIES) cx.notify(slot.entity)
           }
           if (slot) slot.usedAt = turn
         }

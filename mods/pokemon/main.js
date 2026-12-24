@@ -139,7 +139,8 @@ export default class Pokemon extends View {
   glideMs = 0
   // When its next beat is due.
   beatAt = 0
-  sheets         
+  // Null: Herdr refused one, and the strip draws its blocks itself.
+  sheets                
 
   init(_props         , cx              ) {
     if (checking()) return
@@ -265,7 +266,15 @@ export default class Pokemon extends View {
     this.drawnAt = now
     if (test) test.asked++
     this.ready = this.view()
-    if (this.ready?.kind === 'pixels') (this.sheets ??= createSheets(pictures )).prepare(this.ready.scene, cx)
+    if (this.ready?.kind === 'pixels' && this.sheets !== null)
+      try {
+        ;(this.sheets ??= createSheets(pictures )).prepare(this.ready.scene, cx)
+      } catch (err) {
+        console.error(`Pokémon: drawn without views: ${err}`)
+        const { sheets } = this
+        this.sheets = null
+        sheets?.release()
+      }
     this.isOwn = true
     cx.notify()
   }

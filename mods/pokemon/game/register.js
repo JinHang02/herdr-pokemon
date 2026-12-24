@@ -3213,6 +3213,8 @@ function openDesk($                 , isOpen         ) {
   const now = clockMs ?? Date.now()
   deskSince = isOpen ? (deskSince ?? now) : null
   if (isOpen) return
+  // The person was here all the time: a party that dozed off meanwhile would have no visitor.
+  feel('activity')
   if (wildAt !== null) wildAt = Math.max(wildAt, now + AFTER_DESK_MS)
   if (!isAskHeld) return
   isAskHeld = false

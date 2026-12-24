@@ -472,14 +472,16 @@ const held = new Map                            ()
 // What it said last, which may stand there as one opens.
 let shown                                                                = []
 const READ_MS = 3000
-// Two ask for a click on the strip, which may be too late by then. One more in the box the window tells by itself, and
-// that there is no room the next ball says again.
+// Two ask for a click on the strip, which may be too late by then, and one for a choice made in the window meanwhile. One
+// more in the box the window tells by itself, and that there is no room the next ball says again.
 const isStillSo = (text        ) =>
   !/^(Gotcha! |There's no more room )/.test(text) &&
   (text.includes(' is ready to evolve!')
     ? Boolean(game.desk()?.party.some(m => m.ready === 'yes' && text.startsWith(m.name)))
-    : !text.includes(' appeared! Click it') ||
-      text.includes(`A wild ${(game.state()                                      ).wild?.name} appeared!`))
+    : text.startsWith('Choose your partner later')
+      ? Boolean(game.desk()?.partner)
+      : !text.includes(' appeared! Click it') ||
+        text.includes(`A wild ${(game.state()                                      ).wild?.name} appeared!`))
 
 export const game = {
   /** Why no copy could start it, which a command then answers. */

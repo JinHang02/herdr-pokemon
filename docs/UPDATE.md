@@ -152,7 +152,7 @@ By hand, the person can do the same in a terminal outside Herdr: quit Herdr ever
 
 After 3A, ask the person to quit Herdr and to open it again. Until then the old version can go on running. After 3B they open it once every computer that shares the party is updated; the agent on each then does the two checks below. If one of them still has the old files, do 3B again there, with Herdr closed on all.
 
-**Check:** `herdr-app status` answers again and shows no error of `pokemon`, and the person sees the strip with their Pokémon. If the strip isn't there, **Pokémon: hide / show** in the palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere) brings it back. If they never added it, go on with [step 3 of INSTALL.md](INSTALL.md#3-the-person-adds-the-strip).
+**Check:** `herdr-app status` answers again and shows no error of `pokemon`, and the person sees the strip with their Pokémon. If the strip isn't there, **Pokemon: hide / show** in the palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere) brings it back. If they never added it, go on with [step 3 of INSTALL.md](INSTALL.md#3-the-person-adds-the-strip).
 
 **Check the copy**, on a Mac or Linux: this prints nothing, or only lines that begin with "Only in" and name Herdr's folder, for files that the new version no longer has.
 
@@ -162,7 +162,7 @@ diff -rq mods/pokemon "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/pokemon"
 
 ## 5. The connected agents
 
-If step 1 found one, ask the person to choose **Pokémon: connect agents** once more, with the strip or the Poké Ball in sight. A new version can need other entries in the agent's file. The update doesn't change that file, and the mod doesn't say by itself that they are old.
+If step 1 found one, ask the person to choose **Pokemon: connect agents** once more, with the strip or the Poké Ball in sight. A new version can need other entries in the agent's file. The update doesn't change that file, and the mod doesn't say by itself that they are old.
 
 If the person uses Pi and step 1 didn't print `pokemon-herdr.js`, tell them that Pi can be connected too, and ask them to choose the same command: Pi is page 3 of its window, after Claude Code and Codex, and a No or **Next** goes on to the next page.
 

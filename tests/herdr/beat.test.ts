@@ -61,6 +61,9 @@ test('frames come evenly while the ball is there too, none while out of sight, a
 
   type Copy = {
     frames: number[]
+    /** Those of its layers, not let go of. */
+    views: number
+    close(): void
     view(): unknown
     render(): unknown
     press(element: string): void
@@ -71,9 +74,11 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   let running: { isDropped: boolean }
   let timers: { due: number; fn: () => void; of: typeof running }[] = []
   let asked = 0
-  async function add(view?: 'button') {
+  async function add(view?: 'button', isRefused = false) {
     const of: Copy = {
       frames: [],
+      views: 0,
+      close: () => copy.close(),
       view: () => copy.view(),
       render: () => copy.render(cx),
       press: e => copy.press(e),
@@ -82,7 +87,11 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     }
     const cx: any = {
       spawn: (work: any) => void work(cx),
-      new: () => ({ release() {} }),
+      new: () => {
+        if (isRefused) throw new Error('refused')
+        of.views++
+        return { release: () => void of.views-- }
+      },
       // A layer's view is no frame of the strip.
       notify: (view?: object) => void (view || of.frames.push(now)),
       timer: {
@@ -340,7 +349,21 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   assert.equal(await rain(2.5), 31, 'zoomed in, once')
   assert.equal(await rain(1), 62)
 
+  // Herdr refuses a view: the strip draws its blocks itself from then on, and says so once.
+  const { mock: told } = t.mock.method(console, 'error', () => {})
+  const bare = await add(undefined, true)
+  await pass(3000)
+  assert.deepEqual(await between(bare, 'work'), new Set([100]), 'without views')
+  assert.deepEqual([told.callCount(), bare.views], [1, 0])
+
+  assert.ok(next.views > 0)
+  next.close()
+  assert.equal(next.views, 0, 'a closed strip lets go of its views')
   next.isDropped = true
+  await pass(3000)
+  assert.deepEqual(await between(bare, 'work'), new Set([100]), 'the one left leads')
+
+  bare.isDropped = true
   await pass(3000)
   const at = (game.state() as any).ticks
   await pass(3000)

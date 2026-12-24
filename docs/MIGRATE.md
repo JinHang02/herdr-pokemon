@@ -10,7 +10,7 @@ Move my Pokémon from Claude Code to the Herdr mod github.com/JinHang02/herdr-po
 
 The game does the copying itself. Nothing is converted by hand.
 
-- **Everything in the save comes along:** the party and the PC box with levels, XP, nicknames, held items and friendship, and the Bag, ₽, Pokédex, regions, tickets and settings.
+- **Everything in the save comes along:** the party and the PC Box with levels, XP, nicknames, held items and friendship, and the Bag, ₽, Pokédex, regions, tickets and settings.
 - **Claude Code's save is only read.** It stays as it is.
 - **It is a copy, made once.** From then on the two games are separate: XP earned in one doesn't reach the other.
 - **Two saves can't be merged.** Herdr has either its own party or the one from Claude Code.
@@ -21,7 +21,7 @@ The game does the copying itself. Nothing is converted by hand.
 - Never write a `store.json` yourself, and never copy Claude Code's file over Herdr's. The game marks what it brings over; a copy by hand lacks that. The only files you move are Herdr's own save, in steps 3B and "Go back".
 - If the strip says "Couldn't bring your party over from Claude Code", tell the person the reason it gives. **Try again** is fine. Never choose **Start new**: it ends the move for good.
 - If the game asks **Keep my save** or **Start fresh**, leave the answer to the person. Start fresh wipes the party.
-- The person answers every Pokémon window. In Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere) they choose what is written here in bold. The palette spells the names without the accent: **Pokemon: …**.
+- The person answers every Pokémon window. In Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere) they choose what is written here in bold. Typing `pokemon`, without the accent, finds them.
 - Ask the person before step 3B, and before turning anything off in step 6.
 - If a check doesn't hold, stop and tell the person what you saw.
 
@@ -99,8 +99,8 @@ The game goes down this list of Claude Code's files and takes the first one with
 - **Show the person the names in that file** and ask if this is the party they mean. If it is another file, stop: the game can't be told which to take.
 - **No file has a Pokémon:** there is nothing to move. Stop.
 - **A DAMAGED file comes before it:** stop and tell the person. The game doesn't pass over it. One further down doesn't matter.
-- **A file is UNKNOWN:** it holds something, but neither a party nor a PC box that this script can read. Don't take it for an empty save. In Claude Code's files the game passes over one without a party. If it is Herdr's own, ask the person whether they ever had Pokémon in Herdr. If not, it is a game that hasn't begun: go on as if there were no save. If they did, stop, and leave the file as it is.
-- **Herdr's own save is SHARED:** stop. This computer plays or keeps a [shared party](SHARE.md). If the person wants to go on, they choose **Pokémon: stop sharing** first; then begin again.
+- **A file is UNKNOWN:** it holds something, but neither a party nor a PC Box that this script can read. Don't take it for an empty save. In Claude Code's files the game passes over one without a party. If it is Herdr's own, ask the person whether they ever had Pokémon in Herdr. If not, it is a game that hasn't begun: go on as if there were no save. If they did, stop, and leave the file as it is.
+- **Herdr's own save is SHARED:** stop. This computer plays or keeps a [shared party](SHARE.md). If the person wants to go on, they choose **Pokemon: stop sharing** first; then begin again.
 - **Herdr's own save is DAMAGED:** tell the person. The game repairs it from its own copy when it starts: if the strip isn't there yet, follow [INSTALL.md](INSTALL.md) steps 2 and 3; if it is, ask the person to open Herdr again. Then run the script again. If it still says DAMAGED, stop.
 
 ## 2. Install the mod
@@ -162,7 +162,7 @@ Open Herdr again. Until the person is sure, keep the file put aside: it is the o
 
 ## 5. Connect the agents
 
-Ask the person to choose **Pokémon: connect agents** in the palette and to answer it themselves: it changes their own settings file. Without it, tests and pushes bring no reaction, and Claude Code's replies during background jobs count as one. [Step 5 of INSTALL.md](INSTALL.md#5-connect-the-agents-if-they-want) has the rest.
+Ask the person to choose **Pokemon: connect agents** in the palette and to answer it themselves: it changes their own settings file. Without it, tests and pushes bring no reaction, and Claude Code's replies during background jobs count as one. [Step 5 of INSTALL.md](INSTALL.md#5-connect-the-agents-if-they-want) has the rest.
 
 ## 6. The game in Claude Code
 

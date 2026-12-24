@@ -56,7 +56,7 @@ export function scene(
   scale        ,
   pictures          ,
   ms        ,
-  sheets         ,
+  sheets                ,
 )            {
   const place = (it         , x        , y        , w        , h        ) =>
     it

@@ -299,7 +299,9 @@ export function actionsOf(s: BoxPlace, desk: Desk): Actions {
       ? (take ?? (isIn ? { label: 'Give item', set: { edit: 'item' as const, name: undefined } } : undefined))
       : undefined
   const { candy } = m
-  const becomes = candy && candy.into.length ? orList(candy.into.map(into => into.name ?? '???')) : ''
+  // What it can become now already is no gain of the level.
+  const becomes =
+    candy && m.ready !== 'yes' && candy.into.length ? orList(candy.into.map(into => into.name ?? '???')) : ''
   const why = [
     ...grow.map(c => c.off),
     item?.off,
@@ -679,7 +681,7 @@ function party(hands: Box, m?: Mon, a?: Actions): Element {
           kind: 'main',
           speech: aiming.label,
           off: swap!.off ?? hands.off ?? undefined,
-          ...(size.isSmall ? { label: 'Swap' } : {}),
+          label: size.isSmall ? 'Swap…' : 'Swap with…',
           onPress: cx => (aiming.onPress(cx), ui.go(LIST, cx)),
         }),
       )

@@ -35,6 +35,7 @@ function strip() {
   const sheets = createSheets(pictures)
   const due = new Set<Entity>()
   const drawnAs = new Map<Entity, any>()
+  const stops = { isOn: false, count: 0 }
   const cx = {
     new: (Sheet: new () => { render(): any }) => {
       const it: Entity = new Entity(new Sheet(), () => void drawnAs.delete(it))
@@ -47,6 +48,8 @@ function strip() {
     pictures,
     sheets,
     drawnAs,
+    /** `isOn`: Herdr stops each view's drawing, and shows an error in its place. */
+    stops,
     /** How many elements the strip's own drawing takes, and each view's that is drawn for it. */
     draw(drawn: Layers) {
       sheets.prepare(drawn, cx as any)
@@ -56,12 +59,24 @@ function strip() {
       })
       assert.equal(new Set(views).size, views.length, 'Herdr takes a view once in a drawing')
       const drew = views.filter(view => due.delete(view))
-      for (const view of drew) drawnAs.set(view, view.sheet.render())
+      const { shown } = pictures
+      if (stops.isOn)
+        pictures.shown = () => {
+          throw new Error('stopped')
+        }
+      for (const view of drew)
+        try {
+          drawnAs.set(view, view.sheet.render())
+        } catch {
+          drawnAs.delete(view)
+          stops.count++
+        }
+      pictures.shown = shown
       return {
         out,
         views,
         own: out.length + out.reduce((n, el) => n + count(el), 0),
-        apart: drew.map(view => count(drawnAs.get(view))),
+        apart: drew.flatMap(view => (drawnAs.has(view) ? [count(drawnAs.get(view))] : [])),
       }
     },
   }
@@ -144,17 +159,27 @@ test('in views of their own the layers show what they show without, to the pixel
   }
 })
 
-test('a landscape whose drawing Herdr stopped is drawn simpler', t => {
+test('a view that Herdr stopped is drawn again with the next step, the landscape simpler, but not for ever', t => {
+  t.mock.method(console, 'error', () => {})
   const it = strip()
   const { lefts } = SIZES[0]!
   const [shot] = shots(SIZES[0]!)
   const drawn = sceneOf(shot!, lefts, 324)
-  // Stopped in the views' drawing, which then never says that it is done; the strip's own does.
-  const { shown } = it.pictures
-  let calls = 0
-  t.mock.method(it.pictures, 'shown', () => void (calls++ || shown()))
-  it.draw(drawn)
-  it.pictures.make()
+  it.stops.isOn = true
+  assert.deepEqual(it.draw(drawn).apart, [])
+  assert.equal(it.stops.count, 4, 'the landscape and the three')
+  it.stops.isOn = false
+  // The landscape's rows in the strip at first, then in a view.
+  const again = it.draw(drawn)
+  assert.ok(again.views.length === 3 && again.views.every(view => it.drawnAs.has(view)), 'an error stands there')
   assert.ok(it.pictures.isSlow())
   assert.deepEqual(it.draw(drawn).apart, [drawn.height])
+
+  const slow = strip()
+  slow.stops.isOn = true
+  for (let i = 0; i < 20; i++) slow.draw(drawn)
+  const { count } = slow.stops
+  assert.ok(count > 4 && count <= 15, `${count} drawings, three of each at most`)
+  for (let i = 0; i < 20; i++) slow.draw(drawn)
+  assert.equal(slow.stops.count, count)
 })

@@ -423,16 +423,18 @@ test('a Rare Candy says the level it brings and what comes of it', () => {
   assert.deepEqual(candy!.choice, { label: 'Use Rare Candy', act: { do: 'candy', id: 'p1', level: 13 } })
   assert.match(candy!.text, /^Becomes Lv 13( and can then evolve into .+)?\. You have 3\. This can't be undone\.$/)
   // The XP of the last level before it evolves.
-  const [xp] = Array.from({ length: 900 }, (_, i) => i * 10).filter(xp => withLead({ xp }).party[0]!.level === 15)
-  const text = (more: Partial<Save>) => {
+  const xpAt = (level: number) =>
+    Array.from({ length: 900 }, (_, i) => i * 10).find(xp => withLead({ xp }).party[0]!.level === level)!
+  const text = (more: Partial<Save>, level = 15) => {
     const desk = change(SAVES.kanto, s => ({
       ...more,
-      party: [{ ...s.party[0]!, species: 'charmander', heldItem: undefined as never, xp: xp! }],
+      party: [{ ...s.party[0]!, species: 'charmander', heldItem: undefined as never, xp: xpAt(level) }],
     }))
     return actionsOf(at(desk, { at: 'p0' }), desk).candy!.text
   }
   assert.match(text({}), /^Becomes Lv 16 and can then evolve into Charmeleon\./)
   assert.match(text({ evolution: 'auto' }), /^Becomes Lv 16 and evolves into Charmeleon\./)
+  assert.match(text({}, 16), /^Becomes Lv 17\. You have/, 'it can evolve without')
   const top = SCENES.allRegions.desk!
   const most = actionsOf(at(top, { at: 'p2' }), top).candy!
   assert.deepEqual([most.choice.off, most.text], ['Already at the top level, 100.', 'Already at the top level, 100.'])

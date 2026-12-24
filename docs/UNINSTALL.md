@@ -13,8 +13,8 @@ By hand it works too: you are then "the person", and run the commands yourself. 
 - **Keep the order.** The mod itself takes out what it put into other files, and can do that only while it is there and in sight.
 - Delete only the exact paths written here, never with a wildcard such as `pokemon*`: other mods can have such names.
 - Never touch `~/.claude/plugins`: the Claude Code mod and its save are there. Leave other entries in settings files, and the person's other layouts and mods, as they are.
-- **The person answers every Pokémon window**, and chooses what is written here in bold in Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere). Tell them what to choose, then wait. The palette spells the names without the accent: **Pokemon: …**.
-- **For steps 3 to 5 the strip or the Poké Ball has to be in sight**, in the layout that is shown. Otherwise Herdr doesn't pass the commands on, and nothing happens, without a word. Ask the person to go to a layout that has the strip (⇧⌘L on a Mac, Ctrl+Shift+L elsewhere, shows the next layout) and to show it with **Pokémon: hide / show**. Each command opens a window that asks. No window means that it did nothing: show the strip and choose it again.
+- **The person answers every Pokémon window**, and chooses what is written here in bold in Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere). Tell them what to choose, then wait. Typing `pokemon`, without the accent, finds them.
+- **For steps 3 to 5 the strip or the Poké Ball has to be in sight**, in the layout that is shown. Otherwise Herdr doesn't pass the commands on, and nothing happens, without a word. Ask the person to go to a layout that has the strip (⇧⌘L on a Mac, Ctrl+Shift+L elsewhere, shows the next layout) and to show it with **Pokemon: hide / show**. Each command opens a window that asks. No window means that it did nothing: show the strip and choose it again.
 - Ask everything in step 2 before you delete anything. No clear answer means: keep it.
 - If a check doesn't hold, stop and tell the person what you saw.
 
@@ -71,7 +71,7 @@ Then see which Pokémon there are, with the script in [step 1 of MIGRATE.md](MIG
 
 ## 2. Ask the person
 
-1. **"Keep my Pokémon, or delete everything?"** Keeping is the default: the save stays in `APP/data/pokemon`, and a later install finds it. Deleting the save can't be undone. Show them the path and the names in the save, those in the PC box too.
+1. **"Keep my Pokémon, or delete everything?"** Keeping is the default: the save stays in `APP/data/pokemon`, and a later install finds it. Deleting the save can't be undone. Show them the path and the names in the save, those in the PC Box too.
 2. **If they want everything deleted:** offer a copy in another folder first, as in step 7.
 3. **If this Mac keeps a shared party:** the other computers lose that party too as soon as it is no longer shared, and play with their own again. If they want to go on with it there, stop here and [move the party to another Mac](SHARE.md#move-the-party-to-another-mac-by-hand) first.
 4. **If the mod goes from several computers that share a party:** begin with those that use it, and do the Mac that keeps it last.
@@ -80,13 +80,13 @@ Then see which Pokémon there are, with the script in [step 1 of MIGRATE.md](MIG
 
 ## 3. Stop sharing
 
-Only if step 1 said `SHARED`. Ask the person to choose **Pokémon: stop sharing**, and to wait until Herdr is back and says that the party is no longer shared, or that this computer's own is back (older versions say "this Mac's own").
+Only if step 1 said `SHARED`. Ask the person to choose **Pokemon: stop sharing**, and to wait until Herdr is back and says that the party is no longer shared, or that this computer's own is back (older versions say "this Mac's own").
 
 **Check:** the script of MIGRATE.md no longer says `SHARED`.
 
 ## 4. Disconnect the agents
 
-Only if step 1 listed a file of Claude Code, Codex or Pi. Ask the person to choose **Pokémon: disconnect agents** and to say yes for each agent. The mod takes out its own entries; the rest of the file stays as it was. In Codex's file an entry of the mod can stay, emptied, where a hook of the person's stands after it: Codex trusts that one by its place. For Pi it deletes its one file; the other extensions stay. Don't edit these files yourself. A Pi that is open goes on telling until the person types `/reload` there or starts it again.
+Only if step 1 listed a file of Claude Code, Codex or Pi. Ask the person to choose **Pokemon: disconnect agents** and to say yes for each agent. The mod takes out its own entries; the rest of the file stays as it was. In Codex's file an entry of the mod can stay, emptied, where a hook of the person's stands after it: Codex trusts that one by its place. For Pi it deletes its one file; the other extensions stay. Don't edit these files yourself. A Pi that is open goes on telling until the person types `/reload` there or starts it again.
 
 **Check:** the window said "Disconnected" for each agent that was connected. Then run the look of step 1 again: it lists none of these files any more. If it still lists one, nothing was taken out of that file: show the strip and choose the command again. If the window says that Pi's file was changed by hand, the person deletes the file it names, and types `/reload` in each open Pi. A file that only the mod wrote to can be left with an empty `{ }`. That is harmless, and so is an empty `extensions` folder of Pi's.
 
@@ -94,7 +94,7 @@ If the mod's folders are gone already, its entries and its file for Pi do nothin
 
 ## 5. Take the strip out of the layouts
 
-For each layout that step 1 listed: ask the person to switch to it with ⇧⌘L or Ctrl+Shift+L, to show the strip if it is hidden there, to choose **Pokémon: remove from my layout** and to say yes. This also deletes the pictures the mod drew, and the large ones it loaded for its windows.
+For each layout that step 1 listed: ask the person to switch to it with ⇧⌘L or Ctrl+Shift+L, to show the strip if it is hidden there, to choose **Pokemon: remove from my layout** and to say yes. This also deletes the pictures the mod drew, and the large ones it loaded for its windows.
 
 At the end, ask them to step to a layout they want to keep, such as Herdr's own, with the same keys.
 

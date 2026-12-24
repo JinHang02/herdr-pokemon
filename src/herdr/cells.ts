@@ -56,7 +56,7 @@ export function scene(
   scale: number,
   pictures: Pictures,
   ms: number,
-  sheets?: Sheets,
+  sheets?: Sheets | null,
 ): Element[] {
   const place = (it: Element, x: number, y: number, w: number, h: number) =>
     it
