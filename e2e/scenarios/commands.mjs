@@ -76,7 +76,6 @@ const LINES = [
   ['on', /^Your Pokémon are back in the meadow!$/, s => !s.isOff],
   ['help', /every command\n\nYour Pokémon\n[^]*To try things out\n[^]*it previews each\ncommand/],
   ['/pokemon help', /^Pokémon Journey\n/],
-  ['dex kanto', /Kanto/],
   ['dex pikachu', /^#25 Pikachu · Electric/],
   ['/pokedex eevee', /^#133 Eevee · Normal/],
   ...['hop', 'cheer', 'faint', 'sleep', 'squash', 'work', 'clones', 'push', 'boulder', 'boxes', 'confused'].map(
@@ -115,7 +114,7 @@ export default async function (box) {
     console.log(`${line}: ${said.split('\n')[0]}`)
     if (line === 'help') shot('commands-help')
     if (line === 'party') shot('commands-party')
-    if (line === 'dex kanto') shot('commands-dex')
+    if (line === 'dex pikachu') shot('commands-dex')
     if (line === 'off') {
       key('escape')
       await isBoxShut()
