@@ -236,6 +236,9 @@ export const versionOf = (raw: unknown): number =>
   isObject(raw) && typeof raw.version === 'number' && Number.isInteger(raw.version) ? raw.version : 0
 export const TOO_NEW = 'A newer Pokémon Journey wrote your save, so this one changed nothing. Update the mod.'
 
+// One this version doesn't know may be called `constructor`.
+const entryOf = (dex: Save['dex'], species: string) => (Object.hasOwn(dex, species) ? dex[species] : undefined)
+
 // A stored save, with anything malformed replaced by its default, field by field. Time together kept in it by an
 // earlier version is left out: it lives under its own key (togetherOf moves it there). `copy`: the journey's recovery
 // copy (store key `journey`), read only for a save without one.
@@ -261,10 +264,12 @@ export function loadSave(raw: unknown, copy?: unknown): Save {
         first: count(e.first),
         ...(count(e.caught) ? { caught: count(e.caught) } : {}),
       }
-  // An evolution counts as caught; a save from before that counts the evolved ones it still has, once each.
-  for (const m of [...party, ...box])
-    if (m.evolutions > 0 && !dex[m.species]?.caught)
-      dex[m.species] = { ...(dex[m.species] ?? { seen: 1, shiny: 0, first: m.evolvedAt ?? 0 }), caught: 1 }
+  // What you own you have seen. An evolution counts as caught; a save from before that counts the evolved ones it still
+  // has, once each.
+  for (const m of [...party, ...box]) {
+    const entry = (dex[m.species] = entryOf(dex, m.species) ?? { seen: 1, shiny: 0, first: m.evolvedAt ?? 0 })
+    if (m.evolutions > 0) entry.caught ??= 1
+  }
   return {
     party,
     size: SIZES.includes(s.size as Size) ? (s.size as Size) : 'auto',
@@ -405,7 +410,7 @@ export const earnInto = (ledger: Ledger, party: Member[], amount: number, now: n
 })
 
 export function recordSeen(save: Save, species: string, isShiny: boolean, now: number): Save {
-  const was = save.dex[species] ?? { seen: 0, shiny: 0, first: now }
+  const was = entryOf(save.dex, species) ?? { seen: 0, shiny: 0, first: now }
   const entry = { ...was, seen: was.seen + 1, shiny: was.shiny + (isShiny ? 1 : 0) }
   const recent = [species, ...save.recent.filter(r => r !== species)].slice(0, 10)
   return { ...save, dex: { ...save.dex, [species]: entry }, recent }
@@ -413,7 +418,7 @@ export function recordSeen(save: Save, species: string, isShiny: boolean, now: n
 
 // One more of `species` caught; a catch never seen before counts as seen once.
 export function recordCaught(save: Save, species: string, now: number): Save {
-  const was = save.dex[species] ?? { seen: 1, shiny: 0, first: now }
+  const was = entryOf(save.dex, species) ?? { seen: 1, shiny: 0, first: now }
   return { ...save, dex: { ...save.dex, [species]: { ...was, caught: (was.caught ?? 0) + 1 } } }
 }
 
@@ -467,6 +472,39 @@ export function releaseMember(
     save: { ...rest, party: save.party.filter((_, i) => !isParty || i !== spot.at), ...(box.length ? { box } : {}) },
     text: `Bye bye, ${nameOf(m)} (Lv ${levelOf(m)}, ${isParty ? 'party' : 'PC box'})! It went back to the wild.${back}`,
   }
+}
+
+/**
+ * A Pokémon to another place, everyone else in the same order. Of the party, 0 leads.
+ * @param at from 0; last without it.
+ * @param was where it must still be, for an undo.
+ * @returns the save, and where the Pokémon came from; or why not.
+ */
+export function moveMember(
+  save: Save,
+  id: string,
+  to: 'party' | 'box',
+  at = Infinity,
+  was?: 'party' | 'box',
+): { save: Save; from: { place: 'party' | 'box'; at: number } } | string {
+  const place = save.party.some(m => m.id === id) ? 'party' : 'box'
+  const lists = { party: [...save.party], box: [...(save.box ?? [])] }
+  const from = { place, at: lists[place].findIndex(m => m.id === id) } as const
+  if (was && (from.at < 0 || place !== was)) return "Can't undo: that Pokémon has moved since."
+  if (from.at < 0) return 'That Pokémon is no longer there.'
+  if (place !== to && to === 'box') {
+    if (save.party.length === 1) return 'Your party needs at least one.'
+    if (isBoxFull(save)) return `${BOX_FULL} Release one first, or swap.`
+  }
+  if (place !== to && to === 'party' && save.party.length >= MAX_PARTY)
+    return `Your party is full (${MAX_PARTY}). Swap it with one of them.`
+  const [m] = lists[place].splice(from.at, 1) as [Member]
+  const next = Math.min(Math.max(0, at), lists[to].length)
+  // A press made twice.
+  if (place === to && (at === Infinity || next === from.at)) return `${nameOf(m)} is there already.`
+  lists[to].splice(next, 0, m)
+  const { box: _, ...rest } = save
+  return { save: { ...rest, party: lists.party, ...(lists.box.length ? { box: lists.box } : {}) }, from }
 }
 
 // `qty` of `item` bought with what the wallet holds (`cash`: the ledgers' unfolded ₽), or why not.
@@ -561,7 +599,8 @@ const SPECIES_NAMES: Record<string, string> = {
 }
 
 // A species as the games write it: "Mr. Mime", "Farfetch'd", "Ho-Oh".
-export const speciesName = (species: string) => SPECIES_NAMES[species] ?? titleCase(species)
+export const speciesName = (species: string) =>
+  (Object.hasOwn(SPECIES_NAMES, species) ? SPECIES_NAMES[species] : undefined) ?? titleCase(species)
 
 export const displayName = (species: string, form = 'regular') =>
   speciesName(species) + (form === 'regular' ? '' : ` (${titleCase(form)})`)
