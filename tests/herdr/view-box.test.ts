@@ -6,6 +6,8 @@ import type { TestContext } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 
 import type { Act, Answer, Desk, Mon } from '../../src/game/desk'
+import { changeOf } from '../../src/game/desk-do'
+import { deskOf } from '../../src/game/desk-read'
 import type { Member, Save } from '../../src/game/save'
 import type { Spot } from '../../src/herdr/ui'
 import type { BoxPlace } from '../../src/herdr/view-box'
@@ -389,7 +391,7 @@ test('a nickname: what is typed is saved, cleared, or refused with its reason', 
   assert.equal(badName('Volt', kanto.party[2]!, kanto), null)
   assert.deepEqual(actionsOf(at(kanto, { at: 'p2' }), kanto).name, {
     label: 'Change nickname',
-    set: { name: 'Volt', edit: undefined },
+    set: { name: 'Volt', sent: undefined, held: undefined, edit: undefined },
   })
   assert.equal(actionsOf(at(kanto, { at: 'p1' }), kanto).name.label, 'Give nickname')
 })
@@ -490,14 +492,16 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
       desk = to
       answer({ text: 'Done.', isDone: true, ...a })
       await soon()
-      clock += 600
-      w.tick()
+      it.see(to)
+      await soon()
       it.draw()
     },
     see(to: Desk) {
       desk = to
       clock += 600
-      w.tick()
+      // A change is taken in piece by piece.
+      do w.tick()
+      while (w.isTakingIn)
       it.draw()
     },
     draw() {
@@ -520,7 +524,7 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
         back: undefined,
         field: key => fields[key]!,
         line: (rest, preview) => {
-          Object.assign(it, { line: preview ?? w.line().text ?? rest, preview })
+          Object.assign(it, { line: w.doing?.told || (preview ?? w.line().text ?? rest), preview })
           return K.message(ui, { text: it.line })
         },
         list: how =>
@@ -722,41 +726,55 @@ test('dragged both ways, into an empty place and to the box; anywhere else nothi
   assert.equal(dropOf('gone', party!('p0'), kanto, true), null)
 })
 
-test('a nickname: typed, saved by Enter, by its button or by clicking away; one that is none holds the click', () => {
-  const away = (it: ReturnType<typeof open>) => {
-    // Its element is the one told of presses outside it.
-    let out: any
-    const read = (el: any) => {
-      const of = el?.of ?? el
-      out ??= of?.on_mouse_down_out?.[0] && of.id?.[0] === 'naming' ? of.on_mouse_down_out[0] : undefined
-      for (const kid of of?.kids ?? []) read(kid)
-    }
-    const hands = it.draw()
-    it.ui.begin('box')
-    read(box.draw(hands).side)
-    clock += 600
-    out({}, cx)
-    it.draw()
+type Opened = ReturnType<typeof open>
+const enter = (it: Opened) => ((it.fields.name!.input as any).heard.submit({}, cx), it.draw())
+const away = (it: Opened) => {
+  // Its element is the one told of presses outside it.
+  let out: any
+  const read = (el: any) => {
+    const of = el?.of ?? el
+    out ??= of?.on_mouse_down_out?.[0] && of.id?.[0] === 'naming' ? of.on_mouse_down_out[0] : undefined
+    for (const kid of of?.kids ?? []) read(kid)
   }
-  const typed = (text: string) => {
-    const it = open(kanto, { at: 'p1' })
-    it.press('nick')
-    assert.deepEqual([it.s.name, it.ui.at], ['', 'name'])
-    it.fields.name!.input.replace(text)
-    it.draw()
-    return it
-  }
+  const hands = it.draw()
+  it.ui.begin('box')
+  read(box.draw(hands).side)
+  clock += 600
+  out({}, cx)
+  it.draw()
+}
+const typed = (text: string, before = (_: Opened) => {}) => {
+  const it = open(kanto, { at: 'p1' })
+  before(it)
+  it.press('nick')
+  assert.deepEqual([it.s.name, it.ui.at], ['', 'name'])
+  it.fields.name!.input.replace(text)
+  it.draw()
+  return it
+}
+const named = (name: string) =>
+  deskWith(
+    kanto,
+    kanto.party.map(m => (m.id === 'p1' ? { ...m, name } : m)),
+    kanto.box,
+  )
+test('a nickname: typed, saved by Enter, by its button or by clicking away, and closed once it is saved', async () => {
   const act = { do: 'name', id: 'p1', name: 'Bean' }
-  let it = typed('Bean')
-  ;(it.fields.name!.input as any).heard.submit({}, cx)
-  assert.deepEqual([it.asked, it.s.name, it.ui.at], [[act], undefined, 'nick'])
-  it = typed('Bean')
-  it.press('save')
-  assert.deepEqual([it.asked, it.s.name], [[act], undefined])
-  it = typed('Bean')
-  away(it)
-  assert.deepEqual([it.asked, it.s.name], [[act], undefined])
-  it = typed('two words')
+  for (const save of [enter, (it: Opened) => it.press('save'), away]) {
+    const it = typed('Bean')
+    stopped = 0
+    save(it)
+    assert.deepEqual([it.asked, it.s.name, stopped], [[act], 'Bean', save === away ? 1 : 0])
+    await it.answer(named('Bean'))
+    assert.deepEqual([it.s.name, it.ui.at, it.has('name'), it.line], [undefined, 'nick', false, 'Done.'])
+    // Nothing of it is left: neither for Escape nor for an undo.
+    assert.equal(box.escape!(it.s), null)
+    it.see(kanto)
+    assert.equal(it.has('name'), false)
+    it.press('nick')
+    assert.deepEqual([it.s.name, it.has('name')], ['', true])
+  }
+  let it = typed('two words')
   stopped = 0
   away(it)
   assert.deepEqual([it.asked, it.s.name, stopped], [[], 'two words', 1])
@@ -764,8 +782,102 @@ test('a nickname: typed, saved by Enter, by its button or by clicking away; one 
   it.key('escape')
   assert.deepEqual([it.s.name, it.ui.at, it.asked], [undefined, 'nick', []])
   it = typed('')
+  stopped = 0
   away(it)
-  assert.deepEqual([it.asked, it.s.name], [[], undefined], 'as it was: nothing is saved')
+  assert.deepEqual([it.asked, it.s.name, stopped], [[], undefined, 0], 'as it was: nothing is saved')
+})
+
+test('a nickname that could not be saved is still there, and nobody is held by it', async () => {
+  // While another change is on its way.
+  let it = typed('Bean', it => it.w.act({ do: 'take', id: 'p0' }))
+  enter(it)
+  assert.deepEqual([it.asked.length, it.s.name], [1, 'Bean'])
+  await it.answer(kanto)
+  assert.deepEqual([it.s.name, it.has('name')], ['Bean', true])
+  enter(it)
+  assert.deepEqual(it.asked[1], { do: 'name', id: 'p1', name: 'Bean' })
+  // Refused by the game.
+  await it.answer(kanto, { text: 'Not saved: the disk is full.', isDone: false })
+  assert.deepEqual([it.s.name, it.has('name'), it.line], ['Bean', true, 'Not saved: the disk is full.'])
+  // Clicked away: once to save it, then to leave it.
+  stopped = 0
+  away(it)
+  assert.deepEqual([it.asked.length, it.s.name, stopped], [3, 'Bean', 1])
+  await it.answer(kanto, { text: 'Not saved: the disk is full.', isDone: false })
+  away(it)
+  assert.deepEqual([it.asked.length, it.s.name, stopped], [3, undefined, 1])
+  it = typed('two words')
+  away(it)
+  away(it)
+  assert.deepEqual([it.s.name, stopped], [undefined, 2])
+})
+
+test('Enter right after the last letter saves that letter too', () => {
+  const it = typed('Bea')
+  it.fields.name!.input.replace('n')
+  enter(it)
+  assert.deepEqual(it.asked, [{ do: 'name', id: 'p1', name: 'Bean' }])
+})
+
+test('asked for while another change is seen to be saved, a swap keeps its aim, by Enter and by drag', () => {
+  const it = open(kanto, { at: 'b7', aim: 'p2' })
+  it.w.act({ do: 'take', id: 'p0' })
+  it.see(kanto)
+  assert.equal(it.line, 'Saving…')
+  box.enter!(it.draw())
+  it.drop({ zone: 'list', key: 'b7' }, { zone: 'party', key: 'p1' })
+  assert.deepEqual([it.s.aim, it.s.at, it.asked.length], ['p2', 'b7', 1])
+})
+
+test('an open question about an evolution stays as it was asked; it is done so, or the game says why not', async () => {
+  const at = (save: Save, phase: 'day' | 'night') =>
+    deskOf({ save, cash: 0, now: { landscape: 'lake', phase }, isFullMoon: false })
+  const lead = (more: Partial<Member>, save = SAVES.kanto): Save => ({
+    ...save,
+    party: [{ ...save.party[0]!, heldItem: undefined as never, ...more }, ...save.party.slice(1)],
+  })
+  const friend = lead({ species: 'eevee', nickname: 'Bee', togetherMs: 1e9 })
+  const stone = lead({ species: 'pikachu', nickname: 'Pip' })
+  const young = lead({ species: 'charmander', nickname: 'Cha', xp: 1e4 })
+  const cases: [string, Save, Save, 'day' | 'night', RegExp, boolean][] = [
+    ['night fell', friend, friend, 'night', /^Bee can't evolve like that now\.$/, false],
+    [
+      'the stone is used up',
+      stone,
+      { ...stone, bag: { ...stone.bag, 'thunder-stone': 0 } },
+      'day',
+      /Thunder Stone/,
+      false,
+    ],
+    ['it holds an Everstone', young, lead({ ...young.party[0]!, heldItem: 'everstone' }), 'day', /Everstone/, false],
+    [
+      'it went to the box',
+      young,
+      { ...young, party: young.party.slice(1), box: [young.party[0]!] },
+      'day',
+      /in your party/,
+      false,
+    ],
+    ['it grew', young, lead({ ...young.party[0]!, xp: 12_000 }), 'day', /^Cha evolved into Charmeleon!$/, true],
+    ['nothing', friend, friend, 'day', /^Bee evolved into Espeon!$/, true],
+  ]
+  for (const [name, before, after, phase, says, isDone] of cases) {
+    const it = open(at(before, 'day'), { at: 'p0' })
+    it.press('grow-0')
+    const asked = it.w.question()!
+    assert.ok(asked, name)
+    it.see(at(after, phase))
+    assert.deepEqual(it.w.question(), asked, name)
+    it.w.yes()
+    assert.deepEqual(it.asked, [asked.act], name)
+    const made = changeOf(asked.act, {
+      standingOf: save => ({ save, cash: 0, now: { landscape: 'lake', phase }, isFullMoon: false }),
+      now: 1,
+    })(after, {})
+    assert.match(made.text, says, name)
+    await it.answer(at(made.save, phase), { text: made.text, isDone: !made.isError })
+    assert.deepEqual([made.isError, it.w.question(), it.line], [!isDone, null, made.text], name)
+  }
 })
 
 test('an item is given from what is in the bag, and the keyboard is back at its button', () => {

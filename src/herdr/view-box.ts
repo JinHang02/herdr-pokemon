@@ -3,7 +3,7 @@ import { h_flex, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
 import type { Context, Element } from 'gpui-kit'
 
-import type { Act, Desk, Growth, Into, Mon } from '../game/desk'
+import type { Act, Desk, Growth, Into, Mon, MonDetail } from '../game/desk'
 import { stagesOf } from '../game/evolutions'
 import { nicknameError } from '../game/nickname'
 import { MAX_BOX, MAX_PARTY, speciesName, titleCase } from '../game/save'
@@ -31,7 +31,7 @@ import {
   typeIcon,
 } from './kit'
 import type { ButtonProps, CardProps, Dragging, Field, IconName, Picture, Spot, Ui } from './kit'
-import type { Choice, Goal, Group, Hands, Place, View } from './window'
+import type { Choice, Goal, Group, Hands, Place, Question, View } from './window'
 
 export type BoxPlace = Place & {
   sort: 'box' | 'level' | 'number' | 'name'
@@ -44,6 +44,9 @@ export type BoxPlace = Place & {
   aim?: string | undefined
   /** The nickname being typed. */
   name?: string | undefined
+  /** As it was when it was last sent to be saved, and when a click elsewhere was last held for it. */
+  sent?: string | undefined
+  held?: string | undefined
   edit?: 'item' | undefined
   /** Which Swap is pointed at, and for whom: `1 b7`. */
   over?: string | undefined
@@ -328,7 +331,10 @@ export function actionsOf(s: BoxPlace, desk: Desk): Actions {
           .filter(b => b.kind === 'hold' && b.count > 0)
           .map(b => ({ label: `${b.name}, ${b.count} in bag`, act: { do: 'give', id, item: b.id } }))
       : [],
-    name: { label: nick ? 'Change nickname' : 'Give nickname', set: { name: nick, edit: undefined } },
+    name: {
+      label: nick ? 'Change nickname' : 'Give nickname',
+      set: { name: nick, sent: undefined, held: undefined, edit: undefined },
+    },
     release,
     ...(m.number === null ? {} : { dex: { label: 'Open in Pokédex', go: { to: 'dex', at: `${m.number}` } } }),
     ...(m.evolves.startsWith('evolves') && !grow.length && !lacks.length ? { how: `E${m.evolves.slice(1)}.` } : {}),
@@ -349,9 +355,17 @@ export function restOf(s: BoxPlace, desk: Desk, off: string | null): string {
   return why ?? 'Swaps and moves can be undone.'
 }
 
-function question(s: BoxPlace, desk: Desk) {
+// Once asked it stays as it was asked, though night falls or its stone is used up elsewhere: the game does just that, or
+// says why it can't.
+let asked: { of: string; question: Question | null } = { of: '', question: null }
+function question(s: BoxPlace, desk: Desk): Question | null {
   const m = desk.detail(s.at)
   if (!m || !s.ask) return null
+  const of = `${m.id} ${s.ask}`
+  if (asked.of !== of) asked = { of, question: null }
+  return (asked.question = questionOf(s, m, desk) ?? asked.question)
+}
+function questionOf(s: BoxPlace, m: MonDetail, desk: Desk): Question | null {
   const as = `${m.species}|${m.form}`
   if (s.ask === 'release') {
     if (m.off.release) return null
@@ -367,8 +381,8 @@ function question(s: BoxPlace, desk: Desk) {
       text: text.filter(Boolean).join(' '),
       keep: 'Keep',
       yes: `Release ${m.name}`,
-      isBad: true as const,
-      act: { do: 'release' as const, id: m.id, as, name: m.name, place: m.place },
+      isBad: true,
+      act: { do: 'release', id: m.id, as, name: m.name, place: m.place },
     }
   }
   const way = m.place === 'party' ? m.growth?.find(g => !g.off && g.item?.count !== 0 && askOf(g) === s.ask) : undefined
@@ -385,7 +399,7 @@ function question(s: BoxPlace, desk: Desk) {
     keep: 'Not now',
     yes: `Evolve ${m.name}`,
     act: {
-      do: 'evolve' as const,
+      do: 'evolve',
       id: m.id,
       into: { number: into.number, form: into.form },
       ...(item ? { item: item.id } : {}),
@@ -467,8 +481,9 @@ const press = (hands: Box, id: string, choice: Offer, how: Partial<ButtonProps> 
 const RING = 5
 const wrapped = (children: Element[]) => h_flex().pb(RING).flex_wrap().gap(8).items_center().children(children)
 
+const isBusy = (hands: Box, act: Act) => hands.deal({ label: '', act }).off !== undefined
 const doDrop = (hands: Box, drop: ReturnType<typeof dropOf>) => {
-  if (!drop) return
+  if (!drop || isBusy(hands, drop.act)) return
   hands.set({ at: drop.at, aim: undefined, over: undefined, ...(drop.act.do === 'swap' ? { isTold: true } : {}) })
   hands.act(drop.act)
 }
@@ -484,7 +499,7 @@ function left(hands: Box): Element[] {
   const found = list(s, desk).at(-1)!.keys.length
   const isAll = !species && !s.q.trim() && !s.type && !s.region && !s.only
   const isInParty = !found && list(s, desk).length > 1
-  const aim = monOf(desk, s.aim ?? '')
+  const aim = desk.party.find(m => m.id === s.aim)
   const has = (is: (m: Mon) => boolean) => desk.box.some(is)
   const types = [...new Set(desk.box.flatMap(m => m.types))].filter(t => t !== s.type)
   const only = (id: 'shiny' | 'item', label: string) => ({
@@ -728,11 +743,16 @@ function naming(hands: Box, m: Mon): Element {
   const { desk, s, ui } = hands
   const line = hands.field('name')
   const { act, off } = namedBy(s, desk)
+  const close: ButtonProps['onPress'] = cx => (hands.set({ name: undefined }), ui.go('nick', cx))
+  // It stays open until the save has the name (`draw`): it may be refused.
   const save: ButtonProps['onPress'] = cx => {
+    // A letter typed in the same moment isn't drawn yet.
+    const name = line.text
+    const { act, off } = namedBy({ ...s, name }, desk)
     if (off || hands.off) return
-    hands.set({ name: undefined })
-    ui.go('nick', cx)
-    if (act) hands.act(act)
+    if (!act) return close(cx)
+    hands.set({ sent: name })
+    hands.act(act)
   }
   onEnter = save
   if (!heard.has(line)) {
@@ -750,9 +770,10 @@ function naming(hands: Box, m: Mon): Element {
           button(ui, {
             id: 'save',
             label: 'Save',
+            ...(act && hands.deal({ label: 'Save', act })),
             kind: 'main',
             isSmall: true,
-            off: off ?? hands.off ?? undefined,
+            ...(off ? { off } : {}),
             onPress: save,
           }),
         )
@@ -761,7 +782,7 @@ function naming(hands: Box, m: Mon): Element {
             id: 'cancel',
             label: 'Cancel',
             isSmall: true,
-            onPress: cx => (hands.set({ name: undefined }), ui.go('nick', cx)),
+            onPress: close,
           }),
         ),
       note(
@@ -770,10 +791,16 @@ function naming(hands: Box, m: Mon): Element {
       ),
     ])
       .id('naming')
-      // Clicked away: what was typed is kept, and one that can't be used holds the click and says why.
+      // Clicked away: the click only saves it, or shows why it can't be. Clicked again, it is left.
       .on_mouse_down_out((_e, cx) => {
-        if (off) cx.stop_propagation()
-        else save(cx)
+        const name = line.text
+        const { act, off } = namedBy({ ...s, name }, desk)
+        if ((!act && !off) || s.held === name) close(cx)
+        else {
+          cx.stop_propagation()
+          hands.set({ held: name })
+          save(cx)
+        }
         cx.notify()
       })
   )
@@ -1025,18 +1052,16 @@ export const box: View<BoxPlace, 'box'> = {
   fields: { q: 'Search', name: 'Nickname' },
   drag,
   // Of a joining one nobody has to leave for, it is all there is to say yes to.
-  enter({ desk, s, ui, ...hands }) {
+  enter(hands) {
+    const { desk, s, ui } = hands
     const m = monOf(desk, s.at)
     if (!m || hands.off) return
     ui.isByKeys = true
     ui.sideScroll.scroll_to_item(0)
     if (m.place === 'party') return void (ui.at = 'aim')
-    const aimed = desk.party.findIndex(o => o.id === s.aim)
-    if (aimed >= 0) {
-      hands.set({ aim: undefined, isTold: true })
-      return hands.act({ do: 'swap', out: s.aim!, in: m.id })
-    }
-    if (desk.party.length < MAX_PARTY) return hands.act({ do: 'move', id: m.id, to: 'party' })
+    const aimed = desk.party.find(o => o.id === s.aim)
+    if (aimed || desk.party.length < MAX_PARTY)
+      return doDrop(hands, dropOf(m.id, { zone: PARTY, key: aimed?.id ?? '' }, desk, true))
     // The last place, not the lead's: that is the dearest one to change by mistake.
     ui.at = `swap-${MAX_PARTY - 1}`
     hands.set({ isAtParty: true })
@@ -1052,15 +1077,15 @@ export const box: View<BoxPlace, 'box'> = {
     const { desk, ui } = given
     // With an empty box there is no list to choose from: the lead is shown, as right after the first partner joined.
     const lead = !desk.box.length && !monOf(desk, given.s.at) ? desk.party[0] : undefined
-    const hands: Box = !lead
-      ? given
-      : {
-          ...given,
-          s: { ...given.s, at: lead.id },
-          set: next => given.set({ at: lead.id, ...next }),
-          deal: c => given.deal('set' in c ? { ...c, set: { at: lead.id, ...c.set } } : c),
-        }
-    const { s } = hands
+    // The save has the name that was typed: its field closes.
+    const { name, sent } = given.s
+    const { act, off } = namedBy(given.s, desk)
+    const isNamed = name !== undefined && name === sent && !act && !off
+    const next = { ...(lead ? { at: lead.id } : {}), ...(isNamed ? { name: undefined } : {}) }
+    const s = { ...given.s, ...next }
+    const hands = { ...given, s }
+    // After the drawing: none may write to a field.
+    if (lead || isNamed) queueMicrotask(() => given.set(next))
     const m = monOf(desk, s.at)
     const isIn = m?.place === 'party'
     if (isIn && AFTER_SWAP.test(ui.at)) ui.at = m.id

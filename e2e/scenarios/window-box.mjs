@@ -12,8 +12,8 @@ const { SAVES } = await import('../../tests/desk-sample.ts')
 const parts = process.env.BOX?.split(',') ?? ['keys', 'light', 'saves']
 export const cap = 300_000
 export const store = { save: SAVES.kanto }
-// Longer than this, and Herdr begins to stop what a mod does.
-const MOST_MS = 50
+// As in windows.mjs: only what is so in two pictures or more is slow.
+const mostOf = what => (['a beat', 'a look at the save'].includes(what) ? 100 : 30)
 
 export default async function (box) {
   const { app, run, shot, quit, start, until } = box
@@ -21,14 +21,18 @@ export default async function (box) {
   const { now, till, saved, isSaved, windows } = w
   const desk = check => till(s => s.desk && check(s.desk))
   // Behind a locked screen Herdr draws only for a capture, and a key goes by what was drawn last.
+  const slow = {}
   const look = async name => {
     shot(name)
     await sleep(300)
     shot(name)
-    // A draw is timed by the clock: on a busy Mac it takes longer.
-    const { slowest: [drawn, read, cards] = [] } = now().desk ?? {}
-    if (name !== 'window-box-now')
-      console.log(`${name}: ${drawn} ms, cards ${cards} ms, read ${read} ms, load ${os.loadavg()[0].toFixed(1)}`)
+    if (name === 'window-box-now') return
+    // By the clock: on a busy Mac it takes longer.
+    const { longest } = now()
+    console.log(`${name}: ${JSON.stringify(longest)}, load ${os.loadavg()[0].toFixed(1)}`)
+    for (const [what, ms] of Object.entries(longest))
+      if (ms > mostOf(what)) (slow[what.replace(/ at [\d.]+$/, '')] ??= []).push(`${ms} ms, ${name}`)
+    run('pokemon.timed')
   }
   // The kit takes a second press within half a second for the first.
   const ask = async (...how) => {
@@ -58,31 +62,6 @@ export default async function (box) {
   const boxed = () => saved().box.map(m => m.id)
   const of = id => [...saved().party, ...saved().box].find(m => m.id === id)
   const done = () => desk(d => !d.isWaiting && d.line.text)
-  // In this Herdr's copy alone: Tab, which Herdr hands over as an action, by the same way as the keys; and how long the
-  // cards take that a list draws at a time, as it draws them after the window.
-  const patch = () => {
-    const file = `${app}/mods/pokemon/shell.js`
-    const text = [
-      ['else ui.press(key', "else if (what === 'tab') ui.step(1, cx)\n      else ui.press(key"],
-      [/face: \(key, look\) => (view\.cell *\(key, hands, look\))/, 'face: (key, look) => timed(() => $1)'],
-      ['slowest: shell.slowest,', 'slowest: [...shell.slowest, cards.most],'],
-    ].reduce(
-      (js, [from, to]) => (assert.notEqual(js.replace(from, to), js, `${from}`), js.replace(from, to)),
-      fs.readFileSync(file, 'utf8'),
-    )
-    const timed = `
-const cards = { most: 0, from: 0, to: 0 }
-function timed(draw) {
-  const now = Date.now()
-  if (now - cards.to > 5) cards.from = now
-  const drawn = draw()
-  cards.to = Date.now()
-  cards.most = Math.max(cards.most, cards.to - cards.from)
-  return drawn
-}
-`
-    fs.writeFileSync(file, text + timed)
-  }
   const open = async before => {
     await till(s => s.startedAt && s.startedAt !== before, 30_000)
     run('pokemon.watched yes')
@@ -107,8 +86,6 @@ function timed(draw) {
     await start()
     await open(startedAt)
   }
-  const slowest = []
-  const isQuick = what => slowest.push([what, ...now().desk.slowest])
   const light = async isLight => {
     const file = `${app}/settings.json`
     const was = JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -123,7 +100,6 @@ function timed(draw) {
     await sleep(700)
   }
   await w.ready()
-  patch()
 
   if (parts.includes('keys')) {
     await load(SAVES.kanto)
@@ -176,9 +152,15 @@ function timed(draw) {
     await desk(d => d.s.name === null && d.at === 'nick' && d.hasKeys)
     await key('enter')
     await type('Zap')
+    // Saved in the same moment as another change: refused, and still there to be saved after it.
+    await ask('press', 'lead,save')
+    await isSaved(() => party() === 'p2,p0,p1')
+    await desk(d => !d.isWaiting && d.s.name?.endsWith('Zap') && d.at === 'name')
+    await look('window-box-name-kept')
     await key('enter')
     await until(() => of('p2').nickname?.endsWith('Zap') || of('p2').nickname === 'Zap')
     await done()
+    await desk(d => d.s.name === null && d.at === 'nick' && d.hasKeys)
 
     // What it holds.
     await pressIt('item')
@@ -213,7 +195,7 @@ function timed(draw) {
     assert.ok(of('b3'), 'Enter keeps it')
     await key('enter', 'tab', 'enter')
     await isSaved(() => !of('b3'))
-    await desk(d => !d.s.at)
+    await desk(d => d.s.at && d.s.at !== 'b3')
     await look('window-box-released')
     await ask('choose', 'p2')
     await pressIt('grow-0')
@@ -232,7 +214,6 @@ function timed(draw) {
     await look('window-box-nothing')
     await ask('press', 'empty')
     await desk(d => d.keys === boxed().length)
-    isQuick('kanto')
     // At rest nothing is drawn.
     await sleep(2000)
     const { renders } = now().desk
@@ -289,10 +270,13 @@ function timed(draw) {
         await key('escape')
         await ask('choose', 'b2')
         await key('end', 'home', 'pagedown')
-        isQuick(name)
+        await look(`window-box-${name}-end`)
       }
     }
-  console.log('slowest', JSON.stringify(slowest))
-  assert.ok(slowest.every(([, drawn, , cards]) => Math.max(drawn, cards) < MOST_MS))
+  console.log('slow', JSON.stringify(slow))
+  assert.deepEqual(
+    Object.entries(slow).filter(([, times]) => times.length > 1),
+    [],
+  )
   assert.equal(windows(), 1)
 }
