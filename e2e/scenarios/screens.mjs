@@ -180,7 +180,7 @@ export default async function (box) {
   key('x')
   await isShut()
   // Put off, it says once how to come back to it, and the box does that, with the keys.
-  const LATER = 'Choose your partner later: Pokémon… in the palette, then choose.'
+  const LATER = 'Choose your partner later: open “Pokemon…” in the palette and type choose.'
   await told(LATER)
   await sleep(300)
   shot('screens-starter-later')

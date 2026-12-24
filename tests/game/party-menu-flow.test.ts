@@ -374,8 +374,9 @@ test('PET makes it happy and writes nothing', KIT, async ($, on) => {
   const { w, band } = await setUp($ as never, on as never, pair())
   const before = JSON.stringify(w.saveNow())
   await clickOn(band, EEVEE[0], w.clock)
+  const { length } = w.toasts
   await choose(band, 'PET')
-  expect(last(w.toasts)).toBe('Eevee looks happy!')
+  expect(w.toasts).toHaveLength(length)
   expect(JSON.stringify(w.saveNow())).toBe(before)
   expect(await isMenuOpen(band)).toBe(false)
 })
@@ -439,7 +440,7 @@ test('a minute without input closes the menu', SLOW, async ($, on) => {
 
 test('no wild visitor comes while a menu is open', SLOW, async ($, on) => {
   const { w, band } = await setUp($ as never, on as never, pair())
-  const appeared = () => w.toasts.filter(t => /A wild .+ appeared!$/.test(t))
+  const appeared = () => w.toasts.filter(t => /A wild .+ appeared! Click it to throw a ball\.$/.test(t))
   // An agent at work keeps the party from dozing off, which would hold visitors back too.
   await $.agent.mood({ mood: 'turn-start' })
   await clickOn(band, EEVEE[0], w.clock)

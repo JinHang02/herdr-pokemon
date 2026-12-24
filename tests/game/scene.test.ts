@@ -197,6 +197,12 @@ test('dozes off after five idle minutes: stops, breathes, Zs float up and fade',
   expect(Math.min(...scales)).toBeLessThan(Math.max(...scales))
   expect(frame(s, [SPRITE], W, ROWS).pixels.some(c => [0xffffff, 0xdde4ff, 0xb8c2e0, 0x8c96b4].includes(c))).toBe(true)
   expect(run({ ...s, isWorking: true }, 1).idleTicks).toBe(0)
+  // Its slant tells a Z from an I.
+  const { pixels } = frame({ ...s, fx: [{ kind: 'z', x: 30, y: 0, age: 0, life: 24 }] }, [SPRITE], W, ROWS)
+  const top = Math.floor(pixels.indexOf(0xffffff) / W)
+  const row = (y: number) =>
+    pixels.slice((top + y) * W, (top + y + 1) * W).flatMap((c, x) => (c === 0xffffff ? [x - 30] : []))
+  expect([0, 1, 2, 3].map(row)).toEqual([[0, 1, 2, 3], [2], [1], [0, 1, 2, 3]])
 })
 
 test('a clone rises out of the grass for each subagent and walks behind on the same path', () => {

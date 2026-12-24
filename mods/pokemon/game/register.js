@@ -2333,7 +2333,7 @@ async function spawnWild($                 , query = '')                        
     wake()
     closeMart($)
     closeMenu($)
-    $.ui.toast(`${isShiny ? '✨ ' : ''}A wild ${mon.name} appeared!`, { timeoutMs: 3000 })
+    $.ui.toast(`${isShiny ? '✨ ' : ''}A wild ${mon.name} appeared! Click it to throw a ball.`, { timeoutMs: 3000 })
     await mutate($, s => recordSeen(s, pick.species, isShiny, Date.now()))
   } catch (err) {
     await report($, err)
@@ -2787,7 +2787,7 @@ function putOff($                 ) {
   const isStarter = dialog?.kind === 'starter'
   isPutOff = true
   closeDialog($)
-  if (isStarter) $.ui.toast('Choose your partner later: Pokémon… in the palette, then choose.')
+  if (isStarter) $.ui.toast('Choose your partner later: open “Pokemon…” in the palette and type choose.')
 }
 
 function reconcileDialog($                 ) {
@@ -3229,8 +3229,7 @@ async function runMenu($                 , run         , id        )            
     if (!m) return $.ui.toast('That Pokémon is no longer there.')
     const i = fitted?.keys.indexOf(id) ?? -1
     if (i >= 0) status = pet(status, i)
-    wake()
-    return $.ui.toast(`${nameOf(m)} looks happy!`)
+    return wake()
   }
   const text =
     run.kind === 'swap'

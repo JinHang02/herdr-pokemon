@@ -513,7 +513,7 @@ test('the Mart refuses while a dialog is open; no wild visitor comes', SLOW, asy
   expect(await cmd($, 'pokemon', 'mart')).toMatch(/^A dialog is open/)
   expect(await dialogOf(band)).not.toBeNull()
   for (let i = 0; i < 25; i++) await w.clock.advance(60_000)
-  expect(w.toasts.filter(t => /A wild .+ appeared!$/.test(t))).toEqual([])
+  expect(w.toasts.filter(t => /A wild .+ appeared! Click it to throw a ball\.$/.test(t))).toEqual([])
   expect(await dialogOf(band)).not.toBeNull()
 })
 
@@ -679,7 +679,7 @@ for (const [name, saved] of [
     await act(band, 'enter')
     await act(band, 'close')
     expect(await dialogOf(band)).toBeNull()
-    expect(w.toasts).toEqual(['Choose your partner later: Pokémon… in the palette, then choose.'])
+    expect(w.toasts).toEqual(['Choose your partner later: open “Pokemon…” in the palette and type choose.'])
     expect(await cmd($, 'pokemon', 'choose')).toMatch(/^Choose your .* starter: /)
     expect(textOf(await dialogOf(band))).toContain(name)
   })

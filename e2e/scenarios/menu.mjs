@@ -134,7 +134,7 @@ export default async function (box) {
   await menuOf('eevee')
   const before = saved()
   await click('PET')
-  await told('looks happy')
+  await till(s => !s.menu)
   shot('menu-pet')
   assert.deepEqual(saved(), before)
 

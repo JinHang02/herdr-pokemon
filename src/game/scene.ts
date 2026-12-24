@@ -41,7 +41,8 @@ const HEART_RISE = 6
 const HEART_LIFE = ticks(1200)
 const ZZZ = [0xffffff, 0xdde4ff, 0xb8c2e0, 0x8c96b4]
 const CONFETTI = [0xff5a5a, 0xffd23f, 0x3fd1ff, 0x7dff6a, 0xd57bff, 0xffffff]
-const Z_GLYPH = [1, 1, 1, 0, 1, 0, 1, 1, 1]
+// 4 by 4: in three columns it reads as an I.
+const Z_GLYPH = [1, 1, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 1, 1]
 // A speech bubble with a red "!", 5 by 6: 1 is the bubble, 2 the mark.
 const ALERT_GLYPH = [0, 1, 1, 1, 0, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 0, 1, 1, 1, 0]
 const ALERT_MARK = 0xe0352b
@@ -1179,7 +1180,7 @@ export function layersOf(s: Status, lefts: Pixels[], width: number, rows: number
       const actor = s.actors[fx.y] ?? lead
       const rise = Math.floor(fx.age / ticks(300))
       const drift = Math.floor(fx.age / ticks(500)) * actor.facing
-      paint(out, glyph(Z_GLYPH, 3, pick(ZZZ, age)), fx.x + drift, (tops[fx.y] ?? ground) + 2 - rise, ground, true)
+      paint(out, glyph(Z_GLYPH, 4, pick(ZZZ, age)), fx.x + drift, (tops[fx.y] ?? ground) + 2 - rise, ground, true)
     }
   }
   // Not while one evolves: everyone watches it, and nothing is painted over it.

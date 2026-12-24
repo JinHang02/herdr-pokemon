@@ -417,7 +417,7 @@ test("the timer's visitor due during the voyage comes only once it has ended, fr
   const intoVoyageMs = 3000
   for (let i = 0; i < 9; i++) await w.clock.advance(60_000)
   await w.clock.advance(firstVisitorDueMs - 9 * 60_000 - intoVoyageMs)
-  const appeared = () => w.toasts.filter(t => /A wild .+ appeared!$/.test(t))
+  const appeared = () => w.toasts.filter(t => /A wild .+ appeared! Click it to throw a ball\.$/.test(t))
   expect(appeared()).toEqual([])
   await cmd($, 'pokemon', 'travel johto')
   const seen: { kind: string; isOut: boolean }[] = []
@@ -428,7 +428,7 @@ test("the timer's visitor due during the voyage comes only once it has ended, fr
   const end = seen.map(l => l.kind).lastIndexOf('ferry')
   expect(end).toBeGreaterThan(FERRY_MS / 100 - 6)
   expect(seen.slice(0, end + 1).some(l => l.isOut)).toBe(false)
-  expect(appeared()).toEqual(['A wild Chikorita appeared!'])
+  expect(appeared()).toEqual(['A wild Chikorita appeared! Click it to throw a ball.'])
   expect(regionOf('chikorita')?.id).toBe('johto')
 })
 

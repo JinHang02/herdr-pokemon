@@ -174,7 +174,7 @@ test('/pokemon-play evolve previews without saving; wild visitors land in the Po
   expect(w.saveNow().party[0]?.species).toBe('pikachu')
   await mountBand($)
   expect(await cmd($, 'pokemon-play', 'wild')).toMatch(/^A wild .+ wanders by\.$/)
-  expect(w.toasts.some(t => /^(✨ )?A wild .+ appeared!$/.test(t))).toBe(true)
+  expect(w.toasts.some(t => /^(✨ )?A wild .+ appeared! Click it to throw a ball\.$/.test(t))).toBe(true)
   expect(await cmd($, 'pokemon-play', 'night')).toBe('Showing night for 15 seconds.')
   expect(await cmd($, 'pokemon-play', 'dusk lake')).toBe('Showing dusk lake for 15 seconds.')
   expect(await cmd($, 'pokemon-play', 'mountains')).toBe('Showing mountains for 15 seconds.')
@@ -623,7 +623,9 @@ test(
     await cmd($, 'pokemon-play', 'wild caterpie')
     open()
     await slow
-    expect(w.toasts.filter(t => t.includes('appeared'))).toEqual([expect.stringMatching(/Caterpie appeared!$/)])
+    expect(w.toasts.filter(t => t.includes('appeared'))).toEqual([
+      expect.stringMatching(/Caterpie appeared! Click it to throw a ball\.$/),
+    ])
     expect(w.saveNow().dex.mewtwo).toBeUndefined()
   },
 )
@@ -694,7 +696,7 @@ test(
     const band = await mountBand($)
     await w.clock.advance(500)
     expect(await cmd($, 'pokemon-play', 'wild')).toMatch(/^A wild .+ wanders by\.$/)
-    expect(w.toasts.some(t => /^(✨ )?A wild .+ appeared!$/.test(t))).toBe(true)
+    expect(w.toasts.some(t => /^(✨ )?A wild .+ appeared! Click it to throw a ball\.$/.test(t))).toBe(true)
     const rustle = [0x8fe36a, 0x6fcf4f]
     let rustled = false
     for (let i = 0; i < 35; i++) {
@@ -2423,7 +2425,7 @@ test(
     await cmd($, 'pokemon', 'party')
     await mountBand($)
     expect(await cmd($, 'pokemon-play', 'wild')).toBe('A wild Caterpie wanders by.')
-    expect(w.toasts.some(t => /^(✨ )?A wild Caterpie appeared!$/.test(t))).toBe(true)
+    expect(w.toasts.some(t => /^(✨ )?A wild Caterpie appeared! Click it to throw a ball\.$/.test(t))).toBe(true)
   },
 )
 
@@ -2432,12 +2434,12 @@ test('a visitor the timer brings comes from the weighted draw too', { timeoutMs:
   await cmd($, 'pokemon', 'party')
   await mountBand($)
   // Nobody wanders by while the party sleeps, so a command each minute keeps them awake until the timer runs out.
-  for (let i = 0; i < 30 && !w.toasts.some(t => /appeared!$/.test(t)); i++) {
+  for (let i = 0; i < 30 && !w.toasts.some(t => /appeared! Click it to throw a ball\.$/.test(t)); i++) {
     await $.agent.feel({ happening: 'cheer' })
     await w.clock.advance(60_000)
   }
-  expect(w.toasts.filter(t => /appeared!$/.test(t))).toEqual([
-    expect.stringMatching(/^(✨ )?A wild Caterpie appeared!$/),
+  expect(w.toasts.filter(t => /appeared! Click it to throw a ball\.$/.test(t))).toEqual([
+    expect.stringMatching(/^(✨ )?A wild Caterpie appeared! Click it to throw a ball\.$/),
   ])
 })
 
@@ -2472,14 +2474,16 @@ test(
     )
     await cmd($, 'pokemon', 'party')
     await mountBand($)
-    const came = () => w.toasts.filter(t => /appeared!$/.test(t))
+    const came = () => w.toasts.filter(t => /appeared! Click it to throw a ball\.$/.test(t))
     for (let i = 0; i < 1500 && came().length < 100; i++) {
       await cmd($, 'pokemon-play', 'dusk lake')
       await cmd($, 'pokemon-play', 'wild')
       await w.clock.advance(5_000)
     }
     expect(came().length).toBe(100)
-    const water = came().filter(t => WATER.some(n => t.endsWith(`wild ${displayName(n)} appeared!`))).length
+    const water = came().filter(t =>
+      WATER.some(n => t.endsWith(`wild ${displayName(n)} appeared! Click it to throw a ball.`)),
+    ).length
     expect(water).toBeGreaterThanOrEqual(60)
     expect(came().every(t => FILLER.every(f => !t.includes(f.name)))).toBe(true)
   },
@@ -2503,7 +2507,7 @@ test('a visitor already out stays the same Pokémon when the time and place chan
   await w.clock.advance(1_000)
   // With a visitor out, asking for another just says who is there.
   expect(await cmd($, 'pokemon-play', 'wild')).toBe(first.replace(/^A wild (.+) wanders by\.$/, '$1 is still here.'))
-  expect(w.toasts.filter(t => /appeared!$/.test(t))).toHaveLength(1)
+  expect(w.toasts.filter(t => /appeared! Click it to throw a ball\.$/.test(t))).toHaveLength(1)
 })
 
 // Who is where, holding what, and the Bag: what a release changes (evolutions learnt meanwhile left out).

@@ -104,7 +104,7 @@ test('an unseen random Pikachu in Kanto raises Kanto seen by one, and Johto none
 test('random visitors in Kanto are only ever Kanto species', { timeoutMs: 120_000 }, async ($, on) => {
   const w = await begin($, on, { ...emptySave(), party: [member('eevee')] }, TALL, undefined, mixedNet())
   await banded($)
-  const came = () => w.toasts.filter(t => /appeared!$/.test(t))
+  const came = () => w.toasts.filter(t => /appeared! Click it to throw a ball\.$/.test(t))
   for (let i = 0; i < 400 && came().length < 8; i++) {
     await cmd($, 'pokemon-play', 'wild')
     await w.clock.advance(5_000)
@@ -124,7 +124,7 @@ test('Rattata and Alolan Rattata as random visitors count once for Kanto', { tim
   )
   await banded($)
   const kanto = seenOf(w, KANTO)
-  const came = (name: string) => w.toasts.some(t => t.endsWith(`A wild ${name} appeared!`))
+  const came = (name: string) => w.toasts.some(t => t.endsWith(`A wild ${name} appeared! Click it to throw a ball.`))
   for (let i = 0; i < 600 && !(came('Rattata') && came('Rattata (Alola)')); i++) {
     await cmd($, 'pokemon-play', 'wild')
     await w.clock.advance(5_000)
@@ -160,7 +160,7 @@ test(
     otherWindowTravels(w, IN_JOHTO)
     release()
     expect(await said).toBe('No wild Pokémon showed up.')
-    expect(w.toasts.filter(t => /appeared!$/.test(t))).toEqual([])
+    expect(w.toasts.filter(t => /appeared! Click it to throw a ball\.$/.test(t))).toEqual([])
     expect(seenOf(w, KANTO)).toBe(0)
     expect(await cmd($, 'pokemon-play', 'wild')).toBe('A wild Chikorita wanders by.')
     expect(seenOf(w, KANTO)).toBe(0)
@@ -176,7 +176,7 @@ test(
     const w = await begin($, on, { ...emptySave(), journey, party: [member('eevee')] }, TALL, undefined, mixedNet())
     await banded($)
     expect(await cmd($, 'pokemon-play', 'wild')).toBe('No wild Pokémon showed up.')
-    expect(w.toasts.filter(t => /appeared!$/.test(t))).toEqual([])
+    expect(w.toasts.filter(t => /appeared! Click it to throw a ball\.$/.test(t))).toEqual([])
     expect(seenOf(w, UNOVA)).toBe(0)
     expect(await cmd($, 'pokemon-play', 'wild caterpie')).toBe('A wild Caterpie wanders by.')
   },
@@ -195,7 +195,9 @@ test(
     expect(w.toasts.filter(t => /ran off: you're in Johto now\.$/.test(t))).toHaveLength(1)
     for (let i = 0; i < 40 && (await cmd($, 'pokemon-play', 'wild')).endsWith('is still here.'); i++)
       await w.clock.advance(1_000)
-    expect(w.toasts.filter(t => /appeared!$/.test(t)).at(-1)).toMatch(/A wild Chikorita appeared!$/)
+    expect(w.toasts.filter(t => /appeared! Click it to throw a ball\.$/.test(t)).at(-1)).toMatch(
+      /A wild Chikorita appeared! Click it to throw a ball\.$/,
+    )
   },
 )
 
@@ -254,7 +256,7 @@ test(
       await $.agent.feel({ happening: 'cheer' })
       await w.clock.advance(60_000)
     }
-    expect(w.toasts.filter(t => /appeared!$/.test(t))).toEqual([])
+    expect(w.toasts.filter(t => /appeared! Click it to throw a ball\.$/.test(t))).toEqual([])
     expect(w.toasts.filter(t => t.startsWith('Pokémon: '))).toHaveLength(1)
   },
 )
