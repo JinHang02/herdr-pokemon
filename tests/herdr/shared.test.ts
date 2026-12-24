@@ -8,7 +8,7 @@ import { WORK_MS } from '../../src/game/friendship'
 import { emptySave, extraMoney, SAVE_VERSION } from '../../src/game/save'
 import { Conflict, createHost, fileKeeper } from '../../src/herdr/host'
 import type { Io, Store } from '../../src/herdr/host'
-import { Away, createCore, docKeeper, findHome, FORMAT, noticeOf, sharePages } from '../../src/herdr/shared'
+import { Away, createCore, docKeeper, findHome, FORMAT, noticeOf, sharePages, UNSURE } from '../../src/herdr/shared'
 import type { Wish } from '../../src/herdr/shared'
 import { ART, fox, LIST, member } from '../game/world'
 import { createCores } from './core'
@@ -382,6 +382,8 @@ describe('a write with no answer', () => {
     assert.match(await b.run('buy fire stone'), /may have been saved.*Look before you do it again/)
     assert.ok(b.away.length && b.away.every(kind => kind === 'unavailable'))
     assert.equal(saved().bag, undefined)
+    // By its name the game tells it from a write that surely failed.
+    assert.deepEqual([new Away('silent', UNSURE).name, new Away('silent').name], ['Unsure', 'Error'])
   })
 })
 

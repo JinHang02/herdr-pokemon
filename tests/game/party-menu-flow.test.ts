@@ -593,3 +593,49 @@ test('with no one in the party a wild visitor has its size', KIT, async ($, on) 
   // All 4 by 8 pixels of its picture.
   expect(most).toBe(32)
 })
+
+// A write that fails: nothing was stored, or no answer came and it may have been (src/herdr/shared.ts).
+const UNSURE = 'it may have been saved, but no answer came'
+const failing = (name: string, message: string) => (key: string) => {
+  if (key === 'save') throw Object.assign(new Error(message), { name })
+}
+
+for (const [name, message] of [
+  ['Error', 'No space left on device'],
+  ['Unsure', UNSURE],
+] as const)
+  test(`a catch and a menu choice whose write ends in "${message}" say so`, SLOW, async ($, on) => {
+    const { w, band } = await setUp($ as never, on as never, pair())
+    await clickOn(band, EEVEE[0], w.clock)
+    await choose(band, 'RELEASE')
+    w.net.beforeSet = failing(name, message)
+    await choose(band, 'YES')
+    await w.clock.advance(1000)
+    expect(w.toasts.at(-1)).toBe(`Couldn't do that: ${message}`)
+    delete w.net.beforeSet
+    await cmd($, 'pokemon-play', 'day')
+    await cmd($, 'pokemon-play', 'wild caterpie')
+    const caterpie = async () => {
+      for (let i = 0; i < 40; i++) {
+        const at = await cellIn(band, 0x30c030)
+        if (at) return at
+        await w.clock.advance(100)
+      }
+      return null
+    }
+    await band.pointer((await caterpie())!)
+    w.net.beforeSet = failing(name, message)
+    await w.clock.advance(12_000)
+    delete w.net.beforeSet
+    expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee'])
+    if (name === 'Unsure') {
+      expect(w.toasts.at(-1)).toBe(`Caterpie: ${message}`)
+      expect(await caterpie()).toBeNull()
+      return
+    }
+    expect(w.toasts).toContain("Caterpie couldn't be kept: the save can't be written now.")
+    // It is back, and the next ball catches it.
+    await band.pointer((await caterpie())!)
+    await w.clock.advance(12_000)
+    expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee', 'caterpie'])
+  })

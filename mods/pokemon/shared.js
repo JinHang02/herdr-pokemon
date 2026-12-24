@@ -26,6 +26,7 @@ export class Away extends Error {
   constructor(kind              , message = `${UNREACHED} (${kind})`) {
     super(message)
     this.kind = kind
+    if (message === UNSURE) this.name = 'Unsure'
   }
 }
 const REFUSALS = ['unavailable', 'needs_login', 'machine_unknown', 'needs_update']         

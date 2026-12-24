@@ -560,6 +560,8 @@ function queued   (work                  )             {
 
 // Another machine's write came first, and nothing was written (see src/herdr/host.ts).
 const isConflict = (err         ) => err instanceof Error && err.name === 'Conflict'
+// No answer came to a write: it may have landed (see src/herdr/shared.ts).
+const isUnsure = (err         )               => err instanceof Error && err.name === 'Unsure'
 // `work`, done again on what stands now after a conflict.
 async function again   (work                  )             {
   for (let tries = 1; ; tries++)
@@ -2333,26 +2335,36 @@ async function keepCatch($                 ) {
     evolutions: 0,
     isCaught: true,
   }
+  // Back out of the ball, unless another visitor has come meanwhile.
+  const breakFree = () => {
+    if (!scene || status.wild || wild) return
+    wild = visitor
+    status = hopWild({ ...status, wild: scene })
+    if (pitch) pitch = { ...pitch, phase: 'burst', t: 0, isCaught: false, flees: false }
+    else status = holdWild(status, false)
+  }
   let isInParty = false
   let isStored = true
   let isStray = false
-  await mutate($, s => {
-    isStray = isStrayIn(visitor, s.journey.current)
-    if (isStray) return s
-    isStored = !isNoRoom(s)
-    if (!isStored) return s
-    const kept = storeCaught(recordCaught(s, pick.species, Date.now()), caught)
-    isInParty = kept.isInParty
-    return kept.save
-  })
+  try {
+    await mutate($, s => {
+      isStray = isStrayIn(visitor, s.journey.current)
+      if (isStray) return s
+      isStored = !isNoRoom(s)
+      if (!isStored) return s
+      const kept = storeCaught(recordCaught(s, pick.species, Date.now()), caught)
+      isInParty = kept.isInParty
+      return kept.save
+    })
+  } catch (err) {
+    // One that may be in the party already isn't there to be caught a second time.
+    if (isUnsure(err)) return $.ui.toast(`${mon.name}: ${err.message}`)
+    breakFree()
+    $.ui.toast(`${mon.name} couldn't be kept: the save can't be written now.`)
+    throw err
+  }
   if (!isStored) {
-    // Back out of the ball, unless another visitor has come meanwhile.
-    if (scene && !status.wild && !wild) {
-      wild = visitor
-      status = hopWild({ ...status, wild: scene })
-      if (pitch) pitch = { ...pitch, phase: 'burst', t: 0, isCaught: false, flees: false }
-      else status = holdWild(status, false)
-    }
+    breakFree()
     $.ui.toast(NO_ROOM_TO_CATCH)
     return
   }
@@ -3184,12 +3196,12 @@ async function runMenu($                 , run         , id        )            
     if (i >= 0) status = pet(status, i)
     return wake()
   }
-  const text =
+  const answer =
     run.kind === 'swap'
-      ? await swapMember($, id, run.boxId)
+      ? swapMember($, id, run.boxId)
       : run.kind === 'nickname'
-        ? await setNickname($, id, run.name)
-        : await pokemon(
+        ? setNickname($, id, run.name)
+        : pokemon(
             $,
             run.kind === 'lead'
               ? q
@@ -3199,6 +3211,9 @@ async function runMenu($                 , run         , id        )            
                   ? `evolve ${q} ${run.into}`
                   : `${run.kind} ${q}`,
           )
+  const text = await answer.catch(
+    (err         ) => `Couldn't do that: ${err instanceof Error ? err.message : String(err)}`,
+  )
   // A saved name closes the field; a refused one leaves it open with its text to fix.
   const isNamed = run.kind === 'nickname' && view().party.find(p => p.id === id)?.nickname === (run.name || undefined)
   if (isNamed && menu?.id === id && menu.screen === 'name') closeMenu($)
