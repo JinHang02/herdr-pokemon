@@ -132,9 +132,9 @@ export default class Sample extends View {
   letGo(cx) {
     this.ui.drop(cx)
   }
-  rightClick(cx) {
+  rightClick(cx, [x, y]) {
     this.ui.asked = this.menu()
-    this.ui.openAsked(200, 260)
+    this.ui.openAsked(x, y)
     cx.notify()
   }
 
@@ -143,7 +143,12 @@ export default class Sample extends View {
     return [
       { label: 'Swap with party', icon: 'swap', onPress: tell('swap') },
       { label: 'Open in Pokédex', icon: 'dex', onPress: tell('dex') },
-      { label: 'Give an item', icon: 'item', off: 'In the party only', onPress: tell('give') },
+      {
+        label: 'Give an item',
+        icon: 'item',
+        off: 'Only a Pokémon in your party can be given an item',
+        onPress: tell('give'),
+      },
       { label: 'Release…', icon: 'x', isBad: true, onPress: tell('release') },
     ]
   }
