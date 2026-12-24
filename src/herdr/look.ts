@@ -22,7 +22,6 @@ export type Palette = {
   muted: Color
   ground: Color
   card: Color
-  cardHover: Color
   /** Edges that carry no meaning by themselves. */
   line: Color
   /** Chips and quiet buttons at rest; pointed at, they take `line`. */
@@ -75,12 +74,11 @@ const LIGHT: Palette = {
   muted: '#5b5663',
   ground: '#efeef2',
   card: WHITE,
-  cardHover: '#f3f3f4',
   line: '#d2cfd9',
   off: '#e6e4eb',
   good: '#0b6b3a',
   bad: fillOf('#a31a17'),
-  seen: '#d0606a',
+  seen: '#c95761',
   silhouette: '#b6b5b8',
   scrim: '#0a080c9e',
   family: { dex: fillOf('#cf2429'), box: fillOf('#f7b71d', INK), mart: fillOf('#1e5fd8'), region: fillOf('#0a7787') },
@@ -91,7 +89,6 @@ const DARK: Palette = {
   muted: '#b9b4c3',
   ground: '#17151b',
   card: '#26232c',
-  cardHover: '#3a363f',
   line: '#47424f',
   off: '#35313c',
   good: '#7fdda6',
@@ -140,11 +137,13 @@ export function paintOf(types: readonly PokemonType[], isDark: boolean): Paint {
   return paint(first ?? GREY[side], second, isDark, isDark ? WHITE : INK)
 }
 /** Of a colour from the game, such as a region's: darkened until text can be read on it. */
-export function paintFrom(colour: Color, isDark: boolean): Paint {
+export function paintFrom(colour: Color): Paint {
   let field = colour
   while (contrast(field, inkOn(field)) < 4.6) field = mix(field, '#241a30', 0.04)
   const ink = inkOn(field)
-  return { field, disc: mix(field, ink === INK ? WHITE : INK, 0.32), tint: mix(field, isDark ? INK : WHITE, 0.5), ink }
+  // Away from the ink, whatever the theme is.
+  const away = ink === INK ? WHITE : INK
+  return { field, disc: mix(field, away, 0.32), tint: mix(field, away, 0.5), ink }
 }
 
 /** Of a window, in points: it is a share of the app's window, so nothing in it has a fixed place. */
