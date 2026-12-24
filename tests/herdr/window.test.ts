@@ -386,7 +386,9 @@ test('swapped elsewhere, the choice stays on it and the list stands still', () =
 test('what is news: caught, evolved, new in the Pokédex, a region complete', () => {
   const kanto = deskFor(SAVES.kanto)
   const no = () => false
-  assert.equal(newsOf(kanto, deskFor(SAVES.kanto), no), null)
+  const dear: Desk = { ...kanto, page: () => assert.fail('a page is dear, for each Pokémon in a full box') }
+  const anew = (all: Mon[]) => all.map(m => ({ ...m }))
+  assert.equal(newsOf(dear, { ...kanto, party: anew(kanto.party), box: anew(kanto.box) }, no), null)
   const with_ = (more: Partial<Desk>): Desk => ({ ...kanto, ...more })
   const unseen = kanto.dex('kanto').find(r => r.state === 'unseen')!
   const caught: Mon = { ...kanto.box[0]!, id: 'new', name: 'Mew', kind: 'Mew', number: unseen.number }
