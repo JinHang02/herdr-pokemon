@@ -51,44 +51,44 @@ const WRAPPERS: { at: RegExp; value: RegExp; target: boolean }[] = [
   { at: /^nix (develop|shell) (.* )?(-c|--command)( |$)/, value: /^$/, target: false },
   { at: /^devbox run( |$)/, value: /^(-[ce]|--(config|env|env-file))$/, target: false },
 ]
-// What a test run prints when something failed, or when it all passed: pytest, jest, vitest, mocha, rspec,
-// unittest, go test, cargo test, dotnet test, and npm giving up after a failed run.
-const FAILED = [
-  /\b[1-9]\d* (failed|failing|failures?|errors?)\b/,
-  /^(--- )?FAIL\b/m,
-  /test result: FAILED/,
-  /^FAILED \(/m,
-  /\bFailed:\s+[1-9]/,
-  /npm (ERR!|error)/,
-  // Cargo told to go on after a failure: the last crate's `ok` comes before it.
-  /^error: \d+ targets? failed/,
-]
-const PASSED = [/\b[1-9]\d* (passed|passing)\b/, /\b0 failures\b/, /^ok\s/m, /test result: ok\b/, /^OK\b/m, /\bPassed!/]
-
-// A runner that found nothing to run (pytest's exit 5): neither a pass nor a failure.
-const NO_TESTS = /\bno tests ran\b|\bno tests? (were )?found\b|\bcollected 0 items\b|\bRan 0 tests\b|\bno test files\b/i
-
-// One run's summary over several lines, the failures first: files, tests and snapshots (vitest, jest), and Playwright's
-// `1 failed`, its titles indented under it, then `4 passed`.
-const LABELS = /^([ \t]*(?:Test (?:Files|Suites)|Tests):?[ \t].*)\n(?=[ \t]*(?:Tests|Snapshots):?[ \t])/gm
-const TITLES = /^( +[1-9]\d* failed)\n(?: .*\n)*(?= +\d+ passed)/gm
-// Each project of `dotnet test` has a line of its own: one that failed and didn't pass later.
-const PROJECT = /^Failed! .* - (\S+\.dll.*)$(?![^]*^Passed! .* - \1$)/m
-
-// How a test run went by its output's summary: the last line that gives one decides, and a line that gives both
-// (`1 failed, 2 passed`) is a failure. A log line earlier on (`validate: 2 errors expected`) doesn't outweigh the
-// summary after it. Null when no line says either (cut off before it).
-export function testVerdict(output: string): 'passed' | 'failed' | null {
-  const lines = output.replace(LABELS, '$1 ').replace(TITLES, '$1 ').split('\n')
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = lines[i] ?? ''
-    // Git repeats the message of a commit made after the tests: `Fix 2 failing tests`.
-    if (COMMITTED.test(line)) continue
-    if (FAILED.some(p => p.test(line))) return 'failed'
-    if (PASSED.some(p => p.test(line))) return line.startsWith('Passed!') && PROJECT.test(output) ? 'failed' : 'passed'
-  }
-  return null
+// The start of a summary's line, up to the count that says how it went: `Tests  1 skipped | `, `=== 1 failed, `.
+const count = (labels: string) => String.raw`^[ \t=]*(?:(?:${labels}):?[ \t]+|ok \| )?(?:\d+ [a-z ]+[,|][ \t]*)*`
+const oneOf = (...lines: string[]) => new RegExp(lines.join('|'), 'm')
+// The lines a test run prints when something failed, when some passed, and when none ran: vitest, jest, Playwright,
+// pytest, mocha, bun and deno, then each of the others. Only a summary's own line: a test's title, a log or a commit's
+// message can say anything.
+const FAILED = oneOf(
+  `${count('Test (?:Files|Suites)|Tests|Snapshots|Errors')}[1-9]\\d* (?:fail(?:ed|ing|ures?)?|errors?|interrupted|did not run)\\b`,
+  String.raw`^[ \t]*(?:--- )?FAIL(?:[ \t:]|$)`,
+  String.raw`^FAILED (?:[(|]|\S+::)|^test result: FAILED|^error: (?:\d+ targets? failed|test failed)`,
+  String.raw`^[ \t]*not ok \d+(?!.*# (?:TODO|SKIP))|^[ℹ#] (?:fail|cancelled) +[1-9]`,
+  String.raw`^(?:Jest|ERROR): .*\bnot (?:met|meet)\b|^Failed! |^npm (?:ERR!|error)`,
+  // A build's.
+  String.raw`^(?:Found |✖ .*\(|.*compiled with )[1-9]\d* errors?\b`,
+)
+const PASSED = oneOf(
+  `${count('Test (?:Files|Suites)|Tests')}[1-9]\\d* pass(?:ed|ing)?\\b`,
+  String.raw`^[1-9]\d* (?:examples?|tests?), 0 failures|^OK(?: \(|$)|^test result: ok\. [1-9]|^[ℹ#] pass +[1-9]`,
+  String.raw`^ok[ \t]+\S+[ \t]+(?:[\d.]+s|\(cached\))(?!.*no tests to run)|^Passed! .*Passed: +[1-9]`,
+)
+const NO_TESTS = oneOf(
+  String.raw`\b[Nn]o tests? (?:ran|(?:were )?found|files?|to run)\b|\bcollected 0 items\b|^Ran 0 tests\b|^running 0 tests`,
+  String.raw`${count('Tests')}\d+ (?:skipped|deselected)\b|^[ \t]*0 passing\b|^0 examples\b|^[ℹ#] pass +0$`,
+)
+// What a pipe took away may be the failures: of all but the lines that say so, or of what stands above the first line
+// left, where Playwright, vitest and jest put them.
+const FILTER = /\|&?\s*(?:head|sed|awk|rg|[ef]?grep)\b([^]*)/
+const CUT = /^(?:(?: {2,}\S.*\n)* {2}\d+ passed \(|[ \t]*Tests:?[ \t])/
+function isCut(command: string, output: string) {
+  const [, asked] = FILTER.exec(command) ?? []
+  if (asked !== undefined && (!/fail/i.test(asked) || /\s-\w*v/.test(asked))) return true
+  return /\|&?\s*tail\b/.test(command) && CUT.test(output)
 }
+
+// How a test run went by what it printed: any failure counts, wherever it stands and whatever passed after it. Null
+// when no line says either.
+export const testVerdict = (output: string): 'passed' | 'failed' | null =>
+  FAILED.test(output) ? 'failed' : PASSED.test(output) ? 'passed' : null
 
 const EDITS = new Set(['Edit', 'Write', 'NotebookEdit', 'MultiEdit'])
 // Plain commands failing this many times in a row count as a real failure.
@@ -325,7 +325,7 @@ export function classify(
 // command failing (grep finding nothing) only counts toward a streak. Passing tests and commits cheer.
 // A test whose result a pipe, `;` or `||` hides (`pytest | tail`) is judged by the summary in `output`,
 // and so is one that passed before a later command failed (`npm test && git commit`).
-function judge(tool: string, command: string | undefined, isError: boolean, streak: number, output?: string): Outcome {
+function judge(tool: string, command: string | undefined, isError: boolean, streak: number, output = ''): Outcome {
   if (EDITS.has(tool)) return { happenings: isError ? ['tool-error'] : [], xp: 0, streak }
   if (tool !== 'Bash' || command === undefined) return { happenings: [], xp: 0, streak }
   const ran = deciders(command)
@@ -337,21 +337,24 @@ function judge(tool: string, command: string | undefined, isError: boolean, stre
     streak: 0,
   }
   const isTest = ran.some(isTestRun)
-  // Nothing to run (`pytest -k nomatch`): no faint, no XP.
-  if (isTest && isError && output !== undefined && NO_TESTS.test(output)) return { happenings: [], xp: 0, streak }
-  const isHiddenTest = !isTest && split(command).some(p => expand(commandAt(p.text)).some(isTestRun))
-  const verdict = output !== undefined && (isHiddenTest || (isTest && isError)) ? testVerdict(output) : null
-  if (isTest && verdict !== 'passed') return isError ? failed : passed
-  if (isHiddenTest && verdict === 'passed') return passed
-  // A failed test pays nothing; a commit that went through after it (`npm test; git commit`) is still its own event.
-  if (isHiddenTest && verdict === 'failed')
-    return !isError && ran.some(isCommit) ? { happenings: ['cheer'], xp: XP.commit, streak: 0 } : failed
+  if (isTest || everyRun(command).some(isTestRun)) {
+    const read = testVerdict(output)
+    // An exit tells of the last command: of a test that is the last one, for sure.
+    const isKnown = isTest && (!isError || isTestRun(ran.at(-1)!))
+    const isCommitted = !isError && ran.some(isCommit)
+    const committed: Outcome = { happenings: ['cheer'], xp: XP.commit, streak: 0 }
+    if (isTest && read === null && NO_TESTS.test(output))
+      return isCommitted ? committed : { happenings: [], xp: 0, streak: isError ? streak : 0 }
+    // A script can hide a failure too (`jest || true`): with an exit that says otherwise, neither.
+    if (isKnown ? !isError && read !== 'failed' : !isTest && read === 'passed' && !isCut(command, output)) return passed
+    // A failed test pays nothing; a commit that went through after it (`npm test; git commit`) is still its own event.
+    if (isKnown ? isError : read === 'failed' || (isTest && read === null)) return isCommitted ? committed : failed
+  }
   if (isError && ran.some(c => BUILD.test(c))) return { happenings: ['tool-error'], xp: 0, streak: 0 }
   if (!isError && ran.some(isCommit)) return { happenings: ['cheer'], xp: XP.commit, streak: 0 }
   // A commit whose status a pipe hides (`git commit -m x | tail -3`) went through when git printed its summary.
   const isHiddenCommit = split(command).some(p => expand(commandAt(p.text)).some(isCommit))
-  if (!isError && isHiddenCommit && output !== undefined && COMMITTED.test(output))
-    return { happenings: ['cheer'], xp: XP.commit, streak: 0 }
+  if (!isError && isHiddenCommit && COMMITTED.test(output)) return { happenings: ['cheer'], xp: XP.commit, streak: 0 }
   if (!isError) return { happenings: [], xp: 0, streak: 0 }
   return streak + 1 >= STREAK
     ? { happenings: ['tool-error'], xp: 0, streak: 0 }

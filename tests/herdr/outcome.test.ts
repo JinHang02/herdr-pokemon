@@ -9,6 +9,7 @@ import type { TestContext } from 'node:test'
 import { outcomeOf } from '../../src/hook/outcome'
 import { after, before, COMMIT, event, ID, RUNS } from './payloads'
 import type { Agent, Run } from './payloads'
+import { CASES } from './verdicts'
 
 const AGENTS = ['claude', 'codex'] as const
 const env = { HC_TERMINAL_ID: 't7' }
@@ -42,6 +43,18 @@ for (const agent of AGENTS) {
     })
     assert.equal(ran(agent, { command: 'ls' }), null)
     assert.equal(ran(agent, { command: 'cat report.txt', output: '3 passed' }), null)
+  })
+
+  test(`${agent}: a run of tests pays when it passed and faints when it failed, or nothing tells how it went`, () => {
+    // Better not paid than paid wrongly: nothing tells that these passed.
+    const silent = ['a commit refused after', 'nothing printed']
+    for (const [name, went, command, output, exit] of CASES) {
+      const got = ran(agent, { command, output, fails: !!exit })
+      const title = `${name} (${went}): ${command}`
+      if (got?.happenings.includes('tool-error')) assert.equal(went, 'failed', title)
+      if (went !== 'passed') assert.ok(!got?.tests, title)
+      else if (!silent.includes(name)) assert.ok(got?.tests, title)
+    }
   })
 
   test(`${agent}: a test or a build is told as it starts, any other command is not`, () => {

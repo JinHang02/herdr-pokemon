@@ -1,0 +1,244 @@
+// What test runs really look like, and how they went: 'zero' ran nothing, 'unknown' can't be told from what is left.
+// `exit`: what the agent saw the command end with, which a pipe, `;` or `||` hides.
+export type Went = 'passed' | 'failed' | 'zero' | 'unknown'
+export type Case = [name: string, went: Went, command: string, output: string, exit?: number]
+
+const E = '\x1b['
+const NODE = (pass: number, fail: number, mark = 'ℹ') =>
+  ['tests', 'suites', 'pass', 'fail', 'cancelled', 'skipped', 'todo']
+    .map((k, i) => `${mark} ${k} ${[pass + fail, 0, pass, fail, 0, 0, 0][i]}`)
+    .join('\n') + `\n${mark} duration_ms 52.1`
+const VITEST = ' Test Files  2 passed (2)\n      Tests  9 passed (9)\n   Start at  10:00:00\n   Duration  312ms'
+const VITEST_BAD =
+  ' FAIL  src/a.test.ts > adds\n\n Test Files  1 failed | 1 passed (2)\n      Tests  1 failed | 8 passed (9)\n   Start at  10:00:00\n   Duration  312ms'
+const JEST =
+  'PASS src/a.test.ts\n\nTest Suites: 1 passed, 1 total\nTests:       5 passed, 5 total\nSnapshots:   2 passed, 2 total\nTime:        0.6 s\nRan all test suites.'
+const JEST_BAD =
+  'FAIL src/a.test.ts\n  ● adds\n\nTest Suites: 1 failed, 1 total\nTests:       1 failed, 4 passed, 5 total\nSnapshots:   2 passed, 2 total\nTime:        0.6 s\nRan all test suites.'
+const TITLE = '    [chromium] › a.spec.ts:3:1 › adds ─────────────'
+const PLAYWRIGHT = 'Running 4 tests using 1 worker\n....\n\n  4 passed (3.2s)'
+const PLAYWRIGHT_BAD = `Running 5 tests using 1 worker\n..F..\n\n  1) a.spec.ts\n\n  1 failed\n${TITLE}\n  4 passed (3.2s)`
+const PYTEST = 'tests/test_a.py ....    [100%]\n\n============== 4 passed in 0.12s =============='
+const PYTEST_BAD =
+  'tests/test_a.py .F..\n=========== FAILURES ===========\nE   assert 1 == 2\n=========== short test summary info ===========\nFAILED tests/test_a.py::test_b - assert 1 == 2\n========= 1 failed, 3 passed in 0.12s ========='
+const MOCHA = '  sums\n    ✔ adds\n    ✔ handles 2 failed logins\n\n\n  2 passing (8ms)'
+const MOCHA_BAD =
+  '  sums\n    ✔ adds\n    1) subtracts\n\n\n  1 passing (8ms)\n  1 failing\n\n  1) sums subtracts:\n     AssertionError'
+const GO = 'ok  \texample.com/a\t0.012s\nok  \texample.com/b\t(cached)'
+const GO_BAD =
+  '--- FAIL: TestX (0.00s)\n    a_test.go:9: no\nFAIL\nFAIL\texample.com/a\t0.012s\nok  \texample.com/b\t0.010s\nFAIL'
+const CARGO =
+  'running 3 tests\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n\n   Doc-tests x\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out'
+const CARGO_BAD =
+  'test a ... FAILED\n\ntest result: FAILED. 2 passed; 1 failed; 0 ignored\n\nerror: test failed, to rerun pass `--lib`'
+const last = (text: string, n: number) => text.split('\n').slice(-n).join('\n')
+const first = (text: string, n: number) => text.split('\n').slice(0, n).join('\n')
+const COMMITTED = '[main 1a2b3c4] Fix 2 failing tests\n 1 file changed, 1 insertion(+)'
+
+export const CASES: Case[] = [
+  // Run plainly.
+  ['vitest', 'passed', 'npx vitest run', VITEST],
+  ['vitest', 'failed', 'npx vitest run', VITEST_BAD, 1],
+  ['jest', 'passed', 'npx jest', JEST],
+  ['jest', 'failed', 'npx jest', JEST_BAD, 1],
+  ['playwright', 'passed', 'npx playwright test', PLAYWRIGHT],
+  ['playwright', 'failed', 'npx playwright test', PLAYWRIGHT_BAD, 1],
+  ['pytest', 'passed', 'pytest', PYTEST],
+  ['pytest', 'failed', 'pytest', PYTEST_BAD, 1],
+  ['mocha, a title with a failure', 'passed', 'npx mocha', MOCHA],
+  ['mocha', 'failed', 'npx mocha', MOCHA_BAD, 1],
+  ['go', 'passed', 'go test ./...', GO],
+  ['go', 'failed', 'go test ./...', GO_BAD, 1],
+  ['cargo', 'passed', 'cargo test', CARGO],
+  ['cargo', 'failed', 'cargo test', CARGO_BAD, 1],
+  ['node --test', 'passed', 'npm test', NODE(5, 0)],
+  ['node --test', 'failed', 'npm test', `${NODE(4, 1)}\n\n✖ failing tests:\n  Error: 3 passed`, 1],
+  ['nothing printed', 'passed', 'npm test > /dev/null', ''],
+  // Through a pipe that hides how it ended.
+  ['vitest | tail', 'passed', 'npx vitest run 2>&1 | tail -20', VITEST],
+  ['vitest | tail', 'failed', 'npx vitest run 2>&1 | tail -20', VITEST_BAD],
+  ['jest | tail', 'passed', 'npx jest | tail -20', JEST],
+  ['jest | tail', 'failed', 'npx jest | tail -20', JEST_BAD],
+  ['playwright | tail', 'passed', 'npx playwright test | tail', PLAYWRIGHT],
+  ['playwright | tail', 'failed', 'npx playwright test | tail', PLAYWRIGHT_BAD],
+  ['pytest | tail', 'passed', 'pytest -q | tail -3', '....    [100%]\n4 passed in 0.12s'],
+  ['pytest | tail', 'failed', 'pytest | tail -3', last(PYTEST_BAD, 3)],
+  ['mocha | tail', 'passed', 'npx mocha | tail', MOCHA],
+  ['mocha | tail', 'failed', 'npx mocha | tail', MOCHA_BAD],
+  ['go | tail', 'passed', 'go test ./... | tail', GO],
+  ['go | tail', 'failed', 'go test ./... | tail', GO_BAD],
+  ['cargo | tail', 'passed', 'cargo test 2>&1 | tail', CARGO],
+  ['cargo | tail', 'failed', 'cargo test 2>&1 | tail', CARGO_BAD],
+  ['node --test | tail', 'passed', 'node --test; npm test | tail', NODE(5, 0)],
+  ['node --test | tail', 'failed', 'npm test | tail -12', `${NODE(4, 1)}\n\n✖ failing tests:\n  Error: 3 passed`],
+  // Colours, and lines that end as on Windows.
+  [
+    'vitest, coloured',
+    'passed',
+    'npx vitest run | tail',
+    `${E}2m Test Files ${E}22m ${E}1m${E}32m2 passed${E}39m${E}22m${E}90m (2)${E}39m\n${E}2m      Tests ${E}22m ${E}1m${E}32m9 passed${E}39m${E}22m${E}90m (9)${E}39m`,
+  ],
+  [
+    'vitest, coloured',
+    'failed',
+    'npx vitest run | tail',
+    `${E}2m Test Files ${E}22m ${E}1m${E}31m1 failed${E}39m${E}22m${E}2m | ${E}22m${E}1m${E}32m1 passed${E}39m${E}22m (2)\n${E}2m      Tests ${E}22m ${E}1m${E}32m8 passed${E}39m${E}22m (8)`,
+  ],
+  [
+    'playwright, coloured',
+    'failed',
+    'npx playwright test | tail',
+    `${E}31m  1 failed${E}39m\n${E}31m${TITLE}${E}39m\n${E}32m  4 passed${E}39m${E}2m (3.2s)${E}22m`,
+  ],
+  ['node --test, coloured', 'failed', 'npm test | tail', NODE(4, 1).replace(/^.*$/gm, l => `${E}34m${l}${E}39m`)],
+  ['jest, CRLF', 'passed', 'npx jest | tail', JEST.replaceAll('\n', '\r\n')],
+  ['playwright, CRLF', 'failed', 'npx playwright test | tail', PLAYWRIGHT_BAD.replaceAll('\n', '\r\n')],
+  ['node --test, CRLF', 'passed', 'npm test | tail', NODE(5, 0).replaceAll('\n', '\r\n')],
+  ['node --test, CRLF', 'failed', 'npm test | tail', NODE(4, 1).replaceAll('\n', '\r\n')],
+  // Cut.
+  ['playwright, its count cut off', 'failed', 'npx playwright test | tail -2', last(PLAYWRIGHT_BAD, 2)],
+  ['playwright, its titles cut off', 'failed', 'npx playwright test | tail -1', last(PLAYWRIGHT_BAD, 1)],
+  ['jest, only its snapshots left', 'failed', 'npx jest | tail -3', last(JEST_BAD, 3)],
+  [
+    'vitest, a file that did not load cut off',
+    'failed',
+    'npx vitest run | tail -3',
+    '      Tests  8 passed (8)\n   Start at  10:00:00\n   Duration  312ms',
+  ],
+  ['mocha | head', 'failed', 'npx mocha | head -6', first(MOCHA_BAD, 6)],
+  ['pytest | head', 'unknown', 'pytest | head -1', first(PYTEST, 1)],
+  [
+    'jest | grep passed or failed',
+    'passed',
+    'npx jest 2>&1 | grep -E "passed|failed"',
+    'Test Suites: 1 passed, 1 total\nTests:       5 passed, 5 total\nSnapshots:   2 passed, 2 total',
+  ],
+  ['playwright | grep passed', 'failed', 'npx playwright test | grep passed', '  4 passed (3.2s)'],
+  ['mocha | grep passing', 'failed', 'npx mocha | grep passing', '  1 passing (8ms)'],
+  ['mocha | grep -v fail', 'failed', 'npx mocha | grep -v failing', '  1 passing (8ms)'],
+  // The failures first, or in part of the run.
+  [
+    'vitest, a file that did not load',
+    'failed',
+    'npx vitest run | tail',
+    ' Test Files  1 failed | 3 passed (4)\n      Tests  10 passed (10)',
+  ],
+  [
+    'vitest, an error of no test',
+    'failed',
+    'npx vitest run | tail',
+    ' Test Files  2 passed (2)\n      Tests  9 passed (9)\n     Errors  1 error',
+  ],
+  [
+    'two packages, the first failed',
+    'failed',
+    'npm test --workspaces | tail -30',
+    `${JEST_BAD}\nnpm error code 1\n${JEST}`,
+  ],
+  ['cargo, the first crate failed', 'failed', 'cargo test --no-fail-fast | tail', `${CARGO_BAD}\n${CARGO}`],
+  [
+    'go, the first package failed',
+    'failed',
+    'go test ./... | tail -3',
+    'FAIL\texample.com/a\t0.012s\nok  \texample.com/b\t0.010s',
+  ],
+  ['node --test twice, the first failed', 'failed', 'npm test --workspaces | tail -40', `${NODE(4, 1)}\n${NODE(5, 0)}`],
+  [
+    'playwright, interrupted',
+    'failed',
+    'npx playwright test | tail',
+    `  1 interrupted\n${TITLE}\n  3 did not run\n  2 passed (4.0s)`,
+  ],
+  [
+    'playwright, stopped at the most failures',
+    'failed',
+    'npx playwright test | tail -3',
+    `\n  3 did not run\n  2 passed (4.0s)`,
+  ],
+  [
+    'playwright, flaky',
+    'passed',
+    'npx playwright test | tail',
+    `Running 4 tests using 1 worker\n\n  1 flaky\n${TITLE}\n  3 passed (3.2s)`,
+  ],
+  [
+    'coverage under its limit',
+    'failed',
+    'npx jest --coverage',
+    `${JEST}\nJest: "global" coverage threshold for lines (80%) not met: 71%`,
+    1,
+  ],
+  ['a script that hides its failure', 'failed', 'npm test', JEST_BAD],
+  ['cargo, one crate failed and one is empty', 'failed', 'cargo test --no-fail-fast', `${CARGO_BAD}\n${CARGO}`, 101],
+  // TAP.
+  [
+    'TAP',
+    'passed',
+    'npm test | tail',
+    `TAP version 13\nok 1 - adds\nok 2 - subtracts\n1..2\n# tests 2\n# pass  2\n\n# ok`,
+  ],
+  [
+    'TAP',
+    'failed',
+    'npm test | tail',
+    `TAP version 13\nnot ok 1 - adds\nok 2 - subtracts\n1..2\n# tests 2\n# pass  1\n# fail  1`,
+  ],
+  [
+    'TAP, its count cut off',
+    'failed',
+    'npm test 2>&1 | head -4',
+    'TAP version 13\nnot ok 1 - adds\nok 2 - subtracts\nok 3 - more',
+  ],
+  ['TAP of node --test', 'passed', 'npm test | tail', NODE(5, 0, '#')],
+  ['TAP of node --test', 'failed', 'npm test | tail', NODE(4, 1, '#')],
+  // None ran.
+  ['node --test, none', 'zero', 'npm test', NODE(0, 0)],
+  ['node --test, none | tail', 'zero', 'npm test | tail', NODE(0, 0)],
+  ['vitest, none', 'zero', 'npx vitest run --passWithNoTests', 'No test files found, exiting with code 0'],
+  [
+    'vitest, every one filtered out',
+    'zero',
+    'npx vitest run -t nothing',
+    ' Test Files  1 skipped (1)\n      Tests  5 skipped (5)',
+  ],
+  [
+    'jest, every one filtered out',
+    'zero',
+    'npx jest -t nothing',
+    'Test Suites: 1 skipped, 0 of 1 total\nTests:       5 skipped, 5 total',
+  ],
+  ['mocha, none', 'zero', 'npx mocha', '\n\n  0 passing (1ms)'],
+  ['go, no test files', 'zero', 'go test ./...', '?   \texample.com/a\t[no test files]'],
+  ['go, none that fits', 'zero', 'go test -run Nothing ./... | tail', 'ok  \texample.com/a\t0.012s [no tests to run]'],
+  ['go, one package without', 'passed', 'go test ./...', `?   \texample.com/c\t[no test files]\n${GO}`],
+  [
+    'cargo, none',
+    'zero',
+    'cargo test nothing',
+    'running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out',
+  ],
+  ['pytest, none that fits', 'zero', 'pytest -k nothing', '======= 5 deselected in 0.01s =======', 5],
+  ['pytest, none', 'zero', 'pytest | tail', '======= no tests ran in 0.01s ======='],
+  // With more in the same call.
+  ['a commit after', 'passed', 'npx jest | tail; git commit -m x', `${JEST}\n${COMMITTED}`],
+  [
+    'a commit after',
+    'failed',
+    'npx jest | tail; git commit -m x',
+    `${JEST_BAD}\n[main 1a2b3c4] Now 10 passed\n 1 file changed`,
+  ],
+  [
+    'the log after',
+    'passed',
+    'npx jest | tail; git log --oneline -3',
+    `${JEST}\n1a2b3c4 Fix 2 failing tests\n2b3c4d5 1 failed, now not`,
+  ],
+  [
+    'the log after',
+    'failed',
+    'npx jest | tail; git log --oneline -3',
+    `${JEST_BAD}\n1a2b3c4 All 10 passed\n1234567 10 passed`,
+  ],
+  ['a line of a log', 'passed', 'npx jest | tail', `validate: 2 errors expected\n${JEST}`],
+  ['a commit refused after', 'passed', 'npx jest && git commit -m x', `${JEST}\nerror: pre-commit hook failed`, 1],
+]

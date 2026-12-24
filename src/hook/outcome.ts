@@ -1,4 +1,5 @@
 // What a hook's payload means to the game: the outcome alone, never the command, its output or a path.
+import { stripVTControlCharacters } from 'node:util'
 import { classify, isTestOrBuild, testVerdict } from '../game/reactions'
 import { XP } from '../game/save'
 import type { Happening } from '../game/scene'
@@ -27,8 +28,6 @@ const PLAIN: Record<string, Shown> = {
 // of its id no more is taken than tells it apart.
 const COMMIT_ID =
   /^\[(?:detached HEAD|\S+)(?: \(root-commit\))? ([0-9a-f]{7})[0-9a-f]{0,33}\] .*\n(?: (?:Author|Date): .*\n)* \d+ files? changed\b/gm
-// The summary of Node's own test runner, which the game doesn't know. More may come after it.
-const NODE_TESTS = /^[ℹ#] pass (\d+)\n[ℹ#] fail (\d+)\n[ℹ#] cancelled (\d+)$/gm
 // Codex gives a command's output and not whether it failed: these show only when the output proves them.
 const PROOF: Partial<Record<Shown, RegExp>> = {
   push: /^\s.*\S -> \S/m,
@@ -46,13 +45,6 @@ const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 // Both ends of a long text: on an odd one, what reads it takes the square of its length.
 const ends = (text: string, most: number) =>
   text.length > most ? `${text.slice(0, most / 2)}\n${text.slice(-most / 2)}` : text
-
-// The output with a last line the game can judge by, where Node ran the tests.
-function judged(output: string) {
-  const runs = [...output.matchAll(NODE_TESTS)].map(([, ...counts]) => counts.map(Number))
-  if (runs.some(([, failed, cancelled]) => failed || cancelled)) return `${output}\n1 failed`
-  return runs.some(([passed]) => passed) ? `${output}\n1 passed` : output
-}
 
 /** @param streak plain commands of this terminal failed in a row before this call. */
 export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, streak: number): Outcome | null {
@@ -92,11 +84,8 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
     return isLong ? of(end) : null
   // Claude Code is known by its own field: whatever another agent gives, it has to prove.
   const isUntold = !isFailure && typeof result.stdout !== 'string'
-  const said = ends(
-    textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n'),
-    60_000,
-  )
-  const output = isUntold ? judged(said) : said
+  const said = textOf(isFailure ? e.error : e.tool_response) || [result.stdout, result.stderr].map(textOf).join('\n')
+  const output = stripVTControlCharacters(ends(said, 60_000)).replace(/\r\n?/g, '\n')
   const verdict = isUntold && testVerdict(output)
   // The count in this terminal may be another agent's.
   const outcome = classify(tool, command, isFailure || verdict === 'failed', isUntold ? 0 : streak, output)

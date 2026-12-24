@@ -133,11 +133,7 @@ test("each test runner's summary reads as passed or failed", () => {
     ' Test Files  1 passed (1)\n      Tests  3 passed | 1 expected fail (4)',
     '======= 3 passed, 1 xfailed in 0.1s =======',
     '  1 flaky\n    a.spec.ts:3:1 › slow\n  3 passed (2.1s)',
-    // Failed, then run again: the last run counts. A log's line is no summary.
-    'Tests:       1 failed, 4 passed, 5 total\nTime: 1 s\n\nTests:       5 passed, 5 total',
-    ' Test Files  1 failed (1)\n      Tests  1 failed (1)\n   Duration  1s\n\n Test Files  1 passed (1)\n      Tests  1 passed (1)',
-    '  1 failed\n    a.spec.ts:3:1 › one\n\nRunning 1 test using 1 worker\n\n  1 passed (1s)',
-    `${dotnet('Failed', 'A')}\n${dotnet('Passed', 'B')}\n${dotnet('Passed', 'A')}\n${dotnet('Passed', 'B')}`,
+    // A log's line is no summary.
     'validate: 2 errors expected\nTests:       5 passed, 5 total',
   ]
   const failed = [
@@ -150,6 +146,11 @@ test("each test runner's summary reads as passed or failed", () => {
     '  4 passing (12ms)\n  1 failing',
     '5 examples, 2 failures',
     'FAILED (failures=1)',
+    // Failed, then run again: which of two runs is the later try, and which another package, can't be told.
+    'Tests:       1 failed, 4 passed, 5 total\nTime: 1 s\n\nTests:       5 passed, 5 total',
+    ' Test Files  1 failed (1)\n      Tests  1 failed (1)\n   Duration  1s\n\n Test Files  1 passed (1)\n      Tests  1 passed (1)',
+    '  1 failed\n    a.spec.ts:3:1 › one\n\nRunning 1 test using 1 worker\n\n  1 passed (1s)',
+    `${dotnet('Failed', 'A')}\n${dotnet('Passed', 'B')}\n${dotnet('Passed', 'A')}\n${dotnet('Passed', 'B')}`,
     'Failed!  - Failed:     2, Passed:     3',
     'npm ERR! Test failed.  See above for more details.',
     // The failure first, what passed after it.
