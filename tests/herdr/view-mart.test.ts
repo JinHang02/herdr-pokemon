@@ -1,0 +1,285 @@
+// The Mart: what it says of every item in every sample save, that only what is shown can be bought, and never more than
+// the purse and the Bag allow.
+import assert from 'node:assert/strict'
+import { beforeEach, test } from 'node:test'
+import type { TestContext } from 'node:test'
+import { setImmediate as soon } from 'node:timers/promises'
+
+import type { Act, Answer, Desk } from '../../src/game/desk'
+import { SPECIES } from '../../src/game/species-data'
+import { speciesName } from '../../src/game/save'
+import type { MartPlace } from '../../src/herdr/view-mart'
+import { Windows } from '../../src/herdr/window'
+import type { Place, View } from '../../src/herdr/window'
+import { deskFor, SAVES, SCENES } from '../desk-sample'
+import './stand-in'
+
+const { mart, rowOf, SHELVES, step, toShelf, wareOf } = await import('../../src/herdr/view-mart')
+
+const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
+const on = (desk: Desk, id: string, more: Partial<MartPlace> = {}): MartPlace => ({
+  ...mart.arrive(mart.start(desk), { to: 'mart', at: id }, desk),
+  ...more,
+})
+const ware = (desk: Desk, id: string, more: Partial<MartPlace> = {}, off: string | null = null) =>
+  wareOf(on(desk, id, more), desk, off)!
+const kanto = SCENES.kanto.desk!
+const sinnoh = SCENES.sinnoh.desk!
+const all = SCENES.allRegions.desk!
+const old = SCENES.undecided.desk!
+const labels = (list: { label: string }[]) => list.map(c => c.label)
+
+for (const [name, desk] of DESKS)
+  test(`${name}: every item is on a shelf, says what it does, and can be bought as often as the purse and the Bag allow`, () => {
+    const onShelves = SHELVES.flatMap(tab => mart.list({ ...mart.start(desk), tab }, desk)[0]!.keys)
+    assert.deepEqual(
+      onShelves.sort(),
+      desk
+        .shelf()
+        .map(i => i.id)
+        .sort(),
+    )
+    for (const i of desk.shelf()) {
+      const it = ware(desk, i.id, { count: 5000 })
+      const isForSale = !i.ticket || (i.ticket.state === 'buyable' && !desk.isUndecided)
+      assert.equal('act' in it.main, isForSale, i.id)
+      if (!i.ticket) assert.ok(it.works.choices.length + it.works.notes.length, i.id)
+      if (!isForSale) {
+        assert.ok(it.state && it.why === undefined && it.count === 0 && 'go' in it.main, i.id)
+        continue
+      }
+      assert.ok(it.why, i.id)
+      assert.equal(it.main.off, i.off, i.id)
+      assert.equal(it.count, Math.max(1, i.most), i.id)
+      if (!i.off) {
+        assert.ok(it.count * i.price <= desk.money && i.owned + it.count <= 999, i.id)
+        assert.deepEqual(it.main, {
+          label: `Buy for ₽${String(it.count * i.price).replace(/\B(?=(\d{3})+$)/g, ',')}`,
+          act: { do: 'buy', id: i.id, qty: it.count },
+        })
+      }
+    }
+  })
+
+test('nothing tells the name of a species that was not seen', () => {
+  for (const [name, desk] of DESKS) {
+    const unseen = Object.keys(SPECIES).filter((_, i) => desk.page(i + 1)?.state === 'unseen')
+    if (!unseen.length) continue
+    const secret = new RegExp(`(?<![\\w-])(?:${unseen.map(speciesName).join('|')})(?![\\w-])`, 'g')
+    const told = desk
+      .shelf()
+      .map(({ id }) => {
+        const { item: _, ...rest } = ware(desk, id)
+        return JSON.stringify([
+          rest,
+          rowOf(
+            desk.shelf().find(i => i.id === id)!,
+            desk,
+          ),
+        ])
+      })
+      .join()
+    assert.deepEqual(
+      [...told.matchAll(secret)].map(m => m[0]),
+      [],
+      name,
+    )
+  }
+})
+
+test('the number stops where the money does, both ways, and holds for its own item only', () => {
+  // ₽18,000 buys six at ₽3,000.
+  let s = on(kanto, 'fire-stone')
+  const press = (by: 1 | -1) => (s = { ...s, ...step(wareOf(s, kanto)!, by) })
+  press(-1)
+  assert.equal(wareOf(s, kanto)!.count, 1)
+  for (let i = 0; i < 9; i++) press(1)
+  const it = wareOf(s, kanto)!
+  assert.deepEqual([it.count, it.main.label, it.why], [6, 'Buy for ₽18,000', "You'll have ₽0 left"])
+  assert.equal(wareOf(mart.choose(s, 'water-stone'), kanto)!.count, 1)
+  const richer = deskFor({ ...SAVES.kanto, bag: { ...SAVES.kanto.bag, 'fire-stone': 998 } })
+  assert.equal(ware(richer, 'fire-stone', { count: 6, had: 998 }).count, 1)
+})
+
+test('why it is off, in the order that matters', () => {
+  assert.equal(ware(all, 'fire-stone').why, "Your Bag can't hold another Fire Stone (999 already).")
+  assert.equal(ware(old, 'metal-coat').why, 'You need ₽2,000 more.')
+  const waiting = ware(all, 'fire-stone', {}, 'Waiting for studio.')
+  assert.deepEqual([waiting.why, waiting.main.off, waiting.isBad], ['Waiting for studio.', 'Waiting for studio.', true])
+  // Exactly enough is enough.
+  const exact = { ...old, money: 3000 }
+  assert.deepEqual([ware(exact, 'fire-stone').isBad, ware(exact, 'fire-stone').why], [false, "You'll have ₽0 left"])
+})
+
+test('what works on yours: a button for one owned, a link for the others, or that none can use it', () => {
+  const thunder = ware(kanto, 'thunder-stone')
+  assert.equal(thunder.works.choices[0]!.label, 'Use on Volt…')
+  assert.deepEqual(thunder.works.choices[0], { label: 'Use on Volt…', set: { ask: 'use p2' } })
+  const none = deskFor({ ...SAVES.kanto, bag: {} })
+  assert.deepEqual(ware(none, 'thunder-stone').works.choices[0], {
+    label: 'Volt, in your party',
+    go: { to: 'box', at: 'p2' },
+  })
+  const leaf = ware(kanto, 'leaf-stone')
+  assert.ok(leaf.works.choices.every(c => 'go' in c && c.go.to === 'box' && 'species' in c.go))
+  assert.deepEqual(leaf.works.notes, ['Swap one into your party to use it.'])
+  assert.deepEqual(ware(kanto, 'dusk-stone').works, {
+    title: 'Works on',
+    choices: [],
+    notes: ['None of yours can use it now.'],
+  })
+  assert.match(ware(all, 'tart-apple').works.notes[0]!, /as far as this version knows\.$/)
+  const egg = ware(kanto, 'lucky-egg').works
+  assert.deepEqual(
+    [labels(egg.choices), egg.notes],
+    [['Give it to one in your party'], ['Anyone in your party can hold it.']],
+  )
+  assert.deepEqual(egg.choices[0], { label: 'Give it to one in your party', go: { to: 'box', at: 'p1' } })
+  assert.deepEqual(labels(ware(kanto, 'rare-candy').works.choices), [
+    'Charmeleon, Lv 24',
+    'Kakuna, Lv 12',
+    'Volt, Lv 19',
+  ])
+  assert.deepEqual(ware(none, 'rare-candy').works.notes, ['Works on anyone in your party below Lv 100.'])
+})
+
+test('many of one kind in the box are one link, and what it evolves is told eight at most', () => {
+  for (const [name, desk] of DESKS)
+    for (const { id, fits, uses } of desk.shelf()) {
+      const it = ware(desk, id)
+      const boxed = desk.box.filter(m => fits.some(f => f.id === m.id))
+      const links = it.works.choices.filter(c => 'go' in c && c.go.to === 'box' && c.go.species)
+      assert.equal(links.length, new Set(boxed.map(m => m.species)).size, `${name} ${id}`)
+      assert.equal(it.uses.length + it.more, uses.length)
+      assert.ok(it.uses.length <= 8)
+    }
+  assert.ok(ware(all, 'linking-cord').more > 0)
+})
+
+test('using one asks first, by name, and no longer once it has changed', () => {
+  const s = on(kanto, 'thunder-stone', { ask: 'use p2' })
+  assert.deepEqual(mart.question!(s, kanto), {
+    title: 'Evolve Volt?',
+    text: "It becomes Raichu. It can't change back. This uses one Thunder Stone.",
+    keep: 'Not now',
+    yes: 'Evolve Volt',
+    act: {
+      do: 'evolve',
+      id: 'p2',
+      into: { number: 26, form: 'regular' },
+      item: 'thunder-stone',
+      as: 'pikachu|regular',
+    },
+  })
+  const { raichu: _, ...dex } = SAVES.kanto.dex
+  assert.match(mart.question!(s, deskFor({ ...SAVES.kanto, dex }))!.text, /^You haven't seen what it becomes yet\. /)
+  assert.equal(mart.question!(s, deskFor({ ...SAVES.kanto, bag: {} })), null)
+  assert.equal(mart.question!(s, deskFor({ ...SAVES.kanto, party: SAVES.kanto.party.slice(0, 2) })), null)
+  assert.equal(mart.question!({ ...s, at: 'fire-stone' }, kanto), null)
+  // Resting ones don't evolve, and the reason is there to read.
+  const resting = ware(SCENES.resting.desk!, 'thunder-stone').works
+  assert.deepEqual(
+    [resting.choices[0]!.off, resting.notes],
+    ['Your Pokémon are resting.', ['Your Pokémon are resting.']],
+  )
+  assert.equal(mart.question!(s, SCENES.resting.desk!), null)
+})
+
+test('a ticket in every state, with its way to the map', () => {
+  const told = (desk: Desk, id: string) => {
+    const it = ware(desk, `ticket-${id}`)
+    return [it.name, it.state?.text ?? it.why, it.main.label]
+  }
+  assert.deepEqual(told(sinnoh, 'sinnoh'), ['Sinnoh', 'You own this ticket.', 'See Sinnoh on the map'])
+  assert.deepEqual(told(sinnoh, 'unova'), ['Unova', "You'll have ₽62,400 left", 'Buy for ₽150,000'])
+  assert.deepEqual(ware(sinnoh, 'ticket-unova').map, {
+    label: 'See Unova on the map',
+    go: { to: 'region', at: 'unova' },
+  })
+  assert.deepEqual(told(sinnoh, 'kalos'), ['Kalos', 'Unova comes first.', 'See what opens Kalos'])
+  assert.deepEqual(told(kanto, 'johto'), ['Johto', 'See 30 more Pokémon in Kanto first.', 'See what opens Johto'])
+  assert.deepEqual(told({ ...sinnoh, isUndecided: true }, 'unova').slice(2), ['Choose now'])
+  const row = (desk: Desk, id: string) =>
+    rowOf(
+      desk.shelf().find(i => i.id === `ticket-${id}`)!,
+      desk,
+    )
+  assert.deepEqual([row(sinnoh, 'sinnoh').endSub, row(sinnoh, 'unova').end], ['Owned', '₽150,000'])
+  assert.deepEqual([row(sinnoh, 'kalos').endSub, row(kanto, 'johto').endSub], ['Not yet', 'See 30 more first'])
+  // The shelf opens on the one that comes next.
+  assert.equal(toShelf('Tickets', sinnoh).at, 'ticket-unova')
+  assert.equal(toShelf('Tickets', all).at, 'ticket-kanto')
+})
+
+test('a search goes over all shelves, whatever the signs in a name, and an owned one keeps its shelf', () => {
+  const find = (q: string) => mart.list(on(kanto, 'fire-stone', { q }), kanto)[0]!.keys
+  assert.deepEqual(find('fire'), ['fire-stone'])
+  assert.deepEqual(find(' KINGS rock '), ['kings-rock'])
+  assert.deepEqual([find('up-grade'), find('upgrade')], [['up-grade'], ['up-grade']])
+  assert.deepEqual(find('johto ticket'), ['ticket-johto'])
+  assert.equal(find('ticket').length, 8)
+  assert.deepEqual([find('zzz'), find('?'), find('  ').length], [[], [], 10])
+  assert.equal(mart.choose(on(kanto, 'fire-stone', { q: 'candy' }), 'rare-candy').tab, 'Other')
+  assert.equal(mart.nameOf('future-stone', kanto), null)
+})
+
+// In the window, with the game's answers.
+let clock = 0
+let desk: Desk
+let asked: { act: Act; answer(a: Answer): void }[]
+let w: Windows
+beforeEach(t => {
+  clock = 1_000_000
+  ;(t as TestContext).mock.method(Date, 'now', () => clock)
+  desk = kanto
+  asked = []
+  const none = { start: () => ({ at: '', q: '' }), arrive: (s: Place) => s, list: () => [], nameOf: () => '' } as any
+  w = new Windows(
+    { dex: none, box: none, mart: mart as View<any, 'mart'>, region: none },
+    {
+      desk: () => desk,
+      trouble: () => null,
+      act: act => new Promise(answer => void asked.push({ act, answer })),
+      family: () => [],
+      toast() {},
+      top: () => ({ offset: 0, height: 400 }),
+      focus: () => '',
+      changed() {},
+      sailed() {},
+    },
+  )
+  w.open({ to: 'mart', at: 'fire-stone' })
+})
+const now = () => wareOf(w.s as MartPlace, desk, w.off)
+const later = (ms = 600) => ((clock += ms), w.tick())
+
+test('what a search hides can not be bought', () => {
+  w.set({ q: 'zzz' })
+  assert.deepEqual([w.s.at, now(), w.choices()], ['', null, []])
+  w.set({ q: 'water' })
+  w.choose('water-stone')
+  assert.equal(now()!.name, 'Water Stone')
+  // Also when the state says otherwise.
+  assert.equal(wareOf({ ...(w.s as MartPlace), q: 'zzz' }, desk), null)
+})
+
+test('after a purchase the number is 1 again, after a refusal it stays, and two presses pay once', async () => {
+  w.set(step(now()!, 1))
+  w.set(step(now()!, 1))
+  assert.equal(now()!.count, 3)
+  const { onPress } = w.deal(now()!.main)
+  onPress({} as any)
+  onPress({} as any)
+  assert.equal(asked.length, 1)
+  assert.deepEqual(asked[0]!.act, { do: 'buy', id: 'fire-stone', qty: 3 })
+  asked[0]!.answer({ text: 'Not enough ₽.', isDone: false })
+  await soon()
+  assert.equal(now()!.count, 3)
+  later()
+  onPress({} as any)
+  asked[1]!.answer({ text: 'Bought 3 × Fire Stone!', isDone: true })
+  await soon()
+  desk = deskFor({ ...SAVES.kanto, bag: { ...SAVES.kanto.bag, 'fire-stone': 3 }, spent: 9000 })
+  later()
+  assert.deepEqual([now()!.count, now()!.item.owned, now()!.why], [1, 3, "You'll have ₽6,000 left"])
+})

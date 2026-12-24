@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
 
+import { goodsFiles } from './src/herdr/goods.ts'
 import { iconFiles } from './src/herdr/icons.ts'
 
 const SRC = path.join(import.meta.dirname, 'src')
@@ -53,8 +54,11 @@ export function build(out, entry = ENTRY) {
     fs.mkdirSync(path.dirname(to), { recursive: true })
     fs.writeFileSync(to, text)
   }
-  fs.mkdirSync(path.join(out, 'icons'), { recursive: true })
-  for (const [name, svg] of Object.entries(iconFiles())) fs.writeFileSync(path.join(out, 'icons', name), svg)
+  const icons = iconFiles()
+  for (const [folder, pictures] of Object.entries({ icons, goods: goodsFiles(icons) })) {
+    fs.mkdirSync(path.join(out, folder), { recursive: true })
+    for (const [name, svg] of Object.entries(pictures)) fs.writeFileSync(path.join(out, folder, name), svg)
+  }
   fs.writeFileSync(path.join(out, 'hook.mjs'), hook())
   fs.copyFileSync(path.join(SRC, 'hook/before.sh'), path.join(out, 'before.sh'))
 }

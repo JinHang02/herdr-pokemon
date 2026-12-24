@@ -29,7 +29,11 @@ test('an item of a newer version has none, rather than a missing file', () => {
 
 test('each file is whole, with every colour put in', () => {
   for (const [name, svg] of Object.entries(files)) {
-    assert.match(svg, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="\d+" height="\d+" viewBox="[-\d ]+" fill="none">/, name)
+    assert.match(
+      svg,
+      /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="\d+" height="\d+" viewBox="[-\d ]+" fill="none">/,
+      name,
+    )
     assert.doesNotMatch(svg, /"[CSH]"|undefined|NaN|currentColor|#000"/, name)
     assert.equal(svg.match(/<svg/g)!.length, 1, name)
   }

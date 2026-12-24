@@ -1,5 +1,7 @@
 // The pictures of the Mart's items, the ferry tickets and the eight islands: drawn for this mod, one coloured SVG file each.
 // build.mjs writes them into mods/pokemon/goods/, where Herdr can load them.
+import type { Color } from 'gpui-kit'
+
 import { itemById } from '../game/items'
 import type { RegionId } from '../game/travel-regions'
 import { TRAVEL_REGIONS } from '../game/travel-regions'
@@ -138,29 +140,29 @@ export const islandPath = (id: RegionId, isFar = false) => `${FOLDER}/island-${i
 
 // ── For the build ──
 
-const inkOn = (c: string) => (contrast(c, INK) > contrast(c, WHITE) ? INK : WHITE)
+const inkOn = (c: Color) => (contrast(c, INK) > contrast(c, WHITE) ? INK : WHITE)
 
 // Nearly black is lost on a dark card, and nearly white on a light one.
 const colourOf = (id: string) => {
-  const { color } = itemById(id)!
+  const color = itemById(id)!.color as Color
   const onWhite = contrast(color, WHITE)
   return onWhite > 9 ? mix(color, WHITE, 0.25) : onWhite < 1.1 ? mix(color, DARK, 0.12) : color
 }
 
-function stone(c: string, sign: string) {
+function stone(c: Color, sign: string) {
   const ink = inkOn(c)
   const mark = sign.replace(/^<svg[^>]*>|<\/svg>\s*$/g, '').replaceAll('#000', ink)
   return `<path d="M23 3 40 12l4 20-15 13L9 39 4 17z" fill="${c}"/><path d="M23 3 40 12 26 15z" fill="${mix(c, WHITE, 0.5)}"/><path d="M4 17 23 3l3 12-14 7z" fill="${mix(c, WHITE, 0.3)}"/><path d="M40 12l4 20-15 13 4-15z" fill="${mix(c, DARK, 0.28)}"/><path d="M29 45 9 39l3-17 21 8z" fill="${mix(c, DARK, 0.14)}"/><g transform="translate(13 14) scale(.9)" fill="${ink}">${mark}</g>`
 }
-const ticket = (c: string) =>
+const ticket = (c: Color) =>
   `<path d="M4 13h40v7a4 4 0 0 0 0 8v7H4v-7a4 4 0 0 0 0-8z" fill="${mix(c, DARK, 0.12)}"/><path d="M8 17h22v14H8z" fill="#FFF8E8"/><path d="M34 16v16" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/><path d="M11 26h16l-3 4H14zM19 25v-7l6 7z" fill="#1F3E7A"/>`
-const shape = (c: string, name: keyof typeof SHAPES) =>
+const shape = (c: Color, name: keyof typeof SHAPES) =>
   SHAPES[name]
     .replaceAll('"C"', `"${c}"`)
     .replaceAll('"S"', `"${mix(c, DARK, 0.28)}"`)
     .replaceAll('"H"', `"${mix(c, WHITE, 0.5)}"`)
 
-function island(id: RegionId, c: string, isFar: boolean) {
+function island(id: RegionId, c: Color, isFar: boolean) {
   const [coast, landmark] = ISLANDS[id]
   const [shallows, beach, land] = isFar ? ['#2F8996', '#4C808A', '#5E8F98'] : ['#5FC1C9', '#F5E3B3', c]
   const dim = landmark.replace(/(fill|stroke)="#[0-9A-Fa-f]+"/g, '$1="#0B3F48"')
@@ -173,12 +175,9 @@ const file = (inner: string, box: string, width: number, height: number) =>
 /** Each picture's file, by its name. @param icons those of icons.ts, for the signs on the stones. */
 export function goodsFiles(icons: Record<string, string>): Record<string, string> {
   const goods: [string, string][] = [
-    ...Object.entries(STONES).map(([id, sign]): [string, string] => [
-      id,
-      stone(colourOf(id), icons[`${sign}.svg`]!),
-    ]),
+    ...Object.entries(STONES).map(([id, sign]): [string, string] => [id, stone(colourOf(id), icons[`${sign}.svg`]!)]),
     ...Object.entries(SHAPE_OF).map(([id, name]): [string, string] => [id, shape(colourOf(id), name)]),
-    ...TRAVEL_REGIONS.map((r): [string, string] => [`ticket-${r.id}`, ticket(r.color)]),
+    ...TRAVEL_REGIONS.map((r): [string, string] => [`ticket-${r.id}`, ticket(r.color as Color)]),
   ]
   // Herdr keeps a picture in memory at the size its file names: a small one for the rows, a big one for the one chosen.
   return Object.fromEntries([
@@ -190,7 +189,7 @@ export function goodsFiles(icons: Record<string, string>): Record<string, string
     ...TRAVEL_REGIONS.flatMap(({ id, color }) =>
       [false, true].map(isFar => [
         `island-${id}${isFar ? '-far' : ''}.svg`,
-        file(island(id, color, isFar), '-6 -6 136 94', 170, 118),
+        file(island(id, color as Color, isFar), '-6 -6 136 94', 170, 118),
       ]),
     ),
   ])
