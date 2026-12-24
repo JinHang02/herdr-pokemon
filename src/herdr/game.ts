@@ -7,6 +7,7 @@ import Dialog from '../game/dialog'
 import type { DialogHit } from '../game/dialogs'
 import Mart, { martRows } from '../game/mart'
 import { glance, hasScreen, isBatched, isVisited, look as deskNow, register } from '../game/register'
+import { UNSURE } from '../game/save'
 import Pill from '../game/shop'
 import type { Layers } from '../game/scene'
 import type { TextRun } from '../game/sprite'
@@ -16,7 +17,7 @@ import { createFeed, gitIn } from './feed'
 import { piecesOf } from './grid'
 import { createHost, fileKeeper, importSave, messageOf, sleep } from './host'
 import type { Io, Keeper, Outside } from './host'
-import { Away, createCore, findHome, noticeOf, UNREACHED, UNSURE } from './shared'
+import { Away, createCore, findHome, noticeOf, UNREACHED } from './shared'
 import type { Core, Home, Wish } from './shared'
 import { isSameScene, prepare } from './strip'
 
@@ -463,7 +464,6 @@ function keeper(file: Keeper): Keeper {
 
 // A write may try for 30 s, and one from before a new start never answers.
 const ACT_MS = 40_000
-const LOST = 'It may have been saved, but no answer came. Look before you do it again.'
 let isActing = false
 // One of the four windows is open.
 let hasDesk = false
@@ -591,7 +591,7 @@ export const game = {
     isActing = true
     try {
       return await new Promise<Answer>(answer => {
-        const late = io.after(ACT_MS, () => answer({ text: LOST, isDone: false, isUnsure: true }))
+        const late = io.after(ACT_MS, () => answer({ text: UNSURE, isDone: false, isUnsure: true }))
         const end = (it: Answer) => (late.cancel(), answer(it))
         io.after(0, () => {
           engine!

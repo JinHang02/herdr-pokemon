@@ -17,6 +17,7 @@ import {
   SAVE_VERSION,
   withExtra,
   xpForLevel,
+  UNSURE,
 } from '../../src/game/save'
 import type { Ledger, Save } from '../../src/game/save'
 import { newJourney, speciesIn, TRAVEL_REGIONS } from '../../src/game/travel-regions'
@@ -25,7 +26,7 @@ import type { Act, Answer } from '../../src/game/desk'
 import { changeOf } from '../../src/game/desk-do'
 import type { Made } from '../../src/game/desk-do'
 import type { Io, Store } from '../../src/herdr/host'
-import { Away, createCore, docKeeper, findHome, FORMAT, noticeOf, sharePages, UNSURE } from '../../src/herdr/shared'
+import { Away, createCore, docKeeper, findHome, FORMAT, noticeOf, sharePages } from '../../src/herdr/shared'
 import type { Wish } from '../../src/herdr/shared'
 import { ART, fox, LIST, member } from '../game/world'
 import { createCores } from './core'

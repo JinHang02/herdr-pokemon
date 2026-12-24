@@ -1,5 +1,5 @@
                                                  
-import { LEDGER, loadSave } from './game/save.js'
+import { LEDGER, loadSave, UNSURE } from './game/save.js'
 import { isObject } from './game/travel-regions.js'
                                   
 
@@ -36,6 +36,7 @@ import { isObject } from './game/travel-regions.js'
 export class Conflict extends Error {
   name = 'Conflict'
 }
+const unsure = () => Object.assign(new Error(UNSURE), { name: 'Unsure' })
 // `mark`: what a write over it is compared with.
                                                   
                       
@@ -220,7 +221,7 @@ export function fileKeeper(io    , hasCopy = true)         {
         await io.write(path, next, over.mark                 )
       } catch (err) {
         const now = await io.read(path).catch(() => {
-          throw Object.assign(new Error(messageOf(err)), { name: 'Unsure' })
+          throw unsure()
         })
         // With the file as it was, the write itself failed; and it can fail once the file is there.
         if (now === over.mark) throw err
@@ -255,15 +256,18 @@ export function createHost(io    , keeper = fileKeeper(io)) {
       // command going on over a new start (`letGo`), another machine's or process's change, or a read answered after a
       // newer write.
       if (tries > WRITES || (read && JSON.stringify(read[key]) !== JSON.stringify(kept.store[key]))) {
-        const why = 'it could not be saved: something else was saved first. Look before you do it again'
         // From before a new start, it may be its own write that it finds: the game must not make that one again.
-        throw start === starts ? new Conflict(why) : Object.assign(new Error(why), { name: 'Unsure' })
+        if (start !== starts) throw unsure()
+        throw new Conflict('it could not be saved: something else was saved first. Look before you do it again')
       }
       const store = { ...kept.store, [key]: value }
       if (value === undefined) delete store[key]
-      if (!(await at.write(store, kept))) continue
-      if (at === keeper) latest = store
-      return
+      if (await at.write(store, kept)) {
+        if (at === keeper) latest = store
+        return
+      }
+      // What was saved first may be the new start's, over this very write; and the next look may fail.
+      if (start !== starts) throw unsure()
     }
   }
   // One at a time: whether Herdr's compare and its write are one step for two writes at once isn't promised.
