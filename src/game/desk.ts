@@ -68,8 +68,9 @@ export type Mon = {
 }
 
 // What a Pokémon can become. `name`: null when not seen yet. `form`: 'regular' too where the game picks one of many looks
-// (Vivillon's patterns).
-export type Into = { number: number; form: string; name: string | null }
+// (Vivillon's patterns). `only`: open to that gender alone, where the Pokémon's own isn't known, or it is about no one of
+// yours.
+export type Into = { number: number; form: string; name: string | null; only?: 'female' | 'male' }
 
 // A way to evolve that a press can take. Without `item` it is ready now; with a `count` of 0 the item is still to buy.
 // `off`: why it can't be taken now.
@@ -124,8 +125,13 @@ export type DexPage = DexRow & {
 }
 
 // A species in its family, from the first stage on; a form that evolves its own way (Galarian Meowth) starts a family of
-// its own. `ways`: how the one before becomes it; `item` can be bought.
-export type EvoStep = DexRow & { form: string; ways: { text: string; item?: string }[]; next: EvoStep[] }
+// its own. `ways`: how the one before becomes it; `item` can be bought; `only`: for
+// that gender alone, and `text` says so.
+export type EvoStep = DexRow & {
+  form: string
+  ways: { text: string; item?: string; only?: 'female' | 'male' }[]
+  next: EvoStep[]
+}
 
 // ── Mart and Region ──
 
