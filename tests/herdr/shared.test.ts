@@ -1106,7 +1106,10 @@ describe('who pays for an agent', () => {
 test('each reason to wait has its own words', () => {
   const said = (kind: Away['kind'], name: string | null = 'den') => noticeOf(new Away(kind), name)
   for (const kind of ['silent', 'unavailable'] as const)
-    assert.equal(said(kind), 'Waiting for den. Your Pokémon are safe there.')
+    assert.equal(
+      said(kind),
+      "Waiting for den. Your Pokémon are safe there. To play with this Mac's own: “Pokémon: stop sharing”.",
+    )
   assert.equal(said('gone'), "den no longer shares a party. To play with this Mac's own: “Pokémon: stop sharing”.")
   assert.equal(said('machine_unknown'), "Herdr doesn't know den any more. Add it again, or “Pokémon: stop sharing”.")
   assert.equal(said('needs_login'), 'den needs a login. In a terminal: hc machine login den')
@@ -1265,6 +1268,9 @@ describe("the palette's three", () => {
     const theirs = await dialog('stop', { ...eevee(), shared: { id: 'a', name: 'den' } }).look()
     assert.match(theirs.entries, /Eevee/)
     assert.match(theirs.notes.join(), /party on den stays there/)
+    const { pages, look } = dialog('stop', { ...eevee(), shared: { id: 'a', name: 'den' } })
+    await look()
+    assert.deepEqual([pages[0]!.title, pages[0]!.verb], ["Go back to this Mac's own party", 'go back to it'])
   })
 
   test('each is refused where it means nothing', async () => {

@@ -270,8 +270,6 @@ export async function apply(io     , plan      )                {
   const now = await planFor(io, plan.agent, plan.how)
   if (now.refusal) throw new Error(now.refusal)
   if (now.text !== plan.text || now.next !== plan.next)
-    throw new Error(
-      `The file has changed meanwhile. Nothing was written. Close this, then choose "${plan.how} agents" again.`,
-    )
+    throw new Error(`The file has changed meanwhile. Nothing was written. Choose “Pokémon: ${plan.how} agents” again.`)
   await io.write(plan.file, plan.next, plan.text)
 }

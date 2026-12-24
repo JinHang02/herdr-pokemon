@@ -414,7 +414,7 @@ export function noticeOf({ kind }      , name               )         {
   if (kind === 'too-new') return 'Update the mod on this Mac.'
   if (kind === 'damaged')
     return `The party on ${name ?? 'this Mac'} can't be read. Nothing there was changed.${name ? ` ${own}` : ''}`
-  return `Waiting for ${name ?? 'Herdr on this Mac'}. Your Pokémon are safe there.`
+  return `Waiting for ${name ?? 'Herdr on this Mac'}. Your Pokémon are safe there.${name ? ` ${own}` : ''}`
 }
 
 const UNSTOPPED = "Herdr hasn't answered since you stopped sharing. Quit it and open it again, then try again."
@@ -492,7 +492,7 @@ export function sharePages(
 
   if (how === 'stop') {
     const taken       = { do: how }
-    return [
+    const pages = [
       page(
         how,
         '',
@@ -500,11 +500,13 @@ export function sharePages(
         'stop sharing',
         async io => {
           const { own, pointer, isShared, wish } = await ownOf(io)
-          if (pointer)
+          if (pointer) {
+            Object.assign(pages[0] , { title: "Go back to this Mac's own party", verb: 'go back to it' })
             return plan(
               linesOf('This Mac', own),
               `This Mac's own party comes back, as it was. The party on ${pointer.name} stays there.`,
             )
+          }
           if (!isShared && wish && !wish.isOwn) {
             taken.isOwn = true
             return plan(
@@ -523,6 +525,7 @@ export function sharePages(
         taken,
       ),
     ]
+    return pages
   }
 
   // The machines aren't known before it looks: their pages then take the place of this one.

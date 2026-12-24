@@ -292,7 +292,7 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   assert.ok(herdr.rows[0]! >= 90 / 17, 'the first press already reveals a row below the 90 points in sight')
   assert.equal(herdr.rows[1], 0)
   assert.ok(!connectState()!.notes.join().includes('Codex'))
-  assert.match(connectState()!.notes.join(), /failed edits/)
+  assert.match(connectState()!.notes.join(), /failed edits, each finished reply/)
   clock += 700
   herdr.rows.length = 0
   await press(view, 'enter')
@@ -303,7 +303,11 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
     /trust it in \/hooks.*doesn't say whether a command failed/,
     'before the yes',
   )
-  assert.ok(!connectState()!.notes.join().includes('failed edits'), 'Codex never reports one')
+  assert.doesNotMatch(
+    connectState()!.notes.join(),
+    /failed edits|each finished reply|Claude/,
+    'Codex never reports one',
+  )
   clock += 700
   focuses = 0
   await press(view, 'right', 'enter', 'escape', 'enter', 'enter')
@@ -332,7 +336,7 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   files['/x/hooks.json'] += ' '
   clock += 700
   await press(view, 'right', 'enter')
-  assert.match(connectState()!.text, /It didn't work: The file has changed meanwhile.*then /)
+  assert.match(connectState()!.text, /It didn't work: The file has changed meanwhile.*Choose /)
   assert.equal(wrote.length, 1)
   herdr.closed.length = 0
   await press(view, 'escape')

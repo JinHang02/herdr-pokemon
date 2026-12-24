@@ -160,7 +160,7 @@ export default async function (box) {
   den.rename('attic')
   den.cut()
   await till(s => s.trouble, 30_000)
-  await till(s => s.trouble.text === 'Waiting for attic. Your Pokémon are safe there.')
+  await till(s => /^Waiting for attic\. .* “Pokémon: stop sharing”\.$/.test(s.trouble.text))
   console.log(`cut off: the notice was there after ${Date.now() - from} ms in all`)
   await sleep(500)
   shot('share-waiting')

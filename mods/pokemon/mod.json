@@ -27,7 +27,7 @@
       "words": "sync machines macs"
     },
     { "title": "Pokemon: use a shared party", "command": "pokemon.use", "words": "sync machines macs" },
-    { "title": "Pokemon: stop sharing", "command": "pokemon.stop", "words": "sync machines macs" },
+    { "title": "Pokemon: stop sharing", "command": "pokemon.stop", "words": "sync machines macs own party back" },
     { "title": "Pokemon: remove from my layout", "command": "pokemon.remove", "words": "uninstall strip button" },
     { "title": "Pokemon: about", "command": "pokemon.about", "words": "credits help" }
   ]

@@ -432,7 +432,7 @@ test('a crossing plays on the first screen there is: the game has been told its 
 })
 
 // This machine is b, and plays with the party on a.
-const WAITING = 'Waiting for den. Your Pokémon are safe there.'
+const WAITING = "Waiting for den. Your Pokémon are safe there. To play with this Mac's own: “Pokémon: stop sharing”."
 async function away(isDown: boolean) {
   const cores = createCores('a', 'b')
   cores.names.a = 'den'
