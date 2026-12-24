@@ -592,7 +592,8 @@ function chain(hands   , page         , { title, stages }                       
       name: it.row.state === 'unseen' && isLong ? `???, No. ${no(it.number)}` : it.name,
       picture: pictureOf(hands, it.row, ui.size.picture, it.form),
       isHere: it.isHere,
-      ...(it.region ? { region: it.region } : {}),
+      // In a narrow row its number needs the room.
+      ...(it.region && !(isLong && ui.size.isSmall) ? { region: it.region } : {}),
       ways:
         isLong && !depth
           ? [{ text: 'First' }]
@@ -611,7 +612,10 @@ function chain(hands   , page         , { title, stages }                       
   // A part each, or the keys would pass over what a low window doesn't show of a long one.
   return [
     () => section(ui, title, []),
-    ...evolutionParts(ui, { paint: paintOf(page.types, ui.p.isDark), stages: steps }),
+    ...evolutionParts(ui, { paint: paintOf(page.types, ui.p.isDark), stages: steps }).map((part, i) =>
+      // A row's ground is as dark as a silhouette: these get that of the cards in the list.
+      isLong && stages.flat()[i] .row.state === 'unseen' ? () => part().bg(ui.p.off) : part,
+    ),
   ]
 }
 

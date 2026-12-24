@@ -6,7 +6,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import { person } from '../person.mjs'
 await import('../../tests/loader.mjs')
-const { SAVES } = await import('../../tests/desk-sample.ts')
+const { SAVES, saveOf } = await import('../../tests/desk-sample.ts')
+const { SPECIES } = await import('../../src/game/species-data.ts')
 
 export const cap = 290_000
 export const store = { save: SAVES.kanto }
@@ -149,8 +150,8 @@ export default async function (box) {
   await ask('press', 'evolve-0')
   await ask('press', 'yes')
   await isSaved(() => saved().party.some(m => m.species === 'raichu'))
-  await desk(d => !d.isWaiting && !d.parts.includes('evolve-0'))
   await look('evolved')
+  await desk(d => !d.isWaiting && !d.parts.includes('evolve-0'))
   assert.equal(saved().bag['thunder-stone'] ?? 0, 0)
 
   // Smaller, in light, and larger.
@@ -201,7 +202,8 @@ export default async function (box) {
   await look('first')
   await ask('press', 'partner')
   await desk(d => d.tab === 'region')
-  await anew(SAVES.allRegions)
+  // With the party of before, whose sprites are there already.
+  await anew(saveOf({ party: SAVES.kanto.party, released: Object.keys(SPECIES) }))
   await ask('press', 'region')
   await ask('press', 'region-kanto')
   await look('complete')

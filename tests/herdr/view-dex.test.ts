@@ -685,3 +685,16 @@ test('one not seen yet is never in colour: not on its page, in a chain, or in th
     assert.equal(all(card).length, desk.page(number)!.state === 'unseen' ? 0 : 1)
   }
 })
+
+test("a silhouette in a long chain's row has the lighter ground of the cards, and its number the room it needs", () => {
+  const { of } = dex.draw(draw(at({ at: '133' }), desks.kanto).hands).side as any
+  const rows: any[] = []
+  const find = (it: any) =>
+    it?.of && (it.of.id?.[0]?.startsWith?.('step-') && rows.push(it.of), it.of.kids.forEach(find))
+  find({ of })
+  const ground = (id: string) => rows.find(r => r.id[0] === id)?.bg[0]
+  assert.equal(ground('step-0-135-regular'), draw(at(), desks.kanto).ui.p.off)
+  assert.notEqual(ground('step-0-134-regular'), ground('step-0-135-regular'))
+  assert.ok(draw(at({ at: '133' }), desks.kanto).texts.includes('Johto'))
+  assert.ok(!draw(at({ at: '133' }), desks.kanto, { size: [640, 480] }).texts.includes('Johto'))
+})
