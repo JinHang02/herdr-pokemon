@@ -8,6 +8,7 @@ import { setImmediate as soon } from 'node:timers/promises'
 import type { Act, Answer, Desk, EvoStep, Mon } from '../../src/game/desk'
 import { TOO_NEW } from '../../src/game/save'
 import type { Trouble } from '../../src/herdr/game'
+import { UNREACHED, UNSURE } from '../../src/herdr/shared'
 import { newsOf, rowTo, steady, undoOff, Windows } from '../../src/herdr/window'
 import type { Place, View } from '../../src/herdr/window'
 import { deskFor, SAVES, SCENES } from '../desk-sample'
@@ -291,6 +292,61 @@ test('Undo that no longer fits asks nothing and says why', async () => {
   assert.match(undoOff({ do: 'move', id: 'p0', to: 'box', was: 'box' }, desk)!, /has moved since/)
 })
 
+test('Undo right after the answer, before the window has taken the change in', async () => {
+  w.open({ to: 'box' })
+  w.act(swap)
+  desk = { ...desk, rev: desk.rev + 1, ...swapped(desk) }
+  await answer({ text: 'Mochi joined.', undo })
+  w.takeBack()
+  assert.deepEqual([asked.length, asked.at(-1)!.act], [2, undo])
+})
+
+test('what is said leaves the fixed line after a while, unless its Undo is there', async () => {
+  w.open({ to: 'mart' })
+  w.act({ do: 'use', id: 'p0', item: 'thunder-stone' } as unknown as Act)
+  await answer({ text: 'Volt evolved into Raichu!' })
+  later(9000)
+  assert.equal(w.line().text, 'Volt evolved into Raichu!')
+  later(1000)
+  assert.equal(w.line().text, null)
+  w.act(swap)
+  await answer({ text: 'Mochi joined.', undo })
+  later(20_000)
+  assert.deepEqual(w.line(), { text: 'Mochi joined.', isBad: false, canUndo: true })
+})
+
+test('an act right after a release of your own: the one let go of is not missed, and the next one is chosen', async () => {
+  w.open({ to: 'box', at: 'b5' })
+  w.act({ do: 'release', id: 'b5' } as unknown as Act)
+  await answer({ text: 'Bye.' })
+  w.act({ do: 'name', id: 'p0', name: 'Bo' })
+  change(d => ({ box: d.box.filter(m => m.id !== 'b5') }))
+  assert.deepEqual([w.s.at, w.line().text], ['b6', 'Bye.'])
+})
+
+test('an answer that is cut off: after a while the window finds out by itself, and says it', async () => {
+  w.open({ to: 'box' })
+  w.act(swap)
+  later(44_000)
+  assert.equal(w.line().text, 'Still waiting for an answer…')
+  later(1000)
+  later(0)
+  assert.deepEqual([w.doing, reads.at(-1)!.id, w.off], [null, asked[0]!.id, 'Checking your save…'])
+  reads.at(-1)!.done(true)
+  await answer({ text: 'Too late.' })
+  assert.deepEqual([w.off, w.line().text], [null, 'Your last change was saved.'])
+})
+
+test('a click on the rail before the save is there is where it opens', () => {
+  const there = desk
+  desk = null as unknown as Desk
+  w.open({ to: 'box' })
+  w.show('mart')
+  desk = there
+  later(250)
+  assert.equal(w.tab, 'mart')
+})
+
 test('closed in the middle of an act: it goes on, and a toast tells', async () => {
   w.open({ to: 'box' })
   w.act(swap)
@@ -339,6 +395,34 @@ test('while the save can not be written the buttons say why and what to do, and 
     await soon()
     assert.deepEqual([off(), w.line().text], [undefined, 'Your last change was not saved: nothing was changed.'])
   }
+})
+
+test('nobody can tell because the party is away, or something else was saved first: that is no full disk', async () => {
+  const off = () => w.deal({ label: 'Swap', act: swap }).off
+  w.open({ to: 'box' })
+  w.act(swap)
+  await answer({ text: 'It may have been saved.', isDone: false, isUnsure: true })
+  trouble = { text: 'Waiting for studio.', isAsking: false, isAway: true }
+  const fails = async (why: string) => {
+    later(5000)
+    reads.at(-1)!.fail(new Error(why))
+    await soon()
+  }
+  for (let n = 0; n < 3; n++) await fails('Waiting for studio.')
+  assert.equal(off(), 'Waiting for studio.')
+  trouble = null
+  const { length } = reads
+  later(50)
+  assert.deepEqual([off(), reads.length], ['Checking your save…', length + 1], 'looked for as soon as it is back')
+  for (const why of [
+    `${UNREACHED} (silent)`,
+    UNSURE,
+    'it could not be saved: something else was saved first. Look before you do it again',
+  ])
+    for (let n = 0; n < 2; n++) {
+      await fails(why)
+      assert.equal(off(), 'Checking your save…')
+    }
 })
 
 test('a change of which nobody knows whether it was made: nothing can be pressed until it is known, and said', async () => {
@@ -573,6 +657,22 @@ test('what is news: caught, evolved, new in the Pokédex, a region complete', ()
   )
   const regions = kanto.regions.map((r, i) => (i ? r : { ...r, caught: r.total }))
   assert.equal(newsOf(kanto, with_({ regions }), no)!.joy, 'Kanto is complete!')
+})
+
+test('news of joy stays its time, and what comes meanwhile is told after it', () => {
+  w.open({ to: 'mart' })
+  const unseen = desk.dex('kanto').find(r => r.state === 'unseen')!
+  const caught: Mon = { ...desk.box[0]!, id: 'new', name: 'Mew', kind: 'Mew', number: unseen.number }
+  change(d => ({ box: [...d.box, caught] }))
+  const grow = () => change(d => ({ party: d.party.map(m => (m.id === 'p0' ? { ...m, level: m.level + 1 } : m)) }))
+  clock += 1000
+  grow()
+  assert.deepEqual([w.news!.joy, w.news!.text], ['New in your Pokédex!', 'Mew is in your box now.'])
+  later(9000)
+  assert.match(w.news!.text, /grew to Lv/)
+  grow()
+  later(10_000)
+  assert.equal(w.news, null)
 })
 
 test("a species' family is worked out once, and again when something changed", () => {

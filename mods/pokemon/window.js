@@ -8,6 +8,7 @@ import { newId, TOO_NEW } from './game/save.js'
                                                       
                                      
 import { messageOf } from './host.js'
+import { UNREACHED } from './shared.js'
                                      
                                             
                                                              
@@ -236,6 +237,8 @@ export function undoOff(undo     , desk      )                {
 // Under this nobody needs to be told that something is waited for.
 const SAVING_MS = 300
 const LONG_MS = 5000
+// The game answers after 40 s, whatever has happened, unless Herdr has cut that off.
+const CUT_MS = 45_000
 const NEWS_MS = 10_000
 // How often a save that can't be read, or doesn't answer, is asked for again.
 const CHECK_MS = 5000
@@ -275,7 +278,9 @@ export class Windows {
           resumes                                       = null
   undo             = null
   news                                 = null
-  doing                                                = null
+  // Told after news of joy.
+  next              = null
+  doing                                                            = null
   mine                                  = null
   // The last change may or may not have been made.
   unsure                = null
@@ -352,13 +357,15 @@ export class Windows {
     if (!this.isOpen) return
     if (this.desk) this.leave()
     this.home()
-    Object.assign(this, { isOpen: false, said: null, undo: null, news: null, coming: null })
+    Object.assign(this, { isOpen: false, said: null, undo: null, news: null, next: null, coming: null })
   }
 
   /** A click on the rail: where the person left it, with their own filters. */
   show(tab      ) {
     if (this.desk) this.leave()
     this.home()
+    // Without a save yet, it goes there once there is one.
+    if (!this.desk) this.goal = { to: tab }
     this.enter(tab, this.left(tab))
   }
 
@@ -503,8 +510,8 @@ export class Windows {
   /** Answers whether the game was asked. */
   act(act     , isUndo = false)          {
     if (this.off || this.doing) return false
-    const doing = (this.doing = { act, at: Date.now(), told: '' })
     const id = newId()
+    const doing = (this.doing = { act, id, at: Date.now(), told: '' })
     this.around.note(id)
     this.bump()
     this.around
@@ -543,6 +550,8 @@ export class Windows {
       },
       err => {
         const text = messageOf(err)
+        // The party is away, or nobody can tell: no fault of the save's.
+        if (this.around.trouble() || text.includes(UNREACHED) || text.includes('Look before you do it again')) return
         const why =
           text === TOO_NEW
             ? text
@@ -558,7 +567,8 @@ export class Windows {
 
   takeBack() {
     if (!this.undo || !this.desk || this.doing || this.off) return
-    const text = undoOff(this.undo, this.desk)
+    // Right after an answer the window may not have taken the change in yet.
+    const text = undoOff(this.undo, this.around.desk() ?? this.desk)
     if (!text) return void this.act(this.undo, true)
     this.undo = null
     this.tell(text, true)
@@ -567,9 +577,10 @@ export class Windows {
 
   /** What the fixed line has to say; null for nothing of its own. */
   line()                                                            {
+    const said = this.isFresh || this.undo ? this.said : null
     return {
-      text: this.doing?.told || (this.said?.text ?? null),
-      isBad: !this.doing?.told && Boolean(this.said?.isBad),
+      text: this.doing?.told || (said?.text ?? null),
+      isBad: !this.doing?.told && Boolean(said?.isBad),
       canUndo: this.undo !== null,
     }
   }
@@ -601,20 +612,23 @@ export class Windows {
   // ── Time ──
 
   closeNews() {
-    this.news = null
+    this.news = this.next && { ...this.next, at: Date.now() }
+    this.next = null
     this.bump()
   }
 
-  /** Looks what is new. Does next to nothing when nothing is. */
   get isTakingIn() {
     return this.coming !== null
   }
 
+  /** Looks what is new. Does next to nothing when nothing is. */
   tick() {
     if (!this.isOpen) return
     const [desk, trouble] = [this.around.desk(), this.around.trouble()]
     if (trouble !== this.trouble) {
       this.trouble = trouble
+      // Looked for at once, as soon as it is back.
+      if (this.unsure) this.unsure = { id: this.unsure.id, at: 0 }
       this.bump()
     }
     // While the game starts again, what was known stays in sight.
@@ -639,6 +653,12 @@ export class Windows {
         this.doing.told = told
         this.bump()
       }
+      if (ms >= CUT_MS) {
+        this.unsure = { id: this.doing.id, at: 0 }
+        this.doing = this.undo = null
+        this.tell('It may have been saved, but no answer came.', true)
+        this.bump()
+      }
     }
     if (this.unsure && desk && since(this.unsure.at) >= CHECK_MS) this.readAgain(this.unsure)
     if (this.news && since(this.news.at) >= NEWS_MS) this.closeNews()
@@ -655,7 +675,8 @@ export class Windows {
     this.bump()
     if (!was) return this.open(this.goal ?? { to: this.tab })
     const news = newsOf(was, desk, id => this.isMine(id))
-    if (news) this.news = { ...news, at: Date.now() }
+    if (news && this.news?.joy && !news.joy) this.next = news
+    else if (news) this.news = { ...news, at: Date.now() }
     const { at } = this.s
     const [keys, isEmpty] = [keysOf(this.groups), !keysOf(this.listed).length]
     this.check(was)
@@ -670,9 +691,9 @@ export class Windows {
   }
 
           isMine(id        ) {
-    const act = this.doing?.act ?? (this.mine && since(this.mine.at) < MINE_MS ? this.mine.act : null)
+    const acts = [this.doing?.act, this.mine && since(this.mine.at) < MINE_MS ? this.mine.act : null]
     // Those that bring or take Pokémon whose ids aren't known beforehand.
-    return act !== null && (idsOf(act).includes(id) || ['partner', 'keep', 'fresh'].includes(act.do))
+    return acts.some(act => act && (idsOf(act).includes(id) || ['partner', 'keep', 'fresh'].includes(act.do)))
   }
 
   // Nobody stays chosen, and nothing asked, who isn't there any more.

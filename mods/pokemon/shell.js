@@ -30,6 +30,8 @@ const LOOK_MS = 250
 const KEYS_LATE_MS = 600
 // The second click of a double one on a sign doesn't close what the first has opened.
 const DOUBLE_MS = 500
+// So long after a drawing that Herdr stopped, the next one it stops is the first again.
+const CALM_MS = 10_000
 const LIST = 'list'
 // Outlives the mod's code, and is the window's own.
 const REST = 'desk'
@@ -47,6 +49,8 @@ let isMoving = false
 
 // For the e2e tests: what becomes of answers. `late`: none comes; else nobody can tell.
 let loses = ''
+// And where the next drawing goes on until Herdr stops it.
+let stopsAt = ''
 // Herdr keeps it when the mod is loaded again and when the app quits.
 const NOTE = 'pokemon.change'
 // Outlives every copy of the window.
@@ -117,8 +121,12 @@ export class Shell {
   picture            = () => null
   rowsPicture                   = null
   rowsSince = 0
-  // Left so by a drawing of rows that Herdr stopped for taking too long: the list would stay without them.
+  // Left so by a drawing, or one of the list's rows, that Herdr stopped for taking too long: it would stay half done.
   isCut = false
+  cutAt = -Infinity
+  // How many in a row, and when it is drawn again.
+  cuts = 0
+  againAt = Infinity
   rest = ''
   // What the e2e tests press, on the next beat.
   asked        = []
@@ -129,7 +137,10 @@ export class Shell {
     this.ui = new Ui(cx, this.room.width, this.room.height)
     for (const [name, view] of Object.entries(views)                         )
       for (const [key, placeholder] of Object.entries(view.fields ?? {}))
-        this.fields.set(`${name} ${key}`, new Field(placeholder          , text => windows.set({ [key]: text })))
+        this.fields.set(
+          `${name} ${key}`,
+          new Field(placeholder          , text => name === windows.tab && windows.set({ [key]: text })),
+        )
     shell = this
     // The mod was loaded again under it.
     if (!windows.isOpen) {
@@ -166,11 +177,22 @@ export class Shell {
     if (Math.abs(now - this.lookedAt) >= LOOK_MS || windows.doing || windows.isTakingIn) {
       windows.tick()
       this.lookedAt = now
-      if (this.isCut) this.isDirty = !(this.isCut = false)
       const rest = JSON.stringify(windows.rest())
       if (windows.desk && rest !== this.rest) localStorage.setItem(REST, (this.rest = rest))
       // The one that takes over goes on from here.
       if (this.fit()) return
+    }
+    if (this.isCut) {
+      this.isCut = false
+      this.ui.mend()
+      if (now - this.cutAt > CALM_MS) this.cuts = 0
+      this.cutAt = now
+      // At once, then ever more seldom: where it stops them all Herdr would have time for nothing else.
+      this.againAt = now + Math.min(8000, this.cuts++ && 250 * 2 ** this.cuts)
+    }
+    if (now >= this.againAt) {
+      this.againAt = Infinity
+      this.isDirty = true
     }
     art?.make()
     if (art && this.artSeen !== art.changes()) {
@@ -194,7 +216,12 @@ export class Shell {
     if (room !== JSON.stringify(this.room) && room === this.roomSeen) {
       isMoving = true
       windows.keep()
-      overlay(windows.tab)
+      try {
+        overlay(windows.tab)
+      } catch (err) {
+        isMoving = false
+        throw err
+      }
     }
     this.roomSeen = room
     return isMoving
@@ -272,6 +299,7 @@ export class Shell {
           queueMicrotask(() => (this.rowsSince = 0))
         }
         this.isCut = true
+        if (stopsAt === 'rows') for (stopsAt = ''; ;);
         const cell = view.cell (key, hands, look)
         this.isCut = false
         took('the rows of the list', this.rowsSince)
@@ -346,13 +374,15 @@ export class Shell {
     const asked = art?.draw() ?? null
     this.picture = (species, wanted) => pictureIn(asked, species, wanted)
     this.hasLine = false
+    this.isCut = true
     ui.begin(windows.tab)
+    if (stopsAt === 'window') for (stopsAt = ''; ;);
     const { desk } = windows
     const drawn = desk
       ? windows.view.draw(this.hands())
       : { children: [top(ui, []), empty(ui, { title: 'Your Pokémon are on their way' })], side: v_flex() }
     const question = windows.question()
-    return frame(ui, {
+    const whole = frame(ui, {
       ...drawn,
       money: desk ? walletLabel(desk.money).replace('🛒', '').trim() : '',
       onGo: to => windows.show(to),
@@ -371,6 +401,8 @@ export class Shell {
           }
         : undefined,
     })
+    this.isCut = false
+    return whole
   }
 }
 
@@ -383,6 +415,7 @@ export function playDesk(how        , what        , char = '') {
     // Several with commas between them: in the same moment.
     if (how === 'press') for (const id of what.split(',')) ui.stops.find(s => s.id === id)?.press?.(cx)
     else if (how === 'lose') loses = what
+    else if (how === 'stop') stopsAt = what
     else if (what === 'tab') ui.step(1, cx)
     else if (how === 'choose') (windows.choose(what), shell .shelf.show(what))
     else {

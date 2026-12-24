@@ -165,19 +165,99 @@ test('nothing is drawn or asked for while nothing happens, and closed it does no
   assert.equal(looks, before)
 })
 
-test('rows whose drawing Herdr has stopped are drawn once more, and no oftener', t => {
-  open({ to: 'box' })
-  wait(1000)
-  const { view } = windows
-  const { mock } = t as TestContext
-  const cell = mock.method(view, 'cell', () => {
+// Herdr stops a drawing after some 50 ms, wherever it is.
+const stopped = (t: unknown, part: 'draw' | 'cell') =>
+  (t as TestContext).mock.method(windows.view, part, () => {
     throw new Error('interrupted')
   })
-  assert.throws(() => shell!.render(), /interrupted/)
-  cell.mock.restore()
-  const { renders } = shell!
-  wait(5000)
-  assert.equal(shell!.renders, renders + 1)
+const letter = (key: string) =>
+  shell!.ui.press({ key, keystroke: key, key_char: key, is_held: false, modifiers: {} } as any, cx)
+
+for (const part of ['draw', 'cell'] as const)
+  test(`after a drawing that Herdr has stopped (${part}) the keys go on by the last whole one, and it is drawn once more`, t => {
+    open({ to: 'box' })
+    wait(1000)
+    const { stops } = shell!.ui
+    const it = stopped(t, part)
+    assert.throws(() => shell!.render(), /interrupted/)
+    it.mock.restore()
+    const { renders } = shell!
+    assert.ok(letter('p'))
+    assert.equal(windows.s.q, 'p')
+    wait(50)
+    assert.equal(shell!.renders, renders + 1)
+    wait(5000)
+    assert.equal(shell!.renders, renders + 1, 'and no oftener')
+    assert.equal(shell!.ui.stops.length, stops.length)
+  })
+
+test('where Herdr stops every drawing it is tried ever more seldom, and right once one is whole', t => {
+  open({ to: 'box' })
+  wait(1000)
+  const it = stopped(t, 'draw')
+  let tried = 0
+  const go = (ms: number) => {
+    for (; ms > 0; ms -= 50) {
+      clock += 50
+      const was = notified
+      beat()
+      if (notified === was) continue
+      tried++
+      try {
+        shell!.render()
+      } catch {}
+    }
+  }
+  windows.choose('b5')
+  go(60_000)
+  assert.ok(tried > 5 && tried < 15, `${tried}`)
+  it.mock.restore()
+  go(8000)
+  assert.ok(has('list'))
+  tried = 0
+  go(20_000)
+  assert.equal(tried, 0)
+})
+
+test('a letter is a search, also when the one chosen is not in the list', () => {
+  open({ to: 'box' })
+  windows.choose(desk!.party[0]!.id)
+  wait(100)
+  play('key', 'p', 'p')
+  assert.deepEqual([windows.s.q, windows.s.at], ['p', desk!.party[0]!.id])
+})
+
+test('typed before the other window is drawn, a letter changes nothing there', () => {
+  open({ to: 'dex' })
+  for (const c of 'char') play('key', c, c)
+  const { input } = shell!.fields.get('dex q')!
+  windows.show('box')
+  input.replace('p')
+  wait(100)
+  assert.deepEqual([windows.tab, windows.s.q], ['box', ''])
+  windows.show('dex')
+  wait(100)
+  assert.deepEqual([windows.s.q, shell!.fields.get('dex q')!.text], ['char', 'char'])
+})
+
+test('Herdr fails to open the window anew at another size: the one there goes on', () => {
+  open({ to: 'box' })
+  size = { width: 900, height: 700 }
+  Object.assign(herdr.opened, {
+    push() {
+      throw new Error('no room')
+    },
+  })
+  try {
+    wait(300)
+  } catch {}
+  delete (herdr.opened as { push?: unknown }).push
+  wait(600)
+  assert.equal(herdr.opened.length, 2, 'tried again')
+  mount()
+  wait(100)
+  play('key', 'p', 'p')
+  assert.equal(windows.s.q, 'p')
 })
 
 test('what is typed is searched for; a link starts with none of it, and the way back brings it to the field again', () => {
