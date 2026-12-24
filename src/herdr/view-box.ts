@@ -266,8 +266,7 @@ export type Actions = {
   name: Offer
   release: Offer
   dex?: Offer
-  /** How it evolves, where there is nothing to press for it. */
-  // How it evolves, and what is ready for it.
+  /** How it evolves, and what is ready for it, where there is nothing to press. */
   how: string[]
   /** Why something here is off, and what else is to be known. */
   why: string[]
@@ -1037,6 +1036,7 @@ const drag = (hands: Box): Dragging => {
   }
 }
 
+const FORM = /^(name|gift-\d+|tohold|noitem)$/
 let wasAtParty = false
 // What was open to type or to pick in at the last drawing, and of whom.
 let opened = ''
@@ -1107,7 +1107,7 @@ export const box: View<BoxPlace, 'box'> = {
     wasAtParty = s.isAtParty === true
     const form = s.name !== undefined ? 'nick' : isIn && s.edit ? 'item' : ''
     // Escape has closed it.
-    if (!form && (ui.at === 'name' || ui.at.startsWith('gift-'))) ui.at = ui.at === 'name' ? 'nick' : 'item'
+    if (!form && FORM.test(ui.at)) ui.at = ui.at === 'name' ? 'nick' : 'item'
     const drawn = { children: left(hands), side: right(hands) }
     // From wherever it was opened, a menu too: in sight, and with the keyboard. It is the last part of the side.
     if (m && form && opened !== `${form} ${s.at}`) {

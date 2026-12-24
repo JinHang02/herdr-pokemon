@@ -821,11 +821,14 @@ for (const id of ['p1', 'b7'])
     it.key('escape')
     assert.deepEqual([it.s.name, it.ui.at], [undefined, 'nick'])
     if (id !== 'p1') return
-    ;(it.ui.sideScroll as any).to = 0
-    pick(/^Give item$/)
-    assert.deepEqual([it.ui.at, (it.ui.sideScroll as any).to], ['gift-0', 2])
-    it.key('escape')
-    assert.deepEqual([it.s.edit, it.ui.at], [undefined, 'item'])
+    for (const at of ['gift-0', 'tohold', 'noitem']) {
+      ;(it.ui.sideScroll as any).to = 0
+      pick(/^Give item$/)
+      assert.deepEqual([it.ui.at, (it.ui.sideScroll as any).to], ['gift-0', 2])
+      it.ui.go(at, cx)
+      it.key('escape')
+      assert.deepEqual([it.s.edit, it.ui.at], [undefined, 'item'], at)
+    }
   })
 
 test('arrows go between the three Swap buttons, which are one stop of the Tab key: never the lead first', () => {
