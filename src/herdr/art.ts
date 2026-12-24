@@ -55,14 +55,27 @@ mkdir -p "\${2%/*}" && {
   printf '%s' "$3" &&
   base64 < "$1" | tr -d '\\n' && printf '"/></svg>'
 } > "$part" && mv -f "$part" "$2"`
-// The file up to the picture's bytes. A silhouette is a picture as well: `svg()` would make one too, but in the middle of a
-// drawing, 5 to 200 ms each. Herdr makes what `image()` shows beside it.
-function headOf(size: number, ink?: string) {
+// What to show of a small picture: `box`, its left, top, width and height in a file of `side` pixels. `pixel`: it is drawn
+// in pixels, each so many of the file's wide.
+export type Crop = { side: number; box: [number, number, number, number]; pixel?: number }
+// The file up to the picture's bytes. In `ink` it is the shape alone: `svg()` would draw that of any file, but in the middle
+// of a drawing, 5 to 200 ms each. What `image()` shows is made beside it.
+function headOf(size: number, { side, box, pixel }: Crop, ink?: Color) {
+  let view = box
+  if (pixel) {
+    // Herdr draws a file at twice its size. Each pixel gets as many whole ones of those as fit, or some look wider.
+    const [x, y, width, height] = box
+    const fit = (2 * size * pixel) / Math.max(width, height)
+    const scale = (Math.floor(fit) || fit) / pixel
+    const [left, top] = [width, height].map(length => Math.floor(size - (length * scale) / 2) / scale)
+    view = [x - left!, y - top!, (2 * size) / scale, (2 * size) / scale]
+  }
   const shape =
     ink &&
     `<filter id="ink" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feFlood flood-color="${ink}"/><feComposite in2="SourceGraphic" operator="in"/></filter>`
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512">${shape ?? ''}<image width="512" height="512"${ink ? ' filter="url(#ink)"' : ''} href="data:image/png;base64,`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${view.join(' ')}">${shape ?? ''}<image width="${side}" height="${side}"${ink ? ' filter="url(#ink)"' : ''}${pixel ? ' image-rendering="optimizeSpeed"' : ''} href="data:image/png;base64,`
 }
+const WHOLE: Crop = { side: 512, box: [0, 0, 512, 512] }
 // Newest first, and a last word, without which it isn't whole. What an earlier window left behind goes.
 const LIST = 'rm -f "$2"/*-art-*.svg; if cd "$1" 2>/dev/null; then rm -f *.part; ls -tn *.png; fi; echo listed'
 const CLEAR = 'rm -f "$2"/*-art-*.svg; rm -rf "$1"'
@@ -80,7 +93,7 @@ type Wanted = {
 }
 /**
  * The path of a picture for `image()`, or null while it isn't there: then draw a neutral mark. An item is asked for by its
- * id; some, and all tickets, have none.
+ * id; a ticket has none.
  */
 export type PictureOf = (id: string, wanted: Wanted) => string | null
 export type Art = {
@@ -158,8 +171,14 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
   }
 
   function wishOf(id: string, { size, form = '', isShiny, gender, ink }: Wanted): Wish | null {
-    const how = { size, look: `${size} ${ink}`, head: headOf(size, ink), since: draws }
-    if (ITEMS.has(id)) return { pic: picOf(`item-${id}`), ...how, sources: [`items/dream-world/${id}.png`] }
+    const wish = (name: string, sources: string[], crop = WHOLE) => {
+      const how = { look: `${size} ${ink}`, head: headOf(size, crop, ink) }
+      return { pic: picOf(name), size, ...how, sources, since: draws }
+    }
+    if (Object.hasOwn(ITEMS, id)) {
+      const crop = ITEMS[id]
+      return wish(`item-${id}`, [`items/${crop ? '' : 'dream-world/'}${id}.png`], crop)
+    }
     const number = NUMBERS.get(id)
     if (!number) return null
     const forms = Object.hasOwn(FORMS, id) ? FORMS[id]! : {}
@@ -171,7 +190,7 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
       `${POKEMON}/official-artwork/${shiny}${name}.png`,
     ])
     if (isHers) sources.unshift(`${POKEMON}/home/${shiny}female/${file}.png`)
-    return { pic: picOf(`${file}${isHers ? '-female' : ''}${isShiny ? '-shiny' : ''}`), ...how, sources }
+    return wish(`${file}${isHers ? '-female' : ''}${isShiny ? '-shiny' : ''}`, sources)
   }
 
   async function run(pic: Pic, isLoad: boolean, timeout: number, script: string, ...args: string[]) {

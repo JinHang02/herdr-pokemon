@@ -29,7 +29,8 @@ type Answer = { status: number; body?: Buffer }
 // Herdr's calls, on a folder of its own: the mod's own shell commands run, with a curl that only gives what `web` says.
 function home(t: { after(fn: () => void): void }, web: (url: string) => Answer | Promise<Answer>) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon art '))
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  // A download still under way at the end can write there meanwhile.
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20 }))
   fs.mkdirSync(`${dir}/bin`)
   fs.writeFileSync(
     `${dir}/bin/curl`,
@@ -205,9 +206,9 @@ test('a female has the picture of her own where there is one, shiny too, and els
   assert.equal([...FEMALE].filter(file => Number(file) <= ALL.length).length, 101)
 })
 
-test('an item has its picture the same way, and one without a large picture, a ticket and a stranger have none', async t => {
+test('an item has its picture the same way, and a ticket and a stranger have none', async t => {
   const h = home(t, url => (url.includes('everstone') ? { status: 404 } : { status: 200, body: png(100, 88, 90) }))
-  const none = ['ice-stone', 'ticket-johto', 'constructor', '../fire-stone', 'fire-stone"; touch hacked; "']
+  const none = ['ticket-johto', 'constructor', '../fire-stone', 'fire-stone"; touch hacked; "']
   await until(h, () => show(h, ['fire-stone', 'mew', 'everstone', ...none])[0] && h.asked.length === 4)
   await beats(h)
   assert.deepEqual(h.asked.sort(), [
@@ -223,8 +224,38 @@ test('an item has its picture the same way, and one without a large picture, a t
   assert.equal(h.asked.length, 4, 'kept for the next window')
   await h.art.clear()
   assert.deepEqual([h.kept(), h.wraps()], [[], []])
-  assert.equal(ITEMS.size, 28)
-  for (const id of ITEMS) assert.ok(ICONS[id] && !SPECIES[id], id)
+  assert.deepEqual(Object.keys(ITEMS), Object.keys(ICONS))
+  for (const id of Object.keys(ITEMS)) assert.ok(!SPECIES[id], id)
+})
+
+test('of a small picture only what is drawn shows, each of its pixels as many whole ones of the screen wide', async t => {
+  const h = home(t, fine)
+  const small = Object.entries(ITEMS).flatMap(([id, crop]) => (crop ? [{ id, ...crop }] : []))
+  assert.equal(small.length, 15)
+  for (const size of [40, 130]) {
+    const names = small.map(({ id }) => id)
+    await until(h, () => show(h, names, size).every(Boolean))
+    const files = show(h, names, size)
+    small.forEach(({ id, side, box, pixel }, i) => {
+      const svg = fs.readFileSync(`${h.dir}/${files[i]}`, 'utf8')
+      const head =
+        /^<svg [^>]* width="(\d+)" height="(\d+)" viewBox="([^"]+)"><image width="(\d+)" height="(\d+)"(.*) href=/
+      const [, width, height, view, ...image] = head.exec(svg)!
+      assert.deepEqual([width, height, ...image.slice(0, 2)].map(Number), [size, size, side, side], id)
+      assert.equal(image[2], pixel ? ' image-rendering="optimizeSpeed"' : '', id)
+      if (!pixel) return assert.equal(view, box.join(' '), id)
+      const [x, y, across, down] = view!.split(' ').map(Number) as [number, number, number, number]
+      const [left, top, wide, high] = box
+      const scale = (2 * size) / across
+      assert.equal(across, down)
+      for (const n of [scale * pixel, (left - x) * scale, (top - y) * scale])
+        assert.ok(Math.abs(n - Math.round(n)) < 1e-6 && n > -1e-6, `${id} at ${size}: ${n}`)
+      assert.ok(left + wide <= x + across + 1e-6 && top + high <= y + down + 1e-6, `${id} at ${size} is cut off`)
+      assert.ok(Math.max(wide, high) > across / 2, `${id} at ${size} is small`)
+    })
+  }
+  assert.ok(h.asked.includes('items/tart-apple.png'))
+  assert.equal(h.asked.length, 15)
 })
 
 test('4 downloads at once, the newest wish first, and those scrolled away never', async t => {
@@ -381,7 +412,7 @@ test('a file for Herdr still being made at the close goes too', async t => {
   let go: (() => void) | undefined
   const exec: typeof h.host.exec = async (cmd, args) => {
     const done = await h.host.exec(cmd, args)
-    if (args.at(-1)!.startsWith('<svg ')) await new Promise<void>(resolve => (go = resolve))
+    if (args.at(-1)!.startsWith('<svg')) await new Promise<void>(resolve => (go = resolve))
     return done
   }
   const art = createArt({ ...h.host, exec }, h.dir)
