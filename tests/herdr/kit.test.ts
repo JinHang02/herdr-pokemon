@@ -541,6 +541,15 @@ test('a press and its echo act once, a stepper as often as it is pressed, and wh
   key('left')
   key('space')
   assert.equal(state.quantity, 1)
+  // Up and down count, also held, and no further than there is.
+  for (let n = 0; n < 5; n++) key('up', { is_held: n > 0 })
+  assert.equal(state.quantity, 2)
+  key('home')
+  assert.equal(state.quantity, 1)
+  key('end')
+  assert.equal(state.quantity, 2)
+  for (let n = 0; n < 5; n++) key('down', { is_held: n > 0 })
+  assert.equal(state.quantity, 1)
 })
 test('a question has the keyboard, on No, and gives it back', () => {
   ui.go('mine', cx)

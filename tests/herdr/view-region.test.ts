@@ -130,13 +130,30 @@ test('the first partner: one is picked, then asked for by name; nothing before t
   assert.deepEqual(panel(due, 'sinnoh').more, { label: 'Sail to Sinnoh', act: { do: 'sail', to: 'sinnoh' } })
 })
 
+test('with no room for a partner it leads to PC Box, where one is released', () => {
+  const journey = { ...SAVES.sinnoh.journey, starters: { sinnoh: 'due' as const } }
+  const due = deskFor({ ...SAVES.sinnoh, journey })
+  const s = on(due, 'sinnoh', { pick: 'piplup', ask: 'partner' })
+  const it = panelOf(s, due)!
+  assert.equal(it.why, 'Your party and PC Box are full. Release one in PC Box first.')
+  assert.deepEqual(it.main, { label: 'Open PC Box', go: { to: 'box' } })
+  assert.equal(region.question!(s, due), null)
+  assert.equal(panelOf(s, due, 'Waiting for studio.')!.why, 'Waiting for studio.')
+  // Room in one of them is enough.
+  for (const some of [{ party: SAVES.sinnoh.party.slice(1) }, { box: SAVES.sinnoh.box!.slice(1) }]) {
+    const desk = deskFor({ ...SAVES.sinnoh, ...some, journey })
+    assert.equal(panelOf(s, desk)!.main.label, 'Choose Piplup…')
+    assert.ok(region.question!(s, desk))
+  }
+})
+
 test('an old save: kept at once, wiped only after a question that says what goes', () => {
   const it = panel(undecided!, 'galar')
   assert.deepEqual(it.main, { label: 'Keep my save', act: { do: 'keep' } })
   assert.deepEqual(it.more, { label: 'Start fresh…', isBad: true, set: { ask: 'fresh' } })
   assert.deepEqual(region.question!(on(undecided!, 'kanto', { ask: 'fresh' }), undecided!), {
     title: 'Start fresh?',
-    text: "Your 3 Pokémon, your Pokédex and your ₽3,000 are wiped. This can't be undone.",
+    text: "This wipes your party, box, Pokédex, ₽, items, XP, stats and ferry tickets. You start again in Kanto with ₽3,000 and a new starter. This can't be undone.",
     keep: 'Keep my save',
     yes: 'Wipe and start',
     isBad: true,
@@ -220,6 +237,12 @@ test('the first partners of a region stay unnamed and mere shapes until they are
     ).map(of => !of.name),
   )
   assert.equal(texts.filter(text => text === '???').length, 3)
+  assert.ok(!texts.includes('Fire'), 'its type tells too much')
+  const choice = drawn(region, newPlayer!, on(newPlayer!, 'kanto')).texts
+  assert.deepEqual(
+    ['Grass, Poison', 'Fire', 'Water'].filter(types => !choice.includes(types)),
+    [],
+  )
   assert.deepEqual(commonIn(newPlayer!.regions[0]!), ['poison', 'water', 'normal'])
 })
 

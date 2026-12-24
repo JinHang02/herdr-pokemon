@@ -85,17 +85,19 @@ export type Press = {
   onDown?: ((e: MouseButtonEvent) => void) | undefined
   /** Pressed twice within half a second, it acts twice. */
   isQuick?: boolean
+  /** Its keys but Enter and Space, held ones too. Answers whether the key was one. */
+  onKey?: ((key: string, cx: Parameters<Act>[0]) => boolean) | undefined
 }
 /** Makes an element something to press: by the pointer, Enter and Space, with its ring. */
 export function pressable(
   ui: Ui,
   el: Element,
-  { id, label, onPress, off, group, isOn, radius, isQuick, ...how }: Press,
+  { id, label, onPress, off, group, isOn, radius, isQuick, onKey, ...how }: Press,
 ): Element {
   const press: Act = cx => {
     if (!off) ui.fire(onPress, cx, !isQuick)
   }
-  ui.stop({ id, press, ...(group ? { group, isOn: isOn === true } : {}) })
+  ui.stop({ id, press, ...(onKey ? { onKey } : {}), ...(group ? { group, isOn: isOn === true } : {}) })
   return el
     .id(id)
     .relative()
@@ -1188,12 +1190,19 @@ export type StepperProps = {
   label: string
   value: number
   most: number
-  onStep(by: 1 | -1, cx: Parameters<Act>[0]): void
+  /** `by`: never past 1 or `most`. */
+  onStep(by: number, cx: Parameters<Act>[0]): void
 }
-/** How many: two buttons and the number between them. */
+/** How many: two buttons and the number between them. Up and Down count too, Home is one and End the most. */
 export function stepper(ui: Ui, { id, label, value, most, onStep }: StepperProps): Element {
   const { p, size } = ui
   const height = size.isSmall ? 40 : 44
+  const onKey: Press['onKey'] = (key, cx) => {
+    const to = { up: value + 1, down: value - 1, home: 1, end: most }[key]
+    if (to === undefined) return false
+    if (to !== value && to >= 1 && to <= most) onStep(to - value, cx)
+    return true
+  }
   const one = (by: 1 | -1): Element => {
     const isOff = by < 0 ? value <= 1 : value >= most
     return pressable(
@@ -1214,6 +1223,7 @@ export function stepper(ui: Ui, { id, label, value, most, onStep }: StepperProps
         isOn: by > 0 && value <= 1,
         radius: height / 2,
         isQuick: true,
+        onKey,
       },
     )
   }

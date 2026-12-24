@@ -1,20 +1,20 @@
 # Uninstall the mod
 
-For an agent that takes [Pokémon Journey for Herdr](../README.md) off a computer for a person, on a Mac or a Windows PC. Paste this to one, on the computer to clean:
+For an agent that takes [Pokémon Journey for Herdr](../README.md) off a computer for a person, on macOS, Linux or Windows. Paste this to one, on the computer to clean:
 
 ```text
 Uninstall the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/UNINSTALL.md
 ```
 
-By hand it works too: you are then "the person", and run the commands yourself.
+By hand it works too: you are then "the person", and run the commands yourself. Commands marked "On a Mac or Linux" are for `sh`, `bash` or `zsh`.
 
 ## Rules
 
 - **Keep the order.** The mod itself takes out what it put into other files, and can do that only while it is there and in sight.
 - Delete only the exact paths written here, never with a wildcard such as `pokemon*`: other mods can have such names.
 - Never touch `~/.claude/plugins`: the Claude Code mod and its save are there. Leave other entries in settings files, and the person's other layouts and mods, as they are.
-- **The person answers every Pokémon window**, and chooses what is written here in bold in Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P on Windows). Tell them what to choose, then wait. The palette spells the names without the accent: **Pokemon: …**.
-- **For steps 3 to 5 the strip or the Poké Ball has to be in sight**, in the layout that is shown. Otherwise Herdr doesn't pass the commands on, and nothing happens, without a word. Ask the person to go to a layout that has the strip (Ctrl+Shift+L) and to show it with **Pokémon: hide / show**. Each command opens a window that asks. No window means that it did nothing: show the strip and choose it again.
+- **The person answers every Pokémon window**, and chooses what is written here in bold in Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere). Tell them what to choose, then wait. The palette spells the names without the accent: **Pokemon: …**.
+- **For steps 3 to 5 the strip or the Poké Ball has to be in sight**, in the layout that is shown. Otherwise Herdr doesn't pass the commands on, and nothing happens, without a word. Ask the person to go to a layout that has the strip (⇧⌘L on a Mac, Ctrl+Shift+L elsewhere, shows the next layout) and to show it with **Pokémon: hide / show**. Each command opens a window that asks. No window means that it did nothing: show the strip and choose it again.
 - Ask everything in step 2 before you delete anything. No clear answer means: keep it.
 - If a check doesn't hold, stop and tell the person what you saw.
 
@@ -22,25 +22,25 @@ By hand it works too: you are then "the person", and run the commands yourself.
 
 `APP` stands for Herdr's folder: `~/.config/herdr-app`, on Windows `$HOME\.config\herdr-app`, or where `HERDR_APP_HOME` says. The other paths are the same on Windows, with `$HOME` for `~`.
 
-| What                                                        | Where                                                                                                                 | Goes in                       |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| A shared party, or the use of one                           | Herdr's core and `APP/data/pokemon`                                                                                   | step 3                        |
-| Entries in the agents' files                                | `~/.claude/settings.json` and `~/.codex/hooks.json`, or in the folders that `CLAUDE_CONFIG_DIR` and `CODEX_HOME` say  | step 4                        |
-| The strip and the Poké Ball                                 | `APP/layouts/<name>.json`                                                                                             | step 5                        |
-| Pictures the mod drew                                       | `APP/mods/pokemon-pictures`                                                                                           | steps 5 and 6                 |
-| The mod                                                     | `APP/mods/pokemon`, `APP/mods/pokemon-add`                                                                            | step 6                        |
-| Notes of the connected agents                               | `~/.local/state/pokemon-herdr`                                                                                        | step 6                        |
-| The mod's file among Pi's extensions                        | `~/.pi/agent/extensions/pokemon-herdr.js`, or in the folder that `PI_CODING_AGENT_DIR` says                           | step 4                        |
-| A copy of Herdr's layout that the mod made                  | `APP/layouts/main-copy.json` or the like                                                                              | step 6, if the person wants   |
-| The save, its copies and those put aside, and the downloads | `APP/data/pokemon` (`store.json` and more; the downloads are in `claude-code-pokemon` in it)                          | step 7, only with a clear yes |
-| The last shared party                                       | the document `pokemon` in Herdr's core, on the Mac that kept it                                                       | step 7, only with a clear yes |
-| A key for the command box, if the person set one            | `APP/keys.json`                                                                                                       | step 8                        |
-| The clone of the repo                                       | where it was cloned, often `~/herdr-pokemon`                                                                          | step 8                        |
-| What the person set up to share a party                     | the other Mac in `hc machine ls`, **Remote Login**, sleep and update settings, an ssh key in the keychain, a host key | step 8, if the person wants   |
+| What                                                        | Where                                                                                                                          | Goes in                       |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
+| A shared party, or the use of one                           | Herdr's core and `APP/data/pokemon`                                                                                            | step 3                        |
+| Entries in the agents' files                                | `~/.claude/settings.json` and `~/.codex/hooks.json`, or in the folders that `CLAUDE_CONFIG_DIR` and `CODEX_HOME` say           | step 4                        |
+| The strip and the Poké Ball                                 | `APP/layouts/<name>.json`                                                                                                      | step 5                        |
+| Pictures the mod drew                                       | `APP/mods/pokemon-pictures`                                                                                                    | steps 5 and 6                 |
+| The mod                                                     | `APP/mods/pokemon`, `APP/mods/pokemon-add`                                                                                     | step 6                        |
+| Notes of the connected agents                               | `~/.local/state/pokemon-herdr`                                                                                                 | step 6                        |
+| The mod's file among Pi's extensions                        | `~/.pi/agent/extensions/pokemon-herdr.js`, or in the folder that `PI_CODING_AGENT_DIR` says                                    | step 4                        |
+| A copy of Herdr's layout that the mod made                  | `APP/layouts/main-copy.json` or the like                                                                                       | step 6, if the person wants   |
+| The save, its copies and those put aside, and the downloads | `APP/data/pokemon` (`store.json` and more; the downloads are in `claude-code-pokemon` in it, 100 MB of large pictures at most) | step 7, only with a clear yes |
+| The last shared party                                       | the document `pokemon` in Herdr's core, on the Mac that kept it                                                                | step 7, only with a clear yes |
+| A key for the command box, if the person set one            | `APP/keys.json`                                                                                                                | step 8                        |
+| The clone of the repo                                       | where it was cloned, often `~/herdr-pokemon`                                                                                   | step 8                        |
+| What the person set up to share a party                     | the other Mac in `hc machine ls`, **Remote Login**, sleep and update settings, an ssh key in the keychain, a host key          | step 8, if the person wants   |
 
 ## 1. Look first
 
-This only reads, and lists what of the mod is on this computer. On a Mac:
+This only reads, and lists what of the mod is on this computer. On a Mac or Linux:
 
 ```sh
 app="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
@@ -67,7 +67,7 @@ Select-String -Pattern 'mod\.open:pokemon|pokemon\.' -Path "$app\keys.json" -Err
 
 Keep the list: it says which layouts have the strip, and whether an agent is connected.
 
-Then see which Pokémon there are, with the script in [step 1 of MIGRATE.md](MIGRATE.md#1-look-at-both-saves). It only reads too. If it says `SHARED here`, this Mac **keeps** a shared party. If it says `SHARED` with a name, this computer **uses** the party of that one. If it says `DAMAGED` or `UNKNOWN` for Herdr's own `store.json`, there can be Pokémon in it that it can't show: then the save is kept, whatever the person chooses in step 2. Tell them so, with the path.
+Then see which Pokémon there are, with the script in [step 1 of MIGRATE.md](MIGRATE.md#1-look-at-both-saves). It only reads too. If it says `SHARED here`, this computer **keeps** a shared party. If it says `SHARED` with a name, this computer **uses** the party of that one. If it says `DAMAGED` or `UNKNOWN` for Herdr's own `store.json`, there can be Pokémon in it that it can't show: then the save is kept, whatever the person chooses in step 2. Tell them so, with the path.
 
 ## 2. Ask the person
 
@@ -94,9 +94,9 @@ If the mod's folders are gone already, its entries and its file for Pi do nothin
 
 ## 5. Take the strip out of the layouts
 
-For each layout that step 1 listed: ask the person to switch to it with Ctrl+Shift+L, to show the strip if it is hidden there, to choose **Pokémon: remove from my layout** and to say yes. This also deletes the pictures the mod drew.
+For each layout that step 1 listed: ask the person to switch to it with ⇧⌘L or Ctrl+Shift+L, to show the strip if it is hidden there, to choose **Pokémon: remove from my layout** and to say yes. This also deletes the pictures the mod drew, and the large ones it loaded for its windows.
 
-At the end, ask them to step to a layout they want to keep, such as Herdr's own, with Ctrl+Shift+L.
+At the end, ask them to step to a layout they want to keep, such as Herdr's own, with the same keys.
 
 **Check:** the window said "Removed from" and the layout's name, each time. Then the look of step 1 lists no layout any more. If it still lists one, and the window did open there, look for the block. `pokemon-column` stays where the person changed that column: it is harmless, and holds their terminals. A block they placed or renamed themselves, they take out by hand.
 
@@ -106,7 +106,7 @@ Herdr can stay open for this: with the strip out of every layout, the game no lo
 
 First see that the two folders are this mod's, with the look in [step 1 of INSTALL.md](INSTALL.md#1-look-first), number 3. The title of `pokemon` must be `Pokémon Journey` and that of `pokemon-add` must be `Pokémon Journey: add`. If a folder that is there has another title or none, stop and tell the person: delete nothing.
 
-Tell the person what you will delete. Then, on a Mac:
+Tell the person what you will delete. Then, on a Mac or Linux:
 
 ```sh
 (cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}" && rm -rf mods/pokemon mods/pokemon-add mods/pokemon-pictures ~/.local/state/pokemon-herdr)
@@ -129,10 +129,10 @@ Then ask the person to quit Herdr and to open it again. The terminals keep runni
 
 Only if the person chose "delete everything", and the script of MIGRATE.md, run again now, shows the names in Herdr's `store.json`. If it says `DAMAGED` or `UNKNOWN`, keep the folder and go on with step 8. **Deleting can't be undone.**
 
-1. Offer the copy, in a folder that isn't there yet. On a Mac:
+1. Offer the copy, in a folder that isn't there yet. On a Mac or Linux:
 
    ```sh
-   cp -R "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon" ~/Desktop/pokemon-save
+   cp -R "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon" ~/pokemon-save
    ```
 
    On Windows, in PowerShell:
@@ -145,7 +145,7 @@ Only if the person chose "delete everything", and the script of MIGRATE.md, run 
    Look that `store.json` is in it.
 
 2. Tell them once more what goes: the path, and the Pokémon in it. Files that were put aside there, such as `own-party-…json` or `store.json.before-migration-…`, are parties too. Wait for a clear yes.
-3. Delete that one folder. On a Mac:
+3. Delete that one folder. On a Mac or Linux:
 
    ```sh
    (cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}" && rm -r data/pokemon)

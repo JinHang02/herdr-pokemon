@@ -405,6 +405,16 @@ test('where no line tells it, what happened is told for a while and leaves', asy
   windows.say('Volt evolved into Raichu!')
   wait(600)
   assert.equal(deskState()!.toast, 'Volt evolved into Raichu!')
+  // Of the same change, with where it is and the way there: that says more. Not more than a refusal of the next one.
+  const [text, goal] = [
+    'Volt evolved into Raichu. It is in Kanto, hidden by your filter.',
+    { to: 'dex', at: '26' },
+  ] as const
+  windows.news = { text, goal, isOwn: true, at: clock }
+  assert.equal(deskState()!.toast, text)
+  windows.said!.isBad = true
+  assert.equal(deskState()!.toast, 'Volt evolved into Raichu!')
+  windows.news = null
   wait(10_000)
   assert.equal(deskState()!.toast, undefined)
 })

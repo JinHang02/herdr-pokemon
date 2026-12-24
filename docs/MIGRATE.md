@@ -1,6 +1,6 @@
 # Move a party from Claude Code to Herdr
 
-For a person who plays [Pokémon Journey in Claude Code](https://github.com/JinHang02/claude-code-pokemon) and wants to go on in Herdr. It is written for an agent to follow, on a Mac or a Windows PC. Paste this to one, on the computer that has the Pokémon:
+For a person who plays [Pokémon Journey in Claude Code](https://github.com/JinHang02/claude-code-pokemon) and wants to go on in Herdr. It is written for an agent to follow, on macOS, Linux or Windows. Paste this to one, on the computer that has the Pokémon:
 
 ```text
 Move my Pokémon from Claude Code to the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/MIGRATE.md
@@ -21,13 +21,13 @@ The game does the copying itself. Nothing is converted by hand.
 - Never write a `store.json` yourself, and never copy Claude Code's file over Herdr's. The game marks what it brings over; a copy by hand lacks that. The only files you move are Herdr's own save, in steps 3B and "Go back".
 - If the strip says "Couldn't bring your party over from Claude Code", tell the person the reason it gives. **Try again** is fine. Never choose **Start new**: it ends the move for good.
 - If the game asks **Keep my save** or **Start fresh**, leave the answer to the person. Start fresh wipes the party.
-- The person answers every Pokémon window. In Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P on Windows) they choose what is written here in bold. The palette spells the names without the accent: **Pokemon: …**.
+- The person answers every Pokémon window. In Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere) they choose what is written here in bold. The palette spells the names without the accent: **Pokemon: …**.
 - Ask the person before step 3B, and before turning anything off in step 6.
 - If a check doesn't hold, stop and tell the person what you saw.
 
 ## 1. Look at both saves
 
-This only reads. On a Mac:
+This only reads. On a Mac or Linux:
 
 ```sh
 python3 - <<'PY'
@@ -115,7 +115,7 @@ If Herdr asks for a first partner instead, it didn't find Claude Code's save whe
 
 **B. Herdr has a save already.** It is one from before, or one with a new game. Bringing the party over again replaces it: what was earned or caught in Herdr since then is no longer in the game. Tell the person which Pokémon are in each save, and ask which one they want to keep. If it is Herdr's, change nothing and go to step 5. If it is Claude Code's:
 
-1. Quit Herdr, because a running game would write its own party back: ask the person to do it. On a Mac you may run `herdr-app do app.quit` instead. The terminals and the agents in them keep running.
+1. Quit Herdr, because a running game would write its own party back: ask the person to do it, or on a Mac run `herdr-app do app.quit` once they agree. The terminals and the agents in them keep running.
 2. Check that it is closed. `command -v herdr-app` (in PowerShell `Get-Command herdr-app`) must find the command, and `herdr-app status` must then fail because no window answers. Try for up to 10 seconds. If the command isn't found, or it still answers, stop.
 3. Put Herdr's save aside. Don't delete it:
 
@@ -131,7 +131,7 @@ If Herdr asks for a first partner instead, it didn't find Claude Code's save whe
    Rename-Item "$app\data\pokemon\store.json" "store.json.before-migration-$(Get-Date -Format yyyyMMdd-HHmmss)"
    ```
 
-4. Open Herdr again: `open -a Herdr` on a Mac; on Windows the person opens it from the Start menu. With the strip in sight, the game brings the party over as in A.
+4. Open Herdr again: `open -a Herdr` on a Mac; elsewhere the person opens it. With the strip in sight, the game brings the party over as in A.
 
 ## 4. Check
 
@@ -162,7 +162,7 @@ Open Herdr again. Until the person is sure, keep the file put aside: it is the o
 
 ## 5. Connect the agents
 
-Ask the person to choose **Pokémon: connect agents** in the palette and to answer it themselves: it changes their own settings file. Without it, tests and pushes bring no reaction, and Claude Code's replies during background jobs count as one.
+Ask the person to choose **Pokémon: connect agents** in the palette and to answer it themselves: it changes their own settings file. Without it, tests and pushes bring no reaction, and Claude Code's replies during background jobs count as one. [Step 5 of INSTALL.md](INSTALL.md#5-connect-the-agents-if-they-want) has the rest.
 
 ## 6. The game in Claude Code
 

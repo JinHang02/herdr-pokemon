@@ -48,7 +48,7 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 - Herdr sends a mod's own commands only to copies in sight, so a mod in no layout hears none, and `mod.open` passes no props. That is why `pokemon-add` exists.
 - Herdr puts its own layouts back at every start: clone one before adding a block.
 - Herdr drops the timers and pending calls of a copy that closes: a game that lives on must repeat them.
-- Agents on other machines earn for turns only. Herdr 0.1.21 on macOS and Windows 11 is all that was tried.
+- Agents on other machines earn for turns only. Herdr 0.1.21 on macOS is all that was tried.
 
 ## Done when
 

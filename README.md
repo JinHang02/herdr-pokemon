@@ -4,53 +4,33 @@ Your Pokémon walk in a strip under your terminals in the [Herdr](https://herdr.
 
 ![Pikachu, Charmander and Eevee in a strip under a terminal in Herdr, with a Poké Ball at the right end of the status row](preview.png)
 
-- **One party for every agent:** Claude Code, Codex and any other agent that Herdr shows.
-- **A whole little game:** levels, evolutions, 43 items, a PokéMart, a PC box, a Pokédex and travel to other regions.
+- **One party for every agent** that Herdr shows: Claude Code, Codex, Pi and any other.
+- **A whole little game:** levels, evolutions, wild Pokémon to catch, 43 items, and windows for the Pokédex, the PC Box, the Mart and a map of eight regions.
 - **Day and night, weather and the real phase of the moon** behind them.
 
 ![The menu of a Pikachu that was clicked: summary, item, pet, evolve, nickname, move to PC, release](docs/menu.png)
 
-## Tasks
+## Install, and the other guides
 
-Copy a line and paste it to an agent in Herdr, on the computer it is for. The guide behind it is for the agent, and for you if you'd rather do it by hand.
-
-**Install:** [the guide](docs/INSTALL.md)
+Paste this to an agent in Herdr, on the computer whose Herdr should show the Pokémon:
 
 ```text
 Install the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/INSTALL.md
 ```
 
-**Update:** [the guide](docs/UPDATE.md). Your party stays.
+There is a guide for each task. It begins with the line to paste, and works by hand too.
 
-```text
-Update the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/UPDATE.md
-```
+| I want to                                                                                        | Guide                          |
+| ------------------------------------------------------------------------------------------------ | ------------------------------ |
+| install the mod                                                                                  | [Install](docs/INSTALL.md)     |
+| get the newest version; the party stays                                                          | [Update](docs/UPDATE.md)       |
+| bring my party over from the [Claude Code mod](https://github.com/JinHang02/claude-code-pokemon) | [Migrate](docs/MIGRATE.md)     |
+| play with one party on several computers                                                         | [Share](docs/SHARE.md)         |
+| take the mod off, and keep my Pokémon or not                                                     | [Uninstall](docs/UNINSTALL.md) |
 
-**Move from Claude Code:** [the guide](docs/MIGRATE.md). For a party you have in the [Claude Code mod](https://github.com/JinHang02/claude-code-pokemon).
+**You need** the [Herdr](https://herdr.dev) desktop app, opened at least once. The mod was tried with Herdr 0.1.21 on a Mac. It is made for Linux and Windows too, but wasn't tried there. On Windows it needs [Git for Windows](https://gitforwindows.org), and it doesn't work with Herdr set to use WSL.
 
-```text
-Move my Pokémon from Claude Code to the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/MIGRATE.md
-```
-
-**Use one party on several computers:** [the guide](docs/SHARE.md)
-
-```text
-Set up one Pokémon party for my computers with the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/SHARE.md
-```
-
-**Uninstall:** [the guide](docs/UNINSTALL.md). You choose whether your Pokémon are kept.
-
-```text
-Uninstall the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/UNINSTALL.md
-```
-
-## Before you install
-
-- **You need** a Mac or a Windows PC with the [Herdr](https://herdr.dev) desktop app, opened at least once. It was tried with Herdr 0.1.21. On Windows you also need [Git for Windows](https://gitforwindows.org), and with Herdr set to use WSL the mod doesn't work.
-- **It runs** `git log` in your agents' folders, to find new commits, and a few small commands of the system.
-- **It reads** the Claude Code mod's save, once, to bring your party over. It never writes there.
-- **It writes** its save, pictures and notes in folders of its own. Your layout, the settings of Claude Code or Codex, and Pi's extensions change only after you say yes to what is shown. [What is recorded](docs/INSTALL.md#what-is-recorded) has the details.
-- **It downloads** sprites and Pokémon data from gitlab.com and pokeapi.co, and the windows' large pictures from cdn.jsdelivr.net or, when that has none to give, raw.githubusercontent.com. These sites see which Pokémon and items are asked for. Apart from a party you share with your own computers, the mod sends nothing about you or your work.
+**What it does on your computer:** it looks for new commits with `git log`, keeps its save and pictures in folders of its own, and loads pictures of Pokémon and items from four sites. It sends nothing about you or your work, and changes your layout or an agent's settings only after you say yes. [What is recorded](docs/INSTALL.md#what-is-recorded) and [what is loaded](docs/INSTALL.md#what-is-loaded-from-the-net) have the details.
 
 ## Play
 
@@ -58,37 +38,24 @@ Uninstall the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/UNIN
 | ------------------------------------- | ------------------------------------------------------------- |
 | Click a Pokémon                       | its menu opens: summary, items, pet, evolve, nickname, PC box |
 | Click a wild Pokémon                  | you throw a Poké Ball                                         |
-| Click the ₽ sign                      | the PokéMart opens                                            |
-| Click the region's sign               | the ferry tickets open                                        |
-| Drag the strip's upper edge           | it snaps to small or normal                                   |
+| Click a sign on the strip             | the Pokédex, the PC Box, the Mart or the map opens            |
 | Click the Poké Ball in the status row | the strip hides or shows; the agents still earn XP            |
+| Type `help` in **Pokemon…**           | every command there is                                        |
 
-The status row is the thin row at the bottom of the window or the sidebar, if your layout has one. In the menus the arrow keys choose, Enter presses and Escape closes. XP brings ₽ too (10 for each XP), to spend in the PokéMart. Wild Pokémon turn up by themselves. When a Pokémon glows gold, it is ready to evolve: click it and choose EVOLVE. With `evolve auto` in the command box they evolve by themselves.
+**Pokemon…** and the mod's other commands are in Herdr's command palette: ⇧⌘P on a Mac, Ctrl+Shift+P elsewhere. [How to play](docs/PLAY.md) has catching, the four windows and their keys.
 
-While the strip can't be seen (hidden, behind another window, or on a locked screen), XP and time together go on, and wild Pokémon wait. Hiding the strip, or `off` in the command box, stops all motion; `on` brings your Pokémon back.
-
-The command palette (⇧⌘P, on Windows Ctrl+Shift+P) has these. It spells them **Pokemon**, so that they are found as you type:
-
-- **Pokémon…**: a box for commands. Try `party`, `evolve pikachu`, `bag` and `dex pikachu`. `dex`, `box` and `mart` open their window. `add pikachu`, or any other name, brings that Pokémon into the party while it has fewer than three. Then `buy thunder-stone` and `give thunder-stone pikachu`. `help` lists them all. No key is set for the box. In Herdr's `keys.json` you can give one to `mod.open:pokemon`.
-- **Pokémon: Pokedex**, **PC box**, **Mart**, **regions**: one window with the four of them. The signs on the strip and a right click on the Poké Ball open it too, and the same again closes it.
-- **Pokémon: hide / show**, **switch size**, **about**, **connect agents**, **disconnect agents**, **add to my layout**, **remove from my layout**, **share this party**, **use a shared party**, **stop sharing**
-
-## Agents
-
-Every agent that Herdr lists feeds the party, with nothing to set up: 2 XP for a finished turn and 10 for a commit, for each Pokémon in the party.
-
-**Pokémon: connect agents** adds more for Claude Code and Pi, and for Codex on a Mac. The party cheers when tests pass (5 XP), faints when they fail, and reacts to pushes, installs, conflicts and more. It is optional and needs Node.js 22.18 or newer: [how to connect them](docs/INSTALL.md#5-connect-the-agents-if-they-want).
+Every agent that Herdr lists feeds the party, with nothing to set up: 2 XP for a finished turn and 10 for a commit, for each Pokémon in the party. Claude Code, Codex and Pi [can be connected](docs/INSTALL.md#5-connect-the-agents-if-they-want) for more: 5 XP when tests pass, and a party that reacts to failures, pushes, installs and more.
 
 ## Limits
 
-- It costs some CPU while you can see it. On a MacBook Pro with an M2 Pro we measured 4 to 5% of one core while the party sleeps, 9 to 11% while it is at work, and about 0.5% while it is hidden. The Poké Ball hides it.
+- It costs some CPU while you can see it. On a MacBook Pro with an M2 Pro we measured 4 to 5% of one core while the party sleeps, 9 to 11% while it is at work, and about 0.5% while it is hidden.
 - The strip is in the layouts you added it to. While another layout is shown, the game stands still, and only what connected agents do is paid, once you are back.
 - Each computer has a party of its own, unless you [share one](docs/SHARE.md).
-- Herdr sends a mod's commands only to its parts in sight. "Switch size", "about", "connect", "disconnect" and "remove from my layout" need the strip or the Poké Ball in sight. "Hide / show" works whenever the strip is in the layout. There are a few [more limits](docs/INSTALL.md#more-limits).
+- There are a few [more limits](docs/INSTALL.md#more-limits).
 
 ## Contribute
 
-Change `src/`, never `mods/`: it is built from `src/`. With Node.js 26, run `npm run build` and `npm test`, then commit both folders.
+Change `src/`, never `mods/`: it is built from `src/`. With Node.js 26, run `npm run build` and `npm test`, then commit both folders. [e2e/README.md](e2e/README.md) has the tests in a real Herdr.
 
 ## Credits
 
@@ -99,4 +66,4 @@ Change `src/`, never `mods/`: it is built from `src/`. With Node.js 26, run `npm
 
 This is an unofficial, free fan project. It's not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures Inc. or The Pokémon Company. Pokémon and all related names are trademarks of their respective owners. The Pokémon sprites are not in the mod: it downloads them while it runs. The small item pictures are in it. Images of Pokémon and items are © Nintendo, Creatures Inc. and GAME FREAK Inc.
 
-The [MIT license](LICENSE) covers the code only, not the pictures. The tests are described in [e2e/README.md](e2e/README.md).
+The [MIT license](LICENSE) covers the code only, not the pictures.

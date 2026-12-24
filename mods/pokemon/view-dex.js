@@ -777,7 +777,7 @@ function right(hands   )          {
     foot: see
       ? () =>
           foot(ui, {
-            children: [button(ui, { id: 'see', kind: 'main', icon: 'box', isWide: true, ...hands.deal(see) })],
+            children: [button(ui, { id: 'see-box', kind: 'main', icon: 'box', isWide: true, ...hands.deal(see) })],
           })
       : undefined,
   })
@@ -853,7 +853,7 @@ export const dex                        = {
   },
   enter({ ui, set }) {
     // To what can be done with it: the foot's button, else the first thing on its page.
-    const to = ui.stops.find(it => it.id === 'see') ?? ui.stops.find(it => it.child !== undefined)
+    const to = ui.stops.find(it => it.id === 'see-box') ?? ui.stops.find(it => it.child !== undefined)
     if (!to) return
     ui.at = to.id
     ui.isByKeys = true

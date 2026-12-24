@@ -6,13 +6,17 @@ import { person } from './person.mjs'
 
 // Herdr stops what takes a mod some 50: a busy computer needs room.
 const MOST_MS = 30
+// Some 25 s after its start macOS leaves an app nobody sees little of the Mac: from then on it stands for a slow computer,
+// where only what Herdr had to stop counts, and that fails the run by its log.
+const JUDGED_MS = 20_000
 
 /** Presses, types and looks in one of the four windows, on one save after the other. */
 export function sights(box, tab) {
   const { app, run, shot, quit, start, until } = box
   const w = person(box)
   const { till, windows } = w
-  let slowest = { ms: 0, name: '' }
+  const slowest = { first: { ms: 0, name: '' }, later: { ms: 0, name: '' } }
+  let from = Date.now()
   // Behind a locked screen Herdr draws only for a capture, and a picture new to it is there a capture later.
   const desk = check => {
     const nudge = setInterval(() => shot('now'), 1000)
@@ -23,8 +27,10 @@ export function sights(box, tab) {
   const look = async name => {
     for (let n = 0; n < 2; n++) (shot(`${tab}-${name}`), await sleep(300))
     shot(`${tab}-${name}`)
+    const when = Date.now() - from < JUDGED_MS ? 'first' : 'later'
     for (const [what, ms] of Object.entries(w.now().longest ?? {}))
-      if (/^window|^the rows/.test(what) && ms > slowest.ms) slowest = { ms, name: `${what}, by ${name}` }
+      if (/^window|^the rows/.test(what) && ms > slowest[when].ms) slowest[when] = { ms, name: `${what}, by ${name}` }
+    run('pokemon.timed')
   }
   // The kit takes a second press within half a second for the first.
   const ask = async (how, what, char = '') => {
@@ -61,6 +67,7 @@ export function sights(box, tab) {
         await quit()
         fs.writeFileSync(`${app}/data/pokemon/store.json`, JSON.stringify({ save }))
         await start()
+        from = Date.now()
       })
       await open()
     },
@@ -84,8 +91,11 @@ export function sights(box, tab) {
       await sleep(3000)
       const last = await desk(d => d)
       assert.equal(last.renders, renders)
-      console.log(`${tab}: the longest render took ${slowest.ms} ms: ${slowest.name}`)
-      assert.ok(slowest.ms && slowest.ms < MOST_MS)
+      const { first, later } = slowest
+      console.log(
+        `${tab}: the longest render took ${first.ms} ms: ${first.name}; late in a run ${later.ms} ms: ${later.name}`,
+      )
+      assert.ok(first.ms && first.ms < MOST_MS)
     },
   }
 }

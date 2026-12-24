@@ -1,10 +1,10 @@
 # Feature checklist
 
-Every feature the game has in Claude Code, and what checks it in Herdr. It is the gate for a release.
+Every feature the game has in Claude Code and those it has in Herdr alone, and what checks each in Herdr. It is the gate for a release.
 
 - **Check** is `scenario:line` in `e2e/scenarios/`, run in a real Herdr. The line named fails when the feature is gone: it reads the game's state, its screen's text or the save. A capture alone counts for nothing.
 - **ok**: such a line is there, and its last run passed.
-- **to run**: such a line is there, and has not been run yet.
+- **to run**: such a line is there, and no run of it that passed is noted here yet.
 - **unit only**: only `npm test` checks it: `file:line` in `tests/game/`, or in `tests/herdr/` where it says so.
 - **Capture** is a picture in `e2e/captures/`, without its `.png`. A state can't tell how something is drawn, so what is drawn over the scene is "unit only" with its capture beside it.
 - **not in Herdr**: its test passes on Claude Code's band alone. On the strip the clicked one walks on, on purpose (`tests/herdr/strip.test`).
@@ -89,19 +89,19 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 
 ## 4. Progress
 
-| Feature                                                   | Check                  | Capture             | Result    |
-| --------------------------------------------------------- | ---------------------- | ------------------- | --------- |
-| +2 XP for a turn, +10 for a commit, once                  | agents:48, 121         |                     | ok        |
-| Nothing for an empty commit                               | agents:189             |                     | ok        |
-| A commit of a turn that ends in an error is paid          | agents:199             | agents-error-commit | ok        |
-| +5 XP for tests that pass                                 | hooks:114, hooks-codex |                     | ok        |
-| ₽10 for each XP                                           | agents:49              |                     | ok        |
-| A level by work                                           | agents:223             |                     | ok        |
-| Lucky Egg: half as much again                             | agents:234             |                     | ok        |
-| Friendship by work, half as much again with a Soothe Bell | agents:235             |                     | ok        |
-| Time together, half as much again with a Soothe Bell      | agents:237, 239        |                     | ok        |
-| All of it is there after a restart                        | rest:94, 95            |                     | ok        |
-| The `+₽` by the wallet                                    | commands.test:2305     | hooks-claude-passed | unit only |
+| Feature                                                   | Check                            | Capture             | Result    |
+| --------------------------------------------------------- | -------------------------------- | ------------------- | --------- |
+| +2 XP for a turn, +10 for a commit, once                  | agents:48, 121                   |                     | ok        |
+| Nothing for an empty commit                               | agents:189                       |                     | ok        |
+| A commit of a turn that ends in an error is paid          | agents:199                       | agents-error-commit | ok        |
+| +5 XP for tests that pass                                 | hooks:114, hooks-codex, hooks-pi |                     | ok        |
+| ₽10 for each XP                                           | agents:49                        |                     | ok        |
+| A level by work                                           | agents:223                       |                     | ok        |
+| Lucky Egg: half as much again                             | agents:234                       |                     | ok        |
+| Friendship by work, half as much again with a Soothe Bell | agents:235                       |                     | ok        |
+| Time together, half as much again with a Soothe Bell      | agents:237, 239                  |                     | ok        |
+| All of it is there after a restart                        | rest:94, 95                      |                     | ok        |
+| The `+₽` by the wallet                                    | commands.test:2305               | hooks-claude-passed | unit only |
 
 ## 5. Evolution
 
@@ -114,12 +114,12 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | By a trade with an item                                         | evolve:158                     | evolve-trade                   | ok        |
 | By friendship                                                   | evolve:124                     | evolve-gradient                | ok        |
 | By friendship at night: Umbreon                                 | hours:54, 106                  | hours-umbreon                  | ok        |
-| By friendship by day: Espeon                                    | commands.test:1906             |                                | unit only |
+| By friendship by day: Espeon                                    | commands.test:1903             |                                | unit only |
 | By an item held at night, by day                                | hours:54, called at 83, 107    | hours-weavile, hours-chansey   | ok        |
 | Refused at the wrong time of day, told why                      | hours:69, 82                   | hours-refused                  | ok        |
 | Under a full moon: Ursaluna                                     | hours:54, called at 99         | hours-ursaluna                 | ok        |
 | Beside a species, beside a type in the party                    | evolve:168, hours:54           | evolve-party, hours-pangoro    | ok        |
-| By gender                                                       | commands.test:986, 1062        |                                | unit only |
+| By gender                                                       | commands.test:983, 1062        |                                | unit only |
 | One that brings another along: Shedinja                         | evolve:177                     | evolve-shed                    | ok        |
 | The form of the time of day: Midnight Lycanroc                  | hours:101                      | hours-lycanroc                 | ok        |
 | The form of the region chosen: Alola                            | evolve:132                     | evolve-alola                   | ok        |
@@ -127,7 +127,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Everstone                                                       | menu:154, commands:112         | menu-evolve-stopped            | ok        |
 | Manual: told when it is ready                                   | evolve:82                      | evolve-rays                    | ok        |
 | Auto                                                            | evolve:192, journey:124        | evolve-auto, journey-by-itself | ok        |
-| Two ready at once: one after the other                          | evolution-screen-band.test:384 |                                | unit only |
+| Two ready at once: one after the other                          | evolution-screen-band.test:385 |                                | unit only |
 | The evolution screen, to its end and closed early               | evolve:100, 54                 | evolve-rays-end                | ok        |
 | Style: rays                                                     | evolve:92                      | evolve-rays                    | ok        |
 | Style: white                                                    | evolve:47, called at 114       | evolve-white                   | ok        |
@@ -199,19 +199,19 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Land and weather change by the hour | hours:120                         |                              | ok        |
 | Clouds, shimmer, stars, fireflies   | backdrop.test:49, scene.test:276  | plays-normal-night-2         | unit only |
 | Every weather at every hour         | weather.test:47                   |                              | unit only |
-| A Water type hops in the rain       | weather.test:215                  |                              | unit only |
+| A Water type hops in the rain       | weather.test:214                  |                              | unit only |
 
 ## 10. The PC box
 
 | Feature                                            | Check                       | Capture               | Result |
 | -------------------------------------------------- | --------------------------- | --------------------- | ------ |
-| `box`, `box <name>`                                | commands:111                |                       | ok     |
+| `box`, `box <name>`                                | commands:112                |                       | ok     |
 | 30 to a page                                       | catch:52, 53                |                       | ok     |
-| `find`                                             | commands:111                |                       | ok     |
+| `find`                                             | commands:112                |                       | ok     |
 | `add`, `deposit`                                   | commands:112, evolve:67, 77 |                       | ok     |
 | `release`: asked first, the right one of two, once | journey:92, 101, 104        | journey-release-asked | ok     |
 | `nickname`                                         | commands:112                |                       | ok     |
-| There after a restart                              | commands:159, catch:124     |                       | ok     |
+| There after a restart                              | commands:165, catch:124     |                       | ok     |
 
 ## 11. Starting out
 
@@ -222,7 +222,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | The game goes on from the copy of the last good save                                | save:61, 62                                      | save-damaged                           | ok        |
 | The copy is damaged too: the party of Claude Code comes again                       | save:74, 75                                      |                                        | ok        |
 | The copy never undoes a restart                                                     | save:87, 89                                      | save-restarted-damaged                 | ok        |
-| The copy is made again once an hour                                                 | tests/herdr/host.test:557                        |                                        | unit only |
+| The copy is made again once an hour                                                 | tests/herdr/host.test:569                        |                                        | unit only |
 | After Herdr cut some of the game off, it starts anew: nothing undone, nothing twice | tests/herdr/cut.test:16                          |                                        | unit only |
 | Nothing to bring over: try again, start new                                         | save:109, 121, 130                               | save-failed, save-asking, save-new     | ok        |
 | Herdr's save put aside, Claude Code's party comes again (docs/MIGRATE.md)           | save:133                                         | save-migrated                          | ok        |
@@ -242,7 +242,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Feature                                                 | Check                         | Capture                               | Result    |
 | ------------------------------------------------------- | ----------------------------- | ------------------------------------- | --------- |
 | `off`, `on`                                             | commands:112                  |                                       | ok        |
-| "Let them out", the button in the strip while they rest | tests/herdr/box-view.test:211 | commands-off                          | unit only |
+| "Let them out", the button in the strip while they rest | tests/herdr/box-view.test:255 | commands-off                          | unit only |
 | `size small`, `normal`, `auto`                          | commands:112, save:38         | save-changed                          | ok        |
 | `evolution <style>`                                     | commands:112, evolve:109      |                                       | ok        |
 | `region <name>`                                         | commands:112, evolve:128      |                                       | ok        |
@@ -293,46 +293,48 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 | A commit in the middle of a turn: paid within a minute, once                                     | hooks:289, 291              |                                   | ok        |
 | `/pokemon-play` for each of them                                                                 | plays:61                    | plays-normal-push-2 …             | ok        |
 | Connecting and disconnecting                                                                     | connect:152, 194            | connect-claude, disconnect-claude | ok        |
+| Codex alone: a failure that nothing proves shows and pays nothing                                | hooks:155                   |                                   | to run    |
+| Pi alone: a subagent's own Pi tells nothing; two at once are told apart                          | hooks:223, 239              |                                   | to run    |
 | Pi's file: put there, deleted, a person's own left                                               | connect:167, 205            | connect-pi, disconnect-pi         | ok        |
 | The real Pi: a turn, tests and a commit paid once, and no more once disconnected                 | pi:70, 76, 82               | pi-passed, pi-failed              | ok        |
 | The real Pi: filtered and cut outputs, two at once, Escape, compaction, a subagent, the mod gone | e2e/pi-real.mjs             |                                   | ok        |
 
 ## 14. Commands
 
-`commands:105` fails when the game knows a word the scenario doesn't try. Each is typed into the command box; the line given holds what it must answer and what the save must hold then, compared at 109 to 111.
+`commands:107` fails when the game knows a word the scenario doesn't try. Each is typed into the command box; the line given holds what it must answer and what the save must hold then, compared at 111 to 113.
 
 | Feature                                                   | Check                          | Capture                    | Result |
 | --------------------------------------------------------- | ------------------------------ | -------------------------- | ------ |
-| `/pokemon` alone                                          | commands:57                    |                            | ok     |
-| `<name>`, `shiny <name>`                                  | commands:56, box:88            |                            | ok     |
-| `random`                                                  | commands:58, journey:130       |                            | ok     |
+| `/pokemon` alone                                          | commands:56                    |                            | ok     |
+| `<name>`, `shiny <name>`                                  | commands:55, box:88            |                            | ok     |
+| `random`                                                  | commands:57, journey:130       |                            | ok     |
 | `party`                                                   | commands:31                    | commands-party             | ok     |
-| `box`                                                     | commands:32, 33                |                            | ok     |
-| `find`                                                    | commands:34                    |                            | ok     |
-| `bag`                                                     | commands:35                    |                            | ok     |
-| `give`                                                    | commands:36                    |                            | ok     |
-| `take`                                                    | commands:38, 39                |                            | ok     |
-| `everstone`                                               | commands:37                    |                            | ok     |
-| `nickname`                                                | commands:40, 41                |                            | ok     |
-| `deposit`                                                 | commands:42                    |                            | ok     |
-| `add`                                                     | commands:44                    |                            | ok     |
-| `release`, asked first                                    | commands:46, 50, 52            | journey-release-asked      | ok     |
-| `remove`, the same                                        | commands:54, 55                |                            | ok     |
-| `evolve`, `auto`, `manual`                                | commands:59, 61, 62            |                            | ok     |
-| `evolution`                                               | commands:70                    |                            | ok     |
-| `region`                                                  | commands:71                    |                            | ok     |
-| `size`                                                    | commands:66, 67, 68, 69        |                            | ok     |
-| `off`                                                     | commands:76                    |                            | ok     |
-| `on`                                                      | commands:77                    |                            | ok     |
-| `mart`                                                    | commands:140                   | commands-mart              | ok     |
-| `buy`                                                     | commands:63, 64                |                            | ok     |
-| `travel`                                                  | commands:72, journey:139       |                            | ok     |
-| `choose`                                                  | commands:73, journey:165       |                            | ok     |
-| `keep`                                                    | commands:74, journey:79        |                            | ok     |
-| `fresh`                                                   | commands:75, journey:178       |                            | ok     |
-| `restart`                                                 | commands:145, 149, journey:156 | screens-restart            | ok     |
-| `help`                                                    | commands:78, 79                | commands-help              | ok     |
-| `dex`, `/pokedex`                                         | commands:80, 81, 82            |                            | ok     |
+| `box`                                                     | commands:32, 146               |                            | ok     |
+| `find`                                                    | commands:33                    |                            | ok     |
+| `bag`                                                     | commands:34                    |                            | ok     |
+| `give`                                                    | commands:35                    |                            | ok     |
+| `take`                                                    | commands:37, 38                |                            | ok     |
+| `everstone`                                               | commands:36                    |                            | ok     |
+| `nickname`                                                | commands:39, 40                |                            | ok     |
+| `deposit`                                                 | commands:41                    |                            | ok     |
+| `add`                                                     | commands:43                    |                            | ok     |
+| `release`, asked first                                    | commands:46, 49, 51            | journey-release-asked      | ok     |
+| `remove`, the same                                        | commands:53, 54                |                            | ok     |
+| `evolve`, `auto`, `manual`                                | commands:58, 60, 61            |                            | ok     |
+| `evolution`                                               | commands:69                    |                            | ok     |
+| `region`                                                  | commands:70                    |                            | ok     |
+| `size`                                                    | commands:65, 66, 67, 68        |                            | ok     |
+| `off`                                                     | commands:75                    |                            | ok     |
+| `on`                                                      | commands:76                    |                            | ok     |
+| `mart`                                                    | commands:146                   | commands-mart-window       | ok     |
+| `buy`                                                     | commands:62, 63                |                            | ok     |
+| `travel`                                                  | commands:71, journey:139       |                            | ok     |
+| `choose`                                                  | commands:72, journey:165       |                            | ok     |
+| `keep`                                                    | commands:73, journey:79        |                            | ok     |
+| `fresh`                                                   | commands:74, journey:178       |                            | ok     |
+| `restart`                                                 | commands:152, 156, journey:156 | screens-restart            | ok     |
+| `help`                                                    | commands:77, 78                | commands-help              | ok     |
+| `dex`, `/pokedex`                                         | commands:79, 80, 146           |                            | ok     |
 | `/pokemon-play hop`                                       | plays:61, word at 27           | plays-normal-hop-2         | ok     |
 | `/pokemon-play cheer`                                     | plays:61, word at 28           | plays-normal-cheer-2       | ok     |
 | `/pokemon-play faint`                                     | plays:61, word at 29           | plays-normal-faint-2       | ok     |
@@ -350,7 +352,7 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 | `/pokemon-play sparkle`                                   | plays:61, word at 41           | plays-normal-sparkle-2     | ok     |
 | `/pokemon-play eyes`                                      | plays:61, word at 42           | plays-normal-eyes-2        | ok     |
 | `/pokemon-play` with a time, a place, a weather or a moon | plays:61                       | see 9                      | ok     |
-| `/pokemon-play moon`, its answer only                     | commands:87                    |                            | ok     |
+| `/pokemon-play moon`, its answer only                     | commands:85                    |                            | ok     |
 | `/pokemon-play wild`                                      | plays:61, word at 45, catch:66 | plays-normal-wild-pidgey-2 | ok     |
 | `/pokemon-play evolve`                                    | evolve:198                     | evolve-preview-white-end   | ok     |
 | Typeahead: ↑ ↓, Tab, a click, what follows                | box:57, 66, 70, 73             | box-typing, box-members    | ok     |
@@ -358,7 +360,7 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 
 ## 15. Toasts and sounds
 
-`told` waits for the toast's text in the game's state, which is written just before Herdr is asked to show it. That Herdr is asked is `tests/herdr/host.test:623`; that it shows is in the captures.
+`told` waits for the toast's text in the game's state, which is written just before Herdr is asked to show it. That Herdr is asked is `tests/herdr/host.test:340`; that it shows is in the captures.
 
 | Feature                                          | Check                      | Capture      | Result            |
 | ------------------------------------------------ | -------------------------- | ------------ | ----------------- |
@@ -374,7 +376,7 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 
 ## 16. One party on several Macs
 
-Two cores on one Mac stand for two Macs; the test restarts Herdr itself. A real second Mac, `ssh` and Herdr's own restart after a yes were never tried.
+Two cores on one Mac stand for two Macs; the test restarts Herdr itself. It doesn't try a real second Mac, `ssh` or Herdr's own restart after a yes.
 
 | Feature                                                            | Check                    | Capture                         | Result    |
 | ------------------------------------------------------------------ | ------------------------ | ------------------------------- | --------- |
@@ -391,6 +393,90 @@ Two cores on one Mac stand for two Macs; the test restarts Herdr itself. A real 
 | Killed at any step of share, use and stop: one whole party         | tests/herdr/shared.test  |                                 | unit only |
 | A line that drops during a purchase, a catch or XP: made once      | tests/herdr/shared.test  |                                 | unit only |
 | The move to another Mac by hand                                    | tests/herdr/game.test    |                                 | unit only |
+
+## 17. The four windows
+
+`desk` in the game's state says what the window shows: `tab`, the parts, what is chosen, the question, the line below. `window-dex`, `window-box`, `window-mart` and `window-region` hold what each change did against the save, on the sample saves of `tests/desk-sample.ts`; `windows` goes through all four with a full PC box.
+
+| Feature                                                                     | Check                                       | Capture                             | Result    |
+| --------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------- | --------- |
+| Opened by the command, closed by the same; the keys go back to the terminal | windows:70, 75                              | windows-box                         | to run    |
+| Opened from the command box                                                 | windows:243, commands:146                   | windows-from-the-box                | to run    |
+| Right click on the Poké Ball                                                | tests/herdr/box-view.test:154               |                                     | unit only |
+| Links from Box to Pokédex to Mart to Region, and back to the same place     | windows:92, 98, 99                          | windows-region, windows-back        | to run    |
+| A letter searches; Escape takes one step back at a time                     | windows:104, 116, 121                       | windows-search                      | to run    |
+| Undo of a swap                                                              | windows:126, 130, 131                       | windows-swapped                     | to run    |
+| An answer that is lost: found out, and told                                 | windows:136, 149                            |                                     | to run    |
+| A save that can't be written: the buttons are off, and say why              | windows:143                                 | windows-unwritten                   | to run    |
+| Closed in the middle of a change: it is made, and a toast tells             | windows:165, 166                            | windows-shut                        | to run    |
+| A smaller app window: opened again to fit, at the same place                | windows:177, 183                            | windows-small                       | to run    |
+| A crossing under the open window                                            | windows:188, 193                            | windows-crossing                    | to run    |
+| The mod loaded again under it: the word typed and the change are kept       | windows:212, 213, 217                       | windows-reloaded                    | to run    |
+| Light and dark, at once                                                     | windows:230, 234                            | windows-light-dex, windows-dark-dex | to run    |
+| Sailed while the Pokémon rest                                               | windows:258, 259                            | windows-sailed-at-rest              | to run    |
+| At rest nothing is drawn                                                    | windows:160, window-dex:218, window-box:222 |                                     | to run    |
+
+### Pokédex
+
+| Feature                                                                    | Check                    | Capture                             | Result |
+| -------------------------------------------------------------------------- | ------------------------ | ----------------------------------- | ------ |
+| The list by keys: on, to the end, to the start                             | window-dex:75, 77, 80    | dex-open, dex-end                   | to run |
+| Found by nickname, by an unseen one's whole name; nobody found             | window-dex:84, 94, 89    | dex-mochi, dex-greninja, dex-nobody | to run |
+| Only the unseen, and what opens the next region                            | window-dex:100, 103      | dex-unseen                          | to run |
+| One region, and all 905 at once                                            | window-dex:110, 119, 122 | dex-regions, dex-all                | to run |
+| A family of nine, all of it reached by keys, and a stone's way to the Mart | window-dex:180, 181, 131 | dex-eevee, dex-small-eevee-end      | to run |
+| Evolves after its question                                                 | window-dex:148, 154, 158 | dex-question, dex-evolved           | to run |
+
+### PC Box
+
+| Feature                                                | Check                         | Capture                                 | Result    |
+| ------------------------------------------------------ | ----------------------------- | --------------------------------------- | --------- |
+| Found by name, swapped in by Enter, taken back by Undo | window-box:110, 117, 121      | window-box-preview, window-box-swapped  | to run    |
+| A party member's place given away                      | window-box:128, 133           | window-box-aim, window-box-aimed        | to run    |
+| Make lead, to the box, back into the party             | window-box:135, 137, 142      | window-box-room                         | to run    |
+| Nickname: refused, cancelled, kept until it is saved   | window-box:150, 153, 159, 162 | window-box-name, window-box-name-bad    | to run    |
+| Held item: taken, given; Everstone on and off          | window-box:172, 176, 179, 182 | window-box-item, window-box-everstone   | to run    |
+| Rare Candy                                             | window-box:188                | window-box-candy                        | to run    |
+| Release: Enter alone keeps it, a yes lets it go        | window-box:196, 198           | window-box-release, window-box-released | to run    |
+| Evolves by a stone, after its question                 | window-box:203, 206           | window-box-evolve, window-box-evolved   | to run    |
+| Shiny only, nothing found, all again                   | window-box:214, 217           | window-box-shiny, window-box-nothing    | to run    |
+| The first partner, with an empty box                   | window-box:266                | window-box-partner, window-box-first    | to run    |
+| Dragged onto one of the party                          | tests/herdr/view-box.test:712 |                                         | unit only |
+
+### Mart
+
+| Feature                                              | Check                          | Capture                         | Result |
+| ---------------------------------------------------- | ------------------------------ | ------------------------------- | ------ |
+| Enter leads to the button and pays nothing           | window-mart:41, 43             | mart-keys                       | to run |
+| How many; paid once however often it is pressed      | window-mart:48, 51, 54         | mart-three, mart-bought         | to run |
+| No more than the money allows                        | window-mart:59, 66             | mart-poor                       | to run |
+| Search over all shelves; nothing found buys nothing  | window-mart:70, 75, 78         | mart-search, mart-nothing       | to run |
+| A stone used on one of the party, after its question | window-mart:87, 91, 94         | mart-works-on, mart-question    | to run |
+| Links to the Box, the Pokédex and the map, and back  | window-mart:102, 106, 112, 104 |                                 | to run |
+| A ticket bought, and the crossing from the map       | window-mart:126, 130, 133      | mart-unova-bought, mart-to-sail | to run |
+
+### Region
+
+| Feature                                                               | Check                      | Capture                                       | Result |
+| --------------------------------------------------------------------- | -------------------------- | --------------------------------------------- | ------ |
+| The first partner: picked, asked, chosen                              | window-region:24, 27, 34   | region-picked, region-question, region-chosen | to run |
+| The map by keys                                                       | window-region:40, 44       | region-next, region-keys                      | to run |
+| Links to the Pokédex and the Mart, and back                           | window-region:51, 55, 63   | region-buyable                                | to run |
+| Sails, which closes the window                                        | window-region:68, 69       | region-sail                                   | to run |
+| A save from before the regions: keep, or start fresh after a question | window-region:94, 100, 109 | region-old, region-old-question, region-fresh | to run |
+
+### Their parts and pictures
+
+| Feature                                                                 | Check                       | Capture                                       | Result |
+| ----------------------------------------------------------------------- | --------------------------- | --------------------------------------------- | ------ |
+| Every part in light and dark, at four sizes down to 616 points wide     | kit:83, 189                 | kit-dex-light-616                             | to run |
+| The side by its own keys, to its end                                    | kit:97, 110                 | kit-side-dark                                 | to run |
+| Drop-down, search, question, menu and drag by keys and pointer          | kit:126, 144, 151, 170, 179 | kit-select-dark, kit-menu-dark, kit-drag-dark | to run |
+| 960 entries: no drawing longer than 50 ms                               | kit:189                     |                                               | to run |
+| Large pictures: only those in sight, each once, four at a time          | pictures:132, 137, 139      | pictures-0                                    | to run |
+| 100 MB at most: the oldest go first                                     | pictures:141                |                                               | to run |
+| One site refuses: the other gives them                                  | pictures:169, 170           | pictures-refused-0                            | to run |
+| Closed: nothing more is asked for; "remove from my layout" deletes them | pictures:156, 175           | pictures-cleared                              | to run |
 
 ## Speed
 

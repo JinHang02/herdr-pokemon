@@ -160,7 +160,8 @@ export function rowTo(heights          , { offset, height }     , now        )  
 
 // ── What changed by itself ──
 
-                                                              
+// `isOwn`: of what the person just did, and it says more than the answer.
+                                                                            
 /** @param mine whose change the person asked for: that is told where it was asked. */
 export function newsOf(was      , now      , mine                         )              {
   const before = new Map([...was.party, ...was.box].map(m => [m.id, m]))
@@ -288,6 +289,8 @@ export class Windows {
   // `todo`: what was asked for meanwhile.
   doing                                                                         = null
   mine                                  = null
+  // Who was asked to evolve, until it has or it is known that it won't.
+  evolving                = null
   // The last change may or may not have been made.
   unsure                = null
   // A change being taken in, and what is still to be worked out for it.
@@ -515,7 +518,7 @@ export class Windows {
     if (!question) return
     const why = this.off ?? (this.doing && BUSY)
     if (why) this.tell(why, true)
-    else this.act(question.act)
+    else if (this.act(question.act) && question.act.do === 'evolve') this.evolving = question.act.id
     this.set({ ask: undefined })
   }
 
@@ -558,6 +561,7 @@ export class Windows {
         if (this.doing !== doing) return
         this.doing = null
         if (!answer?.isUnsure) this.around.note(null)
+        if (act.do === 'evolve' && !answer?.isDone && !answer?.isUnsure) this.evolving = null
         this.mine = { act, at: Date.now() }
         this.bump()
         if (!answer) return this.tell(BUSY, true)
@@ -583,6 +587,7 @@ export class Windows {
         if (this.unsure !== unsure) return
         this.unsure = null
         this.around.note(null)
+        if (!isMade) this.evolving = null
         const text = isMade
           ? 'Your last change was saved.'
           : since(parseInt(unsure.id, 36)) < OLD_MS
@@ -732,7 +737,7 @@ export class Windows {
     // Of the chosen one the fixed line has told that it is gone.
     const news              = hidden
       ? { text: `${hidden.name} is in the box, hidden by your filter.`, goal: { to: 'box', at: hidden.id } }
-      : newsOf(was, desk, id => this.isMine(id) || (id === at && !this.s.at))
+      : (this.evolved(was, desk) ?? newsOf(was, desk, id => this.isMine(id) || (id === at && !this.s.at)))
     if (news && this.news?.joy && !news.joy) this.next = news
     else if (news) this.news = { ...news, at: Date.now() }
     // One taken away elsewhere leaves nobody chosen: the next press was meant for that one.
@@ -741,6 +746,23 @@ export class Windows {
     const i = keys.indexOf(at)
     const next = [...keys.slice(i + 1), ...keys.slice(0, Math.max(i, 0)).reverse()].find(key => now.includes(key))
     this.choose(next ?? now[0] ?? '')
+  }
+
+  // From the page of what it was to that of what it is; the news, where the list doesn't show that one.
+          evolved(was      , desk      )              {
+    const [old, now] = [was, desk].map(({ party }) => party.find(m => m.id === this.evolving))
+    if (!old || !now?.number || old.number === now.number) return null
+    this.evolving = null
+    if (this.tab !== 'dex' || this.s.at !== `${old.number}`) return null
+    const at = `${now.number}`
+    if (keysOf(this.listed).includes(at)) {
+      this.choose(at)
+      this.wants = { top: this.around.top() }
+      return null
+    }
+    const { name } = desk.regions.find(r => r.id === now.region) 
+    const text = `${old.name} evolved into ${now.kind}. It is in ${name}, hidden by your filter.`
+    return { text, goal: { to: 'dex', at }, isOwn: true }
   }
 
           isMine(id        ) {

@@ -1,6 +1,6 @@
 # Install the mod
 
-For an agent that installs [Pokémon Journey for Herdr](../README.md) for a person, on a Mac or a Windows PC. Paste this to one, on the computer whose Herdr should show the Pokémon:
+For an agent that installs [Pokémon Journey for Herdr](../README.md) for a person, on macOS, Linux or Windows. Paste this to one, on the computer whose Herdr should show the Pokémon:
 
 ```text
 Install the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/INSTALL.md
@@ -8,11 +8,13 @@ Install the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/INSTAL
 
 By hand it works too: you are then "the person", and run the commands yourself. The mod is here already? Then follow [UPDATE.md](UPDATE.md).
 
+The mod was tried on a Mac with Herdr 0.1.21. It is made for Linux and Windows too, but wasn't tried there: tell the person so. Commands marked "On a Mac or Linux" are for `sh`, `bash` or `zsh`.
+
 ## Rules
 
 - Write only to `mods/pokemon` and `mods/pokemon-add` in Herdr's folder, `~/.config/herdr-app`, or where `HERDR_APP_HOME` says. Never write to its `data` or `layouts`: the first holds the person's Pokémon.
 - Don't rename the two folders. The mod finds itself by their names. Another mod can have one of these names already: step 1 looks, before anything is written.
-- **The person answers every Pokémon window**, and chooses what is written here in bold in Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P on Windows). Tell them what to choose, then wait. The palette spells the names without the accent: **Pokemon: …**.
+- **The person answers every Pokémon window**, and chooses what is written here in bold in Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere). Tell them what to choose, then wait. The palette spells the names without the accent: **Pokemon: …**.
 - The person quits and opens Herdr. The terminals keep running meanwhile, and you in one of them.
 - If the clone is refused, ask the person to sign in to GitHub (`gh auth login`). If `git` or `python3` asks to install developer tools on a Mac, ask them to accept, then wait.
 - If a check doesn't hold, stop and tell the person what you saw.
@@ -21,9 +23,9 @@ By hand it works too: you are then "the person", and run the commands yourself. 
 
 This only reads. The commands of this page are for a terminal inside Herdr.
 
-1. `herdr-app status` answers: Herdr is open. If the command isn't found, ask the person to install the [Herdr](https://herdr.dev) desktop app and to open it once.
+1. `herdr-app status` answers: Herdr is open. If the command isn't found, ask the person to install the desktop app from [herdr.dev](https://herdr.dev) and to open it once. It runs on a Mac with Apple silicon, on Linux and on Windows.
 2. Herdr's folder has a `mods` folder. If not, Herdr was never opened: ask the person to open it.
-3. Is `mods/pokemon` or `mods/pokemon-add` there already, and is it this mod? On a Mac:
+3. Is `mods/pokemon` or `mods/pokemon-add` there already, and is it this mod? On a Mac or Linux:
 
    ```sh
    (cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods" && ls -d pokemon pokemon-add; grep -H '^  "title"' pokemon/mod.json pokemon-add/mod.json)
@@ -47,7 +49,7 @@ This only reads. The commands of this page are for a terminal inside Herdr.
 
 ## 2. Copy the two folders
 
-Clone the repo in a folder the person can keep, such as their home folder, and not inside another project. If there is a copy of it already, bring that up to date as in [step 2 of UPDATE.md](UPDATE.md#2-get-the-newest-version). On a Mac:
+Clone the repo in a folder the person can keep, such as their home folder, and not inside another project. If there is a copy of it already, bring that up to date as in [step 2 of UPDATE.md](UPDATE.md#2-get-the-newest-version). On a Mac or Linux:
 
 ```sh
 git clone https://github.com/JinHang02/herdr-pokemon.git
@@ -84,19 +86,29 @@ Who played in Claude Code gets that party by itself, the first time the game sta
 - **"Brought your party over from Claude Code."** Do step 4 of [MIGRATE.md](MIGRATE.md#4-check) to check that everyone came along.
 - **The strip shows a party that Herdr had before.** Nothing is brought over. If step 1 found a party in Claude Code too, go on with [step 3B of MIGRATE.md](MIGRATE.md#3-bring-the-party-over).
 - **The strip asks for a first partner.** If step 1 found no party in Claude Code, they choose one: Bulbasaur, Charmander or Squirtle. If it did, they choose none, and you go on with [MIGRATE.md](MIGRATE.md).
-- **They want the party that a Mac of theirs keeps:** they choose no partner. Go on with [SHARE.md](SHARE.md).
+- **They want the party that another computer of theirs keeps:** they choose no partner. Go on with [SHARE.md](SHARE.md). That computer needs the same version of the mod first.
 
 ## 5. Connect the agents, if they want
 
-It is optional and needs Node.js 22.18 or newer (`node --version`). With it the party reacts to tests, pushes and installs of Claude Code, Codex and Pi; on Windows, of Claude Code and Pi. Ask the person to choose **Pokémon: connect agents** and to answer it: it changes a file of their agent's, so don't do that yourself. The dialog shows what it adds and where, and asks for each agent on a page of its own: Claude Code, Codex, then Pi. For Pi alone, or with another connected already, a No or **Next** goes on to the next page.
+Every agent that Herdr shows earns without this. Connected, Claude Code, Codex and Pi earn for more, and the party reacts to what they do:
 
-- **Claude Code:** its turns are then paid at each finished reply, while it has background jobs too. It was tried in one short live session (2.1.355: a test run and a commit). On Windows it works for the commands it runs with Bash and with PowerShell.
-- **Codex** also has to trust the entries. At its next start it says "Hooks need review": the person looks at them there and presses `t`, or does it later with `/hooks`. It was tried with the real Codex 0.180.0 on a Mac, with a stand-in for OpenAI's model.
-- **Codex** trusts each hook by its place in the file. Connecting again and disconnecting leave the person's own hooks in their places: where one stands after an entry of the mod, that entry stays, emptied. The dialog says so when a place can't be kept: Codex then runs that hook only once the person trusts it again.
-- **Pi** gets one small file, `pokemon-herdr.js`, in the `extensions` folder of `~/.pi/agent`, or of the folder that `PI_CODING_AGENT_DIR` names. The person then types `/reload` in each Pi that is open, or starts it again. It was tried on a Mac with Pi 1.11.0 and a stand-in for the model, not yet on Windows. A Pi started with `--agent-dir` doesn't load it.
-- **Codex on Windows** can't be connected: it runs hooks with PowerShell, and the mod's entries are for a Mac's shell. Its finished turns and commits still earn XP.
+| What                                                          | XP for each in the party | ₽   | Needs the connection |
+| ------------------------------------------------------------- | ------------------------ | --- | -------------------- |
+| A finished turn                                               | 2                        | 20  | no                   |
+| A new commit in the folder the agent was started in           | 10                       | 100 | no                   |
+| A run of tests that pass                                      | 5                        | 50  | yes                  |
+| Failed tests, pushes, installs, conflicts, subagents and more | none, but the party acts | 0   | yes                  |
 
-**Check, for Pi:** this prints the path of the file once Pi is connected, and nothing if it isn't. On a Mac:
+It is optional and needs Node.js 22.18 or newer (`node --version`). Ask the person to choose **Pokémon: connect agents**, with the strip or the Poké Ball in sight, and to answer it: it changes a file of their agent's, so don't do that yourself. The window shows what it adds and where, and asks for each agent on a page of its own: Claude Code, Codex, then Pi. For Pi alone, or with another connected already, a No or **Next** goes on to the next page. **Pokémon: disconnect agents** takes it all out again.
+
+- **Claude Code** (`~/.claude/settings.json`, or in the folder of `CLAUDE_CONFIG_DIR`): nothing more to do. Its turns are then paid at each finished reply, while it has background jobs too. On Windows the entries are for the commands it runs with Bash and with PowerShell.
+- **Codex** (`~/.codex/hooks.json`, or in the folder of `CODEX_HOME`) also has to trust the entries. At its next start it says "Hooks need review": the person looks at them there and presses `t`, or does it later with `/hooks`. It trusts each hook by its place in the file. Connecting again and disconnecting leave the person's own hooks in their places: where one stands after an entry of the mod, that entry stays, emptied. The window says so when a place can't be kept: Codex then runs that hook only once the person trusts it again.
+- **Codex on Windows** can't be connected: it runs hooks with PowerShell, and the mod's entries are for `sh`. Its finished turns and commits still earn XP.
+- **Pi** gets one small file, `pokemon-herdr.js`, in the `extensions` folder of `~/.pi/agent`, or of the folder that `PI_CODING_AGENT_DIR` names. The person then types `/reload` in each Pi that is open, or starts it again. A Pi started with `--agent-dir` doesn't load it.
+
+What was tried, all of it on a Mac: Claude Code 2.1.355 in a short live session, and the real Codex 0.180.0 and Pi 1.11.0 with a stand-in for the model.
+
+**Check, for Pi:** this prints the path of the file once Pi is connected, and nothing if it isn't. On a Mac or Linux:
 
 ```sh
 grep -l '/mods/pokemon/pi\.mjs' "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/extensions/pokemon-herdr.js" 2>/dev/null
@@ -114,21 +126,33 @@ Then the person lets Pi run a test that passes, in Herdr: the party cheers.
 ## 6. Tell the person
 
 - The strip is in the layout they added it to. The Poké Ball in the status row hides and shows it; so does **Pokémon: hide / show**.
-- A click on a Pokémon opens its menu. **Pokémon…** in the palette opens a box for commands: `party`, `mart`, `help`.
+- A click on a Pokémon opens its menu, a click on a wild one throws a Poké Ball. The signs on the strip open the Pokédex, the PC Box, the Mart and the map of the regions. **Pokémon…** in the palette opens a box for commands: `help` lists them. The [README](../README.md#play) has the rest.
 - Finished turns and commits of any agent earn XP. Pokémon that glow gold are ready to evolve.
 - What you did, and what is left for them to do.
-- To get a newer version later, they paste the update line of the [README](../README.md#tasks).
+- To get a newer version later, they paste the line at the top of [UPDATE.md](UPDATE.md).
 
 ## What is recorded
 
-Where this guide or the mod says "Mac", a Windows PC works too, unless it says otherwise. On Windows `~` is the person's own folder (`$HOME`).
+Where this guide or the mod says "Mac", a Linux or Windows computer is meant too, unless it says otherwise. On Windows `~` is the person's own folder (`$HOME`).
 
-- The mod runs small commands of the system: `sh`, `date`, `ls`, `printenv`, `rm` for pictures it drew and for its file in Pi's folder, `node --version` before it connects an agent, and Herdr's own `herdr-core` for a shared party. On Windows it takes them from Git for Windows.
-- For any agent on this Mac, the mod runs `git log` in its folder when a turn ends, and once a minute while one goes on, to find new commits. The save keeps the ids of the last 200, and nothing else of them.
-- A connected agent also tells a script on your Mac each shell command and its result, subagents and compactions; Claude Code and Pi tell it failed edits too, and Claude Code each finished reply. The script keeps none of the text, only what happened (such as "tests passed" or a finished reply), when, in which terminal, failures in a row and a commit's short id. For Codex it also reads the end of Codex's own log of the session, to learn whether the command failed, and keeps a short code made from the folder.
-- The notes are in `~/.local/state/pokemon-herdr`, your save in `~/.config/herdr-app/data/pokemon`. Beside it is a copy (`store.json.last`), made at each start and once an hour: should the save ever be damaged, the game goes on from that and tells you.
-- If you share a party, Herdr on the main Mac keeps it, and the Macs that use it read and write it: Pokémon, items, ₽, Pokédex, journey, how much XP each Mac earned and when, and an id for each Mac. No folder, command, commit or prompt is in it. Each Mac also has `shared.json.last` (a copy) and `request.json` (the last request, often the whole party) beside your save.
-- Apart from a party you share with your own Macs, the mod sends nothing about you or your work. It downloads sprites and Pokémon data from gitlab.com and pokeapi.co, and the windows' large pictures from cdn.jsdelivr.net or raw.githubusercontent.com. These sites see which Pokémon and items are asked for.
+- **Nothing about you or your work leaves the computer.** A party you share goes to your own computers only. What the download sites see is [below](#what-is-loaded-from-the-net).
+- **The save** is in `~/.config/herdr-app/data/pokemon`. Beside it is a copy (`store.json.last`), made at each start and once an hour: should the save ever be damaged, the game goes on from that and tells you.
+- **Commits:** for any agent on this Mac, the mod runs `git log` in its folder when a turn ends, and once a minute while one goes on. The save keeps the ids of the last 200, and nothing else of them.
+- **A connected agent** tells a script of the mod each shell command and its result, subagents and compactions; Claude Code and Pi tell it failed edits too, and Claude Code each finished reply. For Codex the script also reads the end of Codex's own log of the session, to learn whether the command failed. It writes at most one short line for each into `~/.local/state/pokemon-herdr`: what happened (such as "tests passed"), when, in which terminal, failures in a row, a commit's short id, and for Codex a short code made from the folder. No command, output, prompt or path is kept, and the script sends nothing.
+- **A shared party:** Herdr on the main Mac keeps it, and the Macs that use it read and write it: Pokémon, items, ₽, Pokédex, journey, how much XP each Mac earned and when, and an id for each Mac. No folder, command, commit or prompt is in it. Each Mac also has `shared.json.last` (a copy) and `request.json` (the last request, often the whole party) beside your save.
+- **Programs it runs:** small ones of the system, such as `sh`, `date`, `ls` and `rm` (for its own pictures and its file in Pi's folder), `curl` for the large pictures, `git`, `node --version` before it connects an agent, and Herdr's own `herdr-core` for a shared party. On Windows it takes them from Git for Windows.
+
+## What is loaded from the net
+
+| What                                                          | From                                                                      | Kept in `data/pokemon/claude-code-pokemon` in Herdr's folder      |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| The strip's small sprites, and the list of Pokémon            | gitlab.com                                                                | about 10 KB for each Pokémon met, for good; the list for 30 days  |
+| How a Pokémon evolves                                         | pokeapi.co                                                                | about 40 KB for each, for good                                    |
+| The large pictures of Pokémon and items, for the four windows | cdn.jsdelivr.net, or raw.githubusercontent.com when that has none to give | in `art`: 100 MB at most, then those not looked at for longest go |
+
+Each is loaded when it is first needed, not before. These sites see which Pokémon and items are asked for, and your IP address as any site does.
+
+**Without a net** the game goes on with what it has: XP, items and the windows work, and one that is ready evolves from its window. On the strip, the gold glow of one that was never looked up waits for the net. In place of a large picture that isn't there yet stands a plain mark, or the mod's own drawing of the item; it is tried again after a minute. A Pokémon whose sprite was never loaded can't show in the strip or turn up until the net is back; a message says so. So the very first start needs the net. **Pokémon: remove from my layout** deletes the large pictures; the rest goes with the save, as in [UNINSTALL.md](UNINSTALL.md).
 
 ## More limits
 
@@ -141,5 +165,8 @@ Where this guide or the mod says "Mac", a Windows PC works too, unless it says o
 - Codex doesn't tell failed edits, nor how a command ended that you stopped. In a session of which Codex keeps no log (`--ephemeral`, or one from an older Codex that you go on with), tests that pass earn nothing and some failed commands go unnoticed.
 - Of a long output an agent hands on only a part: Claude Code the first 30,000 characters, or 10,000 when the command failed, and Codex 64 KB. Tests that pass still earn XP in it when they end the command. With something after them, such as `npm test; ls`, they earn nothing then, for a failure could be in what is missing.
 - Pi tells only what the Pi on the screen does: not `pi -p`, not the Pi that a subagent runs in, and not commands you type yourself after `!`. Pi has no subagents of its own: one shows when an extension's tool is called `subagent`.
+- The four windows need a Herdr window at least about 560 points wide. In a narrower one, or zoomed in very far, their lists get too narrow to read well.
+- There is no setting for less motion, and the mod doesn't follow the system's. `off` in the command box, or hiding the strip, stops all motion.
+- Each computer goes by its own clock and time zone: day and night, weather, the moon, and who evolves at which time of day. Two that share a party in different time zones show different skies.
 - The Poké Ball needs a row at the bottom of the window or the sidebar. Herdr's own layouts have none: use "hide / show" there.
 - If the strip is inside a column you hid, "show" can't bring it into sight. Show the column first.

@@ -1,12 +1,18 @@
 # Update the mod
 
-For an agent that updates [Pokémon Journey for Herdr](../README.md) for a person, on a Mac or a Windows PC. Paste this to one, on the computer to update:
+For an agent that updates [Pokémon Journey for Herdr](../README.md) for a person, on macOS, Linux or Windows. Paste this to one, on the computer to update:
 
 ```text
 Update the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/UPDATE.md
 ```
 
-By hand it works too: you are then "the person", and run the commands yourself.
+By hand it works too: you are then "the person", and run the commands yourself. Commands marked "On a Mac or Linux" are for `sh`, `bash` or `zsh`.
+
+## Computers that share a party: all together
+
+**Close Herdr on all of them, update all, then open it again.** One that isn't updated yet keeps Herdr closed.
+
+Why: a version of commit `5b69909` or older drops the notes by which a newer one knows that a change was made. With both open, a change can be told as "not saved" although it was, so that a purchase is made twice, and a caught Pokémon that was released on the old one can come back. No Pokémon is lost or doubled.
 
 ## Rules
 
@@ -21,7 +27,7 @@ By hand it works too: you are then "the person", and run the commands yourself.
 
 This only reads. `herdr-app status` answers: Herdr is open. If `mods/pokemon` isn't in Herdr's folder, there is nothing to update: follow [INSTALL.md](INSTALL.md).
 
-See too whether an agent is connected and whether a party is shared. On a Mac:
+See too whether an agent is connected and whether a party is shared. On a Mac or Linux:
 
 ```sh
 grep -lE '/mods/pokemon/(hook\.mjs|before\.sh|pi\.mjs)' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" "${CODEX_HOME:-$HOME/.codex}/hooks.json" "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/extensions/pokemon-herdr.js" 2>/dev/null
@@ -39,14 +45,16 @@ Select-String -Pattern '"shared":("here"|\{[^}]*\})' -Path "$app\data\pokemon\st
 ```
 
 - **A path of `settings.json`, `hooks.json` or `pokemon-herdr.js`:** Claude Code, Codex or Pi is connected. Step 5 is for them.
-- **`"shared":"here"`:** this Mac keeps a shared party. **`"shared":{…}`:** this computer uses the party of the one named there. Step 6 is for them.
+- **`"shared":"here"`:** this computer keeps a shared party. **`"shared":{…}`:** it uses the party of the one named there. Do step 3B, not 3A.
 - Nothing printed: neither.
 
 If the person changed files in `mods/pokemon` or `mods/pokemon-add` themselves, the update overwrites that. Ask them first if you know of such changes.
 
+Then see that the two folders are this mod's, with the look in [step 1 of INSTALL.md](INSTALL.md#1-look-first), number 3. The title of `pokemon` must be `Pokémon Journey` and that of `pokemon-add`, if it is there, `Pokémon Journey: add`. If a folder has another title or none, stop and tell the person: copy nothing over it.
+
 ## 2. Get the newest version
 
-Look for a copy of the repo from the last time, in the folder where it was cloned or in the home folder. On a Mac:
+Look for a copy of the repo from the last time, in the folder where it was cloned or in the home folder. On a Mac or Linux:
 
 ```sh
 find ~ -maxdepth 3 -type d -name herdr-pokemon -not -path "$HOME/Library/*" 2>/dev/null
@@ -90,9 +98,11 @@ cd herdr-pokemon
 
 ## 3. Copy the two folders
 
-First see that the two folders in Herdr are this mod's, with the look in [step 1 of INSTALL.md](INSTALL.md#1-look-first), number 3. The title of `pokemon` must be `Pokémon Journey` and that of `pokemon-add`, if it is there, `Pokémon Journey: add`. If a folder has another title or none, stop and tell the person: copy nothing over it.
+Run the commands in the folder of the repo.
 
-Then, in the folder of the repo. On a Mac:
+### 3A. The party isn't shared
+
+On a Mac or Linux:
 
 ```sh
 cp -R mods/pokemon mods/pokemon-add "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/"
@@ -107,11 +117,47 @@ Copy-Item -Recurse -Force mods\pokemon, mods\pokemon-add "$app\mods\"
 
 **Check:** `herdr-app status` shows no error of `pokemon`.
 
-## 4. Quit Herdr and open it again
+### 3B. The party is shared
 
-Ask the person to do it. Until then the old version can go on running.
+Herdr would load the new version as soon as it is copied, beside the old ones elsewhere. So it is copied while Herdr is closed:
 
-**Check:** `herdr-app status` answers again and shows no error of `pokemon`, and the person sees the strip with their Pokémon. If the strip isn't there, **Pokémon: hide / show** in the palette (⇧⌘P on a Mac, Ctrl+Shift+P on Windows) brings it back. If they never added it, go on with [step 3 of INSTALL.md](INSTALL.md#3-the-person-adds-the-strip).
+1. Have an agent do steps 1 and 2 on **every** computer that shares the party, before any Herdr is closed. If one can't be updated today, it only has to keep Herdr closed until it is.
+2. Tell the person this before you go on, as they can't read you while Herdr is closed: "Quit Herdr on this computer now, and on all the others that share the party. I copy the new version once it is closed; that takes a few seconds. Wait a minute, and open Herdr again only when every computer had its minute."
+3. Run this. It waits up to 100 seconds for Herdr to close, and copies nothing while it is open. If it says "still open", ask the person and run it again.
+
+   On a Mac or Linux:
+
+   ```sh
+   app="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
+   for n in $(seq 100); do herdr-app status >/dev/null 2>&1 || break; sleep 1; done
+   if ! command -v herdr-app >/dev/null; then echo "herdr-app isn't found: nothing was copied"
+   elif herdr-app status >/dev/null 2>&1; then echo "Herdr is still open: nothing was copied"
+   else cp -R mods/pokemon mods/pokemon-add "$app/mods/" && echo "Copied"; fi
+   ```
+
+   On Windows, in PowerShell:
+
+   ```powershell
+   $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+   Get-Command herdr-app -ErrorAction Stop | Out-Null
+   foreach ($n in 1..100) { herdr-app status *> $null; if ($LASTEXITCODE) { break }; Start-Sleep 1 }
+   herdr-app status *> $null
+   if ($LASTEXITCODE) { Copy-Item -Recurse -Force mods\pokemon, mods\pokemon-add "$app\mods\"; 'Copied' } else { 'Herdr is still open: nothing was copied' }
+   ```
+
+By hand, the person can do the same in a terminal outside Herdr: quit Herdr everywhere, copy as in 3A on each computer, then open it everywhere.
+
+## 4. Open Herdr again
+
+After 3A, ask the person to quit Herdr and to open it again. Until then the old version can go on running. After 3B they open it once every computer that shares the party is updated.
+
+**Check:** `herdr-app status` answers again and shows no error of `pokemon`, and the person sees the strip with their Pokémon. If the strip isn't there, **Pokémon: hide / show** in the palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere) brings it back. If they never added it, go on with [step 3 of INSTALL.md](INSTALL.md#3-the-person-adds-the-strip).
+
+**Check the copy**, on a Mac or Linux: this prints nothing, or only lines that begin with "Only in" and name Herdr's folder, for files that the new version no longer has.
+
+```sh
+diff -rq mods/pokemon "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/pokemon"
+```
 
 ## 5. The connected agents
 
@@ -121,10 +167,20 @@ If the person uses Pi and step 1 didn't print `pokemon-herdr.js`, tell them that
 
 **Check:** a window opens. Either it says that the agent is already connected: then nothing is left to do. Or it shows the entries: a yes renews them. For Codex the person then starts Codex again and trusts them: it asks, or `/hooks` shows them.
 
-Pi's file only points to the mod, so it is seldom old. But a Pi that was open during the update goes on with the earlier version: the person types `/quit` there and starts it again.
+Pi's file only points to the mod, so it is seldom old. But a Pi that was open during the update goes on with the earlier version, also after `/reload`: the person types `/quit` there and starts it again.
 
-## 6. The other computers
+## 6. Tell the person
 
-If step 1 found a [shared party](SHARE.md), all computers that share it need the same version. Tell them to update the others too, at once: the same line, pasted to an agent there.
+The commit and date before and after, what is new in a line or two, what you did, which folder the repo is in, and what is left for them to do. If the party is shared, name the computers that still have to be updated, with Herdr closed until then.
 
-At the end, tell the person the commit and date before and after, what is new in a line or two, what you did, which folder the repo is in, and what is left for them to do.
+## Go back to the version before
+
+It works: the save stays readable for the old version. What only the new one has is gone until the next update.
+
+In the folder of the repo, with the commit from before in place of `BEFORE`:
+
+```sh
+git switch --detach BEFORE
+```
+
+Then do steps 3 and 4 again; with a shared party, on all computers together, as in 3B. `git switch main` brings the repo back to the newest version, for the next update.
