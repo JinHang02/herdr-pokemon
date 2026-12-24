@@ -51,13 +51,13 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | PET, which writes nothing                                    | menu:138, 140            | menu-pet                             | ok           |
 | The hop and the heart of a PET                               | scene.test:747           | menu-pet                             | unit only    |
 | EVOLVE: now                                                  | evolve:85, 103           | menu-ready, menu-evolve              | ok           |
-| EVOLVE: the row names the form of the region, and gives it   | evolve:142, 146          | evolve-galar-row                     | to run       |
+| EVOLVE: the row names the form of the region, and gives it   | evolve:142, 146          | evolve-galar-row                     | ok           |
 | EVOLVE: stop it, let it again                                | menu:154, 160            | menu-evolve-stopped                  | ok           |
 | EVOLVE: why not yet                                          | hours:73                 | hours-refused                        | ok           |
 | LEAD, which the lead has not                                 | menu:38, 165             | menu-lead                            | ok           |
 | SWAP W/ PC: pages, search, no match                          | menu:172, 177, 195       | menu-swap, menu-swap-none            | ok           |
 | Its search: ♀, ♂, accents, letters of any language           | party-menu.test:240      |                                      | unit only    |
-| SWAP W/ PC: a name typed without its signs                   | menu:188                 | menu-swap-mr-mime, menu-swap-flabebe | to run       |
+| SWAP W/ PC: a name typed without its signs                   | menu:188                 | menu-swap-mr-mime, menu-swap-flabebe | ok           |
 | NICKNAME: typed, pasted, refused, cancelled, cleared         | menu:204, 214, 225, 241  | menu-nickname                        | ok           |
 | MOVE TO PC: no and yes                                       | menu:249, 252            | menu-move                            | ok           |
 | RELEASE: no and yes                                          | menu:261, 265            | menu-release                         | ok           |
@@ -81,7 +81,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | It breaks free and stays                                      | catch:82, 85                               | catch-broke-free           | ok        |
 | It flees                                                      | catch:87, 89                               | catch-fled                 | ok        |
 | Caught: into the party, else the PC Box                       | catch:97, 102                              | catch-party, catch-box     | ok        |
-| With no one in the party it has its own size, and is caught   | catch:146, 147                             | catch-empty-party          | to run    |
+| With no one in the party it has its own size, and is caught   | catch:146, 147                             | catch-empty-party          | ok        |
 | No room: no ball flies                                        | catch:111, 112                             | catch-full                 | ok        |
 | Seen and caught in the Pokédex                                | catch:68, 97                               |                            | ok        |
 | The odds by species                                           | catch.test:71                              |                            | unit only |
@@ -158,7 +158,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Not enough ₽; no more than 999                              | screens:146, 77                 | screens-mart-too-dear, screens-mart-bag-full | ok     |
 | By typing: `buy`                                            | commands:113                    |                                              | ok     |
 | Shut while a visitor is out                                 | catch:70                        |                                              | ok     |
-| A click on a Pokémon beside it opens no menu, then or later | screens:84, 88, 91              | screens-mart-clicked-beside                  | to run |
+| A click on a Pokémon beside it opens no menu, then or later | screens:84, 88, 91              | screens-mart-clicked-beside                  | ok     |
 
 ## 8. Regions
 
@@ -235,7 +235,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | The starters of Kanto and Johto                                                     | screens:258, 225                                 |                                        | ok        |
 | The starters of the six other regions                                               | region-starters.test:375, travel-regions.test:40 |                                        | unit only |
 | `restart`: no and yes                                                               | screens:247, 250; journey:150, 156               | screens-restart                        | ok        |
-| After it the strip is empty, also with the choice put off                           | journey:160                                      | journey-restarted-empty                | to run    |
+| After it the strip is empty, also with the choice put off                           | journey:160                                      | journey-restarted-empty                | ok        |
 
 ## 12. Settings
 
@@ -293,8 +293,8 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 | A commit in the middle of a turn: paid within a minute, once                                     | hooks:289, 291              |                                   | ok        |
 | `/pokemon-play` for each of them                                                                 | plays:61                    | plays-normal-push-2 …             | ok        |
 | Connecting and disconnecting                                                                     | connect:152, 194            | connect-claude, disconnect-claude | ok        |
-| Codex alone: a failure that nothing proves shows and pays nothing                                | hooks:155                   |                                   | to run    |
-| Pi alone: a subagent's own Pi tells nothing; two at once are told apart                          | hooks:223, 239              |                                   | to run    |
+| Codex alone: a failure that nothing proves shows and pays nothing                                | hooks:155                   |                                   | ok        |
+| Pi alone: a subagent's own Pi tells nothing; two at once are told apart                          | hooks:223, 239              |                                   | ok        |
 | Pi's file: put there, deleted, a person's own left                                               | connect:167, 205            | connect-pi, disconnect-pi         | ok        |
 | The real Pi: a turn, tests and a commit paid once, and no more once disconnected                 | pi:70, 76, 82               | pi-passed, pi-failed              | ok        |
 | The real Pi: filtered and cut outputs, two at once, Escape, compaction, a subagent, the mod gone | e2e/pi-real.mjs             |                                   | ok        |
@@ -404,83 +404,83 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 
 | Feature                                                                     | Check                                       | Capture                             | Result    |
 | --------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------- | --------- |
-| Opened by the command, closed by the same; the keys go back to the terminal | windows:70, 75                              | windows-box                         | to run    |
-| Opened from the command box                                                 | windows:243, commands:146                   | windows-from-the-box                | to run    |
+| Opened by the command, closed by the same; the keys go back to the terminal | windows:70, 75                              | windows-box                         | ok        |
+| Opened from the command box                                                 | windows:243, commands:146                   | windows-from-the-box                | ok        |
 | Right click on the Poké Ball                                                | tests/herdr/box-view.test:156               |                                     | unit only |
-| Links from Box to Pokédex to Mart to Region, and back to the same place     | windows:92, 98, 99                          | windows-region, windows-back        | to run    |
-| A letter searches; Escape takes one step back at a time                     | windows:104, 116, 121                       | windows-search                      | to run    |
-| Undo of a swap                                                              | windows:126, 130, 131                       | windows-swapped                     | to run    |
-| An answer that is lost: found out, and told                                 | windows:136, 149                            |                                     | to run    |
-| A save that can't be written: the buttons are off, and say why              | windows:143                                 | windows-unwritten                   | to run    |
-| Closed in the middle of a change: it is made, and a toast tells             | windows:165, 166                            | windows-shut                        | to run    |
-| A smaller app window: opened again to fit, at the same place                | windows:177, 183                            | windows-small                       | to run    |
-| A crossing under the open window                                            | windows:188, 193                            | windows-crossing                    | to run    |
-| The mod loaded again under it: the word typed and the change are kept       | windows:212, 213, 217                       | windows-reloaded                    | to run    |
-| Light and dark, at once                                                     | windows:230, 234                            | windows-light-dex, windows-dark-dex | to run    |
-| Sailed while the Pokémon rest                                               | windows:258, 259                            | windows-sailed-at-rest              | to run    |
-| At rest nothing is drawn                                                    | windows:160, window-dex:272, window-box:251 |                                     | to run    |
+| Links from Box to Pokédex to Mart to Region, and back to the same place     | windows:92, 98, 99                          | windows-region, windows-back        | ok        |
+| A letter searches; Escape takes one step back at a time                     | windows:104, 116, 121                       | windows-search                      | ok        |
+| Undo of a swap                                                              | windows:126, 130, 131                       | windows-swapped                     | ok        |
+| An answer that is lost: found out, and told                                 | windows:136, 149                            |                                     | ok        |
+| A save that can't be written: the buttons are off, and say why              | windows:143                                 | windows-unwritten                   | ok        |
+| Closed in the middle of a change: it is made, and a toast tells             | windows:165, 166                            | windows-shut                        | ok        |
+| A smaller app window: opened again to fit, at the same place                | windows:177, 183                            | windows-small                       | ok        |
+| A crossing under the open window                                            | windows:188, 193                            | windows-crossing                    | ok        |
+| The mod loaded again under it: the word typed and the change are kept       | windows:212, 213, 217                       | windows-reloaded                    | ok        |
+| Light and dark, at once                                                     | windows:230, 234                            | windows-light-dex, windows-dark-dex | ok        |
+| Sailed while the Pokémon rest                                               | windows:258, 259                            | windows-sailed-at-rest              | ok        |
+| At rest nothing is drawn                                                    | windows:160, window-dex:272, window-box:251 |                                     | ok        |
 
 ### Pokédex
 
 | Feature                                                                    | Check                    | Capture                             | Result |
 | -------------------------------------------------------------------------- | ------------------------ | ----------------------------------- | ------ |
-| The list by keys: on, to the end, to the start                             | window-dex:94, 96, 99    | dex-open, dex-end                   | to run |
-| Found by nickname, by an unseen one's whole name; nobody found             | window-dex:103, 113, 108 | dex-mochi, dex-greninja, dex-nobody | to run |
-| Only the unseen, and what opens the next region                            | window-dex:119, 122      | dex-unseen                          | to run |
-| One region, and all 905 at once                                            | window-dex:129, 138, 141 | dex-regions, dex-all                | to run |
-| A family of nine, all of it reached by keys, and a stone's way to the Mart | window-dex:234, 235, 150 | dex-eevee, dex-small-eevee-end      | to run |
-| Evolves after its question                                                 | window-dex:187, 193, 197 | dex-question, dex-evolved           | to run |
+| The list by keys: on, to the end, to the start                             | window-dex:94, 96, 99    | dex-open, dex-end                   | ok     |
+| Found by nickname, by an unseen one's whole name; nobody found             | window-dex:103, 113, 108 | dex-mochi, dex-greninja, dex-nobody | ok     |
+| Only the unseen, and what opens the next region                            | window-dex:119, 122      | dex-unseen                          | ok     |
+| One region, and all 905 at once                                            | window-dex:129, 138, 141 | dex-regions, dex-all                | ok     |
+| A family of nine, all of it reached by keys, and a stone's way to the Mart | window-dex:234, 235, 150 | dex-eevee, dex-small-eevee-end      | ok     |
+| Evolves after its question                                                 | window-dex:187, 193, 197 | dex-question, dex-evolved           | ok     |
 
 ### PC Box
 
 | Feature                                                | Check                         | Capture                                 | Result    |
 | ------------------------------------------------------ | ----------------------------- | --------------------------------------- | --------- |
-| Found by name, swapped in by Enter, taken back by Undo | window-box:114, 123, 127      | window-box-preview, window-box-swapped  | to run    |
-| A party member's place given away                      | window-box:134, 139           | window-box-aim, window-box-aimed        | to run    |
-| Make lead, to the box, back into the party             | window-box:141, 143, 148      | window-box-room                         | to run    |
-| Nickname: refused, cancelled, kept until it is saved   | window-box:171, 174, 180, 182 | window-box-name, window-box-name-bad    | to run    |
-| Held item: taken, given; Everstone on and off          | window-box:200, 204, 207, 210 | window-box-item, window-box-everstone   | to run    |
-| Rare Candy                                             | window-box:217                | window-box-candy                        | to run    |
-| Release: Enter alone keeps it, a yes lets it go        | window-box:225, 227           | window-box-release, window-box-released | to run    |
-| Evolves by a stone, after its question                 | window-box:232, 235           | window-box-evolve, window-box-evolved   | to run    |
-| Shiny only, nothing found, all again                   | window-box:243, 246           | window-box-shiny, window-box-nothing    | to run    |
-| The first partner, with an empty box                   | window-box:318                | window-box-partner, window-box-first    | to run    |
+| Found by name, swapped in by Enter, taken back by Undo | window-box:114, 123, 127      | window-box-preview, window-box-swapped  | ok        |
+| A party member's place given away                      | window-box:134, 139           | window-box-aim, window-box-aimed        | ok        |
+| Make lead, to the box, back into the party             | window-box:141, 143, 148      | window-box-room                         | ok        |
+| Nickname: refused, cancelled, kept until it is saved   | window-box:171, 174, 180, 182 | window-box-name, window-box-name-bad    | ok        |
+| Held item: taken, given; Everstone on and off          | window-box:200, 204, 207, 210 | window-box-item, window-box-everstone   | ok        |
+| Rare Candy                                             | window-box:217                | window-box-candy                        | ok        |
+| Release: Enter alone keeps it, a yes lets it go        | window-box:225, 227           | window-box-release, window-box-released | ok        |
+| Evolves by a stone, after its question                 | window-box:232, 235           | window-box-evolve, window-box-evolved   | ok        |
+| Shiny only, nothing found, all again                   | window-box:243, 246           | window-box-shiny, window-box-nothing    | ok        |
+| The first partner, with an empty box                   | window-box:318                | window-box-partner, window-box-first    | ok        |
 | Dragged onto one of the party                          | tests/herdr/view-box.test:797 |                                         | unit only |
 
 ### Mart
 
 | Feature                                              | Check                          | Capture                         | Result |
 | ---------------------------------------------------- | ------------------------------ | ------------------------------- | ------ |
-| Enter leads to the button and pays nothing           | window-mart:41, 43             | mart-keys                       | to run |
-| How many; paid once however often it is pressed      | window-mart:48, 51, 54         | mart-three, mart-bought         | to run |
-| No more than the money allows                        | window-mart:59, 67             | mart-poor                       | to run |
-| Search over all shelves; nothing found buys nothing  | window-mart:71, 78, 81         | mart-search, mart-nothing       | to run |
-| A stone used on one of the party, after its question | window-mart:90, 94, 97         | mart-works-on, mart-question    | to run |
-| Links to the Box, the Pokédex and the map, and back  | window-mart:114, 118, 124, 116 |                                 | to run |
-| A ticket bought, and the crossing from the map       | window-mart:138, 142, 145      | mart-unova-bought, mart-to-sail | to run |
+| Enter leads to the button and pays nothing           | window-mart:41, 43             | mart-keys                       | ok     |
+| How many; paid once however often it is pressed      | window-mart:48, 51, 54         | mart-three, mart-bought         | ok     |
+| No more than the money allows                        | window-mart:59, 67             | mart-poor                       | ok     |
+| Search over all shelves; nothing found buys nothing  | window-mart:71, 78, 81         | mart-search, mart-nothing       | ok     |
+| A stone used on one of the party, after its question | window-mart:90, 94, 97         | mart-works-on, mart-question    | ok     |
+| Links to the Box, the Pokédex and the map, and back  | window-mart:114, 118, 124, 116 |                                 | ok     |
+| A ticket bought, and the crossing from the map       | window-mart:138, 142, 145      | mart-unova-bought, mart-to-sail | ok     |
 
 ### Region
 
 | Feature                                                               | Check                       | Capture                                       | Result |
 | --------------------------------------------------------------------- | --------------------------- | --------------------------------------------- | ------ |
-| The first partner: picked, asked, chosen                              | window-region:24, 27, 34    | region-picked, region-question, region-chosen | to run |
-| The map by keys                                                       | window-region:40, 44        | region-next, region-keys                      | to run |
-| Links to the Pokédex and the Mart, and back                           | window-region:51, 55, 63    | region-buyable                                | to run |
-| Sails, which closes the window                                        | window-region:68, 69        | region-sail                                   | to run |
-| A save from before the regions: keep, or start fresh after a question | window-region:106, 112, 121 | region-old, region-old-question, region-fresh | to run |
+| The first partner: picked, asked, chosen                              | window-region:24, 27, 34    | region-picked, region-question, region-chosen | ok     |
+| The map by keys                                                       | window-region:40, 44        | region-next, region-keys                      | ok     |
+| Links to the Pokédex and the Mart, and back                           | window-region:51, 55, 63    | region-buyable                                | ok     |
+| Sails, which closes the window                                        | window-region:68, 69        | region-sail                                   | ok     |
+| A save from before the regions: keep, or start fresh after a question | window-region:106, 112, 121 | region-old, region-old-question, region-fresh | ok     |
 
 ### Their parts and pictures
 
 | Feature                                                                 | Check                       | Capture                                       | Result |
 | ----------------------------------------------------------------------- | --------------------------- | --------------------------------------------- | ------ |
-| Every part in light and dark, at four sizes down to 616 points wide     | kit:83, 189                 | kit-dex-light-616                             | to run |
-| The side by its own keys, to its end                                    | kit:97, 110                 | kit-side-dark                                 | to run |
-| Drop-down, search, question, menu and drag by keys and pointer          | kit:126, 144, 151, 170, 179 | kit-select-dark, kit-menu-dark, kit-drag-dark | to run |
-| 960 entries: no drawing longer than 50 ms                               | kit:189                     |                                               | to run |
-| Large pictures: only those in sight, each once, four at a time          | pictures:132, 137, 139      | pictures-0                                    | to run |
-| 100 MB at most: the oldest go first                                     | pictures:141                |                                               | to run |
-| One site refuses: the other gives them                                  | pictures:169, 170           | pictures-refused-0                            | to run |
-| Closed: nothing more is asked for; "remove from my layout" deletes them | pictures:156, 175           | pictures-cleared                              | to run |
+| Every part in light and dark, at four sizes down to 616 points wide     | kit:83, 189                 | kit-dex-light-616                             | ok     |
+| The side by its own keys, to its end                                    | kit:97, 110                 | kit-side-dark                                 | ok     |
+| Drop-down, search, question, menu and drag by keys and pointer          | kit:126, 144, 151, 170, 179 | kit-select-dark, kit-menu-dark, kit-drag-dark | ok     |
+| 960 entries: no drawing longer than 50 ms                               | kit:189                     |                                               | ok     |
+| Large pictures: only those in sight, each once, four at a time          | pictures:132, 137, 139      | pictures-0                                    | ok     |
+| 100 MB at most: the oldest go first                                     | pictures:141                |                                               | ok     |
+| One site refuses: the other gives them                                  | pictures:169, 170           | pictures-refused-0                            | ok     |
+| Closed: nothing more is asked for; "remove from my layout" deletes them | pictures:156, 175           | pictures-cleared                              | ok     |
 
 ## Speed
 
