@@ -16,7 +16,7 @@ import {
   cardFace,
   chips,
   empty,
-  evolution,
+  evolutionParts,
   field,
   foot,
   header,
@@ -583,7 +583,7 @@ function left(hands: H): Element[] {
   ]
 }
 
-function chain(hands: H, page: DexPage, { title, stages }: ReturnType<typeof chainsOf>[number]): Element {
+function chain(hands: H, page: DexPage, { title, stages }: ReturnType<typeof chainsOf>[number]): (() => Element)[] {
   const { ui, s, desk } = hands
   const isLong = stages.some(stage => stage.length > 2)
   const steps = stages.map((stage, depth) =>
@@ -608,7 +608,11 @@ function chain(hands: H, page: DexPage, { title, stages }: ReturnType<typeof cha
       },
     })),
   )
-  return section(ui, title, [evolution(ui, { paint: paintOf(page.types, ui.p.isDark), stages: steps })])
+  // A part each, or the keys would pass over what a low window doesn't show of a long one.
+  return [
+    () => section(ui, title, []),
+    ...evolutionParts(ui, { paint: paintOf(page.types, ui.p.isDark), stages: steps }),
+  ]
 }
 
 // A press that evolves one of them, or what has to be done first.
@@ -732,7 +736,7 @@ function right(hands: H): Element {
         }
       : { line: 'Not seen yet' }),
   })
-  const chains = chainsOf(page, hands.family(page.number), desk).map(it => () => chain(hands, page, it))
+  const chains = chainsOf(page, hands.family(page.number), desk).map(it => chain(hands, page, it))
   const look = where(hands, page)
   const { forms } = page
   const more = forms.length - MOST_FORMS

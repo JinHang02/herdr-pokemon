@@ -165,6 +165,16 @@ export default async function (box) {
   await look('small')
   await ask('choose', '133')
   await look('small-eevee')
+  // The keys reach every way of its nine, and what has them is in sight.
+  const reached = []
+  for (let n = 0; n < 40 && !reached.includes('step-0-700-regular'); n++) {
+    await ask('key', 'tab')
+    reached.push((await till(s => s.desk)).desk.at)
+  }
+  for (const id of ['134', '135', '136', '196', '197', '470', '471', '700'].map(n => `step-0-${n}-regular`))
+    assert.ok(reached.includes(id), `${id} is not among ${reached}`)
+  assert.ok(reached.includes('way-0-471-regular-0'))
+  await look('small-eevee-end')
   await ask('press', 'region')
   await look('small-regions')
   await ask('key', 'escape')
