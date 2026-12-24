@@ -176,6 +176,34 @@ test('one that waits on a machine out of reach stops no one, and its turn is sti
   }
 })
 
+test('one that works on a machine out of reach lets the party rest, and is paid once when it is back', async () => {
+  for (const at of ['a', 'den/t1']) {
+    const { see } = open()
+    const two = (status: string, isAway = false) => [
+      agent('a', 'idle', { focused: at === 'a' }),
+      agent('den/t1', status, { focused: at !== 'a', isLocal: false, isAway }),
+    ]
+    await see(0, ...two('working'))
+    const rest = await see(1000, ...two('working', true))
+    assert.deepEqual(rest, at === 'a' ? [] : ['wake'])
+    const night = [...(await see(5 * MIN, ...two('working', true))), ...(await see(5 * MIN, ...two('working', true)))]
+    assert.deepEqual(night, ['sleep'], at)
+    assert.deepEqual(await see(1000, ...two('working')), [at === 'a' ? 'wake' : 'turn-start'], 'within reach again')
+    await see(1000, ...two('done'))
+    const paid = [...(await see(1000, ...two('done'))), ...(await see(1000, ...two('done', true)))]
+    paid.push(...(await see(1000, ...two('done'))))
+    assert.equal(paid.filter(p => p === '+2').length, 1)
+    // Done while it was out of reach: paid once as well.
+    await see(1000, ...two('working'))
+    await see(1000, ...two('working', true))
+    await see(1000, ...two('done'))
+    assert.equal(
+      [...(await see(1000, ...two('done'))), ...(await see(1000, ...two('done')))].join().split('+2').length,
+      2,
+    )
+  }
+})
+
 test('one left in an error keeps them alert for 5 minutes, then lets them sleep', async () => {
   const { see, says } = open()
   await says('working', 'error')

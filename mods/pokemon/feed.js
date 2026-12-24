@@ -125,12 +125,12 @@ export function createFeed(out
       watched = agents.find(a => a.focused)?.address ?? watched
       const at = agents.find(a => a.address === watched)
       const turn = turns.get(watched)
-      const waiting = agents.filter(a => a.status === 'blocked' && !a.isAway)
-      const isLost = at?.status === 'blocked' && !waiting.includes(at)
-      const isOver = !turn || isLost || (turn.answeredAt !== null && turn.restsSince !== null)
+      // One on a machine out of reach stays as it last was, for as long as that takes: its turn is kept, no more.
+      const busy = agents.filter(a => (a.status === 'working' || a.status === 'blocked') && !a.isAway)
+      const waiting = busy.filter(a => a.status === 'blocked')
+      const isOver = !turn || at?.isAway || (turn.answeredAt !== null && turn.restsSince !== null)
       isHeld = waiting.some(a => a !== at)
-      const isBusy = waiting.length > 0 || agents.some(a => a.status === 'working')
-      if (isBusy) quietSince = null
+      if (busy.length) quietSince = null
       else if (isBack || watched !== before) quietSince = now
       else quietSince ??= now
       const isQuiet = quietSince !== null && now - quietSince >= SLEEP_MS
@@ -141,7 +141,7 @@ export function createFeed(out
       if (!isHeld && ended.some(e => e.agent === at && e.isPaid)) event = 'turn-answer'
       else if (next !== shown || watched !== before)
         event = ({ idle: 'wake', working: 'turn-start', blocked: 'blocked' }         )[next]
-      else if (next === 'idle' && (isBack || (isBusy && (isAsleep || now - toldAt >= STIR_MS)))) event = 'wake'
+      else if (next === 'idle' && (isBack || (busy.length && (isAsleep || now - toldAt >= STIR_MS)))) event = 'wake'
       else if (isQuiet && !isAsleep) event = 'sleep'
       shown = next
       isBack = false
