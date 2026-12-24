@@ -44,7 +44,7 @@ export function buyTicket(save      , cash        , r              )         {
       spent: (save.spent ?? 0) + TICKET_PRICE,
       journey: { ...save.journey, tickets: [...save.journey.tickets, r.id] },
     },
-    text: `Bought the ${r.name} ferry ticket. Sail with /pokemon travel ${r.id}`,
+    text: `Bought the ${r.name} ferry ticket.`,
     isError: false,
   }
 }

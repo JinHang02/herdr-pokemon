@@ -141,6 +141,8 @@ export default async function (box) {
   // EVOLVE: ready, kept from it, and let again. Evolving itself is the scenario evolve's.
   // The second press of a double click would stop it from evolving.
   await menuOf('charmander')
+  await says('READY')
+  shot('menu-ready')
   await doubleClick('EVOLVE')
   await says('EVOLVE INTO CHARMELEON NOW')
   await sleep(700)

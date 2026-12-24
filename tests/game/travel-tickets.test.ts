@@ -101,7 +101,7 @@ test(
   },
 )
 
-test('₽160,000 and one click on Buy: owned, ₽10,000 left, and the title says how to sail', KIT, async ($, on) => {
+test('₽160,000 and one click on Buy: owned, ₽10,000 left, and the title says so', KIT, async ($, on) => {
   const w = await begin($, on, player(160_000))
   const band = await ticketsTab($)
   await clickMart(band, 'buy')
@@ -109,7 +109,7 @@ test('₽160,000 and one click on Buy: owned, ₽10,000 left, and the title says
   expect(stateOf(p, 'johto')).toBe('owned')
   expect(p).toMatchObject({
     balance: 10_000,
-    message: 'Bought the Johto ferry ticket. Sail with Pokémon… › travel johto',
+    message: 'Bought the Johto ferry ticket.',
     isError: false,
   })
   expect(w.saveNow().journey.tickets).toEqual(['johto'])

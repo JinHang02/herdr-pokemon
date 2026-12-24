@@ -1440,7 +1440,7 @@ async function buyCommand($: EngineInterface, args: string): Promise<string> {
     const bought = await buyTicketItem($, ticket, count)
     if (bought.isError) return bought.text
     await sync($).catch(() => {})
-    return `${bought.text}\n${formatMoney(balanceOf(save, cash))} left.`
+    return `${bought.text} Sail with /pokemon travel ${ticket.id}\n${formatMoney(balanceOf(save, cash))} left.`
   }
   const found = splitGive(words)
   if (!found || found.rest.length) {
@@ -1833,10 +1833,8 @@ async function announceReady($: EngineInterface) {
       ? { ...s, party: s.party.map(m => (ids.includes(m.id) ? { ...m, isAnnounced: true as const } : m)) }
       : s
   })
-  // At the start it may not be drawn yet: that isn't hidden.
-  const isHidden = placed && !band
-  const how = `${isHidden ? 'Show the strip, click' : 'Click'} it, then EVOLVE.`
-  for (const m of told) $.ui.toast(`${callOf(m)} is ready to evolve! ${how}`, { timeoutMs: 6000 })
+  for (const m of told)
+    $.ui.toast(`${callOf(m)} is ready to evolve! Click it in the strip, then EVOLVE.`, { timeoutMs: 6000 })
 }
 
 const RESTING = 'Your Pokémon are resting. To bring them back, use the command: /pokemon on.'

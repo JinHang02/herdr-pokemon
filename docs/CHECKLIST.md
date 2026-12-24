@@ -16,7 +16,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 
 | Feature                                                | Check                     | Capture                          | Result    |
 | ------------------------------------------------------ | ------------------------- | -------------------------------- | --------- |
-| Up to three, the lead first                            | save:32, menu:163         | save-changed, menu-lead          | ok        |
+| Up to three, the lead first                            | save:32, menu:165         | save-changed, menu-lead          | ok        |
 | They walk about by themselves                          | agents:68                 | agents-idle                      | ok        |
 | The lead is drawn in front; they keep inside the strip | scene.test:101, 93        | agents-idle                      | unit only |
 | An agent works: they run                               | agents:34                 | agents-working                   | ok        |
@@ -48,18 +48,18 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | ITEM: a Rare Candy is a level                                | menu:130                 | menu-rare-candy              | ok           |
 | PET, which writes nothing                                    | menu:137, 139            | menu-pet                     | ok           |
 | The hop and the heart of a PET                               | scene.test:737           | menu-pet                     | unit only    |
-| EVOLVE: now                                                  | evolve:80, 97            | menu-evolve                  | ok           |
-| EVOLVE: stop it, let it again                                | menu:151, 157            | menu-evolve-stopped          | ok           |
+| EVOLVE: now                                                  | evolve:80, 97            | menu-ready, menu-evolve      | ok           |
+| EVOLVE: stop it, let it again                                | menu:153, 159            | menu-evolve-stopped          | ok           |
 | EVOLVE: why not yet                                          | hours:73                 | hours-refused                | ok           |
-| LEAD, which the lead has not                                 | menu:37, 162             | menu-lead                    | ok           |
-| SWAP W/ PC: pages, search, no match                          | menu:169, 174, 182       | menu-swap, menu-swap-none    | ok           |
-| NICKNAME: typed, pasted, refused, cancelled, cleared         | menu:191, 201, 212, 228  | menu-nickname                | ok           |
-| MOVE TO PC: no and yes                                       | menu:236, 239            | menu-move                    | ok           |
-| RELEASE: no and yes                                          | menu:248, 252            | menu-release                 | ok           |
-| CANCEL, Escape, and a letter that goes to the command box    | menu:260, 247, 263       |                              | ok           |
-| The last one can't leave                                     | menu:257                 | menu-last                    | ok           |
-| Arrow keys and Enter                                         | menu:78, 171, 80         |                              | ok           |
-| Left alone for a minute it closes                            | menu:269                 |                              | ok           |
+| LEAD, which the lead has not                                 | menu:37, 164             | menu-lead                    | ok           |
+| SWAP W/ PC: pages, search, no match                          | menu:171, 176, 184       | menu-swap, menu-swap-none    | ok           |
+| NICKNAME: typed, pasted, refused, cancelled, cleared         | menu:193, 203, 214, 230  | menu-nickname                | ok           |
+| MOVE TO PC: no and yes                                       | menu:238, 241            | menu-move                    | ok           |
+| RELEASE: no and yes                                          | menu:250, 254            | menu-release                 | ok           |
+| CANCEL, Escape, and a letter that goes to the command box    | menu:262, 249, 265       |                              | ok           |
+| The last one can't leave                                     | menu:259                 | menu-last                    | ok           |
+| Arrow keys and Enter                                         | menu:78, 173, 80         |                              | ok           |
+| Left alone for a minute it closes                            | menu:271                 |                              | ok           |
 | Its Pokémon gone meanwhile: it says so and closes            | party-menu-flow.test:420 |                              | unit only    |
 
 ## 3. Wild visitors
@@ -118,7 +118,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | The form of the time of day: Midnight Lycanroc                  | hours:101                      | hours-lycanroc                 | ok        |
 | The form of the region chosen: Alola                            | evolve:126                     | evolve-alola                   | ok        |
 | The form of the region chosen: Hisui                            | region.test:131                |                                | unit only |
-| Everstone                                                       | menu:151, commands:111         | menu-evolve-stopped            | ok        |
+| Everstone                                                       | menu:153, commands:111         | menu-evolve-stopped            | ok        |
 | Manual: told when it is ready                                   | evolve:77                      | evolve-rays                    | ok        |
 | Auto                                                            | evolve:172, journey:124        | evolve-auto, journey-by-itself | ok        |
 | Two ready at once: one after the other                          | evolution-screen-band.test:384 |                                | unit only |
@@ -135,7 +135,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | `bag`, `give`, `take`, `everstone`                      | commands:110, 111    |                       | ok     |
 | Give and take by the menu                               | menu:96, 102         | menu-items, menu-take | ok     |
 | What is used up leaves the Bag, what is held comes back | evolve:110, menu:121 |                       | ok     |
-| All of it is there after a restart                      | menu:273             | menu-restarted        | ok     |
+| All of it is there after a restart                      | menu:275             | menu-restarted        | ok     |
 
 ## 7. The PokéMart
 
@@ -351,7 +351,7 @@ Each with the payloads of Claude Code (`hooks`) and of Codex (`hooks-codex`, whi
 | A visitor, one caught, no room, one that ran off | catch:52, 109, 115, 125, 57 | catch-party  | ok                |
 | Ready to evolve                                  | evolve:77                   | evolve-rays  | ok                |
 | An evolution that has happened                   | evolve:98                   | evolve-white | ok                |
-| The menu's: refused, petted, named               | menu:88, 137, 191, 227      | menu-pet     | ok                |
+| The menu's: refused, petted, named               | menu:88, 137, 193, 229      | menu-pet     | ok                |
 | A starter, a save kept                           | screens:211, 48             |              | ok                |
 | An answer that comes with the box shut           | box:164                     |              | ok                |
 | A damaged save                                   | save:66                     | save-damaged | ok                |

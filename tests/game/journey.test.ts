@@ -50,7 +50,7 @@ test('buying the Johto ticket spends ₽150,000 and owns it (A32)', () => {
   const r = buyTicket(ready(160_000), 0, JOHTO)
   expect(r).toEqual({
     save: { ...ready(160_000), spent: 150_000, journey: { ...keptJourney(), tickets: ['johto'] } },
-    text: 'Bought the Johto ferry ticket. Sail with /pokemon travel johto',
+    text: 'Bought the Johto ferry ticket.',
     isError: false,
   })
   expect(balanceOf(r.save, 0)).toBe(10_000)
@@ -133,7 +133,7 @@ test('the Hoenn ticket opens on 60 of Johto’s 100 seen, and is added after Joh
     { tickets: ['johto'], current: 'johto', starters: { johto: 'due' } },
   )
   const r = buyTicket(save, 0, HOENN)
-  expect(r.text).toBe('Bought the Hoenn ferry ticket. Sail with /pokemon travel hoenn')
+  expect(r.text).toBe('Bought the Hoenn ferry ticket.')
   expect(r.save.journey).toEqual({ ...save.journey, tickets: ['johto', 'hoenn'] })
 })
 
