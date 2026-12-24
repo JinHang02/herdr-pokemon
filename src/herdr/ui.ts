@@ -198,6 +198,18 @@ export class Ui {
     this.p = paletteFor(theme().background!)
     this.stops = []
     this.no = null
+    this.showing = { name: '' }
+  }
+
+  /** The one that is drawn: its key in the list, if there is one, and the name over its picture. */
+  showing: { key?: string; name: string } = { name: '' }
+  private shown: { family?: Family; key?: string; name?: string } = {}
+  /** Called by the frame: the side starts at the top for another one, and stays where it is while the same one changes. */
+  startSide() {
+    const { family, showing, shown } = this
+    const isSame = showing.key === undefined ? showing.name === shown.name : showing.key === shown.key
+    if ((family !== shown.family || !isSame) && this.sideScroll.offset().y > 0) this.sideScroll.scroll_to_item(0)
+    this.shown = { ...shown, family, ...showing }
   }
 
   /** A part that takes the keyboard, in the order of the Tab key. */
