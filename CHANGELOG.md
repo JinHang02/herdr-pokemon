@@ -20,3 +20,4 @@
 - A thrown ball flies at once, and a visitor can be aimed at as soon as it stands still, however slow the network is.
 - Tests pay only when nothing in what they print looks like a failure: not one before a later pass, nor when a pipe cut the failures away, nor when no test ran.
 - Wild Pokémon still come after the computer's clock was set back, and time together counts once on two Macs whose clocks differ.
+- The weather no longer comes round every 11 days: for a year at a time, an hour of the day could have fog on every third day and never rain.

@@ -198,7 +198,8 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | The real moon                       | hours:81                          |                              | ok        |
 | Land and weather change by the hour | hours:120                         |                              | ok        |
 | Clouds, shimmer, stars, fireflies   | backdrop.test:49, scene.test:276  | plays-normal-night-2         | unit only |
-| A Water type hops in the rain       | weather.test:182                  |                              | unit only |
+| Every weather at every hour         | weather.test:47                   |                              | unit only |
+| A Water type hops in the rain       | weather.test:215                  |                              | unit only |
 
 ## 10. The PC box
 

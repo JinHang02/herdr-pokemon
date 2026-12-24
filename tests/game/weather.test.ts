@@ -44,6 +44,39 @@ test('the weather is picked per hour, the same all hour, mostly clear, snow only
   expect(snowy(cold)).toBeGreaterThan(snowy(warm))
 })
 
+test('over 10 years each hour of the day has the weather meant for it, also within a year, and no day is another over again', () => {
+  const HOURS = 10 * 365 * 24
+  const start = Date.UTC(2026, 0, 1) / 3_600_000
+  for (const landscape of LANDSCAPES) {
+    const all = Array.from({ length: HOURS + 24 * 365 }, (_, i) => weatherAt(start + i, landscape))
+    const isHigh = SNOWY.includes(landscape)
+    for (let h = 0; h < 24; h++) {
+      const snow = isHigh ? (h < 7 || h >= 19 ? 10 : 7) : 0
+      const meant = { rain: 15, fog: 8, snow, clear: 77 - snow }
+      const share = (w: Weather, from: number, days: number) =>
+        (100 * Array.from({ length: days }, (_, d) => all[(from + d) * 24 + h]).filter(it => it === w).length) / days
+      for (const w of WEATHERS) {
+        expect([landscape, h, w, Math.abs(share(w, 0, 3650) - meant[w]) < 3]).toEqual([landscape, h, w, true])
+        for (let year = 0; year < 10; year++)
+          expect([landscape, h, w, year, Math.abs(share(w, year * 365, 365) - meant[w]) < 11]).toEqual([
+            landscape,
+            h,
+            w,
+            year,
+            true,
+          ])
+      }
+    }
+    // Two hours are alike as often as the shares alone make them, the next one and any of a year.
+    const chance = isHigh ? 50 : 62
+    for (let lag = 1; lag < 24 * 365; lag += lag < 24 * 14 ? 1 : 23) {
+      let alike = 0
+      for (let i = 0; i < 24 * 365; i++) if (all[i] === all[i + lag]) alike++
+      expect([landscape, lag, Math.abs((100 * alike) / (24 * 365) - chance) < 7]).toEqual([landscape, lag, true])
+    }
+  }
+})
+
 test('rain falls in streaks that move, splashes on the grass, and never covers the sun', () => {
   const clear = paint('day', 'meadow', 'clear', 0)
   const rain = paint('day', 'meadow', 'rain', 0)
