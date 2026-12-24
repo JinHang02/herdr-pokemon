@@ -153,6 +153,29 @@ test('a turn that ends while another agent waits is paid and leaves the "!" up',
   assert.deepEqual(await see(1000, ...two('working')), [])
 })
 
+test('one that waited, closed out of view, lets the party go on', async () => {
+  const { see } = open()
+  assert.deepEqual(await see(0, agent('a', 'idle'), agent('b', 'blocked')), ['blocked'])
+  assert.deepEqual(await see(1000, agent('a', 'idle')), ['wake'])
+})
+
+test('one that waits on a machine out of reach stops no one, and its turn is still paid', async () => {
+  for (const at of ['a', 'den/t1']) {
+    const { see } = open()
+    const two = (status: string, isAway = false) => [
+      agent('a', 'idle', { focused: at === 'a' }),
+      agent('den/t1', status, { focused: at !== 'a', isLocal: false, isAway }),
+    ]
+    await see(0, ...two('working'))
+    assert.deepEqual(await see(1000, ...two('blocked')), ['blocked'])
+    assert.deepEqual(await see(1000, ...two('blocked', true)), ['wake'], at)
+    assert.deepEqual(await see(5 * MIN, ...two('blocked', true)), ['sleep'])
+    assert.deepEqual(await see(1000, ...two('blocked')), ['blocked'], 'within reach again')
+    await see(1000, ...two('done'))
+    assert.ok((await see(1000, ...two('done'))).includes('+2'))
+  }
+})
+
 test('one left in an error keeps them alert for 5 minutes, then lets them sleep', async () => {
   const { see, says } = open()
   await says('working', 'error')

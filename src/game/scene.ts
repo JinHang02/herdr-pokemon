@@ -31,8 +31,8 @@ const SPARK = [0xffffff, 0xfff27a, 0xffd84a]
 // Ready-to-evolve motes: gold as they rise, paler higher up, a white twinkle near the top.
 const MOTE = [0xffdf5e, 0xfff1a8, 0xfffbe8]
 const MOTES = 6
-// They move every other frame of a stroll: a ready Pokémon can wait for days, and each move is a redraw.
-const MOTE_STEP = STROLL_EVERY * 2
+// A ready Pokémon can wait for days, and each move is a redraw. A multiple of both rates, so they move evenly at each.
+const MOTE_STEP = CALM_EVERY * 2
 const MOTE_LIFE = ticks(3600)
 const DUST = [0xb5ab99, 0x968d7e, 0x6f685e]
 // A pat's heart, 5 by 4, and how far it floats up in its life.

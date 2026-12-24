@@ -7,6 +7,7 @@ import { XP } from './game/save.js'
                   
                        
                   
+                  
  
                                                                               
 
@@ -124,8 +125,9 @@ export function createFeed(out
       watched = agents.find(a => a.focused)?.address ?? watched
       const at = agents.find(a => a.address === watched)
       const turn = turns.get(watched)
-      const isOver = !turn || (turn.answeredAt !== null && turn.restsSince !== null)
-      const waiting = agents.filter(a => a.status === 'blocked')
+      const waiting = agents.filter(a => a.status === 'blocked' && !a.isAway)
+      const isLost = at?.status === 'blocked' && !waiting.includes(at)
+      const isOver = !turn || isLost || (turn.answeredAt !== null && turn.restsSince !== null)
       isHeld = waiting.some(a => a !== at)
       const isBusy = waiting.length > 0 || agents.some(a => a.status === 'working')
       if (isBusy) quietSince = null
@@ -172,8 +174,8 @@ export function createFeed(out
     },
     /** The person sees the party again. */
     isBack: () => void (isBack = true),
-    /** The agent the party is with. */
-    watched: () => watched,
+    /** The agent the party is with: none while another waits, or it would act out what that one's tools do. */
+    watched: () => (isHeld ? '' : watched),
     /** A commit paid for elsewhere. Answers false for one already paid. */
     count: (commit        ) => !isCounted(commit) && Boolean(counted.push(commit)),
     paid: () => counted,

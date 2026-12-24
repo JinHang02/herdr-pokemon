@@ -281,8 +281,14 @@ test("what an agent's hook wrote down shows, is paid once, and its commit is not
   add({ happenings: ['push', 'clone-start'] })
   await until(() => state().shows.includes('flight') && state().clones === 1)
   assert.equal(xp(), 0)
+  // While another agent waits the party stands still; what is earned then is paid all the same.
+  const [a] = box.agents
+  box.agents = [a!, { ...a!, address: 'b', status: 'blocked', focused: false }]
+  await until(() => state().isBlocked && state().clones === 0)
   add({ happenings: ['cheer'], tests: true, commit: id.slice(0, 7) })
   await until(() => xp() === 15)
+  box.agents = [a!]
+  await until(() => state().isWorking && state().clones === 1)
   add({ happenings: [], reply: true })
   await until(() => xp() === 17)
   box.commit = `${id} HEAD@{${Math.ceil((Date.now() + box.later) / 1000)}} b commit: text`

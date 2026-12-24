@@ -30,3 +30,23 @@ test('asleep, the band still draws its Zs at the calm rate and wakes for a turn 
   await w.clock.advance(100)
   expect(decode(w.band.cells).some((v, i) => i % 3 !== 0 && v === BUBBLE)).toBe(true)
 })
+
+// Half an hour of ticks: longer than a usual session test.
+const HALF_HOUR = { timeoutMs: 90_000 }
+test(
+  'no wild Pokémon comes by while an agent waits, and the one due comes after the answer',
+  HALF_HOUR,
+  async ($, on) => {
+    const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [] })] })
+    await cmd($, 'pokemon', 'party')
+    const band = (await mountBand($)) as { drawn: () => Promise<unknown> }
+    await band.drawn()
+    await $.agent.mood({ mood: 'blocked' })
+    const told = [...w.toasts]
+    for (let i = 0; i < 1800; i++) await w.clock.advance(1000)
+    expect(w.toasts).toEqual(told)
+    await $.agent.mood({ mood: 'wake' })
+    for (let i = 0; i < 5; i++) await w.clock.advance(1000)
+    expect(w.toasts.length).toBe(told.length + 1)
+  },
+)

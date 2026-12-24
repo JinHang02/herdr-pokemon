@@ -3312,10 +3312,12 @@ async function tick($: EngineInterface) {
   wildAt ??= now + WILD_EVERY[0]
   // A menu left alone closes by itself, so it can't keep the band awake (and dear) for good.
   if (menu && now - menu.at > MENU_IDLE_MS) closeMenu($)
-  // A visitor due while a screen plays (or a menu is open) comes once it has ended.
+  // A visitor due while a screen plays, a menu is open or an agent waits comes once that is over: left alone, a
+  // question would bring them all night.
   if (
     now >= wildAt &&
     !status.wild &&
+    !status.isBlocked &&
     !isAsleep(status) &&
     !screen &&
     !voyage &&
@@ -3351,7 +3353,8 @@ async function tick($: EngineInterface) {
     isButtonHidden = !isButtonHidden
     $.ui.invalidate('ui.render')
   }
-  // The places draw the frame themselves. A Pokémon that stops for a moment changes no rate: the rain would stutter.
+  // The places draw the frame themselves. A Pokémon that stops for a moment changes no rate, or the rain would stutter;
+  // one that skips does, for as long as it skips.
   const isPlaying = voyage || pitch || screen || menu || !isCalm(status)
   const every = isPlaying ? AIM_EVERY : isAsleep(status) ? CALM_EVERY : STROLL_EVERY
   if (isStirred || tickNo % every === 0) $.ui.invalidate('ui.render')

@@ -19,17 +19,12 @@ export default async function (box) {
   run('space.new', { name: 'e2e', folder: home })
   const a = await agent('a', plain, 'idle working done working')
   a.look()
-  const b = await agent('b', plain, 'working blocked done working blocked')
+  const b = await agent('b', plain, 'idle working blocked')
   const c = await agent('c', work, 'idle working done working blocked done')
-  await b.says('blocked')
 
-  // 5 minutes with `b` waiting for the person out of sight, then as long without work.
-  await agents('idle* blocked idle')
-  later(300_000)
-  await sleep(2000)
-  assert.ok(now().isBlocked && !now().isAsleep, 'one that waits keeps them up')
-  await b.says('done')
-  await earns('a question out of sight, answered', 2)
+  // 5 minutes without work.
+  await agents('idle* idle idle')
+  await sleep(1500)
   assert.equal(now().isAsleep, false)
   later(285_000)
   await sleep(2000)
@@ -43,15 +38,17 @@ export default async function (box) {
   console.log(`3 s asleep: ${now().looks - looks} looks at the agents, ${now().asked - asked} redraws`)
   c.look()
   await mood(s => !s.isAsleep)
-  // A blocked one closed.
-  b.look()
+  // As long with one waiting out of sight, which is then closed. A wild Pokémon is due by now, and comes after it.
   await b.says('working')
   await b.says('blocked')
   await mood(s => s.isBlocked)
+  later(300_000)
+  await sleep(2000)
+  assert.ok(now().isBlocked && !now().isAsleep, 'one that waits keeps them up')
+  assert.deepEqual(now().toasts, [])
   b.close()
   await mood(s => !s.isBlocked && s.agents.split(' ').length === 2)
   await earns('a blocked one closed', 0)
-  assert.deepEqual(now().toasts, [])
 
   // The campfire of the turn looked at.
   a.look()

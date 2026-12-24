@@ -15,10 +15,10 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 ## How it behaves
 
 - **Working:** the party runs. After 10 minutes of one turn it makes a campfire.
-- **Blocked, or an error:** the party stops, alert.
+- **Blocked, or an error:** the party stops, alert: for any agent that waits, in view or not, and for the one looked at last when it failed.
 - **Done:** 2 XP for each of the party; 10 more for each new commit in the agent's folder.
 - **Idle:** the party strolls; after 5 minutes without any work it sleeps.
-- The party follows the agent looked at last. Every agent earns.
+- While none waits, the party follows the agent looked at last. Every agent earns.
 - A click on a Pokémon opens its menu, on a wild one throws a ball, on a sign opens its shop. In a screen, arrows choose, Enter presses, Escape closes.
 - Dragged by its upper edge, the strip snaps to the nearer size after 0.4 s.
 - Optional entries in Claude Code's and Codex's own hook files add reactions to tests, pushes, installs and more.
@@ -28,7 +28,7 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 - **Layout:** `{ "id": "pokemon", "type": "block", "size": { "px": 197 }, "content": { "mod": "pokemon" } }` right after the block with `"tab": "active"`. If that block is not in a resizable column, both go into a new one, `pokemon-column`. `{ "id": "pokemon-ball", "type": "block", "size": { "px": 34 }, "content": { "mod": "pokemon", "props": { "view": "button" } } }` goes last in a row of 20 to 44 px that ends a column.
 - **`mods/pokemon`**, `"place": "none"`. One mod whose `props().view` says which part a copy is: none (strip, or the command box as an overlay), `button`, `screen`, `connect`. All copies share one game in module scope. Built from TypeScript in `src/` by `build.mjs`.
 - **`mods/pokemon-add`:** opens the dialog that adds the strip, for the palette.
-- **From `herdr`:** `agents`, `panes`, `terminals`, `layout`, `shared`, `settings`, `theme`, `window`, `openOverlay`, `closeOverlay`, `notify`, `nextCommand`, `exec`, `readTextFile`, `writeTextFile`; commands `layout.clone`, `layout.resize`, `layout.show`, `layout.hide`, `layout.toggle`, `mod.open`, `pane.focus`.
+- **From `herdr`:** `agents`, `machines`, `panes`, `terminals`, `layout`, `shared`, `settings`, `theme`, `window`, `openOverlay`, `closeOverlay`, `notify`, `nextCommand`, `exec`, `readTextFile`, `writeTextFile`; commands `layout.clone`, `layout.resize`, `layout.show`, `layout.hide`, `layout.toggle`, `mod.open`, `pane.focus`.
 - **Programs:** `git log` in the agents' folders, started through `env`; `sh`, `date`, `ls`, `printenv`; on Windows all of them through the `sh.exe` of Git for Windows. For the agents' hooks only: Node.js 22.18 or newer, which `node --version` checks first.
 - **Art:** sprites downloaded from pokemon-colorscripts and kept in `data/pokemon`. Small item pictures are in the mod, from PokeAPI/sprites, PokéSprite and PokéRogue assets. Landscapes are drawn by the code.
 - **Hosts it asks:** gitlab.com and pokeapi.co. It sends nothing about the person.
@@ -41,7 +41,7 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 ## Watch out
 
 - The folders must be called `pokemon` and `pokemon-add`: the layout's blocks, the palette's commands and the agents' hooks name them. If a name is taken, stop and ask.
-- Every redraw of a mod redraws the window: at most 10 frames a second, 5 when calm, none while hidden or when nothing changed.
+- Every redraw of a mod redraws the window: at most 10 frames a second at work, 5 strolling, 3.3 asleep, none while hidden or when nothing changed.
 - Hundreds of small blocks a frame cost too much. Big still parts become SVG files, in `mods/pokemon-pictures`: Herdr frees a picture's memory only when a file under `mods/` is deleted, and a file saved in the mod's own folder would reload it.
 - The save must not be in `mods/`, for the same reason: it is `data/pokemon/store.json`.
 - Herdr sends a mod's own commands only to copies in sight, so a mod in no layout hears none, and `mod.open` passes no props. That is why `pokemon-add` exists.

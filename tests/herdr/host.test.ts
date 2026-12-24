@@ -186,13 +186,30 @@ test('an agent is what Herdr says of it, its folder asked for only when wanted',
     { address: 't2', status: 'blocked' },
     { address: 't3', status: 'error' },
   ]
-  const [here, there, ...rest] = (await open({ agents, panes, terminals })).agents()
+  const [here, there, ...rest] = (await open({ agents, panes, terminals, machines: () => [] })).agents()
   assert.equal(asked, 0)
-  assert.deepEqual({ ...here }, { address: 't1', status: 'working', focused: true, isLocal: true, folder: '/work' })
-  assert.deepEqual({ ...there }, { address: 'vps/t1', status: 'done', focused: false, isLocal: false, folder: null })
+  assert.deepEqual(
+    { ...here },
+    { address: 't1', status: 'working', focused: true, isLocal: true, isAway: false, folder: '/work' },
+  )
+  assert.deepEqual(
+    { ...there },
+    { address: 'vps/t1', status: 'done', focused: false, isLocal: false, isAway: false, folder: null },
+  )
   assert.deepEqual(
     rest.map(a => a.status),
     ['blocked', 'error'],
+  )
+  // Herdr goes on listing the agents of a machine it can't reach.
+  const machines = () => [
+    { name: null, layout: 'unavailable' },
+    { name: 'vps', layout: 'unavailable' },
+    { name: 'den', layout: 'ready' },
+  ]
+  const three = () => ['t1', 'vps/t1', 'den/t1'].map(address => ({ address, status: 'working' }))
+  assert.deepEqual(
+    (await open({ agents: three, machines })).agents().map(a => a.isAway),
+    [false, true, false],
   )
 })
 

@@ -83,7 +83,16 @@ function execOn(exec                                  )             {
 export async function createIo(
   herdr       
                            
-                                                                                                                
+                    
+                     
+            
+              
+              
+                
+             
+                 
+            
+               
    ,
   fill            ,
 )                   {
@@ -120,6 +129,10 @@ export async function createIo(
         focused,
         // Another machine's: `machine/t1`.
         isLocal: !address.includes('/'),
+        // Herdr goes on listing the agents of a machine it can't reach, as they last were.
+        get isAway() {
+          return herdr.machines().some(m => m.layout === 'unavailable' && address.startsWith(`${m.name}/`))
+        },
         get folder() {
           return herdr.panes().find(p => p.pane === pane)?.cwd ?? null
         },
