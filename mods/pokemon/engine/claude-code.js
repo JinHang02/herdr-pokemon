@@ -34,7 +34,7 @@ const CALLS                           = {
   'ui.invalidate': ['event'],
   'state.get': ['...'],
   'state.set': ['...', 'value', '...'],
-  'store.get': ['key'],
+  'store.get': ['key', 'isFresh'],
   'store.set': ['key', 'value'],
   'store.keys': [],
   'store.delete': ['key'],
