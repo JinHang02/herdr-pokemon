@@ -137,7 +137,8 @@ export default async function (box) {
   key('pageup')
   await sleep(300)
   shot('box-help-back')
-  await till(s => s.box.scrolled < 200)
+  // How far a page is goes by the screen this runs on.
+  await till(s => s.box.scrolled < scrolled - 300)
   console.log(`the answer scrolled ${scrolled} down, and back to ${now().box.scrolled}`)
 
   // What the person types on while an answer is there stays, when a screen comes up.

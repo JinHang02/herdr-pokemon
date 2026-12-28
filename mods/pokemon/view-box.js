@@ -477,6 +477,11 @@ const faceOf = (hands     , m     )                            => ({
 export const press = (hands     , id        , choice       , how                       = {}) =>
   button(hands.ui, { id, isSmall: true, ...hands.deal(choice), ...how })
 export const wrapped = (children           ) => h_flex().flex_wrap().gap(8).items_center().children(children)
+export const lacksOf = (hands     , { lacks }         ) =>
+  wrapped([
+    div().text_size(hands.ui.size.text.body).text_color(hands.ui.p.ink).child('Evolves with:'),
+    ...lacks.map((c, i) => press(hands, `lack-${i}`, c, { kind: 'link' })),
+  ])
 
 const doDrop = (hands     , drop                           ) => {
   if (drop && hands.act(drop.act))
@@ -839,12 +844,7 @@ function care(hands     , m     , a         )        {
             : []),
           ...a.grow.map((c, i) => press(hands, `grow-${i}`, c)),
         ])),
-    a.lacks.length > 0 &&
-      (() =>
-        wrapped([
-          div().text_size(ui.size.text.body).text_color(ui.p.ink).child('Evolves with:'),
-          ...a.lacks.map((c, i) => press(hands, `lack-${i}`, c, { kind: 'link' })),
-        ])),
+    a.lacks.length > 0 && (() => lacksOf(hands, a)),
     ...a.how.map(text => () => note(ui, { text })),
     a.candy !== undefined &&
       (() =>

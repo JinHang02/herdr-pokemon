@@ -70,8 +70,8 @@ export function drawn(
   [width, height] = WINDOWS[2]!,
   off: string | null = null,
   picture: Hands<any>['picture'] = () => null,
+  ui = new Ui(cx as any, width!, height!),
 ) {
-  const ui = new Ui(cx as any, width!, height!)
   ui.begin(view.fields ? 'mart' : 'region')
   const told: unknown[] = []
   const hands: Hands<any> = {

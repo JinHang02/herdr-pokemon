@@ -463,6 +463,7 @@ export default class Pokemon extends View {
     const isPinned = !this.isPinned
     this.fan(isPinned, cx)
     this.isPinned = isPinned
+    cx.notify()
   }
 
   // Over the scene, whose clicks go through between them: the way into the window, and what there is to spend.
@@ -507,7 +508,9 @@ export default class Pokemon extends View {
     const pages = (this.isOut ? FAMILIES : []).map(([to, name]) =>
       sign(`menu-${to}`, `Open ${name}`, cx => (this.fan(false, cx), openDesk({ to })), [
         isNarrow ? icon(iconOf(to), SIGN_ICON, '#ffffff') : div().child(name),
-      ]).flex_grow_1(),
+      ])
+        .flex_grow_1()
+        .when(isNarrow, el => el.tooltip(name)),
     )
     const line = div().flex_none().w(1).h(14).bg('#ffffff40')
     const [money, gain] = (this.money = (pills.find(p => p.element === 'shop')?.lines ?? []).map(runs =>
@@ -541,7 +544,9 @@ export default class Pokemon extends View {
                 div().child(money),
               ]),
             )
-            .child(slide(gain ? wide(gain) : 0, gain ? [div().pr(SIGN_PAD).text_color(GAIN).child(gain)] : []))
+            .child(
+              slide(gain ? wide(gain) - SIGN_PAD : 0, gain ? [div().pr(SIGN_PAD).text_color(GAIN).child(gain)] : []),
+            )
         : div()
     return h_flex()
       .absolute()
@@ -552,19 +557,22 @@ export default class Pokemon extends View {
       .child(
         div()
           .id('menu-edge')
-          // Past its edge the pointer is still at it.
+          // Open, it has the pointer still a little past its edge. Closed, what walks under it is near.
           .pt(6)
           .pl(6)
-          .pr(16)
-          .pb(16)
+          .pr(this.isOut ? 16 : 0)
+          .pb(this.isOut ? 16 : 0)
           .on_hover((isOver, cx) => this.point(isOver, cx))
           .child(
             row('menu-row')
               .child(
-                sign('menu', this.isOut ? 'Menu, open' : 'Menu', cx => this.pressMenu(cx), [
-                  icon('dex', SIGN_ICON, SIGN_INK),
-                  div().child('Menu'),
-                ]),
+                // Once it stays, its sign is what the next press does.
+                sign(
+                  'menu',
+                  this.isPinned ? 'Close Menu' : this.isOut ? 'Menu, open' : 'Menu',
+                  cx => this.pressMenu(cx),
+                  [icon(this.isPinned ? 'x' : 'dex', SIGN_ICON, SIGN_INK), div().child('Menu')],
+                ),
               )
               .child(slide(this.isOut ? out : 0, this.isOut ? [line, ...pages] : [])),
           ),

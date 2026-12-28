@@ -24,7 +24,8 @@ import { isSameScene, prepare } from './strip.js'
                                       
                    
                                                                                        
-                                                                                                 
+                                           
+                                                                                                                
 // The menu's panel among its empty cells, its ends left out.
                                                              
 // Why the game hasn't started or waits, and whether "Start new" waits for a second yes. `isAway`: for a shared party.
@@ -300,11 +301,12 @@ function stripIn(tree             )               {
 
 function screenIn(tree             )               {
   clients.screen.update(tree)
-  isVoyage = tree?.type === 'Raster' && !game.isEvolving()
-  if (tree?.type === 'Raster')
-    return isSceneShut ? null : { kind: 'cells', element: 'scene', lines: tree.props.lines               , hits: [] }
-  isSceneShut = false
-  if (!tree) return null
+  const { film } = glance()
+  isVoyage = tree?.type === 'Raster' && !film
+  if (!isVoyage) isSceneShut = false
+  if (isSceneShut || !tree) return null
+  if (tree.type === 'Raster')
+    return { kind: 'cells', element: 'scene', ...(film && { film }), lines: tree.props.lines               , hits: [] }
   const { key, props } = tree.props                                  
   const hits = props.hits ?? martRows(props).hits
   return { kind: 'cells', element: key, lines: linesIn(clients.screen.get(key) .tree), hits, box: props.box }
@@ -558,8 +560,6 @@ export const game = {
   desk: ()              => (engine ? deskNow() : null),
   /** Whether one of the five windows is open. */
   hasDesk: () => hasDesk,
-  /** Whether an evolution is playing. */
-  isEvolving: () => game.state().mood === 'evolve',
   /** Whether a crossing just begun is to be seen: not at rest, nor with the strip hidden. */
   isCrossing: () => hasScreen() && sizes.strip.columns > 0,
   /** While one of the five windows is open, it asks for a first partner, and the game's own dialog waits. */

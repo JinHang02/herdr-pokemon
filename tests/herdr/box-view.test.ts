@@ -53,7 +53,7 @@ const { Box, giveWay, isBoxDue, openBox } = await import('../../src/herdr/box')
 const { agentPages, ConnectView, connectState, openConnect } = await import('../../src/herdr/connect-view')
 const { ballButton } = await import('../../src/herdr/button')
 const { default: Pokemon } = await import('../../src/herdr/main')
-const { closeScreen, hasKeys, openScreen, Screen } = await import('../../src/herdr/screen')
+const { closeScreen, hasKeys, openScreen, overlay, Screen } = await import('../../src/herdr/screen')
 const { game } = await import('../../src/herdr/game')
 const { sharePages } = await import('../../src/herdr/shared')
 
@@ -504,6 +504,29 @@ test('an evolution or a crossing never lies over an open window', t => {
   game.opened(false)
   openScreen({ x: 0, bottom: 0 })
   assert.equal(opened(), was + 2, 'and plays on after it')
+})
+
+test('each evolution opens a screen of its own, also right behind one that was closed', t => {
+  const { window } = globalThis
+  Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
+  t.after(() => (game.opened(false), closeScreen(), Object.assign(globalThis, { window })))
+  let film = 'a Charmeleon'
+  t.mock.method(game, 'view', () => ({ kind: 'cells', element: 'scene', film, lines: [[['~~~', '', '']]], hits: [] }))
+  const opened = () => herdr.ran.filter(what => what.startsWith('open')).length
+  game.opened(true)
+  const was = opened()
+  for (let n = 0; n < 3; n++) openScreen({ x: 0, bottom: 0 })
+  assert.equal(opened(), was + 1, 'over an open window, once')
+  const view = new Screen({ view: 'screen', overlay: overlay()! }, {
+    focus_handle: () => ({ focus() {}, is_focused: () => false }),
+    timer: { every() {} },
+  } as any)
+  view.close()
+  openScreen({ x: 0, bottom: 0 })
+  assert.equal(opened(), was + 1, 'the one closed stays away')
+  film = 'b Raichu'
+  openScreen({ x: 0, bottom: 0 })
+  assert.equal(opened(), was + 2)
 })
 
 test('after a yes to one of several shared parties there is no next one', async () => {

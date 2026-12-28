@@ -140,7 +140,8 @@ export default async function (box) {
   await look('all')
   const { offset } = await desk(d => d.s.at === '898' && d.offset > 15_000)
   for (let n = 0; n < 8; n++) await ask('key', 'pageup')
-  await desk(d => +d.s.at < 850 && d.offset < offset - 2000)
+  // How many rows a page has goes by the screen this runs on.
+  await desk(d => +d.s.at < 850 && d.offset < offset - 1500)
   await look('all-up')
 
   // A family of nine, a stone in the Mart, one of them, and back.

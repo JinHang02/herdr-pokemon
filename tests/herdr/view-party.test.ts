@@ -67,10 +67,27 @@ test('Evolve names what it leads to, whatever a stone could do too', () => {
   assert.ok(drawn(party, desk, at(desk)).texts.includes('Evolve into Slowbro'))
 })
 
+test('the keyboard is with the one chosen once the part that had it is gone', () => {
+  const s = at(kanto, { at: 'p1' })
+  const { ui } = drawn(party, kanto, s)
+  ui.at = 'grow-0'
+  ui.stops = ui.stops.filter(stop => stop.id !== 'grow-0')
+  ui.settle(null)
+  drawn(party, kanto, s, undefined, null, undefined, ui)
+  assert.equal(ui.at, 'p1')
+})
+
 test('what is told of it is told once', () => {
   const desk = SCENES.resting.desk!
   const { texts } = drawn(party, desk, at(desk))
   assert.equal(texts.filter(text => text === 'Your Pokémon are resting.').length, 1)
+})
+
+test('that a Rare Candy is gone for good is told in every window, once', () => {
+  for (const size of WINDOWS) {
+    const { texts } = drawn(party, kanto, at(kanto), size)
+    assert.equal(texts.filter(text => /^Rare Candy: .*can't be undone/.test(text)).length, 1, `${size}`)
+  }
 })
 
 test('who takes its place is picked in the PC Box, which waits for that one', () => {

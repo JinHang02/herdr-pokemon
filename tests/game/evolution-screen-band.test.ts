@@ -512,6 +512,30 @@ test(
   },
 )
 
+test('while a window is open one that nobody asked for waits, and one that plays is over', SLOW, async ($, on) => {
+  const saved = withEevee({ party: ['e', 'f'].map(id => member('eevee', { id, gender: 'male' })) })
+  const w = await stoneWorld($ as never, on as never, saved)
+  const band = await mountText($)
+  await w.clock.advance(500)
+  await cmd($, 'pokemon', 'give water stone eevee 1')
+  await w.clock.advance(1000)
+  expect((await look(band)).kind).toBe('screen')
+  await $.desk.open({ isOpen: true })
+  await w.clock.advance(500)
+  expect((await look(band)).kind).toBe('band')
+  // On another computer that shares the party.
+  const [first, second] = w.saveNow().party
+  w.store.set('save', {
+    ...w.saveNow(),
+    party: [first!, { ...second!, species: 'vaporeon', evolutions: 1, next: [], evolvedAt: w.clock.now() }],
+  })
+  const seen = await watch(w.clock, band, 12_000, 500)
+  expect(seen.some(l => l.kind === 'screen')).toBe(false)
+  await $.desk.open({ isOpen: false })
+  await w.clock.advance(1000)
+  expect((await look(band)).kind).toBe('screen')
+})
+
 test('one gone mid-screen lets the next evolution start at once, and play whole', SLOW, async ($, on) => {
   const eevee = (id: string) => member('eevee', { id, gender: 'male' })
   const w = await stoneWorld($ as never, on as never, withEevee({ party: [eevee('e'), eevee('f')] }))

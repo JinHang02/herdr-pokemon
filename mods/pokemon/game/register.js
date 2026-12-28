@@ -316,7 +316,16 @@ let wildAt                = null
 let wildHeld                                          = null
 // An evolution shown on its own screen over the whole band, `from` and `to` at their downloaded size. `said`: the
 // toast telling what it became, held back until the screen has shown it (or plays none after all).
-                                                                                                           
+// `isAsked`: by a person at this computer, and not by itself or elsewhere.
+               
+             
+           
+         
+                       
+                    
+                  
+               
+ 
 let screen                = null
 // Screens waiting their turn: one at a time, and none while a wild Pokémon is out.
 let screensDue           = []
@@ -1652,6 +1661,13 @@ async function animationDone($                 ) {
   for (let wait = 0; band && status.mood?.kind === 'evolve' && wait < most; wait += 5) await $.clock.sleep(TICK_MS * 5)
 }
 
+// Waits out the screen asked for in a window for the Pokémon `id`, which may come only after a crossing.
+async function screenDone($                 , id        ) {
+  const most = EVOLVE_SCREEN + ticks(FERRY_MS + 2000)
+  const isDue = () => [screen, ...screensDue].some(d => d?.isAsked && d.key === id)
+  for (let wait = 0; isDue() && wait < most; wait += 5) await $.clock.sleep(TICK_MS * 5)
+}
+
 // Evolutions run one at a time, by a level, a stone, a dropped everstone or a preview alike: each waits for the one
 // before to finish, so no animation is cut short. A screen waits its turn among the screens instead.
 let evolutions                   = Promise.resolve()
@@ -1892,7 +1908,16 @@ async function evolveNow(
     const drawn = drawnAt >= 0 ? (await read($, party)).find(m => m.key === member.id) : undefined
     // Its screen, played once this evolution is saved; the party keeps the old sprite until then.
     const shows                =
-      drawn && canScreen() ? { key: member.id, from: drawn, to: mon, style: style ?? styleOf(save), isPreview } : null
+      drawn && canScreen()
+        ? {
+            key: member.id,
+            from: drawn,
+            to: mon,
+            style: style ?? styleOf(save),
+            isPreview,
+            isAsked: isAsked || isPreview || Boolean(given),
+          }
+        : null
     // With no band drawn (the party off, the strip out of sight) nothing plays, now or later: it simply changes.
     if (!shows) await update($, party, list => list.map(m => (m.key === member.id ? mon : m)))
     if (isPreview && shows) {
@@ -2721,7 +2746,8 @@ function noticeEvolutions($                 , was       , drawn       , now     
     if (!before || !after || before.name === after.name || evolvedHere.has(lookOf(m))) continue
     if (!m.evolvedAt || now - m.evolvedAt > NOTICE_MS || !canScreen()) continue
     if (screen?.key === m.id || screensDue.some(d => d.key === m.id)) continue
-    queueScreen($, { key: m.id, from: before, to: after, style: styleOf(save), isPreview: false })
+    const isAsked = doing?.do === 'evolve' && doing.id === m.id
+    queueScreen($, { key: m.id, from: before, to: after, style: styleOf(save), isPreview: false, isAsked })
   }
 }
 
@@ -2738,15 +2764,17 @@ function queueScreen($                 , next        ) {
 // What a member looks like while its screen waits or plays: its old form.
 const heldBack = (m     ) => [screen, ...screensDue].find(d => d && !d.isPreview && d.key === m.key)?.from ?? m
 
-// The next screen, once nothing else holds the band: no other evolution playing, no wild Pokémon out, unless that stands
-// still for one of Herdr's windows. The Mart closes for it. With no band tall enough by now, or the Pokémon gone from the party, it plays none: the evolution
-// is told and the party drawn evolved.
+// The next screen, once nothing else holds the band: no other evolution playing, no wild Pokémon out. Over one of
+// Herdr's windows, for which a wild one stands still, only what was asked for: the others wait until it closes. The Mart
+// closes for it. With no band tall enough by now, or the Pokémon gone from the party, it plays none: the evolution is told
+// and the party drawn evolved.
 function startScreen($                 ) {
   while (!screen && screensDue.length) {
     if (voyage || dialog) return
     if (band && (pitch || (status.wild && deskSince === null) || status.mood?.kind === 'evolve')) return
-    const next = screensDue.shift()
-    if (!next) return
+    const at = canScreen() && deskSince !== null ? screensDue.findIndex(d => d.isAsked) : 0
+    if (at < 0) return
+    const next = screensDue.splice(at, 1)[0] 
     if (!band || !fitted || !canScreen() || !save.party.some(m => m.id === next.key)) {
       skipScreen($, next)
       continue
@@ -3205,9 +3233,9 @@ async function changeAct($                 , act     , id        )              
     drawn.then(() => learnEvolutions($)),
   )
   // Told once it has been seen to: what it becomes is downloaded, if that is soon, and its screen plays.
-  if (act.do === 'evolve') {
+  if (act.do === 'evolve' && canScreen()) {
     await Promise.race([drawn, $.clock.sleep(LOADED_MS)])
-    await animationDone($)
+    await screenDone($, act.id)
   }
   return answer
 }
@@ -3221,15 +3249,18 @@ const WILD_WAITS_MS = 5 * 60_000
 let isAskHeld = false
 function openDesk($                 , isOpen         ) {
   const now = clockMs ?? Date.now()
+  // It covers what was playing.
+  const isCovered = isOpen && deskSince === null && isScreenPlaying()
   deskSince = isOpen ? (deskSince ?? now) : null
+  if (isCovered) background($, endScreen($))
   if (isOpen) return
   // The person was here all the time: a party that dozed off meanwhile would have no visitor.
   feel('activity')
   if (wildAt !== null) wildAt = Math.max(wildAt, now + AFTER_DESK_MS)
-  if (!isAskHeld) return
-  isAskHeld = false
   // A crossing asks when it ends.
-  if (!voyage) openDueDialog($)
+  if (isAskHeld && !voyage) openDueDialog($)
+  isAskHeld = false
+  startScreen($)
 }
 
 // What the windows show is made from this. The hour and the place as they are, whatever /pokemon-play shows.
@@ -3260,6 +3291,8 @@ export const glance = () => ({
   })),
   walkers: fitted?.lefts.length,
   mood: status.mood?.kind ?? null,
+  // Which evolution is on screen.
+  film: isScreenPlaying() ? `${screen .key} ${screen .to.name}` : undefined,
   isWorking: status.isWorking,
   isBlocked: Boolean(status.isBlocked),
   isCamping: Boolean(status.camp),

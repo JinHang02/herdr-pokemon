@@ -63,6 +63,16 @@ export default async function (box) {
   run('pokemon.click 199 1')
   await is(false)
 
+  // On a narrow strip the pages are their pictures, and the money makes room for them.
+  for (let n = 0; n < 9; n++) run('app.zoom_in')
+  await sleep(1500)
+  run('pokemon.point over')
+  await drawn(s => s.signs.includes('menu-region') && !s.signs.includes('shop'))
+  await look('signs-narrow')
+  run('pokemon.point off')
+  for (let n = 0; n < 9; n++) run('app.zoom_out')
+  await is(false)
+
   // Each leads to its page, and they are gone once it has opened.
   for (const tab of ['party', 'dex', 'box', 'mart', 'region']) {
     run('pokemon.point over')

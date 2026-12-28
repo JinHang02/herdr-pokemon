@@ -33,8 +33,10 @@ const TARGET = 32
 const RING = 6
 
 // Herdr's own face has no bold: 600 and 700 are the only ones the system's has beside the regular.
-export const font = () =>
-  ({ macos: '.AppleSystemUIFont', windows: 'Segoe UI', linux: 'Noto Sans' })[herdrWindow()?.platform ?? 'macos']
+const FACES = { macos: '.AppleSystemUIFont', windows: 'Segoe UI', linux: 'Noto Sans' }
+// Asked once: the strip is drawn in it many times a second.
+let platform: keyof typeof FACES | undefined
+export const font = () => FACES[(platform ??= herdrWindow()?.platform) ?? 'macos']
 /** A colour under the pointer. */
 export const pointedAt = (c: Color, p: Palette) => mix(c, p.isDark ? '#ffffff' : p.ink, p.isDark ? 0.09 : 0.05)
 
@@ -1166,9 +1168,10 @@ export function bar(ui: Ui, { total, seen, caught, goal, family = 'dex', speech,
       .bg(colour)
   // Its white end tells it from the paler part, and in the dark from the rest of the bar, if there is any.
   const done = (n: number) =>
-    part(n, p.family[family].fill).when(n < seen || (p.isDark && n < total), el =>
-      el.border_r(2).border_color('#ffffff'),
-    )
+    part(n, p.family[family].fill)
+      .when(n < seen || (p.isDark && n < total), el => el.border_r(2).border_color('#ffffff'))
+      // In the light the colour alone is too near to the rest of the bar.
+      .when(caught === undefined && !p.isDark && n < total, el => el.border_r(2).border_color(p.ink))
   return div()
     .id(`bar-${speech}`)
     .role('progress_indicator')

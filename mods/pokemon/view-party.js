@@ -30,6 +30,7 @@ import {
   box,
   CLEAN,
   gifts,
+  lacksOf,
   marksOf,
   menu,
   monOf,
@@ -110,8 +111,8 @@ function big(hands     , m     , width        )          {
   const el = pressable(
     ui,
     v_flex()
-      .flex_1()
-      .min_w(0)
+      .flex_none()
+      .w(width)
       .h(high + words)
       .rounded(radius)
       .bg(p.card)
@@ -228,13 +229,13 @@ function big(hands     , m     , width        )          {
   return withMenu(ui, el, m.id, () => (choose(), menuOf({ ...s, at: m.id }, desk).map(c => hands.deal(c))))
 }
 
-const free = (hands     , i        )          => {
+const free = (hands     , i        , width        )          => {
   const { desk, ui } = hands
   const { p, size } = ui
   const [high, words] = heightsOf(ui)
   return v_flex()
-    .flex_1()
-    .min_w(0)
+    .flex_none()
+    .w(width)
     .h(high + words)
     .p(12)
     .gap(12)
@@ -264,9 +265,16 @@ function three(hands     )          {
     .id('three')
     .gap(gap)
     .children(
-      Array.from({ length: places }, (_, i) => (desk.party[i] ? big(hands, desk.party[i], each) : free(hands, i))),
+      Array.from({ length: places }, (_, i) =>
+        desk.party[i] ? big(hands, desk.party[i], each) : free(hands, i, each),
+      ),
     )
 }
+
+// The words of one button among many.
+const candyOf = ({ candy }         ) => candy && (candy.choice.off ?? `Rare Candy: ${candy.text}`)
+// In a narrow window not all is in sight, but what can't be taken back is: on the fixed line.
+const warnOf = (ui    , a         ) => (isWide(ui) || a.candy?.choice.off ? undefined : candyOf(a))
 
 // What can be done with it under three titles, and what is to be known of each.
 function groupsOf(hands     , a                           , all           ) {
@@ -283,10 +291,6 @@ function groupsOf(hands     , a                           , all           ) {
       i || c.off ? {} : { kind: 'main' },
     ),
   )
-  const lacks = wrapped([
-    div().text_size(ui.size.text.body).child('Evolves with:'),
-    ...a.lacks.map((c, i) => press(hands, `lack-${i}`, c, { kind: 'link' })),
-  ])
   const held = all.held && itemById(all.held.id)?.text.replace(/^An item to be held by [^.]*\. /, '')
   const notes = (texts                               ) =>
     [...new Set(texts)].flatMap(text => (text ? [note(ui, { text })] : []))
@@ -298,7 +302,10 @@ function groupsOf(hands     , a                           , all           ) {
         ...(a.candy ? [press(hands, 'candy', a.candy.choice)] : []),
         ...(a.still ? [press(hands, 'still', a.still)] : []),
       ],
-      about: [...notes([a.candy?.text, ...a.how, ...a.why]), ...(a.lacks.length ? [lacks] : [])],
+      about: [
+        ...notes([warnOf(ui, a) ? null : candyOf(a), ...a.how, ...a.why]),
+        ...(a.lacks.length ? [lacksOf(hands, a)] : []),
+      ],
     },
     {
       title: 'Item',
@@ -364,18 +371,22 @@ function below(hands     , m     )          {
     paint: { ...paintOf([], p.isDark), field: p.ground },
     art: null,
     parts: parts(),
-    foot: () => {
-      const line = div()
-        .flex_1()
-        .min_w(0)
-        .child(hands.line(restOf(s, desk, hands.off)))
-      return isOpen || !isWide(ui)
-        ? line
-        : h_flex()
-            .gap(8)
-            .items_center()
-            .children([...others, line])
-    },
+    // A form has all the room there is in a small one: what is told of it comes as a toast.
+    foot:
+      isOpen && size.isSmall
+        ? undefined
+        : () => {
+            const line = div()
+              .flex_1()
+              .min_w(0)
+              .child(hands.line(hands.off ?? warnOf(ui, a) ?? restOf(s, desk, null)))
+            return isOpen || !isWide(ui)
+              ? line
+              : h_flex()
+                  .gap(8)
+                  .items_center()
+                  .children([...others, line])
+          },
   })
 }
 
@@ -400,7 +411,7 @@ export const party                          = {
       const { isSmall } = ui.size
       const m = monOf(desk, s.at)
       // There is no list to have the keyboard.
-      if (m && ui.at === 'list') ui.at = m.id
+      if (m && (ui.at === 'list' || !ui.at)) ui.at = m.id
       const end = count(ui, `${desk.party.length}`, `of ${MAX_PARTY}`)
       const head = div()
         // The close button is there.

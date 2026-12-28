@@ -477,6 +477,11 @@ const faceOf = (hands: Box, m: Mon): Omit<CardProps, 'speech'> => ({
 export const press = (hands: Box, id: string, choice: Offer, how: Partial<ButtonProps> = {}) =>
   button(hands.ui, { id, isSmall: true, ...hands.deal(choice), ...how })
 export const wrapped = (children: Element[]) => h_flex().flex_wrap().gap(8).items_center().children(children)
+export const lacksOf = (hands: Box, { lacks }: Actions) =>
+  wrapped([
+    div().text_size(hands.ui.size.text.body).text_color(hands.ui.p.ink).child('Evolves with:'),
+    ...lacks.map((c, i) => press(hands, `lack-${i}`, c, { kind: 'link' })),
+  ])
 
 const doDrop = (hands: Box, drop: ReturnType<typeof dropOf>) => {
   if (drop && hands.act(drop.act))
@@ -839,12 +844,7 @@ function care(hands: Box, m: Mon, a: Actions): Parts {
             : []),
           ...a.grow.map((c, i) => press(hands, `grow-${i}`, c)),
         ])),
-    a.lacks.length > 0 &&
-      (() =>
-        wrapped([
-          div().text_size(ui.size.text.body).text_color(ui.p.ink).child('Evolves with:'),
-          ...a.lacks.map((c, i) => press(hands, `lack-${i}`, c, { kind: 'link' })),
-        ])),
+    a.lacks.length > 0 && (() => lacksOf(hands, a)),
     ...a.how.map(text => () => note(ui, { text })),
     a.candy !== undefined &&
       (() =>

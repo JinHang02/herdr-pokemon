@@ -55,7 +55,7 @@ export const overlay = () => open?.id || null
 export function openScreen(click      ) {
   const drawn = cells()
   // An evolution plays over an open window, which tells of a crossing itself.
-  const isOver = game.hasDesk() && game.isEvolving()
+  const isOver = game.hasDesk() && Boolean(drawn?.film)
   if (!drawn || (drawn.element === 'scene' && game.hasDesk() && !isOver)) return closeScreen()
   const app = viewport()
   const isMenu = drawn.element === 'menu'
@@ -63,7 +63,14 @@ export function openScreen(click      ) {
     ? MENU
     : { columns: drawn.lines[0] .reduce((n, [text]) => n + [...text].length, 0), rows: drawn.lines.length }
   const [width, height] = [size.columns * CELL.width, size.rows * CELL.height]
-  const shows = [isMenu ? game.state().menu : drawn.element, width, height, app.width, app.height, zoom()].join()
+  const shows = [
+    isMenu ? game.state().menu : (drawn.film ?? drawn.element),
+    width,
+    height,
+    app.width,
+    app.height,
+    zoom(),
+  ].join()
   if (shows === open?.shows) return
   // It would lie over the dialog and what that says: it comes once the dialog is closed.
   if (connectState()) return

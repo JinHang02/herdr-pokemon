@@ -295,9 +295,10 @@ test('an evolution over a window is drawn at full speed, takes no letters, and i
   w.game.close()
   await w.isShut()
   w.game.opened(true)
+  await sleep(100)
   await w.game.command('pokemon-play', 'evolve white')
   await w.until(() => w.screen()?.element === 'scene')
-  assert.equal(w.game.isEvolving(), true)
+  assert.ok(w.screen()!.film)
   const from = w.game.changes('screen')
   for (let i = 0; i < 50; i++) (w.screen(), await sleep(20))
   assert.ok(w.game.changes('screen') - from > 4)
@@ -305,7 +306,7 @@ test('an evolution over a window is drawn at full speed, takes no letters, and i
   await sleep(200)
   assert.equal(w.filled(), '')
   w.game.close()
-  await w.until(() => !w.game.isEvolving() && w.screen() === null)
+  await w.until(() => !w.game.state().film && w.screen() === null)
 })
 
 test('an evolution closed while it plays stays away', async t => {

@@ -73,6 +73,8 @@ export default async function (sandbox) {
   const isOver = () => till(s => s.screen !== 'scene' && s.mood !== 'evolve', 25_000)
   const away = async name => {
     await isOver()
+    // What comes within a second of the last screen takes its keys over.
+    await sleep(1000)
     say(`pokemon deposit ${name}`)
     await isSaved(s => s.party.every(m => m.species !== name))
   }
@@ -117,8 +119,6 @@ export default async function (sandbox) {
 
   // By friendship, in the gradient style.
   await away('flareon')
-  // What comes within a second of the last screen takes its keys over.
-  await sleep(1000)
   say('pokemon evolution gradient')
   await out('pichu')
   say('pokemon evolve pichu')
