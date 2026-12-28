@@ -470,8 +470,8 @@ let updates: ReturnType<typeof createUpdates> | undefined
 // How often it looks whether a day has passed, and how long the start is left alone.
 const UPDATE_MS = 60_000
 const updateToast = () =>
-  `Pokémon: an update is available. Click to copy a line, then paste it to an agent.${together()}`
-const together = () => (home?.keeper ? ' Update all computers that share the party together.' : '')
+  `Pokémon: an update is available. Click to copy the update line, then paste it to an agent.${together()}`
+const together = () => (home?.keeper ? ' Do it on every computer that shares the party, at the same time.' : '')
 // Clicked, or not wanted: the message doesn't come again.
 const endUpdate = () => {
   for (const it of shown) if (it.action) it.at = -Infinity
@@ -480,9 +480,8 @@ const endUpdate = () => {
 function lookForUpdate() {
   io.after(UPDATE_MS, () => {
     lookForUpdate()
-    if (!sizes.strip.columns) return
     updates!
-      .isNew()
+      .isNew(() => sizes.strip.columns > 0)
       .then(isNew => isNew && io.toast(updateToast(), 15_000, 'pokemon.update'))
       // Without a net, or a disk to write to: not worth a word.
       .catch(() => {})
@@ -678,21 +677,22 @@ export const game = {
     const { own, isOld } = (await updates?.state().catch(logged)) ?? {}
     if (!own) return ''
     const news =
-      ' An update is available: choose “Pokémon: copy the update line” in the palette, then paste it to an agent.'
+      " An update is available: close this, choose “Pokémon: copy the update line” in Herdr's palette, then paste it to an agent like Claude Code."
     return `Version ${own}.${isOld ? news + together() : ''}`
   },
   /** Once the line for an agent is copied. */
   copied() {
     endUpdate()
-    return `Copied. Paste it to an agent in Herdr, and it updates the mod.${together()}`
+    return `Pokémon: update line copied. Paste it to an agent like Claude Code to update the mod.${together()}`
   },
   /** Looks for updates no longer, or again. @returns which. */
   async switchUpdates() {
     if (!updates) return game.failed || 'The Pokémon are not here yet.'
     try {
-      if (await updates.toggle()) return 'Pokémon: on this computer it looks for a new version once a day.'
+      if (await updates.toggle())
+        return 'Pokémon: the update check is on. It looks for a new version once a day, on this computer only.'
       endUpdate()
-      return 'Pokémon: on this computer it no longer looks for new versions.'
+      return 'Pokémon: the update check is off on this computer.'
     } catch (err) {
       return `Couldn't do that: ${messageOf(err)}`
     }

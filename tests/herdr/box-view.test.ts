@@ -823,7 +823,7 @@ test('a click on the message of an update copies the line for an agent and says 
   copied.length = 0
   await choose('update')
   assert.deepEqual([copied, switched.callCount()], [[LINE], 0])
-  assert.match(herdr.told.join(), /^Copied\. Paste it to an agent/)
+  assert.match(herdr.told.join(), /^Pokémon: update line copied\. Paste it to an agent/)
   await choose('updates')
   assert.deepEqual([herdr.told.slice(1), copied.length], [['It no longer looks.'], 1])
   view.close()
@@ -835,7 +835,8 @@ test('about says which version this is, and nothing of it when it cannot tell', 
   for (const says of [version, '']) {
     version = says
     const box = open()
-    await enter(box, 'about')
+    // Whom the message sends there may type its name.
+    await enter(box, says ? 'about' : 'Update')
     await soon()
     assert.ok(
       box.answer.startsWith(

@@ -12,8 +12,8 @@ const DAY_MS = 24 * 60 * 60_000
 export const VERSION = /^[1-9]\d{0,5}\r?\n?$/
 const versionIn = (text: string | null) => (VERSION.test(text ?? '') ? Number(text) : 0)
 
-// `at`: when it last asked. `found`: what GitHub had then.
-type Kept = { at?: number; found?: number; isOff?: boolean }
+// `at`: when it last asked. `found`: what GitHub had then. `told`: the last one told of.
+type Kept = { at?: number; found?: number; told?: number; isOff?: boolean }
 
 export function createUpdates(io: Pick<Outside, 'read' | 'write' | 'fetch' | 'now' | 'dataDir' | 'version'>) {
   const path = `${io.dataDir}/update.json`
@@ -28,20 +28,26 @@ export function createUpdates(io: Pick<Outside, 'read' | 'write' | 'fetch' | 'no
     return text
   }
   return {
-    /** @returns whether there is a version that wasn't told of yet; it asks for it once a day at most. */
-    async isNew() {
-      const { text, kept } = await load()
-      if (kept.isOff || Math.abs(io.now() - Number(kept.at)) < DAY_MS) return false
+    /**
+     * Asks GitHub once a day at most.
+     * @param canTell whether a message would be seen now.
+     * @returns whether there is a version to tell of, which counts as told from now on.
+     */
+    async isNew(canTell: () => boolean) {
+      let { text, kept } = await load()
+      if (kept.isOff) return false
       const own = await ownVersion()
       if (!own) return false
-      const asked = { ...kept, at: io.now() }
-      // Before it asks: without an answer, after a reload or in a second Herdr it isn't asked again that day.
-      const over = await save(asked, text)
-      const { status, text: answer } = await io.fetch(NEWEST)
-      const found = status === 200 && versionIn(answer)
-      if (!found) return false
-      await save({ ...asked, found }, over)
-      return found > Math.max(own, kept.found ?? 0)
+      if (!(Math.abs(io.now() - Number(kept.at)) < DAY_MS)) {
+        // Before it asks: without an answer, after a reload or in a second Herdr it isn't asked again that day.
+        text = await save((kept = { ...kept, at: io.now() }), text)
+        const { status, text: answer } = await io.fetch(NEWEST)
+        const found = status === 200 && versionIn(answer)
+        if (found) text = await save((kept = { ...kept, found }), text)
+      }
+      if (!(Number(kept.found) > Math.max(own, kept.told ?? 0)) || !canTell()) return false
+      await save({ ...kept, told: kept.found }, text)
+      return true
     },
     /** This version, 0 if it can't tell, and whether a newer one was found. */
     async state() {

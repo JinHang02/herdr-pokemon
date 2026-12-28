@@ -262,24 +262,24 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 
 `update` has a server of its own in GitHub's place. The tests without a file are in `tests/herdr/update.test`.
 
-| Feature                                                                        | Check                        | Capture                              | Result    |
-| ------------------------------------------------------------------------------ | ---------------------------- | ------------------------------------ | --------- |
-| Asked for once a day, of one small file, a minute after the start              | update:91, 92, 115           |                                      | ok        |
-| The same version is no news                                                    | update:94                    |                                      | ok        |
-| An older one is no news, as on a computer that is ahead                        | 71                           |                                      | unit only |
-| A newer one is told once, over a restart too                                   | update:100, 115, 150         | update-told                          | ok        |
-| A click on the message copies the line of UPDATE.md, and says so               | update:103, 108              | update-copied                        | ok        |
-| About says which version is here, and whether there is a newer one             | update:95, 111, 149          | update-about-same, update-about-news | ok        |
-| Off: nothing is asked; on again                                                | update:82, 87, 139, 141, 147 | update-on                            | ok        |
-| With the strip hidden the message goes, as a click would reach nobody          | update:125                   | update-hidden                        | ok        |
-| Not seen for its 15 s, it comes again with the strip                           | update:131                   | update-back                          | ok        |
-| The same when GitHub answers while the strip is hidden                         | 298                          |                                      | unit only |
-| Clicked, or turned off meanwhile, it doesn't come again                        | 270, 327                     |                                      | unit only |
-| A page in its place, no net, no answer: not a word, and no second try that day | 81, 115                      |                                      | unit only |
-| Two Herdrs, two copies, a reload, a clock set back: once a day all the same    | 157, 169, 178, 190           |                                      | unit only |
-| While one of the five windows is open: told after it                           | 250, 311                     |                                      | unit only |
-| With a shared party: all its computers together                                | 259                          |                                      | unit only |
-| The version in the mod is a number that it can read                            | tests/herdr/build.test:54    |                                      | unit only |
+| Feature                                                                                        | Check                         | Capture                                                   | Result    |
+| ---------------------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------- | --------- |
+| Asked for once a day, of one small file, a minute after the start, also with the strip hidden  | update:93, 94, 121, 157       |                                                           | ok        |
+| The same version is no news                                                                    | update:96                     |                                                           | ok        |
+| An older one is no news, as on a computer that is ahead                                        | 71                            |                                                           | unit only |
+| A newer one is told once, over a restart too                                                   | update:103, 121, 181          | update-told                                               | ok        |
+| A click on the message copies the line of UPDATE.md, and says so                               | update:106, 111               | update-copied                                             | ok        |
+| About says which version is here, and whether there is a newer one, also with the strip hidden | update:97, 114, 158, 180      | update-about-same, update-about-news, update-about-hidden | ok        |
+| `update` in the command box says the same                                                      | tests/herdr/box-view.test:832 |                                                           | unit only |
+| Off: nothing is asked; on again                                                                | update:84, 89, 168, 172, 178  | update-on, update-off                                     | ok        |
+| The message goes with the strip; not seen for its 15 s, it comes again with it                 | update:131, 134               | update-hidden, update-back                                | ok        |
+| Found while the strip is hidden: told with the strip, over a restart too                       | update:162, 237, 300          |                                                           | ok        |
+| Clicked, or turned off meanwhile, it doesn't come again                                        | 271, 329                      |                                                           | unit only |
+| A page in its place, no net, no answer: not a word, and no second try that day                 | 81, 115                       |                                                           | unit only |
+| Two Herdrs, two copies, a reload, a clock set back: once a day all the same                    | 157, 169, 178, 190            |                                                           | unit only |
+| One of the five windows opens over it, or is open: told after it                               | update:147, 251, 313          |                                                           | ok        |
+| With a shared party: all its computers together                                                | 260                           |                                                           | unit only |
+| The version in the mod is a number that it can read                                            | tests/herdr/build.test:54     |                                                           | unit only |
 
 ### The layout
 

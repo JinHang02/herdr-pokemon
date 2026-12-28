@@ -128,7 +128,7 @@ test('a request that never ends holds nothing up, and the next day has its own',
 
 test('turned off it asks nothing, for good; turned on it does again', async t => {
   const { game, box, asked, news, pass } = await start(t, () => ({ text: NEWER }))
-  assert.match(await game.switchUpdates(), /no longer looks/)
+  assert.match(await game.switchUpdates(), /the update check is off/)
   await pass(MINUTE)
   await pass(3 * DAY)
   assert.deepEqual([asked, news()], [[], []])
@@ -137,7 +137,7 @@ test('turned off it asks nothing, for good; turned on it does again', async t =>
   await again.pass(MINUTE)
   assert.deepEqual(again.asked, [])
   assert.ok(!box.files[STORE]!.includes('isOff":true'))
-  assert.match(await again.game.switchUpdates(), /looks for a new version once a day/)
+  assert.match(await again.game.switchUpdates(), /the update check is on\. It looks .* once a day/)
   await again.pass(MINUTE)
   assert.deepEqual([again.asked.length, again.news().length], [1, 1])
 })
@@ -234,17 +234,18 @@ test('updated past the version it told of, it says nothing of that one any more'
   assert.equal(news().length, 1)
 })
 
-test('out of sight it does not ask, as a click would not reach the mod; and hidden meanwhile, the message goes', async t => {
-  const { game, box, asked, news, pass, view } = await start(t, () => ({ text: NEWER }))
+test('with the strip hidden it asks all the same, and about says it; the message waits for the strip, over a restart too', async t => {
+  const { game, box, asked, news, pass, close } = await start(t, () => ({ text: NEWER }))
   game.view('strip', 0, 14)
   await pass(MINUTE)
-  assert.deepEqual(asked, [])
-  view()
   await pass(MINUTE)
-  assert.equal(news().length, 1)
-  assert.deepEqual(box.hidden, [])
-  game.view('strip', 0, 14)
-  assert.deepEqual(box.hidden, news())
+  assert.deepEqual([asked.length, news()], [1, []])
+  assert.match(await game.version(), /An update is available/)
+  close()
+  const again = await start(t, () => ({ text: NEWER }), { ...box.files })
+  await again.pass(MINUTE)
+  await again.pass(MINUTE)
+  assert.deepEqual([again.asked, again.news().length], [[], 1])
 })
 
 test('while one of the five windows is open it is told after that, and a click on it still copies', async t => {
@@ -261,7 +262,7 @@ test('with a shared party it says that all its computers have to be updated toge
   it.box.files[VERSION] = OWN
   const { game, news, pass } = await begin(t, it, () => ({ text: NEWER }))
   await pass(MINUTE)
-  const together = / Update all computers that share the party together\.$/
+  const together = / Do it on every computer that shares the party, at the same time\.$/
   assert.match(news()[0]!, together)
   assert.match(await game.version(), together)
   assert.match(game.copied(), together)
@@ -274,6 +275,7 @@ test('hidden before its time is over, the message comes again with the strip, un
   await pass(MINUTE)
   await pass(10_000)
   hide()
+  assert.deepEqual(box.hidden, news(), 'it goes with the strip')
   await pass(DAY / 2)
   assert.equal(news().length, 1, 'not while it is hidden')
   view()
@@ -304,7 +306,7 @@ test('hidden before GitHub answered, the message comes with the strip', async t 
   await pass(5 * MINUTE)
   assert.deepEqual([asked.length, news()], [1, []])
   view()
-  await pass(0)
+  await pass(MINUTE)
   assert.equal(news().length, 1)
 })
 

@@ -226,8 +226,9 @@ export class Box {
       closeOverlay(this.id)
       return openDesk({ to })
     }
-    const answer =
-      args.toLowerCase() === 'about' ? about(await game.version()) : await game.command(command, args, COLUMNS)
+    const answer = /^(about|update)$/i.test(args)
+      ? about(await game.version())
+      : await game.command(command, args, COLUMNS)
     if (!this.isShut && turn === this.runs) {
       this.answer = insideBox(answer) + (answer.startsWith('No Pokémon called') ? '\nhelp lists every command.' : '')
       this.isDirty = true
