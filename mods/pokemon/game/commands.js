@@ -444,7 +444,9 @@ const rest = (name        , wordsBefore          , join = ' ') =>
 // `wordsBefore`: an item's first words already typed (`thunder`), so a row writes only the rest of its name.
 function items(typed        , owned       , wordsBefore           = [])               {
   const want = slug([...wordsBefore, typed].join(' '))
-  const fits = ITEMS.filter(i => i.id.startsWith(want) && i.id.split('-').length > wordsBefore.length)
+  const fits = ITEMS.filter(
+    i => i.kind !== 'ball' && i.id.startsWith(want) && i.id.split('-').length > wordsBefore.length,
+  )
   const has = (id        ) => owned.bag?.[id] ?? 0
   const row = (id        , description        )             => ({
     text: `${id.split('-').slice(wordsBefore.length).join('-')} `,

@@ -1219,6 +1219,7 @@ async function giveItem($                 , args        )                  {
   const who = typedRest(args, rest)
   if (!who) return `Give ${withArticle(item.name)} to whom? /pokemon give ${item.id} <pokemon>`
   await sync($)
+  if (item.kind === 'ball') return `You can't give ${withArticle(item.name)}: it's thrown at a wild Pokémon.`
   if (item.kind === 'candy') return feedCandy($, who, item)
   if (item.kind === 'hold') return holdItem($, who, item, `give ${item.id} `)
   // The longest start of the words that names one of the party is who; the rest, if any, the branch it takes
@@ -3071,7 +3072,12 @@ function menuData(m        )           {
     isLead: s.party[0]?.id === m.id,
     partySize: s.party.length,
     box: s.box ?? [],
-    bag: ITEMS.filter(i => (s.bag?.[i.id] ?? 0) > 0).map(i => [i.id, i.name, s.bag?.[i.id] ?? 0, into(i.id)]),
+    bag: ITEMS.filter(i => i.kind !== 'ball' && (s.bag?.[i.id] ?? 0) > 0).map(i => [
+      i.id,
+      i.name,
+      s.bag?.[i.id] ?? 0,
+      into(i.id),
+    ]),
     evolvesNow: namesOf(due),
     canEvolve: Boolean(m.next?.some(st => st.way.kind !== 'shed')),
     isStopped: m.heldItem === 'everstone',

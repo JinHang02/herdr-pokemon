@@ -172,6 +172,15 @@ test('ITEM gives a stone that evolves it, refuses one it cannot use, and takes w
   expect(w.toasts.filter(t => /Eevee evolved into Vaporeon!/.test(t))).toHaveLength(1)
 })
 
+test('the Bag of the menu shows no Poké Balls: they are thrown, not given', KIT, async ($, on) => {
+  const { w, band } = await setUp($ as never, on as never, pair({ bag: { 'great-ball': 3, 'timer-ball': 1 } }))
+  await clickOn(band, EEVEE[0], w.clock)
+  await choose(band, 'ITEM')
+  const text = textOf((await rowsOf(band)).lines).join('\n')
+  expect(text).toMatch(/Nothing to give or take\./)
+  expect(text).not.toMatch(/Ball/)
+})
+
 test('the Bag turns its pages with the band at one height, and no item shows on two pages', KIT, async ($, on) => {
   const ids = ['fire-stone', 'water-stone', 'thunder-stone', 'leaf-stone', 'ice-stone', 'moon-stone', 'sun-stone']
   const { w, band } = await setUp($ as never, on as never, pair({ bag: Object.fromEntries(ids.map(i => [i, 1])) }))
