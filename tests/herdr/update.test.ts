@@ -68,6 +68,23 @@ test('a newer version is told once, a minute after the start, asked for once a d
   assert.equal(logged.callCount(), 0)
 })
 
+test('a number too high by mistake is told once, and so is each right one after it', async t => {
+  let newest = '99'
+  const { game, asked, news, pass } = await start(t, () => ({ text: newest }))
+  await pass(MINUTE)
+  for (const [told, right] of [NEWER, NEWEST, '12'].entries()) {
+    newest = right
+    await pass(DAY)
+    assert.equal(news().length, told + 2, right)
+    await pass(DAY)
+    assert.equal(news().length, told + 2, `${right}, a day later`)
+  }
+  newest = OWN
+  await pass(DAY)
+  assert.deepEqual([asked.length, news().length], [8, 4], 'taken back')
+  assert.equal(await game.version(), `Version ${OWN}.`)
+})
+
 test('the same version is no news, nor is an older one, as for a computer that is ahead', async t => {
   let newest = OWN
   const { game, asked, news, pass } = await start(t, () => ({ text: `${newest}\n` }))

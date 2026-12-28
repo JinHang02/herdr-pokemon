@@ -45,7 +45,8 @@ export function createUpdates(io: Pick<Outside, 'read' | 'write' | 'fetch' | 'no
         const found = status === 200 && versionIn(answer)
         if (found) text = await save((kept = { ...kept, found }), text)
       }
-      if (!(Number(kept.found) > Math.max(own, kept.told ?? 0)) || !canTell()) return false
+      // Not `> told`: one number too high by mistake would keep all the right ones after it from being told.
+      if (!(Number(kept.found) > own) || kept.found === kept.told || !canTell()) return false
       await save({ ...kept, told: kept.found }, text)
       return true
     },
