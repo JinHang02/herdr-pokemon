@@ -105,37 +105,40 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 
 ## 5. Evolution
 
-| Feature                                                             | Check                          | Capture                             | Result    |
-| ------------------------------------------------------------------- | ------------------------------ | ----------------------------------- | --------- |
-| By level                                                            | evolve:105                     | evolve-rays-after                   | ok        |
-| A level of at least 30, for a way of the games that is not here     | evolution.test:129             |                                     | unit only |
-| By a stone                                                          | evolve:117                     | evolve-white                        | ok        |
-| By a trade: the Linking Cord                                        | evolve:155                     | evolve-cord                         | ok        |
-| By a trade with an item                                             | evolve:160                     | evolve-trade                        | ok        |
-| By friendship                                                       | evolve:126                     | evolve-gradient                     | ok        |
-| By friendship at night: Umbreon                                     | hours:54, 106                  | hours-umbreon                       | ok        |
-| By friendship by day: Espeon                                        | commands.test:1897             |                                     | unit only |
-| By an item held at night, by day                                    | hours:54, called at 83, 107    | hours-weavile, hours-chansey        | ok        |
-| Refused at the wrong time of day, told why                          | hours:69, 82                   | hours-refused                       | ok        |
-| Under a full moon: Ursaluna                                         | hours:54, called at 99         | hours-ursaluna                      | ok        |
-| Beside a species, beside a type in the party                        | evolve:170, hours:54           | evolve-party, hours-pangoro         | ok        |
-| By gender                                                           | commands.test:981, 1060        |                                     | unit only |
-| One that brings another along: Shedinja                             | evolve:179                     | evolve-shed                         | ok        |
-| The form of the time of day: Midnight Lycanroc                      | hours:101                      | hours-lycanroc                      | ok        |
-| The form of the region chosen: Alola                                | evolve:134                     | evolve-alola                        | ok        |
-| The form of the region chosen: Hisui                                | region.test:131                |                                     | unit only |
-| Everstone                                                           | menu:154, commands:113         | menu-evolve-stopped                 | ok        |
-| Manual: told when it is ready                                       | evolve:84                      | evolve-rays                         | ok        |
-| Auto                                                                | evolve:194, journey:124        | evolve-auto, journey-by-itself      | ok        |
-| Two ready at once: one after the other                              | evolution-screen-band.test:385 |                                     | unit only |
-| Asked for in a window: it plays over it, and Escape ends it at once | window-party:107, 114, 121     | party-evolves, party-evolves-middle | ok        |
-| Not asked for, with a window open: it waits until that closes       | evolution-screen-band.test:515 |                                     | unit only |
-| Closed, the next one still shows                                    | tests/herdr/box-view.test:522  |                                     | unit only |
-| The evolution screen, to its end and closed early                   | evolve:102, 54                 | evolve-rays-end                     | ok        |
-| Style: rays                                                         | evolve:94                      | evolve-rays                         | ok        |
-| Style: white                                                        | evolve:47, called at 116       | evolve-white                        | ok        |
-| Style: gradient                                                     | evolve:47, called at 125       | evolve-gradient                     | ok        |
-| `/pokemon-play evolve`, which changes nothing                       | evolve:201                     | evolve-preview-white-end            | ok        |
+| Feature                                                                     | Check                          | Capture                             | Result    |
+| --------------------------------------------------------------------------- | ------------------------------ | ----------------------------------- | --------- |
+| By level                                                                    | evolve:105                     | evolve-rays-after                   | ok        |
+| A level of at least 30, for a way of the games that is not here             | evolution.test:129             |                                     | unit only |
+| By a stone                                                                  | evolve:117                     | evolve-white                        | ok        |
+| By a trade: the Linking Cord                                                | evolve:155                     | evolve-cord                         | ok        |
+| By a trade with an item                                                     | evolve:160                     | evolve-trade                        | ok        |
+| By friendship                                                               | evolve:126                     | evolve-gradient                     | ok        |
+| By friendship at night: Umbreon                                             | hours:54, 106                  | hours-umbreon                       | ok        |
+| By friendship by day: Espeon                                                | commands.test:1897             |                                     | unit only |
+| By an item held at night, by day                                            | hours:54, called at 83, 107    | hours-weavile, hours-chansey        | ok        |
+| Refused at the wrong time of day, told why                                  | hours:69, 82                   | hours-refused                       | ok        |
+| Under a full moon: Ursaluna                                                 | hours:54, called at 99         | hours-ursaluna                      | ok        |
+| Beside a species, beside a type in the party                                | evolve:170, hours:54           | evolve-party, hours-pangoro         | ok        |
+| By gender                                                                   | commands.test:981, 1060        |                                     | unit only |
+| One that brings another along: Shedinja                                     | evolve:179                     | evolve-shed                         | ok        |
+| The form of the time of day: Midnight Lycanroc                              | hours:101                      | hours-lycanroc                      | ok        |
+| The form of the region chosen: Alola                                        | evolve:134                     | evolve-alola                        | ok        |
+| The form of the region chosen: Hisui                                        | region.test:131                |                                     | unit only |
+| Everstone                                                                   | menu:154, commands:113         | menu-evolve-stopped                 | ok        |
+| Manual: told when it is ready                                               | evolve:84                      | evolve-rays                         | ok        |
+| Auto                                                                        | evolve:194, journey:124        | evolve-auto, journey-by-itself      | ok        |
+| Two ready at once: one after the other                                      | evolution-screen-band.test:387 |                                     | unit only |
+| Asked for in a window: it plays over it, and Escape ends it at once         | window-party:107, 114, 121     | party-evolves, party-evolves-middle | ok        |
+| Not asked for, with a window open: it waits until that closes               | evolution-screen-band.test:517 |                                     | unit only |
+| Asked for in a window during a crossing: it plays after it                  | evolution-screen-band.test:541 |                                     | unit only |
+| Asked for while an earlier one of the same Pokémon waits: both, in order    | evolution-screen-band.test:562 |                                     | unit only |
+| None can be shown (strip hidden, a question of the game open): told at once | tests/herdr/screen.test:340    |                                     | unit only |
+| Closed, the next one still shows                                            | tests/herdr/box-view.test:522  |                                     | unit only |
+| The evolution screen, to its end and closed early                           | evolve:102, 54                 | evolve-rays-end                     | ok        |
+| Style: rays                                                                 | evolve:94                      | evolve-rays                         | ok        |
+| Style: white                                                                | evolve:47, called at 116       | evolve-white                        | ok        |
+| Style: gradient                                                             | evolve:47, called at 125       | evolve-gradient                     | ok        |
+| `/pokemon-play evolve`, which changes nothing                               | evolve:201                     | evolve-preview-white-end            | ok        |
 
 ## 6. Items and the Bag
 
@@ -430,19 +433,19 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 
 ### Party
 
-| Feature                                                            | Check                                | Capture                                                           | Result    |
-| ------------------------------------------------------------------ | ------------------------------------ | ----------------------------------------------------------------- | --------- |
-| Chosen by keys; Make lead, and Undo by Cmd+Z                       | window-party:26, 31, 36, 40          | party-open, party-second, party-leads                             | ok        |
-| To the box, a free place, Undo from the line                       | window-party:45, 49                  | party-free                                                        | ok        |
-| Who takes its place is picked in the PC Box, and back              | window-party:55, 59, 62, 65          | party-aim, party-swapped                                          | ok        |
-| Held item: taken, given                                            | window-party:71, 83                  | party-gifts                                                       | ok        |
-| Nickname                                                           | window-party:88, 92                  | party-name                                                        | ok        |
-| Release asks; Escape keeps it                                      | window-party:97, 100                 | party-release                                                     | ok        |
-| Evolves after its question, over the window                        | window-party:103, 106, 109, 114      | party-evolve, party-evolves, party-evolved                        | ok        |
-| By a stone, with a wild one out too                                | window-party:121, 122, 154, 157, 158 | party-evolves-middle                                              | ok        |
-| Its menu by a right click; to its Pokédex page and back            | window-party:127, 130, 132           |                                                                   | ok        |
-| In a small window, in light, with one place free, on the first day | window-party:166                     | party-small, party-small-name, party-light, party-room, party-new | ok        |
-| That a Rare Candy is gone for good is told in every window         | tests/herdr/view-party.test:86       |                                                                   | unit only |
+| Feature                                                                       | Check                                | Capture                                                           | Result    |
+| ----------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------- | --------- |
+| Chosen by keys; Make lead, and Undo by Cmd+Z                                  | window-party:26, 31, 36, 40          | party-open, party-second, party-leads                             | ok        |
+| To the box, a free place, Undo from the line                                  | window-party:45, 49                  | party-free                                                        | ok        |
+| Who takes its place is picked in the PC Box, and back                         | window-party:55, 59, 62, 65          | party-aim, party-swapped                                          | ok        |
+| Held item: taken, given                                                       | window-party:71, 83                  | party-gifts                                                       | ok        |
+| Nickname                                                                      | window-party:88, 92                  | party-name                                                        | ok        |
+| Release asks; Escape keeps it                                                 | window-party:97, 100                 | party-release                                                     | ok        |
+| Evolves after its question, over the window                                   | window-party:103, 106, 109, 114      | party-evolve, party-evolves, party-evolved                        | ok        |
+| By a stone, with a wild one out too                                           | window-party:121, 122, 154, 157, 158 | party-evolves-middle                                              | ok        |
+| Its menu by a right click; to its Pokédex page and back                       | window-party:127, 130, 132           |                                                                   | ok        |
+| In a small window, in light, with one place free, on the first day            | window-party:166                     | party-small, party-small-name, party-light, party-room, party-new | ok        |
+| That a Rare Candy is gone for good is told in every window, whatever the news | tests/herdr/view-party.test:86       |                                                                   | unit only |
 
 ### Pokédex
 

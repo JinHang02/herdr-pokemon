@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { person } from '../person.mjs'
-import { stands } from '../windows.mjs'
+import { deskOf, stands } from '../windows.mjs'
 await import('../../tests/loader.mjs')
 const { SAVES, saveOf } = await import('../../tests/desk-sample.ts')
 const { SPECIES } = await import('../../src/game/species-data.ts')
@@ -37,7 +37,7 @@ export default async function (box) {
   const { app, run, shot, quit, start, until } = box
   const w = person(box)
   const { till, isSaved, saved, windows } = w
-  const desk = check => till(s => s.desk && check(s.desk)).then(s => s.desk)
+  const desk = deskOf(box, till)
   const put = save => fs.writeFileSync(`${app}/data/pokemon/store.json`, JSON.stringify({ save }))
   // Behind a locked screen Herdr draws only for a capture; a picture that has just come is there a capture later.
   const look = async name => {

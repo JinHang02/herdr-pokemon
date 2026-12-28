@@ -38,7 +38,7 @@ const KIT = `
   export const settings = () => ({ zoom: 1, font_family: 'Menlo' }), theme = () => ({ background: '#101010', foreground: '#eeeeee', muted: '#999999' })
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push([name, args?.id ?? args?.pane].filter(Boolean).join(' '))
   export const notify = ({ title }) => void h.told.push(title), closeOverlay = id => void h.closed.push(id)
-  export const openOverlay = ({ props }) => (h.ran.push('open ' + (props.to ?? props.how)), 'o1')
+  export const openOverlay = ({ kind, props }) => (h.ran.push('open ' + (props.to ?? props.how ?? [kind, props.hasKeys])), 'o1')
   export const checking = () => false, props = () => ({}), window = () => ({ visible: true }), setShared = () => {}, shared = () => null
   export const exec = async () => { if (globalThis.isBroken()) throw new Error('no Git'); return { code: 0, stdout: '' } }, home = () => '/home', appHome = () => '/app'
   export const layout = () => ({ children: [{ id: 'pokemon', size: { px: 197 }, content: { mod: 'pokemon' } }] })
@@ -530,6 +530,10 @@ test('each evolution opens a screen of its own, also right behind one that was c
   const was = opened()
   for (let n = 0; n < 3; n++) openScreen({ x: 0, bottom: 0 })
   assert.equal(opened(), was + 1, 'over an open window, once')
+  assert.equal(
+    herdr.ran.findLast(what => what.startsWith('open')),
+    'open dialog,true',
+  )
   const view = new Screen({ view: 'screen', overlay: overlay()! }, {
     focus_handle: () => ({ focus() {}, is_focused: () => false }),
     timer: { every() {} },

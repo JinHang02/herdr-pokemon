@@ -79,14 +79,16 @@ test('the keyboard is with the one chosen once the part that had it is gone', ()
 
 test('what is told of it is told once', () => {
   const desk = SCENES.resting.desk!
-  const { texts } = drawn(party, desk, at(desk))
+  const { texts } = drawn(party, desk, at(desk, { at: 'p1' }))
   assert.equal(texts.filter(text => text === 'Your Pokémon are resting.').length, 1)
 })
 
-test('that a Rare Candy is gone for good is told in every window, once', () => {
+test('that a Rare Candy is gone for good is told in every window, once, and not where news takes its place', () => {
+  const isWarning = (text: string) => /Rare Candy: .*can't be undone/.test(text)
   for (const size of WINDOWS) {
-    const { texts } = drawn(party, kanto, at(kanto), size)
-    assert.equal(texts.filter(text => /^Rare Candy: .*can't be undone/.test(text)).length, 1, `${size}`)
+    const { texts, lines } = drawn(party, kanto, at(kanto), size)
+    assert.equal(texts.filter(isWarning).length, 1, `${size}`)
+    assert.ok(!lines.some(isWarning), `${size}`)
   }
 })
 

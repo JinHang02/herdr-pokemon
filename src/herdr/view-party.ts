@@ -273,7 +273,7 @@ function three(hands: Box): Element {
 
 // The words of one button among many.
 const candyOf = ({ candy }: Actions) => candy && (candy.choice.off ?? `Rare Candy: ${candy.text}`)
-// In a narrow window not all is in sight, but what can't be taken back is: on the fixed line.
+// In a narrow window not all is in sight, but what can't be taken back is: right under the buttons.
 const warnOf = (ui: Ui, a: Actions) => (isWide(ui) || a.candy?.choice.off ? undefined : candyOf(a))
 
 // What can be done with it under three titles, and what is to be known of each.
@@ -348,7 +348,13 @@ function below(hands: Box, m: Mon): Element {
         () => wrapped([...groups.flatMap(it => it.presses), ...others]),
         () =>
           note(ui, {
-            text: `${size.isSmall ? `${all.toNext}. ` : ''}Friendship ${all.friendship}%. Together for ${all.together}.`,
+            text: [
+              size.isSmall && `${all.toNext}.`,
+              warnOf(ui, a),
+              `Friendship ${all.friendship}%. Together for ${all.together}.`,
+            ]
+              .filter(Boolean)
+              .join(' '),
           }),
         ...groups.filter(it => it.about.length).map(it => () => v_flex().gap(8).text_color(p.ink).children(it.about)),
       ]
@@ -379,7 +385,7 @@ function below(hands: Box, m: Mon): Element {
             const line = div()
               .flex_1()
               .min_w(0)
-              .child(hands.line(hands.off ?? warnOf(ui, a) ?? restOf(s, desk, null)))
+              .child(hands.line(restOf(s, desk, hands.off)))
             return isOpen || !isWide(ui)
               ? line
               : h_flex()

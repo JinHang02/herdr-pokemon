@@ -10,6 +10,17 @@ const MOST_MS = 30
 // where only what Herdr had to stop counts, and that fails the run by its log.
 const JUDGED_MS = 20_000
 
+// Waits for what the window shows. Behind a locked screen or another window Herdr draws only for a capture, and a picture
+// new to it is there a capture later.
+export const deskOf =
+  ({ shot }, till) =>
+  check => {
+    const nudge = setInterval(() => shot('now'), 1000)
+    return till(s => s.desk && check(s.desk))
+      .then(s => s.desk)
+      .finally(() => clearInterval(nudge))
+  }
+
 /** Nothing is drawn while nothing changes. `desk`: waits for what the window shows. */
 export async function stands({ run }, desk, tab) {
   await sleep(2500)
@@ -30,13 +41,7 @@ export function sights(box, tab) {
   const { till, windows } = w
   const slowest = { first: { ms: 0, name: '' }, later: { ms: 0, name: '' } }
   let from = Date.now()
-  // Behind a locked screen Herdr draws only for a capture, and a picture new to it is there a capture later.
-  const desk = check => {
-    const nudge = setInterval(() => shot('now'), 1000)
-    return till(s => s.desk && check(s.desk))
-      .then(s => s.desk)
-      .finally(() => clearInterval(nudge))
-  }
+  const desk = deskOf(box, till)
   const look = async name => {
     for (let n = 0; n < 2; n++) (shot(`${tab}-${name}`), await sleep(300))
     shot(`${tab}-${name}`)

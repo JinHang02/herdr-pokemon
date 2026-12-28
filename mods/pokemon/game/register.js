@@ -1664,7 +1664,8 @@ async function animationDone($                 ) {
 // Waits out the screen asked for in a window for the Pokémon `id`, which may come only after a crossing.
 async function screenDone($                 , id        ) {
   const most = EVOLVE_SCREEN + ticks(FERRY_MS + 2000)
-  const isDue = () => [screen, ...screensDue].some(d => d?.isAsked && d.key === id)
+  // With the strip hidden none comes, and behind a question of the game's own only once that is answered.
+  const isDue = () => band && !dialog && [screen, ...screensDue].some(d => d?.isAsked && d.key === id)
   for (let wait = 0; isDue() && wait < most; wait += 5) await $.clock.sleep(TICK_MS * 5)
 }
 
@@ -2745,8 +2746,11 @@ function noticeEvolutions($                 , was       , drawn       , now     
     const after = drawn.find(p => p.key === m.id)
     if (!before || !after || before.name === after.name || evolvedHere.has(lookOf(m))) continue
     if (!m.evolvedAt || now - m.evolvedAt > NOTICE_MS || !canScreen()) continue
-    if (screen?.key === m.id || screensDue.some(d => d.key === m.id)) continue
     const isAsked = doing?.do === 'evolve' && doing.id === m.id
+    const isIts = (d               ) => d?.key === m.id
+    if (!isAsked && [screen, ...screensDue].some(isIts)) continue
+    // One of its that still waits comes with it, first.
+    if (isAsked) for (const due of screensDue.filter(isIts)) due.isAsked = true
     queueScreen($, { key: m.id, from: before, to: after, style: styleOf(save), isPreview: false, isAsked })
   }
 }

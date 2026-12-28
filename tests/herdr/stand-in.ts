@@ -74,6 +74,7 @@ export function drawn(
 ) {
   ui.begin(view.fields ? 'mart' : 'region')
   const told: unknown[] = []
+  const lines: string[] = []
   const hands: Hands<any> = {
     desk,
     s,
@@ -93,7 +94,7 @@ export function drawn(
     family: () => [],
     back: undefined,
     list: () => div().children(view.list(s, desk).flatMap(g => g.keys.map(key => view.cell!(key, hands, {})))),
-    line: rest => div().child(rest),
+    line: rest => (lines.push(rest), div().child(rest)),
     picture,
     field: () => new Field('', () => {}),
   }
@@ -113,6 +114,8 @@ export function drawn(
   return {
     ui,
     texts,
+    // What the fixed line says while there is no news to take its place.
+    lines,
     ids,
     press(id: string) {
       ui.stops.find(stop => stop.id === id)!.press!(cx as any)

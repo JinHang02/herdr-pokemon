@@ -3,6 +3,7 @@ import { expect, test } from 'claude-code/testing'
 
 import type { Act } from '../../src/game/desk'
 import { BOX, SCREEN_MS, TEXT_COLUMN } from '../../src/game/evolution-screen'
+import { FERRY_MS } from '../../src/game/ferry-screen'
 import { emptySave, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
 import { begin, cmd, commit, decode, findNode, hourAt, LIST, lv, member, mount, mountBand, solid, until } from './world'
@@ -32,6 +33,7 @@ const net = (size = 6, extra: Partial<Net> = {}): Net => ({
     umbreon: solid('7;8;9', size),
     charmander: solid('1;2;3', size),
     charmeleon: solid('7;8;9', size),
+    charizard: solid('7;8;9', size),
     caterpie: solid('0;255;255', 4),
   },
   ...extra,
@@ -534,6 +536,48 @@ test('while a window is open one that nobody asked for waits, and one that plays
   await $.desk.open({ isOpen: false })
   await w.clock.advance(1000)
   expect((await look(band)).kind).toBe('screen')
+})
+
+test('one asked for during a crossing plays after it, and is told once it is over', SLOW, async ($, on) => {
+  const starters = { kanto: { species: 'eevee' }, johto: { species: 'eevee' } }
+  const saved = withEevee({ journey: { current: 'kanto', tickets: ['johto'], starters } as never })
+  const w = await stoneWorld($ as never, on as never, saved)
+  await mountText($)
+  await w.clock.advance(500)
+  await $.desk.open({ isOpen: true })
+  await $.desk.do({ act: { do: 'sail', to: 'johto' } })
+  await w.clock.advance(500)
+  let said = ''
+  const into = { number: 134, form: 'regular' }
+  void $.desk
+    .do({ act: { do: 'evolve', id: 'e', as: 'eevee|regular', into, item: 'water-stone' } })
+    .then(answer => (said = answer.text))
+  await until($, () => w.saveNow().party[0]!.species === 'vaporeon')
+  await w.clock.advance(FERRY_MS + SCREEN_MS - 3000)
+  expect(said).toBe('')
+  await w.clock.advance(4000)
+  expect(said).toBe('Eevee evolved into Vaporeon!')
+})
+
+test('one asked for plays over the window with the one of before it that still waits', SLOW, async ($, on) => {
+  const saved = withEevee({ party: [member('charmander', { id: 'c', gender: 'male', xp: xpForLevel(40) })] })
+  const w = await stoneWorld($ as never, on as never, saved)
+  const band = await mountText($)
+  await w.clock.advance(500)
+  await $.desk.open({ isOpen: true })
+  // On another computer that shares the party.
+  const [c] = w.saveNow().party
+  const evolved = { species: 'charmeleon', evolutions: 1, evolvedAt: w.clock.now() }
+  w.store.set('save', { ...w.saveNow(), party: [{ ...c!, ...evolved, next: undefined }] })
+  expect((await watch(w.clock, band, 12_000, 500)).some(l => l.kind === 'screen')).toBe(false)
+  let said = ''
+  void $.desk
+    .do({ act: { do: 'evolve', id: 'c', as: 'charmeleon|regular', into: { number: 6, form: 'regular' } } })
+    .then(answer => (said = answer.text))
+  const seen = await watch(w.clock, band, 2 * SCREEN_MS + 3000, 500)
+  expect(seen.filter(l => l.kind === 'screen').length).toBeGreaterThan((2 * SCREEN_MS) / 500 - 4)
+  expect(seen.at(-1)!.kind).toBe('band')
+  expect(said).toBe('Charmeleon evolved into Charizard!')
 })
 
 test('one gone mid-screen lets the next evolution start at once, and play whole', SLOW, async ($, on) => {

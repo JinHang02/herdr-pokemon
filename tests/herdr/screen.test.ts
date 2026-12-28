@@ -166,8 +166,8 @@ async function open(save: object = {}) {
   const timers: NodeJS.Timeout[] = []
   game.start(outside)
   timers.push(setInterval(game.beat, 50))
-  const until = async (check: () => unknown) => {
-    for (let i = 0; i < 300 && !check(); i++) await sleep(20)
+  const until = async (check: () => unknown, tries = 300) => {
+    for (let i = 0; i < tries && !check(); i++) await sleep(20)
     assert.ok(
       check(),
       `still not so: ${check}\n${toasts.join('\n')}\n${JSON.stringify(game.state())}\n${screen() && wordsOf(screen()!.lines)}`,
@@ -309,8 +309,17 @@ test('an evolution over a window is drawn at full speed, takes no letters, and i
   await w.until(() => !w.game.state().film && w.screen() === null)
 })
 
+// A stone used in one of Herdr's windows.
+const EVOLVES = { party: [member('eevee', { id: 'e', gender: 'male' })], bag: { 'water-stone': 1 } }
+const INTO = { number: 134, form: 'regular' }
+const STARTERS = { kanto: { species: 'eevee' }, johto: { species: 'chikorita' } }
+const evolve = ({ game }: Awaited<ReturnType<typeof open>>) =>
+  game.act({ do: 'evolve', id: 'e', as: 'eevee|regular', into: INTO, item: 'water-stone' }, 'an-act')
+const isSoon = async (answer: ReturnType<typeof evolve>) =>
+  assert.equal((await Promise.race([answer, sleep(1500)]))?.text, 'Eevee evolved into Vaporeon!')
+
 test("a window doesn't give away what comes of an evolution that still plays", async t => {
-  const w = await open({ party: [member('eevee', { id: 'e', gender: 'male' })], bag: { 'water-stone': 1 } })
+  const w = await open(EVOLVES)
   t.after(w.stop)
   const species = () => w.game.desk()?.party[0]!.species
   await w.menu()
@@ -319,14 +328,63 @@ test("a window doesn't give away what comes of an evolution that still plays", a
   assert.equal(species(), 'eevee')
   w.game.opened(true)
   await sleep(100)
-  const into = { number: 134, form: 'regular' }
-  const answer = w.game.act({ do: 'evolve', id: 'e', as: 'eevee|regular', into, item: 'water-stone' }, 'an-act')
+  const answer = evolve(w)
   await w.until(() => w.screen()?.film)
   await sleep(1000)
   assert.equal(species(), 'eevee')
   w.game.close()
   assert.equal((await answer)!.text, 'Eevee evolved into Vaporeon!')
   assert.equal(species(), 'vaporeon')
+})
+
+test('an evolution that can have no screen now is told at once: the strip hidden, or a question of the game open', async t => {
+  const hidden = await open(EVOLVES)
+  t.after(hidden.stop)
+  await hidden.menu()
+  hidden.game.close()
+  await hidden.isShut()
+  hidden.game.opened(true)
+  await sleep(100)
+  const answer = evolve(hidden)
+  await hidden.until(() => hidden.screen()?.film)
+  hidden.game.view('strip', 0, 14)
+  await isSoon(answer)
+
+  const journey = { current: 'johto', tickets: ['johto'], starters: { kanto: { species: 'eevee' }, johto: 'due' } }
+  const asks = await open({ ...EVOLVES, journey })
+  t.after(asks.stop)
+  await asks.until(() => asks.game.view('strip', 200, 14) && asks.screen()?.element === 'dialog')
+  asks.game.opened(true)
+  await sleep(100)
+  await isSoon(evolve(asks))
+})
+
+test('one asked for during a crossing that was closed plays after it', async t => {
+  const w = await open({ ...EVOLVES, journey: { current: 'kanto', tickets: ['johto'], starters: STARTERS } })
+  t.after(w.stop)
+  await w.menu()
+  w.game.close()
+  await w.isShut()
+  await w.game.act({ do: 'sail', to: 'johto' }, 'a-crossing')
+  await w.until(() => w.screen()?.element === 'scene')
+  w.game.close()
+  await w.until(() => w.screen() === null)
+  w.game.opened(true)
+  await sleep(100)
+  void evolve(w)
+  await w.until(() => w.screen()?.film, 600)
+})
+
+test('one asked for by a command plays over an open window too', async t => {
+  const w = await open(EVOLVES)
+  t.after(w.stop)
+  await w.menu()
+  w.game.close()
+  await w.isShut()
+  w.game.opened(true)
+  await sleep(100)
+  await w.game.command('pokemon', 'give water-stone eevee')
+  await w.until(() => w.screen()?.film)
 })
 
 test('an evolution closed while it plays stays away', async t => {
