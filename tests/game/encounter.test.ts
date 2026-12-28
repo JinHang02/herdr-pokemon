@@ -57,6 +57,22 @@ test('no gift, event or grooming form is wild: those come only by name', () => {
   expect(isWildForm('newmon', 'dada')).toBe(false)
 })
 
+test('a sprite that is no form of its own never comes by', () => {
+  // Spinda's two templates for drawing its spots, and what is only a second name for the same look.
+  const twins = Object.keys(SPECIES.minior!.forms).filter(f => f.endsWith('-gen7'))
+  expect(twins).toHaveLength(7)
+  for (const [n, f] of [
+    ['spinda', 'blank'],
+    ['spinda', 'filled'],
+    ['marshadow', 'gen7'],
+    ...twins.map(f => ['minior', f]),
+  ])
+    expect([n, f, isWildForm(n!, f!)]).toEqual([n, f, false])
+  for (const f of ['blue', 'red', 'violet']) expect([f, isWildForm('minior', f)]).toEqual([f, true])
+  // Nor in a newer sprite list.
+  expect(isWildForm('newmon', 'gen7')).toBe(false)
+})
+
 test('a form has its own types, not those of the plain one', () => {
   for (const [name, form, ...types] of [
     ['calyrex', 'ice-rider', 'psychic', 'ice'],

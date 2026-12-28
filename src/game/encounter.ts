@@ -39,6 +39,9 @@ const NOT_WILD_FORM = [
   /^(spiky-eared|dada|fancy|poke-ball)$/,
   // Item-triggered formes.
   /^(therian|origin)$/,
+  // Sprites that are no form of their own: a second name for the same look, and Spinda's templates for its spots.
+  /(^|-)gen7$/,
+  /^(blank|filled)$/,
 ]
 
 const PLACE: Record<Landscape, string[]> = {
