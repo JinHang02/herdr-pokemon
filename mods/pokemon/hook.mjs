@@ -67,7 +67,12 @@ const RUNNERS           = [
     failed: /^ +evaluation failed :\(/m,
     well: /^ +congratulations :\)/m,
   },
-  { run: 'nox', asks: /^(?:(?! -- ).)* (?:-l|--install-only)(?: |$)/, failed: /^nox > \* .*: failed$/m },
+  // Why nox skipped a session is in the words of its author.
+  {
+    run: 'nox',
+    asks: /^(?:(?! -- ).)* (?:-l|--install-only)(?: |$)/,
+    failed: /^nox > (?:\[.*?\] )?(?:\*|Session) (?:(?!:? skipped\b).)* (?:failed|aborted)\b/m,
+  },
   {
     run: 'go test',
     asks: / -[cn](?: |$)/,

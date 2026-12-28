@@ -67,6 +67,9 @@ const TOX_BAD =
   'b: commands[0]> pytest\n5 passed in 0.12s\n  a: FAIL code 1 (0.60=setup[0.59]+cmd[0.01] seconds)\n  b: OK (0.56=setup[0.55]+cmd[0.00] seconds)\n  evaluation failed :( (1.17 seconds)'
 const NOX_BAD =
   '5 passed in 0.12s\nnox > Session b was successful.\nnox > Ran 2 sessions:\nnox > * a: failed\nnox > * b: success'
+// As nox 2026.12 printed them. One session alone gets no list, and one that took longer than a moment tells its time.
+const NOX = (...ends: string[]) =>
+  `nox > Running session a\nnox > pytest -q\n.    [100%]\n1 passed in 0.12s\n${ends.map(e => `nox > ${e}`).join('\n')}`
 const MAVEN = '[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 1\n[INFO] \n[INFO] BUILD SUCCESS'
 const COMMITTED = '[main 1a2b3c4] Fix 2 failing tests\n 1 file changed, 1 insertion(+)'
 
@@ -731,6 +734,39 @@ export const CASES: Case[] = [
   ['make, nothing to do', 'zero', 'make test', "make: Nothing to be done for `test'."],
   ['make, a folder called test', 'zero', 'make test', "make: 'test' is up to date."],
   ['make, a part of it up to date', 'passed', 'make test', `make[1]: Nothing to be done for 'all'.\n${PYTEST}`],
+  // nox starts other programs: one that passed doesn't tell of the next.
+  [
+    'nox, one session',
+    'failed',
+    'nox -s a | tail -20',
+    NOX('Command mypy . failed with exit code 1', 'Session a failed.'),
+  ],
+  ['nox, with the time', 'failed', 'nox -ts -s a | tail', NOX('[2026-12-28 20:55:32,071] Session a failed.')],
+  ['nox, given up', 'failed', 'nox -s a; echo done', NOX('Session a aborted: the types are wrong.') + '\ndone'],
+  [
+    'nox, one that took long',
+    'failed',
+    'nox | tee out.txt',
+    NOX(
+      'Session a failed.',
+      'Session b was successful.',
+      'Ran 2 sessions in 2 seconds:',
+      '* a: failed, took 2 seconds',
+      '* b: success',
+    ),
+  ],
+  [
+    'nox, one skipped for a failure',
+    'passed',
+    'nox | tail -20',
+    NOX(
+      'Session a was successful in 2 seconds.',
+      'Session b skipped: the login failed before.',
+      'Ran 2 sessions in 2 seconds:',
+      '* a: success, took 2 seconds',
+      '* b: skipped (the login failed before)',
+    ),
+  ],
   // Asked about its tests, or told to leave them out.
   ['swift test list', 'zero', 'swift test list', 'LibTests.a()\nLibTests.b()'],
   ['tox -l', 'zero', 'tox -l', 'py'],
