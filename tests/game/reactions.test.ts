@@ -94,6 +94,15 @@ test('only a command that runs a test counts, wherever it sits in a chain or beh
     'python3.12 -W error -m pytest',
     'poetry run python -m unittest',
     'bin/rspec',
+    // As they are typed on Windows.
+    '.\\gradlew.bat test',
+    '.\\mvnw.cmd test',
+    'npm.cmd test',
+    'py -m pytest',
+    'py -3.12 -m pytest tests',
+    '.venv/Scripts/python.exe -m pytest',
+    '.venv\\Scripts\\python -m pytest',
+    '& C:\\dev\\app\\.venv\\Scripts\\pytest.exe',
   ])
     expect(xpFor(cmd)).toEqual({ happenings: ['cheer'], xp: 5, streak: 0 })
   for (const cmd of [

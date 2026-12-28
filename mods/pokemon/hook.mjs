@@ -154,7 +154,7 @@ const CONFLICT = /^CONFLICT \([^)]+\): |\bAutomatic merge failed\b/m
 // Words that run the command after them: `FOO=1 jest`, `if npm test`, a subshell's `(`, and a path to the runner
 // (`.venv/bin/pytest`).
 const PREFIX =
-  /^(?:(?:if|then|elif|else|do|\{|(?:c8|nyc|coverage run)(?: -\S+)*|(?:pnpm|yarn)(?= (?:jest|vitest|mocha|playwright)(?: |$))|\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*|command|exec)\s+|\(\s*|(?:\S*\/)?\.?bin\/(?=\S)|\S*\/(?=manage\.py ))/
+  /^(?:(?:if|then|elif|else|do|\{|(?:c8|nyc|coverage run)(?: -\S+)*|(?:pnpm|yarn)(?= (?:jest|vitest|mocha|playwright)(?: |$))|\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*|command|exec)\s+|\(\s*|(?:\S*\/)?(?:\.?bin|Scripts)\/(?=\S)|\S*\/(?=manage\.py ))/
 // Node's own runner, up to its `--test`. Behind the first file that word is the script's own.
 const NODE =
   /^(?:node|tsx)(?: (?:(?:-[rC]|--(?:require|import|\S*loader|env-file|conditions|test-\S+)) [^-\s]\S*|-\S+))*? (?=--(?:test|run)(?: |$))/
@@ -174,7 +174,7 @@ const WRAPPERS                                                   = [
   { at: /^nix (develop|shell) (.* )?(-c|--command)( |$)/, value: /^$/, target: false },
   { at: /^devbox run( |$)/, value: /^(-[ce]|--(config|env|env-file))$/, target: false },
   {
-    at: /^(npx|bunx|(npm|pnpm) exec|(pnpm|yarn) dlx|bundle exec|(uv|poetry|pipenv|hatch) run|python[\d.]*)( |$)/,
+    at: /^(npx|bunx|(npm|pnpm) exec|(pnpm|yarn) dlx|bundle exec|(uv|poetry|pipenv|hatch) run|python[\d.]*|py)( |$)/,
     value: /^(-[pWwX]|--(directory|env-file|extra|group|package|project|python|with|workspace))$/,
     target: false,
   },
@@ -357,9 +357,13 @@ function words(command        )           {
 
 const unquote = (word        ) => /^'([^']*)'$/.exec(word)?.[1] ?? /^"((?:\\.|[^"\\])*)"$/.exec(word)?.[1]
 
+// A program as Windows names it (`.\gradlew.bat`, `.venv\Scripts\python.exe`), named as elsewhere.
+const asElsewhere = (text        ) =>
+  text.replace(/^[^\s\\]\S*/, program => program.replaceAll('\\', '/').replace(/\.(?:exe|cmd|bat)$/i, ''))
+
 const commandAt = (text        ) => {
-  let rest = text.replace(/\s+/g, ' ')
-  for (let next = rest.replace(PREFIX, ''); next !== rest; next = rest.replace(PREFIX, '')) rest = next
+  let rest = asElsewhere(text.replace(/\s+/g, ' '))
+  for (let next = rest.replace(PREFIX, ''); next !== rest; next = rest.replace(PREFIX, '')) rest = asElsewhere(next)
   rest = rest.replace(NODE, 'node ')
   // The `)` closing a subshell: `(cd x && npm test)`.
   const count = (c        ) => rest.split(c).length - 1
