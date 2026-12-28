@@ -764,6 +764,35 @@ test('a store.json that cannot be read just now is not a missing save: no import
   assert.deepEqual([stored(), written], [claudeStore('pikachu'), []])
 })
 
+test('on a computer by itself the balls are still there after an older version had the save', async () => {
+  const save = { ...emptySave(), earned: 9000, spent: 900 }
+  const bag = { 'great-ball': 2, 'net-ball': 1 }
+  const { store } = createHost(await open())
+  await store.set({ key: 'save', value: { ...save, bag: { ...bag, 'fire-stone': 1 } } })
+  const older = (more = {}) => put(file(), { ...stored(), save: { ...save, bag: { 'fire-stone': 1 }, ...more } })
+  const bagNow = async () => loadSave(await createHost(await open()).store.get({ key: 'save' })).bag
+  older({ earned: 9500, spent: 3900 })
+  assert.deepEqual(await bagNow(), { ...bag, 'fire-stone': 1 })
+  // All used up here, or a game started over there: none comes back.
+  older({ spent: 0 })
+  assert.deepEqual(await bagNow(), { 'fire-stone': 1 })
+  await store.get({ key: 'save' })
+  await store.set({ key: 'save', value: { ...save, bag: { 'fire-stone': 1 } } })
+  assert.ok(!('balls' in stored()))
+  // Damaged by hand, it harms nothing and invents nothing.
+  for (const balls of [
+    5,
+    null,
+    [],
+    'great-ball',
+    { bag: null },
+    { spent: 900, bag: { 'great-ball': 'x', nosuch: 3 } },
+  ]) {
+    put(file(), { save: { ...save, bag: { 'fire-stone': 1 } }, balls })
+    assert.deepEqual(await bagNow(), { 'fire-stone': 1 }, JSON.stringify(balls))
+  }
+})
+
 describe('the rest of the host', () => {
   test('files read back with their time, and a rewrite replaces them', async () => {
     const { fs: files } = createHost(await open())

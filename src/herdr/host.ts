@@ -1,5 +1,6 @@
 import type { Host } from '../engine/claude-code'
-import { LEDGER, loadSave, UNSURE } from '../game/save'
+import { ballsOf, LEDGER, loadSave, UNSURE } from '../game/save'
+import type { Save } from '../game/save'
 import { isObject } from '../game/travel-regions'
 import { restored } from './owed'
 import type { Seen } from './feed'
@@ -252,6 +253,21 @@ export function fileKeeper(io: Io, hasCopy = true): Keeper {
   }
 }
 
+// The Bag's balls once more, in the same write as the save: an older version drops from the Bag what it doesn't know, and
+// leaves other keys alone. `spent` grows for as long as a game goes on: one started over has less.
+type Aside = { spent: number; bag: Record<string, number> }
+const spentOf = (save: Partial<Save>) => save.spent ?? 0
+function aside(save: Save): Aside | undefined {
+  const bag = ballsOf(save)
+  return Object.keys(bag).length ? { spent: spentOf(save), bag } : undefined
+}
+// The save of `store`, with the balls an older version left out.
+function wholeSave({ save, balls }: Store): unknown {
+  if (!isObject(save) || !isObject(balls) || !isObject(balls.bag)) return save
+  const of = save as Save
+  return aside(of) || spentOf(of) < Number(balls.spent) ? save : { ...of, bag: { ...of.bag, ...balls.bag } }
+}
+
 const WRITES = 5
 
 /** @param keeper where the store is kept: in store.json without one. */
@@ -297,7 +313,7 @@ export function createHost(io: Io, keeper = fileKeeper(io)) {
       // command going on over a new start (`letGo`), another machine's or process's change, or a read answered after a
       // newer write.
       if (read && JSON.stringify(read[key]) !== JSON.stringify(store[key])) return null
-      const next = { ...store, [key]: value }
+      const next: Store = { ...store, [key]: value, ...(key === 'save' && { balls: aside(value as Save) }) }
       if (value === undefined) delete next[key]
       return next
     })
@@ -316,7 +332,7 @@ export function createHost(io: Io, keeper = fileKeeper(io)) {
         if (at === keeper) latest = store
         const value = store[e.key]
         seen.set(e.key, { [e.key]: value })
-        return value === undefined ? undefined : JSON.parse(JSON.stringify(value))
+        return value === undefined ? undefined : JSON.parse(JSON.stringify(e.key === 'save' ? wholeSave(store) : value))
       },
       keys: async () => Object.keys((latest = (await keeper.load()).store)),
       // As it is now: it may wait its turn.
