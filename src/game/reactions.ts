@@ -31,17 +31,17 @@ const LINT =
   /^(tsc|ruff(?! format)|eslint|biome (check|lint)|mypy|pyright|flake8|pylint|golangci-lint run|cargo (check|clippy)|go vet|(npm|pnpm|yarn|bun)( run)? (lint|typecheck|type-check|check-types)(?:[:.-][\w:.-]*)?)(\s|$)/
 // A merge, rebase, cherry-pick or pull that stopped at conflicting changes.
 const CONFLICT = /^CONFLICT \([^)]+\): |\bAutomatic merge failed\b/m
-// Words that run the command after them: `FOO=1 sudo npx jest`, `uv run pytest`, `python -m pytest`,
-// `timeout 300 pytest`, `if npm test`, a subshell's `(`, and a path to the runner (`.venv/bin/pytest`).
+// Words that run the command after them: `FOO=1 npx jest`, `uv run pytest`, `python -m pytest`, `if npm test`, a
+// subshell's `(`, and a path to the runner (`.venv/bin/pytest`).
 const PREFIX =
-  /^(?:(?:if|then|elif|else|do|\{|(?:c8|nyc|coverage run)(?: -\S+)*|(?:pnpm|yarn)(?= (?:jest|vitest|mocha|playwright)(?: |$))|\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*|sudo|time|command|exec|env|nice|timeout(?: -[ks] [^-\s]\S*| -\S+)* \d\S*|npx|bunx|bundle exec|pnpm (?:exec|dlx)|yarn dlx|uv run|poetry run|pipenv run|hatch run|python3?(?: -m|(?= \S*manage\.py )))\s+|\(\s*|\S*\/(?:\.?bin\/(?=\S)|(?=manage\.py )))/
+  /^(?:(?:if|then|elif|else|do|\{|(?:c8|nyc|coverage run)(?: -\S+)*|(?:pnpm|yarn)(?= (?:jest|vitest|mocha|playwright)(?: |$))|\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*|command|exec|npx|bunx|bundle exec|pnpm (?:exec|dlx)|yarn dlx|uv run|poetry run|pipenv run|hatch run|python3?(?: -m|(?= \S*manage\.py )))\s+|\(\s*|\S*\/(?:\.?bin\/(?=\S)|(?=manage\.py )))/
 // Node's own runner, up to its `--test`. Behind the first file that word is the script's own.
 const NODE =
   /^(?:node|tsx)(?: (?:(?:-[rC]|--(?:require|import|\S*loader|env-file|conditions|test-\S+)) [^-\s]\S*|-\S+))*? (?=--test(?: |$))/
 // A script handed to a shell (`bash -lc "pytest"`) is classified as its own command.
 const SHELL = /^(?:\S*\/)?(?:ba|z|da)?sh\s+-[a-z]*c[a-z]*\s+(['"])([\s\S]*)\1\s*$/
-// Runs a command somewhere else: after the wrapper come its options (`value` ones take the next word), its
-// target (host, container, image, service) when it has one, then the command. Nix runs what follows `-c`.
+// Runs a command somewhere else or in another way: after the wrapper come its options (`value` ones take the next word),
+// its target (host, container, image, service, a time) when it has one, then the command. Nix runs what follows `-c`.
 const WRAPPERS: { at: RegExp; value: RegExp; target: boolean }[] = [
   {
     at: /^(docker|podman)( compose)? (run|exec)( |$)/,
@@ -53,6 +53,13 @@ const WRAPPERS: { at: RegExp; value: RegExp; target: boolean }[] = [
   { at: /^ssh( |$)/, value: /^-[BbcDEeFIiJLlmOoPpQRSWw]$/, target: true },
   { at: /^nix (develop|shell) (.* )?(-c|--command)( |$)/, value: /^$/, target: false },
   { at: /^devbox run( |$)/, value: /^(-[ce]|--(config|env|env-file))$/, target: false },
+  { at: /^timeout( |$)/, value: /^(-[ks]|--(kill-after|signal))$/, target: true },
+  { at: /^(nice|ionice)( |$)/, value: /^(-[cn]|--(adjustment|class|classdata))$/, target: false },
+  { at: /^sudo( |$)/, value: /^(-[CDghpRrTtUu]|--(chdir|group|host|prompt|user))$/, target: false },
+  { at: /^env( |$)/, value: /^(-[CPu]|--(chdir|unset))$/, target: false },
+  { at: /^time( |$)/, value: /^(-[fo]|--(format|output))$/, target: false },
+  { at: /^stdbuf( |$)/, value: /^(-[eio]|--(error|input|output))$/, target: false },
+  { at: /^caffeinate( |$)/, value: /^-[tw]$/, target: false },
 ]
 // The start of a summary's line, up to the count that says how it went: `Tests  1 skipped | `, `=== 1 failed, `.
 const count = (labels: string) => String.raw`^[ \t=]*(?:(?:${labels}):?[ \t]+|ok \| )?(?:\d+ [a-z ]+[,|][ \t]*)*`
@@ -114,8 +121,8 @@ export const OMITTED =
   /^(?:\[?\.\.\. (?:\d+ bytes omitted|command output truncated for persistence|\[\d+ characters truncated\]) \.\.\.|\[Showing (?:lines|last) .* of )/m
 function isCut(command: string, output: string) {
   if (OMITTED.test(output)) return true
-  const ran = split(command).map(p => ({ ...p, text: commandAt(p.text) }))
-  const filters = ran.slice(ran.findIndex(p => expand(p.text).some(isTestRun))).filter(({ text, op }, i, all) => {
+  const ran = split(command).flatMap(p => expand(commandAt(p.text)).map(text => ({ ...p, text })))
+  const filters = ran.slice(ran.findIndex(p => isTestRun(p.text))).filter(({ text, op }, i, all) => {
     // The end of what git or `ls` prints is none of the tests'.
     const from = op !== '|' && all[i - 1]?.op === '|' ? all[i - 1]!.text : ''
     return FILTER.test(text) && !/^(?:git|ls)\b/.test(from)

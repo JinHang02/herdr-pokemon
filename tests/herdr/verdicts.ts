@@ -138,6 +138,7 @@ export const CASES: Case[] = [
     '  2 passed (406ms)',
   ],
   ['mocha | grep passing', 'failed', 'npx mocha | grep passing', '  1 passing (8ms)'],
+  ['mocha | nice grep passing', 'failed', 'npx mocha | nice -n 5 grep passing', '  1 passing (8ms)'],
   ['mocha | grep -v fail', 'failed', 'npx mocha | grep -v failing', '  1 passing (8ms)'],
   ['mocha | grep -v, more than the empty lines', 'failed', "npx mocha | grep -v '^$\\|failing'", '  1 passing (8ms)'],
   // Cut from a file, not by a pipe.

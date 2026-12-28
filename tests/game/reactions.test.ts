@@ -73,6 +73,19 @@ test('only a command that runs a test counts, wherever it sits in a chain or beh
     './manage.py test',
     'yarn jest',
     'coverage run --source=. -m pytest',
+    // Its options are the wrapper's, some with a value.
+    'nice -n 15 npm test',
+    'nice -15 npm test',
+    'timeout -k 5 60 npm test',
+    'timeout --signal=KILL 5m pytest',
+    'time -p npm test',
+    'env -u CI A=b npx jest',
+    'stdbuf -oL -e L pytest',
+    'caffeinate -i npm test',
+    'caffeinate -t 60 npm test',
+    'ionice -c 3 nice -n 15 pytest',
+    'sudo -u me -E pytest',
+    'cd x && (time nice -n 15 bash -c "npm test")',
   ])
     expect(xpFor(cmd)).toEqual({ happenings: ['cheer'], xp: 5, streak: 0 })
   for (const cmd of [
@@ -80,6 +93,10 @@ test('only a command that runs a test counts, wherever it sits in a chain or beh
     'grep -rn "pytest" docs/',
     'which tsc',
     'node cli.js --test',
+    'nice -n 15 ls',
+    'time',
+    'sudo -u jest ls',
+    'timeout 60 grep pytest x',
     'nyc report',
     'echo "remember to git commit"',
     'git log --grep="git commit"',
