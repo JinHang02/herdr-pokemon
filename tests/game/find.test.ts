@@ -9,6 +9,7 @@ import { findMembers } from '../../src/game/members'
 import type { Place } from '../../src/game/members'
 import { emptySave, level, xpForLevel } from '../../src/game/save'
 import type { Member, Save } from '../../src/game/save'
+import { newJourney } from '../../src/game/travel-regions'
 import { begin, cmd, KIT, member } from './world'
 
 const levelOf = (m: Member) => level(m.xp)
@@ -169,6 +170,9 @@ test('find searches the party and the PC Box together, by name, shiny, level or 
   expect(find('')).toContain('/pokemon find <name>')
   expect(find('???')).toBe('No Pokémon called "???".')
   expect(find('eevee', emptySave())).toBe('You have no Pokémon yet. /pokemon <name> picks a lead.')
+  expect(find('eevee', { ...emptySave(), journey: newJourney() })).toBe(
+    'You have no Pokémon yet. To pick your partner, type: /pokemon choose',
+  )
 })
 
 test("find fits a narrow terminal: what doesn't fit goes on a line beneath", () => {

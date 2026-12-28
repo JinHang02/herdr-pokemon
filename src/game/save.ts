@@ -9,6 +9,7 @@ import { commas, isItemId, itemById, itemName, MAX_BAG, TABS, titleCase, withArt
 import type { Item } from './items'
 import { loadFriendship } from './friendship'
 import {
+  dueStarter,
   isObject,
   keptJourney,
   loadJourney,
@@ -798,11 +799,14 @@ function fitRows(rows: string[][], columns: number): string[] {
   ])
 }
 
+export const howToStart = (s: Save) =>
+  dueStarter(s.journey) ? 'To pick your partner, type: /pokemon choose' : '/pokemon <name> picks a lead.'
+
 // One row per member, every column lined up, for a terminal `columns` wide. `2.` stays: after the Lead row Markdown
 // starts no numbered list (only a `1.` can break into a paragraph). `ready`: the ids of those waiting for
 // /pokemon evolve.
 export function formatParty(save: Save, columns = Infinity, ready: string[] = []): string {
-  if (!save.party.length) return 'Your party is empty. /pokemon <name> picks a lead.'
+  if (!save.party.length) return `Your party is empty. ${howToStart(save)}`
   const isReady = (m: Member) => ready.includes(m.id)
   return [
     'Your party:',

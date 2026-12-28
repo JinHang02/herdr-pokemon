@@ -237,7 +237,7 @@ test(
     expect(s.journey).toEqual(NEW)
     expect([s.evolutionStyle, s.size]).toEqual(['white', 'small'])
     expect(await cmd($, 'pokemon', 'bag')).toMatch(/^Bag · ₽3,000\n/)
-    expect(await cmd($, 'pokemon', 'party')).toBe('Your party is empty. /pokemon <name> picks a lead.')
+    expect(await cmd($, 'pokemon', 'party')).toBe('Your party is empty. To pick your partner, type: /pokemon choose')
     expect(w.toasts).toContain('Started fresh with ₽3,000.')
     expect(textOf(await dialogOf(band))).toContain('KANTO · NEW PARTNER')
     await act(band, { pick: 0 })
@@ -351,7 +351,7 @@ test('fresh here and keep there at once: one takes effect, both windows show tha
   expect(w.saveNow().party).toEqual([])
   expect(other.toasts).toContain('Your save was already chosen.')
   expect(other.toasts).not.toContain('Kept your save.')
-  const empty = 'Your party is empty. /pokemon <name> picks a lead.'
+  const empty = 'Your party is empty. To pick your partner, type: /pokemon choose'
   expect(await cmd($, 'pokemon', 'party')).toBe(empty)
   expect(await other.run('pokemon', 'party')).toBe(empty)
 })
@@ -449,7 +449,9 @@ test(
     const watching = await otherWindow(w.store)
     await restartIn($, band)
     await act(band, 'yes')
-    expect(await watching.run('pokemon', 'party')).toBe('Your party is empty. /pokemon <name> picks a lead.')
+    expect(await watching.run('pokemon', 'party')).toBe(
+      'Your party is empty. To pick your partner, type: /pokemon choose',
+    )
     expect(await watching.run('pokemon', 'bag')).toMatch(/^Bag · ₽3,000\n/)
     const opened = await otherWindow(w.store)
     await opened.act({ pick: 2 })

@@ -96,7 +96,7 @@ test(
   SLOW,
   async ($, on) => {
     const w = await play($, on, undefined, net())
-    expect(await cmd($, 'pokemon', 'party')).toBe('Your party is empty. /pokemon <name> picks a lead.')
+    expect(await cmd($, 'pokemon', 'party')).toBe('Your party is empty. To pick your partner, type: /pokemon choose')
     const band = await mountBand($)
     let shown = await dialogOf(band)
     for (let i = 0; i < 50 && !colorsOf(shown).has(hex(BULBASAUR)); i++) {

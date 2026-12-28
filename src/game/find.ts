@@ -4,7 +4,7 @@ import { itemName } from './items'
 import { lookup, slug, spell } from './lookup'
 import { didYouMean, isNicknamed, LIST_MAX, namesOf, readLevel } from './members'
 import type { Spot } from './members'
-import { BOX_PAGE, boxPages, displayName, lineUp, nameOf, REPLY_INDENT, widthOf } from './save'
+import { BOX_PAGE, boxPages, displayName, howToStart, lineUp, nameOf, REPLY_INDENT, widthOf } from './save'
 import type { Member, Save } from './save'
 
 export const FIND_USAGE = 'Find which? /pokemon find <name>, shiny or lv <n>, or several (shiny eevee lv 5).'
@@ -47,7 +47,7 @@ export function formatFind(s: Save, query: string, levelOf: (m: Member) => numbe
     ...s.party.map((member, at) => ({ place: 'party' as const, at, member })),
     ...(s.box ?? []).map((member, at) => ({ place: 'box' as const, at, member })),
   ]
-  if (!all.length) return 'You have no Pokémon yet. /pokemon <name> picks a lead.'
+  if (!all.length) return `You have no Pokémon yet. ${howToStart(s)}`
   const lv = atLevel === undefined ? '' : `lv ${atLevel}`
   // What a suggestion keeps in front of the name: `shiny`, the level.
   const keep = `${wantsShiny ? 'shiny ' : ''}${lv ? `${lv} ` : ''}`
