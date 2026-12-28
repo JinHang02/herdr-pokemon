@@ -109,8 +109,11 @@ export default async function (box) {
   const bee = box.second('bee')
   bee.put({ format: 1, state: 'live', writers: {}, store: JSON.stringify(store) })
   bee.cut()
-  await sleep(2000)
-  page = await open('use a shared party')
+  // The page asks as it opens, and Herdr takes a while to notice.
+  await until(async () => {
+    page = await open('use a shared party')
+    return page.notes.some(note => note.startsWith("Can't reach")) || void (await shut())
+  }, 30_000)
   assert.equal(
     page.notes.at(-1),
     "Can't reach bee just now. Check that it is on and connected (Settings → Machines), then try again.",
