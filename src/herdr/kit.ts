@@ -482,28 +482,16 @@ type Row = { label: string; icon?: IconName | undefined; isBad?: boolean; off?: 
 // What a drop-down and a menu open.
 function rows(ui: Ui, id: string, items: Row[], most = 330): Element {
   const { p, size } = ui
-  return v_flex()
+  const list = v_flex()
     .id(`${id}-list`)
     .role('list_box')
-    .min_w(180)
-    .max_h(Math.min(most, size.height - 90))
+    .min_h(0)
     .overflow_y_scroll()
     .track_scroll(ui.menuScroll)
-    .p(6)
-    .rounded(16)
-    .bg(p.card)
-    .border(2)
-    .border_color(p.line)
-    .shadow_lg()
+    .px(6)
     .text_size(size.text.body)
     .font_semibold()
     .font_family(font())
-    .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
-    .on_mouse_down_out((e, cx) => {
-      ui.shutBy = { id: ui.open, at: e.position }
-      ui.shutMenus()
-      cx.notify()
-    })
     .children(
       items.map((item, i) => {
         const ink = item.off ? p.muted : item.isBad ? p.bad.fill : p.ink
@@ -541,6 +529,28 @@ function rows(ui: Ui, id: string, items: Row[], most = 330): Element {
           )
       }),
     )
+  return (
+    v_flex()
+      .id(`${id}-sheet`)
+      .relative()
+      .min_w(180)
+      .max_h(Math.min(most, size.height - 90))
+      // Not on what scrolls: Herdr counts it twice there, and the bar would tell of more where all is in sight.
+      .py(6)
+      .rounded(16)
+      .bg(p.card)
+      .border(2)
+      .border_color(p.line)
+      .shadow_lg()
+      .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
+      .on_mouse_down_out((e, cx) => {
+        ui.shutBy = { id: ui.open, at: e.position }
+        ui.shutMenus()
+        cx.notify()
+      })
+      .child(list)
+      .child(barOf(`${id}-list`))
+  )
 }
 
 const MENU = 260
@@ -553,7 +563,7 @@ function menuAt(ui: Ui, { items, x, y }: { items: MenuItem[]; x: number; y: numb
     .id('menu-place')
     .absolute()
     .left(Math.max(8, Math.min(x, width - MENU - 8)))
-  return (isUp ? place.bottom(height - y) : place.top(y)).child(list).child(barOf('menu-list'))
+  return (isUp ? place.bottom(height - y) : place.top(y)).child(list)
 }
 
 export type SelectProps = {
@@ -623,12 +633,7 @@ export function select(ui: Ui, { id, label, value, options, onPick }: SelectProp
       el.content(
         div()
           .pt(6)
-          .child(
-            div()
-              .relative()
-              .child(rows(ui, id, items))
-              .child(barOf(`${id}-list`)),
-          ),
+          .child(rows(ui, id, items)),
       ),
     )
 }

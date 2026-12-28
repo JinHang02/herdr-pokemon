@@ -953,7 +953,7 @@ test('when the part with the keyboard goes, the list has it', () => {
 })
 test('a click on an open drop-down closes it, and the next one opens it', () => {
   const click = (at: { x: number; y: number }) => {
-    find(root, 'sort-list')?.on_mouse_down_out[0]({ position: at }, cx)
+    find(root, 'sort-sheet')?.on_mouse_down_out[0]({ position: at }, cx)
     draw()
     find(root, 'sort')['on_mouse_down:left']({ position: at }, cx)
     draw()
@@ -963,7 +963,7 @@ test('a click on an open drop-down closes it, and the next one opens it', () => 
   }
   assert.deepEqual([click({ x: 5, y: 5 }), click({ x: 5, y: 5 }), click({ x: 5, y: 5 })], ['sort', '', 'sort'])
   // Closed by a press elsewhere, it opens at the first click.
-  find(root, 'sort-list').on_mouse_down_out[0]({ position: { x: 300, y: 300 } }, cx)
+  find(root, 'sort-sheet').on_mouse_down_out[0]({ position: { x: 300, y: 300 } }, cx)
   draw()
   assert.equal(click({ x: 5, y: 5 }), 'sort')
 })
@@ -978,7 +978,7 @@ test('a menu is inside the window, whatever its reasons are', () => {
     Object.assign(ui.menu!, { x, y })
     draw()
     const { left, top, bottom } = find(root, 'menu-place')
-    const list = find(root, 'menu-list')
+    const list = find(root, 'menu-sheet')
     const [width, height] = [list.w[0], list.max_h[0]]
     assert.ok(left[0] >= 0 && left[0] + width <= 960, `${x}: ${left[0]} + ${width}`)
     assert.ok((top ?? bottom)[0] >= 0 && (top ?? bottom)[0] + height <= 640, `${y}: ${top ?? bottom} + ${height}`)
@@ -1028,6 +1028,18 @@ test('that there is more below is seen before it was scrolled: in the side, the 
   rightPress(100, 60)
   assert.equal(ui.open, '')
   assert.equal(bars(root), 3)
+})
+test('a menu with all it has in sight tells of no more: what scrolls has no room above or below, which Herdr counts twice', () => {
+  rightPress(100, 60)
+  ui.open = 'sort'
+  draw()
+  for (const id of ['side-scroll', 'menu-list', 'sort-list']) {
+    const of = find(root, id)
+    assert.ok(of.overflow_y_scroll)
+    assert.deepEqual([of.p, of.py, of.pt, of.pb], [undefined, undefined, undefined, undefined], id)
+  }
+  ui.shutMenus()
+  draw()
 })
 test('each way of a long evolution is a part of the side of its own', () => {
   const step = (id: string) => ({
