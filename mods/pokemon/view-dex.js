@@ -69,7 +69,9 @@ const labelOf = (form        ) => FORMS[titleCase(form)] ?? formName(form)
 const pageOf = (s          , desk      ) =>
   s.at ? desk.page(+s.at, s.form?.startsWith(`${s.at}-`) ? s.form.slice(s.at.length + 1) : undefined) : null
 const isAs = (show      ) => (r        ) => show === 'all' || r.state === show
-const isNew = (r        ) => r.firstSeen !== null && Date.now() - r.firstSeen < DAY_MS && !looked.has(r.number)
+// Not one of days ahead either, met while the clock, or another computer's, was fast.
+const isNew = (r        ) =>
+  r.firstSeen !== null && Math.abs(Date.now() - r.firstSeen) < DAY_MS && !looked.has(r.number)
 const rowOf = (key        , desk      )                     => (/^\d+$/.test(key) ? desk.dex()[+key - 1] : undefined)
 const typed = (s          ) => soughtIn(s.q)
 

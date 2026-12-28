@@ -936,6 +936,9 @@ test('New for a day, until its page was open; never one without a date', t => {
   looked.clear()
   t.mock.method(Date, 'now', () => row.firstSeen! + 2 * DAY)
   assert.ok(!has(row.number))
+  // Met while the clock was fast, and set right since.
+  t.mock.method(Date, 'now', () => row.firstSeen! - 2 * DAY)
+  assert.ok(!has(row.number))
 })
 
 test('one looked at as a silhouette is New once it was met', t => {
