@@ -318,7 +318,46 @@ test("what an agent's hook wrote down shows, is paid once, and its commit is not
     head: box.files[file]!.slice(0, 80),
     offset: box.files[file]!.length,
     paid: [id.slice(0, 7)],
+    helped: [],
   })
+})
+
+test("a subagent's tests are paid once with two copies of the mod in one Herdr, its commit by git alone, and no more after a restart", async t => {
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  const closes = [copy(), copy()]
+  closes.forEach(close => t.after(close))
+  await until(() => view())
+  const file = '/home/.local/state/pokemon-herdr/events.jsonl'
+  const earned = () => LEDGERS(box.files).reduce((n, l) => n + ((Object.values(l.xp)[0] as number) ?? 0), 0)
+  const money = () => LEDGERS(box.files).reduce((n, l) => n + l.money, 0)
+  const add = () => {
+    const line = { t: Date.now(), terminal: 'a', happenings: [], tests: 'subagent' }
+    box.files[file] = `${box.files[file] ?? ''}${JSON.stringify(line)}\n`
+  }
+  const agent = { address: 'a', status: 'working', focused: true, folder: '/work', isLocal: true } as const
+  box.agents = [agent]
+  await until(() => (game.state() as any).isWorking)
+  // `npm test && git commit`: the hook tells of the tests, git of the commit.
+  add()
+  await until(() => (game.state() as any).mood === 'cheer')
+  await until(() => earned() === 5)
+  assert.equal(money(), 50)
+  add()
+  box.commit = `${'c'.repeat(40)} HEAD@{${Math.ceil((Date.now() + box.later) / 1000)}} b commit: text`
+  box.agents = [{ ...agent, status: 'done' }]
+  await until(() => earned() === 17)
+  await sleep(2500)
+  assert.equal(earned(), 17, 'the tests, the commit and the turn, each once')
+  closes.forEach(close => close())
+  const next = await open(box.files)
+  t.after(next.copy())
+  await next.until(() => next.view())
+  next.box.agents = [agent]
+  add()
+  const read = () => stored(box.files).hooks.offset === box.files[file]!.length
+  await next.until(read)
+  await sleep(1500)
+  assert.deepEqual([earned(), money()], [17, 170])
 })
 
 test("a late answer from before the hooks' last mark does not get the next one refused", async t => {

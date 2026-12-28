@@ -86,14 +86,26 @@ for (const agent of AGENTS) {
     assert.equal(of(before(agent, 'git push')), null)
   })
 
-  test(`${agent}: compaction and subagents start and end, and what a subagent does gives nothing`, () => {
+  test(`${agent}: compaction and subagents start and end, and of what a subagent does only tests that pass are told`, () => {
     const at = (name: string, more?: object) => of(event(agent, name, more))?.happenings
     assert.deepEqual(at('PreCompact', { trigger: 'auto' }), ['compact-start'])
     assert.deepEqual(at('PostCompact', { trigger: 'auto', compact_summary: 'secret' }), ['compact-end'])
     const sub = { agent_id: 'agent-1', agent_type: 'Explore' }
     assert.deepEqual(at('SubagentStart', sub), ['clone-start'])
     assert.deepEqual(at('SubagentStop', { ...sub, last_assistant_message: 'secret' }), ['clone-end'])
-    for (const run of Object.values(RUNS)) assert.equal(ran(agent, { ...run, more: sub }), null)
+    const passed = { happenings: [], tests: 'subagent' }
+    for (const [name, run] of Object.entries(RUNS))
+      for (const streak of [0, 2])
+        assert.deepEqual(ran(agent, { ...run, more: sub }, streak), name === 'passed' ? passed : null, name)
+    // By the main agent's own proof, and a commit in the same call is git's to see.
+    for (const [name, , command, output, exit] of CASES) {
+      const run = { command, output, fails: Boolean(exit) }
+      assert.deepEqual(ran(agent, { ...run, more: sub }), ran(agent, run)?.tests ? passed : null, name)
+    }
+    assert.deepEqual(
+      ran(agent, { command: 'npm test && git commit -m x', output: `5 passed\n${COMMIT}`, more: sub }),
+      passed,
+    )
     assert.equal(of(before(agent, 'npm test', sub)), null)
     assert.equal(at('PreCompact', sub), undefined)
     // One of the agent's own, a side question say, started no clone.
@@ -177,6 +189,14 @@ for (const agent of AGENTS) {
       assert.equal(outcomeOf(after(agent, RUNS.passed!), { HC_TERMINAL_ID: id }, 0), null)
   })
 }
+
+test('Claude Code: one started with --agent has a type and no id, and is the main agent', () => {
+  const main = { agent_type: 'security-reviewer' }
+  for (const run of Object.values(RUNS))
+    assert.deepEqual(ran('claude', { ...run, more: main }, 2), ran('claude', run, 2), run.command)
+  assert.deepEqual(of(before('claude', 'npm test', main)), { happenings: ['boulder-start'] })
+  assert.deepEqual(of(event('claude', 'Stop', main)), { happenings: [], reply: true })
+})
 
 test("Claude Code: a finished reply is told without a word of it, a subagent's or one a Stop hook sent on is not", () => {
   const stop = (more: object = {}) =>
@@ -575,6 +595,8 @@ test('nothing of the command, its output, a path or a prompt is in the line, wha
       }
       call(after(agent, { command: `TOKEN=${secret} ${command}`, output: `${secret}\n${output}\n`, fails, more }))
       call({ ...before(agent, `TOKEN=${secret} ${command}`), ...more })
+      const sub = { agent_id: secret, agent_type: secret }
+      call({ ...after(agent, { command: `TOKEN=${secret} ${command}`, output, fails }), ...more, ...sub })
     }
   const words = new Set(text().match(/[a-z_\d-]+/gi))
   for (const word of [...words]) if (/^\d+$/.test(word)) words.delete(word)
@@ -585,6 +607,7 @@ test('nothing of the command, its output, a path or a prompt is in the line, wha
     'happenings',
     'tests',
     'true',
+    'subagent',
     'commit',
     'streak',
     'folder',
@@ -684,24 +707,49 @@ test('past 256 KiB the file is put aside, once, and a line cut short does not sp
   assert.equal(mode(`${dir}/events.old.jsonl`), '600')
 })
 
-test('many at once each leave a whole line', async t => {
+test('many at once each leave a whole line, twelve subagents among them', async t => {
   const { root, file, lines } = home(t)
+  const sub = { agent_id: 'agent-1', agent_type: 'Explore' }
   await Promise.all(
     Array.from(
       { length: 24 },
-      () =>
+      (_, n) =>
         new Promise(resolve => {
           const child = spawn(process.execPath, [HOOK], {
             env: { HOME: root, USERPROFILE: root, HC_TERMINAL_ID: 't7' },
             stdio: ['pipe', 'ignore', 'ignore'],
           })
           child.on('close', resolve)
-          child.stdin.end(JSON.stringify(after('codex', RUNS.push!)))
+          const payload = n % 2 ? after('codex', RUNS.push!) : after('claude', { ...RUNS.passed!, more: sub })
+          child.stdin.end(JSON.stringify(payload))
         }),
     ),
   )
   assert.equal(lines().length, 24)
+  assert.equal(lines().filter(l => l.tests === 'subagent' && !l.happenings.length).length, 12)
   assert.equal(mode(file), '600')
+})
+
+test("what subagents do leaves no line but for tests that pass, and none counts among the main agent's failures", t => {
+  const { call, text, lines } = home(t)
+  const sub = { agent_id: 'agent-1', agent_type: 'Explore' }
+  for (const [name, run] of Object.entries(RUNS)) if (name !== 'passed') call(after('claude', { ...run, more: sub }))
+  for (const name of ['Stop', 'PreCompact']) call(event('claude', name, sub))
+  call(before('claude', 'npm test', sub))
+  assert.equal(text(), '')
+  const miss = { command: 'grep x y', fails: true }
+  for (const more of [{}, sub, {}, sub]) call(after('claude', { ...miss, more }))
+  call(after('claude', { ...RUNS.passed!, more: sub }))
+  call(after('claude', miss))
+  assert.deepEqual(
+    lines().map(({ t: _, terminal: __, ...rest }) => rest),
+    [
+      { happenings: [], streak: 1 },
+      { happenings: [], streak: 2 },
+      { happenings: [], tests: 'subagent' },
+      { happenings: ['tool-error'], streak: 0 },
+    ],
+  )
 })
 
 test('an agent that never closes the pipe is not waited for', async t => {

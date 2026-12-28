@@ -89,19 +89,20 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 
 ## 4. Progress
 
-| Feature                                                   | Check                            | Capture                   | Result |
-| --------------------------------------------------------- | -------------------------------- | ------------------------- | ------ |
-| +2 XP for a turn, +10 for a commit, once                  | agents:48, 121                   |                           | ok     |
-| Nothing for an empty commit                               | agents:189                       |                           | ok     |
-| A commit of a turn that ends in an error is paid          | agents:199                       | agents-error-commit       | ok     |
-| +5 XP for tests that pass                                 | hooks:114, hooks-codex, hooks-pi |                           | ok     |
-| ₽10 for each XP                                           | agents:49                        |                           | ok     |
-| A level by work                                           | agents:223                       |                           | ok     |
-| Lucky Egg: half as much again                             | agents:234                       |                           | ok     |
-| Friendship by work, half as much again with a Soothe Bell | agents:235                       |                           | ok     |
-| Time together, half as much again with a Soothe Bell      | agents:237, 239                  |                           | ok     |
-| All of it is there after a restart                        | rest:94, 95                      |                           | ok     |
-| The `+₽` beside the money                                 | strip-signs:102, 103, 105        | signs-earned, signs-after | ok     |
+| Feature                                                           | Check                                            | Capture                      | Result |
+| ----------------------------------------------------------------- | ------------------------------------------------ | ---------------------------- | ------ |
+| +2 XP for a turn, +10 for a commit, once                          | agents:48, 121                                   |                              | ok     |
+| Nothing for an empty commit                                       | agents:189                                       |                              | ok     |
+| A commit of a turn that ends in an error is paid                  | agents:199                                       | agents-error-commit          | ok     |
+| +5 XP for tests that pass                                         | hooks:114, hooks-codex, hooks-pi                 |                              | ok     |
+| The same for a subagent's, one run in 5 minutes for each terminal | hooks:228, 234, tests/herdr/events.test:209, 287 | hooks-claude-subagent-passed | ok     |
+| ₽10 for each XP                                                   | agents:49                                        |                              | ok     |
+| A level by work                                                   | agents:223                                       |                              | ok     |
+| Lucky Egg: half as much again                                     | agents:234                                       |                              | ok     |
+| Friendship by work, half as much again with a Soothe Bell         | agents:235                                       |                              | ok     |
+| Time together, half as much again with a Soothe Bell              | agents:237, 239                                  |                              | ok     |
+| All of it is there after a restart                                | rest:94, 95                                      |                              | ok     |
+| The `+₽` beside the money                                         | strip-signs:102, 103, 105                        | signs-earned, signs-after    | ok     |
 
 ## 5. Evolution
 
@@ -289,17 +290,17 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 | Lint passes: a sparkle                                                                           | hooks:181                   | hooks-claude-lint                 | ok        |
 | Conflict: confused                                                                               | hooks:191                   | hooks-claude-conflict             | ok        |
 | `rm -rf`: eyes covered                                                                           | hooks:191                   | hooks-claude-rm                   | ok        |
-| A test or build of 30 s: Strength, until it ends                                                 | hooks:232, 240              | hooks-claude-strength             | ok        |
+| A test or build of 30 s: Strength, until it ends                                                 | hooks:243, 251              | hooks-claude-strength             | ok        |
 | Compaction, and the spring at its end                                                            | hooks:204, 213              | hooks-claude-compacting           | ok        |
-| Subagents                                                                                        | hooks:216, 230              | hooks-claude-subagent             | ok        |
-| A turn of 10 minutes: the campfire                                                               | hooks:242, rest:58          | hooks-claude-camp, agents-camp    | ok        |
-| A commit: a cheer, paid once with git                                                            | hooks:254, 257, 265         |                                   | ok        |
-| Each reply of a Claude Code that stays at work: +2 and a hop, once                               | hooks:281, 291              | hooks-claude-reply                | ok        |
-| A commit in the middle of a turn: paid within a minute, once                                     | hooks:289, 291              |                                   | ok        |
+| Subagents                                                                                        | hooks:216, 241              | hooks-claude-subagent             | ok        |
+| A turn of 10 minutes: the campfire                                                               | hooks:253, rest:58          | hooks-claude-camp, agents-camp    | ok        |
+| A commit: a cheer, paid once with git                                                            | hooks:265, 268, 276         |                                   | ok        |
+| Each reply of a Claude Code that stays at work: +2 and a hop, once                               | hooks:292, 302              | hooks-claude-reply                | ok        |
+| A commit in the middle of a turn: paid within a minute, once                                     | hooks:300, 302              |                                   | ok        |
 | `/pokemon-play` for each of them                                                                 | plays:61                    | plays-normal-push-2 …             | ok        |
 | Connecting and disconnecting                                                                     | connect:152, 194            | connect-claude, disconnect-claude | ok        |
 | Codex alone: a failure that nothing proves shows and pays nothing                                | hooks:155                   |                                   | ok        |
-| Pi alone: a subagent's own Pi tells nothing; two at once are told apart                          | hooks:223, 239              |                                   | ok        |
+| Pi alone: a subagent's own Pi tells nothing; two at once are told apart                          | hooks:234, 250              |                                   | ok        |
 | Pi's file: put there, deleted, a person's own left                                               | connect:167, 205            | connect-pi, disconnect-pi         | ok        |
 | The real Pi: a turn, tests and a commit paid once, and no more once disconnected                 | pi:70, 76, 82               | pi-passed, pi-failed              | ok        |
 | The real Pi: filtered and cut outputs, two at once, Escape, compaction, a subagent, the mod gone | e2e/pi-real.mjs             |                                   | ok        |

@@ -15,6 +15,7 @@
 - Guides for agents, each with one line to paste: docs/INSTALL.md, UPDATE.md, MIGRATE.md, SHARE.md and UNINSTALL.md. docs/PLAY.md is for the person who plays.
 - Every agent Herdr shows feeds the party. Claude Code, Codex and Pi can be connected for more: tests, pushes, installs. Codex and Pi were tried with the real programs: with Codex, failed and long commands are told right, and with several open each one's calls go to its own terminal.
 - Claude Code, once connected, earns for each finished reply, also while it has background jobs. Commits are found once a minute during a turn, for every agent.
+- Tests that a subagent ran and that passed earn as the agent's own do, 5 XP and ₽50, and the party cheers: one run in 5 minutes at most for each terminal. For that the agent has to be connected.
 - "Pokemon: add to my layout" and "Pokemon: remove from my layout", and a Poké Ball that hides the strip.
 - Runs on Windows too, with Git for Windows; the windows haven't been tried there yet. What the mod says suits each system: "computer", not "Mac", and your system's own keys.
 - One party on several computers that Herdr connects: "Pokemon: share this party", "use a shared party" and "stop sharing". While the computer that keeps it can't be reached, the strip says so and the Pokémon wait there.

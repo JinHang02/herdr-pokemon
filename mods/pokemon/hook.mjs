@@ -426,7 +426,8 @@ import { stripVTControlCharacters } from 'node:util'
                   
                      
                                                                                   
-              
+                                                                                                  
+                           
                  
                                      
               
@@ -515,8 +516,8 @@ function outcomeOf(payload         , env                             , streak   
   // The agent's own helpers, a side question say, have no type: they end and never started.
   if (event === 'SubagentStop' && e.agent_type === '') return null
   if (event.startsWith('Subagent') && PLAIN[event]) return of([PLAIN[event]])
-  // What a subagent does is its own.
-  if (e.agent_id) return null
+  // What a subagent does is its own, but for tests that pass by the main agent's own proof.
+  if (e.agent_id) return outcomeOf({ ...e, agent_id: '' }, env, 0)?.tests ? of([], { tests: 'subagent' }) : null
   if (Object.hasOwn(PLAIN, event)) return of([PLAIN[event] ])
   // One that a Stop hook of the person's sends on stops again: it was told the first time.
   if (event === 'Stop') return e.stop_hook_active ? null : of([], { reply: true })

@@ -216,11 +216,22 @@ export const hooksOf = agent => async box => {
   await mood(s => s.clones === 1)
   await sleep(1500)
   shot(`hooks-${agent}-subagent`)
+  // Twelve at once, as many subagents make them. Pi's tell nothing.
+  if (isPi) await ran(a, 'passed', sub)
+  else {
+    const one = scriptOf(after(agent, { ...secret(RUNS.passed), more: sub })).replace(/; echo "\$\?"$/, ' &')
+    await a.calls(`${`${one}\n`.repeat(12)}wait`)
+    await mood(s => s.mood === 'cheer')
+    await sleep(300)
+    shot(`hooks-${agent}-subagent-passed`)
+  }
+  await earns("subagents' own tests, one run of them", isPi ? 0 : 5)
+  await mood(s => !s.mood)
   await ran(a, 'passed', sub)
   await ran(a, 'push', sub)
   await sleep(4500)
-  assert.deepEqual(now().shows, [])
-  await earns("a subagent's own tests and push", 0)
+  assert.deepEqual([now().shows, now().mood ?? null], [[], null])
+  await earns('more of them within 5 minutes, and a push', 0)
   if (!isPi) {
     await hook(a, event(agent, 'SubagentStop', { agent_id: 'agent-2', agent_type: '' }))
     await sleep(2500)

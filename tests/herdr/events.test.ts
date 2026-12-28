@@ -203,6 +203,129 @@ test('an unknown terminal, another machine, a number in the line and a time to c
   assert.deepEqual(await see(), ['+5'].concat('cheer'))
 })
 
+const helped = { happenings: [], tests: 'subagent' }
+const [MINUTE, HOUR] = [60_000, 3_600_000]
+
+test("subagents' tests that pass are paid and cheered for once in 5 minutes, whoever ran them and however many", async () => {
+  const { box, see, add } = open()
+  await see()
+  add(helped)
+  assert.deepEqual(await see(), ['+5', 'cheer'])
+  await see(5 * MINUTE)
+  const from = box.now
+  add(...Array.from({ length: 20 }, (_, n) => ({ ...helped, t: from + n * 100 })))
+  assert.deepEqual(await see(), ['+5', 'cheer'], '20 at once')
+  for (let n = 0; n < 20; n++) {
+    add({ ...helped, t: box.now })
+    assert.deepEqual(await see(), [], 'one after another')
+  }
+  const later = from + 5 * MINUTE
+  add({ ...helped, t: later - 1000 })
+  assert.deepEqual(await see(later - 1000 - box.now), [], '4:59 after the one paid, and not saved up')
+  add({ ...helped, t: later })
+  assert.deepEqual(await see(), ['+5', 'cheer'], '5:00 after it')
+})
+
+test('it is when they ended that counts, not when they are read or in which order', async () => {
+  const { see, add } = open()
+  await see()
+  const at = (...minutes: number[]) => minutes.map(m => ({ ...helped, t: NOW + m * MINUTE }))
+  add(...at(0, 4, 5, 9, 10))
+  assert.deepEqual(await see(HOUR), ['+15'], 'after an hour away: paid, and no news')
+  add(...at(14, 3, 13, 30, 24, 29, 31, 24.9, 15))
+  assert.deepEqual(await see(), ['+15'], '30, 24 and 15 or their like')
+  add(...at(30, 24, 15, 10, 5, 0))
+  assert.deepEqual(await see(), [])
+})
+
+test("each terminal has a limit of its own, and the main agent's tests neither feel nor use it up", async () => {
+  const { box, see, add } = open()
+  await see()
+  add(helped, { ...helped, terminal: 't2' }, helped, { ...helped, terminal: 't2' })
+  assert.deepEqual(await see(), ['+10', 'cheer'], 'the one of the agent looked at is seen')
+  add(tests, helped, tests)
+  assert.deepEqual(await see(), ['+10', 'cheer', 'cheer'])
+  await see(5 * MINUTE)
+  add(tests, helped, tests)
+  assert.deepEqual(await see(), ['+15', 'cheer', 'cheer', 'cheer'])
+  box.watched = ''
+  await see(5 * MINUTE)
+  add(helped)
+  assert.deepEqual(await see(), ['+5'], 'another agent waits for the person')
+})
+
+test('the limit holds over a restart, for two games side by side, and where nothing could be saved', async () => {
+  const { box, see, add, again } = open()
+  add(helped)
+  assert.deepEqual(await see(), ['+5', 'cheer'])
+  again()
+  add(helped)
+  assert.deepEqual(await see(), [])
+  again()
+  await see(5 * MINUTE)
+  add(helped)
+  assert.deepEqual(await see(), ['+5', 'cheer'])
+  const other = open()
+  Object.assign(other.box, { files: box.files, now: box.now, stored: undefined })
+  await other.see(0)
+  Object.defineProperty(other.box, 'stored', { get: () => box.stored, set: mark => void (box.stored = mark) })
+  await see(5 * MINUTE)
+  add(helped)
+  assert.deepEqual(await see(), ['+5', 'cheer'])
+  assert.deepEqual(await other.see(5 * MINUTE + 4000), [], 'the other game paid it')
+  await see(5 * MINUTE)
+  // Room for how far it has read, and none for what is paid.
+  box.room = box.saves + 1
+  add(helped)
+  await assert.rejects(see(), /No space/)
+  assert.deepEqual(box.did, [])
+  box.room = Infinity
+  add({ ...helped, t: box.now + 61_000 })
+  assert.deepEqual(await see(62_000), ['+5', 'cheer'], 'one that was not paid stands in no way')
+})
+
+test('a clock set back or gone ahead neither pays without end nor holds the pay up for long', async () => {
+  const { box, see, add } = open()
+  await see()
+  // Every minute, for as long.
+  const paidIn = async (minutes: number) => {
+    let count = 0
+    for (let m = 0; m < minutes; m++) {
+      add({ ...helped, t: box.now + MINUTE })
+      count += (await see(MINUTE)).filter(did => did === '+5').length
+    }
+    return count
+  }
+  assert.equal(await paidIn(60), 12)
+  await see(-HOUR)
+  assert.equal(await paidIn(10), 2, 'set back by an hour')
+  await see(365 * 24 * HOUR)
+  assert.equal(await paidIn(10), 2, 'a year ahead')
+  await see(-365 * 24 * HOUR)
+  assert.equal(await paidIn(10), 2, 'and put right')
+  add({ ...helped, t: box.now + 365 * 24 * HOUR })
+  assert.deepEqual(await see(5 * MINUTE), [], 'a time to come')
+  assert.equal(await paidIn(5), 1)
+})
+
+test('odd lines and an odd place in the store take no pay from subagents, and give none', async () => {
+  for (const paid of [7, 'x', {}, [null, 7, [], {}, { terminal: 't1' }, { terminal: 't1', t: 'x' }, { t: NOW }]]) {
+    const { box, see, add } = open()
+    box.stored = { head: '', offset: 0, paid: [], helped: paid }
+    add('{"t":1,"terminal":"t1","happenings":[],"tests":"subag\n', { ...helped, tests: 'agent' }, { ...helped, t: '1' })
+    assert.deepEqual(await see(), [])
+    add(helped)
+    assert.deepEqual(await see(), ['+5', 'cheer'], JSON.stringify(paid))
+  }
+})
+
+test('no more than the last 200 runs of subagents are kept', async () => {
+  const { box, see, add } = open()
+  add(...Array.from({ length: 250 }, (_, n) => ({ ...helped, t: NOW - (250 - n) * 5 * MINUTE })))
+  assert.deepEqual(await see(), ['+1250'])
+  assert.equal((box.stored as { helped: [] }).helped.length, 200)
+})
+
 test('a commit is paid once: not when git was first, and not twice from two lines', async () => {
   const { box, see, add } = open()
   await see()

@@ -17,7 +17,7 @@ A strip of pixel art under the terminals, in which up to three Pokémon walk thr
 
 - **Working:** the party runs. After 10 minutes of one turn it makes a campfire.
 - **Blocked, or an error:** the party stops, alert: for any agent that waits, in view or not, and for the one looked at last when it failed.
-- **Done:** 2 XP for each of the party; 10 more for each new commit in the agent's folder, and 5 when tests pass, if the agent is connected. ₽10 come with each XP.
+- **Done:** 2 XP for each of the party; 10 more for each new commit in the agent's folder, and 5 when tests pass, if the agent is connected: of its subagents' tests one run in 5 minutes for each terminal. ₽10 come with each XP.
 - **Idle:** the party strolls; after 5 minutes without any work it sleeps.
 - While none waits, the party follows the agent looked at last. Every agent earns.
 - A click on a Pokémon opens its menu, on a wild one throws a ball, on the coin opens the Mart. Menu opens under the pointer and closes 1.5 s after it left; pressed, it stays until it or the strip is pressed. A right click on the Poké Ball opens the window where it was left.

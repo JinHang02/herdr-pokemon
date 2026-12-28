@@ -93,12 +93,13 @@ Who played in Claude Code gets that party by itself, the first time the game sta
 
 Every agent that Herdr shows earns without this. Connected, Claude Code, Codex and Pi earn for more, and the party reacts to what they do:
 
-| What                                                          | XP for each in the party | ₽   | Needs the connection |
-| ------------------------------------------------------------- | ------------------------ | --- | -------------------- |
-| A finished turn                                               | 2                        | 20  | no                   |
-| A new commit in the folder the agent was started in           | 10                       | 100 | no                   |
-| A run of tests that pass                                      | 5                        | 50  | yes                  |
-| Failed tests, pushes, installs, conflicts, subagents and more | none, but the party acts | 0   | yes                  |
+| What                                                           | XP for each in the party | ₽   | Needs the connection |
+| -------------------------------------------------------------- | ------------------------ | --- | -------------------- |
+| A finished turn                                                | 2                        | 20  | no                   |
+| A new commit in the folder the agent was started in            | 10                       | 100 | no                   |
+| A run of tests that pass                                       | 5                        | 50  | yes                  |
+| The same by a subagent, one run in 5 minutes for each terminal | 5                        | 50  | yes                  |
+| Failed tests, pushes, installs, conflicts, subagents and more  | none, but the party acts | 0   | yes                  |
 
 It is optional and needs Node.js 22.18 or newer (`node --version`). Ask the person to choose **Pokemon: connect agents**, with the strip or the Poké Ball in sight, and to answer it: it changes a file of their agent's, so don't do that yourself. The window shows what it adds and where, and asks for each agent on a page of its own: Claude Code, Codex, then Pi. For Pi alone, or with another connected already, a No or **Next** goes on to the next page. **Pokemon: disconnect agents** takes it all out again.
 
@@ -141,7 +142,7 @@ Where this guide says "Mac", a Linux or Windows computer is meant too, unless it
 - **The Claude Code mod's save**, in `~/.claude/plugins/store`, is read while there is no party here, to bring that one over. It is never changed.
 - **Pictures it draws** are in `mods/pokemon-pictures` in Herdr's folder. **Pokemon: remove from my layout** deletes them.
 - **Commits:** for any agent on this Mac, the mod runs `git log` in its folder when a turn ends, and once a minute while one goes on. The save keeps the ids of the last 200, and nothing else of them.
-- **A connected agent** tells a script of the mod each shell command and its result, subagents and compactions; Claude Code and Pi tell it failed edits too, and Claude Code each finished reply. For Codex the script also reads the end of Codex's own log of the session, to learn whether the command failed. It writes at most one short line for each into `~/.local/state/pokemon-herdr`: what happened (such as "tests passed"), when, in which terminal, failures in a row, a commit's short id, and for Codex a short code made from the folder. No command, output, prompt or path is kept, and the script sends nothing.
+- **A connected agent** tells a script of the mod each shell command and its result, subagents and compactions; Claude Code and Pi tell it failed edits too, and Claude Code each finished reply. For Codex the script also reads the end of Codex's own log of the session, to learn whether the command failed. It writes at most one short line for each into `~/.local/state/pokemon-herdr`: what happened (such as "tests passed", and whether a subagent ran them), when, in which terminal, failures in a row, a commit's short id, and for Codex a short code made from the folder. No command, output, prompt or path is kept, and the script sends nothing. The save keeps when the last 200 paid runs of subagents' tests ended, and in which terminal.
 - **A shared party:** Herdr on the main Mac keeps it, and the Macs that use it read and write it: Pokémon, items, ₽, Pokédex, journey, how much XP each Mac earned and when, and an id for each Mac. No folder, command, commit or prompt is in it. Each Mac also has `shared.json.last` (a copy) beside your save, and `request.json`: the last request to Herdr, often the whole party. Without sharing `request.json` is there too, but only asks whether a party is shared.
 - **Programs it runs:** small ones of the system, such as `sh`, `date`, `ls` and `rm` (for its own pictures and its file in Pi's folder), `curl` for the large pictures, `git`, `node --version` before it connects an agent, and Herdr's own `herdr-core`: at each start, to see whether a party is shared, and all the time while one is. On Windows the small ones, `curl` and `git` come from Git for Windows.
 
@@ -170,6 +171,7 @@ Each is loaded when it is first needed, not before. These sites see which Pokém
 - Of a long output an agent hands on only a part: Claude Code the first 30,000 characters, or 10,000 when the command failed, and Codex 64 KB. Tests that pass still earn XP in it when they end the command. With something after them, such as `npm test; ls`, they earn nothing then, for a failure could be in what is missing.
 - Tests earn XP when their command names them right away: `npm test`, `npx vitest run`, `node --test`, `bundle exec rspec`, `./mvnw test`. A run that found none, or skipped them all, earns nothing. With an option or a module in between they earn nothing: `mvn -q test`, `./gradlew :app:test`, `pnpm --filter web test`, `npm --prefix web test`.
 - Pi tells only what the Pi on the screen does: not `pi -p`, not the Pi that a subagent runs in, and not commands you type yourself after `!`. Pi has no subagents of its own: one shows when an extension's tool is called `subagent`.
+- Of what subagents do only tests that pass earn, by the same proof as the agent's own, and the party cheers for those that are paid. A run that ended less than 5 minutes from a paid one in the same terminal earns nothing, and is not saved up. This is so for Claude Code and Codex, but wasn't tried with real subagents of Codex; Pi's earn nothing. What a subagent commits in the agent's folder is paid as any commit there.
 - The five windows need a Herdr window at least about 560 points wide. In a narrower one, or zoomed in very far, their lists get too narrow to read well.
 - There is no setting for less motion, and the mod doesn't follow the system's. `off` in the command box, or hiding the strip, stops all motion.
 - Each computer goes by its own clock and time zone: day and night, weather, the moon, and who evolves at which time of day. Two that share a party in different time zones show different skies.

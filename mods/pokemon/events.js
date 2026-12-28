@@ -30,6 +30,8 @@ const RESTED = 3
 const CLONE_MS = 10 * 60_000
 // Herdr lists an agent a while after it is there.
 const UNLISTED_MS = 60_000
+// Of the tests that a terminal's subagents ran, one run is paid in this time.
+const HELPED_MS = 5 * 60_000
 const HEAD = 80
 const KEPT = 200
 
@@ -63,7 +65,7 @@ function outcomeIn(line        )                 {
       t,
       terminal,
       happenings: SHOWN.filter(h => happenings.includes(h)),
-      ...(tests === true && { tests }),
+      ...((tests === true || tests === 'subagent') && { tests }),
       ...(typeof commit === 'string' && /^[0-9a-f]{7,40}$/.test(commit) && { commit }),
       ...(reply === true && { reply }),
       ...(folder !== undefined && { folder }),
@@ -89,15 +91,17 @@ export function readNew(text        , offset        )                           
   return { outcomes: lines.map(outcomeIn).filter(o => o !== null), offset: Math.max(offset, end) }
 }
 
-// How far it has read, by the first words of the file it was, and the commits paid by whichever saw them first.
-                                                            
+// How far it has read, by the first words of the file it was, the commits paid by whichever saw them first, and the runs
+// of subagents' tests that were paid.
+                                                                                                       
 function markOf(stored     )       {
-  const { head, offset, paid } = stored ?? {}
+  const { head, offset, paid, helped } = stored ?? {}
   return {
     ...(typeof head === 'string' && Number.isSafeInteger(offset) && offset >= 0
       ? { head, offset }
       : { head: '', offset: 0 }),
     paid: Array.isArray(paid) ? paid.filter(id => /^[0-9a-f]{7,64}$/.test(id)) : [],
+    helped: Array.isArray(helped) ? helped.filter(h => Number.isSafeInteger(h?.t)) : [],
   }
 }
 
@@ -177,7 +181,9 @@ export function createEvents(out
     const old = isSame ? '' : await textOf(OLD)
     const left = old && old.startsWith(mark.head) ? readNew(old, mark.offset).outcomes : []
     const { outcomes, offset } = readNew(text, isSame ? mark.offset : 0)
-    await keep({ ...mark, head: text.slice(0, Math.min(HEAD, offset)), offset })
+    // On Windows two games can run side by side until Herdr is opened again: what the other one paid counts, too.
+    const { helped } = markOf(await out.load())
+    await keep({ ...mark, helped, head: text.slice(0, Math.min(HEAD, offset)), offset })
     return [...left, ...outcomes]
   }
 
@@ -186,9 +192,16 @@ export function createEvents(out
     mark = next
   }
 
-  function pay(outcomes           ) {
+  function pay(outcomes           , helped                ) {
     let xp = 0
     for (const o of outcomes) {
+      if (o.tests === 'subagent') {
+        // By when they ended: lines come late, and out of order.
+        if (helped.some(h => h.terminal === o.terminal && Math.abs(h.t - o.t) < HELPED_MS)) continue
+        helped.push({ terminal: o.terminal, t: o.t })
+        // Paid, it is cheered for, or nobody would know where the money came from.
+        o.happenings = ['cheer']
+      }
       if (o.tests) xp += XP.tests
       const isNew = o.commit && out.count(o.commit)
       if (isNew) xp += XP.commit
@@ -203,6 +216,7 @@ export function createEvents(out
     openedAt = Math.min(openedAt, now)
     let news            = []
     let xp = 0
+    let helped = mark?.helped ?? []
     // Either way: the clock may be set back.
     if (agents.length && Math.abs(now - readAt) >= pause) {
       readAt = now
@@ -212,7 +226,9 @@ export function createEvents(out
       const all = found
         .map(({ o }) => ({ ...o, terminal: terminalOf(o, agents) }))
         .filter(o => isKnown(o.terminal) && o.t < now + AHEAD_MS)
-      xp = pay(all)
+      // One from a time to come was paid before the clock was set back.
+      helped = mark .helped.filter(h => h.t < now + AHEAD_MS)
+      xp = pay(all, helped)
       for (const o of all) {
         follow(o, now - o.t < NEWS_MS)
         if (o.reply && o.t >= openedAt) out.reply(o.terminal, now - o.t)
@@ -221,7 +237,8 @@ export function createEvents(out
     }
     // Before it is paid: lost if Herdr ends right here, and never paid twice.
     const paid = out.paid().slice(-KEPT)
-    if (mark && paid.at(-1) !== mark.paid.at(-1)) await keep({ ...mark, paid })
+    if (mark && (paid.at(-1) !== mark.paid.at(-1) || helped.at(-1) !== mark.helped.at(-1)))
+      await keep({ ...mark, paid, helped: helped.slice(-KEPT) })
     if (xp) out.earn(xp)
 
     for (const terminal of going.keys()) if (!isKnown(terminal)) going.delete(terminal)
