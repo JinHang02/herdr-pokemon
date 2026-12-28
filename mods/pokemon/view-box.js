@@ -721,7 +721,7 @@ function party(hands     , m      , a          )          {
           v_flex()
             .flex_1()
             .min_w(0)
-            .p(4)
+            .p(size.tile)
             .gap(6)
             .rounded(size.isSmall ? 14 : 18)
             .bg(p.ground)

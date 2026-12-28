@@ -188,11 +188,30 @@ test('under a name, a long line gets smaller too, so that it stays inside the fr
   assert.deepEqual([sizeOf('Lv 9', 73), sizeOf('Lead, Lv 100', 73), sizeOf('Lead, Lv 100', 120)], [12, 11, 12])
 })
 
+test('the lead at level 100 has air on both sides of its line in a small PC Box', () => {
+  const small = new K.Ui(context, 650, 408)
+  small.begin('box')
+  const face = (
+    K.card(small, {
+      id: 'a',
+      name: 'Mew',
+      sub: 'Lead, Lv 100',
+      picture: { path: null, mark: 'ask' },
+      speech: '',
+      isChosen: true,
+      onPress() {},
+    }) as any
+  ).of.kids[0].of
+  const third = (small.sideWidth - 28 - 2 * 8) / 3 - 2 * small.size.tile
+  // 64 points is what the line takes in Herdr.
+  assert.ok((third - 2 * face.border[0] - 64) / 2 >= 3, `${third}`)
+})
+
 test('a name that is cut is in the middle too, and the signs beside the picture on every card', () => {
   for (const [width, height] of SIZES) {
     const small = new K.Ui(context, width, height)
     small.begin('box')
-    const side = (small.sideWidth - (small.size.isSmall ? 28 : 44) - 16) / 3 - 8
+    const side = (small.sideWidth - (small.size.isSmall ? 28 : 44) - 16) / 3 - 2 * small.size.tile
     const list = (small.size.list - 2 * small.size.pad + small.size.gap) / small.size.columns - small.size.gap
     for (const [room, more] of [
       [side, { sub: 'Lv 9' }],
@@ -330,6 +349,17 @@ test('nothing to be read lies on the picture, for every species, form and nickna
     [],
   )
 })
+test('in a small window a picture ends under the close button', () => {
+  for (const [width, height] of SIZES.slice(0, 3))
+    for (const family of ['dex', 'box'] as const) {
+      const ui = new K.Ui(context, width, height)
+      ui.begin(family)
+      const { of } = artOf(ui, { name: 'Pikachu', isLow: family === 'box' })
+      const place = of.kids[1]
+      const top = of.h[0] - place.of.bottom[0] - boxOf(place).w
+      assert.ok(top >= 8 + 36, `${width}x${height} ${family}: ${top}`)
+    }
+})
 test('in a low window as much of the side is left to scroll as three of its rows and their heading take', () => {
   const ui = new K.Ui(context, 650, 408)
   ui.begin('dex')
@@ -386,17 +416,6 @@ test('a list is laid out, pointed at and gone through by keys, over the ends of 
   assert.deepEqual(
     lines.map(line => ('items' in line ? [line.from, line.items.join('')] : line.title)),
     ['Kanto', [0, 'abc'], [3, 'de'], 'Hoenn', [5, 'fg']],
-    test('in a small window a picture ends under the close button', () => {
-      for (const [width, height] of SIZES.slice(0, 3))
-        for (const family of ['dex', 'box'] as const) {
-          const ui = new K.Ui(context, width, height)
-          ui.begin(family)
-          const { of } = artOf(ui, { name: 'Pikachu', isLow: family === 'box' })
-          const place = of.kids[1]
-          const top = of.h[0] - place.of.bottom[0] - boxOf(place).w
-          assert.ok(top >= 8 + 36, `${width}x${height} ${family}: ${top}`)
-        }
-    }),
   )
   const at = (x: number, y: number) => K.entryAt(lines, x, y, 50)
   assert.deepEqual(

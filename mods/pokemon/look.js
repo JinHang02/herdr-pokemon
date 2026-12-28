@@ -194,6 +194,8 @@ export function sizesFor(width        , height        ) {
     /** Round the list and the header. */
     pad: isSmall ? 12 : 20,
     gap: isSmall ? 6 : 8,
+    /** Round a card of the party on its ground. */
+    tile: isSmall ? 2 : 4,
     // On a card of less than 82 points Crabominable can't be read.
     columns: Math.min(
       isSmall ? 3 : Math.max(4, Math.floor((list - 40) / 150)),

@@ -788,7 +788,7 @@ export type LoneCardProps = CardProps & {
 export function card(ui: Ui, { id, isChosen, onPress, zone, menu, width, height, ...face }: LoneCardProps): Element {
   const spot = zone === undefined ? null : { zone, key: id }
   // Three in a row on the side, those of the party each on a ground of its own.
-  const third = (ui.sideWidth - (ui.size.isSmall ? 28 : 44) - 16) / 3 - (spot ? 8 : 0)
+  const third = (ui.sideWidth - (ui.size.isSmall ? 28 : 44) - 16) / 3 - (spot ? 2 * ui.size.tile : 0)
   const drag = spot ? ui.dragOf(spot.zone, id) : ''
   const el = pressable(ui, div().h(height ?? ui.size.cardRow - ui.size.gap), {
     id,

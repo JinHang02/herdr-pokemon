@@ -721,7 +721,7 @@ function party(hands: Box, m?: Mon, a?: Actions): Element {
           v_flex()
             .flex_1()
             .min_w(0)
-            .p(4)
+            .p(size.tile)
             .gap(6)
             .rounded(size.isSmall ? 14 : 18)
             .bg(p.ground)
