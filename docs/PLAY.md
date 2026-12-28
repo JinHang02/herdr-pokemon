@@ -79,7 +79,7 @@ A right click on an entry opens a menu with the same actions. To swap in the Box
 
 - **Links** lead from window to window: from a Pokémon in the Box to its page in the Pokédex and to the item it needs in the Mart, from an item to those of yours it works on, from a page or a ticket to the region on the map.
 - **Undo** takes back the last swap or move, until another change is made or the window closes.
-- **For good:** a release, an evolution, a Rare Candy, a purchase, the first partner and starting fresh. In the five windows all but the candy and the purchase ask first. A stone evolves a Pokémon at once, without a question, from its menu on the strip and with `give` in the command box. A nickname or a held item you change back by hand.
+- **For good:** a release, an evolution, a Rare Candy, a purchase, the first partner and starting fresh. In the five windows a release, an evolution and starting fresh ask first. A stone evolves a Pokémon at once, without a question, from its menu on the strip and with `give` in the command box. A nickname or a held item you change back by hand.
 - **"Your last change was not saved: nothing was changed."** Then do it again. While a change is on its way, the buttons wait.
 
 No key opens a window at first. To set one, add it to `keys.json` in Herdr's folder (`~/.config/herdr-app`), such as `"cmd-alt-p": "pokemon.dex"` under `"global"` on a Mac. There are `pokemon.party`, `pokemon.dex`, `pokemon.box`, `pokemon.mart` and `pokemon.region`, and `mod.open:pokemon` for the command box.
