@@ -161,6 +161,13 @@ test('the typeahead goes on past a space inside a name, for each kind of name', 
   expect(typeahead('/pokemon give pikachu fi')).toEqual(['fire-stone '])
 })
 
+test('the typeahead has no more to say after a whole name, written with its hyphen or not', () => {
+  for (const text of ['buy fire stone ', 'buy fire-stone ', 'add mr-mime ', 'release mr-mime-galar ', 'tapu-koko '])
+    expect(typeahead(`/pokemon ${text}`)).toEqual([])
+  expect(typeahead('/pokedex mr-mime ')).toEqual([])
+  expect(typeahead('/pokemon give fire-stone mr')).toEqual(['mr mime galar'])
+})
+
 test('a level on its own names whoever is at it: evolve takes the one, release asks which', KIT, async ($, on) => {
   const w = await begin($, on, {
     ...emptySave(),

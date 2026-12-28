@@ -217,7 +217,10 @@ export function suggest(text        , cursor        , token        , start      
   // `/pokedex <name>`: any species, its words typed so far before the token.
   const dex = /^\s*\/pokedex(?=\s|$)/.exec(typed)
   if (dex && start >= dex[0].length) {
-    const words = typed.slice(dex[0].length, start).trim().split(/\s+/).filter(Boolean)
+    const words = typed
+      .slice(dex[0].length, start)
+      .split(/[\s-]+/)
+      .filter(Boolean)
     return dexRows(words, token, owned.dex).slice(0, MAX_ROWS)
   }
   const m = /^\s*\/(pokemon|pokemon-play)(?=\s|$)/.exec(typed)
@@ -227,7 +230,10 @@ export function suggest(text        , cursor        , token        , start      
   const command = `/${m[1]}`
   // The token is the command itself: every word it takes, written after it.
   if (start < m[0].length) return token.trim() === command ? offered(subs).map(s => subRow(s, `${command} `)) : []
-  const before = typed.slice(m[0].length, start).trim().split(/\s+/).filter(Boolean)
+  const before = typed
+    .slice(m[0].length, start)
+    .split(/[\s-]+/)
+    .filter(Boolean)
   const lower = token.toLowerCase()
   // The first word: the sub-commands it starts, then (for /pokemon) the Pokémon it could make lead.
   if (!before.length) {
