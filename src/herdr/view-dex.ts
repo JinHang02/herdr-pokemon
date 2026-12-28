@@ -37,8 +37,8 @@ import {
   typeIcon,
 } from './kit'
 import type { Act as Press, IconName, Mark, Picture, Ui } from './kit'
-import { marksOf, speechOf } from './view-box'
-import { evolveQuestion, formAt, intoName, longName, nameAmong, named, placeOf } from './window'
+import { cellsOf, speechOf } from './view-box'
+import { evolveQuestion, formAt, intoName, longName, nameAmong, named } from './window'
 import type { Choice, Goal, Hands, Place, View } from './window'
 
 export type Show = 'all' | DexRow['state']
@@ -671,7 +671,7 @@ function yours({ ui, go }: H, page: DexPage): (() => Element)[] {
     return row(ui, {
       id: `mine-${m.id}`,
       title: m.name,
-      cells: [`Lv ${m.level}`, ...marksOf(m).reverse(), placeOf(m)],
+      cells: cellsOf(m),
       speech: speechOf(m),
       onPress: () => go({ to: 'box', at: m.id }),
     })

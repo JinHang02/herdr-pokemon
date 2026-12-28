@@ -36,6 +36,7 @@ const rows: number[] = []
 const pictures: string[] = []
 Object.assign(globalThis, { rows, pictures })
 const K = await import('../../src/herdr/kit')
+const { cellsOf } = await import('../../src/herdr/view-box')
 const { SPECIES } = await import('../../src/game/species-data')
 const { displayName, speciesName, titleCase } = await import('../../src/game/save')
 
@@ -205,6 +206,47 @@ test('the lead at level 100 has air on both sides of its line in a small PC Box'
   const third = (small.sideWidth - 28 - 2 * 8) / 3 - 2 * small.size.tile
   // 64 points is what the line takes in Herdr.
   assert.ok((third - 2 * face.border[0] - 64) / 2 >= 3, `${third}`)
+})
+
+test('the levels of rows are under one another, whatever signs they have and wherever they are', () => {
+  for (const [width, height] of SIZES) {
+    const some = new K.Ui(context, width, height)
+    some.begin('box')
+    // What a row ends with: the level and, but in a small window, the place.
+    const ends = [
+      { level: 9, at: 0, held: null, isShiny: false, gender: undefined },
+      { level: 100, at: 959, held: { name: 'Lucky Egg' }, isShiny: true, gender: 'male' },
+    ].map(m => {
+      const el = K.row(some, {
+        id: 'a',
+        title: 'Mew',
+        cells: cellsOf({ ...m, place: 'box' } as any),
+        speech: '',
+      }) as any
+      return el.of.kids.slice(some.size.isSmall ? -1 : -2).map(({ of }: any) => ({
+        text: of.kids[0],
+        least: of.min_w?.[0],
+        size: of.text_size?.[0] ?? some.size.text.body,
+      }))
+    })
+    const texts = ends.map(end => end.map((it: any) => it.text))
+    assert.deepEqual(
+      texts,
+      some.size.isSmall
+        ? [['Lv 9'], ['Lv 100']]
+        : [
+            ['Lv 9', 'Box, no.\u00a01'],
+            ['Lv 100', 'Box, no.\u00a0960'],
+          ],
+    )
+    assert.deepEqual(
+      ends[0].map((it: any) => it.least),
+      ends[1].map((it: any) => it.least),
+    )
+    // A line in Herdr is 0.88 as wide as `widthOf` says.
+    for (const { text, least, size } of ends[1])
+      assert.ok(least >= K.widthOf(text) * size * 0.88, `${width}: ${text} is wider than ${least}`)
+  }
 })
 
 test('a name that is cut is in the middle too, and the signs beside the picture on every card', () => {

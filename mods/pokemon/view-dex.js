@@ -37,8 +37,8 @@ import {
   typeIcon,
 } from './kit.js'
                                                                       
-import { marksOf, speechOf } from './view-box.js'
-import { evolveQuestion, formAt, intoName, longName, nameAmong, named, placeOf } from './window.js'
+import { cellsOf, speechOf } from './view-box.js'
+import { evolveQuestion, formAt, intoName, longName, nameAmong, named } from './window.js'
                                                                 
 
                                           
@@ -671,7 +671,7 @@ function yours({ ui, go }   , page         )                    {
     return row(ui, {
       id: `mine-${m.id}`,
       title: m.name,
-      cells: [`Lv ${m.level}`, ...marksOf(m).reverse(), placeOf(m)],
+      cells: cellsOf(m),
       speech: speechOf(m),
       onPress: () => go({ to: 'box', at: m.id }),
     })

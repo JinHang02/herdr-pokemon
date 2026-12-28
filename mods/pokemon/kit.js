@@ -1173,7 +1173,7 @@ export function row(ui    , { id, picture, title, cells, speech, isChosen, onPre
           ? div()
               .flex_none()
               .whitespace_nowrap()
-              .min_w(size.isSmall ? 38 : 48)
+              .min_w(size.isSmall ? 44 : 48)
               .child(cell)
           : markOf(cell, 16, p.ink),
       ),

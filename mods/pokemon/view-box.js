@@ -478,6 +478,8 @@ export const marksOf = (m     )         => [
   ...(m.isShiny ? [{ icon: 'shiny'         , says: 'Shiny' }] : []),
   ...(m.gender ? [{ icon: m.gender, says: titleCase(m.gender) }] : []),
 ]
+/** What a row says of one after its name: the signs first, as not each has them, and the levels are under one another. */
+export const cellsOf = (m     ) => [...marksOf(m), `Lv ${m.level}`, placeOf(m)]
 const faceOf = (hands     , m     )                            => ({
   marks: marksOf(m),
   picture: pictureFor(hands, m),
@@ -885,7 +887,7 @@ function care(hands     , m     , a         )        {
           row(ui, {
             id: `twin-${o.id}`,
             title: o.name,
-            cells: [`Lv ${o.level}`, ...marksOf(o).reverse(), placeOf(o)],
+            cells: cellsOf(o),
             speech: speechOf(o),
             isChosen: o === m,
             onPress: () => hands.set({ ...still(s), at: o.id }),
