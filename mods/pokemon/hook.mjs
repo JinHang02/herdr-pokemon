@@ -428,6 +428,7 @@ import { stripVTControlCharacters } from 'node:util'
                                                                                   
                                                                                                   
                            
+                                                         
                  
                                      
               
@@ -559,7 +560,9 @@ function outcomeOf(payload         , env                             , streak   
   // Untold, it may be the end of a long run alone, whose failures came before.
   const isTests = outcome.xp % XP.commit === XP.tests && !isUntold
   // One that prints no id is git's to see once the turn ends.
-  const commit = outcome.xp >= XP.commit ? [...output.matchAll(COMMIT_ID)].at(-1)?.[1] : undefined
+  // Of very many, those that fit in a line of the file.
+  const made = outcome.xp >= XP.commit ? [...output.matchAll(COMMIT_ID)].slice(-20) : []
+  const commit = made.map(([, id]) => id).join(' ')
   const happenings = outcome.happenings.filter(h =>
     h === 'cheer' ? isTests || commit : !isUntold || (PROOF[h]?.test(output) ?? true),
   )

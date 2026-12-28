@@ -134,7 +134,9 @@ for (const agent of AGENTS) {
       assert.equal(said(`${first}\n\n 1 file changed, 1 insertion(+)`), undefined)
     }
     assert.equal(said(`[main ${hex}] x\n 1 file changed`), hex.slice(0, 7))
-    assert.equal(said(`[main ${hex}] x\n 1 file changed\n${COMMIT}`), ID.slice(0, 7), 'the last of two')
+    assert.equal(said(`[main ${hex}] x\n 1 file changed\n${COMMIT}`), `${hex.slice(0, 7)} ${ID.slice(0, 7)}`, 'both')
+    // The game reads no line of more than 400 letters.
+    assert.equal(said(`[main ${hex}] x\n 1 file changed\n`.repeat(300))?.length, 20 * 8 - 1)
     assert.equal(ran(agent, { command: 'git commit -m x', output: '[worker 1234567] up' }), null)
   })
 

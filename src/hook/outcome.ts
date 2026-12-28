@@ -12,6 +12,7 @@ export type Outcome = {
   // What earns: how much is for the game to say, not for a file anyone can write.
   // 'subagent': a subagent ran them. A game still open from before this word pays nothing for it.
   tests?: true | 'subagent'
+  // The ids of the commits it made, a space between two.
   commit?: string
   // The main agent has finished one.
   reply?: true
@@ -143,7 +144,9 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
   // Untold, it may be the end of a long run alone, whose failures came before.
   const isTests = outcome.xp % XP.commit === XP.tests && !isUntold
   // One that prints no id is git's to see once the turn ends.
-  const commit = outcome.xp >= XP.commit ? [...output.matchAll(COMMIT_ID)].at(-1)?.[1] : undefined
+  // Of very many, those that fit in a line of the file.
+  const made = outcome.xp >= XP.commit ? [...output.matchAll(COMMIT_ID)].slice(-20) : []
+  const commit = made.map(([, id]) => id).join(' ')
   const happenings = outcome.happenings.filter(h =>
     h === 'cheer' ? isTests || commit : !isUntold || (PROOF[h]?.test(output) ?? true),
   )

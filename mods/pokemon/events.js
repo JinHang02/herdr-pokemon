@@ -66,7 +66,7 @@ function outcomeIn(line        )                 {
       terminal,
       happenings: SHOWN.filter(h => happenings.includes(h)),
       ...((tests === true || tests === 'subagent') && { tests }),
-      ...(typeof commit === 'string' && /^[0-9a-f]{7,40}$/.test(commit) && { commit }),
+      ...(typeof commit === 'string' && /^[0-9a-f]{7,40}( [0-9a-f]{7,40})*$/.test(commit) && { commit }),
       ...(reply === true && { reply }),
       ...(folder !== undefined && { folder }),
     }
@@ -216,10 +216,10 @@ export function createEvents(out
         o.happenings = ['cheer']
       }
       if (o.tests) xp += XP.tests
-      const isNew = o.commit && out.count(o.commit)
-      if (isNew) xp += XP.commit
+      const made = o.commit?.split(' ').filter(out.count) ?? []
+      xp += XP.commit * made.length
       // Git has cheered for it.
-      if (o.commit && !isNew && !o.tests) o.happenings = o.happenings.filter(h => h !== 'cheer')
+      if (o.commit && !made.length && !o.tests) o.happenings = o.happenings.filter(h => h !== 'cheer')
     }
     return xp
   }

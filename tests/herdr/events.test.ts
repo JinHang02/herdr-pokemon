@@ -349,6 +349,9 @@ test('a commit is paid once: not when git was first, and not twice from two line
   box.paid.push('bbbbbbb')
   add({ happenings: ['cheer'], commit: 'bbbbbbb' }, { ...tests, commit: 'bbbbbbb' })
   assert.deepEqual(await see(), ['+5', 'cheer'])
+  // Several by one call, one of them paid already and one told twice.
+  add({ happenings: ['cheer'], commit: 'aaaaaaa ccccccc ddddddd ccccccc' })
+  assert.deepEqual(await see(), ['+20', 'cheer'])
 })
 
 test('after a restart nothing is read twice, what came meanwhile is paid but not shown, and commits stay counted', async () => {
