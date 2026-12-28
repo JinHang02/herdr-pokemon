@@ -54,6 +54,8 @@ const plain = (text        ) =>
     .normalize('NFKD')
     .toLowerCase()
     .replace(/[^a-z0-9 ]/g, '')
+// "5 am" stays on one line.
+const whole = (text        ) => text.replace(/(\d) (?=[ap]m)/g, '$1\u00a0')
 const shelfOf = (id        )        => (id === FREE_BALL ? 'Balls' : (itemById(id)?.tab ?? 'Tickets'))
 // Nobody can buy it: it is there to compare with, and to go back to.
 const FREE            = {
@@ -99,7 +101,7 @@ export function rowOf(i           , desk      , path = goodPath(i.id))          
   const isPoor = desk.money < i.price
   const ball = desk.balls.rows.find(b => b.id === i.id)
   const owned = i.owned >= MAX_BAG ? `${MAX_BAG} in your Bag, full` : `${i.owned} in your Bag`
-  const sub = i.owned ? owned : ball && BALLS[i.id] .hint
+  const sub = i.owned ? owned : ball && whole(BALLS[i.id] .hint)
   const said                                                                               =
     i.ticket?.state === 'owned'
       ? { endSub: 'Owned', endIcon: 'ok' }
@@ -438,7 +440,7 @@ function sheet(hands                  )          {
   const isLow = ui.size.isSmall || ui.size.isShort
   const about = () =>
     isBall
-      ? words(ui, item.text).text_size(ui.size.text.heading).line_height(1.3).font_bold()
+      ? words(ui, whole(item.text)).text_size(ui.size.text.heading).line_height(1.3).font_bold()
       : words(ui, does && item.kind !== 'hold' ? withoutHeld(item.text) : item.text)
   const now =
     moment &&

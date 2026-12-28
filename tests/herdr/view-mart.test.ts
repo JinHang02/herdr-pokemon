@@ -5,6 +5,7 @@ import { beforeEach, test } from 'node:test'
 import type { TestContext } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 
+import { BALLS } from '../../src/game/catch'
 import type { Moment } from '../../src/game/catch'
 import type { Act, Answer, Desk } from '../../src/game/desk'
 import { deskOf } from '../../src/game/desk-read'
@@ -18,6 +19,7 @@ import { boxed, deskFor, inParty, SAVES, SCENES } from '../desk-sample'
 import { boxOf } from './box-of'
 import { drawn, WINDOWS } from './stand-in'
 
+const { itemFace } = await import('../../src/herdr/kit')
 const { EARN, goodsOf, mart, rowOf, SHELVES, step, toShelf, wareOf, yen } = await import('../../src/herdr/view-mart')
 
 const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
@@ -391,7 +393,7 @@ test('the shelf of the balls: the free one first, then what each does or how man
     'Great Ball, 1.5 times the chance, ₽300',
     'Ultra Ball, 2 times the chance, ₽600',
     'Net Ball, 3.5 times on Bug and Water types, ₽1,000',
-    'Dusk Ball, 3 times from 5 pm to 5 am, ₽1,000',
+    'Dusk Ball, 3 times from 5\u00a0pm to 5\u00a0am, ₽1,000',
     'Timer Ball, 2, 3, then 4 times, as it breaks free, ₽1,000',
   ])
   assert.deepEqual(spoken(withBalls(FIVE, 'great-ball')), [
@@ -413,6 +415,78 @@ test('the shelf of the balls: the free one first, then what each does or how man
   // No other shelf speaks of use.
   for (const [, desk] of DESKS)
     for (const i of desk.shelf()) if (i.kind !== 'ball') assert.equal(rowOf(i, desk).subGood, undefined, i.id)
+})
+
+test('the words of a ball have the very factors it flies with, in the order they come', () => {
+  const moments: Moment[] = [
+    NOON,
+    { phase: 'day', wild: squirtle },
+    { phase: 'day', wild: caterpie },
+    ...['dusk', 'night', 'dawn'].map(phase => ({ phase, wild: null }) as Moment),
+    ...[1, 2, 3, 4, 9].map((broke): Moment => ({ phase: 'day', wild: { ...eevee!, broke } })),
+  ]
+  const numbers = (text: string) => (text.replace(/\d+ [ap]m/g, '').match(/[\d.]*\d/g) ?? []).map(Number)
+  for (const { id, text } of goodsOf(withBalls({})).filter(i => i.kind === 'ball')) {
+    const factors = [...new Set(moments.map(BALLS[id]!.times))].filter(n => n > 1)
+    assert.deepEqual([numbers(text), numbers(BALLS[id]!.hint)], [factors, factors], id)
+  }
+})
+
+test("nothing a ball's row says is cut, in any window", () => {
+  const cut = (of: any): any[] => [
+    ...(of.truncate ? [of] : []),
+    ...of.kids.flatMap((k: any) => (k.of ? cut(k.of) : [])),
+  ]
+  const wild = { phase: 'night', wild: squirtle } as Moment
+  for (const desk of [
+    withBalls({}),
+    withBalls({}, FREE_BALL, wild, 0),
+    withBalls({ 'net-ball': 999 }, 'net-ball', wild),
+  ])
+    for (const size of WINDOWS)
+      for (const id of BALL_IDS) {
+        const row = rowIn(desk, id)
+        const { of } = itemFace(drawn(mart, desk, on(desk, id), size).ui, row) as any
+        assert.deepEqual(
+          cut(of)
+            .flatMap(el => el.kids)
+            .filter(text => text !== row.title),
+          [],
+          `${id} ${size}`,
+        )
+      }
+})
+
+test('in a very narrow list the name of an item has the room of the words at the end, whose sign stays', () => {
+  const said = (el: any): string[] => el.of.kids.flatMap((k: any) => (k.of ? said(k) : [k]))
+  const signs = (el: any): string[] => [
+    ...[el.of.svg ?? []].flat(),
+    ...el.of.kids.flatMap((k: any) => (k.of ? signs(k) : [])),
+  ]
+  const desk = withBalls({ 'net-ball': 1 }, FREE_BALL, { phase: 'day', wild: squirtle }, 299)
+  // Of a window that wide the list is all but the tabs and the page.
+  for (const [width, hasWords] of [
+    [586, false],
+    [640, false],
+    [650, true],
+    [800, true],
+    [801, false],
+    [830, false],
+    [840, true],
+    [1180, true],
+  ] as const) {
+    const { ui } = drawn(mart, desk, on(desk, 'net-ball'), [width, 600])
+    const [great, net] = ['great-ball', 'net-ball'].map(id => itemFace(ui, rowIn(desk, id)))
+    assert.deepEqual(
+      [said(great), said(net)].map(all => all.some(t => /^(Too|Good)/.test(t))),
+      [hasWords, hasWords],
+    )
+    assert.ok(
+      signs(net).some(path => path.includes('up')),
+      `${width}`,
+    )
+    assert.ok(said(great).includes('₽300') && rowIn(desk, 'great-ball').speech.endsWith('Too expensive'))
+  }
 })
 
 test('a ball is good now in its moment only, and dear to nobody who has one', () => {
@@ -444,7 +518,7 @@ test("a ball's page says how it does now, and has the button that takes it into 
   const night: Moment = { phase: 'night', wild: null }
   const dusk = (bag: Record<string, number>, ball: string, moment: Moment) =>
     page(withBalls(bag, ball, moment), 'dusk-ball').page
-  const does = '3 times the chance from 5 pm to 5 am.'
+  const does = '3 times the chance from 5\u00a0pm to 5\u00a0am.'
   const top = (n: number) => ['Dusk Ball', `${n}`, 'In your Bag', does]
   assert.deepEqual(dusk({}, FREE_BALL, NOON), [...top(0), 'It waits for 5 pm.', RULES, EARN, ...money])
   assert.deepEqual(dusk({}, FREE_BALL, night), [...top(0), "Good now: it's night.", RULES, EARN, ...money])

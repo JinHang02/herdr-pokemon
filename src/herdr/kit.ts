@@ -1087,6 +1087,10 @@ export function itemFace(ui: Ui, item: ItemProps, { isChosen, isFocused }: CardL
   const small = (text: string, ink = p.muted) =>
     div().text_size(size.text.label).font_normal().text_color(ink).child(text)
   const endInk = item.isGood ? p.good : p.muted
+  // What stands under the title needs two lines there, beside "Too expensive".
+  const isNarrow = size.list < 430
+  // Beside those words not even the name would have its room.
+  const isTightest = size.list < (size.isSmall ? 290 : 335)
   return h_flex()
     .relative()
     .size_full()
@@ -1117,14 +1121,21 @@ export function itemFace(ui: Ui, item: ItemProps, { isChosen, isFocused }: CardL
       v_flex()
         .flex_1()
         .min_w(0)
+        .when(isNarrow, el => el.line_height(1.2))
         .child(div().truncate().font_semibold().child(item.title))
         .when(item.sub !== undefined, el =>
           el.child(
-            item.subGood === undefined
-              ? small(item.sub!).truncate()
-              : h_flex()
-                  .child(small(item.sub!).min_w(0).truncate())
-                  .child(small(`, ${item.subGood}`, p.good).flex_none().font_semibold()),
+            div()
+              // A third line, in the narrowest there are, would run into the next row.
+              .when(isNarrow, el => el.max_h(2.4 * size.text.label).overflow_hidden())
+              .child(
+                item.subGood === undefined
+                  ? small(item.sub!)
+                  : h_flex()
+                      .flex_wrap()
+                      .child(small(`${item.sub},\u00a0`))
+                      .child(small(item.subGood, p.good).font_semibold()),
+              ),
           ),
         ),
     )
@@ -1139,7 +1150,9 @@ export function itemFace(ui: Ui, item: ItemProps, { isChosen, isFocused }: CardL
               .gap(4)
               .items_center()
               .when(item.endIcon !== undefined, el => el.child(icon(item.endIcon!, 14, endInk)))
-              .child(small(item.endSub ?? '', endInk).when(item.isGood === true, el => el.font_semibold())),
+              .when(!isTightest, el =>
+                el.child(small(item.endSub ?? '', endInk).when(item.isGood === true, el => el.font_semibold())),
+              ),
           ),
         ),
     )
