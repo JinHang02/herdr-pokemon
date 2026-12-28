@@ -661,13 +661,15 @@ function growths({ ui, desk, off, deal }: H, page: DexPage): (() => Element)[] {
         .when(why !== undefined && !(next && whyOf(next) === why), el => el.child(note(ui, { text: why! })))
     )
   })
-  const [boxed] = inBox(page)
-  if (all.length || !boxed || page.yours[0]!.place === 'party') return buttons
-  const by = desk.detail(boxed.id)?.growth?.find(g => g.item && g.item.count > 0)
-  if (!by) return []
-  const { item, into } = by
-  const whom = into.only ? `this one if it is ${into.only}` : 'this one'
-  return [() => text(ui, `Your ${item!.name} works on ${whom}. Put one in your party first.`)]
+  if (all.length || page.yours[0]?.place !== 'box') return buttons
+  const uses = inBox(page).flatMap(mon =>
+    (desk.detail(mon.id)?.growth ?? []).flatMap(({ item, into }) => (item?.count ? [{ mon, item, into }] : [])),
+  )
+  const use = uses.find(({ mon }) => mon.form === page.form) ?? uses[0]
+  if (!use) return []
+  const which = use.mon.form === page.form ? 'this one' : use.mon.kind
+  const whom = use.into.only ? `${which} if it is ${use.into.only}` : which
+  return [() => text(ui, `Your ${use.item.name} works on ${whom}. Put one in your party first.`)]
 }
 
 function yours({ ui, go }: H, page: DexPage): (() => Element)[] {

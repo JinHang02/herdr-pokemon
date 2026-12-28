@@ -698,6 +698,13 @@ test('one in the box only: a stone that works on it says what to do first', () =
   const unsure = saveOf({ party: SAVES.kanto.party, box: [kirlia], bag: { 'dawn-stone': 1 } })
   const words = draw(at({ at: '281', region: 'hoenn' }), deskFor(unsure)).texts
   assert.ok(words.includes('Your Dawn Stone works on this one if it is male. Put one in your party first.'))
+  // Another form's stone is not this one's, and every boxed one is asked.
+  const vulpix = (form: string) => ({ ...volt!, id: form, species: 'vulpix', form, nickname: undefined })
+  const ice = deskFor(saveOf({ box: [vulpix('regular'), vulpix('alola')], bag: { 'ice-stone': 1 } }))
+  const said = 'Your Ice Stone works on Vulpix (Alola). Put one in your party first.'
+  assert.ok(draw(at({ at: '37' }), ice).texts.includes(said))
+  const page = draw(at({ at: '37', form: '37-alola' }), ice)
+  assert.ok(page.texts.includes('Your Ice Stone works on this one. Put one in your party first.'))
 })
 
 test('a right click has the same words as the buttons', () => {
