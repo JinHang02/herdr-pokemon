@@ -86,6 +86,7 @@ test('every sentence and field is silent about what is not seen, whatever is ask
     expect(rest).toEqual({
       ...{ number: 150, region: 'kanto', state: 'unseen', species: null, name: null, types: [], tier: null },
       ...{ firstSeen: null, seen: 0, caught: 0, shiny: 0, forms: [], isRare: false, yours: [] },
+      ...{ form: 'regular', isWild: true },
     })
   }
 })

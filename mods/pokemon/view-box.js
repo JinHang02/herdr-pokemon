@@ -33,7 +33,7 @@ import {
   typeIcon,
 } from './kit.js'
                                                                                           
-import { evolveQuestion } from './window.js'
+import { evolveQuestion, formAt } from './window.js'
                                                                                  
 
                                 
@@ -360,7 +360,7 @@ export function actionsOf(s          , desk      )          {
       set: { name: nick, sent: undefined, edit: undefined },
     },
     release,
-    ...(m.number === null ? {} : { dex: { label: 'Open in Pokédex', go: { to: 'dex', at: `${m.number}` } } }),
+    ...(m.number === null ? {} : { dex: { label: 'Open in Pokédex', go: { to: 'dex', ...formAt(m.number, m.form) } } }),
     how: [
       isReady ? 'Ready to evolve. Swap it into your party first.' : '',
       m.evolves.startsWith('evolves')

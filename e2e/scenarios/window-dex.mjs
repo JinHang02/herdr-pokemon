@@ -184,6 +184,19 @@ export default async function (box) {
     await look(name)
   }
 
+  // Another form: by its step, by its chip, and back to the plain one; the list stays where it is. Raichu isn't in it yet.
+  await ask('choose', '53')
+  const { offset: still } = await desk(d => d.s.at === '53')
+  await ask('press', 'step-1-53-alola')
+  await desk(d => d.s.form === '53-alola' && d.s.at === '53' && d.offset === still)
+  await look('form-alola')
+  await ask('press', 'form-regular')
+  await desk(d => d.s.form === '53-regular' && d.offset === still)
+  await ask('press', 'step-1-52-alola')
+  await desk(d => d.s.at === '52' && d.s.form === '52-alola')
+  await look('form-of-another')
+  await ask('choose', '25')
+
   // Volt evolves, after its question.
   await ask('press', 'evolve-0')
   await desk(d => d.question === 'Evolve Volt?')

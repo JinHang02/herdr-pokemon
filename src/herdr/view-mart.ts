@@ -28,7 +28,7 @@ import {
   top,
 } from './kit'
 import type { ItemProps, Paint, Ui } from './kit'
-import { evolveQuestion } from './window'
+import { evolveQuestion, formAt } from './window'
 import type { Choice, Hands, Place, View } from './window'
 
 export type Shelf = ShelfItem['tab']
@@ -195,7 +195,7 @@ export function wareOf(s: MartPlace, desk: Desk, off: string | null = null): War
     works: worksOn(item, desk),
     uses: item.uses.slice(0, MOST_LINKS).map(({ from, into, when }): MartChoice => ({
       label: `${from.name ?? '???'} › ${into.name ?? '???'}${forOnly(into)}${when ? `, only ${when}` : ''}`,
-      go: { to: 'dex', at: `${from.number}` },
+      go: { to: 'dex', ...formAt(from.number, from.form) },
     })),
     more: Math.max(0, item.uses.length - MOST_LINKS),
     count,

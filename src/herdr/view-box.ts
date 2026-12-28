@@ -33,7 +33,7 @@ import {
   typeIcon,
 } from './kit'
 import type { ButtonProps, CardProps, Dragging, IconName, Picture, Spot, Ui } from './kit'
-import { evolveQuestion } from './window'
+import { evolveQuestion, formAt } from './window'
 import type { Choice, Goal, Group, Hands, Place, Question, View } from './window'
 
 export type BoxPlace = Place & {
@@ -360,7 +360,7 @@ export function actionsOf(s: BoxPlace, desk: Desk): Actions {
       set: { name: nick, sent: undefined, edit: undefined },
     },
     release,
-    ...(m.number === null ? {} : { dex: { label: 'Open in Pokédex', go: { to: 'dex', at: `${m.number}` } } }),
+    ...(m.number === null ? {} : { dex: { label: 'Open in Pokédex', go: { to: 'dex', ...formAt(m.number, m.form) } } }),
     how: [
       isReady ? 'Ready to evolve. Swap it into your party first.' : '',
       m.evolves.startsWith('evolves')

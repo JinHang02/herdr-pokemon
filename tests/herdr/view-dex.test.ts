@@ -8,7 +8,7 @@ import type { Desk } from '../../src/game/desk'
 import { deskOf, familyOf } from '../../src/game/desk-read'
 import { evolvers } from '../../src/game/evolutions'
 import { ITEMS } from '../../src/game/items'
-import { speciesName, xpForLevel } from '../../src/game/save'
+import { displayName, speciesName, xpForLevel } from '../../src/game/save'
 import type { Member } from '../../src/game/save'
 import { SPECIES } from '../../src/game/species-data'
 import { speciesIn, TRAVEL_REGIONS } from '../../src/game/travel-regions'
@@ -39,7 +39,7 @@ registerHooks({
       : next(name, context),
 })
 const { dex, standingOf, countsOf, whereOf, chainsOf, looked } = await import('../../src/herdr/view-dex')
-const { Field, Ui } = await import('../../src/herdr/kit')
+const { Field, Ui, widthOf } = await import('../../src/herdr/kit')
 
 const NAMES = Object.keys(SPECIES)
 const DAY = 86_400_000
@@ -447,8 +447,15 @@ test('every step leads somewhere, is told apart, and tells nothing of one not se
       const chains = chainsOf(it, familyOf(desk, n), desk)
       const all = chains.flatMap(c => c.stages.flat())
       assert.equal(new Set(all.map(s => s.id)).size, all.length, `${n}`)
+      const here = all.filter(s => s.isHere)
+      // The plain Farfetch'd evolves into nothing, so no step is the one shown.
+      assert.deepEqual(
+        here,
+        all.filter(s => s.number === n && s.form === 'regular'),
+        `${n}`,
+      )
       for (const c of chains) {
-        assert.ok(c.stages.length > 1 && c.stages.flat().some(s => s.isHere), `${n}`)
+        assert.ok(c.stages.length > 1 && c.stages.flat().some(s => s.number === n), `${n}`)
         if (it.state === 'unseen') assert.match(c.title, /^Evolution(, another form)?$/)
       }
       for (const s of all) {
@@ -707,17 +714,98 @@ test('a step of the chain: in the list it is chosen, hidden by a filter it is a 
   const desk = desks.kanto
   const it = draw(at({ at: '4' }), desk)
   press(it, 'step-0-5-regular')
-  assert.deepEqual(it.set, [{ at: '5' }])
+  assert.deepEqual(it.set, [{ at: '5', form: '5-regular' }])
   const hidden = draw(at({ at: '4', q: 'charmander' }), desk)
   press(hidden, 'step-0-5-regular')
-  assert.deepEqual([hidden.set, hidden.went], [[], [{ to: 'dex', at: '5' }]])
+  assert.deepEqual([hidden.set, hidden.went], [[], [{ to: 'dex', at: '5', form: '5-regular' }]])
   const pikachu = draw(at({ at: '25' }), desk)
   press(pikachu, 'way-0-26-regular-0')
   press(pikachu, 'step-0-172-regular')
   assert.deepEqual(pikachu.went, [
     { to: 'mart', at: 'thunder-stone' },
-    { to: 'dex', at: '172' },
+    { to: 'dex', at: '172', form: '172-regular' },
   ])
+})
+
+test('a press on another form shows that one: its picture, name, types and places, and the way back', () => {
+  const desk = everything(true)
+  const plain = draw(at({ at: '38' }), desk)
+  assert.ok(plain.texts.includes('Fire') && !plain.texts.includes('Ice'))
+  press(plain, 'step-1-38-alola')
+  assert.deepEqual(plain.set, [{ at: '38', form: '38-alola' }])
+  const alola = draw(at({ at: '38', ...plain.set[0] }), desk)
+  assert.deepEqual([alola.asked[0]![0], alola.asked[0]![2]], ['ninetales', 'alola'])
+  assert.ok(alola.asked[0]![1] > 200, 'the large picture')
+  assert.ok(alola.texts.includes('Ice') && !alola.texts.includes('Fire'))
+  assert.equal(alola.ui.showing.name, 'Ninetales (Alola)')
+  const where = (form?: string) => whereOf(desk.page(38, form)!, desk).text
+  assert.notEqual(where('alola'), where())
+  press(alola, 'step-1-38-alola')
+  assert.deepEqual(alola.set, [], 'it is shown already')
+  press(alola, 'step-0-38-regular')
+  assert.deepEqual(alola.set, [{ at: '38', form: '38-regular' }])
+  // Another species chosen in the list is shown as the plain one.
+  assert.equal(draw(at({ at: '37', form: '38-alola' }), desk).ui.showing.name, 'Vulpix')
+  press(plain, 'step-1-37-alola')
+  assert.deepEqual(plain.set.at(-1), { at: '37', form: '37-alola' })
+})
+
+test('every step and every form that has a picture leads to a page that shows it', () => {
+  const desk = everything(true)
+  let forms = 0
+  for (let n = 1; n <= 905; n++) {
+    const it = draw(at({ at: `${n}`, region: 'all' }), desk)
+    const ids = it.ui.stops.map(s => s.id).filter(id => /^(step|form)-/.test(id))
+    for (const id of ids) {
+      it.set.length = 0
+      press(it, id)
+      const [to] = it.set
+      if (!to) continue
+      const s = at({ region: 'all', ...to })
+      const shown = draw(s, desk)
+      const form = to.form!.slice(to.at!.length + 1)
+      assert.deepEqual([shown.asked[0]![0], shown.asked[0]![2]], [NAMES[+to.at! - 1], form], id)
+      assert.equal(shown.ui.showing.name, displayName(NAMES[+to.at! - 1]!, form), id)
+      if (+to.at! === n) forms++
+    }
+  }
+  assert.ok(forms > 400, `${forms}`)
+})
+
+test('forms: each with a picture of its own is a chip, the one shown is on, and one that is never wild says so', () => {
+  const desk = everything(true)
+  const chips = (s: Partial<DexPlace>) => buttonsOf(draw(at(s), desk), /^form-/)
+  assert.deepEqual(chips({ at: '6' }), ['Regular', 'Gigantamax', 'Mega X', 'Mega Y'])
+  assert.deepEqual(chips({ at: '144' }), ['Regular', 'Galarian'])
+  assert.deepEqual(chips({ at: '1' }), [])
+  assert.deepEqual(chips({ at: '249' }), [], 'Shadow Lugia has no picture of its own')
+  const mega = draw(at({ at: '6', form: '6-mega-x' }), desk)
+  assert.ok(mega.speech.includes('Mega X, on') && mega.speech.includes('Regular'))
+  assert.equal(whereOf(desk.page(6, 'mega-x')!, desk).text, 'This form never comes by in the wild.')
+  assert.equal(desk.page(6, 'constructor')!.form, 'regular')
+  // Nothing of one not seen: neither which forms it has, nor of which type they are.
+  const unseen = draw(at({ at: '38', form: '38-alola' }), desks.newPlayer)
+  assert.deepEqual(unseen.coloured, [])
+  assert.ok(!unseen.texts.some(t => /^(Ice|Fire)$|Alola/.test(t)))
+  assert.deepEqual(buttonsOf(unseen, /^form-/), [])
+  // The longest fits its row, in the narrowest window.
+  for (const n of [869, 25, 201])
+    for (const size of [
+      [960, 640],
+      [640, 480],
+    ]) {
+      const { ui } = draw(at({ at: `${n}` }), desk, { size })
+      for (const label of chips({ at: `${n}` }))
+        assert.ok(widthOf(label) * ui.size.text.label + 22 <= ui.sideWidth - (ui.size.isSmall ? 28 : 44), label)
+    }
+})
+
+test('a link to one of a form shows that form, and one without a form the plain one', () => {
+  const desk = everything(true)
+  const to = (goal: object) => dex.arrive(at({ at: '1' }), { to: 'dex', ...goal } as any, desk)
+  assert.equal(draw(to({ at: '38', form: '38-alola' }), desk).ui.showing.name, 'Ninetales (Alola)')
+  const back = dex.arrive(at({ at: '38', form: '38-alola' }), { to: 'dex', at: '38' }, desk)
+  assert.equal(draw(back, desk).ui.showing.name, 'Ninetales')
 })
 
 test('Enter leads to the button at the foot, or else to the first thing on the page', () => {

@@ -1,7 +1,7 @@
 // The save as the five windows read it (desk.ts). What no window has asked for isn't built: Herdr cuts off work over 50 ms.
 import { LANDSCAPES, PHASES } from './backdrop.js'
                                                                                                               
-import { typesOf, weightOf } from './encounter.js'
+import { isWildForm, typesOf, weightOf } from './encounter.js'
 import { dueStages, evolvedForm, FRIENDSHIP_MS, timeMatches } from './evolution.js'
                                         
 import { comesFrom, evolvers, onlyFor, stagesOf } from './evolutions.js'
@@ -25,7 +25,6 @@ import {
   orList,
   speciesName,
   TIME_TEXT,
-  titleCase,
   xpToNext,
 } from './save.js'
                                                     
@@ -395,10 +394,13 @@ function build(at          , rev        )       {
   const rows = once(() => NAMES.map(row))
   const rowsIn = once(() => TRAVEL_REGIONS.map((r, i) => rows().slice(regionFacts()[i] .first - 1, r.last)))
 
-  function page(number        ) {
+  function page(number        , asked = 'regular') {
     const species = NAMES[number - 1]
     if (!species) return null
     const seen                       = isSeen(species) ? dex[species] : undefined
+    const form = formsOf(species).includes(asked) ? asked : 'regular'
+    // Of one not seen not even the type of its form is told.
+    const known = seen ? { name: displayName(species, form), types: typesOf(species, form) } : {}
     const region = regionOf(species) .id
     // Where the game's own odds are above their lowest.
     const best =    (list     , weight                   ) => {
@@ -406,13 +408,17 @@ function build(at          , rev        )       {
       const least = Math.min(...odds)
       return list.filter((_, i) => odds[i]  > least)
     }
-    const odds = (where                      ) => weightOf(species, 'regular', { ...now, dex: {}, region, ...where })
+    const odds = (where                      ) =>
+      weightOf(species, seen ? form : 'regular', { ...now, dex: {}, region, ...where })
     return {
       ...row(species),
+      ...known,
+      form,
       seen: seen?.seen ?? 0,
       caught: seen?.caught ?? 0,
       shiny: seen?.shiny ?? 0,
-      forms: seen ? formsOf(species).map(titleCase) : [],
+      forms: seen ? formsOf(species) : [],
+      isWild: !seen || isWildForm(species, form),
       places: best(LANDSCAPES, landscape => odds({ landscape })),
       times: best(PHASES, phase => odds({ phase })),
       isRare: seen !== undefined && SPECIES[species] .tier !== 'common',

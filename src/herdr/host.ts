@@ -63,7 +63,7 @@ export type Outside = Omit<Io, 'after' | 'redraw' | 'toast'> & {
   toast(text: string, ms?: number): () => void
 }
 
-// Herdr calls it `windows`, Node `win32`; a browser (e2e/web) has no `process`.
+// Herdr calls it `windows`, Node `win32`; Herdr has no `process`.
 export const isWindows = () => typeof process !== 'undefined' && /^win/.test(process.platform)
 export const isMac = () => typeof process !== 'undefined' && /^(darwin|mac)/.test(process.platform)
 

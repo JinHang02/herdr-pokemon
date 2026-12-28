@@ -117,10 +117,15 @@ export type DexRow = {
 }
 
 export type DexPage = DexRow & {
+  // The one shown; name, types, places and times are its own.
+  form: string
   seen: number
   caught: number
   shiny: number
+  // Besides `regular`.
   forms: string[]
+  // False for a form nobody meets: Mega, Gigantamax.
+  isWild: boolean
   // Where and when it comes most, told of an unseen one too; empty: no matter.
   places: Landscape[]
   times: Phase[]
@@ -203,7 +208,7 @@ export type Desk = {
   detail(id: string): MonDetail | null
   // Every region's without one.
   dex(region?: RegionId): DexRow[]
-  page(number: number): DexPage | null
+  page(number: number, form?: string): DexPage | null
   // By number, name or nickname, in every region. One not seen yet answers to its number or its whole name only.
   search(text: string): { rows: DexRow[]; yours: Mon[] }
   shelf(): ShelfItem[]

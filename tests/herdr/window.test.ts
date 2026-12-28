@@ -778,7 +778,10 @@ test('evolved into one that the search, a filter or the region hides, it is told
   await answer(DONE)
   assert.equal(w.s.at, '25')
   const text = 'Volt evolved into Raichu. It is in Kanto, hidden by your filter.'
-  assert.deepEqual([w.news!.text, w.news!.goal, w.news!.isOwn], [text, { to: 'dex', at: '26' }, true])
+  assert.deepEqual(
+    [w.news!.text, w.news!.goal, w.news!.isOwn],
+    [text, { to: 'dex', at: '26', form: '26-regular' }, true],
+  )
   w.go(w.news!.goal!)
   assert.deepEqual([w.s.at, w.s.q], ['26', ''])
   w.back()
@@ -867,7 +870,7 @@ test('what is news: caught, evolved, new in the Pokédex, a region complete', ()
   assert.deepEqual(news, {
     text: 'Mew is in your box now.',
     joy: 'New in your Pokédex!',
-    goal: { to: 'dex', at: `${unseen.number}` },
+    goal: { to: 'dex', at: `${unseen.number}`, form: `${unseen.number}-${caught.form}` },
   })
   const shiny = with_({ box: [...kanto.box, { ...caught, isShiny: true }] })
   assert.equal(newsOf(kanto, shiny, no)!.text, '✨ Mew is in your box now.')

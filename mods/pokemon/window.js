@@ -22,7 +22,7 @@ import { Away } from './shared.js'
                   
                                 
                                                                    
-                                                                  
+                                                                                 
                                                                                                        
                                                               
                                   
@@ -35,6 +35,8 @@ import { Away } from './shared.js'
 // What the list shows. A key is a Pokémon's id, a national number, an item's id or a region's. No count in a title: by it
 // a group is known again.
                                                       
+/** Where the Pokédex shows that form. With its number, so that another species chosen since is shown as the plain one. */
+export const formAt = (number               , form        ) => ({ at: `${number}`, form: `${number}-${form}` })
                                                                                                          
 /** Asked before one evolves. `becomes`: into what, in a sentence. */
 export const evolveQuestion = (
@@ -198,7 +200,9 @@ export function newsOf(was      , now      , mine                         )     
     if (mine(m.id) || old === m) continue
     // A page is dear, and a change can make every Pokémon anew.
     const isNew = old?.kind !== m.kind && m.number !== null && was.page(m.number)?.state === 'unseen'
-    const more                = isNew ? { joy: 'New in your Pokédex!', goal: { to: 'dex', at: `${m.number}` } } : {}
+    const more                = isNew
+      ? { joy: 'New in your Pokédex!', goal: { to: 'dex', ...formAt(m.number, m.form) } }
+      : {}
     if (!old)
       came.push({
         text: `${m.isShiny ? '✨ ' : ''}${m.name} is in your ${m.place} now.`,
@@ -836,14 +840,14 @@ export class Windows {
     if (!old || !now?.number || old.number === now.number) return null
     this.evolving = null
     if (this.tab !== 'dex' || this.s.at !== `${old.number}`) return null
-    const at = `${now.number}`
-    if (keysOf(this.listed).includes(at)) {
-      this.set({ at })
+    const to = formAt(now.number, now.form)
+    if (keysOf(this.listed).includes(to.at)) {
+      this.set(to)
       return null
     }
     const { name } = regionIn(desk, now.region) 
     const text = `${old.name} evolved into ${now.kind}. It is in ${name}, hidden by your filter.`
-    return { text, goal: { to: 'dex', at }, isOwn: true, tab: 'dex' }
+    return { text, goal: { to: 'dex', ...to }, isOwn: true, tab: 'dex' }
   }
 
           isMine(id        ) {

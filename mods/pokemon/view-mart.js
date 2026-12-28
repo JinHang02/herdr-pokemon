@@ -28,7 +28,7 @@ import {
   top,
 } from './kit.js'
                                                  
-import { evolveQuestion } from './window.js'
+import { evolveQuestion, formAt } from './window.js'
                                                           
 
                                     
@@ -195,7 +195,7 @@ export function wareOf(s           , desk      , off                = null)     
     works: worksOn(item, desk),
     uses: item.uses.slice(0, MOST_LINKS).map(({ from, into, when })             => ({
       label: `${from.name ?? '???'} › ${into.name ?? '???'}${forOnly(into)}${when ? `, only ${when}` : ''}`,
-      go: { to: 'dex', at: `${from.number}` },
+      go: { to: 'dex', ...formAt(from.number, from.form) },
     })),
     more: Math.max(0, item.uses.length - MOST_LINKS),
     count,

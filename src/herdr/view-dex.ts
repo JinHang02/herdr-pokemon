@@ -11,6 +11,7 @@ import { itemName } from '../game/items'
 import { orList, titleCase } from '../game/save'
 import { SPECIES } from '../game/species-data'
 import type { RegionId } from '../game/travel-regions'
+import { FORMS as PICTURED } from './art-forms'
 import {
   artwork,
   bar,
@@ -35,11 +36,12 @@ import {
   widthOf,
 } from './kit'
 import type { Act as Press, IconName, Picture, Ui } from './kit'
-import { evolveQuestion } from './window'
+import { evolveQuestion, formAt } from './window'
 import type { Choice, Goal, Hands, Place, View } from './window'
 
 export type Show = 'all' | DexRow['state']
-export type DexPlace = Place & { region: RegionId | 'all'; show: Show; isPicking?: boolean }
+// `form`: which one its page shows, as `formAt` puts it.
+export type DexPlace = Place & { region: RegionId | 'all'; show: Show; isPicking?: boolean; form?: string }
 
 const SHOWS: [Show, string][] = [
   ['all', 'All'],
@@ -57,13 +59,14 @@ const PLACES = {
 const FORMS: Record<string, string> = { Alola: 'Alolan', Galar: 'Galarian', Hisui: 'Hisuian', Gmax: 'Gigantamax' }
 const DAY_MS = 86_400_000
 const MOST_YOURS = 6
-const MOST_FORMS = 4
 const NAMES = Object.keys(SPECIES)
 
 /** Whose page was open since they were seen: no longer new. */
 export const looked = new Set<number>()
 
-const formName = (form: string) => FORMS[form] ?? form
+const formName = (form: string) => FORMS[titleCase(form)] ?? titleCase(form)
+const pageOf = (s: DexPlace, desk: Desk) =>
+  s.at ? desk.page(+s.at, s.form?.startsWith(`${s.at}-`) ? s.form.slice(s.at.length + 1) : undefined) : null
 const isAs = (show: Show) => (r: DexRow) => show === 'all' || r.state === show
 const isNew = (r: DexRow) => r.firstSeen !== null && Date.now() - r.firstSeen < DAY_MS && !looked.has(r.number)
 const rowOf = (key: string, desk: Desk): DexRow | undefined => (/^\d+$/.test(key) ? desk.dex()[+key - 1] : undefined)
@@ -150,6 +153,7 @@ export function whereOf(page: DexPage, desk: Desk): { text: string; now?: string
   const when = [times.includes('day') && 'by day', dark.length > 0 && `at ${orList(dark)}`].filter(Boolean).join(' or ')
   const text = `Lives in ${r.name}. ${where}${when && `, ${when}`}.${isRare ? ' Very rare.' : ''}`
   const go: Goal = { to: 'region', at: r.id }
+  if (!page.isWild) return { text: 'This form never comes by in the wild.' }
   if (r.ticket !== 'owned') return { text, link: { label: `How to open ${r.name}`, go } }
   const here = desk.regions.find(it => it.isHere)!
   if (!r.isHere) return { text, link: { label: `You are in ${here.name}. Sail to ${r.name}`, go } }
@@ -212,20 +216,20 @@ export function chainsOf(page: DexPage, families: EvoStep[], desk: Desk): { titl
           number: it.number,
           form: it.form,
           name: it.name ?? '???',
-          isHere: it.number === page.number,
+          isHere: it.number === page.number && it.form === page.form,
           row: it,
           ...(it.region === page.region ? {} : { region: regionIn(desk, it.region) }),
           ways: waysOf(it),
         })),
       ),
     }))
-  const its = all.filter(({ stages }) => stages.flat().some(it => it.isHere))
+  const its = all.filter(({ stages }) => stages.flat().some(it => it.number === page.number))
   const mine = its.filter(({ stages }) => stages.length > 1)
   return mine.map(({ form, stages }) => {
     // Obstagoon has one form, whatever its first stage was.
     const isPlain = form === 'regular' || its.length === 1
     // Of one not seen not even that is told.
-    const which = page.state === 'unseen' ? 'another' : formName(titleCase(form))
+    const which = page.state === 'unseen' ? 'another' : formName(form)
     return { title: isPlain ? 'Evolution' : `Evolution, ${which} form`, stages }
   })
 }
@@ -610,10 +614,10 @@ function chain(hands: H, page: DexPage, { title, stages }: ReturnType<typeof cha
             ),
       speech: it.row.state === 'unseen' ? `Not seen, number ${no(it.number)}` : it.name,
       onPress: () => {
-        const at = `${it.number}`
+        const to = formAt(it.number, it.form)
         if (it.isHere) return
-        if (isListed({ ...s, at }, desk)) hands.set({ at })
-        else hands.go({ to: 'dex', at })
+        if (isListed({ ...s, ...to }, desk)) hands.set(to)
+        else hands.go({ to: 'dex', ...to })
       },
     })),
   )
@@ -718,10 +722,23 @@ function facts(ui: Ui, desk: Desk, page: DexPage): Element {
     )
 }
 
+// Only those there is a picture of.
+function forms({ ui, set }: H, page: DexPage): (() => Element)[] {
+  const all = page.forms.filter(form => PICTURED[page.species!]?.[form])
+  const one = (form: string) => ({
+    id: form,
+    label: formName(form),
+    isOn: form === page.form,
+    onPress: () => set(formAt(page.number, form)),
+  })
+  const row = () => chips(ui, { id: 'form', label: 'Forms', chips: ['regular', ...all].map(one) })
+  return all.length ? [() => section(ui, 'Forms', [row()])] : []
+}
+
 function right(hands: H): Element {
   const { ui, s, desk } = hands
   const { isDark } = ui.p
-  const page = s.at ? desk.page(+s.at) : null
+  const page = pageOf(s, desk)
   if (!page) {
     const paint = paintOf([], isDark)
     return side(ui, {
@@ -735,7 +752,7 @@ function right(hands: H): Element {
   const paint = paintOf(page.types, isDark)
   const art = artwork(ui, {
     paint,
-    picture: pictureOf(hands, page, bigSize(ui)),
+    picture: pictureOf(hands, page, bigSize(ui), page.form),
     over: `No. ${no(page.number)}`,
     name: page.name ?? '???',
     ...(isSeen
@@ -754,17 +771,13 @@ function right(hands: H): Element {
     chain(hands, page, { ...it, title: it.title === all[i - 1]?.title ? '' : it.title }),
   )
   const look = where(hands, page)
-  const { forms } = page
-  const more = forms.length - MOST_FORMS
-  const names = forms.slice(0, MOST_FORMS).map(formName).join(', ')
   const parts = isSeen
     ? [
         ...(chains.length ? chains : [() => section(ui, 'Evolution', [small(ui, "This one doesn't evolve.")])]),
         growths(hands, page),
         yours(hands, page),
         look,
-        forms.length > 0 &&
-          (() => section(ui, 'Other forms', [text(ui, names + (more > 0 ? ` and ${more} more` : ''))])),
+        forms(hands, page),
         () => facts(ui, desk, page),
       ]
     : [look, ...chains]
@@ -787,9 +800,13 @@ export const dex: View<DexPlace, 'dex'> = {
     const { id } = desk.regions.find(r => r.isHere)!
     return opened({ at: '', q: '', region: id, show: 'all' }, id, desk)
   },
-  arrive(s, { at = '', region, isUnseen }, desk) {
+  arrive(s, { at = '', form = '', region, isUnseen }, desk) {
     const it = rowOf(at, desk)
-    const to = opened({ ...s, at: it ? at : '' }, region ?? (s.region === 'all' || !it ? s.region : it.region), desk)
+    const to = opened(
+      { ...s, at: it ? at : '', form },
+      region ?? (s.region === 'all' || !it ? s.region : it.region),
+      desk,
+    )
     return isUnseen ? settled({ ...to, show: 'unseen' }, desk) : to
   },
   list,
@@ -811,7 +828,7 @@ export const dex: View<DexPlace, 'dex'> = {
   escape: s => (s.isPicking ? { ...s, isPicking: false } : null),
   leave: ({ isPicking: _, ...s }) => s,
   menu(s, desk) {
-    const page = s.at ? desk.page(+s.at) : null
+    const page = pageOf(s, desk)
     if (!page) return []
     const { link } = whereOf(page, desk)
     return [...growthsOf(page, desk).map(g => g.choice), ...seeInBox(page), ...(link ? [link] : [])]
