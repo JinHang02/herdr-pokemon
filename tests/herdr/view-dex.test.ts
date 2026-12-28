@@ -8,7 +8,7 @@ import type { Desk } from '../../src/game/desk'
 import { deskOf, familyOf } from '../../src/game/desk-read'
 import { evolvers } from '../../src/game/evolutions'
 import { ITEMS } from '../../src/game/items'
-import { displayName, speciesName, xpForLevel } from '../../src/game/save'
+import { displayName, MAX_BOX, speciesName, xpForLevel } from '../../src/game/save'
 import type { Member } from '../../src/game/save'
 import { SPECIES } from '../../src/game/species-data'
 import { speciesIn, TRAVEL_REGIONS } from '../../src/game/travel-regions'
@@ -708,6 +708,32 @@ test('one in the box only: a stone that works on it says what to do first', () =
   assert.ok(draw(at({ at: '37' }), ice).texts.includes(said))
   const page = draw(at({ at: '37', form: '37-alola' }), ice)
   assert.ok(page.texts.includes('Your Ice Stone works on this one. Put one in your party first.'))
+  // Each has a stone: the one of the form looked at is told of, though the other comes first.
+  const both = deskFor(saveOf({ box: [vulpix('regular'), vulpix('alola')], bag: { 'fire-stone': 1, 'ice-stone': 1 } }))
+  for (const [form, stone] of [
+    ['regular', 'Fire'],
+    ['alola', 'Ice'],
+    ['regular', 'Fire'],
+  ]) {
+    const { texts } = draw(at({ at: '37', form: `37-${form}` }), both)
+    const told = texts.filter(text => / works on /.test(text))
+    assert.deepEqual(told, [`Your ${stone} Stone works on this one. Put one in your party first.`])
+  }
+})
+
+test('a box full of one kind is asked for one of each form and gender, not for each of them', () => {
+  const box = Array.from({ length: MAX_BOX }, (_, i) =>
+    boxed(`b${i}`, 'vulpix', 1 + (i % 100), {
+      form: i % 2 ? 'alola' : 'regular',
+      gender: i % 3 ? (i % 3 === 1 ? 'female' : 'male') : undefined,
+      nickname: `V${i}`,
+    }),
+  )
+  const desk = deskFor(saveOf({ box, bag: { 'ice-stone': 1 } }))
+  const asked: string[] = []
+  const { texts } = draw(at({ at: '37' }), { ...desk, detail: id => (asked.push(id), desk.detail(id)) })
+  assert.ok(texts.includes('Your Ice Stone works on Vulpix (Alola). Put one in your party first.'))
+  assert.ok(asked.length <= 6, `${asked.length}`)
 })
 
 test('a right click has the same words as the buttons', () => {

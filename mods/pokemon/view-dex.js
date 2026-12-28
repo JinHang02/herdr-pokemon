@@ -656,7 +656,9 @@ function growths({ ui, desk, off, deal }   , page         )                    {
     )
   })
   if (all.length || page.yours[0]?.place !== 'box') return buttons
-  const uses = inBox(page).flatMap(mon =>
+  // Not each of up to 960 of one kind: nothing else of one decides which stones work on it.
+  const kinds = new Map(inBox(page).map(m => [`${m.form} ${m.gender}`, m]))
+  const uses = [...kinds.values()].flatMap(mon =>
     (desk.detail(mon.id)?.growth ?? []).flatMap(({ item, into }) => (item?.count ? [{ mon, item, into }] : [])),
   )
   const use = uses.find(({ mon }) => mon.form === page.form) ?? uses[0]
