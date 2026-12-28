@@ -48,6 +48,20 @@ test('no card is lower than its words, with some room under them, at any size', 
       }
 })
 
+test('the picture is high enough for all the marks beside it, at any size', () => {
+  const marked = deskFor({
+    ...SAVES.kanto,
+    party: [inParty('p0', 'pikachu', 30, { isShiny: true, gender: 'female', heldItem: 'lucky-egg' })],
+  })
+  for (const size of [...WINDOWS, [616, 376], [650, 408], [810, 560], [891, 562], [1060, 700]] as [number, number][]) {
+    const [picture] = drawn(party, marked, at(marked), size).parts.get('p0').kids
+    const marks = picture.of.kids.find((kid: any) => kid.of.right)
+    assert.equal(marks.of.kids.length, 3)
+    const low = marks.of.top[0] + boxOf(marks).h
+    assert.ok(low <= picture.of.h[0], `${size}: they end at ${low} in ${picture.of.h[0]}`)
+  }
+})
+
 test('what is told under the cards begins with a capital, at the highest level too', () => {
   const top = deskFor({ ...SAVES.kanto, party: [inParty('p0', 'pikachu', 100)] })
   for (const size of WINDOWS) {

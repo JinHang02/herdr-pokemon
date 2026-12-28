@@ -65,12 +65,12 @@ const menuOf = (s          , desk      ) => (monOf(desk, s.at) ? menu(s, desk, a
 
 const isWide = ({ size }    ) => size.width - size.rail >= WIDE
 
-// The picture's height, as what is under it leaves room; then the words'.
+// The picture's height, as what is under it leaves room, but no less than three marks need; then the words'.
 function heightsOf(ui    )                   {
   const { height, isSmall, pad } = ui.size
   const words = isWide(ui) ? 152 : isSmall ? 75 : 114
   const others = (isSmall ? 57 : 72) + pad + (isSmall ? 190 : 296)
-  return [Math.max(isSmall ? 48 : 56, Math.min(222, height - others - words)), words]
+  return [Math.max(isSmall ? 58 : 78, Math.min(222, height - others - words)), words]
 }
 
 function big(hands     , m     , width        )          {
