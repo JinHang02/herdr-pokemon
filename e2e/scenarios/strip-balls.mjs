@@ -1,6 +1,6 @@
 // The balls on the strip while a wild Pokémon is out: the one that flies in the money's place, the others beside it with
 // their chances, choosing one, the last one thrown, in any weather, behind a window, and what is left on a narrow strip.
-// Part of it: BALLS=choose, few or narrow.
+// Part of it: BALLS=choose, few, shared or narrow; the last two are `strip-balls-narrow`.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -12,9 +12,8 @@ export const cap = 290_000
 const ALL = { 'great-ball': 5, 'ultra-ball': 99, 'net-ball': 999, 'dusk-ball': 1, 'timer-ball': 2 }
 const withBag = bag => ({ save: { ...plain.save, bag } })
 export const store = withBag(ALL)
-const parts = process.env.BALLS?.split(',') ?? ['choose', 'few', 'narrow']
 
-export default async function (box) {
+export const balls = parts => async box => {
   const { app, run, shot, quit, start } = box
   const { w, now, till } = crew(box)
   const { say, told, hit, isSaved } = w
@@ -26,8 +25,8 @@ export default async function (box) {
   const look = async name => {
     for (let n = 0; n < 3; n++) (shot(name), await sleep(250))
   }
-  const balls = s => s.said?.filter(text => / Ball/.test(text)) ?? []
-  const first = text => drawn(s => balls(s)[0] === text)
+  const said = s => s.said?.filter(text => / Ball/.test(text)) ?? []
+  const first = (text, ms) => drawn(s => said(s)[0] === text, ms)
   const comes = async name => {
     await till(s => !s.ball && !s.wild)
     say(`pokemon-play wild ${name}`)
@@ -42,10 +41,10 @@ export default async function (box) {
     for (; n; n--) run('app.zoom_in')
     await sleep(1500)
   }
-  const anew = async bag => {
+  const anew = async (bag, more) => {
     await w.again(async () => {
       await quit()
-      fs.writeFileSync(`${app}/data/pokemon/store.json`, JSON.stringify(withBag(bag)))
+      fs.writeFileSync(`${app}/data/pokemon/store.json`, JSON.stringify({ ...withBag(bag), ...more }))
       await start()
     })
   }
@@ -60,7 +59,7 @@ export default async function (box) {
     await first('Poké Ball flies next, free. Change the ball')
     await look('balls-shut')
     await opens()
-    assert.deepEqual(balls(now()), [
+    assert.deepEqual(said(now()), [
       'Poké Ball flies next, free, 18% chance. Change the ball',
       'Great Ball, 5 left, 26% chance',
       'Ultra Ball, 99 left, 35% chance',
@@ -101,7 +100,7 @@ export default async function (box) {
       say(`pokemon-play ${sky}`)
       await drawn(
         s =>
-          balls(s).includes(dusk) && s.sky.includes(sky) && (sky !== 'rain' || (s.late[1] && s.late[0] === s.late[1])),
+          said(s).includes(dusk) && s.sky.includes(sky) && (sky !== 'rain' || (s.late[1] && s.late[0] === s.late[1])),
       )
       await look(`balls-small-${sky}`)
     }
@@ -141,7 +140,7 @@ export default async function (box) {
     fs.writeFileSync(layout, fs.readFileSync(layout, 'utf8').replace('atom-one-dark', 'paper'))
     await comes('squirtle')
     await opens()
-    assert.equal(balls(now())[1], 'Ultra Ball, 1 left, 35% chance, your best')
+    assert.equal(said(now())[1], 'Ultra Ball, 1 left, 35% chance, your best')
     await look('balls-one')
     run('pokemon.sign ball-ultra-ball')
     await first('Ultra Ball flies next, 1 left. Change the ball')
@@ -154,7 +153,7 @@ export default async function (box) {
     await look('balls-last')
     run('pokemon.point over balls')
     await first('Poké Ball flies next, free, 18% chance')
-    assert.equal(balls(now()).length, 1)
+    assert.equal(said(now()).length, 1)
     await look('balls-last-open')
     await hit('0.9')
     await told('broke free!')
@@ -166,6 +165,44 @@ export default async function (box) {
     await look('balls-none')
   }
 
+  if (parts.includes('shared')) {
+    // The balls are those of the computer that keeps the party; which of them flies is this one's own.
+    const den = box.second()
+    const has = bag => ({ format: 1, state: 'live', writers: {}, store: JSON.stringify(withBag(bag)) })
+    den.put(has({ 'net-ball': 3, 'ultra-ball': 2 }))
+    await anew({ 'great-ball': 7 }, { shared: { id: den.id, name: 'den' } })
+    await comes('squirtle')
+    await opens()
+    assert.deepEqual(said(now()).slice(1), [
+      'Ultra Ball, 2 left, 35% chance',
+      'Net Ball, 3 left, 62% chance, your best',
+    ])
+    run('pokemon.sign ball-net-ball')
+    await first('Net Ball flies next, 3 left. Change the ball')
+    await look('balls-shared')
+    assert.equal(JSON.parse(den.get().store).ball, undefined, 'the choice stays here')
+    // Used there meanwhile, one and then the last.
+    const there = async bag => {
+      const store = JSON.parse(den.get().store)
+      den.put({ ...den.get(), store: JSON.stringify({ ...store, save: { ...store.save, bag } }) })
+    }
+    await there({ 'net-ball': 1, 'ultra-ball': 2 })
+    // It reads there every 10 s.
+    await first('Net Ball flies next, 1 left. Change the ball', 20_000)
+    // Cut off, a notice stands there; back, the same one is still out and the row is shut.
+    run('pokemon.sign balls')
+    await drawn(s => s.out === 'balls')
+    den.cut()
+    await drawn(s => s.trouble, 30_000)
+    await look('balls-shared-away')
+    den.mend()
+    await drawn(s => !s.trouble && s.wild && s.out === null, 30_000)
+    await first('Net Ball flies next, 1 left. Change the ball')
+    await there({ 'ultra-ball': 2 })
+    await first('Poké Ball flies next, free. Change the ball', 20_000)
+    await look('balls-shared-last')
+  }
+
   if (parts.includes('narrow')) {
     await anew(ALL)
     // Always caught by the free one: the others are not needed. And narrower and narrower.
@@ -174,7 +211,7 @@ export default async function (box) {
     assert.equal(now().out, null)
     await first('Poké Ball flies next, free. Change the ball')
     await opens()
-    assert.deepEqual(balls(now()).slice(0, 2), [
+    assert.deepEqual(said(now()).slice(0, 2), [
       'Poké Ball flies next, free, a sure catch, your best. Change the ball',
       'Great Ball, 5 left, not needed: a Poké Ball always catches Caterpie',
     ])
@@ -208,3 +245,5 @@ export default async function (box) {
     }
   }
 }
+
+export default balls(process.env.BALLS?.split(',') ?? ['choose', 'few'])
