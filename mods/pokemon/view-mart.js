@@ -40,8 +40,10 @@ import { evolveQuestion, formAt, longName, named, nameAmong, withoutHeld } from 
 
 export const SHELVES          = [...TABS, 'Tickets']
 export const EARN = 'Your agents earn ₽ with finished turns, passing tests and commits.'
+/** In full up to 99,999, as the rail has no room for more. */
+export const shortYen = (n        ) => walletLabel(n).replace(/[🛒 ]/gu, '')
 /** Written out while there is room for it, then as the wallet has it: `₽1T`. */
-export const yen = (n        ) => (n < 1e9 ? `₽${commas(n)}` : walletLabel(n).replace(/[🛒 ]/gu, ''))
+export const yen = (n        ) => (n < 1e9 ? `₽${commas(n)}` : shortYen(n))
 // So many at most of what it works on, and of what it evolves.
 const MOST_LINKS = 8
 

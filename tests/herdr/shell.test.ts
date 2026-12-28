@@ -62,6 +62,7 @@ registerHooks({
 const { deskState, lendArt, openDesk, playDesk, Shell, windows } = await import('../../src/herdr/shell')
 const { game } = await import('../../src/herdr/game')
 const { longest } = await import('../../src/herdr/cells')
+const { widthOf } = await import('../../src/herdr/look')
 const { box: fullBox } = await import('../../src/herdr/view-box')
 // The shell is tried on a window of a few plain parts: the PC Box has tests of its own.
 windows.views.box = (await import('./plain-box')).plainBox
@@ -238,6 +239,21 @@ test('your money is written beside the windows as the Mart writes it', () => {
   const money = texts(shell!.render()).filter(text => /^₽ ?18,000$/.test(String(text)))
   assert.ok(money.length)
   assert.deepEqual([...new Set(money)], ['₽18,000'])
+})
+
+test('however rich you are, your money is read whole beside the windows, in a small one too', () => {
+  for (const [money, says] of [
+    [99_999, '₽99,999'],
+    [212_400, '₽212k'],
+    [999_999_999, '₽999M'],
+  ] as const) {
+    desk = { ...desk!, money }
+    open({ to: 'party' })
+    const told = texts(shell!.render()).filter(text => String(text).startsWith('₽'))
+    assert.deepEqual(told, [says])
+    // Twelve points high on a rail of 70, with 4 on each side.
+    assert.ok(widthOf(says) * 12 <= 62, says)
+  }
 })
 
 test('left open, the time together goes on being told: it is drawn anew each minute, though nothing else changed', () => {

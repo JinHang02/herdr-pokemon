@@ -16,7 +16,7 @@ import { Field, Ui } from './ui'
 import type { Act, MenuItem } from './ui'
 import { box } from './view-box'
 import { dex } from './view-dex'
-import { mart, yen } from './view-mart'
+import { mart, shortYen } from './view-mart'
 import { party } from './view-party'
 import { region } from './view-region'
 import { rowTo, Windows } from './window'
@@ -409,7 +409,7 @@ export class Shell {
     const question = windows.question()
     const whole = frame(ui, {
       ...drawn,
-      money: desk ? yen(desk.money) : '',
+      money: desk ? shortYen(desk.money) : '',
       onGo: to => windows.show(to),
       onShut: shut,
       onEscape: () => windows.escape(),
