@@ -635,6 +635,7 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
             shelf,
             groups: w.groups.map(({ title, keys }) => ({ ...(title ? { title } : {}), items: keys })),
             keyOf: key => key,
+            speechOf: key => box.speech!(key, hands.desk),
             face: (key, look) => box.cell!(key, hands, look),
             chosen: it.s.at,
             onChoose: key => w.choose(key),

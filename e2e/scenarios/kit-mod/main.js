@@ -37,6 +37,7 @@ const ITEMS = ['Fire', 'Water', 'Thunder', 'Leaf', 'Ice', 'Moon', 'Sun', 'Shiny'
   i,
 }))
 const no = n => String(n).padStart(3, '0')
+const sign = icon => ({ icon, says: icon })
 const picture = (n, isSilhouette = false) => ({
   path: `mods/kit-pictures/${n}${isSilhouette ? '-ink' : ''}.svg`,
   mark: 'ask',
@@ -256,6 +257,7 @@ export default class Sample extends View {
             shelf: this.shelves.dex,
             groups,
             keyOf: it => it.key,
+            speechOf: it => `${no(it.n)} ${it.name}`,
             chosen: this.chosen,
             onChoose: key => (this.chosen = key),
             onOpen: key => TALLY.said.push(`open ${key}`),
@@ -267,13 +269,12 @@ export default class Sample extends View {
                 ui,
                 {
                   corner: no(it.n),
-                  marks: it.state === 'caught' ? ['ball'] : it.state === 'seen' ? ['eye'] : [],
+                  marks: it.state === 'unseen' ? [] : [sign(it.state === 'caught' ? 'ball' : 'eye')],
                   picture: picture(it.n, it.state === 'unseen'),
                   name: it.state === 'unseen' ? '???' : it.name,
                   state: it.state,
                   paint: K.paintOf(it.types, isDark),
                   isNew: it.n === 6,
-                  speech: `${no(it.n)} ${it.name}`,
                 },
                 look,
               )
@@ -341,7 +342,7 @@ export default class Sample extends View {
               K.row(ui, {
                 id: `mine-${i}`,
                 title: 'Charmander',
-                cells: [`Lv ${level}`, { icon: 'female' }, `Box, no. ${70 - i}`],
+                cells: [`Lv ${level}`, sign('female'), `Box, no. ${70 - i}`],
                 speech: 'Charmander',
                 onPress() {},
               }),
@@ -378,7 +379,7 @@ export default class Sample extends View {
     const paint = K.paintOf(at.types, isDark)
     const face = (it, name = it.name) => ({
       corner: `Lv ${it.level}`,
-      marks: [...(it.n % 5 ? [] : ['shiny']), ...(it.n % 3 ? [] : ['item']), it.isMale ? 'male' : 'female'],
+      marks: [...(it.n % 5 ? [] : ['shiny']), ...(it.n % 3 ? [] : ['item']), it.isMale ? 'male' : 'female'].map(sign),
       picture: picture(it.n),
       name,
       speech: `${name}, level ${it.level}`,
@@ -435,6 +436,7 @@ export default class Sample extends View {
         shelf: this.shelves.box,
         groups: [{ items: ALL }],
         keyOf: it => it.key,
+        speechOf: it => face(it).speech,
         chosen: this.chosen,
         zone: 'boxed',
         onChoose: key => (this.chosen = key),
@@ -535,7 +537,7 @@ export default class Sample extends View {
               K.row(ui, {
                 id: `twin-${i}`,
                 title: i === 2 ? 'Mochi' : at.name,
-                cells: [`Lv ${level}`, { icon: 'female' }, `Box, no. ${48 + i}`],
+                cells: [`Lv ${level}`, sign('female'), `Box, no. ${48 + i}`],
                 isChosen: i === 2,
                 speech: at.name,
                 onPress() {},
@@ -582,6 +584,7 @@ export default class Sample extends View {
         shelf: this.shelves.mart,
         groups: [{ items: ITEMS }],
         keyOf: it => it.key,
+        speechOf: it => it.name,
         chosen: this.item,
         columns: 1,
         rowHeight: ui.size.itemRow,

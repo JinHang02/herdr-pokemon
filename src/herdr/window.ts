@@ -98,6 +98,8 @@ export type View<S extends Place, N extends Name = Name> = {
   enter?(hands: Hands<S>): void
   /** What can be dragged where. */
   drag?(hands: Hands<S>): Dragging
+  /** One entry of the list in a sentence, for a screen reader. */
+  speech?(key: string, desk: Desk): string
   /** One entry of the list: `cardFace` or `itemFace`. No handler in it: Herdr throws. */
   cell?(key: string, hands: Hands<S>, look: CardLook): Element
   /** The two halves right of the rail, as `frame` takes them. */

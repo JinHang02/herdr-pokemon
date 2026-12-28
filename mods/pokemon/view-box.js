@@ -32,7 +32,7 @@ import {
   top,
   typeIcon,
 } from './kit.js'
-                                                                                          
+                                                                                      
 import { evolveQuestion, formAt, intoName } from './window.js'
                                                                                  
 
@@ -464,10 +464,10 @@ export const pictureFor = (
   mark: m.types[0] ? typeIcon(m.types[0]) : 'ask',
 })
 
-export const marksOf = (m     )             => [
-  ...(m.held ? ['item'         ] : []),
-  ...(m.isShiny ? ['shiny'         ] : []),
-  ...(m.gender ? [m.gender] : []),
+export const marksOf = (m     )         => [
+  ...(m.held ? [{ icon: 'item'         , says: `Holds ${m.held.name}` }] : []),
+  ...(m.isShiny ? [{ icon: 'shiny'         , says: 'Shiny' }] : []),
+  ...(m.gender ? [{ icon: m.gender, says: titleCase(m.gender) }] : []),
 ]
 const faceOf = (hands     , m     )                            => ({
   marks: marksOf(m),
@@ -876,13 +876,7 @@ function care(hands     , m     , a         )        {
           row(ui, {
             id: `twin-${o.id}`,
             title: o.name,
-            cells: [
-              `Lv ${o.level}`,
-              ...marksOf(o)
-                .reverse()
-                .map(icon => ({ icon })),
-              o.place === 'party' ? 'Party' : `Box, no. ${o.at + 1}`,
-            ],
+            cells: [`Lv ${o.level}`, ...marksOf(o).reverse(), o.place === 'party' ? 'Party' : `Box, no. ${o.at + 1}`],
             speech: speechOf(o),
             isChosen: o === m,
             onPress: () => hands.set({ ...still(s), at: o.id }),
@@ -1065,6 +1059,10 @@ export const box                        = {
   unsaved: (s, desk) => (s.name === s.sent ? {} : namedBy(s, desk)),
   menu,
   fields: { q: 'Name or number', name: 'Nickname' },
+  speech(key, desk) {
+    const m = monOf(desk, key)
+    return m ? speechOf(m) : ''
+  },
   drag,
   // Of a joining one nobody has to leave for, it is all there is to say yes to.
   enter(hands) {

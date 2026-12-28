@@ -268,6 +268,10 @@ export const mart = {
   fields: { q: 'Search' },
   // It asks for nothing by itself: the button that pays has the keyboard then.
   enter: ({ ui }) => void Object.assign(ui, { at: 'main', isByKeys: true }),
+  speech(key, desk) {
+    const item = desk.shelf().find(i => i.id === key)
+    return item ? rowOf(item, desk).speech : ''
+  },
   cell(key, { desk, s, ui, picture }, look) {
     const item = desk.shelf().find(i => i.id === key)
     // The games' own picture, and our drawing until it is there.

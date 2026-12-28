@@ -7,7 +7,7 @@ import { window as herdrWindow } from 'herdr'
 
 import { zoom } from './cells'
 import type { IconName } from './icons'
-import { fitText, mix, widthOf } from './look'
+import { fitText, GOLD, mix, widthOf } from './look'
 import type { Family, Fill, Paint, Palette, PokemonType, Sizes } from './look'
 import { Ui } from './ui'
 import type { Act, Field, MenuItem, Shelf, WindowKeys } from './ui'
@@ -48,6 +48,22 @@ export function railHover(family: Family, p: Palette) {
 
 export const icon = (name: IconName, size: number, colour: Color) =>
   svg(`${ICONS}/${name}.svg`).flex_none().size(size).text_color(colour)
+
+/** A sign that stands for a word, which pointing at it says. */
+export type Mark = { icon: IconName; says: string }
+/** `size`: of the sign alone, which has a little room round it. A shiny one's, the rarest there is, lies on gold. */
+export function markOf({ icon: name, says }: Mark, size: number, ink: Color): Element {
+  const isRare = name === 'shiny'
+  return h_flex()
+    .id(`mark-${name}`)
+    .flex_none()
+    .size(size + 3)
+    .items_center()
+    .justify_center()
+    .tooltip(says)
+    .when(isRare, el => el.rounded_full().bg(GOLD.fill).border_1().border_color(GOLD.ink))
+    .child(icon(name, size, isRare ? GOLD.ink : ink))
+}
 
 /** The sign of one of the five windows. */
 export const iconOf = (to: Family): IconName => (to === 'party' ? 'ball' : to)
@@ -611,7 +627,7 @@ export type CardProps = {
   corner?: string
   /** Under the corner: the region of a search's find. */
   under?: string
-  marks?: IconName[]
+  marks?: Mark[]
   picture: Picture
   name: string
   /** Under the name: `Lead, Lv 12`. */
@@ -635,7 +651,7 @@ export type CardLook = {
 /** A card as a list draws it, with no handlers of its own. It fills what it is put in. */
 export function cardFace(
   ui: Ui,
-  card: Omit<CardProps, 'speech'> & { speech?: string },
+  card: Omit<CardProps, 'speech'>,
   { isChosen, isFocused, isInset, drag, ...look }: CardLook = {},
 ): Element {
   const { p, size } = ui
@@ -694,10 +710,9 @@ export function cardFace(
         // In a row they would lie over the picture, and on a small card over the level.
         v_flex()
           .absolute()
-          .right((size.isSmall ? 4 : 6) - border)
-          .top(7 - border)
-          .gap(2)
-          .children(card.marks!.map(mark => icon(mark, size.isSmall || card.marks!.length > 2 ? 13 : 16, ink))),
+          .right((size.isSmall ? 2 : 4) - border)
+          .top(5 - border)
+          .children(card.marks!.map(mark => markOf(mark, size.isSmall || card.marks!.length > 2 ? 13 : 16, ink))),
       ),
     )
     .child(pictureOf(ui, card.picture, Math.round(size.picture * (card.sub ? 0.82 : under ? 0.76 : 1)), muted))
@@ -836,6 +851,8 @@ export type ListProps<T> = {
   groups: Group<T>[]
   /** `''`: an empty place, where one was that left by itself. Nothing is drawn there and it can't be chosen. */
   keyOf(entry: T): string
+  /** An entry in one sentence, for a screen reader: of its signs nothing else tells. */
+  speechOf(entry: T): string
   /** Draws an entry: `cardFace` or `itemFace`. No handler may be put on it: Herdr refuses them in a list. */
   face(entry: T, look: CardLook): Element
   chosen: string
@@ -854,7 +871,7 @@ export type ListProps<T> = {
 }
 /** The list of any window: only the rows in view are made. It is one stop, and its arrow keys move what is chosen. */
 export function list<T>(ui: Ui, props: ListProps<T>): Element {
-  const { id, shelf, groups, keyOf, face, chosen, onChoose, onOpen, zone, call = make => make() } = props
+  const { id, shelf, groups, keyOf, speechOf, face, chosen, onChoose, onOpen, zone, call = make => make() } = props
   const { size } = ui
   if (chosen) ui.showing.key = chosen
   const columns = props.columns ?? size.columns
@@ -987,6 +1004,7 @@ export function list<T>(ui: Ui, props: ListProps<T>): Element {
                     return div()
                       .id(`${id}-${key}`)
                       .role('grid_cell')
+                      .accessibility_label(speechOf(entry))
                       .aria_selected(isChosen)
                       .set_position(line.from + i + 1, entries.length)
                       .when(isChosen && ui.isActive(id), el => el.aria_active_descendant())
@@ -1090,12 +1108,11 @@ export type RowProps = {
   picture?: Picture
   title: string
   /** Columns after the title: a level, a gender, a place. The last is plain. */
-  cells: (string | IconCell)[]
+  cells: (string | Mark)[]
   speech: string
   isChosen?: boolean
   onPress?: Act
 }
-export type IconCell = { icon: IconName }
 /** A row on the right side: one of yours, one step of a long evolution. */
 export function row(ui: Ui, { id, picture, title, cells, speech, isChosen, onPress }: RowProps): Element {
   const { p, size } = ui
@@ -1119,11 +1136,7 @@ export function row(ui: Ui, { id, picture, title, cells, speech, isChosen, onPre
     .child(div().flex_1().min_w(0).truncate().child(title))
     .children(
       cells.map((cell, i) => {
-        if (typeof cell !== 'string')
-          return h_flex()
-            .w(18)
-            .flex_none()
-            .child(icon(cell.icon, 16, p.ink))
+        if (typeof cell !== 'string') return markOf(cell, 16, p.ink)
         const text = div().flex_none().whitespace_nowrap().child(cell)
         return i === last && last > 0
           ? text
@@ -1510,7 +1523,7 @@ export function artwork(ui: Ui, art: ArtProps): Element {
                   v_flex()
                     .child(
                       fact.icon
-                        ? icon(fact.icon, number, paint.ink)
+                        ? markOf({ icon: fact.icon, says: fact.label }, number, paint.ink)
                         : div()
                             .text_size(number)
                             .line_height(`${size.text.number + 2}px`)

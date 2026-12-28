@@ -39,11 +39,12 @@ export const plainBox: View<BoxPlace, 'box'> = {
   ],
   fields: { q: 'Search name', name: 'New name' },
   enter: hands => hands.act({ do: 'move', id: hands.s.at, to: 'party' }),
+  speech: key => key,
   cell(key, { desk, ui }, look) {
     const m = all(desk).find(m => m.id === key)
     if (!m) return div()
     const paint = paintOf(m.types, ui.p.isDark)
-    const about = { corner: `Lv ${m.level}`, name: m.name, speech: `${m.name}, level ${m.level}` }
+    const about = { corner: `Lv ${m.level}`, name: m.name }
     return cardFace(ui, { ...about, picture: { path: null, mark: 'box' }, state: 'caught', paint }, look)
   },
   draw(hands) {

@@ -327,6 +327,7 @@ export class Shell {
       shelf,
       groups,
       keyOf: key => key,
+      speechOf: key => view.speech (key, hands.desk),
       face: (key, look) => view.cell (key, hands, look),
       call: make => {
         const from = Date.now()

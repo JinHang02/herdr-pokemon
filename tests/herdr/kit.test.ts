@@ -145,7 +145,7 @@ test('a name that is cut is in the middle too, and the signs beside the picture 
       const props = {
         name: 'W'.repeat(12),
         picture: { path: null, mark: 'ask' as const },
-        marks: ['gift', 'shiny', 'female'],
+        marks: ['item', 'shiny', 'female'].map(icon => ({ icon, says: icon })),
       }
       const [, signs, picture, name] = (
         K.cardFace(small, { ...props, ...more, speech: '' } as any, { width: room }) as any
@@ -406,6 +406,7 @@ const draw = () => {
         groups,
         columns: 3,
         keyOf: key => key,
+        speechOf: key => key,
         chosen: state.chosen,
         zone: 'boxed',
         onChoose: key => void (state.chosen = key),
@@ -415,11 +416,7 @@ const draw = () => {
           { label: 'Two', onPress: say(`two ${key}`) },
         ],
         face: (key, look) =>
-          K.cardFace(
-            ui,
-            { name: key, speech: key, picture: { path: null, mark: 'ask' }, state: 'caught', paint },
-            look,
-          ),
+          K.cardFace(ui, { name: key, picture: { path: null, mark: 'ask' }, state: 'caught', paint }, look),
       }),
     ],
     side: K.side(ui, {
@@ -440,7 +437,7 @@ const draw = () => {
             K.row(ui, {
               id: 'mine',
               title: 'Mew',
-              cells: ['Lv 3', { icon: 'male' }],
+              cells: ['Lv 3', { icon: 'male', says: 'Male' }],
               speech: 'Mew',
               onPress: say('mine'),
             }),
@@ -560,6 +557,7 @@ test('an empty place can not be chosen, and the arrow keys pass over it', () => 
       groups: [{ items }],
       columns: 3,
       keyOf: k => k,
+      speechOf: k => k,
       chosen: at,
       onChoose: k => void chosen.push((at = k)),
       face: k => (assert.ok(k), K.itemFace(ui, { title: k, speech: k })),
@@ -768,6 +766,7 @@ test('an entry asked for before the list was drawn is brought into view when it 
     groups,
     columns: 3,
     keyOf: k => k,
+    speechOf: k => k,
     chosen: 'g',
     onChoose() {},
     face: k => K.itemFace(ui, { title: k, speech: k }),
@@ -1000,6 +999,7 @@ test('the side starts at the top for another one, and stays where it is while th
         shelf,
         groups,
         keyOf: key => key,
+        speechOf: key => key,
         chosen,
         onChoose() {},
         face: (key, look) => K.cardFace(dexUi, { name: key, picture: { path: null, mark: 'ask' }, speech: key }, look),

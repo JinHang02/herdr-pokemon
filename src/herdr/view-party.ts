@@ -15,6 +15,7 @@ import {
   GOLD,
   header,
   icon,
+  markOf,
   note,
   paintOf,
   pictureOf,
@@ -172,13 +173,12 @@ function big(hands: Box, m: Mon, width: number): Element {
           .child(
             v_flex()
               .absolute()
-              .right(size.isSmall ? 6 : 12)
-              .top(size.isSmall ? 8 : 14)
-              .gap(3)
+              .right(size.isSmall ? 4 : 10)
+              .top(size.isSmall ? 6 : 12)
               .children(
                 marksOf(m)
-                  .filter(mark => mark !== 'shiny')
-                  .map(mark => icon(mark, size.isSmall ? 14 : 18, paint.ink)),
+                  .filter(mark => mark.icon !== 'shiny')
+                  .map(mark => markOf(mark, size.isSmall ? 14 : 18, paint.ink)),
               ),
           ),
       )

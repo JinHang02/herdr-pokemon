@@ -115,6 +115,7 @@ export function drawn(
   if (twice.length) throw new Error(`two parts are called ${twice}`)
   return {
     ui,
+    parts: [...children, side],
     texts,
     /** What each part with an id was told. */
     parts,

@@ -36,7 +36,8 @@ import {
   typeIcon,
   widthOf,
 } from './kit.js'
-                                                                
+                                                                      
+import { marksOf, speechOf } from './view-box.js'
 import { evolveQuestion, formAt, intoName } from './window.js'
                                                                 
 
@@ -675,14 +676,11 @@ function yours({ ui, go }   , page         )                    {
   const all = [...page.yours].sort((a, b) => b.level - a.level)
   if (!all.length) return page.caught ? [() => section(ui, 'You have none now', [])] : []
   const rows = all.slice(0, MOST_YOURS).map(m => () => {
-    const marks = [m.gender, m.isShiny && 'shiny', m.held && 'item'].filter(Boolean)              
-    const place = placeOf(m)
-    const about = [m.gender, m.isShiny && 'shiny', m.held && `holding ${m.held.name}`]
     return row(ui, {
       id: `mine-${m.id}`,
       title: m.name,
-      cells: [`Lv ${m.level}`, ...marks.map(icon => ({ icon })), place],
-      speech: [m.name, `level ${m.level}`, ...about, place].filter(Boolean).join(', '),
+      cells: [`Lv ${m.level}`, ...marksOf(m).reverse(), placeOf(m)],
+      speech: speechOf(m),
       onPress: () => go({ to: 'box', at: m.id }),
     })
   })
@@ -836,14 +834,21 @@ export const dex                        = {
     return [...growthsOf(page, desk).map(g => g.choice), ...seeInBox(page), ...(link ? [link] : [])]
   },
   fields: { q: 'Search name or number' },
+  speech(key, desk) {
+    const it = rowOf(key, desk)
+    if (!it) return ''
+    const how = { unseen: 'not seen yet', seen: 'seen, not caught', caught: 'caught' }[it.state]
+    return `${no(it.number)} ${it.name ? `${it.name}, ` : ''}${how}${isNew(it) ? ', new' : ''}`
+  },
   cell(key, hands, look) {
     const { desk, ui } = hands
     const it = rowOf(key, desk)
     if (!it) return div()
     const { state, number } = it
-    const isFresh = isNew(it)
-    const how = { unseen: 'not seen yet', seen: 'seen, not caught', caught: 'caught' }[state]
-    const marks             = state === 'unseen' ? [] : [state === 'caught' ? 'ball' : 'eye']
+    const marks         =
+      state === 'unseen'
+        ? []
+        : [state === 'caught' ? { icon: 'ball', says: 'Caught' } : { icon: 'eye', says: 'Seen, not caught' }]
     return cardFace(
       ui,
       {
@@ -853,8 +858,7 @@ export const dex                        = {
         name: it.name ?? '???',
         state,
         paint: paintOf(it.types, ui.p.isDark),
-        isNew: isFresh,
-        speech: `${no(number)} ${it.name ? `${it.name}, ` : ''}${how}${isFresh ? ', new' : ''}`,
+        isNew: isNew(it),
       },
       look,
     )

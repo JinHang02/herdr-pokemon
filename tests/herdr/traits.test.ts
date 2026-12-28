@@ -1,0 +1,60 @@
+// Whatever a Pokémon is or has, every window tells it in words, by a sign that says its word when pointed at, or both.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import type { Mon } from '../../src/game/desk'
+import { titleCase } from '../../src/game/save'
+import { deskFor } from '../desk-sample'
+import { drawn, WINDOWS } from './stand-in'
+import { TRAITS } from './traits'
+
+const { box, speechOf } = await import('../../src/herdr/view-box')
+const { dex } = await import('../../src/herdr/view-dex')
+const { party } = await import('../../src/herdr/view-party')
+
+const SIGN = /\/(shiny|male|female|item|ball|eye|lock)\.svg$/
+/** Its signs that nothing explains, and every word it has, read or pointed at. */
+function told(parts: unknown[]) {
+  const words: string[] = []
+  const bare: string[] = []
+  const walk = (el: any, isTold: boolean) => {
+    if (typeof el === 'string') return void words.push(el)
+    const { of } = el
+    if (of.tooltip) words.push(of.tooltip[0])
+    const sign = SIGN.exec(of.svg ?? '')?.[1]
+    if (sign && !isTold) bare.push(sign)
+    const isNamed = of.kids.some((kid: any) => typeof kid === 'string') || Boolean(of.tooltip)
+    of.kids.forEach((kid: any) => walk(kid, isTold || isNamed))
+  }
+  parts.forEach(part => walk(part, false))
+  return { words, bare }
+}
+const traitsOf = (m: Mon) =>
+  [m.isShiny && 'Shiny', m.gender && titleCase(m.gender), m.held && m.held.name].filter(Boolean) as string[]
+const BOX = { q: '', sort: 'box', type: '', region: '', only: '' } as const
+
+for (const [name, save] of Object.entries(TRAITS).filter(([name]) => name !== 'full'))
+  test(`the save ${name}: no sign stands alone, and each one's traits are told on its page`, () => {
+    const desk = deskFor(save)
+    const mons = [...desk.party, ...desk.box]
+    for (const size of WINDOWS)
+      for (const m of mons) {
+        const views = [
+          ...(m.place === 'party' ? [[party, { ...BOX, at: m.id }] as const] : []),
+          [box, { ...BOX, at: m.id }] as const,
+          ...(m.number ? [[dex, { at: String(m.number), q: '', region: 'all', show: 'all' }] as const] : []),
+        ]
+        for (const [view, s] of views) {
+          const { words, bare } = told(drawn(view, desk, s as any, size).parts)
+          const where = `${name} ${m.id} ${view === party ? 'party' : view === box ? 'box' : 'dex'} ${size}`
+          assert.deepEqual(bare, [], where)
+          for (const trait of traitsOf(m))
+            assert.ok(
+              words.some(w => w.includes(trait)),
+              `${where}: ${trait} in ${words}`,
+            )
+        }
+      }
+    // A list has the sentence of each, for a screen reader.
+    for (const m of desk.box) assert.equal(box.speech!(m.id, desk), speechOf(m))
+  })
