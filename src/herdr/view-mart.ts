@@ -3,9 +3,10 @@ import { h_flex, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
 import type { Element } from 'gpui-kit'
 
+import { BALLS } from '../game/catch'
 import type { Desk, Into, ShelfItem } from '../game/desk'
 import { regionIn } from '../game/desk-read'
-import { commas, itemById, MAX_BAG, TABS } from '../game/items'
+import { commas, FREE_BALL, itemById, MAX_BAG, TABS } from '../game/items'
 import { MAX_LEVEL, speciesName } from '../game/save'
 import { walletLabel } from '../game/shop'
 import { goodPath } from './goods'
@@ -49,19 +50,37 @@ const MOST_LINKS = 8
 
 // "kings rock", "King's Rock" and "up-grade" find what they mean.
 const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9 ]/g, '')
-const shelfOf = (id: string): Shelf => itemById(id)?.tab ?? 'Tickets'
+const shelfOf = (id: string): Shelf => (id === FREE_BALL ? 'Balls' : (itemById(id)?.tab ?? 'Tickets'))
+// Nobody can buy it: it is there to compare with, and to go back to.
+const FREE: ShelfItem = {
+  id: FREE_BALL,
+  name: 'Poké Ball',
+  color: '',
+  tab: 'Balls',
+  kind: 'ball',
+  price: 0,
+  text: 'Free, and it never runs out.',
+  owned: 0,
+  most: 0,
+  fits: [],
+  uses: [],
+  isPartial: false,
+}
+/** All there is to see on the shelves. */
+export const goodsOf = (desk: Desk) => [FREE, ...desk.shelf()]
 /** An item's name as the Mart says it: a ticket's is short. */
 export const titleOf = (i: ShelfItem, desk: Desk) =>
   i.ticket ? `${regionIn(desk, i.ticket.region)!.name} ticket` : i.name
 
 function shown(s: MartPlace, desk: Desk): ShelfItem[] {
-  if (!s.q.trim()) return desk.shelf().filter(i => i.tab === s.tab)
+  const goods = goodsOf(desk)
+  if (!s.q.trim()) return goods.filter(i => i.tab === s.tab)
   const words = plain(s.q).split(' ').filter(Boolean)
   if (!words.length) return []
-  const found = desk.shelf().filter(i => words.every(word => plain(i.name).includes(word)))
+  const found = goods.filter(i => words.every(word => plain(i.name).includes(word)))
   // "firestone", only when nothing else is meant: "est" isn't a Fire Stone.
   const joined = (text: string) => plain(text).replaceAll(' ', '')
-  return found.length ? found : desk.shelf().filter(i => joined(i.name).includes(joined(s.q)))
+  return found.length ? found : goods.filter(i => joined(i.name).includes(joined(s.q)))
 }
 
 // With nobody chosen, as after a search that found nothing, the first there is.
@@ -74,22 +93,30 @@ const chosen = (s: MartPlace, desk: Desk) => {
 export function rowOf(i: ShelfItem, desk: Desk, path = goodPath(i.id)): ItemProps {
   const title = titleOf(i, desk)
   const isPoor = desk.money < i.price
-  const sub = i.owned >= MAX_BAG ? `${MAX_BAG} in your Bag, full` : `${i.owned} in your Bag`
-  const said: Pick<ItemProps, 'sub' | 'end' | 'endSub' | 'endIcon'> =
+  const ball = desk.balls.rows.find(b => b.id === i.id)
+  const owned = i.owned >= MAX_BAG ? `${MAX_BAG} in your Bag, full` : `${i.owned} in your Bag`
+  const sub = i.owned ? owned : ball && BALLS[i.id]!.hint
+  const said: Pick<ItemProps, 'sub' | 'subGood' | 'end' | 'endSub' | 'endIcon' | 'isGood'> =
     i.ticket?.state === 'owned'
       ? { endSub: 'Owned', endIcon: 'ok' }
       : i.ticket?.state === 'unavailable'
         ? { end: yen(i.price), endSub: waitOf(i, desk), endIcon: 'lock' }
         : {
-            ...(i.owned ? { sub } : {}),
-            end: yen(i.price),
-            ...(isPoor ? { endSub: 'Too expensive' } : {}),
+            ...(sub ? { sub } : {}),
+            ...(i.id === desk.balls.inUse ? { subGood: 'in use' } : {}),
+            end: i === FREE ? 'Free' : yen(i.price),
+            // Of no use now to who has none and can't buy one.
+            ...(ball?.on && (i.owned || !isPoor)
+              ? { endSub: 'Good now', endIcon: 'up', isGood: true }
+              : isPoor
+                ? { endSub: 'Too expensive' }
+                : {}),
           }
   return {
     picture: { path, mark: i.ticket ? 'region' : 'item' },
     title,
     ...said,
-    speech: [title, said.sub, said.end, said.endSub].filter(Boolean).join(', '),
+    speech: [title, said.sub, said.subGood, said.end, said.endSub].filter(Boolean).join(', '),
   }
 }
 function waitOf(i: ShelfItem, desk: Desk) {
@@ -107,7 +134,7 @@ function growthOf(i: ShelfItem, id: string, desk: Desk) {
 const forOnly = ({ only }: Into) => (only ? `, ${only} only` : '')
 
 function worksOn(i: ShelfItem, desk: Desk): { title: string; choices: MartChoice[]; notes: string[] } {
-  if (i.ticket) return { title: '', choices: [], notes: [] }
+  if (i.ticket || i.kind === 'ball') return { title: '', choices: [], notes: [] }
   if (i.kind === 'candy') {
     const choices = desk.party
       .filter(m => i.owned && m.level < MAX_LEVEL)
@@ -256,12 +283,12 @@ export const step = (ware: Ware, by: number): Partial<MartPlace> => ({
 export const mart = {
   start: desk => ({ q: '', tab: 'Stones', ...at(desk.shelf().find(i => i.tab === 'Stones')) }),
   arrive(s, goal, desk) {
-    const item = desk.shelf().find(i => i.id === goal.at)
+    const item = goodsOf(desk).find(i => i.id === goal.at)
     return item ? { ...s, q: '', tab: item.tab, ...at(item) } : { ...s, q: '' }
   },
   list: (s, desk) => [{ keys: shown(s, desk).map(i => i.id) }],
   nameOf(key, desk) {
-    const item = desk.shelf().find(i => i.id === key)
+    const item = goodsOf(desk).find(i => i.id === key)
     return item ? titleOf(item, desk) : null
   },
   // Its shelf too: what was found by a search stays chosen when the search goes.
@@ -280,11 +307,11 @@ export const mart = {
   // It asks for nothing by itself: the button that pays has the keyboard then.
   enter: ({ ui }) => void Object.assign(ui, { at: 'main', isByKeys: true }),
   speech(key, desk) {
-    const item = desk.shelf().find(i => i.id === key)
+    const item = goodsOf(desk).find(i => i.id === key)
     return item ? rowOf(item, desk).speech : ''
   },
   cell(key, { desk, s, ui, picture }, look) {
-    const item = desk.shelf().find(i => i.id === key)
+    const item = goodsOf(desk).find(i => i.id === key)
     // The games' own picture, and our drawing until it is there.
     const path = picture(key, { size: itemSide(ui.size) }) ?? goodPath(key)
     return item ? itemFace(ui, rowOf(item, desk, path), { ...look, isChosen: chosen(s, desk) === item }) : div()

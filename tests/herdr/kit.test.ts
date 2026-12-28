@@ -69,6 +69,7 @@ for (const background of ['#ffffff', '#101010']) {
       ...[p.off, p.line, p.card, p.ground].map((on): [string, string, string] => ['risky', p.bad.fill, on]),
       ['good', p.good, p.card],
       ['good', p.good, p.ground],
+      ['good, pointed at', p.good, K.pointedAt(p.card, p)],
       ...keep.map((on): [string, string, string] => ['on ink', p.ground, on]),
       ...[...Object.values(p.family), p.bad].flatMap((f): [string, string, string][] => [
         ['button', f.ink, f.fill],

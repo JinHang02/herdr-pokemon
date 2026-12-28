@@ -5,7 +5,10 @@ import { beforeEach, test } from 'node:test'
 import type { TestContext } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 
+import type { Moment } from '../../src/game/catch'
 import type { Act, Answer, Desk } from '../../src/game/desk'
+import { deskOf } from '../../src/game/desk-read'
+import { FREE_BALL } from '../../src/game/items'
 import { SPECIES } from '../../src/game/species-data'
 import { speciesName } from '../../src/game/save'
 import type { MartPlace } from '../../src/herdr/view-mart'
@@ -15,7 +18,7 @@ import { boxed, deskFor, inParty, SAVES, SCENES } from '../desk-sample'
 import { boxOf } from './box-of'
 import { drawn, WINDOWS } from './stand-in'
 
-const { mart, rowOf, SHELVES, step, toShelf, wareOf, yen } = await import('../../src/herdr/view-mart')
+const { goodsOf, mart, rowOf, SHELVES, step, toShelf, wareOf, yen } = await import('../../src/herdr/view-mart')
 
 const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
 const on = (desk: Desk, id: string, more: Partial<MartPlace> = {}): MartPlace => ({
@@ -36,18 +39,13 @@ const having = (more: Partial<typeof SAVES.kanto>) => deskFor({ ...SAVES.kanto, 
 for (const [name, desk] of DESKS)
   test(`${name}: every item is on a shelf, says what it does, and can be bought as often as the purse and the Bag allow`, () => {
     const onShelves = SHELVES.flatMap(tab => mart.list({ ...mart.start(desk), tab }, desk)[0]!.keys)
-    assert.deepEqual(
-      onShelves.sort(),
-      desk
-        .shelf()
-        .map(i => i.id)
-        .sort(),
-    )
+    assert.deepEqual(onShelves.sort(), [FREE_BALL, ...desk.shelf().map(i => i.id)].sort())
     for (const i of desk.shelf()) {
       const it = ware(desk, i.id, { count: 5000 })
       const isForSale = !i.ticket || (i.ticket.state === 'buyable' && !desk.isUndecided)
       assert.equal('act' in it.main, isForSale, i.id)
-      if (!i.ticket) assert.ok(it.works.choices.length + it.works.notes.length, i.id)
+      // Of a ball there is nobody of yours to speak of.
+      if (!i.ticket) assert.equal(it.works.choices.length + it.works.notes.length > 0, i.kind !== 'ball', i.id)
       if (!isForSale) {
         assert.ok(it.state && it.why === undefined && it.count === 0 && 'go' in it.main, i.id)
         continue
@@ -357,6 +355,82 @@ test('a search goes over all shelves, whatever the signs in a name, and an owned
   assert.deepEqual([find('zzz'), find('?'), find('  ').length], [[], [], 10])
   assert.equal(mart.choose(on(kanto, 'fire-stone', { q: 'candy' }), 'rare-candy').tab, 'Other')
   assert.equal(mart.nameOf('future-stone', kanto), null)
+})
+
+// ── Balls ──
+
+const NOON: Moment = { phase: 'day', wild: null }
+const out = (name: string, types: string[], rate: number, broke = 0): Moment['wild'] => ({ name, types, rate, broke })
+const squirtle = out('Squirtle', ['water'], 45)
+const eevee = out('Eevee', ['normal'], 45)
+const caterpie = out('Caterpie', ['bug'], 255)
+/** The Kanto party with these balls and so much money, one in use, and at that moment. */
+const withBalls = (bag: Record<string, number>, ball = FREE_BALL, moment = NOON, money = 41_600) =>
+  deskOf({
+    save: { ...SAVES.kanto, bag, earned: money - 3000 },
+    cash: 0,
+    now: { landscape: 'lake', phase: moment.phase },
+    isFullMoon: false,
+    ball,
+    moment,
+  })
+const BALL_IDS = [FREE_BALL, 'great-ball', 'ultra-ball', 'net-ball', 'dusk-ball', 'timer-ball']
+const FIVE = { 'great-ball': 5, 'ultra-ball': 3, 'net-ball': 1, 'dusk-ball': 2, 'timer-ball': 2 }
+const rowIn = (desk: Desk, id: string) =>
+  rowOf(
+    goodsOf(desk).find(i => i.id === id)!,
+    desk,
+  )
+const spoken = (desk: Desk) => BALL_IDS.map(id => rowIn(desk, id).speech)
+
+test('the shelf of the balls: the free one first, then what each does or how many there are, and which is in use', () => {
+  const none = withBalls({})
+  assert.deepEqual(mart.list({ ...mart.start(none), tab: 'Balls' }, none), [{ keys: BALL_IDS }])
+  assert.deepEqual(spoken(none), [
+    'Poké Ball, Never runs out, in use, Free',
+    'Great Ball, 1.5 times the chance, ₽300',
+    'Ultra Ball, 2 times the chance, ₽600',
+    'Net Ball, 3.5 times on Bug and Water types, ₽1,000',
+    'Dusk Ball, 3 times from 5 pm to 5 am, ₽1,000',
+    'Timer Ball, 2, 3, then 4 times, as it breaks free, ₽1,000',
+  ])
+  assert.deepEqual(spoken(withBalls(FIVE, 'great-ball')), [
+    'Poké Ball, Never runs out, Free',
+    'Great Ball, 5 in your Bag, in use, ₽300',
+    'Ultra Ball, 3 in your Bag, ₽600',
+    'Net Ball, 1 in your Bag, ₽1,000',
+    'Dusk Ball, 2 in your Bag, ₽1,000',
+    'Timer Ball, 2 in your Bag, ₽1,000',
+  ])
+  // Each of them in use, and never two; one that has run out isn't, however often it was chosen.
+  for (const id of BALL_IDS) {
+    const used = (bag: Record<string, number>) =>
+      BALL_IDS.filter(b => rowIn(withBalls(bag, id), b).subGood === 'in use')
+    assert.deepEqual([used(FIVE), used({})], [[id], [FREE_BALL]])
+  }
+  const counts = [1, 2, 99, 998, 999].map(n => rowIn(withBalls({ 'great-ball': n }), 'great-ball').sub)
+  assert.deepEqual(counts, [1, 2, 99, 998].map(n => `${n} in your Bag`).concat('999 in your Bag, full'))
+  // No other shelf speaks of use.
+  for (const [, desk] of DESKS)
+    for (const i of desk.shelf()) if (i.kind !== 'ball') assert.equal(rowOf(i, desk).subGood, undefined, i.id)
+})
+
+test('a ball is good now in its moment only, and dear to nobody who has one', () => {
+  const good = (desk: Desk) => BALL_IDS.filter(id => rowIn(desk, id).endSub === 'Good now')
+  const at = (phase: Moment['phase'], wild: Moment['wild'] = null) => good(withBalls(FIVE, FREE_BALL, { phase, wild }))
+  assert.deepEqual([at('day'), at('dawn')], [[], []])
+  assert.deepEqual([at('dusk'), at('night')], [['dusk-ball'], ['dusk-ball']])
+  assert.deepEqual([at('day', squirtle), at('day', eevee)], [['net-ball'], []])
+  assert.deepEqual(at('night', { ...squirtle!, broke: 1 }), ['net-ball', 'dusk-ball', 'timer-ball'])
+  // A Poké Ball always catches it: nothing bought is any better.
+  assert.deepEqual(at('night', { ...caterpie!, broke: 2 }), [])
+  const poor = (bag: Record<string, number>, money: number) =>
+    BALL_IDS.map(id => rowIn(withBalls(bag, FREE_BALL, { phase: 'night', wild: null }, money), id).endSub)
+  const dear = 'Too expensive'
+  assert.deepEqual(poor({}, 0), [undefined, dear, dear, dear, dear, dear])
+  assert.deepEqual(poor(FIVE, 0), [undefined, dear, dear, dear, 'Good now', dear])
+  assert.deepEqual(poor({}, 999), [undefined, undefined, undefined, dear, dear, dear])
+  assert.deepEqual(poor({}, 1000), [undefined, undefined, undefined, undefined, 'Good now', undefined])
 })
 
 // In the window, with the game's answers.

@@ -1065,11 +1065,14 @@ export function list   (ui    , props              )          {
                    
                
               
+                            
+                  
                                 
               
-                                   
+                                                           
                  
                     
+                  
                 
  
 // Behind every item, whatever the theme is: some are nearly black, and the nearly white ones have a dark edge.
@@ -1081,7 +1084,9 @@ export const itemSide = ({ isSmall, isShort }       , isLarge = false) =>
 export function itemFace(ui    , item           , { isChosen, isFocused }           = {})          {
   const { p, size } = ui
   const border = size.isSmall ? 3 : 4
-  const small = (text        ) => div().text_size(size.text.label).font_normal().text_color(p.muted).child(text)
+  const small = (text        , ink = p.muted) =>
+    div().text_size(size.text.label).font_normal().text_color(ink).child(text)
+  const endInk = item.isGood ? p.good : p.muted
   return h_flex()
     .relative()
     .size_full()
@@ -1113,7 +1118,15 @@ export function itemFace(ui    , item           , { isChosen, isFocused }       
         .flex_1()
         .min_w(0)
         .child(div().truncate().font_semibold().child(item.title))
-        .when(item.sub !== undefined, el => el.child(small(item.sub ))),
+        .when(item.sub !== undefined, el =>
+          el.child(
+            item.subGood === undefined
+              ? small(item.sub )
+              : h_flex()
+                  .child(small(item.sub ))
+                  .child(small(`, ${item.subGood}`, p.good).font_semibold()),
+          ),
+        ),
     )
     .child(
       v_flex()
@@ -1125,8 +1138,8 @@ export function itemFace(ui    , item           , { isChosen, isFocused }       
             h_flex()
               .gap(4)
               .items_center()
-              .when(item.endIcon !== undefined, el => el.child(icon(item.endIcon , 14, p.muted)))
-              .child(small(item.endSub ?? '')),
+              .when(item.endIcon !== undefined, el => el.child(icon(item.endIcon , 14, endInk)))
+              .child(small(item.endSub ?? '', endInk).when(item.isGood === true, el => el.font_semibold())),
           ),
         ),
     )
