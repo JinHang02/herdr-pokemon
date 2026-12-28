@@ -1,0 +1,181 @@
+// The balls on the strip while a wild Pokémon is out: the one that flies in the money's place, the others beside it with
+// their chances, choosing one, and what is left of it on a narrow strip, in any weather, behind a window or a notice.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import { crew, store as plain } from '../crew.mjs'
+
+export { vars } from '../crew.mjs'
+export const cap = 290_000
+const ALL = { 'great-ball': 5, 'ultra-ball': 99, 'net-ball': 999, 'dusk-ball': 1, 'timer-ball': 2 }
+const withBag = bag => ({ save: { ...plain.save, bag } })
+export const store = withBag(ALL)
+
+export default async function (box) {
+  const { app, run, shot, quit, start } = box
+  const { w, now, till } = crew(box)
+  const { say, told } = w
+  // Behind other windows Herdr draws for a capture alone, and goes on sliding for the next.
+  const drawn = (check, ms) => {
+    const nudge = setInterval(() => shot('now'), 300)
+    return till(check, ms).finally(() => clearInterval(nudge))
+  }
+  const look = async name => {
+    for (let n = 0; n < 3; n++) (shot(name), await sleep(250))
+  }
+  const balls = s => s.said?.filter(text => / Ball/.test(text)) ?? []
+  const first = text => drawn(s => balls(s)[0] === text)
+  const comes = async name => {
+    await till(s => !s.ball && !s.wild)
+    say(`pokemon-play wild ${name}`)
+    await drawn(s => s.wild && s.toasts.at(-1)?.includes('appeared!') && !s.signs.includes('shop'))
+  }
+  const opens = () => (run('pokemon.point over balls'), drawn(s => s.out === 'balls' && s.signs.length > 2))
+  const shuts = () => (run('pokemon.click 199 1'), drawn(s => s.out === null))
+  // It walks by and is gone, in up to a minute on a busy Mac.
+  const isGone = s => !s.wild && s.signs.includes('shop')
+  const goes = () => drawn(isGone, 30_000).catch(() => drawn(isGone, 30_000))
+  const anew = async bag => {
+    await w.again(async () => {
+      await quit()
+      fs.writeFileSync(`${app}/data/pokemon/store.json`, JSON.stringify(withBag(bag)))
+      await start()
+    })
+  }
+  await w.ready()
+  await drawn(s => s.signs.includes('shop'))
+  assert.deepEqual(now().signs.toSorted(), ['menu', 'shop'], 'nobody to throw at')
+  await look('balls-nobody')
+
+  // Shut it says what flies, open what each would do.
+  await comes('squirtle')
+  await first('Poké Ball flies next, free. Change the ball')
+  await look('balls-shut')
+  await opens()
+  assert.deepEqual(balls(now()), [
+    'Poké Ball flies next, free, 18% chance. Change the ball',
+    'Great Ball, 5 left, 26% chance',
+    'Ultra Ball, 99 left, 35% chance',
+    'Net Ball, 999 left, 62% chance, your best',
+    'Dusk Ball, 1 left, it waits for 5 pm',
+    'Timer Ball, 2 left, it waits until it breaks free once',
+  ])
+  await look('balls-open')
+  // One that would do no better stays where it is and says why.
+  run('pokemon.sign ball-dusk-ball')
+  await told('Dusk Ball: it waits for 5 pm.')
+  assert.equal(now().out, 'balls')
+  run('pokemon.sign ball-net-ball')
+  await told('Net Ball flies next.')
+  await first('Net Ball flies next, 999 left. Change the ball')
+  assert.equal(now().out, null)
+  await look('balls-chosen')
+
+  // One row at a time.
+  run('pokemon.sign balls')
+  await drawn(s => s.out === 'balls')
+  run('pokemon.point over')
+  await drawn(s => s.out === 'menu' && s.signs.includes('menu-region'))
+  await look('balls-menu')
+  await shuts()
+
+  // Small, and in rain and snow, at dusk and at night, when the Dusk Ball helps.
+  say('pokemon size small')
+  await till(s => s.size === 'small')
+  await look('balls-small-shut')
+  await opens()
+  await look('balls-small')
+  for (const [sky, dusk] of [
+    ['rain', 'Dusk Ball, 1 left, it waits for 5 pm'],
+    ['dusk', 'Dusk Ball, 1 left, 53% chance'],
+    ['night', 'Dusk Ball, 1 left, 53% chance'],
+  ]) {
+    say(`pokemon-play ${sky}`)
+    await drawn(
+      s => balls(s).includes(dusk) && s.sky.includes(sky) && (sky !== 'rain' || (s.late[1] && s.late[0] === s.late[1])),
+    )
+    await look(`balls-small-${sky}`)
+  }
+  say('pokemon size normal')
+  await till(s => s.size === 'normal')
+  say('pokemon-play snow')
+  await drawn(s => s.sky.includes('snow') && s.late[1] && s.late[0] === s.late[1])
+  await look('balls-snow')
+
+  // Under a window it waits. Hidden with the pointer on them, they come back shut.
+  run('pokemon.mart')
+  await till(s => s.desk?.tab === 'mart')
+  await sleep(700)
+  await look('balls-window')
+  run('pokemon.mart')
+  await till(s => !s.desk)
+  run('pokemon.ball')
+  await till(s => s.label === 'Show Pokémon' && s.out === null)
+  run('pokemon.ball')
+  await drawn(s => s.label === 'Hide Pokémon' && s.signs.includes('balls'))
+  assert.equal(now().out, null)
+
+  // They go with it, though pressed to stay, and the next one finds them shut.
+  // It looks where it stands four times a second.
+  await sleep(700)
+  run('pokemon.sign balls')
+  await drawn(s => s.out === 'balls')
+  await goes()
+  assert.equal(now().out, null)
+  await look('balls-gone')
+
+  // Always caught by the free one: the others are not needed. And narrower and narrower.
+  for (let n = 1; n <= 3; n++) run('app.zoom_in')
+  await comes('caterpie')
+  assert.equal(now().out, null)
+  await first('Poké Ball flies next, free. Change the ball')
+  await opens()
+  assert.deepEqual(balls(now()).slice(0, 2), [
+    'Poké Ball flies next, free, a sure catch, your best. Change the ball',
+    'Great Ball, 5 left, not needed: a Poké Ball always catches Caterpie',
+  ])
+  await look('balls-sure')
+  await goes()
+  for (let n = 1; n <= 6; n++) run('app.zoom_in')
+  await comes('squirtle')
+  await look('balls-narrow-shut')
+  await opens()
+  await look('balls-narrow')
+  assert.ok(!now().signs.includes('menu'), 'Menu makes way')
+  await shuts()
+  run('pokemon.point over')
+  await drawn(s => s.signs.includes('menu-region'))
+  await look('balls-narrow-menu')
+  await goes()
+  run('layout.resize', { id: 'sidebar', px: 470 })
+  await sleep(700)
+  await comes('squirtle')
+  await look('balls-narrowest-shut')
+  await opens()
+  await look('balls-narrowest')
+  console.log('narrowest', now().width, now().signs.join())
+  say('pokemon size small')
+  await till(s => s.size === 'small')
+  await look('balls-narrowest-small')
+  await goes()
+  say('pokemon size normal')
+  await till(s => s.size === 'normal')
+  run('layout.resize', { id: 'sidebar', px: 300 })
+  for (let n = 0; n < 9; n++) run('app.zoom_out')
+
+  // One kind, a single one; and none.
+  await anew({ 'ultra-ball': 1 })
+  await comes('squirtle')
+  await opens()
+  assert.equal(balls(now())[1], 'Ultra Ball, 1 left, 35% chance, your best')
+  await look('balls-one')
+  run('pokemon.sign ball-ultra-ball')
+  await first('Ultra Ball flies next, 1 left. Change the ball')
+  await look('balls-one-chosen')
+  await anew({ 'fire-stone': 1 })
+  await comes('squirtle')
+  await sleep(1000)
+  assert.deepEqual(now().signs, ['menu'], 'nothing to choose from')
+  await look('balls-none')
+}
