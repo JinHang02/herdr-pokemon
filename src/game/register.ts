@@ -138,7 +138,7 @@ import {
   isAsleep,
   isCalm,
   layersOf,
-  keepRustleAtEdge,
+  keepWildIn,
   newScene,
   phaseAt,
   react,
@@ -3915,7 +3915,7 @@ export const register: Register = on => {
         x: Math.min(a.x, Math.max(0, columns - (fitted?.lefts[i]?.width ?? 0))),
       })),
     }
-    status = keepRustleAtEdge(status, total)
+    status = keepWildIn(status, total, wild?.left.width ?? 0)
     band = { columns, rows, total }
     isButtonHidden = isVisited()
     const wallet = walletProps()

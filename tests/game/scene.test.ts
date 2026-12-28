@@ -13,7 +13,7 @@ import {
   hopWild,
   initialStatus,
   isCalm,
-  keepRustleAtEdge,
+  keepWildIn,
   newScene,
   paintedBy,
   pet,
@@ -551,12 +551,30 @@ test('the wild sprite is placed facing its way, and the frame paints overlays ov
 
 test('a wild Pokémon still in the grass steps out at the edge the band has now, after a resize', () => {
   const fromRight = startWild(still, 80, 4, () => 0.9)
-  expect(keepRustleAtEdge(fromRight, 200).wild?.x).toBe(200)
-  expect(keepRustleAtEdge(fromRight, 40).wild?.x).toBe(40)
+  expect(keepWildIn(fromRight, 200, 4).wild?.x).toBe(200)
+  expect(keepWildIn(fromRight, 40, 4).wild?.x).toBe(40)
   const fromLeft = startWild(still, 80, 4, () => 0.1)
-  expect(keepRustleAtEdge(fromLeft, 200).wild?.x).toBe(-4)
+  expect(keepWildIn(fromLeft, 200, 4).wild?.x).toBe(-4)
   const out = { ...fromRight, wild: fromRight.wild && { ...fromRight.wild, rustle: 0, x: 50 } }
-  expect(keepRustleAtEdge(out, 200).wild?.x).toBe(50)
+  expect(keepWildIn(out, 200, 4).wild?.x).toBe(50)
+})
+
+test('a wild Pokémon out on the strip stays when it gets narrower than where it stands, and still walks off its edge', () => {
+  const right = startWild(still, 200, 4, () => 0.9)
+  const at = (x: number, facing: 1 | -1) => ({
+    ...right,
+    wild: { ...right.wild!, rustle: 0, hasPaused: true, x, facing },
+  })
+  for (const facing of [1, -1] as const) {
+    let s: Status = keepWildIn(at(180, facing), 120, 4)
+    expect([facing, s.wild?.x]).toEqual([facing, 116])
+    s = step(s, 120, [4], 4)
+    expect([facing, Boolean(s.wild)]).toEqual([facing, true])
+  }
+  // Drawn at each step, as the strip is: nothing holds it back at the edge.
+  let leaving: Status = at(116, 1)
+  for (let i = 0; i < 100 && leaving.wild; i++) leaving = step(keepWildIn(leaving, 120, 4), 120, [4], 4)
+  expect(leaving.wild).toBe(null)
 })
 
 test('a pixel counts as the wild Pokémon only where it shows: never under the "!" over a party member', () => {

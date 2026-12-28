@@ -376,10 +376,15 @@ export const startWild = (s: Status, width: number, wildWidth: number, rand = Ma
   return { ...s, wild: { x, facing, stride: 0, pause: 0, hasPaused: false, rustle: RUSTLE } }
 }
 
-// A wild Pokémon still in the grass on the right steps out at the band's right edge, wherever that is now. `width`
-// is the visitor's room: the whole band, the button's corner included.
-export const keepRustleAtEdge = (s: Status, width: number): Status =>
-  s.wild && s.wild.rustle > 0 && s.wild.facing === -1 ? { ...s, wild: { ...s.wild, x: width } } : s
+// The visitor in a strip that may have got narrower: still in the grass on the right it steps out at the edge there is
+// now, and out already it stands inside it, as the party does. `width` is its room: the whole band, the button's
+// corner included. One that walks off is never further out than this.
+export function keepWildIn(s: Status, width: number, wildWidth: number): Status {
+  if (!s.wild) return s
+  const isInGrass = s.wild.rustle > 0 && s.wild.facing === -1
+  if (!isInGrass && s.wild.x <= width + 1) return s
+  return { ...s, wild: { ...s.wild, x: isInGrass ? width : Math.max(0, width - wildWidth) } }
+}
 
 // Stops a wild Pokémon where it stands, or lets it walk on.
 export function holdWild(s: Status, isHeld: boolean): Status {
