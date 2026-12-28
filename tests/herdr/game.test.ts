@@ -8,6 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import type { Seen } from '../../src/herdr/feed'
 import { piecesOf } from '../../src/herdr/grid'
+import { xpForLevel } from '../../src/game/save'
 import { runsOf } from '../../src/herdr/strip'
 import { ART, member } from '../game/world'
 import { createCores } from './core'
@@ -64,6 +65,87 @@ test('one without a sprite, from a newer version, leaves the others in the strip
   await until(() => box.toasts.some(text => text.includes('no sprite for pecharunt')))
   await sleep(500)
   assert.equal(box.toasts.filter(text => text.includes('no sprite')).length, 1)
+})
+
+// Its `party` as the state has it: a place in the strip for each that is drawn.
+const walking = (game: { state(): unknown }) =>
+  (game.state() as { party: { id: string; x?: number }[] }).party.filter(m => Number.isFinite(m.x)).map(m => m.id)
+
+for (const [what, download, again] of [
+  ['never answers', () => new Promise<void>(() => {}), 24_000],
+  ['fails', async () => Promise.reject(new Error('no answer from gitlab.com')), 10_000],
+  ['answers late', () => sleep(1500), 0],
+] as const) {
+  for (const kinds of [['mew'], ['mew', 'abra'], ['mew', 'abra', 'kakuna']])
+    test(`a sprite that ${what} leaves out only its own, ${kinds.length} of three`, async t => {
+      const ids = ['mew', 'abra', 'kakuna']
+      const party = ids.map(id => member(id, { id }))
+      const { game, box, copy, until, view } = await open({ [STORE]: JSON.stringify({ save: { ...save, party } }) })
+      let asked = 0
+      box.download = url => (kinds.some(kind => url.endsWith(`regular/${kind}`)) ? (asked++, download()) : null)
+      const late = () => Date.now() - since
+      const since = Date.now()
+      t.after(copy())
+      const there = ids.filter(id => !kinds.includes(id))
+      await until(() => view() && walking(game).length === there.length)
+      assert.ok(late() < 1000, `the others wait ${late()} ms`)
+      assert.deepEqual(walking(game), there)
+      // The game goes on without them.
+      const { ticks } = game.state() as { ticks: number }
+      await until(() => (game.state() as { ticks: number }).ticks > ticks)
+      if (again) {
+        await until(() => asked >= kinds.length)
+        assert.deepEqual(walking(game), there)
+        // Its time runs out, and the next look at the save asks again: once more each, not at every look.
+        for (let gone = 0; gone < again + 10_000; gone += 1000) (await sleep(60), (box.later += 1000))
+        await until(() => asked >= 2 * kinds.length)
+        assert.ok(asked <= 4 * kinds.length, `asked ${asked} times`)
+        assert.equal(box.toasts.filter(text => text === 'Pokémon: no answer from gitlab.com').length, 1)
+        assert.deepEqual(walking(game), there)
+        box.download = () => null
+        for (let gone = 0; gone < again + 12_000; gone += 1000) (await sleep(60), (box.later += 1000))
+      }
+      await until(() => walking(game).length === 3)
+      assert.deepEqual(walking(game), ids, 'in the order of the party')
+    })
+
+  test(`a visitor whose sprite ${what} is told of only once it is there, and one of the party without its own waits for nobody`, async t => {
+    const party = [member('pikachu', { id: 'pikachu' }), member('mew', { id: 'mew' })]
+    const { game, box, copy, until, view } = await open({ [STORE]: JSON.stringify({ save: { ...save, party } }) })
+    box.download = url => (/regular.(mew|vaporeon)$/.test(url) ? download() : null)
+    t.after(copy())
+    await until(() => view() && walking(game).length)
+    const wild = () => (game.state() as { wild: { name: string } | null }).wild?.name
+    const isTold = () => box.toasts.some(text => text.includes('A wild Vaporeon appeared!'))
+    const asked = game.command('pokemon-play', 'wild vaporeon')
+    await sleep(500)
+    assert.deepEqual([wild(), isTold(), walking(game)], [undefined, false, ['pikachu']])
+    if (again) {
+      for (let gone = 0; gone < 22_000; gone += 1000) (await sleep(60), (box.later += 1000))
+      await asked
+      assert.deepEqual([wild(), isTold(), walking(game)], [undefined, false, ['pikachu']])
+      box.download = url => (url.endsWith('regular/mew') ? download() : null)
+      void game.command('pokemon-play', 'wild vaporeon')
+    }
+    await until(() => wild() === 'Vaporeon' && isTold())
+  })
+}
+
+test('one that is ready to evolve is told to be clicked in the strip only if it is there', async t => {
+  const next = [{ species: 'charmeleon', form: 'regular', way: { kind: 'level' as const, level: 16 } }]
+  const party = ['a', 'b'].map((id, i) =>
+    member(i ? 'charmander' : 'mew', { id, xp: xpForLevel(20), next, gender: 'male', nickname: i ? 'Here' : 'Gone' }),
+  )
+  const { game, box, copy, until, view } = await open({ [STORE]: JSON.stringify({ save: { ...save, party } }) })
+  box.download = url => (url.endsWith('regular/mew') ? new Promise(() => {}) : null)
+  t.after(copy())
+  await until(() => view() && walking(game).length)
+  for (let gone = 0; gone < 8000; gone += 1000) (await sleep(60), (box.later += 1000))
+  await until(() => box.toasts.length >= 2)
+  assert.deepEqual(box.toasts.slice(0, 2), [
+    'Gone is ready to evolve!',
+    'Here is ready to evolve! Click it in the strip, then EVOLVE.',
+  ])
 })
 
 test('a full PC Box is not worked out anew for each picture of an open menu', async t => {

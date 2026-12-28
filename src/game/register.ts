@@ -175,6 +175,8 @@ const SYNC_MS = 10_000
 const TOGETHER_EVERY_MS = 60_000
 // A download taking longer than this has failed.
 const FETCH_TIMEOUT_MS = 20_000
+// Nothing is held up longer than this for a sprite that doesn't come.
+const LOADED_MS = 5000
 // A wild visitor comes this long after the last one (the first, after the first tick), on the clock: counting ticks
 // instead let a busy machine, which ticks less often, bring it late.
 const WILD_EVERY = [10 * 60_000, 20 * 60_000] as const
@@ -366,17 +368,17 @@ let shown: { phase?: Phase; landscape?: Landscape; weather?: Weather; moon?: num
 let tzOffsetMin: number | null = null
 // Settles once the session's save has loaded (or failed to); commands wait for it, never for a download.
 let ready: Promise<void> = Promise.resolve()
-let startupSettled: Promise<void> = Promise.resolve()
+let startupSettled: Promise<unknown> = Promise.resolve()
 let isSaveLoaded = false
 let isDueOffered = false
 // Whether the person closed the last dialog with nothing chosen.
 let isPutOff = false
-// The party couldn't be drawn (offline, a missing sprite): the next sync after start-up tries again.
+// A sprite of the party failed or didn't answer: the next sync after start-up asks again.
 let isPartyStale = false
 // Each party refresh's number: only the latest one publishes.
 let refreshes = 0
-// The last error shown, so a failure repeating every sync is shown once.
-let lastError: string | null = null
+// The errors shown, so a failure repeating every sync is shown once.
+let toldErrors = new Set<string>()
 // Subagents running now.
 const agents = new Set<string>()
 let demoAgents = 0
@@ -384,9 +386,9 @@ let demoAgents = 0
 // Shows a failure once, as a toast, until something succeeds again.
 async function report($: EngineInterface, err: unknown) {
   const message = err instanceof Error ? err.message : String(err)
-  if (message === lastError) return
-  lastError = message
-  $.ui.toast(`Pokémon: ${message}`, { timeoutMs: 6000 })
+  if (!toldErrors.has(message)) $.ui.toast(`Pokémon: ${message}`, { timeoutMs: 6000 })
+  toldErrors.add(message)
+  return message
 }
 
 // Runs work no one awaits (a frame, xp, a visitor); a failure is reported.
@@ -848,37 +850,43 @@ async function together($: EngineInterface) {
   if (isBeat) await learnEvolutions($)
 }
 
-// Fetches every party member's sprite and publishes the party for drawing. A refresh overtaken by a newer
-// one publishes nothing; one that fails is tried again at the next sync.
+// Draws each of the party as soon as its sprite is in. One whose sprite fails or doesn't answer leaves out only itself,
+// its place empty as on a starter's card, and keeps nobody waiting. A refresh overtaken by a newer one draws nothing.
 async function refreshParty($: EngineInterface) {
   const mine = ++refreshes
-  try {
-    const mons: Mon[] = []
-    let none: NoSprite | null = null
-    // One that is kept but still in its ball walks once the ball has shut.
-    for (const m of save.party.filter(({ id }) => id !== catching?.caught.id)) {
-      try {
-        const { art } = await fetchArt($, fileOf(m), m.isShiny)
-        mons.push({ key: keyOf(m), name: displayName(m.species, m.form), isShiny: m.isShiny, ...art })
-      } catch (err) {
-        // A newer version's Pokémon has none here: the others walk without it.
-        if (!(err instanceof NoSprite)) throw err
-        none = err
-      }
-    }
-    if (mine !== refreshes) return
-    const was = await read($, party)
-    noticeEvolutions($, was, mons, await $.clock.now())
-    // One whose screen hasn't played yet keeps its old form until then.
-    await update($, party, () => mons.map(heldBack))
-    isPartyStale = false
-    if (none) await report($, none)
-    else lastError = null
-  } catch (err) {
-    if (mine !== refreshes) return
-    isPartyStale = true
-    await report($, err)
+  isPartyStale = false
+  // One that is kept but still in its ball walks once the ball has shut.
+  const members = save.party.filter(({ id }) => id !== catching?.caught.id)
+  const mons = new Map<string, Mon>()
+  const told = new Set<string>()
+  const draw = async () => {
+    const now = await $.clock.now()
+    await update($, party, was => {
+      if (mine !== refreshes) return was
+      const drawn = members.flatMap(m => mons.get(m.id) ?? was.find(d => d.key === m.id) ?? [])
+      noticeEvolutions($, was, drawn, now)
+      // One whose screen hasn't played yet keeps its old form until then.
+      return drawn.map(heldBack)
+    })
   }
+  const load = async (m: Member) => {
+    try {
+      const { art } = await fetchArt($, fileOf(m), m.isShiny)
+      mons.set(m.id, { key: keyOf(m), name: displayName(m.species, m.form), isShiny: m.isShiny, ...art })
+      await draw()
+    } catch (err) {
+      if (mine !== refreshes) return
+      // Where there is none, as for one of a newer version, asking every 10 s brings none.
+      isPartyStale ||= !(err instanceof NoSprite)
+      told.add(await report($, err))
+    }
+  }
+  // Those that left the party go at once.
+  await draw()
+  const all = Promise.all(members.map(load)).then(() => {
+    if (mine === refreshes) toldErrors = told
+  })
+  await Promise.race([all, $.clock.sleep(LOADED_MS)])
 }
 
 // What a new party member from `query` would be (a random one when it names none), spelled exactly, with `shiny`
@@ -1660,8 +1668,12 @@ async function announceReady($: EngineInterface) {
       ? { ...s, party: s.party.map(m => (ids.includes(m.id) ? { ...m, isAnnounced: true as const } : m)) }
       : s
   })
-  for (const m of told)
-    $.ui.toast(`${callOf(m)} is ready to evolve! Click it in the strip, then EVOLVE.`, { timeoutMs: 6000 })
+  // One without its sprite isn't there to click.
+  const there = (await read($, party)).map(d => d.key)
+  for (const m of told) {
+    const how = there.includes(m.id) ? ' Click it in the strip, then EVOLVE.' : ''
+    $.ui.toast(`${callOf(m)} is ready to evolve!${how}`, { timeoutMs: 6000 })
+  }
 }
 
 // An evolution of its own stopped by a switch to manual; nobody reads it, the Pokémon is marked ready instead.
@@ -3210,8 +3222,6 @@ async function settleAct($: EngineInterface, id: string): Promise<boolean> {
   return isMade
 }
 
-// How long an evolution asked for in a window waits for its picture.
-const LOADED_MS = 5000
 async function changeAct($: EngineInterface, act: Act, id: string): Promise<Answer> {
   await readClock($)
   const change = changeOf(act, {
@@ -3259,7 +3269,7 @@ async function changeAct($: EngineInterface, act: Act, id: string): Promise<Answ
   )
   // Told once it has been seen to: what it becomes is downloaded, if that is soon, and its screen plays.
   if (act.do === 'evolve' && canScreen()) {
-    await Promise.race([drawn, $.clock.sleep(LOADED_MS)])
+    await drawn
     await screenDone($, act.id)
   }
   return answer
