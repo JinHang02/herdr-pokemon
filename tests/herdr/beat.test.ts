@@ -96,6 +96,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
       },
       // A layer's view is no frame of the strip.
       notify: (view?: object) => void (view || of.frames.push(now)),
+      focus_handle: () => ({ release() {} }),
       timer: {
         after: (ms: number, fn: any) => {
           asked++
