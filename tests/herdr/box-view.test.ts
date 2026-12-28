@@ -17,9 +17,10 @@ const herdr = {
 }
 let isBroken = false
 let isHidden = false
+let zoomed = 1
 // As on a Mac, wherever the tests run.
 Object.defineProperty(process, 'platform', { ...Object.getOwnPropertyDescriptor(process, 'platform'), value: 'darwin' })
-Object.assign(globalThis, { herdrs: herdr, isBroken: () => isBroken, isHidden: () => isHidden })
+Object.assign(globalThis, { herdrs: herdr, isBroken: () => isBroken, isHidden: () => isHidden, zoomed: () => zoomed })
 // An element keeps the last arguments of each call on it, and all its children.
 const KIT = `
   const el = of => new Proxy(of, { get: (_, k) => (k === 'of' ? of : (...a) => ((of[k] = a), /^child/.test(k) && (of.kids ??= []).push(a), (typeof a[0] === 'string' && (of[k + ' ' + a[0]] = a[1])), el(of))) })
@@ -36,7 +37,7 @@ const KIT = `
     }
   } }
   const h = globalThis.herdrs
-  export const settings = () => ({ zoom: 1, font_family: 'Menlo' }), theme = () => ({ background: '#101010', foreground: '#eeeeee', muted: '#999999' })
+  export const settings = () => ({ zoom: globalThis.zoomed(), font_family: 'Menlo' }), theme = () => ({ background: '#101010', foreground: '#eeeeee', muted: '#999999' })
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push([name, args?.id ?? args?.pane].filter(Boolean).join(' '))
   export const notify = ({ title }) => void h.told.push(title), closeOverlay = id => void h.closed.push(id)
   export const openOverlay = ({ kind, props }) => (h.ran.push('open ' + (props.to ?? props.how ?? [kind, props.hasKeys])), 'o1')
@@ -50,9 +51,10 @@ registerHooks({
       ? { url: `data:text/javascript,${encodeURIComponent(KIT)}`, format: 'module', shortCircuit: true }
       : next(name, context),
 })
-const { Box, giveWay, isBoxDue, openBox } = await import('../../src/herdr/box')
+const { Box, fitting, giveWay, isBoxDue, openBox, rowsOf, scrollRows } = await import('../../src/herdr/box')
 const { agentPages, ConnectView, connectState, openConnect } = await import('../../src/herdr/connect-view')
 const { ballButton } = await import('../../src/herdr/button')
+const { reread } = await import('../../src/herdr/cells')
 const { default: Pokemon } = await import('../../src/herdr/main')
 const { closeScreen, hasKeys, openScreen, overlay, Screen } = await import('../../src/herdr/screen')
 const { game } = await import('../../src/herdr/game')
@@ -348,6 +350,48 @@ test('the resting party can be let out from the strip', async t => {
   assert.equal(button.child[0], 'Let them out')
   button.on_click[0](null, {})
   assert.deepEqual(asked, ['pokemon on'])
+})
+
+test('the keys scroll by as many rows at any zoom, as Herdr tells how far in points', t => {
+  t.after(() => ((zoomed = 1), reread()))
+  const to = (key: [number, number]) => {
+    const rows: number[] = []
+    const scroll = {
+      offset: () => ({ y: 40 }),
+      viewport_size: () => ({ height: 100 }),
+      scroll_to_item: (row: number) => rows.push(row),
+    }
+    scrollRows(scroll as any, ...key, 50, 20)
+    return rows
+  }
+  for (zoomed of [1, 1.5, 3]) {
+    reread()
+    // Rows 2 to 6 are in sight: one more, a page more, one less.
+    assert.deepEqual([to([1, 1]), to([1, 0]), to([-1, 1])], [[7], [10], [1]], `zoom ${zoomed}`)
+  }
+})
+
+test('an answer is cut into rows as wide as the box is at that zoom, and nothing of it is lost', t => {
+  const { window } = globalThis
+  Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1200, height: 820 }) } })
+  t.after(() => ((zoomed = 1), reread(), Object.assign(globalThis, { window })))
+  const answer = `  give <item> <name>  evolve, level up or hold; ${'word '.repeat(30)}\n\n${'x'.repeat(200)}`
+  for (const [at, columns] of [
+    [1, 74],
+    [2, 68],
+    [3, 43],
+  ] as const) {
+    zoomed = at
+    reread()
+    assert.equal(fitting(74), columns)
+    const rows = rowsOf(answer, columns)
+    assert.equal(rows.join(''), answer.replaceAll('\n', ''))
+    assert.ok(rows.includes('') && rows.every(row => row.length <= columns))
+    assert.ok(
+      rows.slice(0, 3).every(row => !row.endsWith('wor')),
+      'broken at a space',
+    )
+  }
 })
 
 test('the hidden ball is an outline in one grey, without a colour', () => {

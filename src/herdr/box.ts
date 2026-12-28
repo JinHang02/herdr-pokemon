@@ -29,8 +29,10 @@ const WINDOWS: Record<string, Name> = {
   'pokemon box': 'box',
   'pokemon mart': 'mart',
 }
-// What fits in the width mod.json gives the box.
+// What fits in the width mod.json gives the box, and what of that goes to the edges.
 const COLUMNS = 74
+const WIDTH = 640
+const EDGES = 56
 const TEXT = { size: 13, line: 18 }
 const ROW = 24
 // How much of the window Herdr lets a dialog fill, and what of it goes to all but the rows and the answer.
@@ -53,13 +55,23 @@ help lists every command.`
  * @param step how many rows, 0 for a page.
  */
 export function scrollRows(scroll: ScrollHandle, by: number, step: number, count: number, line: number) {
-  const [top, seen] = [scroll.offset().y, scroll.viewport_size().height].map(px => Math.round(px / zoom() / line)) as [
+  const [top, seen] = [scroll.offset().y, scroll.viewport_size().height].map(px => Math.round(px / line)) as [
     number,
     number,
   ]
   const rows = step || seen - 1
   scroll.scroll_to_item(Math.max(0, Math.min(count - 1, by < 0 ? top - rows : top + seen - 1 + rows)))
 }
+
+/** `text` in rows of one height, which `scrollRows` needs: broken after a space where there is one. */
+export function rowsOf(text: string, columns: number) {
+  const row = new RegExp(`.{1,${columns}}$|.{0,${columns - 1}}\\s|.{1,${columns}}`, 'gu')
+  return text.split('\n').flatMap(line => line.match(row) ?? '')
+}
+
+/** How many of a line's letters fit when zoomed in: `most` do in a dialog as wide as mod.json has it. */
+export const fitting = (most: number) =>
+  Math.max(1, Math.floor((most * (Math.min(WIDTH, viewport().width / zoom()) - EDGES)) / (WIDTH - EDGES)))
 
 let box: Box | null = null
 // What the box that is opening starts with.
@@ -245,7 +257,7 @@ export class Box {
     else if (!by) return false
     else if (key.length < 5 && this.rows.length) this.move(by)
     else {
-      scrollRows(this.scroll, by, key.length < 5 ? 1 : 0, this.answer.split('\n').length, TEXT.line)
+      scrollRows(this.scroll, by, key.length < 5 ? 1 : 0, this.lines().length, TEXT.line)
       this.isDirty = true
     }
     return true
@@ -269,12 +281,20 @@ export class Box {
     if (at) run('pane.focus', at)
   }
 
+  lines() {
+    return rowsOf(this.answer, fitting(COLUMNS))
+  }
+
   render(): Element {
     const t = theme()
     const font = fontFamily()
     const room = Math.max(TEXT.line * 6, (viewport().height / zoom()) * MOST - AROUND - this.rows.length * ROW)
-    const lines = this.answer.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / COLUMNS)), 0)
-    const arrows = this.rows.length ? '↑ ↓ choose   Tab completes   ' : lines * TEXT.line > room ? '↑ ↓ scroll   ' : ''
+    const lines = this.lines()
+    const arrows = this.rows.length
+      ? '↑ ↓ choose   Tab completes   '
+      : lines.length * TEXT.line > room
+        ? '↑ ↓ scroll   '
+        : ''
     const press = (key: string, cx: Context) => {
       if (this.press(key)) cx.stop_propagation()
     }
@@ -345,7 +365,7 @@ export class Box {
             .track_scroll(this.scroll)
             .font_family(font)
             .line_height(`${TEXT.line}px`)
-            .children(this.answer.split('\n').map(line => div().flex_none().min_h(TEXT.line).child(barred(line)))),
+            .children(lines.map(line => div().flex_none().min_h(TEXT.line).child(barred(line)))),
         ),
       )
       .child(div().px(10).text_size(11.5).text_color(t.muted!).child(`${arrows}Enter runs   Esc closes`))

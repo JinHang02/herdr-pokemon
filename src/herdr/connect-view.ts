@@ -5,7 +5,7 @@ import { div } from 'gpui-kit'
 import type { AsyncContext, Element, FocusHandle, KeyEvent } from 'gpui-kit'
 import { closeOverlay, focused, openOverlay, run } from 'herdr'
 
-import { MOST, scrollRows } from './box'
+import { fitting, MOST, rowsOf, scrollRows } from './box'
 import { fontFamily, theme, viewport, zoom } from './cells'
 import { apply, NAMES, planFor } from './connect'
 import type { Agent, How, Plan as AgentPlan } from './connect'
@@ -231,7 +231,7 @@ export class ConnectView {
   }
 
   rows() {
-    return this.plan?.entries.split('\n').flatMap(line => line.match(new RegExp(`.{1,${COLUMNS}}`, 'g')) ?? '') ?? []
+    return rowsOf(this.plan?.entries ?? '', fitting(COLUMNS))
   }
 
   /** How tall the entries can be, with the buttons still in sight. */
