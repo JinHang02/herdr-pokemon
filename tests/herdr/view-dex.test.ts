@@ -376,7 +376,7 @@ test('a chain with every way in the words of the window', () => {
     { title: 'Evolution', stages: [['Wurmple'], ['Silcoon: Level 7'], ['Beautifly: Level 10']] },
     { title: 'Evolution', stages: [['Wurmple'], ['Cascoon: Level 7'], ['Dustox: Level 10']] },
   ])
-  assert.deepEqual(steps(desk, 869)[0]!.stages[1], ['Alcremie: [Strawberry Sweet] held, by day, at night or at dusk'])
+  assert.deepEqual(steps(desk, 869)[0]!.stages[1], ['Alcremie: [Strawberry Sweet] held'])
   assert.deepEqual(steps(desk, 292)[0]!.stages[1], ['Ninjask: Level 20', 'Shedinja: Comes along'])
   assert.deepEqual(steps(desk, 226)[0]!.stages[1], ['Mantine: With Remoraid in the party'])
   assert.deepEqual(steps(desk, 675)[0]!.stages[1], ['Pangoro: Level 32, with a Dark-type in the party'])

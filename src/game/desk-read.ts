@@ -92,6 +92,12 @@ function onlyTimeOf(some: Stage[]) {
   const [time, ...others] = new Set(some.map(({ way }) => ('time' in way ? way.time : undefined)))
   return time && !others.length ? { when: TIME_TEXT[time] } : {}
 }
+// By day, at night and at dusk: a way that has all of them goes on at any time.
+const ALWAYS = Object.keys(TIME_TEXT).filter(time => time !== 'full-moon')
+const untimed = (some: Stage[]): Stage[] =>
+  ALWAYS.every(time => some.some(({ way }) => 'time' in way && way.time === time))
+    ? some.map(s => ({ ...s, way: { ...s.way, time: undefined } }))
+    : some
 const itemOf = ({ way }: Stage) => (way.kind === 'item' || way.kind === 'hold' ? way.item : undefined)
 
 // ── Did anything shown change ──
@@ -343,7 +349,7 @@ function build(at: Standing, rev: number): Desk {
       ways.set(key, { ...known, only: known.only === only ? only : undefined })
     }
     const texts = [...ways.values()].map(({ text, times, only }) => {
-      const when = times.size ? ` ${orList([...times])}` : ''
+      const when = times.size && times.size < ALWAYS.length ? ` ${orList([...times])}` : ''
       // Before how far a friendship is.
       return text.replace(/( \(.*)?$/, `${when}$1`) + (only ? `, ${only} only` : '')
     })
@@ -635,7 +641,7 @@ export function familyOf(desk: Desk, number: number): EvoStep[] {
       next: targets(stages, { species, form })
         .map(to => {
           const by = stages.filter(s => isSame(targets([s], { species, form })[0], to))
-          return step(to.species, to.form, unique(by.map(s => wayTo(s, to.only))))
+          return step(to.species, to.form, unique(untimed(by).map(s => wayTo(s, to.only))))
         })
         .sort((a, b) => a.number - b.number),
     }

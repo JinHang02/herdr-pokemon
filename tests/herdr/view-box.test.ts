@@ -387,7 +387,14 @@ test('every way that any species evolves by is told, in the party and in the box
                       : way.kind === 'friendship'
                         ? ['friendship']
                         : []
-              const time = 'time' in way && way.time && !(isReady && way.kind === 'level') ? [TIME_TEXT[way.time]] : []
+              // One way for each time there is goes on at any time.
+              const isAlways = ['day', 'night', 'dusk'].every(t =>
+                stages.some(s => 'time' in s.way && s.way.time === t),
+              )
+              const time =
+                'time' in way && way.time && !isAlways && !(isReady && way.kind === 'level')
+                  ? [TIME_TEXT[way.time]]
+                  : []
               for (const need of [...needs, ...time])
                 if (!told.includes(need))
                   missing.push(`${species} ${form} ${gender} Lv ${lv} ${place} ${count}: ${need} in "${told}"`)
@@ -399,7 +406,7 @@ test('every way that any species evolves by is told, in the party and in the box
     text => /(holding a.+|friendship.+|Lv \d+ (?:by|at).+)\1/.test(text) || text.split('holding').length > 2,
   )
   assert.deepEqual(twice, [])
-  assert.ok(words.has('Evolves holding a Strawberry Sweet by day, at night or at dusk.'))
+  assert.ok(words.has('Evolves holding a Strawberry Sweet.'))
   assert.ok(words.has('Also evolves at Lv 37.'))
 })
 
