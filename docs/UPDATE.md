@@ -6,6 +6,8 @@ For an agent that updates [Pokémon Journey for Herdr](../README.md) for a perso
 Update the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/UPDATE.md as it is on GitHub now, not an older copy
 ```
 
+The mod says when there is a newer version. A click on that message copies this line, and so does **Pokemon: copy the update line** in Herdr's palette. **Pokemon: about** says which version is here, and whether there is another. A version from before this message says nothing: update it once with the line above.
+
 By hand it works too: you are then "the person", and run the commands yourself. Commands marked "On a Mac or Linux" are for `sh`, `bash` or `zsh`.
 
 ## Computers that share a party: all together

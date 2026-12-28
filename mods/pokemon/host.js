@@ -17,7 +17,7 @@ import { isObject } from './game/travel-regions.js'
                   
                
                                                        
-                                        
+                                                         
                 
                                                                           
                           
@@ -28,6 +28,8 @@ import { isObject } from './game/travel-regions.js'
                
                                       
               
+                                           
+                 
  
                                            
 
@@ -59,8 +61,11 @@ export const messageOf = (err         ) => (err instanceof Error ? err.message :
 
 // What a copy of the mod can do for the game. The game brings the rest: it outlives the copy.
                                                                 
-                                      
-                                              
+     
+                                                  
+                                  
+     
+                                                               
  
 
 // Herdr calls it `windows`, Node `win32`; Herdr has no `process`.
@@ -149,8 +154,8 @@ export async function createIo(
         },
       })),
     now: () => Date.now(),
-    toast(title, timeout) {
-      const id = herdr.notify({ title, timeout })
+    toast(title, timeout, action) {
+      const id = herdr.notify({ title, timeout, ...(action && { action: { name: action } }) })
       return () => void herdr.closeOverlay(id)
     },
     fill,
@@ -160,6 +165,7 @@ export async function createIo(
     codexDir: codexDir || `${herdr.home()}/.codex`,
     piDir: piDir || `${herdr.home()}/.pi/agent`,
     hook: `${herdr.appHome()}/mods/pokemon/hook.mjs`,
+    version: `${herdr.appHome()}/mods/pokemon/version.txt`,
   }
 }
 

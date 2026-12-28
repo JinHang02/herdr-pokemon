@@ -17,7 +17,7 @@ export type Io = {
   agents(): Seen[]
   now(): number
   after(ms: number, fn: () => void): { cancel(): void }
-  toast(text: string, ms?: number): void
+  toast(text: string, ms?: number, action?: string): void
   redraw(): void
   // Takes what was typed where it means nothing: never an agent's prompt.
   fill(text: string): void
@@ -28,6 +28,8 @@ export type Io = {
   piDir: string
   // The script the agents' hooks run.
   hook: string
+  // The file with this version of the mod.
+  version: string
 }
 export type Store = Record<string, unknown>
 
@@ -59,8 +61,11 @@ export const messageOf = (err: unknown) => (err instanceof Error ? err.message :
 
 // What a copy of the mod can do for the game. The game brings the rest: it outlives the copy.
 export type Outside = Omit<Io, 'after' | 'redraw' | 'toast'> & {
-  /** @returns takes it down again. */
-  toast(text: string, ms?: number): () => void
+  /**
+   * @param action the command a click on it runs.
+   * @returns takes it down again.
+   */
+  toast(text: string, ms?: number, action?: string): () => void
 }
 
 // Herdr calls it `windows`, Node `win32`; Herdr has no `process`.
@@ -149,8 +154,8 @@ export async function createIo(
         },
       })),
     now: () => Date.now(),
-    toast(title, timeout) {
-      const id = herdr.notify({ title, timeout })
+    toast(title, timeout, action) {
+      const id = herdr.notify({ title, timeout, ...(action && { action: { name: action } }) })
       return () => void herdr.closeOverlay(id)
     },
     fill,
@@ -160,6 +165,7 @@ export async function createIo(
     codexDir: codexDir || `${herdr.home()}/.codex`,
     piDir: piDir || `${herdr.home()}/.pi/agent`,
     hook: `${herdr.appHome()}/mods/pokemon/hook.mjs`,
+    version: `${herdr.appHome()}/mods/pokemon/version.txt`,
   }
 }
 

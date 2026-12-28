@@ -11,6 +11,7 @@ import { NOON } from './scenes'
 
 export const STORE = '/data/store.json'
 const REQUEST = '/data/request.json'
+export const VERSION = '/mod/version.txt'
 export const CLAUDE = '/claude/plugins/store/pokemon_claude-code-pokemon-a.json'
 export const save = { ...emptySave(), party: [member('pikachu'), member('eevee')] }
 
@@ -30,6 +31,8 @@ export async function open(files: Record<string, string>) {
     agents: [] as Seen[],
     sh: null as null | ((args: string[]) => number),
     toasts: [] as string[],
+    // What a click on each of them runs, if anything.
+    actions: {} as Record<string, string>,
     // Those taken down again.
     hidden: [] as string[],
     // Answers for Herdr's cores; without it none does. The requests are apart from the files, and not counted.
@@ -44,6 +47,8 @@ export async function open(files: Record<string, string>) {
     // The same for a write, `isIn` the file already or not yet, and for a download.
     landing: (_isIn: boolean): Promise<void> | null => null,
     download: (_url: string): Promise<void> | null => null,
+    // What GitHub has for the version of the mod.
+    github: async () => ({ status: 404, text: '404: Not Found' }),
   }
   const outside: Outside = {
     async read(path) {
@@ -74,24 +79,30 @@ export async function open(files: Record<string, string>) {
           : { code: 0, stdout: cmd === 'env' ? box.commit : cmd === 'sh' ? `${CLAUDE.split('/').at(-1)}\n` : '' },
     fetch: async url => (
       await box.download(url),
-      {
-        status: 200,
-        text: url.endsWith('pokemon.json')
-          ? JSON.stringify(LIST)
-          : url.includes('colorscripts')
-            ? ART
-            : url.endsWith('-species/eevee')
-              ? '{"evolution_chain":{"url":"https://pokeapi.co/api/v2/evolution-chain/1/"}}'
-              : url.endsWith('chain/1/')
-                ? JSON.stringify({ chain: fox })
-                : '{}',
-      }
+      url.endsWith('/version.txt')
+        ? box.github()
+        : {
+            status: 200,
+            text: url.endsWith('pokemon.json')
+              ? JSON.stringify(LIST)
+              : url.includes('colorscripts')
+                ? ART
+                : url.endsWith('-species/eevee')
+                  ? '{"evolution_chain":{"url":"https://pokeapi.co/api/v2/evolution-chain/1/"}}'
+                  : url.endsWith('chain/1/')
+                    ? JSON.stringify({ chain: fox })
+                    : '{}',
+          }
     ),
     now() {
       while (box.isEndless());
       return Date.now() + box.later
     },
-    toast: text => (box.toasts.push(text), () => void box.hidden.push(text)),
+    toast(text, _ms, action) {
+      box.toasts.push(text)
+      if (action) box.actions[text] = action
+      return () => void box.hidden.push(text)
+    },
     fill: () => {},
     home: '/home',
     dataDir: '/data',
@@ -99,6 +110,7 @@ export async function open(files: Record<string, string>) {
     codexDir: '/codex',
     piDir: '/pi',
     hook: '/hook.mjs',
+    version: VERSION,
   }
   // One copy of the mod: its timers end with it.
   const copy = () => {

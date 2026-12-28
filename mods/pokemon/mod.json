@@ -84,6 +84,18 @@
       "command": "pokemon.remove",
       "words": "uninstall strip button"
     },
+    {
+      "title": "Pokemon: copy the update line",
+      "group": "Pokémon",
+      "command": "pokemon.update",
+      "words": "new version newest install agent"
+    },
+    {
+      "title": "Pokemon: update check on / off",
+      "group": "Pokémon",
+      "command": "pokemon.updates",
+      "words": "new version github look"
+    },
     { "title": "Pokemon: about", "group": "Pokémon", "command": "pokemon.about", "words": "credits help" }
   ]
 }

@@ -20,6 +20,7 @@ import { createHost, fileKeeper, importSave, messageOf, sleep } from './host.js'
 import { Away, createCore, findHome, noticeOf, UNREACHED } from './shared.js'
                                                 
 import { isSameScene, prepare } from './strip.js'
+import { createUpdates } from './update.js'
 
                                       
                    
@@ -204,10 +205,15 @@ const lastingIo = (outside         )     => ({
   },
   // Of a read that failed, the notice on the strip tells, should the next one fail too; and of a write that nobody asked
   // for. What a person asked for has an answer of its own.
-  toast(text, ms) {
+  toast(text, ms, action) {
     if (text.includes(UNREACHED) || text === `Pokémon: ${UNSURE}`) return
-    if (hasDesk) held.set(text, ms)
-    else shown = [...shown, { text, ms, at: io.now(), hide: outside.toast(outsideBox(text), ms) }].slice(-9)
+    // Herdr sends a click on it to a copy in sight only.
+    if (action && !sizes.strip.columns) return
+    if (hasDesk) held.set(text, { ms, action })
+    else {
+      const hide = outside.toast(outsideBox(text), ms, action)
+      shown = [...shown, { text, ms, action, at: io.now(), hide }].slice(-9)
+    }
   },
   redraw,
 })
@@ -465,15 +471,33 @@ function keeper(file        )         {
   }
 }
 
+let updates                                              
+// How often it looks whether a day has passed, and how long the start is left alone.
+const UPDATE_MS = 60_000
+const updateToast = () =>
+  `Pokémon: an update is available. Click to copy a line, then paste it to an agent.${together()}`
+const together = () => (home?.keeper ? ' Update all computers that share the party together.' : '')
+function lookForUpdate() {
+  io.after(UPDATE_MS, () => {
+    lookForUpdate()
+    if (!sizes.strip.columns) return
+    updates 
+      .isNew()
+      .then(isNew => isNew && io.toast(updateToast(), 15_000, 'pokemon.update'))
+      // Without a net, or a disk to write to: not worth a word.
+      .catch(() => {})
+  })
+}
+
 // A write may try for 30 s, and one from before a new start never answers.
 const ACT_MS = 40_000
 let isActing = false
 // One of the five windows is open.
 let hasDesk = false
 // What the game had to say meanwhile, which would lie over its buttons.
-const held = new Map                            ()
+const held = new Map                                          ()
 // What it said last, which may stand there as one opens.
-let shown                                                                = []
+let shown                                                                                 = []
 const READ_MS = 3000
 // Two ask for a click on the strip, which may be too late by then, and one for a choice made in the window meanwhile. One
 // more in the box the window tells by itself, and that there is no room the next ball says again.
@@ -496,8 +520,11 @@ export const game = {
     io = lastingIo(outside)
     core = createCore(io)
     host = createHost(io, keeper(fileKeeper(io)))
+    // Not lasting: what a closed copy asked for isn't asked for again.
+    updates = createUpdates(outside)
     enter()
     void bringOver()
+    lookForUpdate()
   },
   /** Every BEAT_MS, half as often while the party sleeps, or seldom out of sight: ends the waits that are over. */
   beat,
@@ -513,6 +540,10 @@ export const game = {
       sizes[place] = { columns, rows }
       // Out of sight till now: hidden, or behind a locked screen.
       if (place === 'strip' && !size.columns) feed.isBack()
+      if (place === 'strip' && !columns) {
+        for (const it of shown) if (it.action) it.hide()
+        shown = shown.filter(it => !it.action)
+      }
       redraw()
     }
     return drawn[place]
@@ -566,12 +597,12 @@ export const game = {
   opened(isOpen         ) {
     hasDesk = isOpen
     if (isOpen)
-      for (const { text, ms, at, hide } of shown.splice(0)) {
+      for (const { text, ms, action, at, hide } of shown.splice(0)) {
         hide()
-        if (Math.abs(io.now() - at) < READ_MS) held.set(text, ms)
+        if (Math.abs(io.now() - at) < READ_MS) held.set(text, { ms, action })
       }
     else {
-      for (const [text, ms] of held) if (isStillSo(text)) io.toast(text, ms)
+      for (const [text, { ms, action }] of held) if (isStillSo(text)) io.toast(text, ms, action)
       held.clear()
     }
     if (engine) io.after(0, () => tell('desk.open', { isOpen }))
@@ -633,6 +664,26 @@ export const game = {
     await host .store.set({ key: 'wish', value })
   },
   toast: (text        ) => io.toast(text),
+  /** For the about page: which version this is, and whether there is another; '' when it can't tell. */
+  async version() {
+    const { own, isOld } = (await updates?.state().catch(logged)) ?? {}
+    if (!own) return ''
+    const news =
+      ' An update is available: choose “Pokémon: copy the update line” in the palette, then paste it to an agent.'
+    return `Version ${own}.${isOld ? news + together() : ''}`
+  },
+  /** Once the line for an agent is copied. */
+  copied: () => `Copied. Paste it to an agent in Herdr, and it updates the mod.${together()}`,
+  /** Looks for updates no longer, or again. @returns which. */
+  async switchUpdates() {
+    try {
+      return (await updates .toggle())
+        ? 'Pokémon: on this computer it looks for a new version once a day.'
+        : 'Pokémon: on this computer it no longer looks for new versions.'
+    } catch (err) {
+      return game.failed || `Couldn't do that: ${messageOf(err)}`
+    }
+  },
   trouble: () => trouble,
   tryAgain: () => void (trouble && (away ? tryNow() : bringOver())),
   back: () => setTrouble(trouble && { ...trouble, isAsking: false }),

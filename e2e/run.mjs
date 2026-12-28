@@ -73,7 +73,7 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty, isForPerson }) {
     ...vars,
   }
 
-  for (const dir of [home, env.TMPDIR, ...(isEmpty ? [app] : [`${app}/layouts`, `${app}/data/pokemon`])])
+  for (const dir of [home, env.TMPDIR, `${app}/data/pokemon`, ...(isEmpty ? [] : [`${app}/layouts`])])
     fs.mkdirSync(dir, { recursive: true })
   const name = mod ? path.basename(mod) : 'pokemon'
   if (!isEmpty)
@@ -92,6 +92,8 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty, isForPerson }) {
   }
   put('shared.json', { ...(isEmpty ? {} : { layout: 'e2e' }), 'frame.welcomed': 'skipped' })
   if (store) put('data/pokemon/store.json', store)
+  // Or each run would ask GitHub for the newest version, and be told of it in the middle.
+  put('data/pokemon/update.json', { isOff: true })
   const downloads = `${app}/data/pokemon/claude-code-pokemon`
   if (!isCold && fs.existsSync(CACHE)) fs.cpSync(CACHE, downloads, { recursive: true })
   if (claude) {

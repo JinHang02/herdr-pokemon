@@ -1,0 +1,146 @@
+// The look for a newer version of the mod: a server of this scenario's own stands in for GitHub. Off, once a day, told
+// once, the line for an agent by a click, on the about page, and gone with the strip.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import http from 'node:http'
+import https from 'node:https'
+import os from 'node:os'
+import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import { person } from '../person.mjs'
+import { store, vars as noon } from './commands.mjs'
+
+export { store }
+
+const SITE = 'raw.githubusercontent.com'
+const made = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon-'))
+process.once('exit', () => fs.rmSync(made, { recursive: true, force: true }))
+const openssl = (...args) => execFileSync('/usr/bin/openssl', args, { cwd: made, stdio: 'ignore', timeout: 20_000 })
+const key = name => ['-newkey', 'rsa:2048', '-nodes', '-subj', `/CN=${name}`, '-keyout', `${name}.key`]
+const by = ['-CA', 'ca.pem', '-CAkey', 'ca.key', '-CAcreateserial', '-extfile', 'names']
+fs.writeFileSync(`${made}/names`, `subjectAltName=DNS:${SITE}\n`)
+openssl('req', '-x509', ...key('ca'), '-days', '2', '-out', 'ca.pem')
+openssl('req', ...key('site'), '-out', 'site.csr')
+openssl('x509', '-req', '-in', 'site.csr', ...by, '-days', '2', '-out', 'site.pem')
+
+const asked = []
+let newest = ''
+const secret = { key: fs.readFileSync(`${made}/site.key`), cert: fs.readFileSync(`${made}/site.pem`) }
+const site = https.createServer(secret, ({ method, url, headers }, response) => {
+  asked.push({ method, url, headers })
+  response.end(newest)
+})
+// All that Herdr itself loads comes through here, and nothing goes on to the net.
+const proxy = http.createServer().on('connect', ({ url }, socket) => {
+  socket.on('error', () => {})
+  if (url !== `${SITE}:443`) return socket.end('HTTP/1.1 502 Not here\r\n\r\n')
+  socket.write('HTTP/1.1 200 OK\r\n\r\n')
+  site.emit('connection', socket)
+})
+await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve))
+proxy.unref()
+export const vars = {
+  ...noon,
+  HTTPS_PROXY: `http://127.0.0.1:${proxy.address().port}`,
+  SSL_CERT_FILE: `${made}/ca.pem`,
+}
+
+const [MINUTE, DAY] = [60_000, 24 * 60 * 60_000]
+
+export default async function (box) {
+  const { app, run, shot, restart, status, until } = box
+  const w = person(box)
+  const { now, till, told, key, isBoxShut } = w
+  const { palette } = JSON.parse(fs.readFileSync(`${app}/mods/pokemon/mod.json`, 'utf8'))
+  const pick = title => {
+    const { command, args } = palette.find(p => p.title === title)
+    run(command, args)
+  }
+  const kept = () => JSON.parse(fs.readFileSync(`${app}/data/pokemon/update.json`, 'utf8'))
+  const own = fs.readFileSync(`${app}/mods/pokemon/version.txt`, 'utf8').trim()
+  const news = () => now().toasts.filter(text => text.includes('an update is available'))
+  const messages = () => status().overlays.filter(name => name === 'toast').length
+  const later = async ms => {
+    run(`pokemon.later ${ms}`)
+    await sleep(1500)
+  }
+  const about = async name => {
+    pick('Pokemon: about')
+    const { answer } = (await till(s => s.box?.answer.includes('PokeAPI'))).box
+    await sleep(300)
+    shot(name)
+    key('escape')
+    await isBoxShut()
+    return answer
+  }
+
+  // Off, as every test's Herdr starts.
+  await w.ready()
+  await later(DAY)
+  assert.deepEqual(asked, [])
+
+  // On, and the first look finds the same version.
+  newest = `${own}\n`
+  pick('Pokemon: update check on / off')
+  await until(() => kept().isOff === false)
+  await sleep(300)
+  shot('update-on')
+  await later(MINUTE)
+  assert.equal(asked.length, 1)
+  assert.deepEqual([asked[0].method, asked[0].url], ['GET', '/JinHang02/herdr-pokemon/main/mods/pokemon/version.txt'])
+  console.log('sent with it:', JSON.stringify(asked[0].headers))
+  assert.deepEqual(news(), [])
+  assert.match(await about('update-about-same'), new RegExp(`^Version ${own}\\.$`, 'm'))
+
+  // Another one, a day later: told once, and a click on the message copies the line.
+  newest = 'ba9876543210\n'
+  await later(DAY)
+  await told('an update is available')
+  await sleep(300)
+  shot('update-told')
+  assert.equal(now().action, 'pokemon.update')
+  // As the message does it when it is clicked.
+  run(now().action)
+  const guide = fs.readFileSync(path.join(import.meta.dirname, '../../docs/UPDATE.md'), 'utf8')
+  const [, line] = /^```text\n(.*)\n```$/m.exec(guide)
+  await till(s => s.copied === line)
+  await sleep(300)
+  shot('update-copied')
+  assert.match(await about('update-about-news'), /An update is available: choose “Pokémon: copy the update line”/)
+
+  // The next day it is not told again.
+  await later(DAY)
+  assert.deepEqual([asked.length, news().length], [3, 1])
+
+  // Hidden, its click would reach nobody: the message goes with the strip.
+  newest = 'cccccccccccc\n'
+  await later(DAY)
+  assert.equal(news().length, 2)
+  // The state tells of it just before Herdr shows it.
+  await sleep(300)
+  const before = messages()
+  pick('Pokemon: hide / show')
+  await until(function theMessageIsGone() {
+    return messages() < before
+  })
+  shot('update-hidden')
+  pick('Pokemon: hide / show')
+  await till(s => s.isDrawn)
+
+  // Off again: nothing more is asked.
+  pick('Pokemon: update check on / off')
+  await until(() => kept().isOff)
+  await later(3 * DAY)
+  assert.equal(asked.length, 4)
+
+  // On, and known after a restart, which asks nothing that day.
+  pick('Pokemon: update check on / off')
+  await until(() => !kept().isOff)
+  await later(MINUTE)
+  assert.equal(asked.length, 5)
+  await w.again(restart)
+  assert.match(await about('update-about-restarted'), /An update is available/)
+  assert.deepEqual(news(), [])
+}

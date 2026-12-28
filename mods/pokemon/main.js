@@ -29,6 +29,7 @@ import { sharePages } from './shared.js'
 import { createSheets } from './sheets.js'
                                       
 import { P, SIZES, snapTo } from './strip.js'
+import { LINE } from './update.js'
                                     
 
 // Cells at the normal size; the small one is the game's to know.
@@ -91,6 +92,9 @@ let art
                
               
                   
+                
+                                                          
+                
             
               
  
@@ -636,6 +640,14 @@ export default class Pokemon extends View {
     else run('app.restart')
   }
 
+  // A click on the message about an update, or the palette. Told at once, also over a window and when the game can't start.
+  copyUpdate(cx              ) {
+    // The person's clipboard is no test's to change.
+    if (test) test.copied = LINE
+    else cx.write_to_clipboard(LINE)
+    herdr.notify({ title: game.copied() })
+  }
+
   switchSize() {
     const isSmall = (game.state()                     ).size === 'small'
     void game.command('pokemon', `size ${isSmall ? 'normal' : 'small'}`).then(answer => {
@@ -652,6 +664,8 @@ export default class Pokemon extends View {
         if (name === 'size') this.switchSize()
         else if (isWindow(name)) openDesk({ to: name })
         else if (name === 'about') openBox('about', true)
+        else if (name === 'update') this.copyUpdate(cx)
+        else if (name === 'updates') void game.switchUpdates().then(title => herdr.notify({ title }))
         else if (name === 'connect' || name === 'disconnect' || name === 'remove') openConnect(name)
         else if (name === 'share' || name === 'use' || name === 'stop') openConnect(name)
         else if (test) await this.play(test, name, args, cx)
@@ -706,9 +720,10 @@ export default class Pokemon extends View {
     const { toast, agents, exec } = io
     later = ahead
     io.now = () => Date.now() + later
-    io.toast = (text, ms) => {
+    io.toast = (text, ms, action) => {
       toasts.push(text)
-      return toast(text, ms)
+      if (action) all.action = action
+      return toast(text, ms, action)
     }
     const all = (test = {
       asked: 0,
@@ -724,6 +739,8 @@ export default class Pokemon extends View {
       looks: 0,
       gits: 0,
       restarts: 0,
+      copied: '',
+      action: '',
       at: 0,
       last: '',
     })
@@ -741,7 +758,7 @@ export default class Pokemon extends View {
 
   publish(test      ) {
     if (test.isQuiet || Date.now() - test.at < 200) return
-    const { asked, frames, drawMs, balls, answer, late, agents, looks, gits, restarts } = test
+    const { asked, frames, drawMs, balls, answer, late, agents, looks, gits, restarts, copied, action } = test
     const shown = cells()
     const lines = shown?.lines.map(runs => runs.map(([text]) => text).join('')) ?? []
     const strip = leader ?? copies.find(c => !c.isButton && !c.box)
@@ -761,6 +778,8 @@ export default class Pokemon extends View {
       looks,
       gits,
       restarts,
+      copied,
+      action,
       toasts,
       startedAt,
       height: strip?.block?.size?.px,

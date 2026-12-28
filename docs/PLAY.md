@@ -35,6 +35,10 @@ Balls are free and never run out; one flies at a time. Catching and petting need
 
 The palette has the mod's other commands too. Type `pokemon`: it spells them without the accent.
 
+## A newer version
+
+Once a day the mod looks whether there is one, and says so once: "Pokémon: an update is available." Click that message, and the line that updates the mod is copied: paste it to an agent. Missed it? **Pokemon: about** says it too, and **Pokemon: copy the update line** copies the line at any time. **Pokemon: update check on / off** turns the look off on this computer, or on again.
+
 ## The five windows
 
 | Window  | On the strip    | In the palette       | In the command box        |

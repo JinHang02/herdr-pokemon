@@ -131,7 +131,7 @@ Then the person lets Pi run a test that passes, in Herdr: the party cheers.
 - A click on a Pokémon opens its menu, a click on a wild one throws a Poké Ball. **Menu** on the strip opens into the Party, the Pokédex, the PC Box, the Mart and the map of the regions. **Pokemon…** in the palette opens a box for commands: `help` lists them. The [README](../README.md#play) has the rest.
 - Finished turns and commits of any agent earn XP. Pokémon that glow gold are ready to evolve.
 - What you did, and what is left for them to do.
-- To get a newer version later, they paste the line at the top of [UPDATE.md](UPDATE.md).
+- To get a newer version later, they paste the line at the top of [UPDATE.md](UPDATE.md). The mod says when there is one, and a click on that message copies the line. **Pokemon: update check on / off** turns that off.
 
 ## What is recorded
 
@@ -140,6 +140,7 @@ Where this guide says "Mac", a Linux or Windows computer is meant too, unless it
 - **Nothing about you or your work leaves the computer.** A party you share goes to your own computers only. What the download sites see is [below](#what-is-loaded-from-the-net).
 - **The save** is in `~/.config/herdr-app/data/pokemon`. Beside it is a copy (`store.json.last`), made at each start and once an hour: should the save ever be damaged, the game goes on from that and tells you.
 - **The Claude Code mod's save**, in `~/.claude/plugins/store`, is read while there is no party here, to bring that one over. It is never changed.
+- **The look for a newer version:** `update.json` beside the save holds when the mod last asked, the version GitHub had and the one here, and whether you turned it off.
 - **Pictures it draws** are in `mods/pokemon-pictures` in Herdr's folder. **Pokemon: remove from my layout** deletes them.
 - **Commits:** for any agent on this Mac, the mod runs `git log` in its folder when a turn ends, and once a minute while one goes on. The save keeps the ids of the last 200, and nothing else of them.
 - **A connected agent** tells a script of the mod each shell command and its result, subagents and compactions; Claude Code and Pi tell it failed edits too, and Claude Code each finished reply. For Codex the script also reads the end of Codex's own log of the session, to learn whether the command failed. It writes at most one short line for each into `~/.local/state/pokemon-herdr`: what happened (such as "tests passed", and whether a subagent ran them), when, in which terminal, failures in a row, a commit's short id, and for Codex a short code made from the folder. No command, output, prompt or path is kept, and the script sends nothing. The save keeps when the last 200 paid runs of subagents' tests ended, and in which terminal.
@@ -153,8 +154,11 @@ Where this guide says "Mac", a Linux or Windows computer is meant too, unless it
 | The strip's small sprites, and the list of Pokémon            | gitlab.com                                                                | about 10 KB for each Pokémon met, for good; the list for 30 days  |
 | How a Pokémon evolves                                         | pokeapi.co                                                                | 20 to 120 KB for each, for good                                   |
 | The large pictures of Pokémon and items, for the five windows | cdn.jsdelivr.net, or raw.githubusercontent.com when that has none to give | in `art`: 100 MB at most, then those not looked at for longest go |
+| `version.txt`, 12 letters and digits: the newest version      | raw.githubusercontent.com                                                 | nothing: the note of it is `update.json` in `data/pokemon`        |
 
-Each is loaded when it is first needed, not before. These sites see which Pokémon and items are asked for, and your IP address as any site does.
+The pictures and evolutions are loaded when they are first needed, not before. These sites see which Pokémon and items are asked for, and your IP address as any site does.
+
+**The newest version** is asked for once in 24 hours at most, however often Herdr starts, and only while the strip is in sight. An answer that isn't a version, or none, is passed over without a word till the next day. When GitHub has another version than this computer, a message says so, once for each. Nothing is installed, and nothing of the answer is shown, copied or run: the line that a click copies is in the mod. **Pokemon: update check on / off** in the palette turns it off on this computer, and nothing is asked any more; the same again turns it on. A copy that you changed or built yourself differs from GitHub's too, so it is told of an update as well: turn it off there.
 
 **Without a net** the game goes on with what it has: XP, items and the windows work, and one that is ready evolves from its window. On the strip, the gold glow of one that was never looked up waits for the net. In place of a large picture that isn't there yet stands a plain mark, or the mod's own drawing of the item; it is tried again after a minute. A Pokémon whose sprite was never loaded can't show in the strip or turn up until the net is back; a message says so. So the very first start needs the net. **Pokemon: remove from my layout** deletes the large pictures; the rest goes with the save, as in [UNINSTALL.md](UNINSTALL.md).
 

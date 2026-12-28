@@ -256,6 +256,25 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Palette: Pokémon…, about, hide / show, switch size      | box:31, 124, 173, 175         | box-open, box-about                   | ok        |
 | The Poké Ball in the bar                                | button:37, 45, 74             | button-shown-dark, button-hidden-dark | ok        |
 
+### The look for a newer version
+
+`update` has a server of its own in GitHub's place. The tests without a file are in `tests/herdr/update.test`.
+
+| Feature                                                                        | Check                        | Capture                              | Result    |
+| ------------------------------------------------------------------------------ | ---------------------------- | ------------------------------------ | --------- |
+| Asked for once a day, of one small file, a minute after the start              | update:91, 92, 115           |                                      | ok        |
+| The same version is no news                                                    | update:94                    |                                      | ok        |
+| Another one is told once, over a restart too                                   | update:100, 115, 145         | update-told                          | ok        |
+| A click on the message copies the line of UPDATE.md, and says so               | update:103, 108              | update-copied                        | ok        |
+| About says which version is here, and whether there is another                 | update:95, 111, 144          | update-about-same, update-about-news | ok        |
+| Off: nothing is asked; on again                                                | update:82, 87, 134, 136, 142 | update-on                            | ok        |
+| With the strip hidden the message goes, as a click would reach nobody          | update:125                   | update-hidden                        | ok        |
+| A page in its place, no net, no answer: not a word, and no second try that day | 77, 107                      |                                      | unit only |
+| Two Herdrs, two copies, a reload, a clock set back: once a day all the same    | 149, 161, 170, 182           |                                      | unit only |
+| While one of the five windows is open: told after it                           | 242                          |                                      | unit only |
+| With a shared party: all its computers together                                | 251                          |                                      | unit only |
+| The version: of every file of both mods, the same on any system                | tests/herdr/build.test:55    |                                      | unit only |
+
 ### The layout
 
 | Feature                                                                   | Check                 | Capture                  | Result |

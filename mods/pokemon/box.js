@@ -37,8 +37,8 @@ const ROW = 24
 export const MOST = 0.85
 const AROUND = 130
 
-const ABOUT = `Pokémon Journey for Herdr
-Your party levels up while your coding agents work.
+const about = (version        ) => `Pokémon Journey for Herdr
+Your party levels up while your coding agents work.${version && `\n${version}`}
 
 Sprites: pokemon-colorscripts by phoneybadger (MIT), built from PokéSprite.
 Item pictures: PokeAPI/sprites, PokéSprite and, changed, PokéRogue assets (CC BY-NC-SA 4.0).
@@ -226,7 +226,8 @@ export class Box {
       closeOverlay(this.id)
       return openDesk({ to })
     }
-    const answer = args.toLowerCase() === 'about' ? ABOUT : await game.command(command, args, COLUMNS)
+    const answer =
+      args.toLowerCase() === 'about' ? about(await game.version()) : await game.command(command, args, COLUMNS)
     if (!this.isShut && turn === this.runs) {
       this.answer = insideBox(answer) + (answer.startsWith('No Pokémon called') ? '\nhelp lists every command.' : '')
       this.isDirty = true

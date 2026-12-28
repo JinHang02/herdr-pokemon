@@ -678,6 +678,7 @@ function still(t: TestContext) {
   Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
   t.after(() => Object.assign(globalThis, { window }))
 }
+const copied: string[] = []
 async function strip() {
   const view = new (Pokemon as any)()
   let due = () => {}
@@ -686,6 +687,7 @@ async function strip() {
     spawn: (work: any) => void work(cx),
     notify() {},
     timer: { after: (_: number, fn: any) => (timers++, (due = () => fn(cx))) },
+    write_to_clipboard: (text: string) => void copied.push(text),
   }
   view.init({}, cx)
   for (let i = 0; i < 20; i++) await soon()
@@ -727,12 +729,48 @@ test('every entry of the palette does something', async t => {
   for (const command of ours!) {
     clock += 100_000
     asked = []
-    herdr.ran.length = 0
+    herdr.ran.length = herdr.told.length = 0
     herdr.waiting.splice(0).forEach(done => done(command.replace('pokemon.', '')))
     await soon()
-    assert.equal(asked.length + herdr.ran.length, 1, command)
+    assert.equal(asked.length + herdr.ran.length + herdr.told.length, 1, command)
   }
   view.close()
+})
+
+test('a click on the message of an update copies the line for an agent and says so; another entry turns the look for one off', async t => {
+  const { LINE } = await import('../../src/herdr/update')
+  still(t)
+  const { mock: switched } = t.mock.method(game, 'switchUpdates', async () => 'It no longer looks.')
+  const { view, beat } = await strip()
+  beat()
+  const choose = async (command: string) => {
+    herdr.waiting.splice(0).forEach(done => done(command))
+    await soon()
+  }
+  copied.length = 0
+  await choose('update')
+  assert.deepEqual([copied, switched.callCount()], [[LINE], 0])
+  assert.match(herdr.told.join(), /^Copied\. Paste it to an agent/)
+  await choose('updates')
+  assert.deepEqual([herdr.told.slice(1), copied.length], [['It no longer looks.'], 1])
+  view.close()
+})
+
+test('about says which version this is, and nothing of it when it cannot tell', async t => {
+  let version = 'Version 0123456789ab. An update is available.'
+  t.mock.method(game, 'version', async () => version)
+  for (const says of [version, '']) {
+    version = says
+    const box = open()
+    await enter(box, 'about')
+    await soon()
+    assert.ok(
+      box.answer.startsWith(
+        `Pokémon Journey for Herdr\nYour party levels up while your coding agents work.\n${says && `${says}\n`}\nSprites`,
+      ),
+    )
+    box.close()
+  }
 })
 
 test('the box shows a command as it is typed there; an answer that comes once it is shut names the palette entry', async () => {

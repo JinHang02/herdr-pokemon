@@ -788,3 +788,15 @@ describe('the rest of the host', () => {
     assert.equal(stored().save.party[0].species, 'eevee')
   })
 })
+
+test('a click on a message runs a command only when it was given one', async () => {
+  const asked: object[] = []
+  const io = await open({ notify: (it: object) => (asked.push(it), 'o1') })
+  io.toast('Hello', 5)
+  io.toast('Bye', 5, 'pokemon.update')
+  assert.deepEqual(asked, [
+    { title: 'Hello', timeout: 5 },
+    { title: 'Bye', timeout: 5, action: { name: 'pokemon.update' } },
+  ])
+  assert.equal(io.version, `${root}/app/mods/pokemon/version.txt`)
+})

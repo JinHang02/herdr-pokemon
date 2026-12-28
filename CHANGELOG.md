@@ -12,6 +12,7 @@
 - Wild Pokémon wait while a window is open. A window takes the game's last message off the screen, and tells it again after it closes when there was no time to read it.
 - From the windows a Pokémon evolves without a net too: what evolves into what is in the mod.
 - Computers that share a party have to be updated together: see docs/UPDATE.md.
+- The mod says when there is a newer version: it looks on GitHub once a day, and a click on the message copies the line to paste to an agent. It installs nothing by itself. "Pokemon: about" says which version is here, and "Pokemon: update check on / off" turns the look off.
 - Guides for agents, each with one line to paste: docs/INSTALL.md, UPDATE.md, MIGRATE.md, SHARE.md and UNINSTALL.md. docs/PLAY.md is for the person who plays.
 - Every agent Herdr shows feeds the party. Claude Code, Codex and Pi can be connected for more: tests, pushes, installs. Codex and Pi were tried with the real programs: with Codex, failed and long commands are told right, and with several open each one's calls go to its own terminal.
 - Claude Code, once connected, earns for each finished reply, also while it has background jobs. Commits are found once a minute during a turn, for every agent.
