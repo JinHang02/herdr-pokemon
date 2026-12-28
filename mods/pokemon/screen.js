@@ -145,7 +145,6 @@ export class Screen {
 
   // Closed by Herdr and not by the game, it answers no to what it asked.
   close() {
-    this.handle.release()
     if (open?.id !== this.props.overlay) return
     // Until the game has closed it too, or it would open again.
     open .id = ''
