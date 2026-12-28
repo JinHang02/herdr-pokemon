@@ -440,7 +440,7 @@ test("a ball's page says how it does now, and has the button that takes it into 
     return { ...it, page: it.texts.slice(from + 1) }
   }
   const RULES = 'It flies only when it beats the free Poké Ball, and a miss costs nothing. So none is wasted.'
-  const money = ["You'll have ₽40,600 left", 'Max 41', '1', 'Buy for ₽1,000']
+  const money = ["You'll have ₽40,600 left", '10', 'Max 41', '1', 'Buy for ₽1,000']
   const night: Moment = { phase: 'night', wild: null }
   const dusk = (bag: Record<string, number>, ball: string, moment: Moment) =>
     page(withBalls(bag, ball, moment), 'dusk-ball').page
@@ -500,6 +500,24 @@ test("a ball's page says how it does now, and has the button that takes it into 
   assert.deepEqual(menu('great-ball', 'great-ball'), [buy, used])
   assert.deepEqual(menu('ultra-ball', FREE_BALL), [buyUltra])
   assert.deepEqual([menu(FREE_BALL, 'great-ball'), menu(FREE_BALL, FREE_BALL)], [[use], [used]])
+})
+
+test('ten at once: beside the most, for whoever can buy more than ten', () => {
+  const at = (money: number, bag: Record<string, number> = {}, more: Partial<MartPlace> = {}) => {
+    const desk = withBalls(bag, FREE_BALL, NOON, money)
+    return drawn(mart, desk, { ...on(desk, 'great-ball'), ...more })
+  }
+  const links = (it: ReturnType<typeof at>) => it.ids.filter(id => id === 'ten' || id === 'most')
+  assert.deepEqual(links(at(299)), [])
+  assert.deepEqual(links(at(300)), [])
+  assert.deepEqual(links(at(3000)), ['most'], 'ten is the most')
+  assert.deepEqual(links(at(3300)), ['ten', 'most'])
+  assert.deepEqual(links(at(9_999_999, { 'great-ball': 989 })), ['most'], 'the Bag holds ten more')
+  assert.deepEqual(links(at(9_999_999, { 'great-ball': 999 })), [])
+  for (const count of [1, 4, 11]) assert.deepEqual(at(3300, {}, { count }).press('ten'), { count: 10, had: 0 })
+  assert.equal(at(3300, {}, { count: 10 }).press('ten'), undefined, 'it is ten')
+  // Of no other thing are so many bought.
+  assert.ok(!drawn(mart, all, on(all, 'rare-candy')).ids.includes('ten'))
 })
 
 test('what a ball costs: too little, one ₽ short, just enough, and millions', () => {

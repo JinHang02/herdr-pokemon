@@ -512,6 +512,18 @@ function sheet(hands: Hands<MartPlace>): Element {
                   .min_w(0)
                   .child(note(ui, { text: ware.why!, kind: ware.isBad ? 'bad' : 'plain' })),
               )
+              .when(isBall && ware.most > 10, row =>
+                row.child(
+                  button(ui, {
+                    id: 'ten',
+                    kind: 'link',
+                    label: '10',
+                    speech: 'Make it 10',
+                    off: ware.count === 10 ? 'It is 10' : undefined,
+                    onPress: () => hands.set(step(ware, 10 - ware.count)),
+                  }),
+                ),
+              )
               .when(ware.most > 1, row =>
                 row.child(
                   button(ui, {
