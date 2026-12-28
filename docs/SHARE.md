@@ -78,7 +78,7 @@ It worked when both Macs show the same Pokémon and the same ₽. What you do on
 - **Each Mac has its own** strip size, `off`, wild Pokémon, and Undo. The region is the same everywhere.
 - **Each Mac goes by its own clock.** In another time zone it shows another time of day and other weather, and who evolves only at night evolves when it is night there.
 - **Another address or name:** `hc machine rm studio`, then add it again with the new address; or `hc machine rename studio den`. A name has small letters, digits, `-`, `_` and `.`, and no spaces. The party is found again.
-- **Stop:** **Pokemon: stop sharing** on a Mac that uses the party gives it its own one back. That one also gets what the agents there earned while `studio` was away. On the Mac that keeps it, the party stays there alone. Do this before you [uninstall](UNINSTALL.md) the mod from a Mac.
+- **Stop:** **Pokemon: stop sharing** on a Mac that uses the party gives it its own one back. That one also gets what the agents there earned while `studio` was away. If the connection dropped in the middle of paying them and `studio` is still away, nobody can tell whether they were paid: the Mac says so, and `studio`'s party gets it when you use it again. On the Mac that keeps it, the party stays there alone. Do this before you [uninstall](UNINSTALL.md) the mod from a Mac.
 - **You stopped on a Mac while `studio` was away?** Then `studio` doesn't know, and doesn't pay for that Mac's agents. Choose **Pokemon: stop sharing** and then **Pokemon: share this party** on `studio` once.
 
 ## Move the party to another Mac by hand
