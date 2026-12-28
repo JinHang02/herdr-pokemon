@@ -406,6 +406,35 @@ describe('a computer that stops sharing with something owed', () => {
     await b.pass(20_000)
     assert.deepEqual([mine(files), paidIn(theirs())], [pay(9, 1), pay(0)])
   })
+
+  for (const drop of ['before', 'after'] as const)
+    for (const isBack of [true, false])
+      test(`a payment whose answer was lost ${drop} it landed, with that computer ${isBack ? 'back' : 'still away'}`, async () => {
+        const files = using()
+        let b = await herdr(files)
+        await b.pass(5000)
+        cores.dropNext = drop
+        cores.whenDropped = cut
+        await b.turn()
+        await b.pass(60_000)
+        await b.told({ tests: true })
+        b.kill()
+        if (isBack) mend()
+        stopping(files)
+        b = await herdr(files)
+        await b.pass(20_000)
+        const isLeft = drop === 'before'
+        // While nobody can tell where it is, no other party gets it.
+        assert.deepEqual(mine(files), pay(isLeft && isBack ? 7 : 5, 1))
+        assert.deepEqual(paidIn(theirs()), pay(isLeft ? 0 : 2))
+        // Playing there again settles that too.
+        b.kill()
+        mend()
+        files[STORE] = JSON.stringify({ ...stored(files), wish: { do: 'use', id: 'a', name: 'den' } })
+        b = await herdr(files)
+        await b.pass(20_000)
+        assert.deepEqual([mine(files).xp + paidIn(theirs()).xp, stored(files).owed.sent], [7, {}])
+      })
 })
 
 test('while its own core gives no answer at a start, an agent on another computer is not paid for here', async () => {

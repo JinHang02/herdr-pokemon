@@ -1,7 +1,8 @@
 // What the agents on this computer earned and a shared party hasn't been paid yet. It is in this computer's store.json
 // from the moment it is earned, as the computer that keeps the party can be away for days.
-import { newId } from '../game/save'
+import { LEDGER, loadLedger, newId } from '../game/save'
 import { isObject } from '../game/travel-regions'
+import type { Store } from './host'
 
 // `work`: how many of them count as time together.
 type Pay = { xp: number; work: number }
@@ -75,4 +76,18 @@ export function createOwed(out: {
       isPaying = false
     },
   }
+}
+
+/**
+ * What is owed once the party of the computer `on` is left: a payment that never got there is for the next one.
+ * @param party its store, over which none can land any more.
+ */
+export function takenBack(owed: unknown, on: string, party: Store): unknown {
+  if (!isObject(owed)) return owed
+  const { sent, ...rest } = owed as Owed
+  const { [on]: payment, ...others } = sent
+  if (!payment) return owed
+  const isThere = payment.n <= (loadLedger(party[`${LEDGER}${rest.by}`]).paid ?? 0)
+  const [xp, work] = isThere ? [0, 0] : [payment.xp, payment.work]
+  return { ...rest, xp: rest.xp + xp, work: rest.work + work, sent: others }
 }

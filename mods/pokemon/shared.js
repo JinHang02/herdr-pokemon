@@ -5,6 +5,7 @@ import { COLUMNS } from './grid.js'
                                           
 import { COPY_MS, fileKeeper, keepCopy, LOCAL, mended, messageOf, parse, safely, sleep, storePath } from './host.js'
                                                      
+import { takenBack } from './owed.js'
 
 export const FORMAT = 1
 // `writers`: each machine's last write, by an id of its own; one that plays the party is there, and pays for the agents
@@ -312,15 +313,15 @@ export async function findHome(io    , onAway                     , core = creat
     throw new Away('silent')
   }
 
-  // So that the machine `on` pays for the agents here again.
+  // So that the machine `on` pays for the agents here again, and what its party never got is owed to the next one.
   async function leave(on        ) {
     const me = await core.id()
     for (let tries = 1; tries <= TRIES; tries++) {
       const { value, version } = await core.get(on)
-      const { doc } = readDoc({ value, version })
-      if (!doc.writers?.[me]) return
+      const { doc, store } = readDoc({ value, version })
       const next = { ...doc, writers: without(doc.writers, [me]), left: { ...doc.left, [me]: io.now() } }
-      if ((await core.set(on, next, version)) !== 'conflict') return
+      if (doc.writers?.[me] && (await core.set(on, next, version)) === 'conflict') continue
+      return change(own => (own.owed ? { ...own, owed: takenBack(own.owed, on, store) } : own))
     }
   }
 
