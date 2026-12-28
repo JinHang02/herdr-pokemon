@@ -92,8 +92,14 @@ export const MAX_ACTS = 300
 
 // The XP one session has earned, by member id: only that session ever writes it, so sessions running side by
 // side can't lose each other's XP. `at`: when it last wrote. `friendship`: its work credit by member id, in ms of time
-// together (see friendship.ts).
-                                                                                                                   
+// together (see friendship.ts). `paid`: the last payment it got of those that may be made twice (see src/herdr/owed.ts).
+                      
+            
+                            
+               
+                                     
+               
+ 
 
 // Store keys of session ledgers start with this.
 export const LEDGER = 'xp:'
@@ -336,7 +342,13 @@ export function loadLedger(raw         )         {
   const xp = tally()
   for (const [id, n] of Object.entries(isObject(l.xp) ? l.xp : {})) if (count(n)) xp[id] = count(n)
   const friendship = loadFriendship(l.friendship)
-  return { at: count(l.at), xp, money: count(l.money), ...(Object.keys(friendship).length ? { friendship } : {}) }
+  return {
+    at: count(l.at),
+    xp,
+    money: count(l.money),
+    ...(Object.keys(friendship).length ? { friendship } : {}),
+    ...(count(l.paid) ? { paid: count(l.paid) } : {}),
+  }
 }
 
 // The XP in `xp` above `counted`, by member id.

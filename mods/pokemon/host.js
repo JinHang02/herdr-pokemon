@@ -55,7 +55,7 @@ const unsure = () => Object.assign(new Error(UNSURE), { name: 'Unsure' })
                 
  
 // What stays with each machine, in its store.json, whoever keeps the party.
-export const LOCAL = ['hooks', 'imported', 'shared', 'wish']
+export const LOCAL = ['hooks', 'imported', 'owed', 'shared', 'wish']
 
 export const messageOf = (err         ) => (err instanceof Error ? err.message : String(err))
 
@@ -282,13 +282,14 @@ export function createHost(io    , keeper = fileKeeper(io)) {
       if (start !== starts) throw unsure()
     }
   }
-  // One at a time: whether Herdr's compare and its write are one step for two writes at once isn't promised.
-  let last                   = Promise.resolve()
+  // One at a time: whether Herdr's compare and its write are one step for two writes at once isn't promised. But one that
+  // waits for another machine holds up none of this one's own.
+  const last = new Map                          ()
   function change(key        , value          ) {
-    const [read, start] = [seen.get(key) ?? latest, starts]
+    const [read, start, at] = [seen.get(key) ?? latest, starts, keeperOf(key)]
     seen.delete(key)
-    const run = last.catch(() => {}).then(() => write(key, value, read, start))
-    last = run
+    const run = (last.get(at) ?? Promise.resolve()).catch(() => {}).then(() => write(key, value, read, start))
+    last.set(at, run)
     return run
   }
   const pass = async () => ({})
@@ -313,11 +314,11 @@ export function createHost(io    , keeper = fileKeeper(io)) {
       delete: e => change(e.key),
       // For a new start: one of the writes may never end.
       async letGo() {
-        last = Promise.resolve()
+        last.clear()
         starts++
       },
       /** Once no write is under way. */
-      settled: () => last.catch(() => {}),
+      settled: () => Promise.allSettled(last.values()),
     },
     clock: { now: async () => io.now(), sleep: e => sleep(io, e.ms) },
     // The game keeps its downloads in the cache folder this names.

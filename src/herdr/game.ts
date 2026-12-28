@@ -17,6 +17,7 @@ import { createFeed, gitIn } from './feed'
 import { piecesOf } from './grid'
 import { createHost, fileKeeper, importSave, messageOf, sleep } from './host'
 import type { Io, Keeper, Outside } from './host'
+import { createOwed } from './owed'
 import { Away, createCore, findHome, noticeOf, UNREACHED } from './shared'
 import type { Core, Home, Wish } from './shared'
 import { isSameScene, prepare } from './strip'
@@ -54,7 +55,10 @@ let engine: Engine | undefined
 let trouble: Trouble | null = null
 let core: Core
 let home: Home | undefined
-// Why the shared party can't be used, while it can't: the game rests, nothing is written to it and no agent is paid.
+// This computer's store.json, wherever the party is.
+let own: Keeper
+// Why the shared party can't be used, while it can't: the game rests, nothing is written to it, and what the agents earn
+// is owed.
 let away: Away | null = null
 // How often it is asked for again. One of these that never ends holds up the next for a while only.
 const AWAY_MS = 10_000
@@ -122,6 +126,7 @@ function recover() {
   cutAt = io.now()
   lane = Promise.resolve()
   void host!.store.letGo()
+  owed.letGo()
   // With a notice up there is nothing to start: once the shared party is back, or the person says so.
   if (!trouble) (engine ? begin(true) : bringOver()).catch(logged)
 }
@@ -175,10 +180,11 @@ function beat(apart = (work: () => unknown) => void work()) {
     if (place === 'strip' && isVisited()) apart(() => (enter(), isDue(place, now) && draw(place)))
     else if (isDue(place, now)) apart(() => (enter(), draw(place)))
   }
-  // While it rests too: what the agents do then is marked as seen, or it would be paid for later.
+  // While it rests too: the agents work on.
   if ((engine || away) && now - lookedAt >= AGENTS_MS) {
     lookedAt = now
     look(now).catch(logged)
+    pay()
   }
   if (away && Math.abs(now - askedAt) >= AWAY_MS) void askAgain()
 }
@@ -227,12 +233,35 @@ const lastingIo = (outside: Outside): Io => ({
 })
 
 const tell = (event: string, e: object) => void engine?.call(event, e).catch(logged)
-const earn = (xp: number, isWork: boolean) => void (away || tell('agent.earn', { xp, isWork }))
+// What stays with this computer under `key`. The host refuses a key that isn't as last read, and an older read can be
+// answered after the last write.
+const kept = (key: string) => ({
+  load: () => host!.store.get({ key }),
+  async save(value: unknown) {
+    await host!.store.get({ key })
+    await host!.store.set({ key, value })
+  },
+})
+const owed = createOwed({
+  ...kept('owed'),
+  now: () => io.now(),
+  pay: payment => engine!.call('agent.pay', payment),
+})
+// A shared party is owed it first: nobody knows when it can be reached. `off` is this computer's own, and in its own file.
+async function earn(xp: number, isWork: boolean) {
+  if (!home?.keeper) return tell('agent.earn', { xp, isWork })
+  const { save } = (await own.load()).store as { save?: { isOff?: boolean } }
+  if (save?.isOff) return
+  await owed.add(xp, isWork)
+  pay()
+}
+// Its own party too: what was still owed when this computer stopped using another's.
+const pay = () => void (engine && !away && owed.pay(home?.on ?? 'here').catch(logged))
 // The last mood told of: one from before the game was there is told again.
 let mood: { mood: string; since?: number } | undefined
 const feed = createFeed({
   mood: (event, since) => tell('agent.mood', (mood = { mood: event, since })),
-  earn,
+  earn: (xp, isWork) => void earn(xp, isWork).catch(logged),
   cheer: () => tell('agent.feel', { happening: 'cheer' }),
   git: gitIn((...all) => io.exec(...all)),
   pays: (agent, startedAt) => home?.keeper?.pays?.(agent, startedAt) ?? true,
@@ -249,7 +278,7 @@ const events = createEvents({
   paid: feed.paid,
   feel: (happening, isQuiet) => tell('agent.feel', { happening, isQuiet }),
   clones: count => tell('agent.clones', { count }),
-  earn: xp => earn(xp, true),
+  earn: xp => void earn(xp, true).catch(logged),
   reply: feed.reply,
 })
 async function look(now: number) {
@@ -464,14 +493,13 @@ async function play(found = home) {
 
 // The party's, wherever it is kept: known once `home` is.
 function keeper(file: Keeper): Keeper {
-  const kept = () => home?.keeper ?? file
-  const own = fileKeeper(io, false)
+  const party = () => home?.keeper ?? file
   return {
     async load(isFresh) {
       if (away) throw away
-      return kept().load(isFresh)
+      return party().load(isFresh)
     },
-    write: (next, over) => kept().write(next, over),
+    write: (next, over) => party().write(next, over),
     get local() {
       return home && !home.keeper ? undefined : own
     },
@@ -543,6 +571,7 @@ export const game = {
     game.failed = ''
     io = lastingIo(outside)
     core = createCore(io)
+    own = fileKeeper(io, false)
     host = createHost(io, keeper(fileKeeper(io)))
     // Not lasting: what a closed copy asked for isn't asked for again.
     updates = createUpdates(outside)

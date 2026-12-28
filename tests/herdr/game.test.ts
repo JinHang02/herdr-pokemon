@@ -684,22 +684,22 @@ const WAITING =
 const EVENTS = '/home/.local/state/pokemon-herdr/events.jsonl'
 const agent = (status: Seen['status']): Seen => ({ address: 'a', status, focused: true, folder: null, isLocal: true })
 
-test('a start without the Mac that keeps the party waits: no starter, no pay, and it begins by itself', async t => {
+test('a start without the Mac that keeps the party waits: no starter, and it begins by itself, with all that was earned', async t => {
   const { game, box, copy, until, view, cores, own, xp, party } = await away(true)
   t.after(copy())
   await until(() => game.trouble()?.text === WAITING)
   assert.deepEqual([game.trouble()!.isAway, view(), party()], [true, null, undefined])
   assert.equal(await game.command('pokemon', 'party'), WAITING)
   assert.deepEqual(await game.suggest('pa'), [])
-  // A turn, a test run and a reply while it waits.
+  // A turn and a test run while it waits, and a reply from before it looked.
   const other = (status: Seen['status']) => ({ ...agent(status), address: 'b', focused: false })
   box.agents = [agent('working'), other('working')]
   box.files[EVENTS] = `${JSON.stringify({ t: Date.now(), terminal: 'a', happenings: [], tests: true, reply: true })}\n`
   await until(() => stored(box.files).hooks?.offset === box.files[EVENTS]!.length)
   box.agents = [agent('working'), other('done')]
-  const { looks } = box
-  await until(() => box.looks > looks + 2)
-  const { hooks, ...rest } = stored(box.files)
+  await until(() => stored(box.files).owed?.xp === 7)
+  const { hooks, owed, ...rest } = stored(box.files)
+  assert.deepEqual([owed.work, owed.sent], [1, {}])
   assert.deepEqual(rest, JSON.parse(JSON.stringify({ ...own, shared: { id: 'a', name: 'den' } })))
   const asked = cores.asked.length
   await sleep(1000)
@@ -709,10 +709,11 @@ test('a start without the Mac that keeps the party waits: no starter, no pay, an
   await until(() => party())
   assert.deepEqual([party(), game.trouble(), box.toasts], [['p', 'e'], null, []])
   await until(() => (game.state() as any).isWorking)
-  await sleep(500)
-  assert.equal(xp(), 0, 'what was done meanwhile is not paid')
+  await until(() => xp() === 7)
   box.files[EVENTS] += `${JSON.stringify({ t: Date.now(), terminal: 'a', happenings: [], reply: true })}\n`
-  await until(() => xp() === 2)
+  await until(() => xp() === 9)
+  await sleep(1500)
+  assert.equal(xp(), 9, 'once')
 })
 
 test('an older start, held up, ends once the game plays: it takes nothing from it', async t => {
@@ -757,7 +758,7 @@ test('one read that fails is no reason to wait, nor a toast', async t => {
   assert.deepEqual([[...texts], box.toasts], [[null], []])
 })
 
-test('the line drops: the game rests behind the notice, takes nothing, and comes back by itself with what changed', async t => {
+test('the line drops: the game rests behind the notice, takes nothing, and comes back by itself with what changed and what was earned', async t => {
   const { game, box, copy, until, view, cores, doc, xp, party } = await away(false)
   t.after(copy())
   await until(view)
@@ -788,7 +789,7 @@ test('the line drops: the game rests behind the notice, takes nothing, and comes
   await until(() => !game.trouble() && party()?.join() === 'e,p')
   box.later += 10_000
   await sleep(1000)
-  assert.deepEqual([xp(), box.toasts, doc().save.party[0].id], [0, [], 'e'])
+  assert.deepEqual([xp(), box.toasts, doc().save.party[0].id], [2, [], 'e'])
   assert.match(await game.command('pokemon', 'buy fire stone'), /^(Bought|Not enough)/)
 })
 

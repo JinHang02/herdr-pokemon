@@ -396,7 +396,9 @@ export async function findHome(io: Io, onAway: (why: Away) => void, core = creat
   } catch (err) {
     const why = err instanceof Away ? err : new Away('silent', messageOf(err))
     const no = () => Promise.reject(why)
-    return { keeper: { load: no, write: no }, on: pointer?.id ?? null, name: pointer?.name ?? null }
+    // Of an agent on another machine nobody can tell who pays for it.
+    const pays: Keeper['pays'] = ({ isLocal }) => isLocal
+    return { keeper: { load: no, write: no, pays }, on: pointer?.id ?? null, name: pointer?.name ?? null }
   }
 }
 

@@ -253,6 +253,10 @@ function countLedgers(ledgers: Record<string, Ledger>) {
 }
 // A ledger nobody has written to for this long belongs to a session that has ended: it's folded into the save.
 const LEDGER_STALE_MS = 24 * 60 * 60_000
+// When a ledger with `paid` was last written to, for all who look: folded and removed, it could no longer tell a payment
+// made again from a new one.
+// shortcut: it keeps some 40 bytes for each Pokémon that ever earned in it; drop those released if one grows large.
+const NEVER_STALE = Number.MAX_SAFE_INTEGER
 // How many syncs apart stale ledgers are folded, and folded ones removed.
 const FOLD_EVERY = 30
 let syncs = 0
@@ -2053,9 +2057,11 @@ async function evolveNow(
   }
 }
 
-// XP for the whole party, written to this session's own ledger; anyone due evolves, one after another. `isWork`: a
-// passing test run or a commit, which also counts as WORK_MS of time together (in the same ledger, so once).
-async function earn($: EngineInterface, amount: number, isWork = false) {
+// XP for the whole party, written to this session's own ledger; anyone due evolves, one after another. `work`: how many
+// passing test runs and commits it is for, each of which also counts as WORK_MS of time together (in the same ledger, so
+// once). `owed`: made again until it is known to be there, also by a later session, so it goes to a ledger of its own
+// that keeps its number. Whether the party was off is asked as it is earned.
+async function earn($: EngineInterface, amount: number, work: number, owed?: { by: string; n: number }) {
   await ready
   await landed($)
   let leveledUp = false
@@ -2066,20 +2072,23 @@ async function earn($: EngineInterface, amount: number, isWork = false) {
     again(async () => {
       const latest = saveIn(await $.store.get('save'))
       // Off in another session since this one last synced: no XP either.
-      if (latest.isOff) return
+      if (latest.isOff && !owed) return
       const before = withExtra(latest, extra).party.map(m => level(m.xp))
       // This session's ledger was folded while it sat idle a day: its XP goes to a fresh one.
-      if (latest.folded?.includes(ledgerKey)) {
+      if (!owed && latest.folded?.includes(ledgerKey)) {
         const fresh = `${LEDGER}${newId()}${newId()}`
         await update($, ledger, () => fresh)
         ledgerKey = fresh
       }
-      const own = loadLedger(await $.store.get(ledgerKey))
-      const paid = earnInto(own, latest.party, amount, Date.now())
-      await $.store.set(ledgerKey, befriend(paid, own.friendship, latest.party, isWork ? WORK_MS : 0))
+      const key = owed ? `${LEDGER}${owed.by}` : ledgerKey
+      const own = loadLedger(await $.store.get(key))
+      if (owed && owed.n <= (own.paid ?? 0)) return
+      const paid = earnInto(own, latest.party, amount, owed ? NEVER_STALE : Date.now())
+      const next = befriend(paid, own.friendship, latest.party, work * WORK_MS)
+      await $.store.set(key, owed ? { ...next, paid: owed.n } : next)
       isPaid = true
       // Only a friendship evolver needs an evolution check for it.
-      isBefriended = isWork && latest.party.some(m => m.next?.some(s => s.way.kind === 'friendship'))
+      isBefriended = work > 0 && latest.party.some(m => m.next?.some(s => s.way.kind === 'friendship'))
       isRedrawn = isOtherParty(latest, save)
       save = latest
       countLedgers(await readLedgers($))
@@ -2097,8 +2106,14 @@ async function earn($: EngineInterface, amount: number, isWork = false) {
       $.ui.invalidate('ui.render')
     })
   }
-  if (isRedrawn) await refreshParty($)
-  if (leveledUp || isBefriended) await learnEvolutions($)
+  // It is paid by now, however long the pictures take.
+  background(
+    $,
+    (async () => {
+      if (isRedrawn) await refreshParty($)
+      if (leveledUp || isBefriended) await learnEvolutions($)
+    })(),
+  )
 }
 
 // A wild visitor at most as tall as the party's tallest, or as the strip lets it be with no one in the party.
@@ -3833,7 +3848,9 @@ export const register: Register = on => {
 
   // Herdr's agents (src/herdr/feed.ts). A turn's pay and its hop come apart there: every agent earns, and only the one
   // looked at moves the party.
-  on('agent.earn', async ($, e) => background($, earn($, e.xp, e.isWork)))
+  on('agent.earn', async ($, e) => background($, earn($, e.xp, Number(Boolean(e.isWork)))))
+  // Settles once it is there, or was before.
+  on('agent.pay', async ($, e) => earn($, e.xp, e.work, e))
   on('agent.feel', async (_$, e) => {
     if (e.isQuiet && e.happening === 'compact-end') status = { ...status, isCompacting: false }
     else feel(e.happening)
