@@ -86,7 +86,7 @@ let tick = () => {}
 const open = () =>
   new Box('mod-pokemon', {
     bind_keys() {},
-    focus_handle() {},
+    focus_handle: () => ({ release() {} }),
     timer: { every: (_: number, fn: any) => (tick = () => fn({ notify() {} })) },
   } as any)
 const enter = async (box: InstanceType<typeof Box>, line = '') => {
@@ -117,6 +117,21 @@ test("the palette's Enter, still held, runs nothing; pressed anew it shows the p
   await enter(box)
   assert.deepEqual(asked, ['pokemon party'])
   box.close()
+})
+
+test('the box, a screen and the dialog give all they took of the keyboard back, however often they open', () => {
+  let held = 0
+  const cx = {
+    bind_keys() {},
+    focus_handle: () => (held++, { focus() {}, release: () => void held-- }),
+    timer: { every() {} },
+  } as any
+  for (let n = 0; n < 3; n++) {
+    new Box('mod-pokemon', cx).close()
+    new ConnectView('mod-connect', agentPages('connect'), cx).close()
+    new Screen({ view: 'screen', overlay: 'o1' }, cx).close()
+  }
+  assert.equal(held, 0)
 })
 
 test('closed, it gives the keys back to the terminal; to a screen its own line opened, it leaves them', async () => {
@@ -272,7 +287,7 @@ test('the clock set back, no box is waited for and no screen thought to have the
   new Screen(
     { overlay: null } as any,
     {
-      focus_handle: () => ({ is_focused: () => true }),
+      focus_handle: () => ({ is_focused: () => true, release() {} }),
       timer: { every: (_: number, fn: any) => fn({ notify() {} }) },
     } as any,
   )
@@ -635,7 +650,7 @@ test('each evolution opens a screen of its own, also right behind one that was c
     'open dialog,true',
   )
   const view = new Screen({ view: 'screen', overlay: overlay()! }, {
-    focus_handle: () => ({ focus() {}, is_focused: () => false }),
+    focus_handle: () => ({ focus() {}, is_focused: () => false, release() {} }),
     timer: { every() {} },
   } as any)
   view.close()

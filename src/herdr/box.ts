@@ -275,6 +275,7 @@ export class Box {
     if (this.isShut) return
     this.isShut = true
     if (box === this) box = null
+    this.handle.release()
     this.input.release()
     this.scroll.release()
     const at = !this.hasGivenWay && focusOf(focused())
