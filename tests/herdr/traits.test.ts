@@ -111,7 +111,7 @@ test('of three alike in the party each choice says which one it is for, and that
   const s = { ...BOX, at: 'b2' }
   assert.deepEqual(
     slotsOf(s, desk).map(slot => slot.choice?.label),
-    ['Shiny Eevee, Lv 22', 'Eevee, Lv 22, second', 'Eevee, Lv 22, third'].map(name => `Swap with ${name}`),
+    ['Shiny Eevee, Lv\u00a022', ...three(name => name).slice(1)].map(name => `Swap with ${name}`),
   )
   const [shiny, plain] = desk.party
   assert.match(

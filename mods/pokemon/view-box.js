@@ -208,7 +208,6 @@ export function joins(m     , out                 , desk      , isTold         )
     .join(' ')
 }
 
-const PLACES = ['lead', 'second', 'third']
                                                                   
 /** The party's three places, each with what a press there does with the chosen one of the box. */
 export function slotsOf(s          , desk      )         {
@@ -219,8 +218,7 @@ export function slotsOf(s          , desk      )         {
     const isAimed = mon !== undefined && mon.id === s.aim
     if (m?.place !== 'box') return { ...(mon ? { mon } : {}), isAimed }
     if (!mon) return { choice: { label: 'Move to party', act: { do: 'move', id: m.id, to: 'party' } }, isAimed }
-    const isAlike = party.some(o => o !== mon && named(o) === named(mon) && o.level === mon.level)
-    const label = `Swap with ${named(mon)}, Lv ${mon.level}${isAlike ? `, ${PLACES[i]}` : ''}`
+    const label = `Swap with ${longName(mon, desk)}`
     return { mon, choice: { label, act: { do: 'swap', out: mon.id, in: m.id } }, isAimed }
   })
 }

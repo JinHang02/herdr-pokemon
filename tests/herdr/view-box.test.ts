@@ -173,7 +173,7 @@ test('a boxed one has a press for each of the party of three, by ids, and what i
   assert.deepEqual(
     slots.map(slot => slot.choice),
     [0, 1, 2].map(i => ({
-      label: `Swap with ${['Charmeleon, Lv 24', 'Kakuna, Lv 12', 'Volt, Lv 19'][i]}`,
+      label: `Swap with ${['Charmeleon, Lv\u00a024', 'Kakuna, Lv\u00a012', 'Volt, Lv\u00a019'][i]}`,
       act: { do: 'swap', out: `p${i}`, in: 'b93' },
     })),
   )
@@ -203,7 +203,9 @@ test('party members alike in name and level are told apart by their place', () =
   const twins = change(SAVES.kanto, s => ({ party: [s.party[0]!, s.party[1]!, { ...s.party[1]!, id: 'p2' }] }))
   assert.deepEqual(
     slotsOf(at(twins), twins).map(slot => slot.choice!.label),
-    ['Swap with Charmeleon, Lv 24', 'Swap with Kakuna, Lv 12, second', 'Swap with Kakuna, Lv 12, third'],
+    ['Charmeleon, Lv\u00a024', 'Kakuna, Lv\u00a012 (Party, no.\u00a02)', 'Kakuna, Lv\u00a012 (Party, no.\u00a03)'].map(
+      name => `Swap with ${name}`,
+    ),
   )
 })
 
