@@ -21,13 +21,13 @@ Why: a version of commit `5b69909` or older drops the notes by which a newer one
 It is a whole number, and must be the same on all computers that share a party. **Pokemon: about** says it, and so does this, with Herdr open or closed. On a Mac or Linux:
 
 ```sh
-cat "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/pokemon/version.txt"
+cat "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}/mods/pokemon/version.txt"
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
-$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
 Get-Content "$app\mods\pokemon\version.txt"
 ```
 

@@ -27,4 +27,11 @@ test("the guides find Herdr's folder where Herdr itself does, in XDG_CONFIG_HOME
   for (const { file, text } of ['sh', 'python', 'powershell'].flatMap(blocks))
     for (const line of text.split('\n').filter(l => l.includes('HERDR_APP_HOME')))
       assert.match(line, /XDG_CONFIG_HOME/, file)
+  // A command in the middle of a sentence as well.
+  for (const file of fs.readdirSync(DOCS).filter(f => f.endsWith('.md')))
+    assert.doesNotMatch(
+      fs.readFileSync(new URL(file, DOCS), 'utf8'),
+      /\$\{HERDR_APP_HOME:-(?!\$\{XDG_CONFIG_HOME)/,
+      file,
+    )
 })
