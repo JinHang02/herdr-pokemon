@@ -15,7 +15,7 @@ import { messageOf } from './host.js'
                                     
 
 const AGENTS          = ['claude', 'codex', 'pi']
-                                                                                
+                                                                                              
 // What a page waits for, for some seconds at most: answers whether it came.
                                                        
                     
@@ -25,7 +25,7 @@ const AGENTS          = ['claude', 'codex', 'pi']
               
                                              
                
-                                             
+                                                                                   
                                   
                                                                               
                                                                
@@ -37,6 +37,14 @@ const REST_MS = 600
 const UNTIL_MS = 5000
 // No yes takes this long: reading or writing a file hangs, and holds no one here.
 const STUCK_MS = 30_000
+// Herdr ends work of over 500 ms without an error, and what waited for it waits for ever. Nothing else runs meanwhile,
+// so the next beat comes late: see game.ts. A look that was only slow does no harm beside a second one; a yes that still
+// goes on must not be called undone, and has UNTIL_MS.
+const CUT_MS = 500
+const SETTLE_MS = 1000
+const CUT =
+  'This took too long, and Herdr stopped it. The computer may be busy just now. Try again: that only looks, and writes nothing.'
+const UNDONE = 'Your yes took too long, and Herdr stopped it before it was done. Say it again, or leave it at No.'
 const LINE = 17
 // Of the notes: how high a line is, about how many letters it takes, and the gap under it.
 const NOTE = { line: 21, letters: 80, gap: 12 }
@@ -146,6 +154,12 @@ export class ConnectView {
   yesAt = 0
   isDirty = false
   isShut = false
+  beatAt = Date.now()
+  // When Herdr may have cut off what is waited for, and how often in a row.
+  cutAt = Infinity
+  cuts = 0
+  // Counts what the person asked for: an answer to anything before that is dropped.
+  turn = 0
   waits                                                                   = []
 
   constructor(id        , pages        , cx              ) {
@@ -156,7 +170,11 @@ export class ConnectView {
     this.handle.focus()
     cx.timer.every(WATCH_MS, cx => {
       if (this.isShut) return
-      if (Date.now() - this.openedAt < KEYS_LATE_MS) this.handle.focus()
+      const now = Date.now()
+      if (now - this.openedAt < KEYS_LATE_MS) this.handle.focus()
+      if (this.isBusy && now - this.beatAt >= CUT_MS) this.cutAt = now
+      this.beatAt = now
+      if (this.io && !this.waits.length && now - this.cutAt >= (this.plan ? UNTIL_MS : SETTLE_MS)) this.lookAgain()
       this.waits = this.waits.filter(({ check, end, done }) => {
         const is = check()
         if (is || Date.now() > end) done(is)
@@ -170,6 +188,20 @@ export class ConnectView {
 
   async show(io         ) {
     this.io = io
+    this.turn++
+    this.cuts = 0
+    await this.look(io)
+  }
+
+  /** After a cut, never the yes itself: a look tells whether it was carried out, and can't write anything twice. */
+  lookAgain() {
+    this.cutAt = Infinity
+    if (this.cuts++) this.rest({ file: '', entries: '', notes: [], refusal: CUT, isCut: true })
+    else void this.look(this.io , this.plan ? [UNDONE] : [])
+  }
+
+  async look(io         , first           = []) {
+    const { turn } = this
     Object.assign(this, { plan: null, isBusy: true, said: '', isDirty: true })
     const plan = await this.pages[this.page] .look(io).catch(err => ({
       file: '',
@@ -177,7 +209,8 @@ export class ConnectView {
       notes: [],
       refusal: `It didn't work: ${messageOf(err)}`,
     }))
-    if (!this.isShut) this.rest(plan)
+    if (!this.isShut && (this.isBusy || this.plan?.isCut) && turn === this.turn)
+      this.rest({ ...plan, notes: [...first, ...plan.notes] })
   }
 
   /** What it needs didn't start: that alone is left to say. */
@@ -188,6 +221,7 @@ export class ConnectView {
   }
 
   rest(plan      , said = '') {
+    this.cutAt = Infinity
     Object.assign(this, { plan, said, isBusy: false, at: 0, shownAt: Date.now(), isDirty: true })
     this.scroll.scroll_to_item(0)
     // A click gave them to a button that is gone.
@@ -205,7 +239,8 @@ export class ConnectView {
   buttons()           {
     if (this.isBusy) return []
     if (!this.text()) return ['No', `Yes, ${this.pages[this.page] .verb}`]
-    return [this.isAtEnd() ? 'Close' : `Next: ${this.pages[this.page + 1] .name}`]
+    const on = this.isAtEnd() ? 'Close' : `Next: ${this.pages[this.page + 1] .name}`
+    return this.plan?.isCut ? ['Try again', on] : [on]
   }
 
   isAtEnd() {
@@ -214,7 +249,8 @@ export class ConnectView {
 
   choose(i        ) {
     if (this.isBusy || Date.now() - this.shownAt < REST_MS) return
-    if (i === 1) return void this.yes(this.plan )
+    if (i === 1 && !this.text()) return void this.yes(this.plan )
+    if (i === 0 && this.plan?.isCut) return void this.show(this.io )
     // Drawn once more before it is gone, the last page stays the page.
     if (this.isAtEnd()) return closeOverlay(this.id)
     this.page++
@@ -222,12 +258,13 @@ export class ConnectView {
   }
 
   async yes(plan      ) {
-    Object.assign(this, { isBusy: true, isDirty: true, yesAt: Date.now() })
+    const turn = ++this.turn
+    Object.assign(this, { isBusy: true, isDirty: true, yesAt: Date.now(), cuts: 0 })
     const until        = check => new Promise(done => this.waits.push({ check, end: Date.now() + UNTIL_MS, done }))
     const said = await this.pages[this.page] .apply(this.io , plan, until).catch(
       err => `It didn't work: ${messageOf(err)}`,
     )
-    if (!this.isShut) this.rest(plan, said)
+    if (!this.isShut && turn === this.turn) this.rest(plan, said)
   }
 
   rows() {

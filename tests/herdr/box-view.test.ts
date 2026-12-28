@@ -59,6 +59,7 @@ const { default: Pokemon } = await import('../../src/herdr/main')
 const { closeScreen, hasKeys, openScreen, overlay, Screen } = await import('../../src/herdr/screen')
 const { game } = await import('../../src/herdr/game')
 const { noticeOf, sharePages } = await import('../../src/herdr/shared')
+const { connect } = await import('../../src/herdr/connect')
 
 // The game's own, before the tests' stand-in.
 const play = game.command
@@ -674,6 +675,22 @@ test('after a yes to one of several shared parties there is no next one', async 
   view.close()
 })
 
+test('two looks at the shared parties, as after a cut, name each computer once', async () => {
+  const doc = { format: 1, state: 'live', writers: {}, store: '{"save":{}}' }
+  const core = {
+    machines: async () => ['ant', 'bee'].map(name => ({ id: name, name, state: 'connected' })),
+    get: async () => ({ value: doc, version: 1 }),
+  }
+  const pages = sharePages('use', { core: () => core as any, wish: async () => {}, restart() {} })
+  const io = { read: async () => null, dataDir: '/d' } as any
+  const { look } = pages[0]!
+  await Promise.all([look(io), look(io)])
+  assert.deepEqual(
+    pages.map(page => page.id),
+    ['ant', 'bee'],
+  )
+})
+
 test('a yes that hangs holds no one longer than 30 s', async () => {
   let isHung = false
   const io = {
@@ -718,6 +735,152 @@ test('the entries leave room for the buttons under them in the 85% of the window
     Object.assign(globalThis, { window })
     view.close()
   }
+})
+
+// A dialog over one settings file. What Herdr cuts off never answers, and the dialog's next beat comes 500 ms late.
+function cutting() {
+  const file = { text: '{}', reads: 0, writes: 0 }
+  // How many of the next reads or writes are cut off; a write lands all the same.
+  const cut = { reads: 0, writes: 0 }
+  const never = () => new Promise<never>(() => {})
+  const io = {
+    claudeDir: '/c',
+    codexDir: '/x',
+    piDir: '/p',
+    hook: '/app/mods/pokemon/hook.mjs',
+    read: async () => (file.reads++, cut.reads && cut.reads-- ? never() : file.text),
+    write: async (_: string, text: string, was: string) => {
+      assert.equal(was, file.text)
+      file.writes++
+      file.text = text
+      if (cut.writes && cut.writes--) await never()
+    },
+    exec: async (cmd: string) => ({ code: 0, stdout: cmd === 'node' ? 'v22.18.0' : 'ok' }),
+  }
+  let beat = (_: object) => {}
+  const view = new ConnectView('mod-connect', agentPages('connect'), {
+    focus_handle: () => ({ focus() {}, release() {} }),
+    timer: { every: (_: number, fn: typeof beat) => (beat = fn) },
+  } as any)
+  const pass = async (ms: number, step = 50) => {
+    for (const end = clock + ms; clock < end;) {
+      clock += step
+      beat({ notify() {} })
+      for (let n = 0; n < 20; n++) await soon()
+    }
+  }
+  const held = () => pass(500, 500)
+  const press = async (...keys: string[]) => {
+    await pass(700)
+    for (const key of keys) view.press(key)
+    await pass(50)
+  }
+  return { view, io, file, cut, pass, held, press }
+}
+
+test('a dialog whose look Herdr cut off looks once more by itself; cut again, it says so and can be told to try again', async () => {
+  const { view, io, file, cut, pass, held, press } = cutting()
+  cut.reads = 1
+  void view.show(io as any)
+  await held()
+  assert.equal(view.text(), 'One moment…')
+  await pass(1100)
+  assert.deepEqual([view.buttons(), file.reads], [['No', 'Yes, connect'], 2])
+
+  cut.reads = 2
+  void view.show(io as any)
+  await held()
+  await pass(1100)
+  await held()
+  await pass(1100)
+  assert.match(view.text(), /took too long.*Try again: that only looks, and writes nothing/)
+  assert.deepEqual(view.buttons(), ['Try again', 'Next: Codex'])
+  await pass(5000)
+  assert.equal(file.reads, 4, 'no third time by itself')
+  await press('enter')
+  assert.deepEqual([view.buttons(), view.page, file.writes], [['No', 'Yes, connect'], 0, 0])
+
+  cut.reads = 2
+  void view.show(io as any)
+  await held()
+  await pass(1100)
+  await held()
+  await pass(1100)
+  await press('right', 'enter')
+  assert.deepEqual([view.page, file.writes], [1, 0], 'the other button goes on, and is no yes')
+  view.close()
+})
+
+test('a yes that Herdr cut off is never carried out again by itself: a look tells whether it was', async () => {
+  const { view, io, file, cut, pass, held, press } = cutting()
+  await view.show(io as any)
+  cut.reads = 1
+  await press('right', 'enter')
+  await held()
+  await pass(5100)
+  assert.deepEqual([view.buttons(), view.at, file.writes], [['No', 'Yes, connect'], 0, 0])
+  assert.match(view.notes()[0]!, /Herdr stopped it before it was done/)
+
+  // Cut off once the file is written.
+  cut.writes = 1
+  await press('right', 'enter')
+  await held()
+  await pass(5100)
+  assert.equal(view.text(), 'Claude Code is already connected.')
+  assert.equal(file.writes, 1)
+  assert.equal(file.text, connect('{}', 'claude', io.hook), 'each entry once')
+  view.close()
+})
+
+test('held up but not cut off, a dialog waits for its yes, and keeps what came of it also after its own look', async () => {
+  const { view, io, file, pass, held, press } = cutting()
+  await view.show(io as any)
+  let land = () => {}
+  const { write } = io
+  io.write = async (...of) => {
+    await new Promise<void>(done => (land = done))
+    return write(...of)
+  }
+  await press('right', 'enter')
+  await held()
+  await pass(3000)
+  view.press('escape')
+  assert.deepEqual([view.text(), herdr.closed], ['One moment…', []], 'it may still be written')
+  await pass(2100)
+  assert.deepEqual(view.buttons(), ['No', 'Yes, connect'])
+  land()
+  await pass(50)
+  assert.match(view.text(), /^Connected\./)
+  assert.deepEqual([view.buttons(), file.writes], [['Next: Codex'], 1])
+
+  // A page that waits for Herdr is not cut off, and may have a file to put back.
+  view.pages = [{ ...view.pages[0]!, apply: async (_io, _plan, until) => `came: ${await until(() => false)}` }]
+  file.text = '{}'
+  void view.show(io as any)
+  await press('right', 'enter')
+  await held()
+  await pass(4400)
+  assert.equal(view.text(), 'One moment…')
+  await pass(200)
+  assert.equal(view.text(), 'came: false')
+  view.close()
+})
+
+test('a look that is only slow still answers after the dialog has said that it took too long', async () => {
+  const { view, io, pass, held } = cutting()
+  const { read } = io
+  const lands: (() => void)[] = []
+  io.read = async () => (await new Promise<void>(done => lands.push(done)), read())
+  void view.show(io as any)
+  for (let n = 0; n < 2; n++) {
+    await held()
+    await pass(1100)
+  }
+  assert.deepEqual([view.buttons()[0], lands.length], ['Try again', 2])
+  lands[1]!()
+  await pass(50)
+  assert.deepEqual(view.buttons(), ['No', 'Yes, connect'])
+  view.close()
 })
 
 test('a start that fails is told in the dialog, which can be closed, and in the box', async t => {

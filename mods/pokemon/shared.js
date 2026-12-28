@@ -532,7 +532,7 @@ export function sharePages(
   }
 
   // The machines aren't known before it looks: their pages then take the place of this one.
-  const pages = [
+  const pages         = [
     page(
       how,
       '',
@@ -592,8 +592,9 @@ export function sharePages(
             missing(' To share one, choose “Pokémon: share this party” on the computer that has it.').join('\n') ||
               'No connected computer shares a party. On the computer that has the party, choose “Pokémon: share this party”. Then add that computer here in Settings → Machines and try again.',
           )
-        pages.splice(0, 1, ...found)
-        return found[0] .look(io)
+        // Unless a look before this one has put them there.
+        if (pages[0] .id === how) pages.splice(0, 1, ...found)
+        return pages[0] .look(io)
       },
       { do: how },
     ),
