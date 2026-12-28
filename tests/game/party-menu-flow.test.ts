@@ -371,6 +371,17 @@ test("SUMMARY names a nicknamed one's species", KIT, async ($, on) => {
   expect(text).toContain('#133 · Eevee · Normal')
 })
 
+test('SUMMARY says the types of the form it is', KIT, async ($, on) => {
+  const sprites = { ...net().sprites, 'rattata-alola': halves(...RATTATA) }
+  const saved = { ...emptySave(), party: [member('rattata', { form: 'alola' })] }
+  const w = await begin($ as never, on as never, saved, undefined, undefined, { ...net(), sprites })
+  await cmd($, 'pokemon', 'party')
+  const band = await mountBand($, 30, 140)
+  await clickOn(band, RATTATA[0], w.clock)
+  await choose(band, 'SUMMARY')
+  expect(await menuText(band)).toContain('#19 · Rattata (Alola) · Dark/Normal')
+})
+
 test('PET makes it happy and writes nothing', KIT, async ($, on) => {
   const { w, band } = await setUp($ as never, on as never, pair())
   const before = JSON.stringify(w.saveNow())

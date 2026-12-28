@@ -2974,7 +2974,7 @@ function menuData(m        )           {
   }
   const into = (item        ) =>
     namesOf((m.next ?? []).filter(st => st.way.kind === 'item' && st.way.item === item)).join(' or ') || undefined
-  const types = SPECIES[m.species]?.types ?? []
+  const types = typesOf(m.species, m.form)
   // SPECIES is in the downloaded list's order, Pokédex order: no wait for the download.
   const dex = Object.keys(SPECIES).indexOf(m.species)
   const next = xpForLevel(lv + 1)
