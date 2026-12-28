@@ -369,6 +369,42 @@ describe('exactly once', () => {
   })
 })
 
+test('with an earlier copy in the place of a damaged save nothing is paid again, and what it still owed is paid', async () => {
+  for (const isPaid of [true, false]) {
+    cores.put('a', { ...cores.get('a').value, writers: {}, store: JSON.stringify({ save: theirs().save }) })
+    const files = using()
+    let b = await herdr(files)
+    await b.pass(5000)
+    cut()
+    await b.pass(20_000)
+    await b.told({ tests: true })
+    b.kill()
+    // The copy is made as it starts.
+    b = await herdr(files)
+    await b.pass(5000)
+    await b.told({ tests: true })
+    if (isPaid) {
+      mend()
+      await b.pass(20_000)
+      assert.deepEqual(paidIn(theirs()), pay(10, 2))
+    }
+    b.kill()
+    files[STORE] = ''
+    mend()
+    b = await herdr(files)
+    await b.pass(30_000)
+    const paid = isPaid ? 10 : 5
+    assert.deepEqual(paidIn(theirs()), pay(paid, paid / 5))
+    assert.match(b.box.toasts.join(), /earlier copy.*What your agents earned lately may be missing/)
+    // Its agent is seen, and from there on each line counts.
+    await b.told({})
+    await b.told({ tests: true })
+    await b.pass(10_000)
+    assert.deepEqual(paidIn(theirs()), pay(paid + 5, paid / 5 + 1), 'and it goes on')
+    b.kill()
+  }
+})
+
 test('a payment let go of at a new start, that ends after all, takes none of the next with it', async () => {
   const answers: (() => void)[] = []
   const paid: number[] = []
