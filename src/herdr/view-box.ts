@@ -957,7 +957,7 @@ const bare = (ui: Ui, title: string) =>
 function right(hands: Box): Element {
   const { desk, s, ui } = hands
   const m = monOf(desk, s.at)
-  const line = () => hands.line(restOf(s, desk, hands.off), previewOf(hands))
+  const line = () => hands.line(restOf(s, desk, hands.off), previewOf(hands), Boolean(s.aim) && m?.place === 'box')
   if (!m) {
     const paint = paintOf([], ui.p.isDark)
     if (desk.partner && !desk.party.length && !desk.box.length)

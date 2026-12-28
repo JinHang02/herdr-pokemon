@@ -155,8 +155,9 @@ export const evolveQuestion = (
                                                                                 
                                         
                                                                    
+                                                                             
      
-                                               
+                                                                 
                                                                                                                               
                     
                                                                                                       
@@ -742,10 +743,11 @@ export class Windows {
   }
 
   /** What the fixed line has to say; null for nothing of its own. */
-  line()                                                            {
+  line(isPlan = false)                                                            {
     // While nothing can be changed, only why something couldn't be: the last change and its Undo are there again after it.
     const isOff = this.off !== null
-    const own = isOff ? null : this.undo?.said
+    // Beside a plan it would take back the change before.
+    const own = isOff || (isPlan && !this.isFresh) ? null : this.undo?.said
     const said = this.isFresh && (!isOff || this.said?.isBad) ? this.said : own
     const told = this.doing?.told
     return {

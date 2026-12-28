@@ -574,6 +574,14 @@ test('Undo is on the line, and Cmd+Z does the same', async () => {
     box: [{ ...out, place: 'box' }, ...desk.box.slice(1)],
   }
   wait(500)
+  // Not while the line says what a swap would do: the key would take back what it says nothing of.
+  windows.set({ aim: desk.party[1]!.id })
+  wait(10_000)
+  play('key', 'cmd-z')
+  assert.deepEqual([has('undo'), (game.act as any).mock.callCount()], [false, 1])
+  windows.set({ aim: undefined })
+  wait(300)
+  assert.ok(has('undo'))
   play('key', 'cmd-z')
   assert.deepEqual((game.act as any).mock.calls.at(-1).arguments[0], undo)
 })

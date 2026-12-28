@@ -633,8 +633,8 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
         ),
         back: undefined,
         field: key => fields[key]!,
-        line: (rest, preview) => {
-          Object.assign(it, { line: w.doing?.told || (preview ?? w.line().text ?? rest), preview })
+        line: (rest, preview, isPlan) => {
+          Object.assign(it, { line: w.doing?.told || (preview ?? w.line(isPlan).text ?? rest), preview })
           return K.message(ui, { text: it.line })
         },
         list: how =>
@@ -1154,11 +1154,31 @@ test('one of many of a kind is compared with the highest dozen, itself among the
 
 test('while one is looked for to swap with, what was done to another is told all the same', async () => {
   const it = open(kanto, { at: 'b7', aim: 'p2' })
-  assert.match(it.line, new RegExp(`^${mon(kanto, 'b7').name} Lv \\d+ joins\\. Volt Lv 19 goes to the box`))
+  const tells = (key: string) =>
+    assert.match(it.line, new RegExp(`^${mon(kanto, key).name} Lv \\d+ joins\\. Volt Lv 19 goes to the box`))
+  tells('b7')
   it.press('release')
   it.w.yes()
-  await it.answer({ ...kanto, rev: kanto.rev + 1, box: kanto.box.filter(m => m.id !== 'b7') }, { text: 'Bye bye!' })
+  const now = { ...kanto, rev: kanto.rev + 1, box: kanto.box.filter(m => m.id !== 'b7') }
+  await it.answer(now, { text: 'Bye bye!', undo: { do: 'lead', id: 'p1' } })
   assert.deepEqual([it.s.aim, it.line], ['p2', 'Bye bye!'])
+  // Once that is no news, the swap's words again, and no Undo beside them: it would take back the change before.
+  it.w.choose('b9')
+  clock += 10_000
+  it.see(now)
+  tells('b9')
+  assert.equal(it.w.line(true).canUndo, false)
+  // It is back with its own words once nobody is looked for, and after the swap it is the swap's.
+  it.w.escape()
+  it.draw()
+  assert.deepEqual([it.s.aim, it.line, it.w.line().canUndo], [undefined, 'Bye bye!', true])
+  it.w.set({ aim: 'p2' })
+  it.draw()
+  tells('b9')
+  it.press('swap-2')
+  const undo: Act = { do: 'swap', out: 'b9', in: 'p2' }
+  await it.answer(swapped(now, 'p2', 'b9'), { text: 'It joined!', undo })
+  assert.deepEqual([it.s.aim, it.line, it.w.line().canUndo, it.w.undo?.act], [undefined, 'It joined!', true, undo])
 })
 
 test('the first partner is picked, then chosen by its name', () => {

@@ -129,6 +129,8 @@ export class Shell {
   isLeaving = false
   // Whether the view drew the line with Undo; without it a toast has its words.
   hasLine = false
+  // Whether that line is for what is about to be done: no Undo stands on it then, nor behind Cmd+Z.
+  isPlan = false
   renders = 0
   isUnder = false
   artSeen = 0
@@ -295,7 +297,7 @@ export class Shell {
       family: number => windows.family(number),
       back: was && { label: FAMILIES.find(([name]) => name === was.tab) [1], onPress: () => void windows.back() },
       list: how => this.list(how),
-      line: (rest, preview) => this.line(rest, preview),
+      line: (rest, preview, isPlan) => this.line(rest, preview, isPlan),
       picture,
       field: key => this.fields.get(`${windows.tab} ${key}`) ,
     }
@@ -347,15 +349,16 @@ export class Shell {
     if (to !== null && lines.length) scroll.scroll_to_item(to)
   }
 
-  said()                                                           {
-    const { text, canUndo } = windows.line()
+  said(isPlan          )                                                           {
+    const { text, canUndo } = windows.line(isPlan)
     if (!canUndo) return { text }
     return { text, action: { id: 'undo', label: 'Undo', onPress: () => windows.takeBack() } }
   }
 
-  line(rest        , preview         )          {
+  line(rest        , preview         , isPlan = false)          {
     this.hasLine = true
-    const { text, ...more } = this.said()
+    this.isPlan = isPlan
+    const { text, ...more } = this.said(isPlan)
     return message(this.ui, { text: windows.doing?.told || preview || text || rest, ...more })
   }
 
@@ -397,7 +400,7 @@ export class Shell {
     this.renders++
     const asked = art?.draw() ?? null
     this.picture = (species, wanted) => pictureIn(asked, species, wanted)
-    this.hasLine = false
+    this.hasLine = this.isPlan = false
     this.cut.isCut = true
     ui.begin(windows.tab)
     const { desk } = windows
@@ -412,7 +415,7 @@ export class Shell {
       onShut: shut,
       onEscape: () => windows.escape(),
       onBack: windows.steps.length ? () => void windows.back() : undefined,
-      onUndo: () => windows.takeBack(),
+      onUndo: () => void ((this.isPlan && !windows.isFresh) || windows.takeBack()),
       drag: desk ? windows.view.drag?.(this.hands()) : undefined,
       toast: this.toast(),
       question: question

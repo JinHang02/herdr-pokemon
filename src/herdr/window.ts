@@ -155,8 +155,9 @@ export type Hands<S extends Place> = {
    * The one fixed line that says what will happen, what happened, and has Undo.
    * @param rest what it says otherwise.
    * @param preview what a press would do, while one is pointed at.
+   * @param isPlan `rest` says what is about to be done: only news covers it.
    */
-  line(rest: string, preview?: string): Element
+  line(rest: string, preview?: string, isPlan?: boolean): Element
   /** The large picture of a species or an item, null until it is there: then draw the mark, or our own. `size`: in points. */
   picture: PictureOf
   /** The line of `fields` that fills `s[key]`, for `field` of the kit: `q`'s with the id `search`. */
@@ -742,10 +743,11 @@ export class Windows {
   }
 
   /** What the fixed line has to say; null for nothing of its own. */
-  line(): { text: string | null; isBad: boolean; canUndo: boolean } {
+  line(isPlan = false): { text: string | null; isBad: boolean; canUndo: boolean } {
     // While nothing can be changed, only why something couldn't be: the last change and its Undo are there again after it.
     const isOff = this.off !== null
-    const own = isOff ? null : this.undo?.said
+    // Beside a plan it would take back the change before.
+    const own = isOff || (isPlan && !this.isFresh) ? null : this.undo?.said
     const said = this.isFresh && (!isOff || this.said?.isBad) ? this.said : own
     const told = this.doing?.told
     return {

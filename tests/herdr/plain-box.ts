@@ -60,7 +60,11 @@ export const plainBox: View<BoxPlace, 'box'> = {
           : field(ui, { id: 'search', field: hands.field('q'), label: 'Search', leadsTo: 'list' }),
       ]),
       hands.list({ label: 'In your box' }),
-      div().flex_none().px(ui.size.pad).pb(12).child(hands.line('You can undo a swap.')),
+      div()
+        .flex_none()
+        .px(ui.size.pad)
+        .pb(12)
+        .child(hands.line('You can undo a swap.', undefined, Boolean(s.aim))),
     ]
     if (!m) return { children, side: side(ui, { paint: paintOf([], ui.p.isDark), art: null, parts: [] }) }
     return {
