@@ -474,6 +474,15 @@ test("the games' own picture of an item is asked for its row and the large one, 
   assert.throws(() => drawn(mart, kanto, s, undefined, null, () => 'theirs.png'), /no such picture: theirs.png/)
 })
 
+test('of an item that is used and not held it does not say that it is to be held', () => {
+  for (const { id, kind, tab } of all.shelf().filter(it => it.tab === 'Hold items')) {
+    const { texts } = drawn(mart, all, on(all, id))
+    const isToldHeld = texts.some(text => /to be held by/.test(text))
+    assert.ok(kind === 'hold' || !isToldHeld, `${tab}: ${id} says ${texts.join(' | ')}`)
+  }
+  assert.ok(drawn(mart, all, on(all, 'metal-coat')).texts.some(text => text.startsWith("It's a special metallic film")))
+})
+
 test('it says which of two of one name holds one already', () => {
   const party = [inParty('p0', 'eevee', 5, { heldItem: 'soothe-bell' }), inParty('p1', 'eevee', 5)]
   const { notes } = ware(having({ party, bag: { 'soothe-bell': 1 } }), 'soothe-bell').works

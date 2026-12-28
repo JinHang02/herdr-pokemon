@@ -50,6 +50,7 @@ import {
   wrapped,
 } from './view-box.js'
                                                                       
+import { withoutHeld } from './window.js'
                                     
 
 // From this width on, what is under the cards stands in three columns, and the cards tell more.
@@ -329,9 +330,7 @@ function groupsOf(hands     , a                           , all           ) {
       i || c.off ? {} : { kind: 'main' },
     ),
   )
-  const held = all.held
-    ? (itemById(all.held.id)?.text.replace(/^An item to be held by [^.]*\. /, '') ?? NEWER)
-    : 'It holds nothing.'
+  const held = all.held ? withoutHeld(itemById(all.held.id)?.text ?? NEWER) : 'It holds nothing.'
   const notes = (texts                               ) =>
     [...new Set(texts)].flatMap(text => (text ? [note(ui, { text })] : []))
   return [

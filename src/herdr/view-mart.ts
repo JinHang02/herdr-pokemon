@@ -29,7 +29,7 @@ import {
   top,
 } from './kit'
 import type { ItemProps, Paint, Ui } from './kit'
-import { evolveQuestion, formAt, longName, named, nameAmong } from './window'
+import { evolveQuestion, formAt, longName, named, nameAmong, withoutHeld } from './window'
 import type { Choice, Hands, Place, View } from './window'
 
 export type Shelf = ShelfItem['tab']
@@ -372,7 +372,7 @@ function sheet(hands: Hands<MartPlace>): Element {
   const paint = paintOf(ui)
   // In a low window what it does for yours, and when, comes first, or it would be out of sight.
   const isLow = ui.size.isSmall || ui.size.isShort
-  const about = () => words(ui, item.text)
+  const about = () => words(ui, does && item.kind !== 'hold' ? withoutHeld(item.text) : item.text)
   return side(ui, {
     paint,
     art: artwork(ui, {

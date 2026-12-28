@@ -43,6 +43,8 @@ export const intoName = ({ number, form, name }      ) =>
   name ?? `No. ${no(number)}${form === 'regular' ? '' : ', other form'}`
 /** A shiny one by that first of all: it is what nobody wants to give the wrong stone, or to let go. */
 export const named = (m                               ) => (m.isShiny ? `Shiny ${m.name}` : m.name)
+/** What is told of an item but that it is to be held, where that is seen already, or isn't so here. */
+export const withoutHeld = (text        ) => text.replace(/^An item to be held by [^.]*\. /, '')
 // With spaces no line ends in: a question broke between "no." and its number.
 export const placeOf = (m     ) => `${m.place === 'party' ? 'Party' : 'Box'}, no.\u00a0${m.at + 1}`
 /** With its level, and with its place if another in the party, or `among` others, has the same. */
