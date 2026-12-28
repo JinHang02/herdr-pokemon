@@ -515,6 +515,15 @@ export const CASES: Case[] = [
   ['node --test | grep pass', 'failed', 'node --test | grep pass', 'ℹ pass 5'],
   ['node --test, none', 'zero', 'node --test', NODE(0, 0)],
   ['a script with a --test of its own', 'zero', 'node --enable-source-maps cli.js --test', 'ready'],
+  // Behind more programs that start another.
+  ['uvx', 'passed', 'uvx pytest -q | tail', PYTEST],
+  ['uvx, with options', 'passed', 'uvx --from pytest --with pytest-cov -p 3.13 pytest', PYTEST],
+  ['uvx', 'failed', 'uvx --with-requirements r.txt pytest | tail', PYTEST_BAD],
+  ['uv tool run', 'passed', 'uv tool run nox -s a', NOX('Session a was successful.')],
+  ['pipx run', 'passed', 'pipx run --spec tox==4.30 tox', PYTEST],
+  ['uvx, no test', 'zero', 'uvx ruff check .', 'All checks passed!'],
+  ['docker-compose', 'passed', 'docker-compose exec -T web pytest', PYTEST],
+  ['docker-compose', 'failed', 'docker-compose run --rm web pytest | tail', PYTEST_BAD],
   // More runners, and one started by another program.
   // Swift's other kind of tests may have failed above.
   ['swift | tail', 'failed', 'swift test | tail -1', '✔ Test run with 2 tests in 1 suite passed after 0.001 seconds.'],

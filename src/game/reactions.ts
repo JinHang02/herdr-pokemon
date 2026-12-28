@@ -210,7 +210,7 @@ const SHELL = /^(?:\S*\/)?(?:ba|z|da)?sh\s+-[a-z]*c[a-z]*\s+(['"])([\s\S]*)\1\s*
 // its target (host, container, image, service, a time) when it has one, then the command. Nix runs what follows `-c`.
 const WRAPPERS: { at: RegExp; value: RegExp; target: boolean }[] = [
   {
-    at: /^(docker|podman)( compose)? (run|exec)( |$)/,
+    at: /^(docker|podman)([ -]compose)? (run|exec)( |$)/,
     value:
       /^(-[acehlmpuvw]|--(attach|add-host|cap-add|cap-drop|cpus|device|dns|entrypoint|env|env-file|gpus|group-add|hostname|index|label|link|log-driver|log-opt|memory|mount|name|network|platform|publish|pull|restart|runtime|security-opt|shm-size|tmpfs|ulimit|user|volume|volumes-from|workdir))$/,
     target: true,
@@ -220,8 +220,9 @@ const WRAPPERS: { at: RegExp; value: RegExp; target: boolean }[] = [
   { at: /^nix (develop|shell) (.* )?(-c|--command)( |$)/, value: /^$/, target: false },
   { at: /^devbox run( |$)/, value: /^(-[ce]|--(config|env|env-file))$/, target: false },
   {
-    at: /^(npx|bunx|(npm|pnpm) exec|(pnpm|yarn) dlx|bundle exec|(uv|poetry|pipenv|hatch) run|python[\d.]*|py)( |$)/,
-    value: /^(-[pWwX]|--(directory|env-file|extra|group|package|project|python|with|workspace))$/,
+    at: /^(npx|bunx|uvx|(npm|pnpm) exec|(pnpm|yarn) dlx|bundle exec|(uv|uv tool|pipx|poetry|pipenv|hatch) run|python[\d.]*|py)( |$)/,
+    value:
+      /^(-[pWwX]|--(directory|env-file|extra|from|group|package|project|python|spec|with|with-editable|with-requirements|workspace))$/,
     target: false,
   },
   { at: /^timeout( |$)/, value: /^(-[ks]|--(kill-after|signal))$/, target: true },
