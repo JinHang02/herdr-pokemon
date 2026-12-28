@@ -70,11 +70,13 @@ export default async function (sandbox) {
   }
   // An answer that took a download comes as a toast.
   const answers = text => till(s => [s.answer, s.toasts.at(-1)].some(t => t?.includes(text)), 20_000)
-  const isOver = () => till(s => s.screen !== 'scene' && s.mood !== 'evolve', 25_000)
-  const away = async name => {
-    await isOver()
+  const isOver = async () => {
+    await till(s => s.screen !== 'scene' && s.mood !== 'evolve', 25_000)
     // What comes within a second of the last screen takes its keys over.
     await sleep(1000)
+  }
+  const away = async name => {
+    await isOver()
     say(`pokemon deposit ${name}`)
     await isSaved(s => s.party.every(m => m.species !== name))
   }
