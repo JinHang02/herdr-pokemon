@@ -697,6 +697,18 @@ test('a question has the keyboard, on No, and gives it back', () => {
   key('escape')
   assert.deepEqual([state.asks, ui.at, said], [false, 'mine', []])
 })
+test('the words of a question scroll in a small window, by the arrows too, and its buttons stay', () => {
+  state.asks = 'Release Fletchinder, Lv 100?'
+  draw()
+  const card = find(root, 'question')
+  const words = find(root, 'words')
+  assert.ok(card.max_h_full && words.overflow_y_scroll && words.min_h)
+  for (const id of ['keep', 'yes']) assert.ok(find(root, id) && !find({ of: words }, id), `${id} is not among them`)
+  rows.length = 0
+  const { at } = ui
+  for (const by of ['down', 'up']) assert.ok(key(by))
+  assert.deepEqual([rows, ui.at, state.asks], [[1, 0], at, 'Release Fletchinder, Lv 100?'])
+})
 test('Cmd+Z undoes and Backspace goes back, but not in a field', () => {
   key('z', { keystroke: 'cmd-z', modifiers: { platform: true } })
   clock += 1000

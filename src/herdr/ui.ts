@@ -311,6 +311,7 @@ export class Ui {
     if (asking !== null && asking !== this.asking) {
       if (this.asking === null) this.atBefore = this.at
       this.at = 'keep'
+      this.menuScroll.scroll_to_item(0)
       // Its buttons may lie where the last press was.
       this.pressedAt = Date.now()
     } else if (asking === null && this.asking !== null) this.at = this.atBefore
@@ -383,6 +384,9 @@ export class Ui {
       const to = row[row.indexOf(stop) + (key === 'left' || key === 'up' ? -1 : 1)]
       return (to && this.go(to.id, cx), true)
     }
+    // The words of a question: its title, and what it says.
+    if (this.no && /^(up|down)$/.test(key))
+      return (this.menuScroll.scroll_to_item(key === 'up' ? 0 : 1), cx.notify(), true)
     if (isTyping || this.no) return false
     if (key === 'backspace') return this.keys.onBack ? (e.is_held || this.fire(this.keys.onBack, cx), true) : false
     // A letter typed anywhere but in a field is a search.
