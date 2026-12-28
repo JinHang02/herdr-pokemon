@@ -479,6 +479,9 @@ describe('a computer that stops sharing with something owed', () => {
         // While nobody can tell where it is, no other party gets it.
         assert.deepEqual(mine(files), pay(isLeft && isBack ? 7 : 5, 1))
         assert.deepEqual(paidIn(theirs()), pay(isLeft ? 0 : 2))
+        const told = "This computer's own party is back."
+        const doubt = " The party on den may not have your agents' last 2 XP: it gets them when you use it again."
+        assert.deepEqual(b.box.toasts, [isBack ? told : told + doubt])
         // Playing there again settles that too.
         b.kill()
         mend()
