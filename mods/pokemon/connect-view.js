@@ -248,7 +248,7 @@ export class ConnectView {
   }
 
   choose(i        ) {
-    if (this.isBusy || Date.now() - this.shownAt < REST_MS) return
+    if (this.isBusy || Math.abs(Date.now() - this.shownAt) < REST_MS) return
     if (i === 1 && !this.text()) return void this.yes(this.plan )
     if (i === 0 && this.plan?.isCut) return void this.show(this.io )
     // Drawn once more before it is gone, the last page stays the page.

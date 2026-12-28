@@ -690,6 +690,16 @@ test('compaction shows from its start to its end, or for 5 minutes', async () =>
   assert.deepEqual(await see(1000), ['compact-start'])
 })
 
+test('with the clock set back an hour, a compaction and subagents that never said they ended go as they would have', async () => {
+  const { box, see, add } = open()
+  await see()
+  add({ happenings: ['compact-start'] }, { happenings: ['clone-start'] })
+  assert.deepEqual(await see(), ['compact-start', 'clones 1'])
+  box.agents[0]!.status = 'done'
+  for (let n = 0; n < 3; n++) await see(1000)
+  assert.deepEqual([...(await see(-3_600_000)), ...(await see(600_000))], ['compact-end', 'clones 0'])
+})
+
 test('subagents are counted for the agent looked at, in the background too, and none 10 minutes into a rest', async () => {
   const { box, see, add } = open()
   await see()

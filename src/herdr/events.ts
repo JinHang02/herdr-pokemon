@@ -164,7 +164,7 @@ export function createEvents(out: {
   function show(watched: string, now: number) {
     const g = going.get(watched)
     const isLong = Boolean(g?.runs.some(since => now - since >= LONG_RUN_MS && now - since < RUN_MS))
-    const isCompacting = Boolean(g && now - g.compactsSince < COMPACT_MS)
+    const isCompacting = Boolean(g && Math.abs(now - g.compactsSince) < COMPACT_MS)
     const clones = g?.clones.length ?? 0
     if (isLong !== shown.isLong) out.feel(isLong ? 'boulder-start' : 'boulder-end')
     if (isCompacting !== shown.isCompacting)
@@ -267,7 +267,7 @@ export function createEvents(out: {
       if (status === 'blocked') g.runs = g.runs.map(() => now)
       g.rests = status === 'working' || status === 'blocked' ? 0 : g.rests + 1
       // Whatever was stopped by the person never says so.
-      if (g.rests >= RESTED) Object.assign(g, { runs: [], clones: g.clones.filter(t => now - t < CLONE_MS) })
+      if (g.rests >= RESTED) Object.assign(g, { runs: [], clones: g.clones.filter(t => Math.abs(now - t) < CLONE_MS) })
     }
     show(watched, now)
     for (const h of news.flatMap(o => o.happenings)) if (!LASTING.has(h)) out.feel(h as Happening)

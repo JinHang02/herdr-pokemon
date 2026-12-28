@@ -3374,14 +3374,14 @@ async function tick($: EngineInterface) {
   // After the wait: the strip may be hidden in it.
   if (!band || !fitted || save.isOff) return
   tickNo++
-  if (turnSince !== null && now - turnSince >= LONG_TURN_MS) {
+  if (turnSince !== null && Math.abs(now - turnSince) >= LONG_TURN_MS) {
     turnSince = null
     feel('camp-start')
   }
   // Further off than it can be: the clock was set back.
   if (wildAt === null || wildAt - now > WILD_EVERY[1]) wildAt = now + WILD_EVERY[0]
   // A menu left alone closes by itself, so it can't keep the band awake (and dear) for good.
-  if (menu && now - menu.at > MENU_IDLE_MS) closeMenu($)
+  if (menu && Math.abs(now - menu.at) > MENU_IDLE_MS) closeMenu($)
   // A visitor due while a screen plays, a menu or window is open or an agent waits comes once that is over: left alone, a
   // question would bring them all night.
   if (
@@ -3399,7 +3399,8 @@ async function tick($: EngineInterface) {
     wildAt = now + between(...WILD_EVERY)
     background($, spawnWild($))
   }
-  const isWaiting = deskSince !== null && now - deskSince < WILD_WAITS_MS && isWildAimable() && !status.wild!.hop
+  const isWaiting =
+    deskSince !== null && Math.abs(now - deskSince) < WILD_WAITS_MS && isWildAimable() && !status.wild!.hop
   const visitor = status.wild
   status = step(
     status,

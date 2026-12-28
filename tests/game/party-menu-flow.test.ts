@@ -453,6 +453,17 @@ test('a minute without input closes the menu', SLOW, async ($, on) => {
   expect(await isMenuOpen(band)).toBe(false)
 })
 
+test('with the clock set back an hour the menu still closes by itself', SLOW, async ($, on) => {
+  let back = 0
+  on('clock.now', async (_$, e, next) => ({ value: (await next(e)).value - back }))
+  const { w, band } = await setUp($ as never, on as never, pair())
+  await clickOn(band, EEVEE[0], w.clock)
+  expect(await isMenuOpen(band)).toBe(true)
+  back = 3_600_000
+  for (let t = 0; t < MENU_IDLE_MS + 2000 && (await isMenuOpen(band)); t += 1000) await w.clock.advance(1000)
+  expect(await isMenuOpen(band)).toBe(false)
+})
+
 test('no wild visitor comes while a menu is open', SLOW, async ($, on) => {
   const { w, band } = await setUp($ as never, on as never, pair())
   const appeared = () => w.toasts.filter(t => /A wild .+ appeared! Click it to throw a ball\.$/.test(t))

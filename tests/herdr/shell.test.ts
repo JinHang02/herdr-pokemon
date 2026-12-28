@@ -190,6 +190,15 @@ test('stopped by Herdr while it was made, it is no window: the next press opens 
   assert.equal(deskState()!.tab, 'box')
 })
 
+test('with the clock set back an hour, an open window leaves the keyboard where the person puts it', () => {
+  open({ to: 'box' })
+  clock -= 3_600_000
+  let taken = 0
+  shell!.ui.handle.focus = () => void taken++
+  wait(500)
+  assert.equal(taken, 0)
+})
+
 test('one that Herdr dropped without a word is asked to close, and opened anew at the next press', () => {
   open({ to: 'box' })
   // However long its timer was silent, as in a Mac asleep, it may live.

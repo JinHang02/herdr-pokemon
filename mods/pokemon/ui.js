@@ -294,7 +294,7 @@ export class Ui {
   /** Runs what a button does, unless it is the same press again. */
   fire(act     , cx         , isGuarded = true) {
     if (isGuarded) {
-      if (Date.now() - this.pressedAt < AGAIN_MS) return
+      if (Math.abs(Date.now() - this.pressedAt) < AGAIN_MS) return
       this.pressedAt = Date.now()
     }
     act(cx)

@@ -200,7 +200,7 @@ export class Shell {
   watch(cx: AsyncContext) {
     if (this.isShut || isMoving || shell !== this) return
     const now = Date.now()
-    if (now - this.bornAt < KEYS_LATE_MS && !this.ui.stops.some(s => s.id === this.ui.at && s.field))
+    if (Math.abs(now - this.bornAt) < KEYS_LATE_MS && !this.ui.stops.some(s => s.id === this.ui.at && s.field))
       this.ui.handle.focus()
     if (Math.abs(now - this.lookedAt) >= LOOK_MS || windows.doing || windows.isTakingIn) {
       windows.tick()

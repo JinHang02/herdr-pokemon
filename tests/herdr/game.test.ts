@@ -1216,6 +1216,27 @@ test('a visitor that is there waits under an open window, but not for good', asy
   game.opened(false)
 })
 
+test('with the clock set back an hour a visitor under an open window walks on, and the camp comes', async t => {
+  const { game, copy, until, view, box } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  await game.command('pokemon-play', 'wild raichu')
+  const at = () => wildIn(game)!.x
+  const from = at()
+  await until(() => at() !== from)
+  box.agents = [agent('working')]
+  await until(() => (game.state() as any).isWorking)
+  game.opened(true)
+  await sleep(300)
+  const stood = at()
+  box.later -= 60 * 60_000
+  await sleep(200)
+  box.later += 10 * 60_000
+  await until(() => at() !== stood)
+  await until(() => (game.state() as any).isCamping)
+  game.opened(false)
+})
+
 test('one asked for under an open window comes at once, and is told of after it', async t => {
   const { game, copy, until, view, box } = await open(claude(JSON.stringify({ save })))
   t.after(copy())

@@ -804,6 +804,14 @@ test('a press and its echo act once, a stepper as often as it is pressed, and wh
   for (let n = 0; n < 5; n++) key('down', { is_held: n > 0 })
   assert.equal(state.quantity, 1)
 })
+test('with the clock set back an hour, a button pressed before works again at once', () => {
+  ui.at = 'buy'
+  key('enter')
+  clock -= 3_600_000
+  key('enter')
+  assert.deepEqual(said, ['buy', 'buy'])
+})
+
 test('a question has the keyboard, on No, and gives it back', () => {
   ui.go('mine', cx)
   state.asks = true

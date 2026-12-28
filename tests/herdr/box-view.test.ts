@@ -699,6 +699,22 @@ test('two looks at the shared parties, as after a cut, name each computer once',
   )
 })
 
+test('with the clock set back an hour, the buttons of an open dialog still work', async () => {
+  const plan = { file: '', entries: '', notes: [], refusal: '' }
+  const page = { name: 'it', verb: 'do it', look: async () => plan, apply: async () => 'Done.' }
+  const view = new ConnectView('mod-connect', [page as any], {
+    focus_handle: () => ({ focus() {}, release() {} }),
+    timer: { every() {} },
+  } as any)
+  await view.show({} as any)
+  clock -= 3_600_000
+  view.press('right')
+  view.press('enter')
+  await soon()
+  assert.equal(view.text(), 'Done.')
+  view.close()
+})
+
 test('a yes that hangs holds no one longer than 30 s', async () => {
   let isHung = false
   const io = {
