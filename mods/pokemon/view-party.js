@@ -68,7 +68,7 @@ const isWide = ({ size }    ) => size.width - size.rail >= WIDE
 // The picture's height, as what is under it leaves room; then the words'.
 function heightsOf(ui    )                   {
   const { height, isSmall, pad } = ui.size
-  const words = isWide(ui) ? 152 : isSmall ? 75 : 100
+  const words = isWide(ui) ? 152 : isSmall ? 75 : 114
   const others = (isSmall ? 57 : 72) + pad + (isSmall ? 190 : 296)
   return [Math.max(isSmall ? 48 : 56, Math.min(222, height - others - words)), words]
 }

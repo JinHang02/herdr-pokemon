@@ -12,7 +12,7 @@ const KIT = `
     else of[/^on_(mouse_down|window_mouse_up|action)$/.test(k) ? k + ':' + a[0] : k] = a
     return el(of)
   } })
-  export const div = () => el({ kids: [] }), h_flex = div, v_flex = div
+  export const div = () => el({ kids: [] }), h_flex = () => el({ kids: [], isRow: true }), v_flex = div
   export const image = path => el({ kids: [], image: path }), svg = path => el({ kids: [], svg: path })
   export class View {}
   export const Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: (_id, trigger) => div().child(trigger) }
@@ -100,9 +100,11 @@ export function drawn(
   }
   const { children, side } = view.draw(hands)
   const texts: string[] = []
+  const parts = new Map<string, any>()
   const walk = (el: any): void => {
     if (typeof el === 'string') return void texts.push(el)
     const { of } = el
+    if (of.id) parts.set(of.id[0], of)
     const path = of.image ?? of.svg
     if (path !== undefined && !FILES.has(path)) throw new Error(`no such picture: ${path}`)
     of.kids.forEach(walk)
@@ -114,6 +116,8 @@ export function drawn(
   return {
     ui,
     texts,
+    /** What each part with an id was told. */
+    parts,
     // What the fixed line says while there is no news to take its place.
     lines,
     ids,

@@ -6,6 +6,7 @@ import type { Desk } from '../../src/game/desk'
 import { MAX_PARTY, xpForLevel } from '../../src/game/save'
 import type { BoxPlace } from '../../src/herdr/view-box'
 import { deskFor, inParty, SAVES, SCENES } from '../desk-sample'
+import { boxOf } from './box-of'
 import { drawn, WINDOWS } from './stand-in'
 
 const { actsOf, party, progressOf } = await import('../../src/herdr/view-party')
@@ -34,6 +35,17 @@ test('every save at every size shows who is there, and free places for the rest'
       assert.equal(free, desk.party.length ? MAX_PARTY - desk.party.length : 0, what)
       if (desk.party.length) assert.equal(texts.filter(text => text === 'Lead').length, 1, what)
     }
+})
+
+test('no card is lower than its words, with some room under them, at any size', () => {
+  for (const [name, desk] of DESKS)
+    for (const size of [...WINDOWS, [810, 560], [891, 562], [1060, 700]] as [number, number][])
+      for (const m of desk.party) {
+        const card = drawn(party, desk, at(desk), size).parts.get(m.id)
+        const [picture, words] = card.kids
+        const left = card.h[0] - boxOf(picture).h - boxOf(words, card.w[0]).h
+        assert.ok(left >= 8, `${name}, ${m.name} at ${size}: ${left} left`)
+      }
 })
 
 test('each of the three can be chosen, and all there is to do with it is there and asks for just that', () => {
