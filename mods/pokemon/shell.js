@@ -5,7 +5,6 @@ import { v_flex } from 'gpui-base'
 import { closeOverlay, focused, openOverlay, run, setShared, shared } from 'herdr'
 
 import { familyOf } from './game/desk-read.js'
-import { walletLabel } from './game/shop.js'
                                            
 import { Cut, reread, took, zoom } from './cells.js'
 import { game } from './game.js'
@@ -17,7 +16,7 @@ import { Field, Ui } from './ui.js'
                                          
 import { box } from './view-box.js'
 import { dex } from './view-dex.js'
-import { mart } from './view-mart.js'
+import { mart, yen } from './view-mart.js'
 import { party } from './view-party.js'
 import { region } from './view-region.js'
 import { rowTo, Windows } from './window.js'
@@ -410,7 +409,7 @@ export class Shell {
     const question = windows.question()
     const whole = frame(ui, {
       ...drawn,
-      money: desk ? walletLabel(desk.money).replace('🛒', '').trim() : '',
+      money: desk ? yen(desk.money) : '',
       onGo: to => windows.show(to),
       onShut: shut,
       onEscape: () => windows.escape(),

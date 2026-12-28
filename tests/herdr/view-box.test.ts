@@ -1152,6 +1152,12 @@ test('one of many of a kind is compared with the highest dozen, itself among the
   assert.equal(it.s.at, 'z29')
 })
 
+test('where one is, is said in the same words over its picture and where it is compared', () => {
+  const twins = change(SAVES.kanto, s => ({ party: [s.party[0]!, s.party[1]!, { ...s.party[1]!, id: 'p2' }] }))
+  const { texts } = open(twins, { at: 'p2' })
+  assert.equal(texts.filter(text => /^Party, no\.\s3$/.test(text)).length, 2)
+})
+
 test('while one is looked for to swap with, what was done to another is told all the same', async () => {
   const it = open(kanto, { at: 'b7', aim: 'p2' })
   const tells = (key: string) =>

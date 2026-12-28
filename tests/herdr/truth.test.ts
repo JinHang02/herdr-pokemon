@@ -147,7 +147,7 @@ test('the PC Box counts who is in it, and says of the one chosen who and where i
     for (const [i, m] of all.entries()) {
       const texts = draw('box', { at: m.id })
       says(`${all.length}`, 'of 960')
-      says(`Lv ${level(m)}`, `Box, no. ${i + 1}`)
+      says(`Lv ${level(m)}`, `Box, no.\u00a0${i + 1}`)
       assert.ok(
         texts.includes(`${kind({ ...m, form: 'regular' })}, No. ${`${NAMES.indexOf(m.species) + 1}`.padStart(3, '0')}`),
       )

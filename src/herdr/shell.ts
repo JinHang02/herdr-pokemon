@@ -5,7 +5,6 @@ import type { AsyncContext, Element, KeyEvent } from 'gpui-kit'
 import { closeOverlay, focused, openOverlay, run, setShared, shared } from 'herdr'
 
 import { familyOf } from '../game/desk-read'
-import { walletLabel } from '../game/shop'
 import type { Art, PictureOf } from './art'
 import { Cut, reread, took, zoom } from './cells'
 import { game } from './game'
@@ -17,7 +16,7 @@ import { Field, Ui } from './ui'
 import type { Act, MenuItem } from './ui'
 import { box } from './view-box'
 import { dex } from './view-dex'
-import { mart } from './view-mart'
+import { mart, yen } from './view-mart'
 import { party } from './view-party'
 import { region } from './view-region'
 import { rowTo, Windows } from './window'
@@ -410,7 +409,7 @@ export class Shell {
     const question = windows.question()
     const whole = frame(ui, {
       ...drawn,
-      money: desk ? walletLabel(desk.money).replace('🛒', '').trim() : '',
+      money: desk ? yen(desk.money) : '',
       onGo: to => windows.show(to),
       onShut: shut,
       onEscape: () => windows.escape(),

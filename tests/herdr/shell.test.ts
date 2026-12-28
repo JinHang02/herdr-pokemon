@@ -230,12 +230,20 @@ test('nothing is drawn or asked for while nothing happens, and closed it does no
   assert.equal(looks, before)
 })
 
+const texts = (el: any): unknown[] => (el?.of?.kids ?? []).flatMap((k: any) => (typeof k === 'string' ? [k] : texts(k)))
+
+test('your money is written beside the windows as the Mart writes it', () => {
+  desk = { ...desk!, money: 18_000 }
+  open({ to: 'mart' })
+  const money = texts(shell!.render()).filter(text => /^₽ ?18,000$/.test(String(text)))
+  assert.ok(money.length)
+  assert.deepEqual([...new Set(money)], ['₽18,000'])
+})
+
 test('left open, the time together goes on being told: it is drawn anew each minute, though nothing else changed', () => {
   const { detail } = desk
   let together = 'none yet'
   desk = { ...desk, detail: id => ({ ...detail(id)!, together }) }
-  const texts = (el: any): unknown[] =>
-    (el?.of?.kids ?? []).flatMap((k: any) => (typeof k === 'string' ? [k] : texts(k)))
   open({ to: 'party' })
   assert.ok(texts(shell!.render()).includes('none yet'))
   const { renders } = shell!

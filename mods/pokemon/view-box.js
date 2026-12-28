@@ -965,7 +965,7 @@ function right(hands     )          {
     const parts = [[() => party(hands), line], () => note(ui, { text: 'Choose a Pokémon to see it here.' })]
     return side(ui, { paint, art: bare(ui, 'Nobody chosen'), parts })
   }
-  const place = m.place === 'box' ? `Box, no. ${m.at + 1}` : m.at ? 'In your party' : 'Lead'
+  const place = m.place === 'party' && !m.at ? 'Lead' : placeOf(m)
   // Once a drawing: it is the dearest part of one.
   const a = actionsOf(s, desk)
   const { dex } = a

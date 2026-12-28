@@ -288,7 +288,7 @@ test('nothing to be read lies on the picture, for every species, form and nickna
       ],
     },
     ...Object.fromEntries(
-      ['Lead', 'In your party', 'Box, no. 960'].map(label => [
+      ['Lead', 'Party, no. 3', 'Box, no. 960'].map(label => [
         label,
         {
           over: `${speciesName(it.id)}, No. ${it.no}`,
