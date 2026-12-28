@@ -527,6 +527,8 @@ export default class Pokemon extends View {
       return (isNarrow ? page.tooltip(name) : page).flex_grow_1()
     })
     const out = isNarrow ? pages.length * (SIGN_ICON + 2 * SIGN_PAD) : named
+    // Without room beside Menu even for the pictures, they go under it.
+    const isUnder = this.width / zoom() < out + MENU_WIDTH
     const [money, gain] = (this.money = (pills.find(p => p.element === 'shop')?.lines ?? []).map(runs =>
       runs
         .map(([text]) => text)
@@ -571,6 +573,7 @@ export default class Pokemon extends View {
       .child(
         div()
           .id('menu-edge')
+          .min_w(0)
           // Open, it has the pointer still a little past its edge. Closed, what walks under it is near.
           .pt(6)
           .pl(6)
@@ -579,6 +582,7 @@ export default class Pokemon extends View {
           .on_hover((isOver, cx) => this.point(isOver, cx))
           .child(
             row('menu-row')
+              .flex_wrap()
               .child(
                 // Once it stays, its sign is what the next press does.
                 sign(
@@ -588,7 +592,11 @@ export default class Pokemon extends View {
                   [icon(this.isPinned ? 'x' : 'dex', SIGN_ICON, SIGN_INK), div().child('Menu')],
                 ),
               )
-              .child(slide(out, this.isOut ? [div().flex_none().w(1).h(14).bg('#ffffff40'), ...pages] : [])),
+              .child(
+                isUnder
+                  ? h_flex().flex_wrap().children(pages)
+                  : slide(out, this.isOut ? [div().flex_none().w(1).h(14).bg('#ffffff40'), ...pages] : []),
+              ),
           ),
       )
       .child(div().flex_1())

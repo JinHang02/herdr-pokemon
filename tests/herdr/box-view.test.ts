@@ -201,6 +201,12 @@ test('Menu opens into the five pages, and stays open for a hand that slips off a
   assert.deepEqual(draw(), ['menu', ...PAGES.toSorted()])
   assert.ok(!parts().includes('PC Box'))
   assert.ok(parts().some(el => el?.of?.tooltip?.[0] === 'PC Box'))
+  // Beside Menu there is room for all of them, or they go on under it, none cut off.
+  const lines = () => parts().filter(el => el?.of?.flex_wrap).length
+  assert.equal(lines(), 1)
+  copy.width = 200
+  assert.deepEqual(draw(), ['menu', ...PAGES.toSorted()])
+  assert.equal(lines(), 2)
 })
 
 test('Menu pressed keeps its pages without the pointer, until it is pressed again or one is chosen', t => {
