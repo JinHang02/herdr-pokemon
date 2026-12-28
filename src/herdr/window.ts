@@ -41,7 +41,6 @@ export type Question = { title: string; text: string; keep: string; yes: string;
 /** What one becomes: by its number while not seen, and two forms can have the same. */
 export const intoName = ({ number, form, name }: Into) =>
   name ?? `No. ${no(number)}${form === 'regular' ? '' : ', other form'}`
-/** Asked before one evolves. `becomes`: into what, in a sentence. */
 /** A shiny one by that first of all: it is what nobody wants to give the wrong stone, or to let go. */
 export const named = (m: Pick<Mon, 'name' | 'isShiny'>) => (m.isShiny ? `Shiny ${m.name}` : m.name)
 // With spaces no line ends in: a question broke between "no." and its number.
@@ -55,6 +54,7 @@ export function longName(mon: Mon, desk: Desk, among: readonly Mon[] = desk.part
 export const nameAmong = (mon: Mon, desk: Desk) =>
   desk.party.some(m => m.id !== mon.id && named(m) === named(mon)) ? longName(mon, desk) : named(mon)
 
+/** Asked before one evolves. `becomes`: into what, in a sentence. */
 export const evolveQuestion = (
   { id, name, isShiny, species, form }: Mon,
   { into, item }: Growth,
