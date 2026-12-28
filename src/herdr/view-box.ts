@@ -567,7 +567,7 @@ function left(hands: Box): Element[] {
   const hint = aim
     ? message(ui, {
         kind: 'hint',
-        text: `Pick the one who takes ${aim.name}'s place`,
+        text: `Pick the one who takes ${named(aim)}'s place`,
         action: { id: 'noaim', label: 'Cancel', onPress: () => hands.set({ aim: undefined }) },
       })
     : desk.box.length >= MAX_BOX && desk.party.length >= MAX_PARTY

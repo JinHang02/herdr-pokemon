@@ -857,7 +857,11 @@ export class Windows {
     const hidden = this.tab === 'box' && was.party.find(m => this.isMine(m.id) && isHidden(m))
     // Of the chosen one the fixed line has told that it is gone.
     const news              = hidden
-      ? { text: `${hidden.name} is in the box, hidden by your filter.`, goal: { to: 'box', at: hidden.id }, tab: 'box' }
+      ? {
+          text: `${named(hidden)} is in the box, hidden by your filter.`,
+          goal: { to: 'box', at: hidden.id },
+          tab: 'box',
+        }
       : (this.evolved(was, desk) ?? newsOf(was, desk, id => this.isMine(id) || (id === at && !this.s.at)))
     if (news && this.news?.joy && !news.joy) this.next = news
     else if (news) this.news = { ...news, at: Date.now() }
@@ -881,7 +885,7 @@ export class Windows {
       return null
     }
     const { name } = regionIn(desk, now.region) 
-    const text = `${old.name} evolved into ${now.kind}. It is in ${name}, hidden by your filter.`
+    const text = `${named(old)} evolved into ${now.kind}. It is in ${name}, hidden by your filter.`
     return { text, goal: { to: 'dex', ...to }, isOwn: true, tab: 'dex' }
   }
 

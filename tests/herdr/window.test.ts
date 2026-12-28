@@ -630,6 +630,7 @@ test('a name half typed is for the one it was begun for, however another one com
 })
 
 test('one sent to the box out of sight of a search is told of, with the way to it', async () => {
+  desk = { ...desk, party: desk.party.map(m => ({ ...m, isShiny: m.id === 'p2' })) }
   w.open({ to: 'box' })
   const [leaver, q] = [desk.party[2]!, desk.box[93]!.name]
   w.set({ q })
@@ -638,7 +639,7 @@ test('one sent to the box out of sight of a search is told of, with the way to i
   change(swapped)
   await answer({ text: 'Mochi joined.', undo })
   assert.equal(w.line().text, 'Mochi joined.')
-  assert.equal(w.news!.text, `${leaver.name} is in the box, hidden by your filter.`)
+  assert.equal(w.news!.text, 'Shiny Volt is in the box, hidden by your filter.')
   w.go(w.news!.goal!)
   assert.deepEqual([s().at, s().q], [leaver.id, ''])
   w.back()
