@@ -4,6 +4,8 @@ import {
   BALL_SPIN,
   ballAt,
   ballOverlays,
+  BALLS,
+  ballsNow,
   BURST,
   CAUGHT,
   catchChance,
@@ -20,7 +22,8 @@ import {
   wildLook,
   wobblesFor,
 } from '../../src/game/catch'
-import type { Throw, ThrowEvent } from '../../src/game/catch'
+import type { Moment, Throw, ThrowEvent } from '../../src/game/catch'
+import { forSale, FREE_BALL } from '../../src/game/items'
 
 test('the ball rests in front of the visitor, kept whole inside the band when it stands at an edge', () => {
   // Whole in sight: in front of its middle, bottom on the ground row.
@@ -175,4 +178,134 @@ test('the Pokémon shrinks into the ball as a white shape, stays hidden in it, a
   for (const phase of ['drop', 'wobble', 'caught'] as const) expect(wildLook({ ...p, phase, t: 0 }, SPRITE)).toBeNull()
   expect(white(wildLook({ ...p, phase: 'burst', t: 0 }, SPRITE))).toBe(10)
   expect(wildLook({ ...p, phase: 'burst', t: BURST - 1 }, SPRITE)).toBe(SPRITE)
+})
+
+// ── Kinds of balls ──
+
+const visitor = (name: string, rate: number, types: string[], broke = 0) => ({ name, rate, types, broke })
+const EEVEE = visitor('Eevee', 45, ['normal'])
+const SQUIRTLE = visitor('Squirtle', 45, ['water'])
+const CATERPIE = visitor('Caterpie', 255, ['bug'])
+const at = (wild: Moment['wild'], phase: Moment['phase'] = 'day'): Moment => ({ phase, wild })
+const ALL = { 'great-ball': 5, 'ultra-ball': 3, 'net-ball': 2, 'dusk-ball': 2, 'timer-ball': 2 }
+const percent = (chance: number | null) => chance && Math.round(chance * 100)
+
+test('the balls are the free one and those the Mart sells', () => {
+  expect(Object.keys(BALLS)).toEqual([
+    FREE_BALL,
+    ...forSale()
+      .filter(i => i.kind === 'ball')
+      .map(i => i.id),
+  ])
+})
+
+test('each ball has its chance on who is there, and the best of those you have is marked', () => {
+  const chances = (now: Moment) => ballsNow(ALL, FREE_BALL, now).rows.map(r => percent(r.chance))
+  const best = (now: Moment, bag = ALL as Record<string, number>) =>
+    ballsNow(bag, FREE_BALL, now)
+      .rows.filter(r => r.isBest)
+      .map(r => r.id)
+  expect(chances(at(EEVEE))).toEqual([18, 26, 35, 18, 18, 18])
+  expect(chances(at(SQUIRTLE))).toEqual([18, 26, 35, 62, 18, 18])
+  for (const phase of ['dusk', 'night'] as const) expect(chances(at(EEVEE, phase))[4]).toBe(53)
+  for (const phase of ['day', 'dawn'] as const) expect(chances(at(EEVEE, phase))[4]).toBe(18)
+  expect([0, 1, 2, 3, 9].map(broke => chances(at({ ...EEVEE, broke }))[5])).toEqual([18, 35, 53, 71, 71])
+  expect(best(at(EEVEE))).toEqual(['ultra-ball'])
+  expect(best(at(SQUIRTLE))).toEqual(['net-ball'])
+  expect(best(at(SQUIRTLE), { 'great-ball': 1 })).toEqual(['great-ball'])
+  expect(best(at(CATERPIE))).toEqual([FREE_BALL])
+  expect(best(at(visitor('Pidgey', 190, ['normal', 'flying'])))).toEqual(['great-ball', 'ultra-ball'])
+  expect(best(at(null, 'night'))).toEqual([])
+  expect(ballsNow(ALL, FREE_BALL, at(null)).rows.map(r => r.chance)).toEqual(Array(6).fill(null))
+})
+
+test('a bought ball flies only while there is one and it beats the free one; the choice stays all the same', () => {
+  const next = (chosen: string, now: Moment, bag: Record<string, number> = ALL) => {
+    const { inUse, next } = ballsNow(bag, chosen, now)
+    return [inUse, next]
+  }
+  expect(next(FREE_BALL, at(EEVEE))).toEqual([FREE_BALL, FREE_BALL])
+  expect(next('great-ball', at(EEVEE))).toEqual(['great-ball', 'great-ball'])
+  expect(next('great-ball', at(CATERPIE))).toEqual(['great-ball', FREE_BALL])
+  expect(next('great-ball', at(EEVEE), { 'ultra-ball': 1 })).toEqual([FREE_BALL, FREE_BALL])
+  expect(next('net-ball', at(EEVEE))).toEqual(['net-ball', FREE_BALL])
+  expect(next('net-ball', at(visitor('Surskit', 200, ['bug', 'water'])))).toEqual(['net-ball', 'net-ball'])
+  expect(next('net-ball', at(CATERPIE))).toEqual(['net-ball', FREE_BALL])
+  expect(next('dusk-ball', at(EEVEE, 'dusk'))).toEqual(['dusk-ball', 'dusk-ball'])
+  expect(next('timer-ball', at(EEVEE))).toEqual(['timer-ball', FREE_BALL])
+  expect(next('timer-ball', at({ ...EEVEE, broke: 1 }))).toEqual(['timer-ball', 'timer-ball'])
+  // With nobody there it is the one in use.
+  expect(next('net-ball', at(null))).toEqual(['net-ball', 'net-ball'])
+  // From a store that holds something else.
+  expect(next('constructor', at(EEVEE), { constructor: 1 } as any)).toEqual([FREE_BALL, FREE_BALL])
+})
+
+test('a ball says why it would do no better, or what makes this its moment', () => {
+  const said = (now: Moment) =>
+    Object.fromEntries(
+      ballsNow({}, FREE_BALL, now).rows.flatMap(r => ((r.off ?? r.on) ? [[r.id, r.off ?? `now: ${r.on}`]] : [])),
+    )
+  const waiting = {
+    'net-ball': 'it waits for Bug and Water types',
+    'dusk-ball': 'it waits for 5 pm',
+    'timer-ball': 'it waits until it breaks free once',
+  }
+  expect(said(at(null))).toEqual(waiting)
+  expect(said(at(EEVEE))).toEqual(waiting)
+  expect(said(at(SQUIRTLE, 'night'))).toEqual({
+    ...waiting,
+    'net-ball': 'now: Squirtle is a Water type',
+    'dusk-ball': "now: it's night",
+  })
+  expect(said(at({ ...EEVEE, broke: 1 }, 'dusk'))).toEqual({
+    ...waiting,
+    'dusk-ball': "now: it's dusk",
+    'timer-ball': 'now: it broke free once',
+  })
+  const often = [2, 3].map(broke => said(at({ ...EEVEE, broke }))['timer-ball'])
+  expect(often).toEqual(['now: it broke free twice', 'now: it broke free 3 times'])
+  const isSure = 'not needed: a Poké Ball always catches Caterpie'
+  expect(said(at(CATERPIE, 'night'))).toEqual(Object.fromEntries(Object.keys(ALL).map(id => [id, isSure])))
+  expect(ballsNow({ 'net-ball': 2 }, FREE_BALL, at(EEVEE)).rows.map(r => [r.name, r.count])).toEqual([
+    ['Poké Ball', null],
+    ['Great Ball', 0],
+    ['Ultra Ball', 0],
+    ['Net Ball', 2],
+    ['Dusk Ball', 0],
+    ['Timer Ball', 0],
+  ])
+})
+
+test('each ball flies, rests, shuts and opens in its own colours, drawn from the same few pictures', () => {
+  const hit: Throw = { ...startThrow(A, B, C, true, 255, () => 0), isCaught: true }
+  const phases = (p: Throw) =>
+    [
+      ...[0, 2, 4, 6].map(t => ({ ...p, t })),
+      { ...p, phase: 'wobble' as const },
+      { ...p, phase: 'caught' as const },
+      { ...p, phase: 'burst' as const },
+    ].map(it => ballOverlays(it)[0]!.img)
+  const free = phases(hit)
+  const { l, r, k } = BALLS[FREE_BALL]!.paint
+  expect([l, r, k]).toEqual([0xe3350d, 0xe3350d, 0x222222])
+  const seen = new Set<string>()
+  for (const [ball, { paint }] of Object.entries(BALLS)) {
+    const mine = phases({ ...hit, ball })
+    mine.forEach((img, i) => {
+      expect([img.width, img.height]).toEqual([free[i]!.width, free[i]!.height])
+      img.pixels.forEach((c, at) => {
+        const was = free[i]!.pixels[at]!
+        if (was === l) expect([paint.l, paint.r]).toContain(c)
+        else expect(c).toBe(was === k ? paint.k : was)
+      })
+    })
+    // The strip knows a picture again by the object.
+    phases({ ...hit, ball }).forEach((img, i) => expect(img).toBe(mine[i]))
+    seen.add(JSON.stringify(mine[0]!.pixels))
+  }
+  expect(seen.size).toBe(6)
+  // On its side, its left end is up.
+  const [up, side] = phases({ ...hit, ball: 'timer-ball' })
+  expect(up!.pixels.slice(1, 3)).toEqual([0xf2f2f2, 0xe3350d])
+  expect([side!.pixels[7], side!.pixels[11]]).toEqual([0xf2f2f2, 0xe3350d])
 })

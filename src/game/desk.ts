@@ -144,6 +144,32 @@ export type EvoStep = DexRow & {
   next: EvoStep[]
 }
 
+// ── Poké Balls ──
+
+export type BallRow = {
+  // An item's, but for FREE_BALL; its picture goes by it too.
+  id: string
+  name: string
+  // Null: it never runs out.
+  count: number | null
+  // Of a catch by a throw that hits now, 0 to 1. Null with nobody there.
+  chance: number | null
+  // No other you have has more. Never with nobody there.
+  isBest: boolean
+  // Why it would do no better than the free one: 'it waits for 5 pm'.
+  off?: string
+  // Of one that helps only now and then, why it does now: "it's night".
+  on?: string
+}
+export type Balls = {
+  // The one chosen on this computer, or the free one while there is none of it.
+  inUse: string
+  // What flies at the next click: `inUse`, or the free one where that would do no better.
+  next: string
+  // All six, the free one first, then as in the Mart; those you have none of too.
+  rows: BallRow[]
+}
+
 // ── Mart and Region ──
 
 export type ShelfItem = Thing & {

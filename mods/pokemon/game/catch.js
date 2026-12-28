@@ -1,3 +1,6 @@
+                                       
+                                            
+import { FREE_BALL, itemName } from './items.js'
 import { curve, silhouette, ticks } from './scene.js'
                                      
 import { CLEAR } from './sprite.js'
@@ -22,6 +25,8 @@ import { CLEAR } from './sprite.js'
                 
                                                                 
                     
+                                                        
+               
  
                                                                       
 
@@ -38,23 +43,113 @@ export const BURST = ticks(500)
 // How far the ball's arc rises above its straight line, in pixels.
 const PEAK = 8
 
-const PALETTE                         = { r: 0xe3350d, k: 0x222222, w: 0xf2f2f2, b: 0xffffff, d: 0x555555 }
-const art = (rows          )         => ({
-  width: rows[0]?.length ?? 0,
-  height: rows.length,
-  pixels: [...rows.join('')].map(ch => PALETTE[ch] ?? CLEAR),
-})
-const BALL = art(['.rr.', 'kbbk', 'wwww', '.ww.'])
-// Spinning in flight: upright, on its side, upside down, on its other side.
-export const BALL_SPIN = [
-  BALL,
-  art(['.wk.', 'wwbr', 'wwbr', '.wk.']),
-  art(['.ww.', 'wwww', 'kbbk', '.rr.']),
-  art(['.kw.', 'rbww', 'rbww', '.kw.']),
-]
-// The button darkens as the ball clicks shut.
-const SHUT = art(['.rr.', 'kddk', 'wwww', '.ww.'])
-const OPEN = art(['.rr.', 'rrrr', '....', '....', 'wwww', '.ww.'])
+// ── Kinds of balls ──
+
+// What the odds go by. `phase`: the strip's sky. `wild`: who is out, if anyone; `broke`: how often it broke free.
+                      
+              
+                                                                             
+ 
+             
+                                                                   
+                                            
+                                                                   
+              
+                                     
+                            
+                                                                                            
+                
+                               
+ 
+const isDark = ({ phase }        ) => phase === 'dusk' || phase === 'night'
+const typeFor = ({ wild }        ) => wild?.types.find(type => type === 'bug' || type === 'water')
+/** By their ids, the free one first: the others are the Mart's. */
+export const BALLS                       = {
+  [FREE_BALL]: { paint: { l: 0xe3350d, r: 0xe3350d, k: 0x222222 }, hint: 'Never runs out', times: () => 1 },
+  'great-ball': { paint: { l: 0x2f6fe0, r: 0x2f6fe0, k: 0xd8343a }, hint: '1.5 times the chance', times: () => 1.5 },
+  'ultra-ball': { paint: { l: 0xf6c52c, r: 0xf6c52c, k: 0x222222 }, hint: '2 times the chance', times: () => 2 },
+  'net-ball': {
+    paint: { l: 0x26b0a8, r: 0x26b0a8, k: 0x14565c },
+    hint: '3.5 times on Bug and Water types',
+    times: now => (typeFor(now) ? 3.5 : 1),
+    waits: 'for Bug and Water types',
+    because: now => `${now.wild .name} is a ${typeFor(now) === 'bug' ? 'Bug' : 'Water'} type`,
+  },
+  'dusk-ball': {
+    paint: { l: 0x3fa35c, r: 0x3fa35c, k: 0xe0702a },
+    hint: '3 times from 5 pm to 5 am',
+    times: now => (isDark(now) ? 3 : 1),
+    waits: 'for 5 pm',
+    because: now => `it's ${now.phase}`,
+  },
+  'timer-ball': {
+    paint: { l: 0xf2f2f2, r: 0xe3350d, k: 0xe3350d },
+    hint: '2, 3, then 4 times, as it breaks free',
+    times: now => Math.min(4, 1 + (now.wild?.broke ?? 0)),
+    waits: 'until it breaks free once',
+    because: ({ wild }) => `it broke free ${['', 'once', 'twice'][wild .broke] ?? `${wild .broke} times`}`,
+  },
+}
+
+/**
+ * What the strip and the Mart show of the balls, and which one flies at the next click: the chosen one, as long as there
+ * is one and it beats the free one now.
+ * @param chosen its id; it stays chosen when the last one is gone.
+ */
+export function ballsNow(bag                        , chosen        , now        )        {
+  const { wild } = now
+  const chanceOf = (ball      ) => (wild ? catchChance(wild.rate * ball.times(now)) : null)
+  const free = chanceOf(BALLS[FREE_BALL] )
+  const all = Object.entries(BALLS).map(([id, ball])                          => {
+    const isFree = id === FREE_BALL
+    const chance = chanceOf(ball)
+    const helps = isFree || (wild ? chance  > free  : ball.times(now) > 1)
+    const off =
+      free === 1 || !ball.waits ? `not needed: a Poké Ball always catches ${wild?.name}` : `it waits ${ball.waits}`
+    return {
+      id,
+      name: isFree ? 'Poké Ball' : itemName(id),
+      count: isFree ? null : (bag[id] ?? 0),
+      chance,
+      ...(helps ? ball.because && { on: ball.because(now) } : { off }),
+    }
+  })
+  const has = all.filter(b => b.count !== 0)
+  const most = Math.max(...has.map(b => b.chance ?? 0))
+  const inUse = has.find(b => b.id === chosen) ?? all[0] 
+  return {
+    inUse: inUse.id,
+    next: wild && inUse.off ? FREE_BALL : inUse.id,
+    rows: all.map(b => ({ ...b, isBest: wild !== null && b.count !== 0 && !b.off && b.chance === most })),
+  }
+}
+
+// ── A throw ──
+
+const PALETTE = { w: 0xf2f2f2, b: 0xffffff, d: 0x555555 }
+// Each ball's pictures, made once: the strip knows one again by its object.
+const looksOf = ({ paint }      ) => {
+  const colours                         = { ...PALETTE, ...paint }
+  const art = (rows          )         => ({
+    width: rows[0]?.length ?? 0,
+    height: rows.length,
+    pixels: [...rows.join('')].map(ch => colours[ch] ?? CLEAR),
+  })
+  return {
+    // In flight: upright, on its side, upside down, on its other side.
+    spin: [
+      art(['.lr.', 'kbbk', 'wwww', '.ww.']),
+      art(['.wk.', 'wwbl', 'wwbr', '.wk.']),
+      art(['.ww.', 'wwww', 'kbbk', '.rl.']),
+      art(['.kw.', 'rbww', 'lbww', '.kw.']),
+    ],
+    // The button darkens as the ball clicks shut.
+    shut: art(['.lr.', 'kddk', 'wwww', '.ww.']),
+    open: art(['.lr.', 'llrr', '....', '....', 'wwww', '.ww.']),
+  }
+}
+const LOOKS = Object.fromEntries(Object.entries(BALLS).map(([id, ball]) => [id, looksOf(ball)]))
+export const BALL_SPIN = LOOKS[FREE_BALL] .spin
 const STAR         = { pixels: [0xfff27a], width: 1, height: 1 }
 
 const isCount = (n         )              => typeof n === 'number' && Number.isInteger(n) && n >= 0
@@ -143,32 +238,34 @@ const lerp = (a        , b        , q        ) => a + (b - a) * q
 
 // The ball this tick, centred on (x, y); null when it isn't drawn.
 export function ballAt(p       )                                               {
+  const { spin, shut, open } = LOOKS[p.ball ?? FREE_BALL] 
+  const ball = spin[0] 
   switch (p.phase) {
     case 'fly': {
       const q = (p.t + 1) / FLY
-      const img = BALL_SPIN[Math.floor(p.t / 2) % BALL_SPIN.length] ?? BALL
+      const img = spin[Math.floor(p.t / 2) % spin.length] ?? ball
       return { img, x: lerp(p.from.x, p.to.x, q), y: lerp(p.from.y, p.to.y, q) - curve(q, PEAK) }
     }
     case 'miss': {
       const half = MISS / 2
-      if (p.t < half) return { img: BALL, x: p.to.x, y: p.to.y - curve(p.t / half, 3) }
-      return Math.floor(p.t / 2) % 2 ? null : { img: BALL, ...p.to }
+      if (p.t < half) return { img: ball, x: p.to.x, y: p.to.y - curve(p.t / half, 3) }
+      return Math.floor(p.t / 2) % 2 ? null : { img: ball, ...p.to }
     }
     case 'shrink':
-      return { img: BALL, ...p.to }
+      return { img: ball, ...p.to }
     case 'drop': {
       const q = ((p.t + 1) / DROP) ** 2
-      return { img: BALL, x: lerp(p.to.x, p.rest.x, q), y: lerp(p.to.y, p.rest.y, q) }
+      return { img: ball, x: lerp(p.to.x, p.rest.x, q), y: lerp(p.to.y, p.rest.y, q) }
     }
     case 'wobble': {
       const k = (p.t % WOBBLE) / WOBBLE
       const dx = k < 0.6 ? -Math.sin((k / 0.6) * 2 * Math.PI) : 0
-      return { img: BALL, x: p.rest.x + dx, y: p.rest.y }
+      return { img: ball, x: p.rest.x + dx, y: p.rest.y }
     }
     case 'caught':
-      return { img: SHUT, ...p.rest }
+      return { img: shut, ...p.rest }
     case 'burst':
-      return p.t < BURST / 2 ? { img: OPEN, ...p.rest } : null
+      return p.t < BURST / 2 ? { img: open, ...p.rest } : null
   }
 }
 
