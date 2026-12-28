@@ -39,6 +39,8 @@ const MENU = { columns: 60, rows: 14 }
 const FREE = { columns: 2, rows: 4 }
 // Once a person is typing in a screen, the one that follows it takes over the keys.
 const KEYS_KEPT_MS = 1000
+// As the system's double click.
+const DOUBLE_MS = 500
 
 /** A cell in the app window's pixels: as the zoom asks, or the largest in whole pixels that leaves room for the menu. */
 export function cell() {
@@ -118,10 +120,17 @@ export function closeScreen() {
   if (at) run('pane.focus', at)
 }
 
+let enteredAt = -Infinity
 /** A key pressed in the window. Answers whether it is left to the app: a shortcut. */
 export function pressKey(e: KeyEvent, pasted: () => string | undefined): boolean {
   if (e.key === 'escape') return (game.close(), false)
   const key = keyOf(e, pasted)
+  if (key?.key === 'return') {
+    const isDouble = Math.abs(Date.now() - enteredAt) < DOUBLE_MS
+    enteredAt = Date.now()
+    // The first may have brought the question that the second would say yes to.
+    if (isDouble && cells()?.element === 'dialog') return false
+  }
   if (key) game.input('screen', key)
   return !key
 }

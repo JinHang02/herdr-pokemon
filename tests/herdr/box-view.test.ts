@@ -68,7 +68,7 @@ const { agentPages, ConnectView, connectState, openConnect } = await import('../
 const { ballButton } = await import('../../src/herdr/button')
 const { reread, viewport } = await import('../../src/herdr/cells')
 const { default: Pokemon } = await import('../../src/herdr/main')
-const { closeScreen, hasKeys, openScreen, overlay, Screen } = await import('../../src/herdr/screen')
+const { closeScreen, hasKeys, openScreen, overlay, pressKey, Screen } = await import('../../src/herdr/screen')
 const { game } = await import('../../src/herdr/game')
 const { noticeOf, sharePages } = await import('../../src/herdr/shared')
 const { connect } = await import('../../src/herdr/connect')
@@ -795,6 +795,21 @@ test("a screen without the keys shows its line for that, and the keys' own once 
   isFocused = true
   watch()
   assert.deepEqual([says(), notified], ['Hi\nEnter', was + 1])
+})
+
+test('Enter twice at once asks and takes nothing, as a double click; a second Enter of its own is a yes', t => {
+  still(t)
+  let title = 'Look at each'
+  const pressed: string[] = []
+  t.mock.method(game, 'view', () => ({ kind: 'cells', element: 'dialog', lines: [[[title, '', '']]], hits: [] }))
+  t.mock.method(game, 'input', (_: string, { key }: any) => (pressed.push(key), (title = 'Take it?')))
+  const enter = () => pressKey({ key: 'enter', modifiers: {} } as any, () => undefined)
+  enter()
+  for (let n = 0; n < 3; n++) ((clock += 200), enter())
+  assert.deepEqual(pressed, ['return'])
+  clock += 600
+  enter()
+  assert.deepEqual(pressed, ['return', 'return'])
 })
 
 test('after a yes to one of several shared parties there is no next one', async () => {
