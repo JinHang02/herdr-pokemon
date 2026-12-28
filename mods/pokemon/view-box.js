@@ -117,7 +117,7 @@ export const twinsOf = (desk      , m     ) =>
 export const placeIfAlike = (desk      , m     ) =>
   m.place === 'box' && read(desk).looks.get(looksOf(m))  > 1 ? `no. ${m.at + 1}` : undefined
 
-const called = (m     ) => `${named(m, 'Shiny')} Lv ${m.level}`
+const called = (m     ) => `${named(m)} Lv ${m.level}`
 /** In one sentence, for a screen reader. */
 export const speechOf = (m     ) =>
   [

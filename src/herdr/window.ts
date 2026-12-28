@@ -43,7 +43,7 @@ export const intoName = ({ number, form, name }: Into) =>
   name ?? `No. ${no(number)}${form === 'regular' ? '' : ', other form'}`
 /** Asked before one evolves. `becomes`: into what, in a sentence. */
 /** A shiny one by that first of all: it is what nobody wants to give the wrong stone, or to let go. */
-export const named = (m: Pick<Mon, 'name' | 'isShiny'>, shiny = 'shiny') => (m.isShiny ? `${shiny} ${m.name}` : m.name)
+export const named = (m: Pick<Mon, 'name' | 'isShiny'>) => (m.isShiny ? `Shiny ${m.name}` : m.name)
 export const placeOf = (m: Mon) => `${m.place === 'party' ? 'Party' : 'Box'}, no. ${m.at + 1}`
 /** With its level, and with its place if another in the party has the same. */
 export function longName(mon: Mon, desk: Desk) {
@@ -222,18 +222,17 @@ export function newsOf(was: Desk, now: Desk, mine: (id: string) => boolean): New
       : {}
     if (!old)
       came.push({
-        text: `${named(m, 'Shiny')} is in your ${m.place} now.`,
+        text: `${named(m)} is in your ${m.place} now.`,
         goal: { to: m.place, at: m.id },
         ...more,
       })
-    else if (old.kind !== m.kind) evolved.push({ text: `${named(old, 'Shiny')} evolved into ${m.kind}.`, ...more })
-    else if (old.place !== m.place) moved.push({ text: `${named(m, 'Shiny')} is in your ${m.place} now.` })
-    else if (m.place === 'party' && m.level > old.level)
-      grown.push({ text: `${named(m, 'Shiny')} grew to Lv ${m.level}.` })
+    else if (old.kind !== m.kind) evolved.push({ text: `${named(old)} evolved into ${m.kind}.`, ...more })
+    else if (old.place !== m.place) moved.push({ text: `${named(m)} is in your ${m.place} now.` })
+    else if (m.place === 'party' && m.level > old.level) grown.push({ text: `${named(m)} grew to Lv ${m.level}.` })
   }
   const gone = [...before.values()]
     .filter(m => !mine(m.id))
-    .map((m): News => ({ text: `${named(m, 'Shiny')} is no longer here.` }))
+    .map((m): News => ({ text: `${named(m)} is no longer here.` }))
   const full = now.regions
     .filter((r, i) => r.caught === r.total && was.regions[i] && was.regions[i].caught < r.total)
     .map((r): News => ({ joy: `${r.name} is complete!`, text: `All ${r.total} caught.` }))
