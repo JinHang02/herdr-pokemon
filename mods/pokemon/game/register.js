@@ -724,6 +724,8 @@ async function sync($                 ) {
     isNewLook = latest.size !== wasSize || latest.isOff !== wasOff || (mart.isOpen && martLook(latest) !== was)
     countTimes({ together: loadTogether(await $.store.get(TOGETHER)), work: loadWork(await $.store.get(WORK)) })
   })
+  // The start's own look may have failed.
+  isSaveLoaded = true
   // In the background: a stalled download holds up neither the next look nor an action.
   if (isNewParty) background($, refreshParty($))
   if (isNewRegion) {

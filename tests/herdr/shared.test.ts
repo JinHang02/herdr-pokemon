@@ -520,6 +520,17 @@ describe('what stays with each machine', () => {
 })
 
 describe('reading', () => {
+  test('a start whose first look is refused fills the windows once a later one is answered', async () => {
+    cores.refuseNext = true
+    const b = await player('b')
+    await advance(20_000)
+    assert.equal(cores.refuseNext, false)
+    assert.deepEqual(
+      b.look()?.party.map((p: any) => p.id),
+      ['p'],
+    )
+  })
+
   test('ten gets make one request', async () => {
     cores.put('a', { ...live(), writers: { b: '1' } })
     const { host, keeper } = machine('b')
