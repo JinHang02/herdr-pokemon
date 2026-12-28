@@ -811,7 +811,7 @@ test('the buttons of a dialog and the line of the box stay in the 85% of the win
 })
 
 test('a row chosen in the box by the keys comes into sight', () => {
-  const box = new Box('mod-box', { bind_keys() {}, focus_handle: () => ({}), timer: { every() {} } } as any) as any
+  const box = new Box('mod-box', { bind_keys() {}, focus_handle: () => ({ release() {} }), timer: { every() {} } } as any) as any
   box.rows = Array.from({ length: 8 }, (_, i) => ({ text: `row ${i}` }))
   herdr.rows.length = 0
   for (const key of ['down', 'down', 'up', 'up', 'up']) box.press(key)
