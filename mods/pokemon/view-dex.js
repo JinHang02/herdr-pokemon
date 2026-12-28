@@ -38,7 +38,7 @@ import {
 } from './kit.js'
                                                                       
 import { marksOf, speechOf } from './view-box.js'
-import { evolveQuestion, formAt, intoName, longName, nameAmong, placeOf } from './window.js'
+import { evolveQuestion, formAt, intoName, longName, nameAmong, named, placeOf } from './window.js'
                                                                 
 
                                           
@@ -489,7 +489,7 @@ function whose({ ui, s, desk, go }   )            {
       .id(`whose-of-${m.id}`)
       .child(
         message(ui, {
-          text: `${m.name} is in your ${m.place === 'party' ? 'party' : 'PC Box'}`,
+          text: `${named(m)} is in your ${m.place === 'party' ? 'party' : 'PC Box'}`,
           kind: 'hint',
           icon: 'ok',
           action: { id: `whose-${m.id}`, label: 'See it', onPress: () => go({ to: 'box', at: m.id }) },

@@ -12,7 +12,7 @@ const { box, joins, slotsOf, speechOf } = await import('../../src/herdr/view-box
 const { dex } = await import('../../src/herdr/view-dex')
 const { mart, toShelf, wareOf } = await import('../../src/herdr/view-mart')
 const { party } = await import('../../src/herdr/view-party')
-const { evolveQuestion } = await import('../../src/herdr/window')
+const { evolveQuestion, undoOff } = await import('../../src/herdr/window')
 
 const SIGN = /\/(shiny|male|female|item|ball|eye|lock)\.svg$/
 /** Its signs that nothing explains, and every word it has, read or pointed at. */
@@ -122,6 +122,12 @@ test('of three alike in the party each choice says which one it is for, and that
   assert.ok(picking.includes("Pick the one who takes Shiny Eevee's place"))
   assert.equal(evolveQuestion(shiny!, desk.detail(shiny!.id)!.growth![0]!).title, 'Evolve Shiny Eevee?')
   assert.equal(evolveQuestion(plain!, desk.detail(plain!.id)!.growth![0]!).title, 'Evolve Eevee?')
+  assert.equal(
+    undoOff({ do: 'move', id: shiny!.id, to: 'party', was: 'box' }, desk),
+    "Can't undo: Shiny Eevee has moved since.",
+  )
+  const typed = drawn(dex, desk, { at: '133', q: 'A', region: 'all', show: 'all' } as any).texts
+  assert.ok(typed.includes('Shiny A is in your PC Box'))
 })
 
 test('the question before a release tells which one goes, whoever of yours looks the same', () => {

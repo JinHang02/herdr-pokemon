@@ -38,7 +38,7 @@ import {
 } from './kit'
 import type { Act as Press, IconName, Mark, Picture, Ui } from './kit'
 import { marksOf, speechOf } from './view-box'
-import { evolveQuestion, formAt, intoName, longName, nameAmong, placeOf } from './window'
+import { evolveQuestion, formAt, intoName, longName, nameAmong, named, placeOf } from './window'
 import type { Choice, Goal, Hands, Place, View } from './window'
 
 export type Show = 'all' | DexRow['state']
@@ -489,7 +489,7 @@ function whose({ ui, s, desk, go }: H): Element[] {
       .id(`whose-of-${m.id}`)
       .child(
         message(ui, {
-          text: `${m.name} is in your ${m.place === 'party' ? 'party' : 'PC Box'}`,
+          text: `${named(m)} is in your ${m.place === 'party' ? 'party' : 'PC Box'}`,
           kind: 'hint',
           icon: 'ok',
           action: { id: `whose-${m.id}`, label: 'See it', onPress: () => go({ to: 'box', at: m.id }) },

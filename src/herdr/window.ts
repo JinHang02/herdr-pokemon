@@ -257,7 +257,7 @@ export function undoOff(undo: Act, desk: Desk): string | null {
   const isAt = (id: string, place?: string) => {
     const m = find(id)
     if (!m) return "Can't undo: that Pokémon is no longer here."
-    return place && m.place !== place ? `Can't undo: ${m.name} has moved since.` : null
+    return place && m.place !== place ? `Can't undo: ${named(m)} has moved since.` : null
   }
   if (undo.do === 'swap') return isAt(undo.out, 'party') ?? isAt(undo.in, 'box')
   return 'id' in undo && undo.do !== 'buy' ? isAt(undo.id, undo.do === 'move' ? undo.was : undefined) : null
