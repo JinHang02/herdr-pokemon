@@ -8,6 +8,7 @@ import { comesFrom, evolvers, onlyFor, stagesOf } from './evolutions'
 import type { Only } from './evolutions'
 import { forSale, itemById, itemName, ITEMS, MAX_BAG } from './items'
 import { slug } from './lookup'
+import { DUSK_VISITORS } from './moon'
 import { isRegional, regionPool } from './region'
 import {
   bagFull,
@@ -408,8 +409,10 @@ function build(at: Standing, rev: number): Desk {
       const least = Math.min(...odds)
       return list.filter((_, i) => odds[i]! > least)
     }
-    const odds = (where: Partial<Desk['now']>) =>
-      weightOf(species, seen ? form : 'regular', { ...now, dex: {}, region, ...where })
+    const shown = seen ? form : 'regular'
+    const odds = (where: Partial<Desk['now']>) => weightOf(species, shown, { ...now, dex: {}, region, ...where })
+    // Drawn before the usual odds count (moon.ts).
+    const isOutAtDusk = shown === 'regular' && DUSK_VISITORS.includes(species)
     return {
       ...row(species),
       ...known,
@@ -420,7 +423,7 @@ function build(at: Standing, rev: number): Desk {
       forms: seen ? formsOf(species) : [],
       isWild: !seen || isWildForm(species, form),
       places: best(LANDSCAPES, landscape => odds({ landscape })),
-      times: best(PHASES, phase => odds({ phase })),
+      times: best(PHASES, phase => (isOutAtDusk && phase === 'dusk' ? Infinity : odds({ phase }))),
       isRare: seen !== undefined && SPECIES[species]!.tier !== 'common',
       yours: yoursThat(m => m.species === species),
     }

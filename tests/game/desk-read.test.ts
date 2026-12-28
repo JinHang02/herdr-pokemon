@@ -6,6 +6,7 @@ import type { Standing } from '../../src/game/desk-read'
 import { FRIENDSHIP_MS } from '../../src/game/evolution'
 import { evolvers } from '../../src/game/evolutions'
 import { ITEMS } from '../../src/game/items'
+import { DUSK_VISITORS } from '../../src/game/moon'
 import { emptySave, formatMoney, loadSave, MAX_BOX, xpForLevel } from '../../src/game/save'
 import type { Member, Save } from '../../src/game/save'
 import { SPECIES } from '../../src/game/species-data'
@@ -60,6 +61,12 @@ for (const [name, save] of Object.entries(SAVES))
     const open = desk.shelf().find(i => i.tab === 'Tickets' && i.most)
     if (open) expect(await cmd($, 'pokemon', `buy ${open.ticket?.region} ticket`)).toContain('Bought the')
   })
+
+test('a page names dusk for everyone who comes out at dusk', () => {
+  const desk = deskOf(at(saveOf({ sighted: NAMES })))
+  for (const name of DUSK_VISITORS) expect([name, ...desk.page(numberOf(name))!.times]).toContain('dusk')
+  expect(desk.page(numberOf('rockruff'))!.times).toEqual(['dusk'])
+})
 
 // ── What isn't seen stays secret ──
 
