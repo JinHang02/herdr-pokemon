@@ -24,6 +24,7 @@ import {
   section,
   side,
   top,
+  widthOf,
   withMenu,
 } from './kit'
 import type { IconName, Ui } from './kit'
@@ -87,7 +88,16 @@ function big(hands: Box, m: Mon, width: number): Element {
   const radius = size.isSmall ? 16 : 22
   const pad = size.isSmall ? 10 : 17
   const disc = Math.round(Math.min(width, high * 1.3))
-  const picture = Math.round(Math.min(width - 16, high * 0.92))
+  const start = size.isSmall ? 8 : isLow ? 10 : 12
+  const pills: [text: string, fill: Color, ink: Color, icon?: IconName][] = []
+  if (!m.at) pills.push(['Lead', paint.ink, paint.field])
+  if (m.isShiny) pills.push(['Shiny', GOLD.fill, GOLD.ink, 'shiny'])
+  if (m.ready === 'yes') pills.push(['Can evolve', p.family.party.fill, p.family.party.ink])
+  // Where the longest of them ends, with its icon and edge: some pictures go to their very edge.
+  const ends = pills.map(([text, , , sign]) => start + widthOf(text) * 12 + (sign ? 30 : 14))
+  const from = isLow ? Math.ceil(Math.max(0, ...ends)) : 0
+  const picture = Math.round(Math.min(width - 16, high * 0.92, width - from))
+  const middle = Math.max(width / 2, from + picture / 2)
   const kinds = m.types.map(titleCase).join(', ') || 'From a newer version'
   const what = m.name === m.kind ? kinds : `${m.kind}, ${kinds}`
   const lv = `Lv ${m.level}`
@@ -139,7 +149,7 @@ function big(hands: Box, m: Mon, width: number): Element {
           .child(
             div()
               .absolute()
-              .left(Math.round((width - disc) / 2))
+              .left(Math.round(middle - disc / 2))
               .top(Math.round(high * 0.1))
               .size(disc)
               .rounded_full()
@@ -148,14 +158,14 @@ function big(hands: Box, m: Mon, width: number): Element {
           .child(
             div()
               .absolute()
-              .left(Math.round((width - picture) / 2))
+              .left(Math.round(middle - picture / 2))
               .bottom(2)
               .child(pictureOf(ui, pictureFor(hands, m, picture), picture, paint.ink)),
           )
           .child(
             (isLow ? v_flex() : h_flex())
               .absolute()
-              .left(size.isSmall ? 8 : isLow ? 10 : 12)
+              .left(start)
               .top(isLow ? 5 : 12)
               // Beside the signs.
               .right(size.isSmall ? 22 : 34)
@@ -164,11 +174,7 @@ function big(hands: Box, m: Mon, width: number): Element {
               .items_start()
               .content_start()
               .gap(isLow ? 1 : 5)
-              .children([
-                ...(m.at ? [] : [pill('Lead', paint.ink, paint.field)]),
-                ...(m.isShiny ? [pill('Shiny', GOLD.fill, GOLD.ink, 'shiny')] : []),
-                ...(m.ready === 'yes' ? [pill('Can evolve', p.family.party.fill, p.family.party.ink)] : []),
-              ]),
+              .children(pills.map(it => pill(...it))),
           )
           .child(
             v_flex()
