@@ -147,7 +147,8 @@ test('a name that is cut is in the middle too, and the signs beside the picture 
         picture: { path: null, mark: 'ask' as const },
         marks: ['item', 'shiny', 'female'].map(icon => ({ icon, says: icon })),
       }
-      const [, signs, picture, name] = (
+      // The picture first: what is drawn after it, its level and its signs, it never hides.
+      const [picture, , signs, name] = (
         K.cardFace(small, { ...props, ...more, speech: '' } as any, { width: room }) as any
       ).of.kids
       assert.ok(name.of.text_center)
