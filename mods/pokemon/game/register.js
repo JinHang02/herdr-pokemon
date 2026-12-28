@@ -402,6 +402,8 @@ const feel = (what           ) => {
   status = react(status, what)
   wake()
 }
+// What the agent looked at does, which a preview over it puts back.
+let agentMood                                          = { isWorking: false }
 const countAgents = () => {
   status = { ...status, agents: agents.size + demoAgents }
   wake()
@@ -3408,23 +3410,29 @@ async function play($                 , args        )                  {
     if (weather) status = stir(status, weather, actorsNow(), isAsleep(status), () => 0)
     return `Showing ${[phase, weather, landscape].filter(Boolean).join(' ')} for 15 seconds.`
   }
-  if (name === 'hop') feel('turn-answer')
-  else if (name === 'cheer') feel('cheer')
+  const asAgent = () => (status = { ...status, ...agentMood })
+  if (name === 'hop') {
+    feel('turn-answer')
+    asAgent()
+  } else if (name === 'cheer') feel('cheer')
   else if (name === 'faint') feel('tool-error')
   else if (['push', 'boxes', 'confused', 'stash', 'rebase', 'sparkle', 'eyes'].includes(name)) feel(name             )
   else if (name === 'camp') {
+    if (!status.camp) later(8000, () => feel('camp-end'))
     feel('camp-start')
-    later(8000, () => feel('camp-end'))
   } else if (name === 'boulder') {
+    if (!status.strength) later(5000, () => feel('boulder-end'))
     feel('boulder-start')
-    later(5000, () => feel('boulder-end'))
   } else if (name === 'sleep') status = { ...status, idleTicks: Number.MAX_SAFE_INTEGER }
   else if (name === 'squash') {
+    if (!status.isCompacting) later(2500, () => feel('compact-end'))
     feel('compact-start')
-    later(2500, () => feel('compact-end'))
   } else if (name === 'work') {
     feel('turn-start')
-    later(6000, () => feel('turn-end'))
+    later(6000, () => {
+      feel('turn-end')
+      asAgent()
+    })
   } else if (name === 'clones') {
     demoAgents = 2
     countAgents()
@@ -3799,6 +3807,7 @@ export const register           = on => {
     turnSince = e.since ?? null
     feel('camp-end')
     feel(e.mood === 'wake' ? 'turn-end' : e.mood)
+    agentMood = { isWorking: status.isWorking, isBlocked: status.isBlocked }
   })
 
   on('ui.message', async ($, e, next) => {

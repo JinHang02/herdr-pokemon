@@ -360,6 +360,42 @@ test("a subagent's tests are paid once with two copies of the mod in one Herdr, 
   assert.deepEqual([earned(), money()], [17, 170])
 })
 
+test('a preview leaves the party as the agent has it: at work, waiting, squeezed or at its camp', async t => {
+  const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(() => view())
+  const state = () => game.state() as any
+  const agent = (status: 'working' | 'blocked') =>
+    (box.agents = [{ address: 'a', status, focused: true, folder: '/work', isLocal: true }])
+  const preview = async (word: string) => {
+    assert.equal(await game.command('pokemon-play', word), `Playing ${word}.`)
+    await sleep(150)
+    box.later += 9000
+    await sleep(150)
+  }
+  for (const [status, is] of [
+    ['working', 'isWorking'],
+    ['blocked', 'isBlocked'],
+  ] as const) {
+    agent(status)
+    await until(() => state()[is])
+    for (const word of ['hop', 'work']) {
+      await preview(word)
+      assert.ok(state()[is], `${status}, after ${word}`)
+    }
+  }
+  const file = '/home/.local/state/pokemon-herdr/events.jsonl'
+  box.files[file] = `${JSON.stringify({ t: Date.now(), terminal: 'a', happenings: ['compact-start'] })}\n`
+  agent('working')
+  await until(() => state().isWorking && state().isCompacting)
+  await preview('squash')
+  assert.ok(state().isCompacting, 'squeezed')
+  box.later += 11 * 60_000
+  await until(() => state().isCamping)
+  await preview('camp')
+  assert.ok(state().isCamping, 'at its camp')
+})
+
 test("a late answer from before the hooks' last mark does not get the next one refused", async t => {
   const { game, box, copy, until, view } = await open(claude(JSON.stringify({ save })))
   t.after(copy())
