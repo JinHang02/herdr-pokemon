@@ -172,7 +172,7 @@ export const RUNNERS: Runner[] = [
 // Asks any of them about itself (version, help, the tests it would run) or tells it to leave them out. Only words that
 // say so to all of them: a letter like `-V` is something else to each, and stands in its row.
 const NO_RUN =
-  /\s(-h|--help|--version|--co|--collect-only|--fixtures|--markers|--showConfig|--no-run|--dry-run|--init|--clearCache|-list|--list[\w-]*)(\s|=|$)/
+  /^(-h|--help|--version|--co|--collect-only|--fixtures|--markers|--showConfig|--no-run|--dry-run|--init|--clearCache|-list|--list[\w-]*)(=|$)/
 const BUILD =
   /^(tsc|ruff|eslint|mypy|pyright|make|gradle|\.\/gradlew|mvn|cargo (build|check|clippy)|go (build|vet)|docker( compose)? build|(npm|pnpm|yarn|bun)( run)? (build|lint|typecheck))(\s|$)/
 // Global options may come first, some with a value: git -C repo commit.
@@ -404,6 +404,7 @@ function words(command: string): string[] {
 }
 
 const unquote = (word: string) => /^'([^']*)'$/.exec(word)?.[1] ?? /^"((?:\\.|[^"\\])*)"$/.exec(word)?.[1]
+const bare = (word: string) => unquote(word) ?? word
 
 // A program as Windows names it (`.\gradlew.bat`, `.venv\Scripts\python.exe`), named as elsewhere.
 const asElsewhere = (text: string) =>
@@ -462,8 +463,18 @@ function expand(command: string): string[] {
 }
 
 const STARTS = RUNNERS.flatMap(({ run, asks }) => (run ? [{ at: new RegExp(`^(${run})(?=\\s|$)`), asks }] : []))
-const isTestRun = (command: string) =>
-  !NO_RUN.test(command) && STARTS.some(({ at, asks }) => at.test(command) && !asks?.test(command.replace(at, '')))
+// A variable hands its words on to the runner: `make test ARGS="-x --co"`.
+const isAsking = (command: string) =>
+  words(command)
+    .flatMap(w => [w, ...words(bare(/^\w+=(.*)/.exec(w)?.[1] ?? ''))])
+    .some(w => NO_RUN.test(bare(w)))
+function isTestRun(command: string) {
+  // One word in quotes stays one, whatever it holds: `make test ARGS="-x -v"` tells make no `-v`.
+  const given = words(command)
+    .map(w => bare(w).replaceAll(' ', '_'))
+    .join(' ')
+  return !isAsking(command) && STARTS.some(({ at, asks }) => at.test(given) && !asks?.test(given.replace(at, '')))
+}
 // What a command's pieces run, wherever they sit in it.
 const everyRun = (command: string) => split(command).flatMap(p => expand(commandAt(p.text)))
 // A test or build anywhere in the command: worth a boulder once it has run long.
@@ -506,7 +517,7 @@ function moments(command: string, isError: boolean, output = ''): Happening[] {
     ran.some(c => REBASE.test(c) && !words(c).some(w => NOT_REBASING.has(w))) &&
     !NOTHING_REBASED.test(output) &&
     !CONFLICT.test(output)
-  const isLinted = !isError && ran.some(c => LINT.test(c) && !NO_RUN.test(c))
+  const isLinted = !isError && ran.some(c => LINT.test(c) && !isAsking(c))
   return [
     ...(isPushed ? (['push'] as const) : []),
     ...(isInstalled ? (['boxes'] as const) : []),
