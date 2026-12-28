@@ -42,6 +42,14 @@ const VITEST_CHANGED = VITEST.replace('\n', '\n   Affected  2 of 9 test files (r
 const noBlank = (text: string) => text.replace(/^\n/gm, '')
 const last = (text: string, n: number) => text.split('\n').slice(-n).join('\n')
 const first = (text: string, n: number) => text.split('\n').slice(0, n).join('\n')
+// As Python 3.9, Django 4.2, bun 1.5, deno, ava, jasmine and rspec printed them, and Swift's own sources write them.
+const UNITTEST = (ran: number, how: string) =>
+  `${'.'.repeat(ran)}\n${'-'.repeat(70)}\nRan ${ran} tests in 0.000s\n\n${how}`
+const BUN = (pass: number, skip: number, fail = 0) =>
+  `bun test v1.5.0 (9749a871a)\n\na.test.js:\n\n ${pass} pass\n${skip ? ` ${skip} skip\n` : ''} ${fail} fail\nRan 3 tests across 1 file. [5.00ms]`
+const SWIFT = (old: string, now: string) =>
+  `Test Suite 'All tests' passed at 2026-12-28 10:00:00.000.\n\t Executed ${old} in 0.001 (0.002) seconds\n✔ Test run with ${now} after 0.001 seconds.`
+const MAVEN = '[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 1\n[INFO] \n[INFO] BUILD SUCCESS'
 const COMMITTED = '[main 1a2b3c4] Fix 2 failing tests\n 1 file changed, 1 insertion(+)'
 
 export const CASES: Case[] = [
@@ -470,4 +478,34 @@ export const CASES: Case[] = [
     'pytest a; pytest b',
     'ERROR: file or directory not found: a\n\n======= no tests ran in 0.00s =======\n======= 3 passed in 0.01s =======',
   ],
+  // Node's own runner, with its options before it.
+  ['node --test', 'passed', 'node --test tests/x.test.ts', NODE(5, 0)],
+  ['node --test', 'failed', 'node --test tests/x.test.ts', NODE(4, 1), 1],
+  [
+    'node --test with options',
+    'passed',
+    'node --disable-warning=ExperimentalWarning --import ./loader.mjs --test tests/x.test.ts',
+    NODE(5, 0),
+  ],
+  ['tsx --test', 'passed', 'npx tsx --test tests/*.ts', NODE(5, 0)],
+  ['node --test | tail', 'passed', 'cd x && node --import ./loader.mjs --test x.test.ts 2>&1 | tail -8', NODE(5, 0)],
+  ['node --test | tail', 'failed', 'cd x && node --import ./loader.mjs --test x.test.ts 2>&1 | tail -8', NODE(4, 1)],
+  ['node --test | grep pass', 'failed', 'node --test | grep pass', 'ℹ pass 5'],
+  ['node --test, none', 'zero', 'node --test', NODE(0, 0)],
+  ['a script with a --test of its own', 'zero', 'node --enable-source-maps cli.js --test', 'ready'],
+  // More runners, and one started by another program.
+  // Swift's other kind of tests may have failed above.
+  ['swift | tail', 'failed', 'swift test | tail -1', '✔ Test run with 2 tests in 1 suite passed after 0.001 seconds.'],
+  ['just', 'passed', 'just test', JEST],
+  ['django', 'passed', 'python3 manage.py test', `Found 3 test(s).\n${UNITTEST(3, 'OK')}`],
+  ['yarn jest', 'passed', 'yarn jest', JEST],
+  ['pnpm vitest | tail', 'failed', 'pnpm vitest run | tail', VITEST_BAD],
+  ['coverage', 'passed', 'coverage run -m pytest && coverage report', `${PYTEST}\nTOTAL  10  0  100%`],
+  ['nyc', 'passed', 'npx nyc --reporter=text mocha', MOCHA],
+  ['each of some', 'passed', 'for i in 1 2; do npx jest 2>&1 | tail -20; done', `${JEST}\n${JEST}`],
+  ['each of some', 'failed', 'for i in 1 2; do npx jest 2>&1 | tail -20; done', `${JEST_BAD}\n${JEST}`],
+  ['if they pass', 'failed', 'if npx jest; then echo yes; else echo no; fi', `${JEST_BAD}\nno`],
+  ['maven | tail', 'passed', 'mvn test | tail -5', MAVEN],
+  ['maven | tail', 'failed', 'mvn test | tail -5', MAVEN.replace('SUCCESS', 'FAILURE')],
+  ['maven, a module that did not compile | grep', 'failed', 'mvn test | grep "Tests run"', first(MAVEN, 1)],
 ]

@@ -4,7 +4,7 @@ const XP = { reply: 2, tests: 5, commit: 10 }
 
 // Each matches the start of one command, after any prefixes `commandAt` strips.
 const TEST =
-  /^(pytest|jest|vitest|mocha|rspec|phpunit|unittest|tox|nox|go test|cargo test|deno test|dotnet test|mvn test|\.\/mvnw test|gradle test|\.\/gradlew test|make test|playwright test|claude plugin test|(npm|pnpm|yarn|bun) t|(npm|pnpm|yarn|bun)( run)? test(?:[:.-][\w:.-]*)?)(\s|$)/
+  /^(pytest|jest|vitest|mocha|rspec|phpunit|unittest|tox|nox|--test|manage\.py test|(go|cargo|deno|dotnet|swift|mvn|gradle|make|just|bazel|playwright) test|\.\/mvnw test|\.\/gradlew test|claude plugin test|(npm|pnpm|yarn|bun) t|(npm|pnpm|yarn|bun)( run)? test(?:[:.-][\w:.-]*)?)(\s|$)/
 // Asks a runner about itself (version, help, the tests it would run) without running any.
 const NO_RUN =
   /\s(-h|--help|-V|--version|--co|--collect-only|--fixtures|--markers|--listTests|--showConfig|--no-run|-list|--list)(\s|=|$)/
@@ -33,9 +33,12 @@ const LINT =
 // A merge, rebase, cherry-pick or pull that stopped at conflicting changes.
 const CONFLICT = /^CONFLICT \([^)]+\): |\bAutomatic merge failed\b/m
 // Words that run the command after them: `FOO=1 sudo npx jest`, `uv run pytest`, `python -m pytest`,
-// `timeout 300 pytest`, a subshell's `(`, and a path to the runner (`.venv/bin/pytest`).
+// `timeout 300 pytest`, `if npm test`, a subshell's `(`, and a path to the runner (`.venv/bin/pytest`).
 const PREFIX =
-  /^(?:(?:\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*|sudo|time|command|exec|env|nice|timeout(?: -[ks] [^-\s]\S*| -\S+)* \d\S*|npx|bunx|bundle exec|pnpm (?:exec|dlx)|yarn dlx|uv run|poetry run|pipenv run|hatch run|python3? -m)\s+|\(\s*|\S*\/\.?bin\/(?=\S))/
+  /^(?:(?:if|then|elif|else|do|\{|(?:c8|nyc|coverage run)(?: -\S+)*|(?:pnpm|yarn)(?= (?:jest|vitest|mocha|playwright)(?: |$))|\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*|sudo|time|command|exec|env|nice|timeout(?: -[ks] [^-\s]\S*| -\S+)* \d\S*|npx|bunx|bundle exec|pnpm (?:exec|dlx)|yarn dlx|uv run|poetry run|pipenv run|hatch run|python3?(?: -m|(?= \S*manage\.py )))\s+|\(\s*|\S*\/(?:\.?bin\/(?=\S)|(?=manage\.py )))/
+// Node's own runner, up to its `--test`. Behind the first file that word is the script's own.
+const NODE =
+  /^(?:node|tsx)(?: (?:(?:-[rC]|--(?:require|import|\S*loader|env-file|conditions|test-\S+)) [^-\s]\S*|-\S+))*? (?=--test(?: |$))/
 // A script handed to a shell (`bash -lc "pytest"`) is classified as its own command.
 const SHELL = /^(?:\S*\/)?(?:ba|z|da)?sh\s+-[a-z]*c[a-z]*\s+(['"])([\s\S]*)\1\s*$/
 // Runs a command somewhere else: after the wrapper come its options (`value` ones take the next word), its
@@ -73,6 +76,8 @@ const FAILED = oneOf(
 const PASSED = oneOf(
   `${count('Test (?:Files|Suites)|Tests')}[1-9]\\d* pass(?:ed|ing)?\\b`,
   String.raw`^[1-9]\d* (?:examples?|tests?), 0 failures|^OK(?: \(|$)|^test result: ok\. [1-9]|^[ℹ#] pass +[1-9]`,
+  // Maven's count is of one module, and another may not have compiled.
+  String.raw`^\[\w+\] Tests run: (?!.*elapsed)(?<run>[1-9]\d*), .*Skipped: (?!\k<run>\b)[^]*^\[INFO\] BUILD SUCCESS`,
   String.raw`^ok[ \t]+\S+[ \t]+(?:[\d.]+s|\(cached\))(?!.*no tests to run)|^Passed! .*Passed: +[1-9]`,
 )
 const NO_TESTS = oneOf(
@@ -247,6 +252,7 @@ const unquote = (word        ) => /^'([^']*)'$/.exec(word)?.[1] ?? /^"((?:\\.|[^
 const commandAt = (text        ) => {
   let rest = text.replace(/\s+/g, ' ')
   for (let next = rest.replace(PREFIX, ''); next !== rest; next = rest.replace(PREFIX, '')) rest = next
+  rest = rest.replace(NODE, '')
   // The `)` closing a subshell: `(cd x && npm test)`.
   const count = (c        ) => rest.split(c).length - 1
   return rest.endsWith(')') && count(')') > count('(') ? rest.slice(0, -1).trimEnd() : rest

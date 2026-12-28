@@ -67,12 +67,20 @@ test('only a command that runs a test counts, wherever it sits in a chain or beh
     'npx playwright test',
     'docker compose run --rm app pytest -q',
     'docker exec web sh -c "cd /app && npm test"',
+    'node --import ./loader.mjs --test x.test.ts',
+    'swift test',
+    'bazel test //...',
+    './manage.py test',
+    'yarn jest',
+    'coverage run --source=. -m pytest',
   ])
     expect(xpFor(cmd)).toEqual({ happenings: ['cheer'], xp: 5, streak: 0 })
   for (const cmd of [
     'cat jest.config.js',
     'grep -rn "pytest" docs/',
     'which tsc',
+    'node cli.js --test',
+    'nyc report',
     'echo "remember to git commit"',
     'git log --grep="git commit"',
     'git commit --dry-run',
