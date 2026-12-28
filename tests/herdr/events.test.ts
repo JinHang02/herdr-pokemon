@@ -40,6 +40,7 @@ function open() {
     let last: Promise<void> = Promise.resolve()
     return createEvents({
       read: async name => (box.reads++, await box.wait, box.files[name] ?? null),
+      now: () => box.now,
       isOurs: async () => (await box.holds.isOurs, box.isOurs),
       load: async () => (box.loads++, await box.holds[`load ${box.loads}`], box.stored),
       // As the host does: one at a time, on what is stored by then, and the pay with it.
@@ -764,6 +765,21 @@ test('a reading held up while the computer slept ends after the next one: what b
     it.add(tests)
     assert.deepEqual(await it.see(), ['+5', 'cheer'], at)
   }
+})
+
+test('a line written on waking, before a reading from before the sleep goes on, is paid', async () => {
+  const { box, see, add } = open()
+  await see()
+  let goOn = () => {}
+  box.wait = new Promise<void>(resolve => (goOn = resolve))
+  const held = see()
+  await new Promise(setImmediate)
+  box.now += HOUR
+  add(tests)
+  box.wait = undefined
+  goOn()
+  assert.deepEqual(await held, ['+5', 'cheer'])
+  assert.deepEqual(await see(), [])
 })
 
 test("a computer that sleeps while a subagent's run is paid pays it once, and the 5 minutes count from its end", async () => {

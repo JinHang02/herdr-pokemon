@@ -121,6 +121,7 @@ function markOf(stored     )       {
 }
 
 export function createEvents(out   
+               
                              
                                             
                                                                            
@@ -259,7 +260,8 @@ export function createEvents(out
           const was = markOf(stored)
           // Taken by the next reading, when this one was held up for long, as while the computer sleeps; or by another game.
           const isTaken = was.head !== at.head || was.offset !== at.offset
-          taken = isTaken ? { mark: was, xp: 0, all: [] } : take(was, found, agents, now)
+          // By the time it is now: a line written on waking is hours ahead of a reading from before the sleep.
+          taken = isTaken ? { mark: was, xp: 0, all: [] } : take(was, found, agents, out.now())
           return JSON.stringify(taken.mark) === JSON.stringify(was) ? null : taken
         })
         mark = taken .mark

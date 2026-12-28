@@ -263,6 +263,7 @@ const feed = createFeed({
 const noted = () => `${io.home}/.local/state/pokemon-herdr`
 const OURS = 'for f; do [ -O "$f" ] && [ ! -L "$f" ] || exit 1; done'
 const events = createEvents({
+  now: () => Date.now(),
   read: name => io.read(`${noted()}/${name}`),
   isOurs: async () =>
     !(await io.exec('sh', ['-c', OURS, 'sh', noted(), `${noted()}/events.jsonl`], { timeout: 5000 })).code,
