@@ -18,7 +18,7 @@ import { boxed, deskFor, inParty, SAVES, SCENES } from '../desk-sample'
 import { boxOf } from './box-of'
 import { drawn, WINDOWS } from './stand-in'
 
-const { goodsOf, mart, rowOf, SHELVES, step, toShelf, wareOf, yen } = await import('../../src/herdr/view-mart')
+const { EARN, goodsOf, mart, rowOf, SHELVES, step, toShelf, wareOf, yen } = await import('../../src/herdr/view-mart')
 
 const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
 const on = (desk: Desk, id: string, more: Partial<MartPlace> = {}): MartPlace => ({
@@ -433,6 +433,97 @@ test('a ball is good now in its moment only, and dear to nobody who has one', ()
   assert.deepEqual(poor({}, 1000), [undefined, undefined, undefined, undefined, 'Good now', undefined])
 })
 
+test("a ball's page says how it does now, and has the button that takes it into use", () => {
+  const page = (desk: Desk, id: string, size?: [number, number]) => {
+    const it = drawn(mart, desk, on(desk, id), size)
+    const from = it.texts.lastIndexOf('Balls')
+    return { ...it, page: it.texts.slice(from + 1) }
+  }
+  const RULES = 'It flies only when it beats the free Poké Ball, and a miss costs nothing. So none is wasted.'
+  const money = ["You'll have ₽40,600 left", 'Max 41', '1', 'Buy for ₽1,000']
+  const night: Moment = { phase: 'night', wild: null }
+  const dusk = (bag: Record<string, number>, ball: string, moment: Moment) =>
+    page(withBalls(bag, ball, moment), 'dusk-ball').page
+  const does = '3 times the chance from 5 pm to 5 am.'
+  const top = (n: number) => ['Dusk Ball', `${n}`, 'In your Bag', does]
+  assert.deepEqual(dusk({}, FREE_BALL, NOON), [...top(0), 'It waits for 5 pm.', RULES, EARN, ...money])
+  assert.deepEqual(dusk({}, FREE_BALL, night), [...top(0), "Good now: it's night.", RULES, EARN, ...money])
+  assert.deepEqual(dusk(FIVE, FREE_BALL, night), [
+    ...[...top(2), "Good now: it's night.", 'Use this ball', RULES, EARN],
+    ...money,
+  ])
+  assert.deepEqual(dusk(FIVE, 'dusk-ball', NOON), [...top(2), 'It waits for 5 pm.', 'In use', RULES, EARN, ...money])
+  // Whoever is out, and whether a Poké Ball would do.
+  const says = (id: string, moment: Moment) => {
+    const { page: texts } = page(withBalls(FIVE, FREE_BALL, moment), id)
+    return texts.slice(4, texts.indexOf('Use this ball'))
+  }
+  const by = (wild: Moment['wild']): Moment => ({ phase: 'day', wild })
+  assert.deepEqual(says('net-ball', NOON), ['It waits for Bug and Water types.'])
+  assert.deepEqual(says('net-ball', by(eevee)), ['It waits for Bug and Water types.'])
+  assert.deepEqual(says('net-ball', by(squirtle)), ['Good now: Squirtle is a Water type.'])
+  assert.deepEqual(says('net-ball', by(caterpie)), ['Not needed: a Poké Ball always catches Caterpie.'])
+  assert.deepEqual(says('timer-ball', by(eevee)), ['It waits until it breaks free once.'])
+  assert.deepEqual(says('timer-ball', by({ ...eevee!, broke: 1 })), ['Good now: it broke free once.'])
+  assert.deepEqual(says('timer-ball', by({ ...eevee!, broke: 7 })), ['Good now: it broke free 7 times.'])
+  // These two wait for nothing.
+  for (const id of ['great-ball', 'ultra-ball'])
+    for (const wild of [null, eevee, caterpie]) assert.deepEqual(says(id, by(wild)), [])
+
+  // The free one can't be bought, whatever there is to pay with.
+  const free = (ball: string, size?: [number, number]) => page(withBalls(FIVE, ball), FREE_BALL, size)
+  const always = ['Poké Ball', '∞', 'Always in your Bag', 'Free, and it never runs out.']
+  const rest = ['It also flies when the ball in use would do no better.', 'Nothing to buy here: you always have these.']
+  assert.deepEqual(free(FREE_BALL).page, [...always, 'In use', ...rest])
+  assert.deepEqual(free('great-ball').page, [...always, 'Use this ball', ...rest])
+  for (const size of WINDOWS) {
+    assert.ok(!free(FREE_BALL, size).ids.some(id => /^(main|use|count|most|ten)/.test(id)))
+    // Enter in the list leads to the one button there is.
+    assert.deepEqual(free('great-ball', size).press('main'), { act: { do: 'ball', id: FREE_BALL } })
+    const great = () => page(withBalls(FIVE), 'great-ball', size)
+    assert.deepEqual(great().press('use'), { act: { do: 'ball', id: 'great-ball' } })
+    assert.deepEqual(great().press('main'), { act: { do: 'buy', id: 'great-ball', qty: 1 } })
+  }
+  // In a small window the button comes first: the note under it may be out of sight there, and the row says it too.
+  for (const size of WINDOWS) {
+    const { texts } = page(withBalls(FIVE, FREE_BALL, night), 'dusk-ball', size)
+    assert.equal(texts.indexOf('Use this ball') < texts.indexOf("Good now: it's night."), size[0] < 800, size.join())
+  }
+  // By a right click the same.
+  const menu = (id: string, ball: string) => {
+    const desk = withBalls({ 'great-ball': 5 }, ball)
+    return mart.menu!(on(desk, id), desk).map(c => [c.label, c.off])
+  }
+  const [buy, buyUltra] = ['Buy for ₽300', 'Buy for ₽600'].map(label => [label, undefined])
+  const [use, used] = [undefined, 'It is in use.'].map(off => ['Use this ball', off])
+  assert.deepEqual(menu('great-ball', FREE_BALL), [buy, use])
+  assert.deepEqual(menu('great-ball', 'great-ball'), [buy, used])
+  assert.deepEqual(menu('ultra-ball', FREE_BALL), [buyUltra])
+  assert.deepEqual([menu(FREE_BALL, 'great-ball'), menu(FREE_BALL, FREE_BALL)], [[use], [used]])
+})
+
+test('what a ball costs: too little, one ₽ short, just enough, and millions', () => {
+  const buy = (money: number, count = 1, bag: Record<string, number> = {}) => {
+    const { why, isBad, main, most } = ware(withBalls(bag, FREE_BALL, NOON, money), 'great-ball', { count })
+    return [why, isBad, main.label, main.off, most]
+  }
+  const need = (more: number) => `You need ₽${more} more.`
+  assert.deepEqual(buy(0), [need(300), true, 'Buy for ₽300', need(300), 1])
+  assert.deepEqual(buy(299), [need(1), true, 'Buy for ₽300', need(1), 1])
+  assert.deepEqual(buy(300), ["You'll have ₽0 left", false, 'Buy for ₽300', undefined, 1])
+  assert.deepEqual(buy(5_000_000, 5000), ["You'll have ₽4,700,300 left", false, 'Buy for ₽299,700', undefined, 999])
+  const full = "Your Bag can't hold another Great Ball (999 already)."
+  assert.deepEqual(buy(5_000_000, 1, { 'great-ball': 999 }), [full, true, 'Buy for ₽300', full, 1])
+})
+
+test('while nothing can be changed, each page of a ball says so', () => {
+  const desk = withBalls(FIVE, 'great-ball')
+  for (const id of BALL_IDS) {
+    const { texts } = drawn(mart, desk, on(desk, id), undefined, 'Changes are off for now.')
+    assert.equal(texts.filter(t => t === 'Changes are off for now.').length, 1, id)
+  }
+})
+
 // In the window, with the game's answers.
 let clock = 0
 let desk: Desk
@@ -473,6 +564,43 @@ test('what a search hides can not be bought', () => {
   assert.equal(now()!.name, 'Water Stone')
   // Also when the state says otherwise.
   assert.equal(wareOf({ ...(w.s as MartPlace), q: 'zzz' }, desk), null)
+})
+
+test('what happens to a ball while its page is open is seen on it: bought, used up, the hour, who is out', () => {
+  const night: Moment = { phase: 'night', wild: null }
+  const is = (next: Desk) => {
+    desk = next
+    // Taken in piece by piece.
+    for (let n = 0; n < 6; n++) later()
+    const { item, use, moment, count } = now()!
+    return [item.owned, use?.off ?? use?.label, moment?.text, count]
+  }
+  desk = withBalls({}, 'dusk-ball')
+  w.open({ to: 'mart', at: 'dusk-ball' })
+  w.set(step(now()!, 3))
+  assert.deepEqual(is(desk), [0, undefined, 'It waits for 5 pm.', 4])
+  assert.deepEqual(is(withBalls({}, 'dusk-ball', night)), [0, undefined, "Good now: it's night.", 4])
+  // Another computer buys two, and it was chosen here: the number to buy begins anew.
+  assert.deepEqual(is(withBalls({ 'dusk-ball': 2 }, 'dusk-ball', night)), [
+    2,
+    'It is in use.',
+    "Good now: it's night.",
+    1,
+  ])
+  const enough: Moment = { ...night, wild: caterpie }
+  const none = [0, undefined, 'Not needed: a Poké Ball always catches Caterpie.']
+  assert.deepEqual(is(withBalls({}, 'dusk-ball', enough)).slice(0, 3), none)
+  assert.equal(rowIn(desk, FREE_BALL).subGood, 'in use')
+})
+
+test('taking a ball into use asks the game, and there is nothing to undo', async () => {
+  desk = withBalls(FIVE, 'net-ball')
+  w.open({ to: 'mart', at: 'great-ball' })
+  w.deal(now()!.use!).onPress({} as any)
+  assert.deepEqual(asked[0]!.act, { do: 'ball', id: 'great-ball' })
+  asked[0]!.answer({ text: 'Great Ball is in use.', isDone: true })
+  await soon()
+  assert.deepEqual(w.line(), { text: 'Great Ball is in use.', isBad: false, canUndo: false })
 })
 
 test('after a purchase the number is 1 again, after a refusal it stays, and two presses pay once', async () => {

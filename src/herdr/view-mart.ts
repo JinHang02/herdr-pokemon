@@ -131,6 +131,7 @@ function growthOf(i: ShelfItem, id: string, desk: Desk) {
   return desk.detail(id)?.growth?.find(g => g.item?.id === i.id)
 }
 
+const sentence = (text: string) => `${text[0]!.toUpperCase()}${text.slice(1)}.`
 const forOnly = ({ only }: Into) => (only ? `, ${only} only` : '')
 
 function worksOn(i: ShelfItem, desk: Desk): { title: string; choices: MartChoice[]; notes: string[] } {
@@ -197,6 +198,8 @@ export type Ware = {
   /** What it is for here, where the games' own words say something else. */
   does?: string
   works: ReturnType<typeof worksOn>
+  /** Of a ball that helps only now and then: whether it does now, and why. */
+  moment?: { text: string; isGood: boolean }
   uses: MartChoice[]
   /** How many more species it evolves than are shown. */
   more: number
@@ -208,8 +211,11 @@ export type Ware = {
   /** Beside the button: what is left, or why it is off. */
   why?: string
   isBad: boolean
+  /** Of the free ball the same as `use`. */
   main: MartChoice
   map?: MartChoice
+  /** Takes a ball into use; off when it is. */
+  use?: MartChoice
 }
 /** All the right side says of what is chosen; null when it isn't in the list, so that nothing unseen is ever bought. */
 export function wareOf(s: MartPlace, desk: Desk, off: string | null = null): Ware | null {
@@ -217,6 +223,15 @@ export function wareOf(s: MartPlace, desk: Desk, off: string | null = null): War
   if (!item) return null
   const region = regionIn(desk, item.ticket?.region)
   const see = (label: string): MartChoice => ({ label, go: { to: 'region', at: item.ticket!.region } })
+  const ball = desk.balls.rows.find(b => b.id === item.id)
+  const use: MartChoice | undefined =
+    ball && ball.count !== 0
+      ? {
+          label: 'Use this ball',
+          act: { do: 'ball', id: ball.id },
+          ...(ball.id === desk.balls.inUse ? { off: 'It is in use.' } : {}),
+        }
+      : undefined
   const isClosed = item.ticket !== undefined && (desk.isUndecided || item.ticket.state !== 'buyable')
   const most = item.ticket ? 1 : Math.max(1, item.most)
   const count = isClosed ? 0 : s.had === item.owned ? Math.max(1, Math.min(s.count, most)) : 1
@@ -231,6 +246,14 @@ export function wareOf(s: MartPlace, desk: Desk, off: string | null = null): War
         }
       : {}),
     works: worksOn(item, desk),
+    ...(ball && BALLS[ball.id]!.waits
+      ? {
+          moment: ball.on
+            ? { text: `Good now: ${ball.on}.`, isGood: true }
+            : { text: sentence(ball.off!), isGood: false },
+        }
+      : {}),
+    ...(use ? { use } : {}),
     uses: item.uses.slice(0, MOST_LINKS).map(({ from, into, when }): MartChoice => ({
       label: `${from.name ?? '???'} › ${into.name ?? '???'}${forOnly(into)}${when ? `, only ${when}` : ''}`,
       go: { to: 'dex', ...formAt(from.number, from.form) },
@@ -239,6 +262,7 @@ export function wareOf(s: MartPlace, desk: Desk, off: string | null = null): War
     count,
     most,
   }
+  if (item === FREE) return { ...ware, isBad: off !== null, ...(off ? { why: off } : {}), main: use! }
   if (isClosed) {
     const isOwned = item.ticket!.state === 'owned'
     const label = isOwned
@@ -301,7 +325,7 @@ export const mart = {
   },
   menu(s, desk) {
     const ware = wareOf(s, desk)
-    return ware ? [ware.main, ...(ware.map ? [ware.map] : []), ...ware.works.choices] : []
+    return ware ? [...new Set([ware.main, ware.map, ware.use, ...ware.works.choices])].filter(c => c !== undefined) : []
   },
   fields: { q: 'Search' },
   // It asks for nothing by itself: the button that pays has the keyboard then.
@@ -402,12 +426,25 @@ function sheet(hands: Hands<MartPlace>): Element {
       art: artwork(ui, { paint: paintOf(ui), picture: { path: null, mark: 'mart' }, name: 'Nothing chosen' }),
       parts: [() => words(ui, 'Choose an item to see it here.')],
     })
-  const { item, does, works, uses, state } = ware
+  const { item, does, works, uses, state, moment, use } = ware
+  const isBall = item.kind === 'ball'
   const isTicket = item.ticket !== undefined
   const paint = paintOf(ui)
   // In a low window what it does for yours, and when, comes first, or it would be out of sight.
   const isLow = ui.size.isSmall || ui.size.isShort
-  const about = () => words(ui, does && item.kind !== 'hold' ? withoutHeld(item.text) : item.text)
+  const about = () =>
+    isBall
+      ? words(ui, item.text).text_size(ui.size.text.heading).line_height(1.3).font_bold()
+      : words(ui, does && item.kind !== 'hold' ? withoutHeld(item.text) : item.text)
+  const now =
+    moment &&
+    (() => note(ui, { text: moment.text, ...(moment.isGood ? { kind: 'good', icon: 'up' } : { icon: 'clock' }) }))
+  const taken =
+    use &&
+    (() =>
+      use.off
+        ? note(ui, { text: 'In use', kind: 'good', icon: 'ok' })
+        : h_flex().child(button(ui, { id: item === FREE ? 'main' : 'use', isSmall: true, ...hands.deal(use) })))
   return side(ui, {
     paint,
     art: artwork(ui, {
@@ -419,10 +456,28 @@ function sheet(hands: Hands<MartPlace>): Element {
       isItem: true,
       over: ware.over,
       name: ware.name,
-      ...(isTicket ? {} : { facts: [{ value: `${item.owned}`, label: 'In your Bag' }] }),
+      ...(isTicket
+        ? {}
+        : {
+            facts: [
+              item === FREE
+                ? { value: '∞', label: 'Always in your Bag' }
+                : { value: `${item.owned}`, label: 'In your Bag' },
+            ],
+          }),
     }),
     parts: [
-      [...(does ? [() => words(ui, does).font_semibold()] : []), ...(isLow ? [] : [about])],
+      [...(does ? [() => words(ui, does).font_semibold()] : []), ...(isLow && !isBall ? [] : [about])],
+      // In a small one there may be no room for both.
+      ...(ui.size.isSmall ? [taken, now] : [now, taken]),
+      isBall &&
+        (() =>
+          words(
+            ui,
+            item === FREE
+              ? 'It also flies when the ball in use would do no better.'
+              : 'It flies only when it beats the free Poké Ball, and a miss costs nothing. So none is wasted.',
+          )),
       state &&
         (() =>
           note(ui, { text: state.text, kind: state.isGood ? 'good' : 'plain', icon: state.isGood ? 'ok' : 'lock' })),
@@ -439,17 +494,17 @@ function sheet(hands: Hands<MartPlace>): Element {
             choices(hands, 'uses', 'What it evolves', uses),
             ...(ware.more ? [note(ui, { text: `and ${ware.more} more` })] : []),
           ])),
-      isLow && about,
+      isLow && !isBall && about,
       ware.map && (() => button(ui, { id: 'map', kind: 'link', ...hands.deal(ware.map!) })),
     ],
     foot: () =>
       v_flex()
         .gap(8)
-        .child(hands.line(EARN))
+        .child(hands.line(item === FREE ? 'Nothing to buy here: you always have these.' : EARN))
         .when(ware.why !== undefined, el =>
           el.child(
             h_flex()
-              .gap(8)
+              .gap(ui.size.isSmall ? 8 : 16)
               .items_center()
               .child(
                 div()
@@ -471,23 +526,25 @@ function sheet(hands: Hands<MartPlace>): Element {
               ),
           ),
         )
-        .child(
-          foot(ui, {
-            children: [
-              ...(isTicket
-                ? []
-                : [
-                    stepper(ui, {
-                      id: 'count',
-                      label: 'How many',
-                      value: ware.count,
-                      most: ware.most,
-                      onStep: by => hands.set(step(ware, by)),
-                    }),
-                  ]),
-              button(ui, { id: 'main', kind: 'main', isWide: true, ...hands.deal(ware.main) }),
-            ],
-          }),
+        .when(item !== FREE, el =>
+          el.child(
+            foot(ui, {
+              children: [
+                ...(isTicket
+                  ? []
+                  : [
+                      stepper(ui, {
+                        id: 'count',
+                        label: 'How many',
+                        value: ware.count,
+                        most: ware.most,
+                        onStep: by => hands.set(step(ware, by)),
+                      }),
+                    ]),
+                button(ui, { id: 'main', kind: 'main', isWide: true, ...hands.deal(ware.main) }),
+              ],
+            }),
+          ),
         ),
   })
 }
