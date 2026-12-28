@@ -574,6 +574,23 @@ test('Node missing or older than 22.18 is said, to connect only', async t => {
   }
 })
 
+test('a file is read through once for each entry put in or taken out: a long one took over 500 ms, and no buttons came', t => {
+  const text = JSON.stringify({ counted: true }, null, 2)
+  let readings = 0
+  const { exec } = RegExp.prototype
+  t.mock.method(RegExp.prototype, 'exec', function (this: RegExp, of: string) {
+    const found = exec.call(this, of)
+    if (found?.[0] === '"counted"') readings++
+    return found
+  })
+  const there = on(text)
+  assert.equal(readings, 9)
+  // The one with all of them was read last.
+  readings = 0
+  assert.equal(off(there), text)
+  assert.equal(readings, 8)
+})
+
 test('any formatting comes back to the letter', () => {
   // Every mix of what stands around the four places an entry can go to.
   const gaps = ['', ' ', '\n', '\n  ', '\t']

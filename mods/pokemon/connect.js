@@ -48,7 +48,10 @@ const entriesOf = (agent        , script        ) =>
 // A value of the text: where it stands, and what is in it. `at`: where an item begins, its key included.
                                                                                                     
 
+// The text read last, as each is asked about several times: Herdr ends work of over 500 ms, and the dialog would wait on.
+let scanned                                          
 function scan(text        )       {
+  if (scanned?.text === text) return scanned.root
   let i = 0
   const skip = () => {
     while (/\s/.test(text[i] ?? '')) i++
@@ -82,7 +85,8 @@ function scan(text        )       {
     span.end = i
     return span
   }
-  return value(0)
+  scanned = { text, root: value(0) }
+  return scanned.root
 }
 
 // The last of a name counts, as for JSON.parse.
