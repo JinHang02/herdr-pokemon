@@ -72,8 +72,14 @@ for (const agent of AGENTS) {
         [`${command}; ls`, `${output}\na.txt\nb.txt`],
         [`${command}; ${command}`, `${output}\n${output}`],
       ] as const) {
-        // A grep for something else between the two is taken for one of the first's.
-        if (exit || !output || (as === `${command}; ${command}` && command.startsWith('ls | grep'))) continue
+        // A grep for something else between the two is taken for one of the first's, and of two runs with something cut
+        // off the last line of one doesn't tell of the other.
+        if (
+          exit ||
+          !output ||
+          (as === `${command}; ${command}` && /^ls \| grep|turbo test (?:\| tail -9|2>&1)/.test(command))
+        )
+          continue
         const got = ran(agent, { command: as, output: printed })
         assert.equal(!!got?.tests, went === 'passed', `${name} (${went}): ${as}`)
         if (got?.happenings.includes('tool-error')) assert.equal(went, 'failed', `${name}: ${as}`)

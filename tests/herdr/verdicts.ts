@@ -49,13 +49,20 @@ const BUN = (pass: number, skip: number, fail = 0) =>
   `bun test v1.5.0 (9749a871a)\n\na.test.js:\n\n ${pass} pass\n${skip ? ` ${skip} skip\n` : ''} ${fail} fail\nRan 3 tests across 1 file. [5.00ms]`
 const SWIFT = (old: string, now: string) =>
   `Test Suite 'All tests' passed at 2026-12-28 10:00:00.000.\n\t Executed ${old} in 0.001 (0.002) seconds\n✔ Test run with ${now} after 0.001 seconds.`
-// As Swift 6.3.3, tox 4.30 and nox 2026.4 printed them; Gradle's and Bazel's by their sources.
+// As Swift 6.3.3, turbo 2.11, nx 21 and 24, CTest 4.5, minitest, tox 4.30 and nox 2026.4 printed them; Gradle's and
+// Bazel's by their sources.
 const SWIFT_ALL =
   'Build complete! (2.35s)\n◇ Test run started.\n↳ Testing Library Version: 1902\n◇ Test a() started.\n✔ Test a() passed after 0.001 seconds.\n✔ Test run with 1 test in 0 suites passed after 0.001 seconds.'
 const SWIFT_BAD =
   'Build complete! (0.49s)\n◇ Test run started.\n◇ Test b() started.\n✘ Test b() recorded an issue at t.swift:3:18: Expectation failed: 2 == 3\n✘ Test b() failed after 0.001 seconds with 1 issue.\n✘ Test run with 2 tests in 0 suites failed after 0.001 seconds with 1 issue.'
 const GRADLE = (...tasks: string[]) =>
   `${tasks.map(t => `> Task :${t}\n`).join('')}\nBUILD SUCCESSFUL in 3s\n4 actionable tasks: 4 executed`
+const TURBO = (ok: number, all: number, how = '') =>
+  `a:test: cache miss, executing 6c3d65ebb4326812\na:test: \na:test: > a@1.0.0 test\n${how}\n Tasks:    ${ok} successful, ${all} total\nCached:    0 cached, ${all} total\n  Time:    187ms ${ok < all ? '\nFailed:    b#test\n\n ERROR  run failed: command  exited (1)' : ''}`
+const NX = (how: string) => `\n NX   ${how}\n\n\n  Run duration:      244ms\n  Cache:             0/2 hit (0%)`
+const CTEST = (how: string) =>
+  `Test project /x/b\n    Start 1: a\n1/2 Test #1: a ................................   Passed    0.00 sec\n\n${how}\n\nTotal Test time (real) =   0.00 sec`
+const MINITEST = (how: string) => `# Running:\n\n.S\n\nFinished in 0.000258s, 7751.9419 runs/s.\n\n${how}`
 const TOX_BAD =
   'b: commands[0]> pytest\n5 passed in 0.12s\n  a: FAIL code 1 (0.60=setup[0.59]+cmd[0.01] seconds)\n  b: OK (0.56=setup[0.55]+cmd[0.00] seconds)\n  evaluation failed :( (1.17 seconds)'
 const NOX_BAD =
@@ -565,6 +572,72 @@ export const CASES: Case[] = [
     'passed',
     './gradlew test',
     GRADLE('a:test NO-SOURCE', 'test-kit:testClasses', 'b:test', 'c:test NO-SOURCE'),
+  ],
+  ['turbo', 'passed', 'npx turbo test', TURBO(2, 2)],
+  ['turbo | tail', 'passed', 'turbo run lint test --filter=a | tail -5', last(TURBO(2, 2), 5)],
+  ['turbo | tail', 'failed', 'npx turbo run test --continue | tail', TURBO(1, 2)],
+  ['turbo, its last line cut off', 'failed', 'npx turbo test | grep Tasks', ' Tasks:    1 successful, 2 total'],
+  [
+    'turbo, what its packages say in between | tail',
+    'passed',
+    'npx turbo test | tail -9',
+    last(
+      TURBO(
+        2,
+        2,
+        'b:test: Test Suites: 1 passed, 1 total\na:test: Tests:       5 passed, 5 total\nb:test: Tests:       2 passed, 2 total',
+      ),
+      9,
+    ),
+  ],
+  [
+    'turbo after another run | tail',
+    'failed',
+    'npx jest | tail -3; npx turbo test | tail -20',
+    `${last(JEST_BAD, 3)}\nTests:       4 passed, 4 total\n${TURBO(2, 2)}`,
+  ],
+  [
+    'turbo, a long output of which the agent left some out',
+    'passed',
+    'npx turbo test 2>&1 | tee o.txt',
+    `a:test: x\n... [70000 characters truncated] ...\n${TURBO(2, 2)}`,
+  ],
+  [
+    'nx, one project after another | grep',
+    'failed',
+    'for p in a b; do nx test $p | grep Success; done',
+    ' NX   Successfully ran target test for project b',
+  ],
+  ['turbo, none', 'zero', 'npx turbo test', ' WARNING  No tasks were executed as part of this run.\n' + TURBO(0, 0)],
+  ['turbo, every one left out', 'zero', 'npx turbo test', TURBO(1, 1, 'a:test: Tests:       5 skipped, 5 total\n')],
+  ['turbo, another script', 'zero', 'npx turbo run build', TURBO(2, 2)],
+  ['nx', 'passed', 'npx nx run-many -t test', NX('2 tasks: 2 succeeded, 1 cached')],
+  ['nx | tail', 'passed', 'npx nx affected --targets=lint,test,build | tail', NX('1 task: 1 succeeded')],
+  ['nx | tail', 'failed', 'npx nx test b | tail', NX('3 tasks: 1 succeeded, 1 failed, 1 skipped')],
+  ['nx, none', 'zero', 'npx nx run-many -t lint type-check test', NX('0 tasks: 0 succeeded')],
+  ['nx 21', 'passed', 'nx test a | tail', NX('Successfully ran target test for project a')],
+  [
+    'nx 21',
+    'failed',
+    'nx run b:test | tail',
+    NX('Running target test for project b failed\n\nFailed tasks:\n\n- b:test'),
+  ],
+  ['nx 21, none', 'zero', 'nx affected:test', NX('No tasks were run')],
+  ['nx, another script', 'zero', 'nx run-many -t build --projects test', NX('2 tasks: 2 succeeded')],
+  ['ctest', 'passed', 'cd b && ctest --output-on-failure | tail -5', CTEST('100% tests passed out of 2')],
+  ['ctest 3', 'passed', 'ctest | tail -5', CTEST('100% tests passed, 0 tests failed out of 2')],
+  ['ctest', 'failed', 'ctest | tail', CTEST('50% tests passed, 1 tests failed out of 2')],
+  ['ctest, none', 'zero', 'ctest -R nothing', 'Test project /x/b\nNo tests were found!!!'],
+  ['ctest -N', 'zero', 'ctest -N', 'Test project /x/b\n  Test #1: a\n\nTotal Tests: 1'],
+  ['rails', 'passed', 'bin/rails test | tail', MINITEST('2 runs, 1 assertions, 0 failures, 0 errors, 1 skips')],
+  ['rails', 'failed', 'bin/rails test | tail', MINITEST('2 runs, 1 assertions, 1 failures, 0 errors, 1 skips')],
+  ['rails, an error', 'failed', 'rails test:system | tail -1', '2 runs, 1 assertions, 0 failures, 1 errors, 0 skips'],
+  ['rails, none', 'zero', 'rails test', MINITEST('0 runs, 0 assertions, 0 failures, 0 errors, 0 skips')],
+  [
+    'rake, all skipped',
+    'zero',
+    'bundle exec rake test',
+    MINITEST('2 runs, 0 assertions, 0 failures, 0 errors, 2 skips'),
   ],
   [
     'tox',

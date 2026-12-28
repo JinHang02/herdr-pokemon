@@ -42,6 +42,18 @@ const RUNNERS           = [
   { none: /\bfind any files to test\b|\n\n +\d+ tests? skipped$/m },
   { none: /\bNo specs found\b/ },
   { none: /^ +Total: +0$/m },
+  {
+    run: raw`turbo (run )?([\w:-]+ )*${SCRIPT}`,
+    failed: /^ *Failed: +\S+#/m,
+    none: /^ Tasks: +0 successful, 0 /m,
+    well: /^ Tasks: +([1-9]\d*) successful, \1 total/m,
+  },
+  {
+    run: raw`nx (test|affected:test|run \S+:test|(run-many|affected) .*(-t|--targets?)[ =](?:(?! -).)*test)\S*`,
+    failed: /^ *NX +(?:Running .* failed$|\d+ tasks?: .* [1-9]\d* failed)/m,
+    none: /^ *NX +(?:No tasks were run|0 tasks)/m,
+    well: /^ *NX +(?:Successfully ran target|[1-9]\d* tasks?: )/m,
+  },
   { run: 'pytest', failed: /^FAILED \S+::|^ERROR: file or directory not found: /m, none: /\bcollected 0 items\b/ },
   {
     run: raw`unittest|manage\.py test`,
@@ -81,6 +93,11 @@ const RUNNERS           = [
     none: /^0 examples\b|^(\d+) (?:examples?|specs?), 0 failures, \1 pending/m,
   },
   {
+    run: `(rails|rake) ${SCRIPT}`,
+    passed: /^([1-9]\d*) runs, \d+ assertions, 0 failures, 0 errors, (?!\1 skips)/m,
+    none: /^(\d+) runs, \d+ assertions, 0 failures, 0 errors, \1 skips/m,
+  },
+  {
     run: 'phpunit',
     failed: /^(?:FAILURES|ERRORS)!/m,
     passed: /^OK \([1-9]|^OK, but .*\nTests: ([1-9]\d*), (?!.*Skipped: \1\b)/m,
@@ -114,6 +131,12 @@ const RUNNERS           = [
     failed: /^[^\w\n]*(?:Executed \d+ tests?, with .*\b[1-9]\d* failures?|Test run with .* failed) /m,
     passed: /^Build complete!.*\n[^\w\n]*Test (?:Suite|run started)[^]*^[^\w\n]*(?:Executed|Test run with) [1-9]/m,
     none: /(?<![^])(?![^]*^[^\w\n]*(?:Executed|Test run with) [1-9])[^]*^[^\w\n]*(?:Executed|Test run with) 0 tests/m,
+  },
+  {
+    run: 'ctest',
+    asks: / (?:-N|--show-only|--print-labels)\b/,
+    failed: /^\d+% tests passed, [1-9]\d* tests? failed out of /m,
+    passed: /^100% tests passed.* out of [1-9]/m,
   },
   {
     run: 'make test',
@@ -191,7 +214,7 @@ const WRAPPERS                                                   = [
 const FILTER =
   /^(?!grep -v (['"])\^\$\1(?!\S))(?:head|tail|sed|awk|rg|[ef]?grep|findstr|sls|(?:gc|cat|get-content) .*-tail|(?:select|where)(?:-(?:object|string))?|\?)(?!\w)/i
 const PASSES =
-  /^(?:sed|awk|rg|[ef]?grep|findstr|sls|select-string|where(?:-object)?|\?)(?!\w)(?:(?!.*fail).*(?:pass|\bok\b)|(?=.*fail).* (?:-\w*v|-c?not|\/v))/i
+  /^(?:sed|awk|rg|[ef]?grep|findstr|sls|select-string|where(?:-object)?|\?)(?!\w)(?:(?!.*fail).*(?:pass|success|\bok\b)|(?=.*fail).* (?:-\w*v|-c?not|\/v))/i
 const FIRST =
   /^(?:head (?:-n ?|-|--lines=)|select(?:-object)? (?:.* )?-first |sed -n \W?(?:(\d+),)?|sed \W?(?=\d+q)|awk \W?NR ?<=? ?)(\d+)/i
 // Failures stand first in a summary: jest and vitest tell the files' right before the tests', and Playwright's titles
@@ -211,13 +234,16 @@ function isCutSummary(lines          ) {
 const OMITTED =
   /^(?:\[?\.\.\. (?:\d+ bytes omitted|command output truncated for persistence|\[\d+ characters truncated\]) \.\.\.|\[Showing (?:lines|last) .* of )/m
 function isCut(command        , output        ) {
-  if (OMITTED.test(output)) return true
   const ran = split(command).flatMap(p => expand(commandAt(p.text)).map(text => ({ ...p, text })))
   const filters = ran.slice(ran.findIndex(p => isTestRun(p.text))).filter(({ text, op }, i, all) => {
     // The end of what git or `ls` prints is none of the tests'.
     const from = op !== '|' && all[i - 1]?.op === '|' ? all[i - 1] .text : ''
     return FILTER.test(text) && !/^(?:git|ls)\b/.test(from)
   })
+  if (filters.some(p => PASSES.test(p.text))) return true
+  // What the only run says of itself as a whole, at its end, holds whatever was cut off above.
+  if (says('well', output) && ran.filter(p => isTestRun(p.text)).length === 1) return false
+  if (OMITTED.test(output)) return true
   // One for the first lines cut nothing off when it had room for more, the blank lines that an agent drops at both ends too.
   const most = (text        ) => {
     const [, from = 1, to = text.startsWith('head') ? 10 : 1e9] = FIRST.exec(text) ?? []
@@ -225,9 +251,7 @@ function isCut(command        , output        ) {
   }
   const lines = output.split('\n')
   const isShort = isCutSummary(lines)
-  return filters.some(
-    ({ text }) => PASSES.test(text) || (isShort && !/fail/i.test(text)) || lines.length + 3 >= most(text),
-  )
+  return filters.some(({ text }) => (isShort && !/fail/i.test(text)) || lines.length + 3 >= most(text))
 }
 
 const says = (how                                       , output        ) =>
@@ -575,7 +599,11 @@ const textOf = (value         ) => (typeof value === 'string' ? value : '')
 // Both ends of a long text: on an odd one, what reads it takes the square of its length.
 const ends = (text        , most        ) =>
   text.length > most ? `${text.slice(0, most / 2)}\n${text.slice(-most / 2)}` : text
-const plain = (text        ) => stripVTControlCharacters(text).replace(/\r\n?/g, '\n')
+// Turbo puts the task before each line of a runner: `web:test: Tests:  5 passed`.
+const plain = (text        ) =>
+  stripVTControlCharacters(text)
+    .replace(/\r\n?/g, '\n')
+    .replace(/^[^\s:]+:test\S*: /gm, '')
 const HALF = 30_000
 // Both ends of a long output in whole lines, and of its middle the piece that forbids a pass: one with a failure, else
 // one where the agent left some out. Of a line cut in two, neither part says what the line did.

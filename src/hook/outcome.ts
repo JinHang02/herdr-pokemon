@@ -49,7 +49,11 @@ const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 // Both ends of a long text: on an odd one, what reads it takes the square of its length.
 const ends = (text: string, most: number) =>
   text.length > most ? `${text.slice(0, most / 2)}\n${text.slice(-most / 2)}` : text
-const plain = (text: string) => stripVTControlCharacters(text).replace(/\r\n?/g, '\n')
+// Turbo puts the task before each line of a runner: `web:test: Tests:  5 passed`.
+const plain = (text: string) =>
+  stripVTControlCharacters(text)
+    .replace(/\r\n?/g, '\n')
+    .replace(/^[^\s:]+:test\S*: /gm, '')
 const HALF = 30_000
 // Both ends of a long output in whole lines, and of its middle the piece that forbids a pass: one with a failure, else
 // one where the agent left some out. Of a line cut in two, neither part says what the line did.
