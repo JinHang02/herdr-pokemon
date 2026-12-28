@@ -660,7 +660,8 @@ export const DEX_CELL = { caught: '█', seen: '▓', unseen: '░' } as const
 export const CAUGHT_GREEN = '#3FA33F'
 
 const bar = (caught: number, seen: number, total: number, width = 10) => {
-  const cells = (n: number) => Math.round((n / total) * width)
+  // One short of all is seen to be.
+  const cells = (n: number) => Math.min(Math.round((n / total) * width), n < total ? width - 1 : width)
   return (
     DEX_CELL.caught.repeat(cells(caught)) +
     DEX_CELL.seen.repeat(cells(seen) - cells(caught)) +

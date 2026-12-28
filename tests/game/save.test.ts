@@ -220,6 +220,16 @@ test("a region's bar shows its caught cells, then the ones only seen", () => {
   expect(regionLine(text, 'Johto')).toBe('▶ Johto   ░░░░░░░░░░  1/100 seen · 1 caught · 0 shiny')
 })
 
+test("a region's bar is full only when none is left", () => {
+  const kanto = speciesIn(TRAVEL_REGIONS[0]!)
+  const [last, ...others] = [...kanto].reverse()
+  let save = johtoSave()
+  for (const species of others) save = recordCaught(save, species, 1)
+  expect(regionLine(formatDex(save), 'Kanto')).toContain('  █████████░  150/151 seen · 150 caught')
+  save = recordSeen(save, last!, false, 1)
+  expect(regionLine(formatDex(save), 'Kanto')).toContain('  █████████▓  151/151 seen · 150 caught')
+})
+
 test('the Pokédex names the 8 regions, opens with where the player is, and marks only the current one', () => {
   const text = formatDex(johtoSave())
   const lines = text.split('\n')
