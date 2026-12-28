@@ -136,7 +136,7 @@ export async function createIo(
         return { status: res.status, text: await res.text() }
       } catch {
         // Herdr's own words name the whole address, so the game would tell each download's failure in a toast of its own.
-        throw new Error(`no answer from ${new URL(url).host}`)
+        throw new Error(`${new URL(url).host} doesn't answer`)
       }
     },
     agents: () =>

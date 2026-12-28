@@ -792,7 +792,7 @@ describe('the rest of the host', () => {
     })
     const { http } = createHost(await open())
     for (const url of ['https://x.org/a', 'https://x.org/b'])
-      await assert.rejects(http.fetch({ url }), { message: 'no answer from x.org' })
+      await assert.rejects(http.fetch({ url }), { message: "x.org doesn't answer" })
   })
 
   test('a toast, a redraw or a timer Herdr refuses does not fail its caller', async t => {

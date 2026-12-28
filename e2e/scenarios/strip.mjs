@@ -42,7 +42,7 @@ export default async function (box) {
   await till(() => refused > first + 1, 30_000)
   const { toasts } = now()
   shot('strip-offline')
-  assert.deepEqual(toasts.slice(1), ['Pokémon: no answer from gitlab.com'])
+  assert.deepEqual(toasts.slice(1), ["Pokémon: gitlab.com doesn't answer. Missing pictures come by themselves."])
   isOnline = true
   // A download that stalls is given up after 20 s and made again 10 s later: time for one more.
   const isThere = s => s.party.every(m => Number.isFinite(m.x))

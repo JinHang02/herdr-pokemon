@@ -95,7 +95,7 @@ test('only a version counts, whatever else the site answers, or if nobody does; 
     'far too many digits': () => ({ text: '9'.repeat(400) }),
     words: () => ({ text: 'version 10' }),
     'a line before it': () => ({ text: `\n${NEWER}` }),
-    'no network': () => Promise.reject(new Error('no answer from raw.githubusercontent.com')),
+    'no network': () => Promise.reject(new Error("raw.githubusercontent.com doesn't answer")),
   })) {
     site = answer
     await pass(days ? DAY : MINUTE)

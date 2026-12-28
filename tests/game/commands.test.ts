@@ -805,7 +805,7 @@ test(
     expect(await cmd($, 'pokemon', 'party')).toBe('Your party is empty. To pick your partner, type: /pokemon choose')
     await w.clock.advance(30_000)
     // A failing download (here the test kit's own "no implementation" once the fake network refuses).
-    expect(w.toasts.filter(t => t.startsWith('Pokémon: ')).length).toBe(1)
+    expect(w.toasts.join('|')).toMatch(/^Pokémon: [^|]+\. Missing pictures come by themselves\.$/)
     w.net.isOnline = true
     await w.clock.advance(11_000)
     expect(partyStored(w)).toEqual([])

@@ -399,12 +399,16 @@ const agents = new Set<string>()
 let demoAgents = 0
 
 // Shows a failure once, as a toast, until something succeeds again.
-async function report($: EngineInterface, err: unknown) {
+async function report($: EngineInterface, err: unknown, more = '') {
   const message = err instanceof Error ? err.message : String(err)
-  if (!toldErrors.has(message)) $.ui.toast(`Pokémon: ${message}`, { timeoutMs: 6000 })
+  if (!toldErrors.has(message)) $.ui.toast(`Pokémon: ${message}${more}`, { timeoutMs: 6000 })
   toldErrors.add(message)
   return message
 }
+
+// `retry` asks again for the pictures of the party and of the first question, but for one that there isn't.
+const reportPicture = ($: EngineInterface, err: unknown) =>
+  report($, err, err instanceof NoSprite ? '' : '. Missing pictures come by themselves.')
 
 // Runs work no one awaits (a frame, xp, a visitor); a failure is reported.
 function background($: EngineInterface, work: Promise<unknown>) {
@@ -476,7 +480,7 @@ const actorsNow = () => (fitted?.keys ?? []).map(id => save.party.find(m => m.id
 // A download, failing after FETCH_TIMEOUT_MS.
 async function fetchText($: EngineInterface, url: string) {
   const timeout = $.clock.sleep(FETCH_TIMEOUT_MS).then(() => {
-    throw new Error(`no answer from ${new URL(url).host}`)
+    throw new Error(`${new URL(url).host} doesn't answer`)
   })
   return Promise.race([$.http.fetch(url), timeout])
 }
@@ -580,7 +584,7 @@ async function fetchArt(
       return { art, isShiny: shiny }
     }
     // Only a 404 says that there is none: a host that is busy must not take the shine off for good.
-    if (res.status !== 404) throw new Error('the site with the pictures is busy. Try again in a minute')
+    if (res.status !== 404) throw new Error('the site with the pictures is busy just now')
   }
   throw new NoSprite(`no sprite for ${file}`)
 }
@@ -893,7 +897,7 @@ async function refreshParty($: EngineInterface) {
       if (mine !== refreshes) return
       // Where there is none, as for one of a newer version, asking every 10 s brings none.
       isPartyStale ||= !(err instanceof NoSprite)
-      told.add(await report($, err))
+      told.add(await reportPicture($, err))
     }
   }
   // Those that left the party go at once.
@@ -2595,7 +2599,7 @@ async function fetchCardSprites($: EngineInterface, region: RegionId) {
         dialogCards = dialogCards.map(c => (c.species === card.species ? { ...c, sprite: art } : c))
         $.ui.invalidate('ui.render')
       } catch (err) {
-        await report($, err)
+        await reportPicture($, err)
       }
     }),
   )

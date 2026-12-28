@@ -89,7 +89,7 @@ test('one without a sprite, from a newer version, leaves the others in the strip
   await until(() => (game.state() as { menu: string }).menu === party[1]!.id)
   const [gone, eevee] = (game.state() as { party: { x?: number }[] }).party
   assert.ok(gone!.x === undefined && Number.isFinite(eevee!.x))
-  await until(() => box.toasts.some(text => text.includes('no sprite for pecharunt')))
+  await until(() => box.toasts.includes('Pokémon: no sprite for pecharunt'))
   await sleep(500)
   assert.equal(box.toasts.filter(text => text.includes('no sprite')).length, 1)
 })
@@ -100,7 +100,7 @@ const walking = (game: { state(): unknown }) =>
 
 for (const [what, download, again] of [
   ['never answers', () => new Promise<void>(() => {}), 24_000],
-  ['fails', async () => Promise.reject(new Error('no answer from gitlab.com')), 10_000],
+  ['fails', async () => Promise.reject(new Error("gitlab.com doesn't answer")), 10_000],
   ['answers late', () => sleep(1500), 0],
 ] as const) {
   for (const kinds of [['mew'], ['mew', 'abra'], ['mew', 'abra', 'kakuna']])
@@ -127,7 +127,8 @@ for (const [what, download, again] of [
         for (let gone = 0; gone < again + 10_000; gone += 1000) (await sleep(60), (box.later += 1000))
         await until(() => asked >= 2 * kinds.length)
         assert.ok(asked <= 4 * kinds.length, `asked ${asked} times`)
-        assert.equal(box.toasts.filter(text => text === 'Pokémon: no answer from gitlab.com').length, 1)
+        const told = box.toasts.filter(text => text.startsWith('Pokémon: '))
+        assert.deepEqual(told, ["Pokémon: gitlab.com doesn't answer. Missing pictures come by themselves."])
         assert.deepEqual(walking(game), there)
         box.download = () => null
         for (let gone = 0; gone < again + 12_000; gone += 1000) (await sleep(60), (box.later += 1000))
