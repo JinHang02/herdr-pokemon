@@ -32,7 +32,7 @@ const RUNNERS           = [
   { run: 'mocha|playwright test|just test|claude plugin test' },
   { run: 'deno test', failed: /^FAILED [(|]/m },
   {
-    run: 'node --test',
+    run: `node --test|node --run ${SCRIPT}`,
     failed: /^[ℹ#] (?:fail|cancelled) +[1-9]/m,
     passed: /^[ℹ#] pass +[1-9]/m,
     none: /^[ℹ#] pass +0$/m,
@@ -90,7 +90,7 @@ const RUNNERS           = [
   // have compiled.
   {
     run: raw`(mvn|\./mvnw) test`,
-    asks: / -D(?:skipTests|maven\.test\.skip)(?: |=|$)/,
+    asks: / -D(?:skipTests|maven\.test\.skip)(?!=false)/,
     failed: /^(?:\[\w+\] )?(?:BUILD FAILURE\b|Tests(?: run)?: (?!.*elapsed)\d+,.* (?:Failures|Errors): [1-9])/m,
     passed: /^\[\w+\] Tests run: (?!.*elapsed)([1-9]\d*), .*Skipped: (?!\1\b)[^]*^\[INFO\] BUILD SUCCESS/m,
   },
@@ -151,13 +151,13 @@ const LINT =
   /^(tsc|ruff(?! format)|eslint|biome (check|lint)|mypy|pyright|flake8|pylint|golangci-lint run|cargo (check|clippy)|go vet|(npm|pnpm|yarn|bun)( run)? (lint|typecheck|type-check|check-types)(?:[:.-][\w:.-]*)?)(\s|$)/
 // A merge, rebase, cherry-pick or pull that stopped at conflicting changes.
 const CONFLICT = /^CONFLICT \([^)]+\): |\bAutomatic merge failed\b/m
-// Words that run the command after them: `FOO=1 npx jest`, `uv run pytest`, `python -m pytest`, `if npm test`, a
-// subshell's `(`, and a path to the runner (`.venv/bin/pytest`).
+// Words that run the command after them: `FOO=1 jest`, `if npm test`, a subshell's `(`, and a path to the runner
+// (`.venv/bin/pytest`).
 const PREFIX =
-  /^(?:(?:if|then|elif|else|do|\{|(?:c8|nyc|coverage run)(?: -\S+)*|(?:pnpm|yarn)(?= (?:jest|vitest|mocha|playwright)(?: |$))|\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*|command|exec|npx|bunx|bundle exec|pnpm (?:exec|dlx)|yarn dlx|uv run|poetry run|pipenv run|hatch run|python3?(?: -m|(?= \S*manage\.py )))\s+|\(\s*|\S*\/(?:\.?bin\/(?=\S)|(?=manage\.py )))/
+  /^(?:(?:if|then|elif|else|do|\{|(?:c8|nyc|coverage run)(?: -\S+)*|(?:pnpm|yarn)(?= (?:jest|vitest|mocha|playwright)(?: |$))|\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*|command|exec)\s+|\(\s*|(?:\S*\/)?\.?bin\/(?=\S)|\S*\/(?=manage\.py ))/
 // Node's own runner, up to its `--test`. Behind the first file that word is the script's own.
 const NODE =
-  /^(?:node|tsx)(?: (?:(?:-[rC]|--(?:require|import|\S*loader|env-file|conditions|test-\S+)) [^-\s]\S*|-\S+))*? (?=--test(?: |$))/
+  /^(?:node|tsx)(?: (?:(?:-[rC]|--(?:require|import|\S*loader|env-file|conditions|test-\S+)) [^-\s]\S*|-\S+))*? (?=--(?:test|run)(?: |$))/
 // A script handed to a shell (`bash -lc "pytest"`) is classified as its own command.
 const SHELL = /^(?:\S*\/)?(?:ba|z|da)?sh\s+-[a-z]*c[a-z]*\s+(['"])([\s\S]*)\1\s*$/
 // Runs a command somewhere else or in another way: after the wrapper come its options (`value` ones take the next word),
@@ -173,6 +173,11 @@ const WRAPPERS                                                   = [
   { at: /^ssh( |$)/, value: /^-[BbcDEeFIiJLlmOoPpQRSWw]$/, target: true },
   { at: /^nix (develop|shell) (.* )?(-c|--command)( |$)/, value: /^$/, target: false },
   { at: /^devbox run( |$)/, value: /^(-[ce]|--(config|env|env-file))$/, target: false },
+  {
+    at: /^(npx|bunx|(npm|pnpm) exec|(pnpm|yarn) dlx|bundle exec|(uv|poetry|pipenv|hatch) run|python[\d.]*)( |$)/,
+    value: /^(-[pWwX]|--(directory|env-file|extra|group|package|project|python|with|workspace))$/,
+    target: false,
+  },
   { at: /^timeout( |$)/, value: /^(-[ks]|--(kill-after|signal))$/, target: true },
   { at: /^(nice|ionice)( |$)/, value: /^(-[cn]|--(adjustment|class|classdata))$/, target: false },
   { at: /^sudo( |$)/, value: /^(-[CDghpRrTtUu]|--(chdir|group|host|prompt|user))$/, target: false },

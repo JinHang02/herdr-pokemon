@@ -574,6 +574,9 @@ export const CASES: Case[] = [
   ],
   ['tox, its first part failed', 'failed', 'tox | tail -5', TOX_BAD],
   ['nox, its first part failed', 'failed', 'nox | tail -5', NOX_BAD],
+  ['npm exec', 'passed', 'npm exec vitest run | tail', VITEST],
+  ['npm exec --', 'passed', 'npm exec -- vitest run', VITEST],
+  ['node --run', 'passed', 'node --run test', VITEST],
   ['django', 'passed', 'python3 manage.py test', `Found 3 test(s).\n${UNITTEST(3, 'OK')}`],
   ['django, none', 'zero', 'python3 manage.py test', `Found 0 test(s).\n${UNITTEST(0, 'OK')}`],
   ['yarn jest', 'passed', 'yarn jest', JEST],
@@ -675,6 +678,7 @@ export const CASES: Case[] = [
   ],
   ["a container's own --test", 'zero', 'docker run --rm myapp --test', 'ready'],
   // The same letters are something else to another runner.
+  ['maven -DskipTests=false', 'passed', 'mvn test -DskipTests=false', MAVEN],
   ['pytest -n', 'passed', 'pytest -n 4 -l -c x.ini | tail', PYTEST],
   ["tox, pytest's -l", 'passed', 'tox -- -l', `${PYTEST}\n  congratulations :) (0.85 seconds)`],
   ['go test -count', 'passed', 'go test -count=1 -cover ./...', GO],

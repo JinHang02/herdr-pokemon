@@ -86,6 +86,14 @@ test('only a command that runs a test counts, wherever it sits in a chain or beh
     'ionice -c 3 nice -n 15 pytest',
     'sudo -u me -E pytest',
     'cd x && (time nice -n 15 bash -c "npm test")',
+    'npx -y jest',
+    'npx --package jest -- jest --ci',
+    'npm exec -c "jest --ci"',
+    'uv run --extra dev pytest',
+    'uv run -m pytest',
+    'python3.12 -W error -m pytest',
+    'poetry run python -m unittest',
+    'bin/rspec',
   ])
     expect(xpFor(cmd)).toEqual({ happenings: ['cheer'], xp: 5, streak: 0 })
   for (const cmd of [
@@ -98,6 +106,11 @@ test('only a command that runs a test counts, wherever it sits in a chain or beh
     'sudo -u jest ls',
     'timeout 60 grep pytest x',
     'nyc report',
+    'npx -y',
+    'python3 -m venv pytest',
+    'python3 run.py -m pytest',
+    'uv run --extra pytest ls',
+    'npm exec ls jest',
     'echo "remember to git commit"',
     'git log --grep="git commit"',
     'git commit --dry-run',
