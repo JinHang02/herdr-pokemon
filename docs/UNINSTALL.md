@@ -20,7 +20,7 @@ By hand it works too: you are then "the person", and run the commands yourself. 
 
 ## What there is
 
-`APP` stands for Herdr's folder: `~/.config/herdr-app`, on Windows `$HOME\.config\herdr-app`, or where `HERDR_APP_HOME` says. The other paths are the same on Windows, with `$HOME` for `~`.
+`APP` stands for Herdr's folder: `~/.config/herdr-app`, on Windows `$HOME\.config\herdr-app`, or where `HERDR_APP_HOME` or `XDG_CONFIG_HOME` says. The other paths are the same on Windows, with `$HOME` for `~`.
 
 | What                                                        | Where                                                                                                                          | Goes in                       |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
@@ -43,7 +43,7 @@ By hand it works too: you are then "the person", and run the commands yourself. 
 This only reads, and lists what of the mod is on this computer. On a Mac or Linux:
 
 ```sh
-app="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
+app="${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}"
 for p in "$app/mods/pokemon" "$app/mods/pokemon-add" "$app/mods/pokemon-pictures" "$app/data/pokemon" "$HOME/.local/state/pokemon-herdr"; do
   if [ -e "$p" ]; then echo "$p"; fi
 done
@@ -55,7 +55,7 @@ grep -HnE 'mod\.open:pokemon|pokemon\.' "$app/keys.json" 2>/dev/null
 On Windows, in PowerShell:
 
 ```powershell
-$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
 $claude = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.claude" }
 $codex = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$HOME\.codex" }
 $pi = if ($env:PI_CODING_AGENT_DIR) { $env:PI_CODING_AGENT_DIR } else { "$HOME\.pi\agent" }
@@ -109,13 +109,13 @@ First see that the two folders are this mod's, with the look in [step 1 of INSTA
 Tell the person what you will delete. Then, on a Mac or Linux:
 
 ```sh
-(cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}" && rm -rf mods/pokemon mods/pokemon-add mods/pokemon-pictures ~/.local/state/pokemon-herdr)
+(cd "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}" && rm -rf mods/pokemon mods/pokemon-add mods/pokemon-pictures ~/.local/state/pokemon-herdr)
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
-$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
 if ($app) { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$app\mods\pokemon", "$app\mods\pokemon-add", "$app\mods\pokemon-pictures", "$HOME\.local\state\pokemon-herdr" }
 ```
 
@@ -136,13 +136,13 @@ Only if the person chose "delete everything". **Deleting can't be undone.** Run 
 1. Offer the copy, in a folder that isn't there yet. On a Mac or Linux:
 
    ```sh
-   cp -R "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon" ~/pokemon-save
+   cp -R "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}/data/pokemon" ~/pokemon-save
    ```
 
    On Windows, in PowerShell:
 
    ```powershell
-   $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+   $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
    if ($app) { Copy-Item -Recurse "$app\data\pokemon" "$HOME\pokemon-save" }
    ```
 
@@ -152,13 +152,13 @@ Only if the person chose "delete everything". **Deleting can't be undone.** Run 
 3. Delete that one folder. On a Mac or Linux:
 
    ```sh
-   (cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}" && rm -r data/pokemon)
+   (cd "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}" && rm -r data/pokemon)
    ```
 
    On Windows, in PowerShell:
 
    ```powershell
-   $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+   $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
    if ($app) { Remove-Item -Recurse -Force "$app\data\pokemon" }
    ```
 

@@ -18,7 +18,7 @@ Why: a version of commit `5b69909` or older drops the notes by which a newer one
 
 ## Rules
 
-- By asking for the update, the person allows you to overwrite `mods/pokemon` and `mods/pokemon-add` in Herdr's folder, `~/.config/herdr-app`, or where `HERDR_APP_HOME` says. Write nowhere else in it, and never to its `data` or `layouts`.
+- By asking for the update, the person allows you to overwrite `mods/pokemon` and `mods/pokemon-add` in Herdr's folder, `~/.config/herdr-app`, or where `HERDR_APP_HOME` or `XDG_CONFIG_HOME` says. Write nowhere else in it, and never to its `data` or `layouts`.
 - **The party stays.** It isn't in these two folders.
 - Don't rename the two folders. The mod finds itself by their names.
 - The person quits and opens Herdr. The terminals keep running meanwhile, and you in one of them.
@@ -34,13 +34,13 @@ See too whether an agent is connected and whether a party is shared. On a Mac or
 
 ```sh
 grep -lE '/mods/pokemon/(hook\.mjs|before\.sh|pi\.mjs)' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" "${CODEX_HOME:-$HOME/.codex}/hooks.json" "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/extensions/pokemon-herdr.js" 2>/dev/null
-grep -oE '"shared":("here"|\{[^}]*\})' "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon/store.json" 2>/dev/null
+grep -oE '"shared":("here"|\{[^}]*\})' "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}/data/pokemon/store.json" 2>/dev/null
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
-$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
 $claude = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.claude" }
 $pi = if ($env:PI_CODING_AGENT_DIR) { $env:PI_CODING_AGENT_DIR } else { "$HOME\.pi\agent" }
 Get-Item "$claude\settings.json", "$pi\extensions\pokemon-herdr.js" -ErrorAction SilentlyContinue | Select-String -List -Pattern '/mods/pokemon/(hook\.mjs|before\.sh|pi\.mjs)' | ForEach-Object { $_.Path }
@@ -108,13 +108,13 @@ Run the commands in the folder of the repo.
 On a Mac or Linux:
 
 ```sh
-cp -R mods/pokemon mods/pokemon-add "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/"
+cp -R mods/pokemon mods/pokemon-add "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}/mods/"
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
-$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
 Copy-Item -Recurse -Force -ErrorAction Stop mods\pokemon, mods\pokemon-add "$app\mods\"
 ```
 
@@ -132,7 +132,7 @@ Herdr would load the new version as soon as it is copied, beside the old ones el
 
    ```sh
    PATH="$PATH:$HOME/.local/bin"
-   app="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
+   app="${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}"
    for n in $(seq 100); do herdr-app status >/dev/null 2>&1 || break; sleep 1; done
    if ! command -v herdr-app >/dev/null; then echo "herdr-app isn't found: nothing was copied"
    elif herdr-app status >/dev/null 2>&1; then echo "Herdr is still open: nothing was copied"
@@ -142,7 +142,7 @@ Herdr would load the new version as soon as it is copied, beside the old ones el
    On Windows, in PowerShell:
 
    ```powershell
-   $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+   $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
    if (-not (Get-Command herdr-app -ErrorAction SilentlyContinue)) { "herdr-app isn't found: nothing was copied" } else {
      foreach ($n in 1..100) { herdr-app status 2>&1 | Out-Null; if ($LASTEXITCODE) { break }; Start-Sleep 1 }
      herdr-app status 2>&1 | Out-Null
@@ -165,13 +165,13 @@ After 3A, ask the person to quit Herdr and to open it again. Until then the old 
 **Check the copy**, on a Mac or Linux: this prints nothing, or only lines that begin with "Only in" and name Herdr's folder, for files that the new version no longer has.
 
 ```sh
-diff -rq mods/pokemon "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/pokemon"
+diff -rq mods/pokemon "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}/mods/pokemon"
 ```
 
 On Windows, in PowerShell, this prints nothing, or only lines that begin with `A`:
 
 ```powershell
-$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
 git diff --no-index --name-status mods/pokemon "$app/mods/pokemon"
 ```
 

@@ -12,7 +12,7 @@ The mod was tried on a Mac with Herdr 0.1.21, and on a Windows PC all but the fi
 
 ## Rules
 
-- Write only to `mods/pokemon` and `mods/pokemon-add` in Herdr's folder, `~/.config/herdr-app`, or where `HERDR_APP_HOME` says. Never write to its `data` or `layouts`: the first holds the person's Pokémon.
+- Write only to `mods/pokemon` and `mods/pokemon-add` in Herdr's folder, `~/.config/herdr-app`, or where `HERDR_APP_HOME` or `XDG_CONFIG_HOME` says. Never write to its `data` or `layouts`: the first holds the person's Pokémon.
 - Don't rename the two folders. The mod finds itself by their names. Another mod can have one of these names already: step 1 looks, before anything is written.
 - **The person answers every Pokémon window**, and chooses what is written here in bold in Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere). Tell them what to choose, then wait. Typing `pokemon`, without the accent, finds them.
 - The person quits and opens Herdr. The terminals keep running meanwhile, and you in one of them.
@@ -28,13 +28,13 @@ This only reads. The commands of this page are for a terminal inside Herdr.
 3. Is `mods/pokemon` or `mods/pokemon-add` there already, and is it this mod? On a Mac or Linux:
 
    ```sh
-   (cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods" && ls -d pokemon pokemon-add; grep -H '^  "title"' pokemon/mod.json pokemon-add/mod.json)
+   (cd "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}/mods" && ls -d pokemon pokemon-add; grep -H '^  "title"' pokemon/mod.json pokemon-add/mod.json)
    ```
 
    On Windows, in PowerShell:
 
    ```powershell
-   $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+   $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
    "$app\mods\pokemon", "$app\mods\pokemon-add" | Where-Object { Test-Path $_ }
    Get-Item "$app\mods\pokemon\mod.json", "$app\mods\pokemon-add\mod.json" -ErrorAction SilentlyContinue | Select-String -Pattern '^  "title"' | ForEach-Object { $_.Path + ' ' + $_.Line }
    ```
@@ -53,13 +53,13 @@ Clone the repo in a folder the person can keep, such as their home folder, and n
 
 ```sh
 git clone https://github.com/JinHang02/herdr-pokemon.git && cd herdr-pokemon &&
-cp -R mods/pokemon mods/pokemon-add "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/"
+cp -R mods/pokemon mods/pokemon-add "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}/mods/"
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
-$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
 git clone https://github.com/JinHang02/herdr-pokemon.git
 if ($LASTEXITCODE) { 'Not cloned: nothing was copied' } else {
   cd herdr-pokemon

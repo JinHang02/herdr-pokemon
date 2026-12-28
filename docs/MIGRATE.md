@@ -34,7 +34,7 @@ python3 - <<'PY'
 import glob, json, os
 home = os.path.expanduser('~')
 claude = os.environ.get('CLAUDE_CONFIG_DIR') or home + '/.claude'
-app = os.environ.get('HERDR_APP_HOME') or home + '/.config/herdr-app'
+app = os.environ.get('HERDR_APP_HOME') or (os.environ.get('XDG_CONFIG_HOME') or home + '/.config') + '/herdr-app'
 files = sorted(glob.glob(claude + '/plugins/store/pokemon_claude-code-pokemon-*.json'), key=os.path.getmtime, reverse=True)
 for path in files + [app + '/data/pokemon/store.json']:
     print('\n' + path)
@@ -65,7 +65,7 @@ On Windows, in PowerShell:
 
 ```powershell
 $claude = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.claude" }
-$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
 $files = @(Get-ChildItem "$claude\plugins\store\pokemon_claude-code-pokemon-*.json" -ErrorAction SilentlyContinue |
   Sort-Object LastWriteTime -Descending | ForEach-Object { $_.FullName })
 foreach ($path in $files + "$app\data\pokemon\store.json") {
@@ -120,14 +120,14 @@ If Herdr asks for a first partner instead, it didn't find Claude Code's save whe
 3. Put Herdr's save aside. Don't delete it:
 
    ```sh
-   cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon" &&
+   cd "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}/data/pokemon" &&
      mv store.json "store.json.before-migration-$(date +%Y%m%d-%H%M%S)"
    ```
 
    On Windows, in PowerShell:
 
    ```powershell
-   $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+   $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
    Rename-Item "$app\data\pokemon\store.json" "store.json.before-migration-$(Get-Date -Format yyyyMMdd-HHmmss)"
    ```
 
@@ -142,7 +142,7 @@ Run the script of step 1 again. The names in Herdr's party and box, the Bag and 
 After 3B only, now or later. Quit Herdr and check that it is closed, as in 3B. Then run this, with the name of the file you put aside in place of `store.json.before-migration-DATE`. It is in `data/pokemon` in Herdr's folder.
 
 ```sh
-cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon" && test -f store.json.before-migration-DATE &&
+cd "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}/data/pokemon" && test -f store.json.before-migration-DATE &&
   { test ! -e store.json || mv store.json "store.json.from-claude-code-$(date +%Y%m%d-%H%M%S)"; } &&
   mv store.json.before-migration-DATE store.json
 ```
@@ -150,7 +150,7 @@ cd "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/data/pokemon" && test -f store.js
 On Windows, in PowerShell:
 
 ```powershell
-$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
 $save = "$app\data\pokemon\store.json"
 if (Test-Path "$save.before-migration-DATE") {
   if (Test-Path $save) { Rename-Item $save "store.json.from-claude-code-$(Get-Date -Format yyyyMMdd-HHmmss)" -ErrorAction Stop }

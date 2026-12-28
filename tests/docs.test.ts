@@ -22,3 +22,9 @@ test("the guides' PowerShell waits for Herdr's answer: herdr-app has a window, s
   for (const { file, text } of blocks('powershell'))
     assert.doesNotMatch(text, /(?:^|[{;]) *herdr-app [^|;}\n]*(?:[;}]|$)/m, `${file}: end it with | Out-Null`)
 })
+
+test("the guides find Herdr's folder where Herdr itself does, in XDG_CONFIG_HOME too", () => {
+  for (const { file, text } of ['sh', 'python', 'powershell'].flatMap(blocks))
+    for (const line of text.split('\n').filter(l => l.includes('HERDR_APP_HOME')))
+      assert.match(line, /XDG_CONFIG_HOME/, file)
+})
