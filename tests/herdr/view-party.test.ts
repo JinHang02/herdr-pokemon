@@ -51,14 +51,23 @@ test('no card is lower than its words, with some room under them, at any size', 
 test('the picture is high enough for all the marks beside it, at any size', () => {
   const marked = deskFor({
     ...SAVES.kanto,
-    party: [inParty('p0', 'pikachu', 30, { isShiny: true, gender: 'female', heldItem: 'lucky-egg' })],
+    party: [inParty('p0', 'charmander', 30, { isShiny: true, gender: 'female', heldItem: 'lucky-egg' })],
   })
   for (const size of [...WINDOWS, [616, 376], [650, 408], [810, 560], [891, 562], [1060, 700]] as [number, number][]) {
-    const [picture] = drawn(party, marked, at(marked), size).parts.get('p0').kids
-    const marks = picture.of.kids.find((kid: any) => kid.of.right)
-    assert.equal(marks.of.kids.length, 3)
-    const low = marks.of.top[0] + boxOf(marks).h
-    assert.ok(low <= picture.of.h[0], `${size}: they end at ${low} in ${picture.of.h[0]}`)
+    const card = drawn(party, marked, at(marked), size).parts.get('p0')
+    const [picture] = card.kids
+    const beside = picture.of.kids.filter((kid: any) => kid.of.right)
+    // The words Lead, Shiny and Can evolve, and the signs of what it is and holds.
+    assert.deepEqual(
+      beside.map((kid: any) => kid.of.kids.length),
+      [3, 2],
+    )
+    for (const { of: marks } of beside) {
+      const room = marks.left ? card.w[0] - marks.left[0] - marks.right[0] : Infinity
+      // A word has its edge as well, which isn't counted there.
+      const low = marks.top[0] + boxOf({ of: marks }, room).h + (marks.left ? 2 * marks.kids.length : 0)
+      assert.ok(low <= picture.of.h[0], `${size}: they end at ${low} in ${picture.of.h[0]}`)
+    }
   }
 })
 
