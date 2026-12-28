@@ -329,5 +329,6 @@ test('odd commands and long blank output are read at once', () => {
   const start = performance.now()
   classify('Bash', `timeout ${'-s -9 '.repeat(24)}x`, false, 0, '')
   classify('Bash', 'git push 2>&1 | tail', false, 0, `${'\n'.repeat(3000)}x`)
+  classify('Bash', 'npm test', false, 0, `${'\n'.repeat(60_000)}x`)
   expect(performance.now() - start < 1000).toBe(true)
 })

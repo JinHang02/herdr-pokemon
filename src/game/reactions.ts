@@ -86,7 +86,7 @@ const NO_TESTS = oneOf(
   String.raw`${count('Tests')}(?:\d+ (?:skipped|deselected)|0 pass(?:ed|ing)?)\b|^0 examples\b|^[ℹ#] pass +0$`,
   String.raw`^(?<all>\d+) (?:examples?|specs?), 0 failures, \k<all> pending|^Ran (?<ran>\d+) tests? in .*\n+OK \(skipped=\k<ran>\)`,
   // Swift has two kinds of tests, each with its count.
-  String.raw`^\W*Executed 0 tests\b(?![^]*^\W*Test run with [1-9])`,
+  String.raw`^[^\w\n]*Executed 0 tests\b(?![^]*^[^\w\n]*Test run with [1-9])`,
 )
 // What a filter after the tests took away may be the failures: one that asks for the passes alone, or that cut off the
 // start of a summary. PowerShell's have names of their own. One that takes the empty lines alone hides nothing.
