@@ -32,8 +32,8 @@ Object.assign(globalThis, {
 })
 // An element keeps the last arguments of each call on it, and all its children.
 const KIT = `
-  const el = of => new Proxy(of, { get: (_, k) => (k === 'of' ? of : (...a) => ((of[k] = a), /^child/.test(k) && (of.kids ??= []).push(a), (typeof a[0] === 'string' && (of[k + ' ' + a[0]] = a[1])), el(of))) })
-  export const div = () => el({}), h_flex = div, v_flex = div, image = div, Button = { new: div }, Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: div }, svg = div, v_virtual_list = div, View = class {}
+  const el = of => new Proxy(of, { get: (_, k) => (k === 'of' ? of : k === 'when' ? (is, then) => (is ? then(el(of)) : el(of)) : (...a) => ((of[k] = a), /^child/.test(k) && (of.kids ??= []).push(a), (typeof a[0] === 'string' && (of[k + ' ' + a[0]] = a[1])), el(of))) })
+  export const div = () => el({}), h_flex = () => el({ isRow: true }), v_flex = div, image = div, Button = { new: div }, Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: div }, svg = div, v_virtual_list = div, View = class {}
   export const ScrollHandle = { new: () => ({ offset: () => ({ y: 0 }), viewport_size: () => ({ height: 90 }), scroll_to_item(i) { if (this.isGone) throw new Error('released'); globalThis.herdrs.rows.push(i) }, release() { this.isGone = true } }) }
   export const VirtualListScrollHandle = ScrollHandle, PathBuilder = {}
   export const InputState = { new() {
@@ -350,11 +350,10 @@ test('the caught part of a Pokédex bar is green, and the line is whole', async 
   await enter(box, 'dex kanto')
   const { window } = globalThis
   Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
-  let rows: any[] = []
-  ;(box.render() as any).of.when[1]({ child: (list: any) => (rows = list.of.children[0]) })
+  const rows = partsOf(box.render()).find(el => el?.of?.id?.[0] === 'answer').of.children[0]
   Object.assign(globalThis, { window })
   box.close()
-  const [title, bar] = rows.map(row => row.of.child[0])
+  const [title, bar] = rows.map((row: any) => row.of.child[0])
   assert.equal(title, 'Pokédex')
   assert.deepEqual(
     bar.of.children[0].map((run: any) => [run.of.child[0], run.of.text_color?.[0]]),
@@ -563,7 +562,7 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   assert.match(connectState()!.entries!, /pokemon\/pi\.mjs/)
   // An empty line is a row as well.
   assert.deepEqual(
-    [view.rows().join(''), view.rows().includes('')],
+    [view.rows().rows.join(''), view.rows().rows.includes('')],
     [connectState()!.entries!.replaceAll('\n', ''), true],
   )
   clock += 700
@@ -742,23 +741,82 @@ test('a yes that hangs holds no one longer than 30 s', async () => {
   view.close()
 })
 
-test('the entries leave room for the buttons under them in the 85% of the window that Herdr gives a dialog', async () => {
-  const view = new ConnectView('mod-connect', agentPages('connect'), {
-    focus_handle: () => ({ focus() {}, release() {} }),
-    timer: { every() {} },
-  } as any)
-  await view.show({ exec: async () => ({ code: 0, stdout: 'absent' }), hook: '/hook.mjs' } as any)
-  const { window } = globalThis
-  try {
-    for (const height of [600, 820, 1400]) {
-      Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height }) } })
-      // Title, file, notes, buttons and keys take 284, by a capture.
-      assert.ok(view.room() + 284 <= height * 0.85, `${height}: ${view.room()}`)
-    }
-  } finally {
-    Object.assign(globalThis, { window })
-    view.close()
+// How tall what can't give way is, by its letters: half as wide as they are high, or 0.61 in the font of the terminals.
+const tallOf = (el: any, width: number, size = 13, wide = 0.5): number => {
+  if (typeof el === 'string') {
+    const inLine = Math.floor(width / (size * wide))
+    return el.split('\n').reduce((n, line) => n + Math.ceil(line.length / inLine) * Math.round(size * 1.618), 0)
   }
+  const { of } = el ?? {}
+  if (!of || of.overflow_y_scroll) return 0
+  if (of.h) return of.h[0]
+  const pads = 2 * (of.p?.[0] ?? of.py?.[0] ?? 0) + (of.border ? 2 : 0)
+  const [room, letters] = [width - 2 * (of.p?.[0] ?? 0), of.text_size?.[0] ?? size]
+  const tall = (of.kids ?? [])
+    .flat(9)
+    .filter(Boolean)
+    .map((kid: any) => tallOf(kid, room, letters, of.font_family ? 0.61 : wide))
+  if (of.isRow) return pads + Math.max(0, ...tall)
+  return pads + tall.reduce((n: number, h: number) => n + h, 0) + (of.gap?.[0] ?? 0) * Math.max(0, tall.length - 1)
+}
+
+test('the buttons of a dialog and the line of the box stay in the 85% of the window that Herdr gives, at any zoom', t => {
+  const { window } = globalThis
+  t.after(() => ((zoomed = 1), reread(), Object.assign(globalThis, { window })))
+  const cx: any = { bind_keys() {}, focus_handle: () => ({ focus() {}, release() {} }), timer: { every() {} } }
+  const file = '/Users/someone/.config/herdr-app/layouts/the-one-I-made-myself.json'
+  const note = 'It keeps only what happened, when, in which terminal, and how many failed in a row. '.repeat(2)
+  const entries = '{\n  "hooks": 1\n}\n'.repeat(30)
+  const plans = [
+    { file, entries, notes: [note, note, note, note], refusal: '' },
+    { file: '', entries: 'den · Pikachu, Eevee', notes: [note, 'Yes restarts Herdr.'], refusal: '' },
+    { file, entries: '', notes: [], refusal: note + note },
+    { file: '', entries: '', notes: [], refusal: 'Nothing is shared: this computer has a party of its own.' },
+  ]
+  const view = new ConnectView('mod-connect', agentPages('connect'), cx)
+  const box = new Box('mod-box', cx) as any
+  t.after(() => (view.close(), box.close()))
+  box.rows = Array.from({ length: 8 }, (_, i) => ({ text: `row ${i}` }))
+  for (const [width, height] of [
+    [1280, 820],
+    [1000, 700],
+  ] as const)
+    for (zoomed of [1, 1.5, 2, 3]) {
+      Object.assign(globalThis, { window: { viewport_size: () => ({ width, height }) } })
+      reread()
+      const [across, down] = [Math.min(640, width / zoomed), (height / zoomed) * 0.85]
+      const fits = (root: any, least: number, what: string) => {
+        const tall = tallOf(root, across)
+        assert.ok(tall + least <= down, `${what} at ${width} x ${height}, zoom ${zoomed}: ${tall} of ${down}`)
+        assert.equal(root.of.max_h[0], down, 'and what scrolls gives way')
+      }
+      for (const plan of plans) {
+        view.rest(plan)
+        const root = view.render() as any
+        const scrolled = partsOf(root).filter(el => el?.of?.overflow_y_scroll)
+        // Something to read and a line of it at least, over the buttons.
+        fits(root, scrolled.length ? 17 : 0, `plan ${plans.indexOf(plan)}`)
+        const inside = scrolled.flatMap(partsOf)
+        for (const label of view.buttons())
+          assert.ok(partsOf(root).includes(label) && !inside.includes(label), `${label} stays`)
+        const read = partsOf(root)
+          .filter(el => typeof el === 'string')
+          .join(' ')
+          .replace(/\s/g, '')
+        for (const words of [plan.file, plan.refusal, ...(plan.refusal ? [] : [...plan.notes, plan.entries])])
+          assert.ok(read.includes(words.replace(/\s/g, '')), `all of it is there: ${words}`)
+      }
+      for (box.answer of ['', 'One line.\n'.repeat(60)]) fits(box.render(), 0, 'the box')
+    }
+})
+
+test('a row chosen in the box by the keys comes into sight', () => {
+  const box = new Box('mod-box', { bind_keys() {}, focus_handle: () => ({}), timer: { every() {} } } as any) as any
+  box.rows = Array.from({ length: 8 }, (_, i) => ({ text: `row ${i}` }))
+  herdr.rows.length = 0
+  for (const key of ['down', 'down', 'up', 'up', 'up']) box.press(key)
+  assert.deepEqual(herdr.rows, [0, 1, 0, 0, 7])
+  box.close()
 })
 
 // A dialog over one settings file. What Herdr cuts off never answers, and the dialog's next beat comes 500 ms late.

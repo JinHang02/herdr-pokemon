@@ -5,7 +5,7 @@ import { div } from 'gpui-kit'
 import type { AsyncContext, Element, FocusHandle, KeyEvent } from 'gpui-kit'
 import { closeOverlay, focused, openOverlay, run } from 'herdr'
 
-import { fitting, MOST, rowsOf, scrollRows } from './box'
+import { fitting, rowsOf, scroller, scrollRows, tallest } from './box'
 import { fontFamily, theme, viewport, zoom } from './cells'
 import { apply, NAMES, planFor } from './connect'
 import type { Agent, How, Plan as AgentPlan } from './connect'
@@ -47,9 +47,9 @@ const CUT =
 const UNDONE = 'Your yes took too long, and Herdr stopped it before it was done. Say it again, or leave it at No.'
 const LINE = 17
 // Of the notes: how high a line is, about how many letters it takes, and the gap under it.
-const NOTE = { line: 21, letters: 80, gap: 12 }
-// What of the window goes to all but the notes and the entries.
-const AROUND = 195
+const NOTE = { line: 21, letters: 90, gap: 12 }
+// What of the dialog goes to all but the words and the entries.
+const AROUND = 162
 
 const DONE = {
   connect: {
@@ -267,17 +267,16 @@ export class ConnectView {
     if (!this.isShut && turn === this.turn) this.rest(plan, said)
   }
 
-  rows() {
-    return rowsOf(this.plan?.entries ?? '', fitting(COLUMNS))
-  }
-
-  /** How tall the entries can be, with the buttons still in sight. */
-  room() {
-    const notes = this.notes().reduce(
-      (sum, note) => sum + Math.ceil(note.length / NOTE.letters) * NOTE.line + NOTE.gap,
-      0,
-    )
-    return Math.max(LINE * 3, (viewport().height / zoom()) * MOST - AROUND - notes)
+  /** What scrolls: the entries, or, where the words leave no room for three rows of them, `isAll`, those over them too. */
+  rows(): { isAll: boolean; rows: string[] } {
+    const text = this.text()
+    // What came of a yes names its own file: it may be a copy.
+    const words = [this.said ? '' : this.plan?.file, ...(text ? [text] : this.notes())].filter(Boolean) as string[]
+    const parts = text ? [] : [this.plan?.entries ?? '']
+    const rows = parts.flatMap(part => rowsOf(part, fitting(COLUMNS)))
+    const tall = words.reduce((n, part) => n + rowsOf(part, fitting(NOTE.letters)).length * NOTE.line + NOTE.gap, 0)
+    const isAll = tall + Math.min(3, rows.length) * LINE > tallest() - AROUND
+    return { isAll, rows: isAll ? rowsOf([...words, ...parts].join('\n\n'), fitting(COLUMNS)) : rows }
   }
 
   /** Answers whether the key is the dialog's own. */
@@ -289,7 +288,7 @@ export class ConnectView {
     } else if (key === 'enter' || key === 'space') this.choose(this.at)
     else if (key === 'tab' || key === 'left' || key === 'right') this.at = count ? (this.at + 1) % count : 0
     else if (key === 'up' || key === 'down') {
-      scrollRows(this.scroll, key === 'up' ? -1 : 1, 3, this.rows().length, LINE)
+      scrollRows(this.scroll, key === 'up' ? -1 : 1, 3, this.rows().rows.length, LINE)
     } else return false
     this.isDirty = true
     return true
@@ -309,7 +308,7 @@ export class ConnectView {
     const t = theme()
     const { plan } = this
     const text = this.text()
-    // What came of a yes names its own: it may be a copy.
+    const { isAll, rows } = this.rows()
     const file = this.said ? '' : (plan?.file ?? '')
     const font = fontFamily()
     const { title } = this.pages[this.page]!
@@ -337,6 +336,7 @@ export class ConnectView {
         if (this.press(e.key)) cx.stop_propagation()
       })
       .w_full()
+      .max_h(tallest())
       .p(18)
       .gap(12)
       .bg(t.popover!)
@@ -355,44 +355,39 @@ export class ConnectView {
             ),
           ),
       )
-      .when(Boolean(file), el => el.child(div().font_family(font).child(file)))
-      .when(!text && plan !== null, el =>
-        el
-          .children(this.notes().map(note => div().text_color(t.muted!).line_height(`${NOTE.line}px`).child(note)))
-          .child(
-            v_flex()
-              .id('entries')
-              .accessibility_label(plan!.entries)
-              .p(10)
-              .rounded(6)
-              .border(1)
-              .border_color(t.input!)
-              .bg(t.surface!)
-              .max_h(this.room())
-              .min_h(0)
-              .overflow_y_scroll()
-              .track_scroll(this.scroll)
-              .font_family(font)
-              .text_size(11.5)
-              .line_height(`${LINE}px`)
-              // Non-breaking, or the indent is lost.
-              .children(
-                this.rows().map(line =>
-                  div()
-                    .flex_none()
-                    .min_h(LINE)
-                    .child(line.replace(/^ +/, s => '\u00a0'.repeat(s.length))),
-                ),
-              ),
-          ),
+      .when(Boolean(file) && !isAll, el => el.child(div().font_family(font).child(file)))
+      .when(!text && !isAll, el =>
+        el.children(this.notes().map(note => div().text_color(t.muted!).line_height(`${NOTE.line}px`).child(note))),
       )
-      .when(text !== '', el => el.child(div().id('said').role('status').accessibility_label(text).child(text)))
+      .when(isAll || (!text && plan !== null), el =>
+        el.child(
+          // Non-breaking, or the indent is lost.
+          scroller(
+            'entries',
+            this.scroll,
+            LINE,
+            rows.map(row => row.replace(/^ +/, s => '\u00a0'.repeat(s.length))),
+          )
+            .accessibility_label(rows.join('\n'))
+            .p(10)
+            .rounded(6)
+            .border(1)
+            .border_color(t.input!)
+            .bg(t.surface!)
+            .font_family(font)
+            .text_size(11.5)
+            .line_height(`${LINE}px`),
+        ),
+      )
+      .when(text !== '' && !isAll, el =>
+        el.child(div().id('said').role('status').accessibility_label(text).child(text)),
+      )
       .child(h_flex().gap(8).justify_end().children(this.buttons().map(button)))
       .child(
         div()
           .text_size(11.5)
           .text_color(t.muted!)
-          .child(`${text ? '' : '← → choose   ↑ ↓ scroll   '}Enter presses   Esc closes`),
+          .child(`${text ? '' : '← → choose   '}${text && !isAll ? '' : '↑ ↓ scroll   '}Enter presses   Esc closes`),
       )
   }
 }

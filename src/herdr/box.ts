@@ -35,8 +35,8 @@ const WIDTH = 640
 const EDGES = 56
 const TEXT = { size: 13, line: 18 }
 const ROW = 24
-// How much of the window Herdr lets a dialog fill, and what of it goes to all but the rows and the answer.
-export const MOST = 0.85
+// How much of the window Herdr lets a dialog fill: it cuts off the rest. What of it goes to all but the rows and the answer.
+const MOST = 0.85
 const AROUND = 130
 
 const about = (version: string) => `Pokémon Journey for Herdr
@@ -72,6 +72,19 @@ export function rowsOf(text: string, columns: number) {
 /** How many of a line's letters fit when zoomed in: `most` do in a dialog as wide as mod.json has it. */
 export const fitting = (most: number) =>
   Math.max(1, Math.floor((most * (Math.min(WIDTH, viewport().width / zoom()) - EDGES)) / (WIDTH - EDGES)))
+
+/** How tall a dialog may be, in points. */
+export const tallest = () => (viewport().height / zoom()) * MOST
+
+/** Rows for `scrollRows`, in an area that gives way: what lies over and under it stays in sight. */
+export const scroller = (id: string, scroll: ScrollHandle, line: number, rows: (Element | string)[]) =>
+  v_flex()
+    .id(id)
+    .min_w(0)
+    .min_h(0)
+    .overflow_y_scroll()
+    .track_scroll(scroll)
+    .children(rows.map(row => div().flex_none().min_h(line).child(row)))
 
 let box: Box | null = null
 // What the box that is opening starts with.
@@ -129,6 +142,7 @@ export class Box {
   input: InputState
   handle: FocusHandle
   scroll = ScrollHandle.new()
+  list = ScrollHandle.new()
   openedAt = Date.now()
   enteredAt = Date.now()
   rows: Suggestion[] = []
@@ -202,6 +216,7 @@ export class Box {
   move(by: number) {
     const all = this.rows.length + 1
     this.at = ((this.at + 1 + by + all) % all) - 1
+    this.list.scroll_to_item(Math.max(0, this.at))
     this.write(this.at < 0 ? this.typed : fillIn(this.typed.text, this.typed.cursor, this.rows[this.at]!))
   }
 
@@ -278,6 +293,7 @@ export class Box {
     this.handle.release()
     this.input.release()
     this.scroll.release()
+    this.list.release()
     const at = !this.hasGivenWay && focusOf(focused())
     if (at) run('pane.focus', at)
   }
@@ -289,7 +305,7 @@ export class Box {
   render(): Element {
     const t = theme()
     const font = fontFamily()
-    const room = Math.max(TEXT.line * 6, (viewport().height / zoom()) * MOST - AROUND - this.rows.length * ROW)
+    const room = tallest() - AROUND
     const lines = this.lines()
     const arrows = this.rows.length
       ? '↑ ↓ choose   Tab completes   '
@@ -334,6 +350,7 @@ export class Box {
       .on_action('pokemon_box_tab', (_e, cx) => press('tab', cx))
       .on_key_down((e: KeyEvent, cx) => press(e.key, cx))
       .w_full()
+      .max_h(tallest())
       .p(18)
       .gap(10)
       .bg(t.popover!)
@@ -351,22 +368,23 @@ export class Box {
           .font_family(font),
       )
       .when(this.rows.length > 0, el =>
-        el.child(v_flex().id('rows').role('list_box').accessibility_label('Commands').children(this.rows.map(row))),
+        el.child(
+          scroller('rows', this.list, ROW, this.rows.map(row))
+            .role('list_box')
+            .accessibility_label('Commands')
+            // The answer to the last line gives way first.
+            .flex_none()
+            .max_h(room),
+        ),
       )
       .when(this.answer !== '', el =>
         el.child(
-          v_flex()
-            .id('answer')
+          scroller('answer', this.scroll, TEXT.line, lines.map(barred))
             .role('status')
             .accessibility_label(this.answer)
             .px(10)
-            .max_h(room)
-            .min_h(0)
-            .overflow_y_scroll()
-            .track_scroll(this.scroll)
             .font_family(font)
-            .line_height(`${TEXT.line}px`)
-            .children(lines.map(line => div().flex_none().min_h(TEXT.line).child(barred(line)))),
+            .line_height(`${TEXT.line}px`),
         ),
       )
       .child(div().px(10).text_size(11.5).text_color(t.muted!).child(`${arrows}Enter runs   Esc closes`))

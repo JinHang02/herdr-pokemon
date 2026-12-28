@@ -8,7 +8,7 @@ import type { Layers } from '../game/scene'
 import { fitSheets } from '../game/weather'
 import { createArt } from './art'
 import type { Art } from './art'
-import { boxState, Box, openBox, pickRow, rowsOf, scrollRows, typeKey } from './box'
+import { boxState, Box, openBox, pickRow, rowsOf, scroller, scrollRows, typeKey } from './box'
 import { ballButton, labelOf, pressBall } from './button'
 import { Cut, longest, rendering, reread, scene, theme, timed, took, viewport, zoom } from './cells'
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view'
@@ -663,16 +663,10 @@ export default class Pokemon extends View {
       })
       .child(
         // What doesn't fit scrolls, and the buttons stay.
-        v_flex()
-          .id('notice')
+        scroller('notice', scroll, NOTICE.line, rows)
           .role('status')
           .accessibility_label(text)
-          .when(!isUnder, el => el.flex_1().max_h_full())
-          .min_w(0)
-          .min_h(0)
-          .overflow_y_scroll()
-          .track_scroll(scroll)
-          .children(rows.map(row => div().flex_none().child(row))),
+          .when(!isUnder, el => el.flex_1().max_h_full()),
       )
       .child(
         h_flex()
