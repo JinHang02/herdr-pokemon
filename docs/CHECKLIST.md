@@ -412,22 +412,23 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | Feature                                                            | Check                       | Capture                                    | Result    |
 | ------------------------------------------------------------------ | --------------------------- | ------------------------------------------ | --------- |
 | “Use a shared party”: whose party it is, No first, Escape is a no  | share:47, 100, 107          | share-use                                  | ok        |
-| No computer shares; one that can't be reached is named             | share:91, 114               | share-none, share-use-one-away             | ok        |
-| After the yes and a restart: that party, and a toast that says so  | share:134, 135              | share-used                                 | ok        |
-| What one computer changes, the other shows; no change is lost      | share:148, 174              | share-both                                 | ok        |
-| “Waiting for …”, and back by itself                                | share:171, 174              | share-waiting, share-back                  | ok        |
-| “Stop sharing”: this computer's own party, untouched               | share:251, 256              | share-stop, share-own                      | ok        |
-| A catch when the line goes down: kept once, or the visitor is back | share:191                   | share-catch-lost                           | ok        |
-| A new computer still gets its first starter after it               | share:303                   | share-new-mac                              | ok        |
-| “Share this party”, a restart, and “stop sharing” here             | share:267, 268, 287, 288    | share-this, share-shared                   | ok        |
+| No computer shares; one that can't be reached is named             | share:91, 117               | share-none, share-use-one-away             | ok        |
+| After the yes and a restart: that party, and a toast that says so  | share:137, 138              | share-used                                 | ok        |
+| What one computer changes, the other shows; no change is lost      | share:151, 177              | share-both                                 | ok        |
+| “Waiting for …”, and back by itself                                | share:174, 177              | share-waiting, share-back                  | ok        |
+| “Stop sharing”: this computer's own party, untouched               | share:254, 259              | share-stop, share-own                      | ok        |
+| A catch when the line goes down: kept once, or the visitor is back | share:194                   | share-catch-lost                           | ok        |
+| A new computer still gets its first starter after it               | share:306                   | share-new-mac                              | ok        |
+| “Share this party”, a restart, and “stop sharing” here             | share:270, 271, 290, 291    | share-this, share-shared                   | ok        |
 | Each agent is paid once                                            | share:84                    | share-agents, share-agents-both            | ok        |
-| A turn that ends while that computer is away: paid once after it   | share:231, 236              | share-start-waiting                        | ok        |
+| A turn that ends while that computer is away: paid once after it   | share:234, 239              | share-start-waiting                        | ok        |
 | A window opened while that computer is away fills once it is back  | share-windows:53, 55        | box-share-start-away, box-share-start-back | ok        |
 | Swapped, undone and bought there from a window, with a full box    | share-windows:61, 67, 78    | box-share-swapped, box-share-bought        | ok        |
 | Changed there under a question, an Undo and the one chosen         | share-windows:87, 102, 110  | box-share-renamed, box-share-undo-refused  | ok        |
 | Away in the middle of a swap: all is off, then what became of it   | share-windows:120, 134, 138 | box-share-away, box-share-back             | ok        |
 | Killed at any step of share, use and stop: one whole party         | tests/herdr/shared.test     |                                            | unit only |
 | Killed at any step of paying what was earned meanwhile: paid once  | tests/herdr/owed.test       |                                            | unit only |
+| Asleep at any moment of paying what was earned: paid once          | tests/herdr/model.test      |                                            | unit only |
 | A line that drops during a purchase, a catch or XP: made once      | tests/herdr/shared.test     |                                            | unit only |
 | The move to another computer by hand                               | tests/herdr/game.test       |                                            | unit only |
 
