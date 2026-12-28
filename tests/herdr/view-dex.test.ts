@@ -779,6 +779,11 @@ test('forms: each with a picture of its own is a chip, the one shown is on, and 
   assert.deepEqual(chips({ at: '144' }), ['Regular', 'Galarian'])
   assert.deepEqual(chips({ at: '1' }), [])
   assert.deepEqual(chips({ at: '249' }), [], 'Shadow Lugia has no picture of its own')
+  // One look under two names is one chip, on for both.
+  const colours = ['Regular', 'Blue', 'Green', 'Indigo', 'Orange', 'Red', 'Violet', 'Yellow']
+  assert.deepEqual(chips({ at: '774' }), colours)
+  assert.deepEqual(chips({ at: '59' }), ['Regular', 'Hisuian'])
+  assert.ok(draw(at({ at: '774', form: '774-blue-gen7' }), desk).speech.includes('Blue, on'))
   const mega = draw(at({ at: '6', form: '6-mega-x' }), desk)
   assert.ok(mega.speech.includes('Mega X, on') && mega.speech.includes('Regular'))
   assert.equal(whereOf(desk.page(6, 'mega-x')!, desk).text, 'This form never comes by in the wild.')

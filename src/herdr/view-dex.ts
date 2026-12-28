@@ -722,13 +722,15 @@ function facts(ui: Ui, desk: Desk, page: DexPage): Element {
     )
 }
 
-// Only those there is a picture of.
+// Only those there is a picture of, and one look once: the sprite list has some under two names.
 function forms({ ui, set }: H, page: DexPage): (() => Element)[] {
-  const all = page.forms.filter(form => PICTURED[page.species!]?.[form])
+  const pictures = PICTURED[page.species!] ?? {}
+  const lookOf = (form: string) => pictures[form] ?? form
+  const all = page.forms.filter(form => pictures[form] && page.forms.find(f => lookOf(f) === lookOf(form)) === form)
   const one = (form: string) => ({
     id: form,
     label: formName(form),
-    isOn: form === page.form,
+    isOn: lookOf(form) === lookOf(page.form),
     onPress: () => set(formAt(page.number, form)),
   })
   const row = () => chips(ui, { id: 'form', label: 'Forms', chips: ['regular', ...all].map(one) })
