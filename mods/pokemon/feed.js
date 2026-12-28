@@ -103,6 +103,8 @@ export function createFeed(out
       for (const agent of agents) {
         const { address, status } = agent
         const turn = turns.get(address)
+        // The clock was set back: git's times are of the new one.
+        if (turn) turn.startedAt = Math.min(turn.startedAt, now)
         if (!turn) {
           if (status === 'working')
             turns.set(address, { startedAt: now, restsSince: null, lookedAt: now, answeredAt: null })
@@ -134,7 +136,7 @@ export function createFeed(out
       if (busy.length) quietSince = null
       else if (isBack || watched !== before) quietSince = now
       else quietSince ??= now
-      const isQuiet = quietSince !== null && now - quietSince >= SLEEP_MS
+      const isQuiet = quietSince !== null && Math.abs(now - quietSince) >= SLEEP_MS
       // Left alone, one that failed doesn't keep the party awake.
       const isBlocked = waiting.length > 0 || (at?.status === 'error' && !isQuiet)
       const next = isBlocked ? 'blocked' : isOver ? 'idle' : 'working'
@@ -142,7 +144,8 @@ export function createFeed(out
       if (!isHeld && ended.some(e => e.agent === at && e.isPaid)) event = 'turn-answer'
       else if (next !== shown || watched !== before)
         event = ({ idle: 'wake', working: 'turn-start', blocked: 'blocked' }         )[next]
-      else if (next === 'idle' && (isBack || (busy.length && (isAsleep || now - toldAt >= STIR_MS)))) event = 'wake'
+      else if (next === 'idle' && (isBack || (busy.length && (isAsleep || Math.abs(now - toldAt) >= STIR_MS))))
+        event = 'wake'
       else if (isQuiet && !isAsleep) event = 'sleep'
       shown = next
       isBack = false

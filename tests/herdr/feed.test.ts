@@ -125,6 +125,20 @@ test('all at rest for 5 minutes sleep, and any one that works wakes them', async
   assert.deepEqual(await see(1000, ...two('idle', 'working')), ['wake'])
 })
 
+test('with the clock set back a day they sleep, are stirred and have a commit paid as before', async () => {
+  const DAY = 24 * 60 * MIN
+  let made = ''
+  const { box, see } = open(async () => made)
+  const [rests, works] = [agent('a', 'idle'), agent('b', 'working', { folder: '/work' })]
+  await see(0, rests)
+  assert.deepEqual([...(await see(-DAY, rests)), ...(await see(5 * MIN, rests))], ['sleep'])
+  assert.deepEqual(await see(1000, rests, works), ['wake'])
+  await see(-DAY, rests, works)
+  assert.deepEqual(await see(4 * MIN, rests, works), ['wake'], 'while the other works')
+  made = `${'c'.repeat(40)} HEAD@{${box.now / 1000}} ${'d'.repeat(40)} commit: more`
+  assert.deepEqual(await see(MIN, rests, works), ['cheer', '+10 work'])
+})
+
 test('one that waits for the person, in view or not, stops the party until it is answered, whatever the others do', async () => {
   const { see, box } = open()
   const two = (a: string, b: string) => [agent('a', a), agent('b', b)]
