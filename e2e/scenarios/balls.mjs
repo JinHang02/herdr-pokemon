@@ -75,8 +75,8 @@ export default async function (box) {
   }
 
   say('pokemon-play day clear meadow')
-  await buys('timer ball 2', 'You bought 2 Timer Balls. They wait until it breaks free once.')
-  await comes('eevee', 'a Poké Ball. Your Timer Ball waits until it breaks free once.')
+  await buys('timer ball 2', 'You bought 2 Timer Balls. They wait until the Pokémon breaks free once.')
+  await comes('eevee', 'a Poké Ball. Your Timer Ball waits until the Pokémon breaks free once.')
   await hit('0.9')
   await told('Eevee broke free! Your Timer Ball flies next: 2 times the chance. Click it to try again.')
   shot('balls-timer-next')
@@ -89,5 +89,5 @@ export default async function (box) {
 
   // The choice stays with the computer.
   await w.again(restart)
-  await comes('eevee', 'Your Timer Ball waits until it breaks free once.')
+  await comes('eevee', 'Your Timer Ball waits until the Pokémon breaks free once.')
 }

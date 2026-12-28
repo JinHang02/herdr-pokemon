@@ -86,8 +86,8 @@ export const BALLS: Record<string, Kind> = {
     paint: { l: 0xf2f2f2, r: 0xe3350d, k: 0xe3350d },
     hint: '2, 3, then 4 times, as it breaks free',
     times: now => Math.min(4, 1 + (now.wild?.broke ?? 0)),
-    waits: 'until it breaks free once',
-    because: ({ wild }) => `it broke free ${['', 'once', 'twice'][wild!.broke] ?? `${wild!.broke} times`}`,
+    waits: 'until the Pokémon breaks free once',
+    because: ({ wild }) => `${wild!.name} broke free ${['', 'once', 'twice'][wild!.broke] ?? `${wild!.broke} times`}`,
   },
 }
 

@@ -65,7 +65,7 @@ export const balls = parts => async box => {
       'Ultra Ball, 99 left, 35% chance',
       'Net Ball, 999 left, 62% chance, your best',
       'Dusk Ball, 1 left, it waits for 5 pm',
-      'Timer Ball, 2 left, it waits until it breaks free once',
+      'Timer Ball, 2 left, it waits until the Pokémon breaks free once',
     ])
     await look('balls-open')
     // One that would do no better stays where it is and says why.

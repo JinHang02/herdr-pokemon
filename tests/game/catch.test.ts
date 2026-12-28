@@ -248,7 +248,7 @@ test('a ball says why it would do no better, or what makes this its moment', () 
   const waiting = {
     'net-ball': 'it waits for Bug and Water types',
     'dusk-ball': 'it waits for 5 pm',
-    'timer-ball': 'it waits until it breaks free once',
+    'timer-ball': 'it waits until the Pokémon breaks free once',
   }
   expect(said(at(null))).toEqual(waiting)
   expect(said(at(EEVEE))).toEqual(waiting)
@@ -260,10 +260,10 @@ test('a ball says why it would do no better, or what makes this its moment', () 
   expect(said(at({ ...EEVEE, broke: 1 }, 'dusk'))).toEqual({
     ...waiting,
     'dusk-ball': "now: it's dusk",
-    'timer-ball': 'now: it broke free once',
+    'timer-ball': 'now: Eevee broke free once',
   })
   const often = [2, 3].map(broke => said(at({ ...EEVEE, broke }))['timer-ball'])
-  expect(often).toEqual(['now: it broke free twice', 'now: it broke free 3 times'])
+  expect(often).toEqual(['now: Eevee broke free twice', 'now: Eevee broke free 3 times'])
   const isSure = 'not needed: a Poké Ball always catches Caterpie'
   expect(said(at(CATERPIE, 'night'))).toEqual(Object.fromEntries(Object.keys(ALL).map(id => [id, isSure])))
   expect(ballsNow({ 'net-ball': 2 }, FREE_BALL, at(EEVEE)).rows.map(r => [r.name, r.count])).toEqual([

@@ -537,9 +537,9 @@ test("a ball's page says how it does now, and has the button that takes it into 
   assert.deepEqual(says('net-ball', by(eevee)), ['It waits for Bug and Water types.'])
   assert.deepEqual(says('net-ball', by(squirtle)), ['Good now: Squirtle is a Water type.'])
   assert.deepEqual(says('net-ball', by(caterpie)), ['Not needed: a Poké Ball always catches Caterpie.'])
-  assert.deepEqual(says('timer-ball', by(eevee)), ['It waits until it breaks free once.'])
-  assert.deepEqual(says('timer-ball', by({ ...eevee!, broke: 1 })), ['Good now: it broke free once.'])
-  assert.deepEqual(says('timer-ball', by({ ...eevee!, broke: 7 })), ['Good now: it broke free 7 times.'])
+  assert.deepEqual(says('timer-ball', by(eevee)), ['It waits until the Pokémon breaks free once.'])
+  assert.deepEqual(says('timer-ball', by({ ...eevee!, broke: 1 })), ['Good now: Eevee broke free once.'])
+  assert.deepEqual(says('timer-ball', by({ ...eevee!, broke: 7 })), ['Good now: Eevee broke free 7 times.'])
   // These two wait for nothing.
   for (const id of ['great-ball', 'ultra-ball'])
     for (const wild of [null, eevee, caterpie]) assert.deepEqual(says(id, by(wild)), [])

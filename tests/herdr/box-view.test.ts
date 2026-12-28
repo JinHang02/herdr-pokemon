@@ -310,7 +310,7 @@ test('while a wild Pokémon is out, the ball that flies has the place of the mon
     'Poké Ball, free, 18% chance',
     'Ultra Ball, 99 left, 35% chance',
     'Net Ball, 999 left, 62% chance, your best',
-    'Timer Ball, 1 left, it waits until it breaks free once',
+    'Timer Ball, 1 left, it waits until the Pokémon breaks free once',
   ])
   point(false, 'balls')
   point(true, 'balls')
@@ -356,7 +356,7 @@ test('a press on a ball uses it, and on one that would do no better only says wh
   point(true, 'balls')
   draw(balls)
   press('ball-timer-ball')
-  assert.deepEqual(herdr.told, ['Timer Ball: it waits until it breaks free once.'])
+  assert.deepEqual(herdr.told, ['Timer Ball: it waits until the Pokémon breaks free once.'])
   assert.deepEqual([copy.out, asked.mock.callCount()], ['balls', 0])
   press('ball-net-ball')
   assert.equal(copy.out, null)
