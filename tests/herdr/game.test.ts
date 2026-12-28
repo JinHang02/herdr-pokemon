@@ -140,7 +140,7 @@ for (const [what, download, again] of [
   test(`a visitor whose sprite ${what} is told of only once it is there, and one of the party without its own waits for nobody`, async t => {
     const party = [member('pikachu', { id: 'pikachu' }), member('mew', { id: 'mew' })]
     const { game, box, copy, until, view } = await open({ [STORE]: JSON.stringify({ save: { ...save, party } }) })
-    box.download = url => (/regular.(mew|vaporeon)$/.test(url) ? download() : null)
+    box.download = url => (/(mew|vaporeon)$/.test(url) ? download() : null)
     t.after(copy())
     await until(() => view() && walking(game).length)
     const wild = () => (game.state() as { wild: { name: string } | null }).wild?.name
