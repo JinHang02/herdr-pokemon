@@ -552,6 +552,7 @@ export class Windows {
     const { at } = this.s
     const isHidden = (!at || keysOf(this.listed).includes(at)) && !keysOf(list).includes(at)
     this.groups = this.listed = list
+    if (this.news?.tab) this.closeNews()
     this.wants = {}
     if (isHidden) this.choose(keysOf(list)[0] ?? '')
   }
@@ -624,6 +625,8 @@ export class Windows {
     const id = `${Date.now().toString(36)}-${newId()}`
     const doing                                = (this.doing = { act, id, at: Date.now(), told: '', todo: [] })
     this.around.note(id)
+    // Told of the change before, such as whom a filter hides now.
+    if (this.news?.tab) this.closeNews()
     this.bump()
     this.around
       .act(act, id)

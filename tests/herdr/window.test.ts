@@ -645,6 +645,23 @@ test('one sent to the box out of sight of a search is told of, with the way to i
   assert.equal(s().q, q)
 })
 
+test('that one is hidden is told no longer once it was brought back, or the search is another', async () => {
+  for (const after of [() => w.takeBack(), () => w.set({ q: '' })]) {
+    desk = SCENES.kanto.desk!
+    noted = null
+    w = new Windows(w.views, w.around)
+    w.open({ to: 'box' })
+    w.set({ q: desk.box[93]!.name })
+    w.choose('b93')
+    w.act(swap)
+    change(swapped)
+    await answer({ text: 'Mochi joined.', undo })
+    assert.match(w.news!.text, /hidden by your filter/)
+    after()
+    assert.equal(w.news, null)
+  }
+})
+
 test('that one is hidden by a filter is told in its own window alone; other news goes along', async () => {
   w.open({ to: 'box' })
   w.set({ q: desk.box[93]!.name })
