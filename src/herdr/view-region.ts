@@ -5,7 +5,7 @@ import type { Color, Element, MouseButtonEvent, Window } from 'gpui-kit'
 
 import type { Act, Desk, RegionRow } from '../game/desk'
 import { no, regionIn } from '../game/desk-read'
-import { AFTER, WIPED } from '../game/dialogs'
+import { WIPED } from '../game/dialogs'
 import { MAX_BOX, MAX_PARTY, titleCase } from '../game/save'
 import { regionById, TICKET_PRICE } from '../game/travel-regions'
 import type { RegionId } from '../game/travel-regions'
@@ -253,7 +253,7 @@ export const region = {
     if (s.ask === 'fresh' && desk.isUndecided)
       return {
         title: 'Start fresh?',
-        text: `${WIPED} ${AFTER} This can't be undone.`,
+        text: `${WIPED} You start again in Kanto with ₽3,000 and a new first partner. This can't be undone.`,
         keep: 'Keep my save',
         yes: 'Wipe and start',
         isBad: true,

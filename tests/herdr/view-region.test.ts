@@ -153,7 +153,7 @@ test('an old save: kept at once, wiped only after a question that says what goes
   assert.deepEqual(it.more, { label: 'Start fresh…', isBad: true, set: { ask: 'fresh' } })
   assert.deepEqual(region.question!(on(undecided!, 'kanto', { ask: 'fresh' }), undecided!), {
     title: 'Start fresh?',
-    text: "This wipes your party, box, Pokédex, ₽, items, XP, stats and ferry tickets. You start again in Kanto with ₽3,000 and a new starter. This can't be undone.",
+    text: "This wipes your party, box, Pokédex, ₽, items, XP, stats and ferry tickets. You start again in Kanto with ₽3,000 and a new first partner. This can't be undone.",
     keep: 'Keep my save',
     yes: 'Wipe and start',
     isBad: true,

@@ -5,7 +5,7 @@ import { div, image, PathBuilder } from 'gpui-kit'
 
                                                         
 import { no, regionIn } from './game/desk-read.js'
-import { AFTER, WIPED } from './game/dialogs.js'
+import { WIPED } from './game/dialogs.js'
 import { MAX_BOX, MAX_PARTY, titleCase } from './game/save.js'
 import { regionById, TICKET_PRICE } from './game/travel-regions.js'
                                                       
@@ -253,7 +253,7 @@ export const region = {
     if (s.ask === 'fresh' && desk.isUndecided)
       return {
         title: 'Start fresh?',
-        text: `${WIPED} ${AFTER} This can't be undone.`,
+        text: `${WIPED} You start again in Kanto with ₽3,000 and a new first partner. This can't be undone.`,
         keep: 'Keep my save',
         yes: 'Wipe and start',
         isBad: true,
