@@ -1,12 +1,106 @@
 import type { Happening } from './scene'
 import { XP } from './save'
 
-// Each matches the start of one command, after any prefixes `commandAt` strips.
-const TEST =
-  /^(pytest|jest|vitest|mocha|rspec|phpunit|unittest|tox|nox|--test|manage\.py test|(go|cargo|deno|dotnet|swift|mvn|gradle|make|just|bazel|playwright) test|\.\/mvnw test|\.\/gradlew test|claude plugin test|(npm|pnpm|yarn|bun) t|(npm|pnpm|yarn|bun)( run)? test(?:[:.-][\w:.-]*)?)(\s|$)/
-// Asks a runner about itself (version, help, the tests it would run) or tells it to leave them out, without running any.
+const raw = String.raw
+// A script's name, `test` or `test:unit`.
+const SCRIPT = raw`test(?:[:.-][\w:.-]*)?`
+// The start of a summary's line, up to the count that says how it went: `Tests  1 skipped | `, `=== 1 failed, `.
+const count = (labels: string, how: string) =>
+  new RegExp(raw`^[ \t=]*(?:(?:${labels}):?[ \t]+|ok \| )?(?:\d+ [a-z ]+[,|][ \t]*)*${how}\b`, 'm')
+// A row for each test runner. `run`: how its command starts, after any prefixes `commandAt` strips. `asks`: what behind
+// that only asks it something, or leaves its tests out. Then the lines it prints when some failed, when some passed and
+// when none ran. `npm test` can run any of them, so these count after each command. Only a summary's own line: a test's
+// title, a log or a commit's message can say anything.
+type Runner = { run?: string; asks?: RegExp; failed?: RegExp; passed?: RegExp; none?: RegExp }
+export const RUNNERS: Runner[] = [
+  // What several have in common: vitest, jest, Playwright, pytest, mocha, bun and deno count in the same words.
+  {
+    failed: count(
+      'Test (?:Files|Suites)|Tests|Snapshots|Errors',
+      raw`[1-9]\d* (?:fail(?:ed|ing|ures?)?|errors?|interrupted|did not run)`,
+    ),
+    passed: count('Test (?:Files|Suites)|Tests', raw`[1-9]\d* pass(?:ed|ing)?`),
+    none: count('Tests', raw`(?:\d+ (?:skipped|deselected)|0 pass(?:ed|ing)?)`),
+  },
+  {
+    none: /\b[Nn]o tests? (?:ran|(?:were )?found|files?|to run|executed|modules|targets|is available|matches)\b/,
+  },
+  { run: `(npm|pnpm|yarn|bun) t|(npm|pnpm|yarn|bun)( run)? ${SCRIPT}`, failed: /^npm (?:ERR!|error)/m },
+  { run: 'jest', failed: /^Jest: .*\bnot (?:met|meet)\b/m },
+  { run: 'vitest', asks: /^ (?:list|init)\b/, failed: /^ERROR: .*\bnot (?:met|meet)\b/m },
+  { run: 'mocha|playwright test|(just|bazel|claude plugin) test' },
+  { run: 'deno test', failed: /^FAILED [(|]/m },
+  {
+    run: '--test',
+    failed: /^[ℹ#] (?:fail|cancelled) +[1-9]/m,
+    passed: /^[ℹ#] pass +[1-9]/m,
+    none: /^[ℹ#] pass +0$/m,
+  },
+  // TAP, ava, jasmine and uvu.
+  { failed: /^[ \t]*not ok (?!.*# (?:TODO|SKIP))\d/m },
+  { none: /\bfind any files to test\b|\n\n +\d+ tests? skipped$/m },
+  { none: /\bNo specs found\b/ },
+  { none: /^ +Total: +0$/m },
+  { run: 'pytest', failed: /^FAILED \S+::|^ERROR: file or directory not found: /m, none: /\bcollected 0 items\b/ },
+  {
+    run: raw`unittest|manage\.py test`,
+    passed: /^Ran ([1-9]\d*) tests? in .*\n+OK\b(?! \(skipped=\1\))/m,
+    none: /^Ran 0 tests\b|^Ran (\d+) tests? in .*\n+OK \(skipped=\1\)/m,
+  },
+  { run: 'tox|nox' },
+  {
+    run: 'go test',
+    failed: /^[ \t]*(?:--- )?FAIL(?:[ \t:]|$)/m,
+    passed: /^ok[ \t]+\S+[ \t]+(?:[\d.]+s|\(cached\))(?!.*no tests to run)/m,
+  },
+  {
+    run: 'cargo test',
+    failed: /^test result: FAILED|^error: (?:\d+ targets? failed|test failed|could not compile )/m,
+    passed: /^test result: ok\. [1-9]/m,
+    none: /^running 0 tests/m,
+  },
+  {
+    run: 'dotnet test',
+    failed: /^Failed! /m,
+    passed: /^Passed! .*Passed: +[1-9]/m,
+  },
+  {
+    run: 'rspec',
+    passed: /^([1-9]\d*) (?:examples?|specs?|tests?), 0 failures(?!, \1 pending)/m,
+    none: /^0 examples\b|^(\d+) (?:examples?|specs?), 0 failures, \1 pending/m,
+  },
+  {
+    run: 'phpunit',
+    failed: /^(?:FAILURES|ERRORS)!/m,
+    passed: /^OK \([1-9]/m,
+  },
+  // Maven's line with a time is of a try that may have a second one. Its count is of one module, and another may not
+  // have compiled.
+  {
+    run: raw`(mvn|\./mvnw) test`,
+    asks: / -DskipTests(?: |=|$)/,
+    failed: /^(?:\[\w+\] )?(?:BUILD FAILURE\b|Tests(?: run)?: (?!.*elapsed)\d+,.* (?:Failures|Errors): [1-9])/m,
+    passed: /^\[\w+\] Tests run: (?!.*elapsed)([1-9]\d*), .*Skipped: (?!\1\b)[^]*^\[INFO\] BUILD SUCCESS/m,
+  },
+  {
+    run: raw`(gradle|\./gradlew) test`,
+    failed: /^BUILD FAILED\b/m,
+  },
+  // Swift has two kinds of tests, each with its count.
+  {
+    run: 'swift test',
+    none: /^[^\w\n]*Executed 0 tests\b(?![^]*^[^\w\n]*Test run with [1-9])/m,
+  },
+  {
+    run: 'make test',
+    failed: /^\S*make(?:\[\d+\])?: \*\*\* /m,
+  },
+  // A build's.
+  { failed: /^(?:Found |✖ .*\(|.*compiled with )[1-9]\d* errors?\b/m },
+]
+// Asks any of them about itself (version, help, the tests it would run) or tells it to leave them out.
 const NO_RUN =
-  /^vitest (list|init)\b|\s(-h|--help|-V|--version|--co|--collect-only|--fixtures|--markers|--showConfig|--no-run|--dry-run|--init|--clearCache|-DskipTests|-list|--list[\w-]*)(\s|=|$)/
+  /\s(-h|--help|-V|--version|--co|--collect-only|--fixtures|--markers|--showConfig|--no-run|--dry-run|--init|--clearCache|-list|--list[\w-]*)(\s|=|$)/
 const BUILD =
   /^(tsc|ruff|eslint|mypy|pyright|make|gradle|\.\/gradlew|mvn|cargo (build|check|clippy)|go (build|vet)|docker( compose)? build|(npm|pnpm|yarn|bun)( run)? (build|lint|typecheck))(\s|$)/
 // Global options may come first, some with a value: git -C repo commit.
@@ -61,40 +155,6 @@ const WRAPPERS: { at: RegExp; value: RegExp; target: boolean }[] = [
   { at: /^stdbuf( |$)/, value: /^(-[eio]|--(error|input|output))$/, target: false },
   { at: /^caffeinate( |$)/, value: /^-[tw]$/, target: false },
 ]
-// The start of a summary's line, up to the count that says how it went: `Tests  1 skipped | `, `=== 1 failed, `.
-const count = (labels: string) => String.raw`^[ \t=]*(?:(?:${labels}):?[ \t]+|ok \| )?(?:\d+ [a-z ]+[,|][ \t]*)*`
-const oneOf = (...lines: string[]) => new RegExp(lines.join('|'), 'm')
-// The lines a test run prints when something failed, when some passed, and when none ran: vitest, jest, Playwright,
-// pytest, mocha, bun and deno, then each of the others. Only a summary's own line: a test's title, a log or a commit's
-// message can say anything.
-const FAILED = oneOf(
-  `${count('Test (?:Files|Suites)|Tests|Snapshots|Errors')}[1-9]\\d* (?:fail(?:ed|ing|ures?)?|errors?|interrupted|did not run)\\b`,
-  String.raw`^[ \t]*(?:--- )?FAIL(?:[ \t:]|$)`,
-  String.raw`^FAILED (?:[(|]|\S+::)|^test result: FAILED|^error: (?:\d+ targets? failed|test failed)`,
-  String.raw`^[ \t]*not ok (?!.*# (?:TODO|SKIP))\d|^[ℹ#] (?:fail|cancelled) +[1-9]`,
-  String.raw`^(?:Jest|ERROR): .*\bnot (?:met|meet)\b|^Failed! |^npm (?:ERR!|error)`,
-  // A build's.
-  String.raw`^(?:Found |✖ .*\(|.*compiled with )[1-9]\d* errors?\b`,
-  // Cargo, PHPUnit, pytest, make, Maven and Gradle. Maven's line with a time is of a try that may have a second one.
-  String.raw`^error: could not compile |^(?:FAILURES|ERRORS)!|^ERROR: file or directory not found: |^\S*make(?:\[\d+\])?: \*\*\* `,
-  String.raw`^(?:\[\w+\] )?(?:BUILD FAIL(?:ED|URE)\b|Tests(?: run)?: (?!.*elapsed)\d+,.* (?:Failures|Errors): [1-9])`,
-)
-const PASSED = oneOf(
-  `${count('Test (?:Files|Suites)|Tests')}[1-9]\\d* pass(?:ed|ing)?\\b`,
-  String.raw`^(?<all>[1-9]\d*) (?:examples?|specs?|tests?), 0 failures(?!, \k<all> pending)|^OK \([1-9]|^test result: ok\. [1-9]|^[ℹ#] pass +[1-9]`,
-  String.raw`^Ran (?<ran>[1-9]\d*) tests? in .*\n+OK\b(?! \(skipped=\k<ran>\))`,
-  // Maven's count is of one module, and another may not have compiled.
-  String.raw`^\[\w+\] Tests run: (?!.*elapsed)(?<run>[1-9]\d*), .*Skipped: (?!\k<run>\b)[^]*^\[INFO\] BUILD SUCCESS`,
-  String.raw`^ok[ \t]+\S+[ \t]+(?:[\d.]+s|\(cached\))(?!.*no tests to run)|^Passed! .*Passed: +[1-9]`,
-)
-const NO_TESTS = oneOf(
-  String.raw`\b[Nn]o tests? (?:ran|(?:were )?found|files?|to run|executed|modules|targets|is available|matches)\b|\bcollected 0 items\b`,
-  String.raw`\bNo specs found\b|\bfind any files to test\b|^running 0 tests|^Ran 0 tests\b|^ +Total: +0$|\n\n +\d+ tests? skipped$`,
-  String.raw`${count('Tests')}(?:\d+ (?:skipped|deselected)|0 pass(?:ed|ing)?)\b|^0 examples\b|^[ℹ#] pass +0$`,
-  String.raw`^(?<all>\d+) (?:examples?|specs?), 0 failures, \k<all> pending|^Ran (?<ran>\d+) tests? in .*\n+OK \(skipped=\k<ran>\)`,
-  // Swift has two kinds of tests, each with its count.
-  String.raw`^[^\w\n]*Executed 0 tests\b(?![^]*^[^\w\n]*Test run with [1-9])`,
-)
 // What a filter after the tests took away may be the failures: one that asks for the passes alone, or that cut off the
 // start of a summary. PowerShell's have names of their own. One that takes the empty lines alone hides nothing.
 const FILTER =
@@ -139,10 +199,14 @@ function isCut(command: string, output: string) {
   )
 }
 
+export const says = (how: 'failed' | 'passed' | 'none', output: string) => RUNNERS.some(r => r[how]?.test(output))
 // How a test run went by what it printed: any failure counts, wherever it stands and whatever passed after it. Null
-// when no line says either.
-export const testVerdict = (output: string): 'passed' | 'failed' | null =>
-  FAILED.test(output) ? 'failed' : PASSED.test(output) ? 'passed' : null
+// when no line says.
+export function testVerdict(output: string): 'passed' | 'failed' | 'none' | null {
+  if (says('failed', output)) return 'failed'
+  if (says('passed', output)) return 'passed'
+  return says('none', output) ? 'none' : null
+}
 
 const EDITS = new Set(['Edit', 'Write', 'NotebookEdit', 'MultiEdit'])
 // Plain commands failing this many times in a row count as a real failure.
@@ -312,7 +376,9 @@ function expand(command: string): string[] {
   return run ? expand(commandAt(run)) : []
 }
 
-const isTestRun = (command: string) => TEST.test(command) && !NO_RUN.test(command)
+const STARTS = RUNNERS.flatMap(({ run, asks }) => (run ? [{ at: new RegExp(`^(${run})(?=\\s|$)`), asks }] : []))
+const isTestRun = (command: string) =>
+  !NO_RUN.test(command) && STARTS.some(({ at, asks }) => at.test(command) && !asks?.test(command.replace(at, '')))
 // What a command's pieces run, wherever they sit in it.
 const everyRun = (command: string) => split(command).flatMap(p => expand(commandAt(p.text)))
 // A test or build anywhere in the command: worth a boulder once it has run long.
@@ -394,7 +460,7 @@ function judge(tool: string, command: string | undefined, isError: boolean, stre
     const read = testVerdict(output)
     // An exit tells of the last command: of a test that is the last one, for sure.
     const isKnown = isTest && (!isError || isTestRun(ran.at(-1)!))
-    if (isTest && read === null && NO_TESTS.test(output))
+    if (isTest && read === 'none')
       return isCommitted ? committed : { happenings: [], xp: 0, streak: isError ? streak : 0 }
     // A script can hide a failure too (`jest || true`): with an exit that says otherwise, neither.
     if (isKnown ? !isError && read !== 'failed' : !isTest && read === 'passed' && !isCut(command, output)) return passed

@@ -1,11 +1,21 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { RUNNERS } from '../../src/game/reactions'
+
+const text = fs.readFileSync(path.join(import.meta.dirname, '../../src/game/reactions.ts'), 'utf8')
+const PATTERNS = {
+  TEST: RUNNERS.flatMap(r => r.run ?? []).join('|'),
+  BUILD: /^const BUILD =\s+\/\^\((.*)\)\(\\s\|\$\)\/$/m.exec(text)![1]!,
+}
+
 // Every command the game's own TEST and BUILD take, from the words of their patterns.
-export function commandsOf(name: string): string[] {
-  const text = fs.readFileSync(path.join(import.meta.dirname, '../../src/game/reactions.ts'), 'utf8')
-  const pattern = new RegExp(`^const ${name} =\\s+/\\^\\((.*)\\)\\(\\\\s\\|\\$\\)/$`, 'm').exec(text)![1]!
-  const plain = pattern.replace('(?:[:.-][\\w:.-]*)?', '').replaceAll('\\', '')
+export function commandsOf(name: keyof typeof PATTERNS): string[] {
+  const plain = PATTERNS[name]
+    .replaceAll(/\(\?:\[:\.-\][^)]*\)\?|\(\[[^)]*\+ \)\*|\(\?:\(\?! -\)\.\)\*|\\S\*|\.\*|s\?/g, '')
+    .replaceAll('\\S+', 'x')
+    .replaceAll('[ =]', ' ')
+    .replaceAll('\\', '')
   const parts = ['']
   let depth = 0
   for (const c of plain) {
@@ -19,5 +29,5 @@ export function commandsOf(name: string): string[] {
       ? [...words!.split('|'), ...(isOptional ? [''] : [])].flatMap(word => each(part.replace(group, word)))
       : [part]
   }
-  return parts.flatMap(each)
+  return [...new Set(parts.flatMap(each))]
 }

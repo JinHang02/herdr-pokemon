@@ -1,6 +1,6 @@
 // What a hook's payload means to the game: the outcome alone, never the command, its output or a path.
 import { stripVTControlCharacters } from 'node:util'
-import { classify, isTestOrBuild, OMITTED, testVerdict } from '../game/reactions'
+import { classify, isTestOrBuild, OMITTED, says } from '../game/reactions'
 import { XP } from '../game/save'
 import type { Happening } from '../game/scene'
 
@@ -60,7 +60,7 @@ function read(said: string) {
     .slice(0, from)
     .match(/[^]{1,30000}(?:\n|$)|[^]{1,30000}/g)!
     .map(plain)
-  const bad = middle.find(piece => testVerdict(piece) === 'failed') ?? middle.find(piece => OMITTED.test(piece)) ?? ''
+  const bad = middle.find(piece => says('failed', piece)) ?? middle.find(piece => OMITTED.test(piece)) ?? ''
   return first + bad + plain(said.slice(from))
 }
 
@@ -136,7 +136,7 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
   const outcome = classify(
     tool,
     command,
-    isFailure || (isUntold && testVerdict(output) === 'failed'),
+    isFailure || (isUntold && says('failed', output)),
     isUntold ? 0 : streak,
     output,
   )
