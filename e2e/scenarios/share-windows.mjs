@@ -117,7 +117,7 @@ export default async function (box) {
   // The game may have looked for den in between: then nothing was asked.
   const { isWaiting } = await desk(d => d.isWaiting || d.off)
   await look('share-cut')
-  await slowly(d => d.off?.startsWith('Waiting for den.') && !d.isWaiting)
+  const { line: first } = await slowly(d => d.off?.startsWith('Waiting for den.') && !d.isWaiting)
   await look('share-away')
   await ask('choose', 'x30')
   await ask('press', 'swap-2')
@@ -129,7 +129,9 @@ export default async function (box) {
   await ask('press', 'tab-box')
   den.mend()
   const { line } = await slowly(d => !d.off && !d.isWaiting && d.s.at === 'x30')
-  if (isWaiting) assert.equal(line.text, 'Your last change was not saved: nothing was changed.')
+  // Told at once where the game had to read den's party first; else nobody can tell till den is back.
+  if (isWaiting && !first.text?.startsWith('Nothing was changed: '))
+    assert.equal(line.text, 'Your last change was not saved: nothing was changed.')
   await look('share-back')
   assert.deepEqual([party(), theirs().bag['water-stone']], ['a,b,c', 2])
   await ask('press', 'swap-2')
