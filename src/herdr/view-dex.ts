@@ -767,7 +767,7 @@ function right(hands: H): Element {
   const look = where(hands, page)
   const parts = isSeen
     ? [
-        ...(chains.length ? chains : [() => section(ui, 'Evolution', [small(ui, "This one doesn't evolve.")])]),
+        ...(chains.length ? chains : [() => section(ui, 'Evolution', [small(ui, "This one doesn't evolve here.")])]),
         growths(hands, page),
         yours(hands, page),
         look,
