@@ -26,10 +26,15 @@ const RUNNERS           = [
   {
     none: /\b[Nn]o tests? (?:ran|(?:were )?found|files?|to run|executed|modules|targets|is available|matches|specified)\b/,
   },
-  { run: `(npm|pnpm|yarn|bun) t|(npm|pnpm|yarn|bun)( run)? ${SCRIPT}`, failed: /^npm (?:ERR!|error)/m },
+  {
+    run: `(npm|pnpm|yarn|bun) t|(npm|pnpm|yarn|bun)( run)? ${SCRIPT}`,
+    failed:
+      /^(?:npm (?:ERR!|error)|.?ELIFECYCLE\b.* failed\b|error Command failed\b|error: script ".*" (?:exited|was terminated)\b)/m,
+  },
   { run: 'jest', failed: /^Jest: .*\bnot (?:met|meet)\b/m },
   { run: 'vitest', asks: /^ (?:list|init)\b/, failed: /^ERROR: .*\bnot (?:met|meet)\b/m },
-  { run: 'mocha|playwright test|just test|claude plugin test' },
+  { run: 'mocha|playwright test|claude plugin test' },
+  { run: 'just test', failed: /^error: [Rr]ecipe `.*` failed\b/m },
   { run: 'deno test', failed: /^FAILED [(|]/m },
   {
     run: `node --test|node --run ${SCRIPT}`,
@@ -99,6 +104,7 @@ const RUNNERS           = [
   },
   {
     run: `(rails|rake) ${SCRIPT}`,
+    failed: /^\S*(?:rails|rake) aborted!/m,
     passed: /^([1-9]\d*) runs, \d+ assertions, 0 failures, 0 errors, (?!\1 skips)/m,
     none: /^(\d+) runs, \d+ assertions, 0 failures, 0 errors, \1 skips/m,
   },

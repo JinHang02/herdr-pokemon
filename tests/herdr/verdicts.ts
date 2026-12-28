@@ -734,7 +734,30 @@ export const CASES: Case[] = [
   ['make, nothing to do', 'zero', 'make test', "make: Nothing to be done for `test'."],
   ['make, a folder called test', 'zero', 'make test', "make: 'test' is up to date."],
   ['make, a part of it up to date', 'passed', 'make test', `make[1]: Nothing to be done for 'all'.\n${PYTEST}`],
-  // nox starts other programs: one that passed doesn't tell of the next.
+  // These start other programs: one that passed doesn't tell of the next. As pnpm 12 and 8 to 10, Yarn 1.22, bun 1.5,
+  // just 1.60 and rake 12.3 printed it.
+  ['pnpm', 'failed', 'pnpm test | tee out.txt', `${PYTEST}\n[ELIFECYCLE] Test failed. See above for more details.`],
+  [
+    'pnpm, an older one',
+    'failed',
+    'pnpm test:unit | tail',
+    `${PYTEST}\n\u2009ELIFECYCLE\u2009 Command failed with exit code 1.`,
+  ],
+  [
+    'yarn',
+    'failed',
+    'yarn test | tail',
+    `${PYTEST}\nerror Command failed with exit code 1.\ninfo Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.`,
+  ],
+  ['bun run', 'failed', 'bun run test; echo done', `${PYTEST}\nerror: script "test" exited with code 1\ndone`],
+  ['just', 'failed', 'just test | tail', `${PYTEST}\nerror: recipe \`test\` failed on line 3 with exit code 1`],
+  ['just, an older one', 'failed', 'just test | tail', `${PYTEST}\nerror: Recipe \`test\` failed with exit code 2`],
+  [
+    'rake',
+    'failed',
+    'rake test | tail -20',
+    `${MINITEST('2 runs, 2 assertions, 0 failures, 0 errors, 0 skips')}\nrake aborted!\nCommand failed with status (1): [false...]\n\nTasks: TOP => test\n(See full trace by running task with --trace)`,
+  ],
   [
     'nox, one session',
     'failed',
