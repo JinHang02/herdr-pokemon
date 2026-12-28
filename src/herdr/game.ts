@@ -26,7 +26,16 @@ export type Place = 'strip' | 'screen'
 export type Drawn =
   | { kind: 'pixels'; scene: Layers; pills: { element: string; lines: TextRun[][] }[] }
   // `film`: which evolution it is, if any.
-  | { kind: 'cells'; element: string; film?: string; lines: TextRun[][]; hits: DialogHit<unknown>[]; box?: Box }
+  // `idle`: its last line while the keys go elsewhere.
+  | {
+      kind: 'cells'
+      element: string
+      film?: string
+      lines: TextRun[][]
+      hits: DialogHit<unknown>[]
+      box?: Box
+      idle?: TextRun[]
+    }
 // The menu's panel among its empty cells, its ends left out.
 type Box = { x0: number; y0: number; x1: number; y1: number }
 // Why the game hasn't started or waits, and whether "Start new" waits for a second yes. `isAway`: for a shared party.
@@ -310,7 +319,8 @@ function screenIn(tree: Node | null): Drawn | null {
     return { kind: 'cells', element: 'scene', ...(film && { film }), lines: tree.props.lines as TextRun[][], hits: [] }
   const { key, props } = tree.props as ClientElement & { props: any }
   const hits = props.hits ?? martRows(props).hits
-  return { kind: 'cells', element: key, lines: linesIn(clients.screen.get(key)!.tree), hits, box: props.box }
+  const lines = linesIn(clients.screen.get(key)!.tree)
+  return { kind: 'cells', element: key, lines, hits, box: props.box, ...(props.idle && { idle: props.idle }) }
 }
 
 function isSame(a: Drawn | null, b: Drawn | null) {

@@ -140,6 +140,7 @@ export function point(type: 'down' | 'move', at: Point, clicks = 1) {
 export class Screen {
   handle: FocusHandle
   props: Props
+  isFocused = false
   seen = -1
   over = ''
   cut = new Cut()
@@ -148,11 +149,14 @@ export class Screen {
     this.props = props
     this.handle = cx.focus_handle()
     if (props.hasKeys) this.handle.focus()
+    this.isFocused = !!props.hasKeys
     cx.timer.every(WATCH_MS, cx => {
       // Its strip has gone, or the mod was loaded again: no one else is left to close it.
       if (overlay() !== this.props.overlay) return void closeOverlay(this.props.overlay!)
-      if (this.handle.is_focused()) keysAt = Date.now()
-      if (!this.cut.isDue() && this.seen === game.changes('screen')) return
+      const isFocused = this.handle.is_focused()
+      if (isFocused) keysAt = Date.now()
+      if (!this.cut.isDue() && this.seen === game.changes('screen') && this.isFocused === isFocused) return
+      this.isFocused = isFocused
       this.seen = game.changes('screen')
       cx.notify()
     })
@@ -180,7 +184,8 @@ export class Screen {
       })
     const drawn = cells()
     if (!drawn) return root
-    const { lines, box } = drawn
+    const { box, idle } = drawn
+    const lines = idle && !this.isFocused ? [...drawn.lines.slice(0, -1), idle] : drawn.lines
     const [width, height] = [cell().width / zoom(), cell().height / zoom()]
     const text = div()
       .id('cells')

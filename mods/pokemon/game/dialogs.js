@@ -25,6 +25,8 @@ import { CLEAR, resample, textRows } from './sprite.js'
                 
               
                                                           
+                                                                                        
+                  
  
 // `types` as in SPECIES (lower case); `sprite` absent while or when it can't be downloaded.
                                                                                              
@@ -121,6 +123,7 @@ const GLOW_RING                   = [6.2, 7.6]
 const LOOK_HINT = '  ← → or hover to look · click or Enter on a ball to choose it'
 const TYPED_HINT = ' · Pokémon… › choose <name>'
 const SHORT_LOOK_HINT = '  click or Enter on a ball'
+const IDLE_HINT = '  Click a ball to choose it · ✕ later'
 const LOOK_MESSAGE = 'Three Poké Balls! Look at each, then choose one.'
 const CHOOSE_HINT = 'click, or Pokémon… › choose <name>'
 const KEEP_HINT = 'click, or Pokémon… › keep or fresh'
@@ -220,6 +223,8 @@ function render(lines        , columns        , rows        , fill        , extr
   }
   return { lines: out, hits }
 }
+
+const idleLine = (line      , columns        ) => render([line], columns, 1, PAPER).lines[0] 
 
 // Words of `text` in lines at most `w` wide; a word longer than `w` is cut.
 export function wrap(text        , w        )           {
@@ -444,9 +449,13 @@ function overlay(cells           , x        , line      , limit        )       {
     }
 }
 
+const hintLine = (hint        , columns        )       => [
+  { text: clip(` ${hint}`, columns), fg: HINT_GREY, bg: PAPER },
+]
+
 // The question or the keys, for the list layout's last row.
 function starterFooter(d                                      , data            )       {
-  if (!d.isAsking) return [{ text: clip(` ${CHOOSE_HINT} · x later`, data.columns), fg: HINT_GREY, bg: PAPER }]
+  if (!d.isAsking) return hintLine(`${CHOOSE_HINT} · x later`, data.columns)
   const answers       = [
     { text: ' Yes ', fg: WHITE, bg: RED, act: 'yes' },
     { text: ' ', fg: INK, bg: PAPER },
@@ -488,7 +497,8 @@ function starterList(d                                      , data            , 
           d.isAsking ? [1, 0] : [0, 1],
           rows,
         )
-  return render(lines, columns, rows, PAPER)
+  const props = render(lines, columns, rows, PAPER)
+  return d.isAsking ? props : { ...props, idle: idleLine(hintLine(CHOOSE_HINT, columns), columns) }
 }
 
 // The title bar: the region, the message, and ✕ at the right.
@@ -507,7 +517,7 @@ function starterTitle(d                                      , data            ,
 }
 
 // The paper strip: the look keys and hint, or the question with Yes and No at the right.
-function starterStrip(d                                      , data            , columns        )       {
+function starterStrip(d                                      , data            , columns        , idle = '')       {
   const gap      = { text: ' ', fg: INK, bg: PAPER }
   if (!d.isAsking) {
     const keys       = [
@@ -516,7 +526,8 @@ function starterStrip(d                                      , data            ,
       { text: ' ▶ ', fg: WHITE, bg: BLUE, act: 'right' },
     ]
     const room = columns - lineWidth(keys)
-    const hint = [LOOK_HINT + TYPED_HINT, SHORT_LOOK_HINT + TYPED_HINT].find(h => width(h) <= room) ?? LOOK_HINT
+    const keyed = [LOOK_HINT + TYPED_HINT, SHORT_LOOK_HINT + TYPED_HINT].find(h => width(h) <= room) ?? LOOK_HINT
+    const hint = idle || keyed
     return [...keys, { text: clip(hint, room), fg: HINT_GREY, bg: PAPER }]
   }
   const answers       = [
@@ -567,7 +578,8 @@ function starterView(d                                      , data            , 
           act: { pick: n },
         })),
       )
-  return render(lines, columns, rows, PAPER, ballHits)
+  const props = render(lines, columns, rows, PAPER, ballHits)
+  return d.isAsking ? props : { ...props, idle: idleLine(starterStrip(d, data, columns, IDLE_HINT), columns) }
 }
 
 // ── Fresh-or-keep and restart screens ──
@@ -619,7 +631,7 @@ function choiceView(d                                    , data            , col
     }
   }
   const hint        = {
-    first: [{ text: clip(` ${KEEP_HINT} · x later`, columns), fg: HINT_GREY, bg: PAPER }],
+    first: hintLine(`${KEEP_HINT} · x later`, columns),
     rest: [],
     isPinned: true,
   }
@@ -630,7 +642,7 @@ function choiceView(d                                    , data            , col
     rows < 3
       ? stack([both, hint], [0, 1], rows)
       : stack([paragraph(about, columns, BLUE, PAPER, rows), option(0), option(1), hint], [1, 2, 3, 0], rows)
-  return render(lines, columns, rows, PAPER)
+  return { ...render(lines, columns, rows, PAPER), idle: idleLine(hintLine(KEEP_HINT, columns), columns) }
 }
 
 function confirmView(d                                    , columns        , rows        ) {

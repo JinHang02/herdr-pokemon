@@ -773,6 +773,30 @@ test('every screen beside the strip is whole in the window, at any zoom', t => {
   assert.deepEqual(faults, [])
 })
 
+test("a screen without the keys shows its line for that, and the keys' own once it has them", t => {
+  still(t)
+  const drawn = { kind: 'cells', element: 'dialog', lines: [[['Hi', '', '']], [['Enter', '', '']]], hits: [] }
+  t.mock.method(game, 'view', () => ({ ...drawn, idle: [['Click', '', '']] }))
+  let [isFocused, notified] = [false, 0]
+  let watch = () => {}
+  const view = new Screen(
+    { view: 'screen', overlay: null } as any,
+    {
+      focus_handle: () => ({ focus() {}, is_focused: () => isFocused }),
+      timer: { every: (_: number, fn: any) => (watch = () => fn({ notify: () => notified++ })) },
+    } as any,
+  )
+  const says = () => (view.render() as any).of.accessibility_label[0]
+  watch()
+  assert.equal(says(), 'Hi\nClick')
+  const was = notified
+  watch()
+  assert.equal(notified, was, 'nothing is drawn while nothing changes')
+  isFocused = true
+  watch()
+  assert.deepEqual([says(), notified], ['Hi\nEnter', was + 1])
+})
+
 test('after a yes to one of several shared parties there is no next one', async () => {
   const doc = { format: 1, state: 'live', writers: {}, store: '{"save":{}}' }
   const wished: unknown[] = []

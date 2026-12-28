@@ -26,7 +26,16 @@ import { createUpdates } from './update.js'
                    
                                                                                        
                                            
-                                                                                                                
+                                                       
+     
+                   
+                     
+                   
+                        
+                                
+               
+                      
+     
 // The menu's panel among its empty cells, its ends left out.
                                                              
 // Why the game hasn't started or waits, and whether "Start new" waits for a second yes. `isAway`: for a shared party.
@@ -310,7 +319,8 @@ function screenIn(tree             )               {
     return { kind: 'cells', element: 'scene', ...(film && { film }), lines: tree.props.lines               , hits: [] }
   const { key, props } = tree.props                                  
   const hits = props.hits ?? martRows(props).hits
-  return { kind: 'cells', element: key, lines: linesIn(clients.screen.get(key) .tree), hits, box: props.box }
+  const lines = linesIn(clients.screen.get(key) .tree)
+  return { kind: 'cells', element: key, lines, hits, box: props.box, ...(props.idle && { idle: props.idle }) }
 }
 
 function isSame(a              , b              ) {

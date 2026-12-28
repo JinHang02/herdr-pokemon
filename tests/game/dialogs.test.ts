@@ -537,3 +537,18 @@ test('hits land on the drawn text, or on the ball they pick, in every view', () 
         }
       }
 })
+
+test('while the keys go elsewhere the starter screen names what a click does, and no key', () => {
+  for (const columns of [70, 100, 197]) {
+    const p = dialogView(starter(), data({ columns, rows: STARTER_SCENE_ROWS }))
+    expect(text(p.idle!)).toMatch(/^ ◀   ▶   Click a ball to choose it · ✕ later *$/)
+    expect(cells(p.idle!)).toHaveLength(columns)
+    expect(text(p.lines.at(-1)!)).toContain('Enter')
+  }
+  expect(dialogView(starter({ isAsking: true }), data()).idle).toBeUndefined()
+  for (const d of [starter(), fresh()]) {
+    const p = dialogView(d, data({ columns: 60, rows: 12 }))
+    expect(text(p.lines.at(-1)!)).toMatch(/ x later/)
+    expect(text(p.idle!)).toMatch(/^ click, or Pokémon… › (choose <name>|keep or fresh) *$/)
+  }
+})
