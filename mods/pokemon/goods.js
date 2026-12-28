@@ -2,7 +2,7 @@
 // build.mjs writes them into mods/pokemon/goods/, where Herdr can load them.
                                      
 
-import { itemById } from './game/items.js'
+import { FREE_BALL, itemById } from './game/items.js'
                                                       
 import { TRAVEL_REGIONS } from './game/travel-regions.js'
                                        
@@ -28,6 +28,7 @@ const STONES                           = {
 }
 // In 48 by 48. "C" is the item's colour, "S" its shade, "H" its light.
 const SHAPES = {
+  ball: `<circle cx="24" cy="24" r="18" fill="#fff"/><path d="M6 24a18 18 0 0 1 36 0z" fill="C"/><path d="M24 6a18 18 0 0 1 18 18h-9c0-8-3-14-9-18z" fill="S"/><path d="M6 24h36" stroke="#2A2433" stroke-width="4"/><circle cx="24" cy="24" r="18" stroke="#2A2433" stroke-width="3" fill="none"/><circle cx="24" cy="24" r="6" fill="#fff" stroke="#2A2433" stroke-width="3"/>`,
   plate: `<rect x="9" y="7" width="30" height="34" rx="7" fill="C"/><path d="M9 28 32 7h7v6L9 40z" fill="H"/><circle cx="15" cy="13" r="2" fill="S"/><circle cx="33" cy="35" r="2" fill="S"/>`,
   crown: `<path d="M7 38 5 15l11 8 8-14 8 14 11-8-2 23z" fill="C"/><path d="M7 31h34l-.7 8H7.700z" fill="S"/><circle cx="24" cy="35" r="2.500" fill="H"/>`,
   scale: `<path d="M24 5c12 4 17 13 17 21 0 10-8 17-17 17S7 36 7 26C7 18 12 9 24 5z" fill="C"/><path d="M24 5c12 4 17 13 17 21 0 10-8 17-17 17z" fill="S"/><path d="M24 14c6 3 9 8 9 13s-4 9-9 9-9-4-9-9 3-10 9-13z" fill="H"/>`,
@@ -52,6 +53,12 @@ const SHAPES = {
   bell: `<path d="M24 6c9 0 13 7 13 15 0 7 2 10 5 13H6c3-3 5-6 5-13 0-8 4-15 13-15z" fill="C"/><path d="M27 6c7 1 10 8 10 15 0 7 2 10 5 13H30c2-9 1-19-3-28z" fill="S"/><circle cx="24" cy="38" r="5" fill="S"/><path d="M24 7V3" stroke="S" stroke-width="4" stroke-linecap="round"/>`,
 }
 const SHAPE_OF                                      = {
+  [FREE_BALL]: 'ball',
+  'great-ball': 'ball',
+  'ultra-ball': 'ball',
+  'net-ball': 'ball',
+  'dusk-ball': 'ball',
+  'timer-ball': 'ball',
   'metal-coat': 'plate',
   'kings-rock': 'crown',
   'dragon-scale': 'scale',
@@ -144,7 +151,7 @@ const inkOn = (c       ) => (contrast(c, INK) > contrast(c, WHITE) ? INK : WHITE
 
 // Nearly black is lost on a dark card, and nearly white on a light one.
 const colourOf = (id        ) => {
-  const color = itemById(id) .color         
+  const color = (itemById(id)?.color ?? '#e3350d')         
   const onWhite = contrast(color, WHITE)
   return onWhite > 9 ? mix(color, WHITE, 0.25) : onWhite < 1.1 ? mix(color, DARK, 0.12) : color
 }

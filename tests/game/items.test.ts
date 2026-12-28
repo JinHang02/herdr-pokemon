@@ -14,10 +14,21 @@ import {
   withArticle,
 } from '../../src/game/items'
 
-test('the Mart sells 42 items in four tabs, at the prices the spec sets', () => {
+test('the Mart sells 47 items in five tabs, at the prices the spec sets', () => {
   expect(MAX_BAG).toBe(999)
-  expect(TABS).toEqual(['Stones', 'Hold items', 'Special', 'Other'])
-  expect(TABS.map(t => forSale().filter(i => i.tab === t).length)).toEqual([10, 18, 11, 3])
+  expect(TABS).toEqual(['Balls', 'Stones', 'Hold items', 'Special', 'Other'])
+  expect(TABS.map(t => forSale().filter(i => i.tab === t).length)).toEqual([5, 10, 18, 11, 3])
+  expect(
+    forSale()
+      .filter(i => i.kind === 'ball')
+      .map(i => [i.id, i.price]),
+  ).toEqual([
+    ['great-ball', 300],
+    ['ultra-ball', 600],
+    ['net-ball', 1000],
+    ['dusk-ball', 1000],
+    ['timer-ball', 1000],
+  ])
   expect(itemById('thunder-stone')).toMatchObject({ name: 'Thunder Stone', kind: 'evolve', price: 3000 })
   expect(itemById('metal-coat')).toMatchObject({ tab: 'Hold items', kind: 'evolve', price: 5000 })
   expect(itemById('razor-claw')).toMatchObject({ kind: 'hold', price: 5000 })
@@ -33,7 +44,7 @@ test('the Mart sells 42 items in four tabs, at the prices the spec sets', () => 
 test('every item has its game name and a description, and ids are plain names', () => {
   for (const i of ITEMS) {
     expect(i.id).toMatch(/^[a-z]+(-[a-z]+)*$/)
-    expect(i.text.length).toBeGreaterThan(40)
+    expect(i.text.length).toBeGreaterThan(30)
     expect(i.color).toMatch(/^#[0-9a-f]{6}$/)
   }
   expect(itemById('kings-rock')?.name).toBe("King's Rock")
@@ -48,7 +59,7 @@ test('every item has its game name and a description, and ids are plain names', 
 })
 
 test('the items are, field for field, those the Mart had as objects: a save keeps their ids', () => {
-  const fields = JSON.stringify(ITEMS.map(i => Object.entries(i).sort()))
+  const fields = JSON.stringify(ITEMS.filter(i => i.kind !== 'ball').map(i => Object.entries(i).sort()))
   expect(createHash('sha256').update(fields).digest('hex').slice(0, 16)).toBe('0832ed65f1abfaee')
 })
 

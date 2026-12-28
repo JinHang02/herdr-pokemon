@@ -10,6 +10,8 @@ import type { TicketState, TravelRegion } from '../../src/game/travel-regions'
 import { shopRows, shopSize, walletLabel, walletPill } from '../../src/game/shop'
 import { CLEAR, textRows } from '../../src/game/sprite'
 
+// Where most of these tests begin: on the second tab.
+const STONES: MartState = { ...START, tab: 1 }
 const props = (extra: Partial<MartProps> = {}): MartProps => ({
   items: forSale().map(({ id, name, tab, price, color, text }) => ({ id, name, tab, price, color, text })),
   tabs: TABS,
@@ -19,7 +21,7 @@ const props = (extra: Partial<MartProps> = {}): MartProps => ({
   isError: false,
   columns: 80,
   rows: 7,
-  state: START,
+  state: STONES,
   region: { text: 'KANTO', color: '#e3350d' },
   ...extra,
 })
@@ -28,7 +30,7 @@ const lines = (p: MartProps, s: MartState = p.state) => martRows(p, s).lines.map
 const hitAt = (p: MartProps, s: MartState, a: unknown) =>
   martRows(p, s).hits.find(h => JSON.stringify(h.act) === JSON.stringify(a))
 // The state after acting on `acts` one after another.
-const after = (p: MartProps, ...acts: Act[]) => acts.reduce<MartState>((s, a) => act(p, s, a).state, START)
+const after = (p: MartProps, ...acts: Act[]) => acts.reduce<MartState>((s, a) => act(p, s, a).state, STONES)
 const left = Math.floor(80 * 0.44)
 
 // The file's first test pays for loading it.
@@ -71,7 +73,7 @@ test('every line is exactly the band wide, one per row; title, tabs, list, detai
 test("a band of 9 rows or more shows the item's picture left of the details; a shorter one the ◆", () => {
   const icon = textRows(ICONS['fire-stone']!)
   expect(icon).toHaveLength(7)
-  const drawn = martRows(props({ rows: ICON_ROWS, icon }), START).lines
+  const drawn = martRows(props({ rows: ICON_ROWS, icon }), STONES).lines
   expect(drawn).toHaveLength(9)
   for (const line of drawn) expect([...text(line)].length).toBe(80)
   // The picture's own colours, in the 14 columns after `│ `, on every row under the tabs.
@@ -101,12 +103,13 @@ test('from 40 columns every control is a hit, in every tab and at any quantity, 
   for (const rows of [7, 9])
     for (let columns = 40; columns <= 62; columns += columns < 52 ? 1 : 5)
       for (const [tab, sel, qty] of [
-        [0, 0, 1],
-        [0, 0, 12],
-        [1, 0, 99],
+        [0, 4, 999],
+        [1, 0, 1],
+        [1, 0, 12],
+        [2, 0, 99],
+        [4, 0, 999],
+        [4, 1, 999],
         [3, 0, 999],
-        [3, 1, 999],
-        [2, 0, 999],
       ] as const) {
         const p = props({ columns, rows, balance: 5_000_000 })
         const s = { tab, sel, top: 0, qty }
@@ -118,6 +121,7 @@ test('from 40 columns every control is a hit, in every tab and at any quantity, 
           '{"tab":1}',
           '{"tab":2}',
           '{"tab":3}',
+          '{"tab":4}',
           '"less"',
           '"more"',
           '"max"',
@@ -143,7 +147,7 @@ test('the description wraps to at most 3 lines, and a party line shows when an i
 })
 
 test('a description takes the rows it needs; past the last it ends with …, inside the column', () => {
-  const water = { ...START, sel: 1 }
+  const water = { ...STONES, sel: 1 }
   const at96 = Math.floor(96 * 0.44)
   const drawn = lines(props({ columns: 96, rows: 11, icon: textRows(ICONS['water-stone']!), state: water }))
   for (const line of drawn) expect([...line].length).toBe(96)
@@ -159,7 +163,7 @@ test('a description takes the rows it needs; past the last it ends with …, ins
   // A last line already as wide as the column gives up its last letter for the mark.
   const full = 80 - left - 3
   const words = ['a', 'b', 'c', 'd'].map(c => c.repeat(full))
-  const long = props({ items: props().items.map((i, n) => (n === 0 ? { ...i, text: words.join(' ') } : i)) })
+  const long = props({ items: props().items.map(i => (i.id === 'fire-stone' ? { ...i, text: words.join(' ') } : i)) })
   expect(lines(long)[5]?.slice(left + 1)).toBe(`  ${'c'.repeat(full - 1)}…`)
   // Every item at every width: the whole description, or its start and a … that stays in the band.
   for (const columns of [60, 72, 80, 96, 100]) {
@@ -168,7 +172,7 @@ test('a description takes the rows it needs; past the last it ends with …, ins
       props()
         .items.filter(i => i.tab === tab)
         .forEach((item, sel) => {
-          const drawn = lines(props({ columns, state: { ...START, tab: t, sel } }))
+          const drawn = lines(props({ columns, state: { ...STONES, tab: t, sel } }))
           for (const line of drawn) expect([...line].length).toBe(columns)
           const said = drawn
             .slice(3, 6)
@@ -198,9 +202,9 @@ test('scrolling: the list follows the selection, the edges say what is past them
   const p = props()
   expect(listRows(p)).toBe(4)
   const s = after(p, 'down', 'down', 'down', 'down')
-  expect(s).toEqual({ tab: 0, sel: 4, top: 1, qty: 1 })
+  expect(s).toEqual({ tab: 1, sel: 4, top: 1, qty: 1 })
   expect(lines(p, s)[6]).toMatch(/^▲ 1 above +▼ 5 more │/)
-  expect(after(p, 'up')).toEqual(START)
+  expect(after(p, 'up')).toEqual(STONES)
   expect(after(p, ...Array<Act>(20).fill('down')).sel).toBe(9)
   // ▲ and ▼ scroll as ↑ and ↓ do.
   expect(hitAt(p, s, 'up')).toMatchObject({ y: 6, act: 'up' })
@@ -211,26 +215,26 @@ test('quantity: 1 at least, the room in the Bag at most; Max is what the wallet 
   const p = props()
   expect(after(p, 'less').qty).toBe(1)
   expect(after(p, 'more', 'more').qty).toBe(3)
-  expect(most(p, START)).toBe(4)
+  expect(most(p, STONES)).toBe(4)
   expect(after(p, 'max').qty).toBe(4)
-  expect(most(props({ bag: { 'fire-stone': 997 } }), START)).toBe(2)
+  expect(most(props({ bag: { 'fire-stone': 997 } }), STONES)).toBe(2)
   expect(after(props({ bag: { 'fire-stone': 998 } }), 'more', 'more').qty).toBe(1)
-  expect(most(props({ balance: 0 }), START)).toBe(1)
+  expect(most(props({ balance: 0 }), STONES)).toBe(1)
   expect(after(p, 'more', 'down').qty).toBe(1)
-  expect(after(p, 'more', 'right')).toEqual({ tab: 1, sel: 0, top: 0, qty: 1 })
-  expect(after(p, 'left').tab).toBe(3)
+  expect(after(p, 'more', 'right')).toEqual({ tab: 2, sel: 0, top: 0, qty: 1 })
+  expect(after(p, 'left', 'left').tab).toBe(4)
 })
 
 test('Max with not even one affordable says how much more is needed, and stays at ×1', () => {
   const poor = props({ balance: 1200 })
   expect(act(poor, after(poor, 'more', 'more'), 'max')).toEqual({
-    state: START,
+    state: STONES,
     refusal: 'Not enough ₽ for one Fire Stone: ₽1,800 more to go.',
   })
   expect(act(poor, after(poor, 'right'), 'max').refusal).toBe('Not enough ₽ for one Metal Coat: ₽3,800 more to go.')
   // One is affordable: no refusal.
-  expect(act(props({ balance: 3000 }), START, 'max')).toEqual({ state: START })
-  expect(act(props(), START, 'max')).toEqual({ state: { ...START, qty: 4 } })
+  expect(act(props({ balance: 3000 }), STONES, 'max')).toEqual({ state: STONES })
+  expect(act(props(), STONES, 'max')).toEqual({ state: { ...STONES, qty: 4 } })
 })
 
 test('acting: Buy and ✕ say what to do; every control is a hit at its place; only real acts are acts', () => {
@@ -239,7 +243,7 @@ test('acting: Buy and ✕ say what to do; every control is a hit at its place; o
   // The quantity stays until the hooks module says the buy went through.
   expect(act(p, s, 'buy')).toEqual({ state: s, post: { buy: { id: 'fire-stone', qty: 2 } } })
   expect(act(p, s, 'close').post).toEqual({ close: true })
-  expect(act(p, s, { pick: 3 }).state).toEqual({ tab: 0, sel: 3, top: 0, qty: 1 })
+  expect(act(p, s, { pick: 3 }).state).toEqual({ tab: 1, sel: 3, top: 0, qty: 1 })
   expect(act(p, s, { pick: 99 }).state.sel).toBe(9)
   expect(act(p, s, { tab: 2 }).state).toEqual({ tab: 2, sel: 0, top: 0, qty: 1 })
   const drawn = lines(p, s)
@@ -248,7 +252,7 @@ test('acting: Buy and ✕ say what to do; every control is a hit at its place; o
     return h ? (drawn[h.y] ?? '').slice(h.x0, h.x1) : null
   }
   expect(at('close')).toBe('✕')
-  expect(at({ tab: 2 })).toContain('Special 11')
+  expect(at({ tab: 3 })).toContain('Special 11')
   expect(at({ pick: 1 })).toContain('Water Stone')
   expect(at('less')).toBe('◀')
   expect(at('more')).toBe('▶')
@@ -305,7 +309,7 @@ test('the button is just its pill: the wallet, and +₽ right-aligned under it w
 
 // ── Tickets tab ──
 
-const TICKETS = 4
+const TICKETS = 5
 const ticketItems = (states: TicketState[], regions: readonly TravelRegion[] = TRAVEL_REGIONS.slice(1)): MartItem[] =>
   regions.map((r, i) => ({
     id: `ticket-${r.id}`,
@@ -323,7 +327,7 @@ const ticketProps = (johto: TicketState, extra: Partial<MartProps> = {}): MartPr
     tabs: [...TABS, 'Tickets'],
     balance: 160_000,
     rows: 11,
-    state: { ...START, tab: TICKETS },
+    state: { ...STONES, tab: TICKETS },
     ...extra,
   })
 const body = (p: MartProps) => lines(p).slice(2, -1)

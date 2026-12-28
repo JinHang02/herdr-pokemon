@@ -2057,6 +2057,7 @@ test(
     await band.pointer({ type: 'down', x: 3, y: 0, button: 'left', in: 'shop' })
     expect(await martOf(band)).toMatchObject({ balance: 3000, state: { tab: 0, sel: 0, top: 0, qty: 1 } })
     expect((await martOf(band))?.icon?.length).toBeGreaterThan(0)
+    await clickMart(band, { tab: 1 })
     await clickMart(band, 'buy')
     expect(w.saveNow().bag).toEqual({ 'fire-stone': 1 })
     expect(w.saveNow().spent).toBe(3000)
@@ -2066,7 +2067,7 @@ test(
     expect(await martOf(band)).toMatchObject({ message: 'Not enough ₽: ₽3,000 more to go.', isError: true })
     await band.key({ key: 'down', in: 'mart' })
     await band.key({ key: '+', in: 'mart' })
-    expect((await martOf(band))?.state).toEqual({ tab: 0, sel: 1, top: 0, qty: 2 })
+    expect((await martOf(band))?.state).toEqual({ tab: 1, sel: 1, top: 0, qty: 2 })
     await band.key({ key: 'x', in: 'mart' })
     expect(await martOf(band)).toBeNull()
     expect(await clientOf(band, 'shop')).toEqual(walletPill({ balance: 0, plus: 0 }))
@@ -2086,6 +2087,7 @@ test(
       const p = await martOf(band)
       return { message: p?.message, isError: p?.isError, qty: p?.state.qty, sel: p?.state.sel, tab: p?.state.tab }
     }
+    await band.key({ key: 'right', in: 'mart' })
     // ₽6,000: three Fire Stones are too many, and the three stay chosen.
     await band.key({ key: '+', in: 'mart' })
     await band.key({ key: '+', in: 'mart' })
@@ -2095,33 +2097,33 @@ test(
       isError: true,
       qty: 3,
       sel: 0,
-      tab: 0,
+      tab: 1,
     })
     expect(w.saveNow().bag).toBeUndefined()
     // One less: the refusal was about three, so it goes.
     await band.key({ key: '-', in: 'mart' })
-    expect(await shown()).toEqual({ message: '', isError: false, qty: 2, sel: 0, tab: 0 })
+    expect(await shown()).toEqual({ message: '', isError: false, qty: 2, sel: 0, tab: 1 })
     await band.key({ key: 'return', in: 'mart' })
     expect(w.saveNow().bag).toEqual({ 'fire-stone': 2 })
-    expect(await shown()).toEqual({ message: 'Bought 2 × Fire Stone!', isError: false, qty: 1, sel: 0, tab: 0 })
+    expect(await shown()).toEqual({ message: 'Bought 2 × Fire Stone!', isError: false, qty: 1, sel: 0, tab: 1 })
     // ₽0 left: Max can't buy even one, says so, and stays at ×1.
     await band.key({ key: 'down', in: 'mart' })
-    expect(await shown()).toEqual({ message: '', isError: false, qty: 1, sel: 1, tab: 0 })
+    expect(await shown()).toEqual({ message: '', isError: false, qty: 1, sel: 1, tab: 1 })
     await clickMart(band, 'max')
     expect(await shown()).toEqual({
       message: 'Not enough ₽ for one Water Stone: ₽3,000 more to go.',
       isError: true,
       qty: 1,
       sel: 1,
-      tab: 0,
+      tab: 1,
     })
     // A new tab clears it; so does a new item after a refused buy.
     await band.key({ key: 'right', in: 'mart' })
-    expect(await shown()).toEqual({ message: '', isError: false, qty: 1, sel: 0, tab: 1 })
+    expect(await shown()).toEqual({ message: '', isError: false, qty: 1, sel: 0, tab: 2 })
     await band.key({ key: 'return', in: 'mart' })
     expect((await shown()).isError).toBe(true)
     await clickMart(band, { pick: 1 })
-    expect(await shown()).toEqual({ message: '', isError: false, qty: 1, sel: 1, tab: 1 })
+    expect(await shown()).toEqual({ message: '', isError: false, qty: 1, sel: 1, tab: 2 })
   },
 )
 
@@ -2179,10 +2181,11 @@ test(
       expect(w.saveNow().bag).toBeUndefined()
       expect(w.saveNow().spent).toBeUndefined()
     }
+    await band.post({ act: { tab: 1 } }, { in: 'mart' })
     // `{ act: 'buy' }` with a stray field is still a buy of one Fire Stone: the Mart's own quantity counts.
     await band.post({ act: 'buy', qty: 1000 }, { in: 'mart' })
     expect(w.saveNow().bag).toEqual({ 'fire-stone': 1 })
-    expect((await martOf(band))?.state).toEqual({ tab: 0, sel: 0, top: 0, qty: 1 })
+    expect((await martOf(band))?.state).toEqual({ tab: 1, sel: 0, top: 0, qty: 1 })
   },
 )
 

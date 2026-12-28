@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ITEMS } from '../../src/game/items'
+import { FREE_BALL, ITEMS } from '../../src/game/items'
 import { TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import { goodPath, goodsFiles, islandPath } from '../../src/herdr/goods'
 import { iconFiles } from '../../src/herdr/icons'
@@ -16,7 +16,7 @@ const files = goodsFiles(iconFiles())
 const has = (path: string | null) => path !== null && path.replace('mods/pokemon/goods/', '') in files
 
 test('every item, ticket and island of the game has its files, and there are no others', () => {
-  const ids = [...ITEMS.map(i => i.id), ...TRAVEL_REGIONS.map(r => `ticket-${r.id}`)]
+  const ids = [FREE_BALL, ...ITEMS.map(i => i.id), ...TRAVEL_REGIONS.map(r => `ticket-${r.id}`)]
   assert.deepEqual(
     ids.filter(id => !has(goodPath(id)) || !has(goodPath(id, true))),
     [],

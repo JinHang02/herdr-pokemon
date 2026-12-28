@@ -1,8 +1,9 @@
 // The PokéMart's stock and what a Bag can hold: the games' names, prices and descriptions, bundled so the Mart
-// works offline. `evolve`: given, it evolves the Pokémon at once and is used up (stones, trade items, the Linking
-// Cord). `hold`: given, the Pokémon holds it. `candy`: given, one level.
-                                                               
-                                              
+// works offline. `ball`: thrown at a wild Pokémon (catch.ts), its text what it does here. `evolve`: given, it evolves the
+// Pokémon at once and is used up (stones, trade items, the Linking Cord). `hold`: given, the Pokémon holds it. `candy`:
+// given, one level.
+                                                                         
+                                                       
                     
             
               
@@ -15,8 +16,10 @@
                 
  
 
-export const TABS        = ['Stones', 'Hold items', 'Special', 'Other']
+export const TABS        = ['Balls', 'Stones', 'Hold items', 'Special', 'Other']
 export const MAX_BAG = 999
+// The ball that is always there: in no Mart and no Bag, but with a picture like theirs.
+export const FREE_BALL = 'poke-ball'
 // `1,234`: Herdr's own toLocaleString puts in no commas.
 export const commas = (n        ) => String(n).replace(/\B(?=(\d{3})+$)/g, ',')
 
@@ -31,6 +34,18 @@ const stock = (tab     , kind      , price        , rows        )         =>
     })
 
 export const ITEMS         = [
+  ...stock('Balls', 'ball', 300, 'Great Ball #2f6fe0 1.5 times the chance of a Poké Ball.'),
+  ...stock('Balls', 'ball', 600, 'Ultra Ball #f6c52c 2 times the chance of a Poké Ball.'),
+  ...stock(
+    'Balls',
+    'ball',
+    1000,
+    `
+    Net Ball #26b0a8 3.5 times the chance on Bug and Water types.
+    Dusk Ball #3fa35c 3 times the chance from 5 pm to 5 am.
+    Timer Ball #d8d8e0 Better each time the same one breaks free: 2, 3, then 4 times the chance.
+  `,
+  ),
   ...stock(
     'Stones',
     'evolve',

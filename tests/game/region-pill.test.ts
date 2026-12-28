@@ -15,7 +15,7 @@ import type { TextBand } from './world'
 
 const KANTO = TRAVEL_REGIONS[0]!
 const JOHTO = TRAVEL_REGIONS[1]!
-const TICKETS_TAB = 4
+const TICKETS_TAB = 5
 const JOHTO_OWNED: Journey = { current: 'kanto', tickets: ['johto'], starters: { kanto: { species: 'pikachu' } } }
 const player = (extra: Partial<Save> = {}): Save => ({ ...emptySave(), party: [member('pikachu')], ...extra })
 

@@ -46,6 +46,7 @@ test(
     const band = await mountBand($)
     await cmd($, 'pokemon', 'mart')
     await band.redraw()
+    await band.key({ key: 'right', in: 'mart' })
     // A buy by click, then the person goes back to typing a command, the way the live session did.
     await band.key({ key: 'return', in: 'mart' })
     expect(w.saveNow().bag).toEqual({ 'fire-stone': 1 })
@@ -69,6 +70,7 @@ test(
     const band = await mountBand($)
     await cmd($, 'pokemon', 'mart')
     await band.redraw()
+    await band.key({ key: 'right', in: 'mart' })
     await band.key({ key: 'return', in: 'mart' })
     await band.key({ key: '/pokemon deposit eevee', in: 'mart' })
     await band.key({ key: 'return', in: 'mart' })
@@ -164,6 +166,7 @@ test(
     const band = await mountBand($)
     await cmd($, 'pokemon', 'mart')
     await band.redraw()
+    await band.key({ key: 'right', in: 'mart' })
     await band.key({ key: 'return', in: 'mart' })
     await band.key({ key: 'return', in: 'mart' })
     expect(w.saveNow().bag).toEqual({ 'fire-stone': 1 })
