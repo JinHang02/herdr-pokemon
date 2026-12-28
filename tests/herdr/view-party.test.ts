@@ -71,6 +71,15 @@ test('the picture is high enough for all the marks beside it, at any size', () =
   }
 })
 
+test('of a nicknamed one from a newer version the card says so in one sentence', () => {
+  const says = (nickname?: string) => {
+    const desk = deskFor({ ...SAVES.kanto, party: [inParty('p0', 'futuremon', 5, nickname ? { nickname } : {})] })
+    return drawn(party, desk, at(desk)).texts
+  }
+  assert.ok(says().includes('From a newer version'))
+  assert.ok(says('Bob').includes('Futuremon, from a newer version'))
+})
+
 test('on a low card the picture stands beside the words, none of which covers it, and on a higher one in the middle', () => {
   const all = { isShiny: true, gender: 'female', heldItem: 'lucky-egg' } as const
   // All three words; Lead and Can evolve; Shiny alone; none.

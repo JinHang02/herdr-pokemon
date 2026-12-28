@@ -99,8 +99,8 @@ function big(hands     , m     , width        )          {
   const from = isLow ? Math.ceil(Math.max(0, ...ends)) : 0
   const picture = Math.round(Math.min(width - 16, high * 0.92, width - from))
   const middle = Math.max(width / 2, from + picture / 2)
-  const kinds = m.types.map(titleCase).join(', ') || 'From a newer version'
-  const what = m.name === m.kind ? kinds : `${m.kind}, ${kinds}`
+  const kinds = m.types.map(titleCase).join(', ')
+  const what = m.name === m.kind ? kinds || 'From a newer version' : `${m.kind}, ${kinds || 'from a newer version'}`
   const lv = `Lv ${m.level}`
   const strong = size.isSmall ? 16 : 22
   const room = width - 2 * pad
