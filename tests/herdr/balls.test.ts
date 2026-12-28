@@ -24,6 +24,23 @@ async function playing(t: TestContext, files: Record<string, string>, make = ope
   await it.until(() => it.game.desk()?.party.length)
   return { ...it, close }
 }
+// Clicks the visitor until a ball hits it. `roll`: every chance taken for it.
+async function hits({ game, view }: Played, roll: number) {
+  const state = () => game.state() as any
+  for (let tries = 0; tries < 100 && state().ball !== 'shrink'; tries++, await sleep(50)) {
+    const drawn = view()
+    const at = drawn?.kind === 'pixels' && !state().ball && drawn.scene.layers.find((l: any) => l.who === 1)
+    if (!at) continue
+    const n = at.img.pixels.findIndex((c: number) => c !== CLEAR)
+    const { random } = Math
+    Math.random = () => roll
+    await game.input('strip', {
+      x: at.left + (n % at.img.width) + 0.5,
+      y: at.top + Math.floor(n / at.img.width) + 0.5,
+    })
+    Math.random = random
+  }
+}
 const files = (bag: Record<string, number> = BAG) => ({ [STORE]: JSON.stringify({ save: { ...save, bag } }) })
 
 test('the strip has a sign of the balls while a wild Pokémon is out, for those who have any', async t => {
@@ -54,11 +71,16 @@ test('the ball chosen on the strip is in use at once, and still after a restart'
   const it = await playing(t, files())
   await it.game.command('pokemon-play', 'wild vaporeon')
   await it.until(() => signOf(it))
+  const asks =
+    'A wild Vaporeon appeared! Click it to throw a Poké Ball. Your Net Ball is better now: Vaporeon is a Water type.'
+  assert.deepEqual([it.box.toasts, it.box.hidden], [[asks], []])
   await it.game.input('strip', { ball: 'net-ball' })
   assert.deepEqual([signOf(it)!.inUse, signOf(it)!.next], ['net-ball', 'net-ball'])
-  assert.equal(it.box.toasts.at(-1), 'Net Ball flies next.')
+  // The sign says so. What still named the other ball goes.
+  assert.deepEqual([it.box.toasts, it.box.hidden], [[asks], [asks]])
   // None of these is one to throw.
   for (const ball of ['ultra-ball', 'fire-stone', 'constructor']) await it.game.input('strip', { ball })
+  assert.equal(it.box.toasts[1], 'You have no Ultra Ball.')
   assert.equal(signOf(it)!.inUse, 'net-ball')
   await it.until(() => stored(it.box.files).ball === 'net-ball')
   it.close()
@@ -114,6 +136,35 @@ test('what a window held back names the ball that flies by then, and a word on a
   assert.deepEqual(it.box.toasts.slice(length), ['✨ Shiny! A wild Raichu appeared! Click it to throw an Ultra Ball.'])
 })
 
+test('one message at a time while a wild Pokémon is out; what nobody had time to read comes once it is gone', async t => {
+  const it = await playing(t, files({ 'great-ball': 1 }))
+  const { game, box } = it
+  const up = () => {
+    const hidden = [...box.hidden]
+    return box.toasts.filter(text => !hidden.includes(text) || !hidden.splice(hidden.indexOf(text), 1))
+  }
+  for (const text of ['Hello', 'Bo joined your party!']) game.toast(text)
+  assert.deepEqual(up(), ['Hello', 'Bo joined your party!'])
+  await game.command('pokemon-play', 'wild shiny raichu')
+  await it.until(() => signOf(it))
+  const asks = '✨ Shiny! A wild Raichu appeared! Click it to throw a Poké Ball.'
+  assert.deepEqual(up(), [asks])
+  for (const text of ['Eevee evolved!', 'Eevee evolved!', 'Great Ball: not now.']) game.toast(text)
+  assert.deepEqual(up(), ['Great Ball: not now.'])
+  await it.until(() => (game.state() as any).wild?.isOut)
+  const { length } = box.toasts
+  await hits(it, 0)
+  await it.until(() => box.toasts.length > length + 3)
+  assert.deepEqual(box.toasts.slice(length), [
+    'Gotcha! ✨ Shiny Raichu was caught! It joined your party.',
+    'Hello',
+    'Bo joined your party!',
+    'Eevee evolved!',
+  ])
+  await sleep(300)
+  assert.equal(box.toasts.length, length + 4)
+})
+
 test('while nothing can be saved no ball is used up, and none is called the last', async t => {
   const it = await playing(t, files({ 'great-ball': 1 }))
   await it.game.act({ do: 'ball', id: 'great-ball' })
@@ -127,19 +178,7 @@ test('while nothing can be saved no ball is used up, and none is called the last
     await it.until(() => state().wild?.isOut)
     await sleep(500)
     it.box.full = true
-    for (let tries = 0; tries < 100 && state().ball !== 'shrink'; tries++, await sleep(50)) {
-      const drawn = it.view()
-      const at = drawn?.kind === 'pixels' && !state().ball && drawn.scene.layers.find((l: any) => l.who === 1)
-      if (!at) continue
-      const n = at.img.pixels.findIndex((c: number) => c !== CLEAR)
-      const { random } = Math
-      Math.random = () => roll
-      await it.game.input('strip', {
-        x: at.left + (n % at.img.width) + 0.5,
-        y: at.top + Math.floor(n / at.img.width) + 0.5,
-      })
-      Math.random = random
-    }
+    await hits(it, roll)
     assert.equal(state().thrown, 'great-ball')
     const { length } = it.box.toasts
     await it.until(() => !state().ball)

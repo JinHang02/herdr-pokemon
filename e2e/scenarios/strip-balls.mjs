@@ -73,8 +73,8 @@ export const balls = parts => async box => {
     await told('Dusk Ball: it waits for 5 pm.')
     assert.equal(now().out, 'balls')
     run('pokemon.sign ball-net-ball')
-    await told('Net Ball flies next.')
     await first('Net Ball flies next, 999 left. Change the ball')
+    assert.equal(now().toasts.at(-1), 'Dusk Ball: it waits for 5 pm.', 'the sign alone says it')
     assert.equal(now().out, null)
     await look('balls-chosen')
 

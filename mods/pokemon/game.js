@@ -230,10 +230,13 @@ const lastingIo = (outside         )     => ({
     if (text.includes(UNREACHED) || text === `Pokémon: ${UNSURE}`) return
     // Herdr sends a click on it to a copy in sight only.
     if (hasDesk || (action && !sizes.strip.columns)) return void held.set(text, { ms, action })
-    // Said again, it takes the place of the one before: several of them would cover the strip.
-    shown.find(s => s.text === text)?.hide()
+    // Several of them would cover the strip. So one at a time while a wild Pokémon is out, and what is said again takes
+    // the place of the one before.
+    const asks = welcome()
+    takeDown(shown.filter(s => asks || s.text === text))
+    held.delete(text)
     const hide = outside.toast(outsideBox(text), ms, action)
-    shown = [...shown.filter(s => s.text !== text), { text, ms, action, at: io.now(), hide }].slice(-9)
+    shown = [...shown, { text, ms, action, at: io.now(), hide, asks }].slice(-9)
   },
   redraw,
 })
@@ -388,6 +391,7 @@ async function draw(place       ) {
       drawn[place] = it
       changes[place]++
     }
+    if (place === 'strip') refreshShown()
   } catch (err) {
     logged(err)
   }
@@ -554,10 +558,11 @@ let hasDesk = false
 // What the game had to say meanwhile, which would lie over its buttons; and with the strip hidden, what a click is for.
 const held = new Map                                          ()
 // What it said last, which may stand there as one opens.
-let shown                                                                                 = []
+let shown                                                                                                      = []
 const READ_MS = 3000
 // Down before it was read, it comes again.
 const takeDown = (its              ) => {
+  shown = shown.filter(it => !its.includes(it))
   for (const { text, ms, action, at, hide } of its) {
     hide()
     if (Math.abs(io.now() - at) < ((action && ms) || READ_MS)) held.set(text, { ms, action })
@@ -580,6 +585,14 @@ const tellHeld = () => {
   held.clear()
   for (const [text, { ms, action }] of texts)
     if (isStillSo(text)) io.toast((text.includes(' appeared! Click it') && welcome()) || text, ms, action)
+}
+// Another ball flies next by now, or the visitor is gone: what asks for a click goes with it, and what waited comes.
+const refreshShown = () => {
+  const asks = welcome()
+  const isOver = (it                        ) => it.text.includes('Click it to ') && it.asks !== asks
+  shown.filter(isOver).forEach(it => it.hide())
+  shown = shown.filter(it => !isOver(it))
+  if (!asks && held.size && !hasDesk) tellHeld()
 }
 
 export const game = {
@@ -619,7 +632,6 @@ export const game = {
       }
       if (place === 'strip' && !columns) {
         takeDown(shown.filter(it => it.action))
-        shown = shown.filter(it => !it.action)
       }
       redraw()
     }
@@ -674,7 +686,7 @@ export const game = {
   /** While one of the five windows is open, it asks for a first partner, and the game's own dialog waits. */
   opened(isOpen         ) {
     hasDesk = isOpen
-    if (isOpen) takeDown(shown.splice(0))
+    if (isOpen) takeDown(shown)
     else tellHeld()
     if (engine) io.after(0, () => tell('desk.open', { isOpen }))
   },

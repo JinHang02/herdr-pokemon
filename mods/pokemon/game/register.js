@@ -4047,7 +4047,9 @@ export const register           = on => {
     if (element === 'aim' && click) await clickBand($, click)
     if (element === 'ball') {
       const { id } = e.data                    
-      $.ui.toast(useBall($, String(id)).text)
+      const { text } = useBall($, String(id))
+      // The sign on the strip says which flies next.
+      if (ballSign()?.next !== id) $.ui.toast(text)
       return {}
     }
     // Beside the menu's panel.
