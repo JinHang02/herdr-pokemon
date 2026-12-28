@@ -1663,10 +1663,11 @@ async function animationDone($                 ) {
 
 // Waits out the screen asked for in a window for the Pokémon `id`, which may come only after a crossing.
 async function screenDone($                 , id        ) {
-  const most = EVOLVE_SCREEN + ticks(FERRY_MS + 2000)
+  const most = ticks(FERRY_MS + 2000)
   // With the strip hidden none comes, and behind a question of the game's own only once that is answered.
   const isDue = () => band && !dialog && [screen, ...screensDue].some(d => d?.isAsked && d.key === id)
-  for (let wait = 0; isDue() && wait < most; wait += 5) await $.clock.sleep(TICK_MS * 5)
+  // One that plays ends by itself, and another may follow it.
+  for (let wait = 0; isDue() && wait < most; wait = isScreenPlaying() ? 0 : wait + 5) await $.clock.sleep(TICK_MS * 5)
 }
 
 // Evolutions run one at a time, by a level, a stone, a dropped everstone or a preview alike: each waits for the one

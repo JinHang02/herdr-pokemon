@@ -559,26 +559,41 @@ test('one asked for during a crossing plays after it, and is told once it is ove
   expect(said).toBe('Eevee evolved into Vaporeon!')
 })
 
-test('one asked for plays over the window with the one of before it that still waits', SLOW, async ($, on) => {
-  const saved = withEevee({ party: [member('charmander', { id: 'c', gender: 'male', xp: xpForLevel(40) })] })
-  const w = await stoneWorld($ as never, on as never, saved)
-  const band = await mountText($)
-  await w.clock.advance(500)
-  await $.desk.open({ isOpen: true })
-  // On another computer that shares the party.
-  const [c] = w.saveNow().party
-  const evolved = { species: 'charmeleon', evolutions: 1, evolvedAt: w.clock.now() }
-  w.store.set('save', { ...w.saveNow(), party: [{ ...c!, ...evolved, next: undefined }] })
-  expect((await watch(w.clock, band, 12_000, 500)).some(l => l.kind === 'screen')).toBe(false)
-  let said = ''
-  void $.desk
-    .do({ act: { do: 'evolve', id: 'c', as: 'charmeleon|regular', into: { number: 6, form: 'regular' } } })
-    .then(answer => (said = answer.text))
-  const seen = await watch(w.clock, band, 2 * SCREEN_MS + 3000, 500)
-  expect(seen.filter(l => l.kind === 'screen').length).toBeGreaterThan((2 * SCREEN_MS) / 500 - 4)
-  expect(seen.at(-1)!.kind).toBe('band')
-  expect(said).toBe('Charmeleon evolved into Charizard!')
-})
+test(
+  'one asked for behind a crossing brings the one of before it that still waits, and is told after both',
+  SLOW,
+  async ($, on) => {
+    const starters = { kanto: { species: 'charmander' }, johto: { species: 'eevee' } }
+    const saved = withEevee({
+      party: [member('charmander', { id: 'c', gender: 'male', xp: xpForLevel(40) })],
+      journey: { current: 'kanto', tickets: ['johto'], starters } as never,
+    })
+    const w = await stoneWorld($ as never, on as never, saved)
+    const band = await mountText($)
+    await w.clock.advance(500)
+    await $.desk.open({ isOpen: true })
+    // On another computer that shares the party.
+    const [c] = w.saveNow().party
+    const evolved = { species: 'charmeleon', evolutions: 1, evolvedAt: w.clock.now() }
+    w.store.set('save', { ...w.saveNow(), party: [{ ...c!, ...evolved, next: undefined }] })
+    expect((await watch(w.clock, band, 12_000, 500)).some(l => l.kind === 'screen')).toBe(false)
+    await $.desk.do({ act: { do: 'sail', to: 'johto' } })
+    await w.clock.advance(500)
+    let said = ''
+    void $.desk
+      .do({ act: { do: 'evolve', id: 'c', as: 'charmeleon|regular', into: { number: 6, form: 'regular' } } })
+      .then(answer => (said = answer.text))
+    let films = 0
+    for (let t = 0; t < FERRY_MS + 2 * SCREEN_MS + 2000; t += 250) {
+      await w.clock.advance(250)
+      if ((await look(band)).kind !== 'screen') continue
+      films++
+      expect(said).toBe('')
+    }
+    expect(films).toBeGreaterThan((2 * SCREEN_MS) / 250 - 8)
+    expect(said).toBe('Charmeleon evolved into Charizard!')
+  },
+)
 
 test('one gone mid-screen lets the next evolution start at once, and play whole', SLOW, async ($, on) => {
   const eevee = (id: string) => member('eevee', { id, gender: 'male' })
