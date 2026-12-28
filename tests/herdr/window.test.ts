@@ -750,6 +750,33 @@ test('a card in the list shows the plain one, also that of the one whose page sh
   )
 })
 
+test('the form that a page shows stays, by a click on the rail and when the mod is loaded again', () => {
+  const ways: [string, () => void][] = [
+    ['the rail', () => w.show('dex')],
+    ['the rail, after a look at the box', () => (w.show('box'), w.show('dex'))],
+    ['its filter taken off', () => w.unlink()],
+    [
+      'loaded again',
+      () => {
+        const rest = JSON.parse(JSON.stringify(w.rest()))
+        w = new Windows(w.views, w.around)
+        w.resume(rest)
+      },
+    ],
+  ]
+  const forms = ways.map(([how, go]) => {
+    w = new Windows({ ...w.views, dex: dex as View<any, any> }, w.around)
+    w.open({ to: 'dex', at: '37' })
+    w.go({ to: 'dex', ...formAt(38, 'alola') })
+    go()
+    return [how, w.s.at, w.s.form]
+  })
+  assert.deepEqual(
+    forms,
+    ways.map(([how]) => [how, '38', '38-alola']),
+  )
+})
+
 test('refused, or evolved elsewhere, or with another one chosen meanwhile, the page stays', async () => {
   onPage()
   await answer({ text: "Volt can't evolve like that now.", isDone: false })

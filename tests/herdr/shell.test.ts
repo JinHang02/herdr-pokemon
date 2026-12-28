@@ -646,6 +646,7 @@ test('what an older version of the mod has stored never keeps the window from op
     '{"to":"bag","at":"1","typed":{},"focus":""}',
     '{"to":"box"}',
     '{"to":"box","at":"gone","typed":{"q":"zzz"},"focus":"old"}',
+    '{"to":"dex","at":"38","form":7,"typed":{},"focus":""}',
   ]) {
     herdr.opened.push({ props: { view: 'desk', to: 'mart' } })
     stored.set('desk', text)

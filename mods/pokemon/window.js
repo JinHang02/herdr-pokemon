@@ -148,7 +148,7 @@ export const evolveQuestion = (
                                      
  
 
-                                                                                 
+                                                                                                
 
 // ── The list ──
 
@@ -407,12 +407,18 @@ export class Windows {
   rest()              {
     if (!this.desk) return null
     const typed = Object.keys(this.view.fields ?? {}).map(key => [key, (this.s                           )[key]])
-    return { to: this.tab, at: this.s.at, typed: Object.fromEntries(typed), focus: this.around.focus() }
+    return {
+      to: this.tab,
+      at: this.s.at,
+      form: this.s.form,
+      typed: Object.fromEntries(typed),
+      focus: this.around.focus(),
+    }
   }
 
   resume({ to, ...rest }      ) {
     this.resumes = rest
-    this.open({ to, at: rest.at }        )
+    this.open({ to, at: rest.at, form: rest.form }        )
   }
 
   /** What is on its way goes on; its answer is told in a toast. */
@@ -514,7 +520,7 @@ export class Windows {
           mixed(own       , s       , name = this.tab)        {
     const view = this.views[name]             
     const isThere = this.desk && keysOf(view.list(own, this.desk)).includes(s.at)
-    return isThere ? { ...own, at: s.at } : own
+    return isThere ? { ...own, at: s.at, form: s.form } : own
   }
 
   // ── The place ──

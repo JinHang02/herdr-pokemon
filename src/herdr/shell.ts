@@ -106,8 +106,10 @@ function shut() {
 // Perhaps by another version of the mod.
 function restStored(): Rest | null {
   try {
-    const { to, at, typed, focus } = JSON.parse(localStorage.getItem(REST)!)
-    return to in views && typeof at === 'string' && typed && typeof focus === 'string' ? { to, at, typed, focus } : null
+    const { to, at, form, typed, focus } = JSON.parse(localStorage.getItem(REST)!)
+    return to in views && typeof at === 'string' && typed && typeof focus === 'string'
+      ? { to, at, form: `${form ?? ''}`, typed, focus }
+      : null
   } catch {
     return null
   }

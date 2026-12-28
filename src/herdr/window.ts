@@ -148,7 +148,7 @@ export type Hands<S extends Place> = {
   field(key: keyof S & string): Field
 }
 
-export type Rest = { to: Name; at: string; typed: Partial<Place>; focus: string }
+export type Rest = { to: Name; at: string; form?: string; typed: Partial<Place>; focus: string }
 
 // ── The list ──
 
@@ -407,12 +407,18 @@ export class Windows {
   rest(): Rest | null {
     if (!this.desk) return null
     const typed = Object.keys(this.view.fields ?? {}).map(key => [key, (this.s as Record<string, unknown>)[key]])
-    return { to: this.tab, at: this.s.at, typed: Object.fromEntries(typed), focus: this.around.focus() }
+    return {
+      to: this.tab,
+      at: this.s.at,
+      form: this.s.form,
+      typed: Object.fromEntries(typed),
+      focus: this.around.focus(),
+    }
   }
 
   resume({ to, ...rest }: Rest) {
     this.resumes = rest
-    this.open({ to, at: rest.at } as Goal)
+    this.open({ to, at: rest.at, form: rest.form } as Goal)
   }
 
   /** What is on its way goes on; its answer is told in a toast. */
@@ -514,7 +520,7 @@ export class Windows {
   private mixed(own: Place, s: Place, name = this.tab): Place {
     const view = this.views[name] as View<any>
     const isThere = this.desk && keysOf(view.list(own, this.desk)).includes(s.at)
-    return isThere ? { ...own, at: s.at } : own
+    return isThere ? { ...own, at: s.at, form: s.form } : own
   }
 
   // ── The place ──
