@@ -1,4 +1,4 @@
-// The icons of the four windows. For build.mjs alone, which writes a file of each: Herdr tints a file, not a text.
+// The icons of the five windows. For build.mjs alone, which writes a file of each: Herdr tints a file, not a text.
 const LINES = {
   dex: `<rect x="4" y="2.500" width="16" height="19" rx="3"/><circle cx="9.500" cy="8" r="2.700"/><path d="M15 7h1.500M8 14.500h8M8 17.500h5"/>`,
   box: `<path d="M4 9.500h16V18a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM2.500 5.500A1.500 1.500 0 0 1 4 4h16a1.500 1.500 0 0 1 1.500 1.500v4h-19zM9.500 13.500h5"/>`,

@@ -1,4 +1,4 @@
-// The four windows when something else happens in the middle: the party goes away, the window closes, the game starts
+// The five windows when something else happens in the middle: the party goes away, the window closes, the game starts
 // again, or the one it is about is gone.
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'

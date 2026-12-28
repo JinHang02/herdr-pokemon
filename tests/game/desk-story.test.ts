@@ -35,7 +35,7 @@ const release = (s: Save, id: string): Act => {
   return { do: 'release', id, as: `${m.species}|${m.form}`, name: callOf(m), place }
 }
 
-// ── One story in four windows ──
+// ── One story in five windows ──
 
 // Whatever two windows both tell must be the same in each.
 function agrees(desk: Desk, where: string) {

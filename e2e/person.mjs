@@ -96,6 +96,13 @@ export function person(box) {
     },
     now,
     till,
+    // An evolution asked for in one of the five windows plays over it. Escape ends it at once, and the window goes on.
+    async evolves(name) {
+      await till(s => s.screen === 'scene')
+      if (name) (await sleep(700), shot(name))
+      run('pokemon.key escape')
+      await till(s => s.screen !== 'scene' && s.desk?.hasKeys && !s.desk.isWaiting, 3000)
+    },
     words,
     says,
     told,

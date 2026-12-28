@@ -1,4 +1,4 @@
-// The parts the four windows are made of. Each is a function of the window's `Ui` and plain props: it knows nothing of the
+// The parts the five windows are made of. Each is a function of the window's `Ui` and plain props: it knows nothing of the
 // game. In `render`: `ui.begin(family)`, then the parts in the order of the Tab key, then `frame` round them.
 import { h_flex, Input, Scrollbar, v_flex, v_virtual_list, Popup } from 'gpui-base'
 import { div, image, svg } from 'gpui-kit'
@@ -20,6 +20,7 @@ export type { IconName }
 export type Picture = { path: string | null; mark: IconName }
 
 export const FAMILIES: [Family, string][] = [
+  ['party', 'Party'],
   ['dex', 'Pokédex'],
   ['box', 'PC Box'],
   ['mart', 'Mart'],
@@ -32,17 +33,22 @@ const TARGET = 32
 const RING = 6
 
 // Herdr's own face has no bold: 600 and 700 are the only ones the system's has beside the regular.
-const font = () =>
+export const font = () =>
   ({ macos: '.AppleSystemUIFont', windows: 'Segoe UI', linux: 'Noto Sans' })[herdrWindow()?.platform ?? 'macos']
 /** A colour under the pointer. */
 export const pointedAt = (c: Color, p: Palette) => mix(c, p.isDark ? '#ffffff' : p.ink, p.isDark ? 0.09 : 0.05)
 
-/** One of the rail's four under the pointer. */
-export const railHover = (family: Family, p: Palette) =>
-  mix(p.family[family].fill, family === 'box' ? '#ffffff' : '#000000', family === 'box' ? 0.3 : 0.18)
+/** One of the rail's five under the pointer. */
+export function railHover(family: Family, p: Palette) {
+  const { fill, ink } = p.family[family]
+  return ink === '#ffffff' ? mix(fill, '#000000', 0.18) : mix(fill, '#ffffff', 0.3)
+}
 
 export const icon = (name: IconName, size: number, colour: Color) =>
   svg(`${ICONS}/${name}.svg`).flex_none().size(size).text_color(colour)
+
+/** The sign of one of the five windows. */
+export const iconOf = (to: Family): IconName => (to === 'party' ? 'ball' : to)
 
 export const typeIcon = (type: PokemonType) => `type_${type}` as IconName
 
@@ -756,17 +762,18 @@ export function card(ui: Ui, { id, isChosen, onPress, zone, menu, width, height,
   })
   if (width) el.w(width).flex_none()
   else el.flex_1().min_w(0)
-  el.child(cardFace(ui, face, { isChosen: isChosen === true, isInset: true, drag, width: width ?? third })).when(
-    menu !== undefined,
-    el =>
-      el.on_mouse_down('right', (_e, cx) => {
-        ui.isByKeys = false
-        ui.go(id, cx)
-        askMenu(ui, menu!())
-      }),
-  )
+  el.child(cardFace(ui, face, { isChosen: isChosen === true, isInset: true, drag, width: width ?? third }))
+  if (menu) withMenu(ui, el, id, menu)
   return spot ? dropPlace(ui, el, spot) : el
 }
+
+/** A press of the right button on the part `id` opens its menu. */
+export const withMenu = (ui: Ui, el: Element, id: string, menu: () => MenuItem[]) =>
+  el.on_mouse_down('right', (_e, cx) => {
+    ui.isByKeys = false
+    ui.go(id, cx)
+    askMenu(ui, menu())
+  })
 
 // The frame opens it, as it knows where in the window the pointer is.
 const askMenu = (ui: Ui, items: MenuItem[]) => void (ui.asked = items)
@@ -1523,10 +1530,14 @@ export type SideProps = {
   /** Under what scrolls, always in sight. */
   foot?: (() => Element) | undefined
 }
-/** The right half: a picture on its colour, and a sheet that scrolls with it over a foot that stays. */
+/**
+ * The right half: a picture on its colour, and a sheet that scrolls with it over a foot that stays. Of the Party, what is
+ * under the cards.
+ */
 export function side(ui: Ui, { paint, art, parts, foot }: SideProps): Element {
   const { p, size } = ui
   const isCard = ui.family === 'region'
+  const isBelow = ui.family === 'party'
   const round = isCard ? 22 : ROUND
   const pad = size.isSmall ? 14 : 22
   const gap = size.isSmall ? 8 : 12
@@ -1567,7 +1578,8 @@ export function side(ui: Ui, { paint, art, parts, foot }: SideProps): Element {
           .rounded(round)
           .shadow_lg(),
       )
-      .when(!isCard, el => el.h_full().rounded_tr(round).rounded_br(round))
+      .when(isBelow, el => el.flex_1().mx(size.pad).mb(size.pad).rounded(round))
+      .when(!isCard && !isBelow, el => el.h_full().rounded_tr(round).rounded_br(round))
       .min_h(0)
       .bg(paint.field)
       // Over what scrolls, or that would pass under the close button.
@@ -1581,7 +1593,7 @@ export function side(ui: Ui, { paint, art, parts, foot }: SideProps): Element {
           .track_scroll(ui.sideScroll)
           .bg(p.card)
           .rounded_t(size.isSmall ? 18 : ROUND)
-          .when(!foot, el => el.rounded_br(round).when(isCard, el => el.rounded_bl(round)))
+          .when(!foot, el => el.rounded_br(round).when(isCard || isBelow, el => el.rounded_bl(round)))
           .children(
             made.map((el, i) =>
               part(i)
@@ -1604,7 +1616,7 @@ export function side(ui: Ui, { paint, art, parts, foot }: SideProps): Element {
             .border_t(2)
             .border_color(p.off)
             .rounded_br(round)
-            .when(isCard, el => el.rounded_bl(round))
+            .when(isCard || isBelow, el => el.rounded_bl(round))
             .child(foot!()),
         ),
       )
@@ -1824,7 +1836,7 @@ export type FrameProps = WindowKeys & {
   toast?: MessageProps | undefined
   question?: QuestionProps | undefined
 }
-/** The window: the rail with its four, the two halves, the close button, and what lies over them. The last part made. */
+/** The window: the rail with its five, the two halves, the close button, and what lies over them. The last part made. */
 export function frame(ui: Ui, props: FrameProps): Element {
   const { p, size, family } = ui
   const fam = p.family[family]
@@ -1848,7 +1860,7 @@ export function frame(ui: Ui, props: FrameProps): Element {
         .text_color(ink)
         .when(isHere, el => el.bg(p.card).font_bold())
         .when(!isHere, el => el.font_semibold().hover(s => s.bg(railHover(family, p))))
-        .child(icon(to, 24, ink))
+        .child(icon(iconOf(to), 24, ink))
         .child(name),
       {
         id: `tab-${to}`,

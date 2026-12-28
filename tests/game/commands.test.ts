@@ -2298,7 +2298,7 @@ test('earning shows +₽ under the button for a moment, the button a row taller 
   const paid = (await band.node('shop')).props
   expect(paid.props).toEqual(walletPill({ balance: 3100, plus: 100 }))
   expect(paid).toMatchObject({ width: 12, height: 2 })
-  await w.clock.advance(1500)
+  await w.clock.advance(3000)
   const after = (await band.node('shop')).props
   expect(after.props).toEqual(walletPill({ balance: 3100, plus: 0 }))
   expect(after).toMatchObject({ width: 12, height: 1 })

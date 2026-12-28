@@ -1,4 +1,4 @@
-// Sample desks for the four windows: saves put together from the game's own data, read as the windows read them.
+// Sample desks for the five windows: saves put together from the game's own data, read as the windows read them.
 import type { Act, Desk } from '../src/game/desk'
 import { deskOf } from '../src/game/desk-read'
 import { genderOf } from '../src/game/evolution'

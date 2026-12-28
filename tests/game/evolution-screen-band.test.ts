@@ -474,6 +474,35 @@ test(
   },
 )
 
+test(
+  "asked for in one of Herdr's windows, it plays beside a wild one that waits, and is answered once it is over",
+  SLOW,
+  async ($, on) => {
+    const w = await stoneWorld($ as never, on as never)
+    const band = await mountText($)
+    await w.clock.advance(500)
+    await cmd($, 'pokemon-play', 'wild caterpie')
+    await w.clock.advance(3000)
+    await $.desk.open({ isOpen: true })
+    let said = ''
+    const into = { number: 134, form: 'regular' }
+    void $.desk
+      .do({ act: { do: 'evolve', id: 'e', as: 'eevee|regular', into, item: 'water-stone' } })
+      .then(answer => (said = answer.text))
+    await until($, () => w.saveNow().party[0]!.species === 'vaporeon')
+    const seen = []
+    for (let t = 0; t < SCREEN_MS + 1500; t += 250) {
+      await w.clock.advance(250)
+      const { kind: shows } = await look(band)
+      seen.push(shows)
+      if (shows === 'screen') expect(said).toBe('')
+    }
+    expect(seen.filter(shows => shows === 'screen').length).toBeGreaterThan(SCREEN_MS / 250 - 6)
+    expect(said).toBe('Eevee evolved into Vaporeon!')
+    expect((await look(band)).colors.has(CATERPIE)).toBe(true)
+  },
+)
+
 test('one gone mid-screen lets the next evolution start at once, and play whole', SLOW, async ($, on) => {
   const eevee = (id: string) => member('eevee', { id, gender: 'male' })
   const w = await stoneWorld($ as never, on as never, withEevee({ party: [eevee('e'), eevee('f')] }))

@@ -1,4 +1,4 @@
-// What the four windows share: the list, links and back, one act at a time, undo, and what changes by itself.
+// What the five windows share: the list, links and back, one act at a time, undo, and what changes by itself.
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { beforeEach, test } from 'node:test'

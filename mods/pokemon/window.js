@@ -1,4 +1,4 @@
-// What a window (Pokédex, PC Box, Mart, Region) is made of, and all that the four share but for the drawing: where the
+// What a window (Party, Pokédex, PC Box, Mart, Region) is made of, and all that the five share but for the drawing: where the
 // person is and was, what is on its way, undo, and what changed by itself. Nothing here needs Herdr.
                                       
                                        
@@ -20,10 +20,11 @@ import { Away } from './shared.js'
 
 // Where a link leads. `at`: what is chosen there.
                   
+                                
                                                                    
                                                                   
-                                       
-                                                
+                                                                                                       
+                                                              
                                   
                                
                                    
@@ -62,7 +63,7 @@ export const evolveQuestion = (
  
 
 /**
- * One of the four windows. All but `cell` and `draw` are plain functions of the state and the desk, to be tested without
+ * One of the five windows. All but `cell` and `draw` are plain functions of the state and the desk, to be tested without
  * Herdr; none of them changes what it is given.
  */
                                                             
@@ -201,7 +202,7 @@ export function newsOf(was      , now      , mine                         )     
     if (!old)
       came.push({
         text: `${m.isShiny ? '✨ ' : ''}${m.name} is in your ${m.place} now.`,
-        goal: { to: 'box', at: m.id },
+        goal: { to: m.place, at: m.id },
         ...more,
       })
     else if (old.kind !== m.kind) evolved.push({ text: `${old.name} evolved into ${m.kind}.`, ...more })
@@ -233,7 +234,7 @@ export function undoOff(undo     , desk      )                {
   return 'id' in undo && undo.do !== 'buy' ? isAt(undo.id, undo.do === 'move' ? undo.was : undefined) : null
 }
 
-// ── The four together ──
+// ── The five together ──
 
 /** Where a list stands, in points: how far down, and how much is in sight. */
                                                     
@@ -268,6 +269,8 @@ export function undoOff(undo     , desk      )                {
 // Under this nobody needs to be told that something is waited for.
 const SAVING_MS = 300
 const LONG_MS = 5000
+// An evolution's screen takes some 10 s, and its picture comes first.
+const PLAYED_MS = 20_000
 // The game answers after 40 s, whatever has happened, unless Herdr has cut that off.
 const CUT_MS = 45_000
 // The save keeps the ids of the last changes: by then others may have pushed one out.
@@ -300,7 +303,7 @@ const idsOf = (act     ) => (act.do === 'swap' ? [act.out, act.in] : 'id' in act
 export class Windows {
   views       
   around        
-  tab       = 'dex'
+  tab       = 'party'
   isOpen = false
   /** Counts what a drawing would show anew. */
   changes = 0
@@ -776,7 +779,8 @@ export class Windows {
     }
     if (this.doing) {
       const ms = since(this.doing.at)
-      const told = ms < SAVING_MS ? '' : ms < LONG_MS ? 'Saving…' : 'Still waiting for an answer…'
+      const [does, long] = this.doing.act.do === 'evolve' ? ['Evolving…', PLAYED_MS] : ['Saving…', LONG_MS]
+      const told = ms < SAVING_MS ? '' : ms < long ? does : 'Still waiting for an answer…'
       if (told !== this.doing.told) {
         this.doing.told = told
         this.bump()

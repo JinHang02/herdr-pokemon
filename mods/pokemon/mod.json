@@ -11,6 +11,12 @@
       "words": "pokémon command party mart pokedex"
     },
     {
+      "title": "Pokemon: Party",
+      "group": "Pokémon",
+      "command": "pokemon.party",
+      "words": "pokémon lead item nickname evolve candy"
+    },
+    {
       "title": "Pokemon: Pokedex",
       "group": "Pokémon",
       "command": "pokemon.dex",
@@ -20,7 +26,7 @@
       "title": "Pokemon: PC Box",
       "group": "Pokémon",
       "command": "pokemon.box",
-      "words": "pokémon party swap release nickname"
+      "words": "pokémon swap release nickname"
     },
     {
       "title": "Pokemon: Mart",

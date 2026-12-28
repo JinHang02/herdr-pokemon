@@ -233,7 +233,7 @@ export default async function (box) {
     await look('window-box-evolve')
     await key('tab', 'enter')
     await isSaved(s => of('p2').species === 'raichu' && !s.bag['thunder-stone'])
-    await sleep(6000)
+    await w.evolves()
     await look('window-box-evolved')
 
     // Filters, nothing found, and the way out.

@@ -1,4 +1,4 @@
-// The save as the four windows read it (desk.ts). What no window has asked for isn't built: Herdr cuts off work over 50 ms.
+// The save as the five windows read it (desk.ts). What no window has asked for isn't built: Herdr cuts off work over 50 ms.
 import { LANDSCAPES, PHASES } from './backdrop.js'
                                                                                                               
 import { typesOf, weightOf } from './encounter.js'

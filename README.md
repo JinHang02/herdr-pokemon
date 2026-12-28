@@ -28,7 +28,7 @@ There is a guide for each task. It begins with the line to paste, and works by h
 | play with one party on several computers                                                         | [Share](docs/SHARE.md)         |
 | take the mod off, and keep my Pokémon or not                                                     | [Uninstall](docs/UNINSTALL.md) |
 
-**You need** the [Herdr](https://herdr.dev) desktop app, opened at least once. The mod was tried with Herdr 0.1.21 on a Mac, and on a Windows PC all but the four new windows. It is made for Linux too, but wasn't tried there. On Windows it needs [Git for Windows](https://gitforwindows.org), and it doesn't work with Herdr set to use WSL.
+**You need** the [Herdr](https://herdr.dev) desktop app, opened at least once. The mod was tried with Herdr 0.1.21 on a Mac, and on a Windows PC all but the five new windows. It is made for Linux too, but wasn't tried there. On Windows it needs [Git for Windows](https://gitforwindows.org), and it doesn't work with Herdr set to use WSL.
 
 **What it does on your computer:** it looks for new commits with `git log`, keeps its save and pictures in folders of its own, and loads pictures of Pokémon and items from four sites. It sends nothing about you or your work, and changes your layout or an agent's settings only after you say yes. [What is recorded](docs/INSTALL.md#what-is-recorded) and [what is loaded](docs/INSTALL.md#what-is-loaded-from-the-net) have the details.
 
@@ -38,11 +38,11 @@ There is a guide for each task. It begins with the line to paste, and works by h
 | ------------------------------------- | ------------------------------------------------------------- |
 | Click a Pokémon                       | its menu opens: summary, items, pet, evolve, nickname, PC Box |
 | Click a wild Pokémon                  | you throw a Poké Ball                                         |
-| Click a sign on the strip             | the Pokédex, the PC Box, the Mart or the map opens            |
+| Point at **Menu** on the strip        | your Party, the Pokédex, the PC Box, the Mart and the map     |
 | Click the Poké Ball in the status row | the strip hides or shows; the agents still earn XP            |
 | Type `help` in **Pokemon…**           | every command there is                                        |
 
-**Pokemon…** and the mod's other commands are in Herdr's command palette: ⇧⌘P on a Mac, Ctrl+Shift+P elsewhere. [How to play](docs/PLAY.md) has catching, the four windows and their keys.
+**Pokemon…** and the mod's other commands are in Herdr's command palette: ⇧⌘P on a Mac, Ctrl+Shift+P elsewhere. [How to play](docs/PLAY.md) has catching, the five windows and their keys.
 
 ![The PC Box window: a grid of Pokémon with their pictures and levels, and Riolu chosen beside it, with a button to swap it with Pikachu, Charizard or Eevee](docs/box.png)
 

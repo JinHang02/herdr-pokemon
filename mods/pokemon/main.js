@@ -10,7 +10,7 @@ import { createArt } from './art.js'
                                 
 import { boxState, Box, openBox, pickRow, typeKey } from './box.js'
 import { ballButton, labelOf, pressBall } from './button.js'
-import { fontFamily, longest, rendering, reread, scene, textLines, theme, timed, took, viewport, zoom } from './cells.js'
+import { longest, rendering, reread, scene, theme, timed, took, viewport, zoom } from './cells.js'
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view.js'
 import { BEAT_MS, EARLY_MS, game } from './game.js'
                                             
@@ -18,6 +18,7 @@ import { createIo } from './host.js'
                                      
 import { CELL } from './grid.js'
 import { layoutPage } from './install.js'
+import { FAMILIES, font, icon, iconOf, widthOf } from './kit.js'
 import { createPictures } from './pictures.js'
                                           
                                   
@@ -108,8 +109,19 @@ function tellStopped() {
   rendering.what = ''
 }
 const startedAt = Date.now()
-// As the game colours its two.
-const [SIGN_INK, SIGN]                 = ['#ffd75e', '#1d2029']
+// The signs over the scene read on any sky, in light and dark: as the game colours its own.
+const [SIGN, SIGN_HOVER, SIGN_INK] = ['#1d2029', '#3b4052', '#ffd75e']         
+const [COIN, COIN_INK, GAIN] = ['#ffc83d', '#5c3d00', '#8ff0a4']         
+const SIGN_HEIGHT = 26
+const SIGN_PAD = 10
+const SIGN_TEXT = 13
+const SIGN_ICON = 15
+// What Menu takes with the edges around it, and the money at most.
+const MENU_WIDTH = 110
+const MONEY_WIDTH = 110
+const SLIDE = { duration: 180, easing: 'ease-out' }         
+// So long the pages beside Menu stay once the pointer has left them.
+const FAN_MS = 1500
 const isWindow = (name        )               => name in windows.views
 
 export default class Pokemon extends View {
@@ -141,6 +153,13 @@ export default class Pokemon extends View {
   beatAt = 0
   // Null: Herdr refused one, and the strip draws its blocks itself.
   sheets                
+  // Whether the pages beside Menu are out, and stay so without the pointer. `turn`: how often that came or went.
+  isOut = false
+  isPinned = false
+  turn = 0
+  // For the e2e tests: the signs there are, and what the money's says.
+  presses = new Map                               ()
+  money           = []
 
   init(_props         , cx              ) {
     if (checking()) return
@@ -408,6 +427,7 @@ export default class Pokemon extends View {
     { position, local_position: at }                                                       ,
     cx                        ,
   ) {
+    this.fan(false, cx)
     if (!at) return
     const { width, height } = viewport()
     clicked = { x: position.x / width, bottom: (height - position.y + at.y) / zoom() }
@@ -422,42 +442,135 @@ export default class Pokemon extends View {
     game.input('strip', { press: element })
   }
 
-  // Over the scene, whose clicks go through between them.
+  // The pointer is at Menu and its pages, or has left them: a hand that slipped off has time to come back.
+  point(isOver         , cx         ) {
+    const turn = ++this.turn
+    if (isOver) return this.fan(true, cx)
+    cx.timer.after(FAN_MS, cx => {
+      if (turn === this.turn && !this.isPinned) this.fan(false, cx)
+    })
+  }
+
+  fan(isOut         , cx         ) {
+    if (!isOut) this.isPinned = false
+    if (this.isOut === isOut) return
+    this.isOut = isOut
+    cx.notify()
+  }
+
+  // For the keyboard, and to have them stay without the pointer: until it is pressed again, or the scene is.
+  pressMenu(cx         ) {
+    const isPinned = !this.isPinned
+    this.fan(isPinned, cx)
+    this.isPinned = isPinned
+  }
+
+  // Over the scene, whose clicks go through between them: the way into the window, and what there is to spend.
   signs(pills                                             ) {
-    const sign = (id        , to      , label        , lines           ) =>
-      Button.new(id)
-        .accessibility_label(label)
-        .tab_index(0)
-        .px(id === 'shop' || id === 'region' ? 0 : 8)
-        .text_size(13)
-        .line_height('20px')
-        .font_family(fontFamily())
-        .cursor_pointer()
-        .focus(s => s.border(1).border_color(theme().accent ))
-        // Or the press would reach the scene under it as well.
-        .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
-        .on_click(() => openDesk({ to }))
-        .child(v_flex().children(lines))
-    const [region, shop] = ['region', 'shop'].map(id => pills.find(p => p.element === id))
-    const word = (id               , text        ) =>
-      sign(id, id, `Open the ${id === 'dex' ? 'Pokédex' : 'PC Box'}`, [div().text_color(SIGN_INK).child(text)]).bg(SIGN)
+    this.presses.clear()
+    const sign = (id        , label        , onPress                       , children           ) => {
+      this.presses.set(id, onPress)
+      return (
+        Button.new(id)
+          .accessibility_label(label)
+          .tab_index(0)
+          .flex_none()
+          .cursor_pointer()
+          .rounded(SIGN_HEIGHT / 2)
+          .hover(s => s.bg(SIGN_HOVER))
+          .focus(s => s.border(1).border_color(SIGN_INK))
+          // Or the press would reach the scene under it as well.
+          .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
+          .on_click((_e, cx) => onPress(cx))
+          .child(h_flex().h(SIGN_HEIGHT).px(SIGN_PAD).gap(6).items_center().children(children))
+      )
+    }
+    const row = (id        ) =>
+      h_flex()
+        .id(id)
+        .flex_none()
+        .rounded(SIGN_HEIGHT / 2)
+        .bg(SIGN)
+        .text_color('#ffffff')
+        .text_size(SIGN_TEXT)
+        .font_family(font())
+        .font_semibold()
+        .whitespace_nowrap()
+    // Herdr slides it to its new width by itself.
+    const slide = (width        , children           ) =>
+      h_flex().flex_none().items_center().overflow_hidden().w(width).transition('width', SLIDE).children(children)
+    const wide = (text        ) => Math.ceil(widthOf(text) * SIGN_TEXT) + 2 * SIGN_PAD
+    // By their names, or on a narrow strip by their pictures, and there the money makes room.
+    const named = FAMILIES.reduce((sum, [, name]) => sum + wide(name), 0)
+    const isNarrow = this.width / zoom() < named + MENU_WIDTH
+    const out = isNarrow ? FAMILIES.length * (SIGN_ICON + 2 * SIGN_PAD) : named
+    const pages = (this.isOut ? FAMILIES : []).map(([to, name]) =>
+      sign(`menu-${to}`, `Open ${name}`, cx => (this.fan(false, cx), openDesk({ to })), [
+        isNarrow ? icon(iconOf(to), SIGN_ICON, '#ffffff') : div().child(name),
+      ]).flex_grow_1(),
+    )
+    const line = div().flex_none().w(1).h(14).bg('#ffffff40')
+    const [money, gain] = (this.money = (pills.find(p => p.element === 'shop')?.lines ?? []).map(runs =>
+      runs
+        .map(([text]) => text)
+        .join('')
+        .replace(/[🛒₽ ]/gu, ''),
+    ))
+    const coin = h_flex()
+      .flex_none()
+      .size(16)
+      .items_center()
+      .justify_center()
+      .rounded_full()
+      .bg(COIN)
+      .border(1)
+      .border_color('#fff1b8')
+      .text_size(11)
+      .line_height('14px')
+      .font_bold()
+      .text_color(COIN_INK)
+      .child('₽')
+    const hasRoom = !this.isOut || this.width / zoom() >= out + MENU_WIDTH + MONEY_WIDTH
+    const purse =
+      money && hasRoom
+        ? row('money')
+            .mt(6)
+            .child(
+              sign('shop', `You have ₽${money}. Open the Mart`, () => openDesk({ to: 'mart' }), [
+                coin,
+                div().child(money),
+              ]),
+            )
+            .child(slide(gain ? wide(gain) : 0, gain ? [div().pr(SIGN_PAD).text_color(GAIN).child(gain)] : []))
+        : div()
     return h_flex()
       .absolute()
-      .top(6)
-      .left(6)
+      .top(0)
+      .left(0)
       .right(6)
-      .gap(6)
       .items_start()
-      .when(region !== undefined, el =>
-        el.child(sign('region', 'region', 'Open the regions', textLines(region .lines))),
-      )
       .child(
-        h_flex()
-          .gap(1)
-          .children([word('dex', 'Pokédex'), word('box', 'Box')]),
+        div()
+          .id('menu-edge')
+          // Past its edge the pointer is still at it.
+          .pt(6)
+          .pl(6)
+          .pr(16)
+          .pb(16)
+          .on_hover((isOver, cx) => this.point(isOver, cx))
+          .child(
+            row('menu-row')
+              .child(
+                sign('menu', this.isOut ? 'Menu, open' : 'Menu', cx => this.pressMenu(cx), [
+                  icon('dex', SIGN_ICON, SIGN_INK),
+                  div().child('Menu'),
+                ]),
+              )
+              .child(slide(this.isOut ? out : 0, this.isOut ? [line, ...pages] : [])),
+          ),
       )
       .child(div().flex_1())
-      .when(shop !== undefined, el => el.child(sign('shop', 'mart', 'Open the PokéMart', textLines(shop .lines))))
+      .child(purse)
   }
 
   notice(text        , buttons                                      ) {
@@ -568,6 +681,9 @@ export default class Pokemon extends View {
     else if (name === 'row') pickRow(Number(args[0]))
     else if (name === 'ball') pressBall(blockIn(layout()         ))
     else if (name === 'press') this.press(args[0] )
+    // As the pointer comes to Menu and goes; a press on one of the signs, if it is there.
+    else if (name === 'point') leader?.point(args[0] === 'over', cx)
+    else if (name === 'sign') leader?.presses.get(args[0] )?.(cx)
     else if (name === 'desk') playDesk(args[0] , args[1] , args[2])
     else if (name === 'run') test.answer = await game.command(args[0] , args.slice(1).join(' '))
     // Every chance the game takes until `dice` alone gives them back: a throw catches, breaks free or flees as asked.
@@ -644,6 +760,9 @@ export default class Pokemon extends View {
       startedAt,
       height: strip?.block?.size?.px,
       width: strip?.width,
+      isMenuOut: strip?.isOut,
+      signs: strip && [...strip.presses.keys()],
+      money: strip?.money,
       box: boxState(),
       connect: connectState(),
       desk: deskState(),

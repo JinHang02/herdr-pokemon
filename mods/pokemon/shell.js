@@ -1,4 +1,4 @@
-// The window over the chat with the Pokédex, the PC Box, the Mart and the Region: opens and closes it, and lends the
+// The window over the chat with the Party, the Pokédex, the PC Box, the Mart and the Region: opens and closes it, and lends the
 // views what window.ts knows and kit.ts draws.
 import { v_flex } from 'gpui-base'
                                                                
@@ -12,16 +12,18 @@ import { game } from './game.js'
 import { focusOf } from './grid.js'
 import { empty, FAMILIES, frame, linesOf, list, message, Shelf, top } from './kit.js'
                                          
+import { overlay as screenOver } from './screen.js'
 import { Field, Ui } from './ui.js'
                                          
 import { box } from './view-box.js'
 import { dex } from './view-dex.js'
 import { mart } from './view-mart.js'
+import { party } from './view-party.js'
 import { region } from './view-region.js'
 import { rowTo, Windows } from './window.js'
                                                                                 
 
-const views        = { dex, box, mart, region }
+const views        = { party, dex, box, mart, region }
 
 const WATCH_MS = 50
 // How often it asks what the save holds and how large the app's window is.
@@ -126,6 +128,7 @@ export class Shell {
   // Whether the view drew the line with Undo; without it a toast has its words.
   hasLine = false
   renders = 0
+  isUnder = false
   artSeen = 0
   picture            = () => null
   rowsPicture                   = null
@@ -156,7 +159,7 @@ export class Shell {
     if (!windows.isOpen) {
       const rest = restStored()
       if (rest) windows.resume(rest)
-      else windows.open({ to: to ?? 'dex' })
+      else windows.open({ to: to ?? 'party' })
     }
     this.changed()
     cx.timer.every(WATCH_MS, cx => {
@@ -175,7 +178,8 @@ export class Shell {
     this.lookedAt = -Infinity
     if (!windows.desk) return
     // The first to ask for all about one waits for its tables, as long as for the rest of a drawing, which Herdr would stop.
-    windows.desk.detail(windows.s.at)
+    const { desk, tab, s } = windows
+    for (const at of tab === 'party' ? desk.party.map(m => m.id) : [s.at]) desk.detail(at)
     for (const [id, field] of this.fields) {
       const [name, key] = id.split(' ')               
       const text = name === windows.tab ? (windows.s[key] ?? '') : field.text
@@ -217,6 +221,10 @@ export class Shell {
       this.againAt = Infinity
       this.isDirty = true
     }
+    // What lay over it had the keyboard.
+    const isUnder = screenOver() !== null
+    if (this.isUnder && !isUnder) this.ui.go(this.ui.at, cx                                 )
+    this.isUnder = isUnder
     art?.make()
     if (art && this.artSeen !== art.changes()) {
       this.artSeen = art.changes()

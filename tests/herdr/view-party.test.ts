@@ -1,0 +1,84 @@
+// The Party window: what it tells of the three and what it lets a person do, on every sample save.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import type { Desk } from '../../src/game/desk'
+import { MAX_PARTY, xpForLevel } from '../../src/game/save'
+import type { BoxPlace } from '../../src/herdr/view-box'
+import { SCENES } from '../desk-sample'
+import { drawn, WINDOWS } from './stand-in'
+
+const { actsOf, party, progressOf } = await import('../../src/herdr/view-party')
+const { box } = await import('../../src/herdr/view-box')
+
+const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
+const at = (desk: Desk, more: Partial<BoxPlace> = {}): BoxPlace => ({ ...party.start(desk), ...more })
+const kanto = SCENES.kanto.desk!
+
+test('every save at every size shows who is there, and free places for the rest', () => {
+  for (const [name, desk] of DESKS)
+    for (const size of WINDOWS) {
+      const { texts, ids } = drawn(party, desk, at(desk), size)
+      const what = `${name} at ${size}`
+      for (const m of desk.party) {
+        assert.ok(texts.includes(m.name) && texts.includes(`Lv ${m.level}`), what)
+        assert.ok(ids.includes(m.id), what)
+        assert.ok(texts.includes(desk.detail(m.id)!.toNext), what)
+      }
+      const free = texts.filter(text => text.startsWith('A free place.')).length
+      assert.equal(free, desk.party.length ? MAX_PARTY - desk.party.length : 0, what)
+      if (desk.party.length) assert.equal(texts.filter(text => text === 'Lead').length, 1, what)
+    }
+})
+
+test('each of the three can be chosen, and all there is to do with it is there and asks for just that', () => {
+  for (const [name, desk] of DESKS)
+    for (const m of desk.party)
+      for (const size of [WINDOWS[0]!, WINDOWS.at(-1)!]) {
+        const s = at(desk, { at: m.id })
+        const page = drawn(party, desk, s, size)
+        const what = `${name}, ${m.name} at ${size}`
+        for (const it of desk.party) assert.equal((page.press(it.id) as BoxPlace).at, it.id, what)
+        const a = actsOf(s, desk)
+        for (const id of ['lead', 'aim', 'tobox', 'nick', 'release', ...(a.item ? ['item'] : [])])
+          assert.ok(page.ids.includes(id), `${what}: ${id}`)
+        assert.equal(page.ids.filter(id => id.startsWith('grow-')).length, a.grow.length, what)
+        assert.equal(page.ids.includes('candy'), a.candy !== undefined && a.candy !== null, what)
+        // A right click offers the same, and nothing that the PC Box doesn't.
+        const labels = party.menu!(s, desk).map(c => c.label)
+        assert.deepEqual(
+          labels,
+          box.menu!(s, desk).map(c => c.label),
+          what,
+        )
+      }
+})
+
+test('who takes its place is picked in the PC Box, which waits for that one', () => {
+  const s = at(kanto, { at: 'p2' })
+  const { go } = drawn(party, kanto, s).press('aim') as { go: { to: 'box'; at: string; isAim: true } }
+  assert.deepEqual(go, { to: 'box', at: 'p2', isAim: true })
+  const there = box.arrive!(box.start(kanto), go, kanto)
+  assert.deepEqual([there.at, there.aim], ['p2', 'p2'])
+})
+
+test('one who has left the party is not found here, nor anyone in the box', () => {
+  assert.equal(party.nameOf('p0', kanto), 'Charmeleon')
+  assert.equal(party.nameOf(kanto.box[0]!.id, kanto), null)
+  assert.equal(party.nameOf('nobody', kanto), null)
+})
+
+test('the bar of its level runs from none to all, and stays full at the highest', () => {
+  const [from, to] = [xpForLevel(12), xpForLevel(13)]
+  assert.equal(progressOf({ level: 12, xp: from }), 0)
+  assert.equal(progressOf({ level: 12, xp: (from + to) / 2 }), 0.5)
+  assert.ok(progressOf({ level: 12, xp: to - 1 }) < 1)
+  assert.equal(progressOf({ level: 100, xp: xpForLevel(100) + 5000 }), 1)
+})
+
+test('with nobody yet, the first partner is chosen here', () => {
+  const desk = SCENES.newPlayer.desk!
+  const { ids, texts } = drawn(party, desk, at(desk))
+  assert.ok(ids.some(id => id.startsWith('partner-')))
+  assert.ok(!texts.some(text => /^\d of 3$/.test(text)))
+})

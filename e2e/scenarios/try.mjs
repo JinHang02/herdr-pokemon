@@ -74,10 +74,10 @@ export const store = { save }
 
 const HELP = `This is the TEST Herdr (space "TEST - made-up party"). Your real party is not touched.
 Try:
- - Windows: click Pokédex, Box, the ₽ sign or the region sign on the strip,
-   or press Cmd+Shift+P and pick "Pokemon: Pokedex / PC Box / Mart / regions".
+ - Windows: point at Menu on the strip and pick one, or click the coin,
+   or press Cmd+Shift+P and pick "Pokemon: Party / Pokedex / PC Box / Mart / regions".
  - Catching: Cmd+Shift+P, "Pokemon…", type: wild pidgey  (then click it to throw a ball).
- - Charmander is ready to evolve: click it and choose EVOLVE.
+ - Charmander is ready to evolve: click it and choose EVOLVE, or do it on the Party page.
  - Galar ticket is unused: open regions and sail there.
 Don't use Herdr's own Restart or update in it: they reach your real Herdr.
 End: Cmd+Q with the TEST window in front, or Ctrl+C / close this terminal. All of it is then deleted.`

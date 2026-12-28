@@ -288,6 +288,26 @@ test('a click beside the panel closes the menu, however deep it is', async t => 
   await w.isShut()
 })
 
+test('an evolution over a window is drawn at full speed, takes no letters, and is over once it is closed', async t => {
+  const w = await open()
+  t.after(w.stop)
+  await w.menu()
+  w.game.close()
+  await w.isShut()
+  w.game.opened(true)
+  await w.game.command('pokemon-play', 'evolve white')
+  await w.until(() => w.screen()?.element === 'scene')
+  assert.equal(w.game.isEvolving(), true)
+  const from = w.game.changes('screen')
+  for (let i = 0; i < 50; i++) (w.screen(), await sleep(20))
+  assert.ok(w.game.changes('screen') - from > 4)
+  w.key(pressed('l'))
+  await sleep(200)
+  assert.equal(w.filled(), '')
+  w.game.close()
+  await w.until(() => !w.game.isEvolving() && w.screen() === null)
+})
+
 test('an evolution closed while it plays stays away', async t => {
   const w = await open()
   t.after(w.stop)

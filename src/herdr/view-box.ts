@@ -1,4 +1,5 @@
-// The PC Box: every boxed Pokémon in one list, and beside the chosen one the party of three, each with its own Swap.
+// The PC Box: every boxed Pokémon in one list, and beside the chosen one the party of three, each with its own Swap. The
+// Party (view-party.ts) is the same place without the list, and shares what can be done with one.
 import { h_flex, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
 import type { Context, Element } from 'gpui-kit'
@@ -58,10 +59,10 @@ export type BoxPlace = Place & {
   /** Said once: boxed ones earn no XP. */
   isTold?: true
 }
-type Offer = Choice<BoxPlace>
+export type Offer = Choice<BoxPlace>
 
 const [LIST, PARTY] = ['list', 'party']
-const CLEAN = { sort: 'box', type: '', region: '', only: '' } as const
+export const CLEAN = { sort: 'box', type: '', region: '', only: '' } as const
 const NAMES = Object.keys(SPECIES)
 // More of one kind than this are looked through in the list.
 const MOST_TWINS = 12
@@ -381,7 +382,7 @@ export function restOf(s: BoxPlace, desk: Desk, off: string | null): string {
   return why ?? 'Swaps and moves can be undone.'
 }
 
-function question(s: BoxPlace, desk: Desk): Question | null {
+export function question(s: BoxPlace, desk: Desk): Question | null {
   const m = desk.detail(s.at)
   if (!m || !s.ask) return null
   if (s.ask === 'release') {
@@ -406,9 +407,8 @@ function question(s: BoxPlace, desk: Desk): Question | null {
   return way ? evolveQuestion(m, way) : null
 }
 
-function menu(s: BoxPlace, desk: Desk): Offer[] {
-  if (!monOf(desk, s.at)) return []
-  const a = actionsOf(s, desk)
+export function menu(s: BoxPlace, desk: Desk, a = monOf(desk, s.at) && actionsOf(s, desk)): Offer[] {
+  if (!a) return []
   const slots = slotsOf(s, desk).flatMap(({ choice }) => choice ?? [])
   // Two empty places are one move.
   const swaps = slots.filter((c, i) => slots.findIndex(o => o.label === c.label) === i)
@@ -416,7 +416,7 @@ function menu(s: BoxPlace, desk: Desk): Offer[] {
   return [...swaps, ...rest].filter((c): c is Offer => c !== undefined && !c.off)
 }
 
-const still = ({ name: _, edit: _e, over: _o, partner: _p, isAtParty: _i, ...s }: BoxPlace): BoxPlace => s
+export const still = ({ name: _, edit: _e, over: _o, partner: _p, isAtParty: _i, ...s }: BoxPlace): BoxPlace => s
 
 // ── Dragging ──
 
@@ -443,10 +443,10 @@ export function dropOf(id: string, { zone, key }: Spot, desk: Desk, isTold: bool
 
 // ── Drawing ──
 
-type Box = Hands<BoxPlace>
+export type Box = Hands<BoxPlace>
 const AFTER_SWAP = /^swap-/
 
-const pictureFor = (
+export const pictureFor = (
   { ui, picture }: Box,
   m: Pick<Mon, 'species' | 'types'> & Partial<Mon>,
   size = ui.size.picture,
@@ -460,7 +460,7 @@ const pictureFor = (
   mark: m.types[0] ? typeIcon(m.types[0]) : 'ask',
 })
 
-const marksOf = (m: Mon): IconName[] => [
+export const marksOf = (m: Mon): IconName[] => [
   ...(m.held ? ['item' as const] : []),
   ...(m.isShiny ? ['shiny' as const] : []),
   ...(m.gender ? [m.gender] : []),
@@ -471,9 +471,9 @@ const faceOf = (hands: Box, m: Mon): Omit<CardProps, 'speech'> => ({
   name: m.name,
 })
 
-const press = (hands: Box, id: string, choice: Offer, how: Partial<ButtonProps> = {}) =>
+export const press = (hands: Box, id: string, choice: Offer, how: Partial<ButtonProps> = {}) =>
   button(hands.ui, { id, isSmall: true, ...hands.deal(choice), ...how })
-const wrapped = (children: Element[]) => h_flex().flex_wrap().gap(8).items_center().children(children)
+export const wrapped = (children: Element[]) => h_flex().flex_wrap().gap(8).items_center().children(children)
 
 const doDrop = (hands: Box, drop: ReturnType<typeof dropOf>) => {
   if (drop && hands.act(drop.act))
@@ -734,7 +734,7 @@ function previewOf({ desk, s, ui }: Box): string | undefined {
   return i === undefined ? undefined : joins(m, desk.party[Number(i)], desk, Boolean(s.isTold))
 }
 
-function naming(hands: Box, m: Mon): Element {
+export function naming(hands: Box, m: Mon): Element {
   const { desk, s, ui } = hands
   const line = hands.field('name')
   const { act, off } = namedBy(s, desk)
@@ -785,7 +785,7 @@ function naming(hands: Box, m: Mon): Element {
   )
 }
 
-function gifts(hands: Box, m: Mon, a: Actions): Element {
+export function gifts(hands: Box, m: Mon, a: Actions): Element {
   const { ui } = hands
   const shelf: Goal = { to: 'mart', at: 'lucky-egg' }
   const done: Offer = { label: 'Cancel', set: { edit: undefined } }
@@ -813,7 +813,8 @@ function gifts(hands: Box, m: Mon, a: Actions): Element {
   ])
 }
 
-type Parts = Parameters<typeof side>[1]['parts']
+export type Parts = Parameters<typeof side>[1]['parts']
+type Drawn = ReturnType<View<BoxPlace>['draw']>
 function care(hands: Box, m: Mon, a: Actions): Parts {
   const { desk, s, ui } = hands
   if (s.name !== undefined) return [() => naming(hands, m)]
@@ -900,7 +901,7 @@ function care(hands: Box, m: Mon, a: Actions): Parts {
 }
 
 // The first minute: whom to begin with, chosen once.
-function partners(hands: Box, { region, choices }: NonNullable<Desk['partner']>): Parts {
+export function partners(hands: Box, { region, choices }: NonNullable<Desk['partner']>): Parts {
   const { desk, s, ui } = hands
   const one = choices.find(c => c.species === s.partner)
   const first = region === 'kanto' && !desk.party.length ? 'first' : regionIn(desk, region)?.name
@@ -1003,11 +1004,45 @@ const FORM = /^(name|gift-\d+|tohold|noitem)$/
 let wasAtParty = false
 // What was open to type or to pick in at the last drawing, and of whom.
 let opened = ''
+/**
+ * A drawing with what may be open in it: the nickname being typed, or what there is to give. From wherever it was opened, a
+ * menu too, it is in sight and has the keyboard; it is the last part of the side.
+ * @param next what this drawing changes of the place by itself.
+ */
+export function withForm(given: Box, next: Partial<BoxPlace>, make: (hands: Box) => Drawn): Drawn {
+  const { desk, ui } = given
+  // The save has the name that was typed: its field closes.
+  const { name, sent } = given.s
+  const { act, off } = namedBy(given.s, desk)
+  const isNamed = name !== undefined && name === sent && !act && !off
+  const now = { ...next, ...(isNamed ? { name: undefined } : {}) }
+  const s = { ...given.s, ...now }
+  const hands = { ...given, s }
+  // After the drawing: none may write to a field.
+  if (Object.keys(now).length) queueMicrotask(() => given.set(now))
+  const m = monOf(desk, s.at)
+  const form = s.name !== undefined ? 'nick' : m?.place === 'party' && s.edit ? 'item' : ''
+  // Escape has closed it.
+  if (!form && FORM.test(ui.at)) ui.at = ui.at === 'name' ? 'nick' : 'item'
+  const drawn = make(hands)
+  if (m && form && opened !== `${form} ${s.at}`) {
+    const { child } = ui.stops.findLast(stop => stop.child !== undefined)!
+    ui.at = ui.stops.find(stop => stop.child === child)!.id
+    ui.sideScroll.scroll_to_item(child!)
+    const { input, text } = hands.field('name')
+    // The old name goes with the first letter, what was typed doesn't.
+    if (s.name && s.name === m.name) queueMicrotask(() => input.set_selected_range({ start: 0, end: text.length }))
+  }
+  opened = form && `${form} ${s.at}`
+  return drawn
+}
+
 export const box: View<BoxPlace, 'box'> = {
   start: desk => ({ at: (desk.box.at(-1) ?? desk.party[0])?.id ?? '', q: '', ...CLEAN }),
-  arrive(s, { at, species }, desk) {
+  arrive(s, { at, species, isAim }, desk) {
     const next: BoxPlace = { at: s.at, q: '', ...CLEAN, sort: s.sort, ...(s.isTold ? { isTold: true } : {}) }
     if (species) next.species = species
+    if (isAim) next.aim = at
     const first = species && (list(next, desk)[0]!.keys[0] ?? desk.party.find(m => m.species === species)?.id ?? '')
     return { ...next, at: at ?? first ?? s.at }
   },
@@ -1054,34 +1089,13 @@ export const box: View<BoxPlace, 'box'> = {
     const { desk, ui } = given
     // With an empty box there is no list to choose from: the lead is shown, as right after the first partner joined.
     const lead = !desk.box.length && !monOf(desk, given.s.at) ? desk.party[0] : undefined
-    // The save has the name that was typed: its field closes.
-    const { name, sent } = given.s
-    const { act, off } = namedBy(given.s, desk)
-    const isNamed = name !== undefined && name === sent && !act && !off
-    const next = { ...(lead ? { at: lead.id } : {}), ...(isNamed ? { name: undefined } : {}) }
-    const s = { ...given.s, ...next }
-    const hands = { ...given, s }
-    // After the drawing: none may write to a field.
-    if (lead || isNamed) queueMicrotask(() => given.set(next))
-    const m = monOf(desk, s.at)
-    const isIn = m?.place === 'party'
-    if (isIn && AFTER_SWAP.test(ui.at)) ui.at = m.id
-    else if (wasAtParty && !s.isAtParty && ui.at !== 'search' && !monOf(desk, ui.at)) ui.at = LIST
-    wasAtParty = s.isAtParty === true
-    const form = s.name !== undefined ? 'nick' : isIn && s.edit ? 'item' : ''
-    // Escape has closed it.
-    if (!form && FORM.test(ui.at)) ui.at = ui.at === 'name' ? 'nick' : 'item'
-    const drawn = { children: left(hands), side: right(hands) }
-    // From wherever it was opened, a menu too: in sight, and with the keyboard. It is the last part of the side.
-    if (m && form && opened !== `${form} ${s.at}`) {
-      const { child } = ui.stops.at(-1)!
-      ui.at = ui.stops.find(stop => stop.child === child)!.id
-      ui.sideScroll.scroll_to_item(child!)
-      const { input, text } = hands.field('name')
-      // The old name goes with the first letter, what was typed doesn't.
-      if (s.name && s.name === m.name) queueMicrotask(() => input.set_selected_range({ start: 0, end: text.length }))
-    }
-    opened = form && `${form} ${s.at}`
-    return drawn
+    return withForm(given, lead ? { at: lead.id } : {}, hands => {
+      const { s } = hands
+      const m = monOf(desk, s.at)
+      if (m?.place === 'party' && AFTER_SWAP.test(ui.at)) ui.at = m.id
+      else if (wasAtParty && !s.isAtParty && ui.at !== 'search' && !monOf(desk, ui.at)) ui.at = LIST
+      wasAtParty = s.isAtParty === true
+      return { children: left(hands), side: right(hands) }
+    })
   },
 }

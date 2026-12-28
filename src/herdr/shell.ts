@@ -1,4 +1,4 @@
-// The window over the chat with the Pokédex, the PC Box, the Mart and the Region: opens and closes it, and lends the
+// The window over the chat with the Party, the Pokédex, the PC Box, the Mart and the Region: opens and closes it, and lends the
 // views what window.ts knows and kit.ts draws.
 import { v_flex } from 'gpui-base'
 import type { AsyncContext, Element, KeyEvent } from 'gpui-kit'
@@ -12,16 +12,18 @@ import { game } from './game'
 import { focusOf } from './grid'
 import { empty, FAMILIES, frame, linesOf, list, message, Shelf, top } from './kit'
 import type { MessageProps } from './kit'
+import { overlay as screenOver } from './screen'
 import { Field, Ui } from './ui'
 import type { Act, MenuItem } from './ui'
 import { box } from './view-box'
 import { dex } from './view-dex'
 import { mart } from './view-mart'
+import { party } from './view-party'
 import { region } from './view-region'
 import { rowTo, Windows } from './window'
 import type { Goal, Hands, Name, Place, Rest, Top, View, Views } from './window'
 
-const views: Views = { dex, box, mart, region }
+const views: Views = { party, dex, box, mart, region }
 
 const WATCH_MS = 50
 // How often it asks what the save holds and how large the app's window is.
@@ -126,6 +128,7 @@ export class Shell {
   // Whether the view drew the line with Undo; without it a toast has its words.
   hasLine = false
   renders = 0
+  isUnder = false
   artSeen = 0
   picture: PictureOf = () => null
   rowsPicture: PictureOf | null = null
@@ -156,7 +159,7 @@ export class Shell {
     if (!windows.isOpen) {
       const rest = restStored()
       if (rest) windows.resume(rest)
-      else windows.open({ to: to ?? 'dex' })
+      else windows.open({ to: to ?? 'party' })
     }
     this.changed()
     cx.timer.every(WATCH_MS, cx => {
@@ -175,7 +178,8 @@ export class Shell {
     this.lookedAt = -Infinity
     if (!windows.desk) return
     // The first to ask for all about one waits for its tables, as long as for the rest of a drawing, which Herdr would stop.
-    windows.desk.detail(windows.s.at)
+    const { desk, tab, s } = windows
+    for (const at of tab === 'party' ? desk.party.map(m => m.id) : [s.at]) desk.detail(at)
     for (const [id, field] of this.fields) {
       const [name, key] = id.split(' ') as [Name, 'q']
       const text = name === windows.tab ? (windows.s[key] ?? '') : field.text
@@ -217,6 +221,10 @@ export class Shell {
       this.againAt = Infinity
       this.isDirty = true
     }
+    // What lay over it had the keyboard.
+    const isUnder = screenOver() !== null
+    if (this.isUnder && !isUnder) this.ui.go(this.ui.at, cx as unknown as Parameters<Act>[0])
+    this.isUnder = isUnder
     art?.make()
     if (art && this.artSeen !== art.changes()) {
       this.artSeen = art.changes()

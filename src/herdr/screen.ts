@@ -19,7 +19,7 @@ import type { Name } from './window'
 type Cells = Extract<Drawn, { kind: 'cells' }>
 export type Props = {
   view?: 'screen' | 'button' | 'connect' | 'desk'
-  /** Which of the four windows. */
+  /** Which of the five windows. */
   to?: Name
   how?: How | LayoutHow | Wish['do']
   overlay?: string
@@ -54,8 +54,9 @@ export const overlay = () => open?.id || null
  */
 export function openScreen(click: Spot) {
   const drawn = cells()
-  // An open window tells of an evolution itself, and of a crossing where the party is.
-  if (!drawn || (drawn.element === 'scene' && game.hasDesk())) return closeScreen()
+  // An evolution plays over an open window, which tells of a crossing itself.
+  const isOver = game.hasDesk() && game.isEvolving()
+  if (!drawn || (drawn.element === 'scene' && game.hasDesk() && !isOver)) return closeScreen()
   const app = viewport()
   const isMenu = drawn.element === 'menu'
   const size = isMenu
@@ -68,14 +69,16 @@ export function openScreen(click: Spot) {
   if (connectState()) return
   if (open?.id) closeOverlay(open.id)
   // What comes by itself, while the person may be typing to an agent, leaves the keys where they are.
-  const hasKeys = giveWay() ?? (isMenu || drawn.element === 'mart' || hadKeys(KEYS_KEPT_MS))
+  const hasKeys = giveWay() ?? (isOver || isMenu || drawn.element === 'mart' || hadKeys(KEYS_KEPT_MS))
   const id = openOverlay({
     mod: 'pokemon',
-    kind: 'window',
     frame: 'none',
     width,
     height,
-    at: placeOf({ width, height }, app, zoom(), isMenu ? click : undefined),
+    // A dialog is in the middle, and dims the window under it; a click beside it closes it.
+    ...(isOver
+      ? { kind: 'dialog' }
+      : { kind: 'window', at: placeOf({ width, height }, app, zoom(), isMenu ? click : undefined) }),
     props: { view: 'screen', hasKeys, isRight: click.x > 0.5 } satisfies Props,
   })
   open = { id, shows }
@@ -88,8 +91,8 @@ export function closeScreen() {
   open = null
   if (!id) return
   closeOverlay(id)
-  // Herdr promises the keys back only to a text field's pane.
-  const at = !boxState() && hasKeys() && focusOf(focused())
+  // Herdr promises the keys back only to a text field's pane. One of the five windows takes them itself.
+  const at = !boxState() && !game.hasDesk() && hasKeys() && focusOf(focused())
   if (at) run('pane.focus', at)
 }
 

@@ -124,9 +124,9 @@ let filmedAt = 0
 function isDue(place: Place, now: number) {
   const it = drawings[place]
   if (it.answered === asked || now < it.at) return false
-  // A film under an open window is seen by nobody: only now and then, for its end.
+  // A crossing under an open window is seen by nobody: only now and then, for its end.
   if (place === 'screen') {
-    if (hasDesk && game.screen() === 'scene' && Math.abs(now - filmedAt) < 1000) return false
+    if (hasDesk && isVoyage && Math.abs(now - filmedAt) < 1000) return false
     filmedAt = now
   }
   // Nothing to draw, and no need of a timer to do so, once the game knows the screen's size.
@@ -266,8 +266,8 @@ const clients = {
 let sizeTold: object | null = null
 const sizes = { strip: { columns: 0, rows: 0 }, screen: { columns: 0, rows: 0 } }
 const drawn: Record<Place, Drawn | null> = { strip: null, screen: null }
-// The person closed the crossing or evolution playing: it plays to its end unseen.
-// shortcut: a second evolution right behind it stays unseen too, until the game tells its scenes apart.
+// The screen shows a crossing. Closed by the person, it goes on to its end unseen.
+let isVoyage = false
 let isSceneShut = false
 
 const textIn = (node: any): string => (typeof node === 'string' ? node : node.props.children.map(textIn).join(''))
@@ -300,6 +300,7 @@ function stripIn(tree: Node | null): Drawn | null {
 
 function screenIn(tree: Node | null): Drawn | null {
   clients.screen.update(tree)
+  isVoyage = tree?.type === 'Raster' && !game.isEvolving()
   if (tree?.type === 'Raster')
     return isSceneShut ? null : { kind: 'cells', element: 'scene', lines: tree.props.lines as TextRun[][], hits: [] }
   isSceneShut = false
@@ -465,7 +466,7 @@ function keeper(file: Keeper): Keeper {
 // A write may try for 30 s, and one from before a new start never answers.
 const ACT_MS = 40_000
 let isActing = false
-// One of the four windows is open.
+// One of the five windows is open.
 let hasDesk = false
 // What the game had to say meanwhile, which would lie over its buttons.
 const held = new Map<string, number | undefined>()
@@ -528,7 +529,8 @@ export const game = {
         if (!('key' in data)) client?.pointer(data as ClientPointerEvent)
         else if (client) client.key(data as ClientKeyEvent)
         else {
-          const text = typedBy(data)
+          // One of the five windows is no place to start a command.
+          const text = !hasDesk && typedBy(data)
           if (text) io.fill(text)
         }
         redraw()
@@ -542,9 +544,9 @@ export const game = {
   close() {
     const element = drawn.screen?.kind === 'cells' && drawn.screen.element
     if (!element) return
-    isSceneShut = element === 'scene'
+    isSceneShut = isVoyage
     io.after(0, () => {
-      if (element === 'scene') return redraw()
+      if (element === 'scene' && isVoyage) return redraw()
       send(
         element === 'menu' ? 'edge' : element,
         element === 'menu' ? { x: 0, y: 0 } : { act: 'close' },
@@ -552,13 +554,15 @@ export const game = {
       ).catch(logged)
     })
   },
-  /** What the four windows show, the same object until something did change; null until the save is there. */
+  /** What the five windows show, the same object until something did change; null until the save is there. */
   desk: (): Desk | null => (engine ? deskNow() : null),
-  /** Whether one of the four windows is open. */
+  /** Whether one of the five windows is open. */
   hasDesk: () => hasDesk,
+  /** Whether an evolution is playing. */
+  isEvolving: () => game.state().mood === 'evolve',
   /** Whether a crossing just begun is to be seen: not at rest, nor with the strip hidden. */
   isCrossing: () => hasScreen() && sizes.strip.columns > 0,
-  /** While one of the four windows is open, it asks for a first partner, and the game's own dialog waits. */
+  /** While one of the five windows is open, it asks for a first partner, and the game's own dialog waits. */
   opened(isOpen: boolean) {
     hasDesk = isOpen
     if (isOpen)
@@ -584,7 +588,7 @@ export const game = {
       })
     }),
   /**
-   * A change the four windows ask for, on the game's own beat: it goes on when they close. Null: one is on its way.
+   * A change the five windows ask for, on the game's own beat: it goes on when they close. Null: one is on its way.
    * @param id for `settle`, when no one can tell whether it was made.
    */
   async act(act: Act, id?: string): Promise<Answer | null> {

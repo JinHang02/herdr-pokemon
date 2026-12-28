@@ -23,7 +23,7 @@ const DUE_MS = 1000
 // The lines a screen can answer, and how long it takes to come. Any other came by itself: the answer is still being read.
 const OPENS = /^(restart|fresh|keep|choose|travel|give|evolve(?!\s+(auto|manual)))\b/i
 const SCREEN_MS = 3000
-// The lines that open one of the four windows. With a name behind them they are answered here.
+// The lines that open one of the five windows; `party` answers here at once. So do these with a name behind them.
 const WINDOWS: Record<string, Name> = {
   pokedex: 'dex',
   'pokemon box': 'box',

@@ -95,6 +95,7 @@ export default async function (box) {
   await ask('press', 'works-do-0')
   await ask('press', 'yes')
   await isSaved(() => saved().party.some(m => m.species === 'raichu'))
+  await w.evolves('mart-evolves')
   await idle(d => !d.parts.includes('works-do-0'))
   assert.equal(has('thunder-stone'), 0)
   await look('evolved')

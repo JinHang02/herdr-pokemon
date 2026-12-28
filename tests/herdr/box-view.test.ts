@@ -153,23 +153,74 @@ test('mart, dex and box alone open their window, which gets the keys; with a nam
   box.close()
 })
 
-test('the signs on the strip, and a right click on the ball, open the windows and leave the scene alone', t => {
+const signs = () => {
+  const copy = new (Pokemon as any)()
+  copy.width = 1000
+  const timers: (() => void)[] = []
+  const cx = {
+    notify() {},
+    stop_propagation() {},
+    timer: { after: (_ms: number, fn: any) => timers.push(() => fn(cx)) },
+  }
+  const lines = [[['🛒 ₽ 50,000 ', '', '']], [[' +₽20 ', '', '']]]
+  const draw = () => (copy.signs([{ element: 'shop', lines }]), [...copy.presses.keys()].sort())
+  return { copy, cx, timers, draw, press: (id: string) => copy.presses.get(id)(cx) }
+}
+const PAGES = ['menu-party', 'menu-dex', 'menu-box', 'menu-mart', 'menu-region']
+
+test('Menu opens into the five pages, and stays open for a hand that slips off and comes back', () => {
+  const { copy, cx, timers, draw } = signs()
+  assert.deepEqual(draw(), ['menu', 'shop'])
+  assert.deepEqual(copy.money, ['50,000', '+20'])
+  copy.point(true, cx)
+  assert.deepEqual(draw(), ['menu', ...PAGES.toSorted(), 'shop'])
+  copy.point(false, cx)
+  assert.equal(copy.isOut, true, 'not at once')
+  copy.point(true, cx)
+  timers.shift()!()
+  assert.equal(copy.isOut, true, 'it came back')
+  copy.point(false, cx)
+  timers.shift()!()
+  assert.equal(copy.isOut, false)
+  assert.deepEqual(draw(), ['menu', 'shop'])
+  // On a narrow strip the money makes room for them.
+  copy.width = 300
+  copy.point(true, cx)
+  assert.deepEqual(draw(), ['menu', ...PAGES.toSorted()])
+})
+
+test('Menu pressed keeps its pages without the pointer, until it is pressed again or one is chosen', t => {
   const { window } = globalThis
   Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
+  const { copy, cx, timers, draw, press } = signs()
   t.after(() => Object.assign(globalThis, { window }))
-  const lines = [[['₽ 5', '', '']]]
-  let shop: any
-  ;(new (Pokemon as any)().signs([{ element: 'shop', lines }]) as any).of.when[1]({
-    child: (el: any) => (shop = el.of),
-  })
+  draw()
+  // As a mouse does it: it is over Menu before it presses.
+  copy.point(true, cx)
+  press('menu')
+  copy.point(false, cx)
+  timers.shift()!()
+  assert.equal(copy.isOut, true)
+  press('menu')
+  assert.equal(copy.isOut, false)
+  press('menu')
+  draw()
+  press('menu-box')
+  assert.deepEqual([copy.isOut, copy.isPinned, herdr.ran], [false, false, ['open box']])
+})
+
+test('the money on the strip, and a right click on the ball, open the windows and leave the scene alone', t => {
+  const { window } = globalThis
+  Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
+  const { draw, press } = signs()
+  t.after(() => Object.assign(globalThis, { window }))
+  draw()
+  press('shop')
   let stopped = 0
-  const cx = { stop_propagation: () => stopped++ }
-  shop.on_mouse_down[1](null, cx)
-  shop.on_click[0]()
   clock += 5000
-  ;(ballButton({ id: 'pokemon' }) as any).of['on_mouse_down right'](null, cx)
+  ;(ballButton({ id: 'pokemon' }) as any).of['on_mouse_down right'](null, { stop_propagation: () => stopped++ })
   // Where the person was last.
-  assert.deepEqual([herdr.ran, stopped], [['open mart', 'open mart'], 2])
+  assert.deepEqual([herdr.ran, stopped], [['open mart', 'open mart'], 1])
 })
 
 test('shut right after it opened, it asks for the keys no more', () => {

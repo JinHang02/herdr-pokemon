@@ -1,7 +1,7 @@
-// What the four windows look like, as numbers and colours alone: light and dark, the types' colours, sizes and text.
+// What the five windows look like, as numbers and colours alone: light and dark, the types' colours, sizes and text.
                                      
 
-                                                      
+                                                                
 /** As the game names them: `fire`. One it doesn't know is grey. */
                                 
 /** A coloured field: a species' types, a region or a window's own colour. */
@@ -93,7 +93,13 @@ const LIGHT          = {
   seen: '#c95761',
   silhouette: '#b6b5b8',
   scrim: '#0a080c9e',
-  family: { dex: fillOf('#cf2429'), box: fillOf('#f7b71d', INK), mart: fillOf('#1e5fd8'), region: fillOf('#0a7787') },
+  family: {
+    party: fillOf('#f7b71d', INK),
+    dex: fillOf('#cf2429'),
+    box: fillOf('#f7b71d', INK),
+    mart: fillOf('#1e5fd8'),
+    region: fillOf('#0a7787'),
+  },
 }
 const DARK          = {
   isDark: true,
@@ -109,7 +115,13 @@ const DARK          = {
   seen: '#c8626b',
   silhouette: '#141217',
   scrim: '#0a080c9e',
-  family: { dex: fillOf('#b01f25'), box: fillOf('#e9aa14', INK), mart: fillOf('#1c4fb4'), region: fillOf('#0b5e6c') },
+  family: {
+    party: fillOf('#e9aa14', INK),
+    dex: fillOf('#b01f25'),
+    box: fillOf('#e9aa14', INK),
+    mart: fillOf('#1c4fb4'),
+    region: fillOf('#0b5e6c'),
+  },
 }
 /** `background`: Herdr's theme's, whatever the theme is called. */
 export const paletteFor = (background       ) => (isLight(background) ? LIGHT : DARK)

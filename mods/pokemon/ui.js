@@ -1,4 +1,4 @@
-// The keyboard, the pointer and the drag of one of the four windows. One element holds the keyboard for the whole window;
+// The keyboard, the pointer and the drag of one of the five windows. One element holds the keyboard for the whole window;
 // which part has it is remembered here, so that a ring can be drawn, a hidden part is never reached, and a test can type.
 import { InputState, ScrollHandle, VirtualListScrollHandle } from 'gpui-base'
 import { div, image, View } from 'gpui-kit'
@@ -132,7 +132,7 @@ class Ghost extends View {
 export class Ui {
   p         
   size       
-  /** Which of the four windows it shows. */
+  /** Which of the five windows it shows. */
   family         = 'dex'
   handle             
   ghost        
@@ -190,7 +190,9 @@ export class Ui {
   }
 
   get sideWidth() {
-    return this.family === 'region' ? this.size.sideCard : this.size.side
+    const { width, rail, pad, side, sideCard } = this.size
+    // The Party's lies under its cards.
+    return this.family === 'party' ? width - rail - 2 * pad : this.family === 'region' ? sideCard : side
   }
 
   // Of the last whole drawing, while another is under way: Herdr can stop one half way.

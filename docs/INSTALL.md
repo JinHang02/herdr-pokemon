@@ -8,7 +8,7 @@ Install the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/INSTAL
 
 By hand it works too: you are then "the person", and run the commands yourself. The mod is here already? Then follow [UPDATE.md](UPDATE.md).
 
-The mod was tried on a Mac with Herdr 0.1.21, and on a Windows PC all but the four new windows. It is made for Linux too, but wasn't tried there. Tell the person so if it is theirs. Commands marked "On a Mac or Linux" are for `sh`, `bash` or `zsh`.
+The mod was tried on a Mac with Herdr 0.1.21, and on a Windows PC all but the five new windows. It is made for Linux too, but wasn't tried there. Tell the person so if it is theirs. Commands marked "On a Mac or Linux" are for `sh`, `bash` or `zsh`.
 
 ## Rules
 
@@ -126,7 +126,7 @@ Then the person lets Pi run a test that passes, in Herdr: the party cheers.
 ## 6. Tell the person
 
 - The strip is in the layout they added it to. The Poké Ball in the status row hides and shows it; so does **Pokemon: hide / show**.
-- A click on a Pokémon opens its menu, a click on a wild one throws a Poké Ball. The signs on the strip open the Pokédex, the PC Box, the Mart and the map of the regions. **Pokémon…** in the palette opens a box for commands: `help` lists them. The [README](../README.md#play) has the rest.
+- A click on a Pokémon opens its menu, a click on a wild one throws a Poké Ball. **Menu** on the strip opens into the Party, the Pokédex, the PC Box, the Mart and the map of the regions. **Pokémon…** in the palette opens a box for commands: `help` lists them. The [README](../README.md#play) has the rest.
 - Finished turns and commits of any agent earn XP. Pokémon that glow gold are ready to evolve.
 - What you did, and what is left for them to do.
 - To get a newer version later, they paste the line at the top of [UPDATE.md](UPDATE.md).
@@ -148,7 +148,7 @@ Where this guide says "Mac", a Linux or Windows computer is meant too, unless it
 | ------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | The strip's small sprites, and the list of Pokémon            | gitlab.com                                                                | about 10 KB for each Pokémon met, for good; the list for 30 days  |
 | How a Pokémon evolves                                         | pokeapi.co                                                                | about 40 KB for each, for good                                    |
-| The large pictures of Pokémon and items, for the four windows | cdn.jsdelivr.net, or raw.githubusercontent.com when that has none to give | in `art`: 100 MB at most, then those not looked at for longest go |
+| The large pictures of Pokémon and items, for the five windows | cdn.jsdelivr.net, or raw.githubusercontent.com when that has none to give | in `art`: 100 MB at most, then those not looked at for longest go |
 
 Each is loaded when it is first needed, not before. These sites see which Pokémon and items are asked for, and your IP address as any site does.
 
@@ -166,7 +166,7 @@ Each is loaded when it is first needed, not before. These sites see which Pokém
 - Of a long output an agent hands on only a part: Claude Code the first 30,000 characters, or 10,000 when the command failed, and Codex 64 KB. Tests that pass still earn XP in it when they end the command. With something after them, such as `npm test; ls`, they earn nothing then, for a failure could be in what is missing.
 - Tests earn XP when their command names them right away: `npm test`, `npx vitest run`, `bundle exec rspec`, `./mvnw test`. With an option or a module in between they earn nothing: `mvn -q test`, `./gradlew :app:test`, `pnpm --filter web test`, `npm --prefix web test`.
 - Pi tells only what the Pi on the screen does: not `pi -p`, not the Pi that a subagent runs in, and not commands you type yourself after `!`. Pi has no subagents of its own: one shows when an extension's tool is called `subagent`.
-- The four windows need a Herdr window at least about 560 points wide. In a narrower one, or zoomed in very far, their lists get too narrow to read well.
+- The five windows need a Herdr window at least about 560 points wide. In a narrower one, or zoomed in very far, their lists get too narrow to read well.
 - There is no setting for less motion, and the mod doesn't follow the system's. `off` in the command box, or hiding the strip, stops all motion.
 - Each computer goes by its own clock and time zone: day and night, weather, the moon, and who evolves at which time of day. Two that share a party in different time zones show different skies.
 - The Poké Ball needs a row at the bottom of the window or the sidebar. Herdr's own layouts have none: use "hide / show" there.

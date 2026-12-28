@@ -2016,7 +2016,8 @@ async function earn($: EngineInterface, amount: number, isWork = false) {
     const mine = ++earnings
     plus = amount * MONEY_PER_XP
     $.ui.invalidate('ui.render')
-    $.clock.after(1200, () => {
+    // Long enough to be read by one who looks up from the work.
+    $.clock.after(2500, () => {
       if (mine !== earnings) return
       plus = 0
       $.ui.invalidate('ui.render')
@@ -2737,13 +2738,13 @@ function queueScreen($: EngineInterface, next: Screen) {
 // What a member looks like while its screen waits or plays: its old form.
 const heldBack = (m: Mon) => [screen, ...screensDue].find(d => d && !d.isPreview && d.key === m.key)?.from ?? m
 
-// The next screen, once nothing else holds the band: no other evolution playing, no wild Pokémon out. The Mart
-// closes for it. With no band tall enough by now, or the Pokémon gone from the party, it plays none: the evolution
+// The next screen, once nothing else holds the band: no other evolution playing, no wild Pokémon out, unless that stands
+// still for one of Herdr's windows. The Mart closes for it. With no band tall enough by now, or the Pokémon gone from the party, it plays none: the evolution
 // is told and the party drawn evolved.
 function startScreen($: EngineInterface) {
   while (!screen && screensDue.length) {
     if (voyage || dialog) return
-    if (band && (isVisited() || status.mood?.kind === 'evolve')) return
+    if (band && (pitch || (status.wild && deskSince === null) || status.mood?.kind === 'evolve')) return
     const next = screensDue.shift()
     if (!next) return
     if (!band || !fitted || !canScreen() || !save.party.some(m => m.id === next.key)) {
@@ -3155,6 +3156,8 @@ async function settleAct($: EngineInterface, id: string): Promise<boolean> {
   return isMade
 }
 
+// How long an evolution asked for in a window waits for its picture.
+const LOADED_MS = 5000
 async function changeAct($: EngineInterface, act: Act, id: string): Promise<Answer> {
   await readClock($)
   const change = changeOf(act, {
@@ -3195,10 +3198,16 @@ async function changeAct($: EngineInterface, act: Act, id: string): Promise<Answ
   if (act.do === 'sail') answer.text = setSail($, from, regionById(act.to))
   if (act.do === 'keep' || act.do === 'fresh') openDueDialog($)
   if (asked) startScreen($)
+  const drawn = refreshParty($)
   background(
     $,
-    refreshParty($).then(() => learnEvolutions($)),
+    drawn.then(() => learnEvolutions($)),
   )
+  // Told once it has been seen to: what it becomes is downloaded, if that is soon, and its screen plays.
+  if (act.do === 'evolve') {
+    await Promise.race([drawn, $.clock.sleep(LOADED_MS)])
+    await animationDone($)
+  }
   return answer
 }
 
@@ -3231,6 +3240,8 @@ let looked: { of: unknown[]; desk: Desk } | null = null
 /** What the windows read, null until the save is there; the same object while nothing it shows is different. */
 export function look(): Desk | null {
   if (!isSaveLoaded) return null
+  // One that evolves is shown as it was until its screen has played.
+  if (looked && doing?.do === 'evolve') return looked.desk
   const at = whereAndWhen()
   const of = [save, extra, cash, times, works, at.now.landscape, at.now.phase, at.isFullMoon]
   if (!looked || of.some((it, i) => it !== looked!.of[i])) looked = { of, desk: deskOf({ save: view(), cash, ...at }) }
@@ -3766,6 +3777,11 @@ export const register: Register = on => {
       const isNew = menu?.screen === data?.field && menu?.typed !== typed
       if (typed !== undefined && (data?.act === undefined || isNew)) await menuActOn($, { typed })
       if (isMenuAct(data?.act)) await menuActOn($, data.act)
+      return {}
+    }
+    // Herdr's window with an evolution was closed: it is over, whatever was still to be seen of it.
+    if (element === 'scene') {
+      if (isScreenPlaying()) await endScreen($)
       return {}
     }
     // A click on a button drawn before a visitor came opens nothing.

@@ -4,25 +4,27 @@ This is for the person who plays, once the mod is [installed](INSTALL.md).
 
 ## The strip
 
-| Do this                               | And                                                           |
-| ------------------------------------- | ------------------------------------------------------------- |
-| Click a Pokémon                       | its menu opens: summary, items, pet, evolve, nickname, PC Box |
-| Click a wild Pokémon                  | you throw a Poké Ball                                         |
-| Click a sign                          | the Pokédex, the PC Box, the Mart or the map opens            |
-| Drag the strip's upper edge           | it snaps to small or normal                                   |
-| Click the Poké Ball in the status row | the strip hides or shows; the agents still earn XP            |
-| Right-click that Poké Ball            | the windows open where you left them                          |
+| Do this                               | And                                                              |
+| ------------------------------------- | ---------------------------------------------------------------- |
+| Click a Pokémon                       | its menu opens: summary, items, pet, evolve, nickname, PC Box    |
+| Click a wild Pokémon                  | you throw a Poké Ball                                            |
+| Point at **Menu**, top left           | it opens into Party, Pokédex, PC Box, Mart and Region: click one |
+| Click **Menu**                        | the same, and it stays open until you click it again             |
+| Click the coin, top right             | the Mart opens; it shows your ₽, and what you just earned        |
+| Drag the strip's upper edge           | it snaps to small or normal                                      |
+| Click the Poké Ball in the status row | the strip hides or shows; the agents still earn XP               |
+| Right-click that Poké Ball            | the windows open where you left them                             |
 
 The status row is the thin row at the bottom of the window or the sidebar, if your layout has one. In a menu the arrow keys choose, Enter presses and Escape closes.
 
 - **XP and ₽:** your agents earn both, ₽10 for each XP. [What pays how much](INSTALL.md#5-connect-the-agents-if-they-want). Up to three Pokémon are in the party, and only those get XP; the PC Box has room for 960 more.
-- **Evolving:** a Pokémon that glows gold is ready. Click it and choose EVOLVE. After `evolve auto` in the command box they evolve by themselves.
-- **When nobody sees it:** while the strip is hidden, behind another window, or on a locked screen, XP and time together go on, and wild Pokémon wait. They also wait while one of the four windows is open: the next one comes some seconds after it, and one that is there already stands still for up to 5 minutes. `off` in the command box lets your Pokémon rest and stops all motion; `on` brings them back.
+- **Evolving:** a Pokémon that glows gold is ready. Click it and choose EVOLVE, or use its button on the Party page. You see it change; Escape ends that early, and it has evolved all the same. After `evolve auto` in the command box they evolve by themselves.
+- **When nobody sees it:** while the strip is hidden, behind another window, or on a locked screen, XP and time together go on, and wild Pokémon wait. They also wait while one of the five windows is open: the next one comes some seconds after it, and one that is there already stands still for up to 5 minutes. `off` in the command box lets your Pokémon rest and stops all motion; `on` brings them back.
 
 ## Catch a wild one
 
 1. It comes by itself, 10 to 20 minutes after the last one, while the strip is in sight, your party is awake and no agent waits for you. The party dozes off after 5 minutes in which no agent works and you do nothing in the game: a click on the strip wakes it. `wild` in the command box calls one now, and `wild pikachu` calls that one.
-2. The grass rustles, then it steps out, and a message says who appeared. The region's name and the ₽ are off the strip until it is gone. **Click it as soon as it stands there**, on its body: a click beside it, or on one of yours in front of it, misses.
+2. The grass rustles, then it steps out, and a message says who appeared. The ₽ are off the strip until it is gone. **Click it as soon as it stands there**, on its body: a click beside it, or on one of yours in front of it, misses.
 3. Three wobbles, and it is caught. If it breaks free, it mostly stays: click it again. Sometimes it runs away.
 
 Balls are free and never run out; one flies at a time. The one you caught joins the party while that has fewer than three, else it goes to the PC Box. With both full, no ball is thrown. Which Pokémon come depends on the region, the place, the time of day and the moon.
@@ -33,16 +35,19 @@ Balls are free and never run out; one flies at a time. The one you caught joins 
 
 The palette has the mod's other commands too. Type `pokemon`: it spells them without the accent.
 
-## The four windows
+## The five windows
 
-| Window  | On the strip       | In the palette       | In the command box |
-| ------- | ------------------ | -------------------- | ------------------ |
-| Pokédex | "Pokédex"          | **Pokemon: Pokedex** | `dex`              |
-| PC Box  | "Box"              | **Pokemon: PC Box**  | `box`              |
-| Mart    | the ₽, top right   | **Pokemon: Mart**    | `mart`             |
-| Region  | its name, top left | **Pokemon: regions** | none               |
+| Window  | On the strip    | In the palette       | In the command box        |
+| ------- | --------------- | -------------------- | ------------------------- |
+| Party   | Menu            | **Pokemon: Party**   | none; `party` lists yours |
+| Pokédex | Menu            | **Pokemon: Pokedex** | `dex`                     |
+| PC Box  | Menu            | **Pokemon: PC Box**  | `box`                     |
+| Mart    | Menu, or your ₽ | **Pokemon: Mart**    | `mart`                    |
+| Region  | Menu            | **Pokemon: regions** | none                      |
 
-It is one window with four tabs. The same sign or command again closes it, and it opens where you left it.
+It is one window with five tabs. The same command again closes it, and it opens where you left it.
+
+The **Party** shows your three side by side: level and XP, friendship, time together, and the item each one holds. Click one, and under them is all you can do with it: evolve, Rare Candy, held item, make it the lead, swap, move to the box, nickname, release. **Swap…** goes to the PC Box to pick who takes its place.
 
 | Key                                   | Does                                                                           |
 | ------------------------------------- | ------------------------------------------------------------------------------ |
@@ -63,6 +68,6 @@ A right click on an entry opens a menu with the same actions. To swap in the Box
 - **For good:** a release, an evolution, a Rare Candy, a purchase, the first partner and starting fresh. All but the candy and the purchase ask first. A nickname or a held item you change back by hand.
 - **"Your last change was not saved: nothing was changed."** Then do it again. While a change is on its way, the buttons wait.
 
-No key opens a window at first. To set one, add it to `keys.json` in Herdr's folder (`~/.config/herdr-app`), such as `"cmd-alt-p": "pokemon.dex"` under `"global"` on a Mac. There are `pokemon.dex`, `pokemon.box`, `pokemon.mart` and `pokemon.region`, and `mod.open:pokemon` for the command box.
+No key opens a window at first. To set one, add it to `keys.json` in Herdr's folder (`~/.config/herdr-app`), such as `"cmd-alt-p": "pokemon.dex"` under `"global"` on a Mac. There are `pokemon.party`, `pokemon.dex`, `pokemon.box`, `pokemon.mart` and `pokemon.region`, and `mod.open:pokemon` for the command box.
 
 Herdr sends the mod's commands and keys only while the strip or the Poké Ball is in sight. The command box always opens, and **Pokemon: hide / show** works whenever the strip is in the layout.
