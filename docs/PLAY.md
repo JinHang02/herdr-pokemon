@@ -51,6 +51,8 @@ Once a day the mod looks whether there is one, and says so once: "Pokémon: an u
 
 It is one window with five tabs. The same command again closes it, and it opens where you left it.
 
+The small signs on a card say what they mean when you point at them: a star on gold is a **shiny** one, a gift is an item it holds, a ball is one you have caught, an eye one you have only seen.
+
 The **Party** shows your three side by side: level and XP, friendship, time together, and the item each one holds. Click one, and under them is all you can do with it: evolve, Rare Candy, held item, make it the lead, swap, move to the box, nickname, release. **Swap…** goes to the PC Box to pick who takes its place.
 
 | Key                                   | Does                                                                           |

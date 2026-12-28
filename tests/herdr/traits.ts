@@ -77,11 +77,11 @@ export const TRAITS = {
       inParty('p1', 'unown', 1, { form: 'b', gender: null }),
     ],
     box: [boxed('b0', 'haunter', 40, { gender: 'male' })],
-    money: 0,
+    spent: 3000,
   }),
   alone: saveOf({
     party: [inParty('p0', 'muk', 99, { form: 'alola', isShiny: true, xp: xpForLevel(100) - 1 })],
-    money: 0,
+    spent: 3000,
   }),
   full: saveOf({
     party: [
