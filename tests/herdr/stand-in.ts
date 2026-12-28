@@ -3,6 +3,7 @@
 import { registerHooks } from 'node:module'
 
 import type { Desk } from '../../src/game/desk'
+import { familyOf } from '../../src/game/desk-read'
 import type { Hands, Place, View } from '../../src/herdr/window'
 
 const KIT = `
@@ -91,7 +92,7 @@ export function drawn(
     }),
     isLinked: false,
     unlink() {},
-    family: () => [],
+    family: number => familyOf(desk, number),
     back: undefined,
     list: () => div().children(view.list(s, desk).flatMap(g => g.keys.map(key => view.cell!(key, hands, {})))),
     line: rest => (lines.push(rest), div().child(rest)),

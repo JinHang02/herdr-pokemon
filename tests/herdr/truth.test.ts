@@ -1,12 +1,16 @@
-// Is what the windows and the typed lists say true? The rules are written here once more, from docs/PLAY.md, and read
-// the raw save: nothing the mod works out is asked of the mod. The saves are made of the edges of those rules.
+// Is what the windows and the typed lists say true? The game's own rules are written here once more and read the raw
+// save: nothing the mod works out is asked of the mod. The saves are made of the edges of those rules. docs/PLAY.md
+// tells players the short of them.
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { test } from 'node:test'
 
+import { FRIENDSHIP_MS } from '../../src/game/evolution'
+import { itemById, MAX_BAG } from '../../src/game/items'
 import type { Save } from '../../src/game/save'
-import { formatBag, formatBox, formatParty } from '../../src/game/save'
+import { formatBag, formatBox, formatParty, MAX_BOX, MAX_LEVEL, STARTING_MONEY, xpForLevel } from '../../src/game/save'
 import { SPECIES } from '../../src/game/species-data'
-import { TRAVEL_REGIONS } from '../../src/game/travel-regions'
+import { SEEN_SHARE, TICKET_PRICE, TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import { boxed, deskFor, inParty, saveOf } from '../desk-sample'
 import { drawn } from './stand-in'
 
@@ -194,3 +198,40 @@ test('the Mart takes the price from the money, and says what is missing', () =>
       if (m.heldItem)
         assert.match(bag, new RegExp(`${name(m).replace(/[().]/g, '\\$&')} holds an? ${ITEMS[m.heldItem]}`))
   }))
+
+// By heart, from the games; one who evolves by trade needs a Linking Cord here.
+const PAGES: Record<string, string[]> = {
+  bulbasaur: ['Evolution', 'Bulbasaur', 'Ivysaur', 'Level 16', 'Venusaur', 'Level 32'],
+  raichu: ['Evolution', 'Pichu', 'Johto', 'Pikachu', 'Friendship', 'Raichu', 'Thunder Stone'],
+  ninetales: ['Evolution', 'Vulpix', 'Ninetales', 'Fire Stone', 'Evolution, Alolan form'],
+  'nidoran-f': ['Evolution', 'Nidoran♀', 'Nidorina', 'Level 16', 'Nidoqueen', 'Moon Stone'],
+  kadabra: ['Evolution', 'Abra', 'Kadabra', 'Level 16', 'Alakazam', 'Linking Cord'],
+  magikarp: ['Evolution', 'Magikarp', 'Gyarados', 'Level 20'],
+  tauros: ['Evolution', "This one doesn't evolve here."],
+  umbreon: ['Umbreon', 'Friendship, at night'],
+  lucario: ['Evolution', 'Riolu', 'Lucario', 'Friendship, by day'],
+  snorunt: ['Evolution', 'Snorunt', 'Glalie', 'Level 42', 'Froslass', 'Dawn Stone', 'female only'],
+}
+test('the Pokédex tells how each evolves', () => {
+  const desk = deskFor(saveOf({ party: [inParty('a', 'mew', 5)], sighted: NAMES }))
+  for (const [species, want] of Object.entries(PAGES)) {
+    const place = { ...dex.start(desk), at: `${NAMES.indexOf(species) + 1}`, region: 'all' as const }
+    const said = drawn(dex, desk, place, [1180, 780]).texts.join(' | ')
+    assert.ok(said.includes(want.join(' | ')), `${species}: ${said}`)
+  }
+})
+
+test('docs/PLAY.md tells the rules with the numbers of the game', () => {
+  const guide = fs.readFileSync(new URL('../../docs/PLAY.md', import.meta.url), 'utf8')
+  const n = (it: number) => it.toLocaleString('en-US')
+  const cost = (id: string) => yen(itemById(id)!.price)
+  for (const rule of [
+    `level 10 takes ${n(xpForLevel(10))} XP in all, level 50 takes ${n(xpForLevel(50))}`,
+    `level ${MAX_LEVEL}, the highest, ${n(xpForLevel(MAX_LEVEL))}.`,
+    `is full, 100%, after ${FRIENDSHIP_MS / HOUR} hours together`,
+    `costs ${yen(TICKET_PRICE)} and is on sale once you have seen ${SEEN_SHARE * 100}% of the region before it`,
+    `start with ${yen(STARTING_MONEY)}. A Fire Stone costs ${cost('fire-stone')}, a Rare Candy ${cost('rare-candy')}.`,
+    `holds ${MAX_BAG} of each item, the PC Box ${MAX_BOX} Pokémon`,
+  ])
+    assert.ok(guide.includes(rule), rule)
+})

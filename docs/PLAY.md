@@ -29,6 +29,14 @@ On a narrow strip, Menu shows the five as pictures without their names. The stat
 
 Balls are free and never run out; one flies at a time. Catching and petting need a mouse or a trackpad. The one you caught joins the party while that has fewer than three, else it goes to the PC Box. With both full, no ball is thrown. Which Pokémon come depends on the region, the place, the time of day and the moon.
 
+## The rules in numbers
+
+- **Levels:** level 10 takes 324 XP in all, level 50 takes 9,604, and level 100, the highest, 39,204.
+- **Friendship** is full, 100%, after 10 hours together in the party.
+- **The next region:** its ferry ticket costs ₽150,000 and is on sale once you have seen 60% of the region before it.
+- **Money:** you start with ₽3,000. A Fire Stone costs ₽3,000, a Rare Candy ₽4,800.
+- **Room:** the Bag holds 999 of each item, the PC Box 960 Pokémon.
+
 ## The command box
 
 **Pokemon…** in Herdr's command palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere) opens it. Try `party`, `bag`, `evolve pikachu`, `buy thunder-stone`, `give thunder-stone pikachu`, `dex pikachu` or `add pikachu`, which brings that Pokémon into a party with room. `help` lists them all.
