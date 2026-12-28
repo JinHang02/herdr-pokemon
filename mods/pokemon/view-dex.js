@@ -38,7 +38,7 @@ import {
 } from './kit.js'
                                                                       
 import { marksOf, speechOf } from './view-box.js'
-import { evolveQuestion, formAt, intoName } from './window.js'
+import { evolveQuestion, formAt, intoName, longName, nameAmong, placeOf } from './window.js'
                                                                 
 
                                           
@@ -238,14 +238,6 @@ export function chainsOf(page         , families           , desk      )        
 // Into which, where it could become several by itself.
 const evolves = (name        , { into, item }        , ways          ) =>
   `Evolve ${name}${!item && ways.filter(g => !g.item).length > 1 ? ` into ${intoName(into)}` : ''}`
-const placeOf = (m     ) => `${m.place === 'party' ? 'Party' : 'Box'}, no. ${m.at + 1}`
-// With its level, and with its place if that is the same as well.
-function longName(mon     , desk      ) {
-  const hasTwin = desk.party.some(m => m.id !== mon.id && m.name === mon.name && m.level === mon.level)
-  return `${mon.name}, Lv ${mon.level}${hasTwin ? ` (${placeOf(mon)})` : ''}`
-}
-const nameOf = (mon     , desk      ) =>
-  desk.party.some(m => m.id !== mon.id && m.name === mon.name) ? longName(mon, desk) : mon.name
 
 // Those of yours that can evolve now by a press: ready, or by an item in the Bag. `short`: under its name.
 function growthsOf(page         , desk      )                                                          {
@@ -253,7 +245,7 @@ function growthsOf(page         , desk      )                                   
     .filter(m => m.place === 'party')
     .flatMap(mon => {
       const ways = (desk.detail(mon.id)?.growth ?? []).filter(g => !g.item || g.item.count > 0)
-      const name = nameOf(mon, desk)
+      const name = nameAmong(mon, desk)
       return ways.map(way => {
         const { into, item, off } = way
         const label = item ? `Use ${item.name} on ${name}` : evolves(name, way, ways)
@@ -820,7 +812,7 @@ export const dex                        = {
     const { mon, growth } = asked
     const { into } = growth
     return evolveQuestion(mon, growth, {
-      title: `${evolves(nameOf(mon, desk), growth, mon.growth ?? [])}?`,
+      title: `${evolves(nameAmong(mon, desk), growth, mon.growth ?? [])}?`,
       ...(into.name ? {} : { becomes: `It becomes ${intoName(into)}, which you haven't seen yet.` }),
     })
   },

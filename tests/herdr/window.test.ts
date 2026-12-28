@@ -936,7 +936,7 @@ test('what is news: caught, evolved, new in the Pokédex, a region complete', ()
     goal: { to: 'dex', at: `${unseen.number}`, form: `${unseen.number}-${caught.form}` },
   })
   const shiny = with_({ box: [...kanto.box, { ...caught, isShiny: true }] })
-  assert.equal(newsOf(kanto, shiny, no)!.text, '✨ Mew is in your box now.')
+  assert.equal(newsOf(kanto, shiny, no)!.text, 'Shiny Mew is in your box now.')
   const [lead, ...rest] = kanto.party
   const evolved = with_({ party: [{ ...lead!, kind: 'Charizard', name: 'Charizard', level: 36 }, ...rest] })
   assert.equal(newsOf(kanto, evolved, no)!.text, 'Charmeleon evolved into Charizard.')

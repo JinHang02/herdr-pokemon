@@ -42,11 +42,23 @@ export const formAt = (number               , form        ) => ({ at: `${number}
 export const intoName = ({ number, form, name }      ) =>
   name ?? `No. ${no(number)}${form === 'regular' ? '' : ', other form'}`
 /** Asked before one evolves. `becomes`: into what, in a sentence. */
+/** A shiny one by that first of all: it is what nobody wants to give the wrong stone, or to let go. */
+export const named = (m                               , shiny = 'shiny') => (m.isShiny ? `${shiny} ${m.name}` : m.name)
+export const placeOf = (m     ) => `${m.place === 'party' ? 'Party' : 'Box'}, no. ${m.at + 1}`
+/** With its level, and with its place if another in the party has the same. */
+export function longName(mon     , desk      ) {
+  const hasTwin = desk.party.some(m => m.id !== mon.id && named(m) === named(mon) && m.level === mon.level)
+  return `${named(mon)}, Lv ${mon.level}${hasTwin ? ` (${placeOf(mon)})` : ''}`
+}
+/** Its name alone, if no other in the party goes by it. */
+export const nameAmong = (mon     , desk      ) =>
+  desk.party.some(m => m.id !== mon.id && named(m) === named(mon)) ? longName(mon, desk) : named(mon)
+
 export const evolveQuestion = (
-  { id, name, species, form }     ,
+  { id, name, isShiny, species, form }     ,
   { into, item }        ,
   {
-    title = `Evolve ${name}?`,
+    title = `Evolve ${named({ name, isShiny })}?`,
     becomes = into.name ? `It becomes ${into.name}.` : "You haven't seen what it becomes yet.",
   } = {},
 )           => ({
@@ -210,17 +222,18 @@ export function newsOf(was      , now      , mine                         )     
       : {}
     if (!old)
       came.push({
-        text: `${m.isShiny ? '✨ ' : ''}${m.name} is in your ${m.place} now.`,
+        text: `${named(m, 'Shiny')} is in your ${m.place} now.`,
         goal: { to: m.place, at: m.id },
         ...more,
       })
-    else if (old.kind !== m.kind) evolved.push({ text: `${old.name} evolved into ${m.kind}.`, ...more })
-    else if (old.place !== m.place) moved.push({ text: `${m.name} is in your ${m.place} now.` })
-    else if (m.place === 'party' && m.level > old.level) grown.push({ text: `${m.name} grew to Lv ${m.level}.` })
+    else if (old.kind !== m.kind) evolved.push({ text: `${named(old, 'Shiny')} evolved into ${m.kind}.`, ...more })
+    else if (old.place !== m.place) moved.push({ text: `${named(m, 'Shiny')} is in your ${m.place} now.` })
+    else if (m.place === 'party' && m.level > old.level)
+      grown.push({ text: `${named(m, 'Shiny')} grew to Lv ${m.level}.` })
   }
   const gone = [...before.values()]
     .filter(m => !mine(m.id))
-    .map((m)       => ({ text: `${m.name} is no longer here.` }))
+    .map((m)       => ({ text: `${named(m, 'Shiny')} is no longer here.` }))
   const full = now.regions
     .filter((r, i) => r.caught === r.total && was.regions[i] && was.regions[i].caught < r.total)
     .map((r)       => ({ joy: `${r.name} is complete!`, text: `All ${r.total} caught.` }))

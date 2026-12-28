@@ -28,7 +28,7 @@ import {
   top,
 } from './kit.js'
                                                  
-import { evolveQuestion, formAt } from './window.js'
+import { evolveQuestion, formAt, longName, named, nameAmong } from './window.js'
                                                           
 
                                     
@@ -107,7 +107,7 @@ function worksOn(i           , desk      )                                      
   if (i.kind === 'candy') {
     const choices = desk.party
       .filter(m => i.owned && m.level < MAX_LEVEL)
-      .map(m => ({ label: `${m.name}, Lv ${m.level}`, go: { to: 'box'         , at: m.id } }))
+      .map(m => ({ label: longName(m, desk), go: { to: 'box'         , at: m.id } }))
     const notes = choices.length ? [] : [`Works on anyone in your party below Lv ${MAX_LEVEL}.`]
     return { title: 'Use it on', choices, notes }
   }
@@ -122,13 +122,13 @@ function worksOn(i           , desk      )                                      
     if (isGiven) {
       const off = m.held?.id === i.id ? { off: `${m.name} holds one already.` } : {}
       if (off.off) notes.push(off.off)
-      return { label: `Give to ${m.name}`, act: { do: 'give', id: m.id, item: i.id }, ...off }
+      return { label: `Give to ${nameAmong(m, desk)}`, act: { do: 'give', id: m.id, item: i.id }, ...off }
     }
     const growth = i.kind === 'evolve' ? growthOf(i, m.id, desk) : undefined
     const why = growth?.off
     if (why) notes.push(why)
-    if (!growth || !i.owned) return { label: `${m.name}, in your party`, go: { to: 'box', at: m.id } }
-    return { label: `Use on ${m.name}…`, set: { ask: `use ${m.id}` }, ...(why ? { off: why } : {}) }
+    if (!growth || !i.owned) return { label: `${nameAmong(m, desk)}, in your party`, go: { to: 'box', at: m.id } }
+    return { label: `Use on ${nameAmong(m, desk)}…`, set: { ask: `use ${m.id}` }, ...(why ? { off: why } : {}) }
   })
   for (const [species, all] of kinds) {
     const first = all[0] 
@@ -137,7 +137,7 @@ function worksOn(i           , desk      )                                      
     const total = desk.box.filter(m => m.species === species).length
     const many = all.length < total ? `${all.length} of ${total}` : `${all.length}`
     const kind = all.length < total || all.some(m => m.kind !== first.kind) ? speciesName(species) : first.kind
-    const label = all.length > 1 ? `${many} ${kind} in your box` : `${first.name}, in your box`
+    const label = all.length > 1 ? `${many} ${kind} in your box` : `${named(first)}, in your box`
     choices.push({
       label: label + (all.every(m => ids.get(m.id) === only) ? only : ''),
       go: { to: 'box', at: first.id, species },
@@ -259,7 +259,7 @@ export const mart = {
     const item = chosen(s, desk)
     const m = desk.party.find(m => s.ask === `use ${m.id}`)
     const growth = item && m && item.owned > 0 && growthOf(item, m.id, desk)
-    return growth && !growth.off ? evolveQuestion(m, growth) : null
+    return growth && !growth.off ? evolveQuestion(m, growth, { title: `Evolve ${nameAmong(m, desk)}?` }) : null
   },
   menu(s, desk) {
     const ware = wareOf(s, desk)

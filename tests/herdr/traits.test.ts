@@ -8,9 +8,11 @@ import { deskFor } from '../desk-sample'
 import { drawn, WINDOWS } from './stand-in'
 import { TRAITS } from './traits'
 
-const { box, speechOf } = await import('../../src/herdr/view-box')
+const { box, joins, slotsOf, speechOf } = await import('../../src/herdr/view-box')
 const { dex } = await import('../../src/herdr/view-dex')
+const { mart, toShelf, wareOf } = await import('../../src/herdr/view-mart')
 const { party } = await import('../../src/herdr/view-party')
+const { evolveQuestion } = await import('../../src/herdr/window')
 
 const SIGN = /\/(shiny|male|female|item|ball|eye|lock)\.svg$/
 /** Its signs that nothing explains, and every word it has, read or pointed at. */
@@ -81,4 +83,41 @@ test('one that never evolves, is held back or comes from a newer version says so
     }
   }
   assert.equal(seen.size, 6, [...seen].join())
+})
+
+test('of three alike in the party each choice says which one it is for, and that one of them is shiny', () => {
+  const desk = deskFor(TRAITS.twins)
+  const choices = (id: string) =>
+    wareOf({ ...mart.start(desk), ...toShelf(desk.shelf().find(i => i.id === id)!.tab, desk), at: id }, desk)!
+      .works.choices.slice(0, 3)
+      .map(c => c.label)
+  const three = (says: (name: string) => string) =>
+    ['shiny Eevee', 'Eevee, Lv 22 (Party, no. 2)', 'Eevee, Lv 22 (Party, no. 3)'].map(says)
+  assert.deepEqual(
+    choices('thunder-stone'),
+    three(name => `Use on ${name}…`),
+  )
+  assert.deepEqual(
+    choices('lucky-egg'),
+    three(name => `Give to ${name}`),
+  )
+  assert.deepEqual(
+    choices('water-stone'),
+    three(name => `${name}, in your party`),
+  )
+  assert.deepEqual(choices('rare-candy'), ['shiny Eevee, Lv 22', ...three(name => name).slice(1)])
+  const ask = { ...mart.start(desk), at: 'thunder-stone', tab: 'Stones' as const, ask: 'use p1' }
+  assert.equal(mart.question(ask, desk)!.title, 'Evolve Eevee, Lv 22 (Party, no. 2)?')
+  const s = { ...BOX, at: 'b2' }
+  assert.deepEqual(
+    slotsOf(s, desk).map(slot => slot.choice?.label),
+    ['shiny Eevee, Lv 22', 'Eevee, Lv 22, second', 'Eevee, Lv 22, third'].map(name => `Swap with ${name}`),
+  )
+  const [shiny, plain] = desk.party
+  assert.match(
+    joins(desk.box[1]!, shiny, desk, true),
+    /^Eevee Lv 22 joins and leads\. Shiny Eevee Lv 22 goes to the box\.$/,
+  )
+  assert.equal(evolveQuestion(shiny!, desk.detail(shiny!.id)!.growth![0]!).title, 'Evolve shiny Eevee?')
+  assert.equal(evolveQuestion(plain!, desk.detail(plain!.id)!.growth![0]!).title, 'Evolve Eevee?')
 })

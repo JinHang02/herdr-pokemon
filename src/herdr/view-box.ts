@@ -33,7 +33,7 @@ import {
   typeIcon,
 } from './kit'
 import type { ButtonProps, CardProps, Dragging, Mark, Picture, Spot, Ui } from './kit'
-import { evolveQuestion, formAt, intoName } from './window'
+import { evolveQuestion, formAt, intoName, named } from './window'
 import type { Choice, Goal, Group, Hands, Place, Question, View } from './window'
 
 export type BoxPlace = Place & {
@@ -117,7 +117,7 @@ export const twinsOf = (desk: Desk, m: Mon) =>
 export const placeIfAlike = (desk: Desk, m: Mon) =>
   m.place === 'box' && read(desk).looks.get(looksOf(m))! > 1 ? `no. ${m.at + 1}` : undefined
 
-const called = (m: Mon) => `${m.name} Lv ${m.level}`
+const called = (m: Mon) => `${named(m, 'Shiny')} Lv ${m.level}`
 /** In one sentence, for a screen reader. */
 export const speechOf = (m: Mon) =>
   [
@@ -219,8 +219,8 @@ export function slotsOf(s: BoxPlace, desk: Desk): Slot[] {
     const isAimed = mon !== undefined && mon.id === s.aim
     if (m?.place !== 'box') return { ...(mon ? { mon } : {}), isAimed }
     if (!mon) return { choice: { label: 'Move to party', act: { do: 'move', id: m.id, to: 'party' } }, isAimed }
-    const isAlike = party.some(o => o !== mon && o.name === mon.name && o.level === mon.level)
-    const label = `Swap with ${mon.name}, Lv ${mon.level}${isAlike ? `, ${PLACES[i]}` : ''}`
+    const isAlike = party.some(o => o !== mon && named(o) === named(mon) && o.level === mon.level)
+    const label = `Swap with ${named(mon)}, Lv ${mon.level}${isAlike ? `, ${PLACES[i]}` : ''}`
     return { mon, choice: { label, act: { do: 'swap', out: mon.id, in: m.id } }, isAimed }
   })
 }
