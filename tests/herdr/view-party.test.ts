@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import type { Desk } from '../../src/game/desk'
 import { MAX_PARTY, xpForLevel } from '../../src/game/save'
 import type { BoxPlace } from '../../src/herdr/view-box'
-import { SCENES } from '../desk-sample'
+import { deskFor, inParty, SAVES, SCENES } from '../desk-sample'
 import { drawn, WINDOWS } from './stand-in'
 
 const { actsOf, party, progressOf } = await import('../../src/herdr/view-party')
@@ -23,7 +23,12 @@ test('every save at every size shows who is there, and free places for the rest'
       for (const m of desk.party) {
         assert.ok(texts.includes(m.name) && texts.includes(`Lv ${m.level}`), what)
         assert.ok(ids.includes(m.id), what)
-        assert.ok(texts.includes(desk.detail(m.id)!.toNext), what)
+        // In the smallest it is told under the cards, of the one chosen.
+        if (size[0]! > 800 || m === desk.party[0])
+          assert.ok(
+            texts.some(text => text.startsWith(desk.detail(m.id)!.toNext)),
+            what,
+          )
       }
       const free = texts.filter(text => text.startsWith('A free place.')).length
       assert.equal(free, desk.party.length ? MAX_PARTY - desk.party.length : 0, what)
@@ -52,6 +57,20 @@ test('each of the three can be chosen, and all there is to do with it is there a
           what,
         )
       }
+})
+
+test('Evolve names what it leads to, whatever a stone could do too', () => {
+  const save = SAVES.kanto
+  const seen = { slowbro: { seen: 1, first: 1 }, slowking: { seen: 1, first: 1 } }
+  const three = [inParty('p0', 'slowpoke', 37), ...save.party.slice(1)]
+  const desk = deskFor({ ...save, party: three, dex: { ...save.dex, ...seen } })
+  assert.ok(drawn(party, desk, at(desk)).texts.includes('Evolve into Slowbro'))
+})
+
+test('what is told of it is told once', () => {
+  const desk = SCENES.resting.desk!
+  const { texts } = drawn(party, desk, at(desk))
+  assert.equal(texts.filter(text => text === 'Your Pokémon are resting.').length, 1)
 })
 
 test('who takes its place is picked in the PC Box, which waits for that one', () => {

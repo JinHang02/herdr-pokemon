@@ -18,7 +18,7 @@ This is for the person who plays, once the mod is [installed](INSTALL.md).
 The status row is the thin row at the bottom of the window or the sidebar, if your layout has one. In a menu the arrow keys choose, Enter presses and Escape closes.
 
 - **XP and ₽:** your agents earn both, ₽10 for each XP. [What pays how much](INSTALL.md#5-connect-the-agents-if-they-want). Up to three Pokémon are in the party, and only those get XP; the PC Box has room for 960 more.
-- **Evolving:** a Pokémon that glows gold is ready. Click it and choose EVOLVE, or use its button on the Party page. You see it change; Escape ends that early, and it has evolved all the same. After `evolve auto` in the command box they evolve by themselves.
+- **Evolving:** a Pokémon that glows gold is ready. Click it and choose EVOLVE, or use its button on the Party page. You see it change; Escape or a click ends that early, and it has evolved all the same. After `evolve auto` in the command box they evolve by themselves.
 - **When nobody sees it:** while the strip is hidden, behind another window, or on a locked screen, XP and time together go on, and wild Pokémon wait. They also wait while one of the five windows is open: the next one comes some seconds after it, and one that is there already stands still for up to 5 minutes. `off` in the command box lets your Pokémon rest and stops all motion; `on` brings them back.
 
 ## Catch a wild one

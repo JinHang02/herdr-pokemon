@@ -168,6 +168,15 @@ test(
   },
 )
 
+test('one with a nickname evolves under it', SLOW, async ($, on) => {
+  const party = [member('eevee', { id: 'e', gender: 'male', nickname: 'Mochi' })]
+  const w = await stoneWorld($ as never, on as never, withEevee({ party }))
+  const band = await mountText($)
+  await cmd($, 'pokemon', 'give water stone eevee')
+  await w.clock.advance(1500)
+  expect((await look(band)).text).toBe('What? MOCHI is evolving!')
+})
+
 test('the white style shows the off-white stage', SLOW, async ($, on) => {
   const w = await stoneWorld($ as never, on as never)
   const band = await mountText($)

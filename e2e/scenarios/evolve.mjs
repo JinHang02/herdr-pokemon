@@ -117,6 +117,8 @@ export default async function (sandbox) {
 
   // By friendship, in the gradient style.
   await away('flareon')
+  // What comes within a second of the last screen takes its keys over.
+  await sleep(1000)
   say('pokemon evolution gradient')
   await out('pichu')
   say('pokemon evolve pichu')

@@ -2815,7 +2815,8 @@ function screenLines(s        , columns        , rows        )              {
   const mood = status.mood
   const ms = mood?.kind === 'evolve' ? mood.t * TICK_MS : SCREEN_MS
   const { from, to, style } = s
-  const { img, text } = evolutionFrame({ style, ms, from, to, fromName: from.name, toName: to.name, columns, rows })
+  const fromName = save.party.find(m => m.id === s.key)?.nickname ?? from.name
+  const { img, text } = evolutionFrame({ style, ms, from, to, fromName, toName: to.name, columns, rows })
   return textRows(img, { x: TEXT_COLUMN, y: rows - 2, text, fg: BOX.text, bg: BOX.fill })
 }
 

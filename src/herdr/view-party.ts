@@ -272,8 +272,9 @@ function three(hands: Box): Element {
 function groupsOf(hands: Box, a: ReturnType<typeof actsOf>, all: MonDetail) {
   const { ui } = hands
   const off = (offer: Offer) => ({ off: offer.off ?? hands.off ?? undefined })
-  // The one way there is, by the name of what it leads to, if that is known.
-  const into = all.growth?.length === 1 ? all.growth[0]!.into.name : null
+  // The one way without an item, by the name of what it leads to, if that is known.
+  const plain = all.growth?.filter(g => !g.item)
+  const into = plain?.length === 1 ? plain[0]!.into.name : null
   const grow = a.grow.map((c, i) =>
     press(
       hands,
@@ -287,7 +288,8 @@ function groupsOf(hands: Box, a: ReturnType<typeof actsOf>, all: MonDetail) {
     ...a.lacks.map((c, i) => press(hands, `lack-${i}`, c, { kind: 'link' })),
   ])
   const held = all.held && itemById(all.held.id)?.text.replace(/^An item to be held by [^.]*\. /, '')
-  const notes = (texts: (string | null | undefined)[]) => texts.flatMap(text => (text ? [note(ui, { text })] : []))
+  const notes = (texts: (string | null | undefined)[]) =>
+    [...new Set(texts)].flatMap(text => (text ? [note(ui, { text })] : []))
   return [
     {
       title: 'Grow',
@@ -296,7 +298,7 @@ function groupsOf(hands: Box, a: ReturnType<typeof actsOf>, all: MonDetail) {
         ...(a.candy ? [press(hands, 'candy', a.candy.choice)] : []),
         ...(a.still ? [press(hands, 'still', a.still)] : []),
       ],
-      about: [...notes([a.candy?.text]), ...(a.lacks.length ? [lacks] : []), ...notes([...a.how, ...a.why])],
+      about: [...notes([a.candy?.text, ...a.how, ...a.why]), ...(a.lacks.length ? [lacks] : [])],
     },
     {
       title: 'Item',

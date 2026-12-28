@@ -101,7 +101,8 @@ export function person(box) {
       await till(s => s.screen === 'scene')
       if (name) (await sleep(700), shot(name))
       run('pokemon.key escape')
-      await till(s => s.screen !== 'scene' && s.desk?.hasKeys && !s.desk.isWaiting, 3000)
+      // A search it was asked from has a focus of its own.
+      await till(s => s.screen !== 'scene' && (s.desk?.hasKeys || s.desk?.at === 'search') && !s.desk.isWaiting, 3000)
     },
     words,
     says,

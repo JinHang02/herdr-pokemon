@@ -293,10 +293,13 @@ export function actionsOf(s: BoxPlace, desk: Desk): Actions {
   const works = !isIn && owned.find(g => g.item)?.item
   const withOff = (choice: Offer, why?: string): Offer => (why ? { ...choice, off: why } : choice)
   const take: Offer | undefined = m.held && withOff({ label: `Take ${m.held.name}`, act: { do: 'take', id } }, off.take)
-  const canGrow = m.number !== null && stagesOf(m.species, m.form, m.gender).length > 0
+  // The Everstone holds no stone back, nor one that has nothing left to become.
+  const canGrow =
+    m.number !== null &&
+    stagesOf(m.species, m.form, m.gender).some(({ way }) => way.kind !== 'item' && way.kind !== 'shed')
   const release = withOff({ label: 'Release…', isBad: true, set: { ask: 'release' } }, off.release)
   const item =
-    !isIn || !isStill
+    !isIn || !isStill || !canGrow
       ? (take ?? (isIn ? { label: 'Give item', set: { edit: 'item' as const, name: undefined } } : undefined))
       : undefined
   const { candy } = m

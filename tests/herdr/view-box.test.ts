@@ -414,6 +414,13 @@ test('the Everstone stops one that could evolve and lets it go again', () => {
   const last = withLead({ species: 'charizard' })
   assert.equal(actionsOf(at(last, { at: 'p0' }), last).still, undefined)
   assert.equal(actionsOf(at(kanto), kanto).still, undefined)
+  // It holds no stone back, and one that a stone made evolve gives it back.
+  assert.equal(actionsOf(at(kanto, { at: 'p2' }), kanto).still, undefined)
+  const done = withLead({ species: 'vaporeon', heldItem: 'everstone' })
+  assert.deepEqual(actionsOf(at(done, { at: 'p0' }), done).item, {
+    label: 'Take Everstone',
+    act: { do: 'take', id: 'p0' },
+  })
 })
 
 // ── Looking after one ──

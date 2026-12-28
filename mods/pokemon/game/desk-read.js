@@ -318,7 +318,8 @@ function build(at          , rev        )       {
     return { level: next, into: lv === next ? [] : intosOf(due(m, next), m), ...(off ? { off } : {}) }
   }
 
-  function evolvesOf({ heldItem, ...m }        , isInParty         )         {
+  function evolvesOf(whole        , isInParty         )         {
+    const { heldItem, ...m } = whole
     const mine = stagesOf(m.species, m.form, m.gender)
     if (heldItem === 'everstone' && mine.some(({ way }) => way.kind !== 'item' && way.kind !== 'shed'))
       return "won't evolve by itself while it holds the Everstone"
@@ -332,7 +333,7 @@ function build(at          , rev        )       {
     for (const s of stages) {
       const only = isOwn ? undefined : onlyFor(m.species, m.form, s)
       const isTold =
-        s.way.kind === 'item' ? isInParty && !only : mine.length > 0 && dueOf(at, m, undefined, [s]).length > 0
+        s.way.kind === 'item' ? isInParty && !only : mine.length > 0 && dueOf(at, whole, undefined, [s]).length > 0
       if (isTold || s.way.kind === 'shed') continue
       const { time, ...way } = { time: undefined, ...s.way }
       const isSplit = time && time !== 'full-moon'
