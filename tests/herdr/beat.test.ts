@@ -37,7 +37,7 @@ Object.assign(globalThis, {
 const KIT = `
   const h = globalThis.herdrs
   const el = new Proxy(() => {}, { get: (_, k) => k === 'then' ? undefined : () => el })
-  export const div = () => el, h_flex = div, v_flex = div, image = div, Button = { new: div }, Input = {}, InputState = {}, ScrollHandle = {}, PathBuilder = {}, VirtualListScrollHandle = {}, Scrollbar = {}, Popup = {}, svg = div, v_virtual_list = div, View = class {}
+  export const div = () => el, h_flex = div, v_flex = div, image = div, Button = { new: div }, Input = {}, InputState = {}, ScrollHandle = { new: div }, PathBuilder = {}, VirtualListScrollHandle = ScrollHandle, Scrollbar = {}, Popup = {}, svg = div, v_virtual_list = div, View = class {}
   export const settings = () => (h.reads++, { zoom: h.zoom }), theme = () => (h.reads++, {}), window = () => ({ visible: h.isVisible }), props = () => h.given
   export const checking = () => false, nextCommand = () => new Promise(() => {}), focused = () => null, closeOverlay = () => {}, openOverlay = () => (h.opened++, 'o1'), run = name => void h.runs.push(name), notify = () => {}, setShared = () => {}, shared = () => null
   export const layout = () => ({ children: [{ id: 'pokemon', hidden: h.isHidden, size: { px: h.px }, content: { mod: 'pokemon' } }] })

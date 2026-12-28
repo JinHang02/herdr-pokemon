@@ -52,7 +52,7 @@ test('the item list starts with TAKE when holding, then the bag with counts and 
     ],
   })
   const list = entries(at('items'), d)
-  expect(list.map(e => e.label)).toEqual(['TAKE oran-berry', 'Thunder Stone ×2', 'Potion ×1', 'CANCEL'])
+  expect(list.map(e => e.label)).toEqual(['TAKE Oran Berry', 'Thunder Stone ×2', 'Potion ×1', 'CANCEL'])
   expect(list[1]!.tag).toBe('→ Raichu')
   expect(act(at('items', { sel: 1 }), 'enter', d, 1).run).toEqual({ kind: 'give', item: 'thunder-stone' })
   expect(act(at('items'), 'enter', d, 1)).toEqual({ menu: null, run: { kind: 'take' } })
