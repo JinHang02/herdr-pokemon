@@ -798,6 +798,29 @@ export const CASES: Case[] = [
   ['tox --notest', 'zero', 'tox --notest', '  py: OK (0.20 seconds)\n  congratulations :) (0.21 seconds)'],
   ['nox -l', 'zero', 'nox -l', '* tests\n\nsessions marked with * are selected, sessions marked with - are skipped.'],
   ['nox --install-only', 'zero', 'nox --install-only', 'nox > Skipping pytest run, as --install-only is set.'],
+  // One session alone, skipped as its Python isn't there.
+  [
+    'nox, skipped',
+    'zero',
+    'nox -s a',
+    'nox > Running session a\nnox > Session a skipped: Python interpreter 3.9 not found.',
+  ],
+  ['nox --usage', 'zero', 'nox --usage a', 'Runs the tests.'],
+  ['vitest bench', 'zero', 'npx vitest bench --run', ' BENCH  Summary\n\n  a - a.bench.ts > sums'],
+  ['vitest -v', 'zero', 'npx vitest -v', 'vitest/5.1.2 darwin-arm64 node-v26.0.0'],
+  [
+    'pytest --cache-show',
+    'zero',
+    'pytest --cache-show',
+    '===== test session starts =====\ncachedir: /x/.pytest_cache\ncache is empty',
+  ],
+  ['gradle -m', 'zero', './gradlew test -m', ':compileJava SKIPPED\n:test SKIPPED\n\nBUILD SUCCESSFUL in 1s'],
+  ['gradle -v', 'zero', './gradlew test -v', 'Gradle 9.2.1'],
+  ['maven -v', 'zero', 'mvn test -v', 'Apache Maven 3.9.11'],
+  ['make -nk', 'zero', 'make test -nk', 'echo 5 passed'],
+  ['make -kn', 'zero', 'make test -kn', 'echo 5 passed'],
+  ['make -v', 'zero', 'make test -v', 'GNU Make 3.81'],
+  ['phpunit --generate-configuration', 'zero', 'phpunit --generate-configuration', 'Generated phpunit.xml in /x'],
   ['make -n', 'zero', 'make test -n', 'echo 5 passed'],
   ['make --just-print', 'zero', 'make test --just-print', 'echo 5 passed'],
   ['go test -c', 'zero', 'go test -c ./pkg', ''],
@@ -837,6 +860,8 @@ export const CASES: Case[] = [
   ['turbo, more tasks and options behind', 'passed', 'turbo run build test:unit --filter=web', TURBO(2, 2)],
   // The same letters are something else to another runner.
   // `-V` shows the output of CTest's tests; Maven and Gradle tell their version with it and go on.
+  ['vitest run -v', 'passed', 'npx vitest run -v', VITEST],
+  ['make -j', 'passed', 'make test -kj4 -Otarget', PYTEST],
   ['ctest -V', 'passed', 'ctest -V', CTEST('100% tests passed out of 2')],
   ['ctest -V | tail', 'passed', 'ctest --test-dir build -j8 -V | tail -20', CTEST('100% tests passed out of 2')],
   ['ctest -V', 'failed', 'ctest -V | tail -20', CTEST('50% tests passed, 1 tests failed out of 2')],

@@ -31,7 +31,7 @@ export const RUNNERS: Runner[] = [
       /^(?:npm (?:ERR!|error)|.?ELIFECYCLE\b.* failed\b|error Command failed\b|error: script ".*" (?:exited|was terminated)\b)/m,
   },
   { run: 'jest', failed: /^Jest: .*\bnot (?:met|meet)\b/m },
-  { run: 'vitest', asks: /^ (?:list|init)\b/, failed: /^ERROR: .*\bnot (?:met|meet)\b/m },
+  { run: 'vitest', asks: /^ (?:list|init|bench|-v)(?: |$)/, failed: /^ERROR: .*\bnot (?:met|meet)\b/m },
   { run: 'mocha|playwright test|claude plugin test', asks: / -V(?: |$)/ },
   { run: 'just test', failed: /^error: [Rr]ecipe `.*` failed\b/m },
   { run: 'deno test', failed: /^FAILED [(|]/m },
@@ -63,7 +63,7 @@ export const RUNNERS: Runner[] = [
   },
   {
     run: 'pytest',
-    asks: / -V(?: |$)/,
+    asks: / (?:-V|--cache-show\S*)(?: |$)/,
     failed: /^FAILED \S+::|^ERROR: file or directory not found: /m,
     none: /\bcollected 0 items\b/,
   },
@@ -82,8 +82,9 @@ export const RUNNERS: Runner[] = [
   // Why nox skipped a session is in the words of its author.
   {
     run: 'nox',
-    asks: /^(?:(?! -- ).)* (?:-l|--install-only)(?: |$)/,
+    asks: /^(?:(?! -- ).)* (?:-l|--install-only|--usage)(?: |$)/,
     failed: /^nox > (?:\[.*?\] )?(?:\*|Session) (?:(?!:? skipped\b).)* (?:failed|aborted)\b/m,
+    none: /(?<![^])(?![^]*^nox > (?:\[.*?\] )?Session .* was successful\b)[^]*^nox > (?:\[.*?\] )?Session .* skipped\b/m,
   },
   {
     run: 'go test',
@@ -118,6 +119,7 @@ export const RUNNERS: Runner[] = [
   },
   {
     run: 'phpunit',
+    asks: / --(?:generate|migrate|validate|show-effective)-configuration\b/,
     failed: /^(?:FAILURES|ERRORS)!/m,
     passed: /^OK \([1-9]|^OK, but .*\nTests: ([1-9]\d*), (?!.*Skipped: \1\b)/m,
     none: /^OK, but .*\nTests: (\d+), .*Skipped: \1\b/m,
@@ -126,13 +128,14 @@ export const RUNNERS: Runner[] = [
   // have compiled.
   {
     run: raw`(mvn|\./mvnw) test`,
-    asks: / -D(?:skipTests|maven\.test\.skip)(?!=false)/,
+    asks: / (?:-v(?: |$)|-D(?:skipTests|maven\.test\.skip)(?!=false))/,
     failed: /^(?:\[\w+\] )?(?:BUILD FAILURE\b|Tests(?: run)?: (?!.*elapsed)\d+,.* (?:Failures|Errors): [1-9])/m,
     passed: /^\[\w+\] Tests run: (?!.*elapsed)([1-9]\d*), .*Skipped: (?!\1\b)[^]*^\[INFO\] BUILD SUCCESS/m,
   },
   // Of its projects some may have no tests.
   {
     run: raw`(gradle|\./gradlew) test`,
+    asks: / -[mv](?: |$)/,
     failed: /^BUILD FAILED\b/m,
     none: /(?<![^])(?![^]*^> Task \S*[tT]est(?: (?!NO-SOURCE|SKIPPED)|$))[^]*^> Task \S*[tT]est (?:NO-SOURCE|SKIPPED)$/m,
     well: /^BUILD SUCCESSFUL\b/m,
@@ -159,7 +162,7 @@ export const RUNNERS: Runner[] = [
   },
   {
     run: 'make test',
-    asks: / (?:-[nqt]|--(?:just-print|recon|question|touch))(?: |$)/,
+    asks: / (?:-[BdeikRrSsw]*[nqtv]\w*|--(?:just-print|recon|question|touch))(?: |$)/,
     failed: /^\S*make(?:\[\d+\])?: \*\*\* /m,
     none: /^make: (?:[`']test' is up to date|Nothing to be done for [`']test')/m,
   },
