@@ -5,9 +5,9 @@ const XP = { reply: 2, tests: 5, commit: 10 }
 // Each matches the start of one command, after any prefixes `commandAt` strips.
 const TEST =
   /^(pytest|jest|vitest|mocha|rspec|phpunit|unittest|tox|nox|--test|manage\.py test|(go|cargo|deno|dotnet|swift|mvn|gradle|make|just|bazel|playwright) test|\.\/mvnw test|\.\/gradlew test|claude plugin test|(npm|pnpm|yarn|bun) t|(npm|pnpm|yarn|bun)( run)? test(?:[:.-][\w:.-]*)?)(\s|$)/
-// Asks a runner about itself (version, help, the tests it would run) without running any.
+// Asks a runner about itself (version, help, the tests it would run) or tells it to leave them out, without running any.
 const NO_RUN =
-  /\s(-h|--help|-V|--version|--co|--collect-only|--fixtures|--markers|--listTests|--showConfig|--no-run|-list|--list)(\s|=|$)/
+  /^vitest (list|init)\b|\s(-h|--help|-V|--version|--co|--collect-only|--fixtures|--markers|--showConfig|--no-run|--dry-run|--init|--clearCache|-DskipTests|-list|--list[\w-]*)(\s|=|$)/
 const BUILD =
   /^(tsc|ruff|eslint|mypy|pyright|make|gradle|\.\/gradlew|mvn|cargo (build|check|clippy)|go (build|vet)|docker( compose)? build|(npm|pnpm|yarn|bun)( run)? (build|lint|typecheck))(\s|$)/
 // Global options may come first, some with a value: git -C repo commit.
@@ -75,14 +75,19 @@ const FAILED = oneOf(
 )
 const PASSED = oneOf(
   `${count('Test (?:Files|Suites)|Tests')}[1-9]\\d* pass(?:ed|ing)?\\b`,
-  String.raw`^[1-9]\d* (?:examples?|tests?), 0 failures|^OK(?: \(|$)|^test result: ok\. [1-9]|^[ℹ#] pass +[1-9]`,
+  String.raw`^(?<all>[1-9]\d*) (?:examples?|specs?|tests?), 0 failures(?!, \k<all> pending)|^OK \([1-9]|^test result: ok\. [1-9]|^[ℹ#] pass +[1-9]`,
+  String.raw`^Ran (?<ran>[1-9]\d*) tests? in .*\n+OK\b(?! \(skipped=\k<ran>\))`,
   // Maven's count is of one module, and another may not have compiled.
   String.raw`^\[\w+\] Tests run: (?!.*elapsed)(?<run>[1-9]\d*), .*Skipped: (?!\k<run>\b)[^]*^\[INFO\] BUILD SUCCESS`,
   String.raw`^ok[ \t]+\S+[ \t]+(?:[\d.]+s|\(cached\))(?!.*no tests to run)|^Passed! .*Passed: +[1-9]`,
 )
 const NO_TESTS = oneOf(
-  String.raw`\b[Nn]o tests? (?:ran|(?:were )?found|files?|to run)\b|\bcollected 0 items\b|^Ran 0 tests\b|^running 0 tests`,
-  String.raw`${count('Tests')}\d+ (?:skipped|deselected)\b|^[ \t]*0 passing\b|^0 examples\b|^[ℹ#] pass +0$`,
+  String.raw`\b[Nn]o tests? (?:ran|(?:were )?found|files?|to run|executed|modules|targets|is available|matches)\b|\bcollected 0 items\b`,
+  String.raw`\bNo specs found\b|\bfind any files to test\b|^running 0 tests|^Ran 0 tests\b|^ +Total: +0$|\n\n +\d+ tests? skipped$`,
+  String.raw`${count('Tests')}(?:\d+ (?:skipped|deselected)|0 pass(?:ed|ing)?)\b|^0 examples\b|^[ℹ#] pass +0$`,
+  String.raw`^(?<all>\d+) (?:examples?|specs?), 0 failures, \k<all> pending|^Ran (?<ran>\d+) tests? in .*\n+OK \(skipped=\k<ran>\)`,
+  // Swift has two kinds of tests, each with its count.
+  String.raw`^\W*Executed 0 tests\b(?![^]*^\W*Test run with [1-9])`,
 )
 // What a filter after the tests took away may be the failures: one that asks for the passes alone, or that cut off the
 // start of a summary. PowerShell's have names of their own. One that takes the empty lines alone hides nothing.

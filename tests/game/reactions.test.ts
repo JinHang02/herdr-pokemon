@@ -113,6 +113,16 @@ test('a pipe, a `;` or a `||` hides how a test went: the summary in its output d
       streak: 0,
     })
   }
+  // Seen to have passed, it needs no summary: one that names what was left out only is no proof that none ran.
+  for (const [cmd, said] of [
+    ['npm test', '  1 test passed\n  1 test skipped'],
+    ['swift test', 'Executed 0 tests, with 0 failures\n✔ Test run with 2 tests in 1 suite passed after 0.001 seconds.'],
+    [
+      'swift test',
+      'Executed 3 tests, with 0 failures\n✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.',
+    ],
+  ] as const)
+    expect(classify('Bash', cmd, false, 0, said).xp).toBe(5)
   // Output only matters for a test whose result is hidden: a plain command's output is never read.
   expect(classify('Bash', 'cat report.txt', false, 0, '3 passed').happenings).toEqual([])
   // A plain command failing never faints at once, even when it names a tool.
