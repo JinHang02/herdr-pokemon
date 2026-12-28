@@ -24,7 +24,7 @@ import { createUpdates } from './update'
 
 export type Place = 'strip' | 'screen'
 export type Drawn =
-  | { kind: 'pixels'; scene: Layers; pills: { element: string; lines: TextRun[][] }[] }
+  | { kind: 'pixels'; scene: Layers; pills: { element: string; lines: TextRun[][] }[]; isDue: boolean }
   // `film`: which evolution it is, if any.
   // `idle`: its last line while the keys go elsewhere.
   | {
@@ -306,7 +306,7 @@ function stripIn(tree: Node | null): Drawn | null {
   const { scene } = tree.props.children.find((c: Node) => c.type === 'Raster').props
   prepare(scene)
   const pills = clients.strip.keys().map(element => ({ element, lines: linesIn(clients.strip.get(element)!.tree) }))
-  return { kind: 'pixels', scene, pills }
+  return { kind: 'pixels', scene, pills, isDue: glance().isDue }
 }
 
 function screenIn(tree: Node | null): Drawn | null {
@@ -325,7 +325,7 @@ function screenIn(tree: Node | null): Drawn | null {
 
 function isSame(a: Drawn | null, b: Drawn | null) {
   if (a?.kind !== 'pixels' || b?.kind !== 'pixels') return JSON.stringify(a) === JSON.stringify(b)
-  return isSameScene(a.scene, b.scene) && JSON.stringify(a.pills) === JSON.stringify(b.pills)
+  return a.isDue === b.isDue && isSameScene(a.scene, b.scene) && JSON.stringify(a.pills) === JSON.stringify(b.pills)
 }
 
 async function draw(place: Place) {

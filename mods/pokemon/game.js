@@ -24,7 +24,7 @@ import { createUpdates } from './update.js'
 
                                       
                    
-                                                                                       
+                                                                                                       
                                            
                                                        
      
@@ -306,7 +306,7 @@ function stripIn(tree             )               {
   const { scene } = tree.props.children.find((c      ) => c.type === 'Raster').props
   prepare(scene)
   const pills = clients.strip.keys().map(element => ({ element, lines: linesIn(clients.strip.get(element) .tree) }))
-  return { kind: 'pixels', scene, pills }
+  return { kind: 'pixels', scene, pills, isDue: glance().isDue }
 }
 
 function screenIn(tree             )               {
@@ -325,7 +325,7 @@ function screenIn(tree             )               {
 
 function isSame(a              , b              ) {
   if (a?.kind !== 'pixels' || b?.kind !== 'pixels') return JSON.stringify(a) === JSON.stringify(b)
-  return isSameScene(a.scene, b.scene) && JSON.stringify(a.pills) === JSON.stringify(b.pills)
+  return a.isDue === b.isDue && isSameScene(a.scene, b.scene) && JSON.stringify(a.pills) === JSON.stringify(b.pills)
 }
 
 async function draw(place       ) {

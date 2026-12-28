@@ -2987,6 +2987,7 @@ async function clickBand($                 , click       ) {
   feel('activity')
   // Under a screen the menu would come up by itself once that closes, and take the keys.
   if (hasCover()) return
+  if (!save.party.length) return openDueDialog($)
   const { x, ys } = clickPixels(click)
   const at = ys.map(y => paintedBy(x, y)).find(p => typeof p === 'object' && p !== null)
   const m = at && save.party.find(p => p.id === fitted?.keys[at.party])
@@ -3366,6 +3367,8 @@ export const glance = () => ({
   ball: pitch?.phase ?? null,
   menu: menu?.id ?? null,
   isDrawn: band !== null,
+  // A click on the strip asks for the first partner.
+  isDue: !save.party.length && !hasCover() && !isVisited() && Boolean(dueStarter(save.journey)),
   ticks: tickNo,
 })
 

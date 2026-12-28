@@ -121,6 +121,7 @@ const SIGN_HEIGHT = 26
 const SIGN_PAD = 10
 const SIGN_TEXT = 13
 const SIGN_ICON = 15
+const DUE = 'Click here to choose your partner'
 // What Menu takes with the edges around it, and the coin with the gap beside it.
 const MENU_WIDTH = 110
 const COIN_WIDTH = 22
@@ -451,6 +452,32 @@ export default class Pokemon extends View {
       test.frames++
       test.drawMs += Date.now() - from
     }
+    // Under Menu's pages, on a strip so narrow that they come this far down. It lets the click through to the scene.
+    if (drawn.isDue)
+      root.child(
+        h_flex()
+          .absolute()
+          .top(SIGN_HEIGHT + 12)
+          .left(6)
+          .right(6)
+          .justify_center()
+          .child(
+            div()
+              .id('due')
+              .role('status')
+              .accessibility_label(DUE)
+              .min_w(0)
+              .px(SIGN_PAD)
+              .py(4)
+              .rounded(SIGN_HEIGHT / 2)
+              .bg(SIGN)
+              .text_color('#ffffff')
+              .text_size(SIGN_TEXT)
+              .font_family(font())
+              .font_semibold()
+              .child(DUE),
+          ),
+      )
     return root.child(this.signs(drawn.pills))
   }
 

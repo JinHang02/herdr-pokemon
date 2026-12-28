@@ -46,6 +46,33 @@ test('the party comes over, is drawn, and a click on it opens its menu on the sc
   await until(() => game.state().screen === null)
 })
 
+test('the first partner put off, the empty strip says so and a click on it asks again; with a party it says nothing', async t => {
+  const journey = { current: 'kanto', tickets: [], starters: { kanto: 'due' } }
+  const of = (party: object[]) => ({ [STORE]: JSON.stringify({ save: { ...save, party, journey }, imported: true }) })
+  const { game, copy, until, view } = await open(of([]))
+  t.after(copy())
+  const isDue = () => {
+    const drawn = view()
+    return drawn?.kind === 'pixels' && drawn.isDue
+  }
+  const asks = (is: boolean) =>
+    until(() => (view(), game.view('screen', 100, 24), (game.state().screen === 'dialog') === is))
+  await asks(true)
+  await until(() => view() && !isDue())
+  game.close()
+  await asks(false)
+  await until(isDue)
+  game.input('strip', { x: 100, y: 10 })
+  await asks(true)
+  await until(() => !isDue())
+
+  const other = await open(of([member('eevee')]))
+  t.after(other.copy())
+  await other.until(() => other.view() && other.game.state().screen === null)
+  const drawn = other.view()
+  assert.equal(drawn?.kind === 'pixels' && drawn.isDue, false)
+})
+
 test('one without a sprite, from a newer version, leaves the others in the strip, and is told of once', async t => {
   const party = [member('pecharunt'), member('eevee')]
   const { game, box, copy, until, view } = await open({
