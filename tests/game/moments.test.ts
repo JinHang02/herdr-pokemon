@@ -205,7 +205,7 @@ test('a lint or type check that passed sparkles, with no XP; a failed one or a f
   ])
     expect([c, classify('Bash', c, false, 0)]).toEqual([c, { happenings: ['sparkle'], xp: 0, streak: 0 }])
   expect(classify('Bash', 'eslint src', true, 0).happenings).toEqual(['tool-error'])
-  for (const c of ['ruff format .', 'tsc --version', 'npm run build', 'echo eslint'])
+  for (const c of ['ruff format .', 'tsc --version', 'mypy -V', 'npm run build', 'echo eslint'])
     expect([c, classify('Bash', c, false, 0).happenings]).toEqual([c, []])
   // A lint and a test run together: the tests' cheer and XP, and the lint's sparkle.
   expect(classify('Bash', 'npm run lint && npm test', false, 0, 'Tests: 3 passed').happenings).toEqual([

@@ -836,6 +836,16 @@ export const CASES: Case[] = [
   ],
   ['turbo, more tasks and options behind', 'passed', 'turbo run build test:unit --filter=web', TURBO(2, 2)],
   // The same letters are something else to another runner.
+  // `-V` shows the output of CTest's tests; Maven and Gradle tell their version with it and go on.
+  ['ctest -V', 'passed', 'ctest -V', CTEST('100% tests passed out of 2')],
+  ['ctest -V | tail', 'passed', 'ctest --test-dir build -j8 -V | tail -20', CTEST('100% tests passed out of 2')],
+  ['ctest -V', 'failed', 'ctest -V | tail -20', CTEST('50% tests passed, 1 tests failed out of 2')],
+  ['maven -V', 'passed', './mvnw test -V -B', `Apache Maven 3.9.11\n${MAVEN}`],
+  ['gradle -V', 'passed', './gradlew test -V', `Gradle 9.2.1\n${GRADLE('test')}`],
+  ['pytest -V', 'zero', 'pytest -V', 'pytest 9.2.0'],
+  ['mocha -V', 'zero', 'npx mocha -V', '12.0.3'],
+  ['playwright -V', 'zero', 'npx playwright test -V', 'Version 1.66.1'],
+  ['rake -V', 'zero', 'rake test -V', 'rake, version 12.3.3'],
   ['maven -DskipTests=false', 'passed', 'mvn test -DskipTests=false', MAVEN],
   ['pytest -n', 'passed', 'pytest -n 4 -l -c x.ini | tail', PYTEST],
   ["tox, pytest's -l", 'passed', 'tox -- -l', `${PYTEST}\n  congratulations :) (0.85 seconds)`],

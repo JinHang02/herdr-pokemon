@@ -32,7 +32,7 @@ export const RUNNERS: Runner[] = [
   },
   { run: 'jest', failed: /^Jest: .*\bnot (?:met|meet)\b/m },
   { run: 'vitest', asks: /^ (?:list|init)\b/, failed: /^ERROR: .*\bnot (?:met|meet)\b/m },
-  { run: 'mocha|playwright test|claude plugin test' },
+  { run: 'mocha|playwright test|claude plugin test', asks: / -V(?: |$)/ },
   { run: 'just test', failed: /^error: [Rr]ecipe `.*` failed\b/m },
   { run: 'deno test', failed: /^FAILED [(|]/m },
   {
@@ -61,7 +61,12 @@ export const RUNNERS: Runner[] = [
     none: /^ *NX +(?:No tasks were run|0 tasks)/m,
     well: /^ *NX +(?:Successfully ran target|[1-9]\d* tasks?: )/m,
   },
-  { run: 'pytest', failed: /^FAILED \S+::|^ERROR: file or directory not found: /m, none: /\bcollected 0 items\b/ },
+  {
+    run: 'pytest',
+    asks: / -V(?: |$)/,
+    failed: /^FAILED \S+::|^ERROR: file or directory not found: /m,
+    none: /\bcollected 0 items\b/,
+  },
   {
     run: raw`unittest|manage\.py test`,
     passed: /^Ran ([1-9]\d*) tests? in .*\n+OK\b(?! \(skipped=\1\))/m,
@@ -106,6 +111,7 @@ export const RUNNERS: Runner[] = [
   },
   {
     run: `(rails|rake) ${SCRIPT}`,
+    asks: / -V(?: |$)/,
     failed: /^\S*(?:rails|rake) aborted!/m,
     passed: /^([1-9]\d*) runs, \d+ assertions, 0 failures, 0 errors, (?!\1 skips)/m,
     none: /^(\d+) runs, \d+ assertions, 0 failures, 0 errors, \1 skips/m,
@@ -160,9 +166,10 @@ export const RUNNERS: Runner[] = [
   // A build's.
   { failed: /^(?:Found |✖ .*\(|.*compiled with )[1-9]\d* errors?\b/m },
 ]
-// Asks any of them about itself (version, help, the tests it would run) or tells it to leave them out.
+// Asks any of them about itself (version, help, the tests it would run) or tells it to leave them out. Only words that
+// say so to all of them: a letter like `-V` is something else to each, and stands in its row.
 const NO_RUN =
-  /\s(-h|--help|-V|--version|--co|--collect-only|--fixtures|--markers|--showConfig|--no-run|--dry-run|--init|--clearCache|-list|--list[\w-]*)(\s|=|$)/
+  /\s(-h|--help|--version|--co|--collect-only|--fixtures|--markers|--showConfig|--no-run|--dry-run|--init|--clearCache|-list|--list[\w-]*)(\s|=|$)/
 const BUILD =
   /^(tsc|ruff|eslint|mypy|pyright|make|gradle|\.\/gradlew|mvn|cargo (build|check|clippy)|go (build|vet)|docker( compose)? build|(npm|pnpm|yarn|bun)( run)? (build|lint|typecheck))(\s|$)/
 // Global options may come first, some with a value: git -C repo commit.
@@ -184,7 +191,7 @@ const NOT_REBASING = new Set(['--abort', '--quit', '--edit-todo', '--show-curren
 const NOTHING_REBASED = /is up to date\b|^(fatal|error): /m
 // A linter or type checker (a build's `tsc` included): passing earns a sparkle.
 const LINT =
-  /^(tsc|ruff(?! format)|eslint|biome (check|lint)|mypy|pyright|flake8|pylint|golangci-lint run|cargo (check|clippy)|go vet|(npm|pnpm|yarn|bun)( run)? (lint|typecheck|type-check|check-types)(?:[:.-][\w:.-]*)?)(\s|$)/
+  /^(tsc|ruff(?! format)|eslint|biome (check|lint)|mypy|pyright|flake8|pylint|golangci-lint run|cargo (check|clippy)|go vet|(npm|pnpm|yarn|bun)( run)? (lint|typecheck|type-check|check-types)(?:[:.-][\w:.-]*)?)(\s(?!-V\b)|$)/
 // A merge, rebase, cherry-pick or pull that stopped at conflicting changes.
 const CONFLICT = /^CONFLICT \([^)]+\): |\bAutomatic merge failed\b/m
 // Words that run the command after them: `FOO=1 jest`, `if npm test`, a subshell's `(`, and a path to the runner
