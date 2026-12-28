@@ -920,6 +920,16 @@ test('swapped elsewhere, the choice stays on it and the list stands still', () =
   assert.equal(w.news, null)
 })
 
+test('what was told of one leaves once the person does something with it: it may no longer be so', () => {
+  w.open({ to: 'box' })
+  change(swapped)
+  w.act({ do: 'give', id: 'p0', item: 'everstone' })
+  assert.match(w.news!.text, /^Mochi is in your party now/)
+  w.doing = null
+  w.act({ do: 'move', id: 'b93', to: 'box' })
+  assert.equal(w.news, null)
+})
+
 test('what is news: caught, evolved, new in the Pokédex, a region complete', () => {
   const kanto = deskFor(SAVES.kanto)
   const no = () => false
@@ -932,6 +942,7 @@ test('what is news: caught, evolved, new in the Pokédex, a region complete', ()
   const news = newsOf(kanto, with_({ box: [...kanto.box, caught] }), no)!
   assert.deepEqual(news, {
     text: 'Mew is in your box now.',
+    of: ['new'],
     joy: 'New in your Pokédex!',
     goal: { to: 'dex', at: `${unseen.number}`, form: `${unseen.number}-${caught.form}` },
   })

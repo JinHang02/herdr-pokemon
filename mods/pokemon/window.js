@@ -202,8 +202,9 @@ export function rowTo(heights          , { offset, height }     , now        )  
 
 // ── What changed by itself ──
 
-// `isOwn`: of what the person just did, and it says more than the answer. `tab`: of what that window alone hides.
-                                                                                        
+// `of`: whom it tells of. `isOwn`: of what the person just did, and it says more than the answer. `tab`: of what that
+// window alone hides.
+                                                                                                       
 /** @param mine whose change the person asked for: that is told where it was asked. */
 export function newsOf(was      , now      , mine                         )              {
   const before = new Map([...was.party, ...was.box].map(m => [m.id, m]))
@@ -223,12 +224,14 @@ export function newsOf(was      , now      , mine                         )     
     if (!old)
       came.push({
         text: `${named(m)} is in your ${m.place} now.`,
+        of: [m.id],
         goal: { to: m.place, at: m.id },
         ...more,
       })
-    else if (old.kind !== m.kind) evolved.push({ text: `${named(old)} evolved into ${m.kind}.`, ...more })
-    else if (old.place !== m.place) moved.push({ text: `${named(m)} is in your ${m.place} now.` })
-    else if (m.place === 'party' && m.level > old.level) grown.push({ text: `${named(m)} grew to Lv ${m.level}.` })
+    else if (old.kind !== m.kind) evolved.push({ text: `${named(old)} evolved into ${m.kind}.`, of: [m.id], ...more })
+    else if (old.place !== m.place) moved.push({ text: `${named(m)} is in your ${m.place} now.`, of: [m.id] })
+    else if (m.place === 'party' && m.level > old.level)
+      grown.push({ text: `${named(m)} grew to Lv ${m.level}.`, of: [m.id] })
   }
   const gone = [...before.values()]
     .filter(m => !mine(m.id))
@@ -240,7 +243,11 @@ export function newsOf(was      , now      , mine                         )     
   if (!most) return null
   const more = most.length - 2
   const text = most.slice(0, 2).map(n => n.text)
-  return { ...(most.find(n => n.joy) ?? most[0] ), text: text.join(' ') + (more > 0 ? ` And ${more} more.` : '') }
+  return {
+    ...(most.find(n => n.joy) ?? most[0] ),
+    text: text.join(' ') + (more > 0 ? ` And ${more} more.` : ''),
+    of: most.flatMap(n => n.of ?? []),
+  }
 }
 
 /** Why an undo no longer fits what is there; null when it does. */
@@ -639,8 +646,8 @@ export class Windows {
     const id = `${Date.now().toString(36)}-${newId()}`
     const doing                                = (this.doing = { act, id, at: Date.now(), told: '', todo: [] })
     this.around.note(id)
-    // Told of the change before, such as whom a filter hides now.
-    if (this.news?.tab) this.closeNews()
+    // Told of the change before, such as whom a filter hides now; or no longer so: put in the party, one is not in the box.
+    if (this.news?.tab || idsOf(act).some(who => this.news?.of?.includes(who))) this.closeNews()
     this.bump()
     this.around
       .act(act, id)
