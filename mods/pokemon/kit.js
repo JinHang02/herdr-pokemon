@@ -475,6 +475,9 @@ export function chips(ui    , { id, label, chips }                              
     .children(chips.map(one))
 }
 
+// Beside what scrolls. Herdr's own would show once it is scrolled, and nothing told before that there is more.
+const barOf = (id        ) => Scrollbar.vertical(id).mode('always').absolute().inset_0()
+
                                                                                                                       
 // What a drop-down and a menu open.
 function rows(ui    , id        , items       , most = 330)          {
@@ -550,7 +553,7 @@ function menuAt(ui    , { items, x, y }                                         
     .id('menu-place')
     .absolute()
     .left(Math.max(8, Math.min(x, width - MENU - 8)))
-  return (isUp ? place.bottom(height - y) : place.top(y)).child(list)
+  return (isUp ? place.bottom(height - y) : place.top(y)).child(list).child(barOf('menu-list'))
 }
 
                            
@@ -620,7 +623,12 @@ export function select(ui    , { id, label, value, options, onPick }            
       el.content(
         div()
           .pt(6)
-          .child(rows(ui, id, items)),
+          .child(
+            div()
+              .relative()
+              .child(rows(ui, id, items))
+              .child(barOf(`${id}-list`)),
+          ),
       ),
     )
 }
@@ -1033,7 +1041,7 @@ export function list   (ui    , props              )          {
         .pb(10 - size.gap)
         .size_full(),
     )
-    .child(Scrollbar.vertical(id).absolute().inset_0())
+    .child(barOf(id))
 }
 
                          
@@ -1644,7 +1652,7 @@ export function side(ui    , { paint, art, parts, foot }           )          {
             .child(foot ()),
         ),
       )
-      .child(Scrollbar.vertical('side-scroll').absolute().inset_0())
+      .child(barOf('side-scroll'))
       .when(ui.isAt('side'), el =>
         el.child(
           div()

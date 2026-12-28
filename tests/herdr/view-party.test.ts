@@ -174,6 +174,12 @@ test('what is told of it is told once', () => {
   assert.equal(texts.filter(text => text === 'Your Pokémon are resting.').length, 1)
 })
 
+test('while they rest a small window keeps the room for the buttons, and tells the rest where it says so', () => {
+  const desk = SCENES.resting.desk!
+  for (const size of WINDOWS) assert.equal(drawn(party, desk, at(desk), size).lines.length, size[0] > 800 ? 1 : 0)
+  assert.equal(drawn(party, kanto, at(kanto), WINDOWS[0]).lines.length, 1)
+})
+
 test('that a Rare Candy is gone for good is told in every window, once, and not where news takes its place', () => {
   const isWarning = (text: string) => /Rare Candy: .*can't be undone/.test(text)
   for (const size of WINDOWS) {

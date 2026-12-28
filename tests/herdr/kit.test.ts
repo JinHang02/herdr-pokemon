@@ -877,6 +877,18 @@ test('the picture stays over what scrolls, so that nothing passes under the clos
   assert.ok(find(drawn, 'side-scroll').rounded_t)
   assert.equal(find(drawn, 'side-0').bg, undefined)
 })
+
+test('that there is more below is seen before it was scrolled: in the side, the list, a drop-down and a menu', () => {
+  const bars = ({ of }: any): number =>
+    Number(of?.mode?.[0] === 'always') + (of?.kids ?? []).reduce((sum: number, kid: any) => sum + bars(kid ?? {}), 0)
+  assert.equal(bars(root), 2)
+  ui.open = 'sort'
+  draw()
+  assert.equal(bars(root), 3)
+  rightPress(100, 60)
+  assert.equal(ui.open, '')
+  assert.equal(bars(root), 3)
+})
 test('each way of a long evolution is a part of the side of its own', () => {
   const step = (id: string) => ({
     id,

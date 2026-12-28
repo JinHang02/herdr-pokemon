@@ -407,9 +407,10 @@ function below(hands: Box, m: Mon): Element {
     paint: { ...paintOf([], p.isDark), field: p.ground },
     art: null,
     parts: parts(),
-    // A form has all the room there is in a small one: what is told of it comes as a toast.
+    // In a small one a form has all the room there is, and so have the buttons over the word that they rest: what is
+    // told comes there.
     foot:
-      isOpen && size.isSmall
+      size.isSmall && (isOpen || desk.isResting)
         ? undefined
         : () => {
             const line = div()

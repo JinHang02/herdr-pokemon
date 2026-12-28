@@ -475,6 +475,9 @@ export function chips(ui: Ui, { id, label, chips }: { id: string; label: string;
     .children(chips.map(one))
 }
 
+// Beside what scrolls. Herdr's own would show once it is scrolled, and nothing told before that there is more.
+const barOf = (id: string) => Scrollbar.vertical(id).mode('always').absolute().inset_0()
+
 type Row = { label: string; icon?: IconName | undefined; isBad?: boolean; off?: string; isOn?: boolean; onPress: Act }
 // What a drop-down and a menu open.
 function rows(ui: Ui, id: string, items: Row[], most = 330): Element {
@@ -550,7 +553,7 @@ function menuAt(ui: Ui, { items, x, y }: { items: MenuItem[]; x: number; y: numb
     .id('menu-place')
     .absolute()
     .left(Math.max(8, Math.min(x, width - MENU - 8)))
-  return (isUp ? place.bottom(height - y) : place.top(y)).child(list)
+  return (isUp ? place.bottom(height - y) : place.top(y)).child(list).child(barOf('menu-list'))
 }
 
 export type SelectProps = {
@@ -620,7 +623,12 @@ export function select(ui: Ui, { id, label, value, options, onPick }: SelectProp
       el.content(
         div()
           .pt(6)
-          .child(rows(ui, id, items)),
+          .child(
+            div()
+              .relative()
+              .child(rows(ui, id, items))
+              .child(barOf(`${id}-list`)),
+          ),
       ),
     )
 }
@@ -1033,7 +1041,7 @@ export function list<T>(ui: Ui, props: ListProps<T>): Element {
         .pb(10 - size.gap)
         .size_full(),
     )
-    .child(Scrollbar.vertical(id).absolute().inset_0())
+    .child(barOf(id))
 }
 
 export type ItemProps = {
@@ -1644,7 +1652,7 @@ export function side(ui: Ui, { paint, art, parts, foot }: SideProps): Element {
             .child(foot!()),
         ),
       )
-      .child(Scrollbar.vertical('side-scroll').absolute().inset_0())
+      .child(barOf('side-scroll'))
       .when(ui.isAt('side'), el =>
         el.child(
           div()
