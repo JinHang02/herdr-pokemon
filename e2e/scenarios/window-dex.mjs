@@ -186,7 +186,7 @@ export default async function (box) {
 
   // Another form: by its step, by its chip, and back to the plain one; the list stays where it is. Raichu isn't in it yet.
   await ask('choose', '53')
-  const { offset: still } = await desk(d => d.s.at === '53')
+  const { offset: still } = await desk(d => d.s.at === '53' && isInSight(d))
   await ask('press', 'step-1-53-alola')
   await desk(d => d.s.form === '53-alola' && d.s.at === '53' && d.offset === still)
   await look('form-alola')
