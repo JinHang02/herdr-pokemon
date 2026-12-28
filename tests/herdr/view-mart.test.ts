@@ -12,6 +12,7 @@ import type { MartPlace } from '../../src/herdr/view-mart'
 import { Windows } from '../../src/herdr/window'
 import type { Place, View } from '../../src/herdr/window'
 import { boxed, deskFor, inParty, SAVES, SCENES } from '../desk-sample'
+import { boxOf } from './box-of'
 import { drawn, WINDOWS } from './stand-in'
 
 const { mart, rowOf, SHELVES, step, toShelf, wareOf, yen } = await import('../../src/herdr/view-mart')
@@ -132,7 +133,8 @@ test('why it is off, in the order that matters', () => {
 test('what works on yours: a button for one owned, a link for the others, or that none can use it', () => {
   const thunder = ware(kanto, 'thunder-stone')
   assert.equal(thunder.works.choices[0]!.label, 'Use on Volt…')
-  assert.deepEqual(thunder.works.choices[0], { label: 'Use on Volt…', set: { ask: 'use p2' } })
+  const whom = 'Volt, Lv 19'
+  assert.deepEqual(thunder.works.choices[0], { label: 'Use on Volt…', set: { ask: 'use p2' }, whom })
   const none = deskFor({ ...SAVES.kanto, bag: {} })
   assert.deepEqual(ware(none, 'thunder-stone').works.choices[0], {
     label: 'Volt, in your party',
@@ -155,6 +157,7 @@ test('what works on yours: a button for one owned, a link for the others, or tha
     kanto.party.map(m => ({
       label: `Give to ${m.name}`,
       act: { do: 'give', id: m.id, item: 'lucky-egg' },
+      whom: `${m.name}, Lv ${m.level}`,
       ...(m === held ? { off: `${m.name} holds one already.` } : {}),
     })),
   )
@@ -454,7 +457,10 @@ test('pressed as drawn: the stepper, the shelves, the link that evolves, and wha
     count: 1,
     had: 0,
   })
-  assert.deepEqual(drawn(mart, kanto, on(kanto, 'thunder-stone')).press('works-do-0'), { set: { ask: 'use p2' } })
+  assert.deepEqual(drawn(mart, kanto, on(kanto, 'thunder-stone')).press('works-do-0'), {
+    set: { ask: 'use p2' },
+    whom: 'Volt, Lv 19',
+  })
   const none = drawn(mart, kanto, { ...s, q: 'zzz', at: '' })
   assert.ok(none.texts.includes('The Mart has no “zzz”') && !none.ids.includes('main'))
   assert.equal((none.press('empty') as MartPlace).q, '')
@@ -472,4 +478,28 @@ test('it says which of two of one name holds one already', () => {
   const party = [inParty('p0', 'eevee', 5, { heldItem: 'soothe-bell' }), inParty('p1', 'eevee', 5)]
   const { notes } = ware(having({ party, bag: { 'soothe-bell': 1 } }), 'soothe-bell').works
   assert.equal(notes[0], 'Eevee, Lv 5 (Party, no. 1) holds one already.')
+})
+
+test('whom to use an item on or give it to is read whole in every window, to the number that tells two alike apart', () => {
+  const twins = [0, 1, 2].map(i => inParty(`t${i}`, 'sandshrew', 22, { form: 'alola', isShiny: i === 2 }))
+  const desk = having({ party: twins, bag: { 'ice-stone': 1, 'lucky-egg': 1 } })
+  const cut: string[] = []
+  for (const size of [...WINDOWS, [586, 367], [650, 408], [777, 489], [891, 562]] as [number, number][])
+    for (const id of ['ice-stone', 'lucky-egg']) {
+      const page = drawn(mart, desk, on(desk, id), size)
+      const room = page.ui.sideWidth - (page.ui.size.isSmall ? 28 : 44)
+      const parts = [...page.parts].filter(([key]) => key.startsWith('works-do-'))
+      assert.equal(parts.length, 3, `${id} at ${size}`)
+      for (const [key, part] of parts) {
+        const { w } = boxOf({ of: part }, room)
+        assert.match(part.accessibility_label[0], /^(Use on|Give to) .*(no\. \d\)|Shiny)/)
+        if (w > room) cut.push(`${id} at ${size}: ${key} ${Math.round(w)} in ${room}`)
+      }
+      for (const name of ['(Party, no. 1)', '(Party, no. 2)', 'Shiny'])
+        assert.ok(
+          page.texts.some(text => text.includes(name)),
+          `${id} at ${size}: ${name}`,
+        )
+    }
+  assert.deepEqual(cut, [])
 })

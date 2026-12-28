@@ -18,6 +18,7 @@ import {
   field,
   foot,
   header,
+  isTight,
   itemFace,
   itemSide,
   mix,
@@ -34,7 +35,8 @@ import type { Choice, Hands, Place, View } from './window'
 export type Shelf = ShelfItem['tab']
 // `count` holds for as long as `had` are owned: after a purchase it is 1 again, and after a refusal as it was.
 export type MartPlace = Place & { tab: Shelf; count: number; had: number }
-type MartChoice = Choice<MartPlace>
+// `whom`: which of yours a button is for.
+type MartChoice = Choice<MartPlace> & { whom?: string }
 
 export const SHELVES: Shelf[] = [...TABS, 'Tickets']
 export const EARN = 'Your agents earn ₽ with finished turns, passing tests and commits.'
@@ -119,16 +121,17 @@ function worksOn(i: ShelfItem, desk: Desk): { title: string; choices: MartChoice
   const isGiven = i.kind === 'hold' && i.owned > 0
   // Those it does something for first.
   const choices = (isGiven ? [...new Set([...inParty, ...desk.party])] : inParty).map((m): MartChoice => {
+    const whom = longName(m, desk)
     if (isGiven) {
       const off = m.held?.id === i.id ? { off: `${nameAmong(m, desk)} holds one already.` } : {}
       if (off.off) notes.push(off.off)
-      return { label: `Give to ${nameAmong(m, desk)}`, act: { do: 'give', id: m.id, item: i.id }, ...off }
+      return { label: `Give to ${nameAmong(m, desk)}`, act: { do: 'give', id: m.id, item: i.id }, whom, ...off }
     }
     const growth = i.kind === 'evolve' ? growthOf(i, m.id, desk) : undefined
     const why = growth?.off
     if (why) notes.push(why)
     if (!growth || !i.owned) return { label: `${nameAmong(m, desk)}, in your party`, go: { to: 'box', at: m.id } }
-    return { label: `Use on ${nameAmong(m, desk)}…`, set: { ask: `use ${m.id}` }, ...(why ? { off: why } : {}) }
+    return { label: `Use on ${nameAmong(m, desk)}…`, set: { ask: `use ${m.id}` }, whom, ...(why ? { off: why } : {}) }
   })
   for (const [species, all] of kinds) {
     const first = all[0]!
@@ -320,7 +323,7 @@ const paintOf = (ui: Ui): Paint => {
 const words = (ui: Ui, text: string) => div().text_size(ui.size.text.body).text_color(ui.p.ink).child(text)
 
 /** Choices in a row: what does something is a button, and a way elsewhere a chip. */
-function choices<S extends Place>(hands: Hands<S>, id: string, label: string, list: Choice<S>[]): Element {
+function choices(hands: Hands<MartPlace>, id: string, label: string, list: MartChoice[]): Element {
   const { ui } = hands
   const does = list.filter(c => !('go' in c))
   const links = list.filter(c => 'go' in c)
@@ -329,10 +332,25 @@ function choices<S extends Place>(hands: Hands<S>, id: string, label: string, li
     .gap(6)
     .when(does.length > 0, el =>
       el.child(
-        h_flex()
-          .flex_wrap()
-          .gap(6)
-          .children(does.map((c, i) => button(ui, { id: `${id}-do-${i}`, isSmall: true, ...hands.deal(c) }))),
+        // Where one would be cut, each says whom over a short button, as in the Pokédex.
+        does.some(c => isTight(ui, c.label))
+          ? v_flex()
+              .gap(8)
+              .children(
+                does.map((c, i) => {
+                  const { label, ...rest } = hands.deal(c)
+                  const short = label.split(' ')[0]!
+                  return v_flex()
+                    .gap(4)
+                    .items_start()
+                    .child(note(ui, { text: c.whom! }))
+                    .child(button(ui, { ...rest, id: `${id}-do-${i}`, label: short, speech: label, isSmall: true }))
+                }),
+              )
+          : h_flex()
+              .flex_wrap()
+              .gap(6)
+              .children(does.map((c, i) => button(ui, { id: `${id}-do-${i}`, isSmall: true, ...hands.deal(c) }))),
       ),
     )
     .when(links.length > 0, el =>

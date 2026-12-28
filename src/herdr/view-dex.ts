@@ -24,6 +24,7 @@ import {
   foot,
   header,
   icon,
+  isTight,
   message,
   note,
   paintOf,
@@ -34,7 +35,6 @@ import {
   side,
   top,
   typeIcon,
-  widthOf,
 } from './kit'
 import type { Act as Press, IconName, Mark, Picture, Ui } from './kit'
 import { marksOf, speechOf } from './view-box'
@@ -626,7 +626,6 @@ function chain(hands: H, page: DexPage, { title, stages }: ReturnType<typeof cha
 
 // A press that evolves one of them, or what has to be done first.
 function growths({ ui, desk, off, deal }: H, page: DexPage): (() => Element)[] {
-  const isTight = (label: string) => widthOf(label) * ui.size.text.body > ui.size.side - 90
   const all = growthsOf(page, desk)
   const whyOf = ({ choice }: (typeof all)[number]) => choice.off ?? off ?? undefined
   const buttons = all.map((it, i) => () => {
@@ -635,7 +634,7 @@ function growths({ ui, desk, off, deal }: H, page: DexPage): (() => Element)[] {
     const next = all[i + 1]
     const { label, ...rest } = deal({ ...choice, ...(why ? { off: why } : {}) })
     // One in words and one short would look like two kinds.
-    const isShort = all.some(g => g.mon === mon && isTight(g.choice.label))
+    const isShort = all.some(g => g.mon === mon && isTight(ui, g.choice.label))
     return (
       v_flex()
         .gap(4)

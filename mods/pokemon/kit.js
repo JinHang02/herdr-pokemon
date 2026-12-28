@@ -237,6 +237,9 @@ export function button(ui    , props             )          {
   )
 }
 
+/** Whether a small button with this on it could run out of the right side. */
+export const isTight = ({ size }    , label        ) => widthOf(label) * size.text.body > size.side - 90
+
                                                                                           
 /** One line that says how things stand, or why something is off. */
 export function note(ui    , { text, kind = 'plain', icon: name }           )          {
