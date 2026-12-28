@@ -841,6 +841,29 @@ test('each way of a long evolution is a part of the side of its own', () => {
   )
   assert.equal(K.evolutionParts(ui, { paint, stages: [[step('a')], [step('b')]] }).length, 1)
 })
+test('no word of a name in an evolution is wider than its column, at any size', () => {
+  const chains = [
+    ['Basculin (White-Striped)', 'Crabominable'],
+    ['Charmander', 'Chesnaught', 'Charmeleon'],
+  ]
+  for (const [width, height] of SIZES)
+    for (const names of chains) {
+      const ui = new K.Ui(context, width, height)
+      ui.begin('dex')
+      const rest = { picture: { path: null, mark: 'ask' as const }, isHere: false, ways: [], onPress() {}, speech: '' }
+      const [part] = K.evolutionParts(ui, {
+        paint: K.paintOf([], false),
+        stages: names.map(name => [{ ...rest, id: name, name }]),
+      })
+      const columns = (part!() as any).of.kids.flatMap((it: any) => it.of.kids).filter((it: any) => it.of.w)
+      assert.equal(columns.length, names.length)
+      const sum = columns.reduce((all: number, it: any) => all + it.of.w[0], 0)
+      assert.ok(sum <= ui.sideWidth - 2 * (ui.size.isSmall ? 14 : 22) - 18 * (names.length - 1), `${width}: ${sum}`)
+      for (const [i, name] of names.entries())
+        for (const word of name.split(' '))
+          assert.ok(K.widthOf(word) * 12 <= columns[i].of.w[0], `${width}: ${word} in ${columns[i].of.w[0]}`)
+    }
+})
 test('a second question straight after the first starts on No again', () => {
   ui.go('mine', cx)
   state.asks = true

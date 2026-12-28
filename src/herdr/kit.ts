@@ -1725,7 +1725,7 @@ export function evolutionParts(ui: Ui, { paint, stages }: EvolutionProps): (() =
           .children(ways),
       )
     })
-  const width = size.isSmall ? 74 : 104
+  const width = size.isSmall && stages.length > 2 ? 74 : 104
   const one = (step: EvolutionStep): Element => {
     const face = pressable(
       ui,
