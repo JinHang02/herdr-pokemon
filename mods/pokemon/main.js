@@ -16,13 +16,12 @@ import { BEAT_MS, EARLY_MS, game } from './game.js'
                                             
 import { createIo } from './host.js'
                                      
-import { CELL } from './grid.js'
 import { layoutPage } from './install.js'
 import { FAMILIES, font, icon, iconOf, widthOf } from './kit.js'
 import { createPictures } from './pictures.js'
                                           
                                   
-import { cells, closeScreen, hasKeys, openScreen, overlay, point, pressKey, Screen } from './screen.js'
+import { cell, cells, closeScreen, hasKeys, openScreen, overlay, point, pressKey, Screen } from './screen.js'
                                      
 import { deskState, lendArt, openDesk, playDesk, Shell, windows } from './shell.js'
 import { sharePages } from './shared.js'
@@ -760,8 +759,8 @@ export default class Pokemon extends View {
     if (name === 'watched') isWatched = args[0] === 'yes'
     else if (name === 'click') this.click(this.eventAt(Number(args[0]), Number(args[1])), cx)
     else if (name === 'down' || name === 'move') {
-      const [x, y] = args.map(n => (Number(n) + 0.5) * zoom())
-      point(name, { x: x  * CELL.width, y: y  * CELL.height }, Number(args[2] ?? 1))
+      const [x, y] = args.map(n => Number(n) + 0.5)
+      point(name, { x: x  * cell().width, y: y  * cell().height }, Number(args[2] ?? 1))
     } else if (name === 'key') {
       const [key = '', key_char] = args
       const modifiers = {

@@ -10,7 +10,7 @@ import { Cut, fontFamily, grid, viewport, zoom } from './cells.js'
 import { connectState } from './connect-view.js'
 import { game } from './game.js'
                                    
-import { CELL, focusOf, isStray, keyOf, placeOf, wordsOf } from './grid.js'
+import { focusOf, isStray, keyOf, placeOf, wordsOf } from './grid.js'
                                   
                                           
                                     
@@ -28,16 +28,30 @@ import { CELL, focusOf, isStray, keyOf, placeOf, wordsOf } from './grid.js'
  
 
 const WATCH_MS = 50
+// A cell's width in points. It is twice as high, as in a terminal: half a cell is a square, so pictures keep their shape.
+const CELL = 8
 // The most cells a screen gets, fewer in a window too small for them.
 const MOST = { columns: 100, rows: 24 }
-// The widest and tallest the menu gets, whichever of its screens shows: the window stays as it opened.
+// The widest and tallest the menu gets, whichever of its screens shows: the window stays as it opened. No other screen
+// gets fewer cells either: the game would leave out words, or the whole screen.
 const MENU = { columns: 60, rows: 14 }
+// Cells left free around a screen.
+const FREE = { columns: 2, rows: 4 }
 // Once a person is typing in a screen, the one that follows it takes over the keys.
 const KEYS_KEPT_MS = 1000
 
+/** A cell in the app window's pixels: as the zoom asks, or the largest in whole pixels that leaves room for the menu. */
+export function cell() {
+  const { width, height } = viewport()
+  const most = Math.min(width / (MENU.columns + FREE.columns), height / (MENU.rows + FREE.rows) / 2)
+  const across = Math.min(CELL * zoom(), Math.max(1, Math.floor(most)))
+  return { width: across, height: 2 * across }
+}
+
 export const cells = () => {
   const { width, height } = viewport()
-  const [columns, rows] = [Math.floor(width / zoom() / CELL.width) - 2, Math.floor(height / zoom() / CELL.height) - 4]
+  const at = cell()
+  const [columns, rows] = [Math.floor(width / at.width) - FREE.columns, Math.floor(height / at.height) - FREE.rows]
   return game.view('screen', Math.min(MOST.columns, columns), Math.min(MOST.rows, rows))                
 }
 
@@ -62,7 +76,8 @@ export function openScreen(click      ) {
   const size = isMenu
     ? MENU
     : { columns: drawn.lines[0] .reduce((n, [text]) => n + [...text].length, 0), rows: drawn.lines.length }
-  const [width, height] = [size.columns * CELL.width, size.rows * CELL.height]
+  const at = cell()
+  const [width, height] = [(size.columns * at.width) / zoom(), (size.rows * at.height) / zoom()]
   const shows = [
     isMenu ? game.state().menu : (drawn.film ?? drawn.element),
     width,
@@ -111,6 +126,7 @@ export function pressKey(e          , pasted                          )         
   return !key
 }
 
+const spotOf = ({ x, y }       ) => ({ x: Math.floor(x / cell().width), y: Math.floor(y / cell().height) })
 /**
  * The pointer at a point of the screen's cells, in the app window's pixels.
  * @param clicks how many presses in a row this is.
@@ -118,8 +134,7 @@ export function pressKey(e          , pasted                          )         
 export function point(type                 , at       , clicks = 1) {
   const drawn = type === 'down' && cells()
   if (drawn && isStray(clicks, drawn)) return
-  const [x, y] = [Math.floor(at.x / zoom() / CELL.width), Math.floor(at.y / zoom() / CELL.height)]
-  game.input('screen', { type, button: 'left', x, y })
+  game.input('screen', { type, button: 'left', ...spotOf(at) })
 }
 
 export class Screen {
@@ -166,11 +181,12 @@ export class Screen {
     const drawn = cells()
     if (!drawn) return root
     const { lines, box } = drawn
+    const [width, height] = [cell().width / zoom(), cell().height / zoom()]
     const text = div()
       .id('cells')
       .absolute()
-      .text_size(CELL.width / 0.6)
-      .line_height(`${CELL.height}px`)
+      .text_size(width / 0.6)
+      .line_height(`${height}px`)
       .font_family(fontFamily())
       .on_mouse_down('left', ({ local_position: at, click_count }, cx) => {
         cx.stop_propagation()
@@ -178,17 +194,17 @@ export class Screen {
         if (at) point('down', at, click_count)
       })
       .on_mouse_move(({ local_position: at }) => {
-        const over = `${Math.floor(at.x / zoom() / CELL.width)} ${Math.floor(at.y / zoom() / CELL.height)}`
+        const over = Object.values(spotOf(at)).join()
         if (over === this.over) return
         this.over = over
         point('move', at)
       })
-      .children(grid(lines))
+      .children(grid(lines, width, height))
     // The menu's panel stands on its empty cells one in from the left, with one blank row under it.
     if (box) {
-      text.bottom(-CELL.height)
-      if (this.props.isRight) text.left((MENU.columns - box.x1) * CELL.width)
-      else text.left(-box.x0 * CELL.width)
+      text.bottom(-height)
+      if (this.props.isRight) text.left((MENU.columns - box.x1) * width)
+      else text.left(-box.x0 * width)
     } else text.top(0).left(0)
     return root.role('dialog').accessibility_label(wordsOf(lines)).child(text)
   }

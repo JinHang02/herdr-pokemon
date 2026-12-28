@@ -4,8 +4,6 @@
 import { widthOf } from './game/save.js'
                                              
 
-// A cell of a screen in points, as a terminal draws it: half a cell is a square, so its pictures keep their shape.
-export const CELL = { width: 8, height: 16 }
 // Of a line in the dialogs. A row each, for the keys to scroll by: no line wraps by itself.
 export const COLUMNS = 80
 // The most a paste gives: a name or a search, never a document.

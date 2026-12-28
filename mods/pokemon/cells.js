@@ -5,7 +5,7 @@ import { settings, theme as herdrTheme } from 'herdr'
 
                                            
                                              
-import { CELL, piecesOf } from './grid.js'
+import { piecesOf } from './grid.js'
                                           
                                       
 import { boxesOf } from './strip.js'
@@ -142,22 +142,25 @@ export const textLines = (lines             )            =>
     ),
   )
 
-/** Coloured text on a grid of cells, as a terminal shows it. Half blocks are drawn, not written: a font leaves gaps. */
-export const grid = (lines             )            =>
+/**
+ * Coloured text on a grid of cells, `width` by `height` points each, as a terminal shows it. Half blocks are drawn, not
+ * written: a font leaves gaps.
+ */
+export const grid = (lines             , width        , height        )            =>
   lines.map(runs =>
     h_flex().children(
       piecesOf(runs).map(({ text, cells, fg, bg }) => {
         const piece = v_flex()
           .flex_none()
-          .w(cells * CELL.width)
-          .h(CELL.height)
+          .w(cells * width)
+          .h(height)
           .whitespace_nowrap()
         if (bg) piece.bg(ink(bg))
         if (/^[▀▄]/.test(text))
           return (text[0] === '▄' ? piece.justify_end() : piece).child(
             div()
               .w_full()
-              .h(CELL.height / 2)
+              .h(height / 2)
               .bg(ink(fg)),
           )
         if (fg) piece.text_color(ink(fg))

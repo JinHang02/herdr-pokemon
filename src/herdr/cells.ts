@@ -5,7 +5,7 @@ import { settings, theme as herdrTheme } from 'herdr'
 
 import type { Layers } from '../game/scene'
 import type { TextRun } from '../game/sprite'
-import { CELL, piecesOf } from './grid'
+import { piecesOf } from './grid'
 import type { Pictures } from './pictures'
 import type { Sheets } from './sheets'
 import { boxesOf } from './strip'
@@ -142,22 +142,25 @@ export const textLines = (lines: TextRun[][]): Element[] =>
     ),
   )
 
-/** Coloured text on a grid of cells, as a terminal shows it. Half blocks are drawn, not written: a font leaves gaps. */
-export const grid = (lines: TextRun[][]): Element[] =>
+/**
+ * Coloured text on a grid of cells, `width` by `height` points each, as a terminal shows it. Half blocks are drawn, not
+ * written: a font leaves gaps.
+ */
+export const grid = (lines: TextRun[][], width: number, height: number): Element[] =>
   lines.map(runs =>
     h_flex().children(
       piecesOf(runs).map(({ text, cells, fg, bg }) => {
         const piece = v_flex()
           .flex_none()
-          .w(cells * CELL.width)
-          .h(CELL.height)
+          .w(cells * width)
+          .h(height)
           .whitespace_nowrap()
         if (bg) piece.bg(ink(bg))
         if (/^[▀▄]/.test(text))
           return (text[0] === '▄' ? piece.justify_end() : piece).child(
             div()
               .w_full()
-              .h(CELL.height / 2)
+              .h(height / 2)
               .bg(ink(fg)),
           )
         if (fg) piece.text_color(ink(fg))

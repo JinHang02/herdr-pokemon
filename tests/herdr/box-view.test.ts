@@ -20,6 +20,8 @@ let isHidden = false
 let zoomed = 1
 let isChecking = false
 let given: object = {}
+// The window opened last, as it was asked for.
+let asks: any
 // As on a Mac, wherever the tests run.
 Object.defineProperty(process, 'platform', { ...Object.getOwnPropertyDescriptor(process, 'platform'), value: 'darwin' })
 Object.assign(globalThis, {
@@ -29,6 +31,7 @@ Object.assign(globalThis, {
   zoomed: () => zoomed,
   isChecking: () => isChecking,
   given: () => given,
+  opens: (how: object) => (asks = how),
 })
 // An element keeps the last arguments of each call on it, and all its children.
 const KIT = `
@@ -49,7 +52,7 @@ const KIT = `
   export const settings = () => ({ zoom: globalThis.zoomed(), font_family: 'Menlo' }), theme = () => ({ background: '#101010', foreground: '#eeeeee', muted: '#999999' })
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push([name, args?.id ?? args?.pane].filter(Boolean).join(' '))
   export const notify = ({ title }) => void h.told.push(title), closeOverlay = id => void h.closed.push(id)
-  export const openOverlay = ({ kind, props }) => (h.ran.push('open ' + (props.to ?? props.how ?? [kind, props.hasKeys])), 'o1')
+  export const openOverlay = ({ kind, props, ...how }) => (globalThis.opens(how), h.ran.push('open ' + (props.to ?? props.how ?? [kind, props.hasKeys])), 'o1')
   export const checking = () => globalThis.isChecking(), props = () => globalThis.given(), window = () => ({ visible: true }), setShared = () => {}, shared = () => null
   export const exec = async () => { await globalThis.held?.(); if (globalThis.isBroken()) throw new Error('no Git'); return { code: 0, stdout: '' } }, home = () => '/home', appHome = () => '/app'
   export const layout = () => ({ children: [{ id: 'pokemon', hidden: globalThis.isHidden(), size: { px: 197 }, content: { mod: 'pokemon' } }] })
@@ -63,12 +66,15 @@ registerHooks({
 const { Box, fitting, giveWay, isBoxDue, openBox, rowsOf, scrollRows } = await import('../../src/herdr/box')
 const { agentPages, ConnectView, connectState, openConnect } = await import('../../src/herdr/connect-view')
 const { ballButton } = await import('../../src/herdr/button')
-const { reread } = await import('../../src/herdr/cells')
+const { reread, viewport } = await import('../../src/herdr/cells')
 const { default: Pokemon } = await import('../../src/herdr/main')
 const { closeScreen, hasKeys, openScreen, overlay, Screen } = await import('../../src/herdr/screen')
 const { game } = await import('../../src/herdr/game')
 const { noticeOf, sharePages } = await import('../../src/herdr/shared')
 const { connect } = await import('../../src/herdr/connect')
+const { wordsOf } = await import('../../src/herdr/grid')
+const { menuHeight, menuView, openMenu } = await import('../../src/game/party-menu')
+const { member } = await import('../game/world')
 
 // The game's own, before the tests' stand-in.
 const play = game.command
@@ -652,6 +658,119 @@ test('each evolution opens a screen of its own, also right behind one that was c
   film = 'b Raichu'
   openScreen({ x: 0, bottom: 0 })
   assert.equal(opened(), was + 2)
+})
+
+// Every screen of the menu as the game draws it, of the longest names; and one that takes all the cells it gets.
+const long = { nickname: 'Wwwwwwwwwwww', isShiny: true, gender: 'male', heldItem: 'scroll-of-darkness' } as const
+const caramel = { ...long, nickname: undefined, form: 'caramel-swirl-strawberry' }
+const menu = {
+  member: member('alcremie', caramel),
+  level: 100,
+  isLead: false,
+  partySize: 3,
+  box: Array.from({ length: 9 }, () => member('fletchinder', { ...long, xp: 1e9 })),
+  bag: Array.from({ length: 9 }, () => ['x', 'Galarica Wreath', 999, 'Slowking (Galar)'] as any),
+  evolvesNow: ['Alcremie (Caramel Swirl Strawberry)'],
+  canEvolve: true,
+  isStopped: true,
+  evolves: 'Evolves holding a Strawberry Sweet by day or holding a Strawberry Sweet at night or at dusk',
+  summary: Array.from({ length: 10 }, (_, i) => `${i} Lv 50 ▰▰▰▰▰▰▰▰▱▱ 12,345 xp to Lv 51`),
+}
+const screens = {
+  ...Object.fromEntries(
+    (['cmd', 'summary', 'items', 'evolve', 'swap', 'name', 'deposit', 'release'] as const).map(screen => [
+      screen,
+      (columns: number, rows: number, data = menu) => {
+        const at = { ...openMenu('p', 0), screen }
+        const empty = Array.from({ length: Math.min(rows, menuHeight(at, data, columns)) }, () => [
+          [' '.repeat(columns), '', ''] as [string, string, string],
+        ])
+        const panel = menuView(at, data, empty)
+        return panel && { kind: 'cells', element: 'menu', ...panel }
+      },
+    ]),
+  ),
+  // The first partner is the tallest of the others: 22 rows, and at least 14 for its pictures.
+  dialog: (columns: number, rows: number) => {
+    const lines = Array.from({ length: Math.min(rows, 22) }, () => [['x'.repeat(columns), '', '']])
+    return { kind: 'cells', element: 'dialog', lines, hits: [{ y: lines.length - 1, x0: columns - 1, x1: columns }] }
+  },
+} as Record<string, (columns: number, rows: number, data?: typeof menu) => any>
+
+// What is wrong with a screen in a window of the app: past which side it goes, what it doesn't say, where a press lands.
+function faultsOf(t: TestContext, name: string, draw: (columns: number, rows: number) => any, side: number) {
+  const { width, height } = viewport()
+  let shown: any
+  let pressed: any
+  const views = t.mock.method(game, 'view', (_: string, ...size: [number, number]) => (shown = draw(...size))).mock
+  const inputs = t.mock.method(game, 'input', (_: string, data: unknown) => (pressed = data)).mock
+  closeScreen()
+  openScreen({ x: side, bottom: 197 })
+  const view = new Screen({ view: 'screen', overlay: overlay()!, isRight: side > 0.5 }, {
+    focus_handle: () => ({ focus() {} }),
+    timer: { every() {} },
+  } as any)
+  const cells = partsOf(view.render()).find(el => el?.of?.id?.[0] === 'cells')
+  const faults: string[] = []
+  if (!cells) faults.push('is not there')
+  else {
+    const { of } = cells
+    const [across, down] = [of.text_size[0] * 0.6, parseFloat(of.line_height[0])]
+    const { x0, x1, y0, y1 } = shown.box ?? {
+      x0: 0,
+      y0: 0,
+      x1: [...shown.lines[0][0][0]].length,
+      y1: shown.lines.length,
+    }
+    const left = of.left[0]
+    const top = of.top?.[0] ?? asks.height - of.bottom[0] - shown.lines.length * down
+    const near = 0.01
+    const [x, y] = [asks.at.x / zoomed, asks.at.y / zoomed]
+    if (Math.min(left, x + left) + x0 * across < -near) faults.push('is cut at the left')
+    if (Math.min(top, y + top) + y0 * down < -near) faults.push('is cut at the top')
+    if (left + x1 * across > Math.min(asks.width, width / zoomed - x) + near) faults.push('is cut at the right')
+    if (top + y1 * down > Math.min(asks.height, height / zoomed - y) + near) faults.push('is cut at the bottom')
+    // The columns and rows of the game's own words: at 60 by 14 none of them gives way.
+    if (wordsOf(shown.lines) !== wordsOf(draw(100, 24).lines) && name !== 'dialog') faults.push('says less')
+    if (name === 'dialog' && (x1 < 60 || y1 < 14)) faults.push(`has ${x1} by ${y1} cells`)
+    const hit = shown.hits.at(-1)
+    of['on_mouse_down left'](
+      { local_position: { x: (hit.x0 + 0.5) * across * zoomed, y: (hit.y + 0.5) * down * zoomed } },
+      { stop_propagation() {} },
+    )
+    if (pressed?.x !== hit.x0 || pressed.y !== hit.y) faults.push('takes a press for another')
+  }
+  views.restore()
+  inputs.restore()
+  return faults.map(
+    fault => `${name} at ${width} x ${height}, ${zoomed * 100}%, ${side > 0.5 ? 'right' : 'left'}: ${fault}`,
+  )
+}
+const sized = (t: TestContext) => {
+  const { window } = globalThis
+  t.after(() => (closeScreen(), (zoomed = 1), reread(), Object.assign(globalThis, { window })))
+  return (width: number, height: number, zoom: number) => {
+    zoomed = zoom
+    reread()
+    Object.assign(globalThis, { window: { viewport_size: () => ({ width, height }) } })
+  }
+}
+
+test('every screen beside the strip is whole in the window, at any zoom', t => {
+  const size = sized(t)
+  const faults: string[] = []
+  for (const [width, height] of [
+    [1281, 819],
+    [1000, 700],
+    [900, 600],
+    [640, 480],
+  ] as const)
+    for (const zoom of [1, 1.5, 2, 3]) {
+      size(width, height, zoom)
+      for (const [name, draw] of Object.entries(screens))
+        for (const side of [0.2, 0.9]) faults.push(...faultsOf(t as TestContext, name, draw, side))
+    }
+  assert.deepEqual(faults, [])
 })
 
 test('after a yes to one of several shared parties there is no next one', async () => {
