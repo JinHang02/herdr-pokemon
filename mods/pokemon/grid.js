@@ -47,7 +47,9 @@ export const wordsOf = (lines             ) =>
  */
 export function keyOf(e          , pasted                          )                        {
   const { shift, control, alt, platform } = e.modifiers
-  if (platform || control) {
+  // Windows tells of AltGr, which types @ or ż, as of both.
+  const isAltGr = control && alt && e.key_char
+  if (platform || (control && !isAltGr)) {
     const text = e.key === 'v' && pasted()?.slice(0, PASTE_MAX)
     // Ended by a character no screen types: a pasted `x` or `up` is text, not the key of that name.
     return text ? { key: `${text}\u0000` } : null

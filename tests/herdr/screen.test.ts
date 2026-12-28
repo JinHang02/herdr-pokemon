@@ -120,6 +120,14 @@ test('a key reaches the game under the name its screens know, and a shortcut nev
   assert.deepEqual(got(pressed('s', { key_char: 'S', modifiers: { ...NONE, shift: true } })), { key: 'S', shift: true })
   assert.deepEqual(got(pressed(',', { key_char: '<', modifiers: { ...NONE, shift: true } })), { key: '<', shift: true })
   assert.equal(got(pressed('e', { modifiers: { ...NONE, alt: true } })), null, 'an accent waiting for its letter')
+  // AltGr, as Windows tells of it: ż on a Polish keyboard, @ on a Czech one.
+  const altGr = { ...NONE, control: true, alt: true }
+  assert.deepEqual(got(pressed('z', { key_char: 'ż', modifiers: altGr })), { key: 'ż' })
+  assert.deepEqual(
+    got(pressed('v', { key_char: '@', modifiers: altGr }), () => 'pasted'),
+    { key: '@' },
+  )
+  assert.equal(got(pressed('q', { modifiers: altGr })), null, 'a shortcut')
   const cmd = { modifiers: { ...NONE, platform: true } }
   assert.equal(got(pressed('q', cmd)), null)
   assert.equal(got(pressed('v', cmd)), null, 'nothing to paste')
