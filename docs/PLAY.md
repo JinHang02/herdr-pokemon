@@ -9,13 +9,13 @@ This is for the person who plays, once the mod is [installed](INSTALL.md).
 | Click a Pokémon                       | its menu opens: summary, items, pet, evolve, nickname, PC Box    |
 | Click a wild Pokémon                  | you throw a Poké Ball                                            |
 | Point at **Menu**, top left           | it opens into Party, Pokédex, PC Box, Mart and Region: click one |
-| Click **Menu**                        | the same, and it stays open until you click it again             |
+| Click **Menu**                        | the same, and it stays open until you click it or the strip      |
 | Click the coin, top right             | the Mart opens; it shows your ₽, and what you just earned        |
-| Drag the strip's upper edge           | it snaps to small or normal                                      |
+| Drag the strip's upper edge           | it snaps to small or normal, as **Pokemon: switch size** does    |
 | Click the Poké Ball in the status row | the strip hides or shows; the agents still earn XP               |
 | Right-click that Poké Ball            | the windows open where you left them                             |
 
-The status row is the thin row at the bottom of the window or the sidebar, if your layout has one. In a menu the arrow keys choose, Enter presses and Escape closes.
+On a narrow strip, Menu shows the five as pictures without their names. The status row is the thin row at the bottom of the window or the sidebar, if your layout has one. In a menu the arrow keys choose, Enter presses and Escape closes.
 
 - **XP and ₽:** your agents earn both, ₽10 for each XP. [What pays how much](INSTALL.md#5-connect-the-agents-if-they-want). Up to three Pokémon are in the party, and only those get XP; the PC Box has room for 960 more.
 - **Evolving:** a Pokémon that glows gold is ready. Click it and choose EVOLVE, or use its button on the Party page. You see it change; Escape or a click ends that early, and it has evolved all the same. After `evolve auto` in the command box they evolve by themselves.
@@ -24,10 +24,10 @@ The status row is the thin row at the bottom of the window or the sidebar, if yo
 ## Catch a wild one
 
 1. It comes by itself, 10 to 20 minutes after the last one, while the strip is in sight, your party is awake and no agent waits for you. The party dozes off after 5 minutes in which no agent works and you do nothing in the game: a click on the strip wakes it. `wild` in the command box calls one now, and `wild pikachu` calls that one.
-2. The grass rustles, then it steps out, and a message says who appeared. The ₽ are off the strip until it is gone. **Click it as soon as it stands there**, on its body: a click beside it, or on one of yours in front of it, misses.
+2. The grass rustles, then it steps out, and a message says who appeared. It crosses the strip once, stops for a moment in the middle, and is gone. The ₽ are off the strip until then. **Click it as soon as it stands there**, on its body: a click beside it, or on one of yours in front of it, misses.
 3. Three wobbles, and it is caught. If it breaks free, it mostly stays: click it again. Sometimes it runs away.
 
-Balls are free and never run out; one flies at a time. The one you caught joins the party while that has fewer than three, else it goes to the PC Box. With both full, no ball is thrown. Which Pokémon come depends on the region, the place, the time of day and the moon.
+Balls are free and never run out; one flies at a time. Catching and petting need a mouse or a trackpad. The one you caught joins the party while that has fewer than three, else it goes to the PC Box. With both full, no ball is thrown. Which Pokémon come depends on the region, the place, the time of day and the moon.
 
 ## The command box
 
@@ -65,7 +65,7 @@ A right click on an entry opens a menu with the same actions. To swap in the Box
 
 - **Links** lead from window to window: from a Pokémon in the Box to its page in the Pokédex and to the item it needs in the Mart, from an item to those of yours it works on, from a page or a ticket to the region on the map.
 - **Undo** takes back the last swap or move, until another change is made or the window closes.
-- **For good:** a release, an evolution, a Rare Candy, a purchase, the first partner and starting fresh. All but the candy and the purchase ask first. A nickname or a held item you change back by hand.
+- **For good:** a release, an evolution, a Rare Candy, a purchase, the first partner and starting fresh. In the five windows all but the candy and the purchase ask first. A stone evolves a Pokémon at once, without a question, from its menu on the strip and with `give` in the command box. A nickname or a held item you change back by hand.
 - **"Your last change was not saved: nothing was changed."** Then do it again. While a change is on its way, the buttons wait.
 
 No key opens a window at first. To set one, add it to `keys.json` in Herdr's folder (`~/.config/herdr-app`), such as `"cmd-alt-p": "pokemon.dex"` under `"global"` on a Mac. There are `pokemon.party`, `pokemon.dex`, `pokemon.box`, `pokemon.mart` and `pokemon.region`, and `mod.open:pokemon` for the command box.

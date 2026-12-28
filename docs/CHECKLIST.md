@@ -11,7 +11,7 @@ Every feature the game has in Claude Code and those it has in Herdr alone, and w
 
 **The guard**: while the code gets smaller, these keep their expected values: the scenarios and tests this list names, `tests/herdr/guard.test` (what each command answers to one list of lines; `choose`, `keep` and `fresh yes` are only refused there and `restart yes` is not asked, which `journey` runs; each screen cell by cell, saves of every age, the Mart's stock), `tests/herdr/pictures.test` (every pixel of the strip), `every-evolution.test`, `save.test`, and in `tests/herdr/` host, cut, connect, install, outcome, events and feed. An import or a call in them may change, in a commit of its own.
 
-Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
+Run one scenario with `npm run e2e -- <name>`, or several with their names one after the other. There is no command for all of them. What a run needs is in [e2e/README.md](../e2e/README.md).
 
 ## 1. The party in the strip
 
@@ -521,7 +521,7 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | CPU: a visitor and balls, told without a limit                                                 | cpu-catch                            |         | to run    |
 | An evolution and the ferry: 10 redraws a second at most                                        | evolve:102, screens:187              |         | ok        |
 
-`cpu`, measured on 2026-12-23 on an M2 Pro, in points of one core. Over the hidden strip: walking in rain +11.1, in clear weather +9.0, calm +6.4 and +5.5. Hidden, over a layout without it: +0.7. `cpu-lake` and `cpu-forest` last ran before the clean-up of the code.
+`cpu`, measured on 2026-12-28 on an M2 Pro, in points of one core. Over the hidden strip: walking in rain +11.0, in clear weather +10.0, calm +5.2 and +3.6. Hidden, over a layout without it: +0.6. `cpu-lake` and `cpu-forest` last ran before the clean-up of the code.
 
 ## Left behind on purpose
 

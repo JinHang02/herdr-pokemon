@@ -135,7 +135,7 @@ If Herdr asks for a first partner instead, it didn't find Claude Code's save whe
 
 ## 4. Check
 
-Run the script of step 1 again. The names in Herdr's party and box, the Bag and the Pokédex must be those of Claude Code. If the person went on playing there meanwhile, small differences are fine. Then ask the person to look at the strip, and to type `party` in **Pokémon…**: it shows the levels.
+Run the script of step 1 again. The names in Herdr's party and box, the Bag and the Pokédex must be those of Claude Code. If the person went on playing there meanwhile, small differences are fine. Then ask the person to look at the strip, and to type `party` in **Pokemon…**: it shows the levels.
 
 ### Go back
 

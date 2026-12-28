@@ -8,7 +8,7 @@ Install the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/INSTAL
 
 By hand it works too: you are then "the person", and run the commands yourself. The mod is here already? Then follow [UPDATE.md](UPDATE.md).
 
-The mod was tried on a Mac with Herdr 0.1.21, and on a Windows PC all but the five new windows. It is made for Linux too, but wasn't tried there. Tell the person so if it is theirs. Commands marked "On a Mac or Linux" are for `sh`, `bash` or `zsh`.
+The mod was tried on a Mac with Herdr 0.1.21, and on a Windows PC all but the five windows. It is made for Linux too, but wasn't tried there. Tell the person so if it is theirs. Commands marked "On a Mac or Linux" are for `sh`, `bash` or `zsh`.
 
 ## Rules
 
@@ -16,14 +16,14 @@ The mod was tried on a Mac with Herdr 0.1.21, and on a Windows PC all but the fi
 - Don't rename the two folders. The mod finds itself by their names. Another mod can have one of these names already: step 1 looks, before anything is written.
 - **The person answers every Pokémon window**, and chooses what is written here in bold in Herdr's palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere). Tell them what to choose, then wait. Typing `pokemon`, without the accent, finds them.
 - The person quits and opens Herdr. The terminals keep running meanwhile, and you in one of them.
-- If the clone is refused, ask the person to sign in to GitHub (`gh auth login`). If `git` or `python3` asks to install developer tools on a Mac, ask them to accept, then wait.
+- If `git` or `python3` asks to install developer tools on a Mac, ask them to accept, then wait.
 - If a check doesn't hold, stop and tell the person what you saw.
 
 ## 1. Look first
 
 This only reads. The commands of this page are for a terminal inside Herdr.
 
-1. `herdr-app status` answers: Herdr is open. If the command isn't found, ask the person to install the desktop app from [herdr.dev](https://herdr.dev) and to open it once. It runs on a Mac with Apple silicon, on Linux and on Windows.
+1. `herdr-app status` answers: Herdr is open. If the command isn't found, ask the person whether they have the Herdr desktop app. If not, they install it from [herdr.dev](https://herdr.dev) and open it once. Then, or if they have it, they paste the line above to an agent in a terminal inside Herdr. It runs on a Mac with Apple silicon, on Linux and on Windows.
 2. Herdr's folder has a `mods` folder. If not, Herdr was never opened: ask the person to open it.
 3. Is `mods/pokemon` or `mods/pokemon-add` there already, and is it this mod? On a Mac or Linux:
 
@@ -41,19 +41,18 @@ This only reads. The commands of this page are for a terminal inside Herdr.
 
    The title of `pokemon` must be `Pokémon Journey` and that of `pokemon-add` must be `Pokémon Journey: add`. If a folder is there with another title or with none, it is someone else's mod: stop and tell the person, and write nothing to it. If neither folder is there, go on with 4.
 
-   If they are this mod's, ask the person whether they ever added the strip. If they did, this is an update: follow [UPDATE.md](UPDATE.md) instead. If they didn't, go on here.
+   If `pokemon` is there and is this mod's, ask the person whether they ever added the strip. If they did, this is an update: follow [UPDATE.md](UPDATE.md) instead. Otherwise go on here.
 
 4. **On Windows only:** `git --exec-path` must end in `/libexec/git-core`, as `C:/Program Files/Git/mingw64/libexec/git-core` does. If it doesn't, the person needs [Git for Windows](https://gitforwindows.org) with its usual settings, and has to open Herdr again after installing it. Ask the person whether Herdr is set to use WSL. If it is, stop: the mod doesn't work with it.
-5. Is there a party of the [Claude Code mod](https://github.com/JinHang02/claude-code-pokemon) on this computer? The game brings it over as soon as the strip is there. Don't ask the person: [step 1 of MIGRATE.md](MIGRATE.md#1-look-at-both-saves) shows it. Do that step now, then come back here. If it lists no file of Claude Code, they have no party there. If it finds no Pokémon in Claude Code's files, or a DAMAGED `store.json` of Herdr's own with no strip yet, that is no reason to stop: go on with step 2. If it says to stop for anything else, stop.
+5. Is there a party of the [Claude Code mod](https://github.com/JinHang02/claude-code-pokemon) on this computer? The game brings it over as soon as the strip is there. Don't ask the person: [step 1 of MIGRATE.md](MIGRATE.md#1-look-at-both-saves) shows it. Do that step now, then come back here. If it lists no file of Claude Code, they have no party there. If it finds no Pokémon in Claude Code's files, or if Herdr's own `store.json` is DAMAGED or SHARED and there is no strip yet, that is no reason to stop: go on with step 2. If it says to stop for anything else, stop.
 6. Tell the person what the mod runs, reads, writes and downloads: see [What is recorded](#what-is-recorded).
 
 ## 2. Copy the two folders
 
-Clone the repo in a folder the person can keep, such as their home folder, and not inside another project. If there is a copy of it already, bring that up to date as in [step 2 of UPDATE.md](UPDATE.md#2-get-the-newest-version). On a Mac or Linux:
+Clone the repo in a folder the person can keep, such as their home folder, and not inside another project. Is there a copy of it already, or does `git clone` say so? Bring that up to date as in [step 2 of UPDATE.md](UPDATE.md#2-get-the-newest-version), then copy the two folders as in [3A](UPDATE.md#3a-the-party-isnt-shared) there. On a Mac or Linux:
 
 ```sh
-git clone https://github.com/JinHang02/herdr-pokemon.git
-cd herdr-pokemon
+git clone https://github.com/JinHang02/herdr-pokemon.git && cd herdr-pokemon &&
 cp -R mods/pokemon mods/pokemon-add "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/"
 ```
 
@@ -61,10 +60,11 @@ On Windows, in PowerShell:
 
 ```powershell
 git clone https://github.com/JinHang02/herdr-pokemon.git
+if ($LASTEXITCODE) { throw 'not cloned' }
 cd herdr-pokemon
 $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
 New-Item -ItemType Directory -Force "$app\mods"
-Copy-Item -Recurse -Force mods\pokemon, mods\pokemon-add "$app\mods\"
+Copy-Item -Recurse -Force -ErrorAction Stop mods\pokemon, mods\pokemon-add "$app\mods\"
 ```
 
 Herdr sees the folders at once; no restart.
@@ -125,29 +125,31 @@ Then the person lets Pi run a test that passes, in Herdr: the party cheers.
 
 ## 6. Tell the person
 
-- The strip is in the layout they added it to. The Poké Ball in the status row hides and shows it; so does **Pokemon: hide / show**.
-- A click on a Pokémon opens its menu, a click on a wild one throws a Poké Ball. **Menu** on the strip opens into the Party, the Pokédex, the PC Box, the Mart and the map of the regions. **Pokémon…** in the palette opens a box for commands: `help` lists them. The [README](../README.md#play) has the rest.
+- The strip is in the layout they added it to. **Pokemon: hide / show** in the palette hides and shows it. So does the Poké Ball in the status row, if their layout has one: Herdr's own layouts have none.
+- A click on a Pokémon opens its menu, a click on a wild one throws a Poké Ball. **Menu** on the strip opens into the Party, the Pokédex, the PC Box, the Mart and the map of the regions. **Pokemon…** in the palette opens a box for commands: `help` lists them. The [README](../README.md#play) has the rest.
 - Finished turns and commits of any agent earn XP. Pokémon that glow gold are ready to evolve.
 - What you did, and what is left for them to do.
 - To get a newer version later, they paste the line at the top of [UPDATE.md](UPDATE.md).
 
 ## What is recorded
 
-Where this guide says "Mac", a Linux or Windows computer is meant too, unless it says otherwise. The mod says "computer"; an older version of it says "Mac". On Windows `~` is the person's own folder (`$HOME`).
+Where this guide says "Mac", a Linux or Windows computer is meant too, unless it says otherwise. On Windows `~` is the person's own folder (`$HOME`).
 
 - **Nothing about you or your work leaves the computer.** A party you share goes to your own computers only. What the download sites see is [below](#what-is-loaded-from-the-net).
 - **The save** is in `~/.config/herdr-app/data/pokemon`. Beside it is a copy (`store.json.last`), made at each start and once an hour: should the save ever be damaged, the game goes on from that and tells you.
+- **The Claude Code mod's save**, in `~/.claude/plugins/store`, is read while there is no party here, to bring that one over. It is never changed.
+- **Pictures it draws** are in `mods/pokemon-pictures` in Herdr's folder. **Pokemon: remove from my layout** deletes them.
 - **Commits:** for any agent on this Mac, the mod runs `git log` in its folder when a turn ends, and once a minute while one goes on. The save keeps the ids of the last 200, and nothing else of them.
 - **A connected agent** tells a script of the mod each shell command and its result, subagents and compactions; Claude Code and Pi tell it failed edits too, and Claude Code each finished reply. For Codex the script also reads the end of Codex's own log of the session, to learn whether the command failed. It writes at most one short line for each into `~/.local/state/pokemon-herdr`: what happened (such as "tests passed"), when, in which terminal, failures in a row, a commit's short id, and for Codex a short code made from the folder. No command, output, prompt or path is kept, and the script sends nothing.
-- **A shared party:** Herdr on the main Mac keeps it, and the Macs that use it read and write it: Pokémon, items, ₽, Pokédex, journey, how much XP each Mac earned and when, and an id for each Mac. No folder, command, commit or prompt is in it. Each Mac also has `shared.json.last` (a copy) and `request.json` (the last request, often the whole party) beside your save.
-- **Programs it runs:** small ones of the system, such as `sh`, `date`, `ls` and `rm` (for its own pictures and its file in Pi's folder), `curl` for the large pictures, `git`, `node --version` before it connects an agent, and Herdr's own `herdr-core` for a shared party. On Windows it takes them from Git for Windows.
+- **A shared party:** Herdr on the main Mac keeps it, and the Macs that use it read and write it: Pokémon, items, ₽, Pokédex, journey, how much XP each Mac earned and when, and an id for each Mac. No folder, command, commit or prompt is in it. Each Mac also has `shared.json.last` (a copy) beside your save, and `request.json`: the last request to Herdr, often the whole party. Without sharing `request.json` is there too, but only asks whether a party is shared.
+- **Programs it runs:** small ones of the system, such as `sh`, `date`, `ls` and `rm` (for its own pictures and its file in Pi's folder), `curl` for the large pictures, `git`, `node --version` before it connects an agent, and Herdr's own `herdr-core`: at each start, to see whether a party is shared, and all the time while one is. On Windows it takes them from Git for Windows.
 
 ## What is loaded from the net
 
 | What                                                          | From                                                                      | Kept in `data/pokemon/claude-code-pokemon` in Herdr's folder      |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | The strip's small sprites, and the list of Pokémon            | gitlab.com                                                                | about 10 KB for each Pokémon met, for good; the list for 30 days  |
-| How a Pokémon evolves                                         | pokeapi.co                                                                | about 40 KB for each, for good                                    |
+| How a Pokémon evolves                                         | pokeapi.co                                                                | 20 to 120 KB for each, for good                                   |
 | The large pictures of Pokémon and items, for the five windows | cdn.jsdelivr.net, or raw.githubusercontent.com when that has none to give | in `art`: 100 MB at most, then those not looked at for longest go |
 
 Each is loaded when it is first needed, not before. These sites see which Pokémon and items are asked for, and your IP address as any site does.
@@ -156,6 +158,7 @@ Each is loaded when it is first needed, not before. These sites see which Pokém
 
 ## More limits
 
+- Only a new commit with changes in it earns: not an amended or empty one, a merge, a cherry-pick or a rebase.
 - Unless you connect the agent, only commits in the folder it was started in count: not those in another worktree or a submodule.
 - Claude Code shows as working in Herdr for as long as it has background jobs. Unless you connect it, all its replies till then count as one turn.
 - The party lives on the Mac whose Herdr window you look at. Other machines connected to that Herdr need nothing installed.

@@ -3,7 +3,7 @@
 For an agent that updates [Pokémon Journey for Herdr](../README.md) for a person, on macOS, Linux or Windows. Paste this to one, on the computer to update:
 
 ```text
-Update the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/UPDATE.md
+Update the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/UPDATE.md as it is on GitHub now, not an older copy
 ```
 
 By hand it works too: you are then "the person", and run the commands yourself. Commands marked "On a Mac or Linux" are for `sh`, `bash` or `zsh`.
@@ -20,12 +20,13 @@ Why: a version of commit `5b69909` or older drops the notes by which a newer one
 - **The party stays.** It isn't in these two folders.
 - Don't rename the two folders. The mod finds itself by their names.
 - The person quits and opens Herdr. The terminals keep running meanwhile, and you in one of them.
-- If GitHub refuses, ask the person to sign in (`gh auth login`).
 - If a check doesn't hold, stop and tell the person what you saw.
 
 ## 1. Look first
 
-This only reads. `herdr-app status` answers: Herdr is open. If `mods/pokemon` isn't in Herdr's folder, there is nothing to update: follow [INSTALL.md](INSTALL.md).
+This only reads. `herdr-app status` answers: Herdr is open. If it doesn't answer, look with the commands below whether a party is shared. If one is, **leave Herdr closed** and go on: steps 1 to 3 work in a terminal outside Herdr too. If none is, ask the person to open Herdr.
+
+If `mods/pokemon` isn't in Herdr's folder, there is nothing to update: follow [INSTALL.md](INSTALL.md).
 
 See too whether an agent is connected and whether a party is shared. On a Mac or Linux:
 
@@ -83,7 +84,7 @@ git switch main
 git pull
 ```
 
-`git switch main` comes first, because a copy on another branch would get that branch's version. If one of the two fails, stop and ask; don't reset or force anything.
+`git switch main` comes first, because a copy on another branch would get that branch's version. If one of the two fails, stop and ask; don't reset or force anything. If you read this guide in that copy, read it again now: it can have changed.
 
 **There is none.** Clone it in a folder the person can keep, such as their home folder:
 
@@ -112,7 +113,7 @@ On Windows, in PowerShell:
 
 ```powershell
 $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
-Copy-Item -Recurse -Force mods\pokemon, mods\pokemon-add "$app\mods\"
+Copy-Item -Recurse -Force -ErrorAction Stop mods\pokemon, mods\pokemon-add "$app\mods\"
 ```
 
 **Check:** `herdr-app status` shows no error of `pokemon`.
@@ -121,13 +122,14 @@ Copy-Item -Recurse -Force mods\pokemon, mods\pokemon-add "$app\mods\"
 
 Herdr would load the new version as soon as it is copied, beside the old ones elsewhere. So it is copied while Herdr is closed:
 
-1. Have an agent on **every** computer that shares the party do steps 1 and 2, before any Herdr is closed, and then wait. A computer that can't be updated today only has to keep Herdr closed until it is.
+1. Have an agent on **every** computer that shares the party do steps 1 and 2, before any Herdr is closed, and then wait. A computer that can't be updated today keeps Herdr closed: see [below](#a-computer-that-comes-later).
 2. Tell the person this now, as they can't read you while Herdr is closed: "When the agents on all computers are ready, go to one after the other. On each, type "go" to its agent and quit Herdr right after: the agent there copies the new version once Herdr is closed. Wait a minute after the last one, then open Herdr again everywhere."
 3. At the "go", the agent on **each** computer runs this. It waits up to 100 seconds for Herdr to close, and copies nothing while it is open. If it says "still open", ask the person and run it again.
 
    On a Mac or Linux:
 
    ```sh
+   PATH="$PATH:$HOME/.local/bin"
    app="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
    for n in $(seq 100); do herdr-app status >/dev/null 2>&1 || break; sleep 1; done
    if ! command -v herdr-app >/dev/null; then echo "herdr-app isn't found: nothing was copied"
@@ -142,11 +144,15 @@ Herdr would load the new version as soon as it is copied, beside the old ones el
    if (-not (Get-Command herdr-app -ErrorAction SilentlyContinue)) { "herdr-app isn't found: nothing was copied" } else {
      foreach ($n in 1..100) { herdr-app status *> $null; if ($LASTEXITCODE) { break }; Start-Sleep 1 }
      herdr-app status *> $null
-     if ($LASTEXITCODE) { Copy-Item -Recurse -Force mods\pokemon, mods\pokemon-add "$app\mods\"; 'Copied' } else { 'Herdr is still open: nothing was copied' }
+     if ($LASTEXITCODE) { Copy-Item -Recurse -Force -ErrorAction Stop mods\pokemon, mods\pokemon-add "$app\mods\"; 'Copied' } else { 'Herdr is still open: nothing was copied' }
    }
    ```
 
 By hand, the person can do the same in a terminal outside Herdr: quit Herdr everywhere, copy as in 3A on each computer, then open it everywhere.
+
+#### A computer that comes later
+
+The others are updated and in use, and this one kept Herdr closed. Leave it closed, and do steps 1 and 2 in a terminal outside Herdr. `git log -1 --format=%h -- mods` must print the same here as in the copy of the repo on the others: ask the person to look there. Then do number 3 here, and they open Herdr. The others stay open meanwhile. If it prints something else, update them all again, together.
 
 ## 4. Open Herdr again
 
@@ -158,6 +164,13 @@ After 3A, ask the person to quit Herdr and to open it again. Until then the old 
 
 ```sh
 diff -rq mods/pokemon "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/pokemon"
+```
+
+On Windows, in PowerShell, this prints nothing, or only lines that begin with `A`:
+
+```powershell
+$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+git diff --no-index --name-status mods/pokemon "$app/mods/pokemon"
 ```
 
 ## 5. The connected agents

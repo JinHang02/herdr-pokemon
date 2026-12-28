@@ -67,20 +67,20 @@ Select-String -Pattern 'mod\.open:pokemon|pokemon\.' -Path "$app\keys.json" -Err
 
 Keep the list: it says which layouts have the strip, and whether an agent is connected.
 
-Then see which Pokémon there are, with the script in [step 1 of MIGRATE.md](MIGRATE.md#1-look-at-both-saves). It only reads too. If it says `SHARED here`, this computer **keeps** a shared party. If it says `SHARED` with a name, this computer **uses** the party of that one. If it says `DAMAGED` or `UNKNOWN` for Herdr's own `store.json`, there can be Pokémon in it that it can't show: then the save is kept, whatever the person chooses in step 2. Tell them so, with the path.
+Then see which Pokémon there are, with the script in [step 1 of MIGRATE.md](MIGRATE.md#1-look-at-both-saves). It only reads too. If it says `SHARED here`, this computer **keeps** a shared party. If it says `SHARED` with a name, this computer **uses** the party of that one. If it says `DAMAGED` or `UNKNOWN` for Herdr's own `store.json`, there can be Pokémon in it that it can't show. Tell the person so, with the path; step 7 says when it is kept.
 
 ## 2. Ask the person
 
 1. **"Keep my Pokémon, or delete everything?"** Keeping is the default: the save stays in `APP/data/pokemon`, and a later install finds it. Deleting the save can't be undone. Show them the path and the names in the save, those in the PC Box too.
 2. **If they want everything deleted:** offer a copy in another folder first, as in step 7.
-3. **If this Mac keeps a shared party:** the other computers lose that party too as soon as it is no longer shared, and play with their own again. If they want to go on with it there, stop here and [move the party to another Mac](SHARE.md#move-the-party-to-another-mac-by-hand) first.
+3. **If this Mac keeps a shared party:** the other computers lose that party too as soon as it is no longer shared. **Pokemon: stop sharing** on each of them then brings its own back. If they want to go on with it there, stop here and [move the party to another Mac](SHARE.md#move-the-party-to-another-mac-by-hand) first.
 4. **If the mod goes from several computers that share a party:** begin with those that use it, and do the Mac that keeps it last.
 5. **If a layout in the list is a copy the mod made** (`main-copy.json` or the like, with `cloned_from` in it): should it go too? It can hold other changes they made since.
 6. The clone of the repo, and what they set up to share a party: see step 8.
 
 ## 3. Stop sharing
 
-Only if step 1 said `SHARED`. Ask the person to choose **Pokemon: stop sharing**, and to wait until Herdr is back and says that the party is no longer shared, or that this computer's own is back (older versions say "this Mac's own").
+Only if step 1 said `SHARED`. Ask the person to choose **Pokemon: stop sharing**, and to wait until Herdr is back and says that the party is no longer shared, or that this computer's own is back.
 
 **Check:** the script of MIGRATE.md no longer says `SHARED`.
 
@@ -127,7 +127,7 @@ Then ask the person to quit Herdr and to open it again. The terminals keep runni
 
 ## 7. Delete the Pokémon
 
-Only if the person chose "delete everything", and the script of MIGRATE.md, run again now, shows the names in Herdr's `store.json`. If it says `DAMAGED` or `UNKNOWN`, keep the folder and go on with step 8. **Deleting can't be undone.**
+Only if the person chose "delete everything", and the script of MIGRATE.md, run again now, shows the names in Herdr's `store.json`. If it says `DAMAGED`, keep the folder and go on with step 8. If it says `UNKNOWN`, ask whether they ever had Pokémon of their own in Herdr on this computer: only a clear no lets you go on here. **Deleting can't be undone.**
 
 1. Offer the copy, in a folder that isn't there yet. On a Mac or Linux:
 
@@ -186,7 +186,7 @@ Ask before each of these:
 
 ## 9. Check that nothing is left
 
-Run the look of step 1 a last time. After "delete everything" it prints nothing. After "keep my Pokémon" it prints `data/pokemon` alone. `herdr-app status` shows no error of `pokemon`.
+Run the look of step 1 a last time. After "delete everything" it prints nothing, or `data/pokemon` alone if step 7 kept it. After "keep my Pokémon" it prints `data/pokemon` alone. `herdr-app status` shows no error of `pokemon`.
 
 Herdr itself can still remember the strip's last size, or that it was hidden, in `APP/layouts/.state`. That is Herdr's own file: leave it.
 
