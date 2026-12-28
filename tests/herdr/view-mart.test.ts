@@ -64,6 +64,20 @@ for (const [name, desk] of DESKS)
     }
   })
 
+test('the Bag is written as in the messages, on the shelf and on the page', () => {
+  const full = deskFor({ ...SAVES.kanto, bag: { 'fire-stone': 999, 'lucky-egg': 1 } })
+  for (const id of ['fire-stone', 'lucky-egg', 'water-stone']) {
+    const { texts } = drawn(mart, full, on(full, id))
+    const told = texts.filter(text => /\bbag\b/i.test(text))
+    assert.ok(told.length >= 2, id)
+    assert.deepEqual(
+      told.filter(text => !/\bBag\b/.test(text)),
+      [],
+      id,
+    )
+  }
+})
+
 test('nothing tells the name of a species that was not seen', () => {
   for (const [name, desk] of DESKS) {
     const unseen = Object.keys(SPECIES).filter((_, i) => desk.page(i + 1)?.state === 'unseen')

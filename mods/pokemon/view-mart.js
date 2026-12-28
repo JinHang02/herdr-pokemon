@@ -70,7 +70,7 @@ const chosen = (s           , desk      ) => {
 export function rowOf(i           , desk      , path = goodPath(i.id))            {
   const title = titleOf(i, desk)
   const isPoor = desk.money < i.price
-  const sub = i.owned >= MAX_BAG ? `${MAX_BAG} in your bag, full` : `${i.owned} in your bag`
+  const sub = i.owned >= MAX_BAG ? `${MAX_BAG} in your Bag, full` : `${i.owned} in your Bag`
   const said                                                        =
     i.ticket?.state === 'owned'
       ? { endSub: 'Owned', endIcon: 'ok' }
@@ -362,7 +362,7 @@ function sheet(hands                  )          {
       isItem: true,
       over: ware.over,
       name: ware.name,
-      ...(isTicket ? {} : { facts: [{ value: `${item.owned}`, label: 'In your bag' }] }),
+      ...(isTicket ? {} : { facts: [{ value: `${item.owned}`, label: 'In your Bag' }] }),
     }),
     parts: [
       [...(does ? [() => words(ui, does).font_semibold()] : []), ...(isLow ? [] : [about])],

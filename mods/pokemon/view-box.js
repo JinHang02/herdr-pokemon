@@ -353,7 +353,7 @@ export function actionsOf(s          , desk      )          {
     gifts: isIn
       ? desk.bag
           .filter(b => b.kind === 'hold' && b.count > 0)
-          .map(b => ({ label: `${b.name}, ${b.count} in bag`, act: { do: 'give', id, item: b.id } }))
+          .map(b => ({ label: `${b.name}, ${b.count} in Bag`, act: { do: 'give', id, item: b.id } }))
       : [],
     name: {
       label: nick ? 'Change nickname' : 'Give nickname',
@@ -395,7 +395,7 @@ export function question(s          , desk      )                  {
       m.isShiny && 'It is shiny.',
       isOnly && `It is your only ${speciesName(m.species)}.`,
       "It goes back to the wild. This can't be undone.",
-      m.held && m.held.id !== 'everstone' && `Its ${m.held.name} goes back to your bag.`,
+      m.held && m.held.id !== 'everstone' && `Its ${m.held.name} goes back to your Bag.`,
     ]
     return {
       title: `Release ${m.name}, Lv ${m.level}?`,
@@ -810,7 +810,7 @@ export function gifts(hands     , m     , a         )          {
             return press(hands, `gift-${i}`, gift, { onPress })
           }),
         )
-      : note(ui, { text: 'Nothing in your bag can be held.' }),
+      : note(ui, { text: 'Nothing in your Bag can be held.' }),
     wrapped([
       press(hands, 'tohold', { label: 'Buy one in the Mart', go: shelf }, { kind: 'link' }),
       press(hands, 'noitem', done, {

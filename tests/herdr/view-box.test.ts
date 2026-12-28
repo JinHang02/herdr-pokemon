@@ -455,7 +455,7 @@ test('items: taken from both, given in the party, only those that are held', () 
   assert.deepEqual(lead.item, { label: 'Take Lucky Egg', act: { do: 'take', id: 'p0' } })
   const pikachu = actionsOf(at(kanto, { at: 'p2', edit: 'item' }), kanto)
   assert.deepEqual(pikachu.item, { label: 'Give item', set: { edit: 'item', name: undefined } })
-  assert.deepEqual(pikachu.gifts, [{ label: 'Lucky Egg, 1 in bag', act: { do: 'give', id: 'p2', item: 'lucky-egg' } }])
+  assert.deepEqual(pikachu.gifts, [{ label: 'Lucky Egg, 1 in Bag', act: { do: 'give', id: 'p2', item: 'lucky-egg' } }])
   const boxed = kanto.box.find(m => m.held)!
   assert.match(actionsOf(at(kanto, { at: boxed.id }), kanto).item!.label, /^Take /)
   assert.equal(actionsOf(at(kanto, { at: 'b93' }), kanto).item, undefined)
@@ -494,7 +494,7 @@ test('release asks by name, tells what is lost, and names what goes back', () =>
     [q.title, q.keep, q.yes, q.isBad],
     ['Release Charmeleon, Lv 24?', 'Keep', 'Release Charmeleon', true],
   )
-  assert.match(q.text, /It goes back to the wild\. This can't be undone\. Its Lucky Egg goes back to your bag\.$/)
+  assert.match(q.text, /It goes back to the wild\. This can't be undone\. Its Lucky Egg goes back to your Bag\.$/)
   assert.deepEqual(q.act, { do: 'release', id: 'p0', as: 'charmeleon|regular', name: 'Charmeleon', place: 'party' })
   const eevees = kanto.box.filter(m => m.species === 'eevee').length
   assert.equal(/It is your only Eevee/.test(ask(kanto, 'b93').text), eevees === 1)
