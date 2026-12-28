@@ -2,7 +2,10 @@ import { expect, test } from 'claude-code/testing'
 
 import { ALL_HELP, suggest } from '../../src/game/commands'
 import type { Owned } from '../../src/game/commands'
+import { formatDexEntry } from '../../src/game/dex-entry'
+import type { ChainLink } from '../../src/game/evolution'
 import { emptySave, formatDex, level, xpForLevel } from '../../src/game/save'
+import { CHAIN_OF, CHAINS, LIST as ALL } from './fixtures/evolutions'
 import type { Save } from '../../src/game/save'
 import { begin, cmd, KIT, member } from './world'
 
@@ -46,6 +49,33 @@ test('/pokedex <name>: its number, types, Pokédex counts, evolutions, forms and
   const mewtwo = await cmd($, 'pokedex', 'mewtwo')
   expect(mewtwo).toContain('#32 Mewtwo · Psychic · legendary · not seen yet')
   expect(mewtwo).toContain('Evolves into: none\n')
+})
+
+test('/pokedex names the form it evolves from, and the way that leads to this form', () => {
+  const from = (species: string, form = 'regular') => {
+    const chain = CHAINS[CHAIN_OF[species]!] as ChainLink
+    const pick = { dex: ALL.findIndex(s => s.name === species), species, form }
+    const text = formatDexEntry({
+      pick,
+      list: ALL,
+      save: emptySave(),
+      evolutions: { stages: [], chain },
+      levelOf: () => 1,
+    })
+    return /^Evolves from: (.*)$/m.exec(text)?.[1]
+  }
+  expect(from('sandslash', 'alola')).toBe('Sandshrew (Alola) (Ice Stone)')
+  expect(from('sandslash')).toBe('Sandshrew (Lv 22)')
+  expect(from('raticate', 'alola')).toBe('Rattata (Alola) (Lv 20, at night)')
+  expect(from('slowking', 'galar')).toBe('Slowpoke (Galar) (Galarica Wreath)')
+  expect(from('perrserker')).toBe('Meowth (Galar) (Lv 28)')
+  expect(from('basculegion')).toBe('Basculin (White-Striped) (Lv 30)')
+  expect(from('lycanroc', 'dusk')).toBe('Rockruff (Lv 25, at dusk)')
+  expect(from('raichu', 'alola')).toBe('Pikachu (Thunder Stone)')
+  expect(from('wormadam', 'sandy')).toBe('Burmy (Sandy) (Lv 20)')
+  expect(from('wormadam')).toBe('Burmy (Lv 20)')
+  // One nothing evolves into: as the plain one does.
+  expect(from('charizard', 'mega-x')).toBe('Charmeleon (Lv 36)')
 })
 
 test('/pokedex reads names as /pokemon does: misspelt, a form, shiny', KIT, async ($, on) => {

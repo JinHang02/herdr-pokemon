@@ -68,16 +68,21 @@ const parentOf = (chain           , name        )                        =>
     ? chain
     : chain.evolves_to.map(c => parentOf(c, name)).find(Boolean)
 
-// What the pick evolves from and how, read off the same chain: "Pichu (friendship)". The way into the pick's own form
-// when the chain names one, else any; just the name when the plugin has no way for it. Null for a first stage.
+// What the pick evolves from and how, read off the same chain: "Rattata (Alola) (Lv 20, at night)". The parent's form
+// and the way that lead to the pick's own form, else to the plain one (nothing evolves into a Mega); just the name when
+// the plugin has no way for it. Null for a first stage.
 function evolvesFrom(chain           , pick      , list           )                {
   const parent = parentOf(chain, pick.species)?.species.name
   if (!parent) return null
-  const into = nextStages(chain, parent).filter(s => s.species === pick.species)
-  const own = pokeapiForm(pick.species, pick.form)
-  const stage = into.find(s => s.form === own) ?? into.find(s => !s.form) ?? into[0]
-  const known = list.some(s => s.name === parent)
-  return `${known ? speciesName(parent) : titleCase(parent)}${stage ? ` (${wayShort(stage.way)})` : ''}`
+  const known = list.find(s => s.name === parent)
+  if (!known) return titleCase(parent)
+  const ways = known.forms.flatMap(form =>
+    nextStages(chain, parent, pokeapiForm(parent, form), undefined, known.forms)
+      .filter(s => s.species === pick.species)
+      .map(stage => ({ form, way: stage.way, into: evolvedForm(stage, form, list[pick.dex]?.forms ?? []) })),
+  )
+  const found = ways.find(w => w.into === pick.form) ?? ways.find(w => w.into === 'regular') ?? ways[0]
+  return found ? `${displayName(parent, found.form)} (${wayShort(found.way)})` : speciesName(parent)
 }
 
 // Columns an item needs beside its label; a terminal narrower than that has them under it instead.
