@@ -3308,7 +3308,7 @@ let looked: { of: unknown[]; desk: Desk } | null = null
 export function look(): Desk | null {
   if (!isSaveLoaded) return null
   // One that evolves is shown as it was until its screen has played.
-  if (looked && doing?.do === 'evolve') return looked.desk
+  if (looked && (doing?.do === 'evolve' || (screen && !screen.isPreview))) return looked.desk
   const at = whereAndWhen()
   const of = [save, extra, cash, times, works, at.now.landscape, at.now.phase, at.isFullMoon]
   if (!looked || of.some((it, i) => it !== looked!.of[i])) looked = { of, desk: deskOf({ save: view(), cash, ...at }) }

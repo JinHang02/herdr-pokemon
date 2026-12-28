@@ -345,6 +345,26 @@ test("a window doesn't give away what comes of an evolution that still plays", a
   assert.equal(species(), 'vaporeon')
 })
 
+test('nor of one asked for by a command, not even for a moment before it plays', async t => {
+  const w = await open(EVOLVES)
+  t.after(w.stop)
+  const species = () => w.game.desk()?.party[0]!.species
+  await w.menu()
+  w.game.close()
+  await w.isShut()
+  w.game.opened(true)
+  await sleep(100)
+  const seen = new Set([species()])
+  const look = setInterval(() => seen.add(species()), 5)
+  t.after(() => clearInterval(look))
+  void w.game.command('pokemon', 'give water-stone eevee')
+  await w.until(() => w.screen()?.film)
+  await sleep(1000)
+  assert.deepEqual([...seen], ['eevee'])
+  w.game.close()
+  await w.until(() => species() === 'vaporeon')
+})
+
 test('an evolution that can have no screen now is told at once: the strip hidden, or a question of the game open', async t => {
   const hidden = await open(EVOLVES)
   t.after(hidden.stop)
