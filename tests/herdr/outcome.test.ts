@@ -148,13 +148,24 @@ for (const agent of AGENTS) {
     git('init', '-q', '-b', 'main')
     commits('the first')
     commits('[main abcdef1] odd')
-    commits('another author', ['--author', 'B <b@e.invalid>', '--date', '2020-01-01T00:00:00Z'])
+    commits('another author', ['--author', 'B <b@e.invalid>'])
     commits('a long id', [], ['-c', 'core.abbrev=40'])
     git('checkout', '-q', '--detach')
     commits('detached')
     git('checkout', '-q', '-b', 'feat/x-1')
     fs.rmSync(`${dir}/1`)
     commits('two files')
+    // No new work: the commit before it in the same command is the one that counts.
+    fs.writeFileSync(`${dir}/${++n}`, '')
+    git('add', '-A')
+    const first = git('commit', '-m', 'new')
+    const id = git('rev-parse', 'HEAD').slice(0, 7)
+    for (const again of [
+      ['commit', '--amend', '-m', 'better'],
+      ['revert', '--no-edit', 'HEAD'],
+      ['cherry-pick', id],
+    ])
+      assert.equal(ran(agent, { command: 'git commit -m new && git x', output: first + git(...again) })?.commit, id)
     // An empty one, and one that ends a merge, is told by its first line alone: git's to pay, once the turn ends.
     const output = git('commit', '--allow-empty', '-m', 'empty')
     assert.match(output, /^\[feat\/x-1 [0-9a-f]{7}\] empty\n$/)

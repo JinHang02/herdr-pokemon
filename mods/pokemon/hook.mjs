@@ -443,9 +443,9 @@ const PLAIN                        = {
   SubagentStop: 'clone-end',
 }
 // What git prints for a commit: `[main 1a2b3c4] message`, then what changed. The first line alone could be anyone's, and
-// of its id no more is taken than tells it apart.
+// of its id no more is taken than tells it apart. A date between the two is of a commit made over: amended, picked, reverted.
 const COMMIT_ID =
-  /^\[(?:detached HEAD|\S+)(?: \(root-commit\))? ([0-9a-f]{7})[0-9a-f]{0,33}\] .*\n(?: (?:Author|Date): .*\n)* \d+ files? changed\b/gm
+  /^\[(?:detached HEAD|\S+)(?: \(root-commit\))? ([0-9a-f]{7})[0-9a-f]{0,33}\] .*\n(?: Author: .*\n)? \d+ files? changed\b/gm
 // Where it isn't known whether a command failed, these show only when the output proves them.
 const PROOF                                 = {
   push: /^\s.*\S -> \S/m,
