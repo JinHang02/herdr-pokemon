@@ -8,7 +8,7 @@ Your Pokémon walk in a strip under your terminals in the [Herdr](https://herdr.
 - **A whole little game:** levels, evolutions, wild Pokémon to catch, 43 items, and windows for the Pokédex, the PC Box, the Mart and a map of eight regions.
 - **Day and night, weather and the real phase of the moon** behind them.
 
-![The menu of a Pikachu that was clicked: summary, item, pet, evolve, nickname, move to PC, release](docs/menu.png)
+![The menu of a Pikachu that was clicked: summary, item, pet, evolve, swap, nickname, move to PC, release](docs/menu.png)
 
 ## Install, and the other guides
 
@@ -44,7 +44,7 @@ There is a guide for each task. It begins with the line to paste, and works by h
 
 **Pokemon…** and the mod's other commands are in Herdr's command palette: ⇧⌘P on a Mac, Ctrl+Shift+P elsewhere. [How to play](docs/PLAY.md) has catching, the five windows and their keys.
 
-![The PC Box window: a grid of Pokémon with their pictures and levels, and Riolu chosen beside it, with a button to swap it with Pikachu, Charizard or Eevee](docs/box.png)
+![The PC Box window: a grid of Pokémon with their pictures and levels, and Charmeleon from the party chosen beside it, with what can be done with it](docs/box.png)
 
 Every agent that Herdr lists feeds the party, with nothing to set up: 2 XP for a finished turn and 10 for a commit, for each Pokémon in the party. Claude Code, Codex and Pi [can be connected](docs/INSTALL.md#5-connect-the-agents-if-they-want) for more: 5 XP when tests pass, and a party that reacts to failures, pushes, installs and more.
 

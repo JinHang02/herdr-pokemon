@@ -130,7 +130,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Two ready at once: one after the other                              | evolution-screen-band.test:385 |                                     | unit only |
 | Asked for in a window: it plays over it, and Escape ends it at once | window-party:107, 114, 121     | party-evolves, party-evolves-middle | ok        |
 | Not asked for, with a window open: it waits until that closes       | evolution-screen-band.test:515 |                                     | unit only |
-| Closed, the next one still shows                                    | tests/herdr/box-view.test:509  |                                     | unit only |
+| Closed, the next one still shows                                    | tests/herdr/box-view.test:522  |                                     | unit only |
 | The evolution screen, to its end and closed early                   | evolve:102, 54                 | evolve-rays-end                     | ok        |
 | Style: rays                                                         | evolve:94                      | evolve-rays                         | ok        |
 | Style: white                                                        | evolve:47, called at 116       | evolve-white                        | ok        |
@@ -244,7 +244,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Feature                                                 | Check                         | Capture                               | Result    |
 | ------------------------------------------------------- | ----------------------------- | ------------------------------------- | --------- |
 | `off`, `on`                                             | commands:113                  |                                       | ok        |
-| "Let them out", the button in the strip while they rest | tests/herdr/box-view.test:308 | commands-off                          | unit only |
+| "Let them out", the button in the strip while they rest | tests/herdr/box-view.test:321 | commands-off                          | unit only |
 | `size small`, `normal`, `auto`                          | commands:113, save:38         | save-changed                          | ok        |
 | `evolution <style>`                                     | commands:113, evolve:113      |                                       | ok        |
 | `region <name>`                                         | commands:113, evolve:132      |                                       | ok        |
@@ -404,29 +404,29 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 
 `desk` in the game's state says what the window shows: `tab`, the parts, what is chosen, the question, the line below. `window-party`, `window-dex`, `window-box`, `window-mart` and `window-region` hold what each change did against the save, on the sample saves of `tests/desk-sample.ts`; `windows` goes through the four older ones with a full PC Box.
 
-| Feature                                                                     | Check                                       | Capture                             | Result    |
-| --------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------- | --------- |
-| Opened by the command, closed by the same; the keys go back to the terminal | windows:70, 75                              | windows-box                         | ok        |
-| Opened from the command box                                                 | windows:243, commands:146                   | windows-from-the-box                | ok        |
-| Right click on the Poké Ball                                                | tests/herdr/box-view.test:212               |                                     | unit only |
-| Menu on the strip: the five pages slide out under the pointer               | strip-signs:36, 37                          | signs-out                           | ok        |
-| It stays 1.5 s once the pointer has left, and longer if that comes back     | strip-signs:40, 44, 48, 49                  | signs-in                            | ok        |
-| Pressed, it stays until it is pressed again, or the scene is                | strip-signs:53, 58, 60, 64                  |                                     | ok        |
-| Each page is one press away                                                 | strip-signs:77, 82                          | signs-party                         | ok        |
-| A narrow strip: the pages as their pictures, the money makes room           | strip-signs:70                              | signs-narrow                        | ok        |
-| The money leads to the Mart                                                 | strip-signs:90, 91                          | signs-shut                          | ok        |
-| Links from Box to Pokédex to Mart to Region, and back to the same place     | windows:92, 98, 99                          | windows-region, windows-back        | ok        |
-| A letter searches; Escape takes one step back at a time                     | windows:104, 116, 121                       | windows-search                      | ok        |
-| Undo of a swap                                                              | windows:126, 130, 131                       | windows-swapped                     | ok        |
-| An answer that is lost: found out, and told                                 | windows:136, 149                            |                                     | ok        |
-| A save that can't be written: the buttons are off, and say why              | windows:143                                 | windows-unwritten                   | ok        |
-| Closed in the middle of a change: it is made, and a toast tells             | windows:165, 166                            | windows-shut                        | ok        |
-| A smaller app window: opened again to fit, at the same place                | windows:177, 183                            | windows-small                       | ok        |
-| A crossing under the open window                                            | windows:188, 193                            | windows-crossing                    | ok        |
-| The mod loaded again under it: the word typed and the change are kept       | windows:212, 213, 217                       | windows-reloaded                    | ok        |
-| Light and dark, at once                                                     | windows:230, 234                            | windows-light-dex, windows-dark-dex | ok        |
-| Sailed while the Pokémon rest                                               | windows:258, 259                            | windows-sailed-at-rest              | ok        |
-| At rest nothing is drawn                                                    | windows:160, window-dex:274, window-box:251 |                                     | ok        |
+| Feature                                                                     | Check                                                                                             | Capture                             | Result    |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------- | --------- |
+| Opened by the command, closed by the same; the keys go back to the terminal | windows:70, 75                                                                                    | windows-box                         | ok        |
+| Opened from the command box                                                 | windows:243, commands:146                                                                         | windows-from-the-box                | ok        |
+| Right click on the Poké Ball                                                | tests/herdr/box-view.test:225                                                                     |                                     | unit only |
+| Menu on the strip: the five pages slide out under the pointer               | strip-signs:36, 37                                                                                | signs-out                           | ok        |
+| It stays 1.5 s once the pointer has left, and longer if that comes back     | strip-signs:40, 44, 48, 49                                                                        | signs-in                            | ok        |
+| Pressed, it stays until it is pressed again, or the scene is                | strip-signs:53, 58, 60, 64                                                                        |                                     | ok        |
+| Each page is one press away                                                 | strip-signs:77, 82                                                                                | signs-party                         | ok        |
+| A narrow strip: the pages as their pictures, the money makes room           | strip-signs:70                                                                                    | signs-narrow                        | ok        |
+| The money leads to the Mart                                                 | strip-signs:90, 91                                                                                | signs-shut                          | ok        |
+| Links from Box to Pokédex to Mart to Region, and back to the same place     | windows:92, 98, 99                                                                                | windows-region, windows-back        | ok        |
+| A letter searches; Escape takes one step back at a time                     | windows:104, 116, 121                                                                             | windows-search                      | ok        |
+| Undo of a swap                                                              | windows:126, 130, 131                                                                             | windows-swapped                     | ok        |
+| An answer that is lost: found out, and told                                 | windows:136, 149                                                                                  |                                     | ok        |
+| A save that can't be written: the buttons are off, and say why              | windows:143                                                                                       | windows-unwritten                   | ok        |
+| Closed in the middle of a change: it is made, and a toast tells             | windows:165, 166                                                                                  | windows-shut                        | ok        |
+| A smaller app window: opened again to fit, at the same place                | windows:177, 183                                                                                  | windows-small                       | ok        |
+| A crossing under the open window                                            | windows:188, 193                                                                                  | windows-crossing                    | ok        |
+| The mod loaded again under it: the word typed and the change are kept       | windows:212, 213, 217                                                                             | windows-reloaded                    | ok        |
+| Light and dark, at once                                                     | windows:230, 234                                                                                  | windows-light-dex, windows-dark-dex | ok        |
+| Sailed while the Pokémon rest                                               | windows:258, 259                                                                                  | windows-sailed-at-rest              | ok        |
+| At rest nothing is drawn                                                    | windows:160, window-box:251, window-party:168, window-dex:270, window-mart:193, window-region:133 |                                     | ok        |
 
 ### Party
 
@@ -448,12 +448,12 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 
 | Feature                                                                    | Check                    | Capture                             | Result |
 | -------------------------------------------------------------------------- | ------------------------ | ----------------------------------- | ------ |
-| The list by keys: on, to the end, to the start                             | window-dex:94, 96, 99    | dex-open, dex-end                   | ok     |
-| Found by nickname, by an unseen one's whole name; nobody found             | window-dex:103, 113, 108 | dex-mochi, dex-greninja, dex-nobody | ok     |
-| Only the unseen, and what opens the next region                            | window-dex:119, 122      | dex-unseen                          | ok     |
-| One region, and all 905 at once                                            | window-dex:129, 138, 141 | dex-regions, dex-all                | ok     |
-| A family of nine, all of it reached by keys, and a stone's way to the Mart | window-dex:236, 237, 151 | dex-eevee, dex-small-eevee-end      | ok     |
-| Evolves after its question                                                 | window-dex:188, 194, 198 | dex-question, dex-evolved           | ok     |
+| The list by keys: on, to the end, to the start                             | window-dex:95, 97, 100   | dex-open, dex-end                   | ok     |
+| Found by nickname, by an unseen one's whole name; nobody found             | window-dex:104, 114, 109 | dex-mochi, dex-greninja, dex-nobody | ok     |
+| Only the unseen, and what opens the next region                            | window-dex:120, 123      | dex-unseen                          | ok     |
+| One region, and all 905 at once                                            | window-dex:130, 139, 142 | dex-regions, dex-all                | ok     |
+| A family of nine, all of it reached by keys, and a stone's way to the Mart | window-dex:237, 238, 152 | dex-eevee, dex-small-eevee-end      | ok     |
+| Evolves after its question                                                 | window-dex:189, 195, 199 | dex-question, dex-evolved           | ok     |
 
 ### PC Box
 
