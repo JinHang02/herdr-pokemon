@@ -591,6 +591,21 @@ test('a file is read through once for each entry put in or taken out: a long one
   assert.equal(readings, 8)
 })
 
+test('a file set far in takes no more looks to read than one that is not', t => {
+  let looks = 0
+  const { exec } = RegExp.prototype
+  t.mock.method(RegExp.prototype, 'exec', function (this: RegExp, of: string) {
+    looks++
+    return exec.call(this, of)
+  })
+  const [near, far] = [1, 10].map(unit => {
+    looks = 0
+    on(JSON.stringify({ permissions: { allow: ['a', 'b', 'c'] } }, null, unit))
+    return looks
+  })
+  assert.equal(far, near)
+})
+
 test('any formatting comes back to the letter', () => {
   // Every mix of what stands around the four places an entry can go to.
   const gaps = ['', ' ', '\n', '\n  ', '\t']
