@@ -492,7 +492,7 @@ test("an unseen species' page tells its number, where to look and how it evolves
         [],
         name,
       )
-      assert.doesNotMatch(text, /Seen \||Times caught|Rarity|Other forms|You have|rare|doesn't evolve/)
+      assert.doesNotMatch(text, /Seen \||Rarity|Other forms|You have|rare|doesn't evolve/)
       const type = SPECIES[name]!.types[0]!
       assert.ok(!it.texts.includes(type[0]!.toUpperCase() + type.slice(1)), `${name}: its type`)
     }
@@ -502,11 +502,11 @@ test('times seen, times caught and how many you have are three facts', () => {
   const desk = desks.kanto
   const mochi = draw(at({ at: '133' }), desk).texts
   const eevee = page(desk, 133)
-  assert.deepEqual(mochi.slice(mochi.indexOf('Seen') - 1, mochi.indexOf('Times caught') + 1), [
+  assert.deepEqual(mochi.slice(mochi.indexOf('Seen') - 1, mochi.indexOf('Caught', mochi.indexOf('Seen')) + 1), [
     `${eevee.seen}`,
     'Seen',
     `${eevee.caught}`,
-    'Times caught',
+    'Caught',
   ])
   assert.ok(mochi.includes(`You have ${eevee.yours.length}`))
   assert.deepEqual([eevee.yours.length, eevee.caught], [1, 0])

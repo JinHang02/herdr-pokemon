@@ -755,7 +755,7 @@ function right(hands: H): Element {
           ...(page.isRare ? { tags: [{ label: titleCase(page.tier!), icon: 'crown' as const }] } : {}),
           facts: [
             { value: `${page.seen}`, label: 'Seen' },
-            { value: `${page.caught}`, label: 'Times caught' },
+            { value: `${page.caught}`, label: 'Caught' },
           ],
         }
       : { line: 'Not seen yet' }),
