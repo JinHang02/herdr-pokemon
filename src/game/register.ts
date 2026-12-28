@@ -1947,7 +1947,7 @@ async function evolveNow(
     // Another session may have evolved it first: then that evolution stands.
     let outcome = ''
     const evolvedAt = await $.clock.now()
-    await mutate($, s => {
+    const change: SaveChange = (s, ledgers) => {
       shedText = ''
       const i = s.party.findIndex(m => m.id === member.id && m.species === member.species)
       const latest = s.party[i]
@@ -1977,11 +1977,12 @@ async function evolveNow(
       const done = grow(s, latest, next, to, {
         ...(given ? { given } : {}),
         ...(shed ? { shed } : {}),
-        extra: extra[member.id] ?? 0,
+        extra: extraXp(ledgers, s.folded, s.foldedXp)[member.id] ?? 0,
       })
       shedText = done.shedText
       return done.save
-    })
+    }
+    await mutate($, change, true)
     // Its new form is ready only once the next check says so.
     if (!outcome) readyKeys.delete(readyKey(member))
     const said = `What? ${name} evolved into ${newName}!${shedText}`

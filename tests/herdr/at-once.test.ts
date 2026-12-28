@@ -5,12 +5,12 @@ import { setImmediate as soon } from 'node:timers/promises'
 
 import { createEngine } from '../../src/engine/claude-code'
 import type { Act, Answer, Desk } from '../../src/game/desk'
-import { emptySave, MAX_BOX, SAVE_VERSION, xpForLevel } from '../../src/game/save'
+import { emptySave, foldLedger, MAX_BOX, SAVE_VERSION, xpForLevel } from '../../src/game/save'
 import { newJourney, speciesIn, TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import { createHost, fileKeeper } from '../../src/herdr/host'
 import type { Io, Store } from '../../src/herdr/host'
 import { createCore, docKeeper, FORMAT } from '../../src/herdr/shared'
-import { ART, fox, LIST, member } from '../game/world'
+import { ART, bug, fox, LIST, member } from '../game/world'
 import { createCores } from './core'
 
 let now = 0
@@ -46,7 +46,7 @@ async function answered<T>(work: Promise<T>): Promise<T> {
 
 // The game on the computer `id`, over the document that `a` keeps.
 let copies = 0
-async function player(id: string) {
+async function player(id: string, chain: object = fox) {
   const files = new Map<string, string>()
   const read = async (path: string) => files.get(path) ?? null
   const io: Io = {
@@ -59,9 +59,7 @@ async function player(id: string) {
         ? JSON.stringify(LIST)
         : url.includes('colorscripts')
           ? ART
-          : JSON.stringify(
-              url.includes('pokemon-species') ? { evolution_chain: { url: 'https://x/1/' } } : { chain: fox },
-            ),
+          : JSON.stringify(url.includes('pokemon-species') ? { evolution_chain: { url: 'https://x/1/' } } : { chain }),
     }),
     agents: () => [],
     now: () => now,
@@ -250,4 +248,23 @@ test('a save from before Pokémon had ids: what each window shows is what is cha
     ['eevee', 0],
   ])
   assert.deepEqual(all(await a.desk()).sort(), all(await b.desk()).sort())
+})
+
+test('XP that the other computer adds to the save as Nincada evolves is not counted twice for Shedinja', async () => {
+  const party = [member('nincada', { id: 'n' })]
+  const old = { at: now - 60_000, xp: { n: xpForLevel(25) }, money: 0 }
+  const store = { save: { ...SAVE, party, box: [] }, 'xp:old': old }
+  cores.put('a', { format: FORMAT, state: 'live', writers: {}, store: JSON.stringify(store) })
+  const b = await player('b', bug)
+  const all = cores.get('a').value
+  const { 'xp:old': _, ...rest } = JSON.parse(all.store)
+  cores.put('a', { ...all, store: JSON.stringify({ ...rest, save: foldLedger(rest.save, 'xp:old', old) }) })
+  assert.match(await b.run('evolve nincada'), /Shedinja/)
+  assert.deepEqual(
+    everyone().map(m => [m.species, m.xp]),
+    [
+      ['ninjask', xpForLevel(25)],
+      ['shedinja', xpForLevel(25)],
+    ],
+  )
 })
