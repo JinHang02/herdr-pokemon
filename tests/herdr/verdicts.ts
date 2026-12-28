@@ -49,6 +49,17 @@ const BUN = (pass: number, skip: number, fail = 0) =>
   `bun test v1.5.0 (9749a871a)\n\na.test.js:\n\n ${pass} pass\n${skip ? ` ${skip} skip\n` : ''} ${fail} fail\nRan 3 tests across 1 file. [5.00ms]`
 const SWIFT = (old: string, now: string) =>
   `Test Suite 'All tests' passed at 2026-12-28 10:00:00.000.\n\t Executed ${old} in 0.001 (0.002) seconds\n✔ Test run with ${now} after 0.001 seconds.`
+// As Swift 6.3.3, tox 4.30 and nox 2026.4 printed them; Gradle's and Bazel's by their sources.
+const SWIFT_ALL =
+  'Build complete! (2.35s)\n◇ Test run started.\n↳ Testing Library Version: 1902\n◇ Test a() started.\n✔ Test a() passed after 0.001 seconds.\n✔ Test run with 1 test in 0 suites passed after 0.001 seconds.'
+const SWIFT_BAD =
+  'Build complete! (0.49s)\n◇ Test run started.\n◇ Test b() started.\n✘ Test b() recorded an issue at t.swift:3:18: Expectation failed: 2 == 3\n✘ Test b() failed after 0.001 seconds with 1 issue.\n✘ Test run with 2 tests in 0 suites failed after 0.001 seconds with 1 issue.'
+const GRADLE = (...tasks: string[]) =>
+  `${tasks.map(t => `> Task :${t}\n`).join('')}\nBUILD SUCCESSFUL in 3s\n4 actionable tasks: 4 executed`
+const TOX_BAD =
+  'b: commands[0]> pytest\n5 passed in 0.12s\n  a: FAIL code 1 (0.60=setup[0.59]+cmd[0.01] seconds)\n  b: OK (0.56=setup[0.55]+cmd[0.00] seconds)\n  evaluation failed :( (1.17 seconds)'
+const NOX_BAD =
+  '5 passed in 0.12s\nnox > Session b was successful.\nnox > Ran 2 sessions:\nnox > * a: failed\nnox > * b: success'
 const MAVEN = '[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 1\n[INFO] \n[INFO] BUILD SUCCESS'
 const COMMITTED = '[main 1a2b3c4] Fix 2 failing tests\n 1 file changed, 1 insertion(+)'
 
@@ -497,9 +508,58 @@ export const CASES: Case[] = [
   // More runners, and one started by another program.
   // Swift's other kind of tests may have failed above.
   ['swift | tail', 'failed', 'swift test | tail -1', '✔ Test run with 2 tests in 1 suite passed after 0.001 seconds.'],
+  ['swift | tail', 'passed', 'swift test 2>&1 | tail -20', SWIFT_ALL],
+  [
+    'swift | tail, after a build of its own',
+    'failed',
+    'swift build | tail -1 && swift test | tail -1',
+    'Build complete! (0.12s)\n✔ Test run with 2 tests in 1 suite passed after 0.001 seconds.',
+  ],
+  ['swift | tee', 'passed', 'swift test 2>&1 | tee out.txt', SWIFT_ALL],
+  ['swift | tail', 'failed', 'swift test 2>&1 | tail -20', SWIFT_BAD],
+  [
+    'swift, its other kind failed | tail',
+    'failed',
+    'swift test 2>&1 | tail -20',
+    `Build complete! (0.49s)\n${SWIFT('2 tests, with 1 failure (0 unexpected)', '2 tests in 0 suites passed')}`,
+  ],
+  [
+    'swift, only its other kind | tail',
+    'passed',
+    'swift test 2>&1 | tail -20',
+    `Build complete! (0.49s)\n${SWIFT('3 tests, with 1 test skipped and 0 failures (0 unexpected)', '0 tests in 0 suites passed')}`,
+  ],
   ['swift, none', 'zero', 'swift test', SWIFT('0 tests, with 0 failures (0 unexpected)', '0 tests in 0 suites passed')],
   ['just', 'passed', 'just test', JEST],
   ['bazel, none', 'zero', 'bazel test //...', 'ERROR: No test targets were found, yet testing was requested', 4],
+  [
+    'bazel | tail',
+    'passed',
+    'bazel test //... | tail',
+    '//a:t  PASSED in 0.1s\n\nExecuted 1 out of 1 test: 1 test passes.',
+  ],
+  [
+    'bazel, from its cache | tail',
+    'passed',
+    'bazel test //... | tail',
+    '//a:t  (cached) PASSED in 0.1s\n\nExecuted 0 out of 3 tests: 3 tests pass.',
+  ],
+  [
+    'bazel | tail',
+    'failed',
+    'bazel test //... | tail -2; npx jest',
+    `\nExecuted 2 out of 2 tests: 1 test passes and 1 fails locally.\n${JEST}`,
+  ],
+  ['gradle | tail', 'passed', './gradlew test 2>&1 | tail -3', GRADLE()],
+  ['gradle | tail', 'failed', './gradlew test 2>&1 | tail', '> Task :test FAILED\n\nBUILD FAILED in 3s'],
+  [
+    'tox',
+    'passed',
+    'tox | tail -2',
+    '  py: OK (0.84=setup[0.83]+cmd[0.00] seconds)\n  congratulations :) (0.85 seconds)',
+  ],
+  ['tox, its first part failed', 'failed', 'tox | tail -5', TOX_BAD],
+  ['nox, its first part failed', 'failed', 'nox | tail -5', NOX_BAD],
   ['django', 'passed', 'python3 manage.py test', `Found 3 test(s).\n${UNITTEST(3, 'OK')}`],
   ['django, none', 'zero', 'python3 manage.py test', `Found 0 test(s).\n${UNITTEST(0, 'OK')}`],
   ['yarn jest', 'passed', 'yarn jest', JEST],
@@ -543,6 +603,12 @@ export const CASES: Case[] = [
     'zero',
     'npx jest -t nothing && echo OK',
     'Tests:       5 skipped, 5 total\nOK',
+  ],
+  [
+    'phpunit, one skipped',
+    'passed',
+    'phpunit | tail -3',
+    'OK, but some tests were skipped!\nTests: 12, Assertions: 9, Skipped: 1.',
   ],
   // Asked about its tests, or told to leave them out.
   ['jest --clearCache', 'zero', 'npx jest --clearCache', 'Cleared /private/tmp/jest'],

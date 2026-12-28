@@ -8,10 +8,10 @@ const SCRIPT = raw`test(?:[:.-][\w:.-]*)?`
 const count = (labels: string, how: string) =>
   new RegExp(raw`^[ \t=]*(?:(?:${labels}):?[ \t]+|ok \| )?(?:\d+ [a-z ]+[,|][ \t]*)*${how}\b`, 'm')
 // A row for each test runner. `run`: how its command starts, after any prefixes `commandAt` strips. `asks`: what behind
-// that only asks it something, or leaves its tests out. Then the lines it prints when some failed, when some passed and
-// when none ran. `npm test` can run any of them, so these count after each command. Only a summary's own line: a test's
-// title, a log or a commit's message can say anything.
-type Runner = { run?: string; asks?: RegExp; failed?: RegExp; passed?: RegExp; none?: RegExp }
+// that only asks it something, or leaves its tests out. Then the lines it prints when some failed, when some passed,
+// when none ran, and when all went `well`, which doesn't say that there were any. `npm test` can run any of them, so
+// these count after each command. Only a summary's own line: a test's title, a log or a commit's message can say anything.
+type Runner = { run?: string; asks?: RegExp; failed?: RegExp; passed?: RegExp; none?: RegExp; well?: RegExp }
 export const RUNNERS: Runner[] = [
   // What several have in common: vitest, jest, Playwright, pytest, mocha, bun and deno count in the same words.
   {
@@ -28,7 +28,7 @@ export const RUNNERS: Runner[] = [
   { run: `(npm|pnpm|yarn|bun) t|(npm|pnpm|yarn|bun)( run)? ${SCRIPT}`, failed: /^npm (?:ERR!|error)/m },
   { run: 'jest', failed: /^Jest: .*\bnot (?:met|meet)\b/m },
   { run: 'vitest', asks: /^ (?:list|init)\b/, failed: /^ERROR: .*\bnot (?:met|meet)\b/m },
-  { run: 'mocha|playwright test|(just|bazel|claude plugin) test' },
+  { run: 'mocha|playwright test|just test|claude plugin test' },
   { run: 'deno test', failed: /^FAILED [(|]/m },
   {
     run: '--test',
@@ -47,7 +47,12 @@ export const RUNNERS: Runner[] = [
     passed: /^Ran ([1-9]\d*) tests? in .*\n+OK\b(?! \(skipped=\1\))/m,
     none: /^Ran 0 tests\b|^Ran (\d+) tests? in .*\n+OK \(skipped=\1\)/m,
   },
-  { run: 'tox|nox' },
+  {
+    run: 'tox',
+    failed: /^ +evaluation failed :\(/m,
+    well: /^ +congratulations :\)/m,
+  },
+  { run: 'nox', failed: /^nox > \* .*: failed$/m },
   {
     run: 'go test',
     failed: /^[ \t]*(?:--- )?FAIL(?:[ \t:]|$)/m,
@@ -72,7 +77,7 @@ export const RUNNERS: Runner[] = [
   {
     run: 'phpunit',
     failed: /^(?:FAILURES|ERRORS)!/m,
-    passed: /^OK \([1-9]/m,
+    passed: /^OK \([1-9]|^OK, but .*\nTests: ([1-9]\d*), (?!.*Skipped: \1\b)/m,
   },
   // Maven's line with a time is of a try that may have a second one. Its count is of one module, and another may not
   // have compiled.
@@ -85,10 +90,19 @@ export const RUNNERS: Runner[] = [
   {
     run: raw`(gradle|\./gradlew) test`,
     failed: /^BUILD FAILED\b/m,
+    well: /^BUILD SUCCESSFUL\b/m,
   },
-  // Swift has two kinds of tests, each with its count.
+  {
+    run: 'bazel test',
+    failed: /^Executed \d+ out of .* fails? (?:to build|locally|remotely)\b/m,
+    passed: /^Executed \d+ out of (\d+) tests?: \1 tests? pass/m,
+  },
+  // Swift has two kinds of tests, each with its count, and tells the second last: of what a pipe left, only what goes
+  // back to the build has them both.
   {
     run: 'swift test',
+    failed: /^[^\w\n]*(?:Executed \d+ tests?, with .*\b[1-9]\d* failures?|Test run with .* failed) /m,
+    passed: /^Build complete!.*\n[^\w\n]*Test (?:Suite|run started)[^]*^[^\w\n]*(?:Executed|Test run with) [1-9]/m,
     none: /^[^\w\n]*Executed 0 tests\b(?![^]*^[^\w\n]*Test run with [1-9])/m,
   },
   {
@@ -199,13 +213,15 @@ function isCut(command: string, output: string) {
   )
 }
 
-export const says = (how: 'failed' | 'passed' | 'none', output: string) => RUNNERS.some(r => r[how]?.test(output))
+export const says = (how: 'failed' | 'passed' | 'none' | 'well', output: string) =>
+  RUNNERS.some(r => r[how]?.test(output))
 // How a test run went by what it printed: any failure counts, wherever it stands and whatever passed after it. Null
 // when no line says.
 export function testVerdict(output: string): 'passed' | 'failed' | 'none' | null {
   if (says('failed', output)) return 'failed'
   if (says('passed', output)) return 'passed'
-  return says('none', output) ? 'none' : null
+  if (says('none', output)) return 'none'
+  return says('well', output) ? 'passed' : null
 }
 
 const EDITS = new Set(['Edit', 'Write', 'NotebookEdit', 'MultiEdit'])
