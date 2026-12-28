@@ -68,12 +68,13 @@ const menuOf = (s          , desk      ) => (monOf(desk, s.at) ? menu(s, desk, a
 
 const isWide = ({ size }    ) => size.width - size.rail >= WIDE
 
+const HIGHEST = 222
 // The picture's height, as what is under it leaves room, but no less than three marks need; then the words'.
 function heightsOf(ui    )                   {
   const { height, isSmall, pad } = ui.size
   const words = isWide(ui) ? 152 : isSmall ? 75 : 114
   const others = (isSmall ? 57 : 72) + pad + (isSmall ? 190 : 296)
-  return [Math.max(isSmall ? 58 : 78, Math.min(222, height - others - words)), words]
+  return [Math.max(isSmall ? 58 : 78, Math.min(HIGHEST, height - others - words)), words]
 }
 
 function big(hands     , m     , width        )          {
@@ -83,8 +84,8 @@ function big(hands     , m     , width        )          {
   const paint = paintOf(m.types, p.isDark)
   const isChosen = m.id === s.at
   const [high, words] = heightsOf(ui)
-  // Then the pills go down beside the picture: in a row they would hide its face.
-  const isLow = high < 100
+  // Then the pills go down beside the picture: in a row, or two on a narrow card, they would hide its face.
+  const isLow = high < (width < 270 ? HIGHEST : 160)
   const radius = size.isSmall ? 16 : 22
   const pad = size.isSmall ? 10 : 17
   const disc = Math.round(Math.min(width, high * 1.3))

@@ -79,27 +79,33 @@ test('on a low card the picture stands beside the words, none of which covers it
   let low = 0
   for (const members of [three, others]) {
     const desk = deskFor({ ...SAVES.kanto, party: members })
+    const sizes: [number, number][] = [[777, 489]]
     for (let width = 480; width <= 1180; width += 20)
-      for (let height = 360; height <= 780; height += 20) {
-        const { parts } = drawn(party, desk, at(desk), [width, height])
-        for (const { id, name } of members.map(m => desk.party.find(it => it.id === m.id)!)) {
-          const card = parts.get(id)
-          const [disc, picture, words] = card.kids[0].of.kids
-          const what = `${name} at ${width} by ${height}`
-          const [room, side, left] = [card.w[0], boxOf(picture).w, picture.of.left[0]]
-          const middle = left + side / 2
-          assert.ok(Math.abs(disc.of.left[0] + boxOf(disc).w / 2 - middle) <= 1, `${what}: the disc is behind it`)
-          if (words.of.isRow || !words.of.kids.length) {
-            assert.ok(Math.abs(middle - room / 2) <= 0.5, `${what}: in the middle`)
-            continue
-          }
-          low++
-          // The widest pictures, a Mega's and Wailord's, go to their very edge. A word has its own edge, not counted there.
-          const end = words.of.left[0] + boxOf(words).w + 2
-          assert.ok(left >= end, `${what}: the words end at ${end}, the picture begins at ${left}`)
-          assert.ok(left + side <= room && side >= 30, `${what}: ${side} wide from ${left} in ${room}`)
+      for (let height = 360; height <= 780; height += 20) sizes.push([width, height])
+    for (const [width, height] of sizes) {
+      const { parts } = drawn(party, desk, at(desk), [width, height])
+      for (const { id, name } of members.map(m => desk.party.find(it => it.id === m.id)!)) {
+        const card = parts.get(id)
+        const [disc, picture, words] = card.kids[0].of.kids
+        const what = `${name} at ${width} by ${height}`
+        const [room, side, left] = [card.w[0], boxOf(picture).w, picture.of.left[0]]
+        const middle = left + side / 2
+        assert.ok(Math.abs(disc.of.left[0] + boxOf(disc).w / 2 - middle) <= 1, `${what}: the disc is behind it`)
+        if (words.of.isRow || !words.of.kids.length) {
+          assert.ok(Math.abs(middle - room / 2) <= 0.5, `${what}: in the middle`)
+          const { h } = boxOf({ of: words.of }, room - words.of.left[0] - words.of.right[0])
+          const top = card.kids[0].of.h[0] - picture.of.bottom[0] - side
+          // Over a face: where Charmander's begins.
+          if (words.of.kids.length) assert.ok(words.of.top[0] + h - top <= side * 0.22, `${what}: ${h} high over it`)
+          continue
         }
+        low++
+        // The widest pictures, a Mega's and Wailord's, go to their very edge. A word has its own edge, not counted there.
+        const end = words.of.left[0] + boxOf(words).w + 2
+        assert.ok(left >= end, `${what}: the words end at ${end}, the picture begins at ${left}`)
+        assert.ok(left + side <= room && side >= 30, `${what}: ${side} wide from ${left} in ${room}`)
       }
+    }
   }
   assert.ok(low > 100, `${low}`)
 })
