@@ -318,7 +318,7 @@ test('an evolution that is off stays, and says why: at night, Everstone, resting
   const inBox = actionsOf(at(boxed), boxed)
   assert.deepEqual([inBox.grow, inBox.lacks], [[], []])
   // Right under how it evolves.
-  assert.deepEqual(inBox.how.slice(1), ['Your Thunder Stone works on Pip. Swap it into your party first.'])
+  assert.deepEqual(inBox.how.slice(1), ['Your Thunder Stone works on Pip. Put it in your party first.'])
   assert.match(inBox.how[0]!, /^Evolves with/)
   assert.deepEqual(inBox.why, [])
 })
@@ -328,7 +328,7 @@ test('one in the box whose level has come is said to be ready, not to evolve at 
     const desk = change(SAVES.kanto, s => ({ box: [{ ...s.box![0]!, id: 'm', species: 'gastly', ...more }] }))
     return actionsOf(at(desk), desk).how
   }
-  assert.deepEqual(boxed({ xp: 25 ** 3 * 2 }), ['Ready to evolve. Swap it into your party first.'])
+  assert.deepEqual(boxed({ xp: 25 ** 3 * 2 }), ['Ready to evolve. Put it in your party first.'])
   assert.deepEqual(boxed({ xp: 100 }), ['Evolves at Lv 25.'])
   assert.deepEqual(boxed({ xp: 25 ** 3 * 2, heldItem: 'everstone' }), [])
 })

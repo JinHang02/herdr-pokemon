@@ -692,12 +692,12 @@ test('one in the box only: a stone that works on it says what to do first', () =
   const [volt] = SAVES.kanto.party.slice(2)
   const desk = deskFor({ ...SAVES.kanto, party: SAVES.kanto.party.slice(0, 1), box: [volt!] })
   const { texts } = draw(at({ at: '25' }), desk)
-  assert.ok(texts.includes('Your Thunder Stone works on this one. Swap one into your party first.'))
+  assert.ok(texts.includes('Your Thunder Stone works on this one. Put one in your party first.'))
   // One caught straight into the box: its gender isn't known yet.
   const kirlia = { ...volt!, id: 'k', species: 'kirlia', gender: undefined }
   const unsure = saveOf({ party: SAVES.kanto.party, box: [kirlia], bag: { 'dawn-stone': 1 } })
   const words = draw(at({ at: '281', region: 'hoenn' }), deskFor(unsure)).texts
-  assert.ok(words.includes('Your Dawn Stone works on this one if it is male. Swap one into your party first.'))
+  assert.ok(words.includes('Your Dawn Stone works on this one if it is male. Put one in your party first.'))
 })
 
 test('a right click has the same words as the buttons', () => {

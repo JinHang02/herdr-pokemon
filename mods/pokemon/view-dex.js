@@ -669,7 +669,7 @@ function growths({ ui, desk, off, deal }   , page         )                    {
   if (!by) return []
   const { item, into } = by
   const whom = into.only ? `this one if it is ${into.only}` : 'this one'
-  return [() => text(ui, `Your ${item .name} works on ${whom}. Swap one into your party first.`)]
+  return [() => text(ui, `Your ${item .name} works on ${whom}. Put one in your party first.`)]
 }
 
 function yours({ ui, go }   , page         )                    {

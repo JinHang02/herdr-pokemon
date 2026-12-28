@@ -143,7 +143,7 @@ function worksOn(i: ShelfItem, desk: Desk): { title: string; choices: MartChoice
       go: { to: 'box', at: first.id, species },
     })
   }
-  if (i.kind === 'evolve' && kinds.size && !inParty.length) notes.push('Swap one into your party to use it.')
+  if (i.kind === 'evolve' && kinds.size && !inParty.length) notes.push('Put one in your party to use it.')
   if (i.kind === 'hold') {
     const times = new Map(i.fits.map(f => [f.id, f.when]))
     for (const { id, kind } of [...inParty, ...inBox])

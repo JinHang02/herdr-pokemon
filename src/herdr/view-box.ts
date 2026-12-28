@@ -362,11 +362,11 @@ export function actionsOf(s: BoxPlace, desk: Desk): Actions {
     release,
     ...(m.number === null ? {} : { dex: { label: 'Open in Pokédex', go: { to: 'dex', ...formAt(m.number, m.form) } } }),
     how: [
-      isReady ? 'Ready to evolve. Swap it into your party first.' : '',
+      isReady ? 'Ready to evolve. Put it in your party first.' : '',
       m.evolves.startsWith('evolves')
         ? `${isReady || grow.length || lacks.length ? 'Also e' : 'E'}${m.evolves.slice(1)}.`
         : '',
-      works ? `Your ${works.name} works on ${m.name}. Swap it into your party first.` : '',
+      works ? `Your ${works.name} works on ${m.name}. Put it in your party first.` : '',
     ].filter(Boolean),
     // The line under the party says this one.
     why: [...new Set(why)].filter((w): w is string => Boolean(w) && w !== NEEDS_ONE),

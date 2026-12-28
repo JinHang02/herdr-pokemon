@@ -140,7 +140,7 @@ test('what works on yours: a button for one owned, a link for the others, or tha
   })
   const leaf = ware(kanto, 'leaf-stone')
   assert.ok(leaf.works.choices.every(c => 'go' in c && c.go.to === 'box' && 'species' in c.go))
-  assert.deepEqual(leaf.works.notes, ['Swap one into your party to use it.'])
+  assert.deepEqual(leaf.works.notes, ['Put one in your party to use it.'])
   assert.deepEqual(ware(kanto, 'dusk-stone').works, {
     title: 'Works on',
     choices: [],
