@@ -403,7 +403,7 @@ const feel = (what           ) => {
   wake()
 }
 // What the agent looked at does, which a preview over it puts back.
-let agentMood                                          = { isWorking: false }
+let agentMood                                                          = { isWorking: false }
 const countAgents = () => {
   status = { ...status, agents: agents.size + demoAgents }
   wake()

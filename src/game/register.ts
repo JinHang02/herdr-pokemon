@@ -403,7 +403,7 @@ const feel = (what: Happening) => {
   wake()
 }
 // What the agent looked at does, which a preview over it puts back.
-let agentMood: Pick<Status, 'isWorking' | 'isBlocked'> = { isWorking: false }
+let agentMood: { isWorking: boolean; isBlocked?: Status['isBlocked'] } = { isWorking: false }
 const countAgents = () => {
   status = { ...status, agents: agents.size + demoAgents }
   wake()
