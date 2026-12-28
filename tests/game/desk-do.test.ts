@@ -89,6 +89,8 @@ describe('places', () => {
     refused(released, it.undo!, "Can't undo: that Pokémon has moved since.")
     const boxed = did(it.save, { do: 'swap', out: 'b0', in: 'b1' }).save
     refused(boxed, it.undo!, "Can't undo: Rattata has moved since.")
+    const shiny = { ...boxed, box: boxed.box!.map(m => ({ ...m, isShiny: true })) }
+    refused(shiny, it.undo!, "Can't undo: Shiny Rattata has moved since.")
   })
   test('every move of every party and box size loses no one, and its undo gives back the exact order', () => {
     let moves = 0

@@ -495,7 +495,8 @@ export function releaseMember(
 }
 
 /** Why the last change isn't undone; without `m` it is nowhere any more. */
-export const movedSince = (m?: Member) => `Can't undo: ${m ? callOf(m) : 'that Pokémon'} has moved since.`
+export const movedSince = (m?: Member) =>
+  `Can't undo: ${m ? (m.isShiny ? 'Shiny ' : '') + callOf(m) : 'that Pokémon'} has moved since.`
 
 /**
  * A Pokémon to another place, everyone else in the same order. Of the party, 0 leads.
