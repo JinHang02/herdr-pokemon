@@ -211,7 +211,7 @@ export type Sizes = ReturnType<typeof sizesFor>
 // How wide a bold letter of the system's font is, in its own height: native text can't be measured before it is drawn.
 const WIDTHS: [RegExp, number][] = [
   [/[ijlI.,:;'’|!]/, 0.31],
-  [/[ frt()-]/, 0.4],
+  [/[ \u00a0frt()-]/, 0.4],
   [/[mwMW]/, 0.93],
   [/[A-Z♀♂0-9]/, 0.7],
 ]

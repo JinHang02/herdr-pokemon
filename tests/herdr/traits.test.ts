@@ -92,7 +92,7 @@ test('of three alike in the party each choice says which one it is for, and that
       .works.choices.slice(0, 3)
       .map(c => c.label)
   const three = (says: (name: string) => string) =>
-    ['Shiny Eevee', 'Eevee, Lv 22 (Party, no. 2)', 'Eevee, Lv 22 (Party, no. 3)'].map(says)
+    ['Shiny Eevee', 'Eevee, Lv\u00a022 (Party, no.\u00a02)', 'Eevee, Lv\u00a022 (Party, no.\u00a03)'].map(says)
   assert.deepEqual(
     choices('thunder-stone'),
     three(name => `Use on ${name}…`),
@@ -105,9 +105,9 @@ test('of three alike in the party each choice says which one it is for, and that
     choices('water-stone'),
     three(name => `${name}, in your party`),
   )
-  assert.deepEqual(choices('rare-candy'), ['Shiny Eevee, Lv 22', ...three(name => name).slice(1)])
+  assert.deepEqual(choices('rare-candy'), ['Shiny Eevee, Lv\u00a022', ...three(name => name).slice(1)])
   const ask = { ...mart.start(desk), at: 'thunder-stone', tab: 'Stones' as const, ask: 'use p1' }
-  assert.equal(mart.question(ask, desk)!.title, 'Evolve Eevee, Lv 22 (Party, no. 2)?')
+  assert.equal(mart.question(ask, desk)!.title, 'Evolve Eevee, Lv\u00a022 (Party, no.\u00a02)?')
   const s = { ...BOX, at: 'b2' }
   assert.deepEqual(
     slotsOf(s, desk).map(slot => slot.choice?.label),

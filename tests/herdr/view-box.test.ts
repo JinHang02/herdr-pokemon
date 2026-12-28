@@ -498,7 +498,7 @@ test('release asks by name, tells what is lost, and names what goes back', () =>
   const q = ask(kanto, 'p0')
   assert.deepEqual(
     [q.title, q.keep, q.yes, q.isBad],
-    ['Release Charmeleon, Lv 24?', 'Keep', 'Release Charmeleon', true],
+    ['Release Charmeleon, Lv\u00a024?', 'Keep', 'Release Charmeleon', true],
   )
   assert.match(q.text, /It goes back to the wild\. This can't be undone\. Its Lucky Egg goes back to your Bag\.$/)
   assert.deepEqual(q.act, { do: 'release', id: 'p0', as: 'charmeleon|regular', name: 'Charmeleon', place: 'party' })
@@ -1216,7 +1216,7 @@ test('release: renamed or moved by another computer while it is asked, it is ref
       kanto.box.map(m => (m === was ? { ...m, ...change } : m)),
     )
     it.see(now)
-    assert.equal(it.w.question()!.title, `Release ${was.name}, Lv ${was.level}?`)
+    assert.equal(it.w.question()!.title, `Release ${was.name}, Lv\u00a0${was.level}?`)
     it.w.yes()
     assert.deepEqual(it.asked, [
       { do: 'release', id: 'b7', as: `${was.species}|${was.form}`, name: was.name, place: 'box' },

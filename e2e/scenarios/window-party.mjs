@@ -94,7 +94,7 @@ export default async function (box) {
 
   // Its questions: No changes nothing, Yes evolves.
   await ask('press', 'release')
-  await desk(d => d.question === 'Release Blaze, Lv 24?')
+  await desk(d => d.question === 'Release Blaze, Lv\u00a024?')
   await look('release')
   await ask('key', 'escape')
   await desk(d => !d.question)

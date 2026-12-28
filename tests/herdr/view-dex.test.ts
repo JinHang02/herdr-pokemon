@@ -669,26 +669,35 @@ test('two of one name are told apart by their level, two of one level as well by
   const s = at({ at: '25' })
   const labels = (desk: Desk) => evolving(s, desk).map(c => c.label.replace('Use Thunder Stone on ', ''))
   const [low, high] = [{ xp: xpForLevel(12) }, { xp: xpForLevel(14) }]
-  assert.deepEqual(labels(mine([low, high])), ['Pikachu, Lv 12', 'Pikachu, Lv 14'])
+  assert.deepEqual(labels(mine([low, high])), ['Pikachu, Lv\u00a012', 'Pikachu, Lv\u00a014'])
   assert.deepEqual(labels(mine([low, { ...low, nickname: 'Volt' }])), ['Pikachu', 'Volt'])
   const twins = mine([low, low, high])
-  assert.deepEqual(labels(twins), ['Pikachu, Lv 12 (Party, no. 1)', 'Pikachu, Lv 12 (Party, no. 2)', 'Pikachu, Lv 14'])
+  assert.deepEqual(labels(twins), [
+    'Pikachu, Lv\u00a012 (Party, no.\u00a01)',
+    'Pikachu, Lv\u00a012 (Party, no.\u00a02)',
+    'Pikachu, Lv\u00a014',
+  ])
   for (const size of [
     [1280, 800],
     [640, 480],
   ]) {
     const { texts, speech } = draw(s, twins, { size })
     // Whose it is stands over a button too narrow for all its words, and the same place in the list of yours.
-    const first = texts.indexOf('Pikachu, Lv 12 (Party, no. 1)')
+    const first = texts.indexOf('Pikachu, Lv\u00a012 (Party, no.\u00a01)')
     assert.deepEqual(texts.slice(first, first + 4), [
-      ...['Pikachu, Lv 12 (Party, no. 1)', 'Use Thunder Stone', 'Pikachu, Lv 12 (Party, no. 2)', 'Use Thunder Stone'],
+      ...[
+        'Pikachu, Lv\u00a012 (Party, no.\u00a01)',
+        'Use Thunder Stone',
+        'Pikachu, Lv\u00a012 (Party, no.\u00a02)',
+        'Use Thunder Stone',
+      ],
     ])
-    assert.ok(texts.includes('Party, no. 2'))
-    assert.ok(speech.includes('Use Thunder Stone on Pikachu, Lv 12 (Party, no. 2)'))
+    assert.ok(texts.includes('Party, no.\u00a02'))
+    assert.ok(speech.includes('Use Thunder Stone on Pikachu, Lv\u00a012 (Party, no.\u00a02)'))
   }
   const [, second] = evolving(s, twins)
   const asked = dex.question!({ ...s, ...('set' in second! ? second!.set : {}) }, twins)!
-  assert.equal(asked.title, 'Evolve Pikachu, Lv 12 (Party, no. 2)?')
+  assert.equal(asked.title, 'Evolve Pikachu, Lv\u00a012 (Party, no.\u00a02)?')
 })
 
 test('one in the box only: a stone that works on it says what to do first', () => {

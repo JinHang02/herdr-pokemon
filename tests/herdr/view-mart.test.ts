@@ -133,7 +133,7 @@ test('why it is off, in the order that matters', () => {
 test('what works on yours: a button for one owned, a link for the others, or that none can use it', () => {
   const thunder = ware(kanto, 'thunder-stone')
   assert.equal(thunder.works.choices[0]!.label, 'Use on Volt…')
-  const whom = 'Volt, Lv 19'
+  const whom = 'Volt, Lv\u00a019'
   assert.deepEqual(thunder.works.choices[0], { label: 'Use on Volt…', set: { ask: 'use p2' }, whom })
   const none = deskFor({ ...SAVES.kanto, bag: {} })
   assert.deepEqual(ware(none, 'thunder-stone').works.choices[0], {
@@ -157,16 +157,16 @@ test('what works on yours: a button for one owned, a link for the others, or tha
     kanto.party.map(m => ({
       label: `Give to ${m.name}`,
       act: { do: 'give', id: m.id, item: 'lucky-egg' },
-      whom: `${m.name}, Lv ${m.level}`,
+      whom: `${m.name}, Lv\u00a0${m.level}`,
       ...(m === held ? { off: `${m.name} holds one already.` } : {}),
     })),
   )
   assert.deepEqual(egg.notes, [`${held.name} holds one already.`, 'Anyone in your party can hold it.'])
   assert.deepEqual(ware(none, 'lucky-egg').works.choices, [])
   assert.deepEqual(labels(ware(kanto, 'rare-candy').works.choices), [
-    'Charmeleon, Lv 24',
-    'Kakuna, Lv 12',
-    'Volt, Lv 19',
+    'Charmeleon, Lv\u00a024',
+    'Kakuna, Lv\u00a012',
+    'Volt, Lv\u00a019',
   ])
   assert.deepEqual(ware(none, 'rare-candy').works.notes, ['Works on anyone in your party below Lv 100.'])
 })
@@ -243,7 +243,7 @@ test('an item is given to the one it works on, and a candy only to one that can 
   const gives = (id: string) => labels(ware(desk, id).works.choices)
   assert.deepEqual(gives('razor-claw'), ['Give to Sneasel', 'Give to Pidgey', 'Give to Abra'])
   assert.deepEqual(gives('lucky-egg'), ['Give to Pidgey', 'Give to Sneasel', 'Give to Abra'])
-  assert.deepEqual(labels(ware(desk, 'rare-candy').works.choices), ['Pidgey, Lv 9', 'Abra, Lv 9'])
+  assert.deepEqual(labels(ware(desk, 'rare-candy').works.choices), ['Pidgey, Lv\u00a09', 'Abra, Lv\u00a09'])
   const grown = having({ party: [party[1]!], bag: { 'rare-candy': 1 } })
   assert.deepEqual(ware(grown, 'rare-candy').works, {
     title: 'Use it on',
@@ -459,7 +459,7 @@ test('pressed as drawn: the stepper, the shelves, the link that evolves, and wha
   })
   assert.deepEqual(drawn(mart, kanto, on(kanto, 'thunder-stone')).press('works-do-0'), {
     set: { ask: 'use p2' },
-    whom: 'Volt, Lv 19',
+    whom: 'Volt, Lv\u00a019',
   })
   const none = drawn(mart, kanto, { ...s, q: 'zzz', at: '' })
   assert.ok(none.texts.includes('The Mart has no “zzz”') && !none.ids.includes('main'))
@@ -477,7 +477,7 @@ test("the games' own picture of an item is asked for its row and the large one, 
 test('it says which of two of one name holds one already', () => {
   const party = [inParty('p0', 'eevee', 5, { heldItem: 'soothe-bell' }), inParty('p1', 'eevee', 5)]
   const { notes } = ware(having({ party, bag: { 'soothe-bell': 1 } }), 'soothe-bell').works
-  assert.equal(notes[0], 'Eevee, Lv 5 (Party, no. 1) holds one already.')
+  assert.equal(notes[0], 'Eevee, Lv\u00a05 (Party, no.\u00a01) holds one already.')
 })
 
 test('whom to use an item on or give it to is read whole in every window, to the number that tells two alike apart', () => {
@@ -492,10 +492,10 @@ test('whom to use an item on or give it to is read whole in every window, to the
       assert.equal(parts.length, 3, `${id} at ${size}`)
       for (const [key, part] of parts) {
         const { w } = boxOf({ of: part }, room)
-        assert.match(part.accessibility_label[0], /^(Use on|Give to) .*(no\. \d\)|Shiny)/)
+        assert.match(part.accessibility_label[0], /^(Use on|Give to) .*(no\.\s\d\)|Shiny)/)
         if (w > room) cut.push(`${id} at ${size}: ${key} ${Math.round(w)} in ${room}`)
       }
-      for (const name of ['(Party, no. 1)', '(Party, no. 2)', 'Shiny'])
+      for (const name of ['(Party, no.\u00a01)', '(Party, no.\u00a02)', 'Shiny'])
         assert.ok(
           page.texts.some(text => text.includes(name)),
           `${id} at ${size}: ${name}`,
