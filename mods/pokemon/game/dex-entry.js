@@ -1,7 +1,10 @@
 // `/pokedex <name>`: one species' entry. Its number, types and rarity, what the Pokédex has of it, how it evolves
 // (from and into), its forms, and which of yours are that species; fitted to the terminal like the other replies.
-import { evolvedForm, nextStages, pokeapiForm } from './evolution.js'
-                                                        
+import { MAX_FORM_PICKS } from './desk-read.js'
+import { evolvedForm } from './evolution.js'
+                                      
+import { comesFrom, onlyFor, stagesOf } from './evolutions.js'
+                                        
 import { itemName } from './items.js'
 import { readName, slug, spell } from './lookup.js'
                                              
@@ -13,16 +16,12 @@ import {
   speciesName,
   TIME_TEXT,
   titleCase,
+  untimed,
   widthOf,
   wrapSegments,
 } from './save.js'
                                           
 import { SPECIES } from './species-data.js'
-
-// What the evolution lookup came back with: the stages a party member of this species and form would have, and the
-// chain they came from (absent for a species PokeAPI has none for); or that it failed (no connection and nothing
-// cached), or is still downloading.
-                                                                                       
 
 // The most of your Pokémon of one species the entry names; the rest are counted.
 const MAX_YOURS = 6
@@ -37,52 +36,44 @@ export function readDexQuery(list           , query        )                    
   return named.pick
 }
 
-// A way to evolve, short enough to sit in brackets after a name: "Water Stone", "Lv 25, at night".
-function wayShort(way     )         {
-  const when = 'time' in way && way.time ? `, ${TIME_TEXT[way.time]}` : ''
+// A way to evolve, short enough to sit in brackets after a name: "Water Stone", "Lv 21, female only".
+function wayShort(way     , only       )         {
+  const when = `${'time' in way && way.time ? `, ${TIME_TEXT[way.time]}` : ''}${only ? `, ${only} only` : ''}`
   if (way.kind === 'level')
-    return `Lv ${way.level}${when}${way.partyType ? `, a ${titleCase(way.partyType)}-type in the party` : ''}`
+    return `Lv ${way.level}${way.partyType ? `, a ${titleCase(way.partyType)}-type in the party` : ''}${when}`
   if (way.kind === 'item') return `${itemName(way.item)}${when}`
   if (way.kind === 'hold') return `holding ${itemName(way.item)}${when}`
   if (way.kind === 'friendship') return `friendship${when}`
-  if (way.kind === 'party') return `${speciesName(way.species)} in the party`
+  if (way.kind === 'party') return `${speciesName(way.species)} in the party${when}`
   return 'comes along'
 }
 
-// Stages as the entry lists them: one per Pokémon they lead to, its ways together ("Lycanroc (Lv 25, by day or Lv
-// 25, at night)"), each named in the form the pick would become.
-function stageTexts(stages         , form        , list           )           {
-  const ways = new Map                  ()
-  for (const stage of stages) {
-    const forms = list.find(s => s.name === stage.species)?.forms ?? ['regular']
-    const name = displayName(stage.species, evolvedForm(stage, form, forms))
-    const text = wayShort(stage.way)
-    const had = ways.get(name) ?? []
-    if (!had.includes(text)) ways.set(name, [...had, text])
-  }
-  return [...ways].map(([name, texts]) => `${name} (${texts.join(' or ')})`)
+const formsOf = (species        ) => ['regular', ...Object.keys(SPECIES[species]?.forms ?? {})]
+
+// What one of this species and form becomes, each with its ways together ("Lv 25, by day or Lv 25, at night").
+function stepsOf(species        , form        )                                                   {
+  const stages = Map.groupBy(stagesOf(species, form), s => s.species)
+  return [...stages].flatMap(([into, its]) => {
+    const forms = Map.groupBy(its, s => evolvedForm(s, form, formsOf(into)))
+    // So many are only looks, which the game picks (Vivillon's patterns).
+    const all = forms.size > MAX_FORM_PICKS ? new Map([['regular', its]]) : forms
+    return [...all].map(([to, by]) => {
+      const ways = untimed(by).map(({ way }, i) => wayShort(way, onlyFor(species, form, by[i] )))
+      return { species: into, form: to, how: [...new Set(ways)].join(' or ') }
+    })
+  })
 }
 
-const parentOf = (chain           , name        )                        =>
-  chain.evolves_to.some(c => c.species.name === name)
-    ? chain
-    : chain.evolves_to.map(c => parentOf(c, name)).find(Boolean)
-
-// What the pick evolves from and how, read off the same chain: "Rattata (Alola) (Lv 20, at night)". The parent's form
-// and the way that lead to the pick's own form, else to the plain one (nothing evolves into a Mega); just the name when
-// the plugin has no way for it. Null for a first stage.
-function evolvesFrom(chain           , pick      , list           )                {
-  const parent = parentOf(chain, pick.species)?.species.name
-  if (!parent) return null
-  const known = list.find(s => s.name === parent)
-  if (!known) return titleCase(parent)
-  const ways = known.forms.flatMap(form =>
-    nextStages(chain, parent, pokeapiForm(parent, form), undefined, known.forms)
-      .filter(s => s.species === pick.species)
-      .map(stage => ({ form, way: stage.way, into: evolvedForm(stage, form, list[pick.dex]?.forms ?? []) })),
+// What the pick evolves from and how: "Rattata (Alola) (Lv 20, at night)". The parent's form that leads to the pick's
+// own, else to the plain one (nothing evolves into a Mega).
+function evolvesFrom({ species, form }      )           {
+  const parent = comesFrom(species)
+  if (!parent) return []
+  const steps = formsOf(parent).flatMap(from =>
+    stepsOf(parent, from).flatMap(s => (s.species === species ? [{ ...s, from }] : [])),
   )
-  const found = ways.find(w => w.into === pick.form) ?? ways.find(w => w.into === 'regular') ?? ways[0]
-  return found ? `${displayName(parent, found.form)} (${wayShort(found.way)})` : speciesName(parent)
+  const found = steps.find(s => s.form === form) ?? steps.find(s => s.form === 'regular')
+  return found ? [`${displayName(parent, found.from)} (${found.how})`] : []
 }
 
 // Columns an item needs beside its label; a terminal narrower than that has them under it instead.
@@ -108,12 +99,11 @@ const placeOf = (save      , m        ) =>
                  
                                                                                                             
             
-                           
                                 
  
 
 // The entry for a terminal `columns` wide. The first line starts `#133`, no space: `# ` would be a Markdown heading.
-export function formatDexEntry({ pick, list, save, evolutions, levelOf }          , columns = Infinity)         {
+export function formatDexEntry({ pick, list, save, levelOf }          , columns = Infinity)         {
   const room = columns > 0 ? columns - REPLY_INDENT : Infinity
   const info = SPECIES[pick.species]
   const types = (pick.form === 'regular' ? undefined : info?.forms[pick.form]?.types) ?? info?.types ?? []
@@ -127,18 +117,10 @@ export function formatDexEntry({ pick, list, save, evolutions, levelOf }        
     status,
   ]
   const lines = room < Infinity ? wrapSegments(head, Math.max(room, 20)) : [head.join(' · ')]
-  if (typeof evolutions === 'string')
-    lines.push(
-      evolutions === 'offline'
-        ? 'Evolution info needs a connection.'
-        : `Evolution info is still downloading. Run /pokedex ${spell(pick)} again.`,
-    )
-  else {
-    const from = evolutions.chain && evolvesFrom(evolutions.chain, pick, list)
-    if (from) lines.push(...labelled('Evolves from', [from], room))
-    const into = stageTexts(evolutions.stages, pick.form, list)
-    lines.push(...labelled('Evolves into', into.length ? into : [from ? 'none, final form' : 'none'], room))
-  }
+  const from = evolvesFrom(pick)
+  if (from.length) lines.push(...labelled('Evolves from', from, room))
+  const into = stepsOf(pick.species, pick.form).map(s => `${displayName(s.species, s.form)} (${s.how})`)
+  lines.push(...labelled('Evolves into', into.length ? into : ['none'], room))
   const forms = (list[pick.dex]?.forms ?? []).filter(f => f !== 'regular').map(formName)
   lines.push(...labelled('Forms', forms.length ? forms : ['none'], room))
   const yours = [...save.party, ...(save.box ?? [])].filter(m => m.species === pick.species)

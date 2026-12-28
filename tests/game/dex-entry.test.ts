@@ -2,10 +2,13 @@ import { expect, test } from 'claude-code/testing'
 
 import { ALL_HELP, suggest } from '../../src/game/commands'
 import type { Owned } from '../../src/game/commands'
+import type { EvoStep } from '../../src/game/desk'
+import { familyOf } from '../../src/game/desk-read'
 import { formatDexEntry } from '../../src/game/dex-entry'
-import type { ChainLink } from '../../src/game/evolution'
 import { emptySave, formatDex, level, xpForLevel } from '../../src/game/save'
-import { CHAIN_OF, CHAINS, LIST as ALL } from './fixtures/evolutions'
+import { SPECIES } from '../../src/game/species-data'
+import { deskFor } from '../desk-sample'
+import { LIST as ALL } from './fixtures/evolutions'
 import type { Save } from '../../src/game/save'
 import { begin, cmd, KIT, member } from './world'
 
@@ -26,24 +29,24 @@ test('/pokedex <name>: its number, types, Pokédex counts, evolutions, forms and
   expect(await cmd($, 'pokedex', 'eevee')).toBe(
     [
       '#3 Eevee · Normal · common · caught ✓ (2 seen, 1 caught, 0 shiny)',
-      'Evolves into: Vaporeon (Water Stone) · Espeon (friendship, by day) · Umbreon (friendship, at night)',
+      'Evolves into: Vaporeon (Water Stone) · Jolteon (Thunder Stone) · Flareon (Fire Stone) · Espeon (friendship, by day) · Umbreon (friendship, at night) · Leafeon (Leaf Stone) · Glaceon (Ice Stone) · Sylveon (Lv 30)',
       'Forms: none',
       'You have: Eevee Lv 12 (lead) · Eevee Lv 3 (PC Box #1)',
     ].join('\n'),
   )
-  // Seen, not caught; what it evolves from, read off the same chain; a final stage.
+  // Seen, not caught; what it evolves from; a final stage.
   expect(await cmd($, 'pokedex', 'raichu')).toBe(
     [
       '#2 Raichu · Electric · common · not seen yet',
-      'Evolves from: Pikachu (Lv 30)',
-      'Evolves into: none, final form',
+      'Evolves from: Pikachu (Thunder Stone)',
+      'Evolves into: none',
       'Forms: none',
       'You have: none',
     ].join('\n'),
   )
   const pikachu = await cmd($, 'pokedex', 'PIKACHU')
   expect(pikachu).toContain('#1 Pikachu · Electric · common · not caught yet (1 seen, 0 caught, 0 shiny)')
-  expect(pikachu).toContain('Evolves into: Raichu (Lv 30)')
+  expect(pikachu).toContain('Evolves into: Raichu (Thunder Stone) · Raichu (Alola) (Thunder Stone)')
   expect(pikachu).toContain('You have: Pikachu Lv 1 (party)')
   // An unseen legendary that doesn't evolve.
   const mewtwo = await cmd($, 'pokedex', 'mewtwo')
@@ -51,19 +54,71 @@ test('/pokedex <name>: its number, types, Pokédex counts, evolutions, forms and
   expect(mewtwo).toContain('Evolves into: none\n')
 })
 
-test('/pokedex names the form it evolves from, and the way that leads to this form', () => {
-  const from = (species: string, form = 'regular') => {
-    const chain = CHAINS[CHAIN_OF[species]!] as ChainLink
-    const pick = { dex: ALL.findIndex(s => s.name === species), species, form }
-    const text = formatDexEntry({
-      pick,
-      list: ALL,
-      save: emptySave(),
-      evolutions: { stages: [], chain },
-      levelOf: () => 1,
+// The entry of any species and form there is, for one who has none.
+const entry = (species: string, form = 'regular') =>
+  formatDexEntry({
+    pick: { dex: ALL.findIndex(s => s.name === species), species, form },
+    list: ALL,
+    save: emptySave(),
+    levelOf: () => 1,
+  })
+const line = (label: string, species: string, form?: string) =>
+  new RegExp(`^${label}: (.*)$`, 'm').exec(entry(species, form))?.[1]
+
+test(
+  "/pokedex <name> says what the Pokédex window's page says: what evolves into what, how, and which gender",
+  KIT,
+  () => {
+    const names = Object.keys(SPECIES)
+    const dex = Object.fromEntries(names.map(name => [name, { seen: 1, shiny: 0, first: 0 }]))
+    const desk = deskFor({ ...emptySave(), dex })
+    // The two say it in their own small words, and the page also which region a form is of.
+    const bare = (text: string) =>
+      text.replace(/ after Pokémon… › region \w+|,|\b(?:an?|at|with) |\bonly (?=under)/g, '').replace(/ +/g, ' ')
+    const told = (step: EvoStep, by = step) => `${step.name} (${by.ways.map(w => bare(w.text)).join(' or ')})`
+    // A form that evolves as the plain one does has no line on the page: there only the species count.
+    const plain = (text: string) => text.replace(/ \([^()]*\)(?= \()/g, '')
+    const wrong: unknown[] = []
+    names.forEach((name, i) => {
+      const steps: [EvoStep | undefined, EvoStep][] = []
+      const walk = (step: EvoStep, from?: EvoStep) => {
+        steps.push([from, step])
+        step.next.forEach(to => walk(to, step))
+      }
+      familyOf(desk, i + 1).forEach(step => walk(step))
+      for (const form of ['regular', ...Object.keys(SPECIES[name]!.forms)]) {
+        const isDrawn = steps.some(([, it]) => it.number === i + 1 && it.form === form)
+        const isIt = (it?: EvoStep) => it?.number === i + 1 && it.form === (isDrawn ? form : 'regular')
+        const all = (texts: string[]) => [...new Set(isDrawn ? texts : texts.map(plain))].sort()
+        const typed = (label: string) =>
+          all(
+            (line(label, name, form) ?? 'none')
+              .split(' · ')
+              .filter(text => text !== 'none')
+              .map(bare),
+          )
+        const page = {
+          from: all(steps.flatMap(([from, it]) => (from && isIt(it) ? [told(from, it)] : []))),
+          into: all(steps.flatMap(([from, it]) => (isIt(from) ? [told(it)] : []))),
+        }
+        const says = { from: typed('Evolves from'), into: typed('Evolves into') }
+        if (JSON.stringify(says) !== JSON.stringify(page)) wrong.push([name, form, says, page])
+      }
     })
-    return /^Evolves from: (.*)$/m.exec(text)?.[1]
-  }
+    // Eternal Floette never evolves; its page draws the plain one's family.
+    expect(wrong).toEqual([
+      [
+        'floette',
+        'eternal',
+        { from: ['Flabébé (Lv 19)'], into: [] },
+        { from: ['Flabébé (Lv 19)'], into: ['Florges (Shiny Stone)'] },
+      ],
+    ])
+  },
+)
+
+test('/pokedex names the form it evolves from, and the way that leads to this form', () => {
+  const from = (species: string, form?: string) => line('Evolves from', species, form)
   expect(from('sandslash', 'alola')).toBe('Sandshrew (Alola) (Ice Stone)')
   expect(from('sandslash')).toBe('Sandshrew (Lv 22)')
   expect(from('raticate', 'alola')).toBe('Rattata (Alola) (Lv 20, at night)')
@@ -72,8 +127,8 @@ test('/pokedex names the form it evolves from, and the way that leads to this fo
   expect(from('basculegion')).toBe('Basculin (White-Striped) (Lv 30)')
   expect(from('lycanroc', 'dusk')).toBe('Rockruff (Lv 25, at dusk)')
   expect(from('raichu', 'alola')).toBe('Pikachu (Thunder Stone)')
-  expect(from('wormadam', 'sandy')).toBe('Burmy (Sandy) (Lv 20)')
-  expect(from('wormadam')).toBe('Burmy (Lv 20)')
+  expect(from('wormadam', 'sandy')).toBe('Burmy (Sandy) (Lv 20, female only)')
+  expect(from('wormadam')).toBe('Burmy (Lv 20, female only)')
   // One nothing evolves into: as the plain one does.
   expect(from('charizard', 'mega-x')).toBe('Charmeleon (Lv 36)')
 })
@@ -92,22 +147,21 @@ test('/pokedex reads names as /pokemon does: misspelt, a form, shiny', KIT, asyn
   expect(await cmd($, 'pokedex', 'ｅｅｖｅｅ')).toMatch(/^#3 Eevee · /)
 })
 
-test('/pokedex <name> offline: the rest of the entry, and evolutions need a connection', KIT, async ($, on) => {
+test('/pokedex <name> asks PokeAPI nothing: all it tells is there without a connection', KIT, async ($, on) => {
   const w = await begin($, on, saved())
-  // Online first, so the session has its species list; Charmander's evolutions were never downloaded.
-  expect(await cmd($, 'pokedex', 'eevee')).toContain('Vaporeon')
+  // The list of species is there; nothing of Charmander was ever downloaded.
+  await cmd($, 'pokedex')
   w.net.isOnline = false
-  // Eevee's are cached.
-  expect(await cmd($, 'pokedex', 'eevee')).toContain('Evolves into: Vaporeon (Water Stone)')
-  const entry = await cmd($, 'pokedex', 'charmander')
-  expect(entry).toBe(
+  const asked = w.fetched.length
+  expect(await cmd($, 'pokedex', 'charmander')).toBe(
     [
       '#7 Charmander · Fire · common · not seen yet',
-      'Evolution info needs a connection.',
+      'Evolves into: Charmeleon (Lv 16)',
       'Forms: none',
       'You have: none',
     ].join('\n'),
   )
+  expect(w.fetched.slice(asked)).toEqual([])
 })
 
 test('/pokedex <name> names six of yours, counts the rest, and fits a narrow terminal', KIT, async ($, on) => {
