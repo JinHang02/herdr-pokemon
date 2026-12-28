@@ -229,11 +229,11 @@ const lastingIo = (outside: Outside): Io => ({
   toast(text, ms, action) {
     if (text.includes(UNREACHED) || text === `Pokémon: ${UNSURE}`) return
     // Herdr sends a click on it to a copy in sight only.
-    if (hasDesk || (action && !sizes.strip.columns)) held.set(text, { ms, action })
-    else {
-      const hide = outside.toast(outsideBox(text), ms, action)
-      shown = [...shown, { text, ms, action, at: io.now(), hide }].slice(-9)
-    }
+    if (hasDesk || (action && !sizes.strip.columns)) return void held.set(text, { ms, action })
+    // Said again, it takes the place of the one before: several of them would cover the strip.
+    shown.find(s => s.text === text)?.hide()
+    const hide = outside.toast(outsideBox(text), ms, action)
+    shown = [...shown.filter(s => s.text !== text), { text, ms, action, at: io.now(), hide }].slice(-9)
   },
   redraw,
 })

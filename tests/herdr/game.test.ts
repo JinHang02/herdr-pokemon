@@ -1154,6 +1154,16 @@ test('a window takes down what the game has just said, and what nobody had time 
   assert.deepEqual(box.hidden, were)
 })
 
+test('what is said again takes the place of the one before', async t => {
+  const { game, copy, until, view, box } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  const were = [...box.hidden]
+  for (const text of ['Missed.', 'Hello', 'Missed.']) game.toast(text)
+  assert.deepEqual(box.toasts.slice(-3), ['Missed.', 'Hello', 'Missed.'])
+  assert.deepEqual(box.hidden, [...were, 'Missed.'])
+})
+
 // The visitor, and where it is.
 const wildIn = (game: { state(): object }) =>
   (game.state() as { wild: { name: string; x: number; isOut: boolean } | null }).wild
