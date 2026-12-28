@@ -777,6 +777,7 @@ test('forms: each with a picture of its own is a chip, the one shown is on, and 
   const chips = (s: Partial<DexPlace>) => buttonsOf(draw(at(s), desk), /^form-/)
   assert.deepEqual(chips({ at: '6' }), ['Regular', 'Gigantamax', 'Mega X', 'Mega Y'])
   assert.deepEqual(chips({ at: '144' }), ['Regular', 'Galarian'])
+  assert.deepEqual(chips({ at: '741' }), ['Regular', "Pa'u", 'Pom-Pom', 'Sensu'])
   assert.deepEqual(chips({ at: '1' }), [])
   assert.deepEqual(chips({ at: '249' }), [], 'Shadow Lugia has no picture of its own')
   // One look under two names is one chip, on for both.

@@ -1,8 +1,10 @@
 // Names and the commands that take one: who a name picks, what each answer says, and that nobody is lost on the way.
 import { expect, test } from 'claude-code/testing'
 
-import { emptySave, xpForLevel } from '../../src/game/save'
+import { readDexQuery } from '../../src/game/dex-entry'
+import { displayName, emptySave, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
+import { LIST as ALL } from './fixtures/evolutions'
 import { ART, begin, cmd, KIT, LIST, member, mountBand } from './world'
 
 const NUMBERED = [...LIST, { name: 'zygarde', forms: ['regular', '10', 'complete'] }]
@@ -623,3 +625,21 @@ test(
     expect(w.saveNow().party.map(m => m.id)).toEqual(['p'])
   },
 )
+
+test('forms are written as the games write them, and every name typed as it is shown finds its own', () => {
+  for (const [species, form, name] of [
+    ['vivillon', 'poke-ball', 'Vivillon (Poké Ball)'],
+    ['oricorio', 'pau', "Oricorio (Pa'u)"],
+    ['oricorio', 'pom-pom', 'Oricorio (Pom-Pom)'],
+    ['basculin', 'blue-striped', 'Basculin (Blue-Striped)'],
+    ['basculin', 'white-striped', 'Basculin (White-Striped)'],
+    ['pichu', 'spiky-eared', 'Pichu (Spiky-eared)'],
+    ['unown', 'question', 'Unown (?)'],
+    ['unown', 'exclamation', 'Unown (!)'],
+    ['charizard', 'mega-x', 'Charizard (Mega X)'],
+  ])
+    expect(displayName(species!, form)).toBe(name!)
+  for (const { name, forms } of ALL)
+    for (const form of forms)
+      expect(readDexQuery(ALL, displayName(name, form)), displayName(name, form)).toMatchObject({ species: name, form })
+})

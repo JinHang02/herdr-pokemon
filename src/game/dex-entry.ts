@@ -5,7 +5,17 @@ import type { ChainLink, Stage, Way } from './evolution'
 import { itemName } from './items'
 import { readName, slug, spell } from './lookup'
 import type { Pick, Species } from './lookup'
-import { displayName, nameOf, REPLY_INDENT, speciesName, TIME_TEXT, titleCase, widthOf, wrapSegments } from './save'
+import {
+  displayName,
+  formName,
+  nameOf,
+  REPLY_INDENT,
+  speciesName,
+  TIME_TEXT,
+  titleCase,
+  widthOf,
+  wrapSegments,
+} from './save'
 import type { Member, Save } from './save'
 import { SPECIES } from './species-data'
 
@@ -124,7 +134,7 @@ export function formatDexEntry({ pick, list, save, evolutions, levelOf }: DexEnt
     const into = stageTexts(evolutions.stages, pick.form, list)
     lines.push(...labelled('Evolves into', into.length ? into : [from ? 'none, final form' : 'none'], room))
   }
-  const forms = (list[pick.dex]?.forms ?? []).filter(f => f !== 'regular').map(titleCase)
+  const forms = (list[pick.dex]?.forms ?? []).filter(f => f !== 'regular').map(formName)
   lines.push(...labelled('Forms', forms.length ? forms : ['none'], room))
   const yours = [...save.party, ...(save.box ?? [])].filter(m => m.species === pick.species)
   const more = yours.length - MAX_YOURS

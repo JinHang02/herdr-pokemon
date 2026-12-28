@@ -5,7 +5,17 @@ import { evolvedForm, nextStages, pokeapiForm } from './evolution.js'
 import { itemName } from './items.js'
 import { readName, slug, spell } from './lookup.js'
                                              
-import { displayName, nameOf, REPLY_INDENT, speciesName, TIME_TEXT, titleCase, widthOf, wrapSegments } from './save.js'
+import {
+  displayName,
+  formName,
+  nameOf,
+  REPLY_INDENT,
+  speciesName,
+  TIME_TEXT,
+  titleCase,
+  widthOf,
+  wrapSegments,
+} from './save.js'
                                           
 import { SPECIES } from './species-data.js'
 
@@ -124,7 +134,7 @@ export function formatDexEntry({ pick, list, save, evolutions, levelOf }        
     const into = stageTexts(evolutions.stages, pick.form, list)
     lines.push(...labelled('Evolves into', into.length ? into : [from ? 'none, final form' : 'none'], room))
   }
-  const forms = (list[pick.dex]?.forms ?? []).filter(f => f !== 'regular').map(titleCase)
+  const forms = (list[pick.dex]?.forms ?? []).filter(f => f !== 'regular').map(formName)
   lines.push(...labelled('Forms', forms.length ? forms : ['none'], room))
   const yours = [...save.party, ...(save.box ?? [])].filter(m => m.species === pick.species)
   const more = yours.length - MAX_YOURS

@@ -624,8 +624,22 @@ const SPECIES_NAMES                         = {
 export const speciesName = (species        ) =>
   (Object.hasOwn(SPECIES_NAMES, species) ? SPECIES_NAMES[species] : undefined) ?? titleCase(species)
 
+const FORM_NAMES                         = {
+  'poke-ball': 'Poké Ball',
+  pau: "Pa'u",
+  'pom-pom': 'Pom-Pom',
+  'blue-striped': 'Blue-Striped',
+  'white-striped': 'White-Striped',
+  'spiky-eared': 'Spiky-eared',
+  question: '?',
+  exclamation: '!',
+}
+
+export const formName = (form        ) =>
+  (Object.hasOwn(FORM_NAMES, form) ? FORM_NAMES[form] : undefined) ?? titleCase(form)
+
 export const displayName = (species        , form = 'regular') =>
-  speciesName(species) + (form === 'regular' ? '' : ` (${titleCase(form)})`)
+  speciesName(species) + (form === 'regular' ? '' : ` (${formName(form)})`)
 
 // " ♀" or " ♂" after a member's name; nothing while its gender is unknown (a member saved before genders, or not
 // looked up yet), or when the name says it already (Nidoran♀).

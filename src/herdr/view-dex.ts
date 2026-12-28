@@ -8,7 +8,7 @@ import type { Desk, DexPage, DexRow, EvoStep, Growth, Into, Mon, MonDetail } fro
 import { no, regionIn, soughtIn } from '../game/desk-read'
 import { typesOf } from '../game/encounter'
 import { itemName } from '../game/items'
-import { orList, titleCase } from '../game/save'
+import { formName, orList, titleCase } from '../game/save'
 import { SPECIES } from '../game/species-data'
 import type { RegionId } from '../game/travel-regions'
 import { FORMS as PICTURED } from './art-forms'
@@ -64,7 +64,7 @@ const NAMES = Object.keys(SPECIES)
 /** Whose page was open since they were seen: no longer new. */
 export const looked = new Set<number>()
 
-const formName = (form: string) => FORMS[titleCase(form)] ?? titleCase(form)
+const labelOf = (form: string) => FORMS[titleCase(form)] ?? formName(form)
 const pageOf = (s: DexPlace, desk: Desk) =>
   s.at ? desk.page(+s.at, s.form?.startsWith(`${s.at}-`) ? s.form.slice(s.at.length + 1) : undefined) : null
 const isAs = (show: Show) => (r: DexRow) => show === 'all' || r.state === show
@@ -229,7 +229,7 @@ export function chainsOf(page: DexPage, families: EvoStep[], desk: Desk): { titl
     // Obstagoon has one form, whatever its first stage was.
     const isPlain = form === 'regular' || its.length === 1
     // Of one not seen not even that is told.
-    const which = page.state === 'unseen' ? 'another' : formName(form)
+    const which = page.state === 'unseen' ? 'another' : labelOf(form)
     return { title: isPlain ? 'Evolution' : `Evolution, ${which} form`, stages }
   })
 }
@@ -729,7 +729,7 @@ function forms({ ui, set }: H, page: DexPage): (() => Element)[] {
   const all = page.forms.filter(form => pictures[form] && page.forms.find(f => lookOf(f) === lookOf(form)) === form)
   const one = (form: string) => ({
     id: form,
-    label: formName(form),
+    label: labelOf(form),
     isOn: lookOf(form) === lookOf(page.form),
     onPress: () => set(formAt(page.number, form)),
   })
