@@ -294,7 +294,7 @@ test('the limit holds over a restart, for two games side by side, and where noth
   assert.deepEqual(box.did, [])
   box.room = Infinity
   add({ ...helped, t: box.now + 61_000 })
-  assert.deepEqual(await see(62_000), ['+5', 'cheer'], 'one that was not paid stands in no way')
+  assert.deepEqual(await see(62_000), ['+5'], 'the first is paid once there is room, and the second is one too many')
 })
 
 test('a clock set back or gone ahead neither pays without end nor holds the pay up for long', async () => {
@@ -476,7 +476,7 @@ test("a file that is a link or someone else's is not used, one that can't be rea
 })
 
 test('nothing is paid before the store has it, or a restart would pay it again', async () => {
-  const { box, see, add } = open()
+  const { box, see, add, again } = open()
   await see()
   box.isFull = true
   add(tests)
@@ -488,9 +488,15 @@ test('nothing is paid before the store has it, or a restart would pay it again',
   assert.deepEqual(await see(), [])
   // Room for how far it has read, and none for the commit's id.
   box.room = box.saves + 1
-  add({ happenings: ['cheer'], commit: 'abcdef1' })
+  add({ happenings: ['cheer'], commit: 'abcdef1' }, { ...tests, terminal: 't2' })
+  await assert.rejects(see(), /No space/)
   await assert.rejects(see(), /No space/)
   assert.deepEqual(box.did, [])
+  box.room = Infinity
+  assert.deepEqual(await see(1000), ['+15'], 'all that was found is paid once there is room')
+  assert.deepEqual(await see(MINUTE), [])
+  again()
+  assert.deepEqual(await see(MINUTE), [])
 })
 
 test('a test or build still going after 30 s has the boulder until it ends, the time a question is up aside', async () => {

@@ -129,6 +129,8 @@ export function createEvents(out: {
   let mark: Mark | undefined
   // With the runs about to be written as paid: the next reading can begin before they are.
   let helped: Mark['helped'] = []
+  // XP for what is found, until that is written as paid: a write can be refused or fail, and the next look pays it.
+  let owed = 0
   let readAt = -Infinity
   let pause = READ_MS
   let readingUntil = -Infinity
@@ -228,7 +230,6 @@ export function createEvents(out: {
     const isKnown = (terminal: string) => agents.some(a => a.isLocal && a.address === terminal)
     openedAt = Math.min(openedAt, now)
     let news: Outcome[] = []
-    let xp = 0
     // Either way: the clock may be set back.
     if (agents.length && Math.abs(now - readAt) >= pause) {
       readAt = now
@@ -240,7 +241,7 @@ export function createEvents(out: {
         .filter(o => isKnown(o.terminal) && o.t < now + AHEAD_MS)
       // One from a time to come was paid before the clock was set back.
       helped = helped.filter(h => h.t < now + AHEAD_MS)
-      xp = pay(all)
+      owed += pay(all)
       for (const o of all) {
         follow(o, now - o.t < NEWS_MS)
         if (o.reply && o.t >= openedAt) out.reply(o.terminal, now - o.t)
@@ -250,19 +251,13 @@ export function createEvents(out: {
     // Before it is paid: lost if Herdr ends right here, and never paid twice.
     const paid = out.paid().slice(-KEPT)
     if (mark && (paid.at(-1) !== mark.paid.at(-1) || helped.at(-1) !== mark.helped.at(-1))) {
-      try {
-        await out.load()
-        // The next reading may have moved it on meanwhile.
-        const more = { paid, helped: helped.slice(-KEPT) }
-        await out.save({ ...mark, ...more })
-        mark = { ...mark, ...more }
-      } catch (err) {
-        // Not paid, so it stands in no way.
-        helped = mark.helped
-        throw err
-      }
+      await still(out.load())
+      const next = { ...mark, paid, helped: helped.slice(-KEPT) }
+      await still(out.save(next))
+      mark = next
     }
-    if (xp) out.earn(xp)
+    if (owed) out.earn(owed)
+    owed = 0
 
     for (const terminal of going.keys()) if (!isKnown(terminal)) going.delete(terminal)
     for (const { address, status } of agents) {
