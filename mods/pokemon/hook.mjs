@@ -26,18 +26,19 @@ const RUNNERS           = [
   {
     none: /\b[Nn]o tests? (?:ran|(?:were )?found|files?|to run|executed|modules|targets|is available|matches|specified)\b/,
   },
+  { run: `npm t|npm( run)? ${SCRIPT}`, asks: /^(?:(?! -- ).)* -v(?: |$)/, failed: /^npm (?:ERR!|error)/m },
   {
-    run: `(npm|pnpm|yarn|bun) t|(npm|pnpm|yarn|bun)( run)? ${SCRIPT}`,
-    failed:
-      /^(?:npm (?:ERR!|error)|.?ELIFECYCLE\b.* failed\b|error Command failed\b|error: script ".*" (?:exited|was terminated)\b)/m,
+    run: `(pnpm|yarn|bun) t|(pnpm|yarn|bun)( run)? ${SCRIPT}`,
+    failed: /^(?:.?ELIFECYCLE\b.* failed\b|error Command failed\b|error: script ".*" (?:exited|was terminated)\b)/m,
   },
-  { run: 'jest', failed: /^Jest: .*\bnot (?:met|meet)\b/m },
+  { run: 'jest', asks: / -v(?: |$)/, failed: /^Jest: .*\bnot (?:met|meet)\b/m },
   { run: 'vitest', asks: /^ (?:list|init|bench|-v)(?: |$)/, failed: /^ERROR: .*\bnot (?:met|meet)\b/m },
   { run: 'mocha|playwright test|claude plugin test', asks: / -V(?: |$)/ },
   { run: 'just test', failed: /^error: [Rr]ecipe `.*` failed\b/m },
   { run: 'deno test', failed: /^FAILED [(|]/m },
   {
     run: `node --test|node --run ${SCRIPT}`,
+    asks: /^ -v(?: |$)/,
     failed: /^[ℹ#] (?:fail|cancelled) +[1-9]/m,
     passed: /^[ℹ#] pass +[1-9]/m,
     none: /^[ℹ#] pass +0$/m,
@@ -76,7 +77,7 @@ const RUNNERS           = [
   // What comes after a `--` is for the runner that these two start.
   {
     run: 'tox',
-    asks: /^(?:(?! -- ).)* (?:-l|-av*|l|list|--notest)(?: |$)/,
+    asks: /^(?:(?! -- ).)* (?:-l|-av*|--notest|c|config|de?|depends|devenv|l|list|man|q|quickstart|schema)(?: |$)/,
     failed: /^ +evaluation failed :\(/m,
     well: /^ +congratulations :\)/m,
   },
@@ -108,6 +109,7 @@ const RUNNERS           = [
   },
   {
     run: 'rspec',
+    asks: / -v(?: |$)/,
     passed: /^([1-9]\d*) (?:examples?|specs?|tests?), 0 failures(?!, \1 pending)/m,
     none: /^0 examples\b|^(\d+) (?:examples?|specs?), 0 failures, \1 pending/m,
   },

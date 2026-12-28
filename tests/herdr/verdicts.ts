@@ -871,6 +871,21 @@ export const CASES: Case[] = [
   // `-V` shows the output of CTest's tests; Maven and Gradle tell their version with it and go on.
   ['vitest run -v', 'passed', 'npx vitest run -v', VITEST],
   ['make -j', 'passed', 'make test -kj4 -Otarget', PYTEST],
+  // The version alone, as jest 27, RSpec 3.13, npm 11 and Node 26 tell it, and what tox 4.71 does beside its tests.
+  ['jest -v', 'zero', 'npx jest -v', '27.5.1'],
+  ['jest -v', 'failed', 'npx jest -v', '● Unrecognized CLI Parameter:\n\n  Unrecognized option "v".', 1],
+  ['rspec -v', 'zero', 'bundle exec rspec -v', 'RSpec 3.13\n  - rspec-core 3.13.7'],
+  ['npm test -v', 'zero', 'npm test -v', '11.12.1'],
+  ['npm run -v', 'zero', 'npm run test:unit --silent -v', '11.12.1'],
+  ['npm test -- -v', 'passed', 'npm test -- -v', PYTEST],
+  ['pnpm test -v', 'passed', 'pnpm test -v', PYTEST],
+  ['node --test -v', 'zero', 'node --test -v', 'v26.0.0'],
+  ['node --test, -v for the file', 'passed', 'node --test a.test.js -v', NODE(5, 0)],
+  ['tox config', 'zero', 'tox config -k env_name', '[testenv:a]\nenv_name = a'],
+  ['tox c', 'zero', 'tox c', '[testenv:a]\nenv_name = a'],
+  ['tox depends', 'zero', 'tox depends', 'Execution order: a\nALL\n   a'],
+  ['tox devenv', 'zero', 'tox devenv -e a x', '  a: OK (0.45 seconds)\n  congratulations :) (0.46 seconds)'],
+  ['tox run', 'passed', 'tox run -e py -- -k config', PYTEST],
   // What stands in quotes is one word of the shell's: a title, or what a variable hands on, and no option of the runner.
   ['make, options handed on', 'passed', 'make test ARGS="-x -v --tb=short"', PYTEST],
   ['make, options handed on', 'passed', `make test GOFLAGS='-race -tags a -timeout 30s ./...' | tail`, GO],
