@@ -1446,8 +1446,8 @@ export function artwork(ui: Ui, art: ArtProps): Element {
         Math.min(
           height * share,
           clear(widthOf(art.over ?? '') * size.text.strong, under),
-          // An island lies low in its picture.
-          ui.family === 'region' ? height : clear(wide, under + high),
+          // An island lies low in its picture: under the name, and under the close button.
+          ...(ui.family === 'region' ? [] : [clear(wide, under + high), size.isSmall ? height - 46 : height]),
           clear(
             facts.reduce((sum, wide) => sum + wide + gap, -gap),
             height,

@@ -386,6 +386,17 @@ test('a list is laid out, pointed at and gone through by keys, over the ends of 
   assert.deepEqual(
     lines.map(line => ('items' in line ? [line.from, line.items.join('')] : line.title)),
     ['Kanto', [0, 'abc'], [3, 'de'], 'Hoenn', [5, 'fg']],
+    test('in a small window a picture ends under the close button', () => {
+      for (const [width, height] of SIZES.slice(0, 3))
+        for (const family of ['dex', 'box'] as const) {
+          const ui = new K.Ui(context, width, height)
+          ui.begin(family)
+          const { of } = artOf(ui, { name: 'Pikachu', isLow: family === 'box' })
+          const place = of.kids[1]
+          const top = of.h[0] - place.of.bottom[0] - boxOf(place).w
+          assert.ok(top >= 8 + 36, `${width}x${height} ${family}: ${top}`)
+        }
+    }),
   )
   const at = (x: number, y: number) => K.entryAt(lines, x, y, 50)
   assert.deepEqual(
