@@ -229,8 +229,8 @@ budew roselia=friendship+day
 cranidos rampardos=30
 shieldon bastiodon=30
 burmy mothim=20/m wormadam:plant=20/f
-burmy:sandy wormadam:sandy=20/f mothim=20/m
-burmy:trash wormadam:trash=20/f mothim=20/m
+burmy:sandy mothim=20/m wormadam:sandy=20/f
+burmy:trash mothim=20/m wormadam:trash=20/f
 combee vespiquen=21/f
 buizel floatzel=26
 cherubi cherrim=25

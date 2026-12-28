@@ -140,10 +140,15 @@ export function nextStages(
   gender?: Gender,
   forms?: string[],
 ): Stage[] {
+  if (gender === undefined) {
+    // Each by its own rules: a plain Burmy's way names no form as a male, and one as a female.
+    const either = (['male', 'female'] as const).flatMap(g => nextStages(chain, name, formName, g, forms))
+    return [...new Map(either.map(s => [JSON.stringify(s), s])).values()]
+  }
   // A child with no way at all isn't an evolution (Phione → Manaphy: only breeding links them).
   const ways = (find(chain, name)?.evolves_to ?? [])
     .flatMap(child => (child.evolution_details ?? []).map(detail => ({ child, detail })))
-    .filter(w => gender === undefined || !w.detail.gender || GENDER_CODES[w.detail.gender] === gender)
+    .filter(w => !w.detail.gender || GENDER_CODES[w.detail.gender] === gender)
   const required = (w: (typeof ways)[number]) => w.detail.required_pokemon_form?.name
   const forForm = (form: string) => ways.filter(w => required(w) === form)
   const asPlain =

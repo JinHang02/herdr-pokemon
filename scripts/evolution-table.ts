@@ -34,14 +34,11 @@ function stageText({ species, form, way }: Stage): string {
   return `${species}${form === undefined ? '' : `:${form.slice(species.length + 1)}`}=${by}${time}${type}`
 }
 
-// Each gender is asked for by itself: with neither named, the game finds only Mothim for a Burmy, which takes a male.
 function lineOf(species: string, form: string): string {
   const [any = [], female = [], male = []] = ([undefined, 'female', 'male'] as const).map(g =>
     fromChain(species, form, g).map(stageText),
   )
-  return [...new Set([...any, ...female, ...male])]
-    .map(text => `${text}${male.includes(text) ? '' : '/f'}${female.includes(text) ? '' : '/m'}`)
-    .join(' ')
+  return any.map(text => `${text}${male.includes(text) ? '' : '/f'}${female.includes(text) ? '' : '/m'}`).join(' ')
 }
 
 export function tableText(): string {

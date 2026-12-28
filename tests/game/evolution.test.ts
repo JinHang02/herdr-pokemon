@@ -381,6 +381,10 @@ test('a gender-only evolution waits for the right gender; a cloak decides only t
   ])
   expect(nextStages(burmy, 'burmy', 'burmy-sandy', 'male', forms)).toEqual([lv('mothim', 20)])
   expect(nextStages(burmy, 'burmy', 'burmy', null, forms)).toEqual([])
+  // Not known, as for `/pokedex burmy`: what either becomes.
+  const either = (cloak: string) => [lv('mothim', 20), lv('wormadam', 20, { form: `wormadam-${cloak}` })]
+  expect(nextStages(burmy, 'burmy', 'burmy', undefined, forms)).toEqual(either('plant'))
+  expect(nextStages(burmy, 'burmy', 'burmy-sandy', undefined, forms)).toEqual(either('sandy'))
 })
 
 // Every way out of Scatterbug and Sinistea names a form the sprite list doesn't have; Wooper's Paldean way names one
