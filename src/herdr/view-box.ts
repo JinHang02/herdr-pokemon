@@ -33,7 +33,7 @@ import {
   typeIcon,
 } from './kit'
 import type { ButtonProps, CardProps, Dragging, Mark, Picture, Spot, Ui } from './kit'
-import { evolveQuestion, formAt, intoName, named } from './window'
+import { evolveQuestion, formAt, intoName, longName, named } from './window'
 import type { Choice, Goal, Group, Hands, Place, Question, View } from './window'
 
 export type BoxPlace = Place & {
@@ -402,7 +402,7 @@ export function question(s: BoxPlace, desk: Desk): Question | null {
       m.held && m.held.id !== 'everstone' && `Its ${m.held.name} goes back to your Bag.`,
     ]
     return {
-      title: `Release ${m.name}, Lv ${m.level}?`,
+      title: `Release ${longName(m, desk, [...desk.party, ...desk.box])}?`,
       text: text.filter(Boolean).join(' '),
       keep: 'Keep',
       yes: `Release ${m.name}`,

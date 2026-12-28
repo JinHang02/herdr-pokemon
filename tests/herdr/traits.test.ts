@@ -121,3 +121,14 @@ test('of three alike in the party each choice says which one it is for, and that
   assert.equal(evolveQuestion(shiny!, desk.detail(shiny!.id)!.growth![0]!).title, 'Evolve Shiny Eevee?')
   assert.equal(evolveQuestion(plain!, desk.detail(plain!.id)!.growth![0]!).title, 'Evolve Eevee?')
 })
+
+test('the question before a release tells which one goes, whoever of yours looks the same', () => {
+  for (const [name, save] of Object.entries(TRAITS)) {
+    const desk = deskFor(save)
+    const asked = [...desk.party, ...desk.box].flatMap(m => {
+      const title = box.question!({ ...BOX, at: m.id, ask: 'release' }, desk)?.title
+      return title ? [title] : []
+    })
+    assert.equal(new Set(asked).size, asked.length, `${name}: ${asked.slice(0, 8)}`)
+  }
+})

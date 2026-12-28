@@ -45,9 +45,9 @@ export const intoName = ({ number, form, name }      ) =>
 /** A shiny one by that first of all: it is what nobody wants to give the wrong stone, or to let go. */
 export const named = (m                               ) => (m.isShiny ? `Shiny ${m.name}` : m.name)
 export const placeOf = (m     ) => `${m.place === 'party' ? 'Party' : 'Box'}, no. ${m.at + 1}`
-/** With its level, and with its place if another in the party has the same. */
-export function longName(mon     , desk      ) {
-  const hasTwin = desk.party.some(m => m.id !== mon.id && named(m) === named(mon) && m.level === mon.level)
+/** With its level, and with its place if another in the party, or `among` others, has the same. */
+export function longName(mon     , desk      , among                 = desk.party) {
+  const hasTwin = among.some(m => m.id !== mon.id && named(m) === named(mon) && m.level === mon.level)
   return `${named(mon)}, Lv ${mon.level}${hasTwin ? ` (${placeOf(mon)})` : ''}`
 }
 /** Its name alone, if no other in the party goes by it. */

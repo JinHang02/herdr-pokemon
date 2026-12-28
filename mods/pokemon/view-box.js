@@ -33,7 +33,7 @@ import {
   typeIcon,
 } from './kit.js'
                                                                                       
-import { evolveQuestion, formAt, intoName, named } from './window.js'
+import { evolveQuestion, formAt, intoName, longName, named } from './window.js'
                                                                                  
 
                                 
@@ -402,7 +402,7 @@ export function question(s          , desk      )                  {
       m.held && m.held.id !== 'everstone' && `Its ${m.held.name} goes back to your Bag.`,
     ]
     return {
-      title: `Release ${m.name}, Lv ${m.level}?`,
+      title: `Release ${longName(m, desk, [...desk.party, ...desk.box])}?`,
       text: text.filter(Boolean).join(' '),
       keep: 'Keep',
       yes: `Release ${m.name}`,

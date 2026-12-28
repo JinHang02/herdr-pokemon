@@ -21,7 +21,7 @@ const box = [
   boxed('b7', 'futuremon', 50, { isShiny: true }),
   boxed('b8', 'alcremie', 50, { form: 'caramel-swirl-strawberry' }),
   boxed('b9', 'unown', 20, { form: 'b', isShiny: true, gender: null }),
-  boxed('b10', 'haunter', 40, { nickname: 'Bob' }),
+  boxed('b10', 'haunter', 30, { nickname: 'Bob' }),
   boxed('b11', 'golbat', 30, { nickname: 'Bob', togetherMs: FRIENDSHIP_MS * 0.99 }),
   eevee('b12', { heldItem: 'everstone' }),
   boxed('b13', 'pikachu', 100, {
