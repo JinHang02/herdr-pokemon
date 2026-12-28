@@ -249,6 +249,21 @@ test('a failed import starts nothing: Try again brings the party over once it ca
   assert.equal(stored(box.files).save.party.length, 2)
 })
 
+test('a damaged save that a full disk keeps from being put right is told as that, and Try again brings the last good one', async t => {
+  const { game, box, copy, until, view } = await open({
+    [STORE]: '{"save":',
+    [`${STORE}.last`]: JSON.stringify({ save, imported: true }),
+  })
+  box.full = true
+  t.after(copy())
+  await until(() => game.trouble())
+  assert.equal(game.trouble()!.text, "Couldn't load your party: No space left on device")
+  box.full = false
+  game.tryAgain()
+  await until(() => view())
+  assert.deepEqual([game.trouble(), stored(box.files).save.party.length], [null, 2])
+})
+
 test('Start new asks, however often it is pressed; only the yes starts, says so when refused, and stays chosen', async t => {
   const { game, box, copy, until } = await open(claude('{"save":'))
   t.after(copy())

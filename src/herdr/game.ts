@@ -415,6 +415,7 @@ async function comeBack() {
 // Told apart from a Claude Code with no party: starting then offers a starter, and nothing is ever brought over.
 async function bringOver() {
   if (!away) setTrouble(null)
+  let what = 'bring your party over from Claude Code'
   let why = ''
   try {
     const found = await findHome(io, onAway, core)
@@ -431,11 +432,12 @@ async function bringOver() {
     if ((await importSave(io, reason => (why = reason))) !== 'failed') return await play(found)
   } catch (err) {
     logged(err)
+    what = 'load your party'
     why = messageOf(err)
   }
   if (engine) return
   away = null
-  setTrouble({ text: `Couldn't bring your party over from Claude Code: ${why}`, isAsking: false })
+  setTrouble({ text: `Couldn't ${what}: ${why}`, isAsking: false })
 }
 
 // Of two starts, as when the first was held up, the one that gets here first plays, and with what it found itself.
