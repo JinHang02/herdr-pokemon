@@ -349,7 +349,7 @@ function below(hands     , m     )          {
         () =>
           note(ui, {
             text: [
-              size.isSmall && `${all.toNext}.`,
+              size.isSmall && `${all.toNext[0] .toUpperCase()}${all.toNext.slice(1)}.`,
               warnOf(ui, a),
               `Friendship ${all.friendship}%. Together for ${all.together}.`,
             ]

@@ -48,6 +48,14 @@ test('no card is lower than its words, with some room under them, at any size', 
       }
 })
 
+test('what is told under the cards begins with a capital, at the highest level too', () => {
+  const top = deskFor({ ...SAVES.kanto, party: [inParty('p0', 'pikachu', 100)] })
+  for (const size of WINDOWS) {
+    const told = drawn(party, top, at(top), size).texts.find(text => text.includes('Together for '))
+    if (told) assert.match(told, /^[A-Z\d]/, `${size}`)
+  }
+})
+
 test('each of the three can be chosen, and all there is to do with it is there and asks for just that', () => {
   for (const [name, desk] of DESKS)
     for (const m of desk.party)
