@@ -3,8 +3,8 @@
 import type { PictureOf } from './art'
 import type { Element } from 'gpui-kit'
 
-import type { Act, Answer, Desk, EvoStep, Growth, Mon } from '../game/desk'
-import { regionIn } from '../game/desk-read'
+import type { Act, Answer, Desk, EvoStep, Growth, Into, Mon } from '../game/desk'
+import { no, regionIn } from '../game/desk-read'
 import { newId, TOO_NEW } from '../game/save'
 import type { RegionId } from '../game/travel-regions'
 import type { Trouble } from './game'
@@ -38,6 +38,9 @@ export type Group = { title?: string; keys: string[] }
 /** Where the Pokédex shows that form. With its number, so that another species chosen since is shown as the plain one. */
 export const formAt = (number: number | null, form: string) => ({ at: `${number}`, form: `${number}-${form}` })
 export type Question = { title: string; text: string; keep: string; yes: string; isBad?: true; act: Act }
+/** What one becomes: by its number while not seen, and two forms can have the same. */
+export const intoName = ({ number, form, name }: Into) =>
+  name ?? `No. ${no(number)}${form === 'regular' ? '' : ', other form'}`
 /** Asked before one evolves. `becomes`: into what, in a sentence. */
 export const evolveQuestion = (
   { id, name, species, form }: Mon,

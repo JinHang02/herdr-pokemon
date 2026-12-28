@@ -305,6 +305,12 @@ test('more than one way to go: each is named, an unseen one by its number', () =
   const { grow } = actionsOf(at(desk, { at: 'p0' }), desk)
   assert.equal(grow.length, 2)
   for (const { label } of grow) assert.match(label, /^Evolve into (Silcoon|Cascoon|No\. \d+)$/)
+  // The same number twice.
+  const toxel = withLead({ species: 'toxel', heldItem: undefined as never, xp: 1e6 }, { ...SAVES.kanto, dex: {} })
+  assert.deepEqual(labels(actionsOf(at(toxel, { at: 'p0' }), toxel).grow), [
+    'Evolve into No. 849',
+    'Evolve into No. 849, other form',
+  ])
 })
 
 test('an evolution that is off stays, and says why: at night, Everstone, resting, in the box', () => {

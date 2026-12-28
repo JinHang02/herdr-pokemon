@@ -4,7 +4,7 @@ import { h_flex, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
 import type { Element } from 'gpui-kit'
 
-import type { Desk, DexPage, DexRow, EvoStep, Growth, Into, Mon, MonDetail } from '../game/desk'
+import type { Desk, DexPage, DexRow, EvoStep, Growth, Mon, MonDetail } from '../game/desk'
 import { no, regionIn, soughtIn } from '../game/desk-read'
 import { typesOf } from '../game/encounter'
 import { itemName } from '../game/items'
@@ -37,7 +37,7 @@ import {
   widthOf,
 } from './kit'
 import type { Act as Press, IconName, Picture, Ui } from './kit'
-import { evolveQuestion, formAt } from './window'
+import { evolveQuestion, formAt, intoName } from './window'
 import type { Choice, Goal, Hands, Place, View } from './window'
 
 export type Show = 'all' | DexRow['state']
@@ -235,8 +235,6 @@ export function chainsOf(page: DexPage, families: EvoStep[], desk: Desk): { titl
   })
 }
 
-const intoName = ({ number, form, name }: Into) =>
-  name ?? `No. ${no(number)}${form === 'regular' ? '' : ', other form'}`
 // Into which, where it could become several by itself.
 const evolves = (name: string, { into, item }: Growth, ways: Growth[]) =>
   `Evolve ${name}${!item && ways.filter(g => !g.item).length > 1 ? ` into ${intoName(into)}` : ''}`

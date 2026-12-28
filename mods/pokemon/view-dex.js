@@ -4,7 +4,7 @@ import { h_flex, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
                                        
 
-                                                                                                
+                                                                                          
 import { no, regionIn, soughtIn } from './game/desk-read.js'
 import { typesOf } from './game/encounter.js'
 import { itemName } from './game/items.js'
@@ -37,7 +37,7 @@ import {
   widthOf,
 } from './kit.js'
                                                                 
-import { evolveQuestion, formAt } from './window.js'
+import { evolveQuestion, formAt, intoName } from './window.js'
                                                                 
 
                                           
@@ -235,8 +235,6 @@ export function chainsOf(page         , families           , desk      )        
   })
 }
 
-const intoName = ({ number, form, name }      ) =>
-  name ?? `No. ${no(number)}${form === 'regular' ? '' : ', other form'}`
 // Into which, where it could become several by itself.
 const evolves = (name        , { into, item }        , ways          ) =>
   `Evolve ${name}${!item && ways.filter(g => !g.item).length > 1 ? ` into ${intoName(into)}` : ''}`

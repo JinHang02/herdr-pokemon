@@ -3,8 +3,8 @@
                                       
                                        
 
-                                                                           
-import { regionIn } from './game/desk-read.js'
+                                                                                 
+import { no, regionIn } from './game/desk-read.js'
 import { newId, TOO_NEW } from './game/save.js'
                                                       
                                      
@@ -38,6 +38,9 @@ import { Away } from './shared.js'
 /** Where the Pokédex shows that form. With its number, so that another species chosen since is shown as the plain one. */
 export const formAt = (number               , form        ) => ({ at: `${number}`, form: `${number}-${form}` })
                                                                                                          
+/** What one becomes: by its number while not seen, and two forms can have the same. */
+export const intoName = ({ number, form, name }      ) =>
+  name ?? `No. ${no(number)}${form === 'regular' ? '' : ', other form'}`
 /** Asked before one evolves. `becomes`: into what, in a sentence. */
 export const evolveQuestion = (
   { id, name, species, form }     ,

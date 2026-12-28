@@ -4,7 +4,7 @@ import { h_flex, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
 import type { Context, Element } from 'gpui-kit'
 
-import type { Act, Desk, Growth, Into, Mon } from '../game/desk'
+import type { Act, Desk, Growth, Mon } from '../game/desk'
 import { isNo, no, regionIn, soughtIn } from '../game/desk-read'
 import { stagesOf } from '../game/evolutions'
 import { nicknameError } from '../game/nickname'
@@ -33,7 +33,7 @@ import {
   typeIcon,
 } from './kit'
 import type { ButtonProps, CardProps, Dragging, IconName, Picture, Spot, Ui } from './kit'
-import { evolveQuestion, formAt } from './window'
+import { evolveQuestion, formAt, intoName } from './window'
 import type { Choice, Goal, Group, Hands, Place, Question, View } from './window'
 
 export type BoxPlace = Place & {
@@ -226,7 +226,6 @@ export function slotsOf(s: BoxPlace, desk: Desk): Slot[] {
 }
 
 const askOf = ({ into, item }: Growth) => ['evolve', into.number, into.form, item?.id].filter(Boolean).join(' ')
-const intoName = (into: Into) => into.name ?? `No. ${into.number}`
 
 // It is held against every species' name, too slow for more than once a letter.
 let checked: { name: string; id: string; desk: Desk; why: string | null } | undefined
