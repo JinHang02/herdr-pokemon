@@ -164,7 +164,7 @@ export default class Pokemon extends View {
   sheets?: Sheets | null
   cut = new Cut()
   // How far the notice is scrolled, and which it was.
-  scroll!: ScrollHandle
+  scroll?: ScrollHandle
   noticed = ''
   // Whether the pages beside Menu are out, and stay so without the pointer. `turn`: how often that came or went.
   isOut = false
@@ -280,7 +280,8 @@ export default class Pokemon extends View {
     if (this.screen) return this.screen.close()
     this.box?.close()
     this.sheets?.release()
-    this.scroll.release()
+    // Herdr closes a copy that it only made to check the mod too.
+    this.scroll?.release()
     copies = copies.filter(copy => copy !== this)
     if (leader === this) {
       leader = null
@@ -643,7 +644,8 @@ export default class Pokemon extends View {
     const beside = buttons.reduce((left, [label]) => left - widthOf(label) * NOTICE.text - 22 - NOTICE.pad, room)
     const isUnder = beside < 150
     const rows = rowsOf(text, Math.max(1, Math.floor((isUnder ? room : beside) / NOTICE.letter)))
-    if (text !== this.noticed) this.scroll.scroll_to_item(0)
+    const scroll = this.scroll!
+    if (text !== this.noticed) scroll.scroll_to_item(0)
     this.noticed = text
     return (isUnder ? v_flex().justify_center() : h_flex().items_center())
       .size_full()
@@ -655,7 +657,7 @@ export default class Pokemon extends View {
       .on_key_down((e, cx) => {
         const by = { up: -1, down: 1, pageup: -1, pagedown: 1 }[e.key]
         if (!by) return
-        scrollRows(this.scroll, by, e.key.length < 5 ? 1 : 0, rows.length, NOTICE.line)
+        scrollRows(scroll, by, e.key.length < 5 ? 1 : 0, rows.length, NOTICE.line)
         cx.stop_propagation()
         cx.notify()
       })
@@ -669,7 +671,7 @@ export default class Pokemon extends View {
           .min_w(0)
           .min_h(0)
           .overflow_y_scroll()
-          .track_scroll(this.scroll)
+          .track_scroll(scroll)
           .children(rows.map(row => div().flex_none().child(row))),
       )
       .child(

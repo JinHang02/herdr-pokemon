@@ -18,14 +18,23 @@ const herdr = {
 let isBroken = false
 let isHidden = false
 let zoomed = 1
+let isChecking = false
+let given: object = {}
 // As on a Mac, wherever the tests run.
 Object.defineProperty(process, 'platform', { ...Object.getOwnPropertyDescriptor(process, 'platform'), value: 'darwin' })
-Object.assign(globalThis, { herdrs: herdr, isBroken: () => isBroken, isHidden: () => isHidden, zoomed: () => zoomed })
+Object.assign(globalThis, {
+  herdrs: herdr,
+  isBroken: () => isBroken,
+  isHidden: () => isHidden,
+  zoomed: () => zoomed,
+  isChecking: () => isChecking,
+  given: () => given,
+})
 // An element keeps the last arguments of each call on it, and all its children.
 const KIT = `
   const el = of => new Proxy(of, { get: (_, k) => (k === 'of' ? of : (...a) => ((of[k] = a), /^child/.test(k) && (of.kids ??= []).push(a), (typeof a[0] === 'string' && (of[k + ' ' + a[0]] = a[1])), el(of))) })
   export const div = () => el({}), h_flex = div, v_flex = div, image = div, Button = { new: div }, Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: div }, svg = div, v_virtual_list = div, View = class {}
-  export const ScrollHandle = { new: () => ({ offset: () => ({ y: 0 }), viewport_size: () => ({ height: 90 }), scroll_to_item: i => void globalThis.herdrs.rows.push(i), release() {} }) }
+  export const ScrollHandle = { new: () => ({ offset: () => ({ y: 0 }), viewport_size: () => ({ height: 90 }), scroll_to_item(i) { if (this.isGone) throw new Error('released'); globalThis.herdrs.rows.push(i) }, release() { this.isGone = true } }) }
   export const VirtualListScrollHandle = ScrollHandle, PathBuilder = {}
   export const InputState = { new() {
     let text = '', range = { start: 0, end: 0 }
@@ -41,7 +50,7 @@ const KIT = `
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push([name, args?.id ?? args?.pane].filter(Boolean).join(' '))
   export const notify = ({ title }) => void h.told.push(title), closeOverlay = id => void h.closed.push(id)
   export const openOverlay = ({ kind, props }) => (h.ran.push('open ' + (props.to ?? props.how ?? [kind, props.hasKeys])), 'o1')
-  export const checking = () => false, props = () => ({}), window = () => ({ visible: true }), setShared = () => {}, shared = () => null
+  export const checking = () => globalThis.isChecking(), props = () => globalThis.given(), window = () => ({ visible: true }), setShared = () => {}, shared = () => null
   export const exec = async () => { await globalThis.held?.(); if (globalThis.isBroken()) throw new Error('no Git'); return { code: 0, stdout: '' } }, home = () => '/home', appHome = () => '/app'
   export const layout = () => ({ children: [{ id: 'pokemon', hidden: globalThis.isHidden(), size: { px: 197 }, content: { mod: 'pokemon' } }] })
   export const nextCommand = () => new Promise(done => h.waiting.push(done))`
@@ -1168,4 +1177,38 @@ test('the box shows a command as it is typed there; an answer that comes once it
   box.close()
   await soon()
   assert.deepEqual(herdr.told, ['Which one? /pokemon release <name>'], 'as the game says it: its toasts are reworded')
+})
+
+// The last one: it starts the game for good.
+test('a copy closes without a word however far it has come: only checked, or closed while it starts', async t => {
+  t.after(() => ((isChecking = false), (given = {})))
+  const failed: unknown[] = []
+  const fails = (err: unknown) => failed.push(err)
+  process.on('unhandledRejection', fails)
+  t.after(() => process.off('unhandledRejection', fails))
+  for (isChecking of [true, false])
+    for (const [what, as] of Object.entries({
+      strip: {},
+      button: { view: 'button' },
+      box: { overlay: 'o1' },
+      connect: { view: 'connect', how: 'connect', overlay: 'o1' },
+      share: { view: 'connect', how: 'share', overlay: 'o1' },
+      add: { view: 'connect', how: 'add', overlay: 'o1' },
+    })) {
+      given = as
+      const view = new (Pokemon as any)()
+      const tasks: Promise<unknown>[] = []
+      const cx: any = {
+        notify() {},
+        bind_keys() {},
+        focus_handle: () => ({ focus() {}, release() {} }),
+        timer: { every() {}, after() {} },
+        spawn: (work: (cx: any) => unknown) => tasks.push(Promise.resolve(work(cx)).catch(fails)),
+      }
+      view.init({}, cx)
+      assert.doesNotThrow(() => view.close(), `${what}, checking: ${isChecking}`)
+      assert.equal(tasks.length > 0, !isChecking, what)
+      for (let n = 0; n < 50; n++) await soon()
+      assert.deepEqual(failed, [], what)
+    }
 })
