@@ -668,7 +668,7 @@ const menu = {
   level: 100,
   isLead: false,
   partySize: 3,
-  box: Array.from({ length: 9 }, () => member('fletchinder', { ...long, xp: 1e9 })),
+  box: [caramel, long].map(more => member('alcremie', { ...more, xp: 1e9 })),
   bag: Array.from({ length: 9 }, () => ['x', 'Galarica Wreath', 999, 'Slowking (Galar)'] as any),
   evolvesNow: ['Alcremie (Caramel Swirl Strawberry)'],
   canEvolve: true,

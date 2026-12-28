@@ -1,7 +1,7 @@
 // The party menu's state machine: which screen is open, what it lists, and what a key or click does next.
 // Pure: it returns what to run (MenuRun) and the wiring calls the real handlers, so no party rule lives here.
 // menuView draws it as a panel over the band's text rows, for dialog.tsx with MENU_KEYS.
-import { BLUE, BUTTON, HINT_GREY, INK, PANEL_BG, PANEL_EDGE, RED, wrap } from './dialogs.js'
+import { BLUE, BUTTON, clip, HINT_GREY, INK, PANEL_BG, PANEL_EDGE, RED, wrap } from './dialogs.js'
                                                        
 import { itemName } from './items.js'
 import { NICK_MAX } from './nickname.js'
@@ -92,6 +92,8 @@ const run = (r         )         => ({ menu: null, run: r })
 const back = (m      )         => (m.screen === 'cmd' ? { menu: null } : to(m, 'cmd'))
 const CANCEL      = { label: 'CANCEL', go: back }
 
+// The most a row of the box says, so that its panel fits 60 columns: only the longest form's held item gives way.
+const ROW = 52
 // Every row of a screen, all pages: only a list screen (Bag, swap) is cut into pages after this.
 function rows(m      , d          )        {
   switch (m.screen) {
@@ -158,7 +160,7 @@ function rows(m      , d          )        {
         return names.some(n => (want ? plain(n).startsWith(want) : n.startsWith(m.typed.trim())))
       }
       return d.box.filter(hit).map((b)      => ({
-        label: `${nameOf(b)} Lv${level(b.xp)}${b.heldItem ? ` · ${itemName(b.heldItem)}` : ''}`,
+        label: clip(`${nameOf(b)} Lv${level(b.xp)}${b.heldItem ? ` · ${itemName(b.heldItem)}` : ''}`, ROW),
         go: () => run({ kind: 'swap', boxId: b.id }),
       }))
     }
