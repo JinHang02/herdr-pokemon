@@ -343,7 +343,7 @@ function groupsOf(hands: Box, a: ReturnType<typeof actsOf>, all: MonDetail) {
         ...(a.still ? [press(hands, 'still', a.still)] : []),
       ],
       about: [
-        ...notes([warnOf(ui, a) ? null : candyOf(a), ...a.how, ...a.why]),
+        ...notes([warnOf(ui, a) ? null : candyOf(a), ...a.how, ...a.why.filter(text => text !== a.item?.off)]),
         ...(a.lacks.length ? [lacksOf(hands, a)] : []),
       ],
     },
@@ -351,7 +351,7 @@ function groupsOf(hands: Box, a: ReturnType<typeof actsOf>, all: MonDetail) {
       title: 'Item',
       width: 220,
       presses: a.item ? [press(hands, 'item', a.item, off(a.item))] : [],
-      about: notes([held]),
+      about: notes([a.item?.off, held]),
     },
     {
       title: 'Place',

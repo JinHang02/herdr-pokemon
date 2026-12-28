@@ -37,6 +37,18 @@ test('every save at every size shows who is there, and free places for the rest'
     }
 })
 
+test('why an item can not be taken is told under Item, once', () => {
+  const full = deskFor({ ...SAVES.kanto, bag: { ...SAVES.kanto.bag, 'lucky-egg': 999 } })
+  const { id } = full.party.find(m => m.held?.id === 'lucky-egg')!
+  const { texts } = drawn(party, full, at(full, { at: id }), [1180, 780])
+  const parts = ['Grow', 'Item', "Your Bag can't hold another Lucky Egg (999 already).", 'Place']
+  assert.deepEqual(
+    // Each card has a word Item too.
+    texts.slice(texts.indexOf('Grow')).filter(text => parts.includes(text)),
+    parts,
+  )
+})
+
 test('no card is lower than its words, with some room under them, at any size', () => {
   for (const [name, desk] of DESKS)
     for (const size of [...WINDOWS, [810, 560], [891, 562], [1060, 700]] as [number, number][])
