@@ -53,10 +53,11 @@ printf %s "$STATUS"`,
       const env: Record<string, string> = { PATH: `${dir}/bin:${process.env.PATH}`, CURLED: `${dir}/curled` }
       const url = args.find(arg => arg.startsWith('https://'))
       if (url) {
-        asked.push(url.replace(CDN, '').replace(GITHUB, 'github ').replace('pokemon/other/', ''))
+        // A file of its own: several start at once, and one would copy what the next is just writing.
+        const nth = asked.push(url.replace(CDN, '').replace(GITHUB, 'github ').replace('pokemon/other/', ''))
         const { status, body } = await web(asked.at(-1)!)
         env.STATUS = String(status).padStart(3, '0')
-        if (body) fs.writeFileSync((env.BODY = `${dir}/body-${asked.length}`), body)
+        if (body) fs.writeFileSync((env.BODY = `${dir}/body-${nth}`), body)
       }
       running++
       return new Promise<{ code: number; stdout: string }>(resolve =>
