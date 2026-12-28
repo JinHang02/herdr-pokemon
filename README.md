@@ -2,7 +2,7 @@
 
 Your Pokémon walk in a strip under your terminals in the [Herdr](https://herdr.dev) desktop app. They run while your coding agents work, earn XP for finished turns and commits, evolve, and meet wild Pokémon on the way.
 
-![Pikachu, Charmander and Eevee in a strip under a terminal in Herdr, with a Poké Ball at the right end of the status row](preview.png)
+![Pikachu, Charmander and Eevee in a strip under a terminal in Herdr, with Menu open into its five pages at the left, the money at the right, and a Poké Ball at the right end of the status row](preview.png)
 
 - **One party for every agent** that Herdr shows: Claude Code, Codex, Pi and any other.
 - **A whole little game:** levels, evolutions, wild Pokémon to catch, 43 items, and windows for the Pokédex, the PC Box, the Mart and a map of eight regions.
