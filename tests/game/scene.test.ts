@@ -577,6 +577,18 @@ test('a wild Pokémon out on the strip stays when it gets narrower than where it
   expect(leaving.wild).toBe(null)
 })
 
+test('a wild Pokémon that runs off while still in the grass leaves at its own edge, not across the strip', () => {
+  for (const roll of [0.1, 0.9]) {
+    let s: Status = fleeWild(
+      startWild(still, 200, 14, () => roll),
+      200,
+      14,
+    )
+    for (let i = 0; i < 5 && s.wild; i++) s = step(keepWildIn(s, 200, 14), 200, [4], 14)
+    expect([roll, s.wild]).toEqual([roll, null])
+  }
+})
+
 test('a wild Pokémon whose picture gets smaller with the strip stays, in the grass or stepping out on the left', () => {
   const inGrass = startWild(still, 200, 22, () => 0.1)
   expect(inGrass.wild?.x).toBe(-22)

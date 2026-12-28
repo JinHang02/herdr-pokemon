@@ -401,7 +401,7 @@ export function fleeWild(s        , width        , wildWidth        )         {
   if (!s.wild) return s
   const { isHeld: _, ...rest } = s.wild
   const facing = rest.x + wildWidth / 2 < width / 2 ? -1 : 1
-  return { ...s, wild: { ...rest, facing, pause: 0, isFleeing: true } }
+  return { ...s, wild: { ...rest, facing, pause: 0, rustle: 0, isFleeing: true } }
 }
 
 const between = (lo        , hi        , rand              ) => lo + Math.floor(rand() * (hi - lo + 1))
