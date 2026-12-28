@@ -460,7 +460,8 @@ test("what an agent's hook wrote down shows, is paid once, and its commit is not
   box.agents = [{ ...box.agents[0]!, status: 'done' }]
   await sleep(2500)
   assert.equal(xp(), 17, 'the reply is not paid again at the end, nor the commit')
-  assert.deepEqual(stored(box.files).hooks, {
+  const { game: _, ...mark } = stored(box.files).hooks
+  assert.deepEqual(mark, {
     head: box.files[file]!.slice(0, 80),
     offset: box.files[file]!.length,
     paid: [id.slice(0, 7)],

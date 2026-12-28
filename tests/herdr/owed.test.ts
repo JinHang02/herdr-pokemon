@@ -209,9 +209,10 @@ describe('earned while the computer with the party is away', () => {
     await b.turn()
     assert.equal(stored(files).owed, undefined)
     // The next beat comes late.
+    b.box.landing = landing
     now += 600
     await b.pass(1500)
-    b.box.landing = landing
+    assert.equal(stored(files).owed.xp, 2, 'saved after all')
     await b.turn()
     assert.equal(stored(files).owed.xp, 4)
   })
@@ -234,6 +235,22 @@ describe('earned while the computer with the party is away', () => {
     await b.pass(30_000)
     await b.turn()
     assert.deepEqual(paidIn(theirs()), pay(2))
+  })
+
+  test('a turn is not saved while the party is no longer shared, as its computer may pay for it, and a test run is', async () => {
+    const files = using()
+    const b = await herdr(files)
+    await b.pass(5000)
+    const { value } = cores.get('a')
+    cores.put('a', { ...value, state: 'stopped' })
+    await b.pass(20_000)
+    await b.turn()
+    await b.told({ tests: true })
+    await b.pass(5000)
+    assert.equal(stored(files).owed.xp, 5)
+    cores.put('a', value)
+    await b.pass(30_000)
+    assert.deepEqual(paidIn(theirs()), pay(5, 1))
   })
 
   test('with nothing owed no request and no write is made for it', async () => {
@@ -355,29 +372,28 @@ describe('exactly once', () => {
 test('a payment let go of at a new start, that ends after all, takes none of the next with it', async () => {
   const answers: (() => void)[] = []
   const paid: number[] = []
-  let stored: any
+  let own: any = {}
   const owed = createOwed({
-    load: async () => undefined,
-    save: async value => void (stored = structuredClone(value)),
+    change: async to => (own = structuredClone(to(own))),
     now: () => now,
+    last: async () => 7,
     pay: ({ n }) => (paid.push(n), new Promise<void>(end => answers.push(end))),
   })
-  await owed.add(2, false)
-  void owed.pay('a')
+  await owed.add({ id: 'one', xp: 2, isWork: false })
+  void owed.see('a')
   await soon()
   owed.letGo()
-  void owed.pay('a')
+  void owed.see('a')
   await soon()
-  assert.equal(paid[0], paid[1], 'the same one again')
+  assert.deepEqual(paid, [8, 8], 'the same one again')
   answers[1]!()
-  await owed.add(5, true)
+  await owed.add({ id: 'two', xp: 5, isWork: true })
   await soon()
-  void owed.pay('a')
+  void owed.see('a')
   await soon()
   answers[0]!()
   await soon()
-  assert.deepEqual([stored.sent.a.xp, stored.xp], [5, 0])
-  assert.ok(paid[2]! > paid[1]!)
+  assert.deepEqual([own.owed.sent.a.xp, own.owed.xp, paid], [5, 0, [8, 8, 9]])
 })
 
 describe('a computer that stops sharing with something owed', () => {

@@ -5,7 +5,7 @@ import { COLUMNS } from './grid.js'
                                           
 import { COPY_MS, fileKeeper, keepCopy, LOCAL, mended, messageOf, parse, safely, sleep, storePath } from './host.js'
                                                      
-import { takenBack } from './owed.js'
+import { owedIn, takenBack } from './owed.js'
 
 export const FORMAT = 1
 // `writers`: each machine's last write, by an id of its own; one that plays the party is there, and pays for the agents
@@ -321,7 +321,7 @@ export async function findHome(io    , onAway                     , core = creat
       const { doc, store } = readDoc({ value, version })
       const next = { ...doc, writers: without(doc.writers, [me]), left: { ...doc.left, [me]: io.now() } }
       if (doc.writers?.[me] && (await core.set(on, next, version)) === 'conflict') continue
-      return change(own => (own.owed ? { ...own, owed: takenBack(own.owed, on, store) } : own))
+      return change(own => takenBack(own, on, store))
     }
   }
 
@@ -355,6 +355,10 @@ export async function findHome(io    , onAway                     , core = creat
         else if (pointer) {
           await within(io, leave(pointer.id), undefined)
           news = "This computer's own party is back."
+          // Nobody can tell till then.
+          const inDoubt = owedIn((await file.load()).store).sent[pointer.id]
+          if (inDoubt)
+            news += ` The party on ${pointer.name} may not have your agents' last ${inDoubt.xp} XP: it gets them when you use it again.`
         } else {
           if (isHere === null) left = { ...wish, isPlayed: true }
           if (wish.isOwn && !wish.isPlayed) news = 'This computer plays with its own party.'
@@ -392,6 +396,8 @@ export async function findHome(io    , onAway                     , core = creat
     if (news) say(news)
     if (isHere) pointer = null
     else if (!pointer && !isStamped) return { on: null, name: null }
+    // Of this machine's own store: a start that finds it damaged goes on with the same party.
+    await keepCopy(io, (await file.load()).mark          )
     const [on, name] = [pointer?.id ?? null, pointer?.name ?? null]
     return { keeper: docKeeper(io, core, on, await core.id(), onAway), on, name }
   } catch (err) {

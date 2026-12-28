@@ -1,5 +1,6 @@
 import { XP } from './game/save.js'
                                              
+import { isSameCommit } from './owed.js'
 
                     
                  
@@ -53,7 +54,8 @@ export function gitIn(exec                 ) {
 export function createFeed(out   
                                                             
                                          
-                                         
+                                                        
+                                                          
                
                                                       
                                                                              
@@ -66,7 +68,7 @@ export function createFeed(out
   let seenAt = 0
   const counted           = []
   // A hook knows only the first letters of an id.
-  const isCounted = (id        ) => counted.some(c => c.startsWith(id) || id.startsWith(c))
+  const isCounted = (id        ) => counted.some(c => isSameCommit(c, id))
   // Commits from a time to come: made before the clock was set back, perhaps by hand, and not paid when it gets there.
   const early = new Set        ()
   let watched = ''
@@ -93,7 +95,7 @@ export function createFeed(out
     if (made.length) out.cheer()
     for (const [, id] of made) {
       counted.push(id )
-      out.earn(XP.commit, true)
+      out.earn(XP.commit, true, id)
     }
   }
 
@@ -186,6 +188,5 @@ export function createFeed(out
     watched: () => (isHeld ? '' : watched),
     /** A commit paid for elsewhere. Answers false for one already paid. */
     count: (commit        ) => !isCounted(commit) && Boolean(counted.push(commit)),
-    paid: () => counted,
   }
 }

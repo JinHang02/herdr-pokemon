@@ -312,6 +312,8 @@ const WEIGHTS: Record<string, number> = {
   share: 1.5,
   use: 3,
   stop: 1.5,
+  twin: 1.5,
+  damage: 1,
 }
 const CALM = [
   'kill',
@@ -327,11 +329,24 @@ const CALM = [
   'share',
   'use',
   'stop',
+  'twin',
+  'damage',
 ]
+// In some games the agents do it all: more is paid, and more goes wrong meanwhile.
+const EARNS = ['tests', 'commit', 'turn', 'reply']
+const isOfAgents = (it: string) =>
+  [...EARNS, 'copy', ...CALM].includes(it) || Object.keys(WEIGHTS).indexOf(it) >= Object.keys(WEIGHTS).indexOf('wait')
 export function stepsOf(seed: number, count: number, macs: number): Step[] {
   const random = seeded(seed)
-  const isCalm = random() < 0.15
-  const all = Object.entries(WEIGHTS).filter(([it]) => !isCalm || !CALM.includes(it))
+  const kind = random()
+  const has =
+    kind < 0.15
+      ? (it: string) => !CALM.includes(it)
+      : kind < 0.5
+        ? // What the hooks told is all there is to pay, so each of it can be counted.
+          (it: string) => isOfAgents(it) && (kind < 0.35 || !['turn', 'reply'].includes(it))
+        : (it: string) => it !== 'twin'
+  const all = Object.entries(WEIGHTS).filter(([it]) => has(it))
   const total = all.reduce((n, [, w]) => n + w, 0)
   const waits = [
     [0, 300],
@@ -384,6 +399,29 @@ function startOf(name: string, random: () => number): Store {
   return { save: { ...loaded, version: SAVE_VERSION }, together: { at: 0, ms: {} }, imported: true }
 }
 
+// What the agents of a computer earned, in XP.
+type Books = {
+  // What their hooks wrote down: paid once, however late it is read.
+  lines: { xp: number; at: number; end: number; readAt: number }[]
+  turns: { end: number; isSure: boolean }[]
+  // Turns, replies and commits that git alone knows: paid once at most.
+  most: number
+  // What can be lost, and is told of or is no more than the last seconds.
+  lost: number
+  brokeAt: number
+  fullAt: number
+  isDamaged: boolean
+  // On its way as the save was damaged: it can land after that.
+  late: number
+  isOld: boolean
+  // One party all along, wherever it is.
+  isSettled: boolean
+  ids: Set<string>
+  kept: number
+}
+// Longer than it takes to pay for something, with everything slow.
+const PAYS_MS = 60_000
+
 export type Fault = { step: number; what: string }
 /** Plays `steps` and answers with what was wrong. */
 export async function play(seed: number, steps: Step[], macCount = 3, log?: (text: string) => void): Promise<Fault[]> {
@@ -404,14 +442,23 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
   }
 
   // ── The parties, wherever each is kept ──
-  const storeOf = (m: Mac): Store =>
-    m.doc.value?.state === 'live' ? JSON.parse(m.doc.value.store) : JSON.parse(m.files.get(STORE) ?? '{}')
+  // Its store.json as it last could be read.
+  const files = new Map<Mac, Store>()
+  const fileOf = (m: Mac): Store => {
+    try {
+      files.set(m, JSON.parse(m.files.get(STORE) ?? '{}'))
+    } catch {}
+    return files.get(m)!
+  }
+  const storeOf = (m: Mac): Store => (m.doc.value?.state === 'live' ? JSON.parse(m.doc.value.store) : fileOf(m))
   const parties = new Map<string, Party>()
   const asked = new Map<Mac, Asked[]>(macs.map(m => [m, []]))
   const ever: Asked[] = []
   // ₽ that what the agents did so far is worth.
   let worth = 0
   const doneAt = new Map<Mac, number>()
+  // By the computer that keeps it, once.
+  let isStopped = false
   const isShared = macCount > 1 && setup() < 0.8
   for (const m of macs) {
     const store = startOf(m.id, setup)
@@ -435,7 +482,85 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
     const view = viewOf(now)
     parties.set(m.id, { of: m, store: now, view, ids: new Set(view.mons.keys()), left: new Set(), paid: 0 })
   }
-  world.landed = (on, by) => {
+
+  // ── What the agents earn: with a party, or still with the computer ──
+  const books = new Map<Mac, Books>(
+    macs.map(m => [
+      m,
+      {
+        lines: [],
+        turns: [],
+        most: 0,
+        lost: 0,
+        brokeAt: -Infinity,
+        fullAt: Infinity,
+        isDamaged: false,
+        late: 0,
+        isOld: false,
+        isSettled: Boolean(fileOf(m).shared),
+        ids: new Set<string>(),
+        kept: 0,
+      },
+    ]),
+  )
+  const ledgerOf = (m: Mac, id: string) => loadLedger(parties.get(m.id)!.store[`xp:${id}`])
+  function owedBy(m: Mac) {
+    const { owed } = fileOf(m)
+    const { ids } = books.get(m)!
+    if (owed?.by) ids.add(owed.by)
+    const paid = macs.reduce((n, on) => n + [...ids].reduce((all, id) => all + ledgerOf(on, id).money / 10, 0), 0)
+    // In doubt: nobody has told the computer that it landed. Only the party knows.
+    const inDoubt = Object.entries<{ n: number; xp: number }>(owed?.sent ?? {}).filter(([id, { n }]) => {
+      const on = id === 'here' ? m : macOf(id)!
+      return n > (ledgerOf(on, owed.by).paid ?? 0)
+    })
+    const open = (owed?.xp ?? 0) + inDoubt.reduce((n, [, { xp }]) => n + xp, 0)
+    return { paid, open, inDoubt: inDoubt.map(([id]) => id) }
+  }
+  // From the moment it is saved nothing of it goes, and more comes only where it is saved.
+  function audit(on: Mac, by: Mac, path: string | null) {
+    for (const [m, b] of books) {
+      const { paid, open } = owedBy(m)
+      const more = paid + open - b.kept
+      const isOwn = m === on && m === by && path === STORE
+      if (!isOwn && more > 0 && more <= b.late) b.late -= more
+      else if (more > 0 && (!isOwn || b.isDamaged))
+        wrong(`${m.id} has ${more} XP twice, by a write of ${by.id} on ${on.id}`)
+      if (more < 0 && !(isOwn && b.isDamaged))
+        wrong(`${m.id} lost ${-more} XP it had saved, by a write of ${by.id} on ${on.id}`)
+      b.kept = paid + open
+      if (isOwn) {
+        b.isDamaged = false
+        const { offset = 0, isOld = false } = fileOf(m).hooks ?? {}
+        for (const line of b.lines)
+          if (line.end <= offset && isUnread(line)) {
+            line.readAt = world.now
+            // The first reading on an earlier copy can't tell what was paid.
+            // And for a party that isn't shared the pay is a write of its own, which can fail.
+            if ((b.isOld && !isOld) || (m.flaws && !fileOf(m).shared)) b.lost += line.xp
+          }
+        b.isOld = isOld
+      }
+    }
+  }
+  const isUnread = (it: Books['lines'][0]) => it.readAt === Infinity
+  // Something on it stops, or starts, in the middle of whatever it does.
+  function upset(m: Mac, isEnd = false) {
+    const b = books.get(m)!
+    b.brokeAt = world.now
+    for (const it of b.turns) if (world.now - it.end < PAYS_MS || (isEnd && it.end >= b.fullAt)) it.isSure = false
+    // For a party that isn't shared how far the hooks' file is read and the pay for it are two writes.
+    if (!fileOf(m).shared)
+      for (const it of b.lines)
+        if (!isUnread(it) && world.now - it.readAt < PAYS_MS) ((b.lost += it.xp), (it.readAt = -Infinity))
+  }
+
+  world.landed = (on, by, path) => {
+    if (path?.endsWith('request.json')) return
+    judge(on, by)
+    audit(on, by, path)
+  }
+  function judge(on: Mac, by: Mac) {
     const p = parties.get(on.id)!
     const store = storeOf(on)
     if (
@@ -460,6 +585,7 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
       (wrong(`${by.id} on ${on.id}'s party: ₽ ${p.paid} paid for ₽ ${worth} of work`), (p.paid = worth))
     Object.assign(p, { store, view })
   }
+  for (const m of macs) books.get(m)!.kept = owedBy(m).paid
 
   // ── What a person or an agent does ──
   let ids = 0
@@ -472,7 +598,7 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
       return null
     }
   }
-  const homeOf = (m: Mac): string => JSON.parse(m.files.get(STORE)!).shared?.id ?? m.id
+  const homeOf = (m: Mac): string => fileOf(m).shared?.id ?? m.id
   // As a window does after an answer that nobody could give: again and again, till somebody can.
   function settle(m: Mac, it: Asked) {
     if (!m.run?.game || it.isMade !== undefined || homeOf(m) !== it.on) return
@@ -544,11 +670,12 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
       })
   }
   const pick = <T>(list: readonly T[], r: number): T | undefined => list[Math.floor(r * list.length)]
-  const note = (m: Mac, more: object) =>
-    m.files.set(
-      HOOKS,
-      `${m.files.get(HOOKS) ?? ''}${JSON.stringify({ t: world.now + m.skew, terminal: 't1', happenings: [], ...more })}\n`,
-    )
+  function note(m: Mac, xp: number, more: object) {
+    const line = JSON.stringify({ t: Math.floor(world.now) + m.skew, terminal: 't1', happenings: [], ...more })
+    const text = `${m.files.get(HOOKS) ?? ''}${line}\n`
+    m.files.set(HOOKS, text)
+    if (xp) books.get(m)!.lines.push({ xp, at: world.now, end: text.length, readAt: Infinity })
+  }
   const PLAYS: Record<string, (m: Mac, d: Desk, r: number[]) => unknown> = {
     swap(m, d, [r, q]) {
       const [out, into] = [pick(d.party, r!), pick(d.box, q!)]
@@ -668,55 +795,100 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
       const agent = m.agents[0]!
       // One that begins right after the last is the same turn.
       if (agent.status === 'working' || Math.abs(world.now - (doneAt.get(m) ?? -Infinity)) < 5000) return
-      worth += 20
+      // Of two games each pays for it, as the guide says. And so may a computer that stopped sharing its party.
+      const count = isStopped || macs.some(o => o.twin) ? 2 : 1
+      worth += 20 * count
+      const b = books.get(m)!
+      // A computer that keeps the party pays for those of the others, too, that don't play it.
+      for (const it of books.values()) it.most += 2 * count
       agent.status = 'working'
-      world.on(m, () => world.after(3000 + r! * 20_000, () => (doneAt.set(m, world.now), (agent.status = 'done'))))
+      const it = { end: Infinity, isSure: Boolean(m.run) && !m.isAsleep && world.now - b.brokeAt >= PAYS_MS }
+      b.turns.push(it)
+      world.on(m, () =>
+        world.after(3000 + r! * 20_000, () => {
+          doneAt.set(m, (it.end = world.now))
+          // Nothing is earned with a save that couldn't be put right: the game says so, and waits for a press.
+          const trouble = m.run?.game?.trouble()
+          it.isSure &&= !isStopped && !(m.flaws && !fileOf(m).shared) && (!trouble || Boolean(trouble.isAway))
+          agent.status = 'done'
+        }),
+      )
     },
-    tests: m => ((worth += 50), note(m, { happenings: ['cheer'], tests: true })),
-    commit: (m, [r]) => (
-      (worth += 100),
-      note(m, {
-        happenings: ['cheer'],
-        commit: Math.floor(r! * 2 ** 52)
+    tests: m => ((worth += 50), note(m, 5, { happenings: ['cheer'], tests: true })),
+    commit(m, [r, q]) {
+      worth += 100
+      const id = Array.from({ length: 4 }, (_, i) =>
+        Math.floor(((r! * 7 + q! * (i + 1)) % 1) * 2 ** 40)
           .toString(16)
-          .padStart(13, '0'),
-      })
-    ),
-    reply: m => ((worth += 20), note(m, { reply: true })),
+          .padStart(10, '0'),
+      ).join('')
+      // Git's times are whole seconds. An agent that isn't connected has git alone.
+      if (q! < 0.7) m.commits.push({ id, at: world.now + m.skew })
+      if (q! >= 0.2) note(m, 10, { happenings: ['cheer'], commit: id.slice(0, 7) })
+      else books.get(m)!.most += 10
+    },
+    reply: m => ((worth += 20), (books.get(m)!.most += 2), note(m, 0, { reply: true })),
     wait: () => world.advance(20_000),
     long: () => world.advance(6 * 60_000),
     async day() {
       const awake = macs.filter(m => !m.isAsleep)
-      for (const m of awake) m.isAsleep = true
+      for (const m of awake) (upset(m), (m.isAsleep = true))
       await world.advance(25 * 60 * 60_000)
-      for (const m of awake) m.isAsleep = false
+      for (const m of awake) (upset(m), (m.isAsleep = false))
       await world.advance(11 * 60_000)
     },
     kill: m => (
+      upset(m, true),
       world.kill(m),
       asked.set(
         m,
         asked.get(m)!.filter(a => a.answer === undefined || /^Still working/.test(String(a.answer))),
       )
     ),
-    open: m => world.open(m),
-    copy: m => world.closeCopy(m),
+    open: m => (upset(m), world.open(m)),
+    copy: m => (upset(m), world.closeCopy(m)),
     // Held up for so long that the game starts again.
-    hold: m => (m.beatAt = world.now + 700),
-    sleep: m => (m.isAsleep = true),
-    wake: m => (m.isAsleep = false),
+    hold: m => (upset(m), (m.beatAt = world.now + 700)),
+    sleep: m => (upset(m), (m.isAsleep = true)),
+    wake: m => (upset(m), (m.isAsleep = false)),
     silent: m => (m.isCoreSilent = true),
     spoken: m => (m.isCoreSilent = false),
-    full: m => (m.isDiskFull = true),
+    full: m => (upset(m), (books.get(m)!.fullAt = Math.min(books.get(m)!.fullAt, world.now)), (m.isDiskFull = true)),
     empty: m => Object.assign(m, { isDiskFull: false, flaws: 0 }),
-    flaky: m => (m.flaws = 0.3),
+    flaky: m => (upset(m), (m.flaws = 0.3)),
     cut: m => (m.isCutOff = true),
     join: m => (m.isCutOff = false),
     slow: (_m, [r]) => Object.assign(world, { lineMs: r! * 6000, diskMs: r! < 0.3 ? 2000 : 50 }),
     quick: () => Object.assign(world, { lineMs: 100, diskMs: 5 }),
     drops: (_m, [r, q]) => Object.assign(world, { drops: r! * 0.5, twice: q! * 0.2 }),
     steady: () => Object.assign(world, { drops: 0, twice: 0 }),
-    clock: (m, [r, q]) => (m.skew = Math.floor((r! - 0.5) * (q! < 0.2 ? 3 * 24 : 0.3) * 60 * 60_000)),
+    clock(m, [r, q]) {
+      upset(m)
+      // What is unread by then can be from a time to come.
+      for (const it of books.get(m)!.lines) if (isUnread(it)) ((books.get(m)!.lost += it.xp), (it.readAt = -Infinity))
+      m.skew = Math.floor((r! - 0.5) * (q! < 0.2 ? 3 * 24 : 0.3) * 60 * 60_000)
+    },
+    twin(m) {
+      if (!m.run || m.twin) return
+      const going = macs.filter(o => o.agents[0]!.status === 'working').length
+      worth += 20 * going
+      for (const b of books.values()) b.most += 2 * going
+      return world.open(m, 'twin')
+    },
+    // The power goes, and leaves an empty file. The party itself is safe in the core.
+    async damage(m, r) {
+      const { shared } = fileOf(m)
+      const copy = JSON.parse(m.files.get(`${STORE}.last`) ?? '{}')
+      if (!shared || !isDeepStrictEqual(copy.shared, shared) || fileOf(m).wish) return
+      HAPPENS.kill!(m, r)
+      const b = books.get(m)!
+      b.isDamaged = true
+      b.lost += b.late = owedBy(m).open
+      for (const it of b.lines) if (isUnread(it)) ((b.lost += it.xp), (it.readAt = -Infinity))
+      for (const it of b.turns) it.isSure &&= it.end < world.now
+      m.files.set(STORE, '')
+      await world.open(m)
+    },
     share: m => wish(m, { do: 'share' }),
     use(m, [r]) {
       const to = pick(
@@ -731,9 +903,16 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
   async function wish(m: Mac, it: { do: 'share' | 'use' | 'stop'; id?: string; name?: string }) {
     if (!m.run?.game || m.isAsleep) return
     const { game } = m.run
-    const own = JSON.parse(m.files.get(STORE) ?? '{}')
+    const own = fileOf(m)
     if (it.do === 'stop' ? !own.shared && !own.wish : own.shared || own.wish?.isOwn) return
     const isOwn = it.do === 'stop' && !own.shared ? { isOwn: true as const } : {}
+    // A start that comes before it is seen to be there carries it out, too.
+    books.get(m)!.isSettled = false
+    if (it.do === 'stop' && own.shared === 'here') {
+      if (!isStopped)
+        for (const b of books.values()) worth += 20 * b.turns.filter(t => world.now - t.end < PAYS_MS).length
+      isStopped = true
+    }
     let isLeft = false
     void world
       .on(m, () => game.wish({ ...it, ...isOwn }))
@@ -744,6 +923,7 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
     await world.advance(5000)
     if (!isLeft || !m.run) return
     log?.(`  ${m.id} starts again to ${it.do}`)
+    upset(m, true)
     world.kill(m)
     await world.open(m)
   }
@@ -773,19 +953,24 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
     log?.('the end')
     macs.forEach(heal)
     Object.assign(world, { drops: 0, twice: 0, lineMs: 50, diskMs: 2 })
+    // A start under way may still fail by what is healed now, and then waits for a press.
+    await world.advance(15_000)
     for (const m of macs) {
       // What a start couldn't note on a full disk, the next one does.
-      if (JSON.parse(m.files.get(STORE) ?? '{}').wish) world.kill(m)
+      const trouble = m.run?.game?.trouble()
+      if (fileOf(m).wish || (trouble && !trouble.isAway)) (upset(m, true), world.kill(m))
+      upset(m)
       await world.open(m)
     }
     await world.advance(4 * 60_000)
     for (const m of macs) {
       const { game } = m.run!
-      const own = JSON.parse(m.files.get(STORE)!)
+      const own = fileOf(m)
       const home = own.shared?.id ? macOf(own.shared.id)! : m
       const trouble = game.trouble()
       if (home !== m && home.doc.value?.state !== 'live') {
-        if (!/no longer shares a party/.test(trouble?.text ?? ''))
+        // Two games that woke in the same millisecond ask at once from then on, and one gets no answer.
+        if (!m.twin && !/no longer shares a party/.test(trouble?.text ?? ''))
           wrong(`${m.id} doesn't say that ${home.id} shares nothing: ${trouble?.text}`)
         continue
       }
@@ -827,11 +1012,39 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
     // party at rest earns nothing, and what is being written as a computer goes to sleep can be lost.
     // On the one that keeps the party, a write that fails can be the pay's own.
     const homes = new Set(macs.map(homeOf))
+    // Nor does a commit earn anything that git alone knows of, outside a turn.
     const isInTheWay = (s: Step) =>
-      [...CALM, 'reply', 'rest', 'day'].includes(s.do) || (s.do === 'flaky' && homes.has(macs[s.on]!.id))
+      [...CALM, 'reply', 'rest', 'day'].includes(s.do) ||
+      (s.do === 'commit' && s.r[1]! < 0.2) ||
+      (s.do === 'flaky' && homes.has(macs[s.on]!.id))
     const { paid } = parties.get([...homes][0]!)!
     if (homes.size === 1 && !steps.some(isInTheWay) && paid !== worth)
       wrong(`₽ ${paid} paid for ₽ ${worth} of work, with nothing in the way`)
+    // A party at rest earns nothing.
+    if (!steps.some(s => s.do === 'rest')) {
+      let [got, least, isCounted] = [0, 0, true]
+      for (const [m, b] of books) {
+        const { paid: there, open, inDoubt } = owedBy(m)
+        const told = b.lines.reduce((n, it) => n + it.xp, 0)
+        const sure = told - b.lost + 2 * b.turns.filter(it => it.isSure).length
+        got += parties.get(m.id)!.paid / 10 + open
+        least += sure
+        if (b.most) isCounted = false
+        log?.(`  ${m.id}: ${there} XP paid, ${open} owed, of ${sure} to ${told + b.most}`)
+        if (b.isSettled && (there + open < sure || there + open > told + b.most))
+          wrong(`${m.id} earned ${sure} to ${told + b.most} XP, and ${there} are paid and ${open} owed`)
+        const left = inDoubt.filter(id => id !== homeOf(m) && id !== 'here')
+        if (left.length && !m.toasts.some(text => /may not have/.test(text)))
+          wrong(`${m.id} doesn't say that nobody knows whether ${left} got what it earned`)
+      }
+      if (
+        got < least ||
+        (isCounted &&
+          got !== least &&
+          got > [...books.values()].reduce((n, b) => n + b.lines.reduce((all, it) => all + it.xp, 0), 0))
+      )
+        wrong(`${least} XP and more were earned, and ${got} are paid or owed`)
+    }
   }
   for (const m of macs) world.kill(m)
   ;[Date.now, Math.random, console.error, console.warn] = real

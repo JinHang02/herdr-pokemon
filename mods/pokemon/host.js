@@ -1,6 +1,7 @@
                                                  
 import { LEDGER, loadSave, UNSURE } from './game/save.js'
 import { isObject } from './game/travel-regions.js'
+import { restored } from './owed.js'
                                   
 
                   
@@ -260,23 +261,20 @@ export function createHost(io    , keeper = fileKeeper(io)) {
   const seen = new Map               ()
   let starts = 0
   const keeperOf = (key        ) => (LOCAL.includes(key) && keeper.local) || keeper
-  async function write(key        , value         , read                   , start        ) {
-    const at = keeperOf(key)
+  /** @param to asked again when something else was saved first; it answers null when it doesn't fit that any more. */
+  async function write(at        , to                                , start        ) {
     for (let tries = 1; ; tries++) {
       const kept = await at.load()
-      // Worked out from what the key held when last read: written now, it would undo what has come since. That is a
-      // command going on over a new start (`letGo`), another machine's or process's change, or a read answered after a
-      // newer write.
-      if (tries > WRITES || (read && JSON.stringify(read[key]) !== JSON.stringify(kept.store[key]))) {
+      const store = tries > WRITES ? null : to(kept.store)
+      if (!store) {
         // From before a new start, it may be its own write that it finds: the game must not make that one again.
         if (start !== starts) throw unsure()
         throw new Conflict('it could not be saved: something else was saved first. Look before you do it again')
       }
-      const store = { ...kept.store, [key]: value }
-      if (value === undefined) delete store[key]
+      if (store === kept.store) return store
       if (await at.write(store, kept)) {
         if (at === keeper) latest = store
-        return
+        return store
       }
       // What was saved first may be the new start's, over this very write; and the next look may fail.
       if (start !== starts) throw unsure()
@@ -285,12 +283,24 @@ export function createHost(io    , keeper = fileKeeper(io)) {
   // One at a time: whether Herdr's compare and its write are one step for two writes at once isn't promised. But one that
   // waits for another machine holds up none of this one's own.
   const last = new Map                          ()
-  function change(key        , value          ) {
-    const [read, start, at] = [seen.get(key) ?? latest, starts, keeperOf(key)]
-    seen.delete(key)
-    const run = (last.get(at) ?? Promise.resolve()).catch(() => {}).then(() => write(key, value, read, start))
+  function inTurn(at        , to                                ) {
+    const start = starts
+    const run = (last.get(at) ?? Promise.resolve()).catch(() => {}).then(() => write(at, to, start))
     last.set(at, run)
     return run
+  }
+  async function change(key        , value          ) {
+    const read = seen.get(key) ?? latest
+    seen.delete(key)
+    await inTurn(keeperOf(key), store => {
+      // Worked out from what the key held when last read: written now, it would undo what has come since. That is a
+      // command going on over a new start (`letGo`), another machine's or process's change, or a read answered after a
+      // newer write.
+      if (read && JSON.stringify(read[key]) !== JSON.stringify(store[key])) return null
+      const next = { ...store, [key]: value }
+      if (value === undefined) delete next[key]
+      return next
+    })
   }
   const pass = async () => ({})
   return {
@@ -312,6 +322,8 @@ export function createHost(io    , keeper = fileKeeper(io)) {
       // As it is now: it may wait its turn.
       set: e => change(e.key, JSON.parse(JSON.stringify(e.value))),
       delete: e => change(e.key),
+      /** Changes what stays with this machine (LOCAL), several keys in one write; none if it is given back as it was. */
+      own: (to                         ) => inTurn(keeperOf('owed'), to),
       // For a new start: one of the writes may never end.
       async letGo() {
         last.clear()
@@ -380,11 +392,13 @@ export async function mended(io    , text               )                       
   const last = parse(copy)
   const bad = `${storePath(io)}.bad-${io.now()}`
   await io.write(bad, text, null)
-  const next = last ? copy  : '{}'
+  const used = last && restored(last)
+  const next = used ? JSON.stringify(used) : '{}'
   await io.write(storePath(io), next, text)
-  const used = last ? ', so an earlier copy of it is used. The damaged one' : '. It'
-  safely(() => io.toast(`Pokémon: your save was damaged${used} is kept as ${bad}`, 10_000))
-  return { text: next, own: last }
+  const lost = used?.shared ? ' What your agents earned lately may be missing.' : ''
+  const what = used ? `, so an earlier copy of it is used.${lost} The damaged one` : '. It'
+  safely(() => io.toast(`Pokémon: your save was damaged${what} is kept as ${bad}`, 10_000))
+  return { text: next, own: used }
 }
 
 /**

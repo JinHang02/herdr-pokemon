@@ -1,5 +1,6 @@
 import { XP } from '../game/save'
 import type { Keeper, Outside } from './host'
+import { isSameCommit } from './owed'
 
 export type Seen = {
   address: string
@@ -53,7 +54,8 @@ export function gitIn(exec: Outside['exec']) {
 export function createFeed(out: {
   // `since`: when the turn began that a `turn-start` shows.
   mood(event: Mood, since?: number): void
-  earn(xp: number, isWork: boolean): void
+  /** @param commit to be paid only if it wasn't yet. */
+  earn(xp: number, isWork: boolean, commit?: string): void
   cheer(): void
   git(folder: string, args: string[]): Promise<string>
   /** Asked as each turn ends: another machine may pay for the same agent. */
@@ -66,7 +68,7 @@ export function createFeed(out: {
   let seenAt = 0
   const counted: string[] = []
   // A hook knows only the first letters of an id.
-  const isCounted = (id: string) => counted.some(c => c.startsWith(id) || id.startsWith(c))
+  const isCounted = (id: string) => counted.some(c => isSameCommit(c, id))
   // Commits from a time to come: made before the clock was set back, perhaps by hand, and not paid when it gets there.
   const early = new Set<string>()
   let watched = ''
@@ -93,7 +95,7 @@ export function createFeed(out: {
     if (made.length) out.cheer()
     for (const [, id] of made) {
       counted.push(id!)
-      out.earn(XP.commit, true)
+      out.earn(XP.commit, true, id)
     }
   }
 
@@ -186,6 +188,5 @@ export function createFeed(out: {
     watched: () => (isHeld ? '' : watched),
     /** A commit paid for elsewhere. Answers false for one already paid. */
     count: (commit: string) => !isCounted(commit) && Boolean(counted.push(commit)),
-    paid: () => counted,
   }
 }

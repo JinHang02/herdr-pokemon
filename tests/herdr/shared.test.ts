@@ -983,14 +983,13 @@ describe("another machine's party", () => {
 
   test('is used from the next start on, and its own stays', async () => {
     const files = wishing({ do: 'use', id: 'a', name: 'Mac a' })
-    files.set(`${FILE}.last`, 'mine')
     const { home, io, toasts } = starts('b', files)
     const found = await home()
     assert.deepEqual([found.on, found.name], ['a', 'Mac a'])
     assert.deepEqual(toasts, ['This computer now plays with the party on Mac a.'])
     assert.equal(await idsOf(found, io), 'p')
     assert.deepEqual(at(files), { ...JSON.parse(JSON.stringify(eevee())), shared: { id: 'a', name: 'Mac a' } })
-    // One copy at the start and one an hour, and the copy of its own is not touched.
+    // One copy at the start and one an hour, and the copy of its own stays one of its own.
     const copy = () => JSON.parse(files.get('/data/shared.json.last')!).save.spent
     assert.equal(copy(), undefined)
     put({ ...store(), save: { ...saved(), spent: 5 } })
@@ -1004,7 +1003,8 @@ describe("another machine's party", () => {
     assert.equal(copy(), 5)
     const host = createHost(io, found.keeper)
     await host.store.set({ key: 'hooks', value: { offset: 4 } })
-    assert.equal(files.get(`${FILE}.last`), 'mine')
+    const { save, shared } = JSON.parse(files.get(`${FILE}.last`)!)
+    assert.deepEqual([save.party[0].id, shared.id], ['mine', 'a'])
   })
 
   test("is still the one played after a damaged save that can't be put right at first", async () => {

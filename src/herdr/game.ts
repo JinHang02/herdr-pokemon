@@ -7,7 +7,7 @@ import Dialog from '../game/dialog'
 import type { DialogHit } from '../game/dialogs'
 import Mart, { martRows } from '../game/mart'
 import { glance, hasScreen, isBatched, isVisited, look as deskNow, register } from '../game/register'
-import { UNSURE } from '../game/save'
+import { LEDGER, loadLedger, newId, UNSURE } from '../game/save'
 import Pill from '../game/shop'
 import type { Layers } from '../game/scene'
 import type { TextRun } from '../game/sprite'
@@ -17,7 +17,7 @@ import { createFeed, gitIn } from './feed'
 import { piecesOf } from './grid'
 import { createHost, fileKeeper, importSave, messageOf, sleep } from './host'
 import type { Io, Keeper, Outside } from './host'
-import { createOwed } from './owed'
+import { createOwed, marked, owing } from './owed'
 import { Away, createCore, findHome, noticeOf, UNREACHED } from './shared'
 import type { Core, Home, Wish } from './shared'
 import { isSameScene, prepare } from './strip'
@@ -55,11 +55,10 @@ let engine: Engine | undefined
 let trouble: Trouble | null = null
 let core: Core
 let home: Home | undefined
-// This computer's store.json, wherever the party is.
-let own: Keeper
 // Why the shared party can't be used, while it can't: the game rests, nothing is written to it, and what the agents earn
 // is owed.
 let away: Away | null = null
+let startedAt = 0
 // How often it is asked for again. One of these that never ends holds up the next for a while only.
 const AWAY_MS = 10_000
 const STUCK_MS = 60_000
@@ -233,38 +232,33 @@ const lastingIo = (outside: Outside): Io => ({
 })
 
 const tell = (event: string, e: object) => void engine?.call(event, e).catch(logged)
-// What stays with this computer under `key`. The host refuses a key that isn't as last read, and an older read can be
-// answered after the last write.
-const kept = (key: string) => ({
-  load: () => host!.store.get({ key }),
-  async save(value: unknown) {
-    await host!.store.get({ key })
-    await host!.store.set({ key, value })
-  },
-})
 const owed = createOwed({
-  ...kept('owed'),
+  change: to => host!.store.own(to),
   now: () => io.now(),
+  last: async by => loadLedger(await host!.store.get({ key: `${LEDGER}${by}` })).paid ?? 0,
   pay: payment => engine!.call('agent.pay', payment),
 })
-// A shared party is owed it first: nobody knows when it can be reached. `off` is this computer's own, and in its own file.
-async function earn(xp: number, isWork: boolean) {
-  if (!home?.keeper) return tell('agent.earn', { xp, isWork })
-  const { save } = (await own.load()).store as { save?: { isOff?: boolean } }
-  if (save?.isOff) return
-  await owed.add(xp, isWork)
-  pay()
+// A shared party is owed it first: nobody knows when it can be reached.
+async function earn(xp: number, isWork: boolean, commit?: string) {
+  if (home?.keeper) {
+    await owed.add({ id: newId(), xp, isWork, commit })
+    return pay()
+  }
+  let isNew = true
+  if (commit) await host!.store.own(own => ((isNew = marked(own, commit) !== own), marked(own, commit)))
+  if (isNew) tell('agent.earn', { xp, isWork })
 }
 // Its own party too: what was still owed when this computer stopped using another's.
-const pay = () => void (engine && !away && owed.pay(home?.on ?? 'here').catch(logged))
+const pay = () => void owed.see(engine && !away ? (home?.on ?? 'here') : null).catch(logged)
 // The last mood told of: one from before the game was there is told again.
 let mood: { mood: string; since?: number } | undefined
 const feed = createFeed({
   mood: (event, since) => tell('agent.mood', (mood = { mood: event, since })),
-  earn: (xp, isWork) => void earn(xp, isWork).catch(logged),
+  earn: (xp, isWork, commit) => void earn(xp, isWork, commit).catch(logged),
   cheer: () => tell('agent.feel', { happening: 'cheer' }),
   git: gitIn((...all) => io.exec(...all)),
-  pays: (agent, startedAt) => home?.keeper?.pays?.(agent, startedAt) ?? true,
+  // One that no longer shares its party pays for the turns it sees here, and may share it again.
+  pays: (agent, since) => away?.kind !== 'gone' && (home?.keeper?.pays?.(agent, since) ?? true),
 })
 const noted = () => `${io.home}/.local/state/pokemon-herdr`
 const OURS = 'for f; do [ -O "$f" ] && [ ! -L "$f" ] || exit 1; done'
@@ -272,13 +266,26 @@ const events = createEvents({
   read: name => io.read(`${noted()}/${name}`),
   isOurs: async () =>
     !(await io.exec('sh', ['-c', OURS, 'sh', noted(), `${noted()}/events.jsonl`], { timeout: 5000 })).code,
-  load: () => host!.store.get({ key: 'hooks' }),
-  save: value => host!.store.set({ key: 'hooks', value }),
+  load: async () => (await host!.store.own(own => own)).hooks,
+  // How far they are read and what a shared party owes them, in one write: killed at any moment, both hold or neither.
+  async save(to) {
+    let xp = 0
+    await host!.store.own(own => {
+      const next = to(own.hooks)
+      xp = next?.xp ?? 0
+      if (!next) return own
+      // `game`: a write that was refused counts as landed when its own text is there, and another game's can be the same.
+      const at = { ...own, hooks: { ...next.mark, game: startedAt } }
+      return home?.keeper ? owing(at, xp, true) : at
+    })
+    if (!xp) return
+    if (!home?.keeper) return tell('agent.earn', { xp, isWork: true })
+    owed.open()
+    pay()
+  },
   count: feed.count,
-  paid: feed.paid,
   feel: (happening, isQuiet) => tell('agent.feel', { happening, isQuiet }),
   clones: count => tell('agent.clones', { count }),
-  earn: xp => void earn(xp, true).catch(logged),
   reply: feed.reply,
 })
 async function look(now: number) {
@@ -493,6 +500,7 @@ async function play(found = home) {
 
 // The party's, wherever it is kept: known once `home` is.
 function keeper(file: Keeper): Keeper {
+  const own = fileKeeper(io)
   const party = () => home?.keeper ?? file
   return {
     async load(isFresh) {
@@ -570,8 +578,8 @@ export const game = {
     if (host) return
     game.failed = ''
     io = lastingIo(outside)
+    startedAt = io.now()
     core = createCore(io)
-    own = fileKeeper(io, false)
     host = createHost(io, keeper(fileKeeper(io)))
     // Not lasting: what a closed copy asked for isn't asked for again.
     updates = createUpdates(outside)

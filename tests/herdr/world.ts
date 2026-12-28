@@ -27,6 +27,7 @@ export function seeded(seed: number) {
 
 export type Doc = { value: any; version: number }
 type Game = (typeof import('../../src/herdr/game'))['game']
+type Run = { game: Game; isAlive: boolean; copy: number; beatAt: number }
 export type Mac = {
   id: string
   files: Map<string, string>
@@ -41,8 +42,12 @@ export type Mac = {
   flaws: number
   // Without a line to the others.
   isCutOff: boolean
-  run: { game: Game; isAlive: boolean; copy: number } | null
+  run: Run | null
+  // A second game over the same files, as an update on Windows leaves one until Herdr is opened again.
+  twin: Run | null
   agents: Seen[]
+  // The full ids of those git has in the agents' folder, and when they were made.
+  commits: { id: string; at: number }[]
   // The others' agents as they last were.
   known: Map<string, Seen[]>
   toasts: string[]
@@ -78,7 +83,9 @@ export function createWorld(ids: string[], start: number) {
     flaws: 0,
     isCutOff: false,
     run: null,
+    twin: null,
     agents: [],
+    commits: [],
     known: new Map(),
     toasts: [],
     beatAt: 0,
@@ -116,7 +123,7 @@ export function createWorld(ids: string[], start: number) {
     return lost < 1 ? never() : said
   }
 
-  function outsideOf(me: Mac, run: NonNullable<Mac['run']>): Outside {
+  function outsideOf(me: Mac, run: Run): Outside {
     // An answer for a program or a copy of the mod that is gone never comes.
     async function answered<T>(work: () => Promise<T>): Promise<T> {
       const { copy } = run
@@ -157,6 +164,10 @@ export function createWorld(ids: string[], start: number) {
             sleep(TIMEOUT).then(() => {
               throw new Error('timed out')
             })
+          if (cmd === 'env') {
+            const made = me.commits.map(({ id, at }, i) => `${id} HEAD@{${Math.floor(at / 1000)}} ${i}a commit: x`)
+            return out(made.reverse().join('\n'))
+          }
           if (cmd === 'sh' && args[3] === 'herdr-core') return out(await Promise.race([connect(me, args[4]!), late()]))
           if (cmd !== 'herdr-core') return out('')
           await sleep(world.random() * world.lineMs)
@@ -210,20 +221,20 @@ export function createWorld(ids: string[], start: number) {
     after,
     on: <T>(me: Mac, work: () => T): T => who.run(me, work),
     /** Herdr opens on it. */
-    async open(me: Mac) {
-      if (me.run) return
-      const run = (me.run = { isAlive: true, copy: 0 } as NonNullable<Mac['run']>)
+    async open(me: Mac, as: 'run' | 'twin' = 'run') {
+      if (me[as]) return
+      const run = (me[as] = { isAlive: true, copy: 0, beatAt: world.now } as Run)
       const { game } = (await import(
         `../../src/herdr/game.ts?test=${7000 + ++copies}`
       )) as typeof import('../../src/herdr/game')
       run.game = game
-      me.beatAt = world.now
+      if (as === 'run') me.beatAt = world.now
       who.run(me, () => game.start(outsideOf(me, run)))
     },
     /** Herdr ends on it, whatever is under way. */
     kill(me: Mac) {
-      if (me.run) me.run.isAlive = false
-      me.run = null
+      for (const run of [me.run, me.twin]) if (run) run.isAlive = false
+      me.run = me.twin = null
     },
     /** The copy of the mod that did the work closes, and another one goes on. */
     closeCopy(me: Mac) {
@@ -236,13 +247,20 @@ export function createWorld(ids: string[], start: number) {
       for (;;) {
         await soon()
         const awake = macs.filter(m => m.run?.game && !m.isAsleep)
-        const due = Math.min(...waits.filter(w => !w.mac?.isAsleep).map(w => w.due), ...awake.map(m => m.beatAt))
+        const twins = awake.filter(m => m.twin?.game)
+        const beats = [...awake.map(m => m.beatAt), ...twins.map(m => m.twin!.beatAt)]
+        const due = Math.min(...waits.filter(w => !w.mac?.isAsleep).map(w => w.due), ...beats)
         if (due > end) break
         world.now = Math.max(world.now, due)
         for (const me of awake)
           if (me.beatAt <= world.now) {
             me.beatAt = world.now + BEAT
             who.run(me, () => me.run!.game.beat())
+          }
+        for (const me of twins)
+          if (me.twin!.beatAt <= world.now) {
+            me.twin!.beatAt = world.now + BEAT
+            who.run(me, () => me.twin!.game.beat())
           }
         const isOver = (w: (typeof waits)[0]) => w.due <= world.now && !w.mac?.isAsleep
         const over = waits.filter(isOver)

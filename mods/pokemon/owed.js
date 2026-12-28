@@ -1,93 +1,157 @@
 // What the agents on this computer earned and a shared party hasn't been paid yet. It is in this computer's store.json
-// from the moment it is earned, as the computer that keeps the party can be away for days.
+// from the moment it is earned, as the computer that keeps the party can be away for days. Each change is made on what is
+// stored by then: on Windows two games can run side by side until Herdr is opened again.
 import { LEDGER, loadLedger, newId } from './game/save.js'
 import { isObject } from './game/travel-regions.js'
                                    
 
 // `work`: how many of them count as time together.
                                        
-// `n`: higher for each. A party's ledger keeps that of the last one it got, so one made again is known.
+// `n`: one higher for each. A party's ledger keeps that of the last one it got, so one made again is known.
                                          
 // `by`: names this computer's ledger in each party. `sent`: by the computer that keeps the party, the payment that may
 // have got there though no answer came: only that party can tell, so no other ever gets it. The rest is for whichever
-// party is played next.
-                                                                                 
+// party is played next. `got`: the last ones added, as a write can land and be called refused.
+                                                                                         
+                                                                                  
+
+export const owedIn = ({ owed }       )       => ({
+  ...{ by: '', n: 0, xp: 0, work: 0, sent: {}, got: [] },
+  ...(isObject(owed) && owed),
+})
+
+/** `own`, this computer's store, with it owed: nothing while the Pokémon rest here. */
+export function owing(own       , xp        , isWork         )        {
+  if (!xp || (own.save                                   )?.isOff) return own
+  const it = owedIn(own)
+  const by = it.by || `${newId()}${newId()}`
+  return { ...own, owed: { ...it, by, xp: it.xp + xp, work: it.work + Number(isWork) } }
+}
+
+// Commits known as paid.
+export const KEPT = 200
+// Of a commit, a hook knows only the first letters.
+export const isSameCommit = (a        , b        ) => a.startsWith(b) || b.startsWith(a)
+/** `own` with the commit among those paid, or `own` itself: it is there already. */
+export function marked(own       , commit        )        {
+  const hooks = isObject(own.hooks) ? own.hooks : {}
+  const paid           = Array.isArray(hooks.paid) ? hooks.paid : []
+  if (paid.some(id => isSameCommit(id, commit))) return own
+  return { ...own, hooks: { ...hooks, paid: [...paid, commit].slice(-KEPT) } }
+}
+
+function added(own       , { id, xp, isWork, commit }         )        {
+  const { got } = owedIn(own)
+  if (got.includes(id)) return own
+  const at = commit ? marked(own, commit) : own
+  if (commit && at === own) return own
+  const next = owing(at, xp, isWork)
+  return next === at ? next : { ...next, owed: { ...owedIn(next), got: [...got, id].slice(-20) } }
+}
 
 // Not again at once after one that failed.
 const RETRY_MS = 10_000
 
 export function createOwed(out   
-                          
-                                 
+                                                                                                                          
+                                                   
                
+                                                                    
+                                   
                                                                                   
                                                           
  ) {
-  let owed                  
-  let saving                   = Promise.resolve()
-  let isPaying = false
+  // Not saved yet, as on a full disk.
+  let unsaved            = []
+  // Whether there may be something to pay: until it has looked, nobody knows.
+  let isOpen = true
+  let isBusy = false
   let failedAt = -Infinity
 
-  async function load() {
-    if (owed) return owed
-    const stored = await out.load()
-    // Another one may have waited for it too.
-    return (owed ??= isObject(stored) ? (stored        ) : { by: '', n: 0, xp: 0, work: 0, sent: {} })
+  async function save() {
+    const some = unsaved
+    if (!some.length) return
+    await out.change(own => some.reduce(added, own))
+    unsaved = unsaved.filter(it => !some.includes(it))
+    isOpen = true
   }
-  // One after another, each as it is by then.
-  const save = () => (saving = saving.catch(() => {}).then(() => out.save(owed )))
+
+  async function pay(on        ) {
+    isOpen = false
+    const it = owedIn(await out.change(own => own))
+    if (!it.xp && !it.sent[on]) return
+    isOpen = true
+    const last = it.sent[on] ? 0 : await out.last(it.by)
+    // Before it is made: after a crash it is made again as the same one, or not at all.
+    const bound = await out.change(own => {
+      const { xp, work, n, sent, ...rest } = owedIn(own)
+      if (sent[on] || !xp) return own
+      const payment = { n: Math.max(n, last) + 1, xp, work }
+      return { ...own, owed: { ...rest, n: payment.n, xp: 0, work: 0, sent: { ...sent, [on]: payment } } }
+    })
+    const { by, sent } = owedIn(bound)
+    const payment = sent[on]
+    if (!payment) return
+    await out.pay({ ...payment, by })
+    await out.change(own => {
+      const { [on]: now, ...others } = owedIn(own).sent
+      return now?.n === payment.n ? { ...own, owed: { ...owedIn(own), sent: others } } : own
+    })
+  }
 
   return {
-    async add(xp        , isWork         ) {
-      const it = await load()
-      it.by ||= `${newId()}${newId()}`
-      it.xp += xp
-      it.work += Number(isWork)
-      await save()
+    add(it         ) {
+      unsaved = [...unsaved, it]
+      return save()
     },
-    /** Pays the party of the computer `on` what is owed, if anything is. One at a time. */
-    async pay(on        ) {
-      if (isPaying || Math.abs(out.now() - failedAt) < RETRY_MS) return
-      isPaying = true
+    /** Saves what isn't yet, and pays the party of the computer `on`, if it can be reached. One at a time. */
+    async see(on               ) {
+      if (isBusy || Math.abs(out.now() - failedAt) < RETRY_MS) return
+      if (!unsaved.length && (on === null || !isOpen)) return
+      isBusy = true
       try {
-        const it = await load()
-        if (!it.sent[on]) {
-          if (!it.xp) return
-          it.n = Math.max(out.now(), it.n + 1)
-          it.sent[on] = { n: it.n, xp: it.xp, work: it.work }
-          it.xp = it.work = 0
-        }
-        const payment = it.sent[on]
-        // Before it is made: after a crash it is made again as the same one, or not at all.
         await save()
-        await out.pay({ ...payment, by: it.by })
-        if (it.sent[on] === payment) delete it.sent[on]
-        await save()
+        if (on !== null) await pay(on)
       } catch (err) {
+        isOpen = true
         failedAt = out.now()
         throw err
       } finally {
-        isPaying = false
+        isBusy = false
       }
     },
+    /** There may be something to pay again. */
+    open: () => void (isOpen = true),
     /** For a new start: what is under way may never end. */
-    letGo() {
-      saving = Promise.resolve()
-      isPaying = false
-    },
+    letGo: () => void ([isBusy, isOpen] = [false, true]),
   }
 }
 
 /**
- * What is owed once the party of the computer `on` is left: a payment that never got there is for the next one.
+ * `own` once the party of the computer `on` is left: a payment that never got there is for the next one.
  * @param party its store, over which none can land any more.
  */
-export function takenBack(owed         , on        , party       )          {
-  if (!isObject(owed)) return owed
-  const { sent, ...rest } = owed        
-  const { [on]: payment, ...others } = sent
-  if (!payment) return owed
-  const isThere = payment.n <= (loadLedger(party[`${LEDGER}${rest.by}`]).paid ?? 0)
+export function takenBack(own       , on        , party       )        {
+  const it = owedIn(own)
+  const { [on]: payment, ...sent } = it.sent
+  if (!payment) return own
+  const isThere = payment.n <= (loadLedger(party[`${LEDGER}${it.by}`]).paid ?? 0)
   const [xp, work] = isThere ? [0, 0] : [payment.xp, payment.work]
-  return { ...rest, xp: rest.xp + xp, work: rest.work + work, sent: others }
+  return { ...own, owed: { ...it, xp: it.xp + xp, work: it.work + work, sent } }
+}
+
+/**
+ * An earlier copy of this computer's store, to go on from. A payment made since took along what it owes: as the very next
+ * one, the party knows whether there was any. And what the hooks told may be paid.
+ */
+export function restored(own       )        {
+  if (!own.shared) return own
+  const on = (own.shared                   ).id ?? 'here'
+  const { xp, work, n, sent, ...rest } = owedIn(own)
+  const next = xp && !sent[on] ? { [on]: { n: n + 1, xp, work } } : {}
+  return {
+    ...own,
+    hooks: { ...(own.hooks          ), isOld: true },
+    owed: { ...rest, n: n + 1, xp: 0, work: 0, sent: { ...sent, ...next } },
+  }
 }

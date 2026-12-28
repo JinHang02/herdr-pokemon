@@ -23,10 +23,13 @@ const agent = (address: string, status: string, more: Partial<Seen> = {}): Seen 
 type Out = Parameters<typeof createFeed>[0]
 function open(git: Out['git'] = async () => '', pays: Out['pays'] = () => true) {
   const did: string[] = []
-  const box = { did, now: 1_000_000_000, gits: 0, since: undefined as number | undefined }
+  const box = { did, now: 1_000_000_000, gits: 0, commits: [] as string[], since: undefined as number | undefined }
   const feed = createFeed({
     mood: (event, since) => (did.push(event), (box.since = since)),
-    earn: (xp, isWork) => void did.push(`+${xp}${isWork ? ' work' : ''}`),
+    earn: (xp, isWork, commit) => (
+      did.push(`+${xp}${isWork ? ' work' : ''}`),
+      void (commit && box.commits.push(commit))
+    ),
     cheer: () => void did.push('cheer'),
     pays,
     git: (folder, args) => (box.gits++, git(folder, args)),
@@ -537,7 +540,7 @@ test('two agents in one folder count a commit once, and one counted elsewhere is
   assert.equal(at.feed.count(head()), false)
   assert.equal(await turn(commit), '+2,cheer,+10 work')
   assert.equal(at.feed.count(head().slice(0, 7)), false, 'nor by a hook after git')
-  assert.equal(at.feed.paid().at(-1), head())
+  assert.equal(at.commits.at(-1), head())
 })
 
 test('a remote agent, one without a folder, no repository and a git that hangs or is missing earn the turn alone', async t => {

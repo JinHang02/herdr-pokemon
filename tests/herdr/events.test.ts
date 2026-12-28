@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { createEvents, readNew } from '../../src/herdr/events'
 import { createFeed } from '../../src/herdr/feed'
 import type { Seen } from '../../src/herdr/feed'
+import { marked } from '../../src/herdr/owed'
 import { folderKey } from '../../src/hook/folder'
 
 const agent = (address: string, status = 'working', more: Partial<Seen> = {}): Seen => ({
@@ -23,16 +24,12 @@ function open() {
     stored: undefined as unknown,
     isOurs: true,
     isFull: false,
-    // How many saves there is room for.
-    room: Infinity,
     now: NOW,
     reads: 0,
     saves: 0,
     loads: 0,
     did: [] as string[],
     paid: [] as string[],
-    // Who knows of the commits, in place of `paid`.
-    feed: undefined as ReturnType<typeof createFeed> | undefined,
     agents: [agent('t1'), agent('t2')],
     watched: 't1',
     wait: undefined as unknown,
@@ -40,29 +37,28 @@ function open() {
     holds: {} as Record<string, Promise<void>>,
   }
   const start = () => {
-    let read: unknown
     let last: Promise<void> = Promise.resolve()
     return createEvents({
       read: async name => (box.reads++, await box.wait, box.files[name] ?? null),
       isOurs: async () => (await box.holds.isOurs, box.isOurs),
-      load: async () => (box.loads++, await box.holds[`load ${box.loads}`], (read = box.stored)),
-      // As the host does: one at a time, and refused if something else was saved since the last look.
-      save(mark) {
-        if (box.isFull || box.saves >= box.room) return Promise.reject(new Error('No space left'))
+      load: async () => (box.loads++, await box.holds[`load ${box.loads}`], box.stored),
+      // As the host does: one at a time, on what is stored by then, and the pay with it.
+      save(to) {
         box.saves++
-        const [was, hold, before] = [read, box.holds[`save ${box.saves}`], last.catch(() => {})]
+        const [hold, before] = [box.holds[`save ${box.saves}`], last.catch(() => {})]
         last = before.then(async () => {
           await hold
-          if (box.stored !== was) throw new Error('something else was saved first')
-          box.stored = JSON.parse(JSON.stringify(mark))
+          const next = to(box.stored)
+          if (!next) return
+          if (box.isFull) throw new Error('No space left')
+          box.stored = JSON.parse(JSON.stringify(next.mark))
+          if (next.xp) box.did.push(`+${next.xp}`)
         })
         return last
       },
-      count: id => (box.feed ? box.feed.count(id) : !box.paid.includes(id) && Boolean(box.paid.push(id))),
-      paid: () => box.feed?.paid() ?? box.paid,
+      count: id => void (box.paid.includes(id) || box.paid.push(id)),
       feel: (h, isQuiet) => void box.did.push(isQuiet ? `${h} quietly` : h),
       clones: n => void box.did.push(`clones ${n}`),
-      earn: xp => void box.did.push(`+${xp}`),
       reply: (terminal, ago) => void box.did.push(`reply ${terminal} ${ago}`),
     })
   }
@@ -78,7 +74,9 @@ function open() {
     box.files['events.jsonl'] =
       (box.files['events.jsonl'] ?? '') + lines.map(l => (typeof l === 'string' ? l : line(l))).join('')
   }
-  return { box, see, add, line, again: () => void (events = start()) }
+  // Paid by the feed, which marks it.
+  const git = (id: string) => void (box.stored = marked({ hooks: box.stored }, id).hooks)
+  return { box, git, see, add, line, again: () => void (events = start()) }
 }
 const tests = { happenings: ['cheer'], tests: true }
 
@@ -290,14 +288,13 @@ test('the limit holds over a restart, for two games side by side, and where noth
   assert.deepEqual(await see(), ['+5', 'cheer'])
   assert.deepEqual(await other.see(5 * MINUTE + 4000), [], 'the other game paid it')
   await see(5 * MINUTE)
-  // Room for how far it has read, and none for what is paid.
-  box.room = box.saves + 1
+  box.isFull = true
   add(helped)
   await assert.rejects(see(), /No space/)
   assert.deepEqual(box.did, [])
-  box.room = Infinity
+  box.isFull = false
   add({ ...helped, t: box.now + 61_000 })
-  assert.deepEqual(await see(62_000), ['+5'], 'the first is paid once there is room, and the second is one too many')
+  assert.deepEqual(await see(62_000), ['+5'], 'the one that was not paid, and no more')
 })
 
 test('a clock set back or gone ahead neither pays without end nor holds the pay up for long', async () => {
@@ -359,12 +356,11 @@ test('200 kept from a clock a day ahead take nothing from the limit once it is s
     add(...Array.from({ length: 200 }, (_, n) => ({ ...helped, t: box.now - (200 - n) * 5 * MINUTE })))
     assert.deepEqual(await see(), ['+1000'])
     await see(-DAY)
-    // Room for how far it has read, and none for what is paid.
-    if (fails) box.room = box.saves + 1
+    box.isFull = fails
     add({ ...helped, t: box.now })
     if (fails) await assert.rejects(see(), /No space/)
     else assert.deepEqual(await see(), ['+5', 'cheer'], 'at once')
-    box.room = Infinity
+    box.isFull = false
     const paid: string[] = []
     for (let n = 0; n < 4; n++) {
       add({ ...helped, t: box.now })
@@ -377,13 +373,13 @@ test('200 kept from a clock a day ahead take nothing from the limit once it is s
 })
 
 test('a commit is paid once: not when git was first, and not twice from two lines', async () => {
-  const { box, see, add } = open()
+  const { git, see, add } = open()
   await see()
   add({ happenings: ['cheer'], commit: 'aaaaaaa' })
   assert.deepEqual(await see(), ['+10', 'cheer'])
   add({ happenings: ['cheer'], commit: 'aaaaaaa' })
   assert.deepEqual(await see(), [])
-  box.paid.push('bbbbbbb')
+  git('bbbbbbb')
   add({ happenings: ['cheer'], commit: 'bbbbbbb' }, { ...tests, commit: 'bbbbbbb' })
   assert.deepEqual(await see(), ['+5', 'cheer'])
   // Several by one call, one of them paid already and one told twice.
@@ -392,12 +388,11 @@ test('a commit is paid once: not when git was first, and not twice from two line
 })
 
 test('after a restart nothing is read twice, what came meanwhile is paid but not shown, and commits stay counted', async () => {
-  const { box, see, add, again } = open()
+  const { box, git, see, add, again } = open()
   add(tests)
   await see()
-  // Git's own, with no line of a hook behind it, is kept at the next look.
-  box.paid.push('ccccccc')
-  await see(1000)
+  // One that git saw first, before its hook told of it.
+  git('ccccccc')
   add(
     { ...tests, t: NOW + 3000 },
     { happenings: ['cheer'], commit: 'ccccccc' },
@@ -523,33 +518,36 @@ test('nothing is paid before the store has it, or a restart would pay it again',
   box.isFull = false
   assert.deepEqual(await see(60_000), ['+5'])
   assert.deepEqual(await see(), [])
-  // Room for how far it has read, and none for the commit's id.
-  box.room = box.saves + 1
+  box.isFull = true
   add({ happenings: ['cheer'], commit: 'abcdef1' }, { ...tests, terminal: 't2' })
   await assert.rejects(see(), /No space/)
-  await assert.rejects(see(), /No space/)
   assert.deepEqual(box.did, [])
-  box.room = Infinity
-  assert.deepEqual(await see(1000), ['+15'], 'all that was found is paid once there is room')
+  box.isFull = false
+  assert.deepEqual(await see(MINUTE), ['+15'], 'all that was found is paid once there is room')
   assert.deepEqual(await see(MINUTE), [])
   again()
   assert.deepEqual(await see(MINUTE), [])
 })
 
-// A turn whose two commits git and the hook both tell of, with room for how far the reader has read alone.
+// A turn whose two commits git and the hook both tell of, on a full disk.
 async function commitsRefused() {
-  const { box, see, add, again } = open()
+  const { box, git, see, add, again } = open()
   let log = ''
+  let feed: ReturnType<typeof createFeed>
   const commit = (letter: string) => {
     log = `${letter.repeat(40)} HEAD@{${Math.ceil(box.now / 1000)}} tree${letter} commit: text\n${log}`
   }
-  const start = () => {
-    const earn = (xp: number) => void box.did.push(`+${xp}`)
-    box.feed = createFeed({ mood() {}, cheer() {}, pays: () => false, earn, git: async () => log })
+  // Marked before it is paid, as the game does, so not on a full disk.
+  const earn = (xp: number, _isWork: boolean, id = '') => {
+    if (box.isFull) return
+    const was = box.stored
+    git(id)
+    if (JSON.stringify(box.stored) !== JSON.stringify(was)) box.did.push(`+${xp}`)
   }
+  const start = () => void (feed = createFeed({ mood() {}, cheer() {}, pays: () => false, earn, git: async () => log }))
   const look = async (status: string, after = 2000) => {
     box.agents = [agent('t1', status, { folder: '/work' })]
-    await box.feed!.see(box.agents, box.now + after)
+    await feed.see(box.agents, box.now + after)
     return (await see(after)).filter(it => it.startsWith('+'))
   }
   start()
@@ -557,49 +555,42 @@ async function commitsRefused() {
   commit('a')
   commit('b')
   add({ happenings: ['cheer'], commit: 'aaaaaaa bbbbbbb' })
-  box.room = box.saves + 1
+  box.isFull = true
   // The end of the turn, at which git is looked at, and the time after it.
   const ends = async () => [...(await look('done')), ...(await look('done')), ...(await look('done', MINUTE))]
-  return { box, add, commit, look, ends, restart: () => (start(), again()) }
+  return { box, git, add, commit, look, ends, restart: () => (start(), again()) }
 }
 
 test('commits whose save is refused are paid once there is room, though git tells of them meanwhile', async () => {
-  const { box, look, ends, restart } = await commitsRefused()
-  let goOn = () => {}
-  box.holds[`load ${box.loads + 2}`] = new Promise(resolve => (goOn = resolve))
-  const refused = look('working')
-  await new Promise(setImmediate)
-  // Another agent's, paid by a look at git in the middle.
-  box.feed!.count('c'.repeat(40))
-  goOn()
-  await assert.rejects(refused, /No space/)
+  const { box, git, look, ends, restart } = await commitsRefused()
+  await assert.rejects(look('working'), /No space/)
   await assert.rejects(look('working', MINUTE), /No space/, 'git was looked at again')
   assert.deepEqual(box.did, [])
-  box.room = Infinity
-  assert.deepEqual(await look('working'), ['+20'])
+  box.isFull = false
+  // Another agent's, paid by a look at git in the middle.
+  git('c'.repeat(40))
+  assert.deepEqual(await look('working', MINUTE), ['+20'])
   assert.deepEqual(await ends(), [])
-  assert.deepEqual((box.stored as { paid: string[] }).paid, ['aaaaaaa', 'bbbbbbb', 'c'.repeat(40)])
+  assert.deepEqual((box.stored as { paid: string[] }).paid, ['c'.repeat(40), 'aaaaaaa', 'bbbbbbb'])
   restart()
   assert.deepEqual([...(await look('working', 0)), ...(await ends())], [], 'nor after a restart')
 })
 
-test('a restart before commits could be saved pays them by git, once, if it still tells of them, or not at all', async () => {
+test('a restart before commits could be saved pays them once, by whichever tells of them first', async () => {
   // Git tells of those since the turn was first seen, from that very second on.
-  for (const [after, paid] of [
-    [0, ['+10', '+10', '+10']],
-    [5000, ['+10']],
-  ] as const) {
+  for (const after of [0, 5000]) {
     const { box, add, commit, look, ends, restart } = await commitsRefused()
     await assert.rejects(look('working'), /No space/)
-    box.room = Infinity
+    box.isFull = false
     box.now -= 2000
     restart()
-    assert.deepEqual(await look('working', after), [])
+    const paid = await look('working', after)
     commit('d')
-    assert.deepEqual(await ends(), paid, `${after} ms later`)
+    paid.push(...(await ends()))
     add({ happenings: ['cheer'], commit: 'ddddddd' }, { happenings: ['cheer'], commit: 'aaaaaaa' })
-    const again = [...(await look('working')), ...(await ends())]
-    assert.deepEqual(again, after ? ['+10'] : [], 'each once')
+    paid.push(...(await look('working')), ...(await ends()))
+    const xp = paid.reduce((n, it) => n + Number(it), 0)
+    assert.equal(xp, 30, `${after} ms later: ${paid}`)
   }
 })
 
@@ -757,7 +748,7 @@ async function sleptAt(at: string, { box, see }: ReturnType<typeof open>, meanwh
   await reading(MINUTE)
   return did
 }
-const HELD = ['isOurs', 'load 1', 'save 1', 'load 2', 'save 2']
+const HELD = ['isOurs', 'save 1', 'save 2']
 
 test('a reading held up while the computer slept ends after the next one: what both found is paid once', async () => {
   for (const at of HELD) {
@@ -767,7 +758,7 @@ test('a reading held up while the computer slept ends after the next one: what b
     const did = await sleptAt(at, it)
     assert.deepEqual(
       did.filter(it => /^\+|^reply/.test(it)).map(it => it.slice(0, 5)),
-      ['reply', '+15'],
+      ['+15', 'reply'],
       at,
     )
     it.add(tests)

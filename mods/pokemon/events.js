@@ -5,6 +5,7 @@ import { XP } from './game/save.js'
 import { folderKey } from './hook/folder.js'
                                                      
                                   
+import { isSameCommit, KEPT } from './owed.js'
 
 const FILE = 'events.jsonl'
 // Where a hook puts the full one.
@@ -16,6 +17,7 @@ const LONGEST = 400
 // Shown while it is news; it is paid however late it is read.
 const NEWS_MS = 10_000
 const AHEAD_MS = 60_000
+const isAhead = (t        , now        ) => t >= now + AHEAD_MS
 // A test or build going on for longer needs Strength.
 const LONG_RUN_MS = 30_000
 // One that was refused, or that Claude Code watches from the background, never says it ended.
@@ -33,7 +35,6 @@ const UNLISTED_MS = 60_000
 // Of the tests that a terminal's subagents ran, one run is paid in this time.
 const HELPED_MS = 5 * 60_000
 const HEAD = 80
-const KEPT = 200
 
 // In the order the party acts them out, whatever the line's: a conflict's confusion over the faint of the failed merge.
 const SHOWN          = [
@@ -91,17 +92,31 @@ export function readNew(text        , offset        )                           
   return { outcomes: lines.map(outcomeIn).filter(o => o !== null), offset: Math.max(offset, end) }
 }
 
-// How far it has read, by the first words of the file it was, the commits paid by whichever saw them first, and the runs
-// of subagents' tests that were paid.
-                                                                                                       
+// How far it has read, by the first words of the file it was, the commits paid by whichever saw them first, the runs of
+// subagents' tests that were paid, and what waits for its agent to be listed. `isOld`: from an earlier copy, so what
+// came since may be paid.
+             
+              
+                
+                
+                                           
+                                            
+                 
+ 
 function markOf(stored     )       {
-  const { head, offset, paid, helped } = stored ?? {}
+  const { head, offset, paid, helped, unlisted, isOld } = stored ?? {}
+  const waiting = (Array.isArray(unlisted) ? unlisted : []).flatMap(it => {
+    const o = outcomeIn(JSON.stringify(it?.o ?? null))
+    return o && Number.isSafeInteger(it.until) ? [{ o, until: it.until           }] : []
+  })
   return {
     ...(typeof head === 'string' && Number.isSafeInteger(offset) && offset >= 0
       ? { head, offset }
       : { head: '', offset: 0 }),
     paid: Array.isArray(paid) ? paid.filter(id => /^[0-9a-f]{7,64}$/.test(id)) : [],
     helped: Array.isArray(helped) ? helped.filter(h => Number.isSafeInteger(h?.t)) : [],
+    ...(waiting.length && { unlisted: waiting }),
+    ...(isOld === true && { isOld }),
   }
 }
 
@@ -111,32 +126,30 @@ export function createEvents(out
                                                                            
                             
                           
-                                                                       
-                                 
-                                                 
-                                
-                  
+     
+                                                                                                                        
+                                                                                                                     
+                             
+     
+                                                                                 
+                                  
+                             
                                                          
                                                      
                              
-                        
                                         
                                             
  ) {
                                                                                                           
   const going = new Map               ()
   const shown = { watched: '', isLong: false, isCompacting: false, clones: 0 }
+  // As last seen: another game over the same store may have moved it on.
   let mark                  
-  // With the runs about to be written as paid: the next reading can begin before they are.
-  let helped                 = []
-  // XP for what is found, until that is written as paid: a write can be refused or fail, and the next look pays it.
-  let owed = 0
   let readAt = -Infinity
   let pause = READ_MS
   let readingUntil = -Infinity
   // When the game was first there: whether an older reply was paid by its turn's end isn't known any more.
   let openedAt = Infinity
-  let unlisted                                  = []
 
   function begin(terminal        ) {
     const fresh        = { runs: [], endedAt: -Infinity, compactsSince: -Infinity, clones: [], rests: 0 }
@@ -173,44 +186,36 @@ export function createEvents(out
     Object.assign(shown, { watched, isLong, isCompacting, clones })
   }
 
-  let turn = 0
-  // One held up for so long that the next has begun, as while the computer sleeps, is let go of: both would pay.
-  async function still   (work            )             {
-    const mine = turn
-    try {
-      return await work
-    } finally {
-      if (mine !== turn) await new Promise(() => {})
-    }
-  }
-
-  async function read()                     {
-    if (!mark) {
-      mark = markOf(await still(out.load()))
-      mark.paid.forEach(out.count)
-      helped = mark.helped
-    }
+  // What there is after the mark `at`, or null.
+  async function read({ head, offset, helped, unlisted, isOld }      , now        ) {
     // Too large to be read, or not a file at all: a hook puts it aside, or leaves it.
-    const textOf = async (name        ) => (await still(out.read(name).catch(() => null))) ?? ''
+    const textOf = async (name        ) => (await out.read(name).catch(() => null)) ?? ''
     const text = await textOf(FILE)
-    const isSame = text.startsWith(mark.head)
-    if (!text || (isSame && text.lastIndexOf('\n') < mark.offset) || !(await still(out.isOurs()))) return []
+    // As far as it goes, and none of it is paid.
+    if (isOld) return { outcomes: [], head: text.slice(0, HEAD), offset: text.lastIndexOf('\n') + 1 }
+    const isSame = text.startsWith(head)
+    if (!text || (isSame && text.lastIndexOf('\n') < offset) || !(await out.isOurs()))
+      return unlisted || helped.some(h => isAhead(h.t, now)) ? { outcomes: [], head, offset } : null
     const old = isSame ? '' : await textOf(OLD)
-    const left = old && old.startsWith(mark.head) ? readNew(old, mark.offset).outcomes : []
-    const { outcomes, offset } = readNew(text, isSame ? mark.offset : 0)
-    // On Windows two games can run side by side until Herdr is opened again: what the other one paid counts, too.
-    const others = markOf(await still(out.load())).helped
-    const mine = helped.filter(h => !others.some(o => o.terminal === h.terminal && o.t === h.t))
-    helped = [...others, ...mine].sort((a, b) => a.t - b.t).slice(-KEPT)
-    const next = { ...mark, helped, head: text.slice(0, Math.min(HEAD, offset)), offset }
-    await still(out.save(next))
-    mark = next
-    return [...left, ...outcomes]
+    const left = old && old.startsWith(head) ? readNew(old, offset).outcomes : []
+    const { outcomes, offset: end } = readNew(text, isSame ? offset : 0)
+    return { outcomes: [...left, ...outcomes], head: text.slice(0, Math.min(HEAD, end)), offset: end }
   }
 
-  function pay(outcomes           ) {
+  // What is paid of the news after the mark `was`, with those that waited for their agent, and the mark after them.
+                                                                   
+  function take(was      , { outcomes, head, offset }      , agents        , now        ) {
+    const isKnown = (o         ) => agents.some(a => a.isLocal && a.address === terminalOf(o, agents))
+    const found = [...(was.unlisted ?? []), ...outcomes.map(o => ({ o, until: now + UNLISTED_MS }))]
+    const unlisted = found.filter(({ o, until }) => !isKnown(o) && now < until)
+    const all = found
+      .filter(({ o }) => isKnown(o) && !isAhead(o.t, now))
+      .map(({ o }) => ({ ...o, terminal: terminalOf(o, agents) }))
+    // One from a time to come was paid before the clock was set back.
+    const helped = was.helped.filter(h => !isAhead(h.t, now))
+    const paid = [...was.paid]
     let xp = 0
-    for (const o of outcomes) {
+    for (const o of all) {
       if (o.tests === 'subagent') {
         // By when they ended: lines come late, and out of order.
         if (helped.some(h => h.terminal === o.terminal && Math.abs(h.t - o.t) < HELPED_MS)) continue
@@ -219,12 +224,19 @@ export function createEvents(out
         o.happenings = ['cheer']
       }
       if (o.tests) xp += XP.tests
-      const made = o.commit?.split(' ').filter(out.count) ?? []
-      xp += XP.commit * made.length
+      let isMade = false
+      for (const id of o.commit?.split(' ') ?? []) {
+        if (paid.some(p => isSameCommit(p, id))) continue
+        paid.push(id)
+        xp += XP.commit
+        isMade = true
+      }
       // Git has cheered for it.
-      if (o.commit && !made.length && !o.tests) o.happenings = o.happenings.filter(h => h !== 'cheer')
+      if (o.commit && !isMade && !o.tests) o.happenings = o.happenings.filter(h => h !== 'cheer')
     }
-    return xp
+    const next       = { head, offset, paid: paid.slice(-KEPT), helped: helped.slice(-KEPT) }
+    if (unlisted.length) next.unlisted = unlisted
+    return { mark: next, xp, all }
   }
 
   async function work(agents        , watched        , now        ) {
@@ -235,30 +247,30 @@ export function createEvents(out
     if (agents.length && Math.abs(now - readAt) >= pause) {
       readAt = now
       pause = READ_MS
-      const found = [...unlisted, ...(await read()).map(o => ({ o, until: now + UNLISTED_MS }))]
-      unlisted = found.filter(({ o, until }) => !isKnown(terminalOf(o, agents)) && now < until)
-      const all = found
-        .map(({ o }) => ({ ...o, terminal: terminalOf(o, agents) }))
-        .filter(o => isKnown(o.terminal) && o.t < now + AHEAD_MS)
-      // One from a time to come was paid before the clock was set back.
-      helped = helped.filter(h => h.t < now + AHEAD_MS)
-      owed += pay(all)
-      for (const o of all) {
-        follow(o, now - o.t < NEWS_MS)
-        if (o.reply && o.t >= openedAt) out.reply(o.terminal, now - o.t)
+      if (!mark) {
+        mark = markOf(await out.load())
+        mark.paid.forEach(out.count)
       }
-      news = all.filter(o => o.terminal === watched && now - o.t < NEWS_MS)
+      const at = mark
+      const found = await read(at, now)
+      if (found) {
+        let taken                         
+        await out.save(stored => {
+          const was = markOf(stored)
+          // Taken by the next reading, when this one was held up for long, as while the computer sleeps; or by another game.
+          const isTaken = was.head !== at.head || was.offset !== at.offset
+          taken = isTaken ? { mark: was, xp: 0, all: [] } : take(was, found, agents, now)
+          return JSON.stringify(taken.mark) === JSON.stringify(was) ? null : taken
+        })
+        mark = taken .mark
+        mark.paid.forEach(out.count)
+        for (const o of taken .all) {
+          follow(o, now - o.t < NEWS_MS)
+          if (o.reply && o.t >= openedAt) out.reply(o.terminal, now - o.t)
+        }
+        news = taken .all.filter(o => o.terminal === watched && now - o.t < NEWS_MS)
+      }
     }
-    // Before it is paid: lost if Herdr ends right here, and never paid twice.
-    const paid = out.paid().slice(-KEPT)
-    if (mark && (paid.at(-1) !== mark.paid.at(-1) || helped.at(-1) !== mark.helped.at(-1))) {
-      await still(out.load())
-      const next = { ...mark, paid, helped: helped.slice(-KEPT) }
-      await still(out.save(next))
-      mark = next
-    }
-    if (owed) out.earn(owed)
-    owed = 0
 
     for (const terminal of going.keys()) if (!isKnown(terminal)) going.delete(terminal)
     for (const { address, status } of agents) {
@@ -280,7 +292,6 @@ export function createEvents(out
       if (now < readingUntil && readingUntil - now <= RETRY_MS) return
       // Herdr can cut a reading off, and then no `finally` runs.
       readingUntil = now + RETRY_MS
-      turn++
       try {
         await work(agents, watched, now)
       } catch (err) {
