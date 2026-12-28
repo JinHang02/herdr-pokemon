@@ -23,3 +23,28 @@ export function boxOf(el: any, room = Infinity, size = 14, lead: number | string
   const own = of.size?.[0]
   return { w: own ?? w, h: (own ?? of.h?.[0] ?? h) + get('mt') }
 }
+
+type Line = { text: string; size: number }
+const textsOf = (el: any, size = 14): Line[] =>
+  typeof el === 'string'
+    ? [{ text: el, size }]
+    : el.of.kids.flatMap((kid: any) => textsOf(kid, el.of.text_size?.[0] ?? size))
+/** The lines a name is drawn on, one under the other; throws where they aren't the whole name. */
+export function linesOf(el: any, name: string): Line[] {
+  const all = textsOf(el)
+  for (const at of all.keys())
+    for (let to = at + 1; to <= all.length; to++) {
+      const lines = all.slice(at, to)
+      if (
+        lines
+          .map(line => line.text)
+          .join(' ')
+          .replace('- ', '-') === name
+      )
+        return lines
+    }
+  throw new Error(`no ${name} in ${all.map(line => line.text)}`)
+}
+/** By how much the widest of them is wider than `room`. */
+export const overOf = (lines: Line[], room: number) =>
+  Math.max(...lines.map(({ text, size }) => widthOf(text) * size)) - room

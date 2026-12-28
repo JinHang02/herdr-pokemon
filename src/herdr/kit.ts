@@ -7,7 +7,7 @@ import { window as herdrWindow } from 'herdr'
 
 import { zoom } from './cells'
 import type { IconName } from './icons'
-import { fitText, GOLD, mix, widthOf } from './look'
+import { fitText, GOLD, mix, nameFit, widthOf } from './look'
 import type { Family, Fill, Paint, Palette, PokemonType, Sizes } from './look'
 import { Ui } from './ui'
 import type { Act, Field, MenuItem, Shelf, WindowKeys } from './ui'
@@ -689,7 +689,12 @@ export function cardFace(
   const radius = size.isSmall ? 14 : 18
   const under = card.under !== undefined
   const width = look.width ?? (size.list - 2 * size.pad + size.gap) / size.columns - size.gap
-  const room = width - 2 * border - (size.isSmall ? 4 : 10)
+  // As if it were chosen, or its name would change when it is.
+  const room = width - (size.isSmall ? 8 : 10)
+  const name = nameFit(card.name, room, size.text.label, 11)
+  const [oneLine, lineOf] = [size.text.label + 6, name.size + 2]
+  // What several lines take, the picture gives.
+  const more = name.lines.length > 1 ? name.lines.length * lineOf - oneLine : 0
   // The picture under the level and the signs, which a wide one would hide.
   return v_flex()
     .relative()
@@ -707,7 +712,7 @@ export function cardFace(
     .text_size(size.text.label)
     .text_color(isUnseen ? p.muted : ink)
     .font_semibold()
-    .child(pictureOf(ui, card.picture, Math.round(size.picture * (card.sub ? 0.82 : under ? 0.76 : 1)), muted))
+    .child(pictureOf(ui, card.picture, Math.round(size.picture * (card.sub ? 0.82 : under ? 0.76 : 1)) - more, muted))
     .child(
       v_flex()
         .absolute()
@@ -729,16 +734,18 @@ export function cardFace(
           .children(card.marks!.map(mark => markOf(mark, size.isSmall || card.marks!.length > 2 ? 13 : 16, ink))),
       ),
     )
-    .child(
-      div()
-        .max_w_full()
-        .px(size.isSmall ? 2 : 5)
-        .truncate()
-        // Or a name that is cut starts at the left.
-        .text_center()
-        .text_size(fitText(card.name, room, size.text.label, 11))
-        .line_height(`${size.text.label + 6}px`)
-        .child(card.name),
+    .children(
+      name.lines.map(line =>
+        div()
+          .max_w_full()
+          .px(1)
+          .truncate()
+          // Or a name that is cut starts at the left.
+          .text_center()
+          .text_size(name.size)
+          .line_height(`${more ? lineOf : oneLine}px`)
+          .child(line),
+      ),
     )
     .when(card.sub !== undefined, el =>
       el.child(
@@ -780,8 +787,8 @@ export type LoneCardProps = CardProps & {
 /** A card beside the list, such as one of the party. */
 export function card(ui: Ui, { id, isChosen, onPress, zone, menu, width, height, ...face }: LoneCardProps): Element {
   const spot = zone === undefined ? null : { zone, key: id }
-  // Three in a row on the side, each on a ground of its own.
-  const third = (ui.sideWidth - (ui.size.isSmall ? 28 : 44) - 16) / 3 - 8
+  // Three in a row on the side, those of the party each on a ground of its own.
+  const third = (ui.sideWidth - (ui.size.isSmall ? 28 : 44) - 16) / 3 - (spot ? 8 : 0)
   const drag = spot ? ui.dragOf(spot.zone, id) : ''
   const el = pressable(ui, div().h(height ?? ui.size.cardRow - ui.size.gap), {
     id,
@@ -1129,7 +1136,8 @@ export type RowProps = {
 /** A row on the right side: one of yours, one step of a long evolution. */
 export function row(ui: Ui, { id, picture, title, cells, speech, isChosen, onPress }: RowProps): Element {
   const { p, size } = ui
-  const last = cells.length - 1
+  const last = cells.length > 1 && typeof cells.at(-1) === 'string' ? (cells.at(-1) as string) : null
+  const place = () => div().font_normal().text_size(size.text.label).text_color(p.muted).child(last!)
   const el = h_flex()
     .flex_none()
     .w_full()
@@ -1146,20 +1154,32 @@ export function row(ui: Ui, { id, picture, title, cells, speech, isChosen, onPre
     .text_size(size.text.body)
     .font_semibold()
     .when(picture !== undefined, el => el.child(pictureOf(ui, picture!, 40)))
-    .child(div().flex_1().min_w(0).truncate().child(title))
+    .child(
+      v_flex()
+        .flex_1()
+        .min_w(0)
+        .line_height(1.3)
+        // A name of several words goes on on the next line.
+        .child(
+          div()
+            .when(!title.includes(' '), el => el.truncate())
+            .child(title),
+        )
+        .when(size.isSmall && last !== null, el => el.child(place())),
+    )
     .children(
-      cells.map((cell, i) => {
-        if (typeof cell !== 'string') return markOf(cell, 16, p.ink)
-        const text = div().flex_none().whitespace_nowrap().child(cell)
-        return i === last && last > 0
-          ? text
-              .min_w(size.isSmall ? 0 : 88)
-              .text_right()
-              .font_normal()
-              .text_size(size.text.label)
-              .text_color(p.muted)
-          : text.min_w(size.isSmall ? 38 : 48)
-      }),
+      (last === null ? cells : cells.slice(0, -1)).map(cell =>
+        typeof cell === 'string'
+          ? div()
+              .flex_none()
+              .whitespace_nowrap()
+              .min_w(size.isSmall ? 38 : 48)
+              .child(cell)
+          : markOf(cell, 16, p.ink),
+      ),
+    )
+    .when(!size.isSmall && last !== null, el =>
+      el.child(place().flex_none().whitespace_nowrap().min_w(88).text_right()),
     )
   if (!onPress) return el
   return pressable(
@@ -1410,7 +1430,8 @@ export function artwork(ui: Ui, art: ArtProps): Element {
   const right = art.isItem ? pad - 6 : size.isSmall ? 0 : art.isLow ? 40 : -6
   const most = Math.round(size.text.name * (art.isLow ? 0.8 : 1))
   // Beside the close button.
-  const name = fitText(art.name, width - pad - 62, most, 18)
+  const name = nameFit(art.name, width - pad - 62, most, 18, size.isSmall ? 15 : 18)
+  const [wide, high] = [Math.max(...name.lines.map(widthOf)) * name.size, name.lines.length * name.size * 1.08]
   const number = Math.round(size.text.number * (art.isLow ? 0.78 : 1))
   const gap = size.isSmall ? 10 : 16
   const facts = (art.facts ?? []).map(({ value, label, icon }) =>
@@ -1426,7 +1447,7 @@ export function artwork(ui: Ui, art: ArtProps): Element {
           height * share,
           clear(widthOf(art.over ?? '') * size.text.strong, under),
           // An island lies low in its picture.
-          ui.family === 'region' ? height : clear(widthOf(art.name) * name, under + name * 1.08),
+          ui.family === 'region' ? height : clear(wide, under + high),
           clear(
             facts.reduce((sum, wide) => sum + wide + gap, -gap),
             height,
@@ -1510,10 +1531,10 @@ export function artwork(ui: Ui, art: ArtProps): Element {
         .child(
           div()
             .whitespace_nowrap()
-            .text_size(name)
-            .line_height(`${Math.round(name * 1.08)}px`)
+            .text_size(name.size)
+            .line_height(`${Math.round(name.size * 1.08)}px`)
             .font_bold()
-            .child(art.name),
+            .children(name.lines.map(line => div().child(line))),
         )
         .when(art.line !== undefined, el => el.child(div().mt(4).text_size(16).font_bold().child(art.line!)))
         .when(pills.length > 0, el =>

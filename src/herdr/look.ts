@@ -194,7 +194,11 @@ export function sizesFor(width: number, height: number) {
     /** Round the list and the header. */
     pad: isSmall ? 12 : 20,
     gap: isSmall ? 6 : 8,
-    columns: list < 270 ? 2 : isSmall ? 3 : Math.max(4, Math.floor((list - 40) / 150)),
+    // On a card of less than 82 points Crabominable can't be read.
+    columns: Math.min(
+      isSmall ? 3 : Math.max(4, Math.floor((list - 40) / 150)),
+      Math.max(1, Math.floor((list - (isSmall ? 18 : 32)) / (isSmall ? 88 : 90))),
+    ),
     /** A row of cards with its gap. */
     cardRow: isSmall ? 104 : 124,
     /** A row of the Mart with its gap. */
@@ -212,8 +216,8 @@ export type Sizes = ReturnType<typeof sizesFor>
 const WIDTHS: [RegExp, number][] = [
   [/[ijlI.,:;'’|!]/, 0.31],
   [/[ \u00a0frt()-]/, 0.4],
-  [/[mwMW]/, 0.93],
-  [/[A-Z♀♂0-9]/, 0.7],
+  [/[mwMW♀♂]/, 0.93],
+  [/[A-Z0-9]/, 0.7],
 ]
 export const widthOf = kept((text: string) =>
   [...text.normalize('NFC')].reduce((sum, c) => sum + (WIDTHS.find(([of]) => of.test(c))?.[1] ?? 0.61), 0),
@@ -221,3 +225,28 @@ export const widthOf = kept((text: string) =>
 /** The size, from `most` down to `least`, at which a bold line fits `room` points. */
 export const fitText = (text: string, room: number, most: number, least: number) =>
   Math.max(least, Math.min(most, Math.floor(room / Math.max(widthOf(text), 0.1))))
+/**
+ * A name in whole: on one line from `most` points down to `least`, else on more, from `many` points down, broken at a
+ * space or after a hyphen. What is too wide even so is a nickname.
+ */
+export function nameFit(text: string, room: number, most: number, least: number, many = most) {
+  const isIn = (line: string, size: number) => widthOf(line) * size <= room
+  const fold = (size: number) =>
+    text.split(/ |(?<=-)/).reduce<string[]>((lines, word) => {
+      const last = lines.at(-1)
+      const longer = last === undefined ? word : last + (last.endsWith('-') ? '' : ' ') + word
+      return isIn(longer, size) ? [...lines.slice(0, -1), longer] : [...lines, word]
+    }, [])
+  if (isIn(text, least)) return { size: fitText(text, room, most, least), lines: [text] }
+  for (const [count, high, low] of [
+    [2, many, least],
+    [2, many, 9],
+    [3, 10, 9],
+    [4, 10, 9],
+  ] as const)
+    for (let size = high; size >= low; size--) {
+      const lines = fold(size)
+      if (lines.length <= count && lines.every(line => isIn(line, size))) return { size, lines }
+    }
+  return { size: least, lines: fold(least) }
+}

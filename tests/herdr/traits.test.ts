@@ -77,7 +77,7 @@ test('one that never evolves, is held back or comes from a newer version says so
       for (const view of m.place === 'party' ? [party, box] : [box])
         for (const size of WINDOWS) {
           const { texts } = drawn(view, desk, { ...BOX, at: m.id } as any, size)
-          assert.equal(texts.join('\n').split(says).length, 2, `${m.name} ${view === party} ${size}: ${says}`)
+          assert.equal(texts.join(' ').split(says).length, 2, `${m.name} ${view === party} ${size}: ${says}`)
         }
       seen.add(`${m.place} ${says}`)
     }

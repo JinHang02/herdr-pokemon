@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { beforeEach, test } from 'node:test'
 
-import { boxOf } from './box-of'
+import { boxOf, linesOf, overOf } from './box-of'
 
 const KIT = `
   const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : (...a) => {
@@ -136,6 +136,50 @@ test('a name is made as small as it must be, and no smaller than allowed', () =>
   assert.equal(K.fitText('W'.repeat(80), 100, 46, 18), 18)
 })
 
+test('the name of a species or form is never cut on a card, over the picture or in a row, in any window', () => {
+  const names = Object.entries(SPECIES).flatMap(([id, { forms }]) =>
+    ['regular', ...Object.keys(forms)].map(form => displayName(id, form)),
+  )
+  const low = new Map<string, string>()
+  const picture = { path: null, mark: 'ask' as const }
+  for (const width of [586, 616, 640, 650, 700, 777, 800, 801, 820, 891, 910, 960, 1100, 1180])
+    for (const isChosen of [true, false]) {
+      const ui = new K.Ui(context, width, 480)
+      ui.begin('box')
+      const { size, sideWidth } = ui
+      const pad = size.isSmall ? 14 : 22
+      const list = (size.list - 2 * size.pad + size.gap) / size.columns - size.gap
+      const aside = (sideWidth - 2 * pad - 16) / 3 - 8
+      for (const name of names) {
+        const check = (where: string, el: any, room: number, high = Infinity) => {
+          const over = overOf(linesOf(el, name), room)
+          if (over > 0) low.set(`${where} ${width}`, `${name}: ${over.toFixed()} too wide`)
+          const { h } = boxOf(el)
+          if (h > high) low.set(`${where} ${width}`, `${name}: ${h.toFixed()} of ${high} high`)
+        }
+        const face = (more: object, room: number) =>
+          K.cardFace(ui, { name, picture, ...more }, { isChosen, width: room })
+        const frame = isChosen ? (size.isSmall ? 6 : 8) : 0
+        check('list', face({ corner: 'Lv 100' }, list), list - frame, size.cardRow - size.gap)
+        check('side', face({ sub: 'Lead, Lv 100' }, aside), aside - frame, size.isSmall ? 90 : 104)
+        const art = K.artwork(ui, { paint: K.paintOf([], false), picture, name, isLow: true }) as any
+        check('art', art, sideWidth - pad - 62, art.of.h[0])
+      }
+      // In a row a name goes on another line by itself, but for a word that is too wide.
+      const cells = ['Lv 100', ...['item', 'female', 'shiny'].map(icon => ({ icon, says: icon })), 'Box, no. 960']
+      const row = K.row(ui, { id: '', title: 'Exeggutor (Alola)', cells, speech: '' } as any) as any
+      const [title, ...others] = row.of.kids
+      const rest = others.reduce(
+        (sum: number, it: any) => sum + boxOf(it, Infinity, size.text.body).w + row.of.gap[0],
+        0,
+      )
+      const room = sideWidth - 2 * pad - 30 - rest
+      const word = K.widthOf('Crabominable') * size.text.body
+      if (word > room || title.of.kids[0].of.truncate) low.set(`row ${width}`, `${word.toFixed()} in ${room.toFixed()}`)
+    }
+  assert.deepEqual([...low], [])
+})
+
 test('under a name, a long line gets smaller too, so that it stays inside the frame of a small card', () => {
   const sizeOf = (sub: string, width: number) => {
     const face = K.cardFace(ui, { name: 'Mew', sub, picture: { path: null, mark: 'ask' } }, { isChosen: true, width })
@@ -203,7 +247,7 @@ test('every word over the picture of every species fits its panel, at every size
         box: {
           over: `${speciesName(id)}, No. ${i + 1}`,
           onOver() {},
-          name: 'W'.repeat(12),
+          name: i % 2 ? 'W'.repeat(12) : 'Alcremie (Rainbow Swirl Strawberry)',
           tags: [{ label: 'Shiny', icon: 'shiny' as const }],
           facts: inBox,
           isLow: true,

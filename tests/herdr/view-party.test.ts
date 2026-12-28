@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import type { Desk } from '../../src/game/desk'
-import { MAX_PARTY, xpForLevel } from '../../src/game/save'
+import { MAX_PARTY, titleCase, xpForLevel } from '../../src/game/save'
 import type { BoxPlace } from '../../src/herdr/view-box'
 import { deskFor, inParty, SAVES, SCENES } from '../desk-sample'
-import { boxOf } from './box-of'
+import { boxOf, linesOf, overOf } from './box-of'
 import { drawn, WINDOWS } from './stand-in'
 
 const { actsOf, party, progressOf } = await import('../../src/herdr/view-party')
@@ -117,6 +117,41 @@ test('on a low card the picture stands beside the words, none of which covers it
     }
   }
   assert.ok(low > 100, `${low}`)
+})
+
+test('the name of a species or form is never cut on a Party card, alone or under a nickname, in any window', () => {
+  const low = new Map<string, string>()
+  const forms = {
+    crabominable: 'regular',
+    exeggutor: 'alola',
+    gallade: 'mega',
+    basculin: 'white-striped',
+    vivillon: 'archipelago',
+    alcremie: 'rainbow-swirl-strawberry',
+  }
+  for (const [species, form] of Object.entries(forms))
+    for (const nickname of [undefined, 'Bob', 'WWWW WWWW WW']) {
+      const members = [inParty('p0', species, 100, { form, ...(nickname ? { nickname } : {}) })]
+      const desk = deskFor({ ...SAVES.kanto, party: members })
+      const m = desk.party[0]!
+      for (let width = 586; width <= 1180; width += 6) {
+        const card = drawn(party, desk, at(desk), [width, 480]).parts.get('p0')
+        const [picture, words] = card.kids
+        const room = card.w[0] - 2 * words.of.px[0]
+        const kinds = m.types.map(titleCase).join(', ')
+        const what = nickname ? `${m.kind}, ${kinds}` : kinds
+        for (const name of [m.name, what]) {
+          const over = overOf(linesOf(words, name), room)
+          if (over > 0) low.set(`${width} ${name}`, `${over.toFixed()} too wide`)
+        }
+        const [high, all] = [boxOf(words, card.w[0]).h, card.h[0] - picture.of.h[0]]
+        if (high > all) low.set(`${width} ${m.name} high`, `${high.toFixed()} of ${all}`)
+        // Each line with what is beside it.
+        for (const line of words.of.kids.filter((kid: any) => kid.of.isRow))
+          if (boxOf(line).w > room) low.set(`${width} ${m.name} beside`, `${boxOf(line).w.toFixed()} in ${room}`)
+      }
+    }
+  assert.deepEqual([low.size, [...low].slice(0, 20)], [0, []])
 })
 
 test('what is told under the cards begins with a capital, at the highest level too', () => {

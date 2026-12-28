@@ -11,11 +11,11 @@ import {
   bar,
   count,
   empty,
-  fitText,
   GOLD,
   header,
   icon,
   markOf,
+  nameFit,
   note,
   paintOf,
   pictureOf,
@@ -105,6 +105,12 @@ function big(hands: Box, m: Mon, width: number): Element {
   const lv = `Lv ${m.level}`
   const strong = size.isSmall ? 16 : 22
   const room = width - 2 * pad
+  // A species that is too long beside its level has the line to itself, and the level goes one down.
+  const beside = room - widthOf(lv) * strong - 8
+  const isLong = !isWide(ui) && m.name === m.kind && widthOf(m.name) * 12 > beside
+  const name = nameFit(m.name, isLong ? room : beside, strong, 12, size.isSmall ? 12 : 14)
+  const next = isLong ? lv : isWide(ui) ? all.toNext : ''
+  const about = nameFit(what, room - (next ? widthOf(next) * size.text.label + 8 : 0), size.text.label, 11, 11)
   const pill = (text: string, fill: Color, ink: Color, name?: IconName) =>
     h_flex()
       .flex_none()
@@ -202,22 +208,26 @@ function big(hands: Box, m: Mon, width: number): Element {
               .items_baseline()
               .justify_between()
               .font_bold()
-              .line_height(`${strong + 4}px`)
+              .line_height(`${name.lines.length > 1 ? name.size + 2 : strong + 4}px`)
               .child(
                 div()
                   .min_w(0)
-                  .truncate()
-                  .text_size(fitText(m.name, room - strong * (lv.length * 0.62) - 8, strong, 12))
-                  .child(m.name),
+                  .text_size(name.size)
+                  .children(name.lines.map(line => div().truncate().child(line))),
               )
-              .child(div().flex_none().text_size(strong).child(lv)),
+              .when(!isLong, el => el.child(div().flex_none().text_size(strong).child(lv))),
           )
           .child(
             h_flex()
               .gap(8)
               .justify_between()
-              .child(small(what))
-              .when(isWide(ui), el => el.child(small(all.toNext).flex_none())),
+              .child(
+                div()
+                  .min_w(0)
+                  .when(about.lines.length > 1, el => el.line_height('12px'))
+                  .children(about.lines.map(line => small(line).text_size(about.size))),
+              )
+              .when(next !== '', el => el.child(small(next, isLong ? p.ink : p.muted).flex_none())),
           )
           .child(bar(ui, { total: 1, seen: progressOf(all), family: 'party', speech: all.toNext, isThin: true }))
           .when(!isWide(ui) && !size.isSmall, el => el.child(small(all.toNext)))
