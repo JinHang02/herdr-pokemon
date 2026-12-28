@@ -410,6 +410,7 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
   const ever: Asked[] = []
   // ₽ that what the agents did so far is worth.
   let worth = 0
+  const doneAt = new Map<Mac, number>()
   const isShared = macCount > 1 && setup() < 0.8
   for (const m of macs) {
     const store = startOf(m.id, setup)
@@ -664,10 +665,11 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
   const HAPPENS: Record<string, (m: Mac, r: number[]) => unknown> = {
     turn(m, [r]) {
       const agent = m.agents[0]!
-      if (agent.status === 'working') return
+      // One that begins right after the last is the same turn.
+      if (agent.status === 'working' || Math.abs(world.now - (doneAt.get(m) ?? -Infinity)) < 5000) return
       worth += 20
       agent.status = 'working'
-      world.on(m, () => world.after(3000 + r! * 20_000, () => (agent.status = 'done')))
+      world.on(m, () => world.after(3000 + r! * 20_000, () => (doneAt.set(m, world.now), (agent.status = 'done'))))
     },
     tests: m => ((worth += 50), note(m, { happenings: ['cheer'], tests: true })),
     commit: (m, [r]) => (
