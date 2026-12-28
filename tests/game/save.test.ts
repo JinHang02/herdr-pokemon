@@ -80,7 +80,7 @@ test('a malformed save is cleaned field by field: numbers, flags, names and Pok√
         form: 'regular',
         xp: -50,
         isShiny: 'false',
-        heldItem: 'no-such-item',
+        heldItem: 'no such item',
         evolutions: 'x',
         next: 'soon',
       },
@@ -506,7 +506,7 @@ test('next stages, held items and the Bag load only when well formed; time toget
     party: [
       { id: 'a', species: 'pikachu', form: 'regular', next: [stone], heldItem: 'lucky-egg', togetherMs: 5000 },
       { id: 'b', species: 'eevee', form: 'regular', next: [{ species: 'x', way: { kind: 'teleport' } }] },
-      { id: 'c', species: 'onix', form: 'regular', heldItem: 'gimmighoul-coin', togetherMs: -4 },
+      { id: 'c', species: 'onix', form: 'regular', heldItem: 'Gimmighoul Coin', togetherMs: -4 },
     ],
     box: [{ id: 'a', species: 'pichu', form: 'regular', togetherMs: 7000 }],
     bag: { 'fire-stone': 2, 'rare-candy': 1000, everstone: 1, constructor: 3, 'ice-stone': 0.5 },
