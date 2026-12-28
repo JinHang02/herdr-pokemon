@@ -12,6 +12,7 @@ import { DUSK_VISITORS } from './moon.js'
 import { isRegional, regionPool, REGIONS } from './region.js'
                                       
 import {
+  ALWAYS,
   bagFull,
   balanceOf,
   displayName,
@@ -27,6 +28,7 @@ import {
   orList,
   speciesName,
   TIME_TEXT,
+  untimed,
   xpToNext,
 } from './save.js'
                                                     
@@ -93,12 +95,6 @@ function onlyTimeOf(some         ) {
   const [time, ...others] = new Set(some.map(({ way }) => ('time' in way ? way.time : undefined)))
   return time && !others.length ? { when: TIME_TEXT[time] } : {}
 }
-// By day, at night and at dusk: a way that has all of them goes on at any time.
-const ALWAYS = Object.keys(TIME_TEXT).filter(time => time !== 'full-moon')
-const untimed = (some         )          =>
-  ALWAYS.every(time => some.some(({ way }) => 'time' in way && way.time === time))
-    ? some.map(s => ({ ...s, way: { ...s.way, time: undefined } }))
-    : some
 const itemOf = ({ way }       ) => (way.kind === 'item' || way.kind === 'hold' ? way.item : undefined)
 
 // ── Did anything shown change ──

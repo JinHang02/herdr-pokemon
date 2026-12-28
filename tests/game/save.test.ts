@@ -51,7 +51,7 @@ import {
   unlockedOf,
 } from '../../src/game/travel-regions'
 import { FRIENDSHIP_MS } from '../../src/game/evolution'
-import type { Stage } from '../../src/game/evolution'
+import type { Stage, Time } from '../../src/game/evolution'
 import { itemById } from '../../src/game/items'
 import { preFeature } from './world'
 
@@ -638,6 +638,13 @@ test('the party says how each one evolves, and the Bag lists what you have', () 
       m({ togetherMs: FRIENDSHIP_MS * 0.67, next: [{ species: 'espeon', way: { kind: 'friendship', time: 'day' } }] }),
     ),
   ).toBe('evolves with friendship by day (♥ 67%, 3h 18m to go)')
+  // A Sweet is held at any time; asked for in all three, none is told. Two of them are.
+  const sweet = (...times: Time[]) =>
+    m({ next: times.map(time => ({ species: 'alcremie', way: { kind: 'hold', item: 'strawberry-sweet', time } })) })
+  expect(evolvesText(sweet('day', 'night', 'dusk'))).toBe('evolves holding a Strawberry Sweet')
+  expect(evolvesText(sweet('day', 'night'))).toBe(
+    'evolves holding a Strawberry Sweet by day or holding a Strawberry Sweet at night',
+  )
   expect(evolvesText(m({ next: [] }))).toBe('final form')
   // How, whatever it holds: what an Everstone holds back is said where it is.
   expect(evolvesText(m({ next: [stone], heldItem: 'everstone' }))).toBe('evolves with a Thunder Stone')

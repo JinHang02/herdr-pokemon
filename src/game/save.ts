@@ -680,6 +680,13 @@ export const TIME_TEXT: Record<Time, string> = {
   'full-moon': 'under a full moon',
 }
 
+// By day, at night and at dusk: a way that has all of them goes on at any time.
+export const ALWAYS = Object.keys(TIME_TEXT).filter(time => time !== 'full-moon')
+export const untimed = (some: Stage[]): Stage[] =>
+  ALWAYS.every(time => some.some(({ way }) => 'time' in way && way.time === time))
+    ? some.map(s => ({ ...s, way: { ...s.way, time: undefined } }))
+    : some
+
 function wayText(w: Way, m: Member): string {
   // A full moon comes once a month: "only" says it isn't any night.
   const when = 'time' in w && w.time ? ` ${w.time === 'full-moon' ? 'only ' : ''}${TIME_TEXT[w.time]}` : ''
@@ -708,7 +715,13 @@ export const friendship = (ms: number) => Math.min(100, Math.floor((ms / FRIENDS
 // How a member evolves next: "evolves at Lv 36", "evolves with a Thunder Stone", "final form".
 export function evolvesText(m: Member): string {
   if (!m.next) return ''
-  const texts = [...new Set(m.next.map(s => wayText(s.way, m)).filter(Boolean))]
+  const texts = [
+    ...new Set(
+      untimed(m.next)
+        .map(s => wayText(s.way, m))
+        .filter(Boolean),
+    ),
+  ]
   if (!texts.length) return 'final form'
   return `evolves ${texts.length > 3 ? `${texts.slice(0, 3).join(', ')} or another way` : texts.join(' or ')}`
 }
