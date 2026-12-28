@@ -1142,6 +1142,15 @@ test('one of many of a kind is compared with the highest dozen, itself among the
   assert.equal(it.s.at, 'z29')
 })
 
+test('while one is looked for to swap with, what was done to another is told all the same', async () => {
+  const it = open(kanto, { at: 'b7', aim: 'p2' })
+  assert.match(it.line, new RegExp(`^${mon(kanto, 'b7').name} Lv \\d+ joins\\. Volt Lv 19 goes to the box`))
+  it.press('release')
+  it.w.yes()
+  await it.answer({ ...kanto, rev: kanto.rev + 1, box: kanto.box.filter(m => m.id !== 'b7') }, { text: 'Bye bye!' })
+  assert.deepEqual([it.s.aim, it.line], ['p2', 'Bye bye!'])
+})
+
 test('the first partner is picked, then chosen by its name', () => {
   const it = open(SCENES.newPlayer.desk!)
   it.press('partner')

@@ -378,6 +378,8 @@ export function restOf(s          , desk      , off               )         {
   if (off) return off
   if (!desk.party.length) return 'Your party is empty.'
   if (!m) return 'Your party is up to date.'
+  const aimed = desk.party.find(o => o.id === s.aim)
+  if (m.place === 'box' && aimed) return joins(m, aimed, desk, Boolean(s.isTold))
   if (m.place === 'box') return desk.party.length < MAX_PARTY ? 'There is room in your party.' : 'You can undo a swap.'
   const why = desk.detail(m.id)?.off.toBox
   if (why === NEEDS_ONE) return "Your party needs at least one, so this one can't move or be released."
@@ -736,8 +738,7 @@ function previewOf({ desk, s, ui }     )                     {
   if (m?.place !== 'box') return
   const byKey = ui.isByKeys && AFTER_SWAP.test(ui.at) ? ui.at.slice(5) : undefined
   const over = s.over?.endsWith(` ${s.at}`) ? s.over.split(' ')[0] : undefined
-  const aimed = desk.party.findIndex(o => o.id === s.aim)
-  const i = over ?? byKey ?? (aimed < 0 ? undefined : aimed)
+  const i = over ?? byKey
   return i === undefined ? undefined : joins(m, desk.party[Number(i)], desk, Boolean(s.isTold))
 }
 
