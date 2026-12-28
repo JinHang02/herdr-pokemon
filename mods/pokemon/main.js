@@ -343,7 +343,18 @@ export default class Pokemon extends View {
     this.dragged.since = Infinity
     const size = snapTo(px)
     if (SIZES[size] === height) run('layout.resize', { id, px: height })
-    else void game.command('pokemon', `size ${size}`)
+    else this.resize(size)
+  }
+
+  // The strip shows what was done. What wasn't, or with no strip to be seen, is told.
+  ask(line        , isSeen               ) {
+    void game.command('pokemon', line).then(answer => {
+      if (!isSeen()) game.toast(answer)
+    })
+  }
+
+  resize(size        ) {
+    this.ask(`size ${size}`, () => Boolean(leader) && (game.state()                     ).size === size)
   }
 
   render(_cx         )          {
@@ -382,7 +393,7 @@ export default class Pokemon extends View {
       return game.state().isOff
         ? root.child(
             this.notice('Your Pokémon are resting in their Poké Balls.', [
-              ['Let them out', () => void game.command('pokemon', 'on')],
+              ['Let them out', () => this.ask('on', () => !game.state().isOff)],
             ]),
           )
         : root
@@ -652,9 +663,7 @@ export default class Pokemon extends View {
 
   switchSize() {
     const isSmall = (game.state()                     ).size === 'small'
-    void game.command('pokemon', `size ${isSmall ? 'normal' : 'small'}`).then(answer => {
-      if (!leader) game.toast(answer)
-    })
+    this.resize(isSmall ? 'normal' : 'small')
   }
 
   // `pokemon.<command>`, from the palette or a key the person bound.

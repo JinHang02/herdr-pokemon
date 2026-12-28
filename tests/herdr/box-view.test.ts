@@ -735,6 +735,38 @@ test('a strip hidden with the pointer on Menu comes back with Menu shut, unless 
   view.close()
 })
 
+test("a size or a way out of the Poké Balls that can't be saved is told, and one that shows is not", async t => {
+  still(t)
+  const now = { size: 'normal', isOff: false }
+  t.mock.method(game, 'state', () => now)
+  const { view, beat } = await strip()
+  beat()
+  const told = async (act: () => void) => {
+    herdr.told.length = 0
+    act()
+    await soon()
+    return herdr.told
+  }
+  const refused = "Couldn't reach the Pokémon: No space left on device"
+  answer = () => refused
+  assert.deepEqual(await told(() => view.switchSize()), [refused])
+  answer = () => ((now.size = 'small'), 'Pokémon size: small.')
+  assert.deepEqual(await told(() => view.switchSize()), [])
+  // Dragged from one size to the other, and let go.
+  t.mock.method(game, 'view', () => (now.isOff ? null : ({ kind: 'pixels', scene: { height: 28 } } as any)))
+  const drag = () => [0, 2000].forEach(ms => ((clock += ms), view.fit('pokemon', 120)))
+  view.height = 197
+  now.size = 'normal'
+  answer = () => refused
+  assert.deepEqual(await told(drag), [refused])
+  now.isOff = true
+  const letOut = () => view.draw().of.child[0].of.children[0][0].of.on_click[0](null, {})
+  assert.deepEqual(await told(letOut), [refused])
+  answer = () => ((now.isOff = false), 'Your Pokémon are back in the meadow!')
+  assert.deepEqual(await told(letOut), [])
+  view.close()
+})
+
 test('every entry of the palette does something', async t => {
   const { palette } = JSON.parse(fs.readFileSync(new URL('../../mods/pokemon/mod.json', import.meta.url), 'utf8'))
   const [others, ours] = [false, true].map(isOurs =>
