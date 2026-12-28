@@ -963,7 +963,7 @@ export function list<T>(ui: Ui, props: ListProps<T>): Element {
                   .h(line.height)
                   .px(size.pad)
                   .items_end()
-                  .pb(8)
+                  .pb(2)
                   .text_size(size.text.heading)
                   .font_bold()
                   .text_color(ui.p.ink)

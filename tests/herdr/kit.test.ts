@@ -603,6 +603,32 @@ test('the ring round what is chosen is whole in the last row in view, in every w
   }
   ui.size = size
 })
+test('the name of a region stands nearer to its own cards than to those above it, in every window', () => {
+  const { size } = ui
+  for (const [width, height] of [
+    [650, 408],
+    [1180, 797],
+  ] as const) {
+    ui.size = K.sizesFor(width, height)
+    ui.begin('dex')
+    const drawn = K.list(ui, {
+      id: 'list',
+      label: '',
+      shelf,
+      groups: [{ items: ['a'] }, { title: 'Johto', items: ['b'] }],
+      keyOf: k => k,
+      chosen: 'a',
+      onChoose: () => {},
+      face: k => K.itemFace(ui, { title: k, speech: k }),
+    }) as any
+    const [above, { of: title }, own] = drawn.of.kids[0].of.kids
+    const words = boxOf(title.kids[0], Infinity, title.text_size[0]).h
+    const over = above.of.pb[0] + title.h[0] - title.pb[0] - words
+    const under = title.pb[0] + own.of.pt[0]
+    assert.ok(under < over, `${width}: ${under} under it, ${over} over it`)
+  }
+  ui.size = size
+})
 test('a drop-down takes the arrows and Enter, and Escape closes it alone', () => {
   ui.go('sort', cx)
   key('enter')
