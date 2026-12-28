@@ -119,6 +119,7 @@ import {
   SAVE_VERSION,
   speciesName,
   storeCaught,
+  takeFromBag,
   tabLines,
   titleCase,
   orList,
@@ -199,6 +200,8 @@ const SYNC_MS = 10_000
 // How often time together is added, in every session; the shared stamp in its store key keeps two sessions from
 // counting it twice.
 const TOGETHER_EVERY_MS = 60_000
+// Of a message of two sentences.
+const LONG_TOAST_MS = 5000
 // A download taking longer than this has failed.
 const FETCH_TIMEOUT_MS = 20_000
 // Nothing is held up longer than this for a sprite that doesn't come.
@@ -287,8 +290,9 @@ let placed                                         = null
 let fitted                                                                            = null
 let status         = initialStatus()
 let tickNo = 0
-// `isRandom`: drawn for the current region, not named. `broke`: how often it broke free.
-                                                                                        
+// `isRandom`: drawn for the current region, not named. `broke`: how often it broke free. `hasSign`: there were bought
+// balls while it was out, so the strip's sign of them stays till it is gone.
+                                                                                                           
 let wild                 = null
 let wildRate = DEFAULT_RATE
 // The ball chosen on this computer. The last one gone, it stays chosen.
@@ -299,8 +303,13 @@ let pitch               = null
 // a new start, it is no second one.
 // `isUnknown`: a write of it had no answer, so it may be kept already. `refusal`: why it could not be kept, told as the
 // ball opens.
-                                                                                        
+                                                                                                
 let catching               = null
+// A ball that hit, taken from the Bag in the write whose act is `id`. `left`: how many more there were then; below 0,
+// another computer had thrown the last one meanwhile.
+                                                        
+// Those that a Pokémon broke out of, until the save is written without them.
+let opened                                      = []
 // What can wait does while a ball is out, as a look at the save holds up the drawing. Not for ever: a ball can wait too.
 const landed = async ($                 ) => {
   for (let n = 0; pitch && n < 25; n++) await $.clock.sleep(200)
@@ -1301,7 +1310,19 @@ async function feedCandy($                 , query        , item      )         
 // `qty` of the item or ticket `id`, as the Mart posts it.
 export async function buyItem($                 , id         , qty         )                                {
   const why = noSale(id, qty)
-  return why ? { text: why, isError: true } : make($, (s, ledgers) => purchase(s, ledgers, String(id), Number(qty)))
+  if (why) return { text: why, isError: true }
+  const { text, isError } = await make($, (s, ledgers) => purchase(s, ledgers, String(id), Number(qty)))
+  return { text: isError ? text : chooseBought($, String(id), Number(qty), text), isError }
+}
+
+// Buying a ball is choosing it. `text`: what is said of any other purchase.
+function chooseBought($                 , id        , qty        , text        )         {
+  // Refused where the other computer used it up at once.
+  if (itemById(id)?.kind !== 'ball' || !useBall($, id).isDone) return text
+  const { name, off } = ballsHere().rows.find(b => b.id === id) 
+  const [what, are, wait] =
+    qty === 1 ? [withArticle(name), 'It is', 'It waits'] : [`${qty} ${name}s`, 'They are', 'They wait']
+  return `You bought ${what}. ${off?.startsWith('it waits') ? `${wait} ${BALLS[id] .waits}` : `${are} in use now`}.`
 }
 
 // The Mart by tab with prices, for a bare `/pokemon buy`.
@@ -2196,14 +2217,36 @@ async function spawnWild($                 , query = '')                        
     wake()
     closeMart($)
     closeMenu($)
-    $.ui.toast(`${isShiny ? '✨ Shiny! ' : ''}A wild ${mon.name} appeared! Click it to throw a ball.`, {
-      timeoutMs: 3000,
-    })
+    const text = welcome() 
+    $.ui.toast(text, { timeoutMs: /ball\.$/i.test(text) ? 3000 : LONG_TOAST_MS })
     await mutate($, s => recordSeen(s, pick.species, isShiny, Date.now()))
   } catch (err) {
     await report($, err)
   }
   return null
+}
+
+/**
+ * What is told of the visitor that stepped out: the ball a click throws now, and why where that isn't the one in use, or
+ * which other of yours would do better. Null with nobody there.
+ */
+export function welcome()                {
+  if (!wild) return null
+  const { name, isShiny } = wild.mon
+  const told = `${isShiny ? '✨ Shiny! ' : ''}A wild ${name} appeared! Click it to throw`
+  const balls = ballSign()
+  if (!balls) return `${told} a ball.`
+  const rowOf = (id        ) => balls.rows.find(r => r.id === id) 
+  const [flies, mine] = [rowOf(balls.next), rowOf(balls.inUse)]
+  const better = balls.rows
+    .filter(r => r.count && r.on && r.chance  > flies.chance )
+    .sort((a, b) => b.chance  - a.chance )[0]
+  const more = !mine.off
+    ? better && ` Your ${better.name} is better now: ${better.on}.`
+    : flies.chance === 1
+      ? ` That always catches ${name}, so your ${mine.name} stays in the Bag.`
+      : ` Your ${mine.name} waits ${BALLS[mine.id] .waits}.`
+  return `${told} ${withArticle(flies.name)}.${more ?? ''}`
 }
 
 // A left click on the band: a Poké Ball at that spot while a wild Pokémon is out of the grass, one at a time. With
@@ -2224,7 +2267,9 @@ function throwAt($                 , click       ) {
   const to = { x, y: ys[ys.length - 1] ?? 0 }
   // The ball comes to rest with its bottom on the ground row, in front of the Pokémon's middle.
   const rest = restSpot(place.left, place.img.width, band.total, height)
-  pitch = startThrow({ x: -3, y: height - 2 }, to, rest, isHit, wildRate)
+  const ball = ballsHere().next
+  const rate = wildRate * BALLS[ball] .times(momentNow())
+  pitch = { ...startThrow({ x: -3, y: height - 2 }, to, rest, isHit, rate), ball }
   if (isHit) status = holdWild(status, true)
   $.ui.invalidate('ui.render')
 }
@@ -2247,7 +2292,7 @@ function startCatch($                 ) {
     evolutions: 0,
     isCaught: true,
   }
-  catching = { visitor: wild, caught }
+  catching = { id: caught.id, ball: pitch.ball , visitor: wild, caught }
   pitch = { ...pitch, isSaving: true }
   background($, keepCatch($, catching))
 }
@@ -2274,7 +2319,7 @@ async function keepCatch($                 , it       ) {
         isStray = !isStored && isStrayIn(visitor, s.journey.current)
         if (isStored || isStray || isNoRoom(s)) return s
         isStored = true
-        return withAct(storeCaught(recordCaught(s, pick.species, Date.now()), caught).save, caught.id)
+        return withAct(storeCaught(recordCaught(takeBall(s, it), pick.species, Date.now()), caught).save, caught.id)
       })
       break
     } catch (err) {
@@ -2289,14 +2334,19 @@ async function keepCatch($                 , it       ) {
 
 function showCatch($                 ) {
   if (!catching) return
-  const { caught, visitor } = catching
+  const it = catching
+  const { caught, visitor } = it
   const { mon } = visitor
   catching = wild = null
   status = { ...status, wild: null }
   // In neither, it was released before the ball had shut.
   const isInParty = save.party.some(m => m.id === caught.id)
   const where = isInParty ? ' It joined your party.' : isOwned(save, caught.id) ? ' It was sent to the PC Box.' : ''
-  $.ui.toast(`Gotcha! ${mon.isShiny ? '✨ Shiny ' : ''}${mon.name} was caught!${where}`)
+  const more = noneLeft(it)
+  $.ui.toast(
+    `Gotcha! ${mon.isShiny ? '✨ Shiny ' : ''}${mon.name} was caught!${where}${more}`,
+    more ? { timeoutMs: LONG_TOAST_MS } : undefined,
+  )
   feel('cheer')
   if (isInParty)
     background(
@@ -2326,15 +2376,55 @@ function dismissStrayVisitor($                 ) {
   $.ui.toast(ranOff(wild, save.journey.current))
 }
 
-function afterThrow($                 , event            ) {
+function afterThrow($                 , event            , { ball = FREE_BALL, flees }       ) {
+  if (event === 'missed' && ball !== FREE_BALL)
+    $.ui.toast(`Missed.${noneLeft({ id: '', ball }) || ` Your ${itemName(ball)} came back.`}`)
   if (event === 'broke-free') {
     status = hopWild(status)
     if (catching?.refusal) $.ui.toast(catching.refusal)
+    // Else the ball only opened as the party sailed away.
+    else if (wild && !isStrayIn(wild, save.journey.current)) background($, breakFree($, wild, ball, flees))
     catching = null
   }
   if (event === 'released') status = holdWild(status, false)
   else if (event === 'fled') status = fleeWild(status, band?.total ?? 0, wild?.left.width ?? 0)
   else if (event === 'caught') showCatch($)
+}
+
+// `it` is out of the ball again, which is used up. Told where that changes what flies next.
+async function breakFree($                 , it         , ball        , flees         ) {
+  const nth = (it.broke = (it.broke ?? 0) + 1)
+  let more = ''
+  if (ball === FREE_BALL) {
+    const { next } = ballsHere()
+    if (next !== FREE_BALL && !flees)
+      more = ` Your ${itemName(next)} flies next: ${BALLS[next] .times(momentNow())} times the chance.`
+  } else {
+    const spent = { id: newId(), ball }
+    opened = [...opened, spent]
+    await useUp($, spent)
+    more = noneLeft(spent)
+  }
+  // The next ball may have caught it by then, or it broke out of that too.
+  if (!more || (!flees && (wild?.mon !== it.mon || wild.broke !== nth))) return
+  const canThrow = !flees && (!pitch || pitch.phase === 'burst')
+  const text = `${it.mon.name} ${flees ? 'ran away.' : 'broke free!'}${more}${canThrow ? ' Click it to try again.' : ''}`
+  $.ui.toast(text, { timeoutMs: LONG_TOAST_MS })
+}
+
+// Once the save is written without `it`. Where that fails for sure, the ball is back in the Bag.
+async function useUp($                 , it                         ) {
+  for (;;)
+    try {
+      await landed($)
+      await mutate($, s => (s.acts?.includes(it.id) ? s : withAct(takeBall(s, it), it.id)))
+      break
+    } catch (err) {
+      it.isUnknown ||= isUnsure(err)
+      if (!it.isUnknown) break
+      await $.clock.sleep(1000)
+    }
+  opened = opened.filter(o => o !== it)
 }
 
 function openMart($                 , tab = 0) {
@@ -3318,6 +3408,7 @@ async function changeAct($                 , act                              , 
     return answer
   }
   if (act.do === 'sail') answer.text = setSail($, from, regionById(act.to))
+  if (act.do === 'buy') answer.text = chooseBought($, act.id, act.qty, answer.text)
   if (act.do === 'keep' || act.do === 'fresh') openDueDialog($)
   if (asked) startScreen($)
   const drawn = refreshParty($)
@@ -3368,19 +3459,43 @@ const momentNow = ()         => ({
     broke: wild.broke ?? 0,
   },
 })
+const isTaken = (s      , it       ) => Boolean(s.acts?.includes(it.id))
+// `s` without the ball of `it`. With none there another computer threw the last one too, and nobody owes it.
+function takeBall(s      , it       )       {
+  const owed = opened.filter(o => o.id !== it.id && o.ball === it.ball && !isTaken(s, o)).length
+  it.left = (s.bag?.[it.ball] ?? 0) - owed - 1
+  return takeFromBag(s, it.ball)
+}
+// `s` with the Bag as it is shown: a ball that opened is gone at once, however long its write takes, and one still shut
+// is there, or the count would tell of the catch before the ball does.
+function asShown(s      )       {
+  const isEarly = catching && (catching.left ?? -1) >= 0 && isTaken(s, catching)
+  const now = opened.reduce((all, it) => (isTaken(s, it) ? all : takeFromBag(all, it.ball)), s)
+  return isEarly ? { ...now, bag: { ...now.bag, [catching .ball]: (now.bag?.[catching .ball] ?? 0) + 1 } } : now
+}
+const ballsHere = (choice = chosen) => ballsNow(asShown(save).bag ?? {}, choice, momentNow())
+// What to say once there is none of that kind any more.
+function noneLeft({ ball, left = -1 }       )         {
+  if (ball === FREE_BALL || asShown(save).bag?.[ball]) return ''
+  const who = left ? 'Your other computer used the' : 'That was your'
+  return ` ${who} last ${itemName(ball)}.${ballsHere().next === FREE_BALL ? ' The free Poké Ball flies next.' : ''}`
+}
 /** What the strip's sign of the balls shows; null while it has none: nobody is out, or none was bought. */
-export const ballSign = ()               =>
-  wild && Object.keys(ballsOf(save)).length ? ballsNow(save.bag ?? {}, chosen, momentNow()) : null
+export function ballSign()               {
+  if (!wild) return null
+  wild.hasSign ||= Object.keys(ballsOf(asShown(save))).length > 0
+  return wild.hasSign ? ballsHere() : null
+}
 
-// No change of the save: it waits for nothing, and nothing waits for it.
+// No change of the save: it is in use at once, and kept when its turn comes.
 function useBall($                 , id        )         {
-  const ball = ballsNow(save.bag ?? {}, id, momentNow())
+  const ball = ballsHere(id)
   const { name = 'such ball' } = ball.rows.find(b => b.id === id) ?? {}
   if (ball.inUse !== id) return { text: `You have no ${name}.`, isDone: false }
   chosen = id
   background(
     $,
-    $.store.get('ball').then(() => $.store.set('ball', id)),
+    queued(() => $.store.get('ball').then(() => $.store.set('ball', chosen))),
   )
   $.ui.invalidate('ui.render')
   return { text: `${name} ${wild && ball.next === id ? 'flies next' : 'is in use'}.`, isDone: true }
@@ -3398,10 +3513,10 @@ export function look()              {
   // One that evolves is shown as it was until its screen has played.
   if (looked && (doing?.do === 'evolve' || (screen && !screen.isPreview))) return looked.desk
   const at = whereAndWhen()
-  const balls = [chosen, wild, wild?.broke, wildRate, phaseNow()]
+  const balls = [chosen, wild, wild?.broke, wildRate, phaseNow(), opened, catching]
   const of = [save, extra, cash, times, works, at.now.landscape, at.now.phase, at.isFullMoon, ...balls]
   if (!looked || of.some((it, i) => it !== looked .of[i]))
-    looked = { of, desk: deskOf({ save: view(), cash, ...at, ball: chosen, moment: momentNow() }) }
+    looked = { of, desk: deskOf({ save: asShown(view()), cash, ...at, ball: chosen, moment: momentNow() }) }
   return looked.desk
 }
 
@@ -3432,6 +3547,7 @@ export const glance = () => ({
   sky: [phaseNow(), landscapeNow(), weatherNow(), moonNow()],
   wild: wild && { name: wild.mon.name, x: status.wild?.x, isOut: isWildAimable() },
   ball: pitch?.phase ?? null,
+  thrown: pitch?.ball ?? null,
   menu: menu?.id ?? null,
   isDrawn: band !== null,
   // A click on the strip asks for the first partner.
@@ -3483,9 +3599,10 @@ async function tick($                 ) {
   if (isWaiting) status = { ...status, wild: visitor }
   status = stir(status, weatherNow(), actorsNow(), isAsleep(status))
   if (pitch) {
-    const { pitch: next, event } = stepThrow(pitch)
+    const was = pitch
+    const { pitch: next, event } = stepThrow(was)
     pitch = next
-    if (event) afterThrow($, event)
+    if (event) afterThrow($, event, pitch ?? was)
     else if (pitch?.phase === 'wobble' && pitch.isCaught && !catching) startCatch($)
   }
   if (!status.wild) wild = null
@@ -3811,6 +3928,7 @@ export const register           = on => {
     for (const beat of beats) beat.cancel()
     ready = load($)
     if (catching && pitch?.isSaving) background($, keepCatch($, (catching = { ...catching, isUnknown: true })))
+    for (const it of opened) background($, useUp($, Object.assign(it, { isUnknown: true })))
     startupSettled = ready
       .then(() => start($, e.isAgain))
       .catch(err => report($, err))

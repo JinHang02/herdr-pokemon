@@ -1,0 +1,163 @@
+// The game on several computers that share a party, on a clock of its own and over a line that is slow and drops.
+import assert from 'node:assert/strict'
+import { setImmediate as soon } from 'node:timers/promises'
+
+import { createEngine } from '../../src/engine/claude-code'
+import type { Act, Answer, Balls, Desk } from '../../src/game/desk'
+import { CLEAR } from '../../src/game/sprite'
+import { createHost, fileKeeper } from '../../src/herdr/host'
+import type { Io } from '../../src/herdr/host'
+import { createCore, docKeeper } from '../../src/herdr/shared'
+import { ART, fox, LIST } from '../game/world'
+import { createCores } from './core'
+
+const VISITOR = 1
+// Always the same games.
+export function seeded(seed: number) {
+  let n = seed
+  return () => {
+    n = (n + 0x6d2b79f5) | 0
+    let t = Math.imul(n ^ (n >>> 15), 1 | n)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32
+  }
+}
+
+let copies = 0
+/** @param now the time it starts at. */
+export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
+  let waits: { due: number; fn: () => void }[] = []
+  const cores = createCores('a', 'b')
+  // How often an answer is lost, and until when the computer that lost one hears nothing more.
+  const line = { drops: 0, cutMs: 0, cut: {} as Record<string, number> }
+  const after = (ms: number, fn: () => void) => {
+    const wait = { due: now + ms, fn }
+    waits.push(wait)
+    return { cancel: () => void (waits = waits.filter(w => w !== wait)) }
+  }
+  const sleep = (ms: number) => new Promise<void>(resolve => after(ms, resolve))
+  async function advance(ms: number) {
+    const end = now + ms
+    for (;;) {
+      await soon()
+      const due = Math.min(...waits.map(w => w.due))
+      if (due > end) break
+      now = Math.max(now, due)
+      const over = waits.filter(w => w.due <= now)
+      waits = waits.filter(w => w.due > now)
+      for (const wait of over) wait.fn()
+    }
+    now = end
+  }
+  async function until(check: () => unknown, what: string) {
+    for (let i = 0; i < 2000 && !check(); i++) await advance(50)
+    assert.ok(check(), what)
+  }
+
+  /**
+   * The game on the computer `id`, over the document that `a` keeps.
+   * @param files what it left when it was closed.
+   */
+  async function player(id: string, files = new Map<string, string>()) {
+    let isClosed = false
+    const toasts: string[] = []
+    const read = async (path: string) => files.get(path) ?? null
+    const answer = cores.execOn(id, { read })
+    const io: Io = {
+      read,
+      write: async (path, text) => void files.set(path, text),
+      async exec(cmd, args) {
+        await sleep(random() * 150)
+        if (isClosed) return new Promise(() => {})
+        if (now < (line.cut[id] ?? 0)) throw new Error('timed out')
+        const isSet = cores.asked.length
+        if (random() < line.drops) cores.dropNext = random() < 0.3 ? 'before' : 'after'
+        const said = await answer(cmd, args).catch(err => {
+          if (cores.asked.length > isSet) line.cut[id] = now + line.cutMs
+          throw err
+        })
+        await sleep(random() * 150)
+        return said
+      },
+      fetch: async url => ({
+        status: 200,
+        text: url.endsWith('pokemon.json')
+          ? JSON.stringify(LIST)
+          : url.includes('colorscripts')
+            ? ART
+            : JSON.stringify(
+                url.includes('pokemon-species') ? { evolution_chain: { url: 'https://x/1/' } } : { chain: fox },
+              ),
+      }),
+      agents: () => [],
+      now: () => now,
+      after: (ms, fn) => after(ms, () => void (isClosed || fn())),
+      toast: text => void toasts.push(text),
+      redraw() {},
+      fill() {},
+      home: '/home',
+      dataDir: '/data',
+      claudeDir: '/claude',
+      codexDir: '/codex',
+      piDir: '/pi',
+      hook: '/hook',
+    }
+    const keeper = docKeeper(io, createCore(io), id === 'a' ? null : 'a', id, () => {})
+    // `register` keeps its state in module variables: each computer plays its own copy.
+    const { register, glance, ballSign, look } = await import(`../../src/game/register.ts?test=${9000 + ++copies}`)
+    const host = createHost(io, { ...keeper, local: fileKeeper(io, false) })
+    const engine = createEngine(register, host)
+    const draw = (): Promise<any> =>
+      engine.render('AbovePrompt', { maxRows: 14, bodyColumns: 200 }, { surface: 'terminal', place: 'strip' })
+    void engine.call('session.start', { surface: 'terminal', isInteractive: true })
+    await advance(5000)
+    await draw()
+    return {
+      toasts,
+      files,
+      glance,
+      sign: (): Balls | null => ballSign(),
+      desk: (): Desk => look(),
+      // In the middle of whatever it does.
+      close: () => void (isClosed = true),
+      use: (ball: string) =>
+        void engine.call('ui.message', { surface: 'terminal', place: 'strip', element: 'ball', data: { id: ball } }),
+      command: async (command: string, args: string): Promise<string> =>
+        (await engine.call('command.run', { command, args, presentation: {} })).text,
+      settle: (id: string): Promise<boolean> => engine.call('desk.settle', { id }),
+      act: (act: Act, id?: string): Promise<Answer> => engine.call('desk.do', { act, id }),
+      wild: (name: string) => void engine.call('command.run', { command: 'pokemon-play', args: `wild ${name}` }),
+      // As after Herdr has cut some of it off.
+      again() {
+        void host.store.letGo()
+        void engine.call('session.start', { surface: 'terminal', isInteractive: true, isAgain: true })
+      },
+      async add(): Promise<Answer> {
+        const e = { command: 'pokemon', args: 'add pichu', presentation: {} }
+        const { text } = await engine.call('command.run', e)
+        return { text, isDone: /joined|went|came|sent/.test(text) }
+      },
+      /**
+       * @param roll what the throw's chances are held against: 0 catches with any ball.
+       * @param isAimed at the visitor, else at the sky.
+       */
+      async click(roll = () => 0, isAimed = true) {
+        const { scene } = (await draw()).props.children.find((c: any) => c.type === 'Raster').props
+        const at = scene.layers.find((l: any) => l.who === VISITOR)
+        if (!at) return
+        const n = at.img.pixels.findIndex((c: number) => c !== CLEAR)
+        const { width } = at.img
+        const [x, y] = isAimed
+          ? [at.left + (n % width) + 0.5, (at.top + Math.floor(n / width) + 0.5) / 2]
+          : [100.5, 0.5]
+        const data = { x: Math.floor(x), y: Math.floor(y), fine: { x, y } }
+        const own = Math.random
+        Math.random = roll
+        const sent = engine.call('ui.message', { surface: 'terminal', place: 'strip', element: 'aim', data })
+        Math.random = own
+        await sent
+      },
+    }
+  }
+  return { cores, line, advance, until, player, now: () => now }
+}

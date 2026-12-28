@@ -5,6 +5,7 @@ import type { TestContext } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { FREE_BALL } from '../../src/game/items'
+import { CLEAR } from '../../src/game/sprite'
 import { member } from '../game/world'
 import { createCores } from './core'
 import { away, open, save, STORE, stored } from './opened'
@@ -97,4 +98,56 @@ test('with a shared party the balls are shared, and each computer has its own ch
     ],
   )
   assert.equal(JSON.parse(cores.get('a').value.store).ball, undefined)
+})
+
+test('what a window held back names the ball that flies by then, and a word on a ball is not said again', async t => {
+  const it = await playing(t, files({ 'great-ball': 1, 'ultra-ball': 1 }))
+  await it.game.act({ do: 'ball', id: 'great-ball' })
+  await it.game.command('pokemon-play', 'wild raichu')
+  await it.until(() => signOf(it))
+  assert.equal(it.box.toasts.at(-1), 'A wild Raichu appeared! Click it to throw a Great Ball.')
+  await it.game.input('strip', { ball: 'great-ball' })
+  const { length } = it.box.toasts
+  it.game.opened(true)
+  await it.game.act({ do: 'ball', id: 'ultra-ball' })
+  it.game.opened(false)
+  assert.deepEqual(it.box.toasts.slice(length), ['A wild Raichu appeared! Click it to throw an Ultra Ball.'])
+})
+
+test('while nothing can be saved no ball is used up, and none is called the last', async t => {
+  const it = await playing(t, files({ 'great-ball': 1 }))
+  await it.game.act({ do: 'ball', id: 'great-ball' })
+  await it.until(() => stored(it.box.files).ball)
+  const state = () => it.game.state() as any
+  for (const [roll, said] of [
+    [0.999, []],
+    [0, ["Raichu couldn't be kept: the save can't be written now."]],
+  ] as const) {
+    if (!state().wild) await it.game.command('pokemon-play', 'wild raichu')
+    await it.until(() => state().wild?.isOut)
+    await sleep(500)
+    it.box.full = true
+    for (let tries = 0; tries < 100 && state().ball !== 'shrink'; tries++, await sleep(50)) {
+      const drawn = it.view()
+      const at = drawn?.kind === 'pixels' && !state().ball && drawn.scene.layers.find((l: any) => l.who === 1)
+      if (!at) continue
+      const n = at.img.pixels.findIndex((c: number) => c !== CLEAR)
+      const { random } = Math
+      Math.random = () => roll
+      await it.game.input('strip', {
+        x: at.left + (n % at.img.width) + 0.5,
+        y: at.top + Math.floor(n / at.img.width) + 0.5,
+      })
+      Math.random = random
+    }
+    assert.equal(state().thrown, 'great-ball')
+    const { length } = it.box.toasts
+    await it.until(() => !state().ball)
+    await sleep(1000)
+    const told = it.box.toasts.slice(length)
+    assert.deepEqual(told, said)
+    assert.equal(signOf(it)!.rows.find(r => r.id === 'great-ball')!.count, 1)
+    it.box.full = false
+  }
+  assert.deepEqual(stored(it.box.files).save.bag, { 'great-ball': 1 })
 })

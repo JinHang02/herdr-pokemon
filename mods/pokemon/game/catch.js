@@ -28,7 +28,7 @@ import { CLEAR } from './sprite.js'
                                                         
                
  
-                                                                      
+                                                                                 
 
 // The capture rate when PokeAPI can't say: about one ball in six.
 export const DEFAULT_RATE = 45
@@ -222,13 +222,15 @@ function nextPhase(p       )                    {
   return null
 }
 
-// One tick of a throw; the event marks a phase starting (a catch, a break-free) or the throw ending after a burst.
+// One tick of a throw; the event marks a phase starting (a miss, a catch, a break-free) or the throw ending after a
+// burst.
 export function stepThrow(p       )                                              {
   if (p.t + 1 < LENGTH[p.phase](p)) return { pitch: { ...p, t: p.t + 1 } }
   if (p.phase === 'wobble' && p.isSaving) return { pitch: { ...p, t: p.t + 1 - WOBBLE } }
   const phase = nextPhase(p)
   if (!phase) return p.phase === 'burst' ? { pitch: null, event: p.flees ? 'fled' : 'released' } : { pitch: null }
   const pitch = { ...p, phase, t: 0 }
+  if (phase === 'miss') return { pitch, event: 'missed' }
   if (phase === 'caught') return { pitch, event: 'caught' }
   if (phase === 'burst') return { pitch, event: 'broke-free' }
   return { pitch }

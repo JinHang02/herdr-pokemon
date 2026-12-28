@@ -115,7 +115,7 @@ test('the phases in order: a catch, a break-free that walks on, one that flees, 
     events: ['broke-free', 'fled'],
     ran: FLY + SHRINK + DROP + BURST,
   })
-  expect(playOut(startThrow(A, B, C, false, 45, () => 0))).toEqual({ events: [], ran: FLY + MISS })
+  expect(playOut(startThrow(A, B, C, false, 45, () => 0))).toEqual({ events: ['missed'], ran: FLY + MISS })
 })
 
 test('the ball flies in from off the bottom-left on an arc, spinning, and lands on the clicked pixel', () => {

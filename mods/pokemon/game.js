@@ -6,7 +6,7 @@ import { outsideBox } from './game/commands.js'
 import Dialog from './game/dialog.js'
                                                 
 import Mart, { martRows } from './game/mart.js'
-import { ballSign, glance, hasScreen, isBatched, isVisited, look as deskNow, register } from './game/register.js'
+import { ballSign, glance, hasScreen, isBatched, isVisited, look as deskNow, register, welcome } from './game/register.js'
 import { LEDGER, loadLedger, newId, UNSURE } from './game/save.js'
 import Pill from './game/shop.js'
                                            
@@ -564,9 +564,10 @@ const takeDown = (its              ) => {
   }
 }
 // Two ask for a click on the strip, which may be too late by then, and one for a choice made in the window meanwhile. One
-// more in the box the window tells by itself, and that there is no room the next ball says again.
+// more in the box the window tells by itself, and that there is no room the next ball says again. Of the balls, others may
+// have been bought or chosen meanwhile, and the strip has a sign of them.
 const isStillSo = (text        ) =>
-  !/^(Gotcha! |There's no more room )/.test(text) &&
+  !/^(Gotcha! |There's no more room )| Ball\b/.test(text.replace(/^.* appeared! .*/, '')) &&
   (text.includes(' is ready to evolve!')
     ? !game.desk()?.isResting &&
       Boolean(game.desk()?.party.some(m => m.ready === 'yes' && text.startsWith((m.isShiny ? 'Shiny ' : '') + m.name)))
@@ -577,7 +578,8 @@ const isStillSo = (text        ) =>
 const tellHeld = () => {
   const texts = [...held]
   held.clear()
-  for (const [text, { ms, action }] of texts) if (isStillSo(text)) io.toast(text, ms, action)
+  for (const [text, { ms, action }] of texts)
+    if (isStillSo(text)) io.toast((text.includes(' appeared! Click it') && welcome()) || text, ms, action)
 }
 
 export const game = {
