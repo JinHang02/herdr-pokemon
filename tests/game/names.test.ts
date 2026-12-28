@@ -240,7 +240,7 @@ for (const [owned, saved] of plainOnes)
       const w = await begin($, on, saved)
       const ids = [...saved.party, ...(saved.box ?? [])].map(m => m.id)
       expect(await cmd($, 'pokemon', 'shiny eevee')).toBe(
-        "✨ A wild Eevee appeared! It's your new lead. Pikachu (Lv 1) went into the PC Box.",
+        "✨ Shiny! A wild Eevee appeared! It's your new lead. Pikachu (Lv 1) went into the PC Box.",
       )
       const s = w.saveNow()
       expect(s.party[0]?.isShiny).toBe(true)

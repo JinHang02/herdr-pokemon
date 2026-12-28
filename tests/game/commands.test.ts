@@ -182,7 +182,7 @@ test('/pokemon-play brings a wild Pokémon and shows the sky it is asked for', K
 test('/pokedex shows sightings and the party', KIT, async ($, on) => {
   await begin($, on, { ...emptySave(), party: [member('pikachu')] })
   await cmd($, 'pokemon', 'add eevee')
-  await cmd($, 'pokemon', 'add shiny vaporeon')
+  expect(await cmd($, 'pokemon', 'add shiny vaporeon')).toBe('✨ Shiny! Vaporeon joined your party!')
   const dex = await cmd($, 'pokedex')
   // Eevee may be a lucky shiny (1 in 32); the asked-for Vaporeon always is.
   expect(dex).toMatch(/Pokédex: 3 \/ 905 seen · 0 caught · [12] shiny/)
@@ -1122,7 +1122,7 @@ test('shiny twins asked for when neither is shiny: a new shiny one leads, and bo
     party: [member('pikachu', { id: 'p' }), member('eevee', { id: 'e1' }), member('eevee', { id: 'e2' })],
   })
   expect(await cmd($, 'pokemon', 'shiny eevee')).toBe(
-    "✨ A wild Eevee appeared! It's your new lead. Pikachu (Lv 1) went into the PC Box.",
+    "✨ Shiny! A wild Eevee appeared! It's your new lead. Pikachu (Lv 1) went into the PC Box.",
   )
   expect(
     w

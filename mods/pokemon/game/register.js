@@ -970,7 +970,7 @@ async function setLead($                 , query        )                  {
     }
     const s = recordSeen(latest, caught.species, caught.isShiny, Date.now())
     isCaught = true
-    text = `${caught.isShiny ? '✨ ' : ''}A wild ${displayName(caught.species, caught.form)} appeared! It's your new lead.`
+    text = `${caught.isShiny ? '✨ Shiny! ' : ''}A wild ${displayName(caught.species, caught.form)} appeared! It's your new lead.`
     if (gone) text += ` ${nameOf(gone)} (Lv ${levelWithLedger(gone)}) went into the PC Box.`
     return {
       ...s,
@@ -999,7 +999,7 @@ async function addMember($                 , query        )                  {
   const name = displayName(caught.species, caught.form)
   let text = ''
   await mutate($, s => {
-    text = `${caught.isShiny ? '✨ ' : ''}${name} joined your party!`
+    text = `${caught.isShiny ? '✨ Shiny! ' : ''}${name} joined your party!`
     if (s.party.length >= MAX_PARTY) text = `Your party is full (${MAX_PARTY}). ${MAKE_ROOM}`
     else return { ...recordSeen(s, caught.species, caught.isShiny, Date.now()), party: [...s.party, caught] }
     return s
@@ -1687,7 +1687,7 @@ async function announceReady($                 ) {
   const there = (await read($, party)).map(d => d.key)
   for (const m of told) {
     const how = there.includes(m.id) ? ' Click it in the strip, then EVOLVE.' : ''
-    $.ui.toast(`${callOf(m)} is ready to evolve!${how}`, { timeoutMs: 6000 })
+    $.ui.toast(`${m.isShiny ? 'Shiny ' : ''}${callOf(m)} is ready to evolve!${how}`, { timeoutMs: 6000 })
   }
 }
 

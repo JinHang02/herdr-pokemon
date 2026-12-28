@@ -253,6 +253,19 @@ test('a Pokémon that stops being ready, here or in another session, loses its r
   await until($, () => w.saveNow().party[0]?.species === 'mantine')
 })
 
+test('a shiny one and a plain one ready at once are told apart', async ($, on) => {
+  const at = { xp: xpForLevel(16) }
+  const w = await begin($, on, {
+    ...emptySave(),
+    party: [member('charmander', { id: 'a', ...at }), member('charmander', { id: 'b', isShiny: true, ...at })],
+  })
+  await until($, () => w.toasts.length > 1)
+  expect(w.toasts).toEqual([
+    'Charmander is ready to evolve! Click it in the strip, then EVOLVE.',
+    'Shiny Charmander is ready to evolve! Click it in the strip, then EVOLVE.',
+  ])
+})
+
 test("one evolved in another session isn't ready in its new form, and is told about when it is", async ($, on) => {
   const w = await begin($, on, { ...emptySave(), party: [member('charmander', { xp: xpForLevel(16) })] })
   await until($, () => w.toasts.length > 0)
