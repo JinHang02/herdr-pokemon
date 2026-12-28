@@ -154,7 +154,7 @@ export default async function (box) {
   await isSaved(s => of(s, 'c').heldItem === 'everstone')
   await menuOf('charmander')
   await click('EVOLVE')
-  await says("Won't evolve while it holds the everstone")
+  await says("Won't evolve by itself while it holds the", 'Everstone')
   shot('menu-evolve-stopped')
   await click('LET IT EVOLVE AGAIN')
   await isSaved(s => !of(s, 'c').heldItem)

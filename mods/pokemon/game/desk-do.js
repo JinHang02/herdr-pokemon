@@ -123,7 +123,7 @@ export function hold(s      , id        , item      )       {
   const back = !old
     ? ''
     : old === 'everstone'
-      ? ` It dropped its everstone${again}.`
+      ? ` It dropped its Everstone${again}.`
       : ` Its ${itemName(old)} went back to your Bag.`
   return done(
     withMember(after, { ...m, heldItem: item.id }),
@@ -140,7 +140,7 @@ export function take(s      , id        )       {
   if (heldItem === 'everstone')
     return done(
       withMember(s, rest),
-      `${callOf(m)} dropped its everstone${growsByItself(m) ? ' and can evolve again' : ''}.`,
+      `${callOf(m)} dropped its Everstone${growsByItself(m) ? ' and can evolve again' : ''}.`,
     )
   const after = putInBag(s, heldItem)
   if (!after) return refuse(s, bagFull(itemName(heldItem)))

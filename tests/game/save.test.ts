@@ -401,7 +401,7 @@ test('the party lists levels, xp to go and when each evolves', () => {
     [
       'Your party:',
       '  Lead  Pikachu    Lv 4  (24 xp to Lv 5)  · evolves at Lv 30',
-      '  2.    Eevee      Lv 1  (4 xp to Lv 2)   · everstone',
+      '  2.    Eevee      Lv 1  (4 xp to Lv 2)   · Everstone',
       '  3.    Charizard  Lv 1  (4 xp to Lv 2)   · final form',
       '  4.    Mew        Lv 1  (4 xp to Lv 2)',
     ].join('\n'),

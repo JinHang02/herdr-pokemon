@@ -214,9 +214,9 @@ describe('items', () => {
     }
     const holds = (name: string) => [
       `${name} holds an Everstone: it won't evolve by itself.`,
-      `${name} dropped its everstone and can evolve again.`,
+      `${name} dropped its Everstone and can evolve again.`,
     ]
-    const done = (name: string) => [`${name} is now holding an Everstone.`, `${name} dropped its everstone.`]
+    const done = (name: string) => [`${name} is now holding an Everstone.`, `${name} dropped its Everstone.`]
     assert.deepEqual(still('eevee'), holds('Eevee'))
     assert.deepEqual(still('combee', { gender: 'female' }), holds('Combee'))
     // One evolves with a stone alone, one never did, two are the last or have no way.
@@ -230,8 +230,8 @@ describe('items', () => {
         id: 'm',
         item: 'lucky-egg',
       }).text
-    assert.equal(swapped('eevee'), 'Eevee is now holding a Lucky Egg. It dropped its everstone and can evolve again.')
-    assert.equal(swapped('mew'), 'Mew is now holding a Lucky Egg. It dropped its everstone.')
+    assert.equal(swapped('eevee'), 'Eevee is now holding a Lucky Egg. It dropped its Everstone and can evolve again.')
+    assert.equal(swapped('mew'), 'Mew is now holding a Lucky Egg. It dropped its Everstone.')
   })
 
   test("nothing goes over 999, to a boxed one, or into a hand that isn't for it", () => {

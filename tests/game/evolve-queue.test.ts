@@ -74,7 +74,7 @@ test(
     const s = w.saveNow()
     w.store.set('save', { ...s, party: [s.party[1], s.party[2], member('caterpie', { id: 'k', ...plain })] })
     const from = published.length
-    expect(await cmd($, 'pokemon', 'take charmander')).toBe('Charmander dropped its everstone and can evolve again.')
+    expect(await cmd($, 'pokemon', 'take charmander')).toBe('Charmander dropped its Everstone and can evolve again.')
     // The animation's first frames show the old form in colour: Charmander's, not the released Pikachu's.
     let isOwn = false
     for (let i = 0; i < 6 && !isOwn; i++) {

@@ -133,7 +133,7 @@ test(
     ])
     // The one holding something, when just one is: no list needed.
     expect(await cmd($, 'pokemon', 'take eevee')).toContain('Which Eevee?')
-    expect(await cmd($, 'pokemon', 'take eevee 1')).toBe('Eevee dropped its everstone and can evolve again.')
+    expect(await cmd($, 'pokemon', 'take eevee 1')).toBe('Eevee dropped its Everstone and can evolve again.')
     expect(await cmd($, 'pokemon', 'take eevee')).toBe("Eevee's Lucky Egg went back to your Bag.")
     expect(held()).toEqual([
       ['-', '-'],

@@ -217,7 +217,7 @@ test('EVOLVE stops and restarts evolving as /pokemon everstone does', KIT, async
     "Won't evolve by itself while it holds the Everstone",
   )
   await choose(band, 'LET IT EVOLVE AGAIN')
-  expect(last(w.toasts)).toBe('Eevee dropped its everstone and can evolve again.')
+  expect(last(w.toasts)).toBe('Eevee dropped its Everstone and can evolve again.')
 })
 
 test('EVOLVE INTO … NOW evolves one that is ready, even one whose id reads like a level', SLOW, async ($, on) => {

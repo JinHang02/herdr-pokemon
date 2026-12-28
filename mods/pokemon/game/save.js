@@ -732,7 +732,7 @@ export function evolvesText(m        )         {
 // must not push the others to the right.
 function memberColumns(m        , isReady = false)           {
   const lv = level(m.xp)
-  const evolves = isReady ? 'ready to evolve' : m.heldItem === 'everstone' ? 'everstone' : evolvesText(m)
+  const evolves = isReady ? 'ready to evolve' : m.heldItem === 'everstone' ? 'Everstone' : evolvesText(m)
   return [
     `${nameOf(m)}${m.nickname ? ` (${displayName(m.species, m.form)})` : ''}${m.isCaught ? ' ◓' : ''}`,
     `Lv ${lv}`,
