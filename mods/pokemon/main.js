@@ -1,6 +1,6 @@
 import { Button, h_flex, ScrollHandle, v_flex } from 'gpui-base'
 import { div, View } from 'gpui-kit'
-                                                                                       
+                                                                                
 import * as herdr from 'herdr'
 import { checking, layout, nextCommand, props, run, setShared, window } from 'herdr'
 

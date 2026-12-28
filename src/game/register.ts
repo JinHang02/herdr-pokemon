@@ -3775,7 +3775,7 @@ export const register: Register = on => {
   on('command.run', { command: 'pokemon-help' }, async () => ({ text: ALL_HELP }))
 
   // While a Pokémon command is typed, the typeahead previews what each word can be.
-  on('prompt.autocomplete', async ($, e, next) => {
+  on('prompt.autocomplete', async (_, e, next) => {
     const rows = suggest(e.text, e.cursor, e.token, e.start, { ...view(), levelOf: levelNow })
     if (!rows.length) return next(e)
     return { suggestions: [...(await next(e)).suggestions, ...rows] }

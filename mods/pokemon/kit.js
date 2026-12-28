@@ -682,83 +682,81 @@ export function cardFace(
   const under = card.under !== undefined
   const width = look.width ?? (size.list - 2 * size.pad + size.gap) / size.columns - size.gap
   const room = width - 2 * border - (size.isSmall ? 4 : 10)
-  return (
-    v_flex()
-      .relative()
-      .size_full()
-      .items_center()
-      .justify_end()
-      .rounded(radius)
-      .bg(ground)
-      .border(border)
-      .border_color(isFramed ? (drag === 'target' && !isChosen ? p.muted : p.ink) : p.line)
-      .when(isUnseen && !isFramed, el => el.border_dashed())
-      .hover(s => s.bg(pointedAt(ground, p)))
-      .opacity(drag === 'lifted' ? 0.35 : 1)
-      .pb(6 - Math.min(border, 4))
-      .text_size(size.text.label)
-      .text_color(isUnseen ? p.muted : ink)
-      .font_semibold()
-      // Under the level and the signs, which a wide one would hide.
-      .child(pictureOf(ui, card.picture, Math.round(size.picture * (card.sub ? 0.82 : under ? 0.76 : 1)), muted))
-      .child(
+  // The picture under the level and the signs, which a wide one would hide.
+  return v_flex()
+    .relative()
+    .size_full()
+    .items_center()
+    .justify_end()
+    .rounded(radius)
+    .bg(ground)
+    .border(border)
+    .border_color(isFramed ? (drag === 'target' && !isChosen ? p.muted : p.ink) : p.line)
+    .when(isUnseen && !isFramed, el => el.border_dashed())
+    .hover(s => s.bg(pointedAt(ground, p)))
+    .opacity(drag === 'lifted' ? 0.35 : 1)
+    .pb(6 - Math.min(border, 4))
+    .text_size(size.text.label)
+    .text_color(isUnseen ? p.muted : ink)
+    .font_semibold()
+    .child(pictureOf(ui, card.picture, Math.round(size.picture * (card.sub ? 0.82 : under ? 0.76 : 1)), muted))
+    .child(
+      v_flex()
+        .absolute()
+        .left(11 - border)
+        .top(8 - border)
+        .text_size(12)
+        .line_height('14px')
+        .text_color(muted)
+        .child(card.corner ?? '')
+        .when(under, el => el.child(div().font_normal().child(card.under ))),
+    )
+    .when(Boolean(card.marks?.length), el =>
+      el.child(
+        // In a row they would lie over the picture, and on a small card over the level.
         v_flex()
           .absolute()
-          .left(11 - border)
-          .top(8 - border)
-          .text_size(12)
-          .line_height('14px')
-          .text_color(muted)
-          .child(card.corner ?? '')
-          .when(under, el => el.child(div().font_normal().child(card.under ))),
-      )
-      .when(Boolean(card.marks?.length), el =>
-        el.child(
-          // In a row they would lie over the picture, and on a small card over the level.
-          v_flex()
-            .absolute()
-            .right((size.isSmall ? 2 : 4) - border)
-            .top(5 - border)
-            .children(card.marks .map(mark => markOf(mark, size.isSmall || card.marks .length > 2 ? 13 : 16, ink))),
-        ),
-      )
-      .child(
+          .right((size.isSmall ? 2 : 4) - border)
+          .top(5 - border)
+          .children(card.marks .map(mark => markOf(mark, size.isSmall || card.marks .length > 2 ? 13 : 16, ink))),
+      ),
+    )
+    .child(
+      div()
+        .max_w_full()
+        .px(size.isSmall ? 2 : 5)
+        .truncate()
+        // Or a name that is cut starts at the left.
+        .text_center()
+        .text_size(fitText(card.name, room, size.text.label, 11))
+        .line_height(`${size.text.label + 6}px`)
+        .child(card.name),
+    )
+    .when(card.sub !== undefined, el =>
+      el.child(
         div()
-          .max_w_full()
-          .px(size.isSmall ? 2 : 5)
-          .truncate()
-          // Or a name that is cut starts at the left.
-          .text_center()
-          .text_size(fitText(card.name, room, size.text.label, 11))
-          .line_height(`${size.text.label + 6}px`)
-          .child(card.name),
-      )
-      .when(card.sub !== undefined, el =>
-        el.child(
-          div()
-            .text_size(fitText(card.sub , room, 12, 11))
-            .line_height('15px')
-            .whitespace_nowrap()
-            .child(card.sub ),
-        ),
-      )
-      .when(card.isNew === true, el =>
-        el.child(
-          div()
-            .absolute()
-            .left(8 - border)
-            .bottom(26 - border)
-            .px(6)
-            .rounded(7)
-            .bg(p.family.dex.fill)
-            .text_color(p.family.dex.ink)
-            .text_size(12)
-            .font_bold()
-            .child('New'),
-        ),
-      )
-      .when(isFocused === true, el => el.child(ring(radius, p.ink, border)))
-  )
+          .text_size(fitText(card.sub , room, 12, 11))
+          .line_height('15px')
+          .whitespace_nowrap()
+          .child(card.sub ),
+      ),
+    )
+    .when(card.isNew === true, el =>
+      el.child(
+        div()
+          .absolute()
+          .left(8 - border)
+          .bottom(26 - border)
+          .px(6)
+          .rounded(7)
+          .bg(p.family.dex.fill)
+          .text_color(p.family.dex.ink)
+          .text_size(12)
+          .font_bold()
+          .child('New'),
+      ),
+    )
+    .when(isFocused === true, el => el.child(ring(radius, p.ink, border)))
 }
 
                                          
