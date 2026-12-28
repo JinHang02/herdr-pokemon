@@ -7,6 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import '../../tests/loader.mjs'
 import { person } from '../person.mjs'
+import { deskOf } from '../windows.mjs'
 
 const { SAVES } = await import('../../tests/desk-sample.ts')
 const parts = process.env.BOX?.split(',') ?? ['keys', 'light', 'saves']
@@ -22,7 +23,7 @@ export default async function (box) {
   const { app, run, shot, quit, start, until } = box
   const w = person(box)
   const { now, till, saved, isSaved, windows } = w
-  const desk = check => till(s => s.desk && check(s.desk))
+  const desk = deskOf(box, till)
   // Behind a locked screen Herdr draws only for a capture, and a key goes by what was drawn last.
   const slow = {}
   const look = async name => {
@@ -74,7 +75,8 @@ export default async function (box) {
     await sleep(1000)
     run('pokemon.box')
     await look('window-box-now')
-    await desk(d => d.renders && d.at === 'list')
+    // The keyboard is with the list, if there is one: with an empty box it is with no part until Tab.
+    await desk(d => d.renders > 1 && d.at === (d.parts.includes('list') ? 'list' : ''))
   }
   const load = async (save = saved()) => {
     if (now().desk) {

@@ -429,7 +429,7 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | The mod loaded again under it: the word typed and the change are kept       | windows:212, 213, 217                                                                             | windows-reloaded                    | ok        |
 | Light and dark, at once                                                     | windows:230, 234                                                                                  | windows-light-dex, windows-dark-dex | ok        |
 | Sailed while the Pokémon rest                                               | windows:258, 259                                                                                  | windows-sailed-at-rest              | ok        |
-| At rest nothing is drawn                                                    | windows:160, window-box:251, window-party:168, window-dex:270, window-mart:193, window-region:133 |                                     | ok        |
+| At rest nothing is drawn                                                    | windows:160, window-box:253, window-party:168, window-dex:270, window-mart:193, window-region:133 |                                     | ok        |
 
 ### Party
 
@@ -462,16 +462,16 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 
 | Feature                                                | Check                         | Capture                                 | Result    |
 | ------------------------------------------------------ | ----------------------------- | --------------------------------------- | --------- |
-| Found by name, swapped in by Enter, taken back by Undo | window-box:114, 123, 127      | window-box-preview, window-box-swapped  | ok        |
-| A party member's place given away                      | window-box:134, 139           | window-box-aim, window-box-aimed        | ok        |
-| Make lead, to the box, back into the party             | window-box:141, 143, 148      | window-box-room                         | ok        |
-| Nickname: refused, cancelled, kept until it is saved   | window-box:171, 174, 180, 182 | window-box-name, window-box-name-bad    | ok        |
-| Held item: taken, given; Everstone on and off          | window-box:200, 204, 207, 210 | window-box-item, window-box-everstone   | ok        |
-| Rare Candy                                             | window-box:217                | window-box-candy                        | ok        |
-| Release: Enter alone keeps it, a yes lets it go        | window-box:225, 227           | window-box-release, window-box-released | ok        |
-| Evolves by a stone, after its question                 | window-box:232, 235           | window-box-evolve, window-box-evolved   | ok        |
-| Shiny only, nothing found, all again                   | window-box:243, 246           | window-box-shiny, window-box-nothing    | ok        |
-| The first partner, with an empty box                   | window-box:318                | window-box-partner, window-box-first    | ok        |
+| Found by name, swapped in by Enter, taken back by Undo | window-box:116, 125, 129      | window-box-preview, window-box-swapped  | ok        |
+| A party member's place given away                      | window-box:136, 141           | window-box-aim, window-box-aimed        | ok        |
+| Make lead, to the box, back into the party             | window-box:143, 145, 150      | window-box-room                         | ok        |
+| Nickname: refused, cancelled, kept until it is saved   | window-box:173, 176, 182, 184 | window-box-name, window-box-name-bad    | ok        |
+| Held item: taken, given; Everstone on and off          | window-box:202, 206, 209, 212 | window-box-item, window-box-everstone   | ok        |
+| Rare Candy                                             | window-box:219                | window-box-candy                        | ok        |
+| Release: Enter alone keeps it, a yes lets it go        | window-box:227, 229           | window-box-release, window-box-released | ok        |
+| Evolves by a stone, after its question                 | window-box:234, 237           | window-box-evolve, window-box-evolved   | ok        |
+| Shiny only, nothing found, all again                   | window-box:245, 248           | window-box-shiny, window-box-nothing    | ok        |
+| The first partner, with an empty box                   | window-box:320                | window-box-partner, window-box-first    | ok        |
 | Dragged onto one of the party                          | tests/herdr/view-box.test:804 |                                         | unit only |
 
 ### Mart
