@@ -54,26 +54,26 @@ export default async function (box) {
     await w.again(restart)
   }
 
+  const earnedIn = store => {
+    const [{ id, xp }] = store.save.party
+    return Object.values(store).reduce((sum, ledger) => sum + (ledger.xp?.[id] ?? 0), xp)
+  }
+  const agentOn = (machine, turns) =>
+    run('space.new', {
+      name: 'agent',
+      machine,
+      folder: box.root,
+      focus: false,
+      argv: ['/bin/sh', `${box.root}/agent.sh`, ...Array(turns).fill(['working', 'done']).flat()],
+    }).terminal
+  const press = terminal => run('terminal.send_key', { keys: 'enter', terminal })
   // One agent on den and one here, which end a turn at once: what the first of the party earns by it.
   let agents
   const turnEarns = async (store, xp, what) => {
-    const earned = () => {
-      const all = store()
-      const [{ id, xp }] = all.save.party
-      return Object.values(all).reduce((sum, ledger) => sum + (ledger.xp?.[id] ?? 0), xp)
-    }
-    const next = () => agents.forEach(terminal => run('terminal.send_key', { keys: 'enter', terminal }))
+    const earned = () => earnedIn(store())
+    const next = () => agents.forEach(press)
     if (agents) next()
-    agents ??= ['attic', undefined].map(
-      machine =>
-        run('space.new', {
-          name: 'agent',
-          machine,
-          folder: box.root,
-          focus: false,
-          argv: ['/bin/sh', `${box.root}/agent.sh`, ...Array(9).fill(['working', 'done']).flat()],
-        }).terminal,
-    )
+    agents ??= ['attic', undefined].map(machine => agentOn(machine, 9))
     await till(s => s.agents.replaceAll('*', '') === 'working working')
     // Seen at work by the game too, which looks once a second.
     await sleep(1500)
@@ -213,7 +213,10 @@ export default async function (box) {
   run('layout.resize', { id: 'pokemon', px: 197 })
   den.rename('attic')
 
-  // Started while it can't be reached.
+  // Started while it can't be reached. Then an agent here ends a turn.
+  const agent = agentOn(undefined, 1)
+  await till(s => s.agents.includes('working'))
+  const before = earnedIn(den.store())
   den.cut()
   const { startedAt } = now()
   await restart()
@@ -222,8 +225,20 @@ export default async function (box) {
   assert.equal(now().party, undefined)
   await sleep(500)
   shot('share-start-waiting')
+  await till(s => s.agents.includes('working'))
+  await sleep(1500)
+  press(agent)
+  await until(() => file().owed?.xp === 2)
   den.mend()
   await till(s => !s.trouble && s.party?.length === 3 && s.isDrawn, 30_000)
+  await until(() => earnedIn(den.store()) > before, 20_000)
+  await sleep(5000)
+  assert.equal(earnedIn(den.store()) - before, 2, 'a turn that ended while den was away')
+  assert.deepEqual([file().owed.xp, file().owed.sent], [0, {}])
+  console.log('a turn that ended while den was away: +2, once')
+  // Its last word: its terminal goes with it.
+  press(agent)
+  await till(s => !s.agents)
 
   await turnEarns(den.store, 2, "den's party: the agent here alone")
   shot('share-agents')
