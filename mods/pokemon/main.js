@@ -120,9 +120,9 @@ const SIGN_HEIGHT = 26
 const SIGN_PAD = 10
 const SIGN_TEXT = 13
 const SIGN_ICON = 15
-// What Menu takes with the edges around it, and the money at most.
+// What Menu takes with the edges around it, and the coin with the gap beside it.
 const MENU_WIDTH = 110
-const MONEY_WIDTH = 110
+const COIN_WIDTH = 22
 const SLIDE = { duration: 180, easing: 'ease-out' }         
 // So long the pages beside Menu stay once the pointer has left them.
 const FAN_MS = 1500
@@ -549,9 +549,11 @@ export default class Pokemon extends View {
       .font_bold()
       .text_color(COIN_INK)
       .child('₽')
-    const hasRoom = !this.isOut || this.width / zoom() >= out + MENU_WIDTH + MONEY_WIDTH
+    // What is left beside Menu: first for the money, then for what was earned.
+    const room = this.width / zoom() - out - MENU_WIDTH - wide(money ?? '') - COIN_WIDTH
+    const gained = gain && room >= wide(gain) ? gain : ''
     const purse =
-      money && hasRoom
+      money && room >= 0
         ? row('money')
             .mt(6)
             .child(
@@ -561,7 +563,10 @@ export default class Pokemon extends View {
               ]),
             )
             .child(
-              slide(gain ? wide(gain) - SIGN_PAD : 0, gain ? [div().pr(SIGN_PAD).text_color(GAIN).child(gain)] : []),
+              slide(
+                gained ? wide(gained) - SIGN_PAD : 0,
+                gained ? [div().pr(SIGN_PAD).text_color(GAIN).child(gained)] : [],
+              ),
             )
         : div()
     return h_flex()

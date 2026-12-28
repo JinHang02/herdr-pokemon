@@ -209,6 +209,19 @@ test('Menu opens into the five pages, and stays open for a hand that slips off a
   assert.equal(lines(), 2)
 })
 
+test('the money is off a strip too narrow for it, and what was earned goes before it', () => {
+  const { copy, parts, draw } = signs()
+  const shows = (width: number) => {
+    copy.width = width
+    return [draw().includes('shop'), parts().includes('+20')]
+  }
+  assert.deepEqual([1000, 215, 130].map(shows), [
+    [true, true],
+    [true, false],
+    [false, false],
+  ])
+})
+
 test('Menu pressed keeps its pages without the pointer, until it is pressed again or one is chosen', t => {
   const { window } = globalThis
   Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
