@@ -23,7 +23,7 @@ The mod was tried on a Mac with Herdr 0.1.21, and on a Windows PC all but the fi
 
 This only reads. The commands of this page are for a terminal inside Herdr.
 
-1. `herdr-app status` answers: Herdr is open. If the command isn't found, ask the person whether they have the Herdr desktop app. If not, they install it from [herdr.dev](https://herdr.dev) and open it once. Then, or if they have it, they paste the line above to an agent in a terminal inside Herdr. It runs on a Mac with Apple silicon, on Linux and on Windows.
+1. `herdr-app status` answers: Herdr is open. If the command isn't found, ask the person whether they have the Herdr desktop app. If not, they install it from [herdr.dev](https://herdr.dev) and open it once: there is one for a Mac with Apple silicon, for Linux and for Windows. Then give them the line at the top of this page, to paste to an agent in a terminal inside Herdr, and stop here.
 2. Herdr's folder has a `mods` folder. If not, Herdr was never opened: ask the person to open it.
 3. Is `mods/pokemon` or `mods/pokemon-add` there already, and is it this mod? On a Mac or Linux:
 
@@ -44,7 +44,7 @@ This only reads. The commands of this page are for a terminal inside Herdr.
    If `pokemon` is there and is this mod's, ask the person whether they ever added the strip. If they did, this is an update: follow [UPDATE.md](UPDATE.md) instead. Otherwise go on here.
 
 4. **On Windows only:** `git --exec-path` must end in `/libexec/git-core`, as `C:/Program Files/Git/mingw64/libexec/git-core` does. If it doesn't, the person needs [Git for Windows](https://gitforwindows.org) with its usual settings, and has to open Herdr again after installing it. Ask the person whether Herdr is set to use WSL. If it is, stop: the mod doesn't work with it.
-5. Is there a party of the [Claude Code mod](https://github.com/JinHang02/claude-code-pokemon) on this computer? The game brings it over as soon as the strip is there. Don't ask the person: [step 1 of MIGRATE.md](MIGRATE.md#1-look-at-both-saves) shows it. Do that step now, then come back here. If it lists no file of Claude Code, they have no party there. If it finds no Pokémon in Claude Code's files, or if Herdr's own `store.json` is DAMAGED or SHARED and there is no strip yet, that is no reason to stop: go on with step 2. If it says to stop for anything else, stop.
+5. Is there a party of the [Claude Code mod](https://github.com/JinHang02/claude-code-pokemon) on this computer? The game brings it over as soon as the strip is there. Don't ask the person: [step 1 of MIGRATE.md](MIGRATE.md#1-look-at-both-saves) shows it. Do that step now, then come back here. If it lists no file of Claude Code, they have no party there. If it finds no Pokémon in Claude Code's files, or if Herdr's own `store.json` is DAMAGED or SHARED and there is no strip yet, that is no reason to stop: go on with step 2. With SHARED, first see that the other computers have the same version, as in [step 2 of SHARE.md](SHARE.md#2-the-same-version-of-the-mod-on-each-mac). If it says to stop for anything else, stop.
 6. Tell the person what the mod runs, reads, writes and downloads: see [What is recorded](#what-is-recorded).
 
 ## 2. Copy the two folders
@@ -59,12 +59,13 @@ cp -R mods/pokemon mods/pokemon-add "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/
 On Windows, in PowerShell:
 
 ```powershell
-git clone https://github.com/JinHang02/herdr-pokemon.git
-if ($LASTEXITCODE) { throw 'not cloned' }
-cd herdr-pokemon
 $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
-New-Item -ItemType Directory -Force "$app\mods"
-Copy-Item -Recurse -Force -ErrorAction Stop mods\pokemon, mods\pokemon-add "$app\mods\"
+git clone https://github.com/JinHang02/herdr-pokemon.git
+if ($LASTEXITCODE) { 'Not cloned: nothing was copied' } else {
+  cd herdr-pokemon
+  New-Item -ItemType Directory -Force "$app\mods"
+  Copy-Item -Recurse -Force -ErrorAction Stop mods\pokemon, mods\pokemon-add "$app\mods\"
+}
 ```
 
 Herdr sees the folders at once; no restart.
@@ -142,7 +143,7 @@ Where this guide says "Mac", a Linux or Windows computer is meant too, unless it
 - **Commits:** for any agent on this Mac, the mod runs `git log` in its folder when a turn ends, and once a minute while one goes on. The save keeps the ids of the last 200, and nothing else of them.
 - **A connected agent** tells a script of the mod each shell command and its result, subagents and compactions; Claude Code and Pi tell it failed edits too, and Claude Code each finished reply. For Codex the script also reads the end of Codex's own log of the session, to learn whether the command failed. It writes at most one short line for each into `~/.local/state/pokemon-herdr`: what happened (such as "tests passed"), when, in which terminal, failures in a row, a commit's short id, and for Codex a short code made from the folder. No command, output, prompt or path is kept, and the script sends nothing.
 - **A shared party:** Herdr on the main Mac keeps it, and the Macs that use it read and write it: Pokémon, items, ₽, Pokédex, journey, how much XP each Mac earned and when, and an id for each Mac. No folder, command, commit or prompt is in it. Each Mac also has `shared.json.last` (a copy) beside your save, and `request.json`: the last request to Herdr, often the whole party. Without sharing `request.json` is there too, but only asks whether a party is shared.
-- **Programs it runs:** small ones of the system, such as `sh`, `date`, `ls` and `rm` (for its own pictures and its file in Pi's folder), `curl` for the large pictures, `git`, `node --version` before it connects an agent, and Herdr's own `herdr-core`: at each start, to see whether a party is shared, and all the time while one is. On Windows it takes them from Git for Windows.
+- **Programs it runs:** small ones of the system, such as `sh`, `date`, `ls` and `rm` (for its own pictures and its file in Pi's folder), `curl` for the large pictures, `git`, `node --version` before it connects an agent, and Herdr's own `herdr-core`: at each start, to see whether a party is shared, and all the time while one is. On Windows the small ones, `curl` and `git` come from Git for Windows.
 
 ## What is loaded from the net
 

@@ -24,7 +24,7 @@ Why: a version of commit `5b69909` or older drops the notes by which a newer one
 
 ## 1. Look first
 
-This only reads. `herdr-app status` answers: Herdr is open. If it doesn't answer, look with the commands below whether a party is shared. If one is, **leave Herdr closed** and go on: steps 1 to 3 work in a terminal outside Herdr too. If none is, ask the person to open Herdr.
+This only reads. `herdr-app status` answers: Herdr is open. If it doesn't answer, look with the commands below whether a party is shared. If one is, **leave Herdr closed** and ask the person whether the other computers are updated already. If they are, follow [A computer that comes later](#a-computer-that-comes-later). If they aren't, go on: steps 1 to 3 work in a terminal outside Herdr too. If no party is shared, ask the person to open Herdr.
 
 If `mods/pokemon` isn't in Herdr's folder, there is nothing to update: follow [INSTALL.md](INSTALL.md).
 
@@ -152,7 +152,7 @@ By hand, the person can do the same in a terminal outside Herdr: quit Herdr ever
 
 #### A computer that comes later
 
-The others are updated and in use, and this one kept Herdr closed. Leave it closed, and do steps 1 and 2 in a terminal outside Herdr. `git log -1 --format=%h -- mods` must print the same here as in the copy of the repo on the others: ask the person to look there. Then do number 3 here, and they open Herdr. The others stay open meanwhile. If it prints something else, update them all again, together.
+The others are updated and in use, and this one kept Herdr closed. Leave it closed, and do steps 1 and 2 in a terminal outside Herdr. `git log -1 --format=%h -- mods` must print the same here as in the copy of the repo on the others: ask the person to look there. Then run the command of number 3 above on this computer, ask the person to open Herdr here, and go on with step 4. The other computers stay open meanwhile. If it prints something else, update them all again, together.
 
 ## 4. Open Herdr again
 
