@@ -219,21 +219,6 @@ test('/pokemon-play evolve gradient previews that style once, saving nothing', S
 })
 
 test(
-  'a preview in a style of its own with the strip out of sight says there is no room for its screen',
-  SLOW,
-  async ($, on) => {
-    const w = await stoneWorld($ as never, on as never)
-    const { strip } = await mount($)
-    await strip.redraw({ maxRows: 14, bodyColumns: 0 })
-    const before = JSON.stringify(w.saveNow())
-    expect(await cmd($, 'pokemon-play', 'evolve white')).toMatch(
-      /^No room for the white screen here\. Previewing Eevee evolving into \w+; it changes back in a few seconds\.$/,
-    )
-    expect(JSON.stringify(w.saveNow())).toBe(before)
-  },
-)
-
-test(
   'a stone given while a screen plays, its sprite still to come, says it shows after that one',
   SLOW,
   async ($, on) => {

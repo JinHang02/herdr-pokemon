@@ -3386,6 +3386,7 @@ async function tick($: EngineInterface) {
 
 // Plays one animation on demand, for trying them out.
 async function play($: EngineInterface, args: string): Promise<string> {
+  if (!band || save.isOff) return `A preview needs the Pokémon strip, and ${notShowing()}`
   const name = args.normalize('NFKC').trim().toLowerCase()
   const later = (ms: number, fn: () => void) => $.clock.after(ms, fn)
   feel('activity')
@@ -3434,8 +3435,6 @@ async function play($: EngineInterface, args: string): Promise<string> {
   } else if (words[0] === 'evolve') {
     const style = words[1]
     if (words.length > 2 || (style && !isEvolutionStyle(style))) return unknownStyle(style ?? '')
-    if (save.isOff)
-      return 'Your Pokémon are resting in their Poké Balls: there is nothing to show. To bring them back, use the command: /pokemon on.'
     const lead = save.party[0]
     const asked = style && isEvolutionStyle(style) ? style : undefined
     const name = lead ? `${displayName(lead.species, lead.form)}'s` : 'the'

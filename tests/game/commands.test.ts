@@ -166,12 +166,8 @@ test('an everstone given while an evolution downloads stops it, and the everston
   expect(w.toasts).toEqual([])
 })
 
-test('/pokemon-play evolve previews without saving; wild visitors land in the Pokédex', KIT, async ($, on) => {
+test('/pokemon-play brings a wild Pokémon and shows the sky it is asked for', KIT, async ($, on) => {
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] })
-  expect(await cmd($, 'pokemon-play', 'evolve')).toBe(
-    'Previewing Pikachu evolving into Raichu; it changes back in a few seconds.',
-  )
-  expect(w.saveNow().party[0]?.species).toBe('pikachu')
   await mountBand($)
   expect(await cmd($, 'pokemon-play', 'wild')).toMatch(/^A wild .+ wanders by\.$/)
   expect(w.toasts.some(t => /^(✨ )?A wild .+ appeared! Click it to throw a ball\.$/.test(t))).toBe(true)
@@ -2691,6 +2687,7 @@ test(
     await cmd($, 'pokemon', 'add eevee')
     expect(w.saveNow().size).toBe('small')
     expect(w.saveNow().evolutionStyle).toBe('white')
+    await mountBand($)
     expect(await cmd($, 'pokemon-play', 'evolve nope')).toContain('rays')
   },
 )

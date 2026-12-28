@@ -251,7 +251,7 @@ test(
   },
 )
 
-test('/pokemon-play evolve [style] says when nothing can be shown', SLOW, async ($, on) => {
+test('/pokemon-play says why when nothing can be shown, and shows nothing later', SLOW, async ($, on) => {
   await begin(
     $,
     on,
@@ -261,11 +261,19 @@ test('/pokemon-play evolve [style] says when nothing can be shown', SLOW, async 
     netWith(),
   )
   await cmd($, 'pokemon', 'party')
+  const all = ['evolve white', 'hop', 'night', 'full moon', 'work', 'wild caterpie']
+  for (const args of all)
+    expect(await cmd($, 'pokemon-play', args)).toMatch(
+      /^A preview needs the Pokémon strip, and it isn't showing here\./,
+    )
   await mountBand($)
   await cmd($, 'pokemon', 'off')
-  expect(await cmd($, 'pokemon-play', 'evolve white')).toBe(
-    'Your Pokémon are resting in their Poké Balls: there is nothing to show. To bring them back, use the command: /pokemon on.',
-  )
+  for (const args of all)
+    expect(await cmd($, 'pokemon-play', args)).toBe(
+      'A preview needs the Pokémon strip, and your Pokémon are resting. To bring them back, use the command: /pokemon on.',
+    )
+  await cmd($, 'pokemon', 'on')
+  expect(await cmd($, 'pokemon-play', 'hop')).toBe('Playing hop.')
 })
 
 test(
