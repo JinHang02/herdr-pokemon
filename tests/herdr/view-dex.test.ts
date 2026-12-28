@@ -289,7 +289,7 @@ test('how far a region is agrees with its cards, and says what opens the next on
     go: { to: 'region', at: 'johto' },
   })
   assert.deepEqual(standingOf('sinnoh', desks.sinnoh).link, {
-    label: 'You can get the Unova ticket',
+    label: 'The Unova ticket is on sale',
     go: { to: 'region', at: 'unova' },
   })
   // Behind you, nothing is asked any more.

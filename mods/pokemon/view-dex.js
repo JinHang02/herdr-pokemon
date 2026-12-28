@@ -139,7 +139,7 @@ export function standingOf(region                    , desk      )           {
     return { ...known, link: { label: `How to open ${r.name}`, go: { to: 'region', at: r.id }, isLocked: true } }
   const next = desk.regions[desk.regions.indexOf(r) + 1]
   if (!next || next.id !== desk.next || desk.isUndecided || r.needed === null) return known
-  const label = r.toSee ? `${r.toSee} more to see opens ${next.name}` : `You can get the ${next.name} ticket`
+  const label = r.toSee ? `${r.toSee} more to see opens ${next.name}` : `The ${next.name} ticket is on sale`
   return { ...known, goal: r.needed, link: { label, go: { to: 'region', at: next.id } } }
 }
 
