@@ -20,7 +20,7 @@
 - More ways to run tests earn: `node --test`, Django, Swift, `just`, Bazel, Turborepo, Nx, Rails, CTest, `npm exec` and `node --run`, a runner behind options such as `npx -y` or `uv run --extra dev`, or behind `uvx` or `pipx run`, one that yarn, pnpm, coverage or nyc starts, one behind `nice -n 15` or `timeout -k 5 60`, in a loop or an `if`, and Maven, Gradle and tox behind a pipe. On Windows so do `.\gradlew.bat`, `npm.cmd` and `py -m pytest`. A run in which every test was skipped, or that only lists them, earns nothing.
 - "Pokemon: add to my layout" and "Pokemon: remove from my layout", and a Poké Ball that hides the strip.
 - Runs on Windows too, with Git for Windows; the windows haven't been tried there yet. What the mod says suits each system: "computer", not "Mac", and your system's own keys.
-- One party on several computers that Herdr connects: "Pokemon: share this party", "use a shared party" and "stop sharing". While the computer that keeps it can't be reached, the strip says so and the Pokémon wait there.
+- One party on several computers that Herdr connects: "Pokemon: share this party", "use a shared party" and "stop sharing". While the computer that keeps it can't be reached, the strip says so and the Pokémon wait there. The XP and ₽ your agents earn meanwhile are saved and paid once when it is back.
 - EVOLVE in the menu names the form it gives, such as Weezing (Galar) with the region set to Galar, and gives that one.
 - The Bag in the menu names the form a stone gives in your region, such as Raichu (Alola).
 - The menu's search finds Mr. Mime, Flabébé, Ho-Oh and Nidoran♀ however you type them, and `add unown ?` and `!` bring those two.

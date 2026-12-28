@@ -68,17 +68,17 @@ It worked when both Macs show the same Pokémon and the same ₽. What you do on
 ## Good to know
 
 - **This Mac's own party is kept.** It is put aside when you use a shared one, and comes back with **Pokemon: stop sharing**.
-- **"Waiting for studio":** that Mac is off, asleep or can't be reached. Your Pokémon are safe there. The strip comes back by itself; until then this Mac's agents earn nothing. If `studio` is on, `hc machine ls` tells why.
+- **"Waiting for studio":** that Mac is off, asleep or can't be reached. Your Pokémon are safe there. The strip comes back by itself. What this Mac's agents earn until then is saved here, also when you close Herdr, and your Pokémon get it once when `studio` is back, even days later. If `studio` is on, `hc machine ls` tells why.
 - **"studio needs a login":** run `hc machine login studio`. If your ssh key has a passphrase, on a Mac `ssh-add --apple-use-keychain ~/.ssh/id_ed25519` (or your key's name) before that saves you from typing it each time.
 - **"Update the mod on this computer"**: another one has a newer version whose party this one can't read. Update this one.
 - **After `studio` restarts**, such as for a macOS update, someone has to log in there and open Herdr before its agents earn again. To choose the time yourself, turn off **System Settings → General → Software Update → Automatic Updates → Install macOS updates**.
-- **XP:** each Mac pays for the agents that run on it, so nothing is paid twice. For that the Herdr app must be open on it, with the strip or the Poké Ball in its layout. A locked screen is fine. [Connect agents](INSTALL.md#5-connect-the-agents-if-they-want) on each Mac by itself.
+- **XP:** each Mac pays for the agents that run on it, so nothing is paid twice, also when the connection drops in the middle of it. For that the Herdr app must be open on it, with the strip or the Poké Ball in its layout. A locked screen is fine. [Connect agents](INSTALL.md#5-connect-the-agents-if-they-want) on each Mac by itself.
 - **Agents on machines without the mod** earn XP for their turns, but only those the main Mac is connected to.
 - **What is sent:** a Mac that uses a shared party reads it every 10 seconds: about 3 MB an hour for a small party, 120 MB with a full PC Box. [What is recorded](INSTALL.md#what-is-recorded) says what is in it.
 - **Each Mac has its own** strip size, `off`, wild Pokémon, and Undo. The region is the same everywhere.
 - **Each Mac goes by its own clock.** In another time zone it shows another time of day and other weather, and who evolves only at night evolves when it is night there.
 - **Another address or name:** `hc machine rm studio`, then add it again with the new address; or `hc machine rename studio den`. A name has small letters, digits, `-`, `_` and `.`, and no spaces. The party is found again.
-- **Stop:** **Pokemon: stop sharing** on a Mac that uses the party gives it its own one back. On the Mac that keeps it, the party stays there alone. Do this before you [uninstall](UNINSTALL.md) the mod from a Mac.
+- **Stop:** **Pokemon: stop sharing** on a Mac that uses the party gives it its own one back. That one also gets what the agents there earned while `studio` was away. On the Mac that keeps it, the party stays there alone. Do this before you [uninstall](UNINSTALL.md) the mod from a Mac.
 - **You stopped on a Mac while `studio` was away?** Then `studio` doesn't know, and doesn't pay for that Mac's agents. Choose **Pokemon: stop sharing** and then **Pokemon: share this party** on `studio` once.
 
 ## Move the party to another Mac by hand
@@ -86,7 +86,7 @@ It worked when both Macs show the same Pokémon and the same ₽. What you do on
 These steps are for a Mac. For when `studio` is gone for good, or another Mac should keep the party. Each Mac that uses the party has a copy of it, made at each start and once an hour.
 
 1. If `studio` still works: quit and open Herdr on the new Mac and wait for your Pokémon, which makes a fresh copy. Then choose **Pokemon: stop sharing** on `studio`, and don't play or let agents work in between. Without `studio`, the copy can be an hour old or more.
-2. On the new Mac choose **Pokemon: stop sharing**, wait until Herdr is back, then quit it.
+2. On the new Mac choose **Pokemon: stop sharing**, wait until Herdr is back, then quit it. What its agents earned since `studio` went goes to this Mac's own party, not to the copy.
 3. In the Terminal app, put this Mac's own party aside and the copy in its place:
 
    ```sh
