@@ -10,6 +10,7 @@ import { DUSK_VISITORS } from '../../src/game/moon'
 import { emptySave, formatMoney, loadSave, MAX_BOX, xpForLevel } from '../../src/game/save'
 import type { Member, Save } from '../../src/game/save'
 import { SPECIES } from '../../src/game/species-data'
+import type { Region } from '../../src/game/region'
 import { keptJourney, TICKET_PRICE, TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import { deskFor, SAVES, saveOf } from '../desk-sample'
 import { begin, cmd, KIT, member } from './world'
@@ -384,6 +385,52 @@ test('a way open to one gender says so, in the chain, the Mart and the Box', () 
   expect(evolves('kirlia')).toBe('evolves at Lv 30 or with a Dawn Stone, male only')
   expect(evolves('kirlia', 'female')).toBe('evolves at Lv 30')
   expect([evolves('burmy'), evolves('espurr')]).toEqual(['evolves at Lv 20', 'evolves at Lv 25'])
+})
+
+test('where the forms chosen by `region` decide between two that come the same way, the way says so', () => {
+  const desk = deskOf(at(saveOf({ sighted: NAMES })))
+  // What the game itself makes of it, with the forms of `region` chosen.
+  const becomes = ({ species, form }: Pick<Member, 'species' | 'form'>, region?: Region) => {
+    const party = [member(species, { id: '1', form, gender: 'female', xp: xpForLevel(100), togetherMs: FRIENDSHIP_MS })]
+    const { growth } = deskOf(at({ ...withParty(party), ...(region ? { region } : {}) })).detail('1')!
+    return growth!.map(({ into }) => `${into.number} ${into.form}`)
+  }
+  const told: string[] = []
+  const walk = (it: EvoStep) => {
+    for (const to of it.next) {
+      const [, region] = to.ways[0]?.text.match(/ after Pokémon… › region (\w+)$/) ?? []
+      if (region) {
+        told.push(to.name!)
+        const from = { species: NAMES[it.number - 1]!, form: it.form }
+        const its = `${to.number} ${to.form}`
+        expect([becomes(from).includes(its), becomes(from, region as Region).includes(its)], to.name!).toEqual([
+          false,
+          true,
+        ])
+      }
+      walk(to)
+    }
+  }
+  for (const { species, form } of evolvers()) if (form === 'regular') familyOf(desk, numberOf(species)).forEach(walk)
+  expect([...new Set(told)].sort()).toEqual([
+    'Avalugg (Hisui)',
+    'Braviary (Hisui)',
+    'Decidueye (Hisui)',
+    'Exeggutor (Alola)',
+    'Lilligant (Hisui)',
+    'Mr. Mime (Galar)',
+    'Raichu (Alola)',
+    'Samurott (Hisui)',
+    'Sliggoo (Hisui)',
+    'Typhlosion (Hisui)',
+    'Weezing (Galar)',
+  ])
+  // Cubone's comes by night, whatever was chosen.
+  const [marowak, alolan] = familyOf(desk, numberOf('cubone'))[0]!.next
+  expect([marowak!.ways[0]!.text, alolan!.ways[0]!.text]).toEqual(['at Lv 28', 'at Lv 28 at night'])
+  // Nothing is told of one not seen.
+  const unseen = familyOf(deskOf(at(saveOf({ sighted: ['pikachu'] }))), 25)
+  expect(JSON.stringify(unseen)).not.toMatch(/alola /)
 })
 
 test('one in the box is ready as if it stood in the party', () => {

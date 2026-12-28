@@ -377,6 +377,10 @@ test('a chain with every way in the words of the window', () => {
     { title: 'Evolution', stages: [['Wurmple'], ['Cascoon: Level 7'], ['Dustox: Level 10']] },
   ])
   assert.deepEqual(steps(desk, 869)[0]!.stages[1], ['Alcremie: [Strawberry Sweet] held'])
+  assert.deepEqual(steps(desk, 25)[0]!.stages[2], [
+    'Raichu: [Thunder Stone]',
+    'Raichu (Alola): [Thunder Stone] after Pokémon… › region alola',
+  ])
   assert.deepEqual(steps(desk, 292)[0]!.stages[1], ['Ninjask: Level 20', 'Shedinja: Comes along'])
   assert.deepEqual(steps(desk, 226)[0]!.stages[1], ['Mantine: With Remoraid in the party'])
   assert.deepEqual(steps(desk, 675)[0]!.stages[1], ['Pangoro: Level 32, with a Dark-type in the party'])
@@ -408,7 +412,7 @@ test('a form with a family of its own has a chain of its own, on the pages it le
 test('every arrow is an evolution that can happen, from the very form it is drawn from', () => {
   const desk = everything(true)
   const mime = { title: 'Evolution', stages: [['Mime Jr.'], ['Mr. Mime: Level 30']] }
-  const rime = [['Mime Jr.'], ['Mr. Mime (Galar): Level 30'], ['Mr. Rime: Level 42']]
+  const rime = [['Mime Jr.'], ['Mr. Mime (Galar): Level 30, after Pokémon… › region galar'], ['Mr. Rime: Level 42']]
   for (const n of [122, 439])
     assert.deepEqual(steps(desk, n), [mime, { title: 'Evolution, Galarian form', stages: rime }])
   assert.deepEqual(steps(desk, 866), [{ title: 'Evolution', stages: rime }])

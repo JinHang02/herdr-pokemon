@@ -9,7 +9,8 @@ import type { Only } from './evolutions'
 import { forSale, itemById, itemName, ITEMS, MAX_BAG } from './items'
 import { slug } from './lookup'
 import { DUSK_VISITORS } from './moon'
-import { isRegional, regionPool } from './region'
+import { isRegional, regionPool, REGIONS } from './region'
+import type { Region } from './region'
 import {
   bagFull,
   balanceOf,
@@ -621,11 +622,14 @@ export function familyOf(desk: Desk, number: number): EvoStep[] {
   if (!first) return []
   for (let before = comesFrom(first); before; before = comesFrom(before)) first = before
   const isSeen = (species: string) => rows[numberOf(species) - 1]?.state !== 'unseen'
-  const wayTo = (s: Stage, only?: Only): EvoStep['ways'][number] => {
+  const wayTo = (s: Stage, only?: Only, region?: string): EvoStep['ways'][number] => {
     // Without how far one of yours is.
     const text = hushed(evolvesText({ ...BLANK, next: [s] }), isSeen).replace(/^evolves | \(.*/g, '')
     return {
-      text: s.way.kind === 'shed' ? 'comes along' : `${text}${only ? `, ${only} only` : ''}`,
+      text:
+        s.way.kind === 'shed'
+          ? 'comes along'
+          : `${text}${only ? `, ${only} only` : ''}${region ? ` after Pokémon… › region ${region}` : ''}`,
       ...(itemOf(s) ? { item: itemOf(s)! } : {}),
       ...(only ? { only } : {}),
     }
@@ -633,6 +637,12 @@ export function familyOf(desk: Desk, number: number): EvoStep[] {
   const step = (species: string, form: string, ways: EvoStep['ways']): EvoStep => {
     const known = rows[numberOf(species) - 1]!
     const stages = stagesOf(species, form)
+    // The region whose forms have to be chosen for `s`, where its Pokémon would else become another in the same way.
+    const regionFor = (s: Stage) => {
+      const same = stages.filter(o => isSame(o.way, s.way))
+      const isIn = (r?: Region) => regionPool(same, o => formAfter(o, form), form, r).includes(s)
+      return isIn() || !isSeen(s.species) ? undefined : REGIONS.find(isIn)
+    }
     return {
       ...known,
       name: known.name && displayName(species, form),
@@ -641,7 +651,7 @@ export function familyOf(desk: Desk, number: number): EvoStep[] {
       next: targets(stages, { species, form })
         .map(to => {
           const by = stages.filter(s => isSame(targets([s], { species, form })[0], to))
-          return step(to.species, to.form, unique(untimed(by).map(s => wayTo(s, to.only))))
+          return step(to.species, to.form, unique(untimed(by).map(s => wayTo(s, to.only, regionFor(by[0]!)))))
         })
         .sort((a, b) => a.number - b.number),
     }
