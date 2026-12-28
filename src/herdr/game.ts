@@ -235,11 +235,7 @@ const events = createEvents({
   isOurs: async () =>
     !(await io.exec('sh', ['-c', OURS, 'sh', noted(), `${noted()}/events.jsonl`], { timeout: 5000 })).code,
   load: () => host!.store.get({ key: 'hooks' }),
-  async save(value) {
-    // The host refuses a key that isn't as last read, and an older read can be answered after the last mark.
-    await host!.store.get({ key: 'hooks' })
-    await host!.store.set({ key: 'hooks', value })
-  },
+  save: value => host!.store.set({ key: 'hooks', value }),
   count: feed.count,
   paid: feed.paid,
   feel: (happening, isQuiet) => tell('agent.feel', { happening, isQuiet }),

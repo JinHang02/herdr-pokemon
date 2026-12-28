@@ -27,21 +27,33 @@ function open() {
     now: NOW,
     reads: 0,
     saves: 0,
+    loads: 0,
     did: [] as string[],
     paid: [] as string[],
     agents: [agent('t1'), agent('t2')],
     watched: 't1',
     wait: undefined as unknown,
+    // The same for what comes after the reading.
+    holds: {} as Record<string, Promise<void>>,
   }
-  const start = () =>
-    createEvents({
+  const start = () => {
+    let read: unknown
+    let last: Promise<void> = Promise.resolve()
+    return createEvents({
       read: async name => (box.reads++, await box.wait, box.files[name] ?? null),
-      isOurs: async () => box.isOurs,
-      load: async () => box.stored,
-      async save(mark) {
-        if (box.isFull || box.saves >= box.room) throw new Error('No space left')
+      isOurs: async () => (await box.holds.isOurs, box.isOurs),
+      load: async () => (box.loads++, await box.holds[`load ${box.loads}`], (read = box.stored)),
+      // As the host does: one at a time, and refused if something else was saved since the last look.
+      save(mark) {
+        if (box.isFull || box.saves >= box.room) return Promise.reject(new Error('No space left'))
         box.saves++
-        box.stored = JSON.parse(JSON.stringify(mark))
+        const [was, hold, before] = [read, box.holds[`save ${box.saves}`], last.catch(() => {})]
+        last = before.then(async () => {
+          await hold
+          if (box.stored !== was) throw new Error('something else was saved first')
+          box.stored = JSON.parse(JSON.stringify(mark))
+        })
+        return last
       },
       count: id => !box.paid.includes(id) && Boolean(box.paid.push(id)),
       paid: () => box.paid,
@@ -50,6 +62,7 @@ function open() {
       earn: xp => void box.did.push(`+${xp}`),
       reply: (terminal, ago) => void box.did.push(`reply ${terminal} ${ago}`),
     })
+  }
   let events = start()
   const see = async (after = 2000) => {
     box.now += after
@@ -597,6 +610,66 @@ test('a reading that Herdr cut off, so that it never ends, holds up the next one
   box.wait = undefined
   assert.deepEqual(await see(), [])
   assert.deepEqual(await see(60_000), ['+5'])
+})
+
+// What is paid where the computer sleeps in the middle of a reading, at `at`, and the next one begins before it goes on.
+async function sleptAt(at: string, { box, see }: ReturnType<typeof open>, meanwhile = () => {}) {
+  let goOn = () => {}
+  const did: string[] = []
+  const reading = (after?: number) =>
+    see(after)
+      .then(it => void did.push(...it))
+      .catch(() => {})
+  box.loads = box.saves = 0
+  box.holds[at] = new Promise(resolve => (goOn = resolve))
+  void reading()
+  await new Promise(setImmediate)
+  box.holds = {}
+  meanwhile()
+  void reading(4 * MINUTE)
+  await new Promise(setImmediate)
+  goOn()
+  await new Promise(setImmediate)
+  // Once more, where that one was refused.
+  await reading(MINUTE)
+  return did
+}
+const HELD = ['isOurs', 'load 1', 'save 1', 'load 2', 'save 2']
+
+test('a reading held up while the computer slept ends after the next one: what both found is paid once', async () => {
+  for (const at of HELD) {
+    const it = open()
+    await it.see()
+    it.add({ happenings: [], reply: true }, { ...tests, commit: 'abcdef1' })
+    const did = await sleptAt(at, it)
+    assert.deepEqual(
+      did.filter(it => /^\+|^reply/.test(it)).map(it => it.slice(0, 5)),
+      ['reply', '+15'],
+      at,
+    )
+    it.add(tests)
+    assert.deepEqual(await it.see(), ['+5', 'cheer'], at)
+  }
+})
+
+test("a computer that sleeps while a subagent's run is paid pays it once, and the 5 minutes count from its end", async () => {
+  for (const at of HELD) {
+    const it = open()
+    await it.see()
+    const end = it.box.now + 1000
+    const ended = (after: number) => it.add({ ...helped, t: end + after })
+    ended(0)
+    const paid = async (did: Promise<string[]>) => (await did).filter(it => it.startsWith('+'))
+    assert.deepEqual(await paid(sleptAt(at, it, () => ended(4 * MINUTE))), ['+5'], at)
+    ended(5 * MINUTE - 1)
+    assert.deepEqual(await paid(it.see()), [], at)
+    // As the store has it, too.
+    it.again()
+    ended(5 * MINUTE - 1)
+    assert.deepEqual(await paid(it.see()), [], at)
+    ended(5 * MINUTE)
+    assert.deepEqual(await paid(it.see()), ['+5'], at)
+  }
 })
 
 test('a clock set back while Herdr cut a reading off holds the next one up no longer', async () => {
