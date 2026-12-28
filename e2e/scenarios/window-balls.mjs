@@ -61,6 +61,27 @@ export default async function (box) {
   await look('balls-free-used')
   assert.deepEqual([inUse(), saved().bag['great-ball'], saved().spent], ['poke-ball', 10, 3000])
 
+  // Five of another kind, by keys alone.
+  const tabTo = async id => {
+    for (let { at } = await desk(d => d); at !== id;) {
+      await ask('key', 'tab')
+      const was = at
+      at = (await desk(d => d.at !== was)).at
+    }
+  }
+  await ask('key', 'down')
+  await ask('key', 'down')
+  await desk(d => d.s.at === 'ultra-ball')
+  await tabTo('count-more')
+  for (let n = 0; n < 4; n++) await ask('key', 'up')
+  await desk(d => d.s.count === 5)
+  await tabTo('main')
+  await look('balls-five')
+  await ask('key', 'enter')
+  await isSaved(s => s.bag['ultra-ball'] === 5 && s.spent === 6000)
+  await says('You bought 5 Ultra Balls. They are in use now.')
+  await look('balls-five-bought')
+
   // 5 pm and 5 am come while the page is open.
   await ask('choose', 'dusk-ball')
   for (const hour of [17, 5]) {
@@ -104,6 +125,15 @@ export default async function (box) {
   for (const money of [299, 300]) {
     await anew(saveWith({}, money))
     await look(`balls-${money}`)
+    if (money === 299) {
+      await resize('small')
+      for (const id of ['net-ball', 'timer-ball']) {
+        await ask('choose', id)
+        await look(`balls-small-poor-${id}`)
+      }
+      await ask('choose', 'great-ball')
+      await resize('normal')
+    }
     await ask('press', 'main')
     if (money === 300) await isSaved(s => s.bag['great-ball'] === 1 && s.spent === 3000)
     else await sleep(500)
