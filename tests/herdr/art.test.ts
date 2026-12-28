@@ -127,6 +127,14 @@ test('a picture is not there yet, then a file that holds the whole PNG at the si
   assert.equal(h.asked.length, 1, 'another size needs no other download')
 })
 
+test("curl is never told a folder's name: the one of Git for Windows opens none with letters the PC's code page lacks", async t => {
+  const h = home(t, fine)
+  show(h, ['charizard'])
+  await until(h, () => show(h, ['charizard'])[0])
+  assert.match(fs.readFileSync(`${h.dir}/curled`, 'utf8'), / -o 6\.png\.\d+\.part /)
+  assert.deepEqual(h.kept(), ['6.png'], 'nothing half made is left')
+})
+
 test('a picture is asked for over https alone, wherever the site leads, and one too large is not taken', async t => {
   const h = home(t, fine)
   show(h, ['charizard'])

@@ -37,15 +37,17 @@ const IS_WHOLE = `is_whole() {
 // Now and then a site never ends an answer: with nothing for 4 s it is given up, and the other one asked.
 // Prints the status, and the size of a picture that is there now. Where nothing can be written it asks no site, and a
 // disk that fills up (23) is told the same way: 000, as for no answer.
+// It works in the folder, as the curl of Git for Windows opens no path with letters that the PC's code page lacks.
 const LOAD = `${IS_WHOLE}
-part="$2.$$.part"
+name="\${2##*/}"
+part="$name.$$.part"
 trap 'rm -f "$part"' EXIT
 mkdir -p "\${2%/*}"
-true > "$part" || { printf 000; exit; }
+cd "\${2%/*}" && true > "$part" || { printf 000; exit; }
 status=$(curl -sSL --proto =https --connect-timeout 5 --max-time 20 --speed-time 4 --max-filesize 4M -o "$part" -w '%{http_code}' "$1")
 [ $? != 23 ] || status=000
 printf '%s ' "$status"
-if [ "$status" = 200 ] && is_whole "$part" && mv -f "$part" "$2"; then wc -c < "$2"; fi`
+if [ "$status" = 200 ] && is_whole "$part" && mv -f "$part" "$name"; then wc -c < "$name"; fi`
 // Ends with 3 when the download it is made from is broken or gone: its start and its end, as `is_whole` knows them, in base64.
 // With no program more than it needs: a window's first pictures wait for some 30 of these, and Windows is slow to start one.
 const WRAP = `bytes=$(base64 -w0 < "$1" 2>/dev/null || base64 < "$1")
