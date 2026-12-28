@@ -10,7 +10,7 @@ import { TOO_NEW, UNSURE } from '../../src/game/save'
 import type { Trouble } from '../../src/herdr/game'
 import { Conflict } from '../../src/herdr/host'
 import { Away } from '../../src/herdr/shared'
-import { newsOf, rowTo, steady, undoOff, Windows } from '../../src/herdr/window'
+import { formAt, newsOf, rowTo, steady, undoOff, Windows } from '../../src/herdr/window'
 import type { Place, View } from '../../src/herdr/window'
 import { deskFor, SAVES, SCENES } from '../desk-sample'
 import type { BoxPlace } from './plain-box'
@@ -729,6 +729,25 @@ test('one chosen from a page, not in the list, is one that the list goes to', ()
   top = { offset: 700, height: 400 }
   w.set({ at: '5' })
   assert.deepEqual([w.s.at, w.wants], ['5', { top }])
+})
+
+test('a card in the list shows the plain one, also that of the one whose page shows another form', () => {
+  const ways: [string, () => void][] = [
+    ['its own card', () => w.choose('38')],
+    ['another card, then its own', () => (w.choose('37'), w.choose('38'))],
+    ['another one found by a search, then its card', () => (w.set({ at: '37' }), w.choose('38'))],
+  ]
+  const forms = ways.map(([, choose]) => {
+    w = new Windows({ ...w.views, dex: dex as View<any, any> }, w.around)
+    w.open({ to: 'dex', ...formAt(38, 'alola') })
+    assert.deepEqual([w.s.at, w.s.form], ['38', '38-alola'])
+    choose()
+    return [w.s.at, w.s.form]
+  })
+  assert.deepEqual(
+    forms,
+    ways.map(() => ['38', '']),
+  )
 })
 
 test('refused, or evolved elsewhere, or with another one chosen meanwhile, the page stays', async () => {

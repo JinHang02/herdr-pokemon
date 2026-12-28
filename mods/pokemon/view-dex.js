@@ -41,8 +41,7 @@ import { evolveQuestion, formAt, intoName } from './window.js'
                                                                 
 
                                           
-// `form`: which one its page shows, as `formAt` puts it.
-                                                                                                           
+                                                                                            
 
 const SHOWS                   = [
   ['all', 'All'],

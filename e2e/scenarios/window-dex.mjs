@@ -195,6 +195,9 @@ export default async function (box) {
   await ask('press', 'step-1-52-alola')
   await desk(d => d.s.at === '52' && d.s.form === '52-alola')
   await look('form-of-another')
+  // Its own card in the list is the plain one's.
+  await ask('choose', '52')
+  await desk(d => d.s.at === '52' && !d.s.form)
   await ask('choose', '25')
 
   // Volt evolves, after its question.

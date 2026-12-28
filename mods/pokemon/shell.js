@@ -191,7 +191,7 @@ export class Shell {
   toFound(cx                    ) {
     const at = windows.groups.flatMap(g => g.keys).find(Boolean)
     if (!at) return
-    if (windows.s.q?.trim()) windows.set({ at })
+    if (windows.s.q?.trim()) windows.set({ at, form: '' })
     this.ui.isByKeys = true
     this.ui.go(LIST, cx)
   }

@@ -41,8 +41,7 @@ import { evolveQuestion, formAt, intoName } from './window'
 import type { Choice, Goal, Hands, Place, View } from './window'
 
 export type Show = 'all' | DexRow['state']
-// `form`: which one its page shows, as `formAt` puts it.
-export type DexPlace = Place & { region: RegionId | 'all'; show: Show; isPicking?: boolean; form?: string }
+export type DexPlace = Place & { region: RegionId | 'all'; show: Show; isPicking?: boolean }
 
 const SHOWS: [Show, string][] = [
   ['all', 'All'],

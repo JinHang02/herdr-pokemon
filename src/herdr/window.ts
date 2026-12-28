@@ -30,8 +30,8 @@ export type Goal =
   | { to: 'region'; at?: RegionId }
 
 // Every view's state has these; plain data, as going back copies it. `at`: the key of what is chosen, '' for nobody.
-// `q`: what is searched for. `ask`: which question is open.
-export type Place = { at: string; q: string; ask?: string }
+// `q`: what is searched for. `ask`: which question is open. `form`: which one of it the Pokédex shows, as `formAt` puts it.
+export type Place = { at: string; q: string; ask?: string; form?: string }
 // What the list shows. A key is a Pokémon's id, a national number, an item's id or a region's. No count in a title: by it
 // a group is known again.
 export type Group = { title?: string; keys: string[] }
@@ -529,7 +529,9 @@ export class Windows {
 
   /** In the list itself: under the pointer nothing moves. */
   choose(key: string) {
-    if (this.desk && key !== this.s.at) this.change({ at: key })
+    const { at, form } = this.s
+    // Its card is the plain one's, whichever form its page shows.
+    if (this.desk && (key !== at || form)) this.change({ at: key, ...(form ? { form: '' } : {}) })
   }
 
   private change(next: Partial<Place>) {
