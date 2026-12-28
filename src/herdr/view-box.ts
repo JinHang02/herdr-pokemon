@@ -106,13 +106,13 @@ function read(desk: Desk): Known {
     if (kind) kind.push(m)
     else now.kinds.set(m.species, [m])
   }
+  for (const kind of now.kinds.values()) kind.sort(byLevel)
   known.set(desk, now)
   return now
 }
 export const monOf = (desk: Desk, id: string) => read(desk).byId.get(id)
 /** Party and box, the highest level first. */
-export const twinsOf = (desk: Desk, m: Mon) =>
-  [...(read(desk).kinds.get(m.species) ?? [])].sort((a, b) => b.level - a.level)
+export const twinsOf = (desk: Desk, m: Mon) => read(desk).kinds.get(m.species) ?? []
 /** Its place in the box, when another there looks just the same. */
 export const placeIfAlike = (desk: Desk, m: Mon) =>
   m.place === 'box' && read(desk).looks.get(looksOf(m))! > 1 ? `no. ${m.at + 1}` : undefined
@@ -149,7 +149,14 @@ const SORTS: Record<Exclude<BoxPlace['sort'], 'box'>, (a: Mon, b: Mon) => number
 // What is typed looks through all of them again.
 const kindOf = (s: BoxPlace) => (s.q.trim() ? undefined : s.species)
 
+let last: { desk: Desk; want: string; groups: Group[] } | undefined
+// Every drawing asks for it, and to sort a full box takes half of one.
 function list(s: BoxPlace, desk: Desk): Group[] {
+  const want = JSON.stringify([s.q, s.species, s.type, s.region, s.only, s.sort, s.aim])
+  if (last?.desk !== desk || last.want !== want) last = { desk, want, groups: listed(s, desk) }
+  return last.groups
+}
+function listed(s: BoxPlace, desk: Desk): Group[] {
   const { words } = read(desk)
   const typed = s.q.trim()
   const species = kindOf(s)

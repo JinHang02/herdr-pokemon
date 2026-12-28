@@ -6,9 +6,14 @@ import { beforeEach, test } from 'node:test'
 import type { TestContext } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 
-import type { Act, Answer, Desk } from '../../src/game/desk'
+import type { Act, Answer, Desk, Mon } from '../../src/game/desk'
+import { ITEMS, MAX_BAG } from '../../src/game/items'
+import { MAX_BOX } from '../../src/game/save'
+import type { Member } from '../../src/game/save'
+import { SPECIES } from '../../src/game/species-data'
+import type { Name } from '../../src/herdr/window'
 import type { Trouble } from '../../src/herdr/game'
-import { SCENES } from '../desk-sample'
+import { boxed, deskFor, inParty, saveOf, SCENES } from '../desk-sample'
 
 const herdr = {
   background: '#101010',
@@ -57,6 +62,7 @@ registerHooks({
 const { deskState, lendArt, openDesk, playDesk, Shell, windows } = await import('../../src/herdr/shell')
 const { game } = await import('../../src/herdr/game')
 const { longest } = await import('../../src/herdr/cells')
+const { box: fullBox } = await import('../../src/herdr/view-box')
 // The shell is tried on a window of a few plain parts: the PC Box has tests of its own.
 windows.views.box = (await import('./plain-box')).plainBox
 
@@ -739,4 +745,72 @@ test('the large pictures: made while the window is open, drawn once they come, g
   calls.length = 0
   for (let n = 0; n < 20; n++) ((clock += 50), beat())
   assert.deepEqual(calls, [])
+})
+
+test('however full the box, a drawing of a page goes through it a few times only', t => {
+  const { box: plain } = windows.views
+  windows.views.box = fullBox
+  t.after(() => (windows.views.box = plain))
+  let reads = 0
+  const counted = <T extends object>(m: T) =>
+    new Proxy(m, { get: (at, key) => (reads++, (at as Record<string | symbol, unknown>)[key]) })
+  let most = 0
+  const { render } = Shell.prototype
+  t.mock.method(Shell.prototype, 'render', function (this: InstanceType<typeof Shell>) {
+    reads = 0
+    const drawn = render.call(this)
+    most = Math.max(most, reads / MAX_BOX)
+    return drawn
+  })
+  const kinds = Object.keys(SPECIES)
+  const boxes: Record<string, (i: number) => Member> = {
+    'of one kind': i => boxed(`b${i}`, 'eevee', 1 + (i % 100), { gender: i % 2 ? 'male' : 'female' }),
+    'of all kinds': i => boxed(`b${i}`, kinds[i % kinds.length]!, 1 + (i % 100)),
+    'of twins': i => boxed(`b${i}`, 'eevee', 20, { nickname: 'Twin' }),
+  }
+  const pages: [Name, number, object[]][] = [
+    ['party', 2, [{ at: 'p0' }, { at: 'p1', edit: 'item' }, { at: 'p2', ask: 'release' }]],
+    [
+      'dex',
+      2,
+      [
+        { at: '133', region: 'all' },
+        { at: '133', q: 'e' },
+      ],
+    ],
+    [
+      'box',
+      4,
+      [{ at: 'b5' }, { at: 'b1', sort: 'name' }, { at: 'b1', q: 'e', sort: 'level' }, { at: 'b1', ask: 'release' }],
+    ],
+    [
+      'mart',
+      8,
+      [
+        { tab: 'Stones', at: 'fire-stone' },
+        { tab: 'Hold items', at: 'metal-coat' },
+      ],
+    ],
+    ['region', 1, [{ at: 'johto' }]],
+  ]
+  const party = ['p0', 'p1', 'p2'].map(id => inParty(id, 'eevee', 20))
+  const bag = Object.fromEntries(ITEMS.map(i => [i.id, MAX_BAG]))
+  let money = 5000
+  const wrong: string[] = []
+  for (const [name, one] of Object.entries(boxes))
+    for (const [to, times, states] of pages)
+      for (const state of states) {
+        const box = Array.from({ length: MAX_BOX }, (_, i) => counted(one(i)))
+        // A new save each time: its first drawing counts too.
+        const full = deskFor(saveOf({ party, box, bag, money: money++ }))
+        let made: Mon[] | undefined
+        desk = Object.defineProperty({ ...full }, 'box', { get: () => (made ??= full.box.map(counted)) })
+        Object.assign(windows, { isOpen: false, desk: null })
+        most = 0
+        open({ to })
+        windows.set(state)
+        wait(100)
+        if (most > times) wrong.push(`${to}, a box ${name}, ${JSON.stringify(state)}: ${most.toFixed(1)} times`)
+      }
+  assert.deepEqual(wrong, [])
 })

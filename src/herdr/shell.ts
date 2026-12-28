@@ -183,6 +183,8 @@ export class Shell {
     if (!windows.desk) return
     // The first to ask for all about one waits for its tables, as long as for the rest of a drawing, which Herdr would stop.
     const { desk, tab, s } = windows
+    // So does the first to ask for the box.
+    void desk.box
     for (const at of tab === 'party' ? desk.party.map(m => m.id) : [s.at]) desk.detail(at)
     for (const [id, field] of this.fields) {
       const [name, key] = id.split(' ') as [Name, 'q']

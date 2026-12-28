@@ -255,11 +255,11 @@ function build(at          , rev        )       {
     }
   }
   const partyMons = party.map((m, i) => mon(m, 'party', i))
-  const yoursThat = (isIt                        ) => [
-    ...party.flatMap((m, i) => (isIt(m) ? [mon(m, 'party', i)] : [])),
-    ...box.flatMap((m, i) => (isIt(m) ? [mon(m, 'box', i)] : [])),
-  ]
   const boxMons = once(() => box.map((m, i) => mon(m, 'box', i)))
+  const yoursThat = (isIt                        ) => [
+    ...partyMons.filter((_, i) => isIt(party[i] )),
+    ...box.flatMap((m, i) => (isIt(m) ? [boxMons()[i] ] : [])),
+  ]
 
   function growth(m        , isInParty         )           {
     const isStopped = m.heldItem === 'everstone'

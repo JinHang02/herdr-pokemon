@@ -25,9 +25,10 @@ export function nicknameError(s: Save, target: Member, name: string, species: st
   const key = name.toLowerCase()
   if (SUBCOMMANDS.has(key) || /^(?:lv|level)\.?\d*$/.test(key)) return `"${name}" is a command word. Pick another name.`
   if (itemById(slug(name))) return `"${name}" is an item name.`
-  if (species.some(n => plain(n) === plain(name))) return `"${name}" is a species name.`
+  const wanted = plain(name)
+  if (species.some(n => plain(n) === wanted)) return `"${name}" is a species name.`
   const taken = [...s.party, ...(s.box ?? [])].some(
-    m => m.id !== target.id && m.nickname && plain(m.nickname) === plain(name),
+    m => m.id !== target.id && m.nickname && plain(m.nickname) === wanted,
   )
   return taken ? `Another of your Pokémon is already called ${name}.` : null
 }
