@@ -96,7 +96,7 @@ const SHOWN = PLAY.map(s => s.word).filter(
   word => !['evolve', 'wild'].includes(word) && !LINES.some(([line]) => `${line} `.startsWith(`${word} `)),
 )
 
-// These open one of the four windows.
+// These open one of the five windows.
 const WINDOWS = ['dex', 'box', 'mart']
 
 export default async function (box) {

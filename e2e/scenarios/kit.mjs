@@ -1,4 +1,4 @@
-// The parts of the four windows on a sample page: pictures of them in light and dark and at three sizes, keys, a drag,
+// The parts of the five windows on a sample page: pictures of them in light and dark and at three sizes, keys, a drag,
 // and how long Herdr is kept by a window of 960 entries.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

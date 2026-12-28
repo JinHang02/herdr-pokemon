@@ -151,7 +151,7 @@ export default async function (box) {
   // A ticket, the crossing, and the starter at the other side. No ticket, no crossing.
   say('pokemon travel johto')
   await till(s => s.answer.includes('You have no Johto ferry ticket'))
-  // From the region's name at the top left.
+  // From the region's name, which Herdr doesn't draw.
   run('pokemon.press region')
   await says('Johto ferry ticket')
   shot('screens-tickets')
