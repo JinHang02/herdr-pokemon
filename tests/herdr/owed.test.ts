@@ -521,3 +521,36 @@ test('at random: earned, cut off, answers lost, killed and started again, other 
     b.kill()
   }
 })
+
+test('what could not be saved is saved once there is room, once each, and a commit that was paid meanwhile is not', async () => {
+  let own: any = { hooks: { paid: ['aaaaaaa'] } }
+  let fails: 'before' | 'after' | null = 'before'
+  const owed = createOwed({
+    async change(to) {
+      const next = structuredClone(to(own))
+      if (fails !== 'before') own = next
+      if (fails) throw new Error('No space left')
+      return own
+    },
+    now: () => now,
+    last: async () => 0,
+    pay: async () => {},
+  })
+  const xp = () => own.owed?.xp
+  await assert.rejects(owed.add({ id: 'turn', xp: 2, isWork: false }), /No space/)
+  await assert.rejects(owed.add({ id: 'git', xp: 10, isWork: true, commit: 'b'.repeat(40) }), /No space/)
+  assert.equal(xp(), undefined)
+  // Its write landed, though it was called a failure.
+  fails = 'after'
+  await assert.rejects(owed.see(null), /No space/)
+  assert.equal(xp(), 12)
+  fails = null
+  await owed.see(null)
+  now += 10_000
+  await owed.see(null)
+  assert.equal(xp(), 12)
+  for (const commit of ['a'.repeat(40), 'bbbbbbb']) await owed.add({ id: commit, xp: 10, isWork: true, commit })
+  assert.equal(xp(), 12, 'paid already')
+  await owed.add({ id: 'next', xp: 5, isWork: true })
+  assert.deepEqual([xp(), own.owed.work], [17, 2])
+})
