@@ -803,7 +803,9 @@ test('every entry of the palette does something', async t => {
     herdr.ran.length = herdr.told.length = 0
     herdr.waiting.splice(0).forEach(done => done(command.replace('pokemon.', '')))
     await soon()
-    assert.equal(asked.length + herdr.ran.length + herdr.told.length, 1, command)
+    // The game asked here changes no size, which is told as well.
+    const done = [...asked, ...herdr.ran, ...(command === 'pokemon.size' ? [] : herdr.told)]
+    assert.equal(done.length, 1, command)
   }
   view.close()
 })
