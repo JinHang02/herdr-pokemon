@@ -779,18 +779,21 @@ test('on a computer by itself the balls are still there after an older version h
   await store.get({ key: 'save' })
   await store.set({ key: 'save', value: { ...save, bag: { 'fire-stone': 1 } } })
   assert.ok(!('balls' in stored()))
-  // Damaged by hand, it harms nothing and invents nothing.
+  // Damaged by hand, it harms nothing and invents nothing; one of a newer version stays, as in the Bag.
+  const reads = async (balls: unknown) => (
+    put(file(), { save: { ...save, bag: { 'fire-stone': 1 } }, balls }),
+    bagNow()
+  )
   for (const balls of [
     5,
     null,
     [],
     'great-ball',
     { bag: null },
-    { spent: 900, bag: { 'great-ball': 'x', nosuch: 3 } },
-  ]) {
-    put(file(), { save: { ...save, bag: { 'fire-stone': 1 } }, balls })
-    assert.deepEqual(await bagNow(), { 'fire-stone': 1 }, JSON.stringify(balls))
-  }
+    { spent: 900, bag: { 'great-ball': 'x', 'No such': 3 } },
+  ])
+    assert.deepEqual(await reads(balls), { 'fire-stone': 1 }, JSON.stringify(balls))
+  assert.deepEqual(await reads({ spent: 900, bag: { 'moon-ball': 3 } }), { 'fire-stone': 1, 'moon-ball': 3 })
 })
 
 describe('the rest of the host', () => {
