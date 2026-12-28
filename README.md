@@ -57,7 +57,7 @@ Every agent that Herdr lists feeds the party, with nothing to set up: 2 XP for a
 
 ## Contribute
 
-Change `src/`: `npm run build` makes `mods/pokemon` from it. Only `mods/pokemon/mod.json` and `mods/pokemon-add` are changed by hand. With Node.js 26, run `npm run build`, `npm test` and `npx prettier@3.9.9 --check .`, then commit `src/` and `mods/`. [e2e/README.md](e2e/README.md) has the tests in a real Herdr, and [RECIPE.md](RECIPE.md) how the mod is made.
+Change `src/`: `npm run build` makes `mods/pokemon` from it. Only `mod.json` and `version.txt` in it, and `mods/pokemon-add`, are changed by hand; [RECIPE.md](RECIPE.md#watch-out) says when to raise the version. With Node.js 26, run `npm run build`, `npm test` and `npx prettier@3.9.9 --check .`, then commit `src/` and `mods/`. [e2e/README.md](e2e/README.md) has the tests in a real Herdr, and [RECIPE.md](RECIPE.md) how the mod is made.
 
 ## Credits
 

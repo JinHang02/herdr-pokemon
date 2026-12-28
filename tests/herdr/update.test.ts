@@ -7,7 +7,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { away, open, save, STORE, VERSION } from './opened'
 
 const [MINUTE, DAY] = [60_000, 24 * 60 * 60_000]
-const [OWN, NEWER, NEWEST] = ['0123456789ab', 'ba9876543210', 'cccccccccccc']
+// As letters, 10 would come before 9.
+const [OLDER, OWN, NEWER, NEWEST] = ['8', '9', '10', '11']
 const KEPT = '/data/update.json'
 const mine = { [STORE]: JSON.stringify({ save, imported: true }), [VERSION]: `${OWN}\n` }
 
@@ -67,10 +68,13 @@ test('a newer version is told once, a minute after the start, asked for once a d
   assert.equal(logged.callCount(), 0)
 })
 
-test('the same version is no news', async t => {
-  const { game, asked, news, pass } = await start(t, () => ({ text: `${OWN}\n` }))
+test('the same version is no news, nor is an older one, as for a computer that is ahead', async t => {
+  let newest = OWN
+  const { game, asked, news, pass } = await start(t, () => ({ text: `${newest}\n` }))
   await pass(MINUTE)
-  assert.deepEqual([asked.length, news()], [1, []])
+  newest = OLDER
+  await pass(DAY)
+  assert.deepEqual([asked.length, news()], [2, []])
   assert.equal(await game.version(), `Version ${OWN}.`)
 })
 
@@ -82,10 +86,14 @@ test('only a version counts, whatever else the site answers, or if nobody does; 
     'a 404 page': () => ({ status: 404, text: '404: Not Found' }),
     'a version with a bad status': () => ({ status: 500, text: NEWER }),
     'an empty file': () => ({ text: '' }),
-    'a very long page': () => ({ text: `${NEWER}<html>${'0123456789ab\n'.repeat(400_000)}` }),
+    'a very long page': () => ({ text: `${NEWER}<html>${`${NEWER}\n`.repeat(400_000)}` }),
     'two lines': () => ({ text: `${NEWER}\n${NEWER}\n` }),
-    'one letter more': () => ({ text: `${NEWER}0` }),
-    'no hex': () => ({ text: 'ghijklmnopqr' }),
+    'a letter more': () => ({ text: `${NEWER}a` }),
+    'a fraction': () => ({ text: `${NEWER}.5` }),
+    'less than nothing': () => ({ text: `-${NEWER}` }),
+    'another way to write a number': () => ({ text: '1e3' }),
+    'far too many digits': () => ({ text: '9'.repeat(400) }),
+    words: () => ({ text: 'version 10' }),
     'a line before it': () => ({ text: `\n${NEWER}` }),
     'no network': () => Promise.reject(new Error('no answer from raw.githubusercontent.com')),
   })) {
@@ -226,7 +234,7 @@ test('updated past the version it told of, it says nothing of that one any more'
   assert.equal(news().length, 1)
 })
 
-test('out of sight it waits, as a click would not reach the mod; and hidden meanwhile, the message goes', async t => {
+test('out of sight it does not ask, as a click would not reach the mod; and hidden meanwhile, the message goes', async t => {
   const { game, box, asked, news, pass, view } = await start(t, () => ({ text: NEWER }))
   game.view('strip', 0, 14)
   await pass(MINUTE)
@@ -257,4 +265,76 @@ test('with a shared party it says that all its computers have to be updated toge
   assert.match(news()[0]!, together)
   assert.match(await game.version(), together)
   assert.match(game.copied(), together)
+})
+
+test('hidden before its time is over, the message comes again with the strip, until it stood that long or was clicked', async t => {
+  let newest = NEWER
+  const { game, box, asked, news, pass, view } = await start(t, () => ({ text: newest }))
+  const hide = () => game.view('strip', 0, 14)
+  await pass(MINUTE)
+  await pass(10_000)
+  hide()
+  await pass(DAY / 2)
+  assert.equal(news().length, 1, 'not while it is hidden')
+  view()
+  await pass(0)
+  assert.equal(news().length, 2)
+  assert.equal(box.actions[news()[1]!], 'pokemon.update')
+  await pass(16_000)
+  hide()
+  view()
+  await pass(0)
+  assert.equal(news().length, 2, 'it stood its time')
+  newest = NEWEST
+  await pass(DAY)
+  assert.equal(news().length, 3)
+  game.copied()
+  hide()
+  view()
+  await pass(MINUTE)
+  assert.deepEqual([asked.length, news().length], [2, 3], 'it was clicked')
+})
+
+test('hidden before GitHub answered, the message comes with the strip', async t => {
+  let answer = (_: { text: string }) => {}
+  const { game, asked, news, pass, view } = await start(t, () => new Promise<any>(done => (answer = done)))
+  await pass(MINUTE)
+  game.view('strip', 0, 14)
+  answer({ text: NEWER })
+  await pass(5 * MINUTE)
+  assert.deepEqual([asked.length, news()], [1, []])
+  view()
+  await pass(0)
+  assert.equal(news().length, 1)
+})
+
+test('a window opened over the message, or while the strip is hidden: it comes once both allow it', async t => {
+  const { game, news, pass, view } = await start(t, () => ({ text: NEWER }))
+  await pass(MINUTE)
+  await pass(10_000)
+  game.opened(true)
+  game.view('strip', 0, 14)
+  game.opened(false)
+  assert.equal(news().length, 1, 'the strip is hidden still')
+  game.opened(true)
+  view()
+  await pass(0)
+  assert.equal(news().length, 1, 'a window is open')
+  game.opened(false)
+  assert.equal(news().length, 2)
+})
+
+test('turned off while the message waits for the strip, it does not come', async t => {
+  const { game, news, pass, view } = await start(t, () => ({ text: NEWER }))
+  await pass(MINUTE)
+  game.view('strip', 0, 14)
+  await game.switchUpdates()
+  view()
+  await pass(MINUTE)
+  assert.equal(news().length, 1)
+})
+
+test('before the game is there, the switch says so', async () => {
+  const { game } = await open({})
+  assert.equal(await game.switchUpdates(), 'The Pokémon are not here yet.')
 })

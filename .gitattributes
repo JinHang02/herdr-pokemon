@@ -1,5 +1,6 @@
 # As on a Mac, or Git for Windows would change every file, and before.sh would not run.
 * text=auto eol=lf
-# Built by `npm run build`: folded away in reviews and left out of the language count. mod.json is written by hand.
+# Built by `npm run build`: folded away in reviews and left out of the language count. mod.json and version.txt are written by hand.
 mods/pokemon/** linguist-generated
 mods/pokemon/mod.json -linguist-generated
+mods/pokemon/version.txt -linguist-generated

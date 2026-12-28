@@ -6,7 +6,7 @@ For an agent that updates [Pokémon Journey for Herdr](../README.md) for a perso
 Update the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/UPDATE.md as it is on GitHub now, not an older copy
 ```
 
-The mod says when there is a newer version. A click on that message copies this line, and so does **Pokemon: copy the update line** in Herdr's palette. **Pokemon: about** says which version is here, and whether there is another. A version from before this message says nothing: update it once with the line above.
+The mod says when there is a newer version. A click on that message copies this line, and so does **Pokemon: copy the update line** in Herdr's palette. **Pokemon: about** says which version is here, and whether there is a newer one. A version from before this message says nothing: update it once with the line above.
 
 By hand it works too: you are then "the person", and run the commands yourself. Commands marked "On a Mac or Linux" are for `sh`, `bash` or `zsh`.
 
@@ -15,6 +15,23 @@ By hand it works too: you are then "the person", and run the commands yourself. 
 **Close Herdr on all of them, update all, then open it again.** One that isn't updated yet keeps Herdr closed.
 
 Why: a version of commit `5b69909` or older drops the notes by which a newer one knows that a change was made. With both open, a change can be told as "not saved" although it was, so that a purchase is made twice, and a caught Pokémon that was released on the old one can come back. No Pokémon is lost or doubled.
+
+### Which version is installed
+
+It is a whole number, and must be the same on all computers that share a party. **Pokemon: about** says it, and so does this, with Herdr open or closed. On a Mac or Linux:
+
+```sh
+cat "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/pokemon/version.txt"
+```
+
+On Windows, in PowerShell:
+
+```powershell
+$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
+Get-Content "$app\mods\pokemon\version.txt"
+```
+
+If there is no such file, the version there is older than all that have a number.
 
 ## Rules
 
@@ -154,11 +171,11 @@ By hand, the person can do the same in a terminal outside Herdr: quit Herdr ever
 
 #### A computer that comes later
 
-The others are updated and in use, and this one kept Herdr closed. Leave it closed, and do steps 1 and 2 in a terminal outside Herdr. `git log -1 --format=%h -- mods` must print the same here as in the copy of the repo on the others: ask the person to look there. Then run the command of number 3 above on this computer, ask the person to open Herdr here, and go on with step 4. The other computers stay open meanwhile. If it prints something else, update them all again, together.
+The others are updated and in use, and this one kept Herdr closed. Leave it closed, and do steps 1 and 2 in a terminal outside Herdr. The number in `mods/pokemon/version.txt` of the repo here must be the one that is [installed](#which-version-is-installed) on each of the others: ask the person to look there. Then run the command of number 3 above on this computer, ask the person to open Herdr here, and go on with step 4. The other computers stay open meanwhile. If one of them has another number, or none, update them all again, together.
 
 ## 4. Open Herdr again
 
-After 3A, ask the person to quit Herdr and to open it again. Until then the old version can go on running. After 3B they open it once every computer that shares the party is updated; the agent on each then does the two checks below. If one of them still has the old files, do 3B again there, with Herdr closed on all.
+After 3A, ask the person to quit Herdr and to open it again. Until then the old version can go on running. After 3B they open it once every computer that shares the party is updated; the agent on each then does the two checks below, and [the number](#which-version-is-installed) is the same on all. If one of them still has the old files, do 3B again there, with Herdr closed on all.
 
 **Check:** `herdr-app status` answers again and shows no error of `pokemon`, and the person sees the strip with their Pokémon. If the strip isn't there, **Pokemon: hide / show** in the palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere) brings it back. If they never added it, go on with [step 3 of INSTALL.md](INSTALL.md#3-the-person-adds-the-strip).
 

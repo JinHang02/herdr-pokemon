@@ -1,6 +1,5 @@
 // Builds the mod into mods/pokemon/: every file its entry imports, types stripped, the windows' icons, the agents' hook
-// as one file, what Pi's extension runs, and the version of it all.
-import { createHash } from 'node:crypto'
+// as one file, and what Pi's extension runs.
 import fs from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
@@ -14,8 +13,6 @@ const { goodsFiles } = await import('./src/herdr/goods.ts')
 const SRC = path.join(import.meta.dirname, 'src')
 const ENGINE = path.join(SRC, 'engine/claude-code.ts')
 const ENTRY = path.join(SRC, 'herdr/main.ts')
-const MODS = path.join(import.meta.dirname, 'mods')
-const BY_HAND = ['pokemon/mod.json', 'pokemon-add/main.js', 'pokemon-add/mod.json']
 // Some versions of Node leave another blank where a type had an é or a ₽: the build is to be the same with all of them.
 const stripped = file => stripTypeScriptTypes(fs.readFileSync(file, 'utf8')).replace(/[\u00a0\u2002]/g, ' ')
 const read = f => stripped(path.join(SRC, f))
@@ -41,14 +38,6 @@ function hook() {
   return `// Built from src/hook/: see build.mjs.\n${text}`
 }
 
-/** Which version the files of both mods are, by their names in mods/: by it the mod sees that GitHub has another. */
-export function versionOf(files) {
-  const hash = createHash('sha256')
-  // Windows can have other line ends in a copy of the repo.
-  for (const name of Object.keys(files).sort()) hash.update(`${name}\n${files[name].replaceAll('\r\n', '\n')}\n`)
-  return `${hash.digest('hex').slice(0, 12)}\n`
-}
-
 /** `entry`: what is built, with all it imports: the mod, or for a test a part of it. */
 export function build(out, entry = ENTRY) {
   const files = new Map()
@@ -66,21 +55,24 @@ export function build(out, entry = ENTRY) {
   }
   add(entry)
   for (const f of fs.readdirSync(out, { recursive: true })) if (f.endsWith('.js')) fs.rmSync(path.join(out, f))
-  const made = Object.fromEntries(BY_HAND.map(name => [name, fs.readFileSync(path.join(MODS, name), 'utf8')]))
-  const put = (name, text) => {
-    const to = path.join(out, name)
+  for (const [file, text] of files) {
+    const to = path.join(out, builtPath(file))
     fs.mkdirSync(path.dirname(to), { recursive: true })
     fs.writeFileSync(to, text)
-    made[`pokemon/${name}`] = text
   }
-  for (const [file, text] of files) put(builtPath(file), text)
   const icons = iconFiles()
-  for (const [folder, pictures] of Object.entries({ icons, goods: goodsFiles(icons) }))
-    for (const [name, svg] of Object.entries(pictures)) put(`${folder}/${name}`, svg)
-  put('hook.mjs', hook())
-  put('pi.mjs', read('hook/pi.ts'))
-  put('before.sh', fs.readFileSync(path.join(SRC, 'hook/before.sh'), 'utf8'))
-  put('version.txt', versionOf(made))
+  for (const [folder, pictures] of Object.entries({ icons, goods: goodsFiles(icons) })) {
+    fs.mkdirSync(path.join(out, folder), { recursive: true })
+    for (const [name, svg] of Object.entries(pictures)) fs.writeFileSync(path.join(out, folder, name), svg)
+  }
+  fs.writeFileSync(path.join(out, 'hook.mjs'), hook())
+  fs.writeFileSync(path.join(out, 'pi.mjs'), read('hook/pi.ts'))
+  fs.copyFileSync(path.join(SRC, 'hook/before.sh'), path.join(out, 'before.sh'))
 }
 
-if (import.meta.main) build(path.join(MODS, 'pokemon'))
+if (import.meta.main) {
+  const out = path.join(import.meta.dirname, 'mods/pokemon')
+  build(out)
+  const version = fs.readFileSync(path.join(out, 'version.txt'), 'utf8').trim()
+  console.log(`Version ${version}. Should players get this push? Raise mods/pokemon/version.txt by one.`)
+}

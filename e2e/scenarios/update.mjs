@@ -1,5 +1,5 @@
 // The look for a newer version of the mod: a server of this scenario's own stands in for GitHub. Off, once a day, told
-// once, the line for an agent by a click, on the about page, and gone with the strip.
+// once, the line for an agent by a click, on the about page, and gone and back with the strip.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -94,8 +94,8 @@ export default async function (box) {
   assert.deepEqual(news(), [])
   assert.match(await about('update-about-same'), new RegExp(`^Version ${own}\\.$`, 'm'))
 
-  // Another one, a day later: told once, and a click on the message copies the line.
-  newest = 'ba9876543210\n'
+  // A newer one, a day later: told once, and a click on the message copies the line.
+  newest = `${Number(own) + 1}\n`
   await later(DAY)
   await told('an update is available')
   await sleep(300)
@@ -114,20 +114,25 @@ export default async function (box) {
   await later(DAY)
   assert.deepEqual([asked.length, news().length], [3, 1])
 
-  // Hidden, its click would reach nobody: the message goes with the strip.
-  newest = 'cccccccccccc\n'
+  // Hidden, its click would reach nobody: the message goes with the strip, and comes back with it.
+  await until(function noMessageStands() {
+    return !messages()
+  }, 20_000)
+  newest = `${Number(own) + 2}\n`
   await later(DAY)
-  assert.equal(news().length, 2)
-  // The state tells of it just before Herdr shows it.
-  await sleep(300)
-  const before = messages()
+  await until(messages)
   pick('Pokemon: hide / show')
   await until(function theMessageIsGone() {
-    return messages() < before
+    return !messages()
   })
   shot('update-hidden')
+  assert.equal(news().length, 2)
   pick('Pokemon: hide / show')
-  await till(s => s.isDrawn)
+  await until(function theMessageIsBack() {
+    return messages() && news().length === 3
+  })
+  await sleep(300)
+  shot('update-back')
 
   // Off again: nothing more is asked.
   pick('Pokemon: update check on / off')

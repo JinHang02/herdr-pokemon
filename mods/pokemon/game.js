@@ -208,8 +208,7 @@ const lastingIo = (outside         )     => ({
   toast(text, ms, action) {
     if (text.includes(UNREACHED) || text === `Pokémon: ${UNSURE}`) return
     // Herdr sends a click on it to a copy in sight only.
-    if (action && !sizes.strip.columns) return
-    if (hasDesk) held.set(text, { ms, action })
+    if (hasDesk || (action && !sizes.strip.columns)) held.set(text, { ms, action })
     else {
       const hide = outside.toast(outsideBox(text), ms, action)
       shown = [...shown, { text, ms, action, at: io.now(), hide }].slice(-9)
@@ -477,6 +476,11 @@ const UPDATE_MS = 60_000
 const updateToast = () =>
   `Pokémon: an update is available. Click to copy a line, then paste it to an agent.${together()}`
 const together = () => (home?.keeper ? ' Update all computers that share the party together.' : '')
+// Clicked, or not wanted: the message doesn't come again.
+const endUpdate = () => {
+  for (const it of shown) if (it.action) it.at = -Infinity
+  held.delete(updateToast())
+}
 function lookForUpdate() {
   io.after(UPDATE_MS, () => {
     lookForUpdate()
@@ -494,11 +498,18 @@ const ACT_MS = 40_000
 let isActing = false
 // One of the five windows is open.
 let hasDesk = false
-// What the game had to say meanwhile, which would lie over its buttons.
+// What the game had to say meanwhile, which would lie over its buttons; and with the strip hidden, what a click is for.
 const held = new Map                                          ()
 // What it said last, which may stand there as one opens.
 let shown                                                                                 = []
 const READ_MS = 3000
+// Down before it was read, it comes again.
+const takeDown = (its              ) => {
+  for (const { text, ms, action, at, hide } of its) {
+    hide()
+    if (Math.abs(io.now() - at) < ((action && ms) || READ_MS)) held.set(text, { ms, action })
+  }
+}
 // Two ask for a click on the strip, which may be too late by then, and one for a choice made in the window meanwhile. One
 // more in the box the window tells by itself, and that there is no room the next ball says again.
 const isStillSo = (text        ) =>
@@ -509,6 +520,11 @@ const isStillSo = (text        ) =>
       ? Boolean(game.desk()?.partner)
       : !text.includes(' appeared! Click it') ||
         text.includes(`A wild ${(game.state()                                      ).wild?.name} appeared!`))
+const tellHeld = () => {
+  const texts = [...held]
+  held.clear()
+  for (const [text, { ms, action }] of texts) if (isStillSo(text)) io.toast(text, ms, action)
+}
 
 export const game = {
   /** Why no copy could start it, which a command then answers. */
@@ -539,9 +555,13 @@ export const game = {
     if (size.columns !== columns || size.rows !== rows) {
       sizes[place] = { columns, rows }
       // Out of sight till now: hidden, or behind a locked screen.
-      if (place === 'strip' && !size.columns) feed.isBack()
+      if (place === 'strip' && !size.columns) {
+        feed.isBack()
+        // Not in the middle of drawing the strip.
+        if (held.size) io.after(0, tellHeld)
+      }
       if (place === 'strip' && !columns) {
-        for (const it of shown) if (it.action) it.hide()
+        takeDown(shown.filter(it => it.action))
         shown = shown.filter(it => !it.action)
       }
       redraw()
@@ -596,15 +616,8 @@ export const game = {
   /** While one of the five windows is open, it asks for a first partner, and the game's own dialog waits. */
   opened(isOpen         ) {
     hasDesk = isOpen
-    if (isOpen)
-      for (const { text, ms, action, at, hide } of shown.splice(0)) {
-        hide()
-        if (Math.abs(io.now() - at) < READ_MS) held.set(text, { ms, action })
-      }
-    else {
-      for (const [text, { ms, action }] of held) if (isStillSo(text)) io.toast(text, ms, action)
-      held.clear()
-    }
+    if (isOpen) takeDown(shown.splice(0))
+    else tellHeld()
     if (engine) io.after(0, () => tell('desk.open', { isOpen }))
   },
   /**
@@ -673,15 +686,19 @@ export const game = {
     return `Version ${own}.${isOld ? news + together() : ''}`
   },
   /** Once the line for an agent is copied. */
-  copied: () => `Copied. Paste it to an agent in Herdr, and it updates the mod.${together()}`,
+  copied() {
+    endUpdate()
+    return `Copied. Paste it to an agent in Herdr, and it updates the mod.${together()}`
+  },
   /** Looks for updates no longer, or again. @returns which. */
   async switchUpdates() {
+    if (!updates) return game.failed || 'The Pokémon are not here yet.'
     try {
-      return (await updates .toggle())
-        ? 'Pokémon: on this computer it looks for a new version once a day.'
-        : 'Pokémon: on this computer it no longer looks for new versions.'
+      if (await updates.toggle()) return 'Pokémon: on this computer it looks for a new version once a day.'
+      endUpdate()
+      return 'Pokémon: on this computer it no longer looks for new versions.'
     } catch (err) {
-      return game.failed || `Couldn't do that: ${messageOf(err)}`
+      return `Couldn't do that: ${messageOf(err)}`
     }
   },
   trouble: () => trouble,

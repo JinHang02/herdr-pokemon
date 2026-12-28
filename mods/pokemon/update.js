@@ -1,4 +1,4 @@
-// Looks whether GitHub has another version of the mod. It installs nothing, and nothing of what GitHub answers is ever
+// Looks whether GitHub has a newer version of the mod. It installs nothing, and nothing of what GitHub answers is ever
 // shown, copied or run: all the words are here.
 import { parse } from './host.js'
                                      
@@ -8,11 +8,12 @@ export const LINE =
   'Update the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/UPDATE.md as it is on GitHub now, not an older copy'
 const NEWEST = 'https://raw.githubusercontent.com/JinHang02/herdr-pokemon/main/mods/pokemon/version.txt'
 const DAY_MS = 24 * 60 * 60_000
-// As build.mjs writes it.
-const versionIn = (text               ) => /^([0-9a-f]{12})\r?\n?$/.exec(text ?? '')?.[1]
+/** What version.txt holds: a number raised by hand. */
+export const VERSION = /^[1-9]\d{0,5}\r?\n?$/
+const versionIn = (text               ) => (VERSION.test(text ?? '') ? Number(text) : 0)
 
-// `at`: when it last asked. `found`: what GitHub had then, and `own` what was here.
-                                                                          
+// `at`: when it last asked. `found`: what GitHub had then.
+                                                            
 
 export function createUpdates(io                                                                           ) {
   const path = `${io.dataDir}/update.json`
@@ -39,13 +40,13 @@ export function createUpdates(io                                                
       const { status, text: answer } = await io.fetch(NEWEST)
       const found = status === 200 && versionIn(answer)
       if (!found) return false
-      await save({ ...asked, found, own }, over)
-      return found !== own && found !== kept.found
+      await save({ ...asked, found }, over)
+      return found > Math.max(own, kept.found ?? 0)
     },
-    /** This version, and whether another one was found since it is here. */
+    /** This version, 0 if it can't tell, and whether a newer one was found. */
     async state() {
       const [own, { kept }] = [await ownVersion(), await load()]
-      return { own, isOld: Boolean(own && kept.own === own && kept.found !== own) }
+      return { own, isOld: Number(kept.found) > own }
     },
     /** @returns whether it looks from now on. */
     async toggle() {

@@ -830,7 +830,7 @@ test('a click on the message of an update copies the line for an agent and says 
 })
 
 test('about says which version this is, and nothing of it when it cannot tell', async t => {
-  let version = 'Version 0123456789ab. An update is available.'
+  let version = 'Version 9. An update is available.'
   t.mock.method(game, 'version', async () => version)
   for (const says of [version, '']) {
     version = says
