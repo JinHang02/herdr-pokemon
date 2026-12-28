@@ -634,7 +634,7 @@ function growths({ ui, desk, off, deal }   , page         )                    {
     const next = all[i + 1]
     const { label, ...rest } = deal({ ...choice, ...(why ? { off: why } : {}) })
     // One in words and one short would look like two kinds.
-    const isShort = all.some(g => g.mon === mon && isTight(ui, g.choice.label))
+    const isShort = all.some(g => g.mon === mon && isTight(ui, g.choice.label, true))
     return (
       v_flex()
         .gap(4)

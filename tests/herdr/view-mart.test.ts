@@ -490,6 +490,9 @@ test('whom to use an item on or give it to is read whole in every window, to the
       const room = page.ui.sideWidth - (page.ui.size.isSmall ? 28 : 44)
       const parts = [...page.parts].filter(([key]) => key.startsWith('works-do-'))
       assert.equal(parts.length, 3, `${id} at ${size}`)
+      // Short only where the whole one has no room: it takes two lines, and the next one goes out of sight.
+      const isShort = page.texts.some(text => text === 'Use' || text === 'Give')
+      assert.equal(isShort, page.ui.size.isSmall, `${id} at ${size}`)
       for (const [key, part] of parts) {
         const { w } = boxOf({ of: part }, room)
         assert.match(part.accessibility_label[0], /^(Use on|Give to) .*(no\.\s\d\)|Shiny)/)
