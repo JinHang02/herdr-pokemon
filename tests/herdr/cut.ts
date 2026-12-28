@@ -334,7 +334,7 @@ const cases: Record<string, () => Promise<unknown>> = {
     await throwAt(opened, () => isCaught)
     await until(() => !(game.state() as unknown as { wild: unknown }).wild)
     await sleep(1500)
-    assert.equal(box.toasts.filter(t => /^Gotcha! (✨ )?Raichu/.test(t)).length, 1, box.toasts.join())
+    assert.equal(box.toasts.filter(t => /^Gotcha! (✨ Shiny )?Raichu/.test(t)).length, 1, box.toasts.join())
     assert.deepEqual([names(saved().party), names(saved().box)], [['eevee', 'pikachu', 'raichu'], []])
   },
 

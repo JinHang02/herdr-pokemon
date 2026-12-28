@@ -2121,7 +2121,9 @@ async function spawnWild($: EngineInterface, query = ''): Promise<string | null>
     wake()
     closeMart($)
     closeMenu($)
-    $.ui.toast(`${isShiny ? '✨ ' : ''}A wild ${mon.name} appeared! Click it to throw a ball.`, { timeoutMs: 3000 })
+    $.ui.toast(`${isShiny ? '✨ Shiny! ' : ''}A wild ${mon.name} appeared! Click it to throw a ball.`, {
+      timeoutMs: 3000,
+    })
     await mutate($, s => recordSeen(s, pick.species, isShiny, Date.now()))
   } catch (err) {
     await report($, err)
@@ -2219,7 +2221,7 @@ function showCatch($: EngineInterface) {
   // In neither, it was released before the ball had shut.
   const isInParty = save.party.some(m => m.id === caught.id)
   const where = isInParty ? ' It joined your party.' : isOwned(save, caught.id) ? ' It was sent to the PC Box.' : ''
-  $.ui.toast(`Gotcha! ${mon.isShiny ? '✨ ' : ''}${mon.name} was caught!${where}`)
+  $.ui.toast(`Gotcha! ${mon.isShiny ? '✨ Shiny ' : ''}${mon.name} was caught!${where}`)
   feel('cheer')
   if (isInParty)
     background(

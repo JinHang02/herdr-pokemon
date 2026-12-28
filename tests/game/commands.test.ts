@@ -170,7 +170,7 @@ test('/pokemon-play brings a wild Pokémon and shows the sky it is asked for', K
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] })
   await mountBand($)
   expect(await cmd($, 'pokemon-play', 'wild')).toMatch(/^A wild .+ wanders by\.$/)
-  expect(w.toasts.some(t => /^(✨ )?A wild .+ appeared! Click it to throw a ball\.$/.test(t))).toBe(true)
+  expect(w.toasts.some(t => /^(✨ Shiny! )?A wild .+ appeared! Click it to throw a ball\.$/.test(t))).toBe(true)
   expect(await cmd($, 'pokemon-play', 'night')).toBe('Showing night for 15 seconds.')
   expect(await cmd($, 'pokemon-play', 'dusk lake')).toBe('Showing dusk lake for 15 seconds.')
   expect(await cmd($, 'pokemon-play', 'mountains')).toBe('Showing mountains for 15 seconds.')
@@ -431,7 +431,7 @@ test('a Poké Ball thrown at a sure catch: it joins the party with ◓, and the 
   const { w, aim, cell } = await visited($, on, 'caterpie')
   await aim.pointer({ type: 'down', ...cell, button: 'left' })
   await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
-  expect(w.toasts.some(t => /^Gotcha! (✨ )?Caterpie was caught! It joined your party\.$/.test(t))).toBe(true)
+  expect(w.toasts.some(t => /^Gotcha! (✨ Shiny )?Caterpie was caught! It joined your party\.$/.test(t))).toBe(true)
   expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'caterpie'])
   expect(w.saveNow().party[1]).toMatchObject({ isCaught: true, xp: 0 })
   expect(w.saveNow().dex.caterpie?.caught).toBe(1)
@@ -529,7 +529,9 @@ test(
     const again = await seenIn(w, aim, CYAN)
     await aim.pointer({ type: 'down', ...again, button: 'left' })
     await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
-    expect(w.toasts.some(t => /^Gotcha! (✨ )?Caterpie was caught! It was sent to the PC Box\.$/.test(t))).toBe(true)
+    expect(w.toasts.some(t => /^Gotcha! (✨ Shiny )?Caterpie was caught! It was sent to the PC Box\.$/.test(t))).toBe(
+      true,
+    )
     expect(w.saveNow().box).toHaveLength(960)
   },
 )
@@ -686,7 +688,7 @@ test(
     const band = await mountBand($)
     await w.clock.advance(500)
     expect(await cmd($, 'pokemon-play', 'wild')).toMatch(/^A wild .+ wanders by\.$/)
-    expect(w.toasts.some(t => /^(✨ )?A wild .+ appeared! Click it to throw a ball\.$/.test(t))).toBe(true)
+    expect(w.toasts.some(t => /^(✨ Shiny! )?A wild .+ appeared! Click it to throw a ball\.$/.test(t))).toBe(true)
     const rustle = [0x8fe36a, 0x6fcf4f]
     let rustled = false
     for (let i = 0; i < 35; i++) {
@@ -2437,7 +2439,7 @@ test(
     await cmd($, 'pokemon', 'party')
     await mountBand($)
     expect(await cmd($, 'pokemon-play', 'wild')).toBe('A wild Caterpie wanders by.')
-    expect(w.toasts.some(t => /^(✨ )?A wild Caterpie appeared! Click it to throw a ball\.$/.test(t))).toBe(true)
+    expect(w.toasts.some(t => /^(✨ Shiny! )?A wild Caterpie appeared! Click it to throw a ball\.$/.test(t))).toBe(true)
   },
 )
 
@@ -2451,7 +2453,7 @@ test('a visitor the timer brings comes from the weighted draw too', { timeoutMs:
     await w.clock.advance(60_000)
   }
   expect(w.toasts.filter(t => /appeared! Click it to throw a ball\.$/.test(t))).toEqual([
-    expect.stringMatching(/^(✨ )?A wild Caterpie appeared! Click it to throw a ball\.$/),
+    expect.stringMatching(/^(✨ Shiny! )?A wild Caterpie appeared! Click it to throw a ball\.$/),
   ])
 })
 

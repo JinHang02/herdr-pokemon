@@ -1012,7 +1012,7 @@ test('a wild Pokémon due while a window is open comes a moment after it, once, 
   assert.equal(wildIn(game), null, 'not at the same instant')
   box.later += 5000
   await until(() => wildIn(game))
-  assert.match(box.toasts.join(), /^(✨ )?A wild \S.* appeared! Click it to throw a ball\.$/)
+  assert.match(box.toasts.join(), /^(✨ Shiny! )?A wild \S.* appeared! Click it to throw a ball\.$/)
 })
 
 test('a party that dozed off under an open window is up again once it closes, and has its visitor; one at rest stays so', async t => {
@@ -1096,7 +1096,7 @@ test('one asked for under an open window comes at once, and is told of after it'
   assert.ok(wildIn(game)!.isOut)
   assert.deepEqual(box.toasts, [])
   game.opened(false)
-  assert.match(box.toasts.join(), /^(✨ )?A wild Raichu appeared!/)
+  assert.match(box.toasts.join(), /^(✨ Shiny! )?A wild Raichu appeared!/)
 })
 
 test('a change from a window is made and answered though the window has closed, one at a time', async t => {
