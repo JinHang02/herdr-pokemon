@@ -67,6 +67,8 @@ export function createFeed(out
   const counted           = []
   // A hook knows only the first letters of an id.
   const isCounted = (id        ) => counted.some(c => c.startsWith(id) || id.startsWith(c))
+  // Commits from a time to come: made before the clock was set back, perhaps by hand, and not paid when it gets there.
+  const early = new Set        ()
   let watched = ''
   let shown                                 = 'idle'
   // One waits that isn't the one looked at: a turn of that one ends without a hop, which would take the "!" away.
@@ -84,8 +86,10 @@ export function createFeed(out
     if (!isLocal || !folder) return
     // Not a repository, no git, too slow: there is just no commit to see.
     const moves = [...(await out.git(folder, LAST).catch(() => '')).matchAll(COMMIT)]
+    for (const [, id, at] of moves) if (Number(at) > seenAt / 1000 + 60) early.add(id )
     // Git's times are whole seconds.
-    const made = moves.filter(([, id, at]) => Number(at) >= Math.floor(startedAt / 1000) && !isCounted(id ))
+    const isOfTurn = (id        , at        ) => at >= Math.floor(startedAt / 1000) && !early.has(id) && !isCounted(id)
+    const made = moves.filter(([, id, at]) => isOfTurn(id , Number(at)))
     if (made.length) out.cheer()
     for (const [, id] of made) {
       counted.push(id )

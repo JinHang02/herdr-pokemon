@@ -139,6 +139,26 @@ test('with the clock set back a day they sleep, are stirred and have a commit pa
   assert.deepEqual(await see(MIN, rests, works), ['cheer', '+10 work'])
 })
 
+test('the clock set back in a turn, however long that goes on, pays none of the commits made before the turn', async () => {
+  let made = ''
+  const { box, see } = open(async () => made)
+  const works = agent('a', 'working', { folder: '/work' })
+  const commit = (id: string, at: number) =>
+    (made = `${id.repeat(40)} HEAD@{${Math.floor(at / 1000)}} ${id.repeat(40)} commit: ${id}\n${made}`)
+  // By hand, in the hour before.
+  for (const [i, id] of [...'abcdef'].entries()) commit(id, box.now - (55 - 10 * i) * MIN)
+  await see(0, works)
+  assert.deepEqual(await see(MIN, works), [])
+  const did = await see(-60 * MIN, works)
+  for (let i = 0; i < 70; i++) did.push(...(await see(MIN, works)))
+  assert.deepEqual(
+    did.filter(d => d !== 'wake'),
+    [],
+  )
+  commit('0', box.now)
+  assert.deepEqual(await see(MIN, works), ['cheer', '+10 work'], 'one of the turn is')
+})
+
 test('one that waits for the person, in view or not, stops the party until it is answered, whatever the others do', async () => {
   const { see, box } = open()
   const two = (a: string, b: string) => [agent('a', a), agent('b', b)]
