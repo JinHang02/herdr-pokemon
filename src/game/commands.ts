@@ -194,7 +194,7 @@ export const ALL_HELP = [
   'dex <name>           one species: types, evolutions',
   '',
   'Regions: ferry tickets in the PokéMart open new ones',
-  'as you gain trainer experience.',
+  'as you see more Pokémon.',
   '',
   'Type a letter in the command box: it previews each',
   'command, then your items and Pokémon.',

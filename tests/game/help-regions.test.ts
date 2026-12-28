@@ -17,7 +17,7 @@ const texts = (text: string): string[] => {
   return suggest(text, text.length, text.slice(start), start, owned).map(r => r.text)
 }
 const columns = (help: string): number[] => help.split('\n').map(l => [...l].length)
-const HINT = 'Regions: ferry tickets in the PokéMart open new ones as you gain trainer experience.'
+const HINT = 'Regions: ferry tickets in the PokéMart open new ones as you see more Pokémon.'
 
 test('/pokemon help and /pokemon-help list travel, restart and the typed answers, every line at most 60 columns', () => {
   for (const help of [POKEMON_HELP, ALL_HELP]) {
