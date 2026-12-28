@@ -202,6 +202,11 @@ test('the branch hint for a twin names that twin, and works as suggested', async
   expect(w.saveNow().party.map(m => m.species)).toEqual(['eevee', 'espeon'])
 })
 
+test('/pokemon evolve tells of a male Combee how a female does, as its card', async ($, on) => {
+  await begin($, on, { ...emptySave(), party: [member('combee', { gender: 'male' })] })
+  expect(await cmd($, 'pokemon', 'evolve combee')).toBe('Combee evolves at Lv 21, female only.')
+})
+
 test('a stone still evolves at once with evolution manual', async ($, on) => {
   const pikachu = {
     species: { name: 'pikachu' },

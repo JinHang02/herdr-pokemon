@@ -16,7 +16,7 @@ import {
   timeMatches,
 } from './evolution'
 import type { ChainLink, Gender, Stage } from './evolution'
-import { growsByItself } from './evolutions'
+import { growsByItself, onlyFor, stagesOf } from './evolutions'
 import { ALL_HELP, ANIMATION_ABOUT, outsideBox, POKEMON_HELP, suggest } from './commands'
 import type { Act, Answer, Desk } from './desk'
 import {
@@ -1918,10 +1918,15 @@ async function evolveNow(
             : `${name} can't use ${withArticle(itemName(given))}.`,
         }
       }
+      // Of a male Combee: how a female does.
+      const all = stagesOf(member.species, member.form)
+      const only = all[0] && onlyFor(member.species, member.form, all[0])
       return {
         text: options.length
           ? `${name} ${evolvesText(withTime({ ...member, next: stages }, times))}.`
-          : `${name} doesn't evolve in this game.`,
+          : only
+            ? `${name} ${evolvesText({ ...member, next: all })}, ${only} only.`
+            : `${name} doesn't evolve in this game.`,
       }
     }
     const form = formOf(next)
