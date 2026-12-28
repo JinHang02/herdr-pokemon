@@ -47,7 +47,7 @@ for (const [name, save] of Object.entries(TRAITS).filter(([name]) => name !== 'f
           ...(m.number ? [[dex, { at: String(m.number), q: '', region: 'all', show: 'all' }] as const] : []),
         ]
         for (const [view, s] of views) {
-          const { words, bare } = told(drawn(view, desk, s as any, size).parts)
+          const { words, bare } = told(drawn(view, desk, s as any, size).whole)
           const where = `${name} ${m.id} ${view === party ? 'party' : view === box ? 'box' : 'dex'} ${size}`
           assert.deepEqual(bare, [], where)
           for (const trait of traitsOf(m))
