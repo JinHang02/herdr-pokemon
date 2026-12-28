@@ -351,6 +351,31 @@ test('no more than the last 200 runs of subagents are kept', async () => {
   assert.deepEqual([kept().length, kept().at(-1)!.t], [200, box.now - 2000 - 5 * MINUTE], 'the newest')
 })
 
+test('200 kept from a clock a day ahead take nothing from the limit once it is set back, with a save that fails too', async () => {
+  const DAY = 24 * HOUR
+  for (const fails of [false, true]) {
+    const { box, see, add } = open()
+    await see(DAY)
+    add(...Array.from({ length: 200 }, (_, n) => ({ ...helped, t: box.now - (200 - n) * 5 * MINUTE })))
+    assert.deepEqual(await see(), ['+1000'])
+    await see(-DAY)
+    // Room for how far it has read, and none for what is paid.
+    if (fails) box.room = box.saves + 1
+    add({ ...helped, t: box.now })
+    if (fails) await assert.rejects(see(), /No space/)
+    else assert.deepEqual(await see(), ['+5', 'cheer'], 'at once')
+    box.room = Infinity
+    const paid: string[] = []
+    for (let n = 0; n < 4; n++) {
+      add({ ...helped, t: box.now })
+      paid.push(...(await see(MINUTE)))
+    }
+    assert.deepEqual(paid, fails ? ['+5'] : [], `once in 5 minutes${fails ? ', after a save that failed' : ''}`)
+    add({ ...helped, t: box.now + 2 * MINUTE })
+    assert.deepEqual(await see(2 * MINUTE), ['+5', 'cheer'], 'and again after them')
+  }
+})
+
 test('a commit is paid once: not when git was first, and not twice from two lines', async () => {
   const { box, see, add } = open()
   await see()
