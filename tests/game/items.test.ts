@@ -49,7 +49,7 @@ test('every item has its game name and a description, and ids are plain names', 
 
 test('the items are, field for field, those the Mart had as objects: a save keeps their ids', () => {
   const fields = JSON.stringify(ITEMS.map(i => Object.entries(i).sort()))
-  expect(createHash('sha256').update(fields).digest('hex').slice(0, 16)).toBe('95c294253d88cdb7')
+  expect(createHash('sha256').update(fields).digest('hex').slice(0, 16)).toBe('0832ed65f1abfaee')
 })
 
 test('a/an, and finding the item in a give, first or last', () => {

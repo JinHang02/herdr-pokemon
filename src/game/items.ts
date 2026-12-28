@@ -127,7 +127,7 @@ export const ITEMS: Item[] = [
     'hold',
     0,
     `
-    Everstone #c8c8c8 An item to be held by a Pokémon. A Pokémon holding this peculiar stone is prevented from evolving.
+    Everstone #c8c8c8 An item to be held by a Pokémon. A Pokémon holding this peculiar stone is prevented from evolving by itself.
   `,
   ).map(item => ({ ...item, isSold: false as const })),
 ]
