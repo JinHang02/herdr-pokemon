@@ -64,8 +64,9 @@ function streakIn(tail: string, terminal?: string, folder?: string) {
 }
 
 async function main() {
-  const { HOME, HC_TERMINAL_ID } = process.env
-  if (!HOME || !HC_TERMINAL_ID) return
+  const { HOME, USERPROFILE, HC_TERMINAL_ID } = process.env
+  // Windows itself sets no HOME, only Git's sh does: a Pi started from PowerShell has none.
+  if (!(HOME || USERPROFILE) || !HC_TERMINAL_ID) return
   let payload = await input()
   // Its sessions share one server, which has the terminal it was started in: their folder tells them apart.
   const folder = typeof payload?.turn_id === 'string' ? folderKey(process.cwd()) : undefined

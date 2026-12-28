@@ -647,10 +647,23 @@ test('malformed input, none, and no home or terminal: exit 0, not a word, not a 
   ])
     call(input)
   call(after('claude', RUNS.passed!), { HC_TERMINAL_ID: undefined })
-  call(after('claude', RUNS.passed!), { HOME: undefined })
+  call(after('claude', RUNS.passed!), { HOME: undefined, USERPROFILE: undefined })
   call(after('claude', { command: 'npm test', output: 'x'.repeat(20 << 20) }))
   assert.equal(text(), '')
   assert.deepEqual(fs.readdirSync(root), [])
+})
+
+test("on Windows, where only Git's sh sets HOME, it tells what a Pi started from PowerShell does", t => {
+  const { call, lines } = home(t)
+  // Node takes the person's folder from USERPROFILE there.
+  const windows = `import os from 'node:os'; import { syncBuiltinESMExports } from 'node:module'
+    os.homedir = () => process.env.USERPROFILE; syncBuiltinESMExports()`
+  const NODE_OPTIONS = `--import=data:text/javascript,${encodeURIComponent(windows)}`
+  call(after('claude', RUNS.push!), { HOME: undefined, NODE_OPTIONS })
+  assert.deepEqual(
+    lines().map(l => l.happenings),
+    [['push']],
+  )
 })
 
 test('a link, a folder or a pipe in the place of the file is left alone, and so is a link for its folder', t => {
