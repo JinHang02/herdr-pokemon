@@ -448,6 +448,11 @@ const isTestOrBuild = (command        ) => everyRun(command).some(c => isTestRun
 // An amend or an empty commit adds no work: no XP for running it again and again.
 const isCommit = (command        ) =>
   COMMIT.test(command) && !words(command).some(w => w === '--dry-run' || w === '--amend' || w === '--allow-empty')
+// Of each `git commit` in a command, in turn, whether it makes a new commit.
+const newCommits = (command        ) =>
+  everyRun(command)
+    .filter(c => COMMIT.test(c))
+    .map(isCommit)
 // What git prints for a commit that went through: `[main 1a2b3c4] message`.
 const COMMITTED = /^\[[^\]\n]+ [0-9a-f]{7,40}\] /m
 
@@ -581,7 +586,7 @@ const PLAIN                        = {
 // What git prints for a commit: `[main 1a2b3c4] message`, then what changed. The first line alone could be anyone's, and
 // of its id no more is taken than tells it apart. A date between the two is of a commit made over: amended, picked, reverted.
 const COMMIT_ID =
-  /^\[(?:detached HEAD|\S+)(?: \(root-commit\))? ([0-9a-f]{7})[0-9a-f]{0,33}\] .*\n(?: Author: .*\n)? \d+ files? changed\b/gm
+  /^\[(?:detached HEAD|\S+)(?: \(root-commit\))? ([0-9a-f]{7})[0-9a-f]{0,33}\] .*\n(?: Author: .*\n)?( Date: .*\n)? \d+ files? changed\b/gm
 // Where it isn't known whether a command failed, these show only when the output proves them.
 const PROOF                                 = {
   push: /^\s.*\S -> \S/m,
@@ -699,8 +704,15 @@ function outcomeOf(payload         , env                             , streak   
   const isTests = outcome.xp % XP.commit === XP.tests && !isUntold
   // One that prints no id is git's to see once the turn ends.
   // Of very many, those that fit in a line of the file.
-  const made = outcome.xp >= XP.commit ? [...output.matchAll(COMMIT_ID)].slice(-20) : []
-  const commit = made.map(([, id]) => id).join(' ')
+  const printed = outcome.xp >= XP.commit ? [...output.matchAll(COMMIT_ID)] : []
+  // One amended with a new author has no date to tell it by, but its command does. Where not each printed its line, they
+  // are git's to see as well.
+  const isNew = newCommits(command ?? '')
+  const commit = printed
+    .filter(([, , date], i) => !date && (isNew.length === printed.length ? isNew[i] : !isNew.includes(false)))
+    .slice(-20)
+    .map(([, id]) => id)
+    .join(' ')
   const happenings = outcome.happenings.filter(h =>
     h === 'cheer' ? isTests || commit : !isUntold || (PROOF[h]?.test(output) ?? true),
   )

@@ -1,6 +1,6 @@
 // What a hook's payload means to the game: the outcome alone, never the command, its output or a path.
 import { stripVTControlCharacters } from 'node:util'
-import { classify, isTestOrBuild, OMITTED, says } from '../game/reactions'
+import { classify, isTestOrBuild, newCommits, OMITTED, says } from '../game/reactions'
 import { XP } from '../game/save'
 import type { Happening } from '../game/scene'
 
@@ -31,7 +31,7 @@ const PLAIN: Record<string, Shown> = {
 // What git prints for a commit: `[main 1a2b3c4] message`, then what changed. The first line alone could be anyone's, and
 // of its id no more is taken than tells it apart. A date between the two is of a commit made over: amended, picked, reverted.
 const COMMIT_ID =
-  /^\[(?:detached HEAD|\S+)(?: \(root-commit\))? ([0-9a-f]{7})[0-9a-f]{0,33}\] .*\n(?: Author: .*\n)? \d+ files? changed\b/gm
+  /^\[(?:detached HEAD|\S+)(?: \(root-commit\))? ([0-9a-f]{7})[0-9a-f]{0,33}\] .*\n(?: Author: .*\n)?( Date: .*\n)? \d+ files? changed\b/gm
 // Where it isn't known whether a command failed, these show only when the output proves them.
 const PROOF: Partial<Record<Shown, RegExp>> = {
   push: /^\s.*\S -> \S/m,
@@ -149,8 +149,15 @@ export function outcomeOf(payload: unknown, env: { HC_TERMINAL_ID?: string }, st
   const isTests = outcome.xp % XP.commit === XP.tests && !isUntold
   // One that prints no id is git's to see once the turn ends.
   // Of very many, those that fit in a line of the file.
-  const made = outcome.xp >= XP.commit ? [...output.matchAll(COMMIT_ID)].slice(-20) : []
-  const commit = made.map(([, id]) => id).join(' ')
+  const printed = outcome.xp >= XP.commit ? [...output.matchAll(COMMIT_ID)] : []
+  // One amended with a new author has no date to tell it by, but its command does. Where not each printed its line, they
+  // are git's to see as well.
+  const isNew = newCommits(command ?? '')
+  const commit = printed
+    .filter(([, , date], i) => !date && (isNew.length === printed.length ? isNew[i] : !isNew.includes(false)))
+    .slice(-20)
+    .map(([, id]) => id)
+    .join(' ')
   const happenings = outcome.happenings.filter(h =>
     h === 'cheer' ? isTests || commit : !isUntold || (PROOF[h]?.test(output) ?? true),
   )

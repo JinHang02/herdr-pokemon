@@ -186,6 +186,29 @@ for (const agent of AGENTS) {
       ['cherry-pick', id],
     ])
       assert.equal(ran(agent, { command: 'git commit -m new && git x', output: first + git(...again) })?.commit, id)
+    // Git gives no sign of one amended with a new author, but its command does.
+    const made = (...args: string[]) => {
+      fs.writeFileSync(`${dir}/${++n}`, '')
+      git('add', '-A')
+      return { output: git('commit', ...args), id: git('rev-parse', 'HEAD').slice(0, 7) }
+    }
+    const amend = ['--amend', '--reset-author', '-m', 'better']
+    for (const runs of [
+      [['-m', 'new'], amend],
+      [amend, ['-m', 'new']],
+      [['-m', 'one'], ['-m', 'two'], amend],
+      [['-m', 'one'], amend, ['-m', 'two'], ['--amend', '-m', 'better']],
+    ]) {
+      const all = runs.map(args => ({ ...made(...args), isNew: args[0] === '-m' }))
+      const command = runs.map(args => `git add -A && git commit ${args.join(' ')}`).join(' && ')
+      assert.equal(
+        ran(agent, { command, output: all.map(m => m.output).join('') })?.commit,
+        all.flatMap(m => (m.isNew ? m.id : [])).join(' '),
+        command,
+      )
+    }
+    const quiet = 'git commit -qm new && git commit --amend --reset-author -m better'
+    assert.equal(ran(agent, { command: quiet, output: made(...amend).output })?.commit, undefined)
     // An empty one, and one that ends a merge, is told by its first line alone: git's to pay, once the turn ends.
     const output = git('commit', '--allow-empty', '-m', 'empty')
     assert.match(output, /^\[feat\/x-1 [0-9a-f]{7}\] empty\n$/)

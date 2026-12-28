@@ -447,6 +447,11 @@ export const isTestOrBuild = (command: string) => everyRun(command).some(c => is
 // An amend or an empty commit adds no work: no XP for running it again and again.
 const isCommit = (command: string) =>
   COMMIT.test(command) && !words(command).some(w => w === '--dry-run' || w === '--amend' || w === '--allow-empty')
+// Of each `git commit` in a command, in turn, whether it makes a new commit.
+export const newCommits = (command: string) =>
+  everyRun(command)
+    .filter(c => COMMIT.test(c))
+    .map(isCommit)
 // What git prints for a commit that went through: `[main 1a2b3c4] message`.
 const COMMITTED = /^\[[^\]\n]+ [0-9a-f]{7,40}\] /m
 
