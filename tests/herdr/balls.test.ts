@@ -103,15 +103,15 @@ test('with a shared party the balls are shared, and each computer has its own ch
 test('what a window held back names the ball that flies by then, and a word on a ball is not said again', async t => {
   const it = await playing(t, files({ 'great-ball': 1, 'ultra-ball': 1 }))
   await it.game.act({ do: 'ball', id: 'great-ball' })
-  await it.game.command('pokemon-play', 'wild raichu')
+  await it.game.command('pokemon-play', 'wild shiny raichu')
   await it.until(() => signOf(it))
-  assert.equal(it.box.toasts.at(-1), 'A wild Raichu appeared! Click it to throw a Great Ball.')
+  assert.equal(it.box.toasts.at(-1), '✨ Shiny! A wild Raichu appeared! Click it to throw a Great Ball.')
   await it.game.input('strip', { ball: 'great-ball' })
   const { length } = it.box.toasts
   it.game.opened(true)
   await it.game.act({ do: 'ball', id: 'ultra-ball' })
   it.game.opened(false)
-  assert.deepEqual(it.box.toasts.slice(length), ['A wild Raichu appeared! Click it to throw an Ultra Ball.'])
+  assert.deepEqual(it.box.toasts.slice(length), ['✨ Shiny! A wild Raichu appeared! Click it to throw an Ultra Ball.'])
 })
 
 test('while nothing can be saved no ball is used up, and none is called the last', async t => {
