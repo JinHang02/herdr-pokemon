@@ -120,7 +120,7 @@ function worksOn(i: ShelfItem, desk: Desk): { title: string; choices: MartChoice
   // Those it does something for first.
   const choices = (isGiven ? [...new Set([...inParty, ...desk.party])] : inParty).map((m): MartChoice => {
     if (isGiven) {
-      const off = m.held?.id === i.id ? { off: `${m.name} holds one already.` } : {}
+      const off = m.held?.id === i.id ? { off: `${nameAmong(m, desk)} holds one already.` } : {}
       if (off.off) notes.push(off.off)
       return { label: `Give to ${nameAmong(m, desk)}`, act: { do: 'give', id: m.id, item: i.id }, ...off }
     }

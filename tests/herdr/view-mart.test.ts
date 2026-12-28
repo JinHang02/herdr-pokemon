@@ -467,3 +467,9 @@ test("the games' own picture of an item is asked for its row and the large one, 
   assert.equal(asked.filter(id => id === 'fire-stone').length, 2)
   assert.throws(() => drawn(mart, kanto, s, undefined, null, () => 'theirs.png'), /no such picture: theirs.png/)
 })
+
+test('it says which of two of one name holds one already', () => {
+  const party = [inParty('p0', 'eevee', 5, { heldItem: 'soothe-bell' }), inParty('p1', 'eevee', 5)]
+  const { notes } = ware(having({ party, bag: { 'soothe-bell': 1 } }), 'soothe-bell').works
+  assert.equal(notes[0], 'Eevee, Lv 5 (Party, no. 1) holds one already.')
+})
