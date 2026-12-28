@@ -577,6 +577,21 @@ test('a wild Pokémon out on the strip stays when it gets narrower than where it
   expect(leaving.wild).toBe(null)
 })
 
+test('a wild Pokémon whose picture gets smaller with the strip stays, in the grass or stepping out on the left', () => {
+  const inGrass = startWild(still, 200, 22, () => 0.1)
+  expect(inGrass.wild?.x).toBe(-22)
+  let s: Status = keepWildIn(inGrass, 200, 14)
+  expect(s.wild?.x).toBe(-14)
+  for (let i = 0; i < 200; i++) s = step(keepWildIn(s, 200, 14), 200, [4], 14)
+  expect([Boolean(s.wild), s.wild?.rustle]).toEqual([true, 0])
+  const steppingOut = { ...inGrass, wild: { ...inGrass.wild!, rustle: 0, x: -20 } }
+  expect(Boolean(step(keepWildIn(steppingOut, 200, 14), 200, [4], 14).wild)).toBe(true)
+  // One that walks off on the left is not held back.
+  let leaving: Status = { ...inGrass, wild: { ...inGrass.wild!, rustle: 0, hasPaused: true, x: 2, facing: -1 } }
+  for (let i = 0; i < 200 && leaving.wild; i++) leaving = step(keepWildIn(leaving, 200, 14), 200, [4], 14)
+  expect(leaving.wild).toBe(null)
+})
+
 test('a pixel counts as the wild Pokémon only where it shows: never under the "!" over a party member', () => {
   const tall = { pixels: Array<number>(8 * (H - 2)).fill(0x00ffff), width: 8, height: H - 2 }
   const w = { x: 10, facing: -1 as const, stride: 0, pause: 1, hasPaused: true, rustle: 0 }
