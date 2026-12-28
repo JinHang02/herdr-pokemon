@@ -1161,6 +1161,14 @@ test('the first partner is picked, then chosen by its name', () => {
   assert.deepEqual(it.asked, [{ do: 'partner', region: 'kanto', species: 'squirtle' }])
 })
 
+test('a list that comes back has the keyboard, which nothing had while there was none', () => {
+  const it = open(kanto, { q: 'zzz' })
+  assert.deepEqual([it.has('list'), it.ui.at], [false, ''])
+  it.w.set({ q: '' })
+  it.draw()
+  assert.deepEqual([it.has('list'), it.ui.at], [true, 'list'])
+})
+
 test('found nothing: one press shows all again', () => {
   const it = open(kanto, { q: 'zzz', only: 'shiny' })
   it.press('empty')

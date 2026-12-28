@@ -315,7 +315,7 @@ export class Ui {
       this.pressedAt = Date.now()
     } else if (asking === null && this.asking !== null) this.at = this.atBefore
     this.asking = asking
-    if (asking === null && this.at !== '' && !this.stops.some(s => s.id === this.at))
+    if (asking === null && !this.stops.some(s => s.id === this.at))
       this.at = this.stops.some(s => s.id === 'list') ? 'list' : ''
     if (this.at === was && this.lineAt() === this.typing) return
     // Herdr doesn't move the keyboard while it draws, and the parts are drawn by now.

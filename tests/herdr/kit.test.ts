@@ -505,6 +505,7 @@ beforeEach(t => {
 })
 
 test('Tab goes round the window, a group at a time, and comes to what is on', () => {
+  ui.at = 'shut'
   const round = ['tab-box', 'sort', 'search', 'filter-y', 'list', 'side', 'p0', 'mine', 'q-more', 'buy', 'shut']
   assert.deepEqual(
     round.map(() => tab()),
