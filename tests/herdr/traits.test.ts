@@ -58,3 +58,27 @@ for (const [name, save] of Object.entries(TRAITS).filter(([name]) => name !== 'f
     // A list has the sentence of each, for a screen reader.
     for (const m of desk.box) assert.equal(box.speech!(m.id, desk), speechOf(m))
   })
+
+test('one that never evolves, is held back or comes from a newer version says so, in the party and in the box', () => {
+  const seen = new Set<string>()
+  for (const save of [TRAITS.rare, TRAITS.ways, TRAITS.stranger]) {
+    const desk = deskFor(save)
+    for (const m of [...desk.party, ...desk.box]) {
+      const { evolves, held } = desk.detail(m.id)!
+      const says =
+        m.number === null
+          ? 'From a newer version'
+          : evolves === 'final form'
+            ? "This one doesn't evolve."
+            : held?.id === 'everstone' && "It holds an Everstone, so it won't evolve by itself."
+      if (!says) continue
+      for (const view of m.place === 'party' ? [party, box] : [box])
+        for (const size of WINDOWS) {
+          const { texts } = drawn(view, desk, { ...BOX, at: m.id } as any, size)
+          assert.equal(texts.join('\n').split(says).length, 2, `${m.name} ${view === party} ${size}: ${says}`)
+        }
+      seen.add(`${m.place} ${says}`)
+    }
+  }
+  assert.equal(seen.size, 6, [...seen].join())
+})

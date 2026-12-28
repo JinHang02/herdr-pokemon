@@ -88,7 +88,7 @@ function big(hands: Box, m: Mon, width: number): Element {
   const pad = size.isSmall ? 10 : 17
   const disc = Math.round(Math.min(width, high * 1.3))
   const picture = Math.round(Math.min(width - 16, high * 0.92))
-  const kinds = m.types.map(titleCase).join(', ')
+  const kinds = m.types.map(titleCase).join(', ') || 'From a newer version'
   const what = m.name === m.kind ? kinds : `${m.kind}, ${kinds}`
   const lv = `Lv ${m.level}`
   const strong = size.isSmall ? 16 : 22

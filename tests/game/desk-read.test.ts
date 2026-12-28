@@ -324,7 +324,7 @@ test('what stops an evolution is said beside its button', () => {
   expect(growth({}, { isOff: true })).toEqual(['Your Pokémon are resting.'])
   const lv16 = { species: 'charmander', xp: xpForLevel(16) }
   expect(growth(lv16)).toEqual([undefined])
-  expect(growth({ ...lv16, heldItem: 'everstone' })).toEqual(["It holds an Everstone, so it won't evolve."])
+  expect(growth({ ...lv16, heldItem: 'everstone' })).toEqual(["It holds an Everstone, so it won't evolve by itself."])
   const box = [member('charmander', { id: 'b', xp: xpForLevel(16) })]
   const boxed = deskOf(at(withParty([member('mew')], { box })))
   expect(boxed.box[0]!.ready).toBe('yes')
@@ -337,7 +337,7 @@ test('an Everstone stops what comes by itself, and no stone', () => {
     deskOf(at(withParty([member(species, { id: 'e', heldItem: 'everstone', xp: xpForLevel(level) })]))).detail('e')!
   const offs = (species: string) => of(species, 50).growth!.map(g => [g.item?.id, g.off])
   expect(offs('pikachu')).toEqual([['thunder-stone', undefined]])
-  expect(offs('eevee')[0]).toEqual([undefined, "It holds an Everstone, so it won't evolve."])
+  expect(offs('eevee')[0]).toEqual([undefined, "It holds an Everstone, so it won't evolve by itself."])
   expect(
     offs('eevee')
       .slice(1)

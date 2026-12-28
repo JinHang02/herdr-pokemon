@@ -5,7 +5,7 @@ import { div } from 'gpui-kit'
 import type { Context, Element } from 'gpui-kit'
 
 import type { Act, Desk, Growth, Mon } from '../game/desk'
-import { isNo, no, regionIn, soughtIn } from '../game/desk-read'
+import { HELD_BACK, isNo, no, regionIn, soughtIn } from '../game/desk-read'
 import { stagesOf } from '../game/evolutions'
 import { nicknameError } from '../game/nickname'
 import { MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from '../game/save'
@@ -307,6 +307,7 @@ export function actionsOf(s: BoxPlace, desk: Desk): Actions {
     candy && m.ready !== 'yes' && candy.into.length ? orList(candy.into.map(into => into.name ?? '???')) : ''
   const why = [
     ...grow.map(c => c.off),
+    isStill && canGrow && HELD_BACK,
     item?.off,
     release.off,
     m.number === null && 'This one came from a newer version of the game. It is safe here. Update to see it.',
@@ -364,7 +365,9 @@ export function actionsOf(s: BoxPlace, desk: Desk): Actions {
       isReady ? 'Ready to evolve. Put it in your party first.' : '',
       m.evolves.startsWith('evolves')
         ? `${isReady || grow.length || lacks.length ? 'Also e' : 'E'}${m.evolves.slice(1)}.`
-        : '',
+        : m.evolves === 'final form'
+          ? "This one doesn't evolve."
+          : '',
       works ? `Your ${works.name} works on ${m.name}. Put it in your party first.` : '',
     ].filter(Boolean),
     // The line under the party says this one.

@@ -52,6 +52,8 @@ const formsOf = (species        ) => Object.keys(SPECIES[species]?.forms ?? {})
 // More forms of one species than this to evolve into are only looks, which the game picks (Vivillon's patterns).
 export const MAX_FORM_PICKS = 3
 const RESTING = 'Your Pokémon are resting.'
+/** Stones work on it all the same. */
+export const HELD_BACK = "It holds an Everstone, so it won't evolve by itself."
 
 const thing = (id        )        => {
   const { name = id, color = '' } = itemById(id) ?? {}
@@ -271,7 +273,7 @@ function build(at          , rev        )       {
     const items = new Set(stages.flatMap(({ way }) => (way.kind === 'item' ? [way.item] : [])))
     const isNow = ({ way }       ) => way.kind === 'item' && timeMatches(way.time, now.phase, isFullMoon)
     // It holds back no stone, as in the game.
-    const wait = stop ?? (isStopped ? "It holds an Everstone, so it won't evolve." : undefined)
+    const wait = stop ?? (isStopped ? HELD_BACK : undefined)
     return [
       ...intosOf(ready, m).map(into => ({ into, ...(wait ? { off: wait } : {}) })),
       ...[...items].flatMap(id => {
