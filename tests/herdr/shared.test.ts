@@ -1007,6 +1007,20 @@ describe("another machine's party", () => {
     assert.equal(files.get(`${FILE}.last`), 'mine')
   })
 
+  test("is still the one played after a damaged save that can't be put right at first", async () => {
+    const files = new Map([
+      [FILE, ''],
+      [`${FILE}.last`, JSON.stringify({ ...eevee(), shared: { id: 'a', name: 'Mac a' } })],
+    ])
+    const { home, io } = starts('b', files)
+    const { write } = io
+    io.write = (path, ...rest) => (path === FILE ? Promise.reject(new Error('No space left')) : write(path, ...rest))
+    await assert.rejects(home(), /No space left/)
+    io.write = write
+    now += 1000
+    assert.equal((await home()).on, 'a')
+  })
+
   test('is copied without what stays with each machine, but for what the hooks told this one', async () => {
     for (const hooks of [{ offset: 3 }, undefined]) {
       cores.put('a', live({ ...start(), wish: { do: 'stop' }, shared: 'here', hooks: { offset: 99 }, imported: 1 }))

@@ -324,14 +324,11 @@ export async function findHome(io    , onAway                     , core = creat
     }
   }
 
-  let own       
-  try {
-    await mended(io, await io.read(storePath(io)))
-    own = (await file.load()).store
-  } catch {
-    // Said by the import or the game.
-    return { on: null, name: null }
-  }
+  const text = await io.read(storePath(io)).catch(() => undefined)
+  // Said by the game.
+  if (text === undefined) return { on: null, name: null }
+  // Not mended, nobody knows whose party this computer plays with.
+  const own = (await mended(io, text)).own ?? {}
   const wish = isObject(own.wish) ? (own.wish        ) : null
   let pointer = isObject(own.shared) ? (own.shared           ) : null
   let isStamped = own.shared === 'here'
