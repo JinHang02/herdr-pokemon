@@ -979,6 +979,14 @@ test("the game's messages wait while a window is open; after it those come that 
   ])
   game.toast('Hello')
   assert.equal(box.toasts.at(-1), 'Hello')
+  // Put to rest in the window meanwhile, it can't be clicked.
+  box.later += 3000
+  box.toasts.length = 0
+  game.opened(true)
+  game.toast('Kakuna is ready to evolve! Click it in the strip, then EVOLVE.')
+  mock.method(game, 'desk', () => ({ party: [{ ...a, name: 'Kakuna', ready: 'yes' }], isResting: true }))
+  game.opened(false)
+  assert.deepEqual(box.toasts, [])
   // Chosen in the window meanwhile, or still to be chosen.
   const later = 'Choose your partner later, in the Region window.'
   for (const partner of [null, { region: 'johto', choices: [] }]) {

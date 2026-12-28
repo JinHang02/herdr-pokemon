@@ -511,7 +511,7 @@ const takeDown = (its              ) => {
 const isStillSo = (text        ) =>
   !/^(Gotcha! |There's no more room )/.test(text) &&
   (text.includes(' is ready to evolve!')
-    ? Boolean(game.desk()?.party.some(m => m.ready === 'yes' && text.startsWith(m.name)))
+    ? !game.desk()?.isResting && Boolean(game.desk()?.party.some(m => m.ready === 'yes' && text.startsWith(m.name)))
     : text.startsWith('Choose your partner later')
       ? Boolean(game.desk()?.partner)
       : !text.includes(' appeared! Click it') ||
