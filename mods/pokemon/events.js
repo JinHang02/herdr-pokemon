@@ -200,7 +200,8 @@ export function createEvents(out
     const { outcomes, offset } = readNew(text, isSame ? mark.offset : 0)
     // On Windows two games can run side by side until Herdr is opened again: what the other one paid counts, too.
     const others = markOf(await still(out.load())).helped
-    helped = [...others, ...helped.filter(h => !others.some(o => o.terminal === h.terminal && o.t === h.t))]
+    const mine = helped.filter(h => !others.some(o => o.terminal === h.terminal && o.t === h.t))
+    helped = [...others, ...mine].sort((a, b) => a.t - b.t).slice(-KEPT)
     const next = { ...mark, helped, head: text.slice(0, Math.min(HEAD, offset)), offset }
     await still(out.save(next))
     mark = next

@@ -339,7 +339,16 @@ test('no more than the last 200 runs of subagents are kept', async () => {
   const { box, see, add } = open()
   add(...Array.from({ length: 250 }, (_, n) => ({ ...helped, t: NOW - (250 - n) * 5 * MINUTE })))
   assert.deepEqual(await see(), ['+1250'])
-  assert.equal((box.stored as { helped: [] }).helped.length, 200)
+  const kept = () => (box.stored as { helped: { t: number }[] }).helped
+  assert.equal(kept().length, 200)
+  // One every 5 minutes, for a day.
+  for (let n = 0; n < 288; n++) {
+    add({ ...helped, t: box.now })
+    assert.deepEqual(await see(5 * MINUTE), ['+5'])
+  }
+  add({ happenings: [] })
+  await see()
+  assert.deepEqual([kept().length, kept().at(-1)!.t], [200, box.now - 2000 - 5 * MINUTE], 'the newest')
 })
 
 test('a commit is paid once: not when git was first, and not twice from two lines', async () => {
