@@ -1,9 +1,10 @@
 import { Button, h_flex, ScrollHandle, v_flex } from 'gpui-base'
-import { div, View } from 'gpui-kit'
-import type { AsyncContext, Context, Element, MouseButtonEvent } from 'gpui-kit'
+import { div, image, View } from 'gpui-kit'
+import type { AsyncContext, Color, Context, Element, FocusHandle, MouseButtonEvent } from 'gpui-kit'
 import * as herdr from 'herdr'
 import { checking, layout, nextCommand, props, run, setShared, window } from 'herdr'
 
+import type { BallRow, Balls } from '../game/desk'
 import type { Layers } from '../game/scene'
 import { fitSheets } from '../game/weather'
 import { createArt } from './art'
@@ -14,6 +15,7 @@ import { Cut, longest, rendering, reread, scene, theme, timed, took, viewport, z
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view'
 import { BEAT_MS, EARLY_MS, game } from './game'
 import type { Drawn, Trouble } from './game'
+import { goodPath } from './goods'
 import { createIo } from './host'
 import type { Outside } from './host'
 import { layoutPage } from './install'
@@ -122,6 +124,7 @@ const SIGN_PAD = 10
 const SIGN_TEXT = 13
 const SIGN_ICON = 15
 const DUE = 'Click here to choose your partner'
+const SIGN_GAP = 6
 // What Menu takes with the edges around it, and the coin with the gap beside it.
 const MENU_WIDTH = 110
 const COIN_WIDTH = 22
@@ -131,6 +134,52 @@ const SLIDE = { duration: 180, easing: 'ease-out' } as const
 // So long the pages beside Menu stay once the pointer has left them.
 const FAN_MS = 1500
 const START_MS = 3000
+// Its circle is four fifths of it.
+const BALL_ICON = 22
+// Of how many there are, and of a ball that would do no better than the free one.
+const [COUNT_INK, OFF_INK] = ['#b4b9c6', '#a4a9b6'] as const
+// Around a row, and past the edge of an open one, where it still has the pointer. Shut, what walks under it is near.
+const EDGE = 6
+const SLACK = 16
+const DIVIDER = 1
+
+const row = (id: string) =>
+  h_flex()
+    .id(id)
+    .flex_none()
+    .rounded(SIGN_HEIGHT / 2)
+    .bg(SIGN)
+    .text_color('#ffffff')
+    .text_size(SIGN_TEXT)
+    .font_family(font())
+    .font_semibold()
+    .whitespace_nowrap()
+// Herdr slides it to its new width by itself.
+const slide = (width: number, children: Element[]) =>
+  h_flex().flex_none().items_center().overflow_hidden().w(width).transition('width', SLIDE).children(children)
+const divider = () => div().flex_none().w(DIVIDER).h(14).bg('#ffffff40')
+const textWidth = (text: string) => Math.ceil(widthOf(text) * SIGN_TEXT)
+const wide = (text: string) => textWidth(text) + 2 * SIGN_PAD
+
+const percent = (chance: number) => (chance === 1 ? 'sure' : `${Math.min(99, Math.max(1, Math.round(chance * 100)))}%`)
+// What a ball says beside its picture, and what a screen reader says of it.
+type BallText = [string, Color]
+const ballTexts = ({ count, chance, isBest, off }: BallRow, name: string, hasChance: boolean, hasCount = true) =>
+  (
+    [
+      [name, off ? OFF_INK : '#ffffff'],
+      [hasChance && !off ? percent(chance!) : '', isBest ? GAIN : '#ffffff'],
+      [hasCount ? (count === null ? 'free' : `×${count}`) : '', off ? OFF_INK : COUNT_INK],
+    ] as BallText[]
+  ).filter(([text]) => text)
+const ballWidth = (texts: BallText[]) =>
+  texts.reduce((sum, [text]) => sum + SIGN_GAP + textWidth(text), BALL_ICON + 2 * SIGN_PAD)
+const sayBall = ({ count, chance, isBest, off }: BallRow) => [
+  count === null ? 'free' : `${count} left`,
+  off ?? (chance === 1 ? 'a sure catch' : `${percent(chance!)} chance`),
+  ...(isBest ? ['your best'] : []),
+]
+type Row = 'menu' | 'balls'
 const isWindow = (name: string): name is Name => name in windows.views
 
 export default class Pokemon extends View {
@@ -166,12 +215,17 @@ export default class Pokemon extends View {
   // How far the notice is scrolled, and which it was.
   scroll?: ScrollHandle
   noticed = ''
-  // Whether the pages beside Menu are out, and stay so without the pointer. `turn`: how often that came or went.
-  isOut = false
+  // Which of the two rows is out, the pages beside Menu or the balls, and whether it stays so without the pointer.
+  // `turn`: how often that came or went.
+  out: Row | null = null
   isPinned = false
   turn = 0
-  // For the e2e tests: the signs there are, and what the money's says.
+  // The keyboard's place on the balls' sign, and whether the last press there was by a key.
+  handle?: FocusHandle
+  isByKeys = false
+  // For the e2e tests: the signs there are, what a screen reader says of them, and what the money's says.
   presses = new Map<string, (cx: Context) => void>()
+  said: string[] = []
   money: string[] = []
 
   init(_props: unknown, cx: AsyncContext) {
@@ -179,6 +233,7 @@ export default class Pokemon extends View {
     const given: Props = props() ?? {}
     if (given.view === 'screen') return void (this.screen = new Screen(given, cx))
     this.scroll = ScrollHandle.new()
+    this.handle = cx.focus_handle()
     this.isButton = given.view === 'button'
     if (given.view === 'connect') {
       const { how } = given
@@ -282,6 +337,7 @@ export default class Pokemon extends View {
     this.sheets?.release()
     // Herdr closes a copy that it only made to check the mod too.
     this.scroll?.release()
+    this.handle?.release()
     copies = copies.filter(copy => copy !== this)
     if (leader === this) {
       leader = null
@@ -333,7 +389,7 @@ export default class Pokemon extends View {
     const block = (this.block = blockIn(layout() as Block))
     this.isInSight = !block?.hidden && (isWatched || Boolean(window()?.visible))
     // Herdr doesn't tell that the pointer left what is hidden under it.
-    if (!this.isInSight && !this.isPinned) this.isOut = false
+    if (!this.isInSight && !this.isPinned) this.out = null
     if (this.isInSight) leader ??= this
     else if (leader === this) leader = null
     if (!leader) game.view('strip', 0, ROWS)
@@ -478,7 +534,7 @@ export default class Pokemon extends View {
               .child(DUE),
           ),
       )
-    return root.child(this.signs(drawn.pills))
+    return root.child(this.signs(drawn.pills, drawn.balls))
   }
 
   // How many of the rain's, snow's, fog's and glints' pictures are to be seen, of how many: `late`.
@@ -499,7 +555,7 @@ export default class Pokemon extends View {
     { position, local_position: at }: Pick<MouseButtonEvent, 'position' | 'local_position'>,
     cx: Context | AsyncContext,
   ) {
-    this.fan(false, cx)
+    this.fan(null, cx)
     if (!at) return
     const { width, height } = viewport()
     clicked = { x: position.x / width, bottom: (height - position.y + at.y) / zoom() }
@@ -514,71 +570,142 @@ export default class Pokemon extends View {
     game.input('strip', { press: element })
   }
 
-  // The pointer is at Menu and its pages, or has left them: a hand that slipped off has time to come back.
-  point(isOver: boolean, cx: Context) {
+  // The pointer is at Menu and its pages or at the balls, or has left them: a hand that slipped off has time to come back.
+  point(row: Row, isOver: boolean, cx: Context) {
     const turn = ++this.turn
-    if (isOver) return this.fan(true, cx)
+    if (isOver) return this.fan(row, cx)
     cx.timer.after(FAN_MS, cx => {
-      if (turn === this.turn && !this.isPinned) this.fan(false, cx)
+      if (turn === this.turn && this.out === row && !this.isPinned) this.fan(null, cx)
     })
   }
 
-  fan(isOut: boolean, cx: Context) {
-    if (!isOut) this.isPinned = false
-    if (this.isOut === isOut) return
-    this.isOut = isOut
+  fan(out: Row | null, cx: Context) {
+    if (this.out === out) return
+    this.isPinned = false
+    this.out = out
     cx.notify()
   }
 
-  // For the keyboard, and to have them stay without the pointer: until it is pressed again, or the scene is.
-  pressMenu(cx: Context) {
-    const isPinned = !this.isPinned
-    this.fan(isPinned, cx)
+  // For the keyboard, and to have it stay without the pointer: until it is pressed again, or the scene is.
+  pin(row: Row, cx: Context) {
+    const isPinned = this.out !== row || !this.isPinned
+    this.fan(isPinned ? row : null, cx)
     this.isPinned = isPinned
     cx.notify()
   }
 
-  // Over the scene, whose clicks go through between them: the way into the window, and what there is to spend.
-  signs(pills: Extract<Drawn, { kind: 'pixels' }>['pills']) {
-    this.presses.clear()
-    const sign = (id: string, label: string, onPress: (cx: Context) => void, children: Element[]) => {
-      this.presses.set(id, onPress)
-      return (
-        Button.new(id)
-          .accessibility_label(label)
-          .tab_index(0)
-          .flex_none()
-          .cursor_pointer()
-          .rounded(SIGN_HEIGHT / 2)
-          .hover(s => s.bg(SIGN_HOVER))
-          .focus(s => s.border(1).border_color(SIGN_INK))
-          // Or the press would reach the scene under it as well.
-          .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
-          .on_click((_e, cx) => onPress(cx))
-          .child(h_flex().h(SIGN_HEIGHT).px(SIGN_PAD).gap(6).items_center().children(children))
-      )
-    }
-    const row = (id: string) =>
-      h_flex()
-        .id(id)
+  sign(id: string, label: string, onPress: (cx: Context) => void, children: Element[]) {
+    this.presses.set(id, onPress)
+    this.said.push(label)
+    return (
+      Button.new(id)
+        .accessibility_label(label)
+        .tab_index(0)
         .flex_none()
+        .cursor_pointer()
         .rounded(SIGN_HEIGHT / 2)
-        .bg(SIGN)
-        .text_color('#ffffff')
-        .text_size(SIGN_TEXT)
-        .font_family(font())
-        .font_semibold()
-        .whitespace_nowrap()
-    // Herdr slides it to its new width by itself.
-    const slide = (width: number, children: Element[]) =>
-      h_flex().flex_none().items_center().overflow_hidden().w(width).transition('width', SLIDE).children(children)
-    const wide = (text: string) => Math.ceil(widthOf(text) * SIGN_TEXT) + 2 * SIGN_PAD
+        .hover(s => s.bg(SIGN_HOVER))
+        .focus(s => s.border(1).border_color(SIGN_INK))
+        // Or the press would reach the scene under it as well.
+        .on_mouse_down('left', (_e, cx) => {
+          this.isByKeys = false
+          cx.stop_propagation()
+        })
+        .on_click((_e, cx) => onPress(cx))
+        .child(h_flex().h(SIGN_HEIGHT).px(SIGN_PAD).gap(SIGN_GAP).items_center().children(children))
+    )
+  }
+
+  // The ball that flies at the next click, and beside it the others there are, each with its chance. `room`: what is left
+  // beside Menu, which makes way for the open row where that is too little.
+  balls({ next, rows }: Balls, room: number) {
+    const isOut = this.out === 'balls'
+    const owned = rows.filter(b => b.count !== 0)
+    const flies = owned.find(b => b.id === next)!
+    const others = owned.filter(b => b !== flies)
+    // Its name goes by its width shut, or the row would come under a pointer that is about to press the sign.
+    const name = ballWidth(ballTexts(flies, flies.name, false)) <= room ? flies.name : ''
+    const own = ballTexts(flies, name, isOut)
+    const left = room - ballWidth(own)
+    // As the money, it makes room for Menu.
+    if (left < 0 && !isOut) return { isAlone: false, el: div() }
+    const fan = isOut ? others : []
+    const fanTexts = (isNamed: boolean, hasCount: boolean) =>
+      fan.map(b => ballTexts(b, isNamed ? b.name.replace(' Ball', '') : '', true, hasCount))
+    const width = () => texts.reduce((sum, of) => sum + ballWidth(of), DIVIDER)
+    let texts = fanTexts(true, true)
+    if (width() > left) texts = fanTexts(false, true)
+    const isAlone = width() > left
+    const isUnder = width() > left + MENU_WIDTH - EDGE - SLACK
+    if (isUnder) texts = fanTexts(false, false)
+    const face = (b: BallRow, texts: BallText[]) => [
+      image(goodPath(b.id)!)
+        .flex_none()
+        .size(BALL_ICON)
+        .opacity(b.off ? 0.45 : 1),
+      ...texts.map(([text, ink]) => div().text_color(ink).child(text)),
+    ]
+    const [count, ...odds] = sayBall(flies)
+    const says = [`${flies.name} flies next`, count, ...(isOut ? odds : [])].join(', ')
+    const label = others.length ? `${says}. Change the ball` : says
+    const sign = this.sign('balls', label, cx => this.pin('balls', cx), face(flies, own)).track_focus(this.handle!)
+    const signs = fan.map((b, i) => {
+      const label = [b.name, ...sayBall(b)].join(', ')
+      const sign = this.sign(`ball-${b.id}`, label, cx => this.use(b, cx), face(b, texts[i]!)).tooltip(label)
+      return isUnder ? sign : sign.flex_grow_1()
+    })
+    // The sign is the first for the Tab key, and stays where the pointer is.
+    const line = row('balls-row').child(name ? sign : sign.tooltip(label))
+    const el = div()
+      .id('balls-edge')
+      .min_w(0)
+      .pt(EDGE)
+      .pr(EDGE)
+      .pl(isOut ? SLACK : 0)
+      .pb(isOut ? SLACK : 0)
+      .on_hover((isOver, cx) => this.point('balls', isOver, cx))
+      .on_key_down(({ key }, cx) => {
+        this.isByKeys = true
+        if (key === 'escape') this.shutBalls(cx)
+      })
+      .child(
+        isUnder
+          ? line.flex_col().items_end().child(h_flex().flex_wrap().justify_end().children(signs))
+          : line
+              .flex_row_reverse()
+              .child(slide(signs.length ? width() : 0, signs.length ? [...signs, divider()] : []).justify_end()),
+      )
+    return { isAlone, el }
+  }
+
+  use({ id, name, off }: BallRow, cx: Context) {
+    if (off) return game.toast(`${name}: ${off}.`)
+    this.shutBalls(cx)
+    cx.spawn(async cx => {
+      await game.input('strip', { ball: id })
+      this.watch(cx)
+    })
+  }
+
+  // By the pointer it leaves the keys where the person was typing.
+  shutBalls(cx: Context) {
+    this.fan(null, cx)
+    if (this.isByKeys) this.handle?.focus()
+  }
+
+  // Over the scene, whose clicks go through between them: the way into the window, and what there is to spend.
+  signs(pills: Extract<Drawn, { kind: 'pixels' }>['pills'], balls?: Balls) {
+    this.presses.clear()
+    this.said = []
+    // Herdr doesn't tell that the pointer left what went from under it.
+    if (!balls && this.out === 'balls') this.out = null
+    const isOut = this.out === 'menu'
     // By their names, or on a narrow strip by their pictures, and there the money makes room.
-    const named = this.isOut ? FAMILIES.reduce((sum, [, name]) => sum + wide(name), 0) : 0
+    const named = isOut ? FAMILIES.reduce((sum, [, name]) => sum + wide(name), 0) : 0
     const isNarrow = this.width / zoom() < named + MENU_WIDTH
-    const pages = (this.isOut ? FAMILIES : []).map(([to, name]) => {
+    const pages = (isOut ? FAMILIES : []).map(([to, name]) => {
       const shows = isNarrow ? icon(iconOf(to), SIGN_ICON, '#ffffff') : div().child(name)
-      const page = sign(`menu-${to}`, `Open ${name}`, cx => (this.fan(false, cx), openDesk({ to })), [shows])
+      const page = this.sign(`menu-${to}`, `Open ${name}`, cx => (this.fan(null, cx), openDesk({ to })), [shows])
       return (isNarrow ? page.tooltip(name) : page).flex_grow_1()
     })
     const out = isNarrow ? pages.length * (SIGN_ICON + 2 * SIGN_PAD) : named
@@ -610,9 +737,10 @@ export default class Pokemon extends View {
     const purse =
       money && room >= 0
         ? row('money')
-            .mt(6)
+            .mt(EDGE)
+            .mr(EDGE)
             .child(
-              sign('shop', `You have ₽${money}. Open the Mart`, () => openDesk({ to: 'mart' }), [
+              this.sign('shop', `You have ₽${money}. Open the Mart`, () => openDesk({ to: 'mart' }), [
                 coin,
                 div().child(money),
               ]),
@@ -624,47 +752,42 @@ export default class Pokemon extends View {
               ),
             )
         : div()
-    return h_flex()
-      .absolute()
-      .top(0)
-      .left(0)
-      .right(6)
-      .items_start()
+    const ball = balls && this.balls(balls, this.width / zoom() - out - MENU_WIDTH)
+    const over = h_flex().absolute().top(0).left(0).right(0).items_start()
+    if (ball?.isAlone) return over.child(div().flex_1()).child(ball.el)
+    return over
       .child(
         div()
           .id('menu-edge')
           .min_w(0)
-          // Open, it has the pointer still a little past its edge. Closed, what walks under it is near.
-          .pt(6)
-          .pl(6)
-          .pr(this.isOut ? 16 : 0)
-          .pb(this.isOut ? 16 : 0)
-          .on_hover((isOver, cx) => this.point(isOver, cx))
+          .pt(EDGE)
+          .pl(EDGE)
+          .pr(isOut ? SLACK : 0)
+          .pb(isOut ? SLACK : 0)
+          .on_hover((isOver, cx) => this.point('menu', isOver, cx))
           .child(
             row('menu-row')
               .flex_wrap()
               .child(
                 // Once it stays, its sign is what the next press does.
-                sign(
+                this.sign(
                   'menu',
-                  this.isPinned ? 'Close Menu' : this.isOut ? 'Menu, open' : 'Menu',
-                  cx => this.pressMenu(cx),
-                  [icon(this.isPinned ? 'x' : 'dex', SIGN_ICON, SIGN_INK), div().child('Menu')],
+                  isOut ? (this.isPinned ? 'Close Menu' : 'Menu, open') : 'Menu',
+                  cx => this.pin('menu', cx),
+                  [icon(isOut && this.isPinned ? 'x' : 'dex', SIGN_ICON, SIGN_INK), div().child('Menu')],
                 ),
               )
-              .child(
-                isUnder
-                  ? h_flex().flex_wrap().children(pages)
-                  : slide(out, this.isOut ? [div().flex_none().w(1).h(14).bg('#ffffff40'), ...pages] : []),
-              ),
+              .child(isUnder ? h_flex().flex_wrap().children(pages) : slide(out, isOut ? [divider(), ...pages] : [])),
           ),
       )
       .child(div().flex_1())
-      .child(purse)
+      .child(ball?.el ?? purse)
   }
 
   notice(text: string, buttons: [string, (cx: Context) => unknown][]) {
     const t = theme()
+    // It takes the place of the signs, and Herdr doesn't tell that the pointer left them.
+    this.out = null
     const room = (this.width || 1000) / zoom() - 2 * NOTICE.pad
     // On a narrow strip the buttons go under the words, which would be a letter wide beside them.
     const beside = buttons.reduce((left, [label]) => left - widthOf(label) * NOTICE.text - 22 - NOTICE.pad, room)
@@ -806,8 +929,8 @@ export default class Pokemon extends View {
     else if (name === 'row') pickRow(Number(args[0]))
     else if (name === 'ball') pressBall(blockIn(layout() as Block))
     else if (name === 'press') this.press(args[0]!)
-    // As the pointer comes to Menu and goes; a press on one of the signs, if it is there.
-    else if (name === 'point') leader?.point(args[0] === 'over', cx)
+    // As the pointer comes to Menu or to the balls and goes; a press on one of the signs, if it is there.
+    else if (name === 'point') leader?.point(args[1] === 'balls' ? 'balls' : 'menu', args[0] === 'over', cx)
     else if (name === 'sign') leader?.presses.get(args[0]!)?.(cx)
     else if (name === 'desk') playDesk(args[0]!, args[1]!, args[2])
     else if (name === 'run') test.answer = await game.command(args[0]!, args.slice(1).join(' '))
@@ -890,8 +1013,9 @@ export default class Pokemon extends View {
       startedAt,
       height: strip?.block?.size?.px,
       width: strip?.width,
-      isMenuOut: strip?.isOut,
+      out: strip?.out,
       signs: strip && [...strip.presses.keys()],
+      said: strip?.said,
       money: strip?.money,
       box: boxState(),
       connect: connectState(),

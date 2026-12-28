@@ -76,6 +76,7 @@ const { connect } = await import('../../src/herdr/connect')
 const { wordsOf } = await import('../../src/herdr/grid')
 const { menuHeight, menuView, openMenu } = await import('../../src/game/party-menu')
 const { member } = await import('../game/world')
+const { ballsNow } = await import('../../src/game/catch')
 
 // The game's own, before the tests' stand-in.
 const play = game.command
@@ -186,15 +187,31 @@ const signs = () => {
   }
   const lines = [[['🛒 ₽ 50,000 ', '', '']], [[' +₽20 ', '', '']]]
   let drawn: any
-  const draw = () => ((drawn = copy.signs([{ element: 'shop', lines }])), [...copy.presses.keys()].sort())
+  // The money has no place there while a wild Pokémon is out.
+  const draw = (balls?: unknown) => (
+    (drawn = copy.signs(balls ? [] : [{ element: 'shop', lines }], balls)),
+    [...copy.presses.keys()].sort()
+  )
   const parts = () => partsOf(drawn)
   // Herdr tells the element that listens for it.
-  const point = (isOver: boolean) => {
-    const heard = parts().flatMap(el => el?.of?.on_hover ?? [])
-    assert.equal(heard.length, 1)
-    heard[0](isOver, cx)
+  const edge = (row: string) => parts().find(el => el?.of?.id?.[0] === `${row}-edge`)
+  const point = (isOver: boolean, row = 'menu') => edge(row).of.on_hover[0](isOver, cx)
+  // What the balls say, the one that flies first, as a screen reader has it and as it is written.
+  const said = () => partsOf(edge('balls')).flatMap(el => el?.of?.accessibility_label ?? [])
+  const written = () => partsOf(edge('balls')).filter(el => typeof el === 'string')
+  return {
+    copy,
+    cx,
+    timers,
+    waits,
+    parts,
+    edge,
+    point,
+    draw,
+    said,
+    written,
+    press: (id: string) => copy.presses.get(id)(cx),
   }
-  return { copy, timers, waits, parts, point, draw, press: (id: string) => copy.presses.get(id)(cx) }
 }
 const PAGES = ['menu-party', 'menu-dex', 'menu-box', 'menu-mart', 'menu-region']
 
@@ -206,13 +223,13 @@ test('Menu opens into the five pages, and stays open for a hand that slips off a
   assert.deepEqual(draw(), ['menu', ...PAGES.toSorted(), 'shop'])
   assert.ok(parts().includes('PC Box'))
   point(false)
-  assert.equal(copy.isOut, true, 'not at once')
+  assert.equal(copy.out, 'menu', 'not at once')
   point(true)
   timers.shift()!()
-  assert.equal(copy.isOut, true, 'it came back')
+  assert.equal(copy.out, 'menu', 'it came back')
   point(false)
   timers.shift()!()
-  assert.equal(copy.isOut, false)
+  assert.equal(copy.out, null)
   assert.deepEqual(waits, [1500, 1500])
   assert.deepEqual(draw(), ['menu', 'shop'])
   // On a narrow strip they are their pictures, named under the pointer, and the money makes room for them.
@@ -253,13 +270,184 @@ test('Menu pressed keeps its pages without the pointer, until it is pressed agai
   press('menu')
   point(false)
   timers.shift()!()
-  assert.equal(copy.isOut, true)
+  assert.equal(copy.out, 'menu')
   press('menu')
-  assert.equal(copy.isOut, false)
+  assert.equal(copy.out, null)
   press('menu')
   draw()
   press('menu-box')
-  assert.deepEqual([copy.isOut, copy.isPinned, herdr.ran], [false, false, ['open box']])
+  assert.deepEqual([copy.out, copy.isPinned, herdr.ran], [null, false, ['open box']])
+})
+
+const BAG = { 'great-ball': 5, 'ultra-ball': 99, 'net-ball': 999, 'timer-ball': 1 }
+const ballsFor = (bag: Record<string, number>, chosen: string, name = 'Squirtle', rate = 45, broke = 0) =>
+  ballsNow(bag, chosen, { phase: 'day', wild: { name, types: [name === 'Eevee' ? 'normal' : 'water'], rate, broke } })
+
+test('while a wild Pokémon is out, the ball that flies has the place of the money, and shows the others you have', () => {
+  const { copy, timers, point, draw, said, written, press } = signs()
+  const balls = ballsFor(BAG, 'great-ball')
+  assert.deepEqual(draw(balls), ['balls', 'menu'])
+  // No chance on it: a throw keeps its tension.
+  assert.deepEqual(written(), ['Great Ball', '×5'])
+  assert.deepEqual(said(), ['Great Ball flies next, 5 left. Change the ball'])
+
+  // Shut as Menu is, by a hand that has left for long enough.
+  point(true, 'balls')
+  assert.deepEqual(draw(balls), [
+    'ball-net-ball',
+    'ball-poke-ball',
+    'ball-timer-ball',
+    'ball-ultra-ball',
+    'balls',
+    'menu',
+  ])
+  assert.deepEqual(written(), [
+    ...['Great Ball', '26%', '×5'],
+    ...['Poké', '18%', 'free', 'Ultra', '35%', '×99', 'Net', '62%', '×999', 'Timer', '×1'],
+  ])
+  assert.deepEqual(said(), [
+    'Great Ball flies next, 5 left, 26% chance. Change the ball',
+    'Poké Ball, free, 18% chance',
+    'Ultra Ball, 99 left, 35% chance',
+    'Net Ball, 999 left, 62% chance, your best',
+    'Timer Ball, 1 left, it waits until it breaks free once',
+  ])
+  point(false, 'balls')
+  point(true, 'balls')
+  timers.shift()!()
+  assert.equal(copy.out, 'balls', 'it came back')
+  point(false, 'balls')
+  timers.shift()!()
+  assert.equal(copy.out, null)
+
+  // One is open at a time, and the pointer that goes from one to the other shuts neither the wrong one nor late.
+  press('balls')
+  assert.deepEqual([copy.out, copy.isPinned], ['balls', true])
+  point(true)
+  assert.deepEqual([copy.out, copy.isPinned], ['menu', false])
+  draw(balls)
+  point(true, 'balls')
+  point(false)
+  timers.shift()!()
+  assert.equal(copy.out, 'balls')
+})
+
+test('a chance is never called sure, nor nothing, when it is not', () => {
+  const { copy, point, draw, written, said } = signs()
+  draw(ballsFor(BAG, 'net-ball'))
+  point(true, 'balls')
+  const chances = (...of: [string, number]) => (
+    draw(ballsFor({ 'great-ball': 1 }, 'great-ball', ...of)),
+    written().filter(text => /%|sure/.test(text))
+  )
+  assert.deepEqual(chances('Eevee', 0.5), ['1%', '1%'])
+  assert.deepEqual(chances('Eevee', 254), ['sure', '99%'])
+  assert.ok(said().includes('Great Ball flies next, 1 left, a sure catch, your best. Change the ball'))
+  assert.equal(copy.out, 'balls')
+})
+
+test('a press on a ball uses it, and on one that would do no better only says why', async t => {
+  const { copy, cx, point, draw, press } = signs()
+  const asked = t.mock.method(game, 'input', async () => {})
+  t.mock.method(copy, 'watch', () => {})
+  Object.assign(cx, { spawn: (work: any) => work(cx) })
+  const balls = ballsFor(BAG, 'great-ball')
+  draw(balls)
+  point(true, 'balls')
+  draw(balls)
+  press('ball-timer-ball')
+  assert.deepEqual(herdr.told, ['Timer Ball: it waits until it breaks free once.'])
+  assert.deepEqual([copy.out, asked.mock.callCount()], ['balls', 0])
+  press('ball-net-ball')
+  assert.equal(copy.out, null)
+  assert.deepEqual(asked.mock.calls[0]!.arguments, ['strip', { ball: 'net-ball' }])
+})
+
+test('the balls go with the visitor: the next one finds them shut; with the last one used the free one stays', () => {
+  const { copy, point, draw, said, written, press } = signs()
+  draw(ballsFor(BAG, 'great-ball'))
+  press('balls')
+  assert.deepEqual(draw(), ['menu', 'shop'])
+  assert.equal(copy.out, null)
+  // Nor are they open after a notice in their place, such as of a shared party out of reach.
+  draw(ballsFor(BAG, 'great-ball'))
+  press('balls')
+  copy.scroll = { scroll_to_item() {} }
+  copy.notice('Away', [])
+  assert.equal(copy.out, null)
+  const none = ballsFor({}, 'great-ball')
+  assert.deepEqual(draw(none), ['balls', 'menu'])
+  assert.deepEqual(said(), ['Poké Ball flies next, free'])
+  point(true, 'balls')
+  draw(none)
+  assert.deepEqual(written(), ['Poké Ball', '18%', 'free'])
+})
+
+test('on a narrow strip the balls lose their names, then Menu makes way, then they go on under it', () => {
+  const { copy, cx, point, draw, edge, parts, written } = signs()
+  const balls = ballsFor({ ...BAG, 'dusk-ball': 5 }, 'great-ball')
+  const at = (width: number) => {
+    copy.width = width
+    const signs = draw(balls)
+    return [signs.includes('menu'), signs.length > 5, written().includes('Ultra'), written().includes('×99')]
+  }
+  // Shut, it goes as the money does.
+  copy.width = 300
+  assert.deepEqual(
+    [draw(balls), written()],
+    [
+      ['balls', 'menu'],
+      ['Great Ball', '×5'],
+    ],
+  )
+  copy.width = 200
+  assert.deepEqual([draw(balls), written()], [['balls', 'menu'], ['×5']])
+  assert.ok(
+    partsOf(edge('balls')).some(el => el?.of?.tooltip?.[0] === 'Great Ball flies next, 5 left. Change the ball'),
+  )
+  copy.width = 130
+  assert.deepEqual(draw(balls), ['menu'])
+  copy.width = 1000
+  draw(balls)
+  point(true, 'balls')
+  assert.deepEqual([1000, 800, 700, 300].map(at), [
+    [true, true, true, true],
+    [true, true, false, true],
+    [false, true, false, true],
+    [false, true, false, false],
+  ])
+  // With Menu open they make room for it, as the money does.
+  copy.width = 330
+  copy.fan(null, cx)
+  draw(balls)
+  point(true)
+  assert.deepEqual(draw(balls), ['menu', ...PAGES.toSorted()])
+})
+
+test('by the keyboard a pick or Escape shuts the balls and leaves the keyboard on their sign', t => {
+  const { copy, cx, point, draw, edge, press } = signs()
+  t.mock.method(game, 'input', async () => {})
+  t.mock.method(copy, 'watch', () => {})
+  let focused = 0
+  Object.assign(copy, { handle: { focus: () => focused++ } })
+  Object.assign(cx, { spawn: (work: any) => work(cx) })
+  const balls = ballsFor(BAG, 'great-ball')
+  const key = (key: string) => edge('balls').of.on_key_down[0]({ key }, cx)
+  draw(balls)
+  // By the pointer the keys stay where the person was typing.
+  point(true, 'balls')
+  draw(balls)
+  press('ball-net-ball')
+  assert.equal(focused, 0)
+  key('enter')
+  press('balls')
+  draw(balls)
+  key('enter')
+  press('ball-net-ball')
+  assert.deepEqual([copy.out, focused], [null, 1])
+  press('balls')
+  key('escape')
+  assert.deepEqual([copy.out, focused], [null, 2])
 })
 
 test('the money on the strip, and a right click on the ball, open the windows and leave the scene alone', t => {
@@ -1220,6 +1408,7 @@ async function strip(of: any = Pokemon) {
     notify: () => void asked++,
     timer: { after: (_: number, fn: any) => (timers++, due.push(() => fn(cx))) },
     write_to_clipboard: (text: string) => void copied.push(text),
+    focus_handle: () => ({ release() {} }),
   }
   view.init({}, cx)
   for (let i = 0; i < 20; i++) await soon()
@@ -1308,13 +1497,13 @@ test('a strip hidden with the pointer on Menu comes back with Menu shut, unless 
   const hideAndShow = () => {
     // No word comes of the pointer: Menu is not there to be left.
     for (isHidden of [true, false]) beat()
-    return view.isOut
+    return view.out
   }
   beat()
-  view.fan(true, { notify() {} })
-  assert.equal(hideAndShow(), false)
-  view.pressMenu({ notify() {} })
-  assert.equal(hideAndShow(), true)
+  view.fan('menu', { notify() {} })
+  assert.equal(hideAndShow(), null)
+  view.pin('menu', { notify() {} })
+  assert.equal(hideAndShow(), 'menu')
   view.close()
 })
 

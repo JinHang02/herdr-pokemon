@@ -17,7 +17,7 @@ export default async function (box) {
   run('space.new', { name: 'e2e', folder: home })
   const a = await agent('a', plain, 'idle working done')
   a.look()
-  const is = isOut => till(s => s.isMenuOut === isOut, 4000)
+  const is = isOut => till(s => s.out === (isOut ? 'menu' : null), 4000)
   // Behind other windows Herdr draws for a capture alone, and goes on sliding for the next.
   const drawn = (check, name = 'now') => {
     const nudge = setInterval(() => shot(name), 300)
@@ -41,11 +41,11 @@ export default async function (box) {
   await sleep(1000)
   run('pokemon.point over')
   await sleep(2500)
-  assert.equal(now().isMenuOut, true, 'back within the time')
+  assert.equal(now().out, 'menu', 'back within the time')
   // It leaves: they stay a while, then go.
   run('pokemon.point off')
   await sleep(900)
-  assert.equal(now().isMenuOut, true, 'still there after 0.9 s')
+  assert.equal(now().out, 'menu', 'still there after 0.9 s')
   await is(false)
   await look('signs-in')
 
@@ -55,7 +55,7 @@ export default async function (box) {
   run('pokemon.point over')
   run('pokemon.point off')
   await sleep(2500)
-  assert.equal(now().isMenuOut, true, 'pinned')
+  assert.equal(now().out, 'menu', 'pinned')
   run('pokemon.sign menu')
   await is(false)
   run('pokemon.sign menu')
@@ -79,7 +79,7 @@ export default async function (box) {
     await is(true)
     await drawn(s => s.signs.includes(`menu-${tab}`))
     run(`pokemon.sign menu-${tab}`)
-    await till(s => s.desk?.tab === tab && s.isMenuOut === false)
+    await till(s => s.desk?.tab === tab && s.out === null)
     if (tab === 'party') await look('signs-party')
     // The same twice within half a second is one.
     await sleep(600)
