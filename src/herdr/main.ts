@@ -73,6 +73,8 @@ const chief = () => leader ?? copies[0]
 let clicked: Spot = { x: 0, bottom: 0 }
 // Set by the e2e tests: the window counts as in sight, as nothing can uncover it on a locked screen.
 let isWatched = false
+// Made of six programs, which take Windows a second or more: once for all copies.
+let outside: Outside | undefined
 let pictures: Pictures | undefined
 // The windows' pictures.
 let art: Art | undefined
@@ -195,9 +197,13 @@ export default class Pokemon extends View {
 
   async start(cx: AsyncContext) {
     try {
-      const io = await createIo(herdr, openBox)
-      const later = Number((await io.exec('printenv', ['POKEMON_E2E'], { timeout: 5000 })).stdout)
-      if (later && !test) this.follow(io, later)
+      let io = outside
+      if (!io) {
+        io = await createIo(herdr, openBox)
+        const later = Number((await io.exec('printenv', ['POKEMON_E2E'], { timeout: 5000 })).stdout)
+        if (later && !test) this.follow(io, later)
+        outside = io
+      }
       pictures ??= createPictures({ exec: io.exec, writeTextFile: herdr.writeTextFile, appHome: herdr.appHome })
       lendArt((art ??= createArt(io, herdr.appHome())))
       if (!this.isAdding) game.start(io)

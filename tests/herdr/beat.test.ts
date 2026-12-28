@@ -22,6 +22,8 @@ const herdr = {
   // Timers end on a multiple of this many ms.
   step: 1,
   runs: [] as string[],
+  // The programs started.
+  programs: [] as string[],
 }
 // As on a Mac, wherever the tests run.
 Object.defineProperty(process, 'platform', { ...Object.getOwnPropertyDescriptor(process, 'platform'), value: 'darwin' })
@@ -40,7 +42,7 @@ const KIT = `
   export const checking = () => false, nextCommand = () => new Promise(() => {}), focused = () => null, closeOverlay = () => {}, openOverlay = () => (h.opened++, 'o1'), run = name => void h.runs.push(name), notify = () => {}, setShared = () => {}, shared = () => null
   export const layout = () => ({ children: [{ id: 'pokemon', hidden: h.isHidden, size: { px: h.px }, content: { mod: 'pokemon' } }] })
   export const agents = () => [], panes = agents, terminals = agents, home = () => '/home', appHome = () => '/app'
-  export const exec = async () => ({ code: 0, stdout: '' }), readTextFile = async name => h.files[name] ?? null
+  export const exec = async cmd => (h.programs.push(cmd), { code: 0, stdout: '' }), readTextFile = async name => h.files[name] ?? null
   export const writeTextFile = async (name, text) => void (h.files[name] = text)`
 registerHooks({
   resolve: (name, context, next) =>
@@ -135,7 +137,10 @@ test('frames come evenly while the ball is there too, none while out of sight, a
 
   const ball = await add('button')
   await pass(20)
+  herdr.programs = []
   const strip = await add()
+  // A program takes Windows up to 0.3 s, and a window opens only once it knows them.
+  assert.ok(!herdr.programs.includes('printenv'), 'folders that never change are asked for once, not for each window')
   while (!strip.view()) await pass(10)
   const shownAt = now
   while (!(game.state() as any).ticks && now - shownAt < 500) await pass(10)
