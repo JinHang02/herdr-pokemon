@@ -33,6 +33,8 @@ export type Act =
   | { do: 'release'; id: string; as: string; name: string; place: Place }
   // A ticket too.
   | { do: 'buy'; id: string; qty: number }
+  // The ball this computer throws, FREE_BALL too: no change of the save.
+  | { do: 'ball'; id: string }
   | { do: 'sail'; to: RegionId }
   | { do: 'partner'; region: RegionId; species: string }
   // A save from before the regions: kept, or wiped for a fresh start.
@@ -241,4 +243,5 @@ export type Desk = {
   // By number, name or nickname, in every region. One not seen yet answers to its number or its whole name only.
   search(text: string): { rows: DexRow[]; yours: Mon[] }
   shelf(): ShelfItem[]
+  balls: Balls
 }

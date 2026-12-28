@@ -56,7 +56,7 @@ const unsure = () => Object.assign(new Error(UNSURE), { name: 'Unsure' })
                 
  
 // What stays with each machine, in its store.json, whoever keeps the party.
-export const LOCAL = ['hooks', 'imported', 'owed', 'shared', 'wish']
+export const LOCAL = ['hooks', 'imported', 'owed', 'shared', 'wish', 'ball']
 
 export const messageOf = (err         ) => (err instanceof Error ? err.message : String(err))
 

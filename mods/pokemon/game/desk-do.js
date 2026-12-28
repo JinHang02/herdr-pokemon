@@ -296,7 +296,7 @@ function evolve(
 // `standingOf`: a save as the windows would read it.
                                                                                   
 /** The change that `act` asks for, the same one however often it is made. */
-export function changeOf(act     , around        ) {
+export function changeOf(act                              , around        ) {
   const joiner = newId()
   return (s      , ledgers         )       => {
     switch (act.do) {

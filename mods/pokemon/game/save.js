@@ -471,6 +471,10 @@ export function takeFromBag(save      , id        )       {
   return Object.keys(bag).length ? { ...without, bag } : without
 }
 
+// The Bag's balls by their ids, the free one never among them.
+export const ballsOf = (save      )                         =>
+  Object.fromEntries(Object.entries(save.bag ?? {}).filter(([id]) => itemById(id)?.kind === 'ball'))
+
 // One more of `id` in the Bag, or null when it already holds MAX_BAG.
 export function putInBag(save      , id        )              {
   const have = save.bag?.[id] ?? 0

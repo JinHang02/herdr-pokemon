@@ -1,12 +1,12 @@
 import { createClients, createEngine } from './engine/claude-code.js'
                                                                                                             
 import { outsideBox } from './game/commands.js'
-                                                     
+                                                            
                                                   
 import Dialog from './game/dialog.js'
                                                 
 import Mart, { martRows } from './game/mart.js'
-import { glance, hasScreen, isBatched, isVisited, look as deskNow, register } from './game/register.js'
+import { ballSign, glance, hasScreen, isBatched, isVisited, look as deskNow, register } from './game/register.js'
 import { LEDGER, loadLedger, newId, UNSURE } from './game/save.js'
 import Pill from './game/shop.js'
                                            
@@ -25,7 +25,14 @@ import { createUpdates } from './update.js'
 
                                       
                    
-                                                                                                       
+                                                                                                                          
+     
+                    
+                   
+                                                      
+                   
+                    
+     
                                            
                                                        
      
@@ -343,7 +350,8 @@ function stripIn(tree             )               {
   const { scene } = tree.props.children.find((c      ) => c.type === 'Raster').props
   prepare(scene)
   const pills = clients.strip.keys().map(element => ({ element, lines: linesIn(clients.strip.get(element) .tree) }))
-  return { kind: 'pixels', scene, pills, isDue: glance().isDue }
+  const balls = ballSign()
+  return { kind: 'pixels', scene, pills, ...(balls && { balls }), isDue: glance().isDue }
 }
 
 function screenIn(tree             )               {
@@ -362,7 +370,8 @@ function screenIn(tree             )               {
 
 function isSame(a              , b              ) {
   if (a?.kind !== 'pixels' || b?.kind !== 'pixels') return JSON.stringify(a) === JSON.stringify(b)
-  return a.isDue === b.isDue && isSameScene(a.scene, b.scene) && JSON.stringify(a.pills) === JSON.stringify(b.pills)
+  const signs = ({ isDue, pills, balls }          ) => JSON.stringify([isDue, pills, balls])
+  return isSameScene(a.scene, b.scene) && signs(a) === signs(b)
 }
 
 async function draw(place       ) {
@@ -615,9 +624,9 @@ export const game = {
     return drawn[place]
   },
   /**
-   * @param data on the strip `{ x, y }` in sprite pixels or `{ press }`, a pill's element; on the screen a client's own
-   *   key or pointer event, in cells.
-   * @returns once a click on the scene is drawn.
+   * @param data on the strip `{ x, y }` in sprite pixels, `{ press }`, a pill's element, or `{ ball }`, the one to use;
+   *   on the screen a client's own key or pointer event, in cells.
+   * @returns once a click on the scene, or the ball in use, is drawn.
    */
   input(place       , data     )                       {
     if (!engine || away) return
@@ -635,6 +644,7 @@ export const game = {
         redraw()
       })
     if (data.press) return clients.strip.get(data.press)?.pointer({ type: 'down', button: 'left', x: 0, y: 0 })
+    if (data.ball) return send('ball', { id: data.ball }).then(() => draw('strip'), logged)
     const [x, y] = [Math.floor(data.x), Math.floor(data.y / 2)]
     // Not on the next beat but one: what a click does is seen at once.
     return send('aim', { x, y, fine: { x: data.x, y: data.y / 2 } }).then(() => draw('strip'), logged)

@@ -1,12 +1,14 @@
 // The save as the five windows read it (desk.ts). What no window has asked for isn't built: Herdr cuts off work over 50 ms.
 import { LANDSCAPES, PHASES } from './backdrop'
+import { ballsNow } from './catch'
+import type { Moment } from './catch'
 import type { Desk, DexRow, EvoStep, Growth, Into, Mon, MonDetail, RegionRow, ShelfItem, Thing } from './desk'
 import { isWildForm, typesOf, weightOf } from './encounter'
 import { dueStages, evolvedForm, FRIENDSHIP_MS, timeMatches } from './evolution'
 import type { Stage } from './evolution'
 import { comesFrom, evolvers, growsByItself, onlyFor, stagesOf } from './evolutions'
 import type { Only } from './evolutions'
-import { forSale, itemById, itemName, ITEMS, MAX_BAG } from './items'
+import { forSale, FREE_BALL, itemById, itemName, ITEMS, MAX_BAG } from './items'
 import { slug } from './lookup'
 import { DUSK_VISITORS } from './moon'
 import { isRegional, regionPool, REGIONS } from './region'
@@ -47,7 +49,15 @@ import {
 } from './travel-regions'
 
 // `save`: as the party stands, with the XP and the time together of every session. `cash`: the ledgers' unfolded ₽.
-export type Standing = { save: Save; cash: number; now: Desk['now']; isFullMoon: boolean }
+// `ball`: the one chosen on this computer. `moment`: for the balls' chances; without it nobody is out.
+export type Standing = {
+  save: Save
+  cash: number
+  now: Desk['now']
+  isFullMoon: boolean
+  ball?: string
+  moment?: Moment
+}
 
 const NAMES = Object.keys(SPECIES)
 const numberOf = (species: string) => (DEX_INDEX.get(species) ?? -1) + 1
@@ -136,6 +146,8 @@ const isSameDesk = (a: Standing, b: Standing) =>
   balanceOf(a.save, a.cash) === balanceOf(b.save, b.cash) &&
   isSame(a.now, b.now) &&
   a.isFullMoon === b.isFullMoon &&
+  a.ball === b.ball &&
+  isSame(a.moment, b.moment) &&
   a.save.isOff === b.save.isOff &&
   a.save.evolution === b.save.evolution &&
   a.save.region === b.save.region &&
@@ -596,6 +608,7 @@ function build(at: Standing, rev: number): Desk {
     page,
     search,
     shelf,
+    balls: ballsNow(bag, at.ball ?? FREE_BALL, at.moment ?? { phase: now.phase, wild: null }),
   }
 }
 

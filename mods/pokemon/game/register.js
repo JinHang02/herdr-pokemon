@@ -2,8 +2,19 @@ import { atom, h, read, update } from '../engine/claude-code.js'
                                                             
 
                                    
-import { ballOverlays, clickPixels, DEFAULT_RATE, readClick, restSpot, startThrow, stepThrow, wildLook } from './catch.js'
-                                                       
+import {
+  ballOverlays,
+  BALLS,
+  ballsNow,
+  clickPixels,
+  DEFAULT_RATE,
+  readClick,
+  restSpot,
+  startThrow,
+  stepThrow,
+  wildLook,
+} from './catch.js'
+                                                               
 import { drawWild, typesOf } from './encounter.js'
 import {
   chooseStage,
@@ -18,7 +29,7 @@ import {
                                                            
 import { growsByItself, onlyFor, stagesOf } from './evolutions.js'
 import { ALL_HELP, ANIMATION_ABOUT, outsideBox, POKEMON_HELP, suggest } from './commands.js'
-                                               
+                                                      
 import {
   changeOf,
   feed,
@@ -40,7 +51,7 @@ import { deskOf, MAX_FORM_PICKS } from './desk-read.js'
 import { formatDexEntry, readDexQuery } from './dex-entry.js'
 import { formatFind } from './find.js'
 import { ICONS } from './item-icons.js'
-import { forSale, isForSale, itemById, itemName, ITEMS, splitGive, TABS, withArticle } from './items.js'
+import { forSale, FREE_BALL, isForSale, itemById, itemName, ITEMS, splitGive, TABS, withArticle } from './items.js'
                                    
 import { act, isAct, START } from './mart.js'
                                                                             
@@ -71,6 +82,7 @@ import {
 import {
   addTogether,
   balanceOf,
+  ballsOf,
   BOX_FULL,
   boxPages,
   displayName,
@@ -275,10 +287,12 @@ let placed                                         = null
 let fitted                                                                            = null
 let status         = initialStatus()
 let tickNo = 0
-// `isRandom`: drawn for the current region, not named.
-                                                                        
+// `isRandom`: drawn for the current region, not named. `broke`: how often it broke free.
+                                                                                        
 let wild                 = null
 let wildRate = DEFAULT_RATE
+// The ball chosen on this computer. The last one gone, it stays chosen.
+let chosen = FREE_BALL
 // A Poké Ball in flight or playing out, at most one.
 let pitch               = null
 // The catch in it, from its first wobble on. Its id is chosen once: written again after an answer that never came, or by
@@ -3195,6 +3209,7 @@ function screenTree($                 , e     ) {
 let doing             = null
 /** @param id the save holds it once `act` is made. */
 async function doAct($                 , act     , id = newId())                  {
+  if (act.do === 'ball') return useBall($, act.id)
   if (doing) return { text: 'One moment: the last change is still being saved.', isDone: false }
   doing = act
   try {
@@ -3259,7 +3274,7 @@ async function settleAct($                 , id        )                   {
   return isMade
 }
 
-async function changeAct($                 , act     , id        )                  {
+async function changeAct($                 , act                              , id        )                  {
   await readClock($)
   const change = changeOf(act, {
     standingOf: (s, ledgers) => ({
@@ -3335,6 +3350,36 @@ function openDesk($                 , isOpen         ) {
   startScreen($)
 }
 
+// ── The kinds of balls ──
+
+/** What the odds of a throw go by now. */
+const momentNow = ()         => ({
+  phase: phaseNow(),
+  wild: wild && {
+    name: wild.mon.name,
+    types: typesOf(wild.pick.species, wild.pick.form),
+    rate: wildRate,
+    broke: wild.broke ?? 0,
+  },
+})
+/** What the strip's sign of the balls shows; null while it has none: nobody is out, or none was bought. */
+export const ballSign = ()               =>
+  wild && Object.keys(ballsOf(save)).length ? ballsNow(save.bag ?? {}, chosen, momentNow()) : null
+
+// No change of the save: it waits for nothing, and nothing waits for it.
+function useBall($                 , id        )         {
+  const ball = ballsNow(save.bag ?? {}, id, momentNow())
+  const { name = 'such ball' } = ball.rows.find(b => b.id === id) ?? {}
+  if (ball.inUse !== id) return { text: `You have no ${name}.`, isDone: false }
+  chosen = id
+  background(
+    $,
+    $.store.get('ball').then(() => $.store.set('ball', id)),
+  )
+  $.ui.invalidate('ui.render')
+  return { text: `${name} ${wild && ball.next === id ? 'flies next' : 'is in use'}.`, isDone: true }
+}
+
 // What the windows show is made from this. The hour and the place as they are, whatever /pokemon-play shows.
 const whereAndWhen = ()                                  => ({
   now: { landscape: landscapeAt(localHour()), phase: phaseAt(((localHour() % 24) + 24) % 24) },
@@ -3347,8 +3392,10 @@ export function look()              {
   // One that evolves is shown as it was until its screen has played.
   if (looked && (doing?.do === 'evolve' || (screen && !screen.isPreview))) return looked.desk
   const at = whereAndWhen()
-  const of = [save, extra, cash, times, works, at.now.landscape, at.now.phase, at.isFullMoon]
-  if (!looked || of.some((it, i) => it !== looked .of[i])) looked = { of, desk: deskOf({ save: view(), cash, ...at }) }
+  const balls = [chosen, wild, wild?.broke, wildRate, phaseNow()]
+  const of = [save, extra, cash, times, works, at.now.landscape, at.now.phase, at.isFullMoon, ...balls]
+  if (!looked || of.some((it, i) => it !== looked .of[i]))
+    looked = { of, desk: deskOf({ save: view(), cash, ...at, ball: chosen, moment: momentNow() }) }
   return looked.desk
 }
 
@@ -3701,6 +3748,8 @@ async function load($                 ) {
       countLedgers(await readLedgers($))
       countTimes({ together: loadTogether(await $.store.get(TOGETHER)), work: loadWork(await $.store.get(WORK)) })
     })
+    const ball          = await $.store.get('ball')
+    if (typeof ball === 'string' && Object.hasOwn(BALLS, ball)) chosen = ball
     isSaveLoaded = true
   } catch (err) {
     await report($, err)
@@ -3872,6 +3921,11 @@ export const register           = on => {
     const element = String(e.element)
     const click = readClick(e.data)
     if (element === 'aim' && click) await clickBand($, click)
+    if (element === 'ball') {
+      const { id } = e.data                    
+      $.ui.toast(useBall($, String(id)).text)
+      return {}
+    }
     // Beside the menu's panel.
     if (element === 'edge' && click) closeMenu($)
     if (element === 'menu') {

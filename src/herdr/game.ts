@@ -1,12 +1,12 @@
 import { createClients, createEngine } from '../engine/claude-code'
 import type { ClientElement, ClientKeyEvent, ClientPointerEvent, Engine, Node } from '../engine/claude-code'
 import { outsideBox } from '../game/commands'
-import type { Act, Answer, Desk } from '../game/desk'
+import type { Act, Answer, Balls, Desk } from '../game/desk'
 import type { Suggestion } from '../game/commands'
 import Dialog from '../game/dialog'
 import type { DialogHit } from '../game/dialogs'
 import Mart, { martRows } from '../game/mart'
-import { glance, hasScreen, isBatched, isVisited, look as deskNow, register } from '../game/register'
+import { ballSign, glance, hasScreen, isBatched, isVisited, look as deskNow, register } from '../game/register'
 import { LEDGER, loadLedger, newId, UNSURE } from '../game/save'
 import Pill from '../game/shop'
 import type { Layers } from '../game/scene'
@@ -25,7 +25,14 @@ import { createUpdates } from './update'
 
 export type Place = 'strip' | 'screen'
 export type Drawn =
-  | { kind: 'pixels'; scene: Layers; pills: { element: string; lines: TextRun[][] }[]; isDue: boolean }
+  // `balls`: for the sign in the money's place, which goes while a wild Pokémon is out. Without it there is no such sign.
+  | {
+      kind: 'pixels'
+      scene: Layers
+      pills: { element: string; lines: TextRun[][] }[]
+      balls?: Balls
+      isDue: boolean
+    }
   // `film`: which evolution it is, if any.
   // `idle`: its last line while the keys go elsewhere.
   | {
@@ -343,7 +350,8 @@ function stripIn(tree: Node | null): Drawn | null {
   const { scene } = tree.props.children.find((c: Node) => c.type === 'Raster').props
   prepare(scene)
   const pills = clients.strip.keys().map(element => ({ element, lines: linesIn(clients.strip.get(element)!.tree) }))
-  return { kind: 'pixels', scene, pills, isDue: glance().isDue }
+  const balls = ballSign()
+  return { kind: 'pixels', scene, pills, ...(balls && { balls }), isDue: glance().isDue }
 }
 
 function screenIn(tree: Node | null): Drawn | null {
@@ -362,7 +370,8 @@ function screenIn(tree: Node | null): Drawn | null {
 
 function isSame(a: Drawn | null, b: Drawn | null) {
   if (a?.kind !== 'pixels' || b?.kind !== 'pixels') return JSON.stringify(a) === JSON.stringify(b)
-  return a.isDue === b.isDue && isSameScene(a.scene, b.scene) && JSON.stringify(a.pills) === JSON.stringify(b.pills)
+  const signs = ({ isDue, pills, balls }: typeof a) => JSON.stringify([isDue, pills, balls])
+  return isSameScene(a.scene, b.scene) && signs(a) === signs(b)
 }
 
 async function draw(place: Place) {
@@ -615,9 +624,9 @@ export const game = {
     return drawn[place]
   },
   /**
-   * @param data on the strip `{ x, y }` in sprite pixels or `{ press }`, a pill's element; on the screen a client's own
-   *   key or pointer event, in cells.
-   * @returns once a click on the scene is drawn.
+   * @param data on the strip `{ x, y }` in sprite pixels, `{ press }`, a pill's element, or `{ ball }`, the one to use;
+   *   on the screen a client's own key or pointer event, in cells.
+   * @returns once a click on the scene, or the ball in use, is drawn.
    */
   input(place: Place, data: any): void | Promise<void> {
     if (!engine || away) return
@@ -635,6 +644,7 @@ export const game = {
         redraw()
       })
     if (data.press) return clients.strip.get(data.press)?.pointer({ type: 'down', button: 'left', x: 0, y: 0 })
+    if (data.ball) return send('ball', { id: data.ball }).then(() => draw('strip'), logged)
     const [x, y] = [Math.floor(data.x), Math.floor(data.y / 2)]
     // Not on the next beat but one: what a click does is seen at once.
     return send('aim', { x, y, fine: { x: data.x, y: data.y / 2 } }).then(() => draw('strip'), logged)

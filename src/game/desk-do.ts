@@ -296,7 +296,7 @@ function evolve(
 // `standingOf`: a save as the windows would read it.
 type Around = { standingOf: (s: Save, ledgers: Ledgers) => Standing; now: number }
 /** The change that `act` asks for, the same one however often it is made. */
-export function changeOf(act: Act, around: Around) {
+export function changeOf(act: Exclude<Act, { do: 'ball' }>, around: Around) {
   const joiner = newId()
   return (s: Save, ledgers: Ledgers): Made => {
     switch (act.do) {
