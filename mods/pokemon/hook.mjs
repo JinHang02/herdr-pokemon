@@ -20,11 +20,11 @@ const RUNNERS           = [
       'Test (?:Files|Suites)|Tests|Snapshots|Errors',
       raw`[1-9]\d* (?:fail(?:ed|ing|ures?)?|errors?|interrupted|did not run)`,
     ),
-    passed: count('Test (?:Files|Suites)|Tests', raw`[1-9]\d* pass(?:ed|ing)?`),
-    none: count('Tests', raw`(?:\d+ (?:skipped|deselected)|0 pass(?:ed|ing)?)`),
+    passed: count('Test Files|Tests', raw`[1-9]\d* pass(?:ed|ing)?`),
+    none: count('Tests', raw`(?:\d+ (?:skipped|deselected|todo)|0 pass(?:ed|ing)?)`),
   },
   {
-    none: /\b[Nn]o tests? (?:ran|(?:were )?found|files?|to run|executed|modules|targets|is available|matches)\b/,
+    none: /\b[Nn]o tests? (?:ran|(?:were )?found|files?|to run|executed|modules|targets|is available|matches|specified)\b/,
   },
   { run: `(npm|pnpm|yarn|bun) t|(npm|pnpm|yarn|bun)( run)? ${SCRIPT}`, failed: /^npm (?:ERR!|error)/m },
   { run: 'jest', failed: /^Jest: .*\bnot (?:met|meet)\b/m },
@@ -32,7 +32,7 @@ const RUNNERS           = [
   { run: 'mocha|playwright test|just test|claude plugin test' },
   { run: 'deno test', failed: /^FAILED [(|]/m },
   {
-    run: '--test',
+    run: 'node --test',
     failed: /^[ℹ#] (?:fail|cancelled) +[1-9]/m,
     passed: /^[ℹ#] pass +[1-9]/m,
     none: /^[ℹ#] pass +0$/m,
@@ -48,14 +48,17 @@ const RUNNERS           = [
     passed: /^Ran ([1-9]\d*) tests? in .*\n+OK\b(?! \(skipped=\1\))/m,
     none: /^Ran 0 tests\b|^Ran (\d+) tests? in .*\n+OK \(skipped=\1\)/m,
   },
+  // What comes after a `--` is for the runner that these two start.
   {
     run: 'tox',
+    asks: /^(?:(?! -- ).)* (?:-l|-av*|l|list|--notest)(?: |$)/,
     failed: /^ +evaluation failed :\(/m,
     well: /^ +congratulations :\)/m,
   },
-  { run: 'nox', failed: /^nox > \* .*: failed$/m },
+  { run: 'nox', asks: /^(?:(?! -- ).)* (?:-l|--install-only)(?: |$)/, failed: /^nox > \* .*: failed$/m },
   {
     run: 'go test',
+    asks: / -[cn](?: |$)/,
     failed: /^[ \t]*(?:--- )?FAIL(?:[ \t:]|$)/m,
     passed: /^ok[ \t]+\S+[ \t]+(?:[\d.]+s|\(cached\))(?!.*no tests to run)/m,
   },
@@ -63,12 +66,14 @@ const RUNNERS           = [
     run: 'cargo test',
     failed: /^test result: FAILED|^error: (?:\d+ targets? failed|test failed|could not compile )/m,
     passed: /^test result: ok\. [1-9]/m,
-    none: /^running 0 tests/m,
+    none: /^test result: ok\. 0 passed/m,
   },
   {
     run: 'dotnet test',
+    asks: / -t(?: |$)/,
     failed: /^Failed! /m,
     passed: /^Passed! .*Passed: +[1-9]/m,
+    none: /^(?:Passed|Skipped)! .*Passed: +0,/m,
   },
   {
     run: 'rspec',
@@ -79,18 +84,21 @@ const RUNNERS           = [
     run: 'phpunit',
     failed: /^(?:FAILURES|ERRORS)!/m,
     passed: /^OK \([1-9]|^OK, but .*\nTests: ([1-9]\d*), (?!.*Skipped: \1\b)/m,
+    none: /^OK, but .*\nTests: (\d+), .*Skipped: \1\b/m,
   },
   // Maven's line with a time is of a try that may have a second one. Its count is of one module, and another may not
   // have compiled.
   {
     run: raw`(mvn|\./mvnw) test`,
-    asks: / -DskipTests(?: |=|$)/,
+    asks: / -D(?:skipTests|maven\.test\.skip)(?: |=|$)/,
     failed: /^(?:\[\w+\] )?(?:BUILD FAILURE\b|Tests(?: run)?: (?!.*elapsed)\d+,.* (?:Failures|Errors): [1-9])/m,
     passed: /^\[\w+\] Tests run: (?!.*elapsed)([1-9]\d*), .*Skipped: (?!\1\b)[^]*^\[INFO\] BUILD SUCCESS/m,
   },
+  // Of its projects some may have no tests.
   {
     run: raw`(gradle|\./gradlew) test`,
     failed: /^BUILD FAILED\b/m,
+    none: /(?<![^])(?![^]*^> Task \S*[tT]est(?: (?!NO-SOURCE|SKIPPED)|$))[^]*^> Task \S*[tT]est (?:NO-SOURCE|SKIPPED)$/m,
     well: /^BUILD SUCCESSFUL\b/m,
   },
   {
@@ -102,13 +110,16 @@ const RUNNERS           = [
   // back to the build has them both.
   {
     run: 'swift test',
+    asks: /^ list(?: |$)/,
     failed: /^[^\w\n]*(?:Executed \d+ tests?, with .*\b[1-9]\d* failures?|Test run with .* failed) /m,
     passed: /^Build complete!.*\n[^\w\n]*Test (?:Suite|run started)[^]*^[^\w\n]*(?:Executed|Test run with) [1-9]/m,
-    none: /^[^\w\n]*Executed 0 tests\b(?![^]*^[^\w\n]*Test run with [1-9])/m,
+    none: /(?<![^])(?![^]*^[^\w\n]*(?:Executed|Test run with) [1-9])[^]*^[^\w\n]*(?:Executed|Test run with) 0 tests/m,
   },
   {
     run: 'make test',
+    asks: / (?:-[nqt]|--(?:just-print|recon|question|touch))(?: |$)/,
     failed: /^\S*make(?:\[\d+\])?: \*\*\* /m,
+    none: /^make: (?:[`']test' is up to date|Nothing to be done for [`']test')/m,
   },
   // A build's.
   { failed: /^(?:Found |✖ .*\(|.*compiled with )[1-9]\d* errors?\b/m },
@@ -344,7 +355,7 @@ const unquote = (word        ) => /^'([^']*)'$/.exec(word)?.[1] ?? /^"((?:\\.|[^
 const commandAt = (text        ) => {
   let rest = text.replace(/\s+/g, ' ')
   for (let next = rest.replace(PREFIX, ''); next !== rest; next = rest.replace(PREFIX, '')) rest = next
-  rest = rest.replace(NODE, '')
+  rest = rest.replace(NODE, 'node ')
   // The `)` closing a subshell: `(cd x && npm test)`.
   const count = (c        ) => rest.split(c).length - 1
   return rest.endsWith(')') && count(')') > count('(') ? rest.slice(0, -1).trimEnd() : rest
@@ -477,7 +488,8 @@ function judge(tool        , command                    , isError         , stre
     const read = testVerdict(output)
     // An exit tells of the last command: of a test that is the last one, for sure.
     const isKnown = isTest && (!isError || isTestRun(ran.at(-1) ))
-    if (isTest && read === 'none')
+    // npm says nothing of a script that needn't be there.
+    if (isTest && (read === 'none' || (!output.trim() && ran.some(c => c.includes(' --if-present')))))
       return isCommitted ? committed : { happenings: [], xp: 0, streak: isError ? streak : 0 }
     // A script can hide a failure too (`jest || true`): with an exit that says otherwise, neither.
     if (isKnown ? !isError && read !== 'failed' : !isTest && read === 'passed' && !isCut(command, output)) return passed
