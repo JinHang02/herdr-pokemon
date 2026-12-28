@@ -680,7 +680,9 @@ function yours({ ui, go }: H, page: DexPage): (() => Element)[] {
     () => section(ui, `You have ${all.length}`, []),
     ...rows,
     ...(all.length > MOST_YOURS ? [() => small(ui, `and ${all.length - MOST_YOURS} more`)] : []),
-    ...(all.length > page.caught ? [() => small(ui, 'Some joined you without being caught.')] : []),
+    ...(all.length > page.caught
+      ? [() => small(ui, `${all.length > 1 ? 'Some' : 'It'} joined you without being caught.`)]
+      : []),
   ]
 }
 

@@ -14,7 +14,7 @@ import { SPECIES } from '../../src/game/species-data'
 import { speciesIn, TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import type { Choice, Goal, Hands } from '../../src/herdr/window'
 import type { DexPlace } from '../../src/herdr/view-dex'
-import { deskFor, SAVES, saveOf, SCENES } from '../desk-sample'
+import { boxed, deskFor, SAVES, saveOf, SCENES } from '../desk-sample'
 
 const HERDR = `
   const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : (...a) => {
@@ -505,7 +505,10 @@ test('times seen, times caught and how many you have are three facts', () => {
     'Times caught',
   ])
   assert.ok(mochi.includes(`You have ${eevee.yours.length}`))
-  if (eevee.yours.length > eevee.caught) assert.ok(mochi.includes('Some joined you without being caught.'))
+  assert.deepEqual([eevee.yours.length, eevee.caught], [1, 0])
+  assert.ok(mochi.includes('It joined you without being caught.'))
+  const two = deskFor({ ...SAVES.kanto, box: [boxed('a', 'eevee', 5), boxed('b', 'eevee', 5)] })
+  assert.ok(draw(at({ at: '133' }), two).texts.includes('Some joined you without being caught.'))
   const released = everything(true)
   const texts = draw(at({ at: '1' }), released).texts
   assert.ok(texts.includes('You have none now'))
