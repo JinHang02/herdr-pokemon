@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { createEvents, readNew } from '../../src/herdr/events'
+import { createFeed } from '../../src/herdr/feed'
 import type { Seen } from '../../src/herdr/feed'
 import { folderKey } from '../../src/hook/folder'
 
@@ -30,6 +31,8 @@ function open() {
     loads: 0,
     did: [] as string[],
     paid: [] as string[],
+    // Who knows of the commits, in place of `paid`.
+    feed: undefined as ReturnType<typeof createFeed> | undefined,
     agents: [agent('t1'), agent('t2')],
     watched: 't1',
     wait: undefined as unknown,
@@ -55,8 +58,8 @@ function open() {
         })
         return last
       },
-      count: id => !box.paid.includes(id) && Boolean(box.paid.push(id)),
-      paid: () => box.paid,
+      count: id => (box.feed ? box.feed.count(id) : !box.paid.includes(id) && Boolean(box.paid.push(id))),
+      paid: () => box.feed?.paid() ?? box.paid,
       feel: (h, isQuiet) => void box.did.push(isQuiet ? `${h} quietly` : h),
       clones: n => void box.did.push(`clones ${n}`),
       earn: xp => void box.did.push(`+${xp}`),
@@ -497,6 +500,73 @@ test('nothing is paid before the store has it, or a restart would pay it again',
   assert.deepEqual(await see(MINUTE), [])
   again()
   assert.deepEqual(await see(MINUTE), [])
+})
+
+// A turn whose two commits git and the hook both tell of, with room for how far the reader has read alone.
+async function commitsRefused() {
+  const { box, see, add, again } = open()
+  let log = ''
+  const commit = (letter: string) => {
+    log = `${letter.repeat(40)} HEAD@{${Math.ceil(box.now / 1000)}} tree${letter} commit: text\n${log}`
+  }
+  const start = () => {
+    const earn = (xp: number) => void box.did.push(`+${xp}`)
+    box.feed = createFeed({ mood() {}, cheer() {}, pays: () => false, earn, git: async () => log })
+  }
+  const look = async (status: string, after = 2000) => {
+    box.agents = [agent('t1', status, { folder: '/work' })]
+    await box.feed!.see(box.agents, box.now + after)
+    return (await see(after)).filter(it => it.startsWith('+'))
+  }
+  start()
+  await look('working')
+  commit('a')
+  commit('b')
+  add({ happenings: ['cheer'], commit: 'aaaaaaa bbbbbbb' })
+  box.room = box.saves + 1
+  // The end of the turn, at which git is looked at, and the time after it.
+  const ends = async () => [...(await look('done')), ...(await look('done')), ...(await look('done', MINUTE))]
+  return { box, add, commit, look, ends, restart: () => (start(), again()) }
+}
+
+test('commits whose save is refused are paid once there is room, though git tells of them meanwhile', async () => {
+  const { box, look, ends, restart } = await commitsRefused()
+  let goOn = () => {}
+  box.holds[`load ${box.loads + 2}`] = new Promise(resolve => (goOn = resolve))
+  const refused = look('working')
+  await new Promise(setImmediate)
+  // Another agent's, paid by a look at git in the middle.
+  box.feed!.count('c'.repeat(40))
+  goOn()
+  await assert.rejects(refused, /No space/)
+  await assert.rejects(look('working', MINUTE), /No space/, 'git was looked at again')
+  assert.deepEqual(box.did, [])
+  box.room = Infinity
+  assert.deepEqual(await look('working'), ['+20'])
+  assert.deepEqual(await ends(), [])
+  assert.deepEqual((box.stored as { paid: string[] }).paid, ['aaaaaaa', 'bbbbbbb', 'c'.repeat(40)])
+  restart()
+  assert.deepEqual([...(await look('working', 0)), ...(await ends())], [], 'nor after a restart')
+})
+
+test('a restart before commits could be saved pays them by git, once, if it still tells of them, or not at all', async () => {
+  // Git tells of those since the turn was first seen, from that very second on.
+  for (const [after, paid] of [
+    [0, ['+10', '+10', '+10']],
+    [5000, ['+10']],
+  ] as const) {
+    const { box, add, commit, look, ends, restart } = await commitsRefused()
+    await assert.rejects(look('working'), /No space/)
+    box.room = Infinity
+    box.now -= 2000
+    restart()
+    assert.deepEqual(await look('working', after), [])
+    commit('d')
+    assert.deepEqual(await ends(), paid, `${after} ms later`)
+    add({ happenings: ['cheer'], commit: 'ddddddd' }, { happenings: ['cheer'], commit: 'aaaaaaa' })
+    const again = [...(await look('working')), ...(await ends())]
+    assert.deepEqual(again, after ? ['+10'] : [], 'each once')
+  }
 })
 
 test('a test or build still going after 30 s has the boulder until it ends, the time a question is up aside', async () => {
