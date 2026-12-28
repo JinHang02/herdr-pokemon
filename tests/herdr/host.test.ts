@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -135,6 +135,47 @@ test("the agents' folders are where their own variables say, or in the home fold
   }
 })
 
+// What Git's sh is given when Herdr starts it on Windows: one line of text, as Rust quotes it, which that sh takes apart
+// itself (`build_argv` and `globify` of MSYS2's dcrt0.cc).
+function onWindows(args: string[]) {
+  const line = args
+    .map(arg => arg.replace(/(\\*)"/g, '$1$1\\"'))
+    .map(arg => (/^$|[ \t]/.test(arg) ? `"${arg.replace(/\\+$/, '$&$&')}"` : arg))
+    .join(' ')
+  const words = line.match(/(?:"(?:\\[^]|[^\\"])*(?:"|$)|'[^']*(?:'|$)|[^\s"'])+/g) ?? []
+  return words.map(word =>
+    word.replace(/"((?:\\[^]|[^\\"])*)(?:"|$)|'([^']*)(?:'|$)/g, (_, double, single) =>
+      (double ?? single).replace(double === undefined ? /\\(['\\])/g : /\\(["\\])/g, '$1'),
+    ),
+  )
+}
+
+test("on Windows a folder's name comes to a program as it is, whatever is in it", async t => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+  t.after(() => Object.defineProperty(process, 'platform', platform))
+  Object.defineProperty(process, 'platform', { ...platform, value: 'windows' })
+  const io = await open({
+    exec: async (cmd: string, args: string[]) => {
+      if (cmd === 'git') return { code: 0, stdout: 'C:/Program Files/Git/mingw64/libexec/git-core\n', stderr: '' }
+      return { code: 0, stdout: spawnSync('/bin/sh', onWindows(args), { encoding: 'utf8' }).stdout, stderr: '' }
+    },
+  })
+  const words = [
+    "C:\\Users\\O'Brien\\what's-next",
+    "C:\\Users\\Conan O'Brien/.config",
+    'C:\\Users\\Jörg Müller\\',
+    'C:\\dev\\{a,b}[1]*?~(x)',
+    '\\\\server\\my share\\me',
+    '\\\\server\\share\\',
+    'a "quoted\\" $HOME `id` word',
+    '',
+    'last',
+  ]
+  const shown = words.map(word => `${word}\n`).join('')
+  assert.equal((await io.exec('printf', ['%s\\n', ...words], { timeout: 5 })).stdout, shown)
+  assert.equal((await io.exec('sh', ['-c', `printf '%s\\n' "$@"`, 'sh', ...words], { timeout: 5 })).stdout, shown)
+})
+
 test("on Windows every program is started through Git's own sh; without Git, the start says what is missing", async t => {
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
   t.after(() => Object.defineProperty(process, 'platform', platform))
@@ -154,11 +195,11 @@ test("on Windows every program is started through Git's own sh; without Git, the
     calls.length = 0
     await io.exec('date', ['+%z'], { timeout: 5 })
     assert.deepEqual(calls, [
-      ['C:/Program Files/Git/bin/sh.exe', ['-c', 'exec "$0" "$@"', 'date', '+%z'], { timeout: 5 }],
+      ['C:/Program Files/Git/bin/sh.exe', ['-c', `set -- 'date' '+%z'\nexec "$@"`], { timeout: 5 }],
     ])
     calls.length = 0
     await io.exec('sh', ['-c', 'ls "$1"', 'sh', '/x'], { timeout: 5 })
-    assert.deepEqual(calls, [['C:/Program Files/Git/bin/sh.exe', ['-c', 'ls "$1"', 'sh', '/x'], { timeout: 5 }]])
+    assert.deepEqual(calls, [['C:/Program Files/Git/bin/sh.exe', ['-c', `set -- '/x'\nls "$1"`], { timeout: 5 }]])
     const git = (answer: object | Error) =>
       open({ exec: async () => (answer instanceof Error ? Promise.reject(answer) : answer) })
     const needed = /needs Git for Windows .*Install it/

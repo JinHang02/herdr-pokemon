@@ -68,7 +68,7 @@ export const messageOf = (err         ) => (err instanceof Error ? err.message :
                                                                
  
 
-// Herdr calls it `windows`, Node `win32`; Herdr has no `process`.
+// Herdr calls it `windows`, Node `win32`.
 export const isWindows = () => typeof process !== 'undefined' && /^win/.test(process.platform)
 export const isMac = () => typeof process !== 'undefined' && /^(darwin|mac)/.test(process.platform)
 
@@ -89,7 +89,13 @@ async function gitsSh(exec            ) {
 function execOn(exec                                  )             {
   if (!isWindows()) return (cmd, args, opts) => exec(cmd, args, opts)
   const sh = gitsSh(exec)
-  return async (cmd, args, opts) => exec(await sh, cmd === 'sh' ? args : ['-c', 'exec "$0" "$@"', cmd, ...args], opts)
+  return async (cmd, args, opts) => {
+    const [script, words] = cmd === 'sh' ? [args[1], args.slice(3)] : ['exec "$@"', [cmd, ...args]]
+    // All in the one script: in an argument with no space that sh takes a ' for a quote, as in C:\Users\O'Brien, and it
+    // reads two \ of one with a space as one.
+    const text = `set -- ${words.map(word => `'${word.replaceAll("'", "'\\''")}'`).join(' ')}\n${script}`
+    return exec(await sh, ['-c', text.replace(/\\+(?![\\"]|$)/g, '$&$&')], opts)
+  }
 }
 
 export async function createIo(
