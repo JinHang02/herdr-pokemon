@@ -1030,7 +1030,7 @@ async function leadOwned($                 , query        )                     
     if (!m) return s
     isMoved = true
     if (spot.place === 'party') {
-      text = `${nameOf(m)} leads the party again (Lv ${lv(m)}).`
+      text = `${nameOf(m)} leads the party now (Lv ${lv(m)}).`
       return { ...s, party: [m, ...s.party.filter((_, i) => i !== spot.at)] }
     }
     const old = s.party[0]
@@ -1874,10 +1874,13 @@ async function evolveNow(
       const due = allowed.filter(isNamed)
       const duePicks = [...new Set(due.map(pickOf))]
       // Not ready yet, it names every stage it has.
-      if ((!named.length || !options.some(isNamed)) && options.length)
+      if ((!named.length || !options.some(isNamed)) && options.length) {
+        const wanted = speciesName(slug(into))
+        const isShed = stages.some(s => s.way.kind === 'shed' && s.species === slug(into))
         return {
-          text: `${name} can't evolve into ${speciesName(slug(into))}. It can evolve into ${orList((allowed.length ? picks : all).map(labelOf))}.`,
+          text: `${name} can't evolve into ${wanted}. It can evolve into ${orList((allowed.length ? picks : all).map(labelOf))}.${isShed ? ` ${wanted} comes along if there is room.` : ''}`,
         }
+      }
       // A branch it has, but not now: how it gets there.
       if (named.length && options.some(isNamed) && !due.length) {
         const ways = evolvesText(withTime({ ...member, next: options.filter(isNamed) }, times))
@@ -1918,7 +1921,7 @@ async function evolveNow(
       return {
         text: options.length
           ? `${name} ${evolvesText(withTime({ ...member, next: stages }, times))}.`
-          : `${name} doesn't evolve any further.`,
+          : `${name} doesn't evolve here.`,
       }
     }
     const form = formOf(next)

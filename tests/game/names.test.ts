@@ -262,7 +262,7 @@ test('each answer names which one: ✨ and gender in goodbyes, deposits, leads a
       member('eevee', { id: 'b', gender: 'male', isShiny: true, xp: xpForLevel(16) }),
     ],
   })
-  expect(await cmd($, 'pokemon', 'eevee 2')).toBe('✨ Eevee ♂ leads the party again (Lv 16).')
+  expect(await cmd($, 'pokemon', 'eevee 2')).toBe('✨ Eevee ♂ leads the party now (Lv 16).')
   expect(await cmd($, 'pokemon', 'deposit eevee 1')).toBe('✨ Eevee ♂ (Lv 16) went into the PC Box.')
   expect(await cmd($, 'pokemon', 'shiny eevee')).toBe(
     '✨ Eevee ♂ (Lv 16) came out of the PC Box to lead your party. Pikachu ♀ (Lv 1) went into the PC Box.',

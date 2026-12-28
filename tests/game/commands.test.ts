@@ -97,7 +97,7 @@ test(
       ...emptySave(),
       party: [member('pikachu', { xp: 40 }), member('eevee', { xp: 100 })],
     })
-    expect(await cmd($, 'pokemon', 'eevee')).toBe('Eevee leads the party again (Lv 6).')
+    expect(await cmd($, 'pokemon', 'eevee')).toBe('Eevee leads the party now (Lv 6).')
     expect(w.saveNow().party.map(m => m.species)).toEqual(['eevee', 'pikachu'])
     const text = await cmd($, 'pokemon', 'charizard')
     expect(text).toContain("It's your new lead.")
@@ -736,7 +736,7 @@ test('remove names the right one of two forms; leading again records no new sigh
   })
   expect(await cmd($, 'pokemon', 'remove vulpix')).toBe('Bye bye, Vulpix (Lv 1, party)! It went back to the wild.')
   expect(w.saveNow().party.map(m => `${m.species}:${m.form}`)).toEqual(['vulpix:alola', 'pikachu:regular'])
-  expect(await cmd($, 'pokemon', 'pikachu')).toBe('Pikachu leads the party again (Lv 1).')
+  expect(await cmd($, 'pokemon', 'pikachu')).toBe('Pikachu leads the party now (Lv 1).')
   const once = { seen: 1, shiny: 0, first: 0 }
   expect(w.saveNow().dex).toEqual({ vulpix: once, pikachu: once })
   expect(w.saveNow().party[0]?.isShiny).toBe(false)
@@ -1139,7 +1139,7 @@ test('a plain name never takes a regional form out of the PC Box', KIT, async ($
     party: [member('pikachu'), member('mr-mime')],
     box: [member('mr-mime', { form: 'galar', id: 'gal' })],
   })
-  expect(await cmd($, 'pokemon', 'mr mime')).toBe('Mr. Mime leads the party again (Lv 1).')
+  expect(await cmd($, 'pokemon', 'mr mime')).toBe('Mr. Mime leads the party now (Lv 1).')
   // Not the boxed Galarian one: a new plain twin.
   expect(await cmd($, 'pokemon', 'add mr mime')).toContain('Mr. Mime joined your party!')
   expect(w.saveNow().party.map(m => `${m.species}:${m.form}`)).toEqual([
@@ -1162,7 +1162,7 @@ test(
     expect(await cmd($, 'pokemon', 'eevee')).toMatch(
       /^Which Eevee\?\n {2}#1 Eevee.* Lv 1 \(party\)\n {2}#2 Eevee.* Lv 1 \(PC Box\)\nAdd the number: \/pokemon eevee 2$/,
     )
-    expect(await cmd($, 'pokemon', 'eevee 1')).toBe('Eevee leads the party again (Lv 1).')
+    expect(await cmd($, 'pokemon', 'eevee 1')).toBe('Eevee leads the party now (Lv 1).')
     expect(await cmd($, 'pokemon', 'add raichu')).toContain('Your party is full (3)')
     expect(w.saveNow().box?.map(m => m.id)).toEqual(['boxed', 'boxed-raichu'])
   },
@@ -1230,7 +1230,7 @@ test('everstone, take, deposit, a lead and add each act on the one the number pi
     'Eevee (Lv 1) came out of the PC Box to lead your party. Pikachu (Lv 1) went into the PC Box.',
   )
   expect(ids()).toEqual([['e2', 'e1'], ['p']])
-  expect(await cmd($, 'pokemon', 'eevee 2')).toBe('Eevee leads the party again (Lv 1).')
+  expect(await cmd($, 'pokemon', 'eevee 2')).toBe('Eevee leads the party now (Lv 1).')
   expect(ids()).toEqual([['e1', 'e2'], ['p']])
   expect(await cmd($, 'pokemon', 'deposit eevee 1')).toBe('Eevee (Lv 1) went into the PC Box.')
   expect(await cmd($, 'pokemon', 'add eevee')).toBe('Eevee came out of the PC Box and joined your party!')
@@ -1377,7 +1377,7 @@ test(
     expect(await said('add porygon 2')).toBe('Porygon2 joined your party!')
     expect(await said('zygarde 10')).toContain("A wild Zygarde (10) appeared! It's your new lead.")
     expect(w.saveNow().party.map(m => `${m.species}:${m.form}`)).toEqual(['zygarde:10', 'porygon2:regular'])
-    expect(await said('porygon 2')).toBe('Porygon2 leads the party again (Lv 1).')
+    expect(await said('porygon 2')).toBe('Porygon2 leads the party now (Lv 1).')
     expect(w.saveNow().box?.map(m => m.id)).toEqual(['lone', 'plain', 'p'])
     // 1 is the one there is.
     expect(await said('porygon 1')).toBe(
@@ -1441,7 +1441,7 @@ test(
     await until($, () => w.saveNow().party[0]?.species === 'charmeleon')
     await w.clock.advance(1000)
     // Mid-animation, Pikachu moves to lead: the everstone Charmeleon now stands where Pikachu stood.
-    expect(await cmd($, 'pokemon', 'pikachu')).toBe('Pikachu ♂ leads the party again (Lv 30).')
+    expect(await cmd($, 'pokemon', 'pikachu')).toBe('Pikachu ♂ leads the party now (Lv 30).')
     for (let i = 0; i < 60 && w.toasts.length < 2; i++) await w.clock.advance(500)
     for (let i = 0; i < 10; i++) await w.clock.advance(500)
     expect(w.saveNow().party.map(m => [m.id, m.species, m.heldItem === 'everstone'])).toEqual([
@@ -1530,6 +1530,9 @@ test(
       party: [member('nincada', { xp: xpForLevel(20) - 5 })],
     })
     await until($, () => w.saveNow().party[0]?.next !== undefined)
+    expect(await cmd($, 'pokemon', 'evolve nincada shedinja')).toBe(
+      "Nincada can't evolve into Shedinja. It can evolve into Ninjask. Shedinja comes along if there is room.",
+    )
     await commit($)
     await until($, () => w.toasts.length === 1)
     expect(w.toasts).toEqual(['What? Nincada evolved into Ninjask! Shedinja joined your party!'])

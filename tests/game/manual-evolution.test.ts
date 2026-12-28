@@ -86,8 +86,8 @@ test("/pokemon evolve says why when it can't", async ($, on) => {
   expect(await cmd($, 'pokemon', 'evolve charmander pikachu')).toBe(
     "Charmander can't evolve into Pikachu. It can evolve into Charmeleon.",
   )
-  expect(await cmd($, 'pokemon', 'evolve charizard')).toBe("Charizard doesn't evolve any further.")
-  expect(await cmd($, 'pokemon', 'evolve charizard pikachu')).toBe("Charizard doesn't evolve any further.")
+  expect(await cmd($, 'pokemon', 'evolve charizard')).toBe("Charizard doesn't evolve here.")
+  expect(await cmd($, 'pokemon', 'evolve charizard pikachu')).toBe("Charizard doesn't evolve here.")
   expect(await cmd($, 'pokemon', 'evolve eevee')).toBe("Eevee holds an Everstone: it won't evolve by itself.")
   expect(await cmd($, 'pokemon', 'evolve vaporeon')).toContain('No vaporeon in your party.')
   await cmd($, 'pokemon', 'off')

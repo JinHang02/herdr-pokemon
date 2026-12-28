@@ -531,7 +531,7 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
         const claim = it.claims?.find(c => c.isFree)
         if (claim && isDone.test(answer)) (Object.assign(claim, { isFree: false }), it.writes++)
         if (
-          /Still working|may have been saved|leads the party again|: what it does shows|: what it comes to/.test(answer)
+          /Still working|may have been saved|leads the party now|: what it does shows|: what it comes to/.test(answer)
         )
           return answer
         const is = isDone.test(answer)
@@ -627,7 +627,7 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
       say(
         m,
         `lead ${pick(['caterpie', 'mew', 'eevee', 'pikachu'], r!)}`,
-        /your new lead|came out of the PC Box|leads the party again/,
+        /your new lead|came out of the PC Box|leads the party now/,
       ),
     'say-give': (m, d, [r, q]) => {
       const it = pick(d.party, r!)
