@@ -272,6 +272,12 @@ test('a name that is cut is in the middle too, and the signs beside the picture 
       // A picture is empty round its edge.
       const over = room / 2 + boxOf(picture).w / 2 - (room - signs.of.right[0] - boxOf(signs).w)
       assert.ok(over <= boxOf(picture).w / 8, `${width} ${JSON.stringify(more)}: ${over} over the picture`)
+      // The frame of the chosen one is drawn over them.
+      const chosen = K.cardFace(small, { ...props, ...more, speech: '' } as any, { width: room, isChosen: true }) as any
+      assert.ok(
+        chosen.of.kids[2].of.right[0] >= 0,
+        `${width}: a sign ${-chosen.of.kids[2].of.right[0]} under the frame`,
+      )
     }
   }
 })

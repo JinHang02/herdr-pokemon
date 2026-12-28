@@ -734,7 +734,7 @@ export function cardFace(
         // In a row they would lie over the picture, and on a small card over the level.
         v_flex()
           .absolute()
-          .right((size.isSmall ? 2 : 4) - border)
+          .right(Math.max(0, (size.isSmall ? 2 : 4) - border))
           .top(5 - border)
           .children(card.marks .map(mark => markOf(mark, size.isSmall || card.marks .length > 2 ? 13 : 16, ink))),
       ),
