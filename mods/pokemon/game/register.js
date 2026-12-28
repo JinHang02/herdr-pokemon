@@ -3195,7 +3195,7 @@ async function changeAct($                 , act     , id        )              
       cash: extraMoney(ledgers, s.folded, s.foldedMoney),
       ...whereAndWhen(),
     }),
-    now: Date.now(),
+    now: clockMs ?? Date.now(),
   })
   // The game's own dialog asks the same: answered here, it goes.
   const isAnswer =

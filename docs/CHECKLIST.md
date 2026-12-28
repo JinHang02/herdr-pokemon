@@ -155,7 +155,7 @@ Run it all with `npm run e2e`, one scenario with `npm run e2e -- <name>`.
 | Tab Hold items                                              | screens:136                     | screens-mart-metal-coat                      | ok     |
 | Tab Special                                                 | screens:136                     | screens-mart-linking-cord                    | ok     |
 | Tab Other                                                   | screens:136                     | screens-mart-lucky-egg                       | ok     |
-| Tab Tickets, opened by the region's pill                    | screens:156                     | screens-tickets                              | ok     |
+| Tab Tickets                                                 | screens:156                     | screens-tickets                              | ok     |
 | How many, Max, the buy, by mouse                            | screens:64, 72, 66              | screens-mart-bought                          | ok     |
 | Tabs, rows, how many, the buy, x, by key                    | screens:104, 115, 117, 120, 173 | screens-mart-scrolled                        | ok     |
 | Not enough ₽; no more than 999                              | screens:146, 77                 | screens-mart-too-dear, screens-mart-bag-full | ok     |

@@ -502,17 +502,14 @@ export default class Pokemon extends View {
       h_flex().flex_none().items_center().overflow_hidden().w(width).transition('width', SLIDE).children(children)
     const wide = (text        ) => Math.ceil(widthOf(text) * SIGN_TEXT) + 2 * SIGN_PAD
     // By their names, or on a narrow strip by their pictures, and there the money makes room.
-    const named = FAMILIES.reduce((sum, [, name]) => sum + wide(name), 0)
+    const named = this.isOut ? FAMILIES.reduce((sum, [, name]) => sum + wide(name), 0) : 0
     const isNarrow = this.width / zoom() < named + MENU_WIDTH
-    const out = isNarrow ? FAMILIES.length * (SIGN_ICON + 2 * SIGN_PAD) : named
-    const pages = (this.isOut ? FAMILIES : []).map(([to, name]) =>
-      sign(`menu-${to}`, `Open ${name}`, cx => (this.fan(false, cx), openDesk({ to })), [
-        isNarrow ? icon(iconOf(to), SIGN_ICON, '#ffffff') : div().child(name),
-      ])
-        .flex_grow_1()
-        .when(isNarrow, el => el.tooltip(name)),
-    )
-    const line = div().flex_none().w(1).h(14).bg('#ffffff40')
+    const pages = (this.isOut ? FAMILIES : []).map(([to, name]) => {
+      const shows = isNarrow ? icon(iconOf(to), SIGN_ICON, '#ffffff') : div().child(name)
+      const page = sign(`menu-${to}`, `Open ${name}`, cx => (this.fan(false, cx), openDesk({ to })), [shows])
+      return (isNarrow ? page.tooltip(name) : page).flex_grow_1()
+    })
+    const out = isNarrow ? pages.length * (SIGN_ICON + 2 * SIGN_PAD) : named
     const [money, gain] = (this.money = (pills.find(p => p.element === 'shop')?.lines ?? []).map(runs =>
       runs
         .map(([text]) => text)
@@ -574,7 +571,7 @@ export default class Pokemon extends View {
                   [icon(this.isPinned ? 'x' : 'dex', SIGN_ICON, SIGN_INK), div().child('Menu')],
                 ),
               )
-              .child(slide(this.isOut ? out : 0, this.isOut ? [line, ...pages] : [])),
+              .child(slide(out, this.isOut ? [div().flex_none().w(1).h(14).bg('#ffffff40'), ...pages] : [])),
           ),
       )
       .child(div().flex_1())

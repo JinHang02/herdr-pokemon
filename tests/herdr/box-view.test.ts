@@ -19,9 +19,9 @@ let isBroken = false
 // As on a Mac, wherever the tests run.
 Object.defineProperty(process, 'platform', { ...Object.getOwnPropertyDescriptor(process, 'platform'), value: 'darwin' })
 Object.assign(globalThis, { herdrs: herdr, isBroken: () => isBroken })
-// An element keeps the last arguments of each call on it.
+// An element keeps the last arguments of each call on it, and all its children.
 const KIT = `
-  const el = of => new Proxy(of, { get: (_, k) => (k === 'of' ? of : (...a) => ((of[k] = a), (typeof a[0] === 'string' && (of[k + ' ' + a[0]] = a[1])), el(of))) })
+  const el = of => new Proxy(of, { get: (_, k) => (k === 'of' ? of : (...a) => ((of[k] = a), /^child/.test(k) && (of.kids ??= []).push(a), (typeof a[0] === 'string' && (of[k + ' ' + a[0]] = a[1])), el(of))) })
   export const div = () => el({}), h_flex = div, v_flex = div, image = div, Button = { new: div }, Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: div }, svg = div, v_virtual_list = div, View = class {}
   export const ScrollHandle = { new: () => ({ offset: () => ({ y: 0 }), viewport_size: () => ({ height: 90 }), scroll_to_item: i => void globalThis.herdrs.rows.push(i), release() {} }) }
   export const VirtualListScrollHandle = ScrollHandle, PathBuilder = {}
@@ -157,48 +157,61 @@ const signs = () => {
   const copy = new (Pokemon as any)()
   copy.width = 1000
   const timers: (() => void)[] = []
+  const waits: number[] = []
   const cx = {
     notify() {},
     stop_propagation() {},
-    timer: { after: (_ms: number, fn: any) => timers.push(() => fn(cx)) },
+    timer: { after: (ms: number, fn: any) => (waits.push(ms), timers.push(() => fn(cx))) },
   }
   const lines = [[['🛒 ₽ 50,000 ', '', '']], [[' +₽20 ', '', '']]]
-  const draw = () => (copy.signs([{ element: 'shop', lines }]), [...copy.presses.keys()].sort())
-  return { copy, cx, timers, draw, press: (id: string) => copy.presses.get(id)(cx) }
+  let drawn: any
+  const draw = () => ((drawn = copy.signs([{ element: 'shop', lines }])), [...copy.presses.keys()].sort())
+  const parts = (el = drawn): any[] => [el, ...(el?.of?.kids ?? []).flat(9).flatMap(parts)]
+  // Herdr tells the element that listens for it.
+  const point = (isOver: boolean) => {
+    const heard = parts().flatMap(el => el?.of?.on_hover ?? [])
+    assert.equal(heard.length, 1)
+    heard[0](isOver, cx)
+  }
+  return { copy, timers, waits, parts, point, draw, press: (id: string) => copy.presses.get(id)(cx) }
 }
 const PAGES = ['menu-party', 'menu-dex', 'menu-box', 'menu-mart', 'menu-region']
 
 test('Menu opens into the five pages, and stays open for a hand that slips off and comes back', () => {
-  const { copy, cx, timers, draw } = signs()
+  const { copy, timers, waits, parts, point, draw } = signs()
   assert.deepEqual(draw(), ['menu', 'shop'])
-  assert.deepEqual(copy.money, ['50,000', '+20'])
-  copy.point(true, cx)
+  for (const text of ['Menu', '50,000', '+20']) assert.ok(parts().includes(text), text)
+  point(true)
   assert.deepEqual(draw(), ['menu', ...PAGES.toSorted(), 'shop'])
-  copy.point(false, cx)
+  assert.ok(parts().includes('PC Box'))
+  point(false)
   assert.equal(copy.isOut, true, 'not at once')
-  copy.point(true, cx)
+  point(true)
   timers.shift()!()
   assert.equal(copy.isOut, true, 'it came back')
-  copy.point(false, cx)
+  point(false)
   timers.shift()!()
   assert.equal(copy.isOut, false)
+  assert.deepEqual(waits, [1500, 1500])
   assert.deepEqual(draw(), ['menu', 'shop'])
-  // On a narrow strip the money makes room for them.
+  // On a narrow strip they are their pictures, named under the pointer, and the money makes room for them.
   copy.width = 300
-  copy.point(true, cx)
+  point(true)
   assert.deepEqual(draw(), ['menu', ...PAGES.toSorted()])
+  assert.ok(!parts().includes('PC Box'))
+  assert.ok(parts().some(el => el?.of?.tooltip?.[0] === 'PC Box'))
 })
 
 test('Menu pressed keeps its pages without the pointer, until it is pressed again or one is chosen', t => {
   const { window } = globalThis
   Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
-  const { copy, cx, timers, draw, press } = signs()
+  const { copy, timers, point, draw, press } = signs()
   t.after(() => Object.assign(globalThis, { window }))
   draw()
   // As a mouse does it: it is over Menu before it presses.
-  copy.point(true, cx)
+  point(true)
   press('menu')
-  copy.point(false, cx)
+  point(false)
   timers.shift()!()
   assert.equal(copy.isOut, true)
   press('menu')

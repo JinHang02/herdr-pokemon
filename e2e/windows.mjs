@@ -10,6 +10,19 @@ const MOST_MS = 30
 // where only what Herdr had to stop counts, and that fails the run by its log.
 const JUDGED_MS = 20_000
 
+/** Nothing is drawn while nothing changes. `desk`: waits for what the window shows. */
+export async function stands({ run }, desk, tab) {
+  await sleep(2500)
+  const { renders } = await desk(d => d)
+  // Whatever a mod shares, as the state for this test, makes Herdr draw every mod in sight anew.
+  run('pokemon.quiet yes')
+  await sleep(8000)
+  run('pokemon.quiet no')
+  const last = await desk(d => d.renders > renders)
+  console.log(`${tab}: drawn ${last.renders - renders} times in 8 s at rest`)
+  assert.ok(last.renders - renders <= 2)
+}
+
 /** Presses, types and looks in one of the five windows, on one save after the other. */
 export function sights(box, tab) {
   const { app, run, shot, quit, start, until } = box
@@ -88,15 +101,7 @@ export function sights(box, tab) {
     },
     // Nothing is drawn while nothing changes, and no drawing took long.
     async rests() {
-      await sleep(2500)
-      const { renders } = await desk(d => d)
-      // Whatever a mod shares, as the state for this test, makes Herdr draw every mod in sight anew.
-      run('pokemon.quiet yes')
-      await sleep(3000)
-      run('pokemon.quiet no')
-      const last = await desk(d => d.renders > renders)
-      console.log(`${tab}: drawn ${last.renders - renders} times in 3 s at rest`)
-      assert.ok(last.renders - renders <= 2)
+      await stands(box, desk, tab)
       const { first, later } = slowest
       console.log(
         `${tab}: the longest render took ${first.ms} ms: ${first.name}; late in a run ${later.ms} ms: ${later.name}`,

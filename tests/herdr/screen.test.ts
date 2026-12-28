@@ -309,6 +309,26 @@ test('an evolution over a window is drawn at full speed, takes no letters, and i
   await w.until(() => !w.game.state().film && w.screen() === null)
 })
 
+test("a window doesn't give away what comes of an evolution that still plays", async t => {
+  const w = await open({ party: [member('eevee', { id: 'e', gender: 'male' })], bag: { 'water-stone': 1 } })
+  t.after(w.stop)
+  const species = () => w.game.desk()?.party[0]!.species
+  await w.menu()
+  w.game.close()
+  await w.isShut()
+  assert.equal(species(), 'eevee')
+  w.game.opened(true)
+  await sleep(100)
+  const into = { number: 134, form: 'regular' }
+  const answer = w.game.act({ do: 'evolve', id: 'e', as: 'eevee|regular', into, item: 'water-stone' }, 'an-act')
+  await w.until(() => w.screen()?.film)
+  await sleep(1000)
+  assert.equal(species(), 'eevee')
+  w.game.close()
+  assert.equal((await answer)!.text, 'Eevee evolved into Vaporeon!')
+  assert.equal(species(), 'vaporeon')
+})
+
 test('an evolution closed while it plays stays away', async t => {
   const w = await open()
   t.after(w.stop)

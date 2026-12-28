@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { person } from '../person.mjs'
+import { stands } from '../windows.mjs'
 await import('../../tests/loader.mjs')
 const { SAVES, saveOf } = await import('../../tests/desk-sample.ts')
 const { SPECIES } = await import('../../src/game/species-data.ts')
@@ -266,11 +267,6 @@ export default async function (box) {
   await ask('press', 'region')
   await ask('press', 'region-kanto')
   await look('complete')
-  // At rest nothing is drawn.
-  await sleep(2500)
-  const { renders } = await desk(d => d)
-  await sleep(3000)
-  const last = await desk(d => d)
-  assert.equal(last.renders, renders)
+  await stands(box, desk, 'dex')
   console.log('longest', w.now().longest)
 }
