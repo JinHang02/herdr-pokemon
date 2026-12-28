@@ -544,6 +544,7 @@ async function downloadSpecies($: EngineInterface): Promise<Species[]> {
   return species
 }
 
+class NoSprite extends Error {}
 // A sprite's art, the shiny one when asked and it exists; resolves whether it is shiny.
 async function fetchArt(
   $: EngineInterface,
@@ -564,7 +565,7 @@ async function fetchArt(
     // Only a 404 says that there is none: a host that is busy must not take the shine off for good.
     if (res.status !== 404) throw new Error('the site with the pictures is busy. Try again in a minute')
   }
-  throw new Error(`no sprite for ${file}`)
+  throw new NoSprite(`no sprite for ${file}`)
 }
 
 // Save reads and writes run one at a time, so two changes in this session never overwrite each other.
@@ -851,10 +852,17 @@ async function refreshParty($: EngineInterface) {
   const mine = ++refreshes
   try {
     const mons: Mon[] = []
+    let none: NoSprite | null = null
     // One that is kept but still in its ball walks once the ball has shut.
     for (const m of save.party.filter(({ id }) => id !== catching?.caught.id)) {
-      const { art } = await fetchArt($, fileOf(m), m.isShiny)
-      mons.push({ key: keyOf(m), name: displayName(m.species, m.form), isShiny: m.isShiny, ...art })
+      try {
+        const { art } = await fetchArt($, fileOf(m), m.isShiny)
+        mons.push({ key: keyOf(m), name: displayName(m.species, m.form), isShiny: m.isShiny, ...art })
+      } catch (err) {
+        // A newer version's Pokémon has none here: the others walk without it.
+        if (!(err instanceof NoSprite)) throw err
+        none = err
+      }
     }
     if (mine !== refreshes) return
     const was = await read($, party)
@@ -862,7 +870,8 @@ async function refreshParty($: EngineInterface) {
     // One whose screen hasn't played yet keeps its old form until then.
     await update($, party, () => mons.map(heldBack))
     isPartyStale = false
-    lastError = null
+    if (none) await report($, none)
+    else lastError = null
   } catch (err) {
     if (mine !== refreshes) return
     isPartyStale = true

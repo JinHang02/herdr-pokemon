@@ -45,6 +45,19 @@ test('the party comes over, is drawn, and a click on it opens its menu on the sc
   await until(() => game.state().screen === null)
 })
 
+test('one without a sprite, from a newer version, leaves the others in the strip, and is told of once', async t => {
+  const party = [member('pecharunt'), member('eevee')]
+  const { game, box, copy, until, view } = await open({
+    [STORE]: JSON.stringify({ save: { ...save, party }, imported: true }),
+  })
+  box.isGone = url => url.includes('pecharunt')
+  t.after(copy())
+  await until(() => view() && (game.state() as { walkers: number }).walkers === 1)
+  await until(() => box.toasts.some(text => text.includes('no sprite for pecharunt')))
+  await sleep(500)
+  assert.equal(box.toasts.filter(text => text.includes('no sprite')).length, 1)
+})
+
 test('a full PC Box is not worked out anew for each picture of an open menu', async t => {
   const box = Array.from({ length: 960 }, (_, i) => member('eevee', { id: `pc${i}` }))
   const { game, copy, until, view } = await open({

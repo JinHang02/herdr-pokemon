@@ -47,6 +47,8 @@ export async function open(files: Record<string, string>) {
     // The same for a write, `isIn` the file already or not yet, and for a download.
     landing: (_isIn: boolean): Promise<void> | null => null,
     download: (_url: string): Promise<void> | null => null,
+    // What no host has.
+    isGone: (_url: string) => false as boolean,
     // What GitHub has for the version of the mod.
     github: async () => ({ status: 404, text: '404: Not Found' }),
   }
@@ -82,7 +84,7 @@ export async function open(files: Record<string, string>) {
       url.endsWith('/version.txt')
         ? box.github()
         : {
-            status: 200,
+            status: box.isGone(url) ? 404 : 200,
             text: url.endsWith('pokemon.json')
               ? JSON.stringify(LIST)
               : url.includes('colorscripts')
