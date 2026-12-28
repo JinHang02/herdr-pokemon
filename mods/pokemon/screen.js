@@ -5,7 +5,7 @@ import { div } from 'gpui-kit'
 import { closeOverlay, focused, openOverlay, run } from 'herdr'
 
 import { boxState, giveWay, isBoxDue } from './box.js'
-import { fontFamily, grid, viewport, zoom } from './cells.js'
+import { Cut, fontFamily, grid, viewport, zoom } from './cells.js'
                                     
 import { connectState } from './connect-view.js'
 import { game } from './game.js'
@@ -127,6 +127,7 @@ export class Screen {
   props       
   seen = -1
   over = ''
+  cut = new Cut()
 
   constructor(props       , cx              ) {
     this.props = props
@@ -136,7 +137,7 @@ export class Screen {
       // Its strip has gone, or the mod was loaded again: no one else is left to close it.
       if (overlay() !== this.props.overlay) return void closeOverlay(this.props.overlay )
       if (this.handle.is_focused()) keysAt = Date.now()
-      if (this.seen === game.changes('screen')) return
+      if (!this.cut.isDue() && this.seen === game.changes('screen')) return
       this.seen = game.changes('screen')
       cx.notify()
     })

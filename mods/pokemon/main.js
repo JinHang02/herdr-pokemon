@@ -10,7 +10,7 @@ import { createArt } from './art.js'
                                 
 import { boxState, Box, openBox, pickRow, rowsOf, scrollRows, typeKey } from './box.js'
 import { ballButton, labelOf, pressBall } from './button.js'
-import { longest, rendering, reread, scene, theme, timed, took, viewport, zoom } from './cells.js'
+import { Cut, longest, rendering, reread, scene, theme, timed, took, viewport, zoom } from './cells.js'
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view.js'
 import { BEAT_MS, EARLY_MS, game } from './game.js'
                                             
@@ -161,6 +161,7 @@ export default class Pokemon extends View {
   beatAt = 0
   // Null: Herdr refused one, and the strip draws its blocks itself.
   sheets                
+  cut = new Cut()
   // How far the notice is scrolled, and which it was.
   scroll               
   noticed = ''
@@ -241,6 +242,7 @@ export default class Pokemon extends View {
       const from = Date.now()
       this.goOn(cx)
       tellStopped()
+      if (this.cut.isDue()) cx.notify()
       if (leader !== this && Math.abs(Date.now() - ledAt) >= SILENT_MS) leader = null
       // The leader's beats alone, or a frame drawn on another copy's would come early and the next one late.
       if (!leader || leader === this)
@@ -377,7 +379,12 @@ export default class Pokemon extends View {
     this.isOwn = false
     this.ready = null
     const what = `${this.isButton ? 'ball' : box instanceof Shell ? 'window' : box ? 'box' : screen ? 'screen' : 'strip'} at ${zoom()}`
-    return timed(what, () => this.draw(ready))
+    // The window over the chat sees to its own.
+    const { cut } = screen ?? this
+    cut.isCut = !(box instanceof Shell)
+    const drawn = timed(what, () => this.draw(ready))
+    cut.isCut = false
+    return drawn
   }
 
   draw(ready               )          {

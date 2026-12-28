@@ -943,17 +943,19 @@ function still(t: TestContext) {
 const copied: string[] = []
 async function strip() {
   const view = new (Pokemon as any)()
-  let due = () => {}
+  const due: (() => void)[] = []
   let timers = 0
+  let asked = 0
   const cx: any = {
     spawn: (work: any) => void work(cx),
-    notify() {},
-    timer: { after: (_: number, fn: any) => (timers++, (due = () => fn(cx))) },
+    notify: () => void asked++,
+    timer: { after: (_: number, fn: any) => (timers++, due.push(() => fn(cx))) },
     write_to_clipboard: (text: string) => void copied.push(text),
   }
   view.init({}, cx)
   for (let i = 0; i < 20; i++) await soon()
-  return { view, beat: () => ((clock += 1000), due()), timers: () => timers }
+  const beat = () => ((clock += 1000), due.splice(0).forEach(fn => fn()))
+  return { view, beat, timers: () => timers, asked: () => asked }
 }
 
 test('a strip Herdr closed leads and beats no more, though a timer of it that was due still runs', async t => {
@@ -977,6 +979,30 @@ test('a strip Herdr closed leads and beats no more, though a timer of it that wa
   next.beat()
   assert.equal(next.view.lookedAt, clock)
   next.view.close()
+})
+
+test('one that Herdr stopped while it was drawn is drawn again, though nothing in it moves', async t => {
+  still(t)
+  t.mock.method(console, 'error', () => {})
+  const { view, beat, asked } = await strip()
+  view.draw = () => null
+  for (let i = 0; i < 3; i++) beat()
+  view.render(null)
+  const was = asked()
+  for (let i = 0; i < 3; i++) beat()
+  assert.equal(asked(), was, 'nothing moves')
+  view.draw = () => {
+    for (;;);
+  }
+  Object.assign(globalThis, { stopped: () => view.render(null) })
+  assert.throws(() => runInThisContext('stopped()', { timeout: 50 }), /timed out/)
+  view.draw = () => null
+  for (let i = 0; i < 2; i++) beat()
+  assert.equal(asked(), was + 1, 'the red words go')
+  view.render(null)
+  for (let i = 0; i < 3; i++) beat()
+  assert.equal(asked(), was + 1)
+  view.close()
 })
 
 test('a strip hidden with the pointer on Menu comes back with Menu shut, unless it was pressed to stay', async t => {

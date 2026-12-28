@@ -37,6 +37,33 @@ export function timed(what        , draw               ) {
     rendering.what = ''
   }
 }
+// So long after a drawing that Herdr stopped, the next one it stops is the first again.
+const CALM_MS = 10_000
+/**
+ * Herdr shows the last whole drawing of a view under a red line until the next whole one, and asks for none by itself. For
+ * each view: when to draw it again.
+ */
+export class Cut {
+  /** Set while it is drawn, and left so by a drawing that was stopped. */
+  isCut = false
+          at = -Infinity
+  // How many in a row, and when it is drawn again.
+          count = 0
+          againAt = Infinity
+  /** To be asked by a timer of the view's own. */
+  isDue(now = Date.now()) {
+    if (this.isCut) {
+      this.isCut = false
+      if (now - this.at > CALM_MS) this.count = 0
+      this.at = now
+      // At once, then ever more seldom: where it stops them all Herdr would have time for nothing else.
+      this.againAt = now + Math.min(8000, this.count++ && 250 * 2 ** this.count)
+    }
+    if (now < this.againAt) return false
+    this.againAt = Infinity
+    return true
+  }
+}
 export const zoom = () => Number(settingsNow().zoom) || 1
 export const fontFamily = () => String(settingsNow().font_family)
 

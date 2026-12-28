@@ -7,7 +7,7 @@ import { closeOverlay, focused, openOverlay, run, setShared, shared } from 'herd
 import { familyOf } from './game/desk-read.js'
 import { walletLabel } from './game/shop.js'
                                            
-import { reread, took, zoom } from './cells.js'
+import { Cut, reread, took, zoom } from './cells.js'
 import { game } from './game.js'
 import { focusOf } from './grid.js'
 import { empty, FAMILIES, frame, linesOf, list, message, Shelf, top } from './kit.js'
@@ -32,8 +32,6 @@ const LOOK_MS = 250
 const KEYS_LATE_MS = 600
 // The second click of a double one on a sign doesn't close what the first has opened.
 const DOUBLE_MS = 500
-// So long after a drawing that Herdr stopped, the next one it stops is the first again.
-const CALM_MS = 10_000
 const MINUTE_MS = 60_000
 const LIST = 'list'
 // Outlives the mod's code, and is the window's own.
@@ -136,12 +134,8 @@ export class Shell {
   artSeen = 0
   picture            = () => null
   rowsPicture                   = null
-  // Left so by a drawing, or one of the list's rows, that Herdr stopped for taking too long: it would stay half done.
-  isCut = false
-  cutAt = -Infinity
-  // How many in a row, and when it is drawn again.
-  cuts = 0
-  againAt = Infinity
+  // Of a drawing, and of the list's rows, which Herdr draws apart.
+  cut = new Cut()
   rest = ''
   // What the e2e tests press, on the next beat.
   asked        = []
@@ -215,18 +209,8 @@ export class Shell {
       // The one that takes over goes on from here.
       if (this.fit()) return
     }
-    if (this.isCut) {
-      this.isCut = false
-      this.ui.mend()
-      if (now - this.cutAt > CALM_MS) this.cuts = 0
-      this.cutAt = now
-      // At once, then ever more seldom: where it stops them all Herdr would have time for nothing else.
-      this.againAt = now + Math.min(8000, this.cuts++ && 250 * 2 ** this.cuts)
-    }
-    if (now >= this.againAt) {
-      this.againAt = Infinity
-      this.isDirty = true
-    }
+    if (this.cut.isCut) this.ui.mend()
+    if (this.cut.isDue(now)) this.isDirty = true
     // What lay over it had the keyboard.
     const isUnder = screenOver() !== null
     if (this.isUnder && !isUnder) this.ui.go(this.ui.at, cx                                 )
@@ -338,9 +322,9 @@ export class Shell {
       face: (key, look) => view.cell (key, hands, look),
       call: make => {
         const from = Date.now()
-        this.isCut = true
+        this.cut.isCut = true
         const rows = make()
-        this.isCut = false
+        this.cut.isCut = false
         took('the rows of the list', from)
         return rows
       },
@@ -414,7 +398,7 @@ export class Shell {
     const asked = art?.draw() ?? null
     this.picture = (species, wanted) => pictureIn(asked, species, wanted)
     this.hasLine = false
-    this.isCut = true
+    this.cut.isCut = true
     ui.begin(windows.tab)
     const { desk } = windows
     const drawn = desk
@@ -440,7 +424,7 @@ export class Shell {
           }
         : undefined,
     })
-    this.isCut = false
+    this.cut.isCut = false
     return whole
   }
 }

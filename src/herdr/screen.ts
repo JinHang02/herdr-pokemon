@@ -5,7 +5,7 @@ import type { AsyncContext, Element, FocusHandle, KeyEvent, Point } from 'gpui-k
 import { closeOverlay, focused, openOverlay, run } from 'herdr'
 
 import { boxState, giveWay, isBoxDue } from './box'
-import { fontFamily, grid, viewport, zoom } from './cells'
+import { Cut, fontFamily, grid, viewport, zoom } from './cells'
 import type { How } from './connect'
 import { connectState } from './connect-view'
 import { game } from './game'
@@ -127,6 +127,7 @@ export class Screen {
   props: Props
   seen = -1
   over = ''
+  cut = new Cut()
 
   constructor(props: Props, cx: AsyncContext) {
     this.props = props
@@ -136,7 +137,7 @@ export class Screen {
       // Its strip has gone, or the mod was loaded again: no one else is left to close it.
       if (overlay() !== this.props.overlay) return void closeOverlay(this.props.overlay!)
       if (this.handle.is_focused()) keysAt = Date.now()
-      if (this.seen === game.changes('screen')) return
+      if (!this.cut.isDue() && this.seen === game.changes('screen')) return
       this.seen = game.changes('screen')
       cx.notify()
     })
