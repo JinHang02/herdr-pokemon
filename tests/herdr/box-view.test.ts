@@ -323,7 +323,9 @@ test('the resting party can be let out from the strip', async t => {
   t.mock.method(game, 'state', () => ({ isOff: true }) as any)
   t.mock.method(game, 'trouble', () => null)
   t.mock.method(game, 'view', () => null)
-  const button = (new (Pokemon as any)().draw() as any).of.child[0].of.children[0][0].of
+  const notice = (new (Pokemon as any)().draw() as any).of.child[0].of
+  assert.ok(notice.flex_wrap, 'on a narrow strip it goes under the words, not beside a column of letters')
+  const button = notice.children[0][0].of
   assert.equal(button.child[0], 'Let them out')
   button.on_click[0](null, {})
   assert.deepEqual(asked, ['pokemon on'])

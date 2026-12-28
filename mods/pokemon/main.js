@@ -597,14 +597,17 @@ export default class Pokemon extends View {
 
   notice(text        , buttons                                      ) {
     const t = theme()
+    // On a narrow strip the buttons go under the words, which would be a letter wide beside them.
     return h_flex()
       .size_full()
+      .flex_wrap()
+      .content_center()
       .p(12)
       .gap(12)
       .items_center()
       .text_size(13)
       .text_color(t.foreground )
-      .child(div().id('notice').role('status').accessibility_label(text).flex_1().min_w(0).child(text))
+      .child(div().id('notice').role('status').accessibility_label(text).flex_1().flex_basis(150).min_w(0).child(text))
       .children(
         buttons.map(([label, act], i) =>
           Button.new(`notice-${i}`)
