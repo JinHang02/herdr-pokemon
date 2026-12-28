@@ -36,7 +36,7 @@ This only reads. The commands of this page are for a terminal inside Herdr.
    ```powershell
    $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
    "$app\mods\pokemon", "$app\mods\pokemon-add" | Where-Object { Test-Path $_ }
-   Select-String -Pattern '^  "title"' -Path "$app\mods\pokemon\mod.json", "$app\mods\pokemon-add\mod.json" -ErrorAction SilentlyContinue | ForEach-Object { $_.Path + ' ' + $_.Line }
+   Get-Item "$app\mods\pokemon\mod.json", "$app\mods\pokemon-add\mod.json" -ErrorAction SilentlyContinue | Select-String -Pattern '^  "title"' | ForEach-Object { $_.Path + ' ' + $_.Line }
    ```
 
    The title of `pokemon` must be `Pokémon Journey` and that of `pokemon-add` must be `Pokémon Journey: add`. If a folder is there with another title or with none, it is someone else's mod: stop and tell the person, and write nothing to it. If neither folder is there, go on with 4.
@@ -120,7 +120,7 @@ On Windows, in PowerShell:
 
 ```powershell
 $pi = if ($env:PI_CODING_AGENT_DIR) { $env:PI_CODING_AGENT_DIR } else { "$HOME\.pi\agent" }
-Select-String -List -Pattern '/mods/pokemon/pi\.mjs' -Path "$pi\extensions\pokemon-herdr.js" -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }
+Get-Item "$pi\extensions\pokemon-herdr.js" -ErrorAction SilentlyContinue | Select-String -List -Pattern '/mods/pokemon/pi\.mjs' | ForEach-Object { $_.Path }
 ```
 
 Then the person lets Pi run a test that passes, in Herdr: the party cheers.

@@ -60,9 +60,9 @@ $claude = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.
 $codex = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$HOME\.codex" }
 $pi = if ($env:PI_CODING_AGENT_DIR) { $env:PI_CODING_AGENT_DIR } else { "$HOME\.pi\agent" }
 "$app\mods\pokemon", "$app\mods\pokemon-add", "$app\mods\pokemon-pictures", "$app\data\pokemon", "$HOME\.local\state\pokemon-herdr" | Where-Object { Test-Path $_ }
-Select-String -List -Pattern '"(id|mod)": *"pokemon(-add|-ball|-column)?"' -Path "$app\layouts\*.json" -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }
-Select-String -List -Pattern '/mods/pokemon/(hook\.mjs|before\.sh|pi\.mjs)' -Path "$claude\settings.json", "$codex\hooks.json", "$pi\extensions\pokemon-herdr.js" -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }
-Select-String -Pattern 'mod\.open:pokemon|pokemon\.' -Path "$app\keys.json" -ErrorAction SilentlyContinue
+Get-Item "$app\layouts\*.json" -ErrorAction SilentlyContinue | Select-String -List -Pattern '"(id|mod)": *"pokemon(-add|-ball|-column)?"' | ForEach-Object { $_.Path }
+Get-Item "$claude\settings.json", "$codex\hooks.json", "$pi\extensions\pokemon-herdr.js" -ErrorAction SilentlyContinue | Select-String -List -Pattern '/mods/pokemon/(hook\.mjs|before\.sh|pi\.mjs)' | ForEach-Object { $_.Path }
+Get-Item "$app\keys.json" -ErrorAction SilentlyContinue | Select-String -Pattern 'mod\.open:pokemon|pokemon\.'
 ```
 
 Keep the list: it says which layouts have the strip, and whether an agent is connected.

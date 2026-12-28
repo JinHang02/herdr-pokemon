@@ -43,8 +43,8 @@ On Windows, in PowerShell:
 $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
 $claude = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.claude" }
 $pi = if ($env:PI_CODING_AGENT_DIR) { $env:PI_CODING_AGENT_DIR } else { "$HOME\.pi\agent" }
-Select-String -List -Pattern '/mods/pokemon/(hook\.mjs|before\.sh|pi\.mjs)' -Path "$claude\settings.json", "$pi\extensions\pokemon-herdr.js" -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }
-Select-String -Pattern '"shared":("here"|\{[^}]*\})' -Path "$app\data\pokemon\store.json" -ErrorAction SilentlyContinue | ForEach-Object { $_.Matches.Value }
+Get-Item "$claude\settings.json", "$pi\extensions\pokemon-herdr.js" -ErrorAction SilentlyContinue | Select-String -List -Pattern '/mods/pokemon/(hook\.mjs|before\.sh|pi\.mjs)' | ForEach-Object { $_.Path }
+Get-Item "$app\data\pokemon\store.json" -ErrorAction SilentlyContinue | Select-String -Pattern '"shared":("here"|\{[^}]*\})' | ForEach-Object { $_.Matches.Value }
 ```
 
 - **A path of `settings.json`, `hooks.json` or `pokemon-herdr.js`:** Claude Code, Codex or Pi is connected. Step 5 is for them.
