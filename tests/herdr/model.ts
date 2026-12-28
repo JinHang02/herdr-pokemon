@@ -300,6 +300,7 @@ const WEIGHTS: Record<string, number> = {
   silent: 1,
   spoken: 2,
   full: 1,
+  flaky: 2,
   empty: 2,
   cut: 2,
   join: 3,
@@ -661,7 +662,7 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
     rest: (m, _d, [r]) => say(m, r! < 0.3 ? 'off' : 'on', /^never$/),
   }
   const heal = (m: Mac) =>
-    Object.assign(m, { isAsleep: false, isCoreSilent: false, isDiskFull: false, isCutOff: false })
+    Object.assign(m, { isAsleep: false, isCoreSilent: false, isDiskFull: false, isCutOff: false, flaws: 0 })
   const HAPPENS: Record<string, (m: Mac, r: number[]) => unknown> = {
     turn(m, [r]) {
       const agent = m.agents[0]!
@@ -707,7 +708,8 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
     silent: m => (m.isCoreSilent = true),
     spoken: m => (m.isCoreSilent = false),
     full: m => (m.isDiskFull = true),
-    empty: m => (m.isDiskFull = false),
+    empty: m => Object.assign(m, { isDiskFull: false, flaws: 0 }),
+    flaky: m => (m.flaws = 0.3),
     cut: m => (m.isCutOff = true),
     join: m => (m.isCutOff = false),
     slow: (_m, [r]) => Object.assign(world, { lineMs: r! * 6000, diskMs: r! < 0.3 ? 2000 : 50 }),
@@ -823,9 +825,12 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
         wrong(`nobody can tell what became of ${it.id}`)
     // Each party pays for all the agents its computer sees, and a reply told of late may be the turn's that was paid. A
     // party at rest earns nothing, and what is being written as a computer goes to sleep can be lost.
+    // On the one that keeps the party, a write that fails can be the pay's own.
     const homes = new Set(macs.map(homeOf))
+    const isInTheWay = (s: Step) =>
+      [...CALM, 'reply', 'rest', 'day'].includes(s.do) || (s.do === 'flaky' && homes.has(macs[s.on]!.id))
     const { paid } = parties.get([...homes][0]!)!
-    if (homes.size === 1 && steps.every(s => ![...CALM, 'reply', 'rest', 'day'].includes(s.do)) && paid !== worth)
+    if (homes.size === 1 && !steps.some(isInTheWay) && paid !== worth)
       wrong(`₽ ${paid} paid for ₽ ${worth} of work, with nothing in the way`)
   }
   for (const m of macs) world.kill(m)

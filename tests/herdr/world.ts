@@ -37,6 +37,8 @@ export type Mac = {
   isAsleep: boolean
   isCoreSilent: boolean
   isDiskFull: boolean
+  /** Of this share of the writes of its save, half fail and half are refused, as if something else was saved first. */
+  flaws: number
   // Without a line to the others.
   isCutOff: boolean
   run: { game: Game; isAlive: boolean; copy: number } | null
@@ -73,6 +75,7 @@ export function createWorld(ids: string[], start: number) {
     isAsleep: false,
     isCoreSilent: false,
     isDiskFull: false,
+    flaws: 0,
     isCutOff: false,
     run: null,
     agents: [],
@@ -140,6 +143,8 @@ export function createWorld(ids: string[], start: number) {
           // Ended before it got to it.
           if (!run.isAlive && world.random() < 0.5) return
           if (me.isDiskFull && !path.endsWith('request.json')) throw new Error('No space left on device')
+          if (path === STORE && me.flaws && world.random() < me.flaws)
+            throw new Error(world.random() < 0.5 ? 'No space left on device' : 'The file changed outside Herdr')
           if ((me.files.get(path) ?? null) !== expected) throw new Error('The file changed outside Herdr')
           me.files.set(path, text)
           world.landed(me, me, path)
