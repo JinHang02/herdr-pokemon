@@ -7,6 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { SPECIES } from '../../src/game/species-data.ts'
 import { journey, member } from '../party.mjs'
 import { person } from '../person.mjs'
+import { deskOf, stands } from '../windows.mjs'
 
 const names = Object.keys(SPECIES)
 const MAX_BOX = 960
@@ -153,11 +154,7 @@ export default async function (box) {
   await isSaved(() => order().join() === 'a,b,c')
   await ask('choose', 'x5')
 
-  // At rest nothing is drawn.
-  await sleep(2500)
-  const { renders } = now().desk
-  await sleep(4000)
-  assert.equal(now().desk.renders, renders)
+  await stands(box, deskOf(box, till), 'windows')
 
   // Closed in the middle of a change: it is made, and a toast tells.
   await ask('press', 'swap-0,shut')

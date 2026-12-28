@@ -7,7 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import '../../tests/loader.mjs'
 import { person } from '../person.mjs'
-import { deskOf } from '../windows.mjs'
+import { deskOf, stands } from '../windows.mjs'
 
 const { SAVES } = await import('../../tests/desk-sample.ts')
 const parts = process.env.BOX?.split(',') ?? ['keys', 'light', 'saves']
@@ -246,11 +246,7 @@ export default async function (box) {
     await look('window-box-nothing')
     await ask('press', 'empty')
     await desk(d => d.keys === boxed().length)
-    // At rest nothing is drawn.
-    await sleep(2000)
-    const { renders } = now().desk
-    await sleep(3000)
-    assert.equal(now().desk.renders, renders)
+    await stands(box, desk, 'window-box')
   }
 
   if (parts.includes('light')) {
