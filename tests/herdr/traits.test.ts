@@ -118,6 +118,10 @@ test('of three alike in the party each choice says which one it is for, and that
     joins(desk.box[1]!, shiny, desk, true),
     /^Eevee Lv 22 joins and leads\. Shiny Eevee Lv 22 goes to the box\.$/,
   )
+  // In the list to compare them too.
+  const places = drawn(box, desk, s as any).texts.filter(text => /^(Party|Box), no\./.test(text))
+  for (const place of ['Party', 'Box'].flatMap(of => [1, 2, 3].map(i => `${of}, no.\u00a0${i}`)))
+    assert.ok(places.includes(place), `${place} in ${places}`)
   const picking = drawn(box, desk, { ...BOX, at: shiny!.id, aim: shiny!.id } as any).texts
   assert.ok(picking.includes("Pick the one who takes Shiny Eevee's place"))
   assert.equal(evolveQuestion(shiny!, desk.detail(shiny!.id)!.growth![0]!).title, 'Evolve Shiny Eevee?')

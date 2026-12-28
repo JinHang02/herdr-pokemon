@@ -33,7 +33,7 @@ import {
   typeIcon,
 } from './kit'
 import type { ButtonProps, CardProps, Dragging, Mark, Picture, Spot, Ui } from './kit'
-import { evolveQuestion, formAt, intoName, longName, named } from './window'
+import { evolveQuestion, formAt, intoName, longName, named, placeOf } from './window'
 import type { Choice, Goal, Group, Hands, Place, Question, View } from './window'
 
 export type BoxPlace = Place & {
@@ -878,7 +878,7 @@ function care(hands: Box, m: Mon, a: Actions): Parts {
           row(ui, {
             id: `twin-${o.id}`,
             title: o.name,
-            cells: [`Lv ${o.level}`, ...marksOf(o).reverse(), o.place === 'party' ? 'Party' : `Box, no. ${o.at + 1}`],
+            cells: [`Lv ${o.level}`, ...marksOf(o).reverse(), placeOf(o)],
             speech: speechOf(o),
             isChosen: o === m,
             onPress: () => hands.set({ ...still(s), at: o.id }),

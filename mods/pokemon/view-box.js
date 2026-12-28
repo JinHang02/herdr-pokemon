@@ -33,7 +33,7 @@ import {
   typeIcon,
 } from './kit.js'
                                                                                       
-import { evolveQuestion, formAt, intoName, longName, named } from './window.js'
+import { evolveQuestion, formAt, intoName, longName, named, placeOf } from './window.js'
                                                                                  
 
                                 
@@ -878,7 +878,7 @@ function care(hands     , m     , a         )        {
           row(ui, {
             id: `twin-${o.id}`,
             title: o.name,
-            cells: [`Lv ${o.level}`, ...marksOf(o).reverse(), o.place === 'party' ? 'Party' : `Box, no. ${o.at + 1}`],
+            cells: [`Lv ${o.level}`, ...marksOf(o).reverse(), placeOf(o)],
             speech: speechOf(o),
             isChosen: o === m,
             onPress: () => hands.set({ ...still(s), at: o.id }),
