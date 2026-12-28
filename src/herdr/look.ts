@@ -115,7 +115,7 @@ const DARK: Palette = {
   good: '#7fdda6',
   bad: fillOf('#ff9c93', '#26232c'),
   seen: '#c8626b',
-  silhouette: '#141217',
+  silhouette: '#6f6a7a',
   scrim: '#0a080c9e',
   family: {
     party: fillOf('#e9aa14', INK),

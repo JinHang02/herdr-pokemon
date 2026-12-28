@@ -617,10 +617,7 @@ function chain(hands: H, page: DexPage, { title, stages }: ReturnType<typeof cha
   // A part each, or the keys would pass over what a low window doesn't show of a long one.
   return [
     ...(title ? [() => section(ui, title, [])] : []),
-    ...evolutionParts(ui, { paint: paintOf(page.types, ui.p.isDark), stages: steps }).map((part, i) =>
-      // A row's ground is as dark as a silhouette: these get that of the cards in the list.
-      isLong && stages.flat()[i]!.row.state === 'unseen' ? () => part().bg(ui.p.off) : part,
-    ),
+    ...evolutionParts(ui, { paint: paintOf(page.types, ui.p.isDark), stages: steps }),
   ]
 }
 

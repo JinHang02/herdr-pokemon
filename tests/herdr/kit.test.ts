@@ -111,6 +111,18 @@ for (const background of ['#ffffff', '#101010']) {
       ['over a drop target', p.family.box.ink, p.family.box.fill],
     ])
   })
+  if (p.isDark)
+    test('a silhouette stands out from everything it lies on in the dark, and is no text', () => {
+      const { field, disc, tint } = K.paintOf([], true)
+      check(
+        2,
+        [p.ground, p.card, p.off, field, disc, tint, p.muted].map((on): [string, string, string] => [
+          'silhouette',
+          p.silhouette,
+          on,
+        ]),
+      )
+    })
 }
 
 test('a picture there in a moment leaves its place empty, or its mark would only flash', () => {
