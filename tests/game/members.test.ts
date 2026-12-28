@@ -494,7 +494,16 @@ test(
     ]
     let checked = 0
     for (const s of saves)
-      for (const query of ['eevee', 'eevee 99', 'shiny eevee 99', 'eevee lv 5 99', 'eevee -1']) {
+      for (const query of [
+        'eevee',
+        'eevee 99',
+        'shiny eevee 99',
+        'eevee lv 5 99',
+        'eevee -1',
+        'shiny',
+        'lv 5',
+        'lv 5 99',
+      ]) {
         const found = findMembers(s, query, both, 'release ', levelOf, NAMES)
         const text = 'choices' in found ? formatChoices(found.choices, query, 'release ', levelOf) : ids(found)
         if (typeof text !== 'string' || !isList(text)) continue

@@ -106,12 +106,6 @@ export function findMembers(
     .filter(p => atLevel === undefined || levelOf(p.member) === atLevel)
   const none = (name: string) =>
     `No ${name} in your ${where}.${places.includes('party') ? ` ${formatParty(s, columns)}` : ''}`
-  // No name, only `shiny` or a level: every one of yours it fits, as a list even of one, so no command acts on words
-  // that name no one (`evolve lv 16` takes a list of one as its pick).
-  if (!named.length && (wantsShiny || atLevel !== undefined)) {
-    const fits = pool.filter(p => !wantsShiny || p.member.isShiny)
-    return fits.length ? { choices: fits } : { error: none(keep.trim()) }
-  }
   const last = named[named.length - 1] ?? ''
   const isNumbered = named.length > 1 && /^\d+$/.test(last)
   // `-1` slugs to `1` and `1.5` to `15`: only a whole number as typed picks; a signed one or a fraction is out of
@@ -122,6 +116,16 @@ export function findMembers(
     .filter(t => wordsOf(t).some(w => w !== 'shiny'))
     .pop()
   const nth = /^(?:[^-].*-)?\d+$/.test(token ?? '') ? Number(last) : 0
+  // No name, only `shiny` or a level: every one of yours it fits, as a list even of one, so no command acts on words
+  // that name no one (`evolve lv 16` takes a list of one as its pick). A number after them picks its line.
+  const isBare = !named.length || (named.length === 1 && /^\d+$/.test(last))
+  if (isBare && (wantsShiny || atLevel !== undefined)) {
+    const fits = pool.filter(p => !wantsShiny || p.member.isShiny)
+    const line = fits[nth - 1]
+    if (line) return { spot: line }
+    if (!named.length) return fits.length ? { choices: fits } : { error: none(keep.trim()) }
+    if (fits.length) return { error: formatChoices(fits, keep, command, levelOf) }
+  }
   const before = isNumbered ? matching(pool, named.slice(0, -1), wantsShiny) : null
   const listed = isSpots(before) ? before : []
   const picked = listed.length > 1 && nth > 0 ? listed[nth - 1] : undefined
