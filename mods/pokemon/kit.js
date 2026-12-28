@@ -1006,6 +1006,8 @@ export function list   (ui    , props              )          {
           ),
       )
         .track_scroll(shelf.scroll)
+        // The ring round the last row in view is as far under it as over it.
+        .pb(10 - size.gap)
         .size_full(),
     )
     .child(Scrollbar.vertical(id).absolute().inset_0())

@@ -575,6 +575,34 @@ test('an empty place can not be chosen, and the arrow keys pass over it', () => 
   at = ''
   assert.equal(go('left'), 'a')
 })
+test('the ring round what is chosen is whole in the last row in view, in every window', () => {
+  const { size } = ui
+  for (const [width, height] of [
+    [650, 408],
+    [1180, 797],
+  ] as const) {
+    ui.size = K.sizesFor(width, height)
+    ui.begin('dex')
+    const drawn = K.list(ui, {
+      id: 'list',
+      label: '',
+      shelf,
+      groups: [{ items: ['a'] }],
+      keyOf: k => k,
+      chosen: 'a',
+      onChoose: () => {},
+      face: k => K.itemFace(ui, { title: k, speech: k }, { isChosen: true, isFocused: true }),
+    }) as any
+    const rows = drawn.of.kids[0].of
+    const [row] = rows.kids
+    const card = row.of.kids[0].of.kids[0].of
+    const ring = card.kids.find((kid: any) => kid.of?.inset)
+    const reach = -ring.of.inset[0] - (card.border?.[0] ?? 0)
+    assert.ok(row.of.pt[0] >= reach, `${width}: over it`)
+    assert.ok(row.of.pb[0] + (rows.pb?.[0] ?? 0) >= reach, `${width}: under it`)
+  }
+  ui.size = size
+})
 test('a drop-down takes the arrows and Enter, and Escape closes it alone', () => {
   ui.go('sort', cx)
   key('enter')
