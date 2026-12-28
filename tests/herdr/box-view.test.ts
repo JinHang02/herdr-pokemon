@@ -42,7 +42,7 @@ const KIT = `
   export const notify = ({ title }) => void h.told.push(title), closeOverlay = id => void h.closed.push(id)
   export const openOverlay = ({ kind, props }) => (h.ran.push('open ' + (props.to ?? props.how ?? [kind, props.hasKeys])), 'o1')
   export const checking = () => false, props = () => ({}), window = () => ({ visible: true }), setShared = () => {}, shared = () => null
-  export const exec = async () => { if (globalThis.isBroken()) throw new Error('no Git'); return { code: 0, stdout: '' } }, home = () => '/home', appHome = () => '/app'
+  export const exec = async () => { await globalThis.held?.(); if (globalThis.isBroken()) throw new Error('no Git'); return { code: 0, stdout: '' } }, home = () => '/home', appHome = () => '/app'
   export const layout = () => ({ children: [{ id: 'pokemon', hidden: globalThis.isHidden(), size: { px: 197 }, content: { mod: 'pokemon' } }] })
   export const nextCommand = () => new Promise(done => h.waiting.push(done))`
 registerHooks({
@@ -941,8 +941,8 @@ function still(t: TestContext) {
   t.after(() => Object.assign(globalThis, { window }))
 }
 const copied: string[] = []
-async function strip() {
-  const view = new (Pokemon as any)()
+async function strip(of: any = Pokemon) {
+  const view = new of()
   const due: (() => void)[] = []
   let timers = 0
   let asked = 0
@@ -1003,6 +1003,33 @@ test('one that Herdr stopped while it was drawn is drawn again, though nothing i
   for (let i = 0; i < 3; i++) beat()
   assert.equal(asked(), was + 1)
   view.close()
+})
+
+test('a start that Herdr cut off begins again by itself, wherever it waited', async t => {
+  still(t)
+  let asked = 0
+  let cut = 0
+  // Of what is cut off nothing after the wait ever runs.
+  Object.assign(globalThis, { held: () => (asked++ === cut ? new Promise(() => {}) : null) })
+  t.after(() => Object.assign(globalThis, { held: null }))
+  for (; ; cut++) {
+    asked = 0
+    // A copy of its own: only the first start of all has to wait.
+    const { default: First } = await import(`../../src/herdr/main.ts?cut=${cut}`)
+    const { view, beat, timers } = await strip(First)
+    const isCut = asked === cut + 1
+    for (let i = 0; i < 4; i++) {
+      beat()
+      for (let j = 0; j < 20; j++) await soon()
+    }
+    assert.ok(view.beatAt, `cut at wait ${cut + 1}, it never beats`)
+    const was = timers()
+    beat()
+    assert.equal(timers(), was + 1, 'one beat after the other')
+    view.close()
+    if (!isCut) break
+  }
+  assert.ok(cut >= 4, `${cut}`)
 })
 
 test('a strip hidden with the pointer on Menu comes back with Menu shut, unless it was pressed to stay', async t => {

@@ -130,6 +130,7 @@ const NOTICE = { text: 13, line: 20, letter: 8, pad: 12 }
 const SLIDE = { duration: 180, easing: 'ease-out' } as const
 // So long the pages beside Menu stay once the pointer has left them.
 const FAN_MS = 1500
+const START_MS = 3000
 const isWindow = (name: string): name is Name => name in windows.views
 
 export default class Pokemon extends View {
@@ -203,12 +204,18 @@ export default class Pokemon extends View {
   }
 
   async start(cx: AsyncContext) {
+    // Herdr can cut off any of this without a word, and it would never beat: then it begins again. The first to get
+    // through counts, should one be slow only.
+    cx.timer.after(START_MS, cx => {
+      if (!this.beatAt && !this.error && copies.includes(this)) cx.spawn(cx => this.start(cx))
+    })
     try {
       let io = outside
       if (!io) {
         io = await createIo(herdr, openBox)
         const later = Number((await io.exec('printenv', ['POKEMON_E2E'], { timeout: 5000 })).stdout)
         if (later && !test) this.follow(io, later)
+        if (this.beatAt || this.error) return
         outside = io
       }
       pictures ??= createPictures({ exec: io.exec, writeTextFile: herdr.writeTextFile, appHome: herdr.appHome })
@@ -217,6 +224,7 @@ export default class Pokemon extends View {
       if (this.box instanceof ConnectView) void this.box.show(io)
       this.goOn(cx)
     } catch (err) {
+      if (this.beatAt) return
       console.error(`Pokémon: ${err}`)
       this.error = `The Pokémon can't start: ${err instanceof Error ? err.message : err}`
       game.failed = this.error
