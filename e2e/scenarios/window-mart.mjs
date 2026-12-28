@@ -30,7 +30,7 @@ export default async function (box) {
     }
   }
   await open()
-
+  await ask('press', 'shelves-stones')
   // Along the shelf by keys; Enter leads to the button and pays nothing.
   await desk(d => d.s.at === 'fire-stone' && d.keys === 10)
   await look('open')
@@ -168,6 +168,7 @@ export default async function (box) {
 
   // A bag that is full, all that is owned, and the first minute.
   await anew(SAVES.allRegions)
+  await ask('press', 'shelves-stones')
   await look('full')
   await ask('press', 'shelves-special')
   await ask('choose', 'linking-cord')

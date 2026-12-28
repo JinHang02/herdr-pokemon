@@ -48,8 +48,12 @@ export const yen = (n: number) => (n < 1e9 ? `₽${commas(n)}` : shortYen(n))
 // So many at most of what it works on, and of what it evolves.
 const MOST_LINKS = 8
 
-// "kings rock", "King's Rock" and "up-grade" find what they mean.
-const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9 ]/g, '')
+// "kings rock", "King's Rock", "up-grade" and "poke ball" find what they mean.
+const plain = (text: string) =>
+  text
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, '')
 const shelfOf = (id: string): Shelf => (id === FREE_BALL ? 'Balls' : (itemById(id)?.tab ?? 'Tickets'))
 // Nobody can buy it: it is there to compare with, and to go back to.
 const FREE: ShelfItem = {
@@ -305,7 +309,7 @@ export const step = (ware: Ware, by: number): Partial<MartPlace> => ({
 })
 
 export const mart = {
-  start: desk => ({ q: '', tab: 'Stones', ...at(desk.shelf().find(i => i.tab === 'Stones')) }),
+  start: desk => ({ q: '', tab: 'Balls', ...at(desk.shelf().find(i => i.tab === 'Balls')) }),
   arrive(s, goal, desk) {
     const item = goodsOf(desk).find(i => i.id === goal.at)
     return item ? { ...s, q: '', tab: item.tab, ...at(item) } : { ...s, q: '' }

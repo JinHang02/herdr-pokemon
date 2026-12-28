@@ -534,6 +534,26 @@ test('what a ball costs: too little, one ₽ short, just enough, and millions', 
   assert.deepEqual(buy(5_000_000, 1, { 'great-ball': 999 }), [full, true, 'Buy for ₽300', full, 1])
 })
 
+test('the Mart opens on the balls, and a search finds the free one too', () => {
+  for (const [name, desk] of DESKS) {
+    const s = mart.start(desk)
+    assert.deepEqual([s.tab, s.at, wareOf(s, desk)!.name], ['Balls', 'great-ball', 'Great Ball'], name)
+    assert.deepEqual(toShelf('Balls', desk), { tab: 'Balls', q: '', at: 'great-ball', count: 1, had: 0 })
+  }
+  const find = (q: string) => mart.list(on(kanto, 'fire-stone', { q }), kanto)[0]!.keys
+  assert.deepEqual(find('ball'), BALL_IDS)
+  for (const q of ['poke', 'poké', 'Poke\u0301 ball', 'POKÉ BALL', 'pokeball'])
+    assert.deepEqual(find(q), [FREE_BALL], q)
+  assert.deepEqual(
+    [find('net'), find('net ball'), find('dusk')],
+    [['net-ball'], ['net-ball'], ['dusk-ball', 'dusk-stone']],
+  )
+  // Found and chosen, it stays so when the search goes.
+  const found = mart.choose(on(kanto, 'fire-stone', { q: 'poke' }), FREE_BALL)
+  assert.deepEqual([found.tab, wareOf({ ...found, q: '' }, kanto)!.name], ['Balls', 'Poké Ball'])
+  assert.equal(mart.nameOf(FREE_BALL, kanto), 'Poké Ball')
+})
+
 test('while nothing can be changed, each page of a ball says so', () => {
   const desk = withBalls(FIVE, 'great-ball')
   for (const id of BALL_IDS) {
