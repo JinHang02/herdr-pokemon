@@ -27,7 +27,7 @@ The game does the copying itself. Nothing is converted by hand.
 
 ## 1. Look at both saves
 
-This only reads. On a Mac or Linux:
+This only reads. If `XDG_CONFIG_HOME` is set, begin this and all later commands [with this line](INSTALL.md#if-xdg_config_home-is-set). On a Mac or Linux:
 
 ```sh
 python3 - <<'PY'

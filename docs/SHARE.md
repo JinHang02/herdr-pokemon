@@ -33,7 +33,7 @@ An address that ends in `.local` works only in the same network. To use the part
 
 ## 2. The same version of the mod on each Mac
 
-Follow [INSTALL.md](INSTALL.md) on every Mac where you open the Herdr app, or [UPDATE.md](UPDATE.md) where the mod is already. Do it on all of them before step 4: `cat "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}/mods/pokemon/version.txt"` prints the same number on each, and in Herdr **Pokemon: about** says it too. For Windows the command is [here](UPDATE.md#which-version-is-installed). A server you only connect to needs nothing; its agents earn if the Mac that keeps the party is connected to it too.
+Follow [INSTALL.md](INSTALL.md) on every Mac where you open the Herdr app, or [UPDATE.md](UPDATE.md) where the mod is already. Do it on all of them before step 4: `cat "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}/mods/pokemon/version.txt"` prints the same number on each (if `XDG_CONFIG_HOME` is set, begin it [with this line](INSTALL.md#if-xdg_config_home-is-set)), and in Herdr **Pokemon: about** says it too. For Windows the command is [here](UPDATE.md#which-version-is-installed). A server you only connect to needs nothing; its agents earn if the Mac that keeps the party is connected to it too.
 
 **Later, update them all together:** close Herdr on every one, update every one, then open it again. One that isn't updated yet keeps Herdr closed. [UPDATE.md](UPDATE.md#computers-that-share-a-party-all-together) says why, and has the steps and the way back to an older version.
 

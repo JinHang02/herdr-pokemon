@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
 
 const DOCS = new URL('../docs/', import.meta.url)
@@ -34,4 +37,43 @@ test("the guides find Herdr's folder where Herdr itself does, in XDG_CONFIG_HOME
       /\$\{HERDR_APP_HOME:-(?!\$\{XDG_CONFIG_HOME)/,
       file,
     )
+})
+
+test('with XDG_CONFIG_HOME set, one line leads to the folder of a Herdr that was opened from the Dock', t => {
+  const line = blocks('sh').find(b => b.file === 'INSTALL.md' && b.text.includes('export HERDR_APP_HOME='))!.text
+  const look = blocks('sh').find(b => b.file === 'UPDATE.md' && b.text.includes('version.txt'))!.text
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon docs-'))
+  t.after(() => fs.rmSync(root, { recursive: true }))
+  const homes: Record<string, string> = {}
+  for (const [name, folders] of Object.entries({ dock: ['.config'], xdg: ['xdg'], both: ['.config', 'xdg'] })) {
+    homes[name] = path.join(root, name)
+    for (const folder of [...folders, 'own']) {
+      const mod = path.join(homes[name], folder, 'herdr-app/mods/pokemon')
+      fs.mkdirSync(mod, { recursive: true })
+      fs.writeFileSync(path.join(mod, 'version.txt'), folder)
+    }
+  }
+  const found = (shell: string, home: string, vars: object) =>
+    execFileSync(shell, ['-c', line + look], { env: { PATH: '/usr/bin:/bin', HOME: home, ...vars }, encoding: 'utf8' })
+  for (const shell of ['/bin/sh', '/bin/dash', '/bin/bash', '/bin/zsh'].filter(s => fs.existsSync(s))) {
+    for (const [name, wanted] of Object.entries({ dock: '.config', xdg: 'xdg', both: 'xdg' })) {
+      const home = homes[name]!
+      const XDG_CONFIG_HOME = path.join(home, 'xdg')
+      assert.equal(found(shell, home, { XDG_CONFIG_HOME }), wanted, `${shell}, ${name}`)
+      const HERDR_APP_HOME = path.join(home, 'own/herdr-app')
+      assert.equal(found(shell, home, { XDG_CONFIG_HOME, HERDR_APP_HOME }), 'own', `${shell}, ${name}`)
+    }
+    for (const vars of [{}, { XDG_CONFIG_HOME: '', HERDR_APP_HOME: '' }])
+      assert.equal(found(shell, homes.dock!, vars), '.config', shell)
+  }
+})
+
+test('every guide whose commands look for the folder leads to that line', () => {
+  const install = fs.readFileSync(new URL('INSTALL.md', DOCS), 'utf8')
+  assert.match(install, /^## If `XDG_CONFIG_HOME` is set$/m)
+  for (const file of new Set(
+    ['sh', 'python'].flatMap(blocks).flatMap(b => (/HERDR_APP_HOME/.test(b.text) ? b.file : [])),
+  ))
+    if (file !== 'INSTALL.md')
+      assert.match(fs.readFileSync(new URL(file, DOCS), 'utf8'), /\(INSTALL\.md#if-xdg_config_home-is-set\)/, file)
 })

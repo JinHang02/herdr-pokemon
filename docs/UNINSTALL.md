@@ -6,7 +6,7 @@ For an agent that takes [Pokémon Journey for Herdr](../README.md) off a compute
 Uninstall the Herdr mod github.com/JinHang02/herdr-pokemon: follow its docs/UNINSTALL.md
 ```
 
-By hand it works too: you are then "the person", and run the commands yourself. Commands marked "On a Mac or Linux" are for `sh`, `bash` or `zsh`.
+By hand it works too: you are then "the person", and run the commands yourself. Commands marked "On a Mac or Linux" are for `sh`, `bash` or `zsh`. If `XDG_CONFIG_HOME` is set, begin them [with this line](INSTALL.md#if-xdg_config_home-is-set).
 
 ## Rules
 

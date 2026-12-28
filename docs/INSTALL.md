@@ -10,6 +10,16 @@ By hand it works too: you are then "the person", and run the commands yourself. 
 
 The mod was tried on a Mac with Herdr 0.1.21, and on a Windows PC all but the five windows. It is made for Linux too, but wasn't tried there. Tell the person so if it is theirs. Commands marked "On a Mac or Linux" are for `sh`, `bash` or `zsh`.
 
+## If `XDG_CONFIG_HOME` is set
+
+A Herdr opened from the Dock doesn't see what your shell sets: its folder is `~/.config/herdr-app` all the same. So on a Mac or Linux begin each command for `herdr-app` or Herdr's folder with this, which takes that folder if there is none of Herdr's in `XDG_CONFIG_HOME`:
+
+```sh
+[ "$HERDR_APP_HOME" ] || [ -d "$XDG_CONFIG_HOME/herdr-app" ] || export HERDR_APP_HOME="$HOME/.config/herdr-app"
+```
+
+If both are there, it takes the one in `XDG_CONFIG_HOME`. If `herdr-app status` then finds no window although Herdr is open, use only the part from `export` on.
+
 ## Rules
 
 - Write only to `mods/pokemon` and `mods/pokemon-add` in Herdr's folder, `~/.config/herdr-app`, or where `HERDR_APP_HOME` or `XDG_CONFIG_HOME` says. Never write to its `data` or `layouts`: the first holds the person's Pokémon.
