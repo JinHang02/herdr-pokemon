@@ -332,7 +332,10 @@ function screenOf(m: Menu, d: MenuData, room: number) {
         ...at,
         title: 'RELEASE',
         edge: RED,
-        lines: [...say(`Release ${name} back to the wild?`, RED), ...say("This can't be undone.")],
+        lines: [
+          ...say(`Release ${d.member.isShiny ? 'your shiny ' : ''}${name} back to the wild?`, RED),
+          ...say("This can't be undone."),
+        ],
       }
   }
 }

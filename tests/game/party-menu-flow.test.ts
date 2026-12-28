@@ -681,3 +681,13 @@ for (const [name, message] of [
     await w.clock.advance(12_000)
     expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee', 'caterpie'])
   })
+
+test('SUMMARY and the question before a release say that one is shiny', KIT, async ($, on) => {
+  const { w, band } = await setUp($ as never, on as never, pair({}, { isShiny: true }))
+  await clickOn(band, EEVEE[0], w.clock)
+  await choose(band, 'SUMMARY')
+  expect(await menuText(band)).toContain('#133 · Shiny Eevee · Normal')
+  await choose(band, 'back')
+  await choose(band, 'RELEASE')
+  expect(await menuText(band)).toContain('Release your shiny EEVEE back to the wild?')
+})
