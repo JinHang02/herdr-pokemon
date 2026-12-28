@@ -207,7 +207,7 @@ const PAGES: Record<string, string[]> = {
   'nidoran-f': ['Evolution', 'Nidoran♀', 'Nidorina', 'Level 16', 'Nidoqueen', 'Moon Stone'],
   kadabra: ['Evolution', 'Abra', 'Kadabra', 'Level 16', 'Alakazam', 'Linking Cord'],
   magikarp: ['Evolution', 'Magikarp', 'Gyarados', 'Level 20'],
-  tauros: ['Evolution', "This one doesn't evolve here."],
+  tauros: ['Evolution', "This one doesn't evolve in this game."],
   umbreon: ['Umbreon', 'Friendship, at night'],
   lucario: ['Evolution', 'Riolu', 'Lucario', 'Friendship, by day'],
   snorunt: ['Evolution', 'Snorunt', 'Glalie', 'Level 42', 'Froslass', 'Dawn Stone', 'female only'],

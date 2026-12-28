@@ -71,7 +71,7 @@ test('one that never evolves, is held back or comes from a newer version says so
         m.number === null
           ? 'From a newer version'
           : evolves === 'final form'
-            ? "This one doesn't evolve here."
+            ? "This one doesn't evolve in this game."
             : held?.id === 'everstone' && "It holds an Everstone, so it won't evolve by itself."
       if (!says) continue
       for (const view of m.place === 'party' ? [party, box] : [box])

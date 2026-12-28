@@ -1921,7 +1921,7 @@ async function evolveNow(
       return {
         text: options.length
           ? `${name} ${evolvesText(withTime({ ...member, next: stages }, times))}.`
-          : `${name} doesn't evolve here.`,
+          : `${name} doesn't evolve in this game.`,
       }
     }
     const form = formOf(next)

@@ -368,7 +368,7 @@ export function actionsOf(s: BoxPlace, desk: Desk): Actions {
       m.evolves.startsWith('evolves')
         ? `${isReady || grow.length || lacks.length ? 'Also e' : 'E'}${m.evolves.slice(1)}.`
         : m.evolves === 'final form'
-          ? "This one doesn't evolve here."
+          ? "This one doesn't evolve in this game."
           : '',
       works ? `Your ${works.name} works on ${m.name}. Put it in your party first.` : '',
     ].filter(Boolean),
