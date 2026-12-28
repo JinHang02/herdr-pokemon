@@ -41,7 +41,7 @@ function edges(seed: number) {
       togetherMs: pick(TIMES),
       isShiny: roll() < 0.3,
       ...(roll() < 0.3 ? { nickname: pick(['Volt', 'Eevee', 'Mochi']) } : {}),
-      ...(roll() < 0.4 ? { heldItem: pick(['everstone', 'lucky-egg', 'soothe-bell']) } : {}),
+      ...(roll() < 0.4 ? { heldItem: pick(['everstone', 'lucky-egg', 'soothe-bell', 'future-orb']) } : {}),
     })
   }
   const twin = pick(KINDS)
@@ -51,7 +51,7 @@ function edges(seed: number) {
   return saveOf({
     party: three,
     box: others,
-    bag: { 'rare-candy': pick([0, 1, 998, 999]), 'fire-stone': pick([0, 1]), 'soothe-bell': 1 },
+    bag: { 'rare-candy': pick([0, 1, 998, 999]), 'fire-stone': pick([0, 1]), 'soothe-bell': 1, 'future-orb': 2 },
     sighted: met,
     released: met.slice(0, pick([0, 1, 150, 151])),
     tickets: met.length > 151 ? ['johto'] : [],
@@ -88,8 +88,15 @@ const span = (ms: number) => {
   while (all.length > 1 && all.at(-1)!.startsWith('0')) all.pop()
   return all.join(' ')
 }
-const ITEMS: Record<string, string> = { everstone: 'Everstone', 'lucky-egg': 'Lucky Egg', 'soothe-bell': 'Soothe Bell' }
+const ITEMS: Record<string, string> = {
+  everstone: 'Everstone',
+  'lucky-egg': 'Lucky Egg',
+  'soothe-bell': 'Soothe Bell',
+  'future-orb': 'Future Orb',
+}
 const yen = (n: number) => (n < 1e9 ? `₽${n.toLocaleString('en-US')}` : `₽${Math.floor(n / 1e8) / 10}B`)
+
+const NEWER = 'This one came from a newer version of the game. It is safe here. Update to see it.'
 
 // ── Held against them ──
 
@@ -118,7 +125,10 @@ const each = (check: (save: Save, says: (...texts: string[]) => void, draw: Draw
 
 test('the Party tells of each its name, level, xp, friendship, time together and item', () =>
   each((save, says, draw) => {
-    draw('party', { at: 'p0' })
+    const texts = draw('party', { at: 'p0' })
+    const { heldItem } = save.party[0]!
+    assert.equal(texts.includes('It holds nothing.'), !heldItem)
+    assert.equal(texts.includes(NEWER), heldItem === 'future-orb')
     for (const m of save.party) {
       const what = [...(name(m) === kind(m) ? [] : [kind(m)]), ...types(m)].join(', ')
       says(name(m), `Lv ${level(m)}`, what, toNext(m))
@@ -179,6 +189,7 @@ test('the Mart takes the price from the money, and says what is missing', () =>
       says(`Buy for ${yen(price)}`)
     }
     const bag = formatBag(save, 0)
+    assert.match(bag, /Newer +Future Orb ×2/)
     for (const m of save.party)
       if (m.heldItem)
         assert.match(bag, new RegExp(`${name(m).replace(/[().]/g, '\\$&')} holds an? ${ITEMS[m.heldItem]}`))

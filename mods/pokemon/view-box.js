@@ -308,7 +308,7 @@ export function actionsOf(s          , desk      )          {
     isStill && canGrow && HELD_BACK,
     item?.off,
     release.off,
-    m.number === null && 'This one came from a newer version of the game. It is safe here. Update to see it.',
+    m.number === null && NEWER,
   ]
   return {
     ...(isIn
@@ -465,6 +465,7 @@ export const pictureFor = (
   mark: m.types[0] ? typeIcon(m.types[0]) : 'ask',
 })
 
+export const NEWER = 'This one came from a newer version of the game. It is safe here. Update to see it.'
 export const marksOf = (m     )         => [
   ...(m.held ? [{ icon: 'item'         , says: `Holds ${m.held.name}` }] : []),
   ...(m.isShiny ? [{ icon: 'shiny'         , says: 'Shiny' }] : []),

@@ -5,7 +5,7 @@ import { LANDSCAPES } from './backdrop'
 import type { Phase } from './backdrop'
 import { dexRows } from './dex-entry'
 import { EVOLUTION_STYLES } from './evolution-style'
-import { forSale, ITEMS } from './items'
+import { forSale, itemName, ITEMS } from './items'
 import { slug } from './lookup'
 import { REGION_TEXT, REGION_WORDS } from './region'
 import { TICKET_PRICE, TRAVEL_REGIONS } from './travel-regions'
@@ -402,7 +402,7 @@ function members(
     .filter(m => isLong(typedName(m)) && slug(typedName(m)).startsWith(want))
     .map(m => {
       const where = owned.party.includes(m) ? (owned.party[0] === m ? 'lead' : 'party') : 'PC Box'
-      const holds = m.heldItem ? ` · holds ${ITEMS.find(i => i.id === m.heldItem)?.name ?? m.heldItem}` : ''
+      const holds = m.heldItem ? ` · holds ${itemName(m.heldItem)}` : ''
       const lead = then && where !== 'lead' ? ` · make it ${then}` : ''
       const twins = list.filter(o => typedName(o) === typedName(m))
       const n = isNumbered && twins.length > 1 ? ` ${twins.indexOf(m) + 1}` : ''

@@ -5,7 +5,7 @@ import { DEFAULT_EVOLUTION_STYLE, isEvolutionStyle } from './evolution-style.js'
 import { isRegion } from './region.js'
                                       
                                                    
-import { commas, isItemId, itemById, itemName, ITEMS, MAX_BAG, TABS, withArticle } from './items.js'
+import { commas, isItemId, itemById, itemName, MAX_BAG, TABS, titleCase, withArticle } from './items.js'
                                    
 import { loadFriendship } from './friendship.js'
 import {
@@ -136,6 +136,12 @@ export const emptySave = ()       => ({
 export const isName = (name         )                 =>
   typeof name === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)
 
+// An item's id, one of a newer version too: that is kept for it, and nothing is offered for it here. `constructor` is
+// something every object has.
+const isKeptItem = (id         )               =>
+  isItemId(id) || (isName(id) && id.length <= 40 && !(id in Object.prototype))
+const MAX_NEWER_ITEMS = 100
+
 // A nickname as nickname.ts lets one through, whatever words, items and species there are by now, or with a hyphen, which
 // the game took once.
 const isNickname = (name         )                 =>
@@ -190,7 +196,7 @@ function loadMember(raw         , at        )                {
     xp: count(raw.xp),
     evolutions: count(raw.evolutions),
     ...(next ? { next } : {}),
-    ...(isItemId(raw.heldItem)
+    ...(isKeptItem(raw.heldItem)
       ? { heldItem: raw.heldItem }
       : raw.hasEverstone === true
         ? { heldItem: 'everstone' }
@@ -259,8 +265,10 @@ export function loadSave(raw         , copy          )       {
   for (const [key, xp] of Object.entries(isObject(s.foldedXp) ? s.foldedXp : {}))
     if (folded.includes(key)) foldedXp[key] = loadLedger({ xp }).xp
   const bag                         = {}
+  let newer = 0
   for (const [id, n] of Object.entries(isObject(s.bag) ? s.bag : {}))
-    if (isItemId(id) && itemById(id)?.isSold !== false && count(n)) bag[id] = Math.min(MAX_BAG, count(n))
+    if (isKeptItem(id) && itemById(id)?.isSold !== false && count(n) && (isItemId(id) || ++newer <= MAX_NEWER_ITEMS))
+      bag[id] = Math.min(MAX_BAG, count(n))
   const foldedMoney                         = {}
   for (const [key, n] of Object.entries(isObject(s.foldedMoney) ? s.foldedMoney : {}))
     if (folded.includes(key) && count(n)) foldedMoney[key] = count(n)
@@ -594,11 +602,7 @@ export function formatSpan(ms        )         {
   return parts.join(' ') || '0m'
 }
 
-export const titleCase = (name        ) =>
-  name
-    .split('-')
-    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ')
+export { titleCase }
 export const orList = (names                   ) =>
   names.length < 2 ? names.join() : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
 
@@ -813,18 +817,12 @@ export function tabLines(label        , items          , columns = Infinity)    
 // The Bag by tab, the wallet, and who holds what, in the party and the PC box. `cash`: the ledgers' unfolded ₽.
 export function formatBag(save      , cash        , columns = Infinity)         {
   const lines = [`Bag · ${formatMoney(balanceOf(save, cash))}`]
-  for (const tab of TABS) {
-    const items = ITEMS.filter(i => i.tab === tab && (save.bag?.[i.id] ?? 0) > 0).sort((a, b) =>
-      a.name.localeCompare(b.name),
-    )
-    if (items.length)
-      lines.push(
-        ...tabLines(
-          tab,
-          items.map(i => `${i.name} ×${save.bag?.[i.id]}`),
-          columns,
-        ),
-      )
+  for (const tab of [...TABS, 'Newer']) {
+    const items = Object.entries(save.bag ?? {})
+      .filter(([id, n]) => n > 0 && (itemById(id)?.tab ?? 'Newer') === tab)
+      .map(([id, n]) => `${itemName(id)} ×${n}`)
+      .sort((a, b) => a.localeCompare(b))
+    if (items.length) lines.push(...tabLines(tab, items, columns))
   }
   const holding = (where        ) => (m        ) =>
     m.heldItem ? [`${callOf(m)}${where} holds ${withArticle(itemName(m.heldItem))}`] : []

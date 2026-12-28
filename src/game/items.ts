@@ -138,7 +138,13 @@ export const itemById = (id: string): Item | undefined => BY_ID.get(id)
 export const isItemId = (id: unknown): id is string => typeof id === 'string' && BY_ID.has(id)
 export const isForSale = (item: Item | undefined) => Boolean(item && item.isSold !== false)
 export const forSale = (): Item[] => ITEMS.filter(isForSale)
-export const itemName = (id: string) => itemById(id)?.name ?? id
+export const titleCase = (name: string) =>
+  name
+    .split('-')
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ')
+// One of a newer version by its id, as such a Pokémon is.
+export const itemName = (id: string) => itemById(id)?.name ?? titleCase(id)
 
 // "a Thunder Stone", "an Up-Grade".
 export const withArticle = (name: string) => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`

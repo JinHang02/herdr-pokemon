@@ -55,10 +55,7 @@ const RESTING = 'Your Pokémon are resting.'
 /** Stones work on it all the same. */
 export const HELD_BACK = "It holds an Everstone, so it won't evolve by itself."
 
-const thing = (id        )        => {
-  const { name = id, color = '' } = itemById(id) ?? {}
-  return { id, name, color }
-}
+const thing = (id        )        => ({ id, name: itemName(id), color: itemById(id)?.color ?? '' })
 const isSame = (a         , b         ) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const unique =    (list     ) =>
   list.length < 2 ? list : [...new Map(list.map(it => [JSON.stringify(it), it])).values()]

@@ -38,6 +38,7 @@ import {
   menu,
   monOf,
   naming,
+  NEWER,
   partners,
   pictureFor,
   press,
@@ -318,7 +319,9 @@ function groupsOf(hands     , a                           , all           ) {
       i || c.off ? {} : { kind: 'main' },
     ),
   )
-  const held = all.held && itemById(all.held.id)?.text.replace(/^An item to be held by [^.]*\. /, '')
+  const held = all.held
+    ? (itemById(all.held.id)?.text.replace(/^An item to be held by [^.]*\. /, '') ?? NEWER)
+    : 'It holds nothing.'
   const notes = (texts                               ) =>
     [...new Set(texts)].flatMap(text => (text ? [note(ui, { text })] : []))
   return [
@@ -338,7 +341,7 @@ function groupsOf(hands     , a                           , all           ) {
       title: 'Item',
       width: 220,
       presses: a.item ? [press(hands, 'item', a.item, off(a.item))] : [],
-      about: notes([held ?? 'It holds nothing.']),
+      about: notes([held]),
     },
     {
       title: 'Place',
