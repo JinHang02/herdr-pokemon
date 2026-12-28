@@ -12,7 +12,7 @@ const PATTERNS = {
 // Every command the game's own TEST and BUILD take, from the words of their patterns.
 export function commandsOf(name: keyof typeof PATTERNS): string[] {
   const plain = PATTERNS[name]
-    .replaceAll(/\(\?:\[:\.-\][^)]*\)\?|\(\[[^)]*\+ \)\*|\(\?:\(\?! -\)\.\)\*|\\S\*|\.\*|s\?/g, '')
+    .replaceAll(/\(\?:\[:\.-\][^)]*\)\?|\(\?!\(\?:[^)]*\) \)|\(\\w[^)]* \)\*|\(\?:\(\?! -\)\.\)\*|\\S\*|\.\*|s\?/g, '')
     .replaceAll('\\S+', 'x')
     .replaceAll('[ =]', ' ')
     .replaceAll('\\', '')

@@ -47,14 +47,17 @@ const RUNNERS           = [
   { none: /\bfind any files to test\b|\n\n +\d+ tests? skipped$/m },
   { none: /\bNo specs found\b/ },
   { none: /^ +Total: +0$/m },
+  // Its tasks come first: behind an option, and behind these commands of its own, `test-utils` is a package.
   {
-    run: raw`turbo (run )?([\w:-]+ )*${SCRIPT}`,
+    run: raw`turbo (?!(?:g|gen|generate|ls|prune) )(\w[\w:-]* )*${SCRIPT}`,
+    asks: / --(?:dry|graph)\b/,
     failed: /^ *Failed: +\S+#/m,
     none: /^ Tasks: +0 successful, 0 /m,
     well: /^ Tasks: +([1-9]\d*) successful, \1 total/m,
   },
   {
     run: raw`nx (test|affected:test|run \S+:test|(run-many|affected) .*(-t|--targets?)[ =](?:(?! -).)*test)\S*`,
+    asks: / --graph\b/,
     failed: /^ *NX +(?:Running .* failed$|\d+ tasks?: .* [1-9]\d* failed)/m,
     none: /^ *NX +(?:No tasks were run|0 tasks)/m,
     well: /^ *NX +(?:Successfully ran target|[1-9]\d* tasks?: )/m,

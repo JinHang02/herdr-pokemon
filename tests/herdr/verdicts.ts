@@ -809,6 +809,32 @@ export const CASES: Case[] = [
     '[INFO] Tests are skipped.\n[INFO] BUILD SUCCESS',
   ],
   ["a container's own --test", 'zero', 'docker run --rm myapp --test', 'ready'],
+  [
+    'turbo --dry',
+    'zero',
+    'npx turbo run test --dry',
+    '   • turbo 2.11.17\n   • Running test in 2 packages\n\nTasks to Run\na#test\n  Task = test',
+  ],
+  [
+    'turbo --dry=json',
+    'zero',
+    'turbo test --dry=json | head -5',
+    '{\n  "id": "3O6S6OLlVmOaYDA1UkWbAIL1LYx",\n  "version": "1",\n  "turboVersion": "2.11.17",',
+  ],
+  ['turbo --graph', 'zero', 'turbo run test --graph=o.html', 'digraph {\n\tcompound = "true"\n}'],
+  ['nx --graph', 'zero', 'npx nx test a --graph', ''],
+  ['nx --graph=file', 'zero', 'nx run-many -t test --graph=o.json', NX('JSON output created in /x')],
+  // Another task, of a package that is called after its tests.
+  ['turbo, a build', 'zero', 'turbo build --filter test-utils', TURBO(1, 1).replaceAll('a:test', 'test-utils:build')],
+  ['turbo, a lint', 'zero', 'turbo run lint -F test-utils | tail', TURBO(1, 1).replaceAll('a:test', 'test-utils:lint')],
+  ['turbo ls', 'zero', 'turbo ls test-utils', 'test-utils packages/test-utils'],
+  [
+    'turbo prune',
+    'zero',
+    'turbo prune test-utils',
+    'Generating pruned monorepo for test-utils in ./out\n - Added test-utils',
+  ],
+  ['turbo, more tasks and options behind', 'passed', 'turbo run build test:unit --filter=web', TURBO(2, 2)],
   // The same letters are something else to another runner.
   ['maven -DskipTests=false', 'passed', 'mvn test -DskipTests=false', MAVEN],
   ['pytest -n', 'passed', 'pytest -n 4 -l -c x.ini | tail', PYTEST],
