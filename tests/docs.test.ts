@@ -17,3 +17,8 @@ test("the guides' PowerShell looks on after a file that isn't there: Select-Stri
   for (const { file, text } of blocks('powershell'))
     assert.doesNotMatch(text, /Select-String[^|]* -Path/, `${file}: give it the files Get-Item finds`)
 })
+
+test("the guides' PowerShell waits for Herdr's answer: herdr-app has a window, so only a pipe makes it wait", () => {
+  for (const { file, text } of blocks('powershell'))
+    assert.doesNotMatch(text, /(?:^|[{;]) *herdr-app [^|;}\n]*(?:[;}]|$)/m, `${file}: end it with | Out-Null`)
+})

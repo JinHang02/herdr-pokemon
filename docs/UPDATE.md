@@ -144,8 +144,8 @@ Herdr would load the new version as soon as it is copied, beside the old ones el
    ```powershell
    $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { "$HOME\.config\herdr-app" }
    if (-not (Get-Command herdr-app -ErrorAction SilentlyContinue)) { "herdr-app isn't found: nothing was copied" } else {
-     foreach ($n in 1..100) { herdr-app status *> $null; if ($LASTEXITCODE) { break }; Start-Sleep 1 }
-     herdr-app status *> $null
+     foreach ($n in 1..100) { herdr-app status 2>&1 | Out-Null; if ($LASTEXITCODE) { break }; Start-Sleep 1 }
+     herdr-app status 2>&1 | Out-Null
      if ($LASTEXITCODE) { Copy-Item -Recurse -Force -ErrorAction Stop mods\pokemon, mods\pokemon-add "$app\mods\"; 'Copied' } else { 'Herdr is still open: nothing was copied' }
    }
    ```
