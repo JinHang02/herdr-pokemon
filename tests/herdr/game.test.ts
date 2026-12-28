@@ -53,6 +53,14 @@ test('one without a sprite, from a newer version, leaves the others in the strip
   box.isGone = url => url.includes('pecharunt')
   t.after(copy())
   await until(() => view() && (game.state() as { walkers: number }).walkers === 1)
+  // A click on the one that walks is for it, not for the first of the party.
+  game.view('screen', 100, 24)
+  const { pixels } = pictureOf((view() as any).scene)
+  const at = pixels.indexOf(0xff0000)
+  await game.input('strip', { x: (at % 200) + 0.5, y: Math.floor(at / 200) + 0.5 })
+  await until(() => (game.state() as { menu: string }).menu === party[1]!.id)
+  const [gone, eevee] = (game.state() as { party: { x?: number }[] }).party
+  assert.ok(gone!.x === undefined && Number.isFinite(eevee!.x))
   await until(() => box.toasts.some(text => text.includes('no sprite for pecharunt')))
   await sleep(500)
   assert.equal(box.toasts.filter(text => text.includes('no sprite')).length, 1)

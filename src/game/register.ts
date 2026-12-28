@@ -3305,12 +3305,12 @@ export function look(): Desk | null {
 
 // The game as it stands, for a test to follow: nothing here changes it.
 export const glance = () => ({
-  party: view().party.map((m, i) => ({
+  party: view().party.map(m => ({
     id: m.id,
     species: m.species,
     name: nameOf(m),
     level: level(m.xp),
-    x: status.actors[i]?.x,
+    x: status.actors[fitted?.keys.indexOf(m.id) ?? -1]?.x,
   })),
   walkers: fitted?.lefts.length,
   mood: status.mood?.kind ?? null,
