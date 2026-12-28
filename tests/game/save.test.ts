@@ -670,6 +670,9 @@ test('the party says how each one evolves, and the Bag lists what you have', () 
       '\n',
     ),
   )
+  // By its nickname, as every answer calls it.
+  const named = loadSave({ party: [m({ id: 'p', heldItem: 'lucky-egg', nickname: 'Mochi' })] })
+  expect(formatBag(named, 0)).toContain('  Held        Mochi holds a Lucky Egg')
   // One holder a line: the party's, then ten of the PC box's and how many more.
   const many = loadSave({
     party: [m({ id: 'p', heldItem: 'lucky-egg' })],

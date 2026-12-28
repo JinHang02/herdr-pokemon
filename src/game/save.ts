@@ -827,7 +827,7 @@ export function formatBag(save: Save, cash: number, columns = Infinity): string 
       )
   }
   const holding = (where: string) => (m: Member) =>
-    m.heldItem ? [`${displayName(m.species, m.form)}${where} holds ${withArticle(itemName(m.heldItem))}`] : []
+    m.heldItem ? [`${callOf(m)}${where} holds ${withArticle(itemName(m.heldItem))}`] : []
   const boxed = (save.box ?? []).flatMap(holding(' (box)'))
   const more = boxed.length - BAG_BOX_HOLDERS
   const held = [
