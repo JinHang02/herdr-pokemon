@@ -569,6 +569,10 @@ const takeDown = (its: typeof shown) => {
   }
 }
 // Two ask for a click on the strip, which may be too late by then, and one for a choice made in the window meanwhile. One
+const wildName = () => {
+  const { wild } = game.state() as { wild?: { name: string; level: number } | null }
+  return wild && `${wild.name} (Lv ${wild.level})`
+}
 // more in the box the window tells by itself, and that there is no room the next ball says again. Of the balls, others may
 // have been bought or chosen meanwhile, and the strip has a sign of them.
 const isStillSo = (text: string) =>
@@ -578,8 +582,7 @@ const isStillSo = (text: string) =>
       Boolean(game.desk()?.party.some(m => m.ready === 'yes' && text.startsWith((m.isShiny ? 'Shiny ' : '') + m.name)))
     : text.startsWith('Choose your partner later')
       ? Boolean(game.desk()?.partner)
-      : !text.includes(' appeared! Click it') ||
-        text.includes(`A wild ${(game.state() as { wild?: { name: string } | null }).wild?.name} appeared!`))
+      : !text.includes(' appeared! Click it') || text.includes(`A wild ${wildName()} appeared!`))
 const tellHeld = () => {
   const texts = [...held]
   held.clear()

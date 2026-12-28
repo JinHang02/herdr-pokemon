@@ -12,6 +12,7 @@ import {
   MAX_BOX,
   MAX_PARTY,
   STARTING_MONEY,
+  xpForLevel,
 } from '../../src/game/save'
 import type { DexEntry, Ledger, Member, Save } from '../../src/game/save'
 import { REGIONS } from '../../src/game/region'
@@ -181,12 +182,12 @@ test('travelling again on its own result is refused and changes nothing', () => 
 
 // ── chooseStarter ──
 
-test('a due starter joins the party as caught, counted seen and caught (A89, A11)', () => {
+test('a due starter joins the party at Lv 5 as caught, counted seen and caught (A89, A11)', () => {
   const save = withJohto({ current: 'johto', starters: { johto: 'due' } })
   const r = chooseStarter(save, JOHTO, member('c1', 'cyndaquil'), 42)
   expect(r.isError).toBe(false)
   expect(r.text).toBe('Cyndaquil joined your party!')
-  expect(r.save.party).toEqual([{ ...member('c1', 'cyndaquil'), isCaught: true }])
+  expect(r.save.party).toEqual([{ ...member('c1', 'cyndaquil'), xp: xpForLevel(5), isCaught: true }])
   expect(r.save.dex.cyndaquil).toEqual({ seen: 1, shiny: 0, first: 42, caught: 1 })
   expect(r.save.journey.starters).toEqual({ johto: { species: 'cyndaquil' } })
   expect(r.save.journey.current).toBe('johto')
@@ -205,7 +206,7 @@ test('with a full party the starter goes to the PC Box, and the reply says so (A
   expect(r.isError).toBe(false)
   expect(r.text).toBe('Totodile was sent to the PC Box.')
   expect(r.save.party).toEqual(party)
-  expect(r.save.box).toEqual([{ ...member('t1', 'totodile'), isCaught: true }])
+  expect(r.save.box).toEqual([{ ...member('t1', 'totodile'), xp: xpForLevel(5), isCaught: true }])
   expect(r.save.journey.starters.johto).toEqual({ species: 'totodile' })
 })
 

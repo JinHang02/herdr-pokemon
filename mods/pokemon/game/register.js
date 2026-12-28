@@ -55,6 +55,7 @@ import { forSale, FREE_BALL, isForSale, itemById, itemName, ITEMS, splitGive, TA
                                    
 import { act, isAct, START } from './mart.js'
                                                                             
+import { lifted, startLevel } from './levels.js'
 import { didYouMean, findMembers, formatChoices, inBox, isList, memberQuery, readLevel } from './members.js'
                                                    
 import { act as menuAct, isMenuAct, MENU_IDLE_MS, menuHeight, menuView, openMenu } from './party-menu.js'
@@ -289,9 +290,19 @@ let placed                                         = null
 let fitted                                                                            = null
 let status         = initialStatus()
 let tickNo = 0
+// `id`: its member's, if it is caught: its level is by it.
 // `isRandom`: drawn for the current region, not named. `broke`: how often it broke free. `hasSign`: there were bought
 // balls while it was out, so the strip's sign of them stays till it is gone.
-                                                                                                           
+                
+            
+               
+          
+              
+            
+                   
+                
+                   
+ 
 let wild                 = null
 let wildRate = DEFAULT_RATE
 // The ball chosen on this computer. The last one gone, it stays chosen.
@@ -650,13 +661,14 @@ function leave(err         ) {
 async function writeSave($                 , change            , withLedgers         ) {
   return again(async () => {
     for (let tries = 1; ; tries++) {
-      const { raw, latest } = await readSave($)
+      const { raw, stored, latest } = await readSave($)
       if (versionOf(raw) > SAVE_VERSION) throw new Error(TOO_NEW)
       await seedTogether($, raw)
       const next = change(latest, withLedgers ? await readLedgers($) : {})
-      if (next === latest || JSON.stringify(next) === JSON.stringify(latest)) return { latest, next: latest }
+      if (next === stored || JSON.stringify(next) === JSON.stringify(stored)) return { latest, next: latest }
       if (tries < 3 && JSON.stringify(await $.store.get('save')) !== JSON.stringify(raw)) continue
       await $.store.set('save', { ...next, version: SAVE_VERSION })
+      if (latest !== stored) tellLift($)
       await copyJourney($, next.journey, latest.journey)
       return { latest, next }
     }
@@ -671,19 +683,46 @@ function saveIn(raw         )       {
   return worked.save
 }
 
+// The save last found with no one below their level: to look through a full box takes as long.
+let sound              = null
+
 const hasLostJourney = (raw         )          => isObject(raw) && !Object.hasOwn(raw, 'journey')
 
 /**
  * The save as stored, read with the journey copy only when the stored save has no `journey`.
- * @returns `raw`: the stored value (undefined for none); `latest`: it loaded.
+ * @returns `raw`: the stored value (undefined for none); `stored`: it loaded; `latest`: with everyone at the level they
+ *   came with, at least. The same object when all are.
  */
-async function readSave($                 )                                          {
+async function readSave($                 )                                                        {
   const raw          = await $.store.get('save')
-  if (!hasLostJourney(raw)) return { raw, latest: saveIn(raw) }
-  const copy          = await $.store.get(JOURNEY_COPY)
-  if (copy !== undefined) lastCopiedJourneyJson = JSON.stringify(copy)
-  return { raw, latest: loadSave(raw, copy) }
+  let stored = saveIn(raw)
+  if (hasLostJourney(raw)) {
+    const copy          = await $.store.get(JOURNEY_COPY)
+    if (copy !== undefined) lastCopiedJourneyJson = JSON.stringify(copy)
+    stored = loadSave(raw, copy)
+  }
+  if (stored === sound || lifted(stored) === stored) return { raw, stored, latest: (sound = stored) }
+  return { raw, stored, latest: lifted(stored, extraXp(await readLedgers($), stored.folded, stored.foldedXp)) }
 }
+
+// At once: what someone below their level earns until then would count towards it, not on top.
+const keepLifted = ($                 ) => background($, queued(() => writeSave($, s => s, false)).catch(leave))
+
+// Told by the computer that wrote the first lift, once for all that share the party: later ones are of what an older
+// version caught, which leaves this key as it is.
+const LIFT_TOLD = 'liftTold'
+const tellLift = ($                 ) =>
+  background(
+    $,
+    queued(() =>
+      again(async () => {
+        if (await $.store.get(LIFT_TOLD)) return
+        await $.store.set(LIFT_TOLD, true)
+        const text = 'Pokémon now come at a level that fits their kind, so some of yours went up.'
+        $.ui.toast(text, { timeoutMs: 10_000 })
+      }),
+    ),
+  )
 
 /**
  * @param journey the journey just written to the save.
@@ -759,7 +798,8 @@ async function sync($                 ) {
   let isNewRegion = false
   // Adopted inside the queue, so no change made meanwhile is undone.
   await queued(async () => {
-    const { latest } = await readSave($)
+    const { stored, latest } = await readSave($)
+    if (latest !== stored) keepLifted($)
     isNewParty = isOtherParty(latest, save)
     isNewRegion = latest.journey.current !== save.journey.current
     const was = martLook(save)
@@ -948,7 +988,8 @@ async function newPick($                 , query        , command = '')         
 // The new member `wanted` names, its sprite downloaded.
 async function catchPick($                 , { pick, wantsShiny }        )                  {
   const { isShiny } = await fetchArt($, fileOf(pick), wantsShiny || Math.random() < SHINY_ODDS)
-  return { id: newId(), species: pick.species, form: pick.form, isShiny, xp: 0, evolutions: 0 }
+  const kind = { id: newId(), species: pick.species, form: pick.form }
+  return { ...kind, isShiny, xp: xpForLevel(startLevel(kind)), evolutions: 0 }
 }
 
 async function catchOne($                 , query        , command = '')                           {
@@ -999,7 +1040,7 @@ async function setLead($                 , query        )                  {
     }
     const s = recordSeen(latest, caught.species, caught.isShiny, Date.now())
     isCaught = true
-    text = `${caught.isShiny ? '✨ Shiny! ' : ''}A wild ${displayName(caught.species, caught.form)} appeared! It's your new lead.`
+    text = `${caught.isShiny ? '✨ Shiny! ' : ''}A wild ${displayName(caught.species, caught.form)} (Lv ${levelNow(caught)}) appeared! It's your new lead.`
     if (gone) text += ` ${nameOf(gone)} (Lv ${levelWithLedger(gone)}) went into the PC Box.`
     return {
       ...s,
@@ -1028,7 +1069,7 @@ async function addMember($                 , query        )                  {
   const name = displayName(caught.species, caught.form)
   let text = ''
   await mutate($, s => {
-    text = `${caught.isShiny ? '✨ Shiny! ' : ''}${name} joined your party!`
+    text = `${caught.isShiny ? '✨ Shiny! ' : ''}${name} (Lv ${levelNow(caught)}) joined your party!`
     if (s.party.length >= MAX_PARTY) text = `Your party is full (${MAX_PARTY}). ${MAKE_ROOM}`
     else return { ...recordSeen(s, caught.species, caught.isShiny, Date.now()), party: [...s.party, caught] }
     return s
@@ -2105,7 +2146,7 @@ async function earn($                 , amount        , work        , owed      
   let isRedrawn = false
   await queued(() =>
     again(async () => {
-      const latest = saveIn(await $.store.get('save'))
+      const { latest } = await readSave($)
       // Off in another session since this one last synced: no XP either.
       if (latest.isOff && !owed) return
       const before = withExtra(latest, extra).party.map(m => level(m.xp))
@@ -2210,7 +2251,9 @@ async function spawnWild($                 , query = '')                        
       return null
     }
     const mon      = { key: 'wild', name: displayName(pick.species, pick.form), isShiny, ...art }
-    wild = { mon, left: fitWild(mon), pick, isRandom }
+    const id = newId()
+    const level = startLevel({ id, ...pick })
+    wild = { id, level, mon, left: fitWild(mon), pick, isRandom }
     wildRate = rate
     status = startWild(status, band.total, wild.left.width)
     wake()
@@ -2232,7 +2275,7 @@ async function spawnWild($                 , query = '')                        
 export function welcome()                {
   if (!wild) return null
   const { name, isShiny } = wild.mon
-  const told = `${isShiny ? '✨ Shiny! ' : ''}A wild ${name} appeared! Click it to throw`
+  const told = `${isShiny ? '✨ Shiny! ' : ''}A wild ${name} (Lv ${wild.level}) appeared! Click it to throw`
   const balls = ballSign()
   if (!balls) return `${told} a ball.`
   const rowOf = (id        ) => balls.rows.find(r => r.id === id) 
@@ -2281,13 +2324,13 @@ const isOwned = (s      , id        ) => [...s.party, ...(s.box ?? [])].some(m =
 
 function startCatch($                 ) {
   if (!wild || !pitch) return
-  const { pick, mon } = wild
+  const { id, level, pick, mon } = wild
   const caught         = {
-    id: newId(),
+    id,
     species: pick.species,
     form: pick.form,
     isShiny: mon.isShiny,
-    xp: 0,
+    xp: xpForLevel(level),
     evolutions: 0,
     isCaught: true,
   }
@@ -2343,7 +2386,7 @@ function showCatch($                 ) {
   const where = isInParty ? ' It joined your party.' : isOwned(save, caught.id) ? ' It was sent to the PC Box.' : ''
   const more = noneLeft(it)
   $.ui.toast(
-    `Gotcha! ${mon.isShiny ? '✨ Shiny ' : ''}${mon.name} was caught!${where}${more}`,
+    `Gotcha! ${mon.isShiny ? '✨ Shiny ' : ''}${mon.name} (Lv ${visitor.level}) was caught!${where}${more}`,
     more ? { timeoutMs: LONG_TOAST_MS } : undefined,
   )
   feel('cheer')
@@ -3545,7 +3588,7 @@ export const glance = () => ({
   balance: balanceOf(save, cash),
   region: save.journey.current,
   sky: [phaseNow(), landscapeNow(), weatherNow(), moonNow()],
-  wild: wild && { name: wild.mon.name, x: status.wild?.x, isOut: isWildAimable() },
+  wild: wild && { name: wild.mon.name, level: wild.level, x: status.wild?.x, isOut: isWildAimable() },
   ball: pitch?.phase ?? null,
   thrown: pitch?.ball ?? null,
   menu: menu?.id ?? null,
@@ -3865,7 +3908,8 @@ async function load($                 ) {
     const fresh = `${LEDGER}${newId()}${newId()}`
     ledgerKey = (await update($, ledger, key => key ?? fresh)) ?? fresh
     await queued(async () => {
-      const { raw, latest } = await readSave($)
+      const { raw, stored, latest } = await readSave($)
+      if (latest !== stored) keepLifted($)
       await seedTogether($, raw)
       save = latest
       countLedgers(await readLedgers($))

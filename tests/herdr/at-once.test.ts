@@ -5,7 +5,20 @@ import { setImmediate as soon } from 'node:timers/promises'
 
 import { createEngine } from '../../src/engine/claude-code'
 import type { Act, Answer, Desk } from '../../src/game/desk'
-import { emptySave, foldLedger, MAX_BOX, SAVE_VERSION, xpForLevel } from '../../src/game/save'
+import { startLevel } from '../../src/game/levels'
+import {
+  balanceOf,
+  emptySave,
+  extraMoney,
+  extraXp,
+  foldLedger,
+  loadLedger,
+  loadSave,
+  MAX_BOX,
+  SAVE_VERSION,
+  xpForLevel,
+} from '../../src/game/save'
+import type { Ledger, Member } from '../../src/game/save'
 import { newJourney, speciesIn, TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import { createHost, fileKeeper } from '../../src/herdr/host'
 import type { Io, Store } from '../../src/herdr/host'
@@ -47,7 +60,9 @@ async function answered<T>(work: Promise<T>): Promise<T> {
 // The game on the computer `id`, over the document that `a` keeps.
 let copies = 0
 async function player(id: string, chain: object = fox) {
+  let isGone = false
   const files = new Map<string, string>()
+  const toasts: string[] = []
   const read = async (path: string) => files.get(path) ?? null
   const io: Io = {
     read,
@@ -64,11 +79,11 @@ async function player(id: string, chain: object = fox) {
     agents: () => [],
     now: () => now,
     after(ms, fn) {
-      const wait = { due: now + ms, fn }
+      const wait = { due: now + ms, fn: () => isGone || fn() }
       waits.push(wait)
       return { cancel: () => void (waits = waits.filter(w => w !== wait)) }
     },
-    toast() {},
+    toast: text => (toasts.push(text), () => {}),
     redraw() {},
     fill() {},
     home: '/home',
@@ -90,6 +105,10 @@ async function player(id: string, chain: object = fox) {
     run,
     act: (act: Act): Promise<Answer> => answered(engine.call('desk.do', { act })),
     desk: (): Promise<Desk> => answered(engine.call('desk.look', {})),
+    earn: (xp: number) => answered(engine.call('agent.earn', { xp, isWork: false })),
+    toasts,
+    /** As when the mod is loaded again: nothing of this one goes on. */
+    stop: () => void (isGone = true),
   }
 }
 
@@ -121,7 +140,7 @@ const ACTS: [Act, object?][] = [
   [{ do: 'move', id: 'q', to: 'party', at: 0 }],
   [{ do: 'give', id: 'p', item: 'soothe-bell' }],
   [{ do: 'take', id: 'y' }],
-  [{ do: 'candy', id: 'p', level: 2 }],
+  [{ do: 'candy', id: 'p', level: 21 }],
   [{ do: 'evolve', id: 'q', as: 'eevee|regular', into: { number: 134, form: 'regular' }, item: 'water-stone' }],
   [{ do: 'release', id: 'y', as: 'eevee|regular', name: 'Eevee', place: 'box' }],
   [{ do: 'buy', id: 'ticket-johto', qty: 1 }],
@@ -226,8 +245,8 @@ test('the last ₽ spent on both at once buys one, and the purse never goes belo
 test('a save from before Pokémon had ids: what each window shows is what is changed, on both', async () => {
   const old = (species: string, xp: number) => ({ species, form: 'regular', isShiny: false, xp, evolutions: 0 })
   fill({
-    party: [old('pikachu', 0), old('eevee', xpForLevel(5))],
-    box: [old('eevee', xpForLevel(9)), old('pikachu', xpForLevel(7)), old('eevee', 0)],
+    party: [old('pikachu', xpForLevel(21)), old('eevee', xpForLevel(25))],
+    box: [old('eevee', xpForLevel(29)), old('pikachu', xpForLevel(27)), old('eevee', xpForLevel(21))],
   })
   const [a, b] = [await player('a'), await player('b')]
   const [here, there] = [await a.desk(), await b.desk()]
@@ -239,19 +258,19 @@ test('a save from before Pokémon had ids: what each window shows is what is cha
   assert.ok((await b.act({ do: 'swap', out: there.party[1]!.id, in: there.box[1]!.id })).isDone)
   const levels = (list: any[]) => list.map(m => [m.species, m.xp])
   assert.deepEqual(levels(saved().party), [
-    ['pikachu', xpForLevel(7)],
-    ['pikachu', 0],
+    ['pikachu', xpForLevel(27)],
+    ['pikachu', xpForLevel(21)],
   ])
   assert.deepEqual(levels(saved().box), [
-    ['eevee', xpForLevel(9)],
-    ['eevee', xpForLevel(5)],
-    ['eevee', 0],
+    ['eevee', xpForLevel(29)],
+    ['eevee', xpForLevel(25)],
+    ['eevee', xpForLevel(21)],
   ])
   assert.deepEqual(all(await a.desk()).sort(), all(await b.desk()).sort())
 })
 
 test('XP that the other computer adds to the save as Nincada evolves is not counted twice for Shedinja', async () => {
-  const party = [member('nincada', { id: 'n' })]
+  const party = [member('nincada', { id: 'n', xp: 0 })]
   const old = { at: now - 60_000, xp: { n: xpForLevel(25) }, money: 0 }
   const store = { save: { ...SAVE, party, box: [] }, 'xp:old': old }
   cores.put('a', { format: FORMAT, state: 'live', writers: {}, store: JSON.stringify(store) })
@@ -267,4 +286,161 @@ test('XP that the other computer adds to the save as Nincada evolves is not coun
       ['shedinja', xpForLevel(25)],
     ],
   )
+})
+
+// ── Those caught before Pokémon came with a level, or by a computer with an older version ──
+
+const base = (m: Member) => xpForLevel(startLevel(m))
+const caught = (species: string, id: string, more = {}): Member =>
+  member(species, { id, gender: 'male', xp: 0, isCaught: true, ...more })
+const LIFTED = 'Pokémon now come at a level that fits their kind, so some of yours went up.'
+const before = () => [caught('charizard', 'z'), caught('eevee', 'e'), caught('pidgey', 'g', { xp: 5000 })]
+const doc = (): Store => JSON.parse(cores.get('a').value.store)
+const ledgers = () =>
+  Object.fromEntries(
+    Object.entries(doc()).flatMap(([key, l]) => (key.startsWith('xp:') ? [[key, loadLedger(l)] as const] : [])),
+  )
+// Everyone's XP with that of the sessions, and the ₽: what a player sees.
+function seen() {
+  const [s, of]: [any, Record<string, Ledger>] = [loadSave(saved()), ledgers()]
+  const extra = extraXp(of, s.folded, s.foldedXp)
+  return {
+    all: new Map<string, Member>(everyone(s).map(m => [m.id, { ...m, xp: m.xp + (extra[m.id] ?? 0) }])),
+    money: balanceOf(s, extraMoney(of, s.folded, s.foldedMoney)),
+  }
+}
+// The document as a computer with an older version writes it: it knows nothing of the levels.
+const olderWrites = (change: (store: any) => object) =>
+  cores.put('a', { ...cores.get('a').value, store: JSON.stringify(change(doc())) })
+
+test('two computers that open a save from before at once lift each one once, tell it once and pay nothing', async () => {
+  fill({ party: before(), box: [caught('venusaur', 'v')] })
+  const { money } = seen()
+  const [a, b] = await Promise.all([player('a'), player('b')])
+  await advance(30_000)
+  const wanted = [base(caught('charizard', 'z')), base(caught('eevee', 'e')), 5000, base(caught('venusaur', 'v'))]
+  assert.deepEqual(
+    everyone().map(m => m.xp),
+    wanted,
+  )
+  assert.deepEqual([...a.toasts, ...b.toasts], [LIFTED])
+  assert.equal(seen().money, money)
+  // And with the mod loaded again.
+  a.stop()
+  const again = await player('a')
+  await advance(30_000)
+  assert.deepEqual(again.toasts, [])
+  assert.deepEqual(
+    everyone().map(m => m.xp),
+    wanted,
+  )
+})
+
+test('a lift whose answer is lost, or that never lands as the mod is loaded again, is made once', async () => {
+  for (const drop of ['before', 'after'] as const) {
+    fill({ party: before(), box: [] })
+    cores.dropNext = drop
+    const a = await player('a')
+    a.stop()
+    await player('a')
+    await advance(30_000)
+    assert.deepEqual(
+      everyone().map(m => m.xp),
+      [base(caught('charizard', 'z')), base(caught('eevee', 'e')), 5000],
+    )
+  }
+})
+
+test('XP of a session still to be added counts towards the level, whichever version adds it', async () => {
+  for (const isOlder of [true, false]) {
+    fill({ party: before(), box: [] })
+    const own: Ledger = { at: now, xp: { z: 700, e: 100, g: 9 }, money: 80 }
+    olderWrites(store => ({ ...store, 'xp:gone': own }))
+    const { money } = seen()
+    const a = await player('a')
+    await advance(15_000)
+    const wanted = [base(caught('charizard', 'z')), base(caught('eevee', 'e')), 5009]
+    const now_ = () => [...seen().all.values()].map(m => m.xp)
+    assert.deepEqual([now_(), seen().money], [wanted, money])
+    if (isOlder)
+      olderWrites(({ 'xp:gone': gone, save, ...store }) => ({ ...store, save: foldLedger(loadSave(save), 'xp:gone', own) })) // prettier-ignore
+    else {
+      now += 25 * 60 * 60_000
+      for (let i = 0; i < 4; i++) await advance(310_000)
+    }
+    assert.equal(ledgers()['xp:gone'], undefined)
+    await advance(15_000)
+    assert.deepEqual([now_(), seen().money], [wanted, money])
+    a.stop()
+  }
+})
+
+test('one that an older version catches is at its level at the next look, and what it earned there stays', async () => {
+  fill({ party: [eevee('p')] })
+  const b = await player('b')
+  olderWrites(({ save, ...store }) => ({
+    ...store,
+    save: {
+      ...save,
+      party: [...save.party, caught('ivysaur', 'i')],
+      box: [...save.box, caught('mew', 'w', { xp: 9 })],
+    },
+  }))
+  await advance(15_000)
+  const { all } = seen()
+  assert.deepEqual([all.get('i')!.xp, all.get('w')!.xp], [base(caught('ivysaur', 'i')), base(caught('mew', 'w'))])
+  await b.earn(30)
+  await advance(5000)
+  assert.ok(seen().all.get('p')!.xp >= xpForLevel(20) + 30)
+  assert.ok(seen().all.get('i')!.xp > base(caught('ivysaur', 'i')))
+})
+
+test('an earlier copy of the save put back, from before the lift, is lifted to the same levels, not further', async () => {
+  fill({ party: before(), box: [] })
+  olderWrites(store => ({ ...store, 'xp:gone': { at: now, xp: { z: 700, g: 9 }, money: 80 } }))
+  const [copy, { money }] = [doc(), seen()]
+  const a = await player('a')
+  await advance(15_000)
+  await a.earn(30)
+  await advance(5000)
+  assert.equal(seen().all.get('g')!.xp, 5039)
+  olderWrites(() => copy)
+  await advance(15_000)
+  const wanted = [base(caught('charizard', 'z')), base(caught('eevee', 'e')), 5009]
+  assert.deepEqual([[...seen().all.values()].map(m => m.xp), seen().money], [wanted, money])
+  // The copy doesn't know that it was told, and they did go up once more.
+  assert.deepEqual(a.toasts, [LIFTED, LIFTED])
+})
+
+test('the lift is told once for a party: not by a second computer or start, nor for one an older version catches', async () => {
+  // Nobody to lift, and a new player: nothing is told.
+  fill({ party: [eevee('p')], box: [] })
+  const sound = await player('a')
+  await advance(15_000)
+  sound.stop()
+  fill({ party: [], box: [] })
+  const empty = await player('a')
+  await advance(15_000)
+  empty.stop()
+  assert.deepEqual([sound.toasts, empty.toasts.filter(t => t === LIFTED)], [[], []])
+
+  fill({ party: before(), box: [] })
+  const [a, b] = await Promise.all([player('a'), player('b')])
+  await advance(15_000)
+  assert.deepEqual([...a.toasts, ...b.toasts], [LIFTED])
+  const { money } = seen()
+  // One an older version catches: while both are there, and while neither is.
+  for (const isThere of [true, false]) {
+    if (!isThere) (a.stop(), b.stop())
+    const id = isThere ? 'i' : 'j'
+    olderWrites(({ save, ...store }) => ({
+      ...store,
+      save: { ...save, box: [...(save.box ?? []), caught('ivysaur', id)] },
+    }))
+    const late = isThere ? [] : await Promise.all([player('a'), player('b')])
+    await advance(15_000)
+    assert.equal(seen().all.get(id)!.xp, base(caught('ivysaur', id)))
+    assert.deepEqual([...a.toasts, ...b.toasts, ...late.flatMap(p => p.toasts)], [LIFTED])
+  }
+  assert.equal(seen().money, money)
 })

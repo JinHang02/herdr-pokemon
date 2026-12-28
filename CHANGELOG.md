@@ -11,6 +11,7 @@
 - The windows have large pictures of Pokémon and items, loaded when they are first seen, 100 MB at most. All 48 items have their real pictures.
 - Better balls: the Mart sells Great, Ultra, Net, Dusk and Timer Balls, and the Poké Ball stays free. Once you own one, while a wild Pokémon is out, the sign in the money's place shows the ball that flies next; point at it to see your other balls with their chances, and click one to use it. A ball that misses comes back, one that would do no better than the free one stays in the Bag, and each computer of a shared party keeps its own choice.
 - While a wild Pokémon is out, the game shows one message at a time. What nobody had time to read comes once it is gone.
+- Wild Pokémon come at a level that fits them, no longer all at Lv 1: a Pidgey at 6 to 16, a Venusaur at 32 to 42, a Mewtwo at 50 to 60. The message says it as one appears and as it is caught. A first partner starts at Lv 5. Those you have are lifted once to the level of their kind: nobody goes down, evolves or earns ₽ by it. Partners, and others of their kind caught with a ball, are lifted to Lv 5.
 - Wild Pokémon wait while a window is open. A window takes the game's last message off the screen, and tells it again after it closes when there was no time to read it.
 - From the windows a Pokémon evolves without a net too: what evolves into what is in the mod.
 - Computers that share a party have to be updated together: see docs/UPDATE.md.

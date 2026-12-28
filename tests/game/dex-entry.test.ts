@@ -15,8 +15,8 @@ import { begin, cmd, KIT, member } from './world'
 // Two Eevee (the lead and one in the PC box), a Pikachu, and a Pokédex that has caught Eevee.
 const saved = (): Save => ({
   ...emptySave(),
-  party: [member('eevee', { xp: xpForLevel(12) }), member('pikachu')],
-  box: [member('eevee', { xp: xpForLevel(3) })],
+  party: [member('eevee', { xp: xpForLevel(32) }), member('pikachu')],
+  box: [member('eevee', { xp: xpForLevel(23) })],
   dex: { eevee: { seen: 2, shiny: 0, first: 0, caught: 1 }, pikachu: { seen: 1, shiny: 0, first: 0 } },
 })
 
@@ -31,7 +31,7 @@ test('/pokedex <name>: its number, types, Pokédex counts, evolutions, forms and
       '#3 Eevee · Normal · common · caught ✓ (2 seen, 1 caught, 0 shiny)',
       'Evolves into: Vaporeon (Water Stone) · Jolteon (Thunder Stone) · Flareon (Fire Stone) · Espeon (friendship, by day) · Umbreon (friendship, at night) · Leafeon (Leaf Stone) · Glaceon (Ice Stone) · Sylveon (Lv 30)',
       'Forms: none',
-      'You have: Eevee Lv 12 (lead) · Eevee Lv 3 (PC Box #1)',
+      'You have: Eevee Lv 32 (lead) · Eevee Lv 23 (PC Box #1)',
     ].join('\n'),
   )
   // Seen, not caught; what it evolves from; a final stage.
@@ -47,7 +47,7 @@ test('/pokedex <name>: its number, types, Pokédex counts, evolutions, forms and
   const pikachu = await cmd($, 'pokedex', 'PIKACHU')
   expect(pikachu).toContain('#1 Pikachu · Electric · common · not caught yet (1 seen, 0 caught, 0 shiny)')
   expect(pikachu).toContain('Evolves into: Raichu (Thunder Stone) · Raichu (Alola) (Thunder Stone)')
-  expect(pikachu).toContain('You have: Pikachu Lv 1 (party)')
+  expect(pikachu).toContain('You have: Pikachu Lv 20 (party)')
   // An unseen legendary that doesn't evolve.
   const mewtwo = await cmd($, 'pokedex', 'mewtwo')
   expect(mewtwo).toContain('#32 Mewtwo · Psychic · legendary · not seen yet')
@@ -167,12 +167,12 @@ test('/pokedex <name> asks PokeAPI nothing: all it tells is there without a conn
 test('/pokedex <name> names six of yours, counts the rest, and fits a narrow terminal', KIT, async ($, on) => {
   await begin($, on, {
     ...saved(),
-    box: Array.from({ length: 8 }, (_, i) => member('eevee', { xp: xpForLevel(i + 2) })),
+    box: Array.from({ length: 8 }, (_, i) => member('eevee', { xp: xpForLevel(i + 22) })),
   })
   const wide = await cmd($, 'pokedex', 'eevee')
   expect(wide).toContain(
-    'You have: Eevee Lv 12 (lead) · Eevee Lv 2 (PC Box #1) · Eevee Lv 3 (PC Box #2) · Eevee Lv 4 (PC Box #3) · ' +
-      'Eevee Lv 5 (PC Box #4) · Eevee Lv 6 (PC Box #5) · … and 3 more',
+    'You have: Eevee Lv 32 (lead) · Eevee Lv 22 (PC Box #1) · Eevee Lv 23 (PC Box #2) · Eevee Lv 24 (PC Box #3) · ' +
+      'Eevee Lv 25 (PC Box #4) · Eevee Lv 26 (PC Box #5) · … and 3 more',
   )
   for (const columns of [40, 60, 80]) {
     const text = await sized($, 'eevee', columns)
@@ -197,7 +197,7 @@ test('bare /pokedex keeps the whole Pokédex and the party', KIT, async ($, on) 
   const all = await cmd($, 'pokedex')
   const [dex, party] = all.split('\n\n')
   expect(dex).toBe(formatDex(w.saveNow()))
-  expect(party).toMatch(/^Your party:\n {2}Lead {2}Eevee {4}Lv 12 /)
+  expect(party).toMatch(/^Your party:\n {2}Lead {2}Eevee {4}Lv 32 /)
   expect(await cmd($, 'pokedex', '   ')).toBe(all)
   expect(await cmd($, 'pokedex', 'shiny')).toBe(all)
 })

@@ -124,7 +124,8 @@ test('Rattata and Alolan Rattata as random visitors count once for Kanto', { tim
   )
   await banded($)
   const kanto = seenOf(w, KANTO)
-  const came = (name: string) => w.toasts.some(t => t.endsWith(`A wild ${name} appeared! Click it to throw a ball.`))
+  const came = (name: string) =>
+    w.toasts.some(t => t.replace(/ \(Lv \d+\)/, '').endsWith(`A wild ${name} appeared! Click it to throw a ball.`))
   for (let i = 0; i < 600 && !(came('Rattata') && came('Rattata (Alola)')); i++) {
     await cmd($, 'pokemon-play', 'wild')
     await w.clock.advance(5_000)
@@ -197,7 +198,7 @@ test(
     for (let i = 0; i < 40 && (await cmd($, 'pokemon-play', 'wild')).endsWith('is still here.'); i++)
       await w.clock.advance(1_000)
     expect(w.toasts.filter(t => /appeared! Click it to throw a ball\.$/.test(t)).at(-1)).toMatch(
-      /A wild Chikorita appeared! Click it to throw a ball\.$/,
+      /A wild Chikorita \(Lv \d+\) appeared! Click it to throw a ball\.$/,
     )
   },
 )
@@ -317,7 +318,7 @@ test('/pokemon pikachu counts Pikachu seen, Kanto up by one', KIT, async ($, on)
 
 test('/pokemon add chikorita in Kanto with Johto locked: it joins, Johto stays locked', KIT, async ($, on) => {
   const w = await begin($, on, { ...emptySave(), party: [member('eevee')] }, TALL, undefined, pikachuAndChikorita())
-  expect(await cmd($, 'pokemon', 'add chikorita')).toMatch(/Chikorita joined your party!/)
+  expect(await cmd($, 'pokemon', 'add chikorita')).toMatch(/Chikorita \(Lv \d+\) joined your party!/)
   expect(w.saveNow().party.map(m => m.species)).toContain('chikorita')
   expect(unlockedOf(w.saveNow().journey)).toEqual([KANTO])
 })
@@ -328,7 +329,7 @@ test('an owned Johto Pokémon in the box leads in Kanto with Johto locked', KIT,
     party: [member('eevee')],
     box: [member('crobat', { id: 'bat', next: [] })],
   })
-  expect(await cmd($, 'pokemon', 'crobat')).toMatch(/^Crobat \(Lv 1\) came out of the PC Box to lead your party\./)
+  expect(await cmd($, 'pokemon', 'crobat')).toMatch(/^Crobat \(Lv 50\) came out of the PC Box to lead your party\./)
   expect(w.saveNow().party[0]?.id).toBe('bat')
   expect(unlockedOf(w.saveNow().journey)).toEqual([KANTO])
 })
@@ -391,7 +392,7 @@ test('a Charmander from /pokemon add that evolves into Charmeleon counts for Kan
     party: [member('eevee')],
     bag: { 'rare-candy': 15 },
   })
-  expect(await cmd($, 'pokemon', 'add charmander')).toMatch(/Charmander joined your party!/)
+  expect(await cmd($, 'pokemon', 'add charmander')).toMatch(/Charmander \(Lv \d+\) joined your party!/)
   const kanto = seenOf(w, KANTO)
   for (let i = 0; i < 15; i++) await cmd($, 'pokemon', 'give rare candy charmander')
   await until($, () => w.saveNow().party.some(m => m.species === 'charmeleon'))

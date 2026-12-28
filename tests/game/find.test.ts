@@ -34,8 +34,8 @@ const rows = (text: string, s = twins()) => {
 test('twins get a row each, numbered among the places the command looks in', () => {
   expect(rows('/pokemon release ee')).toEqual([
     { text: 'eevee 1', label: 'eevee 1', description: 'Eevee ♂ · Lv 12 · party · holds Lucky Egg' },
-    { text: 'eevee 2', label: 'eevee 2', description: 'Eevee ♀ · Lv 1 · party' },
-    { text: 'eevee 3', label: 'eevee 3', description: '✨ Eevee ♂ · Lv 1 · PC Box' },
+    { text: 'eevee 2', label: 'eevee 2', description: 'Eevee ♀ · Lv 20 · party' },
+    { text: 'eevee 3', label: 'eevee 3', description: '✨ Eevee ♂ · Lv 20 · PC Box' },
   ])
   // The party alone: the box's Eevee is no third.
   expect(rows('/pokemon deposit ee').map(r => r.text)).toEqual(['eevee 1', 'eevee 2'])
@@ -49,15 +49,15 @@ test('twins get a row each, numbered among the places the command looks in', () 
       .map(r => [r.text, r.description]),
   ).toEqual([
     ['eevee 1', 'Eevee ♂ · Lv 12 · party · holds Lucky Egg · make it lead'],
-    ['eevee 2', 'Eevee ♀ · Lv 1 · party · make it lead'],
-    ['eevee 3', '✨ Eevee ♂ · Lv 1 · PC Box · make it lead'],
+    ['eevee 2', 'Eevee ♀ · Lv 20 · party · make it lead'],
+    ['eevee 3', '✨ Eevee ♂ · Lv 20 · PC Box · make it lead'],
   ])
   // `box eevee 2` would be a page, and find reads no number: one row each.
   expect(rows('/pokemon box ee').map(r => r.text)).toEqual(['eevee'])
   expect(rows('/pokemon find ee').map(r => r.text)).toEqual(['eevee'])
   // One of a name keeps its plain row.
   expect(rows('/pokemon release char')).toEqual([
-    { text: 'charmander', label: 'charmander', description: 'Charmander ♂ · Lv 1 · PC Box' },
+    { text: 'charmander', label: 'charmander', description: 'Charmander ♂ · Lv 15 · PC Box' },
   ])
   expect(rows('/pokemon deposit pika').map(r => r.text)).toEqual(['pikachu'])
 })
@@ -107,7 +107,7 @@ test('a twin row run as the command acts on that one, without asking which', KIT
   expect(held()).toBe('p:- e1:lucky-egg e2:- e3:- c:-')
   const lead = rows('/pokemon ee', w.saveNow()).map(r => r.text)
   expect(await cmd($, 'pokemon', lead[2])).toBe(
-    '✨ Eevee ♂ (Lv 1) came out of the PC Box to lead your party. Pikachu ♀ (Lv 1) went into the PC Box.',
+    '✨ Eevee ♂ (Lv 20) came out of the PC Box to lead your party. Pikachu ♀ (Lv 20) went into the PC Box.',
   )
   expect(w.saveNow().party.map(m => m.id)).toEqual(['e3', 'e1', 'e2'])
 })
@@ -161,7 +161,7 @@ test('find searches the party and the PC Box together, by name, shiny, level or 
   ])
   // A form, by its own words or plainly by the species.
   expect(find('alolan vulpix').split('\n')[0]).toBe('1 Vulpix (Alola) in your party and PC Box:')
-  expect(find('vulpix').split('\n')[1]).toBe('  Vulpix (Alola) ♀  Lv 1  PC Box #3')
+  expect(find('vulpix').split('\n')[1]).toBe('  Vulpix (Alola) ♀  Lv 20  PC Box #3')
   expect(find('eevve')).toBe('Did you mean Eevee? Run /pokemon find eevee')
   expect(find('shiny eevve')).toBe('Did you mean Eevee? Run /pokemon find shiny eevee')
   expect(find('shiny charmander')).toBe('No shiny Charmander in your party or PC Box.')
@@ -205,7 +205,10 @@ test('find is in both helps, within their widths, and reads without writing', KI
   expect(POKEMON_HELP).toContain('find <name>')
   expect(ALL_HELP).toContain('find <name>')
   expect(POKEMON_HELP.split('\n').filter(l => [...l].length > 55)).toEqual([])
-  const w = await begin($, on, many())
+  // At levels they can be at in a game: none comes at Lv 5.
+  const up = (m: Member) => ({ ...m, xp: m.xp + xpForLevel(31) })
+  const s = { ...many(), party: many().party.map(up), box: many().box?.map(up) }
+  const w = await begin($, on, s)
   // What find could change: who is where, holding what, at what XP; and the Bag.
   const state = () =>
     JSON.stringify([
@@ -214,9 +217,10 @@ test('find is in both helps, within their widths, and reads without writing', KI
       w.saveNow().bag,
     ])
   const before = state()
-  expect(await cmd($, 'pokemon', 'find eevee')).toBe(find('eevee'))
-  expect(await cmd($, 'pokemon', 'find shiny')).toBe(find('shiny'))
-  expect(await cmd($, 'pokemon', 'find lv 5')).toBe(find('lv 5'))
+  expect(await cmd($, 'pokemon', 'find eevee')).toBe(find('eevee', s))
+  expect(await cmd($, 'pokemon', 'find shiny')).toBe(find('shiny', s))
+  expect(find('lv 31', s)).toContain('2 Pokémon at Lv 31')
+  expect(await cmd($, 'pokemon', 'find lv 31')).toBe(find('lv 31', s))
   expect(await cmd($, 'pokemon', 'find eevve')).toBe('Did you mean Eevee? Run /pokemon find eevee')
   expect(await cmd($, 'pokemon', 'find')).toContain('/pokemon find <name>')
   expect(state()).toBe(before)

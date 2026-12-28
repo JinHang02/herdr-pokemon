@@ -15,7 +15,7 @@ const twins = () => {
 test('deposit, release and lead by id act on that twin only', KIT, async ($, on) => {
   const { a, b, s } = twins()
   const w = await begin($, on, s)
-  expect(await cmd($, 'pokemon', `deposit ${memberQuery(b)}`)).toBe('Eevee (Lv 1) went into the PC Box.')
+  expect(await cmd($, 'pokemon', `deposit ${memberQuery(b)}`)).toBe('Eevee (Lv 20) went into the PC Box.')
   expect(w.saveNow().party.map(m => m.id)).toEqual([s.party[0]?.id, a.id])
   expect(w.saveNow().box?.map(m => m.id)).toEqual([b.id])
   expect(await cmd($, 'pokemon', `release ${memberQuery(b)}`)).toContain('Eevee')

@@ -355,10 +355,7 @@ test('a partner of the needed type put away in another session while the sprite 
 test('a twin that is ready evolves by its number', async ($, on) => {
   const w = await begin($, on, {
     ...emptySave(),
-    party: [
-      member('charmander', { id: 'a', xp: xpForLevel(5) }),
-      member('charmander', { id: 'b', xp: xpForLevel(16) }),
-    ],
+    party: [member('charmander', { id: 'a' }), member('charmander', { id: 'b', xp: xpForLevel(16) })],
   })
   await until($, () => w.toasts.length > 0)
   expect(w.toasts).toEqual(['Charmander is ready to evolve! Click it in the strip, then EVOLVE.'])

@@ -319,8 +319,9 @@ test(
     expect(reply.text).toBe(STILL_WORKING)
     net.stall = undefined
     release()
-    for (let t = 0; t < 20 && !w.toasts.includes('Eevee joined your party!'); t++) await w.clock.advance(100)
-    expect(w.toasts.filter(t => t === 'Eevee joined your party!')).toHaveLength(1)
+    const joined = () => w.toasts.filter(t => /^(✨ Shiny! )?Eevee \(Lv \d+\) joined your party!$/.test(t))
+    for (let t = 0; t < 20 && !joined().length; t++) await w.clock.advance(100)
+    expect(joined()).toHaveLength(1)
     expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee'])
   },
 )

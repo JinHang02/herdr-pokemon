@@ -144,7 +144,7 @@ for (const [what, download, again] of [
     t.after(copy())
     await until(() => view() && walking(game).length)
     const wild = () => (game.state() as { wild: { name: string } | null }).wild?.name
-    const isTold = () => box.toasts.some(text => text.includes('A wild Vaporeon appeared!'))
+    const isTold = () => box.toasts.some(text => /A wild Vaporeon \(Lv \d+\) appeared!/.test(text))
     const asked = game.command('pokemon-play', 'wild vaporeon')
     await sleep(500)
     assert.deepEqual([wild(), isTold(), walking(game)], [undefined, false, ['pikachu']])
@@ -162,7 +162,7 @@ for (const [what, download, again] of [
 test('one that is ready to evolve is told to be clicked in the strip only if it is there', async t => {
   const next = [{ species: 'charmeleon', form: 'regular', way: { kind: 'level' as const, level: 16 } }]
   const party = ['a', 'b'].map((id, i) =>
-    member(i ? 'charmander' : 'mew', { id, xp: xpForLevel(20), next, gender: 'male', nickname: i ? 'Here' : 'Gone' }),
+    member(i ? 'charmander' : 'mew', { id, xp: xpForLevel(60), next, gender: 'male', nickname: i ? 'Here' : 'Gone' }),
   )
   const { game, box, copy, until, view } = await open({ [STORE]: JSON.stringify({ save: { ...save, party } }) })
   box.download = url => (url.endsWith('regular/mew') ? new Promise(() => {}) : null)
@@ -942,7 +942,7 @@ test('a copy of the shared party put in store.json is played on, with nothing lo
   const theirs = {
     save: {
       ...save,
-      party: [member('pikachu', { id: 'p', xp: 400 })],
+      party: [member('pikachu', { id: 'p' })],
       box: [member('rattata', { id: 'r' })],
       bag: { 'fire-stone': 2 },
       earned: 7000,
@@ -1090,10 +1090,10 @@ test("the game's messages wait while a window is open; after it those come that 
     'Nobody is ready to evolve! Click it in the strip, then EVOLVE.',
   ])
     game.toast(text)
-  game.toast('A wild Mew appeared! Click it to throw a ball.')
-  game.toast('A wild Abra appeared! Click it to throw a ball.')
+  game.toast('A wild Mew (Lv 50) appeared! Click it to throw a ball.')
+  game.toast('A wild Abra (Lv 7) appeared! Click it to throw a ball.')
   const { state } = game
-  mock.method(game, 'state', () => ({ ...state(), wild: { name: 'Abra' } }))
+  mock.method(game, 'state', () => ({ ...state(), wild: { name: 'Abra', level: 7 } }))
   game.toast('Gotcha! Abra was caught!')
   mock.method(game, 'desk', () => ({ party: [{ ...a, name: 'Kakuna', ready: 'yes' }] }))
   game.toast('Kakuna is ready to evolve! Click it in the strip, then EVOLVE.')
@@ -1101,7 +1101,7 @@ test("the game's messages wait while a window is open; after it those come that 
   game.opened(false)
   assert.deepEqual(box.toasts, [
     'Eevee evolved!',
-    'A wild Abra appeared! Click it to throw a ball.',
+    'A wild Abra (Lv 7) appeared! Click it to throw a ball.',
     'Kakuna is ready to evolve! Click it in the strip, then EVOLVE.',
   ])
   game.toast('Hello')
@@ -1187,7 +1187,7 @@ test('a wild Pokémon due while a window is open comes a moment after it, once, 
   assert.equal(wildIn(game), null, 'not at the same instant')
   box.later += 5000
   await until(() => wildIn(game))
-  assert.match(box.toasts.join(), /^(✨ Shiny! )?A wild \S.* appeared! Click it to throw a ball\.$/)
+  assert.match(box.toasts.join(), /^(✨ Shiny! )?A wild \S.* \(Lv \d+\) appeared! Click it to throw a ball\.$/)
 })
 
 test('a party that dozed off under an open window is up again once it closes, and has its visitor; one at rest stays so', async t => {
@@ -1292,7 +1292,7 @@ test('one asked for under an open window comes at once, and is told of after it'
   assert.ok(wildIn(game)!.isOut)
   assert.deepEqual(box.toasts, [])
   game.opened(false)
-  assert.match(box.toasts.join(), /^(✨ Shiny! )?A wild Raichu appeared!/)
+  assert.match(box.toasts.join(), /^(✨ Shiny! )?A wild Raichu \(Lv \d+\) appeared!/)
 })
 
 test('a change from a window is made and answered though the window has closed, one at a time', async t => {

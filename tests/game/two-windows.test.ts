@@ -93,7 +93,7 @@ test(
     const caught = readBefore(w, other, 'pokemon add caterpie', 3, async () =>
       expect(await cmd($, 'pokemon', 'buy fire stone')).toMatch(/^Bought a Fire Stone!/),
     )
-    expect(await caught).toMatch(/Caterpie joined your party!/)
+    expect(await caught).toMatch(/Caterpie \(Lv \d+\) joined your party!/)
     await cmd($, 'pokemon', 'party')
     expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee', 'caterpie'])
     expect(w.saveNow().bag).toEqual({ 'fire-stone': 1 })
@@ -109,7 +109,7 @@ test(
     await cmd($, 'pokemon', 'party')
     const other = await otherWindow(w.store)
     const bought = readBefore(w, other, 'pokemon buy fire stone', 2, async () =>
-      expect(await cmd($, 'pokemon', 'add caterpie')).toMatch(/Caterpie joined your party!/),
+      expect(await cmd($, 'pokemon', 'add caterpie')).toMatch(/Caterpie \(Lv \d+\) joined your party!/),
     )
     expect(await bought).toMatch(/^Bought a Fire Stone!/)
     await w.clock.advance(10_000)

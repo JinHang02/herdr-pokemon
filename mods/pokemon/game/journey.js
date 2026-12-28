@@ -2,6 +2,7 @@
 // startFreshIfUndecided) and their result, Change; ALREADY_CHOSEN.
 import { newJourney, nextOf, TICKET_PRICE, ticketState } from './travel-regions.js'
                                                     
+import { STARTER_LEVEL } from './levels.js'
 import {
   balanceOf,
   BOX_FULL,
@@ -12,6 +13,7 @@ import {
   speciesName,
   STARTING_MONEY,
   storeCaught,
+  xpForLevel,
 } from './save.js'
                                                   
 
@@ -84,7 +86,7 @@ export function chooseStarter(save      , r              , m        , now       
   if (!r.starters.includes(m.species))
     return refuse(save, `${speciesName(m.species)} isn't one of ${r.name}'s starters.`)
   const counted = recordCaught(recordSeen(save, m.species, m.isShiny, now), m.species, now)
-  const kept = storeCaught(counted, { ...m, isCaught: true })
+  const kept = storeCaught(counted, { ...m, xp: xpForLevel(STARTER_LEVEL), isCaught: true })
   if (!kept.isStored) return refuse(save, `${BOX_FULL} Your party is full too. ${MAKE_ROOM}`)
   const name = speciesName(m.species)
   return {

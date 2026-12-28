@@ -3,11 +3,13 @@ import { isDeepStrictEqual } from 'node:util'
 
 import type { Act, Answer, Desk } from '../../src/game/desk'
 import { itemById, MAX_BAG } from '../../src/game/items'
+import { lifted } from '../../src/game/levels'
 import {
   callOf,
   emptySave,
   extraMoney,
   extraXp,
+  foldLedger,
   level,
   loadLedger,
   loadSave,
@@ -80,6 +82,9 @@ function apart(a: any, b: any): string {
   return key === undefined ? 'the order' : `${key}: ${apart(a[key], b[key])}`
 }
 
+// The XP `m` came with. Whoever has less is lifted to it, once, by any write.
+const leastOf = (m: Member, save: Save) => lifted({ ...save, party: [{ ...m, xp: 0 }], box: [] }).party[0]!.xp
+
 const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0)
 
 /** Every way in which `next` can't come after `was`. `asked`: what the computer that wrote it was asked. */
@@ -116,9 +121,17 @@ function faults(was: View, next: View, raw: Store, asked: Asked[], isAuto: boole
     if (!now || now.seen < entry.seen || (now.caught ?? 0) < (entry.caught ?? 0) || now.shiny < entry.shiny)
       wrong.push(`the Pokédex forgot a ${species}`)
   }
-  for (const [id, xp] of was.xp)
-    if (next.mons.has(id) && next.xp.get(id)! < xp) wrong.push(`${id} lost XP: ${xp} to ${next.xp.get(id)}`)
   const paid = next.earned - was.earned
+  // What each had as this was written, lifted or not; and it rises only by what was paid, half as much again with a Lucky
+  // Egg, or by a Rare Candy.
+  const had = new Map([...was.mons].map(([id, m]) => [id, Math.max(was.xp.get(id)!, leastOf(m, was.save))]))
+  for (const [id, xp] of was.xp) {
+    const now = next.xp.get(id)
+    if (now === undefined) continue
+    if (now < xp) wrong.push(`${id} lost XP: ${xp} to ${now}`)
+    const candy = was.items['rare-candy'] === next.items['rare-candy'] ? 0 : 8 * level(now)
+    if (now > had.get(id)! + (paid / 10) * 1.5 + candy) wrong.push(`${id} has ${now} XP, where it had ${xp}: ₽ ${paid}`)
+  }
   if (paid < 0) wrong.push(`earned ₽ ${paid}`)
   const spent = (save.spent ?? 0) - (was.save.spent ?? 0)
   const changes = {
@@ -149,9 +162,13 @@ function faults(was: View, next: View, raw: Store, asked: Asked[], isAuto: boole
     tickets: save.journey.tickets.length - was.save.journey.tickets.length,
     region: save.journey.current !== was.save.journey.current,
   }
-  // Shedinja has the XP of the one it comes from, and any other newcomer none.
+  // Shedinja has the XP of the one it comes from, and any other newcomer that of its level.
   const most = Math.max(0, ...changes.grown.map(id => next.xp.get(id)!))
-  for (const id of came) if (next.xp.get(id)! > most) wrong.push(`${id} came with ${next.xp.get(id)} XP, not ${most}`)
+  for (const id of came) {
+    const m = next.mons.get(id)!
+    const due = m.species === 'shedinja' ? most : leastOf(m, save)
+    if (next.xp.get(id) !== due) wrong.push(`${id} came with ${next.xp.get(id)} XP, not ${due}`)
+  }
   const used = sum(Object.fromEntries(Object.entries(changes.items).filter(([, n]) => n < 0)))
   const isQuiet =
     !came.length &&
@@ -228,7 +245,7 @@ function faults(was: View, next: View, raw: Store, asked: Asked[], isAuto: boole
     } else if (it.do === 'candy') {
       only('items')
       // What another computer earned for it in the same moment may count as earned after the candy.
-      const [least, grew] = [xpForLevel(it.level), next.xp.get(it.id)! - was.xp.get(it.id)!]
+      const [least, grew] = [xpForLevel(it.level), next.xp.get(it.id)! - had.get(it.id)!]
       if (
         changes.items['rare-candy'] !== -1 ||
         next.xp.get(it.id)! < least ||
@@ -314,6 +331,7 @@ const WEIGHTS: Record<string, number> = {
   stop: 1.5,
   twin: 1.5,
   damage: 1,
+  older: 2,
 }
 const CALM = [
   'kill',
@@ -396,7 +414,10 @@ function startOf(name: string, random: () => number): Store {
   }
   // As a real one holds them.
   const loaded = loadSave(JSON.parse(JSON.stringify(save)))
-  return { save: { ...loaded, version: SAVE_VERSION }, together: { at: 0, ms: {} }, imported: true }
+  // What a session of before earned, which nobody has added to the save yet.
+  const xp = Object.fromEntries(loaded.party.map(m => [m.id, Math.floor(random() * 900)]))
+  const old = random() < 0.4 ? { 'xp:old': { at: Date.UTC(2026, 11, 22, 20), xp, money: 500 } } : {}
+  return { save: { ...loaded, version: SAVE_VERSION }, together: { at: 0, ms: {} }, imported: true, ...old }
 }
 
 // What the agents of a computer earned, in XP.
@@ -467,12 +488,13 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
     if (isShared && m.id === 'a') {
       m.files.set(STORE, JSON.stringify({ ...store, shared: 'here', save: { ...store.save, version: 1000 } }))
       const { size: _, isOff: __, ...save } = store.save
+      const { imported: ___, ...rest } = store
       m.doc = {
         value: {
           format: FORMAT,
           state: 'live',
           writers: {},
-          store: JSON.stringify({ save, together: store.together }),
+          store: JSON.stringify({ ...rest, save }),
         },
         version: 1,
       }
@@ -898,6 +920,23 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
       if (to) return wish(m, { do: 'use', id: to.id, name: world.nameOf(to) })
     },
     stop: m => wish(m, { do: 'stop' }),
+    // A computer with an older version, which knows no levels, puts one it caught into the shared party, or adds to the
+    // save what a session earned.
+    older(m, [r]) {
+      const on = macOf(homeOf(m))!
+      if (on.doc.value?.state !== 'live') return
+      const store = storeOf(on)
+      const ledger = Object.keys(store).find(key => key.startsWith('xp:') && !store.save.folded?.includes(key))
+      if (r! < 0.5 && ledger)
+        store.save = { ...foldLedger(loadSave(store.save), ledger, loadLedger(store[ledger])), version: SAVE_VERSION }
+      else if ((store.save.box?.length ?? 0) < MAX_BOX)
+        store.save.box = [
+          ...(store.save.box ?? []),
+          member(r! < 0.7 ? 'venusaur' : 'pidgey', { id: `old${++ids}`, xp: 0, isCaught: true }),
+        ]
+      on.doc = { value: { ...on.doc.value, store: JSON.stringify(store) }, version: on.doc.version + 1 }
+      Object.assign(parties.get(on.id)!, { store, view: viewOf(store) })
+    },
   }
   // As the pages of the palette's dialog allow it: their yes leaves a wish and starts Herdr again.
   async function wish(m: Mac, it: { do: 'share' | 'use' | 'stop'; id?: string; name?: string }) {
@@ -984,6 +1023,7 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
         continue
       }
       const { view } = parties.get(home.id)!
+      for (const [id, xp] of view.xp) if (xp < leastOf(view.mons.get(id)!, view.save)) wrong(`${id} has ${xp} XP still`)
       const shown = {
         party: d.party.map(p => [p.id, p.species, p.level, p.held?.id]),
         box: d.box.map(p => [p.id, p.species, p.level, p.held?.id]),

@@ -63,7 +63,7 @@ test('the first word previews the sub-commands it starts, and the Pokémon it co
     'eevee',
   ])
   const eevee = rows('/pokemon ee').find(r => r.text === 'eevee')
-  expect(eevee?.description).toBe('Eevee · Lv 1 · party · holds Lucky Egg · make it lead')
+  expect(eevee?.description).toBe('Eevee · Lv 20 · party · holds Lucky Egg · make it lead')
   // A species you don't have yet, once two letters say which.
   expect(rows('/pokemon bulb')).toContainEqual({ text: 'bulbasaur', description: 'catch Bulbasaur as your lead' })
   expect(rows('/pokemon add bulb')).toContainEqual({ text: 'bulbasaur', description: 'catch Bulbasaur' })
@@ -93,7 +93,7 @@ test('each word that names one of yours previews the right ones', () => {
   expect(texts('/pokemon deposit ')).toEqual(['pikachu', 'eevee'])
   expect(texts('/pokemon release ')).toEqual(['pikachu', 'eevee', 'charmander'])
   expect(texts('/pokemon box ')).toEqual(['charmander'])
-  expect(rows('/pokemon box c')[0]?.description).toBe('Charmander · Lv 1 · PC Box')
+  expect(rows('/pokemon box c')[0]?.description).toBe('Charmander · Lv 15 · PC Box')
   expect(texts('/pokemon evolve ')).toEqual(['pikachu', 'eevee', 'manual', 'auto'])
   expect(texts('/pokemon size ')).toEqual(['small', 'normal', 'auto'])
   expect(texts('/pokemon evolution g')).toEqual(['gradient'])

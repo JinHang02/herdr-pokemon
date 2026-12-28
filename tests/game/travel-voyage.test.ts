@@ -428,7 +428,9 @@ test("the timer's visitor due during the voyage comes only once it has ended, fr
   const end = seen.map(l => l.kind).lastIndexOf('ferry')
   expect(end).toBeGreaterThan(FERRY_MS / 100 - 6)
   expect(seen.slice(0, end + 1).some(l => l.isOut)).toBe(false)
-  expect(appeared()).toEqual(['A wild Chikorita appeared! Click it to throw a ball.'])
+  expect(appeared()).toEqual([
+    expect.stringMatching(/^A wild Chikorita \(Lv \d+\) appeared! Click it to throw a ball\.$/),
+  ])
   expect(regionOf('chikorita')?.id).toBe('johto')
 })
 

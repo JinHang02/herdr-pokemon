@@ -12,6 +12,7 @@ The game does the copying itself. Nothing is converted by hand.
 
 - **Everything in the save comes along:** the party and the PC Box with levels, XP, nicknames, held items and friendship, and the Bag, ₽, Pokédex, regions, tickets and settings.
 - **Claude Code's save is only read.** It stays as it is.
+- **Levels can be higher here.** Whoever is below the level its kind comes with in this game is lifted to it, once. Nobody is lowered.
 - **It is a copy, made once.** From then on the two games are separate: XP earned in one doesn't reach the other.
 - **Two saves can't be merged.** Herdr has either its own party or the one from Claude Code.
 
@@ -135,7 +136,7 @@ If Herdr asks for a first partner instead, it didn't find Claude Code's save whe
 
 ## 4. Check
 
-Run the script of step 1 again. The names in Herdr's party and box, the Bag and the Pokédex must be those of Claude Code. If the person went on playing there meanwhile, small differences are fine. Then ask the person to look at the strip, and to type `party` in **Pokemon…**: it shows the levels.
+Run the script of step 1 again. The names in Herdr's party and box, the Bag and the Pokédex must be those of Claude Code. Levels may be higher in Herdr, never lower. If the person went on playing there meanwhile, small differences are fine. Then ask the person to look at the strip, and to type `party` in **Pokemon…**: it shows the levels.
 
 ### Go back
 

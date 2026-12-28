@@ -148,7 +148,7 @@ test('a number that is part of a name stays in the name; a suggestion keeps a nu
   )
   expect(ids(findMembers(lone, 'porygon 2', ['box'], 'add ', levelOf, NAMES))).toBe('No porygon 2 in your PC Box.')
   expect(ids(findMembers(lone, 'porygon 3', owned, '', levelOf, NAMES))).toBe(
-    'Which Porygon?\n  #1 Porygon Lv 1 (PC Box)\nAdd the number: /pokemon porygon 1',
+    'Which Porygon?\n  #1 Porygon Lv 20 (PC Box)\nAdd the number: /pokemon porygon 1',
   )
   expect(ids(findMembers(lone, 'porygon 1', owned, '', levelOf, NAMES))).toBe('lone')
   const zygarde = { ...emptySave(), party: [member('zygarde', { id: 'plain' })] }
@@ -172,7 +172,7 @@ test('a number below 1 picks no one: it answers with the list', () => {
   for (const query of ['eevee -1', 'eevee 0', 'eevee -2']) {
     const found = findMembers(two, query, ['party'], 'remove ', levelOf)
     expect('error' in found && found.error).toBe(
-      'Which Eevee?\n  #1 Eevee Lv 1 (party)\n  #2 Eevee Lv 1 (party)\nAdd the number: /pokemon remove eevee 2',
+      'Which Eevee?\n  #1 Eevee Lv 20 (party)\n  #2 Eevee Lv 20 (party)\nAdd the number: /pokemon remove eevee 2',
     )
   }
 })
@@ -181,7 +181,7 @@ test('a list of several forms names the species, and each line its form', () => 
   const unowns = { ...emptySave(), party: [member('unown', { form: 'b' }), member('unown', { form: 'a' })] }
   const found = findMembers(unowns, 'unown', ['party'], 'remove ', levelOf)
   expect('choices' in found && formatChoices(found.choices, 'unown', 'remove ', levelOf)).toBe(
-    'Which Unown?\n  #1 Unown (B) Lv 1 (party)\n  #2 Unown (A) Lv 1 (party)\nAdd the number: /pokemon remove unown 2',
+    'Which Unown?\n  #1 Unown (B) Lv 30 (party)\n  #2 Unown (A) Lv 30 (party)\nAdd the number: /pokemon remove unown 2',
   )
 })
 
@@ -265,7 +265,7 @@ test('`shiny` anywhere, a number before or after it: the list is of shiny ones a
   for (const query of ['eevee 3 shiny', 'shiny eevee 3', 'eevee shiny 3'])
     expect([query, ids(findMembers(s, query, both, 'release ', levelOf))]).toEqual([
       query,
-      'Which Eevee?\n  #1 ✨ Eevee Lv 1 (party)\n  #2 ✨ Eevee Lv 1 (PC Box)\nAdd the number: /pokemon release shiny eevee 2',
+      'Which Eevee?\n  #1 ✨ Eevee Lv 20 (party)\n  #2 ✨ Eevee Lv 20 (PC Box)\nAdd the number: /pokemon release shiny eevee 2',
     ])
   for (const query of ['eevee 2 shiny', 'shiny eevee 2', 'eevee shiny 2'])
     expect([query, ids(findMembers(s, query, both, 'release ', levelOf))]).toEqual([query, 's2'])
@@ -297,7 +297,7 @@ test('a suggestion is only of someone it then finds: another form only in the PC
 test('a number past the end of one answers with the list of one', () => {
   const s = { ...emptySave(), party: [member('pikachu'), member('eevee')], box: [member('eevee')] }
   expect(ids(findMembers(s, 'eevee 2', ['party'], 'give water-stone ', levelOf, NAMES))).toBe(
-    'Which Eevee?\n  #1 Eevee Lv 1 (party)\nAdd the number: /pokemon give water-stone eevee 1',
+    'Which Eevee?\n  #1 Eevee Lv 20 (party)\nAdd the number: /pokemon give water-stone eevee 1',
   )
 })
 
@@ -431,7 +431,7 @@ test('`lv 30` anywhere narrows a name to those at that level; a number then pick
     party: [m('pikachu'), m('eevee', { id: 'a', xp: 64 }), m('eevee', { id: 'b' })],
     box: [m('eevee', { id: 'c', xp: 64 }), m('eevee', { id: 'd', xp: 64, isShiny: true })],
   }
-  expect(ids(findMembers(s, 'eevee lv 1', both, 'release ', levelOf))).toBe('b')
+  expect(ids(findMembers(s, 'eevee lv 20', both, 'release ', levelOf))).toBe('b')
   expect(ids(findMembers(s, 'eevee lv 5', both, 'release ', levelOf))).toEqual(['a', 'c', 'd'])
   expect(ids(findMembers(s, 'lv5 eevee 2', both, 'release ', levelOf))).toBe('c')
   expect(ids(findMembers(s, 'eevee 3 level 5', both, 'release ', levelOf))).toBe('d')

@@ -117,7 +117,7 @@ test('MOVE TO PC and RELEASE answer as /pokemon deposit and release do', SLOW, a
   expect(await isMenuOpen(band)).toBe(false)
   const viaMenu = last(w.toasts)
   expect(viaMenu).toBe(await cmd($, 'pokemon', `deposit id ${eevees(w)[0]?.id}`))
-  expect(viaMenu).toBe('Eevee (Lv 1) went into the PC Box.')
+  expect(viaMenu).toBe('Eevee (Lv 20) went into the PC Box.')
   for (const m of w.saveNow().box ?? []) await cmd($, 'pokemon', `add id ${m.id}`)
   await clickOn(band, EEVEE[0], w.clock)
   await choose(band, 'RELEASE')
@@ -125,7 +125,7 @@ test('MOVE TO PC and RELEASE answer as /pokemon deposit and release do', SLOW, a
   expect(eevees(w)).toHaveLength(1)
   const released = last(w.toasts)
   expect(released).toBe(await cmd($, 'pokemon', `release id ${eevees(w)[0]?.id}`))
-  expect(released).toBe('Bye bye, Eevee (Lv 1, party)! It went back to the wild.')
+  expect(released).toBe('Bye bye, Eevee (Lv 20, party)! It went back to the wild.')
 })
 
 test('LEAD answers as /pokemon <name> does', KIT, async ($, on) => {

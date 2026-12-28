@@ -214,7 +214,7 @@ describe('two machines at once', () => {
       bought = a.run('buy fire stone')
       await bought
     }
-    assert.match(await b.run('add caterpie'), /Caterpie joined your party!/)
+    assert.match(await b.run('add caterpie'), /Caterpie \(Lv \d+\) joined your party!/)
     assert.match(await bought!, /^Bought/)
     assert.deepEqual(
       saved().party.map((m: any) => m.species),
@@ -482,7 +482,7 @@ describe('ledgers', () => {
       wake()
       b.wake()
       for (let i = 0; i < 3; i++) await advance(FOLD_ROUND)
-      assert.deepEqual([money(), credit(), saved().party[0].xp], [10_700, WORK_MS, 8])
+      assert.deepEqual([money(), credit(), saved().party[0].xp], [10_700, WORK_MS, xpForLevel(20) + 8])
     })
 })
 
@@ -1482,7 +1482,12 @@ describe('what the windows ask for', () => {
       ['soothe-bell', undefined],
     ],
     ['take', { do: 'take', id: 'y' }, () => [saved().box[1].heldItem, saved().bag['lucky-egg']], [undefined, 1]],
-    ['candy', { do: 'candy', id: 'p', level: 2 }, () => [saved().party[0].xp, saved().bag['rare-candy']], [4, 1]],
+    [
+      'candy',
+      { do: 'candy', id: 'p', level: 21 },
+      () => [saved().party[0].xp, saved().bag['rare-candy']],
+      [xpForLevel(21), 1],
+    ],
     [
       'evolve',
       evolve,
@@ -1599,9 +1604,9 @@ describe('what the windows ask for', () => {
 
   test('what never landed is not told as made because another computer made the same one', async () => {
     const buy = { do: 'buy', id: 'fire-stone', qty: 3 } as const
-    const candy = { do: 'candy', id: 'p', level: 2 } as const
+    const candy = { do: 'candy', id: 'p', level: 21 } as const
     assert.deepEqual(await sameElsewhere(candy), [false, 'It has changed since: look again. Nothing was done.'])
-    assert.deepEqual([saved().party[0].xp, saved().bag['rare-candy']], [4, 1])
+    assert.deepEqual([saved().party[0].xp, saved().bag['rare-candy']], [xpForLevel(21), 1])
     assert.equal((await sameElsewhere(buy))[0], true)
     assert.deepEqual([saved().bag['fire-stone'], saved().spent], [6, 18_000])
   })
@@ -1952,11 +1957,17 @@ describe('what the windows ask for', () => {
     await a.earn(5)
     await advance(15_000)
     const earned = b.look()
-    assert.deepEqual([earned.rev > bought.rev, earned.money - bought.money, earned.detail('p').xp], [true, 50, 5])
+    assert.deepEqual(
+      [earned.rev > bought.rev, earned.money - bought.money, earned.detail('p').xp - xpForLevel(20)],
+      [true, 50, 5],
+    )
     await b.earn(5)
     await advance(1000)
     const own = b.look()
-    assert.deepEqual([own.rev > earned.rev, own.money - earned.money, own.detail('p').xp], [true, 50, 10])
+    assert.deepEqual(
+      [own.rev > earned.rev, own.money - earned.money, own.detail('p').xp - xpForLevel(20)],
+      [true, 50, 10],
+    )
   })
 
   test('what a window shows is right however often it looks, also while the game is still reading', async () => {
@@ -1978,7 +1989,7 @@ describe('what the windows ask for', () => {
     isOn = false
     await peeking
     const after = b.look()
-    assert.deepEqual([after.rev > rev, after.money - money, after.detail('p').xp], [true, 50, 5])
+    assert.deepEqual([after.rev > rev, after.money - money, after.detail('p').xp - xpForLevel(20)], [true, 50, 5])
     // The hour alone: nothing read is answered any more.
     b.io.exec = () => new Promise(() => {})
     const { phase } = after.now
@@ -2134,7 +2145,8 @@ describe('what the windows ask for', () => {
       const earned = pick([0, 5000, 200_000, 5e6])
       fill({ party: some(pick([1, 2, 3])), box, journey, bag, earned })
       cores.put('a', live({ ...ledgers(), ...store() }))
-      await advance(10_000)
+      // Past the next look at the save, which gives everyone the level they came with.
+      await advance(15_000)
     }
     cores = createCores('a', 'b', 'c')
     await startOver()

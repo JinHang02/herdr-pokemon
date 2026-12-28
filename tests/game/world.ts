@@ -3,7 +3,8 @@ import type { EngineInterface, On } from 'claude-code'
 import { expect, mock } from 'claude-code/testing'
 
 import type { Stage } from '../../src/game/evolution'
-import { XP } from '../../src/game/save'
+import { levelsOf } from '../../src/game/levels'
+import { XP, xpForLevel } from '../../src/game/save'
 import type { Member, Save, Together } from '../../src/game/save'
 import type { Layers } from '../../src/game/scene'
 import { CLEAR, textRows } from '../../src/game/sprite'
@@ -182,12 +183,13 @@ export const CHAINS: Record<string, unknown> = {
 }
 export const ok = (text: string) => ({ value: { status: 200, ok: true, headers: {}, text } })
 let ids = 0
+// At the highest level its kind comes with (an Eevee at Lv 20), where a test names none: no one is lifted then.
 export const member = (species: string, extra: Partial<Member> = {}): Member => ({
   id: `m${++ids}`,
   species,
   form: 'regular',
   isShiny: false,
-  xp: 0,
+  xp: xpForLevel(levelsOf(species, extra.form ?? 'regular')[1]),
   evolutions: 0,
   ...extra,
 })

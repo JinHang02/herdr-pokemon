@@ -299,7 +299,7 @@ test('a kept save with an empty party: no dialog, nothing added; /pokemon pikach
   await w.clock.advance(30_000)
   expect(await dialogOf(band)).toBeNull()
   expect(w.saveNow().party).toEqual([])
-  expect(await cmd($, 'pokemon', 'pikachu')).toMatch(/A wild Pikachu appeared! It's your new lead\.$/)
+  expect(await cmd($, 'pokemon', 'pikachu')).toMatch(/A wild Pikachu \(Lv \d+\) appeared! It's your new lead\.$/)
   expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu'])
   expect(await dialogOf(band)).toBeNull()
 })

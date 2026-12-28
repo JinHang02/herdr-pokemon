@@ -53,7 +53,7 @@ test(
     // 30 syncs make one fold round.
     for (let i = 0; i < 30; i++) await w.clock.advance(10_000)
     const s = w.saveNow()
-    expect([s.folded?.length, s.party[0]?.xp, s.earned]).toEqual([N, 2 * N, 20 * N])
+    expect([s.folded?.length, s.party[0]?.xp, s.earned]).toEqual([N, xpForLevel(20) + 2 * N, 20 * N])
     expect(saveWrites).toBe(1)
     // Each sync reads every ledger once (30 * N); the fold itself adds a few reads per ledger, not N per ledger.
     expect(gets).toBeLessThan(35 * N)
