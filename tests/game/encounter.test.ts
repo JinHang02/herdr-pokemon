@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { drawWild, isWildForm, weightOf } from '../../src/game/encounter'
+import { drawWild, isWildForm, typesOf, weightOf } from '../../src/game/encounter'
 import type { Where } from '../../src/game/encounter'
 import { regionOf, TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import type { RegionId } from '../../src/game/travel-regions'
@@ -55,6 +55,18 @@ test('no gift, event or grooming form is wild: those come only by name', () => {
   // A newer sprite list's event form, not in the table yet, isn't wild either.
   expect(isWildForm('pichu', 'spiky-eared')).toBe(false)
   expect(isWildForm('newmon', 'dada')).toBe(false)
+})
+
+test('a form has its own types, not those of the plain one', () => {
+  for (const [name, form, ...types] of [
+    ['calyrex', 'ice-rider', 'psychic', 'ice'],
+    ['calyrex', 'shadow-rider', 'psychic', 'ghost'],
+    ['arcanine', 'hisui-noble', 'fire', 'rock'],
+    ['electrode', 'hisui-noble', 'electric', 'grass'],
+    ['lilligant', 'hisui-noble', 'grass', 'fighting'],
+    ['avalugg', 'hisui-noble', 'ice', 'rock'],
+  ])
+    expect([name, form, ...typesOf(name!, form!)]).toEqual([name, form, ...types])
 })
 
 test('tiers, babies and stages', () => {
