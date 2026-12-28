@@ -1121,10 +1121,10 @@ export function itemFace(ui: Ui, item: ItemProps, { isChosen, isFocused }: CardL
         .when(item.sub !== undefined, el =>
           el.child(
             item.subGood === undefined
-              ? small(item.sub!)
+              ? small(item.sub!).truncate()
               : h_flex()
-                  .child(small(item.sub!))
-                  .child(small(`, ${item.subGood}`, p.good).font_semibold()),
+                  .child(small(item.sub!).min_w(0).truncate())
+                  .child(small(`, ${item.subGood}`, p.good).flex_none().font_semibold()),
           ),
         ),
     )
