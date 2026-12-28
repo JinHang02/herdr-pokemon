@@ -308,6 +308,8 @@ export default class Pokemon extends View {
     this.screenSeen = game.changes('screen')
     const block = (this.block = blockIn(layout()         ))
     this.isInSight = !block?.hidden && (isWatched || Boolean(window()?.visible))
+    // Herdr doesn't tell that the pointer left what is hidden under it.
+    if (!this.isInSight && !this.isPinned) this.isOut = false
     if (this.isInSight) leader ??= this
     else if (leader === this) leader = null
     if (!leader) game.view('strip', 0, ROWS)

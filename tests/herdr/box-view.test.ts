@@ -16,9 +16,10 @@ const herdr = {
   waiting: [] as ((command: string) => void)[],
 }
 let isBroken = false
+let isHidden = false
 // As on a Mac, wherever the tests run.
 Object.defineProperty(process, 'platform', { ...Object.getOwnPropertyDescriptor(process, 'platform'), value: 'darwin' })
-Object.assign(globalThis, { herdrs: herdr, isBroken: () => isBroken })
+Object.assign(globalThis, { herdrs: herdr, isBroken: () => isBroken, isHidden: () => isHidden })
 // An element keeps the last arguments of each call on it, and all its children.
 const KIT = `
   const el = of => new Proxy(of, { get: (_, k) => (k === 'of' ? of : (...a) => ((of[k] = a), /^child/.test(k) && (of.kids ??= []).push(a), (typeof a[0] === 'string' && (of[k + ' ' + a[0]] = a[1])), el(of))) })
@@ -41,7 +42,7 @@ const KIT = `
   export const openOverlay = ({ kind, props }) => (h.ran.push('open ' + (props.to ?? props.how ?? [kind, props.hasKeys])), 'o1')
   export const checking = () => false, props = () => ({}), window = () => ({ visible: true }), setShared = () => {}, shared = () => null
   export const exec = async () => { if (globalThis.isBroken()) throw new Error('no Git'); return { code: 0, stdout: '' } }, home = () => '/home', appHome = () => '/app'
-  export const layout = () => ({ children: [{ id: 'pokemon', size: { px: 197 }, content: { mod: 'pokemon' } }] })
+  export const layout = () => ({ children: [{ id: 'pokemon', hidden: globalThis.isHidden(), size: { px: 197 }, content: { mod: 'pokemon' } }] })
   export const nextCommand = () => new Promise(done => h.waiting.push(done))`
 registerHooks({
   resolve: (name, context, next) =>
@@ -715,6 +716,23 @@ test('a strip Herdr closed leads and beats no more, though a timer of it that wa
   next.beat()
   assert.equal(next.view.lookedAt, clock)
   next.view.close()
+})
+
+test('a strip hidden with the pointer on Menu comes back with Menu shut, unless it was pressed to stay', async t => {
+  still(t)
+  t.after(() => (isHidden = false))
+  const { view, beat } = await strip()
+  const hideAndShow = () => {
+    // No word comes of the pointer: Menu is not there to be left.
+    for (isHidden of [true, false]) beat()
+    return view.isOut
+  }
+  beat()
+  view.fan(true, { notify() {} })
+  assert.equal(hideAndShow(), false)
+  view.pressMenu({ notify() {} })
+  assert.equal(hideAndShow(), true)
+  view.close()
 })
 
 test('every entry of the palette does something', async t => {
