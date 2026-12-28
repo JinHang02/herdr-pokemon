@@ -125,8 +125,9 @@ const SIGN_TEXT = 13
 const SIGN_ICON = 15
 const DUE = 'Click here to choose your partner'
 const SIGN_GAP = 6
-// What Menu takes with the edges around it, and the coin with the gap beside it.
+// What Menu takes with the edges around it, its word of that, and the coin with the gap beside it.
 const MENU_WIDTH = 110
+const MENU_WORD = 42
 const COIN_WIDTH = 22
 // A notice: its letters are 0.61 of their size wide, as in `widthOf`.
 const NOTICE = { text: 13, line: 20, letter: 8, pad: 12 }
@@ -620,24 +621,32 @@ export default class Pokemon extends View {
   // beside Menu, which makes way for the open row where that is too little.
   balls({ next, rows }       , room        ) {
     const isOut = this.out === 'balls'
-    const owned = rows.filter(b => b.count !== 0)
+    const kinds = rows.filter(b => b.count !== 0)
+    // The only one is nobody's best.
+    const owned = kinds.length > 1 ? kinds : kinds.map(b => ({ ...b, isBest: false }))
     const flies = owned.find(b => b.id === next) 
     const others = owned.filter(b => b !== flies)
-    // Its name goes by its width shut, or the row would come under a pointer that is about to press the sign.
-    const name = ballWidth(ballTexts(flies, flies.name, false)) <= room ? flies.name : ''
-    const own = ballTexts(flies, name, isOut)
+    // Its form goes by its width shut, or the row would come under a pointer that is about to press the sign.
+    const forms = [ballTexts(flies, flies.name, false), ballTexts(flies, '', false), []]
+    const form = forms.findIndex(texts => ballWidth(texts) <= room)
+    // Where not even its picture fits, Menu goes without its word; or it makes room for Menu, as the money does.
+    const isTight = form < 0
+    const most = this.out === 'menu' ? room : room + MENU_WORD
+    if (isTight && !isOut && ballWidth([]) > most) return { el: div() }
+    const own = ballTexts(flies, form ? '' : flies.name, isOut, form === 0 || form === 1)
     const left = room - ballWidth(own)
-    // As the money, it makes room for Menu.
-    if (left < 0 && !isOut) return { isAlone: false, el: div() }
+    const whole = room + MENU_WIDTH - EDGE - SLACK
     const fan = isOut ? others : []
-    const fanTexts = (isNamed         , hasCount         ) =>
-      fan.map(b => ballTexts(b, isNamed ? b.name.replace(' Ball', '') : '', true, hasCount))
+    const fanTexts = (isNamed         , hasCount         , hasChance = true) =>
+      fan.map(b => ballTexts(b, isNamed ? b.name.replace(' Ball', '') : '', hasChance, hasCount))
     const width = () => texts.reduce((sum, of) => sum + ballWidth(of), DIVIDER)
     let texts = fanTexts(true, true)
     if (width() > left) texts = fanTexts(false, true)
-    const isAlone = width() > left
-    const isUnder = width() > left + MENU_WIDTH - EDGE - SLACK
+    const isAlone = isOut && width() > left
+    const isUnder = width() > whole - ballWidth(own)
     if (isUnder) texts = fanTexts(false, false)
+    // Two to a line at least, or the last ones would be past the small strip's edge.
+    if (isUnder && Math.max(...texts.map(ballWidth)) * 2 > whole) texts = fanTexts(false, false, false)
     const face = (b         , texts            ) => [
       image(goodPath(b.id) )
         .flex_none()
@@ -655,7 +664,7 @@ export default class Pokemon extends View {
       return isUnder ? sign : sign.flex_grow_1()
     })
     // The sign is the first for the Tab key, and stays where the pointer is.
-    const line = row('balls-row').child(name ? sign : sign.tooltip(label))
+    const line = row('balls-row').child(form ? sign.tooltip(label) : sign)
     const el = div()
       .id('balls-edge')
       .min_w(0)
@@ -675,7 +684,7 @@ export default class Pokemon extends View {
               .flex_row_reverse()
               .child(slide(signs.length ? width() : 0, signs.length ? [...signs, divider()] : []).justify_end()),
       )
-    return { isAlone, el }
+    return { isAlone, isTight, el }
   }
 
   use({ id, name, off }         , cx         ) {
@@ -774,7 +783,10 @@ export default class Pokemon extends View {
                   'menu',
                   isOut ? (this.isPinned ? 'Close Menu' : 'Menu, open') : 'Menu',
                   cx => this.pin('menu', cx),
-                  [icon(isOut && this.isPinned ? 'x' : 'dex', SIGN_ICON, SIGN_INK), div().child('Menu')],
+                  [
+                    icon(isOut && this.isPinned ? 'x' : 'dex', SIGN_ICON, SIGN_INK),
+                    ...(ball?.isTight ? [] : [div().child('Menu')]),
+                  ],
                 ),
               )
               .child(isUnder ? h_flex().flex_wrap().children(pages) : slide(out, isOut ? [divider(), ...pages] : [])),

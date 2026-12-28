@@ -380,7 +380,8 @@ test('the balls go with the visitor: the next one finds them shut; with the last
   assert.deepEqual(said(), ['Poké Ball flies next, free'])
   point(true, 'balls')
   draw(none)
-  assert.deepEqual(written(), ['Poké Ball', '18%', 'free'])
+  // The only one is nobody's best.
+  assert.deepEqual([written(), said()], [['Poké Ball', '18%', 'free'], ['Poké Ball flies next, free, 18% chance']])
 })
 
 test('on a narrow strip the balls lose their names, then Menu makes way, then they go on under it', () => {
@@ -405,7 +406,13 @@ test('on a narrow strip the balls lose their names, then Menu makes way, then th
   assert.ok(
     partsOf(edge('balls')).some(el => el?.of?.tooltip?.[0] === 'Great Ball flies next, 5 left. Change the ball'),
   )
-  copy.width = 130
+  // Narrower still, as at 300%: its picture alone, then for as long Menu's too, so that it always says what flies.
+  const words = () => parts().filter(el => typeof el === 'string')
+  copy.width = 160
+  assert.deepEqual([draw(balls), words()], [['balls', 'menu'], ['Menu']])
+  copy.width = 126
+  assert.deepEqual([draw(balls), words()], [['balls', 'menu'], []])
+  copy.width = 90
   assert.deepEqual(draw(balls), ['menu'])
   copy.width = 1000
   draw(balls)
@@ -416,12 +423,15 @@ test('on a narrow strip the balls lose their names, then Menu makes way, then th
     [false, true, false, true],
     [false, true, false, false],
   ])
-  // With Menu open they make room for it, as the money does.
-  copy.width = 330
+  // Two to a line at least, or the last ones would be under the small strip's edge: at 126 their pictures alone.
+  copy.width = 126
+  assert.deepEqual([draw(balls).length, written()], [6, ['26%']])
+  // With Menu open they make room for it, as the money does, and it keeps its word.
+  copy.width = 320
   copy.fan(null, cx)
   draw(balls)
   point(true)
-  assert.deepEqual(draw(balls), ['menu', ...PAGES.toSorted()])
+  assert.deepEqual([draw(balls), words()], [['menu', ...PAGES.toSorted()], ['Menu']])
 })
 
 test('by the keyboard a pick or Escape shuts the balls and leaves the keyboard on their sign', t => {
