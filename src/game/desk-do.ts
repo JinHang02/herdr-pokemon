@@ -5,7 +5,7 @@ import { dueOf, growthOf } from './desk-read'
 import type { Standing } from './desk-read'
 import { chooseStage, evolvedForm, timeMatches } from './evolution'
 import type { Stage } from './evolution'
-import { stagesOf } from './evolutions'
+import { growsByItself, stagesOf } from './evolutions'
 import { buyTicket, chooseStarter, keepSave, startFreshIfUndecided, travelTo } from './journey'
 import type { Change } from './journey'
 import { isForSale, itemById, itemName, MAX_BAG, withArticle } from './items'
@@ -105,6 +105,8 @@ export function rename(s: Save, id: string, name: string): Made {
   )
 }
 
+export const holdsBack = (name: string) => `${name} holds an Everstone: it won't evolve by itself.`
+
 /** A party member holds `item` from the Bag (an Everstone is free); what it held goes back there. */
 export function hold(s: Save, id: string, item: Item): Made {
   const m = s.party.find(p => p.id === id)
@@ -117,14 +119,15 @@ export function hold(s: Save, id: string, item: Item): Made {
   const taken = isFree ? s : takeFromBag(s, item.id)
   const after = old && old !== 'everstone' ? putInBag(taken, old) : taken
   if (!after) return refuse(s, bagFull(itemName(old!)))
+  const again = growsByItself(m) ? ' and can evolve again' : ''
   const back = !old
     ? ''
     : old === 'everstone'
-      ? ' It dropped its everstone and can evolve again.'
+      ? ` It dropped its everstone${again}.`
       : ` Its ${itemName(old)} went back to your Bag.`
   return done(
     withMember(after, { ...m, heldItem: item.id }),
-    `${name} ${isFree ? "holds an everstone: it won't evolve." : `is now holding ${withArticle(item.name)}.`}${back}`,
+    `${isFree && again ? holdsBack(name) : `${name} is now holding ${withArticle(item.name)}.`}${back}`,
   )
 }
 
@@ -135,7 +138,10 @@ export function take(s: Save, id: string): Made {
   const { heldItem, ...rest } = m
   if (!heldItem) return refuse(s, `${callOf(m)} isn't holding anything.`)
   if (heldItem === 'everstone')
-    return done(withMember(s, rest), `${callOf(m)} dropped its everstone and can evolve again.`)
+    return done(
+      withMember(s, rest),
+      `${callOf(m)} dropped its everstone${growsByItself(m) ? ' and can evolve again' : ''}.`,
+    )
   const after = putInBag(s, heldItem)
   if (!after) return refuse(s, bagFull(itemName(heldItem)))
   return done(withMember(after, rest), `${callOf(m)}'s ${itemName(heldItem)} went back to your Bag.`)

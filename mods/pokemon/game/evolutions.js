@@ -78,3 +78,7 @@ export function stagesOf(species        , form        , gender         )        
   const { stages, only } = line
   return gender === undefined || !only.size ? stages : stages.filter((_, i) => (only.get(i) ?? gender) === gender)
 }
+
+/** Whether it still becomes something without a stone: only that does an Everstone hold back. */
+export const growsByItself = (m                                                    ) =>
+  stagesOf(m.species, m.form, m.gender).some(({ way }) => way.kind !== 'item' && way.kind !== 'shed')

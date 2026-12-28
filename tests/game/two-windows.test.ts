@@ -60,7 +60,7 @@ test(
     const everstone = readBefore(w, other, 'pokemon everstone eevee', 2, async () =>
       expect(await cmd($, 'pokemon', 'on')).toBe('Your Pokémon are back in the meadow!'),
     )
-    expect(await everstone).toMatch(/holds an everstone/)
+    expect(await everstone).toMatch(/holds an Everstone/)
     expect(w.saveNow().isOff).toBeUndefined()
     expect(w.saveNow().party.find(m => m.id === 'e')?.heldItem).toBe('everstone')
   },
@@ -172,7 +172,7 @@ test(
     await cmd($, 'pokemon', 'party')
     expect(await cmd($, 'pokemon', 'buy fire stone')).toMatch(/^Bought a Fire Stone!/)
     olderWindowWrites(w.store, s => (s.size = 'small'))
-    expect(await cmd($, 'pokemon', 'everstone pikachu')).toMatch(/everstone/)
+    expect(await cmd($, 'pokemon', 'everstone pikachu')).toMatch(/Everstone/)
     await w.clock.advance(10_000)
     await cmd($, 'pokemon', 'party')
     expect(w.saveNow().spent).toBe(3000)

@@ -639,7 +639,8 @@ test('the party says how each one evolves, and the Bag lists what you have', () 
     ),
   ).toBe('evolves with friendship by day (♥ 67%, 3h 18m to go)')
   expect(evolvesText(m({ next: [] }))).toBe('final form')
-  expect(evolvesText(m({ next: [stone], heldItem: 'everstone' }))).toBe('everstone')
+  // How, whatever it holds: what an Everstone holds back is said where it is.
+  expect(evolvesText(m({ next: [stone], heldItem: 'everstone' }))).toBe('evolves with a Thunder Stone')
   const s = withTogether(
     loadSave({
       party: [m({ heldItem: 'soothe-bell', next: [stone] })],

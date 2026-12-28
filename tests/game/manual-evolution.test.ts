@@ -78,7 +78,7 @@ test("/pokemon evolve says why when it can't", async ($, on) => {
     party: [
       member('charmander', { xp: xpForLevel(10) }),
       member('charizard'),
-      member('pikachu', { xp: xpForLevel(30), heldItem: 'everstone' }),
+      member('eevee', { xp: xpForLevel(30), heldItem: 'everstone' }),
     ],
   })
   expect(await cmd($, 'pokemon', 'evolve')).toMatch(/^Evolution is manual\. .*\/pokemon evolve <name>/)
@@ -88,13 +88,13 @@ test("/pokemon evolve says why when it can't", async ($, on) => {
   )
   expect(await cmd($, 'pokemon', 'evolve charizard')).toBe("Charizard doesn't evolve any further.")
   expect(await cmd($, 'pokemon', 'evolve charizard pikachu')).toBe("Charizard doesn't evolve any further.")
-  expect(await cmd($, 'pokemon', 'evolve pikachu')).toBe("Pikachu holds an everstone: it won't evolve.")
+  expect(await cmd($, 'pokemon', 'evolve eevee')).toBe("Eevee holds an Everstone: it won't evolve by itself.")
   expect(await cmd($, 'pokemon', 'evolve vaporeon')).toContain('No vaporeon in your party.')
   await cmd($, 'pokemon', 'off')
   expect(await cmd($, 'pokemon', 'evolve charmander')).toBe(
     'Your Pokémon are resting. To bring them back, use the command: /pokemon on.',
   )
-  expect(w.saveNow().party.map(m => m.species)).toEqual(['charmander', 'charizard', 'pikachu'])
+  expect(w.saveNow().party.map(m => m.species)).toEqual(['charmander', 'charizard', 'eevee'])
   expect(w.toasts).toEqual([])
 })
 
@@ -210,11 +210,13 @@ test('a stone still evolves at once with evolution manual', async ($, on) => {
   const w = await begin(
     $,
     on,
-    { ...emptySave(), bag: { 'thunder-stone': 1 }, party: [member('pikachu')] },
+    { ...emptySave(), bag: { 'thunder-stone': 1 }, party: [member('pikachu', { heldItem: 'everstone' })] },
     undefined,
     undefined,
     { isOnline: true, list: JSON.stringify(LIST), chains: { ...CHAINS, pikachu } },
   )
+  // Nor does an Everstone hold it back, or say so.
+  expect(await cmd($, 'pokemon', 'evolve pikachu')).toBe('Pikachu evolves with a Thunder Stone.')
   expect(await cmd($, 'pokemon', 'give thunder stone pikachu')).toBe('Pikachu evolved into Raichu!')
   expect(w.saveNow().party[0]?.species).toBe('raichu')
   expect(w.saveNow().dex.raichu).toMatchObject({ seen: 1, caught: 1 })

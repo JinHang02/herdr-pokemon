@@ -209,10 +209,13 @@ test('EVOLVE stops and restarts evolving as /pokemon everstone does', KIT, async
   await clickOn(band, EEVEE[0], w.clock)
   await choose(band, 'EVOLVE')
   await choose(band, 'STOP EVOLVING')
-  expect(last(w.toasts)).toBe("Eevee holds an everstone: it won't evolve.")
+  expect(last(w.toasts)).toBe("Eevee holds an Everstone: it won't evolve by itself.")
   expect(w.saveNow().party[1]?.heldItem).toBe('everstone')
   await clickOn(band, EEVEE[0], w.clock)
   await choose(band, 'EVOLVE')
+  expect((await menuText(band)).replace(/[\s│]+/g, ' ')).toContain(
+    "Won't evolve by itself while it holds the Everstone",
+  )
   await choose(band, 'LET IT EVOLVE AGAIN')
   expect(last(w.toasts)).toBe('Eevee dropped its everstone and can evolve again.')
 })

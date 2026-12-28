@@ -6,7 +6,7 @@ import { div } from 'gpui-kit'
 
                                                           
 import { HELD_BACK, isNo, no, regionIn, soughtIn } from './game/desk-read.js'
-import { stagesOf } from './game/evolutions.js'
+import { growsByItself } from './game/evolutions.js'
 import { nicknameError } from './game/nickname.js'
 import { MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from './game/save.js'
                                         
@@ -297,10 +297,7 @@ export function actionsOf(s          , desk      )          {
   const works = !isIn && owned.find(g => g.item)?.item
   const withOff = (choice       , why         )        => (why ? { ...choice, off: why } : choice)
   const take                    = m.held && withOff({ label: `Take ${m.held.name}`, act: { do: 'take', id } }, off.take)
-  // The Everstone holds no stone back, nor one that has nothing left to become.
-  const canGrow =
-    m.number !== null &&
-    stagesOf(m.species, m.form, m.gender).some(({ way }) => way.kind !== 'item' && way.kind !== 'shed')
+  const canGrow = m.number !== null && growsByItself(m)
   const release = withOff({ label: 'Release…', isBad: true, set: { ask: 'release' } }, off.release)
   const item =
     !isIn || !isStill || !canGrow

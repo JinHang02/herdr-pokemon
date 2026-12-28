@@ -16,9 +16,24 @@ import {
   timeMatches,
 } from './evolution'
 import type { ChainLink, Gender, Stage } from './evolution'
+import { growsByItself } from './evolutions'
 import { ALL_HELP, ANIMATION_ABOUT, outsideBox, POKEMON_HELP, suggest } from './commands'
 import type { Act, Answer, Desk } from './desk'
-import { changeOf, feed, grow, hold, noItem, noSale, purchase, rename, RESTING, swap, take, TICKET_ID } from './desk-do'
+import {
+  changeOf,
+  feed,
+  grow,
+  hold,
+  holdsBack,
+  noItem,
+  noSale,
+  purchase,
+  rename,
+  RESTING,
+  swap,
+  take,
+  TICKET_ID,
+} from './desk-do'
 import type { Made } from './desk-do'
 import { deskOf, MAX_FORM_PICKS } from './desk-read'
 import type { Standing } from './desk-read'
@@ -1796,7 +1811,7 @@ async function evolveNow(
   const stopped = (s: Save) =>
     isPreview || given ? '' : s.isOff ? RESTING : !isAsked && s.evolution !== 'auto' ? WAITING : ''
   if (stopped(save)) return { text: stopped(save) }
-  if (isAsked && member.heldItem === 'everstone') return { text: `${name} holds an everstone: it won't evolve.` }
+  if (isAsked && member.heldItem === 'everstone' && growsByItself(member)) return { text: holdsBack(name) }
   // Before any download or animation; the save write checks again.
   if (given && !isPreview && !save.bag?.[given]) return { text: noItem(itemName(given)) }
   try {
@@ -1911,8 +1926,7 @@ async function evolveNow(
     // It may have moved, left, or been given an everstone during the downloads.
     const now = save.party.find(m => m.id === member.id && m.species === member.species)
     if (!now) return { text: gone(save) }
-    if (!isPreview && !given && now.heldItem === 'everstone')
-      return { text: `${name} holds an everstone: it won't evolve.` }
+    if (!isPreview && !given && now.heldItem === 'everstone') return { text: holdsBack(name) }
     if (stopped(save)) return { text: stopped(save) }
     // Or lost what it evolves by: its held item taken, its partner deposited, the hour gone by. Asked again in the
     // save write, of the party as it is then.
@@ -1979,7 +1993,7 @@ async function evolveNow(
         return s
       }
       if (!given && latest.heldItem === 'everstone') {
-        outcome = `${name} holds an everstone: it won't evolve.`
+        outcome = holdsBack(name)
         return s
       }
       if (stopped(s)) {
@@ -3009,8 +3023,8 @@ function menuData(m: Member): MenuData {
   const filled = lv < MAX_LEVEL ? Math.floor(((m.xp - xpForLevel(lv)) / (next - xpForLevel(lv))) * 10) : 10
   const ways = isReady ? 'ready to evolve' : evolvesText(m)
   const evolves =
-    ways === 'everstone'
-      ? "Won't evolve while it holds the everstone"
+    m.heldItem === 'everstone' && growsByItself(m)
+      ? "Won't evolve by itself while it holds the Everstone"
       : ways
         ? `${ways[0]?.toUpperCase()}${ways.slice(1)}`
         : 'Evolution: not known yet'

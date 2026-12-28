@@ -135,7 +135,7 @@ test('a final stage is marked done; an everstone stops evolution', KIT, async ($
       member('pikachu', { xp: xpForLevel(30) - 5, next: [lv('raichu', 30)] }),
     ],
   })
-  expect(await cmd($, 'pokemon', 'everstone pikachu')).toBe("Pikachu holds an everstone: it won't evolve.")
+  expect(await cmd($, 'pokemon', 'everstone pikachu')).toBe('Pikachu is now holding an Everstone.')
   await until($, () => w.saveNow().party[0]?.next?.length === 0)
   await commit($)
   await cmd($, 'pokemon', 'party')
@@ -143,7 +143,7 @@ test('a final stage is marked done; an everstone stops evolution', KIT, async ($
   expect(await cmd($, 'pokemon', 'party')).toMatch(/Charizard +Lv 40 /)
   expect(await cmd($, 'pokemon', 'party')).toContain('final form')
   expect(w.toasts).toEqual([])
-  expect(await cmd($, 'pokemon', 'everstone pikachu')).toBe('Pikachu dropped its everstone and can evolve again.')
+  expect(await cmd($, 'pokemon', 'everstone pikachu')).toBe('Pikachu dropped its everstone.')
 })
 
 test('an everstone given while an evolution downloads stops it, and the everstone stays', KIT, async ($, on) => {
@@ -157,7 +157,9 @@ test('an everstone given while an evolution downloads stops it, and the everston
   w.net.stall = new Promise<void>(resolve => (open = resolve))
   const earned = commit($)
   await w.clock.advance(50)
-  expect(await cmd($, 'pokemon', 'everstone charmander')).toBe("Charmander holds an everstone: it won't evolve.")
+  expect(await cmd($, 'pokemon', 'everstone charmander')).toBe(
+    "Charmander holds an Everstone: it won't evolve by itself.",
+  )
   w.net.stall = undefined
   open()
   await earned
@@ -1209,9 +1211,9 @@ test('everstone, take, deposit, a lead and add each act on the one the number pi
   const held = () => w.saveNow().party.map(m => m.heldItem ?? '')
   expect(await cmd($, 'pokemon', 'everstone eevee')).toContain('Which Eevee?')
   expect(held()).toEqual(['', '', ''])
-  expect(await cmd($, 'pokemon', 'everstone eevee 2')).toBe("Eevee holds an everstone: it won't evolve.")
+  expect(await cmd($, 'pokemon', 'everstone eevee 2')).toBe("Eevee holds an Everstone: it won't evolve by itself.")
   expect(held()).toEqual(['', '', 'everstone'])
-  expect(await cmd($, 'pokemon', 'everstone eevee 1')).toBe("Eevee holds an everstone: it won't evolve.")
+  expect(await cmd($, 'pokemon', 'everstone eevee 1')).toBe("Eevee holds an Everstone: it won't evolve by itself.")
   expect(await cmd($, 'pokemon', 'take eevee')).toMatch(
     /#1 Eevee.* Lv 1 holding Everstone \(party\)\n {2}#2 Eevee.* Lv 1 holding Everstone \(party\)\nAdd /,
   )
@@ -1755,17 +1757,17 @@ test('the everstone stays free: same words as ever, and it never enters the Bag'
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu', { next: [] })], bag: { 'lucky-egg': 1 } })
   await cmd($, 'pokemon', 'give lucky-egg pikachu')
   expect(await cmd($, 'pokemon', 'everstone pikachu')).toBe(
-    "Pikachu holds an everstone: it won't evolve. Its Lucky Egg went back to your Bag.",
+    'Pikachu is now holding an Everstone. Its Lucky Egg went back to your Bag.',
   )
   expect(w.saveNow().party[0]?.heldItem).toBe('everstone')
-  expect(await cmd($, 'pokemon', 'everstone pikachu')).toBe('Pikachu dropped its everstone and can evolve again.')
+  expect(await cmd($, 'pokemon', 'everstone pikachu')).toBe('Pikachu dropped its everstone.')
   expect(w.saveNow().bag).toEqual({ 'lucky-egg': 1 })
-  expect(await cmd($, 'pokemon', 'give everstone pikachu')).toBe("Pikachu holds an everstone: it won't evolve.")
-  expect(await cmd($, 'pokemon', 'take pikachu')).toBe('Pikachu dropped its everstone and can evolve again.')
+  expect(await cmd($, 'pokemon', 'give everstone pikachu')).toBe('Pikachu is now holding an Everstone.')
+  expect(await cmd($, 'pokemon', 'take pikachu')).toBe('Pikachu dropped its everstone.')
   expect(w.saveNow().bag).toEqual({ 'lucky-egg': 1 })
   await cmd($, 'pokemon', 'everstone pikachu')
   expect(await cmd($, 'pokemon', 'give lucky-egg pikachu')).toBe(
-    'Pikachu is now holding a Lucky Egg. It dropped its everstone and can evolve again.',
+    'Pikachu is now holding a Lucky Egg. It dropped its everstone.',
   )
   expect(w.saveNow().bag).toBeUndefined()
 })

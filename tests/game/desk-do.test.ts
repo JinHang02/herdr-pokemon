@@ -203,6 +203,37 @@ describe('items', () => {
     const dropped = did(free, { do: 'take', id: 'b' }).save
     assert.deepEqual(dropped.bag, { ...bag })
   })
+  test('the Everstone is said to hold back only what comes by itself: no stone, and none that is done evolving', () => {
+    const still = (species: string, more: Partial<Member> = {}) => {
+      const given = did(saveOf('', [], { party: [mon('m', species, more)] }), {
+        do: 'give',
+        id: 'm',
+        item: 'everstone',
+      })
+      return [given.text, did(given.save, { do: 'take', id: 'm' }).text]
+    }
+    const holds = (name: string) => [
+      `${name} holds an Everstone: it won't evolve by itself.`,
+      `${name} dropped its everstone and can evolve again.`,
+    ]
+    const done = (name: string) => [`${name} is now holding an Everstone.`, `${name} dropped its everstone.`]
+    assert.deepEqual(still('eevee'), holds('Eevee'))
+    assert.deepEqual(still('combee', { gender: 'female' }), holds('Combee'))
+    // One evolves with a stone alone, one never did, two are the last or have no way.
+    assert.deepEqual(still('pikachu'), done('Pikachu'))
+    assert.deepEqual(still('mew'), done('Mew'))
+    assert.deepEqual(still('vaporeon'), done('Vaporeon'))
+    assert.deepEqual(still('combee', { gender: 'male' }), done('Combee'))
+    const swapped = (species: string) =>
+      did(saveOf('', [], { party: [mon('m', species, { heldItem: 'everstone' })], bag: { 'lucky-egg': 1 } }), {
+        do: 'give',
+        id: 'm',
+        item: 'lucky-egg',
+      }).text
+    assert.equal(swapped('eevee'), 'Eevee is now holding a Lucky Egg. It dropped its everstone and can evolve again.')
+    assert.equal(swapped('mew'), 'Mew is now holding a Lucky Egg. It dropped its everstone.')
+  })
+
   test("nothing goes over 999, to a boxed one, or into a hand that isn't for it", () => {
     const holder = mon('h', 'eevee', { heldItem: 'soothe-bell' })
     const s = { ...saveOf('a', [holder], { bag }), party: [mon('a'), { ...holder, id: 'p' }] }

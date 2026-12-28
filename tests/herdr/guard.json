@@ -75,7 +75,7 @@
 ["/pokemon give soothe-bell pikachu","Pikachu is now holding a Soothe Bell."],
 ["/pokemon give fire-stone pikachu","Pikachu can't use a Fire Stone."],
 ["/pokemon give water-stone eevee","What? Eevee is evolving!"],
-["/pokemon everstone charmander","Ash holds an everstone: it won't evolve."],
+["/pokemon everstone charmander","Ash holds an Everstone: it won't evolve by itself."],
 ["/pokemon everstone charmander","Ash dropped its everstone and can evolve again."],
 ["/pokemon take pikachu","Pikachu's Soothe Bell went back to your Bag."],
 ["/pokemon take pikachu","Pikachu isn't holding anything."],

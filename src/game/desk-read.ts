@@ -4,7 +4,7 @@ import type { Desk, DexRow, EvoStep, Growth, Into, Mon, MonDetail, RegionRow, Sh
 import { isWildForm, typesOf, weightOf } from './encounter'
 import { dueStages, evolvedForm, FRIENDSHIP_MS, timeMatches } from './evolution'
 import type { Stage } from './evolution'
-import { comesFrom, evolvers, onlyFor, stagesOf } from './evolutions'
+import { comesFrom, evolvers, growsByItself, onlyFor, stagesOf } from './evolutions'
 import type { Only } from './evolutions'
 import { forSale, itemById, itemName, ITEMS, MAX_BAG } from './items'
 import { slug } from './lookup'
@@ -327,8 +327,7 @@ function build(at: Standing, rev: number): Desk {
   function evolvesOf(whole: Member, isInParty: boolean): string {
     const { heldItem, ...m } = whole
     const mine = stagesOf(m.species, m.form, m.gender)
-    if (heldItem === 'everstone' && mine.some(({ way }) => way.kind !== 'item' && way.kind !== 'shed'))
-      return "won't evolve by itself while it holds the Everstone"
+    if (heldItem === 'everstone' && growsByItself(m)) return "won't evolve by itself while it holds the Everstone"
     // Of a male Combee: how a female does.
     const stages = mine.length ? mine : stagesOf(m.species, m.form)
     if (!stages.length) return 'final form'

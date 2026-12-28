@@ -4,7 +4,7 @@ import { LANDSCAPES, PHASES } from './backdrop.js'
 import { isWildForm, typesOf, weightOf } from './encounter.js'
 import { dueStages, evolvedForm, FRIENDSHIP_MS, timeMatches } from './evolution.js'
                                         
-import { comesFrom, evolvers, onlyFor, stagesOf } from './evolutions.js'
+import { comesFrom, evolvers, growsByItself, onlyFor, stagesOf } from './evolutions.js'
                                         
 import { forSale, itemById, itemName, ITEMS, MAX_BAG } from './items.js'
 import { slug } from './lookup.js'
@@ -327,8 +327,7 @@ function build(at          , rev        )       {
   function evolvesOf(whole        , isInParty         )         {
     const { heldItem, ...m } = whole
     const mine = stagesOf(m.species, m.form, m.gender)
-    if (heldItem === 'everstone' && mine.some(({ way }) => way.kind !== 'item' && way.kind !== 'shed'))
-      return "won't evolve by itself while it holds the Everstone"
+    if (heldItem === 'everstone' && growsByItself(m)) return "won't evolve by itself while it holds the Everstone"
     // Of a male Combee: how a female does.
     const stages = mine.length ? mine : stagesOf(m.species, m.form)
     if (!stages.length) return 'final form'

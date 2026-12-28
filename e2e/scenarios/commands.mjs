@@ -33,7 +33,7 @@ const LINES = [
   ['find eevee', /^1 Eevee in your party and PC Box:/],
   ['bag', /Fire Stone ×1\n.*Rare Candy ×2/],
   ['give rare-candy eevee', /Eevee/, s => s.bag['rare-candy'] === 1 && s.party[1].xp > 100],
-  ['everstone charmander', /^Charmander holds an everstone/, s => JSON.stringify(s.party[2]).includes('verstone')],
+  ['everstone charmander', /^Charmander holds an Everstone/, s => JSON.stringify(s.party[2]).includes('verstone')],
   ['take charmander', /Charmander/, s => !JSON.stringify(s.party[2]).includes('verstone')],
   ['take pikachu', /^Pikachu isn't holding anything\.$/],
   ['nickname pikachu Bolt', /^Pikachu is now called Bolt\.$/, s => s.party[0].nickname === 'Bolt'],

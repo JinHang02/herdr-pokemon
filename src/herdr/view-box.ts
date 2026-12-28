@@ -6,7 +6,7 @@ import type { Context, Element } from 'gpui-kit'
 
 import type { Act, Desk, Growth, Mon } from '../game/desk'
 import { HELD_BACK, isNo, no, regionIn, soughtIn } from '../game/desk-read'
-import { stagesOf } from '../game/evolutions'
+import { growsByItself } from '../game/evolutions'
 import { nicknameError } from '../game/nickname'
 import { MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from '../game/save'
 import type { Save } from '../game/save'
@@ -297,10 +297,7 @@ export function actionsOf(s: BoxPlace, desk: Desk): Actions {
   const works = !isIn && owned.find(g => g.item)?.item
   const withOff = (choice: Offer, why?: string): Offer => (why ? { ...choice, off: why } : choice)
   const take: Offer | undefined = m.held && withOff({ label: `Take ${m.held.name}`, act: { do: 'take', id } }, off.take)
-  // The Everstone holds no stone back, nor one that has nothing left to become.
-  const canGrow =
-    m.number !== null &&
-    stagesOf(m.species, m.form, m.gender).some(({ way }) => way.kind !== 'item' && way.kind !== 'shed')
+  const canGrow = m.number !== null && growsByItself(m)
   const release = withOff({ label: 'Release…', isBad: true, set: { ask: 'release' } }, off.release)
   const item =
     !isIn || !isStill || !canGrow
