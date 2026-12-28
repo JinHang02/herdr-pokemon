@@ -39,7 +39,8 @@ registerHooks({
       : next(name, context),
 })
 const { dex, standingOf, countsOf, whereOf, chainsOf, looked } = await import('../../src/herdr/view-dex')
-const { Field, Ui, widthOf } = await import('../../src/herdr/kit')
+const { Field, typeIcon, Ui, widthOf } = await import('../../src/herdr/kit')
+const { iconFiles } = await import('../../src/herdr/icons')
 
 const NAMES = Object.keys(SPECIES)
 const DAY = 86_400_000
@@ -770,6 +771,15 @@ test('every step and every form that has a picture leads to a page that shows it
     }
   }
   assert.ok(forms > 400, `${forms}`)
+})
+
+test('every type has an icon, also the ??? of Arceus', () => {
+  const files = Object.keys(iconFiles())
+  const types = Object.values(SPECIES).flatMap(s => [s, ...Object.values(s.forms)].flatMap(it => it.types))
+  assert.deepEqual(
+    [...new Set(types)].filter(type => !files.includes(`${typeIcon(type)}.svg`)),
+    [],
+  )
 })
 
 test('forms: each with a picture of its own is a chip, the one shown is on, and one that is never wild says so', () => {

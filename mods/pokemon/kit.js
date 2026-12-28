@@ -52,7 +52,8 @@ export const icon = (name          , size        , colour       ) =>
 /** The sign of one of the five windows. */
 export const iconOf = (to        )           => (to === 'party' ? 'ball' : to)
 
-export const typeIcon = (type             ) => `type_${type}`            
+// One form of Arceus is of the type ???, which has no icon.
+export const typeIcon = (type             ) => (type === 'unknown' ? 'ask' : `type_${type}`)            
 
 /** A picture `size` points wide and high. */
 export function pictureOf(ui    , { path, mark }         , size        , ink = ui.p.muted)          {

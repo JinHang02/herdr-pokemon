@@ -33,6 +33,7 @@ import {
   section,
   side,
   top,
+  typeIcon,
   widthOf,
 } from './kit'
 import type { Act as Press, IconName, Picture, Ui } from './kit'
@@ -292,7 +293,7 @@ function pictureOf({ ui, picture }: H, r: DexRow, size = ui.size.picture, form =
   const isUnseen = r.state === 'unseen'
   return {
     path: picture(NAMES[r.number - 1]!, { size, form, ...(isUnseen ? { ink: ui.p.silhouette } : {}) }),
-    mark: isUnseen ? 'ask' : (`type_${typesOf(NAMES[r.number - 1]!, form)[0]}` as IconName),
+    mark: isUnseen ? 'ask' : typeIcon(typesOf(NAMES[r.number - 1]!, form)[0]!),
   }
 }
 

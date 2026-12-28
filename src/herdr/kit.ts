@@ -52,7 +52,8 @@ export const icon = (name: IconName, size: number, colour: Color) =>
 /** The sign of one of the five windows. */
 export const iconOf = (to: Family): IconName => (to === 'party' ? 'ball' : to)
 
-export const typeIcon = (type: PokemonType) => `type_${type}` as IconName
+// One form of Arceus is of the type ???, which has no icon.
+export const typeIcon = (type: PokemonType) => (type === 'unknown' ? 'ask' : `type_${type}`) as IconName
 
 /** A picture `size` points wide and high. */
 export function pictureOf(ui: Ui, { path, mark }: Picture, size: number, ink = ui.p.muted): Element {
