@@ -17,6 +17,7 @@ import {
   card,
   chips,
   foot,
+  GOLD,
   header,
   icon,
   note,
@@ -297,7 +298,7 @@ export const region = {
 // The shell lays its notices here, and Kanto isn't to be under them.
 const NOTICES = 66
 const FAR: Color = '#ffffff99'
-// On white and on the medal's gold, in light and dark alike.
+// On white, in light and dark alike.
 const INK: Color = '#17131a'
 
 function map(hands: Hands<RegionPlace>): Element {
@@ -491,9 +492,9 @@ function sheet(hands: Hands<RegionPlace>): Element {
             .px(16)
             .py(10)
             .rounded(16)
-            .bg('#ffd75e')
-            .text_color(INK)
-            .child(icon('medal', 32, INK))
+            .bg(GOLD.fill)
+            .text_color(GOLD.ink)
+            .child(icon('medal', 32, GOLD.ink))
             .child(
               v_flex()
                 .child(div().text_size(size.text.heading).font_bold().child(it.medal!.title))

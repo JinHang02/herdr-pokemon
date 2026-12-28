@@ -154,3 +154,12 @@ test('with nobody yet, the first partner is chosen here', () => {
   assert.ok(ids.some(id => id.startsWith('partner-')))
   assert.ok(!texts.some(text => /^\d of 3$/.test(text)))
 })
+
+test('a shiny one says so in a word on its card, once and at every size, the lead that can evolve too', () => {
+  const [lead, ...others] = SAVES.kanto.party
+  const party3 = [{ ...lead!, species: 'charmander', xp: 1e4, isShiny: true }, ...others]
+  const desk = deskFor({ ...SAVES.kanto, party: party3 })
+  const said = (of: Desk, size: number[]) =>
+    drawn(party, of, at(of), size as [number, number]).texts.filter(text => text === 'Shiny').length
+  for (const size of WINDOWS) assert.deepEqual([said(desk, size), said(kanto, size)], [1, 0], `${size}`)
+})

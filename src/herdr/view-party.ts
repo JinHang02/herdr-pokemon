@@ -12,6 +12,7 @@ import {
   count,
   empty,
   fitText,
+  GOLD,
   header,
   icon,
   note,
@@ -24,7 +25,7 @@ import {
   top,
   withMenu,
 } from './kit'
-import type { Ui } from './kit'
+import type { IconName, Ui } from './kit'
 import {
   actionsOf,
   box,
@@ -80,6 +81,8 @@ function big(hands: Box, m: Mon, width: number): Element {
   const paint = paintOf(m.types, p.isDark)
   const isChosen = m.id === s.at
   const [high, words] = heightsOf(ui)
+  // Then the pills go down beside the picture: in a row they would hide its face.
+  const isLow = high < 100
   const radius = size.isSmall ? 16 : 22
   const pad = size.isSmall ? 10 : 17
   const disc = Math.round(Math.min(width, high * 1.3))
@@ -89,16 +92,22 @@ function big(hands: Box, m: Mon, width: number): Element {
   const lv = `Lv ${m.level}`
   const strong = size.isSmall ? 16 : 22
   const room = width - 2 * pad
-  const pill = (text: string, fill: Color, ink: Color) =>
-    div()
+  const pill = (text: string, fill: Color, ink: Color, name?: IconName) =>
+    h_flex()
       .flex_none()
-      .px(size.isSmall ? 7 : 10)
+      .gap(4)
+      .items_center()
+      .px(isLow ? 6 : 9)
       .rounded(11)
+      // What is as light as the card's colour has its edge.
+      .border_1()
+      .border_color(name ? ink : fill)
       .bg(fill)
       .text_color(ink)
       .text_size(12)
-      .line_height('22px')
+      .line_height(isLow ? '15px' : '20px')
       .font_bold()
+      .when(name !== undefined, el => el.child(icon(name!, 12, ink)))
       .child(text)
   const small = (text: string, ink = p.muted) =>
     div().min_w(0).truncate().text_size(size.text.label).text_color(ink).child(text)
@@ -143,13 +152,20 @@ function big(hands: Box, m: Mon, width: number): Element {
               .child(pictureOf(ui, pictureFor(hands, m, picture), picture, paint.ink)),
           )
           .child(
-            h_flex()
+            (isLow ? v_flex() : h_flex())
               .absolute()
-              .left(size.isSmall ? 8 : 12)
-              .top(size.isSmall ? 8 : 12)
-              .gap(5)
+              .left(size.isSmall ? 8 : isLow ? 10 : 12)
+              .top(isLow ? 5 : 12)
+              // Beside the signs.
+              .right(size.isSmall ? 22 : 34)
+              .bottom(0)
+              .flex_wrap()
+              .items_start()
+              .content_start()
+              .gap(isLow ? 1 : 5)
               .children([
                 ...(m.at ? [] : [pill('Lead', paint.ink, paint.field)]),
+                ...(m.isShiny ? [pill('Shiny', GOLD.fill, GOLD.ink, 'shiny')] : []),
                 ...(m.ready === 'yes' ? [pill('Can evolve', p.family.party.fill, p.family.party.ink)] : []),
               ]),
           )
@@ -159,7 +175,11 @@ function big(hands: Box, m: Mon, width: number): Element {
               .right(size.isSmall ? 6 : 12)
               .top(size.isSmall ? 8 : 14)
               .gap(3)
-              .children(marksOf(m).map(mark => icon(mark, size.isSmall ? 14 : 18, paint.ink))),
+              .children(
+                marksOf(m)
+                  .filter(mark => mark !== 'shiny')
+                  .map(mark => icon(mark, size.isSmall ? 14 : 18, paint.ink)),
+              ),
           ),
       )
       .child(

@@ -39,6 +39,8 @@ export type Palette = {
 
 const INK = '#17131a'
 const WHITE = '#ffffff'
+/** Of a medal, and of the rarest there is, a shiny one: in light and dark alike. */
+export const GOLD = { fill: '#ffd75e', ink: INK } as const
 
 /** Remembers its answers, for what the window asks again at every drawing. Only for a few different ones. */
 const kept = <A extends unknown[], T>(make: (...asked: A) => T) => {
