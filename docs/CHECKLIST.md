@@ -73,21 +73,24 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 
 | Feature                                                               | Check                                                        | Capture                            | Result    |
 | --------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------- | --------- |
+| --------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------- | --------- |
 | One comes by itself, 10 minutes on at the earliest                    | catch:38                                                     |                                    | ok        |
 | It is of the region the party is in                                   | catch:41                                                     |                                    | ok        |
 | It runs off when the party sails                                      | catch:43                                                     |                                    | ok        |
-| `/pokemon-play wild <name>`, shiny too                                | catch:66, 99, 102                                            | catch-visitor                      | ok        |
+| `/pokemon-play wild <name>`, shiny too                                | catch:66, 102, 105                                           | catch-visitor                      | ok        |
+| It comes at a level that fits its kind, and is caught at it           | levels.test, catch:99                                        | catch-party                        | ok        |
+| Those of an older save or version are lifted, told once               | levels:28; tests/herdr/at-once, model                        | levels-strip, party-levels         | ok        |
 | It is told, and closes an open menu                                   | catch:38, 60                                                 | catch-menu-gone                    | ok        |
 | The rustle before it, the "!" of the party                            | scene.test:310                                               | plays-normal-wild-pidgey-2         | unit only |
 | A throw by click, and a miss                                          | catch:62, 76                                                 | catch-missed                       | ok        |
 | It breaks free and stays                                              | catch:82, 85                                                 | catch-broke-free                   | ok        |
 | It flees                                                              | catch:87, 89                                                 | catch-fled                         | ok        |
-| Caught: into the party, else the PC Box                               | catch:97, 102                                                | catch-party, catch-box             | ok        |
-| With no one in the party it has its own size, and is caught           | catch:146, 147                                               | catch-empty-party                  | ok        |
-| No room: no ball flies                                                | catch:111, 112                                               | catch-full                         | ok        |
-| The sign of the balls on the strip: only with one out, and some owned | strip-balls:54, 62, 164                                      | balls-shut, balls-open, balls-none | ok        |
-| A ball chosen there flies next; one no better now only says why       | strip-balls:73, 76                                           | balls-chosen                       | ok        |
-| A bought ball flies; a miss gives it back, a hit uses it up           | balls:40, 43, 49                                             | balls-missed, balls-great-opens    | ok        |
+| Caught: into the party, else the PC Box                               | catch:100, 105                                               | catch-party, catch-box             | ok        |
+| With no one in the party it has its own size, and is caught           | catch:149, 150                                               | catch-empty-party                  | ok        |
+| No room: no ball flies                                                | catch:114, 115                                               | catch-full                         | ok        |
+| The sign of the balls on the strip: only with one out, and some owned | strip-balls:54, 62, 164                                      | balls-shut, balls-open, balls-none | to run    |
+| A ball chosen there flies next; one no better now only says why       | strip-balls:73, 76                                           | balls-chosen                       | to run    |
+| A bought ball flies; a miss gives it back, a hit uses it up           | balls:40, 43, 49                                             | balls-missed, balls-great-opens    | to run    |
 | Each ball's own chance                                                | tests/herdr/balls-thrown.test:135                            |                                    | unit only |
 | One no better than the free one stays in the Bag                      | tests/herdr/balls-thrown.test:119                            |                                    | unit only |
 | The last one: told once, and the free one flies next                  | balls:51, 55; strip-balls:160                                | balls-last                         | ok        |
@@ -98,7 +101,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | One that is not kept uses up no ball                                  | tests/herdr/balls-thrown.test:326                            |                                    | unit only |
 | An older version beside it takes no ball away                         | tests/herdr/balls-thrown.test:369; tests/herdr/host.test:775 |                                    | unit only |
 | A newer version's ball stays in the Bag and chosen                    | tests/herdr/balls.test:91                                    |                                    | unit only |
-| Seen and caught in the Pokédex                                        | catch:68, 97                                                 |                                    | ok        |
+| Seen and caught in the Pokédex                                        | catch:68, 100                                                |                                    | ok        |
 | The odds by species                                                   | catch.test:74                                                |                                    | unit only |
 | Rarity, and who comes at dusk, at the lake, under a full moon         | encounter.test:111, 171; moon.test:157, 182                  |                                    | unit only |
 
@@ -130,12 +133,12 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | By a trade with an item                                                                   | evolve:160                     | evolve-trade                        | ok        |
 | By friendship                                                                             | evolve:126                     | evolve-gradient                     | ok        |
 | By friendship at night: Umbreon                                                           | hours:54, 106                  | hours-umbreon                       | ok        |
-| By friendship by day: Espeon                                                              | commands.test:1900             |                                     | unit only |
+| By friendship by day: Espeon                                                              | commands.test:1910             |                                     | unit only |
 | By an item held at night, by day                                                          | hours:54, called at 83, 107    | hours-weavile, hours-chansey        | ok        |
 | Refused at the wrong time of day, told why                                                | hours:69, 82                   | hours-refused                       | ok        |
 | Under a full moon: Ursaluna                                                               | hours:54, called at 99         | hours-ursaluna                      | ok        |
 | Beside a species, beside a type in the party                                              | evolve:170, hours:54           | evolve-party, hours-pangoro         | ok        |
-| By gender                                                                                 | commands.test:981, 1060        |                                     | unit only |
+| By gender                                                                                 | commands.test:990, 1069        |                                     | unit only |
 | One that brings another along: Shedinja                                                   | evolve:179                     | evolve-shed                         | ok        |
 | The form of the time of day: Midnight Lycanroc                                            | hours:101                      | hours-lycanroc                      | ok        |
 | The form of the region chosen: Alola                                                      | evolve:134                     | evolve-alola                        | ok        |
@@ -238,7 +241,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | `add`, `deposit`                                   | commands:113, evolve:67, 81 |                       | ok     |
 | `release`: asked first, the right one of two, once | journey:92, 101, 104        | journey-release-asked | ok     |
 | `nickname`                                         | commands:113                |                       | ok     |
-| There after a restart                              | commands:165, catch:135     |                       | ok     |
+| There after a restart                              | commands:165, catch:138     |                       | ok     |
 
 ## 11. Starting out
 
@@ -414,7 +417,7 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 
 | Feature                                          | Check                      | Capture      | Result            |
 | ------------------------------------------------ | -------------------------- | ------------ | ----------------- |
-| A visitor, one caught, no room, one that ran off | catch:38, 95, 101, 111, 43 | catch-party  | ok                |
+| A visitor, one caught, no room, one that ran off | catch:38, 97, 104, 114, 43 | catch-party  | ok                |
 | Ready to evolve                                  | evolve:86                  | evolve-rays  | ok                |
 | An evolution that has happened                   | evolve:108                 | evolve-white | ok                |
 | The menu's: refused, petted, named               | menu:89, 138, 204, 240     | menu-pet     | ok                |

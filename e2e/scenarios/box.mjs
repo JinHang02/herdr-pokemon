@@ -162,7 +162,7 @@ export default async function (box) {
   key('escape')
   await isBoxShut()
   await isSaved(s => s.party[0].species === 'mewtwo')
-  await told("Mewtwo appeared! It's your new lead.")
+  await told(/Mewtwo \(Lv \d+\) appeared! It's your new lead\./)
   await ask('size small')
   await isSaved(s => s.size === 'small')
   key('escape')

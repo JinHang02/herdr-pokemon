@@ -11,7 +11,12 @@ import { person } from './person.mjs'
 export const vars = { POKEMON_E2E: String(new Date().setHours(12, 0, 0, 0) - Date.now()) }
 export const store = {
   save: {
-    party: [member('a', 'pikachu', 400), member('b', 'eevee', 100), member('c', 'charmander', 100)],
+    party: [
+      member('a', 'pikachu', 1516),
+      member('b', 'eevee', 100),
+      // The partner, far from its evolution.
+      member('c', 'charmander', 0, { isCaught: true, xp: 100 }),
+    ],
     bag: { 'lucky-egg': 1, 'soothe-bell': 1 },
     journey,
   },
@@ -30,9 +35,9 @@ export function crew(box) {
   // What each of the party earned since the start, in the save file: the same for all three.
   const earned = () => {
     // Of one reading: the game may save between two.
-    const store = JSON.parse(text())
-    const sums = store.save.party.map(
-      (m, i) => m.xp - [400, 100, 100][i] + ledgersOf(store).reduce((n, l) => n + (l.xp[m.id] ?? 0), 0),
+    const read = JSON.parse(text())
+    const sums = read.save.party.map(
+      (m, i) => m.xp - store.save.party[i].xp + ledgersOf(read).reduce((n, l) => n + (l.xp[m.id] ?? 0), 0),
     )
     assert.equal(new Set(sums).size, 1, `each earns the same: ${sums}`)
     return sums[0]

@@ -13,7 +13,7 @@ export function person(box) {
       throw new Error(`the screen does not say ${texts}\n${err.message}`)
     })
   const told = text =>
-    till(s => s.toasts.at(-1)?.includes(text)).catch(err => {
+    till(s => s.toasts.at(-1)?.match(text instanceof RegExp ? text : RegExp.escape(text))).catch(err => {
       throw new Error(`no toast says ${text}\n${err.message}`)
     })
   // On the middle of the control these words are on.

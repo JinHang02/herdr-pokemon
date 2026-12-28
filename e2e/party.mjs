@@ -1,12 +1,17 @@
 import fs from 'node:fs'
 
-// The fixture party, as the store of the Claude Code mod holds it.
+await import('../tests/loader.mjs')
+const { levelsOf } = await import('../src/game/levels.ts')
+const { xpForLevel } = await import('../src/game/save.ts')
+
+// The fixture party, as the store of the Claude Code mod holds it. At least at the highest level its kind comes with, so
+// that no one is lifted at the start.
 export const member = (id, species, xp, more) => ({
   id,
   species,
   form: 'regular',
   isShiny: false,
-  xp,
+  xp: Math.max(xp, xpForLevel(levelsOf(species, more?.form ?? 'regular')[1])),
   evolutions: 0,
   ...more,
 })

@@ -91,14 +91,17 @@ export default async function (box) {
 
   // Caught: into the party while it has room, then into the last place of the box.
   await comes('pidgey')
+  const { level } = now().wild
   await hit('0.1')
-  await told('Pidgey was caught! It joined your party.')
+  // At the level it was seen at.
+  await told(`Pidgey (Lv ${level}) was caught! It joined your party.`)
   shot('catch-party')
+  await isSaved(s => s.party[2]?.xp === 4 * (level - 1) ** 2)
   await isSaved(s => s.party[2]?.species === 'pidgey' && s.party[2].isCaught && s.dex.pidgey.caught === 1)
   await till(s => s.party.length === 3 && !s.wild)
   await comes('shiny squirtle')
   await hit('0.1')
-  await told('Squirtle was caught! It was sent to the PC Box.')
+  await told(/Squirtle \(Lv \d+\) was caught! It was sent to the PC Box\./)
   await isSaved(s => s.box.length === MAX_BOX && s.box.at(-1).species === 'squirtle' && s.box.at(-1).isShiny)
   shot('catch-box')
 
@@ -127,7 +130,7 @@ export default async function (box) {
   say('pokemon release pidgey')
   await isSaved(s => s.party.length === 2)
   await hit('0.1')
-  await told('Bulbasaur was caught! It joined your party.')
+  await told(/Bulbasaur \(Lv \d+\) was caught! It joined your party\./)
   await isSaved(s => s.party[2]?.species === 'bulbasaur' && s.party[2].next)
 
   const was = saved()
@@ -144,6 +147,6 @@ export default async function (box) {
   await sleep(2000)
   shot('catch-empty-party')
   await hit('0.1')
-  await told('Pidgey was caught! It joined your party.')
+  await told(/Pidgey \(Lv \d+\) was caught! It joined your party\./)
   await isSaved(s => s.party.length === 1 && s.party[0].species === 'pidgey')
 }

@@ -191,7 +191,7 @@ export default async function (box) {
   await till(s => s.wild, 20_000)
   await w.hit('0.1')
   den.cut()
-  const told = s => s.toasts.find(t => /couldn't be kept|Gotcha! Eevee/.test(t))
+  const told = s => s.toasts.find(t => /couldn't be kept|Gotcha! (✨ Shiny )?Eevee/.test(t))
   await till(s => s.trouble, 60_000)
   assert.ok(!told(now())?.startsWith('Gotcha'))
   shot('share-catch-lost')

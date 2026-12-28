@@ -67,7 +67,7 @@ export default async function (box) {
 
   // SUMMARY, by key.
   key('enter')
-  await says('Lv 11', 'friendship', '#25')
+  await says('Lv 20', 'friendship', '#25')
   shot('menu-summary')
   key('enter')
   await says('What will you do')

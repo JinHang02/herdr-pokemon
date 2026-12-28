@@ -28,11 +28,11 @@ export const cap = 290_000
 const has = species => s => s.party.some(m => m.species === species)
 // What is typed, what it answers, and what the save holds then.
 const LINES = [
-  ['party', /^Your party:\n  Lead  Pikachu.*Lv 11/],
+  ['party', /^Your party:\n  Lead  Pikachu.*Lv 20/],
   ['box pidgey', /^Pidgey in your PC Box \(1 of 1\)/],
   ['find eevee', /^1 Eevee in your party and PC Box:/],
   ['bag', /Fire Stone ×1\n.*Rare Candy ×2/],
-  ['give rare-candy eevee', /Eevee/, s => s.bag['rare-candy'] === 1 && s.party[1].xp > 100],
+  ['give rare-candy eevee', /Eevee/, s => s.bag['rare-candy'] === 1 && s.party[1].xp > 1444],
   ['everstone charmander', /^Charmander holds an Everstone/, s => JSON.stringify(s.party[2]).includes('verstone')],
   ['take charmander', /Charmander/, s => !JSON.stringify(s.party[2]).includes('verstone')],
   ['take pikachu', /^Pikachu isn't holding anything\.$/],

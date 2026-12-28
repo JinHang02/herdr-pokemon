@@ -220,7 +220,7 @@ export default async function (box) {
   assert.equal(now().isWorking, false)
 
   assert.deepEqual(now().toasts, [])
-  assert.equal(now().party[0].level, 12, 'the work brought a level')
+  assert.equal(now().party[0].level, 21, 'the work brought a level')
 
   // With a Lucky Egg half as much again, with a Soothe Bell friends half as fast again: by work, and by the time
   // together, first counted two minutes after the start.
