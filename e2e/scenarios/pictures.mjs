@@ -50,7 +50,7 @@ function disc(n) {
 
 export default async function ({ root, home, app, run, state, until, shot, pids }) {
   const asked = []
-  let [now, most, refuses] = [0, 0, false]
+  let [now, most, refuses, stuckFor] = [0, 0, false, 0]
   const [key, cert] = [`${root}/key.pem`, `${root}/cert.pem`]
   const self = ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=localhost', '-days', '2']
   execFileSync('/usr/bin/openssl', [...self, '-keyout', key, '-out', cert], { stdio: 'ignore', timeout: 20_000 })
@@ -60,6 +60,14 @@ export default async function ({ root, home, app, run, state, until, shot, pids 
     const site = SITES[request.headers.host]
     asked.push(`${site} ${request.url.split('/other/')[1]}`)
     most = Math.max(most, ++now)
+    if (site === 'jsdelivr' && request.url.endsWith('/home/3.png')) {
+      // Never answered: whoever asks has to give it up.
+      const since = Date.now()
+      return response.on('close', () => {
+        now--
+        stuckFor = Date.now() - since
+      })
+    }
     await sleep(60)
     now--
     if (refuses && site === 'jsdelivr') return response.writeHead(429).end('too many')
@@ -133,10 +141,12 @@ export default async function ({ root, home, app, run, state, until, shot, pids 
   await tour('pictures')
   const after = memory()
   console.log(`memory ${before} MB, ${after} MB with 60 pictures seen; ${asked.length} downloads, ${most} at once`)
-  assert.equal(asked.length, 61)
-  assert.equal(new Set(asked).size, 61, 'none twice')
-  assert.ok(asked.every(url => url.startsWith('jsdelivr ')))
-  assert.ok(most <= 4)
+  assert.equal(asked.length, 62)
+  assert.equal(new Set(asked).size, 62, 'none twice')
+  const others = asked.filter(url => !url.startsWith('jsdelivr '))
+  assert.deepEqual(others, ['github home/3.png'], 'the stuck one alone comes from the other site')
+  assert.ok(stuckFor > 3000 && stuckFor < 8000, `given up after ${stuckFor} ms`)
+  assert.ok(most <= 8)
   assert.ok(after - before < 80, `${after - before} MB for 60 pictures`)
   assert.ok(!list(kept).includes('900.png'), 'over 100 MB, the oldest went')
   assert.equal(list(kept).length, 61)
@@ -146,7 +156,7 @@ export default async function ({ root, home, app, run, state, until, shot, pids 
   await tell('scroll 0')
   await until(() => {
     shot('pictures-shiny')
-    return asked.length > 61
+    return asked.length > 62
   })
   await tell('close')
   await until(() => !state()['pictures.shown'])
@@ -156,7 +166,7 @@ export default async function ({ root, home, app, run, state, until, shot, pids 
   assert.equal(asked.length, length, 'nothing is asked for once it is closed')
   // Herdr never tells the mod that those under way at the close are there: the next window deletes them.
   const left = wraps()
-  assert.ok(left.length <= 4, `${left}`)
+  assert.ok(left.length <= 8, `${left}`)
   const running = execFileSync('ps', ['-o', 'command=', '-p', pids().join()], { encoding: 'utf8' })
   assert.doesNotMatch(running, /curl|base64|pokemon-pictures/)
   console.log(`memory ${memory()} MB closed; ${left.length} files left for the next window to delete`)
@@ -166,7 +176,7 @@ export default async function ({ root, home, app, run, state, until, shot, pids 
   await seen('pictures-refused-0', 0)
   await tour('pictures-refused')
   const since = asked.slice(length)
-  assert.ok(since.filter(url => url.startsWith('jsdelivr ')).length <= 4, `${since}`)
+  assert.ok(since.filter(url => url.startsWith('jsdelivr ')).length <= 8, `${since}`)
   assert.equal(list(kept).length, 122)
   assert.ok(!wraps().some(file => left.includes(file)))
 

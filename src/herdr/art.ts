@@ -17,7 +17,7 @@ const POKEMON = 'pokemon/other'
 // The most room they may take on the disk, in bytes.
 const MOST = 100 * 2 ** 20
 // Downloads under way, and files being made.
-const LOADS = 4
+const LOADS = 8
 const MAKES = 8
 const RETRY_MS = 60_000
 const LIST_RETRY_MS = 5000
@@ -34,6 +34,7 @@ const IS_WHOLE = `is_whole() {
   { head -c 24 "$1"; tail -c 12 "$1"; } 2>/dev/null | od -An -v -tx1 | tr -d ' \\n' |
     grep -qE '^89504e470d0a1a0a0000000d49484452(00000[0-3]..|00000400){2}0000000049454e44ae426082$'
 }`
+// Now and then a site never ends an answer: with nothing for 4 s it is given up, and the other one asked.
 // Prints the status, and the size of a picture that is there now. Where nothing can be written it asks no site, and a
 // disk that fills up (23) is told the same way: 000, as for no answer.
 const LOAD = `${IS_WHOLE}
@@ -41,7 +42,7 @@ part="$2.$$.part"
 trap 'rm -f "$part"' EXIT
 mkdir -p "\${2%/*}"
 true > "$part" || { printf 000; exit; }
-status=$(curl -sSL --proto =https --connect-timeout 5 --max-time 20 --max-filesize 4M -o "$part" -w '%{http_code}' "$1")
+status=$(curl -sSL --proto =https --connect-timeout 5 --max-time 20 --speed-time 4 --max-filesize 4M -o "$part" -w '%{http_code}' "$1")
 [ $? != 23 ] || status=000
 printf '%s ' "$status"
 if [ "$status" = 200 ] && is_whole "$part" && mv -f "$part" "$2"; then wc -c < "$2"; fi`
@@ -147,7 +148,7 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
   const jobs = new Map<Pic, Job>()
   let [draws, uses, count, changes] = [0, 0, 0, 0]
   // `pause`: how long the last one was that a site asked for, 0 since it gave a picture.
-  const sites = SITES.map(url => ({ url, pause: 0, pausedUntil: 0 }))
+  const sites = SITES.map(url => ({ url, pause: 0, pausedUntil: 0, gaveAt: 0 }))
   // shortcut: a second Herdr on this home deletes what this one shows, for its window or for room, and those pictures are
   // blank until the window opens again. Look whether the files are there should two ever share a home.
   // Listed anew for each window: a download can have come after the last one closed.
@@ -258,6 +259,7 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
 
   async function load(pic: Pic, file: string, at: number) {
     const site = sites[at]!
+    const askedAt = now()
     const to = `${downloads}/${pic.name}.png`
     const { stdout, isWanted } = await run(pic, true, LOAD_MS, LOAD, `${site.url}/sprites/${file}`, to)
     const [status, bytes = 0] = stdout.trim().split(/\s+/).map(Number)
@@ -267,13 +269,15 @@ export function createArt({ exec, dataDir, now }: Pick<Outside, 'exec' | 'dataDi
     }
     if (bytes) {
       pic.bytes = bytes
+      site.gaveAt = now()
       if (now() >= site.pausedUntil) site.pause = 0
       trim()
     } else if (status === 404 && at === sites.length - 1) {
       // The first site's alone is not believed, or the next kind of picture would be kept in its place for good.
       pic.source++
       pic.siteAt.fill(0)
-    } else if (!status || status === 429 || status === 403) {
+      // One that gave others meanwhile is there: only this answer got stuck.
+    } else if ((!status && site.gaveAt <= askedAt) || status === 429 || status === 403) {
       // The others under way are told the same.
       if (now() < site.pausedUntil) return
       if (status) site.pause = Math.min(site.pause * 2 || RETRY_MS, LONGEST_PAUSE_MS)

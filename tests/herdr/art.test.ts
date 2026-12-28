@@ -299,21 +299,24 @@ test('of a small picture only what is drawn shows, each of its pixels as many wh
   assert.equal(h.asked.length, 15)
 })
 
-test('4 downloads at once, the newest wish first, and those scrolled away never', async t => {
+test('8 downloads at once, the newest wish first, and those scrolled away never', async t => {
   const waiting: (() => void)[] = []
   const h = home(t, () => new Promise(resolve => waiting.push(() => resolve(fine()))))
-  show(h, ALL.slice(0, 10))
-  await until(h, () => waiting.length === 4)
+  show(h, ALL.slice(0, 14))
+  await until(h, () => waiting.length === 8)
   await beats(h)
-  assert.deepEqual(h.asked, ['home/1.png', 'home/2.png', 'home/3.png', 'home/4.png'])
+  assert.deepEqual(
+    h.asked,
+    [1, 2, 3, 4, 5, 6, 7, 8].map(n => `home/${n}.png`),
+  )
   show(h, [...ALL.slice(8, 10), ...ALL.slice(20, 22)])
   for (const go of waiting) go()
-  await until(h, () => waiting.length === 8)
-  assert.deepEqual(h.asked.slice(4), ['home/21.png', 'home/22.png', 'home/9.png', 'home/10.png'])
+  await until(h, () => waiting.length === 12)
+  assert.deepEqual(h.asked.slice(8), ['home/21.png', 'home/22.png', 'home/9.png', 'home/10.png'])
   for (const go of waiting) go()
   await until(h, () => show(h, [ALL[8]!])[0])
   await beats(h)
-  assert.equal(h.asked.length, 8)
+  assert.equal(h.asked.length, 12)
 })
 
 test("one kept from before leaves its place empty for a moment, one that isn't there or is broken has its mark", async t => {
@@ -437,21 +440,37 @@ test('one site failing keeps no picture waiting: it comes from the other at once
   }
 })
 
+test('one answer that gets stuck while the site gives others comes from the other site, and stops nothing else', async t => {
+  let end = () => {}
+  const h = home(t, url => {
+    h.host.time++
+    return url === 'home/1.png' ? new Promise(resolve => (end = () => resolve({ status: 0 }))) : fine()
+  })
+  await until(h, () => show(h, ALL.slice(0, 5)).slice(1).every(Boolean))
+  end()
+  await until(h, () => show(h, ALL.slice(0, 5))[0])
+  await until(h, () => show(h, ALL.slice(5, 20)).every(Boolean))
+  assert.deepEqual(
+    h.asked.filter(url => url.startsWith('github')),
+    ['github home/1.png'],
+  )
+})
+
 test('a site that does not answer is left alone for a minute, whatever else is wished for, or until the window opens again', async t => {
   const isUp = { cdn: false, github: true }
   const h = home(t, url => (isUp[url.startsWith('github') ? 'github' : 'cdn'] ? fine() : { status: 0 }))
   await until(h, () => show(h, ALL.slice(0, 20)).every(Boolean))
   const toCdn = () => h.asked.filter(url => !url.startsWith('github')).length
-  assert.equal(toCdn(), 4)
+  assert.equal(toCdn(), 8)
   isUp.github = false
   show(h, ALL.slice(20, 60))
-  await until(h, () => h.asked.length === 4 + 20 + 4)
+  await until(h, () => h.asked.length === 8 + 20 + 8)
   await beats(h)
-  assert.equal(h.asked.length, 28, 'offline: the first ones asked, not all 40')
+  assert.equal(h.asked.length, 36, 'offline: the first ones asked, not all 40')
   await h.art.close()
   isUp.cdn = true
   await until(h, () => show(h, ALL.slice(20, 60)).every(Boolean))
-  assert.equal(toCdn(), 44)
+  assert.equal(toCdn(), 48)
 })
 
 for (const status of [429, 403])
@@ -459,13 +478,13 @@ for (const status of [429, 403])
     let now: Answer = { status }
     const h = home(t, () => now)
     keep(h, [[151, 100, 1]])
-    // Both are asked once more, up to 4 times each: fewer when the first refusal is there before the last has started.
+    // Both are asked once more, up to 8 times each: fewer when the first refusal is there before the last has started.
     const isAskedAgain = async () => {
       const { length } = h.asked
       const isGithub = (url: string) => url.startsWith('github')
       await until(h, () => h.asked.slice(length).some(isGithub) && !h.asked.slice(length).every(isGithub))
       await beats(h)
-      assert.ok(h.asked.length <= length + 8, `${h.asked.slice(length)}`)
+      assert.ok(h.asked.length <= length + 16, `${h.asked.slice(length)}`)
     }
     show(h, ALL.slice(0, 40))
     await isAskedAgain()
@@ -496,10 +515,10 @@ for (const status of [429, 403])
 test('a site that has had enough stops itself alone: the other goes on, and an opened window does not ask it early', async t => {
   const h = home(t, url => (url.startsWith('github') ? fine() : { status: 429 }))
   await until(h, () => show(h, ALL.slice(0, 20)).every(Boolean))
-  assert.deepEqual(h.asked.filter(url => !url.startsWith('github')).length, 4)
+  assert.deepEqual(h.asked.filter(url => !url.startsWith('github')).length, 8)
   await h.art.close()
   await until(h, () => show(h, ALL.slice(20, 30)).every(Boolean))
-  assert.equal(h.asked.length, 34)
+  assert.equal(h.asked.length, 38)
 })
 
 test('closed, it starts nothing, its files for Herdr go, and opened again it downloads nothing twice', async t => {
@@ -553,10 +572,10 @@ test('opened again after a close whose answers never came, it shows everything, 
   await until(it, () => show(it, ALL.slice(0, 2)).every(Boolean))
   isLost = true
   show(it, ALL.slice(0, 12), 240)
-  await until(it, () => h.kept().length === 6 && h.wraps().length === 4)
+  await until(it, () => h.kept().length === 10 && h.wraps().length === 4)
   void it.art.close()
   await sleep(50)
-  assert.equal(h.asked.length, 6)
+  assert.equal(h.asked.length, 10)
   isLost = false
   await until(it, () => show(it, ALL.slice(0, 12)).every(Boolean))
   assert.equal(h.asked.length, 12)
