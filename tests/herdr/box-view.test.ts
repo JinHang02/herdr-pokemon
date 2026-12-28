@@ -58,7 +58,7 @@ const { reread } = await import('../../src/herdr/cells')
 const { default: Pokemon } = await import('../../src/herdr/main')
 const { closeScreen, hasKeys, openScreen, overlay, Screen } = await import('../../src/herdr/screen')
 const { game } = await import('../../src/herdr/game')
-const { sharePages } = await import('../../src/herdr/shared')
+const { noticeOf, sharePages } = await import('../../src/herdr/shared')
 
 // The game's own, before the tests' stand-in.
 const play = game.command
@@ -156,6 +156,7 @@ test('mart, dex and box alone open their window, which gets the keys; with a nam
   box.close()
 })
 
+const partsOf = (el: any): any[] => [el, ...(el?.of?.kids ?? []).flat(9).flatMap(partsOf)]
 const signs = () => {
   const copy = new (Pokemon as any)()
   copy.width = 1000
@@ -169,7 +170,7 @@ const signs = () => {
   const lines = [[['🛒 ₽ 50,000 ', '', '']], [[' +₽20 ', '', '']]]
   let drawn: any
   const draw = () => ((drawn = copy.signs([{ element: 'shop', lines }])), [...copy.presses.keys()].sort())
-  const parts = (el = drawn): any[] => [el, ...(el?.of?.kids ?? []).flat(9).flatMap(parts)]
+  const parts = () => partsOf(drawn)
   // Herdr tells the element that listens for it.
   const point = (isOver: boolean) => {
     const heard = parts().flatMap(el => el?.of?.on_hover ?? [])
@@ -344,10 +345,9 @@ test('the resting party can be let out from the strip', async t => {
   t.mock.method(game, 'state', () => ({ isOff: true }) as any)
   t.mock.method(game, 'trouble', () => null)
   t.mock.method(game, 'view', () => null)
-  const notice = (new (Pokemon as any)().draw() as any).of.child[0].of
-  assert.ok(notice.flex_wrap, 'on a narrow strip it goes under the words, not beside a column of letters')
-  const button = notice.children[0][0].of
-  assert.equal(button.child[0], 'Let them out')
+  const view = new (Pokemon as any)()
+  view.scroll = { scroll_to_item() {} }
+  const button = partsOf(view.draw()).find(el => el?.of?.child?.[0] === 'Let them out').of
   button.on_click[0](null, {})
   assert.deepEqual(asked, ['pokemon on'])
 })
@@ -392,6 +392,39 @@ test('an answer is cut into rows as wide as the box is at that zoom, and nothing
       'broken at a space',
     )
   }
+})
+
+test('a notice is all there on any strip: what is too long scrolls, by keys too, and its buttons stay', t => {
+  const name = `the-mac-${'of-a-very-long-name-'.repeat(3)}`.slice(0, 63)
+  const kinds = ['gone', 'machine_unknown', 'needs_login', 'needs_update', 'damaged', 'silent'] as const
+  const texts = kinds.flatMap(kind => [name, 'den', null].map(who => noticeOf({ kind } as any, who)))
+  let text = ''
+  t.mock.method(game, 'trouble', () => ({ text, isAsking: false }))
+  for (text of texts)
+    for (const width of [980, 378, 126, 60]) {
+      const view = new (Pokemon as any)()
+      Object.assign(view, { width, scroll: { offset: () => ({ y: 0 }), viewport_size: () => ({ height: 40 }) } })
+      herdr.rows.length = 0
+      view.scroll.scroll_to_item = (row: number) => void herdr.rows.push(row)
+      const all = partsOf(view.draw())
+      const words = all.find(el => el?.of?.overflow_y_scroll)
+      assert.ok(words, 'it scrolls')
+      const rows: string[] = words.of.children[0].map((row: any) => row.of.child[0])
+      const bare = (line: string) => line.replace(/\s/g, '')
+      assert.equal(bare(rows.join('')), bare(text), 'no word or name is cut')
+      for (const row of rows) assert.ok(row.length === 1 || row.length * 7 <= width - 24, `${width}: ${row}`)
+      const labels = ['Try again', 'Start new']
+      const inside = partsOf(words)
+      for (const label of labels) assert.ok(all.includes(label) && !inside.includes(label), label)
+      herdr.rows.length = 0
+      const press = all.find(el => el?.of?.on_key_down).of.on_key_down[0]
+      const cx = { notify() {}, stop_propagation() {} }
+      for (const key of ['down', 'pagedown', 'up', 'a']) press({ key }, cx)
+      assert.deepEqual(
+        herdr.rows,
+        [2, 2, 0].map(row => Math.min(row, rows.length - 1)),
+      )
+    }
 })
 
 test('the hidden ball is an outline in one grey, without a colour', () => {
@@ -825,7 +858,10 @@ test("a size or a way out of the Poké Balls that can't be saved is told, and on
   answer = () => refused
   assert.deepEqual(await told(drag), [refused])
   now.isOff = true
-  const letOut = () => view.draw().of.child[0].of.children[0][0].of.on_click[0](null, {})
+  const letOut = () =>
+    partsOf(view.draw())
+      .find(el => el?.of?.child?.[0] === 'Let them out')
+      .of.on_click[0](null, {})
   assert.deepEqual(await told(letOut), [refused])
   answer = () => ((now.isOff = false), 'Your Pokémon are back in the meadow!')
   assert.deepEqual(await told(letOut), [])

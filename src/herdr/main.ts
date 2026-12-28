@@ -1,4 +1,4 @@
-import { Button, h_flex, v_flex } from 'gpui-base'
+import { Button, h_flex, ScrollHandle, v_flex } from 'gpui-base'
 import { div, View } from 'gpui-kit'
 import type { AsyncContext, Color, Context, Element, MouseButtonEvent } from 'gpui-kit'
 import * as herdr from 'herdr'
@@ -8,7 +8,7 @@ import type { Layers } from '../game/scene'
 import { fitSheets } from '../game/weather'
 import { createArt } from './art'
 import type { Art } from './art'
-import { boxState, Box, openBox, pickRow, typeKey } from './box'
+import { boxState, Box, openBox, pickRow, rowsOf, scrollRows, typeKey } from './box'
 import { ballButton, labelOf, pressBall } from './button'
 import { longest, rendering, reread, scene, theme, timed, took, viewport, zoom } from './cells'
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view'
@@ -125,6 +125,8 @@ const SIGN_ICON = 15
 // What Menu takes with the edges around it, and the coin with the gap beside it.
 const MENU_WIDTH = 110
 const COIN_WIDTH = 22
+// A notice: its letters are 0.61 of their size wide, as in `widthOf`.
+const NOTICE = { text: 13, line: 20, letter: 8, pad: 12 }
 const SLIDE = { duration: 180, easing: 'ease-out' } as const
 // So long the pages beside Menu stay once the pointer has left them.
 const FAN_MS = 1500
@@ -159,6 +161,9 @@ export default class Pokemon extends View {
   beatAt = 0
   // Null: Herdr refused one, and the strip draws its blocks itself.
   sheets?: Sheets | null
+  // How far the notice is scrolled, and which it was.
+  scroll!: ScrollHandle
+  noticed = ''
   // Whether the pages beside Menu are out, and stay so without the pointer. `turn`: how often that came or went.
   isOut = false
   isPinned = false
@@ -171,6 +176,7 @@ export default class Pokemon extends View {
     if (checking()) return
     const given: Props = props() ?? {}
     if (given.view === 'screen') return void (this.screen = new Screen(given, cx))
+    this.scroll = ScrollHandle.new()
     this.isButton = given.view === 'button'
     if (given.view === 'connect') {
       const { how } = given
@@ -264,6 +270,7 @@ export default class Pokemon extends View {
     if (this.screen) return this.screen.close()
     this.box?.close()
     this.sheets?.release()
+    this.scroll.release()
     copies = copies.filter(copy => copy !== this)
     if (leader === this) {
       leader = null
@@ -616,35 +623,64 @@ export default class Pokemon extends View {
 
   notice(text: string, buttons: [string, (cx: Context) => unknown][]) {
     const t = theme()
+    const room = (this.width || 1000) / zoom() - 2 * NOTICE.pad
     // On a narrow strip the buttons go under the words, which would be a letter wide beside them.
-    return h_flex()
+    const beside = buttons.reduce((left, [label]) => left - widthOf(label) * NOTICE.text - 22 - NOTICE.pad, room)
+    const isUnder = beside < 150
+    const rows = rowsOf(text, Math.max(1, Math.floor((isUnder ? room : beside) / NOTICE.letter)))
+    if (text !== this.noticed) this.scroll.scroll_to_item(0)
+    this.noticed = text
+    return (isUnder ? v_flex().justify_center() : h_flex().items_center())
       .size_full()
-      .flex_wrap()
-      .content_center()
-      .p(12)
-      .gap(12)
-      .items_center()
-      .text_size(13)
+      .p(NOTICE.pad)
+      .gap(NOTICE.pad)
+      .text_size(NOTICE.text)
+      .line_height(`${NOTICE.line}px`)
       .text_color(t.foreground!)
-      .child(div().id('notice').role('status').accessibility_label(text).flex_1().flex_basis(150).min_w(0).child(text))
-      .children(
-        buttons.map(([label, act], i) =>
-          Button.new(`notice-${i}`)
-            .accessibility_label(label)
-            .tab_index(0)
-            .flex_none()
-            .px(10)
-            .py(5)
-            .rounded(5)
-            .bg(t.raised!)
-            .border(1)
-            .border_color(t.input!)
-            .cursor_pointer()
-            .hover(s => s.bg(t.hover!))
-            .focus(s => s.border_color(t.accent!))
-            .on_click((_e, cx) => act(cx))
-            .child(label),
-        ),
+      .on_key_down((e, cx) => {
+        const by = { up: -1, down: 1, pageup: -1, pagedown: 1 }[e.key]
+        if (!by) return
+        scrollRows(this.scroll, by, e.key.length < 5 ? 1 : 0, rows.length, NOTICE.line)
+        cx.stop_propagation()
+        cx.notify()
+      })
+      .child(
+        // What doesn't fit scrolls, and the buttons stay.
+        v_flex()
+          .id('notice')
+          .role('status')
+          .accessibility_label(text)
+          .when(!isUnder, el => el.flex_1().max_h_full())
+          .min_w(0)
+          .min_h(0)
+          .overflow_y_scroll()
+          .track_scroll(this.scroll)
+          .children(rows.map(row => div().flex_none().child(row))),
+      )
+      .child(
+        h_flex()
+          .flex_none()
+          .when(isUnder, el => el.flex_wrap())
+          .gap(isUnder ? 6 : NOTICE.pad)
+          .children(
+            buttons.map(([label, act], i) =>
+              Button.new(`notice-${i}`)
+                .accessibility_label(label)
+                .tab_index(0)
+                .max_w_full()
+                .px(10)
+                .py(5)
+                .rounded(5)
+                .bg(t.raised!)
+                .border(1)
+                .border_color(t.input!)
+                .cursor_pointer()
+                .hover(s => s.bg(t.hover!))
+                .focus(s => s.border_color(t.accent!))
+                .on_click((_e, cx) => act(cx))
+                .child(label),
+            ),
+          ),
       )
   }
 
