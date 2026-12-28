@@ -34,6 +34,7 @@ const KEYS_LATE_MS = 600
 const DOUBLE_MS = 500
 // So long after a drawing that Herdr stopped, the next one it stops is the first again.
 const CALM_MS = 10_000
+const MINUTE_MS = 60_000
 const LIST = 'list'
 // Outlives the mod's code, and is the window's own.
 const REST = 'desk'
@@ -125,6 +126,7 @@ export class Shell {
   bornAt = Date.now()
   lookedAt = -Infinity
   isDirty = false
+  drawnAt = Date.now()
   isShut = false
   isLeaving = false
   // Whether the view drew the line with Undo; without it a toast has its words.
@@ -237,8 +239,11 @@ export class Shell {
       this.ui.go(windows.focus || LIST, cx as unknown as Parameters<Act>[0])
       windows.focus = null
     }
+    // What time alone changes, such as how long one is with you, is no news to the desk.
+    if (Math.abs(now - this.drawnAt) >= MINUTE_MS) this.isDirty = true
     if (!this.isDirty) return
     this.isDirty = false
+    this.drawnAt = now
     cx.notify()
   }
 
