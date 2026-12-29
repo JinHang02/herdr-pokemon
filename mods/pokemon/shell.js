@@ -154,6 +154,7 @@ export class Shell {
 
   constructor({ overlay, to }                                 , cx              ) {
     this.id = overlay 
+    if (isMoving) art?.leave()
     isMoving = false
     this.ui = new Ui(cx, this.room.width, this.room.height)
     for (const [name, view] of Object.entries(views)                         )

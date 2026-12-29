@@ -189,7 +189,8 @@ export class Screen {
 
   // Closed by Herdr and not by the game, it answers no to what it asked.
   close() {
-    if (!game.hasDesk()) void artNow()?.close()
+    if (game.hasDesk()) artNow()?.leave()
+    else void artNow()?.close()
     if (open?.id !== this.props.overlay) return
     // Until the game has closed it too, or it would open again.
     open .id = ''

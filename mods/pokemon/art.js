@@ -138,6 +138,8 @@ const REMOVE = 'cd "$1" && shift && rm -f "$@"'
               
                                                                     
                    
+                                                                                                              
+               
                                                        
                         
                                              
@@ -374,11 +376,15 @@ export function createArt(io                                           , appHome
     trim()
   }
 
+  function leave() {
+    listLostAt = 0
+    jobs.clear()
+  }
+
   async function close() {
     isListed = false
     isUnknown = true
-    listLostAt = 0
-    jobs.clear()
+    leave()
     places.clear()
     wishes.clear()
     const files = [...pics.values()].flatMap(pic => [...pic.files.values()])
@@ -440,6 +446,7 @@ export function createArt(io                                           , appHome
       }
     },
     changes: () => changes,
+    leave,
     close,
     async clear() {
       const closed = close()
