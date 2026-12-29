@@ -309,8 +309,9 @@ export async function findHome(io    , onAway                     , core = creat
       const store = storeIn({ value, version })
       if (!isPlayed)
         await change(own => {
-          // Another start at the same time has given up on it, and plays the document.
-          if (!own.wish) throw new Error('something else was saved first')
+          // Another start at the same time has given up on it, and plays the document; or it has done it.
+          if (!own.wish && own.shared === 'here') throw new Error('something else was saved first')
+          if (!own.wish) return own
           return unstamped(store ? { ...joined(without(store, LOCAL), own), ...only(own, LOCAL) } : own)
         })
       // Refused: another machine has played on, so once more with what it wrote.
@@ -320,13 +321,20 @@ export async function findHome(io    , onAway                     , core = creat
     throw new Away('silent')
   }
 
-  // Until the document is stopped the others play on in it, and lose what they do there.
-  async function stopLate() {
+  // Until the document is stopped the others play on in it, and lose what they do there. `mark`: for the next start, if
+  // this one never gets an answer.
+  async function stopLate(mark      ) {
     for (;;) {
       await sleep(io, ASK_MS)
       try {
-        return await stop(true)
-      } catch {}
+        await Promise.race([stop(true), sleep(io, TURN_MS).then(() => Promise.reject(new Away('silent')))])
+        return await change(({ wish, ...own }) =>
+          !wish || JSON.stringify(wish) === JSON.stringify(mark) ? own : { ...own, wish },
+        )
+      } catch (err) {
+        // It would be the same the next time.
+        if (!(err instanceof Away && PASSES.includes(err.kind))) return
+      }
     }
   }
 
@@ -353,8 +361,6 @@ export async function findHome(io    , onAway                     , core = creat
   let news = ''
   // The wish the next start finds.
   let left                  
-  // Its own party is played, and nobody can tell whether a document of it is live.
-  let isUnheard = false
   try {
     const asked = core.get(null).then(({ value }) => isLive(value))
     const isNeeded = isStamped || (!pointer && (wish?.do === 'share' || (wish?.do === 'stop' && !wish.isOwn)))
@@ -379,10 +385,10 @@ export async function findHome(io    , onAway                     , core = creat
           if (inDoubt)
             news += ` The party on ${pointer.name} may not have your agents' last ${inDoubt.xp} XP: it gets them when you use it again.`
         } else {
-          if (isHere === null) left = { ...wish, isPlayed: true }
           if (wish.isOwn && !wish.isPlayed) news = 'This computer plays with its own party.'
         }
-        isUnheard = isHere === null
+        // Its own party is played, and nobody can tell whether a document of it is live.
+        if (isHere === null) left = { do: 'stop', isOwn: true, isPlayed: true }
         isHere = isStamped = false
         pointer = null
       }
@@ -413,7 +419,7 @@ export async function findHome(io    , onAway                     , core = creat
       if (left) throw err
       console.error(`Pokémon: ${messageOf(err)}`)
     })
-    if (left || isUnheard) void stopLate()
+    if (left) void stopLate(left)
     if (news) say(news)
     if (isHere) pointer = null
     else if (!pointer && !isStamped) return { on: null, name: null }
