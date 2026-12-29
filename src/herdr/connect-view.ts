@@ -30,6 +30,8 @@ type Plan = {
   refusal?: string
   isCut?: true
 }
+/** One line of what scrolls, all of them of one height. `tile`: which part of a tile it is; `fact`: the one it begins. */
+type Row = { text: string; tile?: 'top' | 'in' | 'end'; fact?: Fact; isCode?: true }
 // What a page waits for, for some seconds at most: answers whether it came.
 type Until = (check: () => boolean) => Promise<boolean>
 export type Page = {
@@ -136,6 +138,9 @@ const NOTES: Record<How, { [agent in Agent]?: string }> = {
   disconnect: {},
 }
 const MOVES = "Codex may ask you to trust your own hooks again; until then they don't run: type /hooks there."
+
+// What goes wrong otherwise is said over the tiles.
+const isFirst = (note: string) => note === UNDONE || note === MOVES
 
 export const agentPages = (how: How): Page[] =>
   AGENTS.map(agent => ({
@@ -325,15 +330,15 @@ export class ConnectView {
     this.isDone = isDone
   }
 
-  /** What scrolls: the entries, or, where the words leave no room for three rows of them, `isAll`, those over them too. */
-  rows(): { isAll: boolean; rows: string[] } {
+  /** What scrolls: the entries, or, where the words leave no room for three rows of them, `isAll`, the tiles over them too. */
+  rows(): { isAll: boolean; rows: Row[] } {
     const text = this.text()
     // What came of a yes names its own file: it may be a copy.
     const file = this.said ? '' : (this.plan?.file ?? '')
-    const words = [file, ...(text ? [text] : this.notes())].filter(Boolean)
-    const { why = '', facts = [], notes = [] } = (!text && this.plan) || {}
-    const parts = text ? [] : [this.plan?.entries ?? '']
-    const rows = parts.flatMap(part => rowsOf(part, fitting(COLUMNS)))
+    const { why = '', facts = [], notes = [], last = '' } = (!text && this.plan) || {}
+    const columns = fitting(COLUMNS)
+    const code = (part: string): Row[] => rowsOf(part, columns).map(text => ({ text, isCode: true }))
+    const rows = text ? [] : code(this.plan?.entries ?? '')
     const letters = Math.floor((tileWidth(facts.length) - 2 * TILE.pad) / TILE.letter)
     const tiles = facts.map(({ text }) => rowsOf(text, letters).length * TILE.line + TILE.head + 2 * TILE.pad)
     const high = (part: string, line: number, more: number) =>
@@ -345,7 +350,30 @@ export class ConnectView {
       notes.reduce((n, note) => n + high(note, TILE.line, 2 * TILE.pad + NOTE.gap), 0) +
       (facts.length && Math.max(...tiles) + NOTE.gap)
     const isAll = tall + Math.min(3, rows.length) * LINE > tallest() - AROUND
-    return { isAll, rows: isAll ? rowsOf([...words, ...parts].join('\n\n'), fitting(COLUMNS)) : rows }
+    if (!isAll) return { isAll, rows }
+    // One under another, as wide as the dialog. Letters are counted wide here: a line that broke would be higher.
+    const across = Math.floor((widthNow() - 4 * TILE.pad) / (TILE.letter + 1))
+    const words = (part: string): Row[] => (part ? rowsOf(part, across).map(text => ({ text })) : [])
+    const inTile = (rows: Row[]): Row[] => [
+      { text: '', tile: 'top' },
+      ...rows.map(row => ({ ...row, tile: 'in' as const })),
+      { text: '', tile: 'end' },
+      { text: '' },
+    ]
+    const tilesOf = (of: string[]) => of.flatMap(note => inTile(words(note)))
+    return {
+      isAll,
+      rows: [
+        ...words(why),
+        ...(file ? code(file) : []),
+        { text: '' },
+        ...tilesOf([text, ...notes.filter(isFirst)].filter(Boolean)),
+        ...facts.flatMap(fact => inTile([{ text: fact.title, fact }, ...words(fact.text)])),
+        ...tilesOf(notes.filter(note => !isFirst(note))),
+        ...words(last),
+        ...(rows.length ? inTile(rows) : []),
+      ],
+    }
   }
 
   /** Answers whether the key is the dialog's own. */
@@ -405,9 +433,24 @@ export class ConnectView {
             .child(title),
         )
         .child(div().child(text))
-    // What goes wrong otherwise is said over the tiles.
-    const isFirst = (note: string) => note === UNDONE || note === MOVES
     const [first, rest] = [notes.filter(isFirst), notes.filter(note => !isFirst(note))]
+    const row = ({ text, tile, fact, isCode }: Row) =>
+      h_flex()
+        .min_h(LINE)
+        .gap(7)
+        .when(tile !== undefined, el => el.px(TILE.pad).bg(p.ground))
+        .when(tile === 'top', el => el.rounded_t(14))
+        .when(tile === 'end', el => el.rounded_b(14))
+        .when(isCode === true, el => el.font_family(fontFamily()).text_size(11.5))
+        .when(fact !== undefined, el =>
+          el
+            .id(`fact-${text}`)
+            .text_size(15)
+            .font_bold()
+            .child(icon(fact!.icon, 15, p.ink)),
+        )
+        // Non-breaking, or the indent is lost.
+        .child(text.replace(/^ +/, s => '\u00a0'.repeat(s.length)))
     const isAsking = !this.isBusy && !text
     const button = (label: string, i: number) => {
       const plain: Fill = { fill: p.ink, hover: p.ink, press: p.ink, ink: p.ground }
@@ -475,19 +518,9 @@ export class ConnectView {
         .when(isTold && rest.length > 0, el => el.child(several(rest)))
         .when(isAll || (!text && plan !== null), el =>
           el.child(
-            // Non-breaking, or the indent is lost.
-            scroller(
-              'entries',
-              this.scroll,
-              LINE,
-              rows.map(row => row.replace(/^ +/, s => '\u00a0'.repeat(s.length))),
-            )
-              .accessibility_label(rows.join('\n'))
-              .p(isAll ? 6 : 10)
-              .rounded(14)
-              .bg(p.ground)
-              .font_family(fontFamily())
-              .text_size(11.5)
+            scroller('entries', this.scroll, LINE, rows.map(row))
+              .accessibility_label(rows.map(({ text }) => text).join('\n'))
+              .when(!isAll, el => el.p(10).rounded(14).bg(p.ground))
               .line_height(`${LINE}px`),
           ),
         )

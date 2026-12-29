@@ -865,8 +865,9 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
     assert.match(connectState()!.notes.join(), fact)
   assert.match(connectState()!.entries!, /pokemon\/pi\.mjs/)
   // An empty line is a row as well.
+  const lines = view.rows().rows.map(row => row.text)
   assert.deepEqual(
-    [view.rows().rows.join(''), view.rows().rows.includes('')],
+    [lines.join(''), lines.includes('')],
     [connectState()!.entries!.replaceAll('\n', ''), true],
   )
   clock += 700
@@ -1359,7 +1360,7 @@ test('the buttons of a dialog and the line of the box stay in the 85% of the win
     }
 })
 
-test('before a yes each agent is told all that is read, kept and changed: in tiles, or in rows where they have no room', async t => {
+test('before a yes each agent is told all that is read, kept and changed: in tiles, at any size', async t => {
   const { window } = globalThis
   t.after(() => ((zoomed = 1), reread(), Object.assign(globalThis, { window })))
   const HOME = /~\/\.local\/state\/pokemon-herdr/
@@ -1421,10 +1422,11 @@ test('before a yes each agent is told all that is read, kept and changed: in til
           ? [...COMMON, ...KEPT, HERE, /react to tests, commits, pushes/, /Disconnect before you remove the mod/]
           : [HOME, /delete that folder if you like/, /last 200 commit ids stay in the game's save/]),
       ]
-      for (const [width, height, zoom, isTiled] of [
-        [1280, 820, 1, true],
-        [640, 480, 1, null],
-        [1280, 820, 3, false],
+      for (const [width, height, zoom] of [
+        [1280, 820, 1],
+        [1280, 820, 1.5],
+        [640, 480, 1],
+        [1280, 820, 3],
       ] as const) {
         zoomed = zoom
         reread()
@@ -1438,7 +1440,10 @@ test('before a yes each agent is told all that is read, kept and changed: in til
         for (const fact of all) assert.match(read, fact, what)
         const titles = parts.map(el => el?.of?.id?.[0]).filter(id => /^fact-/.test(id))
         const tiles = how === 'connect' ? ['fact-Reads', 'fact-Keeps', 'fact-Changes'] : ['fact-Removes', 'fact-Stays']
-        if (isTiled !== null) assert.deepEqual(titles, isTiled ? tiles : [], what)
+        assert.deepEqual(titles, tiles, what)
+        // Rows of one height, or the keys would leave some out.
+        for (const { of } of parts.filter(el => el?.of?.overflow_y_scroll).flatMap(el => el.of.kids.flat(9)))
+          assert.deepEqual([of.min_h, partsOf(of.kids[0]).some(el => el?.of?.line_height)], [[17], false], what)
         assert.ok(read.includes(connectState()?.file ?? view.plan!.file), what)
         assert.deepEqual([view.buttons(), view.at], [['No', `Yes, ${how}`], 0], what)
       }
