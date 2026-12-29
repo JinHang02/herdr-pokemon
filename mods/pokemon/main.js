@@ -138,7 +138,7 @@ const START_MS = 3000
 // Its circle is four fifths of it.
 const BALL_ICON = 22
 // Of how many there are, and of a ball that would do no better than the free one.
-const [COUNT_INK, OFF_INK] = ['#b4b9c6', '#a4a9b6']         
+const [COUNT_INK, OFF_INK] = ['#b4b9c6', '#a8adba']         
 // Around a row, and past the edge of an open one, where it still has the pointer. Shut, what walks under it is near.
 const EDGE = 6
 const SLACK = 16
