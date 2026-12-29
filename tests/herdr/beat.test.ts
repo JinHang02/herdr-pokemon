@@ -356,6 +356,14 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   assert.deepEqual(gapsOf(figures), new Set([100 * WALK_PACE]), 'at work in clear weather')
   assert.ok(land.length > 2 && land.length < 15, `${land.length} landscapes in 3 s`)
   assert.deepEqual(gapsOf(strip.frames), new Set([100 * WALK_PACE]), 'both in one frame')
+  // Each picture is as far on as the time since the last.
+  const lefts: number[] = []
+  for (let i = 0; i < 20; i++) {
+    lefts.push(strip.shown().layers.find(l => l.who === LEAD)!.glide!.left)
+    await pass(100 * WALK_PACE)
+  }
+  const steps = lefts.slice(1).map((left, i) => Math.abs(left - lefts[i]!))
+  assert.ok(Math.min(...steps) > 0 && Math.max(...steps) - Math.min(...steps) < 0.01, `uneven steps: ${steps}`)
   // The same with one for each picture of who walks, and fewer drawings.
   assert.ok((await timersOf(2000)) <= 40, 'timers a second in clear weather')
   // The signs find their room by the strip's width: also where that changes by less than a column of the scene.
@@ -373,6 +381,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   await pass(3000)
   const still = strip.parts()
   assert.ok(still.figures.length === 0 && still.land.length < 15, `${still.figures.length} drawn of nobody walking`)
+  assert.ok((await timersOf(5000)) <= 27, 'timers a second while an agent waits')
   strip.stop()
   await pass(1000)
   assert.equal(strip.parts().figures.length, 1, 'a stopped drawing is made up for, though nobody walks')

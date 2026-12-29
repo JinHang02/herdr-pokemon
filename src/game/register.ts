@@ -3673,8 +3673,9 @@ async function tick($: EngineInterface) {
   const isCovered = voyage || screen || menu
   const every = pitch ? 1 : isCovered || !isCalm(status) ? AIM_EVERY : isAsleep(status) ? CALM_EVERY : STROLL_EVERY
   // Who walks has a pace of its own, over a landscape whose clouds drift slowly. Rain and snow are drawn with who walks in
-  // them, and so is a ball.
-  const isApart = !pitch && !isAsleep(status) && !['rain', 'snow'].includes(weatherNow())
+  // them, and so is a ball. While an agent waits for an answer all stand still.
+  const isStill = isAsleep(status) || (status.isBlocked && isCalm(status))
+  const isApart = !pitch && !isStill && !['rain', 'snow'].includes(weatherNow())
   pace = isApart ? every * TICK_MS : 0
   if (isStirred || tickNo % (isApart && !isCovered ? STROLL_EVERY : every) === 0) $.ui.invalidate('ui.render')
   isStirred = false
