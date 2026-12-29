@@ -693,7 +693,7 @@ function stepOf(hands: H, page: DexPage, it: Step, how: { width: number; picture
       .tooltip(toldOf(it))
       .when(it.isHere, el => el.bg(field).text_color(ink))
       .when(!it.isHere, el => el.hover(s => s.bg(p.off)))
-      .child(shown(ui, pictureOf(hands, it.row, size.picture, it.form), picture))
+      .child(shown(ui, pictureOf(hands, it.row, size.picture, it.form), picture, it.isHere ? ink : undefined))
       .when(!isBare, el =>
         el.children(
           name.lines.map(line =>
