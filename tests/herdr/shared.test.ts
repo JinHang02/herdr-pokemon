@@ -940,6 +940,21 @@ describe('a start', () => {
       assert.ok(!it.toasts.join().includes("can't be read"))
     }))
 
+  test("back from another's party with a silent core, an own share that had landed unseen never takes the place of what is played now", async () => {
+    const own = { ...eevee(), shared: { id: 'a', name: 'Mac a' }, wish: { do: 'stop' } }
+    const files = filesOf(own)
+    cores.put('b', live())
+    cores.isSilent = true
+    const it = starts('b', files)
+    assert.equal(await it.partyOf(), 'mine')
+    files.set(FILE, JSON.stringify({ ...at(files), save: { ...at(files).save, spent: 3 } }))
+    cores.isSilent = false
+    await advance(20_000)
+    assert.equal(doc('b').state, 'stopped')
+    assert.equal(await starts('b', files).partyOf(), 'mine')
+    assert.deepEqual([at(files).save.spent, at(files).shared], [3, undefined])
+  })
+
   test('of two starts at once, the slower one stops nothing once the other has given up on it and shares on', async () => {
     const files = shared()
     const [slow, fast] = [starts('a', files), starts('a', files)]

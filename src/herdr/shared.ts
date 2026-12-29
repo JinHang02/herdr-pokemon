@@ -353,6 +353,8 @@ export async function findHome(io: Io, onAway: (why: Away) => void, core = creat
   let news = ''
   // The wish the next start finds.
   let left: Wish | undefined
+  // Its own party is played, and nobody can tell whether a document of it is live.
+  let isUnheard = false
   try {
     const asked = core.get(null).then(({ value }) => isLive(value))
     const isNeeded = isStamped || (!pointer && (wish?.do === 'share' || (wish?.do === 'stop' && !wish.isOwn)))
@@ -380,6 +382,7 @@ export async function findHome(io: Io, onAway: (why: Away) => void, core = creat
           if (isHere === null) left = { ...wish, isPlayed: true }
           if (wish.isOwn && !wish.isPlayed) news = 'This computer plays with its own party.'
         }
+        isUnheard = isHere === null
         isHere = isStamped = false
         pointer = null
       }
@@ -410,7 +413,7 @@ export async function findHome(io: Io, onAway: (why: Away) => void, core = creat
       if (left) throw err
       console.error(`Pokémon: ${messageOf(err)}`)
     })
-    if (left) void stopLate()
+    if (left || isUnheard) void stopLate()
     if (news) say(news)
     if (isHere) pointer = null
     else if (!pointer && !isStamped) return { on: null, name: null }
