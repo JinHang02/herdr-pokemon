@@ -6,6 +6,7 @@ import type { Element } from 'gpui-kit'
 import { BALLS } from '../game/catch'
 import type { Desk, Into, Mon, ShelfItem } from '../game/desk'
 import { regionIn } from '../game/desk-read'
+import { typesOf } from '../game/encounter'
 import { commas, FREE_BALL, itemById, MAX_BAG, TABS, withArticle } from '../game/items'
 import { MAX_LEVEL, orList, speciesName } from '../game/save'
 import { SPECIES } from '../game/species-data'
@@ -494,9 +495,9 @@ function monPic({ ui, picture }: Hands<MartPlace>, it: Into | Mon, size: number)
     const how = { size, form: it.form, isShiny: it.isShiny, gender: it.gender ?? null }
     return { path: picture(it.species, how), mark: it.types[0] ? typeIcon(it.types[0]) : 'ask' }
   }
-  const form = it.name === null ? 'regular' : it.form
-  const ink = it.name === null ? { ink: ui.p.silhouette } : {}
-  return { path: picture(NAMES[it.number - 1]!, { size, form, ...ink }), mark: 'ask' }
+  const species = NAMES[it.number - 1]!
+  if (it.name === null) return { path: picture(species, { size, form: 'regular', ink: ui.p.silhouette }), mark: 'ask' }
+  return { path: picture(species, { size, form: it.form }), mark: typeIcon(typesOf(species, it.form)[0]!) }
 }
 
 /** A thing to press that is more than words. */

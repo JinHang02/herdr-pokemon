@@ -206,3 +206,14 @@ test(`each of the ${KINDS.length} kinds is drawn whole on an item's page, and no
   }
   assert.deepEqual(wrong.slice(0, 40), [], `${wrong.length} wrong`)
 })
+
+test('while a picture is on its way, a species seen has the sign of its type, and only one not seen a "?"', () => {
+  const asks = (id: string, dex: Save['dex']) => {
+    const desk = setUp(boxed('m', 'snorlax', 50), HOURS[0], dex).desk()
+    // One "?" is the button that tells what an item is.
+    return drawn(mart, desk, on(desk, id)).pictures.filter(p => p.endsWith('/ask.svg')).length - 1
+  }
+  for (const { id } of ITEMS.filter(i => i.kind === 'evolve')) assert.equal(asks(id, ALL_SEEN), 0, id)
+  // Flareon alone.
+  assert.equal(asks('fire-stone', { eevee: ALL_SEEN.eevee! }), 1)
+})

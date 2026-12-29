@@ -101,12 +101,14 @@ export function drawn(
   }
   const { children, side } = view.draw(hands)
   const texts: string[] = []
+  const pictures: string[] = []
   const parts = new Map<string, any>()
   const walk = (el: any): void => {
     if (typeof el === 'string') return void texts.push(el)
     const { of } = el
     if (of.id) parts.set(of.id[0], of)
     const path = of.image ?? of.svg
+    if (path) pictures.push(path)
     if (path !== undefined && !FILES.has(path)) throw new Error(`no such picture: ${path}`)
     of.kids.forEach(walk)
   }
@@ -118,6 +120,7 @@ export function drawn(
     ui,
     whole: [...children, side],
     texts,
+    pictures,
     /** What each part with an id was told. */
     parts,
     // What the fixed line says while there is no news to take its place.
