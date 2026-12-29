@@ -316,6 +316,16 @@ export async function findHome(io: Io, onAway: (why: Away) => void, core = creat
     throw new Away('silent')
   }
 
+  // Until the document is stopped the others play on in it, and lose what they do there.
+  async function stopLate() {
+    for (;;) {
+      await sleep(io, ASK_MS)
+      try {
+        return await stop(true)
+      } catch {}
+    }
+  }
+
   // So that the machine `on` pays for the agents here again, and what its party never got is owed to the next one.
   async function leave(on: string) {
     const me = await core.id()
@@ -396,6 +406,7 @@ export async function findHome(io: Io, onAway: (why: Away) => void, core = creat
       if (left) throw err
       console.error(`Pokémon: ${messageOf(err)}`)
     })
+    if (left) void stopLate()
     if (news) say(news)
     if (isHere) pointer = null
     else if (!pointer && !isStamped) return { on: null, name: null }

@@ -831,6 +831,23 @@ describe('a start', () => {
     assert.deepEqual([at(files), it.toasts], [was, ['This computer plays with its own party.']])
   })
 
+  test('a document left live by a silent core is stopped once it answers, not at the next start: what others do there is lost', async () => {
+    const files = wishing({ do: 'stop', isOwn: true })
+    cores.put('a', live())
+    cores.isSilent = true
+    const it = starts('a', files)
+    assert.equal(await it.partyOf(), 'mine')
+    await advance(60_000)
+    cores.isSilent = false
+    await advance(20_000)
+    assert.equal(doc().state, 'stopped')
+    assert.equal(await it.partyOf(), 'mine')
+    assert.equal(it.toasts.at(-1), 'Your party is no longer shared: it is on this computer alone.')
+    const { length } = cores.asked
+    await advance(60_000)
+    assert.equal(cores.asked.length, length, 'then nothing more is asked')
+  })
+
   test("its own party goes on, and the stop waits, when the core won't stop the document found later", async () => {
     const own = eevee({ spent: 3 })
     const files = wishing({ do: 'stop', isOwn: true, isPlayed: true }, own)
