@@ -14,10 +14,12 @@ export default async function (box) {
   const { run, shot, restart } = box
   const w = person(box)
   const { now, till, told, say, saved, isSaved, hit } = w
+  let visits = 0
   const comes = async (name, text) => {
     await till(s => !s.ball && !s.wild, 20_000)
-    // It comes from the left: on the right the messages would hide the ball.
-    run('pokemon.dice 0.1')
+    // It comes from the left: on the right the messages would hide the ball. Never the same dice twice: its id is drawn
+    // with them too, and one with the id of the last was caught already.
+    run(`pokemon.dice ${0.1 + ++visits / 100}`)
     say(`pokemon-play wild ${name}`)
     await till(s => s.wild, 20_000)
     run('pokemon.dice')
