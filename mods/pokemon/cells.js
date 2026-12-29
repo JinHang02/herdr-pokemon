@@ -72,6 +72,12 @@ const ink = (colour        ) => colour
 export const theme = () => (kept.theme ??= herdrTheme()                         )
 
 /**
+ * To be added to a block's sides: half a point of the screen. Herdr rounds its place and its size each for itself, which
+ * left a line between two of them now and then, such as at a zoom of 80%.
+ */
+export const slack = () => 0.5 / zoom()
+
+/**
  * The scene, `p` points a pixel.
  * @param scale the points of the screen a pixel takes, the zoom included.
  * @param sheets the views that have some of the layers.
@@ -92,6 +98,7 @@ export function scene(
       .top(y * p)
       .w(w * p)
       .h(h * p)
+  const more = slack() / p
   const land = layers.layers[0]
   // An element costs more than what it shows: a picture has a box about it only to be cut off, the same as its neighbours'.
   const out                                                           = []
@@ -112,7 +119,7 @@ export function scene(
           ? place(image(picture.path), x, y, picture.w, picture.h)
           : view
             ? place(div(), x, y, w, h).child(view)
-            : place(div(), x, y, w, h).bg(colour ),
+            : place(div(), x, y, w + more, h + more).bg(colour ),
       )
   }
   pictures.shown()

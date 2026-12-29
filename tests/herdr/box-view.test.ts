@@ -66,7 +66,8 @@ registerHooks({
 const { Box, fitting, giveWay, isBoxDue, openBox, rowsOf, scrollRows } = await import('../../src/herdr/box')
 const { agentPages, ConnectView, connectState, openConnect } = await import('../../src/herdr/connect-view')
 const { ballButton } = await import('../../src/herdr/button')
-const { reread, viewport } = await import('../../src/herdr/cells')
+const { reread, slack, viewport } = await import('../../src/herdr/cells')
+const { P } = await import('../../src/herdr/strip')
 const { default: Pokemon } = await import('../../src/herdr/main')
 const { closeScreen, hasKeys, openScreen, overlay, pressKey, Screen } = await import('../../src/herdr/screen')
 const { game } = await import('../../src/herdr/game')
@@ -759,6 +760,19 @@ const sized = (t: TestContext) => {
     Object.assign(globalThis, { window: { viewport_size: () => ({ width, height }) } })
   }
 }
+
+test("the strip's blocks leave no line between them, at any zoom and on any screen", t => {
+  const size = sized(t)
+  for (let tenths = 5; tenths <= 30; tenths++) {
+    const zoom = Math.fround(tenths / 10)
+    size(1281, 819, zoom)
+    for (const scale of [1, 1.25, 1.5, 1.75, 2, 3]) {
+      const [made, step] = [P + slack(), P].map(points => points * zoom * scale) as [number, number]
+      // From one block's place to the next one's, both rounded, it is never more.
+      assert.ok(Math.round(made) >= Math.ceil(step - 1e-4), `${zoom * 100}%, scale ${scale}: ${made} for ${step}`)
+    }
+  }
+})
 
 test('every screen beside the strip is whole in the window, at any zoom', t => {
   const size = sized(t)

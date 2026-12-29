@@ -4,7 +4,7 @@ import { div, View } from 'gpui-kit'
                                                                         
 
                                            
-import { timed } from './cells.js'
+import { slack, timed } from './cells.js'
                                           
 import { blocksOf, colourOf, heightOf, P, partsOf, runsOf } from './strip.js'
                                      
@@ -31,7 +31,7 @@ const isSame = (a        , b        ) =>
   a.isSlow === b.isSlow &&
   a.part === b.part
 
-const sheet = ({ of }      )          =>
+const sheet = ({ of }      , more = slack())          =>
   div()
     .relative()
     .size_full()
@@ -41,8 +41,8 @@ const sheet = ({ of }      )          =>
           .absolute()
           .left(x * P)
           .top(y * P)
-          .w(w * P)
-          .h(P)
+          .w(w * P + more)
+          .h(P + more)
           .bg(colourOf(c, of.tint)),
       ),
     )

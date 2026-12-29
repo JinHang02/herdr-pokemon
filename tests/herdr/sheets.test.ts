@@ -9,7 +9,7 @@ import type { Pixels } from '../../src/game/sprite'
 import { creature, shots, SIZES } from './scenes'
 import type { Shot } from './scenes'
 
-const { scene } = await import('../../src/herdr/cells')
+const { scene, slack } = await import('../../src/herdr/cells')
 const { createPictures } = await import('../../src/herdr/pictures')
 const { createSheets } = await import('../../src/herdr/sheets')
 const { boxesOf, P, runsOf } = await import('../../src/herdr/strip')
@@ -149,8 +149,8 @@ test('in views of their own the layers show what they show without, to the pixel
         boxesOf(drawn).map(({ x, y, w, h, colour, glide }) => [
           (x + (glide ? glide.x - glide.left : 0)) * P,
           (y + (glide ? glide.y - glide.top : 0)) * P,
-          w * P,
-          h * P,
+          w * P + slack(),
+          h * P + slack(),
           parseInt(colour!.slice(1), 16),
         ]),
       ),

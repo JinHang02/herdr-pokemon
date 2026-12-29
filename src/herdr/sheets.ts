@@ -4,7 +4,7 @@ import { div, View } from 'gpui-kit'
 import type { AsyncContext, Element, Entity, ViewClass } from 'gpui-kit'
 
 import type { Layers } from '../game/scene'
-import { timed } from './cells'
+import { slack, timed } from './cells'
 import type { Pictures } from './pictures'
 import { blocksOf, colourOf, heightOf, P, partsOf, runsOf } from './strip'
 import type { Blocks } from './strip'
@@ -31,7 +31,7 @@ const isSame = (a: Blocks, b: Blocks) =>
   a.isSlow === b.isSlow &&
   a.part === b.part
 
-const sheet = ({ of }: Slot): Element =>
+const sheet = ({ of }: Slot, more = slack()): Element =>
   div()
     .relative()
     .size_full()
@@ -41,8 +41,8 @@ const sheet = ({ of }: Slot): Element =>
           .absolute()
           .left(x * P)
           .top(y * P)
-          .w(w * P)
-          .h(P)
+          .w(w * P + more)
+          .h(P + more)
           .bg(colourOf(c, of.tint)),
       ),
     )

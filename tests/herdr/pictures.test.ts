@@ -545,7 +545,7 @@ test('the strip puts each box where it belongs, in points', async () => {
   // Those cut off at the same row, one after another, are cut off together, and a whole one by nothing.
   assert.deepEqual(seen, [
     { ...cut, children: [at(10, 15)] },
-    { absolute: undefined, left: 20, top: 5, w: 5, h: 5, bg: '#ff0000' },
+    { absolute: undefined, left: 20, top: 5, w: 5.5, h: 5.5, bg: '#ff0000' },
     at(45, 10),
     { ...cut, children: [at(5, 0), at(45, 25)] },
   ])
