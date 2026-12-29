@@ -1,9 +1,11 @@
 // The window over the chat that shows what covered the band in Claude Code: the party menu by the Pokémon clicked, and
 // the Mart, a dialog, an evolution or a crossing in the middle.
-import { div } from 'gpui-kit'
+import { div, image } from 'gpui-kit'
                                                                                    
 import { closeOverlay, focused, openOverlay, run } from 'herdr'
 
+                                                      
+import { askSize, askView, wordsFor } from './ask-view.js'
 import { boxState, giveWay, isBoxDue } from './box.js'
 import { Cut, fontFamily, grid, viewport, zoom } from './cells.js'
                                     
@@ -14,6 +16,7 @@ import { focusOf, isStray, keyOf, placeOf, wordsOf } from './grid.js'
                                   
                                           
                                     
+import { artNow, pictureIn } from './shell.js'
                                     
 
                                               
@@ -79,9 +82,11 @@ export function openScreen(click      ) {
     ? MENU
     : { columns: drawn.lines[0] .reduce((n, [text]) => n + [...text].length, 0), rows: drawn.lines.length }
   const at = cell()
-  const [width, height] = [(size.columns * at.width) / zoom(), (size.rows * at.height) / zoom()]
+  const { width, height } = drawn.asks
+    ? askSize()
+    : { width: (size.columns * at.width) / zoom(), height: (size.rows * at.height) / zoom() }
   const shows = [
-    isMenu ? game.state().menu : (drawn.film ?? drawn.element),
+    isMenu ? game.state().menu : (drawn.film ?? drawn.asks?.kind ?? drawn.element),
     width,
     height,
     app.width,
@@ -153,6 +158,9 @@ export class Screen {
   seen = -1
   over = ''
   cut = new Cut()
+  artSeen = 0
+  // How many presses in a row the last one was.
+  clicks = 1
 
   constructor(props       , cx              ) {
     this.props = props
@@ -162,6 +170,14 @@ export class Screen {
     cx.timer.every(WATCH_MS, cx => {
       // Its strip has gone, or the mod was loaded again: no one else is left to close it.
       if (overlay() !== this.props.overlay) return void closeOverlay(this.props.overlay )
+      const art = cells()?.asks && artNow()
+      if (art) {
+        art.make()
+        if (this.artSeen !== art.changes()) {
+          this.artSeen = art.changes()
+          this.seen = -1
+        }
+      }
       const isFocused = this.handle.is_focused()
       if (isFocused) keysAt = Date.now()
       if (!this.cut.isDue() && this.seen === game.changes('screen') && this.isFocused === isFocused) return
@@ -173,10 +189,50 @@ export class Screen {
 
   // Closed by Herdr and not by the game, it answers no to what it asked.
   close() {
+    if (!game.hasDesk()) void artNow()?.close()
     if (open?.id !== this.props.overlay) return
     // Until the game has closed it too, or it would open again.
     open .id = ''
     game.close()
+  }
+
+  asking(root         , { hits }       , asks      )          {
+    const asked = artNow()?.draw() ?? null
+    const party = game.desk()?.party ?? []
+    const at = (act           ) => hits.find(hit => JSON.stringify(hit.act) === JSON.stringify(act))
+    // Where the game has it in its cells: it is pressed there.
+    const send = (type                 , act           ) => {
+      const hit = at(act)
+      if (hit) game.input('screen', { type, button: 'left', x: hit.x0, y: hit.y })
+    }
+    const { title, text } = wordsFor(asks)
+    return root
+      .role('dialog')
+      .accessibility_label(`${title}. ${text}`)
+      .child(
+        askView({
+          asks,
+          hasKeys: this.isFocused,
+          picture: (n, size) => {
+            const it = asks.kind === 'starter' ? asks.cards[n] : party[n]
+            const { form, isShiny, gender } = { form: '', isShiny: false, gender: null, ...it }
+            const path = it && pictureIn(asked, it.species, { size, form, isShiny, gender })
+            return path ? image(path).flex_none().size(size) : null
+          },
+          can: act => Boolean(at(act)),
+          press: act => {
+            const drawn = cells()
+            if (drawn && !isStray(this.clicks, drawn)) send('down', act)
+            this.clicks = 1
+          },
+          point: n => send('move', { pick: n }),
+          close: () => game.close(),
+        }).on_mouse_down('left', ({ click_count }, cx) => {
+          cx.stop_propagation()
+          this.handle.focus()
+          this.clicks = click_count
+        }),
+      )
   }
 
   render()          {
@@ -193,6 +249,7 @@ export class Screen {
       })
     const drawn = cells()
     if (!drawn) return root
+    if (drawn.asks) return this.asking(root, drawn, drawn.asks)
     const { box, idle } = drawn
     const lines = idle && !this.isFocused ? [...drawn.lines.slice(0, -1), idle] : drawn.lines
     const [width, height] = [cell().width / zoom(), cell().height / zoom()]

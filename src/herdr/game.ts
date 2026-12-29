@@ -5,7 +5,7 @@ import type { Act, Answer, Balls, Desk } from '../game/desk'
 import type { FightPress, FightSigns } from '../game/bout'
 import type { Suggestion } from '../game/commands'
 import Dialog from '../game/dialog'
-import type { DialogHit } from '../game/dialogs'
+import type { Asks, DialogHit } from '../game/dialogs'
 import Mart, { martRows } from '../game/mart'
 import {
   ballSign,
@@ -57,6 +57,7 @@ export type Drawn =
       hits: DialogHit<unknown>[]
       box?: Box
       idle?: TextRun[]
+      asks?: Asks
     }
 // The menu's panel among its empty cells, its ends left out.
 type Box = { x0: number; y0: number; x1: number; y1: number }
@@ -384,7 +385,15 @@ function screenIn(tree: Node | null): Drawn | null {
   const { key, props } = tree.props as ClientElement & { props: any }
   const hits = props.hits ?? martRows(props).hits
   const lines = linesIn(clients.screen.get(key)!.tree)
-  return { kind: 'cells', element: key, lines, hits, box: props.box, ...(props.idle && { idle: props.idle }) }
+  return {
+    kind: 'cells',
+    element: key,
+    lines,
+    hits,
+    box: props.box,
+    ...(props.idle && { idle: props.idle }),
+    ...(props.asks && { asks: props.asks }),
+  }
 }
 
 function isSame(a: Drawn | null, b: Drawn | null) {
