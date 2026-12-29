@@ -973,6 +973,25 @@ test('each evolution opens a screen of its own, also right behind one that was c
   assert.equal(opened(), was + 2)
 })
 
+test('a dialog that only changes its words stays open, and the first partner after a wipe opens one of its own', t => {
+  const { window } = globalThis
+  Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
+  t.after(() => (closeScreen(), Object.assign(globalThis, { window })))
+  let asks = {}
+  t.mock.method(game, 'view', () => ({ kind: 'cells', element: 'dialog', asks, lines: [[['Hi', '', '']]], hits: [] }))
+  const opened = [
+    { kind: 'fresh', isConfirming: false },
+    { kind: 'fresh', isConfirming: true },
+    { kind: 'starter', isAsking: false },
+    { kind: 'starter', isAsking: true },
+  ].map(next => {
+    asks = next
+    openScreen({ x: 0, bottom: 0 })
+    return herdr.ran.filter(what => what.startsWith('open')).length
+  })
+  assert.deepEqual(opened, [1, 1, 2, 2], 'and the box makes way for it')
+})
+
 // Every screen of the menu as the game draws it, of the longest names; and one that takes all the cells it gets.
 const long = { nickname: 'Wwwwwwwwwwww', isShiny: true, gender: 'male', heldItem: 'scroll-of-darkness' } as const
 const caramel = { ...long, nickname: undefined, form: 'caramel-swirl-strawberry' }
