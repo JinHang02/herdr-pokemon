@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { TestContext } from 'node:test'
 
+import { FLEE_ODDS } from '../../src/game/catch'
 import { emptySave, SAVE_VERSION, xpForLevel } from '../../src/game/save'
 import type { Member } from '../../src/game/save'
 import { FORMAT } from '../../src/herdr/shared'
@@ -478,11 +479,33 @@ test('a ball that breaks open in a fight: 1 in 10 flees, whatever its health, an
   assert.ok(it.glance().wild.isOut, 'nine times of ten it stays')
   assert.deepEqual(it.glance().fight, fight, 'no hit back for a ball')
   await throws(it, FLEES())
-  await until(() => !it.glance().wild, 'it runs, also while its 30 s are not over')
+  await until(() => !it.glance().ball, 'the ball has opened')
+  // Soon: when its 30 s are over it would walk off by itself.
+  await advance(5000)
+  assert.equal(it.glance().wild, null, 'it has fled')
+  assert.equal(FLEE_ODDS, 1 / 10)
   await idle(it)
-  await advance(3000)
   assert.deepEqual([it.glance().fight, xpOf('eevee')], [null, xpForLevel(14)])
   assert.deepEqual(told(it, 'XP'), [])
+})
+
+test('the same throw that fails at full health catches one that was hit, whose sign is gone in the ball', async t => {
+  const { all, calls, hits, idle, throws, until } = await shared(t, [mon('eevee', 5)])
+  const [it] = all as any
+  await calls(it, 'caterpie')
+  // Each of the three wobbles holds with 0.69 at full health, and with 0.75 from 87 on down.
+  const roll = () => 0.75
+  await throws(it, roll)
+  assert.equal(it.fight()?.foe ?? null, null, 'no sign over a ball')
+  await idle(it)
+  assert.ok(it.glance().wild, 'it broke free')
+  assert.ok(it.glance().stays > 20 * 20, 'and stays for another 30 s')
+  assert.ok(it.fight().foe)
+  await hits(it, 0, 1)
+  await idle(it)
+  assert.ok(it.glance().fight.wild < 87)
+  await throws(it, roll)
+  await until(() => told(it, 'Gotcha!').length, 'it is caught')
 })
 
 test('a ball clicked during a hit flies right after it, and a Pokémon clicked during a throw opens its moves after', async t => {
@@ -518,6 +541,21 @@ test('a shiny or legendary one that would faint is asked about, and two quick cl
   await it.press({ move: id })
   assert.equal(it.glance().plays, 'hit')
   await until(() => !it.glance().wild, 'it is gone')
+})
+
+test('a legendary one asks as well before it faints', async t => {
+  const { all, calls, opens, until } = await shared(t, [mon('charizard', 90)])
+  const [it] = all as any
+  await calls(it, 'mewtwo')
+  let [row] = (await opens(it)).rows
+  for (let n = 0; n < 9 && row.isAsking === undefined && it.glance().wild; n++) {
+    await it.press({ move: row.id })
+    await until(() => !it.glance().plays, 'the hits have played')
+    if (it.glance().wild) [row] = (await opens(it)).rows
+  }
+  assert.equal(row.isAsking, false)
+  await it.press({ move: row.id })
+  assert.deepEqual([it.fight().moves.rows[0].isAsking, it.glance().plays], [true, null])
 })
 
 test('a click on one of yours opens its moves, again closes them, one beside closes them without a ball', async t => {

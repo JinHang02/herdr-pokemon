@@ -107,6 +107,20 @@ test('its name is whole from the first pixel of it that is seen to the last, and
   }
 })
 
+test('where one has left the party and the next is not there yet, there is no sign', () => {
+  const fight = signsOf(2)
+  fight.party[0]!.name = ''
+  const scene = spotsAt(70)
+  const at = { ...scene, spots: { ...scene.spots, party: [20, 60].map(x => ({ x, up: 0 })) } }
+  for (const width of [140, 80]) {
+    const tags = tagsOf(fight, { ...at, width } as any, width * P, false).map(it => it.tag.id)
+    assert.deepEqual(
+      tags.filter(id => id !== 'tag-wild'),
+      ['tag-1'],
+    )
+  }
+})
+
 test('the XP of those who stand together are beside each other', () => {
   for (const xs of [
     [40, 44, 48],

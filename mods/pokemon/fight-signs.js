@@ -74,7 +74,8 @@ export function tagsOf(fight            , { spots, width, height }        , room
   // On a narrow strip the names at their feet go.
   const feet = party.flatMap((it, i) => {
     const spot = spots.party[i]
-    if (!spot) return []
+    // One has left the party, and the next is not there yet.
+    if (!spot || !it.name) return []
     const [name, level] = [width >= 100 ? it.name : '', `Lv ${it.level}`]
     const last = it.isDown ? textWidth('resting', 11) : 34
     const w = 10 + (name ? textWidth(name, 11) + 5 : 0) + textWidth(level, 11) + 5 + last

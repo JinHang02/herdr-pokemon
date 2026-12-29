@@ -38,7 +38,7 @@ export type MoveRow = {
 export type FightSigns = {
   // Over the wild one's head while it is out and in no ball.
   foe: { name: string; level: number; isShiny: boolean; hp: number } | null
-  // At the feet of each, in a fight alone.
+  // At the feet of each, in a fight alone. Without a name it has left, and the next is not there yet: no sign.
   party: { name: string; level: number; hp: number; isDown: boolean }[]
   // The open row: whose, and its moves. `hint`: nobody here has fought yet, and a Fight sign stands over the lead.
   moves: { actor: number; of: string; rows: MoveRow[] } | null

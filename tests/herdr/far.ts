@@ -116,8 +116,9 @@ export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
     )
     const host = createHost(io, { ...keeper, local: fileKeeper(io, false) })
     const engine = createEngine(register, host)
+    let columns = 200
     const draw = (): Promise<any> =>
-      engine.render('AbovePrompt', { maxRows: 14, bodyColumns: 200 }, { surface: 'terminal', place: 'strip' })
+      engine.render('AbovePrompt', { maxRows: 14, bodyColumns: columns }, { surface: 'terminal', place: 'strip' })
     void engine.call('session.start', { surface: 'terminal', isInteractive: true })
     await advance(5000)
     await draw()
@@ -133,6 +134,8 @@ export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
       // As a window opens over the strip, or closes; and as the strip is hidden, or shown.
       window: (isOpen: boolean): Promise<unknown> => engine.call('desk.open', { isOpen }),
       draw,
+      // As the window is made narrower, or wider.
+      resize: (to: number) => void (columns = to),
       hide: (): Promise<any> =>
         engine.render('AbovePrompt', { maxRows: 14, bodyColumns: 0 }, { surface: 'terminal', place: 'strip' }),
       desk: (): Desk => look(),
