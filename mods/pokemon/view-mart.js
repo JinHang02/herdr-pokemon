@@ -6,6 +6,7 @@ import { div } from 'gpui-kit'
 import { BALLS } from './game/catch.js'
                                                               
 import { regionIn } from './game/desk-read.js'
+import { typesOf } from './game/encounter.js'
 import { commas, FREE_BALL, itemById, MAX_BAG, TABS, withArticle } from './game/items.js'
 import { MAX_LEVEL, orList, speciesName } from './game/save.js'
 import { SPECIES } from './game/species-data.js'
@@ -494,9 +495,9 @@ function monPic({ ui, picture }                  , it            , size        )
     const how = { size, form: it.form, isShiny: it.isShiny, gender: it.gender ?? null }
     return { path: picture(it.species, how), mark: it.types[0] ? typeIcon(it.types[0]) : 'ask' }
   }
-  const form = it.name === null ? 'regular' : it.form
-  const ink = it.name === null ? { ink: ui.p.silhouette } : {}
-  return { path: picture(NAMES[it.number - 1] , { size, form, ...ink }), mark: 'ask' }
+  const species = NAMES[it.number - 1] 
+  if (it.name === null) return { path: picture(species, { size, form: 'regular', ink: ui.p.silhouette }), mark: 'ask' }
+  return { path: picture(species, { size, form: it.form }), mark: typeIcon(typesOf(species, it.form)[0] ) }
 }
 
 /** A thing to press that is more than words. */
