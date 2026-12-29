@@ -134,6 +134,8 @@ export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
       // As a window opens over the strip, or closes; and as the strip is hidden, or shown.
       window: (isOpen: boolean): Promise<unknown> => engine.call('desk.open', { isOpen }),
       draw,
+      // What the agents do, as the feed tells of it.
+      agent: (event: string, e: object): void => void engine.call(`agent.${event}`, e),
       // As the window is made narrower, or wider.
       resize: (to: number) => void (columns = to),
       hide: (): Promise<any> =>
@@ -164,7 +166,9 @@ export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
        * @param who another one to click, by its layer.
        */
       async click(roll = () => 0, isAimed = true, who = VISITOR) {
-        const { scene } = (await draw()).props.children.find((c: any) => c.type === 'Raster').props
+        const drawn = await draw()
+        if (!drawn) return
+        const { scene } = drawn.props.children.find((c: any) => c.type === 'Raster').props
         const at = scene.layers.find((l: any) => l.who === who)
         if (!at) return
         const n = at.img.pixels.findIndex((c: number) => c !== CLEAR)

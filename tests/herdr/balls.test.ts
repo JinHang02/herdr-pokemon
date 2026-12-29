@@ -186,6 +186,23 @@ test('one message at a time while a wild Pokémon is out; what nobody had time t
   assert.equal(box.toasts.length, length + 4)
 })
 
+test('that it can be weakened is not said again of one that is gone', async t => {
+  const it = await playing(t, { [STORE]: JSON.stringify({ save }) })
+  const { game, box } = it
+  await game.command('pokemon-play', 'wild raichu')
+  await it.until(() => (game.state() as any).wild?.isOut)
+  await hits(it, 0.999)
+  const isFree = (text: string) => text.includes('broke free! Weaken it first')
+  await it.until(() => box.toasts.some(isFree))
+  // Takes its place before anybody has read it.
+  game.toast('Hello')
+  await it.until(() => !(game.state() as any).ball)
+  await hits(it, 0)
+  await it.until(() => box.toasts.some(text => text.startsWith('Gotcha!')))
+  await sleep(300)
+  assert.deepEqual([box.toasts.filter(isFree).length, box.hidden.filter(isFree).length], [1, 1])
+})
+
 test('while nothing can be saved no ball is used up, and none is called the last', async t => {
   const it = await playing(t, files({ 'great-ball': 1 }))
   await it.game.act({ do: 'ball', id: 'great-ball' })

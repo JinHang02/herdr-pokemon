@@ -1343,6 +1343,25 @@ test('no answer for 40 s: the next change can be asked for, and it is said that 
   assert.match(answer!.text, /may have been saved/)
 })
 
+test('while they rest or nobody sees them nothing is drawn faster for a wild one that stands there', async t => {
+  const { game, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  await game.command('pokemon-play', 'wild raichu')
+  const isSeen = () => (view() as any)?.scene.layers.some((l: any) => l.who === 1)
+  await until(isSeen)
+  for (const [ends, back] of [
+    [() => game.command('pokemon', 'off'), () => game.command('pokemon', 'on')],
+    [() => game.view('strip', 0, 14), view],
+  ] as const) {
+    assert.equal(game.isVisited(), true)
+    await ends()
+    await until(() => !game.isVisited())
+    await back()
+    await until(() => isSeen() && game.isVisited())
+  }
+})
+
 test('a thousand visitors leave nothing behind of what their messages asked for', async t => {
   const { game, copy, until, view } = await open(claude(JSON.stringify({ save })))
   t.after(copy())
