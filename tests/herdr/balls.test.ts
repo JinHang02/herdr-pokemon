@@ -175,7 +175,7 @@ test('one message at a time while a wild Pokémon is out; what nobody had time t
   await hits(it, 0)
   await it.until(() => box.toasts.length > length + 3)
   assert.deepEqual(box.toasts.slice(length), [
-    `Gotcha! ✨ Shiny ${raichu} was caught! It joined your party. No XP: you called it with a command.`,
+    `Gotcha! ✨ Shiny ${raichu} was caught! It joined your party.`,
     'Hello',
     'Bo joined your party!',
     'Eevee evolved!',

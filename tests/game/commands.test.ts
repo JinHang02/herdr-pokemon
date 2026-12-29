@@ -442,7 +442,7 @@ test('a Poké Ball thrown at a sure catch: it joins the party with ◓, and the 
   expect(w.toasts.map(t => t.replace(/✨ Shiny!? /, ''))).toEqual(
     expect.arrayContaining([
       `A wild Caterpie (Lv ${lv}) appeared! Click it to throw a ball.`,
-      `Gotcha! Caterpie (Lv ${lv}) was caught! It joined your party. No XP: you called it with a command.`,
+      `Gotcha! Caterpie (Lv ${lv}) was caught! It joined your party.`,
     ]),
   )
   expect(w.saveNow().party[1]).toMatchObject({ isCaught: true })
@@ -542,9 +542,7 @@ test(
     await lucky(() => aim.pointer({ type: 'down', ...again, button: 'left' }))
     await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
     expect(
-      w.toasts.some(t =>
-        /^Gotcha! (✨ Shiny )?Caterpie \(Lv [3-6]\) was caught! It was sent to the PC Box\. No XP: /.test(t),
-      ),
+      w.toasts.some(t => /^Gotcha! (✨ Shiny )?Caterpie \(Lv [3-6]\) was caught! It was sent to the PC Box\.$/.test(t)),
     ).toBe(true)
     expect(w.saveNow().box).toHaveLength(960)
   },

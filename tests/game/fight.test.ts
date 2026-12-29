@@ -305,13 +305,13 @@ test('what a move says of its type, and who asks before it faints', () => {
   )
 })
 
-test('the reward is 5 XP for each of the party, 7 with a Lucky Egg, and no ₽', () => {
+test('the reward is the level of the defeated one for each of the party, half again with a Lucky Egg, and no ₽', () => {
   const party = [member('eevee', { xp: 1600 }), member('pidgey', { xp: 400, heldItem: 'lucky-egg' })]
   const save = { ...emptySave(), party, box: [member('abra', { xp: 400 })] }
-  const next = rewarded(save)
+  const next = rewarded(save, 3)
   assert.deepEqual(
     next.party.map(m => m.xp),
-    [1605, 407],
+    [1603, 404],
   )
   assert.deepEqual({ ...next, party: [] }, { ...save, party: [] })
 })

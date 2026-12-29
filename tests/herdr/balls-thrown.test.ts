@@ -28,7 +28,6 @@ const ballsIn = (bag: Bag = {}) =>
   Object.fromEntries(Object.entries(bag).filter(([id]) => itemById(id)?.kind === 'ball'))
 // What a version from before the balls leaves of a save: it knows no such item, and leaves every other key alone.
 const OLD = new Set(ITEMS.filter(i => i.kind !== 'ball').map(i => i.id))
-const CALLED = ' No XP: you called it with a command.'
 const byOlder = ({ bag, ...save }: any) => {
   const kept = Object.entries((bag ?? {}) as Bag).filter(([id]) => OLD.has(id))
   return { ...save, ...(kept.length ? { bag: Object.fromEntries(kept) } : {}) }
@@ -117,7 +116,7 @@ test('a ball that hits is used up, whether it keeps the Pokémon or not; one tha
   news(a)
   await ends(a)
   assert.deepEqual([bagOf(), caught().length], [{ 'great-ball': 3, 'fire-stone': 1 }, 1])
-  assert.deepEqual(news(a), [`Gotcha! Eevee was caught! It joined your party.${CALLED}`])
+  assert.deepEqual(news(a), [`Gotcha! Eevee was caught! It joined your party.`])
 })
 
 test('the free ball flies when the chosen one would do no better, and nothing is used up', async t => {
@@ -159,7 +158,7 @@ test('the last one: the free ball flies next, and the sign stays to say so until
     [FLEES(), 'Eevee ran away. That was your last Great Ball. The free Poké Ball flies next.'],
     [
       CATCHES,
-      `Gotcha! Eevee was caught! It joined your party. That was your last Great Ball. The free Poké Ball flies next.${CALLED}`,
+      `Gotcha! Eevee was caught! It joined your party. That was your last Great Ball. The free Poké Ball flies next.`,
     ],
   ] as const) {
     const { all, meets, throws, ends, store } = await shared(t, { bag: { 'great-ball': 1 } })
@@ -210,7 +209,7 @@ test("the count doesn't tell a catch before the ball has shut, and a ball that o
   await ends(b)
   await advance(10_000)
   assert.equal(bagOf()['great-ball'], undefined)
-  assert.match(news(b).at(-1)!, /^Gotcha! .* That was your last Great Ball\. The free Poké Ball flies next\. No XP: /)
+  assert.match(news(b).at(-1)!, /^Gotcha! .* That was your last Great Ball\. The free Poké Ball flies next\.$/)
 })
 
 test('two of a kind right after each other: the second is the last, though it is saved first', async t => {
@@ -225,7 +224,7 @@ test('two of a kind right after each other: the second is the last, though it is
   news(b)
   await ends(b)
   assert.deepEqual(news(b), [
-    `Gotcha! Eevee was caught! It joined your party. That was your last Great Ball. The free Poké Ball flies next.${CALLED}`,
+    `Gotcha! Eevee was caught! It joined your party. That was your last Great Ball. The free Poké Ball flies next.`,
   ])
   assert.deepEqual(bagOf(), {})
 })

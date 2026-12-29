@@ -9,7 +9,7 @@ import { FORMAT } from '../../src/herdr/shared'
 import { member } from '../game/world'
 import { LEAD, seeded, world } from './far'
 
-const SEEDS = process.env.SEEDS?.split(',').map(Number) ?? [1, 3, 5, 7, 9, 16, 18]
+const SEEDS = process.env.SEEDS?.split(',').map(Number) ?? [1, 3, 5, 6, 7, 9, 16, 18, 222]
 const STEPS = Number(process.env.STEPS ?? 250)
 const mon = (id: string, species: string, level: number, extra: Partial<Member> = {}) =>
   member(species, { id, gender: 'male', next: [], xp: xpForLevel(level), ...extra })
@@ -58,9 +58,10 @@ for (const seed of SEEDS)
     // The game would take what is thrown in a write for a line that is down: it is told at the next look.
     let wrong = ''
     const writes = (is: unknown, what: string) => void (is || (wrong ||= `${what}, after ${log.at(-1)}`))
-    // XP comes only with a visitor's own write, 5 to each, 7 with a Lucky Egg, and once by each.
+    // XP comes only with a defeated one's own write: its level to each, half again with a Lucky Egg, and once by each.
     const everyone = (s: any): Member[] => [...s.party, ...(s.box ?? [])]
     let paid = 0
+    const levels = new Set<number>()
     const known = new Set<string>()
     const { put } = cores
     cores.put = (id: string, value: any) => {
@@ -70,14 +71,19 @@ for (const seed of SEEDS)
       writes(value.format === 1 && now.version === 3, 'the format of the save stays')
       const got = everyone(now).flatMap(m => {
         const before = everyone(was).find(o => o.id === m.id)
-        return before && m.xp !== before.xp ? [[m.xp - before.xp, before.heldItem === 'lucky-egg' ? 7 : 5]] : []
+        return before && m.xp !== before.xp ? [{ xp: m.xp - before.xp, hasEgg: before.heldItem === 'lucky-egg' }] : []
       })
       const fresh = (now.acts ?? []).filter((a: string) => !known.has(a))
       for (const a of now.acts ?? []) known.add(a)
       if (!got.length) return
       paid++
       writes(!isCalled, 'one called by a command paid')
-      writes(got.length === was.party.length && got.every(([a, b]) => a === b), `XP to each of the party: ${got}`)
+      const isOf = (level: number) => got.every(({ xp, hasEgg }) => xp === (hasEgg ? Math.floor(level * 1.5) : level))
+      writes(
+        got.length === was.party.length && [...levels].some(isOf),
+        `XP to each of the party: ${JSON.stringify(got)}`,
+      )
+      writes(everyone(now).length === everyone(was).length, 'a catch paid')
       writes(fresh.length === 1, 'XP with an act of its own')
     }
 
@@ -95,6 +101,7 @@ for (const seed of SEEDS)
         ? null
         : (await it.draw())?.props.children.find((c: any) => c.type === 'Raster')?.props.scene
       if (!wild) hasAsked = false
+      else levels.add(wild.level)
       if (wild && !last.wild) seen++
       for (const { hp } of [...(fight?.party ?? []), ...(fight ? [{ hp: fight.wild }] : [])])
         holds(Number.isInteger(hp) && hp >= 0 && hp <= 100, `health ${hp}`)
@@ -160,7 +167,8 @@ for (const seed of SEEDS)
 
     const strip = {
       hide: async () => ((isHidden = true), await it.hide()),
-      show: () => (isHidden = false),
+      // Herdr draws it as it comes back, and only then does the game go on.
+      show: async () => ((isHidden = false), await it.draw()),
       window: async () => await it.window((isOpen = !isOpen)),
       resize: () => it.resize(pick([12, 30, 60, 200, 200])),
     }
@@ -228,7 +236,7 @@ for (const seed of SEEDS)
           }
         await wait(3000)
       }
-      if (isHidden && random() < 0.4) strip.show()
+      if (isHidden && random() < 0.4) await strip.show()
       else if (isOpen && random() < 0.4) await strip.window()
       else if (random() < 0.1) (Object.assign(line, { drops: 0 }), (cores.isDown = false))
       let roll = random() * total
@@ -246,7 +254,7 @@ for (const seed of SEEDS)
     cores.isDown = false
     Object.assign(line, { drops: 0, cutMs: 0, cut: {} })
     if (isOpen) await strip.window()
-    strip.show()
+    await strip.show()
     it.resize(200)
     await it.draw()
     for (let n = 0; n < 200 && (it.glance().wild || it.glance().plays || it.glance().ball); n++) await wait(1000)

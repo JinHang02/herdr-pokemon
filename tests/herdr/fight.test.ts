@@ -88,41 +88,42 @@ async function shared(t: TestContext, party: Member[], extra: object = {}, { see
 }
 const strong = () => [mon('charizard', 90), mon('eevee', 20, { heldItem: 'lucky-egg' })]
 const XP = [xpForLevel(90), xpForLevel(20)]
+// Eevee has a Lucky Egg.
+const paid = (level: number) => [XP[0]! + level, XP[1]! + Math.floor(level * 1.5)]
 const news = (it: { toasts: string[] }) => it.toasts.splice(0)
 const told = (it: { toasts: string[] }, start: string) => it.toasts.filter(text => text.includes(start))
 
-test('one that came by itself pays 5 XP to each once it is defeated, 7 with a Lucky Egg, and no ₽', async t => {
-  const { all, comes, fells, idle, advance, xpOf, saved } = await shared(t, strong())
-  const [it] = all as any
-  const { balance } = it.glance()
-  await comes(it)
-  const { name } = it.glance().wild
-  await fells(it)
-  await idle(it)
-  await advance(5000)
-  assert.deepEqual([xpOf('charizard'), xpOf('eevee')], [XP[0]! + 5, XP[1]! + 7])
-  assert.equal(told(it, `The wild ${name} fainted and is gone. +5 XP for each of your party.`).length, 1)
-  assert.equal(it.glance().balance, balance)
-  assert.deepEqual([it.glance().wild, it.glance().fight, it.fight(), saved().box ?? []], [null, null, null, []])
+test('one that came by itself pays each as many XP as its level once it is defeated, half again with a Lucky Egg, and no ₽', async t => {
+  const levels = new Set<number>()
+  for (const seed of [1, 2, 3]) {
+    const { all, comes, fells, idle, advance, xpOf, saved } = await shared(t, strong(), {}, { seed })
+    const [it] = all as any
+    const { balance } = it.glance()
+    await comes(it)
+    const { name, level } = it.glance().wild
+    levels.add(level)
+    await fells(it)
+    await idle(it)
+    await advance(5000)
+    assert.deepEqual([xpOf('charizard'), xpOf('eevee')], paid(level))
+    assert.equal(told(it, `The wild ${name} fainted and is gone. +${level} XP for each of your party.`).length, 1)
+    assert.equal(it.glance().balance, balance)
+    assert.deepEqual([it.glance().wild, it.glance().fight, it.fight(), saved().box ?? []], [null, null, null, []])
+    t.mock.restoreAll()
+  }
+  assert.ok(levels.size > 1, 'of several levels')
 })
 
-test('one called by a command pays nothing, with its name or without, defeated or caught, and it is said why', async t => {
-  for (const [name, isCaught] of [
-    ['caterpie', false],
-    ['', false],
-    ['caterpie', true],
-  ] as const) {
-    const { all, calls, fells, throws, idle, advance, xpOf } = await shared(t, strong())
+test('one called by a command pays nothing, with its name or without, and it is said why', async t => {
+  for (const name of ['caterpie', '']) {
+    const { all, calls, fells, idle, advance, xpOf } = await shared(t, strong())
     const [it] = all as any
     await calls(it, name)
-    await (isCaught ? throws(it) : fells(it))
+    await fells(it)
     await idle(it)
     await advance(5000)
     assert.deepEqual([xpOf('charizard'), xpOf('eevee')], XP)
-    assert.equal(
-      told(it, isCaught ? 'Gotcha!' : 'fainted and is gone.')[0]?.endsWith(' No XP: you called it with a command.'),
-      true,
-    )
+    assert.equal(told(it, 'fainted and is gone. No XP: you called it with a command.').length, 1)
     t.mock.restoreAll()
   }
 })
@@ -143,66 +144,64 @@ test('one called while a window is open, which the clock brings later, pays noth
   assert.deepEqual([xpOf('charizard'), xpOf('eevee')], XP)
 })
 
-test('a catch pays those who were there in its one write, and not the one just caught', async t => {
-  const { all, cores, comes, throws, idle, advance, saved } = await shared(t, strong())
-  const [it] = all as any
-  await comes(it)
-  const paid: number[][] = []
-  const { put } = cores
-  cores.put = (id: string, value: any) => {
-    put(id, value)
-    paid.push([saved().party.length, saved().party[0].xp])
+test('a catch leaves the XP of all as they were, whoever called it, also after a hit, and nothing is said of any', async t => {
+  for (const isCalled of [false, true]) {
+    // One hit leaves enough of it, and each is one XP short of a level.
+    const party = [mon('caterpie', 9, { xp: xpForLevel(10) - 1 }), mon('eevee', 20, { xp: xpForLevel(21) - 1 })]
+    const { all, calls, comes, hits, throws, idle, until, advance, saved } = await shared(t, party)
+    const [it] = all as any
+    await (isCalled ? calls(it, 'duskull') : comes(it))
+    await hits(it)
+    await idle(it)
+    const { level } = it.glance().wild
+    await throws(it)
+    let isXp = false
+    await until(() => ((isXp ||= it.glance().plays === 'xp'), !it.glance().wild), 'it is caught')
+    for (let n = 0; n < 300; n++) (await advance(50), (isXp ||= it.glance().plays === 'xp'))
+    assert.equal(isXp, false, 'no sign of any')
+    assert.deepEqual(
+      saved().party.map((m: Member) => m.xp),
+      [xpForLevel(10) - 1, xpForLevel(21) - 1, xpForLevel(level)],
+    )
+    assert.match(told(it, 'Gotcha!')[0]!, / It joined your party\.$/)
+    assert.deepEqual(told(it, 'XP'), [])
+    t.mock.restoreAll()
   }
-  await throws(it)
-  await idle(it)
-  await advance(5000)
-  assert.ok(paid.length > 0)
-  assert.ok(
-    paid.every(([n, xp]) => (n === 3) === (xp === XP[0]! + 5)),
-    JSON.stringify(paid),
-  )
-  const [first, second, caught] = saved().party
-  assert.deepEqual([first.xp, second.xp], [XP[0]! + 5, XP[1]! + 7])
-  assert.equal(caught.xp, xpForLevel(it.glance().party[2].level))
-  assert.match(told(it, 'Gotcha!')[0]!, / \+5 XP for each of your party\.$/)
 })
 
 for (const [what, drop] of [
   ['whose answer is lost', 0.5],
   ['on a line that is away for a while', 1],
 ] as const)
-  for (const way of ['defeat', 'catch'] as const)
-    test(`XP by a ${way} is paid once by a write ${what}, also when the game starts again in it`, async t => {
-      for (let seed = 1; seed <= 4; seed++) {
-        const w = await shared(t, strong(), {}, { seed })
-        const { all, line, comes, hits, throws, until, advance, xpOf } = w
-        const [it] = all as any
-        await comes(it)
-        if (way === 'catch') await throws(it)
-        Object.assign(line, { drops: drop, cutMs: drop === 1 ? 20_000 : 0 })
-        if (way === 'defeat')
-          for (let n = 0; n < 30 && it.glance().plays !== 'wild-faint'; n++) {
-            await hits(it)
-            await until(() => !it.glance().plays || it.glance().plays === 'wild-faint', 'it plays')
-          }
-        await advance(1500)
-        if (seed % 2) it.again()
-        await advance(30_000)
-        Object.assign(line, { drops: 0, cutMs: 0 })
-        const said = way === 'catch' ? 'Gotcha!' : 'fainted and is gone.'
-        await until(() => told(it, said).length || (way === 'catch' && it.glance().wild?.isOut), `seed ${seed}: told`)
-        await advance(20_000)
-        const isPaid = told(it, '+5 XP').length + told(it, 'The XP follow').length
-        assert.ok(isPaid <= 1, 'told once')
-        assert.deepEqual([xpOf('charizard'), xpOf('eevee')], isPaid ? [XP[0]! + 5, XP[1]! + 7] : XP, `seed ${seed}`)
-        t.mock.restoreAll()
+  test(`XP are paid once by a write ${what}, also when the game starts again in it`, async t => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const { all, line, comes, hits, until, advance, xpOf } = await shared(t, strong(), {}, { seed })
+      const [it] = all as any
+      await comes(it)
+      const { level } = it.glance().wild
+      Object.assign(line, { drops: drop, cutMs: drop === 1 ? 20_000 : 0 })
+      for (let n = 0; n < 30 && it.glance().plays !== 'wild-faint'; n++) {
+        await hits(it)
+        await until(() => !it.glance().plays || it.glance().plays === 'wild-faint', 'it plays')
       }
-    })
+      await advance(1500)
+      if (seed % 2) it.again()
+      await advance(30_000)
+      Object.assign(line, { drops: 0, cutMs: 0 })
+      await until(() => told(it, 'fainted and is gone.').length, `seed ${seed}: told`)
+      await advance(20_000)
+      const isPaid = told(it, `+${level} XP`).length + told(it, 'The XP follow').length
+      assert.ok(isPaid <= 1, 'told once')
+      assert.deepEqual([xpOf('charizard'), xpOf('eevee')], isPaid ? paid(level) : XP, `seed ${seed}`)
+      t.mock.restoreAll()
+    }
+  })
 
 test('a write that fails for sure pays nothing, says so, and the game goes on', async t => {
   const { all, cores, comes, fells, idle, advance, calls, xpOf } = await shared(t, strong())
   const [it] = all as any
   await comes(it)
+  const { level } = it.glance().wild
   cores.dropNext = undefined
   cores.isDown = true
   await fells(it)
@@ -210,27 +209,27 @@ test('a write that fails for sure pays nothing, says so, and the game goes on', 
   await advance(60_000)
   cores.isDown = false
   await advance(20_000)
-  const isPaid = told(it, '+5 XP').length
+  const isPaid = told(it, `+${level} XP`).length
   assert.equal(isPaid + told(it, "No XP: the save can't be written now.").length, 1)
-  assert.deepEqual([xpOf('charizard'), xpOf('eevee')], isPaid ? [XP[0]! + 5, XP[1]! + 7] : XP)
+  assert.deepEqual([xpOf('charizard'), xpOf('eevee')], isPaid ? paid(level) : XP)
   await calls(it, 'caterpie')
   assert.equal(it.fight()!.foe!.hp, 100)
 })
 
-test('the ball lands while another computer changes the party: those of the party then are paid, once', async t => {
-  const { all, comes, throws, idle, advance, saved, until } = await shared(t, strong(), {}, { ids: ['a', 'b'] })
+test('it is defeated while another computer changes the party: those of the party then are paid, once', async t => {
+  const { all, comes, fells, idle, advance, saved, until } = await shared(t, strong(), {}, { ids: ['a', 'b'] })
   const [it, other] = all as any
   await comes(it)
-  await throws(it)
+  const { level } = it.glance().wild
+  await fells(it)
   void other.act({ do: 'move', id: 'eevee', to: 'box' })
   await until(() => saved().box?.length, 'it has moved')
   await idle(it)
   await advance(15_000)
   const everyone = [...saved().party, ...saved().box]
   const xp = (id: string) => everyone.find(m => m.id === id).xp
-  assert.equal(xp('charizard'), XP[0]! + 5)
-  assert.ok([XP[1]!, XP[1]! + 7].includes(xp('eevee')))
-  assert.equal(everyone.filter(m => m.isCaught).length, 1)
+  assert.equal(xp('charizard'), paid(level)[0])
+  assert.ok([XP[1]!, paid(level)[1]].includes(xp('eevee')))
 })
 
 test('it hits back once at who attacked, the same each time, and is easier to catch', async t => {
@@ -280,6 +279,7 @@ for (const at of ['wild-faint', 'hit', 'faint', 'escape', 'get-up', 'xp'])
       const { all, calls, comes, hits, until, advance, saved } = w
       const [it] = all as any
       await (isWon ? comes(it) : calls(it, 'mewtwo'))
+      const { level } = it.glance().wild
       for (let n = 0; n < 60 && it.glance().plays !== at; n++) {
         const { fight, plays } = it.glance()
         const next = fight ? fight.party.findIndex((p: any) => !p.isDown) : 0
@@ -310,7 +310,7 @@ for (const at of ['wild-faint', 'hit', 'faint', 'escape', 'get-up', 'xp'])
       const { fight, wild } = it.glance()
       assert.ok(wild || !fight, `${cut}: all are well once it is gone`)
       const xp = saved().party.find((m: Member) => m.id === party[1]!.id).xp
-      assert.equal(xp, isWon ? XP[1]! + 7 : party[1]!.xp, `${cut}: paid once, or not at all`)
+      assert.equal(xp, isWon ? paid(level)[1] : party[1]!.xp, `${cut}: paid once, or not at all`)
       t.mock.restoreAll()
     }
   })
@@ -408,7 +408,7 @@ test('a defeat that cannot be written yet is told at once, without XP; they come
   const { all, cores, comes, fells, idle, advance, xpOf, line } = await shared(t, strong(), {}, { ids: ['b'] })
   const [it] = all as any
   await comes(it)
-  const { name } = it.glance().wild
+  const { name, level } = it.glance().wild
   // The answer to the payment is lost, and the line with it.
   cores.dropNext = 'before'
   line.cutMs = Infinity
@@ -421,22 +421,43 @@ test('a defeat that cannot be written yet is told at once, without XP; they come
   line.cut.b = 0
   let pops = 0
   for (let n = 0; n < 100; n++) (await advance(100), (pops ||= Number(it.glance().plays === 'xp')))
-  assert.deepEqual([pops, told(it, 'is gone').length, xpOf('charizard')], [1, 1, XP[0]! + 5])
+  assert.deepEqual([pops, told(it, 'is gone').length, xpOf('charizard')], [1, 1, paid(level)[0]])
+})
+
+test('XP that come late while nobody can see the strip are told in a message, once', async t => {
+  // Eevee is one XP short of a level.
+  const party = [mon('charizard', 90), mon('eevee', 20, { xp: xpForLevel(21) - 1 })]
+  const { all, cores, comes, fells, idle, advance, xpOf, line } = await shared(t, party, {}, { ids: ['b'] })
+  const [it] = all as any
+  await comes(it)
+  const { name, level } = it.glance().wild
+  cores.dropNext = 'before'
+  line.cutMs = Infinity
+  await fells(it)
+  await idle(it)
+  await advance(2000)
+  await it.hide()
+  assert.equal(told(it, 'The XP follow').length, 1)
+  line.cut.b = 0
+  await advance(20_000)
+  assert.equal(xpOf('charizard'), XP[0]! + level)
+  const late = `The XP for the wild ${name} are here: +${level} for each of your party. Eevee is Lv 21 now. Its hits take more.`
+  assert.deepEqual([it.toasts.at(-1), told(it, `the wild ${name}`).length], [late, 1])
 })
 
 test('the end of a visit is told once: when all has played, or in one message where nobody could see it', async t => {
   for (const cut of ['', 'window', 'hide'] as const) {
-    // Eevee is 7 XP short of a level.
-    const party = [mon('charizard', 90), mon('eevee', 20, { xp: xpForLevel(21) - 5 })]
+    // Eevee is one XP short of a level.
+    const party = [mon('charizard', 90), mon('eevee', 20, { xp: xpForLevel(21) - 1 })]
     const { all, comes, fells, idle, until, advance } = await shared(t, party)
     const [it] = all as any
     await comes(it)
-    const { name } = it.glance().wild
+    const { name, level } = it.glance().wild
     news(it)
     await fells(it)
     if (cut === 'window') await it.window(true)
     if (cut === 'hide') await it.hide()
-    const end = `The wild ${name} fainted and is gone. +5 XP for each of your party.`
+    const end = `The wild ${name} fainted and is gone. +${level} XP for each of your party.`
     if (!cut) {
       await until(() => it.glance().plays === 'xp', 'the XP play')
       await until(() => it.glance().plays !== 'xp' || assert.deepEqual(it.toasts, []), 'they have played')

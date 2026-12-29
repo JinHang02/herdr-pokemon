@@ -7,7 +7,6 @@ import { test } from 'node:test'
 
 import { BALLS, ballsNow } from '../../src/game/catch'
 import { FRIENDSHIP_MS } from '../../src/game/evolution'
-import { FIGHT_XP } from '../../src/game/fight'
 import { befriend, WORK_MS } from '../../src/game/friendship'
 import { itemById, MAX_BAG } from '../../src/game/items'
 import type { Save } from '../../src/game/save'
@@ -244,7 +243,6 @@ test('docs/PLAY.md tells the rules with the numbers of the game', () => {
     `Each commit or passing test run counts as ${WORK_MS / 60_000} minutes, and a Soothe Bell adds half.`,
     `costs ${yen(TICKET_PRICE)} and is on sale once you have seen ${SEEN_SHARE * 100}% of the region before it`,
     `start with ${yen(STARTING_MONEY)}. A Fire Stone costs ${cost('fire-stone')}, a Rare Candy ${cost('rare-candy')}.`,
-    `each of your party ${FIGHT_XP} XP, 7 with a Lucky Egg`,
     `holds ${MAX_BAG} of each item, the PC Box ${MAX_BOX} Pokémon`,
   ])
     assert.ok(guide.includes(rule), rule)

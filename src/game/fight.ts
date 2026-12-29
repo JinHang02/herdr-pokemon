@@ -10,8 +10,6 @@ import { SPECIES } from './species-data'
 export type Fighter = Pick<Member, 'species' | 'form'> & { level: number }
 
 export const FULL = 100
-/** For each of the party when a visitor that came by itself is caught or defeated. */
-export const FIGHT_XP = 5
 const HIT = 0.35
 const OWN_TYPE = 1.5
 // Of what comes back: at full strength one alone, at equal level, would faint far too often.
@@ -107,8 +105,8 @@ export const isDear = (species: string, isShiny: boolean) =>
 /** The capture rate of one with so much health left: a third of its own while it has all. */
 export const rateAt = (rate: number, hp: number) => (rate * (3 * FULL - 2 * hp)) / (3 * FULL)
 
-/** `s` with the XP of one caught or defeated. No ₽ with it, as the agents' work pays: so not by a ledger. */
-export const rewarded = (s: Save): Save => ({
+/** `s` with the XP of one defeated: to each its level. No ₽ with it, as the agents' work pays: so not by a ledger. */
+export const rewarded = (s: Save, level: number): Save => ({
   ...s,
-  party: s.party.map(m => ({ ...m, xp: m.xp + earned(m, FIGHT_XP) })),
+  party: s.party.map(m => ({ ...m, xp: m.xp + earned(m, level) })),
 })
