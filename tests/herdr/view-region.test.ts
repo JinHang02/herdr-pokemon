@@ -266,6 +266,9 @@ test('a screen reader hears how each region stands, which on the map is a sign, 
       'Alola, after Kalos',
       'Galar, after Alola',
     ])
+    // Also while a save from before the regions, or the first partner there, waits for a choice.
+    const undecided = drawn(region, deskFor(SAVES.undecided), { at: 'kanto', q: '' }, size)
+    assert.match(undecided.parts.get('island-kanto').accessibility_label[0], /^Kanto, you are here\./)
   }
 })
 

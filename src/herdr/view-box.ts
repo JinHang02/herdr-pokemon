@@ -568,7 +568,7 @@ function left(hands: Box, m: MonDetail | undefined, a: Actions | undefined): Ele
         ),
       filters,
     ]),
-    ...(hint ? [div().flex_none().px(size.pad).pb(6).child(hint)] : []),
+    ...(hint ? [div().id('hint').flex_none().px(size.pad).pb(6).child(hint)] : []),
     found || isInParty
       ? hands.list({ label: 'In your box', zone: LIST })
       : empty(ui, {

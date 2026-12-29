@@ -238,6 +238,8 @@ export class Shell {
     }
     for (const act of this.asked.splice(0)) act(cx as unknown as Parameters<Act>[0])
     if (windows.focus !== null && this.renders) {
+      // Its choices are for the page, and the one, that were shown.
+      this.ui.shutMenus()
       this.ui.go(windows.focus || LIST, cx as unknown as Parameters<Act>[0])
       windows.focus = null
     }

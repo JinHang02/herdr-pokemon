@@ -155,6 +155,18 @@ test('a sign opens its window and closes it when pressed again; the keys go back
   assert.deepEqual([deskState(), herdr.ran, told], [null, ['pane.focus p1'], [true, false]])
 })
 
+test('a menu left open goes with the page or the Pokémon it was for, when a command leads elsewhere', () => {
+  open({ to: 'party' })
+  const { ui } = shell!
+  for (const goal of [{ to: 'dex' }, { to: 'dex', at: '25' }] as const) {
+    ui.menu = { items: [{ label: 'Release…', onPress() {} }], x: 0, y: 0 }
+    ui.open = 'more'
+    openDesk(goal)
+    wait(100)
+    assert.deepEqual([windows.tab, ui.menu, ui.open], ['dex', null, ''])
+  }
+})
+
 test('closed, it gives back every list, field and keyboard it had, once', () => {
   const before = herdr.held
   open({ to: 'box' })
