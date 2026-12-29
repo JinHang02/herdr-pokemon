@@ -173,7 +173,9 @@ function growing(hands     , m           , way     , { width, isSide }       , h
   const { ui } = hands
   const { isSmall } = ui.size
   const isNarrow = isSide && width < 200
-  const text = by ? undefined : way.text && (isNarrow ? brief(way.text) : way.text)
+  // In the lowest window a second line over the item's picture makes the tile higher than its row.
+  const short = isSmall && ui.size.isShort ? way.text?.replace('under a ', '') : way.text
+  const text = by ? undefined : way.text && (isNarrow ? brief(way.text) : short)
   const font = isSmall ? 12 : 14
   // The heart is of another font, and wider.
   const wide = (text        ) => Math.ceil(widthOf(text) * font) + (text.includes('♥') ? 10 : 2)
