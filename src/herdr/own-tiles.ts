@@ -28,7 +28,7 @@ const lineOf = ({ size }: Ui) => (size.isSmall ? 16 : 18)
 const verbOf = ({ size }: Ui) => (size.isSmall ? 26 : 32)
 
 export const itemPicture = ({ picture }: Pick<Box, 'picture'>, id: string, size: number): Picture => ({
-  path: (itemById(id) && picture(id, { size })) ?? goodPath(id),
+  path: (itemById(id) && picture(id, { size })) ?? goodPath(id, size > 56),
   mark: 'item',
 })
 /** What a click does, under the picture. */
