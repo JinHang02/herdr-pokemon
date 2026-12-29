@@ -111,7 +111,8 @@ export const isBoxDue = () => !box && Math.abs(Date.now() - dueAt) < DUE_MS
  */
 export function giveWay(): boolean | null {
   if (!box) return null
-  if (box.asked === null || !OPENS.test(route(box.asked).args) || Math.abs(Date.now() - box.enteredAt) > SCREEN_MS) return false
+  if (box.asked === null || !OPENS.test(route(box.asked).args) || Math.abs(Date.now() - box.enteredAt) > SCREEN_MS)
+    return false
   box.hasGivenWay = true
   closeOverlay(box.id)
   return true

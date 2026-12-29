@@ -1855,6 +1855,29 @@ test('every entry of the palette does something', async t => {
   view.close()
 })
 
+test('an entry of the palette that Herdr refuses is told, and the next one works', async t => {
+  still(t)
+  const { view, beat } = await strip()
+  beat()
+  const choose = async (command: string) => {
+    clock += 100_000
+    herdr.ran.length = herdr.told.length = 0
+    herdr.waiting.splice(0).forEach(done => done(command))
+    await soon()
+  }
+  const { opens } = globalThis as any
+  Object.assign(globalThis, { opens: () => assert.fail('no room') })
+  t.after(() => Object.assign(globalThis, { opens }))
+  for (const command of ['mart', 'connect', 'share']) {
+    await choose(command)
+    assert.deepEqual(herdr.told, ["Couldn't do that: no room"], command)
+  }
+  Object.assign(globalThis, { opens })
+  await choose('mart')
+  assert.deepEqual(herdr.ran, ['open mart'])
+  view.close()
+})
+
 test('a click on the message of an update copies the line for an agent and says so; another entry turns the look for one off', async t => {
   const { LINE } = await import('../../src/herdr/update')
   still(t)

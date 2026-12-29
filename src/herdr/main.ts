@@ -35,7 +35,7 @@ import type { Fit } from './fight-signs'
 import { BEAT_MS, EARLY_MS, game } from './game'
 import type { Drawn, Trouble } from './game'
 import { goodPath } from './goods'
-import { createIo } from './host'
+import { createIo, messageOf, safely } from './host'
 import type { Outside } from './host'
 import { layoutPage } from './install'
 import { FAMILIES, font, icon, iconOf, typeIcon, widthOf } from './kit'
@@ -1123,14 +1123,20 @@ export default class Pokemon extends View {
       for (;;) {
         const [name = '', ...args] = (await nextCommand()).split(' ')
         if (chief() !== this) continue
-        if (name === 'size') this.switchSize()
-        else if (isWindow(name)) openDesk({ to: name })
-        else if (name === 'about') openBox('about', true)
-        else if (name === 'update') this.copyUpdate(cx)
-        else if (name === 'updates') void game.switchUpdates().then(title => herdr.notify({ title }))
-        else if (name === 'connect' || name === 'disconnect' || name === 'remove') openConnect(name)
-        else if (name === 'share' || name === 'use' || name === 'stop') openConnect(name)
-        else if (test) await this.play(test, name, args, cx)
+        // One that Herdr refuses must not end this, or no entry would do anything any more.
+        try {
+          if (name === 'size') this.switchSize()
+          else if (isWindow(name)) openDesk({ to: name })
+          else if (name === 'about') openBox('about', true)
+          else if (name === 'update') this.copyUpdate(cx)
+          else if (name === 'updates') void game.switchUpdates().then(title => herdr.notify({ title }))
+          else if (name === 'connect' || name === 'disconnect' || name === 'remove') openConnect(name)
+          else if (name === 'share' || name === 'use' || name === 'stop') openConnect(name)
+          else if (test) await this.play(test, name, args, cx)
+        } catch (err) {
+          console.error(`Pokémon: ${err}`)
+          safely(() => herdr.notify({ title: `Couldn't do that: ${messageOf(err)}` }))
+        }
       }
     })
   }
