@@ -477,7 +477,10 @@ export const party: View<BoxPlace, 'party'> = {
           return side(ui, {
             paint: { ...paintOf([], ui.p.isDark), field: ui.p.ground },
             art: null,
-            parts: [...partners(hands, desk.partner), () => hands.line(hands.off ?? 'It walks on your strip.')],
+            parts: [
+              ...partners(hands, desk.partner),
+              () => hands.line(hands.off ?? 'The one you pick walks on your strip.'),
+            ],
           })
         return empty(ui, { title: 'Your party is empty', text: 'New catches come here.' })
       }

@@ -377,7 +377,7 @@ export class Shell {
     if (!desk?.isResting) return null
     const onPress = () => void game.command('pokemon', 'on').then(text => windows.say(text))
     return {
-      text: 'Your Pokémon are resting. You can still look and swap.',
+      text: "Your Pokémon are resting. They can't evolve or eat Rare Candy now.",
       kind: 'hint',
       action: { id: 'wake', label: 'Let them out', onPress },
     }
