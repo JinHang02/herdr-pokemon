@@ -1228,6 +1228,29 @@ test('with the clock set back an hour, the buttons of an open dialog still work'
   view.close()
 })
 
+test('with the clock set back a day in the middle of a yes, its wait ends and Escape closes it all the same', async () => {
+  let look = () => {}
+  let came: boolean | undefined
+  const plan = { file: '', entries: '', notes: [] }
+  const apply = async (_io: any, _plan: any, until: any) => ((came = await until(() => false)), new Promise(() => {}))
+  const page = { name: 'it', verb: 'do it', look: async () => plan, apply }
+  const view = new ConnectView('mod-connect', [page as any], {
+    focus_handle: () => ({ focus() {}, release() {} }),
+    timer: { every: (_: number, fn: any) => (look = () => fn({ notify() {} })) },
+  } as any)
+  await view.show({} as any)
+  clock += 700
+  view.press('right')
+  view.press('enter')
+  clock -= 24 * 3_600_000
+  for (let ms = 0; ms < 30_000; ms += 50) (look(), (clock += 50))
+  await soon()
+  assert.equal(came, false)
+  view.press('escape')
+  assert.deepEqual(herdr.closed, ['mod-connect'])
+  view.close()
+})
+
 test('a yes that hangs holds no one longer than 30 s', async () => {
   let isHung = false
   const io = {
