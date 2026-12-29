@@ -23,7 +23,6 @@ export type DialogProps<A = DialogAct> = {
   keys?: Record<string, A>
   typed?: string
   field?: string
-  max?: number
   box?: { x0: number; y0: number; x1: number; y1: number }
   /** The last line while the keys go elsewhere, where a key it names would be typed. */
   idle?: TextRun[]

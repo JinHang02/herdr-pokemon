@@ -7,6 +7,9 @@ import { stop } from './told'
 
 export const NICK_MAX = 12
 
+/** What was typed, as a name: full-width letters as the plain ones, no space around it. Spaces alone stay, to be refused. */
+export const readNickname = (typed: string) => typed.normalize('NFKC').trim() || typed
+
 // Words a query reads before any name (`id <id>`, `shiny`, `lv 30`) and the help words, so a nickname never hides one.
 // Nor one the command box reads before a name, or a command after it (`evolve auto`, `release eevee yes`).
 const QUERY_WORDS = [
@@ -19,9 +22,10 @@ const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '')
 // Why `name` can't be `target`'s nickname, or null when it can; an empty name clears it. `species`: every species name.
 export function nicknameError(s: Save, target: Member, name: string, species: string[]): string | null {
   if (!name) return null
-  if (name.length > NICK_MAX) return `A nickname is at most ${NICK_MAX} characters.`
   // No hyphen or space: a lookup splits on them, so a name must read back as the one word it is.
-  if (!/^[A-Za-z0-9'.]+$/.test(name)) return "A nickname is one word: letters and digits, with ' or . if you like."
+  if (!/^[A-Za-z0-9'.]+$/.test(name))
+    return "A nickname is one word: letters and digits (A-Z, 0-9), with ' or . if you like."
+  if (name.length > NICK_MAX) return `A nickname is at most ${NICK_MAX} characters.`
   if (!/[A-Za-z]/.test(name)) return 'A nickname needs a letter.'
   const key = name.toLowerCase()
   if (SUBCOMMANDS.has(key) || /^(?:lv|level)\.?\d*$/.test(key)) return `"${name}" is a command word. Pick another name.`

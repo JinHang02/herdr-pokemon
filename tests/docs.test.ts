@@ -77,3 +77,18 @@ test('every guide whose commands look for the folder leads to that line', () => 
     if (file !== 'INSTALL.md')
       assert.match(fs.readFileSync(new URL(file, DOCS), 'utf8'), /\(INSTALL\.md#if-xdg_config_home-is-set\)/, file)
 })
+
+test('after going back to a version from before the numbers, none is told', t => {
+  const guide = blocks('sh').filter(b => b.file === 'UPDATE.md')
+  const back = guide.slice(guide.findIndex(b => b.text.includes('git switch --detach')) + 1).map(b => b.text)
+  const copy = guide.find(b => /^cp -R mods\/pokemon/.test(b.text))!.text
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon docs-'))
+  t.after(() => fs.rmSync(root, { recursive: true }))
+  const mod = path.join(root, 'app/mods/pokemon')
+  for (const folder of [mod, path.join(root, 'repo/mods/pokemon'), path.join(root, 'repo/mods/pokemon-add')])
+    fs.mkdirSync(folder, { recursive: true })
+  fs.writeFileSync(path.join(mod, 'version.txt'), '6\n')
+  const env = { PATH: '/usr/bin:/bin', HOME: root, HERDR_APP_HOME: path.join(root, 'app') }
+  execFileSync('/bin/sh', ['-c', [...back, copy].join('\n')], { cwd: path.join(root, 'repo'), env })
+  assert.equal(fs.existsSync(path.join(mod, 'version.txt')), false)
+})

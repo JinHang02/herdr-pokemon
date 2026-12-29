@@ -10,7 +10,7 @@ import { buyTicket, chooseStarter, keepSave, startFreshIfUndecided, travelTo } f
                                        
 import { isForSale, itemById, itemName, MAX_BAG, withArticle } from './items.js'
                                    
-import { nicknameError } from './nickname.js'
+import { nicknameError, readNickname } from './nickname.js'
 import {
   bagFull,
   buy,
@@ -92,8 +92,9 @@ function move(s      , { id, to, at, was, near }                              ) 
   }
 }
 
-/** @param name the new nickname; an empty one clears it. */
-export function rename(s      , id        , name        )       {
+/** @param typed the new nickname; an empty one clears it. */
+export function rename(s      , id        , typed        )       {
+  const name = readNickname(typed)
   const m = memberOf(s, id)
   if (!m) return refuse(s, GONE)
   const error = nicknameError(s, m, name, Object.keys(SPECIES))

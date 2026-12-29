@@ -245,7 +245,7 @@ function next(m: Menu, a: MenuAct, d: MenuData, now: number): Result {
         return a.typed ? { menu: null, run: { kind: 'prompt', text: a.typed } } : { menu: m }
       if (a.typed === '' && m.typed === '') return back(m)
       // Typing moves the cursor back to SAVE, so Enter after typing never cancels.
-      if (m.screen === 'name') return { menu: { ...m, typed: a.typed.slice(0, NICK_MAX), sel: 0 } }
+      if (m.screen === 'name') return { menu: { ...m, typed: a.typed, sel: 0 } }
       return { menu: { ...m, typed: a.typed, page: 0, sel: 0 } }
     }
     if ('pick' in a && a.of !== undefined) {
@@ -339,17 +339,21 @@ function screenOf(m: Menu, d: MenuData, room: number) {
         lines: m.typed ? find : say('Pick one, or type a name to find it.', HINT_GREY),
       }
     }
-    case 'name':
+    case 'name': {
+      // One too long is refused as it is saved: until then its end is in sight, where the typing goes on.
+      const typed = [...m.typed]
+      const seen = typed.length > NICK_MAX ? `…${typed.slice(1 - NICK_MAX).join('')}` : m.typed
       return {
         ...at,
         title: 'NICKNAME',
         hint: '⌫ back',
         lines: [
           [[`Nickname for ${displayName(d.member.species, d.member.form)}:`, INK]],
-          [[` ${`${m.typed}▏`.padEnd(NICK_MAX + 1)} `, INK, BUTTON]],
+          [[` ${`${seen}▏`.padEnd(NICK_MAX + 1)} `, INK, BUTTON]],
           ...say(`Up to ${NICK_MAX} letters. Empty: its own name.`, HINT_GREY),
         ] as Piece[][],
       }
+    }
     case 'deposit':
       return {
         ...at,
@@ -481,6 +485,5 @@ export function menuView(menu: Menu, d: MenuData, band: TextRun[][]): DialogProp
     typed: menu.typed,
     field: menu.screen,
     box,
-    ...(menu.screen === 'name' ? { max: NICK_MAX } : {}),
   }
 }
