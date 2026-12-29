@@ -817,6 +817,7 @@ test('the large pictures: made while the window is open, drawn once they come, g
     ),
     make: () => void calls.push('make'),
     changes: () => came,
+    leave: () => void calls.push('leave'),
     close: async () => void calls.push('close'),
     clear: async () => {},
   })
@@ -842,6 +843,15 @@ test('the large pictures: made while the window is open, drawn once they come, g
   came++
   wait(100)
   assert.equal(shell!.renders, renders + 1)
+  // The window that takes over at another size gets none of the answers to the one before it.
+  size = { width: 640, height: 480 }
+  wait(600)
+  const old = shell!
+  calls.length = 0
+  mount()
+  assert.equal(calls[0], 'leave')
+  old.close()
+  assert.ok(!calls.includes('close'))
   shell!.close()
   assert.equal(calls.at(-1), 'close')
   calls.length = 0

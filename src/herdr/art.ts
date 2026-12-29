@@ -138,6 +138,8 @@ export type Art = {
   make(): void
   /** Another number once a picture has come: time to draw again. */
   changes(): number
+  /** The window that asked is gone and another one goes on: Herdr never tells it the answers to the first. */
+  leave(): void
   /** The window is closed: nothing more is started. */
   close(): Promise<void>
   /** Deletes them all, the downloads too. */
@@ -374,11 +376,15 @@ export function createArt(io: Pick<Outside, 'exec' | 'dataDir' | 'now'>, appHome
     trim()
   }
 
+  function leave() {
+    listLostAt = 0
+    jobs.clear()
+  }
+
   async function close() {
     isListed = false
     isUnknown = true
-    listLostAt = 0
-    jobs.clear()
+    leave()
     places.clear()
     wishes.clear()
     const files = [...pics.values()].flatMap(pic => [...pic.files.values()])
@@ -440,6 +446,7 @@ export function createArt(io: Pick<Outside, 'exec' | 'dataDir' | 'now'>, appHome
       }
     },
     changes: () => changes,
+    leave,
     close,
     async clear() {
       const closed = close()

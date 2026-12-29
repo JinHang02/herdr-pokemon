@@ -604,6 +604,24 @@ test('opened again after a close whose answers never came, it shows everything, 
   assert.equal(h.wraps().length, 12, 'and what was left behind is gone')
 })
 
+test('a window that takes over does not wait for what the one before it asked for', async t => {
+  const h = home(t, fine)
+  let isLost = false
+  const it = lost(h, () => isLost)
+  await until(it, () => show(it, ALL.slice(0, 12)).every(Boolean))
+  // Its size changes twice, and both windows are gone before anything they started is answered.
+  for (const size of [80, 96]) {
+    isLost = true
+    show(it, ALL.slice(0, 12), size)
+    await beats(it, 3)
+    isLost = false
+    it.art.leave()
+  }
+  // The clock stands still: none of it is given up for its age.
+  await until(it, () => show(it, ALL.slice(0, 12), 96).every(Boolean))
+  assert.equal(h.asked.length, 12, 'and nothing is downloaded again')
+})
+
 test('an answer that never comes keeps nothing waiting for longer than it could take', async t => {
   const h = home(t, fine)
   let isLost = true
