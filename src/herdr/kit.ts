@@ -604,17 +604,16 @@ export function select(ui: Ui, { id, label, value, options, onPick }: SelectProp
   })
 }
 
-type Opener = Omit<Press, 'onPress' | 'onKey' | 'onDown' | 'isQuick'> & {
+type Opener = Omit<Press, 'off' | 'onPress' | 'onKey' | 'onDown' | 'isQuick'> & {
   items: Row[]
   /** The one the keys start on. */
-  row?: number
+  row: number
   /** The corner of the list that lies at the button: `top_left` is under it, `bottom_right` over it. */
   anchor: 'top_left' | 'bottom_right'
 }
 /** Makes an element open a list, with the keys of a drop-down. */
-export function opener(ui: Ui, el: Element, { items, row = 0, anchor, ...press }: Opener): Element {
-  const { id, off } = press
-  if (off && ui.open === id) ui.shutMenus()
+export function opener(ui: Ui, el: Element, { items, row, anchor, ...press }: Opener): Element {
+  const { id } = press
   const isOpen = ui.open === id
   const open: Act = cx => {
     ui.shutMenus()
@@ -636,7 +635,7 @@ export function opener(ui: Ui, el: Element, { items, row = 0, anchor, ...press }
     },
     onKey(key, cx) {
       if (ui.open === id) return ui.menuKey(key, items, cx)
-      if (key !== 'down' || off) return false
+      if (key !== 'down') return false
       open(cx)
       return true
     },

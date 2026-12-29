@@ -415,7 +415,7 @@ export default class Sample extends View {
             .child(
               K.button(ui, { id: 'swap', label: 'Swap…', icon: 'swap', isSmall: true, isWide: true, onPress() {} }),
             )
-            .child(T.moreMenu(ui, { id: 'more', items: this.menu() })),
+            .child(T.moreMenu(ui, this.menu())),
         ),
     ]
     const side = K.side(ui, {

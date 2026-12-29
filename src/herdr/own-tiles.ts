@@ -79,17 +79,10 @@ const numbered = ({ p, size }: Ui, picture: Element, side: number, count: number
       ),
     )
 /** A quiet word: a name, or why not. */
-const cap = (ui: Ui, text: string, width: number) => {
-  const { size, lines } = nameFit(text, width, ui.size.text.label, 11)
-  return v_flex()
-    .text_size(size)
-    .line_height(`${lines.length > 1 ? size + 2 : lineOf(ui)}px`)
-    .font_semibold()
-    .text_color(ui.p.muted)
-    .children(lines)
-}
-const strong = (ui: Ui, text: string, width: number) => {
-  const { size, lines } = nameFit(text, width, ui.size.text.body, 11)
+const cap = (ui: Ui, text: string, width: number) =>
+  strong(ui, text, width, ui.size.text.label).font_semibold().text_color(ui.p.muted)
+const strong = (ui: Ui, text: string, width: number, font = ui.size.text.body) => {
+  const { size, lines } = nameFit(text, width, font, 11)
   return v_flex()
     .text_size(size)
     .line_height(`${lines.length > 1 ? size + 2 : lineOf(ui)}px`)
@@ -473,23 +466,19 @@ const more = (hands: Box, m: MonDetail, a: Actions) => {
     const { label, onPress, off = offer === a.name ? hands.off : undefined } = hands.deal(offer)
     return [{ icon, label, onPress, ...(off ? { off } : {}), ...(offer.isBad ? { isBad: true } : {}) }]
   }
-  return moreMenu(hands.ui, {
-    id: 'more',
-    row: 1,
-    items: [
-      // Nothing to press: what there is to know of the two.
-      {
-        icon: 'clock',
-        label: `Friendship ${m.friendship}%`,
-        off: `Together for ${m.together}, ${m.toNext}`,
-        onPress() {},
-      },
-      ...item('pen', a.name),
-      ...item(a.still?.label === 'Let it evolve' ? 'up' : 'lock', a.still),
-      ...item('dex', a.dex),
-      ...item('free', a.release),
-    ],
-  })
+  return moreMenu(hands.ui, [
+    // Nothing to press: what there is to know of the two.
+    {
+      icon: 'clock',
+      label: `Friendship ${m.friendship}%`,
+      off: `Together for ${m.together}, ${m.toNext}`,
+      onPress() {},
+    },
+    ...item('pen', a.name),
+    ...item(a.still?.label === 'Let it evolve' ? 'up' : 'lock', a.still),
+    ...item('dex', a.dex),
+    ...item('free', a.release),
+  ])
 }
 const acting = (
   hands: Box,
