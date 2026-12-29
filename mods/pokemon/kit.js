@@ -464,14 +464,18 @@ export function chips(ui    , { id, label, chips }                              
       },
     )
   }
-  return h_flex()
-    .id(id)
-    .role('group')
-    .accessibility_label(label)
-    .flex_none()
-    .gap(chips[0]?.count === undefined ? 5 : size.isSmall ? 3 : 4)
-    .flex_wrap()
-    .children(chips.map(one))
+  return (
+    h_flex()
+      .id(id)
+      .role('group')
+      .accessibility_label(label)
+      .flex_none()
+      // Among others in a row it would else keep to one line.
+      .max_w('100%')
+      .gap(chips[0]?.count === undefined ? 5 : size.isSmall ? 3 : 4)
+      .flex_wrap()
+      .children(chips.map(one))
+  )
 }
 
 // Beside what scrolls. Herdr's own would show once it is scrolled, and nothing told before that there is more.
@@ -1500,14 +1504,15 @@ export function artwork(ui    , art          )          {
   const types = (art.types ?? []).map(type => type[0] .toUpperCase() + type.slice(1))
   const isWrapped = Boolean(art.isLow) || isLowest
   const pillHeight = size.isSmall ? 24 : 28
-  // How wide each row of them is.
-  const rows = types.reduce          ((rows, label) => {
-    const wide = widthOf(label) * size.text.label + (size.isSmall ? 35 : 40)
-    const last = rows.at(-1)
-    return last !== undefined && last + 5 + wide <= width - 2 * pad
-      ? [...rows.slice(0, -1), last + 5 + wide]
-      : [...rows, wide]
-  }, [])
+  // How wide each row of them is. Herdr's lines are narrower than `widthOf` says: more may stand in a row than it tells.
+  const rowsAt = (share        ) =>
+    types.reduce          ((rows, label) => {
+      const wide = widthOf(label) * size.text.label * share + (size.isSmall ? 35 : 40)
+      const last = rows.at(-1)
+      return last !== undefined && last + 5 + wide <= width - 2 * pad
+        ? [...rows.slice(0, -1), last + 5 + wide]
+        : [...rows, wide]
+    }, [])
   const picture = art.isItem
     ? itemSide(size, true)
     : Math.floor(
@@ -1516,7 +1521,11 @@ export function artwork(ui    , art          )          {
           clear(art.badge || art.tags ? width : widthOf(art.over ?? '') * size.text.strong, under),
           clear(wide, under + high),
           size.isSmall ? (height - 46) / (1 - above) : height,
-          ...(isWrapped ? rows.map((row, i) => clear(row, under + high + 7 + (i + 1) * (pillHeight + 5))) : []),
+          ...(isWrapped
+            ? [0.85, 1].flatMap(share =>
+                rowsAt(share).map((row, i) => clear(row, under + high + 7 + (i + 1) * (pillHeight + 5))),
+              )
+            : []),
           clear(
             facts.reduce((sum, wide) => sum + wide + gap, -gap),
             height,
@@ -1895,13 +1904,14 @@ export function frame(ui    , props            )          {
   ui.startSide()
   const parts = ui.stops
   ui.stops = []
+  const tabHeight = size.isSmall ? Math.min(58, Math.floor((size.height - 45) / 5)) : 68
   const tab = ([to, name]                  )          => {
     const isHere = to === family
     const ink = isHere ? p.ink : fam.ink
     return pressable(
       ui,
       v_flex()
-        .h(size.isSmall ? 58 : 68)
+        .h(tabHeight)
         .flex_none()
         .gap(4)
         .items_center()
@@ -1939,7 +1949,12 @@ export function frame(ui    , props            )          {
     .gap(size.isSmall ? 5 : 8)
     .children(FAMILIES.map(tab))
     .child(div().flex_1())
-    .child(div().text_center().text_size(12).font_bold().text_color(fam.ink).whitespace_nowrap().child(props.money))
+    // In a low window there is no room for it: the Mart tells it too.
+    .when(!size.isSmall || size.height >= 360, el =>
+      el.child(
+        div().text_center().text_size(12).font_bold().text_color(fam.ink).whitespace_nowrap().child(props.money),
+      ),
+    )
   ui.stops.push(...parts)
   const dark        = p.isDark ? '#3f3a49' : '#17131a'
   const shut = pressable(
