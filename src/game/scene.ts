@@ -1,8 +1,21 @@
-import type { Fight } from './bout'
 import { drawMoving, glintsAt, LIGHT, stillOf } from './backdrop'
 import { SCREEN_MS } from './evolution-screen'
 import type { Landscape, Phase, Sheet } from './backdrop'
-import { BIG_BOULDER, BOULDER, BOX, CONFUSED, FLAMES, LETTER, LOGS, MOUND, PIDGEY, SQUINT, STASH_BALL } from './moments'
+import type { Fight } from './bout'
+import {
+  BIG_BOULDER,
+  BOULDER,
+  BOX,
+  CONFUSED,
+  FLAMES,
+  LETTER,
+  LOGS,
+  MOUND,
+  PIDGEY,
+  shapeOf,
+  SQUINT,
+  STASH_BALL,
+} from './moments'
 import * as sprite from './sprite'
 import { CLEAR, mix, tint } from './sprite'
 import type { Pixels } from './sprite'
@@ -126,7 +139,7 @@ export type Mood = {
 } | null
 
 export type Particle = {
-  kind: 'dust' | 'spark' | 'z' | 'confetti' | 'twinkle' | 'heart'
+  kind: 'dust' | 'spark' | 'z' | 'confetti' | 'twinkle' | 'heart' | 'dizzy'
   x: number
   // Pixels from the ground row (negative is up); a spark keeps a random seed here, a Z its actor, and
   // confetti and a heart count from their owner's head.
@@ -152,8 +165,26 @@ export type Wild = {
   isHeld?: true
   isFleeing?: true
   hop?: number
-  // Ticks in which it turns round at the edges.
+  // Ticks in which it turns round at the edges: it stays for the fight.
   stays?: number
+}
+
+/** One of the party by its place, or the wild one. */
+export type Who = number | 'wild'
+// How one shows in a fight, over what it does anyway: moved by so many pixels, `down` the share of its height that has
+// sunk into the grass.
+export type Act = { x?: number; up?: number; face?: 1 | -1; isWhite?: boolean; light?: number; down?: number }
+/**
+ * What a fight shows this tick (duel.ts). `still`: who doesn't stroll, `isHeld` the wild one. `q`: how far a shot has
+ * come, 0 to 1. `pops`: words that rise from one of the party.
+ */
+export type Stage = {
+  still: number | 'all' | null
+  isHeld?: boolean
+  acts: Partial<Record<Who, Act>>
+  shots?: { from: Who; to: Who; img: Pixels; q: number }[]
+  burst?: { on: Who; img: Pixels }
+  pops?: { actor: number; text: string; up: number }[]
 }
 
 // `glide`: where it really is, finer than its pixel; `id` tells it from the others. `isSmooth`: to be moved there from
@@ -193,6 +224,8 @@ export type Status = {
   // An agent waits for the person: all stand still under a "!" until it goes on.
   isBlocked?: boolean
   fight?: Fight
+  // Set anew each tick by `stepPlay`, and gone with the next one: a play cut short leaves nothing behind.
+  stage?: Stage
 }
 
 export type Happening =
@@ -330,12 +363,20 @@ export const evolve = (s: Status, actor: number): Status => ({
   mood: { kind: 'evolve', t: 0, actor },
 })
 
-// A pat: that one hops once, a heart floating up from its head.
-export const pet = (s: Status, actor: number): Status => ({
+/** That one hops once. */
+export const skip = (s: Status, actor: number): Status => ({
   ...s,
   actors: s.actors.map((a, i) => (i === actor ? { ...a, roam: { kind: 'skip', left: ticks(400), age: 0 } } : a)),
+})
+
+// A pat: that one hops once, a heart floating up from its head.
+export const pet = (s: Status, actor: number): Status => ({
+  ...skip(s, actor),
   fx: [...s.fx, { kind: 'heart', x: 0, y: 0, owner: actor, age: 0, life: HEART_LIFE }],
 })
+
+const isStill = (s: Status, actor: number) =>
+  Boolean(s.fight?.party[actor]?.isDown) || s.stage?.still === 'all' || s.stage?.still === actor
 
 // Held (an agent waits), each stands still facing the viewer, ending any hop it was in.
 const hold = (scene: Scene): Scene => ({
@@ -452,21 +493,30 @@ export function advance(s: Scene, width: number, spriteWidth: number, rand = Mat
 }
 
 // A wild Pokémon strolls across the `width` of its room, stops once mid-way to look about, and leaves the other side.
-function moveWild(w: Wild, width: number, wildWidth: number): Wild | null {
+// In a fight it stops for nothing but a hit, and turns round at the edges while it stays.
+function moveWild(w: Wild, width: number, wildWidth: number, isFight: boolean, stage?: Stage): Wild | null {
   if (w.rustle > 0) return { ...w, rustle: w.rustle - 1 }
   if (w.hop) w = { ...w, hop: w.hop - 1 }
-  if (w.isHeld) return w
+  if (w.stays) w = { ...w, stays: w.stays - 1 }
+  if (w.isHeld || stage?.isHeld) return w
   if (w.isFleeing) {
     const x = w.x + FLEE * w.facing
     return x < -wildWidth - 1 || x > width + 1 ? null : { ...w, x, stride: w.stride + FLEE }
   }
   // Looks back over its shoulder mid-pause, then on its way again.
   const turns = w.pause === ticks(1600) || w.pause === ticks(800)
-  if (w.pause > 0) return { ...w, pause: w.pause - 1, facing: turns ? flip(w.facing) : w.facing }
+  if (w.pause > 0 && !isFight) return { ...w, pause: w.pause - 1, facing: turns ? flip(w.facing) : w.facing }
+  // Met in the middle of that look back, it goes on the way it was going.
+  if (w.pause > 0)
+    w = { ...w, pause: 0, facing: w.pause < ticks(1600) && w.pause >= ticks(800) ? flip(w.facing) : w.facing }
   const middle = (width - wildWidth) / 2
   const crosses = w.facing === 1 ? w.x < middle && w.x + WILD >= middle : w.x > middle && w.x - WILD <= middle
-  if (crosses && !w.hasPaused) return { ...w, pause: ticks(2400), hasPaused: true }
+  if (crosses && !w.hasPaused && !isFight) return { ...w, pause: ticks(2400), hasPaused: true }
   const x = w.x + WILD * w.facing
+  if (w.stays || stage) {
+    if (x <= 0) return { ...w, x, facing: 1, stride: w.stride + WILD }
+    if (x >= width - wildWidth) return { ...w, x, facing: -1, stride: w.stride + WILD }
+  }
   if (x < -wildWidth - 1 || x > width + 1) return null
   return { ...w, x, stride: w.stride + WILD }
 }
@@ -500,6 +550,10 @@ function toSeat(scene: Scene, target: number, w: number, fireMiddle: number): Sc
   return { ...scene, x: scene.x + RUN * dir, v: RUN, facing: dir, t: scene.t + 1, stride: scene.stride + RUN }
 }
 
+/** Dust kicked up on the ground at `x`. */
+export const puff = (x: number): Particle[] =>
+  [0, 1, 2].map(i => ({ kind: 'dust', x: x + i - 1, y: -1 - (i % 2), age: 0, life: ticks(450) }))
+
 // One tick: a mood plays on (everyone holds still for it), idle ones doze off, free ones roam (running
 // while Claude works); clones, the wild visitor and particles come and go. `widths` per actor. The party keeps to
 // `width` columns; the visitor roams `room` (the whole band, the button's corner included).
@@ -517,17 +571,17 @@ export function step(
   const isBusy = s.isWorking || s.isBlocked || s.isCompacting || s.agents > 0
   const idleTicks = isBusy ? 0 : s.idleTicks + 1
   const asleep = isAsleep({ ...s, idleTicks, mood })
-  const wild = s.wild && moveWild(s.wild, room, wildWidth)
+  const wild = s.wild && moveWild(s.wild, room, wildWidth, Boolean(s.fight), s.stage)
   const stepsOut = s.wild?.rustle === 1 && wild?.rustle === 0
   // The "!" goes with the visitor: gone early (the band shrank under it), so is the "!".
   const alert = stepsOut ? ALERT : wild ? Math.max(0, s.alert - 1) : 0
-  const isStill = Boolean(mood) || s.isCompacting || asleep || alert > 0
+  const isHalted = Boolean(mood) || s.isCompacting || asleep || alert > 0
   const camp = s.camp && { t: s.camp.t + 1, x: s.camp.x ?? Math.max(0, Math.round(width / 2) - Math.ceil(FIRE_W / 2)) }
   // The lead stays at its boulder or its digging, the rest roam on (or gather at the campfire).
   let actors = s.actors.map((scene, i) =>
     s.isBlocked
       ? hold(scene)
-      : isStill || (i === 0 && (s.strength || s.stash !== undefined))
+      : isHalted || (i === 0 && (s.strength || s.stash !== undefined))
         ? { ...scene, v: 0, t: scene.t + 1 }
         : camp
           ? toSeat(scene, seat(camp.x, i, widths[i] ?? 1, width), widths[i] ?? 1, camp.x + FIRE_W / 2)
@@ -558,6 +612,9 @@ export function step(
     const ahead = first.facing === 1 ? width - first.x - (widths[0] ?? 1) : first.x
     if (ahead < STASH_BALL.width + 2) actors = [{ ...first, facing: flip(first.facing) }, ...actors.slice(1)]
   }
+  // Whatever the others do, one that lies or is in a fight's play keeps its place and its face.
+  if (s.fight || s.stage)
+    actors = actors.map((a, i) => (isStill(s, i) ? { ...hold(s.actors[i]!), facing: s.actors[i]!.facing } : a))
 
   const lead = actors[0] ?? newScene()
   const leadWidth = widths[0] ?? 1
@@ -579,10 +636,7 @@ export function step(
     const mini = Math.max(1, Math.round(leadWidth / 2))
     const back = Math.round((leadWidth + mini) / 2) + 1 + (mini + 2) * want
     const x = trail[back] ?? center - lead.facing * back
-    fx = [
-      ...fx,
-      ...[0, 1, 2].map(i => ({ kind: 'dust' as const, x: x + i - 1, y: -1 - (i % 2), age: 0, life: ticks(450) })),
-    ]
+    fx = [...fx, ...puff(x)]
   }
   actors.forEach((a, i) => {
     const col = Math.round(a.x)
@@ -616,10 +670,7 @@ export function step(
   // One that fled leaves a puff of dust at the edge it ran out of.
   if (s.wild?.isFleeing && !wild) {
     const edge = s.wild.facing === 1 ? room - 3 : 1
-    fx = [
-      ...fx,
-      ...[0, 1, 2].map(i => ({ kind: 'dust' as const, x: edge + i - 1, y: -1 - (i % 2), age: 0, life: ticks(450) })),
-    ]
+    fx = [...fx, ...puff(edge)]
   }
   // Dusting off: puffs all along the lead's feet.
   if (s.strength?.dust === DUST_OFF) {
@@ -653,6 +704,7 @@ export function step(
   const compactT = s.isCompacting ? s.compactT + 1 : 0
   const out: Status = { ...s, actors, mood, idleTicks, clones, trail, fx, compactT, wild, alert, t }
   if (camp) out.camp = camp
+  delete out.stage
   if (out.stash !== undefined && --out.stash <= 0) delete out.stash
   if (out.warp !== undefined && --out.warp <= 0) delete out.warp
   if (out.sparkle !== undefined && --out.sparkle <= 0) delete out.sparkle
@@ -682,6 +734,8 @@ export const isCalm = (s: Status) =>
   s.warp === undefined &&
   s.sparkle === undefined &&
   !s.camp &&
+  !s.fight &&
+  !s.stage &&
   // A skip that sleep cut short stays frozen mid-air, as still as the rest.
   s.actors.every(a => a.roam.kind !== 'skip' || isAsleep(s)) &&
   s.fx.every(p => p.kind === 'z')
@@ -712,14 +766,29 @@ const tall = kept((img, height) => {
   return { pixels, width: img.width, height }
 })
 
+// One that lies on its back: its own picture turned a quarter and flattened to three fifths. It looks left, so its head
+// is on the right.
+const lying = kept(({ pixels, width, height }) => {
+  const rows = Math.max(1, Math.round(width * 0.6))
+  const column = (y: number) => Math.min(width - 1, Math.floor(((y + 0.5) * width) / rows))
+  return {
+    width: height,
+    height: rows,
+    pixels: Array.from(
+      { length: rows * height },
+      (_, i) => pixels[(height - 1 - (i % height)) * width + column(Math.floor(i / height))]!,
+    ),
+  }
+})
+
 const dim = kept((img, k) =>
   k >= 1 ? img : { ...img, pixels: img.pixels.map(c => (c === CLEAR ? c : tint(c, [k, k, k]))) },
 )
 
 export const silhouette = kept(img => ({ ...img, pixels: img.pixels.map(c => (c === CLEAR ? c : 0xffffff)) }))
 
-const easeOut = (p: number) => 1 - (1 - p) ** 2
-const easeIn = (p: number) => p * p
+export const easeOut = (p: number) => 1 - (1 - p) ** 2
+export const easeIn = (p: number) => p * p
 export const curve = (p: number, peak: number) => 4 * peak * p * (1 - p)
 
 // How a Pokémon shows this tick: stretched or squashed (`scale`), lifted, sunk below the grass,
@@ -830,7 +899,14 @@ export type Layer = {
   glide?: Glide
 }
 // A picture made of layers, the last on top. `land`: how many of the first are the landscape.
-export type Layers = { layers: Layer[]; width: number; height: number; land?: number }
+export type Layers = { layers: Layer[]; width: number; height: number; land?: number; spots?: Spots }
+/** Where a fight's signs go: the middle of each and how high over the ground, in pixels, finer than one. */
+export type Spot = { x: number; up: number }
+export type Spots = {
+  foe?: Spot & { width: number; isSmooth: boolean }
+  party: Spot[]
+  pops: (Spot & { text: string })[]
+}
 
 // The wild Pokémon, or party member i as PARTY + i. A clone and all else are no one's, and hide who is under them; a
 // mote, a shimmer and the landscape hide no one.
@@ -1090,12 +1166,27 @@ export function layersOf(s: Status, lefts: Pixels[], width: number, rows: number
     })
   }
 
-  if (s.wild && look.wild) {
-    const p = wildPlacement(s.wild, look.wild, out.height)
-    // Not while it strolls, for a minute: it steps out, breaks free or runs.
-    const isSmooth = Boolean(s.alert || s.wild.isHeld || s.wild.isFleeing)
-    paint(out, dim(p.img, night), p.left, p.floor, ground, false, WILD_BODY, { ...p.glide, isSmooth })
+  const { fight, stage } = s
+  const spots: Spots = { party: [], pops: [] }
+  if (s.wild || fight || stage) out.spots = spots
+  // The middle of each and its height, which a hit goes by.
+  const bodies: Partial<Record<Who, { x: number; height: number }>> = {}
+  const paintWild = () => {
+    if (!s.wild || !look.wild) return
+    const { x = 0, up = 0, face = s.wild.facing, isWhite, light = 1, down = 0 } = stage?.acts.wild ?? {}
+    const p = wildPlacement({ ...s.wild, x: s.wild.x + x, facing: face }, look.wild, out.height)
+    // Not while it strolls, for a minute: it steps out, breaks free, runs or fights. Nor as it sinks, or it would not be cut
+    // off at the ground.
+    const isSmooth = Boolean(s.alert || s.wild.isHeld || s.wild.isFleeing || stage?.acts.wild) && !down
+    const lift = up - down * (p.img.height + 1)
+    const glide = { ...p.glide, floor: p.glide.floor - lift, isSmooth }
+    const img = isWhite ? silhouette(p.img) : dim(p.img, night * light)
+    paint(out, img, p.left, p.floor - Math.round(lift), ground, false, WILD_BODY, glide)
+    const { width, height } = p.img
+    bodies.wild = { x: p.glide.left + width / 2, height }
+    if (s.wild.rustle <= 0) spots.foe = { x: bodies.wild.x, up: height + Math.max(0, up), width, isSmooth }
   }
+  if (!fight) paintWild()
 
   // The boulder the lead pushes, on the ground a column ahead of its body (gone while it dusts off); a tall
   // Pokémon pushes a bigger one.
@@ -1121,22 +1212,57 @@ export function layersOf(s: Status, lefts: Pixels[], width: number, rows: number
   const ready: (Required<Placed> & { seed: number })[] = []
   // Last over the lead, so a Pokémon standing behind it never evolves out of sight.
   const evolving = s.mood?.kind === 'evolve' ? s.mood.actor : undefined
-  const order = s.actors.map((_, i) => s.actors.length - 1 - i).filter(i => i !== evolving)
-  if (evolving !== undefined && evolving < s.actors.length) order.push(evolving)
-  for (const i of order) {
+  // As in a fight the one whose turn it is.
+  const first = evolving ?? stage?.still
+  const order = s.actors.map((_, i) => s.actors.length - 1 - i).filter(i => i !== first)
+  if (typeof first === 'number' && first < s.actors.length) order.push(first)
+  // In a fight the wild one is in front, and before it only who falls or lies while all watch.
+  const falls = (i: number) => Boolean(stage && fight && fight.party[i]?.hp === 0)
+  const paintOne = (i: number) => {
     const a = s.actors[i]
     const left = lefts[i]
-    if (!a || !left) continue
-    const facing = a.facing === 1 ? mirror(left) : left
+    if (!a || !left) return
+    const act = stage?.acts[i]
+    const { x = 0, up = 0, face = a.facing, isWhite } = act ?? {}
+    const middle = a.x + left.width / 2
+    bodies[i] = { x: middle + x, height: left.height }
+    spots.party[i] = { x: middle, up: 0 }
+    if (fight?.party[i]?.isDown) {
+      const img = face === 1 ? mirror(lying(left)) : lying(left)
+      const glide = { id: `party${i}`, left: middle + x - img.width / 2, floor: ground - up, isSmooth: Boolean(act) }
+      paint(out, dim(img, night), Math.round(glide.left), Math.round(glide.floor), ground, false, PARTY + i, glide)
+      // Stars at first, then a still sign of sleep, which costs nothing.
+      const dizzy = s.fx.find(p => p.kind === 'dizzy' && p.owner === i)
+      if (!dizzy && act) return
+      const name = !dizzy ? 'rest' : Math.floor(dizzy.age / ticks(250)) % 2 ? 'dizzy2' : 'dizzy'
+      const sign = shapeOf(name, dizzy ? 0xffd75e : 0xdde4ff)
+      const at = Math.round(face === 1 ? glide.left : glide.left + img.width - sign.width)
+      paint(out, sign, at, ground - img.height + (dizzy ? 1 : 0))
+      return
+    }
+    const facing = face === 1 ? mirror(left) : left
     const p = pose(s, facing.height, i)
-    const sprite = dim(scaleY(facing, p.scale), p.light * night)
+    const scaled = scaleY(facing, p.scale)
+    const sprite = isWhite ? silhouette(scaled) : dim(scaled, p.light * night)
     const drop = (drops[i] = p.lift - (p.rise ?? p.lift))
-    const at = { img: sprite, left: Math.round(a.x) + p.shake, floor: ground - p.lift + p.sink }
-    const glide = { id: 'party', left: a.x + p.shake, floor: at.floor + drop }
+    const at = {
+      img: sprite,
+      left: Math.round(a.x + x) + p.shake,
+      floor: ground - p.lift + p.sink - Math.round(up),
+    }
+    const glide = {
+      id: act ? `party${i}` : 'party',
+      left: a.x + x + p.shake,
+      floor: ground - p.lift + p.sink - up + drop,
+      ...(act && { isSmooth: true }),
+    }
     if (look.ready?.[i]) ready.push({ ...at, glide, seed: i })
     paint(out, sprite, at.left, at.floor, ground, false, PARTY + i, glide)
-    tops[i] = ground + 1 - sprite.height - p.lift + p.sink
+    if (!act) tops[i] = ground + 1 - sprite.height - p.lift + p.sink
   }
+  order.filter(i => !falls(i)).forEach(paintOne)
+  if (fight) paintWild()
+  order.filter(falls).forEach(paintOne)
   // In the middle over a member's head, `half` its width to the left, its feet on row `floor`: for the tallest Pokémon that
   // would be above the band, so it sinks onto the head instead, unless it `rises` from there.
   const crown = (i: number, img: Pixels, half: number, floor: number, rises = false) => {
@@ -1228,6 +1354,26 @@ export function layersOf(s: Status, lefts: Pixels[], width: number, rows: number
     paint(out, dim(LETTER, night), left + 3, floor + LETTER.height)
   }
   if (s.warp !== undefined) shimmer(out, 1 - s.warp / WARP)
+  // Half its height up, and not over the top.
+  const chest = (who: Who, img: Pixels) => {
+    const { x, height } = bodies[who]!
+    return { left: x - img.width / 2, floor: Math.max(img.height - 1, ground - height / 2 + img.height / 2) }
+  }
+  const across = (img: Pixels, { left, floor }: { left: number; floor: number }, id: string, isSmooth = false) =>
+    paint(out, img, Math.round(left), Math.round(floor), out.height - 1, false, NOBODY, { id, left, floor, isSmooth })
+  stage?.shots?.forEach(({ from, to, img, q }, i) => {
+    if (!bodies[from] || !bodies[to]) return
+    const [a, b] = [chest(from, img), chest(to, img)]
+    across(img, { left: a.left + (b.left - a.left) * q, floor: a.floor + (b.floor - a.floor) * q }, `shot${i}`, true)
+  })
+  if (stage?.burst && bodies[stage.burst.on]) {
+    const { on, img } = stage.burst
+    across(img, chest(on, img), 'burst')
+  }
+  for (const { actor, text, up } of stage?.pops ?? []) {
+    const body = bodies[actor]
+    if (body) spots.pops.push({ x: body.x, up: body.height * 0.6 + up, text })
+  }
   for (const o of look.overlays ?? [])
     paint(out, dim(o.img, night), o.left, o.floor, out.height - 1, false, NOBODY, o.glide)
   return out

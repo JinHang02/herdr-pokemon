@@ -1,6 +1,8 @@
 // What the five windows look like, as numbers and colours alone: light and dark, the types' colours, sizes and text.
                                      
 
+import { TYPE_COLOURS } from './game/moments.js'
+
                                                                 
 /** As the game names them: `fire`. One it doesn't know is grey. */
                                 
@@ -128,26 +130,26 @@ const DARK          = {
 /** `background`: Herdr's theme's, whatever the theme is called. */
 export const paletteFor = (background       ) => (isLight(background) ? LIGHT : DARK)
 
-// Of each type its field, light and dark.
-const TYPES                                      = {
-  fire: ['#ff8b3d', '#a63a12'],
-  water: ['#5fb0ff', '#1b5fa8'],
-  grass: ['#6fcb5c', '#2f7335'],
-  electric: ['#ffcf2e', '#7d5c00'],
-  normal: ['#c3c5cc', '#5f6068'],
-  fighting: ['#f0705f', '#9c2f3d'],
-  flying: ['#a9bef5', '#4a62a8'],
-  poison: ['#cb8de6', '#7a3a96'],
-  ground: ['#e0a065', '#8c5526'],
-  rock: ['#cdbd86', '#6a5d3e'],
-  bug: ['#b4d13c', '#556c15'],
-  ghost: ['#a594e0', '#55458c'],
-  steel: ['#9cc3d1', '#406374'],
-  psychic: ['#ff8aae', '#a92f5c'],
-  ice: ['#7fdddd', '#1c6a75'],
-  dragon: ['#8d95f7', '#3f47b8'],
-  dark: ['#9a8fb0', '#453e55'],
-  fairy: ['#f7a3dc', '#9a3d7a'],
+// Of each type its field in the dark; in light it is the game's own colour of it.
+const DARK_TYPES                             = {
+  fire: '#a63a12',
+  water: '#1b5fa8',
+  grass: '#2f7335',
+  electric: '#7d5c00',
+  normal: '#5f6068',
+  fighting: '#9c2f3d',
+  flying: '#4a62a8',
+  poison: '#7a3a96',
+  ground: '#8c5526',
+  rock: '#6a5d3e',
+  bug: '#556c15',
+  ghost: '#55458c',
+  steel: '#406374',
+  psychic: '#a92f5c',
+  ice: '#1c6a75',
+  dragon: '#3f47b8',
+  dark: '#453e55',
+  fairy: '#9a3d7a',
 }
 const GREY                 = ['#c9c6d0', '#3a3642']
 const paint = (first       , second                   , isDark         , ink       )        => ({
@@ -160,7 +162,7 @@ const paint = (first       , second                   , isDark         , ink    
 /** Of one or two types; of none, the grey of what isn't seen yet. */
 export function paintOf(types                        , isDark         )        {
   const side = isDark ? 1 : 0
-  const [first, second] = types.map(type => (TYPES[type] ?? GREY)[side])
+  const [first, second] = types.map(type => (isDark ? DARK_TYPES : TYPE_COLOURS)[type] ?? GREY[side])
   return paint(first ?? GREY[side], second, isDark, isDark ? WHITE : INK)
 }
 /** Of a colour from the game, such as a region's: darkened until text can be read on it. */

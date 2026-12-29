@@ -1,7 +1,7 @@
 // The pictures of the party's smaller moments: a Pidgey flying a push off with a letter, the boulder a long test or
 // build is pushed as, the boxes carried after an install, the "?!" of a merge conflict, the Poké Ball buried at a
 // stash, the campfire of a long turn and the "><" of an `rm -rf`. `scene.ts` places them.
-import { CLEAR } from './sprite.js'
+import { CLEAR, mix } from './sprite.js'
                                       
 
 const PALETTE                         = {
@@ -73,3 +73,65 @@ const double = (img        )         => ({
   }),
 })
 export const BIG_BOULDER = double(BOULDER)
+
+// ── A fight ──
+
+export const TYPE_COLOURS                               = {
+  fire: '#ff8b3d',
+  water: '#5fb0ff',
+  grass: '#6fcb5c',
+  electric: '#ffcf2e',
+  normal: '#c3c5cc',
+  fighting: '#f0705f',
+  flying: '#a9bef5',
+  poison: '#cb8de6',
+  ground: '#e0a065',
+  rock: '#cdbd86',
+  bug: '#b4d13c',
+  ghost: '#a594e0',
+  steel: '#9cc3d1',
+  psychic: '#ff8aae',
+  ice: '#7fdddd',
+  dragon: '#8d95f7',
+  dark: '#9a8fb0',
+  fairy: '#f7a3dc',
+}
+// `#` its colour, `+` a lighter one, `o` white.
+const SHAPES                           = {
+  fire: ['..#..', '.##..', '.#+#.', '#+o+#', '#+oo#', '.###.'],
+  electric: ['...##', '..##.', '.####', '..##.', '.##..', '.#...'],
+  flying: ['.###.', '#+..#', '+o...', '#+..#', '.###.'],
+  ghost: ['.###.', '##+##', '#+o+#', '##+##', '.###.'],
+  psychic: ['.###.', '#...#', '#.o.#', '#...#', '.###.'],
+  normal: ['..#..', '..+..', '#+o+#', '..+..', '..#..'],
+  small: ['#...#', '.+.+.', '..o..', '.+.+.', '#...#'],
+  big: [
+    '#...#...#',
+    '.#..+..#.',
+    '..+.o.+..',
+    '...ooo...',
+    '#+ooooo+#',
+    '...ooo...',
+    '..+.o.+..',
+    '.#..+..#.',
+    '#...#...#',
+  ],
+  dizzy: ['.#.......', '#o#...#..', '.#...#o#.', '......#..'],
+  dizzy2: ['......#..', '.#...#o#.', '#o#...#..', '.#.......'],
+  rest: ['....####', '......#.', '.....#..', '###.####', '..#.....', '.#......', '###.....'],
+}
+const shapes = new Map                ()
+/** A type's colour as the scene paints; Struggle's, which has none, is grey. */
+export const typeInk = (type               ) =>
+  parseInt((TYPE_COLOURS[type ?? ''] ?? TYPE_COLOURS.normal ).slice(1), 16)
+/** The same picture each time it is asked for. A type without a shape of its own has a spark. */
+export function shapeOf(name        , ink        )         {
+  const key = `${name} ${ink}`
+  const known = shapes.get(key)
+  if (known) return known
+  const inks                         = { '#': ink, '+': mix(ink, 0xffffff, 0.5), o: 0xffffff }
+  const rows = SHAPES[name] ?? SHAPES.normal 
+  const img = { width: rows[0] .length, height: rows.length, pixels: [...rows.join('')].map(c => inks[c] ?? CLEAR) }
+  shapes.set(key, img)
+  return img
+}
