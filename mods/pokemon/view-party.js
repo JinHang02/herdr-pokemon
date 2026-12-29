@@ -76,6 +76,10 @@ const panelOf = (ui    ) => {
   return ui.size.height - headOf(ui) - high - words - ui.size.pad
 }
 
+// The level, or a stone in the Bag: whatever makes its tile yellow.
+export const canEvolve = (m     , { growth }                           ) =>
+  m.ready === 'yes' || (growth ?? []).some(g => g.item && g.item.count > 0 && !g.off)
+
 function big(hands     , m     , width        )          {
   const { desk, s, ui } = hands
   const { p, size } = ui
@@ -92,14 +96,19 @@ function big(hands     , m     , width        )          {
   const pills                                                             = []
   if (!m.at) pills.push(['Lead', paint.ink, paint.field])
   if (m.isShiny) pills.push(['Shiny', GOLD.fill, GOLD.ink, 'shiny'])
-  if (m.ready === 'yes') pills.push(['Can evolve', p.family.party.fill, p.family.party.ink])
+  if (canEvolve(m, all)) pills.push(['Can evolve', p.family.party.fill, p.family.party.ink])
   // Where the longest of them ends, with its icon and edge: some pictures go to their very edge.
   const ends = pills.map(([text, , , sign]) => start + widthOf(text) * 12 + (sign ? 30 : 14))
   const from = isLow ? Math.ceil(Math.max(0, ...ends)) : 0
   const picture = Math.round(Math.min(width - 16, high * 0.92, width - from))
   const middle = Math.max(width / 2, from + picture / 2)
   const kinds = m.types.map(titleCase).join(', ')
-  const what = m.name === m.kind ? kinds || 'From a newer version' : `${m.kind}, ${kinds || 'from a newer version'}`
+  const what =
+    m.name === m.kind
+      ? kinds || 'From a newer version'
+      : kinds
+        ? `${m.kind} · ${kinds}`
+        : `${m.kind}, from a newer version`
   const lv = `Lv ${m.level}`
   const strong = size.isSmall ? 16 : 22
   const room = width - 2 * pad
@@ -253,7 +262,7 @@ function big(hands     , m     , width        )          {
       ),
     {
       id: m.id,
-      label: [speechOf(m), m.ready === 'yes' && 'can evolve', all.toNext].filter(Boolean).join(', '),
+      label: [speechOf(m), canEvolve(m, all) && 'can evolve', all.toNext].filter(Boolean).join(', '),
       onPress: choose,
       radius,
       group: 'party',

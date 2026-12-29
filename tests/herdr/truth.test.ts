@@ -143,8 +143,10 @@ test('the Party tells of each its name, level, xp, friendship and time together,
     assert.equal(texts.includes('Give item'), !heldItem)
     if (heldItem) assert.ok(texts.includes(ITEMS[heldItem]!), heldItem)
     for (const m of save.party) {
-      const what = [...(name(m) === kind(m) ? [] : [kind(m)]), ...types(m)].join(', ')
-      says(name(m), `Lv ${level(m)}`, what, toNext(m))
+      const what = `${name(m) === kind(m) ? '' : `${kind(m)} · `}${types(m).join(', ')}`
+      says(name(m), `Lv ${level(m)}`)
+      // A long one is on two lines.
+      assert.ok(texts.join(' ').includes(`${what} ${toNext(m)}`), `${what} ${toNext(m)} in ${texts.join(' ')}`)
       const friendship = Math.min(100, Math.floor(m.togetherMs! / (HOUR / 10)))
       says('Friendship', `${friendship}%`, 'Together', span(m.togetherMs!))
     }

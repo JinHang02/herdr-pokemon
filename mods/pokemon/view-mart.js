@@ -205,7 +205,7 @@ function worksOn(i           , desk      )                                      
       const has = mon.held?.id === i.id
       const isStuck = !has && mon.held && desk.detail(mon.id)?.off.take
       const stuck = isStuck
-        ? `${whom} holds ${withArticle(mon.held .name)}, which would have to go back, and your Bag can't hold another (${MAX_BAG} already).`
+        ? `${whom} holds ${withArticle(mon.held .name)}, and your Bag has ${MAX_BAG} already.`
         : undefined
       if (stuck) notes.push(stuck)
       const off = has ? `${whom} holds one already.` : stuck
@@ -724,16 +724,13 @@ function sheet(hands                  )          {
     parts: [
       isOpen && (() => box(ui, [words(ui, about )])),
       // What is said of them stands over those in the box, but under those of the party.
-      (said.length > 0 || others.length > 0 || (rows.length === 0 && notes !== undefined)) &&
-        (() =>
-          box(ui, [
-            ...said.map(f => f()),
-            rows.length === 0 && notes?.(),
-            others.length > 0 && boxed(hands, others, party.length),
-          ])),
-      ...rows,
-      rows.length > 0 && notes,
+      (said.length > 0 || others.length > 0) &&
+        (() => box(ui, [...said.map(f => f()), others.length > 0 && boxed(hands, others, party.length)])),
+      // In pictures it says more than what follows, so the foot may cover that and not this. Under a short row of the
+      // party, whose buttons are what one came for.
       uses.length > 0 && (() => box(ui, [ways(hands, uses, ware.more)])),
+      ...rows,
+      notes,
     ],
     foot:
       item === FREE && !hands.off
@@ -804,7 +801,7 @@ function sheet(hands                  )          {
                               label: '',
                               icon: 'region',
                               speech: ware.map.label,
-                            }),
+                            }).tooltip(ware.map.label),
                           ]
                         : []),
                     ],

@@ -865,9 +865,7 @@ function evolution(hands   , page         , { chains, title }                   
       ...(title ? [quiet(title)] : []),
       ...(chains.length ? chains.map(it => chain(hands, page, it)) : [quiet("Doesn't evolve")]),
       ...steps.flatMap(({ name, ways }) =>
-        ways.flatMap(({ region }) =>
-          region ? [quiet(`For ${name}, first choose “Pokemon…” in the palette and type “region ${region}”.`)] : [],
-        ),
+        ways.flatMap(({ region }) => (region ? [quiet(`${name}: first type “region ${region}” in “Pokemon…”.`)] : [])),
       ),
     ],
   }).when(!size.isSmall && !size.isShort, el => el.min_h(130))

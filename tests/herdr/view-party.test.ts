@@ -160,7 +160,7 @@ test('the name of a species or form is never cut on a Party card, alone or under
         const [picture, words] = card.kids
         const room = card.w[0] - 2 * words.of.px[0]
         const kinds = m.types.map(titleCase).join(', ')
-        const what = nickname ? `${m.kind}, ${kinds}` : kinds
+        const what = nickname ? `${m.kind} · ${kinds}` : kinds
         for (const name of [m.name, what]) {
           const over = overOf(linesOf(words, name), room)
           if (over > 0) low.set(`${width} ${name}`, `${over.toFixed()} too wide`)
