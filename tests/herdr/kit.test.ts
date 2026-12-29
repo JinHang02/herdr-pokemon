@@ -1144,7 +1144,7 @@ test('the side starts at the top for another one, and stays where it is while th
     [false, 'dex', 'Wurmple', 'b', 'No. 265'],
     [false, 'dex', 'Wurmple', undefined, 'No. 265'],
     [false, 'dex', 'Wurmple', 'b', 'No. 265'],
-    [true, 'dex', 'Nobody chosen'],
+    [true, 'dex', 'Pick a Pokémon'],
     // Another window, and back; two of a name; a new nickname.
     [true, 'box', 'Pikachu', 'b'],
     [true, 'box', 'Pikachu', 'c'],

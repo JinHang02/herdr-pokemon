@@ -1162,7 +1162,7 @@ test('a filter that hides everyone, or a search, is named and undone with one pr
     zzz,
     /No Pokémon you've seen is called “zzz” \| One you haven't seen can be found by its number or its whole name\./,
   )
-  assert.match(zzz, /Nobody chosen/)
+  assert.match(zzz, /Pick a Pokémon/)
   assert.deepEqual([all!.q, all!.show], ['', 'all'])
   assert.match(none({ q: '9999' })[0], /No Pokémon has number “9999”/)
   const [hidden, back] = none({ q: 'mochi', show: 'unseen' })
