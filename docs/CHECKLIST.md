@@ -270,7 +270,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | A newer one is told once, over a restart too                                                   | update:103, 121, 181           | update-told                                               | ok        |
 | A click on the message copies the line of UPDATE.md, and says so                               | update:106, 111                | update-copied                                             | ok        |
 | About says which version is here, and whether there is a newer one, also with the strip hidden | update:97, 114, 158, 180       | update-about-same, update-about-news, update-about-hidden | ok        |
-| `update` in the command box says the same                                                      | tests/herdr/box-view.test:1393 |                                                           | unit only |
+| `update` in the command box says the same                                                      | tests/herdr/box-view.test:1397 |                                                           | unit only |
 | Off: nothing is asked; on again                                                                | update:84, 89, 168, 172, 178   | update-on, update-off                                     | ok        |
 | The message goes with the strip; not seen for its 15 s, it comes again with it                 | update:131, 134                | update-hidden, update-back                                | ok        |
 | Found while the strip is hidden: told with the strip, over a restart too                       | update:162; 254, 317           |                                                           | ok        |
