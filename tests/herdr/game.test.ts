@@ -773,6 +773,8 @@ test('the line drops: the game rests behind the notice, takes nothing, and comes
   await until(() => game.trouble())
   assert.equal(game.trouble()!.text, WAITING)
   await until(() => game.state().screen === null)
+  const isSeen = () => (game.state() as any).isDrawn
+  await until(() => !isSeen())
   const { version } = cores.get('a')
   game.input('strip', { press: 'shop' })
   assert.equal(await game.command('pokemon', 'buy fire stone'), WAITING)
@@ -787,7 +789,7 @@ test('the line drops: the game rests behind the notice, takes nothing, and comes
   // The person needn't wait for the next try.
   game.tryAgain()
   assert.equal(game.trouble()!.isTrying, true)
-  await until(() => !game.trouble() && party()?.join() === 'e,p')
+  await until(() => !game.trouble() && party()?.join() === 'e,p' && isSeen())
   box.later += 10_000
   await sleep(1000)
   assert.deepEqual([xp(), box.toasts, doc().save.party[0].id], [2, [], 'e'])
