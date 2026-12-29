@@ -64,6 +64,7 @@ export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
    */
   async function player(id: string, files = new Map<string, string>()) {
     let isClosed = false
+    let isDue = false
     const toasts: string[] = []
     const read = async (path: string) => files.get(path) ?? null
     const answer = cores.execOn(id, { read })
@@ -90,7 +91,9 @@ export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
           text: url.endsWith('pokemon.json')
             ? JSON.stringify(LIST)
             : url.includes('colorscripts')
-              ? ART
+              ? url.includes('vaporeon')
+                ? ART.replaceAll('255;0;0', '255;0;255')
+                : ART
               : JSON.stringify(
                   url.includes('pokemon-species') ? { evolution_chain: { url: 'https://x/1/' } } : { chain: fox },
                 ),
@@ -100,7 +103,7 @@ export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
       now: () => now,
       after: (ms, fn) => after(ms, () => void (isClosed || fn())),
       toast: text => void toasts.push(text),
-      redraw() {},
+      redraw: () => void (isDue = true),
       fill() {},
       home: '/home',
       dataDir: '/data',
@@ -134,6 +137,8 @@ export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
       // As a window opens over the strip, or closes; and as the strip is hidden, or shown.
       window: (isOpen: boolean): Promise<unknown> => engine.call('desk.open', { isOpen }),
       draw,
+      // Whether Herdr has been asked to draw since it was last told here.
+      due: () => isDue && !(isDue = false),
       // What the agents do, as the feed tells of it.
       agent: (event: string, e: object): void => void engine.call(`agent.${event}`, e),
       // As the window is made narrower, or wider.
