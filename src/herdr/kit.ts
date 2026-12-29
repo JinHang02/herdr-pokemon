@@ -736,7 +736,12 @@ export function cardFace(
           .absolute()
           .right(Math.max(0, (size.isSmall ? 2 : 4) - border))
           .top(5 - border)
-          .children(card.marks!.map(mark => markOf(mark, size.isSmall || card.marks!.length > 2 ? 13 : 16, ink))),
+          .children(
+            // Three in a small window at 13 would reach down onto a name of two lines.
+            card.marks!.map(mark =>
+              markOf(mark, card.marks!.length > 2 ? (size.isSmall ? 10 : 13) : size.isSmall ? 13 : 16, ink),
+            ),
+          ),
       ),
     )
     .children(

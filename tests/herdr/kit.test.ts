@@ -1226,3 +1226,34 @@ test('the ring of what has the keyboard has room in the side, wherever its part 
     assert.equal(mb[0], -pb[0])
   }
 })
+
+// As a card of the party in a small PC Box: a shiny one with a gender that holds an item, and a name of two lines.
+test('three signs on a small card end above its name, or are beside it', () => {
+  const small = new K.Ui(context, 650, 408)
+  small.begin('box')
+  const width = (small.sideWidth - 28 - 2 * 8) / 3 - 2 * small.size.tile
+  const { of } = (
+    K.card(small, {
+      id: 'a',
+      name: 'Venusaur (Mega)',
+      sub: 'Lv 30',
+      picture: { path: null, mark: 'ask' },
+      marks: ['item', 'shiny', 'female'].map(icon => ({ icon, says: icon })),
+      speech: '',
+      height: 90,
+      onPress() {},
+    }) as any
+  ).of.kids[0]
+  const [, , signs, ...words] = of.kids.filter((kid: any) => kid.of)
+  const right = width - signs.of.right[0]
+  const [left, end] = [right - boxOf(signs).w, signs.of.top[0] + of.border[0] + boxOf(signs).h]
+  let top = 90 - 6 - words.reduce((sum: number, line: any) => sum + boxOf(line, width).h, 0)
+  for (const line of words) {
+    const text = line.of.kids[0]
+    // A line in Herdr is 0.88 as wide as `widthOf` says.
+    const across = (width + K.widthOf(text) * line.of.text_size[0] * 0.88) / 2
+    // A sign has 1.5 points of empty room round it, and `widthOf` errs wide.
+    assert.ok(end <= top || across <= left + 2, `${text}: the signs end at ${end}, it begins at ${top}`)
+    top += boxOf(line, width).h
+  }
+})
