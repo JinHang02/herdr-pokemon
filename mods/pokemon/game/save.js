@@ -650,6 +650,8 @@ const FORM_NAMES                         = {
   'spiky-eared': 'Spiky-eared',
   question: '?',
   exclamation: '!',
+  phd: 'Ph.D.',
+  '10': '10%',
 }
 
 export const formName = (form        ) =>
