@@ -464,14 +464,18 @@ export function chips(ui: Ui, { id, label, chips }: { id: string; label: string;
       },
     )
   }
-  return h_flex()
-    .id(id)
-    .role('group')
-    .accessibility_label(label)
-    .flex_none()
-    .gap(chips[0]?.count === undefined ? 5 : size.isSmall ? 3 : 4)
-    .flex_wrap()
-    .children(chips.map(one))
+  return (
+    h_flex()
+      .id(id)
+      .role('group')
+      .accessibility_label(label)
+      .flex_none()
+      // Among others in a row it would else keep to one line.
+      .max_w('100%')
+      .gap(chips[0]?.count === undefined ? 5 : size.isSmall ? 3 : 4)
+      .flex_wrap()
+      .children(chips.map(one))
+  )
 }
 
 // Beside what scrolls. Herdr's own would show once it is scrolled, and nothing told before that there is more.

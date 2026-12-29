@@ -64,7 +64,7 @@ export function cutIn(el: any, room: number): string[] {
   }
   const fixed = (of: any) => [of.w?.[0], of.size?.[0]].find(it => typeof it === 'number')
   const shown = (of: any) => of.kids.filter((it: any) => !it.of?.absolute)
-  const least = (el: any, size: number, isWhole: boolean): number => {
+  const least = (el: any, size: number, isWhole: boolean, isInRow = false): number => {
     if (typeof el === 'string')
       return Math.max(...(isWhole ? [el] : el.split(' ')).map(it => widthOf(it) * size * 0.88))
     const { of } = el
@@ -74,9 +74,10 @@ export function cutIn(el: any, room: number): string[] {
     const kids = shown(of).map((it: any) =>
       shareOf(it)
         ? Number(it.of.min_w?.[0]) || 0
-        : least(it, of.text_size?.[0] ?? size, isAll || !!(of.isRow && it.of?.flex_none)),
+        : least(it, of.text_size?.[0] ?? size, isAll || !!(of.isRow && it.of?.flex_none), Boolean(of.isRow)),
     )
-    const isLine = of.isRow && !of.flex_wrap
+    // What may not shrink in a row wraps nothing either, unless it is told how wide it may be.
+    const isLine = of.isRow && (!of.flex_wrap || (isInRow && of.flex_none && !of.max_w))
     const gaps = (of.gap?.[0] ?? 0) * Math.max(0, kids.length - 1)
     return insets(of) + (isLine ? kids.reduce((sum: number, it: number) => sum + it, gaps) : Math.max(0, ...kids))
   }
