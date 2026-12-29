@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { classify, STREAK, testVerdict } from '../../src/game/reactions'
+import { classify, newCommits, STREAK, testVerdict } from '../../src/game/reactions'
 
 test('failing tests faint, passing tests cheer and earn xp', () => {
   expect(classify('Bash', 'pytest -q', true, 0)).toEqual({ happenings: ['tool-error'], xp: 0, streak: 0 })
@@ -282,6 +282,81 @@ test('a heredoc body is never read as commands, and a quoted message never makes
   expect(xpFor('grep -q x <<< "$out"\npytest')).toEqual(cheer)
   expect(xpFor('git commit -m "handle the --dry-run flag"').xp).toBe(10)
   expect(xpFor('git commit --dry-run -m "x"').xp).toBe(0)
+})
+
+test('a comment is no command, and its apostrophe opens no quote', () => {
+  for (const cmd of [
+    "# Let's run the tests\nnpm test",
+    "cd web # it's here\nnpm test",
+    "npm test # don't watch; ls",
+    "(cd web;# the app's\nnpm test)",
+    'curl http://x/#a; npm test',
+    `bash -c "# it's\nnpm test"`,
+    'echo ${a#b} $# "# no" \'# no\'; npm test',
+    `echo "$(date # it's now\n)"; npm test`,
+  ])
+    expect(xpFor(cmd)).toEqual(cheer)
+  for (const cmd of ['ls # then; npm test', 'ls\n# npm run build && npm test', '# later: rm -rf x; rm -rf y\nls'])
+    expect(xpFor(cmd)).toEqual(quiet)
+  expect(newCommits("# Commit what's done\ngit commit -m x # git commit --amend; git commit --amend")).toEqual([true])
+})
+
+test('a command over several lines, and a script of several handed to a shell, are read as the shell reads them', () => {
+  for (const cmd of [
+    'cd web && \\\n  npm test',
+    'FOO=1 \\\n  npm test',
+    'docker run --rm \\\n  -v x:/y \\\n  node:22 npm test',
+    'npm \\\n  test',
+    "bash -c 'cd web\nnpm test'",
+    "docker compose exec -T web sh -c '\n  set -e\n  npm test\n'",
+    'ssh host "cd app\npytest -q"',
+  ])
+    expect(xpFor(cmd)).toEqual(cheer)
+  expect(xpFor('git add -A && \\\n  git commit -m x').xp).toBe(10)
+  expect(xpFor("bash -c 'npm test\nls'")).toEqual(quiet)
+  // What asks for the passes alone hides the failures, on whichever line it does.
+  for (const filter of ["awk '\n/passed/ {print}\n'", 'grep \\\n  passed'])
+    expect(classify('Bash', `npm test | ${filter}`, false, 0, 'Tests: 5 passed, 5 total').xp).toBe(0)
+})
+
+test('a test whose result is hidden inside a script handed to a shell is judged by its summary too', () => {
+  for (const cmd of [
+    `docker compose exec -T web sh -c 'npm test 2>&1 | tail -20'`,
+    `ssh host 'cd app; pytest; echo done'`,
+    `bash -c '(pytest) || true' 2>&1 | cat`,
+  ]) {
+    expect(classify('Bash', cmd, false, 0, '5 passed in 0.1s')).toEqual(cheer)
+    expect(classify('Bash', cmd, false, 0, '1 failed, 4 passed in 0.1s').happenings).toEqual(['tool-error'])
+    expect(classify('Bash', cmd, false, 0, 'collected 5 items')).toEqual(quiet)
+  }
+  // A filter in there hides the failures as one outside does.
+  expect(classify('Bash', `bash -c 'pytest | grep passed'`, false, 0, '5 passed in 0.1s')).toEqual(quiet)
+  expect(classify('Bash', `bash -c 'pytest | head -1'`, false, 0, '5 passed in 0.1s')).toEqual(quiet)
+})
+
+test('a subshell or a quoted script whose output goes elsewhere still runs its test', () => {
+  for (const cmd of [
+    '(cd web && npm test) 2>&1',
+    '(cd web; npm test) > out.txt 2>&1',
+    '(npm test) &> "$LOG"',
+    '(npm test 2>&1)',
+    'npm test>log 2>&1',
+    'npm test&>log',
+    `bash -euo pipefail -c 'npm test'`,
+    `bash -x --norc -o errexit -lc "npm test">log`,
+  ])
+    expect(xpFor(cmd)).toEqual(cheer)
+  for (const cmd of [
+    '(cd web && npm test) 2>&1 | tail -20',
+    '(cd web; pytest -q) 2>&1 | tee out.txt; ls',
+    `bash -c 'cd web && npm test' 2>&1 | tail -20`,
+    'docker compose exec -T web sh -c "npm test" 2>&1 | tail -20',
+    `ssh host 'cd app && pytest' < /dev/null 2> err.txt | cat`,
+  ]) {
+    expect(classify('Bash', cmd, false, 0, '5 passed in 0.1s')).toEqual(cheer)
+    expect(classify('Bash', cmd, false, 0, '1 failed, 4 passed in 0.1s').happenings).toEqual(['tool-error'])
+  }
+  expect(newCommits('(cd web && git commit --amend) 2>&1 | tail -3')).toEqual([false])
 })
 
 test('a subshell, `timeout`, a path to the runner, a quoted env value and `test:*` scripts still run a test', () => {

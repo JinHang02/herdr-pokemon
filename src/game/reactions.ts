@@ -207,7 +207,7 @@ const PREFIX =
 const NODE =
   /^(?:node|tsx)(?: (?:(?:-[rC]|--(?:require|import|\S*loader|env-file|conditions|test-\S+)) [^-\s]\S*|-\S+))*? (?=--(?:test|run)(?: |$))/
 // A script handed to a shell (`bash -lc "pytest"`) is classified as its own command.
-const SHELL = /^(?:\S*\/)?(?:ba|z|da)?sh\s+-[a-z]*c[a-z]*\s+(['"])([\s\S]*)\1\s*$/
+const SHELL = /^(?:\S*\/)?(?:ba|z|da)?sh\s+(?:[-+](?:[a-z]*o\s+\w+|\S+)\s+)*-[a-z]*c[a-z]*\s+(['"])([\s\S]*)\1\s*$/
 // Runs a command somewhere else or in another way: after the wrapper come its options (`value` ones take the next word),
 // its target (host, container, image, service, a time) when it has one, then the command. Nix runs what follows `-c`.
 const WRAPPERS: { at: RegExp; value: RegExp; target: boolean }[] = [
@@ -260,7 +260,9 @@ function isCutSummary(lines: string[]) {
 export const OMITTED =
   /^(?:\[?\.\.\. (?:\d+ bytes omitted|command output truncated for persistence|\[\d+ characters truncated\]) \.\.\.|\[Showing (?:lines|last) .* of )/m
 function isCut(command: string, output: string) {
-  const ran = split(command).flatMap(p => expand(commandAt(p.text)).map(text => ({ ...p, text })))
+  const ran = split(command).flatMap(p =>
+    expand(commandAt(p.text), everyRun).map(text => ({ ...p, text: text.replace(/\s+/g, ' ') })),
+  )
   const filters = ran.slice(ran.findIndex(p => isTestRun(p.text))).filter(({ text, op }, i, all) => {
     // The end of what git or `ls` prints is none of the tests'.
     const from = op !== '|' && all[i - 1]?.op === '|' ? all[i - 1]!.text : ''
@@ -300,7 +302,7 @@ export type Outcome = { happenings: Happening[]; xp: number; streak: number }
 type Piece = { text: string; op: string }
 
 // Splits a shell command at its operators (`&&`, `||`, `|`, `;`, `&`, newlines), keeping quoted text and
-// `$(...)` whole, so a commit message never splits. A heredoc's body is left out.
+// `$(...)` whole, so a commit message never splits. A heredoc's body and comments are left out.
 function split(command: string): Piece[] {
   const pieces: Piece[] = []
   let text = ''
@@ -311,7 +313,9 @@ function split(command: string): Piece[] {
   for (let i = 0; i < command.length; i++) {
     const c = command[i] ?? ''
     if (c === '\\' && quote !== "'") {
-      text += c + (command[++i] ?? '')
+      const next = command[++i] ?? ''
+      // A line that goes on in the next.
+      if (next !== '\n') text += c + next
       continue
     }
     if (c === '$' && command[i + 1] === '(' && quote !== "'") {
@@ -324,6 +328,13 @@ function split(command: string): Piece[] {
     if (quote) {
       if (c === quote) quote = ''
       text += c
+      continue
+    }
+    // A comment, up to the end of its line: `# Let's test`.
+    if (c === '#' && /^[\s;&|()]?$/.test(text.at(-1) ?? '')) {
+      const end = command.indexOf('\n', i)
+      if (end === -1) break
+      i = end - 1
       continue
     }
     // A here-string (`<<<`) has no body.
@@ -398,6 +409,10 @@ function words(command: string): string[] {
       if (word) out.push(word)
       word = ''
       continue
+    } else if (/^(?:[<>]|&>)/.test(command.slice(i, i + 2)) && /[^\d&*<>]/.test(word)) {
+      // `test>log`, `test&>log`
+      out.push(word)
+      word = ''
     }
     word += c
   }
@@ -412,8 +427,11 @@ const bare = (word: string) => unquote(word) ?? word
 const asElsewhere = (text: string) =>
   text.replace(/^[^\s\\]\S*/, program => program.replaceAll('\\', '/').replace(/\.(?:exe|cmd|bat)$/i, ''))
 
+const REDIRECT = /^[\d&*]*[<>](?!\()/
 const commandAt = (text: string) => {
-  let rest = asElsewhere(text.replace(/\s+/g, ' '))
+  // Where its output goes, `2>&1` or `> out.txt`, says nothing of what runs. A quoted script keeps its lines.
+  const run = words(text).filter((w, i, all) => !REDIRECT.test(w) && !/^[\d&*]*[<>]+[&|]?$/.test(all[i - 1] ?? ''))
+  let rest = asElsewhere(run.join(' '))
   for (let next = rest.replace(PREFIX, ''); next !== rest; next = rest.replace(PREFIX, '')) rest = asElsewhere(next)
   rest = rest.replace(NODE, 'node ')
   // The `)` closing a subshell: `(cd x && npm test)`.
@@ -436,9 +454,10 @@ function deciders(command: string): string[] {
 }
 
 // A command, or what it runs: a shell's script, or the command a wrapper runs (a quoted one read as a script).
-function expand(command: string): string[] {
+// `of`: which of a script's commands: those that decide, or every one.
+function expand(command: string, of = deciders): string[] {
   const shell = SHELL.exec(command)
-  if (shell) return deciders(shell[2] ?? '')
+  if (shell) return of(shell[2] ?? '')
   const wrapper = WRAPPERS.find(w => w.at.test(command))
   if (!wrapper) return [command]
   const ws = words(command.replace(wrapper.at, ''))
@@ -459,9 +478,9 @@ function expand(command: string): string[] {
   if (wrapper.target) i++
   if (ws[i] === '--') i++
   const script = !entry && ws.length === i + 1 ? unquote(ws[i] ?? '') : undefined
-  if (script !== undefined) return deciders(script)
+  if (script !== undefined) return of(script)
   const run = [entry, ...ws.slice(i)].filter(Boolean).join(' ')
-  return run ? expand(commandAt(run)) : []
+  return run ? expand(commandAt(run), of) : []
 }
 
 const STARTS = RUNNERS.flatMap(({ run, asks }) => (run ? [{ at: new RegExp(`^(${run})(?=\\s|$)`), asks }] : []))
@@ -478,7 +497,7 @@ function isTestRun(command: string) {
   return !isAsking(command) && STARTS.some(({ at, asks }) => at.test(given) && !asks?.test(given.replace(at, '')))
 }
 // What a command's pieces run, wherever they sit in it.
-const everyRun = (command: string) => split(command).flatMap(p => expand(commandAt(p.text)))
+const everyRun = (command: string): string[] => split(command).flatMap(p => expand(commandAt(p.text), everyRun))
 // A test or build anywhere in the command: worth a boulder once it has run long.
 export const isTestOrBuild = (command: string) => everyRun(command).some(c => isTestRun(c) || BUILD.test(c))
 // A dry run commits nothing; a message only mentioning one is no dry run.

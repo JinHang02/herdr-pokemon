@@ -304,7 +304,9 @@ export function actionsOf(s: BoxPlace, desk: Desk): Actions {
   const { candy } = m
   // What it can become now already is no gain of the level.
   const becomes =
-    candy && m.ready !== 'yes' && candy.into.length ? orList(candy.into.map(into => into.name ?? '???')) : ''
+    candy && m.ready !== 'yes' && candy.into.length
+      ? orList(candy.into.map(into => into.name ?? "one you haven't seen"))
+      : ''
   return {
     ...(isIn
       ? {

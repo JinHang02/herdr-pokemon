@@ -66,7 +66,7 @@ registerHooks({
 const { Box, fitting, giveWay, isBoxDue, openBox, rowsOf, scrollRows } = await import('../../src/herdr/box')
 const { agentPages, ConnectView, connectState, openConnect } = await import('../../src/herdr/connect-view')
 const { ballButton } = await import('../../src/herdr/button')
-const { reread, slack, viewport } = await import('../../src/herdr/cells')
+const { Cut, reread, slack, viewport } = await import('../../src/herdr/cells')
 const { P } = await import('../../src/herdr/strip')
 const { default: Pokemon } = await import('../../src/herdr/main')
 const { closeScreen, hasKeys, openScreen, overlay, pressKey, Screen } = await import('../../src/herdr/screen')
@@ -76,6 +76,10 @@ const { connect } = await import('../../src/herdr/connect')
 const { wordsOf } = await import('../../src/herdr/grid')
 const { menuHeight, menuView, openMenu } = await import('../../src/game/party-menu')
 const { member } = await import('../game/world')
+const { outcomeOf } = await import('../../src/hook/outcome')
+const { folderKey } = await import('../../src/hook/folder')
+const { after, before, event, RUNS } = await import('./payloads')
+const { claude, open: openGame, save, stored } = await import('./opened')
 const { ballsNow } = await import('../../src/game/catch')
 
 // The game's own, before the tests' stand-in.
@@ -135,6 +139,23 @@ test("the palette's Enter, still held, runs nothing; pressed anew it shows the p
   assert.deepEqual(asked, ['pokemon party'])
   box.close()
 })
+
+for (const [way, ms] of [
+  ['back', -3_600_000],
+  ['back', -86_400_000],
+  ['forward', 3_600_000],
+  ['forward', 86_400_000],
+] as const)
+  test(`with the clock set ${way} ${Math.abs(ms) / 3_600_000} h, the first Enter counts, and no old line gives the keys away`, async () => {
+    const box = open()
+    clock += ms
+    await enter(box)
+    assert.deepEqual(asked, ['pokemon party'])
+    await enter(box, 'restart')
+    clock += ms
+    assert.equal(giveWay(), false)
+    box.close()
+  })
 
 test('closed, it gives the keys back to the terminal; to a screen its own line opened, it leaves them', async () => {
   const box = open()
@@ -1417,7 +1438,11 @@ test('before a yes each agent is told all that is read, kept and changed: in til
         ...facts[how][agent],
         ...(how === 'connect'
           ? [...COMMON, ...KEPT, HERE, /react to tests, commits, pushes/, /Disconnect before you remove the mod/]
-          : [HOME, /delete that folder if you like/, /last 200 commit ids stay in the game's save/]),
+          : [
+              HOME,
+              /delete that folder if you like/,
+              /last 200 commit ids stay in the game's save, with the time of the first note and how far they were read/,
+            ]),
       ]
       for (const [width, height, zoom] of [
         [1280, 820, 1],
@@ -1446,6 +1471,73 @@ test('before a yes each agent is told all that is read, kept and changed: in til
       }
       view.close()
     }
+})
+
+// Each thing that is written of what a connected agent did, and the words by which the dialog and the guide name it.
+const NAMED = {
+  notes: {
+    t: /\bwhen\b/,
+    terminal: /in which terminal/,
+    happenings: /what happened/,
+    tests: /what happened/,
+    reply: /what happened/,
+    streak: /failures in a row/,
+    commit: /a commit's short id/,
+    folder: /short code made from the folder/,
+  },
+  save: {
+    head: /the time of the first note/,
+    offset: /how far the notes are read/,
+    paid: /the (?:ids of the )?last 200/,
+    helped: /for some minutes when and where subagents' tests passed/,
+    unlisted: /notes of an agent Herdr doesn't show yet/,
+    // When the game started: nothing of an agent's.
+    game: /./,
+  },
+}
+test('all that is written of what connected agents did is named before the yes and in the guide, and no more is written', async t => {
+  t.mock.method(Date, 'now', () => Math.floor(performance.timeOrigin + performance.now()))
+  const terminals = { claude: 'a', codex: 'b' }
+  const lines = Object.entries(terminals).flatMap(([agent, HC_TERMINAL_ID]) =>
+    [
+      event(agent as 'claude', 'Stop'),
+      event(agent as 'claude', 'SubagentStart', { agent_id: 'x', agent_type: 'y' }),
+      ...Object.values(RUNS).flatMap(run => [
+        before(agent as 'claude', run.command),
+        after(agent as 'claude', run),
+        after(agent as 'claude', { ...run, more: { ...run.more, agent_id: 'x' } }),
+        after(agent as 'claude', { command: 'ls nope', fails: true }),
+      ]),
+    ].flatMap(payload => outcomeOf(payload, { HC_TERMINAL_ID }, 0) ?? []),
+  )
+  const codex = lines.filter(line => line.terminal === 'b').map(line => ({ ...line, folder: folderKey('/work') }))
+  const notes = [...lines.filter(line => line.terminal === 'a'), ...codex]
+  const { game: played, box, copy, until } = await openGame(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(() => (played.state() as any).party)
+  box.agents = [{ address: 'a', status: 'working', focused: true, folder: null, isLocal: true }]
+  await until(() => (played.state() as any).isWorking)
+  // No agent is in the folder of the Codex, as when Herdr doesn't list it yet.
+  box.files['/home/.local/state/pokemon-herdr/events.jsonl'] = notes.map(line => `${JSON.stringify(line)}\n`).join('')
+  await until(() => stored(box.files).hooks?.unlisted)
+  const { hooks } = stored(box.files)
+  const keysOf = (all: object[]) => [...new Set(all.flatMap(Object.keys))].sort()
+  assert.deepEqual(keysOf(notes), Object.keys(NAMED.notes).sort())
+  assert.deepEqual(keysOf([hooks]), Object.keys(NAMED.save).sort())
+  assert.match(hooks.head, /^\{"t":\d{13}$/, 'a time alone')
+  assert.deepEqual(keysOf(hooks.helped), ['t', 'terminal'])
+  assert.deepEqual(keysOf(hooks.unlisted), ['o', 'until'])
+
+  const io = { claudeDir: '/c', codexDir: '/x', piDir: '/p', hook: '/hook.mjs', read: async () => null } as any
+  io.exec = async (cmd: string) => ({ code: 0, stdout: cmd === 'node' ? 'v22.18.0' : 'ok' })
+  const guide = /\*\*A connected agent\*\*.*/.exec(fs.readFileSync('docs/INSTALL.md', 'utf8'))![0]
+  const told = await Promise.all(agentPages('connect').map(async page => [page.id, await page.look(io)] as const))
+  for (const [who, text] of [
+    ...told.map(([id, plan]) => [id, plan.facts!.find(fact => fact.title === 'Keeps')!.text]),
+    ['guide', guide],
+  ] as [string, string][])
+    for (const [what, words] of Object.entries({ ...NAMED.notes, ...NAMED.save }))
+      if (what !== 'folder' || who === 'codex' || who === 'guide') assert.match(text, words, `${who}: ${what}`)
 })
 
 test('a row chosen in the box by the keys comes into sight', () => {
@@ -1798,6 +1890,15 @@ test("a size or a way out of the Poké Balls that can't be saved is told, and on
   now.size = 'normal'
   answer = () => refused
   assert.deepEqual(await told(drag), [refused])
+  // Asked for once, and with the clock set back in the middle of a drag it still snaps.
+  assert.deepEqual(await told(drag), [])
+  view.dragged = null
+  for (const ms of [-3_600_000, -86_400_000, 3_600_000, 86_400_000])
+    assert.deepEqual(
+      await told(() => (view.fit('pokemon', 120), (clock += ms), view.fit('pokemon', 120), (view.dragged = null))),
+      [refused],
+      `${ms}`,
+    )
   now.isOff = true
   const letOut = () =>
     partsOf(view.draw())
@@ -1828,6 +1929,29 @@ test('every entry of the palette does something', async t => {
     const done = [...asked, ...herdr.ran, ...(command === 'pokemon.size' ? [] : herdr.told)]
     assert.equal(done.length, 1, command)
   }
+  view.close()
+})
+
+test('an entry of the palette that Herdr refuses is told, and the next one works', async t => {
+  still(t)
+  const { view, beat } = await strip()
+  beat()
+  const choose = async (command: string) => {
+    clock += 100_000
+    herdr.ran.length = herdr.told.length = 0
+    herdr.waiting.splice(0).forEach(done => done(command))
+    await soon()
+  }
+  const { opens } = globalThis as any
+  Object.assign(globalThis, { opens: () => assert.fail('no room') })
+  t.after(() => Object.assign(globalThis, { opens }))
+  for (const command of ['mart', 'connect', 'share']) {
+    await choose(command)
+    assert.deepEqual(herdr.told, ["Couldn't do that: no room"], command)
+  }
+  Object.assign(globalThis, { opens })
+  await choose('mart')
+  assert.deepEqual(herdr.ran, ['open mart'])
   view.close()
 })
 
@@ -1912,4 +2036,23 @@ test('a copy closes without a word however far it has come: only checked, or clo
       for (let n = 0; n < 50; n++) await soon()
       assert.deepEqual(failed, [], what)
     }
+})
+
+test('a drawing that Herdr stopped is asked for again within 8 s, however the clock is set meanwhile or the Mac sleeps', () => {
+  for (const jump of [-86_400_000, -3_600_000, 0, 3_600_000, 86_400_000]) {
+    const cut = new Cut()
+    let now = 1e12
+    assert.equal(cut.isDue(now), false, 'none was stopped')
+    for (let i = 0; i < 9; i++) {
+      cut.isCut = true
+      while (!cut.isDue(now)) now += 100
+    }
+    cut.isCut = true
+    assert.equal(cut.isDue(now), false, 'one stopped again and again waits')
+    now += jump
+    let waited = 0
+    while (!cut.isDue(now) && waited <= 9000) ((now += 100), (waited += 100))
+    assert.ok(waited <= 8000, `set by ${jump / 3_600_000} h it waits longer than ${waited} ms`)
+    assert.equal(cut.isDue(now + 100_000), false, 'once')
+  }
 })

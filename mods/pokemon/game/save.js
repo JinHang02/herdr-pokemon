@@ -9,6 +9,7 @@ import { commas, isItemId, itemById, itemName, MAX_BAG, TABS, titleCase, withArt
                                    
 import { loadFriendship } from './friendship.js'
 import {
+  DEX_INDEX,
   dueStarter,
   isObject,
   keptJourney,
@@ -256,7 +257,7 @@ export const versionOf = (raw         )         =>
   isObject(raw) && typeof raw.version === 'number' && Number.isInteger(raw.version) ? raw.version : 0
 // Of a write whose answer never came.
 export const UNSURE = 'It may have been saved, but no answer came. Look before you do it again.'
-export const TOO_NEW = 'A newer Pokémon Journey wrote your save, so this one changed nothing. Update the mod.'
+export const TOO_NEW = 'A newer Pokémon Journey wrote your save. Update the mod.'
 
 // One this version doesn't know may be called `constructor`.
 const entryOf = (dex             , species        ) => (Object.hasOwn(dex, species) ? dex[species] : undefined)
@@ -727,7 +728,8 @@ export function xpToNext(xp        )         {
 // Friendship as a percentage of the time together it takes, `ms` the time so far.
 export const friendship = (ms        ) => Math.min(100, Math.floor((ms / FRIENDSHIP_MS) * 100))
 
-// How a member evolves next: "evolves at Lv 36", "evolves with a Thunder Stone", "doesn't evolve".
+// How a member evolves next: "evolves at Lv 36", "evolves with a Thunder Stone", "doesn't evolve". One this version
+// doesn't know may well evolve.
 export function evolvesText(m        )         {
   if (!m.next) return ''
   const texts = [
@@ -737,7 +739,7 @@ export function evolvesText(m        )         {
         .filter(Boolean),
     ),
   ]
-  if (!texts.length) return "doesn't evolve"
+  if (!texts.length) return DEX_INDEX.has(m.species) ? "doesn't evolve" : 'comes from a newer version'
   return `evolves ${texts.length > 3 ? `${texts.slice(0, 3).join(', ')} or another way` : texts.join(' or ')}`
 }
 

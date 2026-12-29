@@ -108,10 +108,13 @@ function headOf(size: number, { side, box, pixel }: Crop, ink?: Color) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${view.join(' ')}">${shape ?? ''}<image width="${side}" height="${side}"${ink ? ' filter="url(#ink)"' : ''}${pixel ? ' image-rendering="optimizeSpeed"' : ''} href="data:image/png;base64,`
 }
 const WHOLE: Crop = { side: 512, box: [0, 0, 512, 512] }
-// Newest first, and a last word, without which it isn't whole. What an earlier window left behind goes.
-const LIST = 'rm -f "$2"/*-art-*.svg; if cd "$1" 2>/dev/null; then rm -f *.part; ls -tn *.png; fi; echo listed'
+// Newest first, and a last word, without which it isn't whole. First what an earlier window left behind. It deletes none of
+// it itself: one that runs late, for a window closed since, would take what the next one shows.
+const LIST = '(cd "$2" && ls *-art-*.svg; cd "$1" && { ls *.part; ls -tn *.png; }) 2>/dev/null; echo listed'
 const CLEAR = 'rm -f "$2"/*-art-*.svg; rm -rf "$1"'
 const REMOVE = 'cd "$1" && shift && rm -f "$@"'
+// Herdr draws a window once more some 100 ms after it closed, and logs an error for each file that is gone by then.
+const REMOVE_LATER = `sleep 1; ${REMOVE}`
 
 type Wanted = {
   /** Its side in points, times the zoom. */
@@ -270,6 +273,9 @@ export function createArt(io: Pick<Outside, 'exec' | 'dataDir' | 'now'>, appHome
     isUnknown = false
     changes++
     if (!/^listed$/m.test(stdout)) return void (listLostAt = now() + LIST_RETRY_MS)
+    const left = (what: RegExp) => stdout.match(what) ?? []
+    void removeFiles(left(/^\S+-art-\S+\.svg$/gm))
+    void remove(downloads, left(/^\S+\.part$/gm))
     for (const pic of pics.values()) pic.bytes = 0
     stdout.split('\n').forEach((line, i) => {
       const [, bytes, name] = /^\S+\s+\d+\s+\d+\s+\d+\s+(\d+)\s.*\s([\w-]+)\.png$/.exec(line) ?? []
@@ -395,7 +401,9 @@ export function createArt(io: Pick<Outside, 'exec' | 'dataDir' | 'now'>, appHome
       pic.siteAt.fill(0)
     }
     for (const site of sites) if (!site.pause) site.pausedUntil = 0
-    await removeFiles(files)
+    // Another window may still show them: it draws again, and asks for them anew.
+    changes++
+    if (files.length) await sh(MAKE_MS, REMOVE_LATER, `${appHome}/${FOLDER}`, ...files)
   }
 
   return {
