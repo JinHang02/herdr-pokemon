@@ -6,7 +6,7 @@ import { setImmediate as soon } from 'node:timers/promises'
 import { WORK_MS } from '../../src/game/friendship'
 import { loadSave, withExtra } from '../../src/game/save'
 import type { Seen } from '../../src/herdr/feed'
-import { createOwed } from '../../src/herdr/owed'
+import { createOwed, restored } from '../../src/herdr/owed'
 import { member } from '../game/world'
 import { createCores } from './core'
 import { open, save, STORE, stored } from './opened'
@@ -559,6 +559,33 @@ test('at random: earned, cut off, answers lost, killed and started again, other 
     assert.deepEqual(paidIn(theirs()), pay(xp, work), `SEED=${seed} ROUNDS=1: ${did.join(', ')}`)
     b.kill()
   }
+})
+
+test('an earlier copy with a payment in doubt still pays all it owed besides', () => {
+  const owed = { by: 'mine', n: 1, xp: 50, work: 10, sent: { a: { n: 1, xp: 5, work: 1 } }, got: [] }
+  const next = restored({ shared: { id: 'a', name: 'den' }, owed }).owed as typeof owed
+  assert.deepEqual([next.sent, next.xp], [{ a: { n: 2, xp: 50, work: 10 } }, 0])
+})
+
+test('however many a full disk held back, each is saved once, also after a write that landed and was called a failure', async () => {
+  let own: any = {}
+  let isFull = true
+  const owed = createOwed({
+    async change(to) {
+      const next = structuredClone(to(own))
+      if (!isFull) own = next
+      if (isFull || own.owed.xp === 25) throw new Error('No space left')
+      return own
+    },
+    now: () => now,
+    last: async () => 0,
+    pay: async () => {},
+  })
+  for (let i = 0; i < 25; i++) await assert.rejects(owed.add({ id: `turn ${i}`, xp: 1, isWork: false }), /No space/)
+  isFull = false
+  await assert.rejects(owed.see(null), /No space/)
+  await owed.add({ id: 'last', xp: 1, isWork: false })
+  assert.equal(own.owed.xp, 26)
 })
 
 test('what could not be saved is saved once there is room, once each, and a commit that was paid meanwhile is not', async () => {

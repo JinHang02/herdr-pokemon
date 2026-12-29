@@ -28,7 +28,7 @@ export function owing(own: Store, xp: number, isWork: boolean): Store {
   return { ...own, owed: { ...it, by, xp: it.xp + xp, work: it.work + Number(isWork) } }
 }
 
-// Commits known as paid.
+// Commits known as paid, and earnings known as added.
 export const KEPT = 200
 // Of a commit, a hook knows only the first letters.
 export const isSameCommit = (a: string, b: string) => a.startsWith(b) || b.startsWith(a)
@@ -46,7 +46,7 @@ function added(own: Store, { id, xp, isWork, commit }: Earning): Store {
   const at = commit ? marked(own, commit) : own
   if (commit && at === own) return own
   const next = owing(at, xp, isWork)
-  return next === at ? next : { ...next, owed: { ...owedIn(next), got: [...got, id].slice(-20) } }
+  return next === at ? next : { ...next, owed: { ...owedIn(next), got: [...got, id].slice(-KEPT) } }
 }
 
 // Not again at once after one that failed.
@@ -142,13 +142,14 @@ export function takenBack(own: Store, on: string, party: Store): Store {
 
 /**
  * An earlier copy of this computer's store, to go on from. A payment made since took along what it owes: as the very next
- * one, the party knows whether there was any. And what the hooks told may be paid.
+ * one, the party knows whether there was any. One in doubt gives way to it: it may have been paid. And what the hooks told
+ * may be paid.
  */
 export function restored(own: Store): Store {
   if (!own.shared) return own
   const on = (own.shared as { id?: string }).id ?? 'here'
   const { xp, work, n, sent, ...rest } = owedIn(own)
-  const next = xp && !sent[on] ? { [on]: { n: n + 1, xp, work } } : {}
+  const next = xp ? { [on]: { n: n + 1, xp, work } } : {}
   return {
     ...own,
     hooks: { ...(own.hooks as object), isOld: true },
