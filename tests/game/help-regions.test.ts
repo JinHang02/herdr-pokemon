@@ -1,10 +1,10 @@
 import { expect, test } from 'claude-code/testing'
 
-import { ALL_HELP, MAX_ROWS, POKEMON_HELP, suggest } from '../../src/game/commands'
+import { ALL_HELP, MAX_ROWS, POKEMON, POKEMON_HELP, suggest } from '../../src/game/commands'
 import type { Owned } from '../../src/game/commands'
 import { TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import { level } from '../../src/game/save'
-import { member } from './world'
+import { begin, cmd, KIT, member } from './world'
 
 const owned: Owned = {
   party: [member('pikachu', { id: 'p' })],
@@ -89,4 +89,22 @@ test('choose offers the three starters it takes now, in every region; with none 
   // Sailed on with a choice still open: the game still takes that one.
   expect(offered({ current: 'johto', tickets: [], starters: { sinnoh: 'due' } })).toEqual(TRAVEL_REGIONS[3]!.starters)
   expect(offered({ current: 'kanto', tickets: [], starters: {} })).toHaveLength(MAX_ROWS)
+})
+
+test('a command word typed a letter or two wrong is offered back, whichever it is', KIT, async ($, on) => {
+  await begin($, on)
+  const words = [...new Set(POKEMON.map(s => s.word).filter(Boolean))]
+  const missed: string[] = []
+  for (const word of words) {
+    // Its last letter twice, and its last two letters twice: one and two letters off.
+    for (const typed of [word + word.slice(-1), word + word.slice(-1).repeat(2)]) {
+      const answer = String(await cmd($, 'pokemon', `${typed} agumon`))
+      // A name it is one letter off is offered instead.
+      if (!answer.includes(`Did you mean ${word}?`) && !answer.startsWith('Did you mean')) missed.push(answer)
+    }
+  }
+  expect(missed).toEqual([])
+  // A name stays a name: what is wrong after a real one is not a command.
+  expect(await cmd($, 'pokemon', 'eevee forme')).not.toContain('Did you mean')
+  expect(await cmd($, 'pokemon', 'y')).toBe('No Pokémon called "y".')
 })

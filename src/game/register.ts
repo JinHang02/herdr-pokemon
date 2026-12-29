@@ -32,7 +32,7 @@ import {
 } from './evolution'
 import type { ChainLink, Gender, Stage } from './evolution'
 import { growsByItself, onlyFor, stagesOf } from './evolutions'
-import { ALL_HELP, ANIMATION_ABOUT, outsideBox, POKEMON_HELP, suggest } from './commands'
+import { ALL_HELP, ANIMATION_ABOUT, outsideBox, POKEMON, POKEMON_HELP, suggest } from './commands'
 import type { Act, Answer, Balls, Desk } from './desk'
 import {
   changeOf,
@@ -1086,7 +1086,7 @@ async function setLead($: EngineInterface, query: string): Promise<string> {
   // A misspelt name gets its suggestion first, a full box its refusal before the sprite's download; the save write
   // checks again.
   const wanted = await newPick($, query)
-  if (typeof wanted === 'string') return wanted
+  if (typeof wanted === 'string') return meantCommand(query, wanted)
   const lead = save.party[0]
   if (lead && isBoxFull(save)) return noRoomForLead(lead)
   const caught = await catchPick($, wanted)
@@ -1117,6 +1117,15 @@ async function setLead($: EngineInterface, query: string): Promise<string> {
   await refreshParty($)
   background($, learnEvolutions($))
   return text
+}
+
+// `answer`, plus the command meant when the first word is no name but one or two letters off a command's.
+function meantCommand(query: string, answer: string) {
+  const word = query.trim().split(/\s+/)[0]!.toLowerCase()
+  const isNoName = answer.startsWith('No Pokémon called') || answer.toLowerCase().includes(`has no "${word}" form`)
+  const words = POKEMON.flatMap(s => s.word || [])
+  const meant = isNoName && word.length > 2 ? guessAmong(word, words).trim() : ''
+  return meant ? `${answer} ${meant}` : answer
 }
 
 // A new lead needs the old one to go into the PC box: refused when it's full, and nothing changes.
