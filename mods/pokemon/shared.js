@@ -20,12 +20,15 @@ export const FORMAT = 1
 
 // Says no more than the notice on the strip does.
 export const UNREACHED = "the shared party can't be used now"
+// Then it can be reached again without a new start. The game knows such a one by its name.
+const PASSES                 = ['silent', 'unavailable', 'needs_login']
 export class Away extends Error {
   kind                                                                                                                
   constructor(kind              , message = `${UNREACHED} (${kind})`) {
     super(message)
     this.kind = kind
     if (message === UNSURE) this.name = 'Unsure'
+    else if (PASSES.includes(kind)) this.name = 'Away'
   }
 }
 const REFUSALS = ['unavailable', 'needs_login', 'machine_unknown', 'needs_update']         
@@ -226,7 +229,7 @@ export function docKeeper(io    , core      , on               , me        , onA
           if (now.doc.writers?.[me] === id) return true
           if (now.version !== version || !lost) return false
         } catch (err) {
-          if (!(err instanceof Away) || !['silent', 'unavailable', 'needs_login'].includes(err.kind)) throw unsure(err)
+          if (!(err instanceof Away) || !PASSES.includes(err.kind)) throw unsure(err)
           lost = err
           if (tries < TRIES) await sleep(io, LOOK_MS)
         }

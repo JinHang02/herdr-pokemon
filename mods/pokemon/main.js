@@ -442,7 +442,7 @@ export default class Pokemon extends View {
         this.release()
         this.parts = null
       }
-    for (const name of this.parts ? moved : []) if (this[name]) cx.notify(this.parts [name])
+    for (const name of this.parts ? moved : []) cx.notify(this.parts [name])
     // The strip itself has its signs and its size.
     if (this.parts && signed === this.signed) return
     this.signed = signed
@@ -460,12 +460,15 @@ export default class Pokemon extends View {
     const strip = this
     class Part extends View {
                render() {
+        const of = strip[name]
+        // Asked for after a cut while a notice stands there: nobody to draw.
+        if (!of) return div()
         const cut = strip.cuts[name]
         cut.isCut = true
         const boxes = timed(`${name} at ${zoom()}`, () =>
           div()
-            .children(strip.boxes(strip[name] ))
-            .children(name === 'figures' ? strip.tags(strip.figures ) : []),
+            .children(strip.boxes(of))
+            .children(name === 'figures' ? strip.tags(of) : []),
         )
         cut.isCut = false
         if (pictures .isWhole()) strip.partial.delete(name)

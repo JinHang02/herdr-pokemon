@@ -687,6 +687,8 @@ function queued   (work                  )             {
 const isConflict = (err         ) => err instanceof Error && err.name === 'Conflict'
 // The write may have landed, but no answer came.
 const isUnsure = (err         ) => err instanceof Error && err.name === 'Unsure'
+// The computer that keeps the party can't be reached just now, and nothing was written.
+const isAway = (err         ) => err instanceof Error && err.name === 'Away'
 // `work`, done again on what stands now after a conflict.
 async function again   (work                  )             {
   for (let tries = 1; ; tries++)
@@ -2545,7 +2547,7 @@ async function once($                 , it                                     ,
       return true
     } catch (err) {
       it.isUnknown ||= isUnsure(err)
-      if (!it.isUnknown) return false
+      if (!it.isUnknown && !isAway(err)) return false
       await $.clock.sleep(1000)
     }
 }
@@ -2721,7 +2723,8 @@ function tellWin($                 , win     ) {
 
 // The computer that keeps the party can be out of reach for long.
 async function tellLate($                 , win     ) {
-  await $.clock.sleep(1000)
+  do await $.clock.sleep(1000)
+  while (steps.length)
   if (!wins.includes(win)) return
   win.isTold = true
   tell($, `${gone(win)} The XP follow as soon as your party can be reached.`)
