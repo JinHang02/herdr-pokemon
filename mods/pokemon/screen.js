@@ -86,7 +86,7 @@ export function openScreen(click      ) {
     ? askSize()
     : { width: (size.columns * at.width) / zoom(), height: (size.rows * at.height) / zoom() }
   const shows = [
-    isMenu ? game.state().menu : (drawn.film ?? drawn.element),
+    isMenu ? game.state().menu : (drawn.film ?? drawn.asks?.kind ?? drawn.element),
     width,
     height,
     app.width,
