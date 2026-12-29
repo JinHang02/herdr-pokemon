@@ -8,6 +8,7 @@ import type { Only } from './evolutions'
 import { itemName } from './items'
 import { readName, slug, spell } from './lookup'
 import type { Pick, Species } from './lookup'
+import { RARITIES, rarityOf } from './rarity'
 import {
   displayName,
   formName,
@@ -112,13 +113,14 @@ export function formatDexEntry({ pick, list, save, levelOf }: DexEntry, columns 
   const room = columns > 0 ? columns - REPLY_INDENT : Infinity
   const info = SPECIES[pick.species]
   const types = (pick.form === 'regular' ? undefined : info?.forms[pick.form]?.types) ?? info?.types ?? []
+  const rarity = rarityOf(pick.species)
   const seen = save.dex[pick.species]
   const counts = seen && `(${seen.seen} seen, ${seen.caught ?? 0} caught, ${seen.shiny} shiny)`
   const status = !seen ? 'not seen yet' : (seen.caught ?? 0) > 0 ? `caught ✓ ${counts}` : `not caught yet ${counts}`
   const head = [
     `#${pick.dex + 1} ${displayName(pick.species, pick.form)}`,
     ...(types.length ? [types.map(titleCase).join('/')] : []),
-    ...(info ? [info.tier.replace(/-/g, ' ')] : []),
+    ...(rarity ? [RARITIES[rarity].name.toLowerCase()] : []),
     status,
   ]
   const lines = room < Infinity ? wrapSegments(head, Math.max(room, 20)) : [head.join(' · ')]

@@ -4,6 +4,7 @@ import { div, View } from 'gpui-kit'
 import { closeOverlay, nextCommand, openOverlay, props, setShared } from 'herdr'
 
 import * as K from './kit.js'
+import * as T from './tiles.js'
 
 const NAMES =
   'Bulbasaur Ivysaur Venusaur Charmander Charmeleon Charizard Squirtle Wartortle Blastoise Caterpie Metapod Butterfree Crabominable Nidoran♀ Farfetch’d Type:_Null'
@@ -370,6 +371,83 @@ export default class Sample extends View {
             }),
           ],
         }),
+    })
+    return this.frame({ children: left, side })
+  }
+
+  // The parts of tiles.js: every badge, a tile of each kind, the longest ways to evolve.
+  tiles() {
+    const { ui } = this
+    ui.begin('box')
+    const row = (...kids) => div().flex().items_stretch().gap(8).children(kids)
+    const good = item => ({ path: `mods/pokemon/goods/${item}.svg`, mark: 'item' })
+    const grows = way =>
+      div()
+        .flex()
+        .items_center()
+        .gap(2)
+        .children([
+          K.pictureOf(ui, picture(4), ui.size.isSmall ? 26 : 44),
+          T.growthArrow(ui, way),
+          K.pictureOf(ui, picture(5), ui.size.isSmall ? 26 : 44),
+        ])
+    const badges = isSmall => row(...Object.keys(T.RARITY_LOOK).map(r => T.rarityBadge(ui, r, { isSmall })))
+    const press = { onPress: () => TALLY.said.push('tile') }
+    const left = [
+      K.top(ui, [K.header(ui, { title: 'Tiles' }), badges(true)]),
+      v_flex()
+        .flex_1()
+        .min_h(0)
+        .mx(ui.size.pad)
+        .mb(ui.size.pad)
+        .p(8)
+        .gap(8)
+        .rounded(20)
+        .bg(ui.p.card)
+        .child(
+          row(
+            T.tile(ui, { id: 'evo', label: 'Evolves', grow: 1.6, children: [grows({ text: 'Lv 36' })], ...press }),
+            T.tile(ui, {
+              id: 'egg',
+              label: 'Egg',
+              grow: 1,
+              children: [K.pictureOf(ui, good('lucky-egg'), 44)],
+              ...press,
+            }),
+            T.tile(ui, {
+              id: 'candy',
+              label: 'Candy',
+              grow: 1,
+              children: ['No Rare Candy'],
+              off: 'None left',
+              ...press,
+            }),
+          ),
+        )
+        .child(
+          T.tile(ui, {
+            children: [
+              row(
+                grows({ item: good('fire-stone') }),
+                T.growthArrow(ui, { text: 'with a Peat Block only under a full moon' }),
+              ),
+            ],
+          }),
+        )
+        .child(
+          div()
+            .flex()
+            .gap(8)
+            .child(
+              K.button(ui, { id: 'swap', label: 'Swap…', icon: 'swap', isSmall: true, isWide: true, onPress() {} }),
+            )
+            .child(T.moreMenu(ui, { id: 'more', items: this.menu() })),
+        ),
+    ]
+    const side = K.side(ui, {
+      paint: K.paintOf(['fire'], ui.p.isDark),
+      art: K.artwork(ui, { paint: K.paintOf(['fire'], ui.p.isDark), picture: picture(4), name: 'Badges' }),
+      parts: Object.keys(T.RARITY_LOOK).map(r => () => row(T.rarityBadge(ui, r))),
     })
     return this.frame({ children: left, side })
   }

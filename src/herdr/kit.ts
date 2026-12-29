@@ -584,6 +584,38 @@ export function select(ui: Ui, { id, label, value, options, onPick }: SelectProp
     isOn: o.value === value,
     onPress: cx => onPick(o.value, cx),
   }))
+  const trigger = well(ui, isOpen)
+    .flex_none()
+    .px(11)
+    .gap(7)
+    .font_semibold()
+    .whitespace_nowrap()
+    .child(options.find(o => o.value === value)?.label ?? value)
+    .child(icon('down', 13, p.ink))
+  return opener(ui, trigger, {
+    id,
+    label: `${label}: ${options.find(o => o.value === value)?.label ?? value}`,
+    radius: 14,
+    border: 2,
+    role: 'combo_box',
+    items,
+    row: options.findIndex(o => o.value === value),
+    anchor: 'top_left',
+  })
+}
+
+type Opener = Omit<Press, 'onPress' | 'onKey' | 'onDown' | 'isQuick'> & {
+  items: Row[]
+  /** The one the keys start on. */
+  row?: number
+  /** The corner of the list that lies at the button: `top_left` is under it, `bottom_right` over it. */
+  anchor: 'top_left' | 'bottom_right'
+}
+/** Makes an element open a list, with the keys of a drop-down. */
+export function opener(ui: Ui, el: Element, { items, row = 0, anchor, ...press }: Opener): Element {
+  const { id, off } = press
+  if (off && ui.open === id) ui.shutMenus()
+  const isOpen = ui.open === id
   const open: Act = cx => {
     ui.shutMenus()
     // The press that led to this click has just closed it.
@@ -591,49 +623,32 @@ export function select(ui: Ui, { id, label, value, options, onPick }: SelectProp
     ui.shutBy = null
     if (isOpen || isShut) return
     ui.open = id
-    ui.row = Math.max(
-      0,
-      options.findIndex(o => o.value === value),
-    )
+    ui.row = Math.max(0, row)
     ui.menuScroll.scroll_to_item(ui.row)
     cx.notify()
   }
-  const trigger = pressable(
-    ui,
-    well(ui, isOpen)
-      .flex_none()
-      .px(11)
-      .gap(7)
-      .font_semibold()
-      .whitespace_nowrap()
-      .child(options.find(o => o.value === value)?.label ?? value)
-      .child(icon('down', 13, p.ink)),
-    {
-      id,
-      label: `${label}: ${options.find(o => o.value === value)?.label ?? value}`,
-      onPress: open,
-      radius: 14,
-      border: 2,
-      isQuick: true,
-      role: 'combo_box',
-      onDown({ position: { x, y } }) {
-        if (ui.shutBy?.at.x !== x || ui.shutBy.at.y !== y) ui.shutBy = null
-      },
+  const trigger = pressable(ui, el, {
+    ...press,
+    onPress: open,
+    isQuick: true,
+    onDown({ position: { x, y } }) {
+      if (ui.shutBy?.at.x !== x || ui.shutBy.at.y !== y) ui.shutBy = null
     },
-  )
-  ui.stops.at(-1)!.onKey = (key, cx) => {
-    if (ui.open === id) return ui.menuKey(key, items, cx)
-    if (key !== 'down') return false
-    open(cx)
-    return true
-  }
+    onKey(key, cx) {
+      if (ui.open === id) return ui.menuKey(key, items, cx)
+      if (key !== 'down' || off) return false
+      open(cx)
+      return true
+    },
+  })
   return Popup.new(`${id}-popup`, trigger)
-    .anchor('top_left')
+    .anchor(anchor)
     .when(isOpen, el =>
       el.content(
         div()
-          .pt(6)
-          .child(rows(ui, id, items)),
+          .py(6)
+          // Over the button it reaches to the left, and is not to leave the window there.
+          .child(rows(ui, id, items).when(anchor === 'bottom_right', el => el.w(MENU))),
       ),
     )
 }
