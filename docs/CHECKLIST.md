@@ -314,20 +314,20 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 
 | Feature                                                                                        | Check                          | Capture                                                   | Result    |
 | ---------------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------- | --------- |
-| Asked for once a day, of one small file, a minute after the start, also with the strip hidden  | update:93, 94, 121, 157        |                                                           | ok        |
-| The same version is no news                                                                    | update:96                      |                                                           | ok        |
+| Asked for once a day, of one small file, a minute after the start, also with the strip hidden  | update:96, 97, 124, 160        |                                                           | ok        |
+| The same version is no news                                                                    | update:99                      |                                                           | ok        |
 | An older one is no news, as on a computer that is ahead                                        | 88                             |                                                           | unit only |
-| A newer one is told once, over a restart too                                                   | update:103, 121, 181           | update-told                                               | ok        |
-| A click on the message copies the line of UPDATE.md, and says so                               | update:106, 111                | update-copied                                             | ok        |
-| About says which version is here, and whether there is a newer one, also with the strip hidden | update:97, 114, 158, 180       | update-about-same, update-about-news, update-about-hidden | ok        |
+| A newer one is told once, over a restart too                                                   | update:106, 124, 184           | update-told                                               | ok        |
+| A click on the message copies the line of UPDATE.md, and says so                               | update:109, 114                | update-copied                                             | ok        |
+| About says which version is here, and whether there is a newer one, also with the strip hidden | update:100, 117, 161, 183      | update-about-same, update-about-news, update-about-hidden | ok        |
 | `update` in the command box says the same                                                      | tests/herdr/box-view.test:1712 |                                                           | unit only |
-| Off: nothing is asked; on again                                                                | update:84, 89, 168, 172, 178   | update-on, update-off                                     | ok        |
-| The message goes with the strip; not seen for its 15 s, it comes again with it                 | update:131, 134                | update-hidden, update-back                                | ok        |
-| Found while the strip is hidden: told with the strip, over a restart too                       | update:162; 254, 317           |                                                           | ok        |
+| Off: nothing is asked; on again                                                                | update:87, 92, 171, 175, 181   | update-on, update-off                                     | ok        |
+| The message goes with the strip; not seen for its 15 s, it comes again with it                 | update:134, 137                | update-hidden, update-back                                | ok        |
+| Found while the strip is hidden: told with the strip, over a restart too                       | update:165; 254, 317           |                                                           | ok        |
 | Clicked, or turned off meanwhile, it doesn't come again                                        | 288, 346                       |                                                           | unit only |
 | A page in its place, no net, no answer: not a word, and no second try that day                 | 98, 132                        |                                                           | unit only |
 | Two Herdrs, two copies, a reload, a clock set back: once a day all the same                    | 174, 186, 195, 207             |                                                           | unit only |
-| One of the five windows opens over it, or is open: told after it                               | update:147; 268, 330           |                                                           | ok        |
+| One of the five windows opens over it, or is open: told after it                               | update:150; 268, 330           |                                                           | ok        |
 | With a shared party: all its computers together                                                | 277                            |                                                           | unit only |
 | The version in the mod is a number that it can read                                            | tests/herdr/build.test:54      |                                                           | unit only |
 
