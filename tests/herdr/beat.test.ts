@@ -465,6 +465,14 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   assert.equal(await rain(2.5), 31, 'zoomed in, once')
   assert.equal(await rain(1), 62)
 
+  // Not one picture of those who were there before, once the strip shows its Pokémon again.
+  void game.command('pokemon', 'off')
+  await pass(2000)
+  assert.equal(next.shown(), null)
+  void game.command('pokemon', 'on')
+  await pass(2000)
+  assert.ok(next.shown())
+
   // Herdr refuses a view: the strip draws its blocks itself from then on, and says so once.
   const { mock: told } = t.mock.method(console, 'error', () => {})
   const bare = await add(undefined, true)
