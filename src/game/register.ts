@@ -826,6 +826,7 @@ function mutate($: EngineInterface, change: SaveChange, withLedgers = false) {
     if (isRedrawn) background($, refreshParty($))
     // The open Mart shows the Bag, the wallet and the party's evolutions: any change to the save may move them.
     if (mart.isOpen) $.ui.invalidate('ui.render')
+    dismissStrayVisitor($)
     reconcileDialog($)
     // A held item taken, a partner deposited or released: who is ready may have changed.
     recheck($)
@@ -873,10 +874,7 @@ async function sync($: EngineInterface) {
   isSaveLoaded = true
   // In the background: a stalled download holds up neither the next look nor an action.
   if (isNewParty) background($, refreshParty($))
-  if (isNewRegion) {
-    wildHeld = null
-    dismissStrayVisitor($)
-  }
+  dismissStrayVisitor($)
   if (isNewLook || isNewRegion) $.ui.invalidate('ui.render')
   reconcileDialog($)
   recheck($)
@@ -1583,8 +1581,6 @@ async function travelCommand($: EngineInterface, word: string): Promise<string> 
 
 // The crossing, once it is saved.
 function setSail($: EngineInterface, from: TravelRegion, to: TravelRegion): string {
-  wildHeld = null
-  dismissStrayVisitor($)
   closeMart($)
   dropScreens($)
   closeDialog($)
