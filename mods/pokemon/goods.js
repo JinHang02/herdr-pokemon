@@ -177,8 +177,9 @@ function stone(c       , sign        ) {
   const mark = sign.replace(/^<svg[^>]*>|<\/svg>\s*$/g, '').replaceAll('#000', ink)
   return `<path d="M23 3 40 12l4 20-15 13L9 39 4 17z" fill="${c}"/><path d="M23 3 40 12 26 15z" fill="${mix(c, WHITE, 0.5)}"/><path d="M4 17 23 3l3 12-14 7z" fill="${mix(c, WHITE, 0.3)}"/><path d="M40 12l4 20-15 13 4-15z" fill="${mix(c, DARK, 0.28)}"/><path d="M29 45 9 39l3-17 21 8z" fill="${mix(c, DARK, 0.14)}"/><g transform="translate(13 14) scale(.9)" fill="${ink}">${mark}</g>`
 }
+// Its pale rim: where Herdr scales a picture it mixes a straight edge with the black of the clear pixel beside it.
 const ticket = (c       ) =>
-  `<path d="M4 13h40v7a4 4 0 0 0 0 8v7H4v-7a4 4 0 0 0 0-8z" fill="${mix(c, DARK, 0.12)}"/><path d="M8 17h22v14H8z" fill="#FFF8E8"/><path d="M34 16v16" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/><path d="M11 26h16l-3 4H14zM19 25v-7l6 7z" fill="#1F3E7A"/>`
+  `<path d="M4 13h40v7a4 4 0 0 0 0 8v7H4v-7a4 4 0 0 0 0-8z" fill="${mix(c, DARK, 0.12)}" stroke="${mix(c, DARK, 0.12)}" stroke-opacity=".02" stroke-width="2"/><path d="M8 17h22v14H8z" fill="#FFF8E8"/><path d="M34 16v16" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/><path d="M11 26h16l-3 4H14zM19 25v-7l6 7z" fill="#1F3E7A"/>`
 const shape = (c       , name                     ) =>
   SHAPES[name]
     .replaceAll('"C"', `"${c}"`)
