@@ -195,6 +195,8 @@ export function moveFace({ name, note, isAsking }         , type         , { fit
       .overflow_hidden()
       .text_ellipsis()
       .text_size(fit.text)
+      // Or what is cut off for the dots cuts a g or p at its foot too.
+      .line_height(1.4)
       .text_color(isAsking ? '#ffb3a7' : note === 'no effect' ? ink  : '#ffffff')
       .child(isAsking ? ASKS : name),
     ...(sign

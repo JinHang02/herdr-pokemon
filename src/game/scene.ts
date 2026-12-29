@@ -1059,7 +1059,7 @@ function motes(
     const color = p > 0.55 && (t + j) % 6 < 2 ? MOTE[2] : p < 0.25 ? MOTE[0] : MOTE[1]
     if (x >= 0 && x < Math.min(right, out.width) && y >= Math.max(0, top - 6) && y <= clip)
       paint(out, dot(color ?? CLEAR), x, y, clip, false, HIDES_NONE, {
-        ...glide,
+        id: glide.id,
         left: x + glide.left - left,
         floor: y + glide.floor - floor,
       })

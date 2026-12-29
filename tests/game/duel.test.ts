@@ -68,7 +68,7 @@ function strip({ xs = [6, 40, 100], wildX = 70, facing = -1, hps = [], hp = 100,
     },
     drop: () => void (playing = null),
     layers: () => {
-      const look = { phase: 'day', ...(status.wild && { wild }) } as const
+      const look = { phase: 'day', ready: xs.map(() => true), ...(status.wild && { wild }) } as const
       const { layers, land } = layersOf(status, lefts.slice(0, xs.length), WIDTH, rows, look, TOTAL)
       return layers.slice(land)
     },
@@ -328,4 +328,13 @@ test('whoever is gone in the middle ends the play, and one that is let go of lea
   assert.ok(it.status.stage)
   it.tick()
   assert.equal(it.status.stage, undefined)
+})
+
+// Herdr moves what glides by its id: two of one id, and a Pokémon is moved to where a mote of light beside it is.
+test('nothing else glides with the id of a Pokémon that plays, also while it is ready to evolve', () => {
+  const s = strip()
+  s.play({ kind: 'xp', xp: [{ actor: 1, xp: 5 }], levels: [{ actor: 1, level: 12 }] }, ms => {
+    const ids = s.layers().flatMap(l => (l.glide?.isSmooth ? [l.glide.id] : []))
+    assert.equal(new Set(ids).size, ids.length, `${ms} ms: ${ids}`)
+  })
 })
