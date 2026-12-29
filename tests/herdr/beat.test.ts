@@ -19,6 +19,8 @@ const herdr = {
   zoom: 1,
   reads: 0,
   opened: 0,
+  // What was put into another element.
+  children: [] as any[],
   px: 197,
   agents: [] as object[],
   // Timers end on a multiple of this many ms.
@@ -38,7 +40,7 @@ Object.assign(globalThis, {
 })
 const KIT = `
   const h = globalThis.herdrs
-  const el = new Proxy(() => {}, { get: (_, k) => k === 'then' ? undefined : () => el })
+  const el = new Proxy(() => {}, { get: (_, k) => k === 'then' ? undefined : k === 'child' ? it => (h.children.push(it), el) : () => el })
   export const div = () => el, h_flex = div, v_flex = div, image = div, Button = { new: div }, Input = {}, InputState = {}, ScrollHandle = { new: div }, PathBuilder = {}, VirtualListScrollHandle = ScrollHandle, Scrollbar = {}, Popup = {}, svg = div, v_virtual_list = div, View = class {}
   export const settings = () => (h.reads++, { zoom: h.zoom }), theme = () => (h.reads++, {}), window = () => ({ visible: h.isVisible }), props = () => h.given
   export const checking = () => false, nextCommand = () => new Promise(() => {}), focused = () => null, closeOverlay = () => {}, openOverlay = () => (h.opened++, 'o1'), run = name => void h.runs.push(name), notify = () => {}, setShared = () => {}, shared = () => null
@@ -110,15 +112,18 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     }
     const cx: any = {
       spawn: (work: any) => void work(cx),
-      new: () => {
+      new: (Part: any) => {
         if (isRefused) throw new Error('refused')
         of.views++
-        return { asked: [], release: () => void of.views-- }
+        return { asked: [], Part, release: () => void of.views-- }
       },
       // Its views asked for at once are drawn in one frame.
-      notify: (view?: { asked: number[] }) => {
-        if (view) view.asked.push(now)
-        else of.wholes++
+      notify: (view?: { asked: number[]; Part: any }) => {
+        if (view) {
+          view.asked.push(now)
+          // With pictures as well it would be drawn anew until they are loaded, which here they never are.
+          if (!copy.figures) new view.Part().render()
+        } else of.wholes++
         if (of.frames.at(-1) !== now) of.frames.push(now)
       },
       focus_handle: () => ({ release() {} }),
@@ -466,10 +471,22 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   assert.equal(await rain(1), 62)
 
   // Not one picture of those who were there before, once the strip shows its Pokémon again.
+  // Herdr stops the drawing of one of its views a few times: that one is asked for again seconds later.
+  for (let n = 0; n < 5; n++) (next.stop(), await pass(60))
+  next.parts()
   void game.command('pokemon', 'off')
-  await pass(2000)
+  for (let n = 0; next.shown() && n < 100; n++) await pass(10)
   assert.equal(next.shown(), null)
+  next.parts()
+  await pass(9000)
+  assert.ok(next.parts().figures.length > 0, 'asked for with nobody to draw')
   void game.command('pokemon', 'on')
+  // Herdr draws the strip before the strip itself does.
+  for (let n = 0; !game.view('strip', 232, 14) && n < 1000; n++) await pass(1)
+  assert.equal(next.shown(), null)
+  herdr.children = []
+  next.render()
+  assert.ok(!herdr.children.some(it => it.Part?.name === 'Part'), 'its views have nobody yet')
   await pass(2000)
   assert.ok(next.shown())
 
