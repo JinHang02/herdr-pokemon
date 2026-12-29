@@ -6,14 +6,13 @@ import { test } from 'node:test'
 
 import type { FightSigns } from '../../src/game/bout'
 import { deskOf, familyOf } from '../../src/game/desk-read'
-import { evolvedForm } from '../../src/game/evolution'
-import { evolvers, stagesOf } from '../../src/game/evolutions'
 import { isWildForm } from '../../src/game/encounter'
 import { displayName, emptySave } from '../../src/game/save'
 import { initialStatus, layersOf, newScene } from '../../src/game/scene'
 import type { Status } from '../../src/game/scene'
 import { SPECIES } from '../../src/game/species-data'
-import { FORMS } from '../../src/herdr/art-forms'
+import { sourcesOf } from '../../src/herdr/art'
+import { FEMALE, FORMS } from '../../src/herdr/art-forms'
 import { creature } from './scenes'
 
 const { drawTags, tagsOf, textWidth } = await import('../../src/herdr/fight-signs')
@@ -24,20 +23,55 @@ const KINDS = Object.entries(SPECIES).flatMap(([species, { forms }]) =>
   ['regular', ...Object.keys(forms)].map(form => ({ species, form, name: displayName(species, form) })),
 )
 
-test('a form without a large picture of its own, which shows that of the plain one, is one nobody can get', () => {
-  const evolved = new Set<string>()
-  for (const { species, form } of evolvers())
-    for (const gender of ['female', 'male'] as const)
-      for (const stage of stagesOf(species, form, gender))
-        evolved.add(`${stage.species} ${evolvedForm(stage, form, Object.keys(SPECIES[stage.species]!.forms))}`)
-  const without = KINDS.filter(({ species, form }) => form !== 'regular' && !FORMS[species]?.[form])
-  assert.deepEqual(
-    without.filter(({ species, form }) => isWildForm(species, form) || evolved.has(`${species} ${form}`)),
-    [],
-  )
-  // Two names for one look, Spinda's templates, Shadow Lugia and Alcremie without a sweet.
-  assert.equal(without.length, 14, without.map(it => it.name).join(', '))
+test('the large picture asked for is of that very form and colour, or its own small one from the strip', () => {
+  const wrong: string[] = []
+  let small = 0
+  for (const { species, form, name } of KINDS)
+    for (const isShiny of [false, true])
+      for (const gender of ['female', 'male', null] as const) {
+        const { sources } = sourcesOf(species, { form, isShiny, gender })!
+        const own = `sprite:${isShiny ? 'shiny' : 'regular'}/${form === 'regular' ? species : `${species}-${form}`}`
+        // Marshadow's "gen7" looks as the plain one does; its shiny does not.
+        const isPlain = form === 'regular' || (species === 'marshadow' && form === 'gen7' && !isShiny)
+        const file = isPlain ? `${NAMES.indexOf(species) + 1}` : FORMS[species]?.[form]
+        const isHers = gender === 'female' && FEMALE.has(file!)
+        const large = sources.slice(0, -1)
+        const fits = large.every(
+          (path, i) =>
+            path ===
+            `pokemon/other/${i === large.length - 1 ? 'official-artwork' : 'home'}/${isShiny ? 'shiny/' : ''}${isHers && !i ? 'female/' : ''}${file}.png`,
+        )
+        if (sources.at(-1) !== own || !fits) wrong.push(`${name} ${isShiny} ${gender}: ${sources.join(' ')}`)
+        if (!large.length) small++
+      }
+  assert.deepEqual([wrong.length, wrong.slice(0, 5)], [0, []])
+  // Those the large pictures lack, shiny or not, times the three genders.
+  assert.equal(small, 3 * SMALL.length)
+  for (const [species, form, isShiny] of SMALL) {
+    const { sources } = sourcesOf(species, { form, isShiny })!
+    assert.equal(sources.length, 1, `${species} ${form} ${isShiny}: ${sources}`)
+  }
+  assert.equal(sourcesOf('mew', { form: 'of-a-newer-version' }), null)
 })
+
+// By the strip's pictures: the large ones have no such form, or one that looks otherwise.
+const both = (species: string, form: string) => [false, true].map(isShiny => [species, form, isShiny] as const)
+const SMALL = [
+  ...[
+    ['lugia', 'shadow'],
+    ['spinda', 'blank'],
+    ['spinda', 'filled'],
+    ['kleavor', 'noble'],
+    ...['arcanine', 'electrode', 'lilligant', 'avalugg'].map(species => [species, 'hisui-noble']),
+    ...Object.keys(SPECIES.alcremie!.forms)
+      .filter(form => form.endsWith('-plain'))
+      .map(form => ['alcremie', form]),
+  ].flatMap(([species, form]) => both(species!, form!)),
+  ...['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'].map(c => ['minior', `${c}-gen7`, true] as const),
+  ['marshadow', 'gen7', true] as const,
+  ['pikachu', 'starter', true] as const,
+  ['eevee', 'starter', true] as const,
+]
 
 test('one that is down lies inside the strip with its sign, whatever its shape', () => {
   const cut: string[] = []
@@ -73,9 +107,11 @@ test('every name over a head and at the feet is inside the strip, or ends in dot
   for (const room of [285, 352, 700, 777, 1000, 1400])
     for (const [i, { name }] of KINDS.entries()) {
       const others = [name, widest[i % 3]!, widest[(i % 3) + 1]!]
+      // At the narrowest also with all three down, which takes the most room.
+      const isDown = i % 2 === 0
       const fight: FightSigns = {
         foe: { name, level: 100, isShiny: true, hp: 50 },
-        party: others.map(name => ({ name, level: 100, hp: 50, isDown: false })),
+        party: others.map(name => ({ name, level: 100, hp: isDown ? 0 : 50, isDown })),
         moves: null,
         hint: null,
         words: null,
@@ -92,7 +128,8 @@ test('every name over a head and at the feet is inside the strip, or ends in dot
         if (tag.left < 0 || tag.left + tag.w > room) lost.push(`${where}: ${tag.left} + ${tag.w}`)
         const whole = tag.who === 'wild' ? name : others[tag.who as number]!
         const shown = (children as any[]).find(c => textsIn(c)[0] === whole)
-        if (shown?.of.text_ellipsis && !drawn[k].of.accessibility_label?.[0].includes(whole))
+        const said = drawn[k].of.accessibility_label?.[0]
+        if (said?.startsWith(',') || (shown?.of.text_ellipsis && !said?.includes(whole)))
           lost.push(`${where}: cut and not spoken`)
       })
       const feet = tags.filter(it => typeof it.tag.who === 'number').sort((a, b) => a.tag.left - b.tag.left)
@@ -147,4 +184,21 @@ test('the Pokédex reads every species and form as unseen, seen and caught: its 
     }
   }
   assert.deepEqual([wrong.length, wrong.slice(0, 8)], [0, []])
+})
+
+test('however narrow the strip, the start of every name over a head is to be read', () => {
+  const lost = KINDS.filter(({ name }) => {
+    const fight: FightSigns = {
+      foe: { name, level: 100, isShiny: true, hp: 50 },
+      party: [],
+      moves: null,
+      hint: null,
+      words: null,
+    }
+    const scene = { spots: { ...SPOTS, foe: { x: 9, up: 22, width: 20 } }, width: 18, height: SIZES.normal / P } as any
+    const [{ children }] = tagsOf(fight, scene, 126, false) as any
+    const shown = children.find((c: any) => textsIn(c)[0] === name)
+    return (shown.of.w?.[0] ?? textWidth(name, 12.5)) < Math.min(textWidth(name, 12.5), 50)
+  })
+  assert.deepEqual(lost, [])
 })
