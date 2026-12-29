@@ -183,6 +183,23 @@ test('the map names where one is and what is next, never by colour alone', () =>
   assert.deepEqual(told(allRegions!).slice(0, 3), ['medal Kanto', 'medal Johto', 'ok Hoenn'])
 })
 
+test('a screen reader hears how each region stands, which on the map is a sign, in the narrowest window too', () => {
+  for (const size of WINDOWS) {
+    const { parts } = drawn(region, sinnoh!, { at: 'galar', q: '' }, size)
+    const says = sinnoh!.regions.map(r => parts.get(`island-${r.id}`).accessibility_label[0].split('.')[0])
+    assert.deepEqual(says, [
+      'Kanto, ticket owned',
+      'Johto, ticket owned',
+      'Hoenn, ticket owned',
+      'Sinnoh, you are here',
+      'Unova, on sale',
+      'Kalos, after Unova',
+      'Alola, after Kalos',
+      'Galar, after Alola',
+    ])
+  }
+})
+
 test('labels never lie on an island or on each other, and all stay inside, at any size', () => {
   type Box = { x: number; y: number; width: number; height: number }
   const meet = (a: Box, b: Box) =>
