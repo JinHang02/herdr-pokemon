@@ -90,35 +90,35 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | The sign of the balls on the strip: only with one out, and some owned                          | strip-balls:54, 62, 164                                                                      | balls-shut, balls-open, balls-none                   | ok        |
 | A ball chosen there flies next; one no better now only says why                                | strip-balls:73, 76                                                                           | balls-chosen                                         | ok        |
 | A bought ball flies; a miss gives it back, a hit uses it up                                    | balls:43, 46, 50                                                                             | balls-missed, balls-great-opens                      | ok        |
-| A fight: what a hit takes, what comes back; it walks on meanwhile                              | fight:137, 148, 149; fight.test:216; tests/herdr/fight.test:373                              | fight-hit-NN                                         | ok        |
+| A fight: what a hit takes, what comes back; it walks on meanwhile                              | fight:135, 146, 147; fight.test:216; tests/herdr/fight.test:370                              | fight-hit-NN                                         | ok        |
 | Every species and form has its moves                                                           | fight.test:236                                                                               |                                                      | unit only |
-| A move without effect costs nothing                                                            | tests/herdr/fight.test:390                                                                   |                                                      | unit only |
+| A move without effect costs nothing                                                            | tests/herdr/fight.test:387                                                                   |                                                      | unit only |
 | Its name in red and its health over its head, theirs at their feet, never a figure or a chance | fight:113; tests/herdr/fight-signs.test                                                      | fight-moves, fight-super-effective                   | ok        |
-| One that would make a shiny or legendary one faint asks                                        | fight:223; tests/herdr/fight.test:687, 705                                                   | fight-asks                                           | ok        |
-| Its moves open by a click, and close; the menu behind the dots                                 | fight:141, 142, 160; tests/herdr/fight.test:720                                              | fight-super-effective, fight-menu                    | ok        |
-| The hint, until the first hit on this computer                                                 | fight:123, 126, 155; tests/herdr/fight.test:748                                              | fight-hint                                           | ok        |
-| A defeat pays its level in XP, once and no ₽, for one that came by itself                      | fight:191, 194, 232; tests/herdr/fight.test:97, 177, 207, 357                                | fight-defeat-NN, fight-defeated                      | ok        |
-| A catch pays no XP and says nothing of any                                                     | fight:203, 206; tests/herdr/fight.test:148                                                   | fight-caught                                         | ok        |
-| The party's computer can't be reached then: told at once, the XP later, seen or told once      | fight:404, 424, 425 (run `fight-share`); tests/herdr/fight.test:240, 269, 287, 326, 545, 565 | share-cut-NN, share-down-waiting, share-xp-NN        | ok        |
-| Behind the notice nothing plays, and the first picture after it is of now                      | fight:407, 417 (run `fight-share`); game.test:762; beat.test                                 | share-paid                                           | ok        |
-| Shared party: a defeat is paid there once, a catch is kept there without XP                    | fight:362, 364, 374, 376 (run `fight-share`)                                                 | share-defeated, share-caught                         | ok        |
-| Shared party: cut off and back in a fight, it is as hurt as it was                             | fight:442 (run `fight-share`)                                                                | share-goes-on                                        | ok        |
-| Shared party: swapped on the other computer in the middle of a hit                             | fight:454, 456, 457, 466 (run `fight-share`)                                                 | share-swap-NN, share-swapped, share-swapped-moves    | ok        |
-| None for one called by a command                                                               | fight:213; tests/herdr/fight.test:118, 132                                                   |                                                      | ok        |
-| It breaks free in a fight: it stays, or flees one time in ten                                  | fight:169, 175; tests/herdr/fight.test:625                                                   | fight-broke-free, fight-fled                         | ok        |
-| A click during a hit or a throw counts right after it                                          | tests/herdr/fight.test:670                                                                   |                                                      | unit only |
-| One has fainted: it rests, can't attack and says why                                           | fight:262, 264, 266 (run `fight-rest`)                                                       | fight-rests, fight-says-why                          | ok        |
-| All have fainted: no ball flies, it gets away, and all get up                                  | fight:271, 272 (run `fight-rest`); tests/herdr/fight.test:456, 486                           | fight-escape-NN, fight-all-up                        | ok        |
-| A ball thrown as the last one falls: the strip says that it came too late                      | fight:268 (run `fight-rest`); tests/herdr/fight.test:456                                     | fight-escape-NN                                      | ok        |
+| One that would make a shiny or legendary one faint asks                                        | fight:221; tests/herdr/fight.test:684, 702                                                   | fight-asks                                           | ok        |
+| Its moves open by a click, and close; the menu behind the dots                                 | fight:139, 140, 158; tests/herdr/fight.test:717                                              | fight-super-effective, fight-menu                    | ok        |
+| The hint, until the first hit on this computer                                                 | fight:123, 124, 153; tests/herdr/fight.test:745                                              | fight-hint                                           | ok        |
+| A defeat pays its level in XP, once and no ₽, for one that came by itself                      | fight:189, 192, 230; tests/herdr/fight.test:97, 177, 207, 354                                | fight-defeat-NN, fight-defeated                      | ok        |
+| A catch pays no XP and says nothing of any                                                     | fight:201, 204; tests/herdr/fight.test:148                                                   | fight-caught                                         | ok        |
+| The party's computer can't be reached then: told at once, the XP later, seen or told once      | fight:402, 422, 423 (run `fight-share`); tests/herdr/fight.test:240, 269, 287, 323, 542, 562 | share-cut-NN, share-down-waiting, share-xp-NN        | ok        |
+| Behind the notice nothing plays, and the first picture after it is of now                      | fight:405, 415 (run `fight-share`); game.test:762; beat.test                                 | share-paid                                           | ok        |
+| Shared party: a defeat is paid there once, a catch is kept there without XP                    | fight:360, 362, 372, 374 (run `fight-share`)                                                 | share-defeated, share-caught                         | ok        |
+| Shared party: cut off and back in a fight, it is as hurt as it was                             | fight:440 (run `fight-share`)                                                                | share-goes-on                                        | ok        |
+| Shared party: swapped on the other computer in the middle of a hit                             | fight:452, 454, 455, 464 (run `fight-share`)                                                 | share-swap-NN, share-swapped, share-swapped-moves    | ok        |
+| None for one called by a command                                                               | fight:211; tests/herdr/fight.test:118, 132                                                   |                                                      | ok        |
+| It breaks free in a fight: it stays, or flees one time in ten                                  | fight:167, 173; tests/herdr/fight.test:622                                                   | fight-broke-free, fight-fled                         | ok        |
+| A click during a hit or a throw counts right after it                                          | tests/herdr/fight.test:667                                                                   |                                                      | unit only |
+| One has fainted: it rests, can't attack and says why                                           | fight:260, 262, 264 (run `fight-rest`)                                                       | fight-rests, fight-says-why                          | ok        |
+| All have fainted: no ball flies, it gets away, and all get up                                  | fight:269, 270 (run `fight-rest`); tests/herdr/fight.test:453, 483                           | fight-escape-NN, fight-all-up                        | ok        |
+| A ball thrown as the last one falls: the strip says that it came too late                      | fight:266 (run `fight-rest`); tests/herdr/fight.test:453                                     | fight-escape-NN                                      | ok        |
 | In a light theme: the signs over the scene have colours of their own                           | `fight-rest`, all of it                                                                      | fight-rests, fight-escape-NN, fight-narrow           | ok        |
-| A window or a hidden strip in the middle of a hit: it counts, nothing stays                    | fight:294, 296 (run `fight-rest`); tests/herdr/fight.test:412                                | fight-window, fight-after-window, fight-after-hidden | ok        |
-| A swap, a sail or a restart in a fight                                                         | tests/herdr/fight.test:177, 412, 512, 532, 791                                               |                                                      | unit only |
-| On a small and a narrow strip                                                                  | fight:302, 320 (run `fight-rest`)                                                            | fight-small, fight-small-narrow, fight-narrow        | ok        |
-| No message over a fight: the strip says it, and one message comes at the end                   | fight:152, 192; tests/herdr/fight.test:586, 610                                              | fight-easier                                         | ok        |
-| The lower its health, the easier the catch; a ball that hits keeps it 30 s                     | tests/herdr/fight.test:651                                                                   |                                                      | unit only |
+| A window or a hidden strip in the middle of a hit: it counts, nothing stays                    | fight:292, 294 (run `fight-rest`); tests/herdr/fight.test:409                                | fight-window, fight-after-window, fight-after-hidden | ok        |
+| A swap, a sail or a restart in a fight                                                         | tests/herdr/fight.test:177, 409, 509, 529, 788                                               |                                                      | unit only |
+| On a small and a narrow strip                                                                  | fight:300, 318 (run `fight-rest`)                                                            | fight-small, fight-small-narrow, fight-narrow        | ok        |
+| No message over a fight: the strip says it, and one message comes at the end                   | fight:150, 190; tests/herdr/fight.test:583, 607                                              | fight-easier                                         | ok        |
+| The lower its health, the easier the catch; a ball that hits keeps it 30 s                     | tests/herdr/fight.test:648                                                                   |                                                      | unit only |
 | All its rules at once, in games played at random                                               | tests/herdr/fight-random.test                                                                |                                                      | unit only |
 | One ready to evolve hops in its place                                                          | duel.test:334                                                                                | fight-defeat-NN                                      | unit only |
-| One swapped out and back has the health it had                                                 | tests/herdr/fight.test:771                                                                   |                                                      | unit only |
+| One swapped out and back has the health it had                                                 | tests/herdr/fight.test:768                                                                   |                                                      | unit only |
 | Each ball's own chance                                                                         | tests/herdr/balls-thrown.test:133                                                            |                                                      | unit only |
 | One no better than the free one stays in the Bag                                               | tests/herdr/balls-thrown.test:122                                                            |                                                      | unit only |
 | The last one: told once, and the free one flies next                                           | balls:54, 58; strip-balls:160                                                                | balls-last                                           | ok        |
@@ -128,10 +128,10 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Two throw the last one, an answer lost, closed in mid-throw                                    | tests/herdr/balls-thrown.test:272, 290, 308                                                  |                                                      | unit only |
 | One that is not kept uses up no ball                                                           | tests/herdr/balls-thrown.test:341                                                            |                                                      | unit only |
 | An older version beside it takes no ball away                                                  | tests/herdr/balls-thrown.test:381; tests/herdr/host.test:775                                 |                                                      | unit only |
-| A newer version's ball stays in the Bag and chosen                                             | tests/herdr/balls.test:98                                                                    |                                                      | unit only |
+| A newer version's ball stays in the Bag and chosen                                             | tests/herdr/balls.test:100                                                                   |                                                      | unit only |
 | Seen and caught in the Pokédex                                                                 | catch:68, 100                                                                                |                                                      | ok        |
 | The odds by species                                                                            | catch.test:74                                                                                |                                                      | unit only |
-| Rarity, and who comes at dusk, at the lake, under a full moon                                  | encounter.test:111, 171; moon.test:157, 182                                                  |                                                      | unit only |
+| Rarity, and who comes at dusk, at the lake, under a full moon                                  | encounter.test:111, 171; moon.test:171, 196                                                  |                                                      | unit only |
 
 ## 4. Progress
 
@@ -175,12 +175,12 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Manual: told when it is ready                                                             | evolve:84                      | evolve-rays                         | ok        |
 | Auto                                                                                      | evolve:194, journey:124        | evolve-auto, journey-by-itself      | ok        |
 | Two ready at once: one after the other                                                    | evolution-screen-band.test:372 |                                     | unit only |
-| Asked for in a window: it plays over it, and Escape ends it at once                       | window-party:107, 114, 121     | party-evolves, party-evolves-middle | ok        |
+| Asked for in a window: it plays over it, and Escape ends it at once                       | window-party:117, 124, 131     | party-evolves, party-evolves-middle | ok        |
 | Not asked for, with a window open: it waits until that closes                             | evolution-screen-band.test:502 |                                     | unit only |
 | Asked for in a window during a crossing: it plays after it                                | evolution-screen-band.test:526 |                                     | unit only |
 | Asked for while an earlier one of the same Pokémon waits: both, in order, then it is told | evolution-screen-band.test:548 |                                     | unit only |
 | None can be shown (strip hidden, a question of the game open): told at once               | tests/herdr/screen.test:368    |                                     | unit only |
-| Closed, the next one still shows                                                          | tests/herdr/box-view.test:951  |                                     | unit only |
+| Closed, the next one still shows                                                          | tests/herdr/box-view.test:949  |                                     | unit only |
 | The evolution screen, to its end and closed early                                         | evolve:102, 54                 | evolve-rays-end                     | ok        |
 | Style: rays                                                                               | evolve:94                      | evolve-rays                         | ok        |
 | Style: white                                                                              | evolve:47, called at 116       | evolve-white                        | ok        |
@@ -216,7 +216,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | `Use this ball`, by keys: the free one again, nothing paid         | window-balls:59, 62               | balls-free-used                              | ok        |
 | By typing: `buy` a ball, which is then in use                      | balls:36                          |                                              | ok        |
 | Just enough ₽ buys one                                             | window-balls:138, 144             | balls-last                                   | ok        |
-| Too little ₽, and no more than 999 of a ball                       | tests/herdr/view-mart.test:595    |                                              | unit only |
+| Too little ₽, and no more than 999 of a ball                       | tests/herdr/view-mart.test:593    |                                              | unit only |
 | A ball is not given to a Pokémon                                   | tests/herdr/balls-thrown.test:543 |                                              | unit only |
 
 ## 8. Regions
@@ -273,27 +273,28 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 
 ## 11. Starting out
 
-| Feature                                                                             | Check                                            | Capture                                | Result    |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------- | --------- |
-| The party comes over from Claude Code, once                                         | save:32, 54                                      | save-changed                           | ok        |
-| A damaged save is set aside and told                                                | save:65, 66                                      | save-damaged                           | ok        |
-| The game goes on from the copy of the last good save                                | save:61, 62                                      | save-damaged                           | ok        |
-| The copy is damaged too: the party of Claude Code comes again                       | save:74, 75                                      |                                        | ok        |
-| The copy never undoes a restart                                                     | save:87, 89                                      | save-restarted-damaged                 | ok        |
-| The copy is made again once an hour                                                 | tests/herdr/host.test:643                        |                                        | unit only |
-| After Herdr cut some of the game off, it starts anew: nothing undone, nothing twice | tests/herdr/cut.test:16                          |                                        | unit only |
-| Nothing to bring over: try again, start new                                         | save:109, 121, 130                               | save-failed, save-asking, save-new     | ok        |
-| Herdr's save put aside, Claude Code's party comes again (docs/MIGRATE.md)           | save:133                                         | save-migrated                          | ok        |
-| Keep or fresh, for a save from before the regions                                   | screens:49, 276                                  | screens-keep-or-fresh, screens-fresh   | ok        |
-| `keep`, `fresh`                                                                     | journey:79, 178                                  |                                        | ok        |
-| The starter screen, by mouse and by key                                             | screens:267, 225                                 | screens-starter, screens-starter-asked | ok        |
-| `choose`                                                                            | journey:165                                      |                                        | ok        |
-| `choose` for a starter put off: told once, then opened again, with the keys         | screens:197, 203, 204                            | screens-starter-later                  | ok        |
-| `choose` for the first partner of a new player, put off                             | install:347                                      | install-fresh-later                    | ok        |
-| The starters of Kanto and Johto                                                     | screens:258, 225                                 |                                        | ok        |
-| The starters of the six other regions                                               | region-starters.test:375, travel-regions.test:40 |                                        | unit only |
-| `restart`: no and yes                                                               | screens:247, 250; journey:150, 156               | screens-restart                        | ok        |
-| After it the strip is empty, also with the choice put off                           | journey:160                                      | journey-restarted-empty                | ok        |
+| Feature                                                                                                        | Check                                            | Capture                                | Result    |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------- | --------- |
+| The party comes over from Claude Code, once                                                                    | save:32, 54                                      | save-changed                           | ok        |
+| A damaged save is set aside and told                                                                           | save:65, 66                                      | save-damaged                           | ok        |
+| The game goes on from the copy of the last good save                                                           | save:61, 62                                      | save-damaged                           | ok        |
+| The copy is damaged too: the party of Claude Code comes again                                                  | save:74, 75                                      |                                        | ok        |
+| The copy never undoes a restart                                                                                | save:87, 89                                      | save-restarted-damaged                 | ok        |
+| The copy is made again once an hour                                                                            | tests/herdr/host.test:643                        |                                        | unit only |
+| After Herdr cut some of the game off, it starts anew: nothing undone, nothing twice                            | tests/herdr/cut.test:16                          |                                        | unit only |
+| Nothing to bring over: try again, start new                                                                    | save:109, 121, 130                               | save-failed, save-asking, save-new     | ok        |
+| Herdr's save put aside, Claude Code's party comes again (docs/MIGRATE.md)                                      | save:133                                         | save-migrated                          | ok        |
+| Keep or fresh, for a save from before the regions                                                              | screens:49, 276                                  | screens-keep-or-fresh, screens-fresh   | ok        |
+| `keep`, `fresh`                                                                                                | journey:79, 178                                  |                                        | ok        |
+| The starter screen, by mouse and by key                                                                        | screens:267, 225                                 | screens-starter, screens-starter-asked | ok        |
+| `choose`                                                                                                       | journey:165                                      |                                        | ok        |
+| `choose` for a starter put off: told once, then opened again, with the keys                                    | screens:197, 203, 204                            | screens-starter-later                  | ok        |
+| `choose` for the first partner of a new player, put off                                                        | install:347                                      | install-fresh-later                    | ok        |
+| The starters of Kanto and Johto                                                                                | screens:258, 225                                 |                                        | ok        |
+| The starters of the six other regions                                                                          | region-starters.test:375, travel-regions.test:40 |                                        | unit only |
+| The first partner, the older save and the wipe drawn as the pages are: what each says, No first, ✕ puts it off | tests/herdr/ask-view.test:69, 115, 152           |                                        | unit only |
+| `restart`: no and yes                                                                                          | screens:247, 250; journey:150, 156               | screens-restart                        | ok        |
+| After it the strip is empty, also with the choice put off                                                      | journey:160                                      | journey-restarted-empty                | ok        |
 
 ## 12. Settings
 
@@ -320,7 +321,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | A newer one is told once, over a restart too                                                   | update:106, 124, 184           | update-told                                               | ok        |
 | A click on the message copies the line of UPDATE.md, and says so                               | update:109, 114                | update-copied                                             | ok        |
 | About says which version is here, and whether there is a newer one, also with the strip hidden | update:100, 117, 161, 183      | update-about-same, update-about-news, update-about-hidden | ok        |
-| `update` in the command box says the same                                                      | tests/herdr/box-view.test:1712 |                                                           | unit only |
+| `update` in the command box says the same                                                      | tests/herdr/box-view.test:1851 |                                                           | unit only |
 | Off: nothing is asked; on again                                                                | update:87, 92, 171, 175, 181   | update-on, update-off                                     | ok        |
 | The message goes with the strip; not seen for its 15 s, it comes again with it                 | update:134, 137                | update-hidden, update-back                                | ok        |
 | Found while the strip is hidden: told with the strip, over a restart too                       | update:165; 254, 317           |                                                           | ok        |
@@ -350,35 +351,36 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 
 Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of Pi (`hooks-pi`), which run the same lines. `pi` has the real Pi in Herdr, `node e2e/pi-real.mjs <path to pi>` the real Pi alone; both need the path of an installed Pi.
 
-| Feature                                                                                          | Check                       | Capture                           | Result    |
-| ------------------------------------------------------------------------------------------------ | --------------------------- | --------------------------------- | --------- |
-| Tests pass: a cheer                                                                              | hooks:111                   | hooks-claude-passed               | ok        |
-| Tests or a build fail: a faint                                                                   | hooks:120, 133              | hooks-claude-failed               | ok        |
-| A run that prints its failure first is no pass                                                   | hooks:129, 130              |                                   | ok        |
-| 164 real-looking outputs: no wrong pay, no wrong faint                                           | tests/herdr/outcome.test:52 |                                   | unit only |
-| An edit that fails: a faint (Codex doesn't tell)                                                 | hooks:137                   |                                   | ok        |
-| Three failures in a row: a faint                                                                 | hooks:171                   |                                   | ok        |
-| Push: Pidgey with a letter                                                                       | hooks:181                   | hooks-claude-push                 | ok        |
-| Install: boxes                                                                                   | hooks:181                   | hooks-claude-boxes                | ok        |
-| Stash: dug in                                                                                    | hooks:181                   | hooks-claude-stash                | ok        |
-| Rebase: a warp                                                                                   | hooks:181                   | hooks-claude-rebase               | ok        |
-| Lint passes: a sparkle                                                                           | hooks:181                   | hooks-claude-lint                 | ok        |
-| Conflict: confused                                                                               | hooks:191                   | hooks-claude-conflict             | ok        |
-| `rm -rf`: eyes covered                                                                           | hooks:191                   | hooks-claude-rm                   | ok        |
-| A test or build of 30 s: Strength, until it ends                                                 | hooks:243, 251              | hooks-claude-strength             | ok        |
-| Compaction, and the spring at its end                                                            | hooks:204, 213              | hooks-claude-compacting           | ok        |
-| Subagents                                                                                        | hooks:216, 241              | hooks-claude-subagent             | ok        |
-| A turn of 10 minutes: the campfire                                                               | hooks:253, rest:58          | hooks-claude-camp, agents-camp    | ok        |
-| A commit: a cheer, paid once with git                                                            | hooks:265, 268, 276         |                                   | ok        |
-| Each reply of a Claude Code that stays at work: +2 and a hop, once                               | hooks:292, 302              | hooks-claude-reply                | ok        |
-| A commit in the middle of a turn: paid within a minute, once                                     | hooks:300, 302              |                                   | ok        |
-| `/pokemon-play` for each of them                                                                 | plays:61                    | plays-normal-push-2 …             | ok        |
-| Connecting and disconnecting                                                                     | connect:152, 194            | connect-claude, disconnect-claude | ok        |
-| Codex alone: a failure that nothing proves shows and pays nothing                                | hooks:155                   |                                   | ok        |
-| Pi alone: a subagent's own Pi tells nothing; two at once are told apart                          | hooks:234, 250              |                                   | ok        |
-| Pi's file: put there, deleted, a person's own left                                               | connect:167, 205            | connect-pi, disconnect-pi         | ok        |
-| The real Pi: a turn, tests and a commit paid once, and no more once disconnected                 | pi:70, 76, 82               | pi-passed, pi-failed              | ok        |
-| The real Pi: filtered and cut outputs, two at once, Escape, compaction, a subagent, the mod gone | e2e/pi-real.mjs             |                                   | ok        |
+| Feature                                                                                          | Check                          | Capture                           | Result    |
+| ------------------------------------------------------------------------------------------------ | ------------------------------ | --------------------------------- | --------- |
+| Tests pass: a cheer                                                                              | hooks:111                      | hooks-claude-passed               | ok        |
+| Tests or a build fail: a faint                                                                   | hooks:120, 133                 | hooks-claude-failed               | ok        |
+| A run that prints its failure first is no pass                                                   | hooks:129, 130                 |                                   | ok        |
+| 164 real-looking outputs: no wrong pay, no wrong faint                                           | tests/herdr/outcome.test:52    |                                   | unit only |
+| An edit that fails: a faint (Codex doesn't tell)                                                 | hooks:137                      |                                   | ok        |
+| Three failures in a row: a faint                                                                 | hooks:171                      |                                   | ok        |
+| Push: Pidgey with a letter                                                                       | hooks:181                      | hooks-claude-push                 | ok        |
+| Install: boxes                                                                                   | hooks:181                      | hooks-claude-boxes                | ok        |
+| Stash: dug in                                                                                    | hooks:181                      | hooks-claude-stash                | ok        |
+| Rebase: a warp                                                                                   | hooks:181                      | hooks-claude-rebase               | ok        |
+| Lint passes: a sparkle                                                                           | hooks:181                      | hooks-claude-lint                 | ok        |
+| Conflict: confused                                                                               | hooks:191                      | hooks-claude-conflict             | ok        |
+| `rm -rf`: eyes covered                                                                           | hooks:191                      | hooks-claude-rm                   | ok        |
+| A test or build of 30 s: Strength, until it ends                                                 | hooks:243, 251                 | hooks-claude-strength             | ok        |
+| Compaction, and the spring at its end                                                            | hooks:204, 213                 | hooks-claude-compacting           | ok        |
+| Subagents                                                                                        | hooks:216, 241                 | hooks-claude-subagent             | ok        |
+| A turn of 10 minutes: the campfire                                                               | hooks:253, rest:58             | hooks-claude-camp, agents-camp    | ok        |
+| A commit: a cheer, paid once with git                                                            | hooks:265, 268, 276            |                                   | ok        |
+| Each reply of a Claude Code that stays at work: +2 and a hop, once                               | hooks:292, 302                 | hooks-claude-reply                | ok        |
+| A commit in the middle of a turn: paid within a minute, once                                     | hooks:300, 302                 |                                   | ok        |
+| `/pokemon-play` for each of them                                                                 | plays:61                       | plays-normal-push-2 …             | ok        |
+| Connecting and disconnecting                                                                     | connect:152, 194               | connect-claude, disconnect-claude | ok        |
+| Before a yes each agent is told what is read, kept and changed                                   | tests/herdr/box-view.test:1362 |                                   | unit only |
+| Codex alone: a failure that nothing proves shows and pays nothing                                | hooks:155                      |                                   | ok        |
+| Pi alone: a subagent's own Pi tells nothing; two at once are told apart                          | hooks:234, 250                 |                                   | ok        |
+| Pi's file: put there, deleted, a person's own left                                               | connect:167, 205               | connect-pi, disconnect-pi         | ok        |
+| The real Pi: a turn, tests and a commit paid once, and no more once disconnected                 | pi:70, 76, 82                  | pi-passed, pi-failed              | ok        |
+| The real Pi: filtered and cut outputs, two at once, Escape, compaction, a subagent, the mod gone | e2e/pi-real.mjs                |                                   | ok        |
 
 ## 14. Commands
 
@@ -516,34 +518,37 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | The mod loaded again under it: the word typed and the change are kept       | windows:209, 210, 214                                                                             | windows-reloaded                    | ok        |
 | Light and dark, at once                                                     | windows:227, 231                                                                                  | windows-light-dex, windows-dark-dex | ok        |
 | Sailed while the Pokémon rest                                               | windows:255, 256                                                                                  | windows-sailed-at-rest              | ok        |
-| At rest nothing is drawn                                                    | windows:157, window-box:249, window-party:168, window-dex:286, window-mart:194, window-region:133 |                                     | ok        |
+| At rest nothing is drawn                                                    | windows:157, window-box:262, window-party:180, window-dex:287, window-mart:201, window-region:133 |                                     | ok        |
 
 ### Party
 
-| Feature                                                                       | Check                                | Capture                                                           | Result    |
-| ----------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------- | --------- |
-| Chosen by keys; Make lead, and Undo by Cmd+Z                                  | window-party:26, 31, 36, 40          | party-open, party-second, party-leads                             | ok        |
-| To the box, a free place, Undo from the line                                  | window-party:45, 49                  | party-free                                                        | ok        |
-| Who takes its place is picked in the PC Box, and back                         | window-party:55, 59, 62, 65          | party-aim, party-swapped                                          | ok        |
-| Held item: taken, given                                                       | window-party:71, 83                  | party-gifts                                                       | ok        |
-| Nickname                                                                      | window-party:88, 92                  | party-name                                                        | ok        |
-| Release asks; Escape keeps it                                                 | window-party:97, 100                 | party-release                                                     | ok        |
-| Evolves after its question, over the window                                   | window-party:103, 106, 109, 114      | party-evolve, party-evolves, party-evolved                        | ok        |
-| By a stone, with a wild one out too                                           | window-party:121, 122, 154, 157, 158 | party-evolves-middle                                              | ok        |
-| Its menu by a right click; to its Pokédex page and back                       | window-party:127, 130, 132           |                                                                   | ok        |
-| In a small window, in light, with one place free, on the first day            | window-party:166                     | party-small, party-small-name, party-light, party-room, party-new | ok        |
-| That a Rare Candy is gone for good is told in every window, whatever the news | tests/herdr/view-party.test:230      |                                                                   | unit only |
+| Feature                                                                  | Check                                | Capture                                                           | Result    |
+| ------------------------------------------------------------------------ | ------------------------------------ | ----------------------------------------------------------------- | --------- |
+| Chosen by keys; Make lead, and Undo by Cmd+Z                             | window-party:31, 36, 41, 45          | party-open, party-second, party-leads                             | ok        |
+| To the box, a free place, Undo from the line                             | window-party:50, 54                  | party-free                                                        | ok        |
+| Who takes its place is picked in the PC Box, and back                    | window-party:60, 64, 67, 70          | party-aim, party-swapped                                          | ok        |
+| Held item: taken, given                                                  | window-party:76, 88                  | party-gifts                                                       | ok        |
+| Nickname                                                                 | window-party:96, 100                 | party-name                                                        | ok        |
+| Release asks; Escape keeps it                                            | window-party:107, 110                | party-release                                                     | ok        |
+| Evolves after its question, over the window                              | window-party:113, 116, 119, 124      | party-evolve, party-evolves, party-evolved                        | ok        |
+| By a stone, with a wild one out too                                      | window-party:131, 132, 166, 169, 170 | party-evolves-middle                                              | ok        |
+| Its menu by a right click; to its Pokédex page and back                  | window-party:137, 140, 142           |                                                                   | ok        |
+| In a small window, in light, with one place free, on the first day       | window-party:178                     | party-small, party-small-name, party-light, party-room, party-new | ok        |
+| That a Rare Candy is gone for good is told on its tile before it is used | tests/herdr/view-party.test:224      |                                                                   | unit only |
+| The ⋯ button by keys: Escape closes its menu alone                       | tests/herdr/tiles.test:127           |                                                                   | unit only |
 
 ### Pokédex
 
-| Feature                                                                    | Check                    | Capture                             | Result |
-| -------------------------------------------------------------------------- | ------------------------ | ----------------------------------- | ------ |
-| The list by keys: on, to the end, to the start                             | window-dex:95, 97, 100   | dex-open, dex-end                   | ok     |
-| Found by nickname, by an unseen one's whole name; nobody found             | window-dex:104, 114, 109 | dex-mochi, dex-greninja, dex-nobody | ok     |
-| Only the unseen, and what opens the next region                            | window-dex:120, 123      | dex-unseen                          | ok     |
-| One region, and all 905 at once                                            | window-dex:130, 139, 142 | dex-regions, dex-all                | ok     |
-| A family of nine, all of it reached by keys, and a stone's way to the Mart | window-dex:254, 255, 152 | dex-eevee, dex-small-eevee-end      | ok     |
-| Evolves after its question                                                 | window-dex:206, 212, 216 | dex-question, dex-evolved           | ok     |
+| Feature                                                                    | Check                                             | Capture                             | Result    |
+| -------------------------------------------------------------------------- | ------------------------------------------------- | ----------------------------------- | --------- |
+| The list by keys: on, to the end, to the start                             | window-dex:95, 97, 100                            | dex-open, dex-end                   | ok        |
+| Found by nickname, by an unseen one's whole name; nobody found             | window-dex:104, 114, 109                          | dex-mochi, dex-greninja, dex-nobody | ok        |
+| Only the unseen, and what opens the next region                            | window-dex:120, 123                               | dex-unseen                          | ok        |
+| One region, and all 905 at once                                            | window-dex:130, 139, 142                          | dex-regions, dex-all                | ok        |
+| A family of nine, all of it reached by keys, and a stone's way to the Mart | window-dex:255, 256, 152                          | dex-eevee, dex-small-eevee-end      | ok        |
+| Evolves after its question                                                 | window-dex:207, 213, 217                          | dex-question, dex-evolved           | ok        |
+| How rare each is: the badge on a page, the sign on a card from Uncommon up | tests/herdr/view-dex.test:456, 549; rarity.test:7 |                                     | unit only |
+| The signs of where and when one can come                                   | tests/herdr/view-dex.test:365, 437                |                                     | unit only |
 
 ### PC Box
 
@@ -552,26 +557,27 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | Found by name, swapped in by Enter, taken back by Undo | window-box:116, 125, 129      | window-box-preview, window-box-swapped  | ok        |
 | A party member's place given away                      | window-box:136, 141           | window-box-aim, window-box-aimed        | ok        |
 | Make lead, to the box, back into the party             | window-box:143, 145, 150      | window-box-room                         | ok        |
-| Nickname: refused, cancelled, kept until it is saved   | window-box:173, 176, 182, 184 | window-box-name, window-box-name-bad    | ok        |
-| Held item: taken, given; Everstone on and off          | window-box:202, 206, 209, 212 | window-box-item, window-box-everstone   | ok        |
-| Rare Candy                                             | window-box:219                | window-box-candy                        | ok        |
-| Release: Enter alone keeps it, a yes lets it go        | window-box:227, 229           | window-box-release, window-box-released | ok        |
-| Evolves by a stone, after its question                 | window-box:234, 237           | window-box-evolve, window-box-evolved   | ok        |
-| Shiny only, nothing found, all again                   | window-box:245, 248           | window-box-shiny, window-box-nothing    | ok        |
-| The first partner, with an empty box                   | window-box:316                | window-box-partner, window-box-first    | ok        |
-| Dragged onto one of the party                          | tests/herdr/view-box.test:850 |                                         | unit only |
+| Nickname: refused, cancelled, kept until it is saved   | window-box:176, 179, 185, 187 | window-box-name, window-box-name-bad    | ok        |
+| Held item: taken, given; Everstone on and off          | window-box:205, 209, 213, 216 | window-box-item, window-box-everstone   | ok        |
+| Rare Candy                                             | window-box:223                | window-box-candy                        | ok        |
+| Release: Enter alone keeps it, a yes lets it go        | window-box:237, 242           | window-box-release, window-box-released | ok        |
+| Evolves by a stone, after its question                 | window-box:247, 250           | window-box-evolve, window-box-evolved   | ok        |
+| Shiny only, nothing found, all again                   | window-box:258, 261           | window-box-shiny, window-box-nothing    | ok        |
+| The first partner, with an empty box                   | window-box:328                | window-box-partner, window-box-first    | ok        |
+| Dragged onto one of the party                          | tests/herdr/view-box.test:885 |                                         | unit only |
 
 ### Mart
 
-| Feature                                              | Check                          | Capture                         | Result |
-| ---------------------------------------------------- | ------------------------------ | ------------------------------- | ------ |
-| Enter leads to the button and pays nothing           | window-mart:41, 43             | mart-keys                       | ok     |
-| How many; paid once however often it is pressed      | window-mart:48, 51, 54         | mart-three, mart-bought         | ok     |
-| No more than the money allows                        | window-mart:59, 67             | mart-poor                       | ok     |
-| Search over all shelves; nothing found buys nothing  | window-mart:71, 78, 81         | mart-search, mart-nothing       | ok     |
-| A stone used on one of the party, after its question | window-mart:90, 94, 97         | mart-works-on, mart-question    | ok     |
-| Links to the Box, the Pokédex and the map, and back  | window-mart:115, 119, 125, 117 |                                 | ok     |
-| A ticket bought, and the crossing from the map       | window-mart:139, 143, 146      | mart-unova-bought, mart-to-sail | ok     |
+| Feature                                              | Check                               | Capture                         | Result    |
+| ---------------------------------------------------- | ----------------------------------- | ------------------------------- | --------- |
+| Enter leads to the button and pays nothing           | window-mart:41, 43                  | mart-keys                       | ok        |
+| How many; paid once however often it is pressed      | window-mart:48, 51, 54              | mart-three, mart-bought         | ok        |
+| No more than the money allows                        | window-mart:59, 67                  | mart-poor                       | ok        |
+| Search over all shelves; nothing found buys nothing  | window-mart:71, 78, 81              | mart-search, mart-nothing       | ok        |
+| A stone used on one of the party, after its question | window-mart:90, 94, 97              | mart-works-on, mart-question    | ok        |
+| A Rare Candy used from its page in the Mart          | tests/herdr/view-mart.test:135, 268 |                                 | unit only |
+| Links to the Box, the Pokédex and the map, and back  | window-mart:122, 126, 132, 124      |                                 | ok        |
+| A ticket bought, and the crossing from the map       | window-mart:146, 150, 153           | mart-unova-bought, mart-to-sail | ok        |
 
 ### Region
 
@@ -587,10 +593,10 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 
 | Feature                                                                 | Check                       | Capture                                       | Result |
 | ----------------------------------------------------------------------- | --------------------------- | --------------------------------------------- | ------ |
-| Every part in light and dark, at four sizes down to 616 points wide     | kit:83, 191                 | kit-dex-light-616                             | ok     |
-| The side by its own keys, to its end                                    | kit:97, 110                 | kit-side-dark                                 | ok     |
-| Drop-down, search, question, menu and drag by keys and pointer          | kit:128, 146, 153, 172, 181 | kit-select-dark, kit-menu-dark, kit-drag-dark | ok     |
-| 960 entries: no drawing longer than 50 ms                               | kit:191                     |                                               | ok     |
+| Every part in light and dark, at four sizes down to 616 points wide     | kit:83, 199                 | kit-dex-light-616                             | ok     |
+| The side by its own keys, to its end                                    | kit:105, 118                | kit-side-dark                                 | ok     |
+| Drop-down, search, question, menu and drag by keys and pointer          | kit:136, 154, 161, 180, 189 | kit-select-dark, kit-menu-dark, kit-drag-dark | ok     |
+| 960 entries: no drawing longer than 50 ms                               | kit:199                     |                                               | ok     |
 | Large pictures: only those in sight, each once, eight at a time         | pictures:132, 137, 139      | pictures-0                                    | ok     |
 | 100 MB at most: the oldest go first                                     | pictures:151                |                                               | ok     |
 | One site refuses: the other gives them                                  | pictures:180, 181           | pictures-refused-0                            | ok     |

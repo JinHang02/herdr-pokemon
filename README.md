@@ -45,7 +45,7 @@ There is a guide for each task. It begins with the line to paste, and works by h
 
 **Pokemon…** and the mod's other commands are in Herdr's command palette: ⇧⌘P on a Mac, Ctrl+Shift+P elsewhere. [How to play](docs/PLAY.md) has catching, the five windows and their keys.
 
-![The PC Box window: a grid of Pokémon with their pictures and levels, and Charmeleon from the party chosen beside it, with what can be done with it](docs/box.png)
+![The PC Box window: a grid of Pokémon with their pictures and levels, and beside it Kakuna from the party, with tiles to evolve it, give it an item or a Rare Candy](docs/box.png)
 
 Every agent that Herdr lists feeds the party, with nothing to set up: 2 XP for a finished turn and 10 for a commit, for each Pokémon in the party. Claude Code, Codex and Pi [can be connected](docs/INSTALL.md#5-connect-the-agents-if-they-want) for more: 5 XP when tests pass, and a party that reacts to failures, pushes, installs and more.
 
