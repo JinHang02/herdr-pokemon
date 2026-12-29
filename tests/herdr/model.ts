@@ -194,7 +194,7 @@ function faults(was: View, next: View, raw: Store, asked: Asked[], isAuto: boole
       )
     if (word === 'buy') return (changes.items[a!] ?? 0) > 0
     if (word === 'ask-release') return gone.includes(b!)
-    if (word === 'deposit') return changes.moved.includes(b!)
+    if (word === 'deposit') return changes.moved.includes(b!) && !came.length
     if (word === 'take') return changes.held.includes(b!)
     if (word === 'evolve') return changes.grown.includes(b!)
     return word === 'give' && (used !== 0 || changes.held.includes(c!) || changes.grown.includes(c!))
@@ -471,6 +471,9 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
     } catch {}
     return files.get(m)!
   }
+  // For a party that isn't shared the pay is a write of its own, which a full disk can fail. After a stop it is played
+  // already, though the disk was too full to say so in the file.
+  const isAtRisk = (m: Mac) => Boolean(m.flaws) && (!fileOf(m).shared || fileOf(m).wish?.do === 'stop')
   const storeOf = (m: Mac): Store => (m.doc.value?.state === 'live' ? JSON.parse(m.doc.value.store) : fileOf(m))
   const parties = new Map<string, Party>()
   const asked = new Map<Mac, Asked[]>(macs.map(m => [m, []]))
@@ -558,8 +561,7 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
           if (line.end <= offset && isUnread(line)) {
             line.readAt = world.now
             // The first reading on an earlier copy can't tell what was paid.
-            // And for a party that isn't shared the pay is a write of its own, which can fail.
-            if ((b.isOld && !isOld) || (m.flaws && !fileOf(m).shared)) b.lost += line.xp
+            if ((b.isOld && !isOld) || isAtRisk(m)) b.lost += line.xp
           }
         b.isOld = isOld
       }
@@ -831,7 +833,7 @@ export async function play(seed: number, steps: Step[], macCount = 3, log?: (tex
           doneAt.set(m, (it.end = world.now))
           // Nothing is earned with a save that couldn't be put right: the game says so, and waits for a press.
           const trouble = m.run?.game?.trouble()
-          it.isSure &&= !isStopped && !(m.flaws && !fileOf(m).shared) && (!trouble || Boolean(trouble.isAway))
+          it.isSure &&= !isStopped && !isAtRisk(m) && (!trouble || Boolean(trouble.isAway))
           agent.status = 'done'
         }),
       )
