@@ -319,6 +319,16 @@ test('a command over several lines, and a script of several handed to a shell, a
     expect(classify('Bash', `npm test | ${filter}`, false, 0, 'Tests: 5 passed, 5 total').xp).toBe(0)
 })
 
+test('a subshell whose output goes elsewhere still runs its test', () => {
+  for (const cmd of ['(cd web && npm test) 2>&1', '(cd web; npm test) > out.txt 2>&1', '(npm test) &> "$LOG"'])
+    expect(xpFor(cmd)).toEqual(cheer)
+  for (const cmd of ['(cd web && npm test) 2>&1 | tail -20', '(cd web; pytest -q) 2>&1 | tee out.txt; ls']) {
+    expect(classify('Bash', cmd, false, 0, '5 passed in 0.1s')).toEqual(cheer)
+    expect(classify('Bash', cmd, false, 0, '1 failed, 4 passed in 0.1s').happenings).toEqual(['tool-error'])
+  }
+  expect(newCommits('(cd web && git commit --amend) 2>&1 | tail -3')).toEqual([false])
+})
+
 test('a subshell, `timeout`, a path to the runner, a quoted env value and `test:*` scripts still run a test', () => {
   for (const cmd of [
     '(cd plugin && npm test)',

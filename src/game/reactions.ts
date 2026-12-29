@@ -426,9 +426,9 @@ const commandAt = (text: string) => {
   let rest = asElsewhere(words(text).join(' '))
   for (let next = rest.replace(PREFIX, ''); next !== rest; next = rest.replace(PREFIX, '')) rest = asElsewhere(next)
   rest = rest.replace(NODE, 'node ')
-  // The `)` closing a subshell: `(cd x && npm test)`.
+  // The `)` closing a subshell: `(cd x && npm test)`, and `(cd x && npm test) 2>&1`.
   const count = (c: string) => rest.split(c).length - 1
-  return rest.endsWith(')') && count(')') > count('(') ? rest.slice(0, -1).trimEnd() : rest
+  return count(')') > count('(') ? rest.replace(/ ?\)(?=(?: ?[\d&]*[<>][^)]*)?$)/, '') : rest
 }
 
 // The commands whose success or failure is the whole command's: the ends of the pipelines in the last list
