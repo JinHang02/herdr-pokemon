@@ -92,7 +92,7 @@ const READS = {
     "Each shell command and its result, subagents and compactions. Whether a command failed is read from Codex's own log of the session.",
   pi: 'Each shell command and its result, failed edits, subagents and compactions.',
 }
-const KEEPS = `Only what happened, when, in which terminal, failures in a row and, from the result, a commit's short id, in ${HOME}. The game's save keeps the last 200 of those ids.`
+const KEEPS = `Only what happened, when, in which terminal, failures in a row and, from the result, a commit's short id, in ${HOME}. The game's save keeps the last 200 of those ids, the time of the first note, how far the notes are read, and for some minutes when and where subagents' tests passed and notes of an agent Herdr doesn't show yet.`
 const PI_STAYS = 'Your other extensions and your settings stay as they are.'
 const factsOf = (agent: Agent, how: How): Fact[] =>
   how === 'connect'
@@ -124,7 +124,7 @@ const factsOf = (agent: Agent, how: How): Fact[] =>
         {
           icon: 'box',
           title: 'Stays',
-          text: `The notes in ${HOME}: delete that folder if you like. The last 200 commit ids stay in the game's save.`,
+          text: `The notes in ${HOME}: delete that folder if you like. The last 200 commit ids stay in the game's save, with the time of the first note and how far they were read.`,
         },
       ]
 const NOTES: Record<How, { [agent in Agent]?: string }> = {
