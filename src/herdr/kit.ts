@@ -1904,13 +1904,14 @@ export function frame(ui: Ui, props: FrameProps): Element {
   ui.startSide()
   const parts = ui.stops
   ui.stops = []
+  const tabHeight = size.isSmall ? Math.min(58, Math.floor((size.height - 45) / 5)) : 68
   const tab = ([to, name]: [Family, string]): Element => {
     const isHere = to === family
     const ink = isHere ? p.ink : fam.ink
     return pressable(
       ui,
       v_flex()
-        .h(size.isSmall ? 58 : 68)
+        .h(tabHeight)
         .flex_none()
         .gap(4)
         .items_center()
@@ -1948,7 +1949,12 @@ export function frame(ui: Ui, props: FrameProps): Element {
     .gap(size.isSmall ? 5 : 8)
     .children(FAMILIES.map(tab))
     .child(div().flex_1())
-    .child(div().text_center().text_size(12).font_bold().text_color(fam.ink).whitespace_nowrap().child(props.money))
+    // In a low window there is no room for it: the Mart tells it too.
+    .when(!size.isSmall || size.height >= 360, el =>
+      el.child(
+        div().text_center().text_size(12).font_bold().text_color(fam.ink).whitespace_nowrap().child(props.money),
+      ),
+    )
   ui.stops.push(...parts)
   const dark: Color = p.isDark ? '#3f3a49' : '#17131a'
   const shut = pressable(

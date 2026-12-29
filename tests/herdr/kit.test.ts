@@ -1204,3 +1204,20 @@ test('three signs on a small card end above its name, or are beside it', () => {
     top += boxOf(line, width).h
   }
 })
+
+test('the five tabs are whole in a window of any height, and the money is whole or not there', () => {
+  for (const height of [298, 305, 333, 340, 355, 366, 400, 500, 640]) {
+    const ui = new K.Ui(context, height * 1.6, height)
+    ui.begin('dex')
+    const find = (el: any): any =>
+      el?.of && (el.of.w?.[0] === ui.size.rail && el.of.py ? el.of : el.of.kids.map(find).find(Boolean))
+    const rail = find(
+      K.frame(ui, { money: '1', onGo() {}, onShut() {}, children: [], side: K.section(ui, 'Evolution', []) }),
+    )
+    const parts = rail.kids.filter((it: any) => !it.of.flex_1)
+    const tall = parts.reduce((sum: number, it: any) => sum + (it.of.h?.[0] ?? 18), 0)
+    const all = tall + 2 * rail.py[0] + (rail.kids.length - 1) * rail.gap[0]
+    assert.ok(all <= height, `${all} in ${height}`)
+    assert.ok(parts[0].of.h[0] >= 48, `${parts[0].of.h[0]} in ${height}`)
+  }
+})
