@@ -12,7 +12,7 @@ const made = fs.mkdtempSync('/private/tmp/herdr-kit-')
 process.once('exit', () => fs.rmSync(made, { recursive: true, force: true }))
 export const mod = path.join(made, 'pokemon')
 fs.mkdirSync(mod)
-build(mod, path.join(import.meta.dirname, '../../src/herdr/kit.ts'))
+build(mod, path.join(import.meta.dirname, '../../src/herdr/tiles.ts'))
 fs.cpSync(path.join(import.meta.dirname, 'kit-mod'), mod, { recursive: true })
 export const cap = 200_000
 
@@ -75,7 +75,7 @@ export default async function ({ app, run, state, until, shot, status }) {
     ]) {
       await ask('strip', 'open', { width, height })
       await sleep(200)
-      for (const page of ['dex', 'box', 'mart', 'region']) {
+      for (const page of ['dex', 'box', 'mart', 'region', 'tiles']) {
         await set({ page })
         await picture(`kit-${page}-${theme}-${width}`)
       }
@@ -83,6 +83,14 @@ export default async function ({ app, run, state, until, shot, status }) {
       assert.deepEqual([Math.round(size.width), Math.round(size.height)], [width, height])
       spent.push(Math.ceil(most + mostRows))
       console.log(`${theme} ${width}: rows of ${faces} cards made, at most ${mostRows.toFixed(1)} ms at once`)
+      // The ⋯ button's menu lies over it, inside the window.
+      await set({ page: 'tiles' })
+      await ask('window', 'go', 'more')
+      await key('enter', 'down')
+      assert.equal((await tally()).open, 'more')
+      await picture(`kit-more-${theme}-${width}`)
+      await key('escape')
+      assert.deepEqual([(await tally()).open, (await tally()).at], ['', 'more'])
       if (width === 640) {
         // The side by its own keys, to its end and back: nothing of it is out of reach.
         await set({ page: 'dex', isWide: true, chosen: '4' })
