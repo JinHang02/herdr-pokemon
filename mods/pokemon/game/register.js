@@ -1097,7 +1097,7 @@ async function setLead($                 , query        )                  {
     }
     const s = recordSeen(latest, caught.species, caught.isShiny, Date.now())
     isCaught = true
-    text = `${caught.isShiny ? '✨ Shiny! ' : ''}A wild ${displayName(caught.species, caught.form)} (Lv ${levelNow(caught)}) appeared! It's your new lead.`
+    text = `${caught.isShiny ? '✨ Shiny! ' : ''}A wild ${displayName(caught.species, caught.form)}, Lv ${levelNow(caught)}! It's your new lead.`
     if (gone) text += ` ${nameOf(gone)} (Lv ${levelWithLedger(gone)}) went into the PC Box.`
     return {
       ...s,
@@ -2322,7 +2322,7 @@ async function spawnWild($                 , query = '', isOwn = false)         
     closeMart($)
     closeMenu($)
     const text = welcome() 
-    $.ui.toast(text, { timeoutMs: /ball\.$/i.test(text) ? 3000 : LONG_TOAST_MS })
+    $.ui.toast(text, { timeoutMs: asksClick.get(text) .isShort ? 3000 : LONG_TOAST_MS })
     await mutate($, s => recordSeen(s, pick.species, isShiny, Date.now()))
   } catch (err) {
     await report($, err)
@@ -2336,24 +2336,52 @@ const orFight = () => {
 }
 
 /**
+ * The texts that ask for a click, noted as they are made: who has to be there still for one that waited, if anyone, and
+ * whether there is so little to read that it goes early.
+ */
+export const asksClick = new Map                                             ()
+
+/** What is told as `name` steps out, in one line. `ball` has its article; `waits` and `better` name a ball. */
+export function askText(of   
+              
+               
+                   
+              
+               
+                
+                 
+ )         {
+  const { name, level, isShiny, ball, lead, waits, better } = of
+  const weaken = lead ? `, or click ${lead} to weaken it first` : ''
+  const more = waits ? ` Your ${waits}.` : better ? ` ${better[0] .toUpperCase()}${better.slice(1)} is better now.` : ''
+  const text = `${isShiny ? '✨ Shiny! ' : ''}A wild ${name}, Lv ${level}! Click it to throw ${ball}${weaken}.${more}`
+  asksClick.set(text, { who: `${name}, Lv ${level}`, isShort: !lead && !more })
+  return text
+}
+
+/**
  * What is told of the visitor that stepped out: the ball a click throws now, and why where that isn't the one in use, or
  * which other of yours would do better. Null with nobody there.
  */
 export function welcome()                {
   if (!wild) return null
   const { name, isShiny } = wild.mon
-  const told = `${isShiny ? '✨ Shiny! ' : ''}A wild ${name} (Lv ${wild.level}) appeared! Click it to throw`
+  const lead = save.party[0]
+  const told = { name, level: wild.level, isShiny, ...(hasFought || !lead ? {} : { lead: callOf(lead) }) }
   const balls = ballSign()
-  if (!balls) return `${told} a ball${orFight()}.`
+  if (!balls) return askText({ ...told, ball: 'a ball' })
   const rowOf = (id        ) => balls.rows.find(r => r.id === id) 
   const [flies, mine] = [rowOf(balls.next), rowOf(balls.inUse)]
   const better = balls.rows
     .filter(r => r.count && r.on && r.chance  > flies.chance )
     .sort((a, b) => b.chance  - a.chance )[0]
-  const more = !mine.off
-    ? better && ` Your ${better.name} is better now: ${better.on}.`
-    : ` Your ${mine.name} waits ${BALLS[mine.id] .waits}.`
-  return `${told} ${withArticle(flies.name)}${orFight()}.${more ?? ''}`
+  return askText({
+    ...told,
+    ball: withArticle(flies.name),
+    ...(mine.off
+      ? { waits: `${mine.name} waits ${BALLS[mine.id] .waits}` }
+      : better && { better: withArticle(better.name) }),
+  })
 }
 
 // A click with a visitor there: on it, or beside all, a ball flies; on one of the party its moves open. What is open
@@ -2534,7 +2562,9 @@ async function breakFree($                 , it         , ball        , flees   
   // The next ball may have caught it by then, or it broke out of that too.
   if (!(more || weaken) || (!flees && (wild?.mon !== it.mon || wild.broke !== nth))) return
   const canThrow = !flees && (!pitch || pitch.phase === 'burst')
-  const text = `${it.mon.name} ${flees ? 'ran away.' : 'broke free!'}${more}${weaken || (canThrow ? ' Click it to try again.' : '')}`
+  const again = weaken || (canThrow ? ' Click it to try again.' : '')
+  const text = `${it.mon.name} ${flees ? 'ran away.' : 'broke free!'}${more}${again}`
+  if (again === ' Click it to try again.') asksClick.set(text, {})
   $.ui.toast(text, { timeoutMs: LONG_TOAST_MS })
 }
 
@@ -2706,7 +2736,7 @@ function defeat($                 )       {
     },
   }
 }
-const gone = ({ name }     ) => `The wild ${name} fainted and is gone.`
+export const gone = ({ name }                  ) => `The wild ${name} fainted.`
 // None of those who fought is left once a new game was started over there: its party has no part in it.
 const isOurs = (s      , { levels }     ) => [...levels.keys()].some(id => isOwned(s, id))
 async function payWin($                 , win     ) {
