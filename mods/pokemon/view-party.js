@@ -76,9 +76,8 @@ const panelOf = (ui    ) => {
   return ui.size.height - headOf(ui) - high - words - ui.size.pad
 }
 
-// The level, or a stone in the Bag: whatever makes its tile yellow.
-export const canEvolve = (m     , { growth }                           ) =>
-  m.ready === 'yes' || (growth ?? []).some(g => g.item && g.item.count > 0 && !g.off)
+// By its level, or by a stone in the Bag: whatever can be pressed on its tile.
+const canEvolve = ({ growth }           ) => Boolean(growth?.some(g => !g.off && g.item?.count !== 0))
 
 function big(hands     , m     , width        )          {
   const { desk, s, ui } = hands
@@ -96,7 +95,7 @@ function big(hands     , m     , width        )          {
   const pills                                                             = []
   if (!m.at) pills.push(['Lead', paint.ink, paint.field])
   if (m.isShiny) pills.push(['Shiny', GOLD.fill, GOLD.ink, 'shiny'])
-  if (canEvolve(m, all)) pills.push(['Can evolve', p.family.party.fill, p.family.party.ink])
+  if (canEvolve(all)) pills.push(['Can evolve', p.family.party.fill, p.family.party.ink])
   // Where the longest of them ends, with its icon and edge: some pictures go to their very edge.
   const ends = pills.map(([text, , , sign]) => start + widthOf(text) * 12 + (sign ? 30 : 14))
   const from = isLow ? Math.ceil(Math.max(0, ...ends)) : 0
@@ -262,7 +261,7 @@ function big(hands     , m     , width        )          {
       ),
     {
       id: m.id,
-      label: [speechOf(m), canEvolve(m, all) && 'can evolve', all.toNext].filter(Boolean).join(', '),
+      label: [speechOf(m), canEvolve(all) && 'can evolve', all.toNext].filter(Boolean).join(', '),
       onPress: choose,
       radius,
       group: 'party',
