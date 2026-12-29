@@ -74,10 +74,8 @@ const Dialog                             = (p, s) => {
       return s.post({ typed })
     }
     const ch = typedBy(e)
-    // A letter the field won't take is not kept either, or a Backspace after it would seem to do nothing.
-    if (ch === null || [...typed].length >= (p.max ?? Infinity)) return
-    // A run typed fast or pasted comes as one key: cut it at the field's end, as the model would.
-    typed = [...(typed + ch)].slice(0, p.max).join('')
+    if (ch === null) return
+    typed += ch
     keep()
     s.post({ typed })
   })
