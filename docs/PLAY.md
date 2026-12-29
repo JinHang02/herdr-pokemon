@@ -32,7 +32,7 @@ Balls are free and never run out; one flies at a time. Catching and petting need
 ## The rules in numbers
 
 - **Levels:** level 10 takes 324 XP in all, level 50 takes 9,604, and level 100, the highest, 39,204.
-- **Friendship** is full, 100%, after 10 hours together in the party.
+- **Friendship** is full, 100%, after 10 hours together in the party. Each commit or passing test run counts as 10 minutes, and a Soothe Bell adds half.
 - **The next region:** its ferry ticket costs ₽150,000 and is on sale once you have seen 60% of the region before it.
 - **Money:** you start with ₽3,000. A Fire Stone costs ₽3,000, a Rare Candy ₽4,800.
 - **Room:** the Bag holds 999 of each item, the PC Box 960 Pokémon.

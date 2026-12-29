@@ -6,9 +6,19 @@ import fs from 'node:fs'
 import { test } from 'node:test'
 
 import { FRIENDSHIP_MS } from '../../src/game/evolution'
+import { befriend, WORK_MS } from '../../src/game/friendship'
 import { itemById, MAX_BAG } from '../../src/game/items'
 import type { Save } from '../../src/game/save'
-import { formatBag, formatBox, formatParty, MAX_BOX, MAX_LEVEL, STARTING_MONEY, xpForLevel } from '../../src/game/save'
+import {
+  addTogether,
+  formatBag,
+  formatBox,
+  formatParty,
+  MAX_BOX,
+  MAX_LEVEL,
+  STARTING_MONEY,
+  xpForLevel,
+} from '../../src/game/save'
 import { SPECIES } from '../../src/game/species-data'
 import { SEEN_SHARE, TICKET_PRICE, TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import { boxed, deskFor, inParty, saveOf } from '../desk-sample'
@@ -229,9 +239,17 @@ test('docs/PLAY.md tells the rules with the numbers of the game', () => {
     `level 10 takes ${n(xpForLevel(10))} XP in all, level 50 takes ${n(xpForLevel(50))}`,
     `level ${MAX_LEVEL}, the highest, ${n(xpForLevel(MAX_LEVEL))}.`,
     `is full, 100%, after ${FRIENDSHIP_MS / HOUR} hours together`,
+    `Each commit or passing test run counts as ${WORK_MS / 60_000} minutes, and a Soothe Bell adds half.`,
     `costs ${yen(TICKET_PRICE)} and is on sale once you have seen ${SEEN_SHARE * 100}% of the region before it`,
     `start with ${yen(STARTING_MONEY)}. A Fire Stone costs ${cost('fire-stone')}, a Rare Candy ${cost('rare-candy')}.`,
     `holds ${MAX_BAG} of each item, the PC Box ${MAX_BOX} Pokémon`,
   ])
     assert.ok(guide.includes(rule), rule)
+  const pair = [boxed('plain', 'eevee', 1), boxed('bell', 'eevee', 1, { heldItem: 'soothe-bell' })]
+  const together = { at: 1, ms: {} }
+  for (const { ...ms } of [
+    befriend({ at: 0, xp: {}, money: 0 }, {}, pair, 100).friendship,
+    addTogether(together, saveOf({ party: pair }), 101).ms,
+  ])
+    assert.deepEqual(ms, { plain: 100, bell: 150 })
 })
