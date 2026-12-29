@@ -371,3 +371,15 @@ test('the signs in place of pictures still on their way have the ink of a tile t
   assert.ok(count > 8, `${count}`)
   assert.deepEqual([...wrong], [])
 })
+
+test('in the PC Box the one of the party that is chosen has its frame, and no other', () => {
+  const desk = lead('golbat', 40)
+  const isFramed = (el: any, ink: string): boolean =>
+    Boolean(el?.of) &&
+    ((el.of.border?.[0] > 0 && el.of.border_color?.[0] === ink) || el.of.kids.some((kid: any) => isFramed(kid, ink)))
+  for (const at of [...desk.party, desk.box[0]!].map(m => m.id)) {
+    const { ui, parts } = page('box', desk, at, BIG)
+    const framed = desk.party.filter(m => isFramed({ of: parts.get(m.id) }, ui.p.ink)).map(m => m.id)
+    assert.deepEqual(framed, desk.party.some(m => m.id === at) ? [at] : [])
+  }
+})

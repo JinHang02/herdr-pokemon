@@ -618,7 +618,7 @@ function party(hands: Box, m?: Mon): Element {
           id: mon.id,
           zone: PARTY,
           height,
-          isChosen: mon === m,
+          isChosen: mon.id === m?.id,
           sub: `Lv ${mon.level}`,
           onPress: () => hands.set({ ...still(s), at: mon.id, aim: undefined }),
           menu: () => {
