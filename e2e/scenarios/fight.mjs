@@ -45,7 +45,8 @@ export const fight = parts => async box => {
   // with them too, and the one before has been paid for.
   let visits = 0
   const comesAlone = async () => {
-    await drawn(s => !s.ball && !s.wild && !s.plays)
+    // The first tick sets when the next one comes: minutes that pass before it bring nobody.
+    await drawn(s => s.ticks > 0 && !s.ball && !s.wild && !s.plays)
     run(`pokemon.dice ${0.5 + ++visits / 100}`)
     say('pokemon-play day clear meadow')
     run('pokemon.later 1200000')
@@ -69,11 +70,10 @@ export const fight = parts => async box => {
     }
     throw new Error(`no click reached ${species}: ${JSON.stringify(now())}`)
   }
-  // Over those that lie, and not where `standing` may be in front.
-  const clickWild = standing => {
-    const { wild, height } = now()
-    const x = Math.round(wild.x) + 13
-    if (Math.abs(x - standing.x - 12) > 16) run(`pokemon.click ${x} ${Math.round(height / 7) - 15}`)
+  // By the sign over its head, which nobody ever stands before; at an edge the sign stays in sight.
+  const clickWild = () => {
+    const { wild, width } = now()
+    run(`pokemon.click ${Math.min(Math.max(Math.round(wild.x) + 13, 11), Math.floor(width / 7) - 11)} 6`)
   }
   const opens = async (species, name) => {
     await drawn(s => !s.plays)
@@ -249,10 +249,13 @@ export const fight = parts => async box => {
       await opens(species, name)
       while (!now().fight?.party[i].isDown && now().plays !== 'escape') {
         await drawn(s => !s.plays && isOpen(name)(s))
-        await presses(movesOf(now()).at(-1))
+        // Each hit back takes over a third of Abra: this one is the last it can take, and a ball for it comes too late.
+        // Clicked right behind the move, without a look between them: however slow it is here, the hit plays by then.
+        const isLast = i === 2 && now().fight.party[2].hp < 36
+        await presses(movesOf(now()).at(-1), isLast)
+        if (isLast) (clickWild(), await till(s => s.plays))
+        while (isLast && now().plays === 'hit') (clickWild(), await sleep(300))
         await till(s => !s.plays || s.fight?.party[i].isDown || s.plays === 'faint' || s.plays === 'escape')
-        // A ball for it while the last one falls comes too late.
-        for (let n = 0; i === 2 && n < 4 && now().plays === 'faint'; n++) (clickWild(now().party[2]), await sleep(150))
         if (now().plays === 'faint') await film(`fight-faints-${i}`, s => s.plays !== 'faint', 4000)
       }
       if (i) continue
@@ -374,43 +377,56 @@ export const fight = parts => async box => {
     assert.equal(theirs().box.length, 2)
     await look('share-caught')
 
-    // The line is cut in the middle of a hit, and the fight goes on.
-    await comesAlone()
-    const { name, level } = now().wild
-    const both = first.level + level
-    assert.notEqual(level, first.level, 'each its own')
-    await opens('eevee', 'Eevee')
-    await looked()
-    await presses(movesOf(now()).at(-1))
-    den.cut()
-    await drawn(s => !s.plays)
-    assert.equal(now().trouble, null, 'not known yet')
-    assert.ok(now().fight.wild < 100, 'the hit counts')
-    await fells('mewtwo', 'Mewtwo')
-    await film('share-cut', s => s.trouble && s.toasts.at(-1).includes('is gone'), 8000)
-    await told(`The wild ${name} fainted and is gone. The XP follow as soon as your party can be reached.`)
-    await drawn(s => s.trouble, 30_000)
-    await look('share-waiting')
-    assert.equal(now().plays, null, 'nothing plays behind the notice')
-    den.mend()
-    // Written before the notice goes, a message tells of them, else the signs over their heads.
-    const late = `The XP for the wild ${name} are here: +${level} for each of your party.`
-    let signs = 0
-    await film(
-      'share-xp',
-      s => {
-        assert.ok(!s.trouble || !s.plays, 'nothing plays behind the notice')
-        if (s.plays === 'xp') signs = 1
-        return !s.trouble && !s.plays && (signs || s.toasts.includes(late))
-      },
-      25_000,
-    )
-    await look('share-paid')
-    await isPaid(both)
-    assert.equal(signs + now().toasts.filter(text => text === late).length, 1, 'seen once')
-    assert.equal(gone().length, 2, 'told once')
-    await drawn(isOver)
-    await look('share-back')
+    // The line is cut in the middle of a hit, and the fight goes on; then it is down for so long before the hit that
+    // defeats that the save has to be read anew for the payment.
+    let all = first.level
+    for (const [nth, name] of ['share', 'share-down'].entries()) {
+      await comesAlone()
+      const { name: foe, level } = now().wild
+      all += level
+      if (nth) {
+        await opens('mewtwo', 'Mewtwo')
+        const { at: from } = await looked()
+        den.cut()
+        await sleep(Math.max(0, from + 5600 - Date.now()))
+      } else {
+        assert.notEqual(level, first.level, 'each its own')
+        await opens('eevee', 'Eevee')
+        await looked()
+        await presses(movesOf(now()).at(-1))
+        den.cut()
+        await drawn(s => !s.plays)
+        assert.ok(now().fight.wild < 100, 'the hit counts')
+      }
+      assert.equal(now().trouble, null, 'not known yet')
+      await fells('mewtwo', 'Mewtwo')
+      await film(`${name}-cut`, s => s.trouble && s.toasts.at(-1).includes('is gone'), 8000)
+      await told(`The wild ${foe} fainted and is gone. The XP follow as soon as your party can be reached.`)
+      await drawn(s => s.trouble, 30_000)
+      await look(`${name}-waiting`)
+      assert.equal(now().plays, null, 'nothing plays behind the notice')
+      den.mend()
+      // Written before the notice goes, a message tells of them, else the signs over their heads.
+      const late = `The XP for the wild ${foe} are here: +${level} for each of your party.`
+      const before = now().toasts.length
+      const isTold = s => s.toasts.slice(before).includes(late)
+      let signs = 0
+      await film(
+        `${name}-xp`,
+        s => {
+          assert.ok(!s.trouble || !s.plays, 'nothing plays behind the notice')
+          if (s.plays === 'xp') signs = 1
+          return !s.trouble && !s.plays && (signs || isTold(s))
+        },
+        25_000,
+      )
+      await look(`${name}-paid`)
+      await isPaid(all)
+      assert.equal(signs + Number(isTold(now())), 1, 'seen once')
+      assert.equal(gone().length, 2 + nth, 'told once')
+      await drawn(isOver)
+      await look(`${name}-back`)
+    }
 
     // Cut and back with it still out: it is as hurt as it was.
     await comes('snorlax')
@@ -447,7 +463,7 @@ export const fight = parts => async box => {
     await told('The wild Snorlax fainted and is gone. No XP: you called it with a command.')
     await drawn(isOver)
     await sleep(11_000)
-    assert.deepEqual([xpThere().slice(0, 2), theirs().party[2].xp], [paid(both).slice(0, 2), save.box[0].xp])
+    assert.deepEqual([xpThere().slice(0, 2), theirs().party[2].xp], [paid(all).slice(0, 2), save.box[0].xp])
     await look('share-over')
   }
 }
