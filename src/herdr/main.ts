@@ -1254,6 +1254,7 @@ export default class Pokemon extends View {
       out: strip?.out,
       signs: strip && [...strip.presses.keys()],
       said: strip?.said,
+      words: strip?.fight?.words?.text,
       money: strip?.money,
       box: boxState(),
       connect: connectState(),

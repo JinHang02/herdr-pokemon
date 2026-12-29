@@ -321,6 +321,7 @@ test('all have fainted: no ball flies, also not one clicked in that hit, it esca
   const [it] = all as any
   it.use('great-ball')
   await calls(it, 'mewtwo')
+  news(it)
   for (let last = 100, hp = 100; hp > 0;) {
     await idle(it)
     await hits(it)
@@ -332,16 +333,15 @@ test('all have fainted: no ball flies, also not one clicked in that hit, it esca
   await until(() => it.glance().plays === 'escape', 'it escapes')
   assert.equal(it.sign(), null)
   await it.click(CATCHES)
-  assert.match(news(it).at(-1)!, /^Too late: Mewtwo is already running\.$/)
+  await until(() => it.fight()?.words?.text.startsWith('Too late'), 'the strip says why no ball flew')
+  assert.equal(it.fight().words.text, 'Too late for your Great Ball! Mewtwo runs away.')
   await until(() => !it.glance().wild, 'it is gone')
   assert.equal(it.glance().ball, null)
-  assert.ok(
-    told(it, "Mewtwo got away. Your party was only resting. Your Great Ball didn't fly: it was too late.").length,
-  )
   assert.equal(it.glance().plays, 'get-up')
   await idle(it)
   await advance(5000)
   assert.deepEqual([it.glance().fight, saved().bag, xpOf('caterpie')], [null, { 'great-ball': 2 }, xpForLevel(5)])
+  assert.deepEqual(it.toasts, [], 'the strip says it all')
 })
 
 test('once the last that stands has left the party no ball flies either, however soon it is clicked', async t => {
@@ -404,11 +404,13 @@ test('its moves go with the one that leaves the party: the next click beside thr
 })
 
 test('a defeat that cannot be written yet is told at once, without XP; they come, once, when it is', async t => {
-  const { all, comes, fells, idle, advance, xpOf, line } = await shared(t, strong(), {}, { ids: ['b'] })
+  const { all, cores, comes, fells, idle, advance, xpOf, line } = await shared(t, strong(), {}, { ids: ['b'] })
   const [it] = all as any
   await comes(it)
   const { name } = it.glance().wild
-  line.cut.b = Infinity
+  // The answer to the payment is lost, and the line with it.
+  cores.dropNext = 'before'
+  line.cutMs = Infinity
   await fells(it)
   await idle(it)
   await advance(2000)
@@ -419,6 +421,45 @@ test('a defeat that cannot be written yet is told at once, without XP; they come
   let pops = 0
   for (let n = 0; n < 100; n++) (await advance(100), (pops ||= Number(it.glance().plays === 'xp')))
   assert.deepEqual([pops, told(it, 'is gone').length, xpOf('charizard')], [1, 1, XP[0]! + 5])
+})
+
+test('the end of a visit is told once: when all has played, or in one message where nobody could see it', async t => {
+  for (const cut of ['', 'window', 'hide'] as const) {
+    // Eevee is 7 XP short of a level.
+    const party = [mon('charizard', 90), mon('eevee', 20, { xp: xpForLevel(21) - 5 })]
+    const { all, comes, fells, idle, until, advance } = await shared(t, party)
+    const [it] = all as any
+    await comes(it)
+    const { name } = it.glance().wild
+    news(it)
+    await fells(it)
+    if (cut === 'window') await it.window(true)
+    if (cut === 'hide') await it.hide()
+    const end = `The wild ${name} fainted and is gone. +5 XP for each of your party.`
+    if (!cut) {
+      await until(() => it.glance().plays === 'xp', 'the XP play')
+      await until(() => it.glance().plays !== 'xp' || assert.deepEqual(it.toasts, []), 'they have played')
+    }
+    await idle(it)
+    await advance(5000)
+    assert.deepEqual(it.toasts, [cut ? `${end} Eevee is Lv 21 now. Its hits take more.` : end], cut)
+    t.mock.restoreAll()
+  }
+})
+
+test('one that gets away with nobody looking is told, once', async t => {
+  const { all, calls, hits, until, advance } = await shared(t, [mon('caterpie', 5)])
+  const [it] = all as any
+  await calls(it, 'mewtwo')
+  news(it)
+  for (let n = 0; n < 60 && it.glance().plays !== 'faint'; n++) {
+    await until(() => !it.fight()?.words, 'the words have gone')
+    await hits(it)
+    await until(() => !it.glance().plays || it.glance().plays === 'faint', 'the hits have played')
+  }
+  await it.window(true)
+  await advance(5000)
+  assert.deepEqual(it.toasts, ['Mewtwo got away. Your party was only resting.'])
 })
 
 test('a ball that breaks open in a fight: 1 in 10 flees, whatever its health, and all are well again without XP', async t => {
@@ -508,14 +549,20 @@ test('a click on one of yours opens its moves, again closes them, one beside clo
 })
 
 test('the first time a sign and the message say that you can fight, on this computer never again', async t => {
-  const { all, calls, hits, idle, advance, player } = await shared(t, [mon('charizard', 40)])
+  const { all, calls, hits, until, advance, player } = await shared(t, [mon('charizard', 90), mon('eevee', 5)])
   const [it] = all as any
   await calls(it, 'mewtwo')
   assert.equal(it.fight().hint, 'Fight with Charizard')
   assert.match(news(it).at(-1)!, /Click it to throw a ball, or click Charizard to weaken it first\.$/)
   await hits(it)
-  await idle(it)
-  assert.ok(told(it, 'Mewtwo is weaker. It is easier to catch now: click it to throw.').length)
+  const tip = 'Mewtwo is easier to catch now: click it to throw!'
+  await until(() => it.fight().words?.text === tip, 'it is said after the hit back')
+  assert.equal(it.glance().plays, null)
+  // A click on the one that fought brings its moves back.
+  await it.press({ moves: 0 })
+  assert.deepEqual([it.fight().words, it.fight().moves?.actor, it.toasts], [null, 0, []])
+  await hits(it)
+  await until(() => (assert.notEqual(it.fight()?.words?.text, tip), !it.glance().plays), 'the next hits have played')
   await advance(3000)
   it.close()
   const next: any = await player('a', it.files)

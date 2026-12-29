@@ -338,8 +338,10 @@ let row                                                                         
 let words                                                     = null
 // What plays, one after the other. All is settled as it is pressed: `land` and `end` only show it, and tell. They come at
 // once where nobody can see it play.
-                                                                                           
+                                                                                                          
 let steps         = []
+// To be told in one message once nothing plays: a message covers a third of the strip.
+let news           = []
 let playing                 = null
 // Clicked while something played or a ball flew: the visitor, or one of the party by its id. It comes right after.
 let wish                = null
@@ -2361,8 +2363,7 @@ function clickVisit($                 , click       ) {
   const isHit = on === 'wild'
   const id = on && !isHit ? fitted?.keys[on.party] : undefined
   if (id !== undefined) return openRow($, id)
-  if (isHit && (status.wild.isFleeing || steps[0]?.play.kind === 'escape'))
-    return $.ui.toast(`Too late: ${wild.mon.name} is already running.`)
+  if (isHit && (status.wild.isFleeing || steps[0]?.play.kind === 'escape')) return
   // It flies once the hits have played.
   if (steps.length) return void (isHit && (wish = WILD_KEY))
   if (!isHit && (row || menu)) return closeRow($)
@@ -2467,10 +2468,11 @@ function showCatch($                 ) {
   const isInParty = save.party.some(m => m.id === caught.id)
   const where = isInParty ? ' It joined your party.' : isOwned(save, caught.id) ? ' It was sent to the PC Box.' : ''
   const more = `${noneLeft(it)}${visitor.isOwn ? PAID : CALLED}`
+  const text = `Gotcha! ${mon.isShiny ? '✨ Shiny ' : ''}${mon.name} (Lv ${visitor.level}) was caught!${where}${more}`
+  // Where nobody sees the XP, in one with a level-up they bring.
+  if (visitor.isOwn && !isSeen()) news.push(text)
+  else $.ui.toast(text, { timeoutMs: LONG_TOAST_MS })
   if (visitor.isOwn) showXp($, visitor.levels )
-  $.ui.toast(`Gotcha! ${mon.isShiny ? '✨ Shiny ' : ''}${mon.name} (Lv ${visitor.level}) was caught!${where}${more}`, {
-    timeoutMs: LONG_TOAST_MS,
-  })
   feel('cheer')
   if (isInParty)
     background(
@@ -2587,8 +2589,8 @@ function showFight() {
 }
 
 function closeRow($                 ) {
-  if (row) $.ui.invalidate('ui.render')
-  row = null
+  if (row || words) $.ui.invalidate('ui.render')
+  row = words = null
   closeMenu($)
 }
 
@@ -2597,17 +2599,13 @@ function openRow($                 , id        ) {
   const m = save.party.find(p => p.id === id)
   if (!m || !wild || !status.wild || status.wild.rustle || status.wild.isFleeing) return
   if (steps.length || pitch) return void (wish = id)
-  const isOpen = row?.id === id
+  // Under words its moves are not there: a click brings them.
+  const isOpen = row?.id === id && !said()
   if (isOpen && tickNo - row .at < TWICE) return
   closeRow($)
   $.ui.invalidate('ui.render')
-  words = null
   if (isOpen) return
-  if (bout?.downs.includes(id)) {
-    const [name, foe] = [callOf(m), wild.mon.name]
-    say(id, `${name} rests until ${foe} is gone.`, 2200)
-    return $.ui.toast(`${name} has fainted, so it can't attack. It gets up as soon as ${foe} is gone.`)
-  }
+  if (bout?.downs.includes(id)) return say(id, `${callOf(m)} rests until ${wild.mon.name} is gone.`, 2200)
   row = { id, at: tickNo }
   bout ??= { wild: FULL, hp: new Map(), downs: [] }
   showFight()
@@ -2655,14 +2653,17 @@ function attack($                 , id        ) {
     n > 1 ? "It's super effective!" : n < 1 ? "It's not very effective…" : plain
   const used = `${name} used ${move.name}!`
   const back = left ? hitBack(foe, own) : null
+  const tip = () => {
+    if (isFirst) say(m.id, `${foeName} is easier to catch now: click it to throw!`, 3000)
+  }
   const ours       = {
     play: { kind: 'hit', by: 'party', actor, type: move.type, isFar: move.isFar, times },
     start: () => say(m.id, used),
     land: () => {
       now.wild = left
       say(m.id, effect(times, used), back ? undefined : 500)
-      if (isFirst && left) $.ui.toast(`${foeName} is weaker. It is easier to catch now: click it to throw.`)
     },
+    ...(!back && left && { end: tip }),
   }
   if (!left) return void enqueue($, ours, defeat($))
   if (!back) return void enqueue($, ours)
@@ -2675,6 +2676,7 @@ function attack($                 , id        ) {
       now.hp.set(m.id, hp)
       say(m.id, effect(back.times, answer), hp ? 700 : undefined)
     },
+    ...(hp && { end: tip }),
   }
   if (hp) return void enqueue($, ours, theirs)
   enqueue($, ours, theirs, {
@@ -2684,9 +2686,7 @@ function attack($                 , id        ) {
       row = null
     },
     end: () => {
-      if (isAllDown()) return
-      say(m.id, `${name} fainted. It's only resting.`, 1800)
-      $.ui.toast(`${name} fainted. It rests until ${foeName} is gone. The others can go on.`)
+      if (!isAllDown()) say(m.id, `${name} fainted. It's only resting.`, 1800)
     },
   })
 }
@@ -2705,7 +2705,7 @@ function defeat($                 )       {
     end: () => {
       wild = null
       status = { ...status, wild: null }
-      if (!isOwn) return $.ui.toast(`${gone(win)}${CALLED}`)
+      if (!isOwn) return tell($, `${gone(win)}${CALLED}`)
       // A new start has taken over.
       win = wins.find(w => w.id === id) 
       win.isGone = true
@@ -2724,11 +2724,9 @@ async function payWin($                 , win     ) {
 function tellWin($                 , win     ) {
   if (!win.isGone || win.isPaid === undefined) return
   wins = wins.filter(w => w !== win)
-  if (!win.isTold || !win.isPaid)
-    $.ui.toast(`${gone(win)}${win.isPaid ? PAID : " No XP: the save can't be written now."}`, {
-      timeoutMs: LONG_TOAST_MS,
-    })
-  if (win.isPaid) showXp($, win.levels)
+  if (!win.isPaid) return tell($, `${gone(win)} No XP: the save can't be written now.`)
+  if (!win.isTold) news.push(`${gone(win)}${PAID}`)
+  showXp($, win.levels)
 }
 
 // The computer that keeps the party can be out of reach for long.
@@ -2736,7 +2734,7 @@ async function tellLate($                 , win     ) {
   await $.clock.sleep(1000)
   if (!wins.includes(win)) return
   win.isTold = true
-  $.ui.toast(`${gone(win)} The XP follow as soon as your party can be reached.`, { timeoutMs: LONG_TOAST_MS })
+  tell($, `${gone(win)} The XP follow as soon as your party can be reached.`)
 }
 
 // Over those who were there. @param was their levels before.
@@ -2752,9 +2750,8 @@ function showXp($                 , was                     ) {
       xp: paid.map(({ m, actor }) => ({ actor, xp: earned(m, FIGHT_XP) })),
       levels: levels.map(({ actor, level }) => ({ actor, level })),
     },
-    start: () => {
-      const text = levels.map(({ m, level }) => `${callOf(m)} is Lv ${level} now. Its hits take more.`).join(' ')
-      if (text) $.ui.toast(text)
+    end: isSeen => {
+      if (!isSeen) news.push(...levels.map(({ m, level }) => `${callOf(m)} is Lv ${level} now. Its hits take more.`))
     },
   })
 }
@@ -2763,17 +2760,21 @@ function escape($                 ) {
   const { name } = wild .mon
   const last = bout .downs.at(-1) 
   row = null
-  let late = ''
   enqueue($, {
     play: { kind: 'escape', actor: keysNow().indexOf(last) },
     start: () => say(last, 'All of yours need a rest.'),
-    land: () => say(last, `${name} runs away!`),
-    end: () => {
+    land: () => {
       const { next, rows } = ballsHere()
-      if (wish === WILD_KEY) late = ` Your ${rows.find(r => r.id === next) .name} didn't fly: it was too late.`
+      const isLate = wish === WILD_KEY
+      say(
+        last,
+        isLate ? `Too late for your ${rows.find(r => r.id === next) .name}! ${name} runs away.` : `${name} runs away!`,
+      )
+    },
+    end: isSeen => {
       wild = null
       status = { ...status, wild: null }
-      $.ui.toast(`${name} got away. Your party was only resting.${late}`)
+      if (!isSeen) news.push(`${name} got away. Your party was only resting.`)
     },
   })
 }
@@ -2807,10 +2808,18 @@ function endVisit($                 ) {
   })
 }
 
+const isSeen = () => Boolean(band) && deskSince === null
+function tell($                 , ...more          ) {
+  news.push(...more)
+  if (steps.length || !news.length) return
+  $.ui.toast(news.join(' '), { timeoutMs: LONG_TOAST_MS })
+  news = []
+}
+
 function enqueue($                 , ...more        ) {
   steps.push(...more)
   $.ui.invalidate('ui.render')
-  if (!band || deskSince !== null) skipPlays($)
+  if (!isSeen()) skipPlays($)
   else if (!playing) startStep()
 }
 function startStep() {
@@ -2818,20 +2827,21 @@ function startStep() {
   playing = startPlay(steps[0].play)
   steps[0].start?.()
 }
-function endStep($                 ) {
+function endStep($                 , isSeen = true) {
   const it = steps.shift() 
   playing = null
   if (!it.isLanded) it.land?.()
-  it.end?.()
+  it.end?.(isSeen)
   showFight()
   if (!steps.length) followUp($)
   else if (!playing) startStep()
+  tell($)
 }
 // The rest without pictures: nobody can see them, or those they are of are no longer in their places.
 function skipPlays($                 ) {
   wish = null
   if (!steps.length) followUp($)
-  while (steps.length) endStep($)
+  while (steps.length) endStep($, false)
   words = null
 }
 function stepPlays($                 ) {

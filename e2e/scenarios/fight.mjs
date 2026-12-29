@@ -122,13 +122,16 @@ export const fight = parts => async box => {
     assert.deepEqual(movesOf(now()), ['move-thunderbolt', 'move-quick-attack'])
     assert.ok(now().said.includes('Thunderbolt, Electric type, super effective'))
     await look('fight-super-effective')
+    const news = now().toasts.length
     await presses('move-quick-attack')
     await film('fight-hit', s => !s.plays)
     const { fight: after, wild, stays } = now()
     assert.ok(after.wild < 100 && after.party[1].hp < 100, 'a hit, and one back')
     assert.deepEqual([after.party[0].hp, after.party[2].hp], [100, 100])
     assert.ok(stays > 0 && wild)
-    assert.ok(now().toasts.some(text => text.startsWith('Squirtle is weaker.')))
+    await drawn(s => s.words === 'Squirtle is easier to catch now: click it to throw!')
+    assert.equal(now().toasts.length, news, 'no message over the fight')
+    await look('fight-easier')
     await drawn(isOpen('Pikachu'))
     assert.ok(!now().signs.includes('hint'))
     noNumbers()
@@ -172,9 +175,11 @@ export const fight = parts => async box => {
       if (now().said.some(text => text.includes('Press again'))) run(`pokemon.sign ${id}`)
       await till(s => !s.plays || s.plays === 'wild-faint')
     }
+    const { toasts } = now()
     await film('fight-defeat', s => !s.wild && !s.plays)
-    await told('Eevee is Lv 40 now. Its hits take more.')
-    assert.ok(now().toasts.includes(`The wild ${first} fainted and is gone. +5 XP for each of your party.`))
+    // Not before all has been seen, the level-up too.
+    await told(`The wild ${first} fainted and is gone. +5 XP for each of your party.`)
+    assert.equal(now().toasts.length, toasts.length + 1)
     await drawn(isOver)
     await isSaved(() => String(xps()) === String(paid(5)))
     await look('fight-defeated')
@@ -218,9 +223,10 @@ export const fight = parts => async box => {
 
   if (parts.includes('faint')) {
     // Three weak ones against a strong one: one rests and says why, then all do, and it takes fright and runs.
-    await anew([at('a', 'bulbasaur', 5), at('b', 'caterpie', 5), at('c', 'abra', 10)], { fought: true })
+    await anew([at('a', 'bulbasaur', 6), at('b', 'caterpie', 5), at('c', 'abra', 14)], { fought: true })
     const before = xps()
     await comes('charizard')
+    const news = now().toasts.length
     for (const [i, species, name] of [
       [0, 'bulbasaur', 'Bulbasaur'],
       [1, 'caterpie', 'Caterpie'],
@@ -234,15 +240,15 @@ export const fight = parts => async box => {
         if (now().plays === 'faint') await film(`fight-faints-${i}`, s => s.plays !== 'faint', 4000)
       }
       if (i) continue
-      await told('Bulbasaur fainted. It rests until Charizard is gone. The others can go on.')
+      await drawn(s => s.words === "Bulbasaur fainted. It's only resting.")
       await look('fight-rests')
-      await click('bulbasaur', s => s.toasts.at(-1).startsWith('Bulbasaur has fainted'))
+      await click('bulbasaur', s => s.words === 'Bulbasaur rests until Charizard is gone.')
       await look('fight-says-why')
       assert.deepEqual(movesOf(now()), [])
     }
     await film('fight-escape', isOver, 16_000)
     await drawn(isOver)
-    assert.ok(now().toasts.includes('Charizard got away. Your party was only resting.'))
+    assert.equal(now().toasts.length, news, 'the strip says it all')
     assert.deepEqual(xps(), before)
     await look('fight-all-up')
   }
