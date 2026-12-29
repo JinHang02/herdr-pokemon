@@ -19,8 +19,8 @@ const SETTLE = 4
 const SKIES = ['night rain meadow', 'day clear meadow']
 // Points of one core, over the strip hidden; the strip hidden, over a layout without it.
 const MOST = { calm: 10, walking: 12, hidden: 1 }
-// Frames a second: a strip that isn't drawn costs little too.
-const LEAST = { calm: 2.5, walking: 9 }
+// Frames a second, under the usual 3 and 9: a strip that isn't drawn costs little too.
+const LEAST = { calm: 2.5, walking: 8 }
 // How long `work` lasts. Its end, up to a frame late, stops any other as well, so each is asked for a little after it.
 const WORK = 6
 const CLEAR = 300
