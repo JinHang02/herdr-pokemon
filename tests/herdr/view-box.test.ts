@@ -502,7 +502,7 @@ test('items: taken from both, given in the party, only those that are held', () 
   const lead = actionsOf(at(kanto, { at: 'p0' }), kanto)
   assert.deepEqual(lead.item, { label: 'Take Lucky Egg', act: { do: 'take', id: 'p0' } })
   const pikachu = actionsOf(at(kanto, { at: 'p2', edit: 'item' }), kanto)
-  assert.deepEqual(pikachu.item, { label: 'Give item', set: { edit: 'item', name: undefined } })
+  assert.deepEqual(pikachu.item, { label: 'Give item', set: { edit: 'item', name: undefined, alike: undefined } })
   assert.deepEqual(pikachu.gifts, [{ label: 'Lucky Egg, 1 in Bag', act: { do: 'give', id: 'p2', item: 'lucky-egg' } }])
   const boxed = kanto.box.find(m => m.held)!
   assert.match(actionsOf(at(kanto, { at: boxed.id }), kanto).item!.label, /^Take /)
@@ -530,7 +530,7 @@ test('a nickname: what is typed is saved, cleared, or refused with its reason', 
   assert.equal(badName('Volt', kanto.party[2]!, kanto), null)
   assert.deepEqual(actionsOf(at(kanto, { at: 'p2' }), kanto).name, {
     label: 'Change nickname',
-    set: { name: 'Volt', sent: undefined, edit: undefined },
+    set: { name: 'Volt', sent: undefined, edit: undefined, alike: undefined },
   })
   assert.equal(actionsOf(at(kanto, { at: 'p1' }), kanto).name.label, 'Give nickname')
 })
@@ -1229,6 +1229,47 @@ test('one of many of a kind is compared with the highest dozen, itself among the
   it.w.choose('p1')
   it.draw()
   assert.ok(!it.has('noalike') && it.has('candy'), 'nor with one of another kind')
+})
+
+test('a nickname, or what there is to give, asked for from the menu while those of a kind are compared opens in their place', () => {
+  const many = change(SAVES.kanto, s => ({
+    party: [{ ...s.box![0]!, id: 'p0', species: 'zubat', heldItem: undefined }],
+    box: [{ ...s.box![0]!, id: 'z0', species: 'zubat' }],
+  }))
+  for (const [word, part] of [
+    [/nickname$/, 'name'],
+    [/^Give item$/, 'noitem'],
+  ] as const) {
+    const it = open(many, { at: 'p0' })
+    it.press('alike')
+    assert.ok(it.has('noalike'))
+    clock += 600
+    it.w.deal(it.w.choices().find(c => word.test(c.label))!).onPress(cx)
+    it.draw()
+    assert.ok(it.has(part) && !it.has('noalike'), `${word}: ${it.ui.stops.map(s => s.id)}`)
+    it.key('escape')
+    assert.ok(!it.has(part) && !it.has('noalike'))
+  }
+})
+
+test('the comparison closes by its own cross, and by one Escape, and what was open before it is there again', () => {
+  const it = open(
+    change(SAVES.kanto, s => ({ party: [s.party![0]!, { ...s.party![0]!, id: 'p1' }] })),
+    { at: 'p1' },
+  )
+  it.press('alike')
+  it.press('noalike')
+  assert.deepEqual([it.has('noalike'), it.ui.at], [false, 'alike'])
+  for (const more of [{ edit: 'item' }, { name: 'two words' }] as const) {
+    it.w.set(more)
+    it.draw()
+    it.press('alike')
+    assert.ok(it.has('noalike'))
+    it.key('escape')
+    assert.deepEqual([it.has('noalike'), it.ui.at], [false, 'edit' in more ? 'gift-0' : 'name'])
+    it.key('escape')
+    assert.equal(box.escape!(it.s), null)
+  }
 })
 
 test('where each of a kind is, is said where they are compared', () => {

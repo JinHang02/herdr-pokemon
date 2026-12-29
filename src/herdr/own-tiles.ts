@@ -200,20 +200,21 @@ function growing(hands: Box, m: MonDetail, way: Way, { width, isSide }: Inner, h
   // It is in sight over the tiles as well, and on a narrow one two would be too small to tell.
   const isBoth = beside >= (isNarrow ? 40 : 28)
   const size = isBoth ? beside : Math.floor(Math.min(height, width - arrow - 4))
+  const ink = way.state === 'now' ? ui.p.family[ui.family].ink : undefined
   return h_flex()
     .flex_none()
     .gap(4)
     .items_center()
     .justify_center()
-    .when(isBoth, el => el.child(pictureOf(ui, pictureFor(hands, m, size), size)))
+    .when(isBoth, el => el.child(pictureOf(ui, pictureFor(hands, m, size), size, ink)))
     .child(
       growthArrow(ui, {
         ...(text ? { text } : {}),
         ...(item ? { item: itemPicture(hands, item, isSmall ? 22 : 30) } : {}),
-        ...(way.state === 'now' ? { ink: ui.p.family[ui.family].ink } : {}),
+        ...(ink ? { ink } : {}),
       }).max_w(arrow),
     )
-    .child(pictureOf(ui, futureOf(hands, m, way, size), size))
+    .child(pictureOf(ui, futureOf(hands, m, way, size), size, ink))
 }
 
 /** Each way as its picture and what it takes. */
@@ -246,7 +247,7 @@ function kids(hands: Box, m: MonDetail, ways: Way[], { width, height, isSide }: 
       .text_color(main?.ink ?? p.ink)
       .when(main !== undefined, el => el.bg(main!.fill))
       .when(!deal.off, el => el.hover(s => s.bg(main?.hover ?? p.off)).tooltip(way.label))
-      .child(pictureOf(ui, futureOf(hands, m, way, picture), picture))
+      .child(pictureOf(ui, futureOf(hands, m, way, picture), picture, main?.ink))
       .when(way.item !== undefined, el => el.child(pictureOf(ui, itemPicture(hands, way.item!.id, sign), sign)))
       .when(Boolean(text), el => el.child(text!))
       .when(name !== undefined, el =>
@@ -293,7 +294,10 @@ function growthTile(hands: Box, m: MonDetail, a: Actions, room: Inner, grow: num
       isMain: ready !== undefined,
       grow,
       onPress: () => hands.set({ edit: 'evo', name: undefined }),
-      children: [pictureOf(ui, futureOf(hands, m, way, size), size), div().text_size(ui.size.text.label).child(text)],
+      children: [
+        pictureOf(ui, futureOf(hands, m, way, size), size, ready && ui.p.family[ui.family].ink),
+        div().text_size(ui.size.text.label).child(text),
+      ],
     })
   }
   if (ways.length > 1) {
@@ -544,7 +548,7 @@ function sheet(hands: Box, title: string, id: string, child?: Element): Element 
       .bg(p.off)
       .hover(s => s.bg(p.line))
       .child(icon('x', 14, p.ink)),
-    { id, label: 'Close', onPress: () => hands.set({ edit: undefined }), radius: 13, isQuick: true },
+    { id, label: 'Close', onPress: () => hands.set({ edit: undefined, alike: undefined }), radius: 13, isQuick: true },
   )
   return v_flex()
     .gap(size.isSmall ? 6 : 10)

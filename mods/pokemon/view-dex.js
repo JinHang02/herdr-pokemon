@@ -527,6 +527,7 @@ function progress(hands   )          {
       .when(link !== undefined || (done !== undefined && goal === undefined), el =>
         el.child(
           h_flex()
+            .gap(12)
             .items_center()
             .min_h(32)
             .text_size(size.text.label)
@@ -693,7 +694,7 @@ function stepOf(hands   , page         , it      , how                          
       .tooltip(toldOf(it))
       .when(it.isHere, el => el.bg(field).text_color(ink))
       .when(!it.isHere, el => el.hover(s => s.bg(p.off)))
-      .child(shown(ui, pictureOf(hands, it.row, size.picture, it.form), picture))
+      .child(shown(ui, pictureOf(hands, it.row, size.picture, it.form), picture, it.isHere ? ink : undefined))
       .when(!isBare, el =>
         el.children(
           name.lines.map(line =>

@@ -127,7 +127,7 @@ export function pressable(
     .id(id)
     .relative()
     .role(how.role ?? 'button')
-    .accessibility_label(off ? `${label}. ${off}` : label)
+    .accessibility_label(off ? `${label.replace(/\.$/, '')}. ${off}` : label)
     .when(ui.isActive(id), el => el.aria_active_descendant())
     .when(!off, el => el.cursor_pointer())
     .when(Boolean(off), el => el.tooltip(off!))

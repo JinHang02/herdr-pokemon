@@ -351,3 +351,35 @@ test('the shape of one not seen can be told on the yellow of a tile that is read
     for (const ground of ['#101010', '#ffffff'])
       assert.ok(contrast(ink, paletteFor(ground).family.party.fill) >= 3, ink)
 })
+
+test('the signs in place of pictures still on their way have the ink of a tile that is ready', () => {
+  const wrong = new Set<string>()
+  let count = 0
+  const read = (el: any, { fill, ink }: { fill: string; ink: string }, isOn = false): void => {
+    if (!el?.of) return
+    const { svg, bg, text_color, kids } = el.of
+    const isReady = bg ? bg[0] === fill : isOn
+    if (svg && isReady && ++count && text_color[0] !== ink) wrong.add(`${svg} ${text_color[0]}`)
+    for (const kid of kids) read(kid, { fill, ink }, isReady)
+  }
+  for (const species of ['golbat', 'pikachu', 'eevee', 'kirlia'])
+    for (const view of ['party', 'box'] as const)
+      for (const more of [{}, { edit: 'evo' }] as Partial<BoxPlace>[]) {
+        const { ui, whole } = page(view, lead(species, 40, {}, { dex: {}, bag: EVERYTHING }), 'it', BIG, more)
+        for (const el of whole) read(el, ui.p.family[ui.family])
+      }
+  assert.ok(count > 8, `${count}`)
+  assert.deepEqual([...wrong], [])
+})
+
+test('in the PC Box the one of the party that is chosen has its frame, and no other', () => {
+  const desk = lead('golbat', 40)
+  const isFramed = (el: any, ink: string): boolean =>
+    Boolean(el?.of) &&
+    ((el.of.border?.[0] > 0 && el.of.border_color?.[0] === ink) || el.of.kids.some((kid: any) => isFramed(kid, ink)))
+  for (const at of [...desk.party, desk.box[0]!].map(m => m.id)) {
+    const { ui, parts } = page('box', desk, at, BIG)
+    const framed = desk.party.filter(m => isFramed({ of: parts.get(m.id) }, ui.p.ink)).map(m => m.id)
+    assert.deepEqual(framed, desk.party.some(m => m.id === at) ? [at] : [])
+  }
+})

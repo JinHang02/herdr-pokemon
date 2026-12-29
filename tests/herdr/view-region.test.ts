@@ -83,6 +83,12 @@ test('the road to the next one, tile by tile, with the right button at each', ()
   assert.deepEqual(panel(sinnoh!, 'galar').main, { label: 'Show Unova', set: { at: 'unova' } })
 })
 
+test('what each tile on the road stands for is told to the pointer too', () => {
+  const { parts } = drawn(region, kanto!, { at: 'johto', q: '' })
+  for (const [i, { says }] of panel(kanto!, 'johto').steps!.entries())
+    assert.deepEqual([parts.get(`step-${i}`).tooltip, parts.get(`step-${i}`).accessibility_label], [[says], [says]])
+})
+
 test('sailing back and forth, here, and why it is off', () => {
   assert.deepEqual(panel(sinnoh!, 'kanto').main, { label: 'Sail to Kanto', act: { do: 'sail', to: 'kanto' } })
   assert.deepEqual(panel(sinnoh!, 'kanto').more, { label: 'Pokédex', go: { to: 'dex', region: 'kanto' } })
@@ -175,6 +181,23 @@ test('the map names where one is and what is next, never by colour alone', () =>
   ])
   assert.deepEqual(told(kanto!).slice(0, 3), ['pin Kanto, you are here', 'lock Johto, next', 'lock Hoenn'])
   assert.deepEqual(told(allRegions!).slice(0, 3), ['medal Kanto', 'medal Johto', 'ok Hoenn'])
+})
+
+test('a screen reader hears how each region stands, which on the map is a sign, in the narrowest window too', () => {
+  for (const size of WINDOWS) {
+    const { parts } = drawn(region, sinnoh!, { at: 'galar', q: '' }, size)
+    const says = sinnoh!.regions.map(r => parts.get(`island-${r.id}`).accessibility_label[0].split('.')[0])
+    assert.deepEqual(says, [
+      'Kanto, ticket owned',
+      'Johto, ticket owned',
+      'Hoenn, ticket owned',
+      'Sinnoh, you are here',
+      'Unova, on sale',
+      'Kalos, after Unova',
+      'Alola, after Kalos',
+      'Galar, after Alola',
+    ])
+  }
 })
 
 test('labels never lie on an island or on each other, and all stay inside, at any size', () => {

@@ -361,6 +361,8 @@ function map(hands: Hands<RegionPlace>): Element {
           height: label.y + label.height - island.y,
         }
         const inside = (b: Box): Box => ({ ...b, x: b.x - at.x, y: b.y - at.y })
+        // The map has a sign for it, and words only where there is room.
+        const stands = panelOf({ q: '', at: r.id }, desk)!.sign?.label.replace(/^./, c => `, ${c.toLowerCase()}`) ?? ''
         const ask = (cx: Parameters<typeof ui.go>[1]) => {
           ui.isByKeys = false
           ui.go('list', cx)
@@ -369,7 +371,7 @@ function map(hands: Hands<RegionPlace>): Element {
         return place(div(), at)
           .id(`island-${r.id}`)
           .role('list_box_option')
-          .accessibility_label(`${text}. ${r.seen} of ${r.total} seen, ${r.caught} caught`)
+          .accessibility_label(`${r.name}${stands}. ${r.seen} of ${r.total} seen, ${r.caught} caught`)
           .aria_selected(isChosen)
           .when(isChosen, el => el.aria_active_descendant())
           .cursor_pointer()
@@ -497,7 +499,7 @@ function sheet(hands: Hands<RegionPlace>): Element {
             ]
           : []),
       ],
-    })
+    }).tooltip(says)
   }
   const three = (list: Partner[], press: (of: Partner) => void) =>
     h_flex()

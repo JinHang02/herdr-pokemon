@@ -1289,3 +1289,22 @@ test("while a form's picture is missing its mark is of that form's type", () => 
   }
   assert.deepEqual([markOf('step-0-53-regular'), markOf('step-1-53-alola')], [['type_normal'], ['type_dark']])
 })
+
+test('in the chain the sign of the one shown has the ink of its field, whatever its type is', () => {
+  const kinds = new Set<string>()
+  for (const [i, { types }] of Object.values(SPECIES).entries()) {
+    if (kinds.has(types[0]!) || stagesOf(NAMES[i]!, 'regular').length < 2) continue
+    const { hands } = draw(at({ at: `${i + 1}` }), everything(true))
+    const { side } = dex.draw({ ...hands, picture: () => null })
+    const step = drawn(side).find(of => new RegExp(`^step-\\d+-${i + 1}-regular$`).test(of.id?.[0]))
+    // Of a family of many branches the first is not shown on its own page.
+    if (!step) continue
+    kinds.add(types[0]!)
+    const { ink } = paintOf(types, true)
+    assert.deepEqual(
+      [step.bg[0], drawn({ of: step }).find(of => of.line)?.text_color[0]],
+      [paintOf(types, true).field, ink],
+    )
+  }
+  assert.ok(kinds.size > 12, `${kinds.size}`)
+})
