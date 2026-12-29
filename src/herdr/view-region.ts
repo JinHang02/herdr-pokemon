@@ -532,7 +532,10 @@ function sheet(hands: Hands<RegionPlace>): Element {
       name: row.name,
       over: `No. ${no(row.first)} to ${no(row.last)}`,
       isLow: true,
-      ...(isPlain ? { types: row.types } : {}),
+      // Alone they would read as what can be caught now.
+      ...(isPlain
+        ? { types: row.types, typeSays: (type: string) => `${type}: one of the three commonest types in ${row.name}` }
+        : {}),
       ...(it.kind === 'mine'
         ? {
             facts: [

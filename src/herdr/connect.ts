@@ -237,9 +237,12 @@ const theirsIn = (text: string) =>
 
 // An extension of ours is known by how it begins.
 const MARK = '// Made by “Pokémon: connect agents”'
-/** Pi's extension. What it does is in the mod, so an update of the mod needs no other file here. */
+/**
+ * Pi's extension. What it does is in the mod, so an update of the mod needs no other file here. Not a letter of it is
+ * changed without need: whoever is connected would have to connect again.
+ */
 export const extensionOf = (script: string) => `${MARK} in Herdr.
-// “Pokemon: disconnect agents” takes it away again.
+// “Pokémon: disconnect agents” takes it away again.
 // It tells your Pokémon how Pi's commands went.
 // Outside Herdr, or without the mod, it does nothing.
 import { pathToFileURL } from 'url'
