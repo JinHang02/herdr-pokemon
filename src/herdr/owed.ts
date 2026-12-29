@@ -1,7 +1,7 @@
 // What the agents on this computer earned and a shared party hasn't been paid yet. It is in this computer's store.json
 // from the moment it is earned, as the computer that keeps the party can be away for days. Each change is made on what is
 // stored by then: on Windows two games can run side by side until Herdr is opened again.
-import { LEDGER, loadLedger, newId } from '../game/save'
+import { LEDGER, loadLedger, MOST_PAID, newId } from '../game/save'
 import { isObject } from '../game/travel-regions'
 import type { Store } from './host'
 
@@ -25,7 +25,8 @@ export function owedIn({ owed }: Store): Owed {
   return {
     ...it,
     by: typeof it.by === 'string' ? it.by : '',
-    n: whole(it.n),
+    // A version before took over a broken party's.
+    n: whole(it.n) < MOST_PAID ? whole(it.n) : 0,
     xp: whole(it.xp),
     work: whole(it.work),
     sent: Object.fromEntries(sent),

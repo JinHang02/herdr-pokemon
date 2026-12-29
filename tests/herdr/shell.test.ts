@@ -13,7 +13,7 @@ import type { Member } from '../../src/game/save'
 import { SPECIES } from '../../src/game/species-data'
 import type { Name } from '../../src/herdr/window'
 import type { Trouble } from '../../src/herdr/game'
-import { boxed, deskFor, inParty, saveOf, SCENES } from '../desk-sample'
+import { boxed, deskFor, inParty, saveOf, SAVES, SCENES } from '../desk-sample'
 
 const herdr = {
   background: '#101010',
@@ -153,6 +153,24 @@ test('a sign opens its window and closes it when pressed again; the keys go back
   assert.deepEqual(herdr.closed, ['o1'])
   shell!.close()
   assert.deepEqual([deskState(), herdr.ran, told], [null, ['pane.focus p1'], [true, false]])
+})
+
+test('a menu left open goes with the page or the Pokémon it was for, when a command leads elsewhere', () => {
+  open({ to: 'party' })
+  const { ui } = shell!
+  for (const goal of [{ to: 'dex' }, { to: 'dex', at: '25' }] as const) {
+    ui.menu = { items: [{ label: 'Release…', onPress() {} }], x: 0, y: 0 }
+    ui.open = 'more'
+    openDesk(goal)
+    wait(600)
+    assert.deepEqual([windows.tab, ui.menu, ui.open], ['dex', null, ''])
+  }
+  ui.open = 'more'
+  desk = deskFor({ ...SAVES.kanto })
+  wait(600)
+  assert.equal(ui.open, 'more', 'news of others leaves it')
+  windows.choose('26')
+  assert.equal(ui.open, '')
 })
 
 test('closed, it gives back every list, field and keyboard it had, once', () => {

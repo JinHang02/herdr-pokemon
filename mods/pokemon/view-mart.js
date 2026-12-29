@@ -723,7 +723,6 @@ function sheet(hands                  )          {
     }),
     parts: [
       isOpen && (() => box(ui, [words(ui, about )])),
-      // What is said of them stands over those in the box, but under those of the party.
       (said.length > 0 || others.length > 0) &&
         (() => box(ui, [...said.map(f => f()), others.length > 0 && boxed(hands, others, party.length)])),
       // In pictures it says more than what follows, so the foot may cover that and not this. Under a short row of the

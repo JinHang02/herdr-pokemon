@@ -297,6 +297,8 @@ describe('with something broken in what is kept', () => {
       for (const own of [
         ...['sent', 'got', 'n', 'xp', 'work', 'by'].map(key => ({ owed: { [key]: it } })),
         { owed: { sent: { a: it } } },
+        // As a version before took it over from a broken party.
+        { owed: { by: 'me', n: 2 ** 53 - 1, xp: 7 } },
         { owed: it },
         ...['paid', 'helped', 'unlisted', 'head', 'offset'].map(key => ({ hooks: { [key]: it } })),
         ...[[''], [1234567], [null]].map(paid => ({ hooks: { paid } })),

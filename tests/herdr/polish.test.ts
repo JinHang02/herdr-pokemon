@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import type { Desk } from '../../src/game/desk'
+import { familyOf } from '../../src/game/desk-read'
 import { ITEMS } from '../../src/game/items'
 import { MAX_LEVEL, titleCase } from '../../src/game/save'
 import { SPECIES } from '../../src/game/species-data'
@@ -10,7 +11,7 @@ import { deskFor, inParty, boxed, SAVES, SCENES } from '../desk-sample'
 import { boxOf } from './box-of'
 import { drawn, WINDOWS } from './stand-in'
 
-const { actsOf, canEvolve, party } = await import('../../src/herdr/view-party')
+const { actsOf, party } = await import('../../src/herdr/view-party')
 const { box } = await import('../../src/herdr/view-box')
 const { dex } = await import('../../src/herdr/view-dex')
 const { goodsOf, mart } = await import('../../src/herdr/view-mart')
@@ -23,8 +24,8 @@ const KINDS = Object.entries(SPECIES).flatMap(([species, { forms }]) =>
 const DEX = Object.fromEntries(Object.keys(SPECIES).map(s => [s, { seen: 1, caught: 1, firstSeen: 1 }]))
 const BAG = Object.fromEntries(ITEMS.map(i => [i.id, 999]))
 const SIZES = [...WINDOWS, [616, 376], [891, 562]] as [number, number][]
-const one = (species: string, level: number, more: object = {}, bag: Record<string, number> = BAG) =>
-  deskFor({ ...SAVES.kanto, dex: DEX, bag, party: [inParty('it', species, level, more)] })
+const one = (species: string, level: number, more: object = {}, rest: object = {}) =>
+  deskFor({ ...SAVES.kanto, dex: DEX, bag: BAG, ...rest, party: [inParty('it', species, level, more)] })
 const at = (desk: Desk, more: object = {}): any => ({ ...party.start(desk), at: 'it', ...more })
 
 test('after a nickname the species is not one more type, for every species and form', () => {
@@ -37,18 +38,25 @@ test('after a nickname the species is not one more type, for every species and f
   }
 })
 
-test('“Can evolve” stands on every one whose tile offers it now, by level or by an item in the Bag', () => {
-  let byItem = 0
+test('“Can evolve” stands on every one whose tile offers it now, by level or by an item in the Bag, and on none at rest', () => {
+  let [byItem, atRest] = [0, 0]
   for (const [species, form] of KINDS)
-    for (const bag of [BAG, {}]) {
-      const desk = one(species, 5, { form }, bag)
+    for (const [level, rest] of [
+      [5, {}],
+      [5, { bag: {} }],
+      [60, { isOff: true }],
+    ] as const) {
+      const desk = one(species, level, { form }, rest)
       const s = at(desk)
       const isNow = waysOf(desk.detail('it')!, actsOf(s, desk)).some(w => w.state === 'now' && !w.offer.off)
-      assert.equal(canEvolve(desk.party[0]!, desk.detail('it')!), isNow, `${species} ${form}`)
-      if (isNow && desk.party[0]!.ready !== 'yes') byItem++
-      assert.equal(drawn(party, desk, s).texts.includes('Can evolve'), isNow, `${species} ${form}`)
+      const { ready } = desk.party[0]!
+      if (isNow && ready !== 'yes') byItem++
+      if (desk.isResting && ready === 'yes') atRest++
+      const { texts, parts } = drawn(party, desk, s)
+      assert.equal(texts.includes('Can evolve'), isNow, `${species} ${form}`)
+      assert.equal(/, can evolve\b/.test(parts.get('it').accessibility_label[0]), isNow, `${species} ${form}`)
     }
-  assert.ok(byItem > 50, `${byItem}`)
+  assert.ok(byItem > 50 && atRest > 50, `${byItem} ${atRest}`)
 })
 
 test('the Mart shows what an item evolves before the sentences about yours, which are short', () => {
@@ -150,6 +158,8 @@ test('a way that needs another region is told in one short line, for all such sp
   const desk = deskFor({ ...SAVES.kanto, dex: DEX })
   const told = new Set<string>()
   for (let number = 1; number <= Object.keys(SPECIES).length; number++) {
+    // The rest have no such line to draw.
+    if (!JSON.stringify(familyOf(desk, number)).includes(' › region ')) continue
     const { texts } = drawn(dex, desk, { ...dex.start(desk), region: 'all', at: `${number}` })
     for (const text of texts)
       if (/“region \w+”/.test(text)) {

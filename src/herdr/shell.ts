@@ -149,6 +149,8 @@ export class Shell {
   // Of a drawing, and of the list's rows, which Herdr draws apart.
   cut = new Cut()
   rest = ''
+  // Which page, and whom on it.
+  shown = ''
   // What the e2e tests press, on the next beat.
   asked: Act[] = []
 
@@ -190,6 +192,9 @@ export class Shell {
     if (!windows.desk) return
     // The first to ask for all about one waits for its tables, as long as for the rest of a drawing, which Herdr would stop.
     const { desk, tab, s } = windows
+    // The choices of a menu are for the one that was shown: a command, or an answer that was late, can lead to another.
+    if (this.shown !== `${tab} ${s.at}`) this.ui.shutMenus()
+    this.shown = `${tab} ${s.at}`
     // So does the first to ask for the box.
     void desk.box
     for (const at of tab === 'party' ? desk.party.map(m => m.id) : [s.at]) desk.detail(at)

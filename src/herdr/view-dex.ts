@@ -768,7 +768,9 @@ function howOf(hands: H, { id, ways }: Step, isRow = false): Element {
         ]
       : [],
   )
+  // Two of its line can have the same sign, and Herdr tells those apart by what they are in.
   return (isRow ? h_flex() : v_flex())
+    .id(`how-${id}`)
     .flex_none()
     .max_w(ARROW[size.isSmall ? 0 : 1])
     .gap(1)

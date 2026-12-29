@@ -341,7 +341,7 @@ const tally = (): Record<string, number> => Object.create(null) as Record<string
 
 // The number of a payment goes up by one each time. One this high is broken: numbers after it can't be told apart, and
 // each computer that took it over would never be paid again, by any party.
-const MOST_PAID = 2 ** 50
+export const MOST_PAID = 2 ** 50
 
 // A stored ledger, with anything malformed dropped.
 export function loadLedger(raw: unknown): Ledger {

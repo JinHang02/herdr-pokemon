@@ -362,7 +362,9 @@ function map(hands: Hands<RegionPlace>): Element {
         }
         const inside = (b: Box): Box => ({ ...b, x: b.x - at.x, y: b.y - at.y })
         // The map has a sign for it, and words only where there is room.
-        const stands = panelOf({ q: '', at: r.id }, desk)!.sign?.label.replace(/^./, c => `, ${c.toLowerCase()}`) ?? ''
+        // With a first partner to choose there it has no sign.
+        const sign = r.isHere ? 'You are here' : panelOf({ q: '', at: r.id }, desk)!.sign?.label
+        const stands = sign?.replace(/^./, c => `, ${c.toLowerCase()}`) ?? ''
         const ask = (cx: Parameters<typeof ui.go>[1]) => {
           ui.isByKeys = false
           ui.go('list', cx)
