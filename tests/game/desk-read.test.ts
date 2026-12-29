@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { Desk, EvoStep } from '../../src/game/desk'
-import { deskOf, familyOf } from '../../src/game/desk-read'
+import { deskOf, familyOf, growthOf } from '../../src/game/desk-read'
 import type { Standing } from '../../src/game/desk-read'
 import { FRIENDSHIP_MS } from '../../src/game/evolution'
 import { evolvers } from '../../src/game/evolutions'
@@ -10,6 +10,7 @@ import { DUSK_VISITORS } from '../../src/game/moon'
 import { emptySave, formatMoney, loadSave, MAX_BOX, xpForLevel } from '../../src/game/save'
 import type { Member, Save } from '../../src/game/save'
 import { SPECIES } from '../../src/game/species-data'
+import { REGIONS } from '../../src/game/region'
 import type { Region } from '../../src/game/region'
 import { keptJourney, TICKET_PRICE, TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import { deskFor, SAVES, saveOf } from '../desk-sample'
@@ -387,47 +388,102 @@ test('a way open to one gender says so, in the chain, the Mart and the Box', () 
   expect([evolves('burmy'), evolves('espurr')]).toEqual(['evolves at Lv 20', 'evolves at Lv 25'])
 })
 
-test('where the forms chosen by `region` decide between two that come the same way, the way says so', () => {
-  const desk = deskOf(at(saveOf({ sighted: NAMES })))
-  // What the game itself makes of it, with the forms of `region` chosen.
-  const becomes = ({ species, form }: Pick<Member, 'species' | 'form'>, region?: Region) => {
-    const party = [member(species, { id: '1', form, gender: 'female', xp: xpForLevel(100), togetherMs: FRIENDSHIP_MS })]
-    const { growth } = deskOf(at({ ...withParty(party), ...(region ? { region } : {}) })).detail('1')!
-    return growth!.map(({ into }) => `${into.number} ${into.form}`)
-  }
-  const told: string[] = []
-  const walk = (it: EvoStep) => {
-    for (const to of it.next) {
-      const [, region] = to.ways[0]?.text.match(/ after Pokémon… › region (\w+)$/) ?? []
-      if (region) {
-        told.push(to.name!)
-        const from = { species: NAMES[it.number - 1]!, form: it.form }
-        const its = `${to.number} ${to.form}`
-        expect([becomes(from).includes(its), becomes(from, region as Region).includes(its)], to.name!).toEqual([
-          false,
-          true,
-        ])
-      }
-      walk(to)
+// Whether a way, read as a player reads it, is open in a case.
+type Case = Pick<Standing['now'], 'phase'> & { isFullMoon: boolean; region?: Region; m: Member; mate?: string }
+function isOpen({ text, item }: EvoStep['ways'][number], { phase, isFullMoon, region, m, mate }: Case) {
+  const said = (pattern: RegExp) => pattern.exec(text)?.[1]
+  const needs: [unknown, () => boolean][] = [
+    [said(/Lv (\d+)/), () => m.xp >= xpForLevel(Number(said(/Lv (\d+)/)))],
+    [said(/, (\w+) only/), () => m.gender === said(/, (\w+) only/)],
+    [said(/› region (\w+)/), () => (region ?? 'kanto') === said(/› region (\w+)/)],
+    [text.includes('friendship'), () => m.togetherMs === FRIENDSHIP_MS],
+    [text.startsWith('holding'), () => m.heldItem === item],
+    [text.includes('Remoraid'), () => mate === 'remoraid'],
+    [text.includes('Dark-type'), () => mate === 'umbreon'],
+    [text.includes('by day'), () => phase === 'dawn' || phase === 'day'],
+    [text.includes('at dusk'), () => phase === 'dusk'],
+    [/(?<!not )at night/.test(text), () => phase === 'night'],
+    [text.includes('not at night'), () => phase !== 'night'],
+    [text.includes('full moon'), () => isFullMoon],
+  ]
+  return text !== 'comes along' && needs.every(([isAsked, isMet]) => !isAsked || isMet())
+}
+
+for (const region of [undefined, ...REGIONS])
+  test(`with region ${region ?? 'kanto'} the pages promise what the game then does, and no more`, () => {
+    const chosen = region ? { region } : {}
+    const desk = deskOf(at({ ...saveOf({ sighted: NAMES }), ...chosen }))
+    const wrong = new Set<string>()
+    let count = 0
+    const walk = (it: EvoStep) => {
+      for (const { text, item } of it.next.flatMap(to => to.ways))
+        for (const [short, gender] of [
+          [0, 'female'],
+          [0, 'male'],
+          [1, 'female'],
+        ] as const)
+          for (const [phase, isFullMoon] of [['dawn'], ['day'], ['dusk'], ['night'], ['night', true]] as const) {
+            const mate = text.includes('Remoraid') ? 'remoraid' : text.includes('Dark-type') ? 'umbreon' : undefined
+            const m = member(NAMES[it.number - 1]!, {
+              id: '1',
+              form: it.form,
+              gender,
+              xp: xpForLevel(Number(/Lv (\d+)/.exec(text)?.[1] ?? 1)) - short,
+              togetherMs: text.includes('friendship') ? FRIENDSHIP_MS - short : 0,
+              ...(text.startsWith('holding') && !short ? { heldItem: item! } : {}),
+            })
+            const save = { ...withParty([m, ...(mate ? [member(mate)] : [])]), ...chosen }
+            const now = { ...DAY, phase }
+            const growth = growthOf(at(save, { now, isFullMoon: isFullMoon ?? false }), '1')!
+            const does = growth.flatMap(({ into, off }) => (off ? [] : [`${into.number} ${into.form}`]))
+            const a = { phase, isFullMoon: isFullMoon ?? false, m, ...chosen, ...(mate ? { mate } : {}) }
+            for (const to of it.next) {
+              count++
+              if (to.ways.some(w => isOpen(w, a)) !== does.includes(`${to.number} ${to.form}`))
+                wrong.add(`${it.name} › ${to.name}, ${phase}: ${to.ways.map(w => w.text)}`)
+            }
+          }
+      it.next.forEach(walk)
     }
+    for (const { species, form } of evolvers()) if (form === 'regular') familyOf(desk, numberOf(species)).forEach(walk)
+    expect([...wrong]).toEqual([])
+    expect(count).toBeGreaterThan(9000)
+  })
+
+test('where the forms chosen by `region` decide between two that come the same way, the way says so', () => {
+  const told = (region?: Region) => {
+    const desk = deskOf(at({ ...saveOf({ sighted: NAMES }), ...(region ? { region } : {}) }))
+    const all = (it: EvoStep): string[] => [
+      ...it.ways.flatMap(({ text }) =>
+        / › region \w+$/.test(text) ? [`${it.name}${text.slice(text.lastIndexOf(' '))}`] : [],
+      ),
+      ...it.next.flatMap(all),
+    ]
+    return [...new Set(NAMES.flatMap((_, i) => familyOf(desk, i + 1).flatMap(all)))].sort()
   }
-  for (const { species, form } of evolvers()) if (form === 'regular') familyOf(desk, numberOf(species)).forEach(walk)
-  expect([...new Set(told)].sort()).toEqual([
-    'Avalugg (Hisui)',
-    'Braviary (Hisui)',
-    'Decidueye (Hisui)',
-    'Exeggutor (Alola)',
-    'Lilligant (Hisui)',
-    'Mr. Mime (Galar)',
-    'Raichu (Alola)',
-    'Samurott (Hisui)',
-    'Sliggoo (Hisui)',
-    'Typhlosion (Hisui)',
-    'Weezing (Galar)',
+  expect(told()).toEqual([
+    'Avalugg (Hisui) hisui',
+    'Braviary (Hisui) hisui',
+    'Decidueye (Hisui) hisui',
+    'Exeggutor (Alola) alola',
+    'Lilligant (Hisui) hisui',
+    'Mr. Mime (Galar) galar',
+    'Raichu (Alola) alola',
+    'Samurott (Hisui) hisui',
+    'Sliggoo (Hisui) hisui',
+    'Typhlosion (Hisui) hisui',
+    'Weezing (Galar) galar',
+  ])
+  expect(told('galar').filter(it => !it.endsWith('hisui'))).toEqual([
+    'Exeggutor (Alola) alola',
+    'Mr. Mime kanto',
+    'Raichu (Alola) alola',
+    'Weezing kanto',
   ])
   // Cubone's comes by night, whatever was chosen.
+  const desk = deskOf(at(saveOf({ sighted: NAMES })))
   const [marowak, alolan] = familyOf(desk, numberOf('cubone'))[0]!.next
-  expect([marowak!.ways[0]!.text, alolan!.ways[0]!.text]).toEqual(['at Lv 28', 'at Lv 28 at night'])
+  expect([marowak!.ways[0]!.text, alolan!.ways[0]!.text]).toEqual(['at Lv 28, not at night', 'at Lv 28 at night'])
   // Nothing is told of one not seen.
   const unseen = familyOf(deskOf(at(saveOf({ sighted: ['pikachu'] }))), 25)
   expect(JSON.stringify(unseen)).not.toMatch(/alola /)

@@ -5,6 +5,7 @@ import type { Landscape, Phase } from './backdrop'
 import type { Gender } from './evolution'
 import type { Item, Kind, Tab } from './items'
 import type { Place } from './members'
+import type { Region } from './region'
 import type { SpeciesInfo } from './species-data'
 import type { RegionId, TicketState } from './travel-regions'
 
@@ -205,6 +206,8 @@ export type Desk = {
   isAuto: boolean
   // A save from before the regions: `keep` or `fresh` comes before any ticket.
   isUndecided: boolean
+  // Whose forms evolutions take, as chosen with `region` in the command box; without it Kanto's.
+  region?: Region
   detail(id: string): MonDetail | null
   // Every region's without one.
   dex(region?: RegionId): DexRow[]

@@ -92,9 +92,10 @@ function targets(some: Stage[], { species: from, form, gender }: Evolver) {
 
 // The one time some stages happen at, in words: none for a Sweet, which has a way for every time.
 function onlyTimeOf(some: Stage[]) {
-  const [time, ...others] = new Set(some.map(({ way }) => ('time' in way ? way.time : undefined)))
+  const [time, ...others] = new Set(some.map(timeOf))
   return time && !others.length ? { when: TIME_TEXT[time] } : {}
 }
+const timeOf = ({ way }: Stage) => ('time' in way ? way.time : undefined)
 const itemOf = ({ way }: Stage) => (way.kind === 'item' || way.kind === 'hold' ? way.item : undefined)
 
 // ── Did anything shown change ──
@@ -589,6 +590,7 @@ function build(at: Standing, rev: number): Desk {
     isResting: save.isOff === true,
     isAuto: save.evolution === 'auto',
     isUndecided: journey.isUndecided === true,
+    ...(save.region ? { region: save.region } : {}),
     detail,
     dex: region => (region ? rowsIn()[TRAVEL_REGIONS.findIndex(r => r.id === region)]! : rows()),
     page,
@@ -617,14 +619,11 @@ export function familyOf(desk: Desk, number: number): EvoStep[] {
   if (!first) return []
   for (let before = comesFrom(first); before; before = comesFrom(before)) first = before
   const isSeen = (species: string) => rows[numberOf(species) - 1]?.state !== 'unseen'
-  const wayTo = (s: Stage, only?: Only, region?: string): EvoStep['ways'][number] => {
+  const wayTo = (s: Stage, only: Only | undefined, rest: string): EvoStep['ways'][number] => {
     // Without how far one of yours is.
     const text = hushed(evolvesText({ ...BLANK, next: [s] }), isSeen).replace(/^evolves | \(.*/g, '')
     return {
-      text:
-        s.way.kind === 'shed'
-          ? 'comes along'
-          : `${text}${only ? `, ${only} only` : ''}${region ? ` after Pokémon… › region ${region}` : ''}`,
+      text: s.way.kind === 'shed' ? 'comes along' : `${text}${only ? `, ${only} only` : ''}${rest}`,
       ...(itemOf(s) ? { item: itemOf(s)! } : {}),
       ...(only ? { only } : {}),
     }
@@ -632,11 +631,15 @@ export function familyOf(desk: Desk, number: number): EvoStep[] {
   const step = (species: string, form: string, ways: EvoStep['ways']): EvoStep => {
     const known = rows[numberOf(species) - 1]!
     const stages = stagesOf(species, form)
-    // The region whose forms have to be chosen for `s`, where its Pokémon would else become another in the same way.
-    const regionFor = (s: Stage) => {
+    // What decides between `s` and another way into its species: the other's time, or in the same way the region whose
+    // forms are chosen.
+    const restOf = (s: Stage) => {
+      const time = stages.flatMap(o => (o.species === s.species && timeOf(o)) || [])[0]
+      if (time && !timeOf(s)) return `, not ${TIME_TEXT[time]}`
       const same = stages.filter(o => isSame(o.way, s.way))
       const isIn = (r?: Region) => regionPool(same, o => formAfter(o, form), form, r).includes(s)
-      return isIn() || !isSeen(s.species) ? undefined : REGIONS.find(isIn)
+      if (isIn(desk.region) || !isSeen(s.species)) return ''
+      return ` after Pokémon… › region ${isIn() ? 'kanto' : REGIONS.find(isIn)}`
     }
     return {
       ...known,
@@ -646,7 +649,7 @@ export function familyOf(desk: Desk, number: number): EvoStep[] {
       next: targets(stages, { species, form })
         .map(to => {
           const by = stages.filter(s => isSame(targets([s], { species, form })[0], to))
-          return step(to.species, to.form, unique(untimed(by).map(s => wayTo(s, to.only, regionFor(by[0]!)))))
+          return step(to.species, to.form, unique(untimed(by).map(s => wayTo(s, to.only, restOf(by[0]!)))))
         })
         .sort((a, b) => a.number - b.number),
     }

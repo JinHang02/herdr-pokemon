@@ -57,8 +57,13 @@ function stepsOf(species        , form        )                                 
     const forms = Map.groupBy(its, s => evolvedForm(s, form, formsOf(into)))
     // So many are only looks, which the game picks (Vivillon's patterns).
     const all = forms.size > MAX_FORM_PICKS ? new Map([['regular', its]]) : forms
+    // A way without a time, beside one with a time into the same species, is shut at that time.
+    const time = its.flatMap(({ way }) => ('time' in way && way.time) || [])[0]
     return [...all].map(([to, by]) => {
-      const ways = untimed(by).map(({ way }, i) => wayShort(way, onlyFor(species, form, by[i] )))
+      const ways = untimed(by).map(({ way }, i) => {
+        const not = time && !('time' in by[i] .way && by[i] .way.time) ? `, not ${TIME_TEXT[time]}` : ''
+        return wayShort(way, onlyFor(species, form, by[i] )) + not
+      })
       return { species: into, form: to, how: [...new Set(ways)].join(' or ') }
     })
   })
