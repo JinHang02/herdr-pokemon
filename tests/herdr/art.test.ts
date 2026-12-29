@@ -560,6 +560,18 @@ test('closed, it starts nothing, its files for Herdr go, and opened again it dow
   assert.equal(h.asked.length, 3)
 })
 
+test('at the close the files stay for the last drawing, which Herdr can still make, and one who shows them is told', async t => {
+  const h = home(t, fine)
+  await until(h, () => show(h, ['mew', 'eevee']).every(Boolean))
+  const [files, changes] = [h.wraps(), h.art.changes()]
+  const closed = h.art.close()
+  assert.notEqual(h.art.changes(), changes, 'a window that is still there draws again and asks for them anew')
+  await sleep(300)
+  assert.deepEqual(h.wraps(), files)
+  await closed
+  assert.deepEqual(h.wraps(), [])
+})
+
 test('a file for Herdr still being made at the close goes too', async t => {
   const h = home(t, fine)
   let go: (() => void) | undefined

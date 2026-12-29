@@ -113,6 +113,8 @@ const WHOLE: Crop = { side: 512, box: [0, 0, 512, 512] }
 const LIST = '(cd "$2" && ls *-art-*.svg; cd "$1" && { ls *.part; ls -tn *.png; }) 2>/dev/null; echo listed'
 const CLEAR = 'rm -f "$2"/*-art-*.svg; rm -rf "$1"'
 const REMOVE = 'cd "$1" && shift && rm -f "$@"'
+// Herdr draws a window once more some 100 ms after it closed, and logs an error for each file that is gone by then.
+const REMOVE_LATER = `sleep 1; ${REMOVE}`
 
 type Wanted = {
   /** Its side in points, times the zoom. */
@@ -393,7 +395,9 @@ export function createArt(io: Pick<Outside, 'exec' | 'dataDir' | 'now'>, appHome
       pic.siteAt.fill(0)
     }
     for (const site of sites) if (!site.pause) site.pausedUntil = 0
-    await removeFiles(files)
+    // Another window may still show them: it draws again, and asks for them anew.
+    changes++
+    if (files.length) await sh(MAKE_MS, REMOVE_LATER, `${appHome}/${FOLDER}`, ...files)
   }
 
   return {
