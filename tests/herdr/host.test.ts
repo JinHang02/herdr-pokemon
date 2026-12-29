@@ -794,6 +794,13 @@ test('on a computer by itself the balls are still there after an older version h
   ])
     assert.deepEqual(await reads(balls), { 'fire-stone': 1 }, JSON.stringify(balls))
   assert.deepEqual(await reads({ spent: 900, bag: { 'moon-ball': 3 } }), { 'fire-stone': 1, 'moon-ball': 3 })
+  // It is put aside from here too: a computer can stay on this version while another goes on.
+  for (const more of [{ 'great-ball': 1 }, {}]) {
+    await store.get({ key: 'save' })
+    await store.set({ key: 'save', value: { ...save, bag: { ...more, 'moon-ball': 3 } } })
+    older()
+    assert.deepEqual(await bagNow(), { ...more, 'fire-stone': 1, 'moon-ball': 3 })
+  }
 })
 
 describe('the rest of the host', () => {

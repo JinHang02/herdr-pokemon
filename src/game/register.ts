@@ -82,7 +82,6 @@ import type { TravelRegion, RegionId } from './travel-regions'
 import {
   addTogether,
   balanceOf,
-  ballsOf,
   BOX_FULL,
   boxPages,
   displayName,
@@ -3484,7 +3483,7 @@ function noneLeft({ ball, left = -1 }: Spent): string {
 /** What the strip's sign of the balls shows; null while it has none: nobody is out, or none was bought. */
 export function ballSign(): Balls | null {
   if (!wild) return null
-  wild.hasSign ||= Object.keys(ballsOf(asShown(save))).length > 0
+  wild.hasSign ||= ballsHere().rows.some(ball => ball.count)
   return wild.hasSign ? ballsHere() : null
 }
 

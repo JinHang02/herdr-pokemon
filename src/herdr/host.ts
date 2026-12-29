@@ -1,5 +1,6 @@
 import type { Host } from '../engine/claude-code'
-import { ballsOf, LEDGER, loadSave, UNSURE } from '../game/save'
+import { itemById } from '../game/items'
+import { LEDGER, loadSave, UNSURE } from '../game/save'
 import type { Save } from '../game/save'
 import { isObject } from '../game/travel-regions'
 import { restored } from './owed'
@@ -254,11 +255,14 @@ export function fileKeeper(io: Io, hasCopy = true): Keeper {
 }
 
 // The Bag's balls once more, in the same write as the save: an older version drops from the Bag what it doesn't know, and
-// leaves other keys alone. `spent` grows for as long as a game goes on: one started over has less.
+// leaves other keys alone. So may this one be the older: what it doesn't know goes along. `spent` grows for as long as a
+// game goes on: one started over has less, until as much is spent in it.
 type Aside = { spent: number; bag: Record<string, number> }
 const spentOf = (save: Partial<Save>) => save.spent ?? 0
 function aside(save: Save): Aside | undefined {
-  const bag = ballsOf(save)
+  const bag = Object.fromEntries(
+    Object.entries(save.bag ?? {}).filter(([id]) => (itemById(id)?.kind ?? 'ball') === 'ball'),
+  )
   return Object.keys(bag).length ? { spent: spentOf(save), bag } : undefined
 }
 // The save of `store`, with the balls an older version left out.

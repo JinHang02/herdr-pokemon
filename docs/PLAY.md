@@ -42,7 +42,7 @@ The Mart sells five more on its **Balls** shelf. The last column is the chance o
 | Dusk Ball  | ₽1,000 | from 5 pm to 5 am                                | 53%        |
 | Timer Ball | ₽1,000 | once this Pokémon broke free, and more each time | 35% to 71% |
 
-- **Choose one** on its page in the Mart with **Use this ball**, or while a wild Pokémon is out: the sign at the top right of the strip, where your ₽ are otherwise, then shows the ball that flies next. Point at it, or click it, and your other balls come out with their chances; click one to use it. The sign is there once you own one.
+- **Choose one** on its page in the Mart with **Use this ball** (one you buy is chosen at once), or while a wild Pokémon is out: the sign at the top right of the strip, where your ₽ are otherwise, then shows the ball that flies next. Point at it, or click it, and your other balls come out with their chances; click one to use it. The sign is there once you own one.
 - **None is wasted.** A ball that misses comes back, and one that would do no better than the free one stays in the Bag: the Poké Ball flies in its place. A ball that hits is used up, caught or not.
 - In a [shared party](SHARE.md) the balls are everyone's, and each computer keeps its own choice.
 
