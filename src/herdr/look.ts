@@ -180,7 +180,8 @@ export function sizesFor(width: number, height: number) {
   const isSmall = width <= 800
   const isShort = height <= (isSmall ? 450 : 665)
   const rail = isSmall ? 70 : 84
-  const side = isSmall ? 286 : 420
+  // In the narrowest windows it gives way to the list, as far as its own parts let it.
+  const side = isSmall ? Math.max(276, Math.min(286, width - rail - 200)) : 420
   const list = Math.max(0, width - rail - side)
   return {
     width,
@@ -193,6 +194,8 @@ export function sizesFor(width: number, height: number) {
     sideCard: isSmall ? 266 : 368,
     /** The half with the list. */
     list,
+    /** A row of the list's half has no room for two things in words. */
+    isNarrow: list < (isSmall ? 252 : 310),
     /** Round the list and the header. */
     pad: isSmall ? 12 : 20,
     gap: isSmall ? 6 : 8,

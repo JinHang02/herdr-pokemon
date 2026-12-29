@@ -534,7 +534,7 @@ function left(hands: Box, m: MonDetail | undefined, a: Actions | undefined): Ele
     ? count(ui, '', 'In your party')
     : isAll
       ? count(ui, `${found}`, `of ${MAX_BOX}`)
-      : count(ui, `${found}`, `found of ${desk.box.length}`)
+      : count(ui, `${found}`, `${size.isNarrow ? '' : 'found '}of ${desk.box.length}`)
   const hint = aim
     ? message(ui, {
         kind: 'hint',
@@ -555,6 +555,7 @@ function left(hands: Box, m: MonDetail | undefined, a: Actions | undefined): Ele
           select(ui, {
             id: 'sort',
             label: 'Sort by',
+            sign: 'sort',
             value: s.sort,
             options: [
               { value: 'box', label: 'Box order' },
@@ -573,7 +574,14 @@ function left(hands: Box, m: MonDetail | undefined, a: Actions | undefined): Ele
       : empty(ui, {
           title: none.title,
           ...(none.text ? { text: none.text } : {}),
-          ...(none.isAll ? {} : { action: { label: `Show all ${desk.box.length}`, onPress: () => showAll(hands) } }),
+          ...(none.isAll
+            ? {}
+            : {
+                action: {
+                  label: size.isNarrow ? 'Show all' : `Show all ${desk.box.length}`,
+                  onPress: () => showAll(hands),
+                },
+              }),
         }),
     // Under the list, that no card is half covered.
     hands

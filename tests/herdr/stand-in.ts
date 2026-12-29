@@ -72,6 +72,7 @@ export function drawn(
   off: string | null = null,
   picture: Hands<any>['picture'] = () => null,
   ui = new Ui(cx as any, width!, height!),
+  back?: Hands<any>['back'],
 ) {
   ui.begin(view.fields ? 'mart' : 'region')
   const told: unknown[] = []
@@ -93,7 +94,7 @@ export function drawn(
     isLinked: false,
     unlink() {},
     family: number => familyOf(desk, number),
-    back: undefined,
+    back,
     list: () => div().children(view.list(s, desk).flatMap(g => g.keys.map(key => view.cell!(key, hands, {})))),
     line: rest => (lines.push(rest), div().child(rest)),
     picture,

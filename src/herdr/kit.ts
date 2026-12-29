@@ -281,7 +281,7 @@ export function header(ui: Ui, { title, back, end }: HeaderProps): Element {
               .flex_none()
               .h(34)
               .pl(8)
-              .pr(13)
+              .pr(size.isNarrow ? 7 : 13)
               .gap(3)
               .items_center()
               .rounded(17)
@@ -291,13 +291,13 @@ export function header(ui: Ui, { title, back, end }: HeaderProps): Element {
               .font_semibold()
               .hover(s => s.bg(mix(ink, under, 0.15)))
               .child(icon('left', 15, under))
-              .child(back!.label),
+              .when(!size.isNarrow, el => el.child(back!.label)),
             { id: 'back', label: `Back to ${back!.label}`, onPress: back!.onPress, radius: 17, ring: ink },
           ),
         ),
       )
-      // The way back says where one is as well as the title does, where there is no room for both.
-      .when(!(back && size.isSmall && end), el =>
+      // The way back, or the tab, says where one is as well as the title does, where there is no room for both.
+      .when(!(end && (size.isNarrow || (back && size.list < 400))), el =>
         el.child(
           div()
             .flex_none()
@@ -346,7 +346,7 @@ export type FieldProps = {
   leadsTo?: string
 }
 export function field(ui: Ui, { id, field, label, leadsTo }: FieldProps): Element {
-  const { p } = ui
+  const { p, size } = ui
   const isSearch = id === 'search'
   const hasKeys = field.hasKeys || (ui.at === id && ui.isByKeys)
   ui.stop({
@@ -363,7 +363,7 @@ export function field(ui: Ui, { id, field, label, leadsTo }: FieldProps): Elemen
     well(ui, hasKeys)
       .id(`${id}-box`)
       .flex_1()
-      .min_w(90)
+      .min_w(size.isNarrow ? 64 : 90)
       .pl(10)
       .pr(3)
       .gap(8)
@@ -571,12 +571,15 @@ export type SelectProps = {
   label: string
   value: string
   options: { value: string; label: string }[]
+  /** Stands for what is chosen where its words have no room. */
+  sign?: IconName
   onPick(value: string, cx: Parameters<Act>[0]): void
 }
 /** A drop-down: Enter, Space or Down opens it, the arrows choose, Enter takes, Escape leaves it. */
-export function select(ui: Ui, { id, label, value, options, onPick }: SelectProps): Element {
-  const { p } = ui
+export function select(ui: Ui, { id, label, value, options, sign, onPick }: SelectProps): Element {
+  const { p, size } = ui
   const isOpen = ui.open === id
+  const isSign = sign !== undefined && size.isNarrow
   const items: Row[] = options.map(o => ({
     label: o.label,
     icon: o.value === value ? 'ok' : undefined,
@@ -585,12 +588,12 @@ export function select(ui: Ui, { id, label, value, options, onPick }: SelectProp
   }))
   const trigger = well(ui, isOpen)
     .flex_none()
-    .px(11)
+    .px(isSign ? 10 : 11)
     .gap(7)
     .font_semibold()
     .whitespace_nowrap()
-    .child(options.find(o => o.value === value)?.label ?? value)
-    .child(icon('down', 13, p.ink))
+    .child(isSign ? icon(sign, 16, p.ink) : (options.find(o => o.value === value)?.label ?? value))
+    .when(!isSign, el => el.child(icon('down', 13, p.ink)))
   return opener(ui, trigger, {
     id,
     label: `${label}: ${options.find(o => o.value === value)?.label ?? value}`,
@@ -1540,7 +1543,7 @@ export function artwork(ui: Ui, art: ArtProps): Element {
       .child(icon(name, 15, paint.field))
       .child(label)
   const tags = (art.tags ?? []).map(tag => pill(tag.label, tag.icon, 7, tag.says))
-  const pills = (art.types ?? []).map(type => pill(type[0]!.toUpperCase() + type.slice(1), typeIcon(type), 14))
+  const pills = (art.types ?? []).map((type, i) => pill(types[i]!, typeIcon(type), 14))
   return div()
     .relative()
     .flex_none()
