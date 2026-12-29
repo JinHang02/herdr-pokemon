@@ -348,7 +348,7 @@ export function actionsOf(s: BoxPlace, desk: Desk): Actions {
       ? {
           still: isStill
             ? { label: 'Let it evolve', act: { do: 'take', id } }
-            : { label: 'Stop it evolving', act: { do: 'give', id, item: 'everstone' } },
+            : withOff({ label: 'Stop it evolving', act: { do: 'give', id, item: 'everstone' } }, m.held && off.take),
         }
       : {}),
     ...(item ? { item } : {}),

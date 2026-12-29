@@ -496,6 +496,16 @@ test('of an item that is used and not held it does not say that it is to be held
   assert.ok(drawn(mart, all, on(all, 'metal-coat')).texts.some(text => text.startsWith("It's a special metallic film")))
 })
 
+test('none is offered an item while the Bag has no room for the one it holds', () => {
+  const [first, ...others] = SAVES.kanto.party
+  const party = [{ ...first!, heldItem: 'lucky-egg' }, ...others.map(({ heldItem: _, ...m }) => m)]
+  const offs = (eggs: number) =>
+    ware(having({ party, bag: { 'soothe-bell': 1, 'lucky-egg': eggs } }), 'soothe-bell').works.choices.map(c => c.off)
+  const full = "Your Bag can't hold another Lucky Egg (999 already)."
+  assert.deepEqual(offs(999), [full, ...others.map(() => undefined)])
+  assert.ok(offs(998).every(off => !off))
+})
+
 test('it says which of two of one name holds one already', () => {
   const party = [inParty('p0', 'eevee', 5, { heldItem: 'soothe-bell' }), inParty('p1', 'eevee', 5)]
   const { notes } = ware(having({ party, bag: { 'soothe-bell': 1 } }), 'soothe-bell').works

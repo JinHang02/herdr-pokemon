@@ -125,9 +125,12 @@ function worksOn(i           , desk      )                                      
   const choices = (isGiven ? [...new Set([...inParty, ...desk.party])] : inParty).map((m)             => {
     const whom = longName(m, desk)
     if (isGiven) {
-      const off = m.held?.id === i.id ? { off: `${nameAmong(m, desk)} holds one already.` } : {}
-      if (off.off) notes.push(off.off)
-      return { label: `Give to ${nameAmong(m, desk)}`, act: { do: 'give', id: m.id, item: i.id }, whom, ...off }
+      // What it holds goes back to the Bag, as when it is taken.
+      const off =
+        m.held?.id === i.id ? `${nameAmong(m, desk)} holds one already.` : m.held && desk.detail(m.id)?.off.take
+      if (off) notes.push(off)
+      const act = { do: 'give'         , id: m.id, item: i.id }
+      return { label: `Give to ${nameAmong(m, desk)}`, act, whom, ...(off ? { off } : {}) }
     }
     const growth = i.kind === 'evolve' ? growthOf(i, m.id, desk) : undefined
     const why = growth?.off
