@@ -680,7 +680,7 @@ export function familyOf(desk: Desk, number: number): EvoStep[] {
       const same = stages.filter(o => isSame(o.way, s.way))
       const isIn = (r?: Region) => regionPool(same, o => formAfter(o, form), form, r).includes(s)
       if (isIn(desk.region) || !isSeen(s.species)) return ''
-      return ` after Pokémon… › region ${isIn() ? 'kanto' : REGIONS.find(isIn)}`
+      return ` after Pokemon… › region ${isIn() ? 'kanto' : REGIONS.find(isIn)}`
     }
     return {
       ...known,

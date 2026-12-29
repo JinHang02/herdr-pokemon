@@ -96,7 +96,7 @@ export default async function (box) {
   }
   assert.match(
     page.text,
-    /^No connected computer shares a party\. On the computer that has the party, choose “Pokémon: share this party”\. Then add/,
+    /^No connected computer shares a party\. On the computer that has the party, choose “Pokemon: share this party”\. Then add/,
   )
   shot('share-none')
   await shut()
@@ -169,7 +169,7 @@ export default async function (box) {
   den.rename('attic')
   den.cut()
   await till(s => s.trouble, 30_000)
-  await till(s => /^Waiting for attic\. .* “Pokémon: stop sharing”\.$/.test(s.trouble.text))
+  await till(s => /^Waiting for attic\. .* “Pokemon: stop sharing”\.$/.test(s.trouble.text))
   console.log(`cut off: the notice was there after ${Date.now() - from} ms in all`)
   await sleep(500)
   shot('share-waiting')

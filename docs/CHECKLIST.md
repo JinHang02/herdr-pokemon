@@ -306,7 +306,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | `evolution <style>`                                     | commands:113, evolve:113      |                                       | ok        |
 | `region <name>`                                         | commands:113, evolve:132      |                                       | ok        |
 | `evolve auto`, `evolve manual`                          | commands:113                  |                                       | ok        |
-| Palette: Pokémon…, about, hide / show, switch size      | box:31, 124, 173, 175         | box-open, box-about                   | ok        |
+| Palette: Pokemon…, about, hide / show, switch size      | box:31, 124, 173, 175         | box-open, box-about                   | ok        |
 | The Poké Ball in the bar                                | button:37, 45, 74             | button-shown-dark, button-hidden-dark | ok        |
 
 ### The look for a newer version
