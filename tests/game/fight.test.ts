@@ -258,6 +258,19 @@ test('every species and wild form has one or two moves that are in the table, ea
   }
 })
 
+test('Freeze-Dry is strong against Water too, and Galarian Darmanitan fights with Ice', () => {
+  const glaceon = at('glaceon', 20)
+  assert.equal(hitOf(movesOf(glaceon)[0]!, glaceon, at('squirtle', 20)).times, 2)
+  const names = (form?: string) => movesOf({ species: 'darmanitan', form }).map(m => m.name)
+  assert.deepEqual(
+    [names(), names('galar')],
+    [
+      ['Fire Punch', 'Tackle'],
+      ['Icicle Crash', 'Bite'],
+    ],
+  )
+})
+
 test('nobody is left without a hit: one of a newer version struggles, and every hit takes some health', () => {
   const [newer, ghost] = [at('newermon', 10), at('gastly', 90)]
   assert.deepEqual(

@@ -645,7 +645,7 @@ krookodile earthquake bite
 darumaka fire-punch tackle
 darumaka:galar ice-punch tackle
 darmanitan fire-punch tackle
-darmanitan:galar hammer-arm ember
+darmanitan:galar icicle-crash bite
 darmanitan:galar-zen icicle-crash tackle
 maractus petal-blizzard peck
 dwebble x-scissor smack-down
@@ -755,7 +755,7 @@ braixen flamethrower scratch
 delphox flamethrower scratch
 froakie water-pulse pound
 frogadier water-pulse pound
-greninja night-slash pound
+greninja night-slash water-pulse
 bunnelby take-down mud-shot
 diggersby earthquake tackle
 fletchling aerial-ace quick-attack

@@ -84,7 +84,8 @@ export function movesOf({ species, form }                                   )   
 /** What `move` of `by` takes of `at`: no luck in it. */
 export function hitOf(move      , by         , at         , isBack = false)      {
   const { type, power } = move
-  const times = type ? typesOf(at.species, at.form).reduce((n, target) => n * against(type, target), 1) : 1
+  const on = (target        ) => (move.id === 'freeze-dry' && target === 'water' ? 2 : against(type , target))
+  const times = type ? typesOf(at.species, at.form).reduce((n, target) => n * on(target), 1) : 1
   const own = type && typesOf(by.species, by.form).includes(type) ? OWN_TYPE : 1
   const levels = (2 * by.level) / (by.level + at.level)
   const takes = times && Math.max(1, Math.round(power * HIT * (isBack ? BACK : 1) * own * times * levels))

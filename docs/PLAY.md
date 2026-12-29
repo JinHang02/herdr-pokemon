@@ -8,7 +8,7 @@ This is for the person who plays, once the mod is [installed](INSTALL.md).
 | ------------------------------------- | ------------------------------------------------------------------ |
 | Click a Pokémon                       | its menu opens: summary, items, pet, evolve, nickname, PC Box      |
 | Click a wild Pokémon                  | you throw a Poké Ball, or [a better one you bought](#better-balls) |
-| Click one of yours while it is there  | its two moves come up: [weaken the wild one](#weaken-it-first)     |
+| Click one of yours while it is there  | its moves come up: [weaken the wild one](#weaken-it-first)         |
 | Point at **Menu**, top left           | it opens into Party, Pokédex, PC Box, Mart and Region: click one   |
 | Click **Menu**                        | the same, and it stays open until you click it or the strip        |
 | Click the coin, top right             | the Mart opens; it shows your ₽, and what you just earned          |
@@ -35,17 +35,17 @@ A Poké Ball is free and never runs out; one ball flies at a time. Catching and 
 
 At full health a wild Pokémon is hard to catch: the lower its health, the easier. So let your party fight it.
 
-1. Click one of yours. Its two moves come up over it: the strong one of its own type, and a light one. Click a move. A click on the same Pokémon, or beside all of them, closes the moves; the dots beside them open its menu.
+1. Click one of yours. Its moves come up over it, mostly a strong one of its own type and a light one; a few know only Struggle. Click a move. A click on the same Pokémon, or beside all of them, closes the moves; the dots beside them open its menu.
 2. The wild one hits back, at the one that attacked. Levels and types decide how much a hit takes, never luck. A move without effect does nothing, and costs nothing.
 3. Click the wild one to throw as soon as you like. The bar over its head is its health. Each hit, and each ball that hits it, keeps it there for another 30 seconds; it walks on all the time.
 
-- **Take care:** at no health left it has fainted, and is gone. Before a move that would do that to a shiny or a legendary one, the game asks: click the move again.
+- **Take care:** with no health left it faints and is gone. Before a move that would do that to a shiny or a legendary one, the game asks: click the move again.
 - **Yours only rest.** One that fainted can't attack until the wild one is gone; then all are well again. When all of them have fainted, the wild one gets away.
 - **XP:** catching or defeating one that came by itself gives each of your party 5 XP, 7 with a Lucky Egg, and no ₽. One you called with `wild` gives none.
 
 ### Better balls
 
-The Mart sells five more on its **Balls** shelf. The last column is how much better it is than the free one, whatever the Pokémon and its health.
+The Mart sells five more on its **Balls** shelf. The last column is how much better it is than the free one, up to where the Pokémon can't get out any more.
 
 | Ball       | Price  | It is better                                     | How much     |
 | ---------- | ------ | ------------------------------------------------ | ------------ |
