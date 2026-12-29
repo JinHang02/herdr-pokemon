@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module'
 
 import type { Desk } from '../../src/game/desk'
 import { familyOf } from '../../src/game/desk-read'
-import type { Hands, Place, View } from '../../src/herdr/window'
+import type { Hands, Name, Place, View } from '../../src/herdr/window'
 
 const KIT = `
   const el = of => new Proxy(of, { get: (_, k) => k === 'of' ? of : k === 'then' ? undefined : (...a) => {
@@ -41,6 +41,12 @@ const { div } = await import('gpui-kit')
 const { Ui, Field } = await import('../../src/herdr/kit')
 const { iconFiles } = await import('../../src/herdr/icons')
 const { goodsFiles } = await import('../../src/herdr/goods')
+const NAMES = new Map<unknown, Name>([
+  [(await import('../../src/herdr/view-box')).box, 'box'],
+  [(await import('../../src/herdr/view-dex')).dex, 'dex'],
+  [(await import('../../src/herdr/view-mart')).mart, 'mart'],
+  [(await import('../../src/herdr/view-party')).party, 'party'],
+])
 const FILES = new Set([
   ...Object.keys(iconFiles()).map(name => `mods/pokemon/icons/${name}`),
   ...Object.keys(goodsFiles(iconFiles())).map(name => `mods/pokemon/goods/${name}`),
@@ -74,7 +80,7 @@ export function drawn(
   ui = new Ui(cx as any, width!, height!),
   back?: Hands<any>['back'],
 ) {
-  ui.begin(view.fields ? 'mart' : 'region')
+  ui.begin(NAMES.get(view) ?? 'region')
   const told: unknown[] = []
   const lines: string[] = []
   const hands: Hands<any> = {
