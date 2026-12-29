@@ -1,6 +1,7 @@
 // Fighting a wild Pokémon before a ball is thrown, by clicks as a person makes them: whose moves open, a hit and the hit
-// back, all while it walks on; a ball that breaks open in it; XP once for one that came by itself and none for one that was
-// called; and the question before a shiny one faints. Part of it: FIGHT=first or paid; the rest is `fight-rest`.
+// back, all while it walks on; a ball that breaks open in it; XP once for defeating one that came by itself, none for a catch or one
+// that was called; and the question before a shiny one faints. Part of it: FIGHT=first or paid; the rest is `fight-rest` and
+// `fight-share`.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -17,7 +18,7 @@ const TRIO = [at('a', 'charmander', 12), at('b', 'pikachu', 25), at('c', 'eevee'
 export const store = saveOf(TRIO)
 
 export const fight = parts => async box => {
-  const { app, run, shot, quit, start } = box
+  const { app, run, shot, until, quit, start } = box
   const w = person(box)
   const { now, till, told, say, saved, isSaved, hit } = w
   // Behind other windows Herdr draws for a capture alone.
@@ -30,9 +31,9 @@ export const fight = parts => async box => {
   }
   // One after the other for so long, to see it move.
   const film = async (name, check, ms = 12_000) => {
-    const until = Date.now() + ms
+    const end = Date.now() + ms
     let n = 0
-    for (; Date.now() < until && !check(now()); n++) (shot(`${name}-${String(n).padStart(2, '0')}`), await sleep(60))
+    for (; Date.now() < end && !check(now()); n++) (shot(`${name}-${String(n).padStart(2, '0')}`), await sleep(60))
     console.log(`${name}: ${n} pictures`)
   }
   const comes = async name => {
@@ -68,6 +69,12 @@ export const fight = parts => async box => {
     }
     throw new Error(`no click reached ${species}: ${JSON.stringify(now())}`)
   }
+  // Over those that lie, and not where `standing` may be in front.
+  const clickWild = standing => {
+    const { wild, height } = now()
+    const x = Math.round(wild.x) + 13
+    if (Math.abs(x - standing.x - 12) > 16) run(`pokemon.click ${x} ${Math.round(height / 7) - 15}`)
+  }
   const opens = async (species, name) => {
     await drawn(s => !s.plays)
     await click(species, isOpen(name))
@@ -87,6 +94,18 @@ export const fight = parts => async box => {
     say('pokemon-play day clear meadow')
     // Or the next command takes the place of this one.
     await drawn(s => s.answer?.startsWith('Showing day'))
+  }
+  const fells = async (species, name) => {
+    await opens(species, name)
+    for (let n = 0; n < 8 && now().wild && now().plays !== 'wild-faint'; n++) {
+      await drawn(s => !s.plays && (!s.wild || movesOf(s).length))
+      if (!now().wild) break
+      const [id] = movesOf(now())
+      await presses(id, true)
+      await sleep(800)
+      if (now().said.some(text => text.includes('Press again'))) run(`pokemon.sign ${id}`)
+      await till(s => !s.plays || s.plays === 'wild-faint')
+    }
   }
   const isOver = s => !s.wild && !s.fight && !s.plays
   const xps = () => saved().party.map(m => m.xp)
@@ -157,42 +176,34 @@ export const fight = parts => async box => {
   }
 
   if (parts.includes('paid')) {
-    // Eevee is 5 XP short of its next level.
-    const strong = [at('a', 'charizard', 60), at('b', 'pikachu', 25), member('c', 'eevee', 0, { xp: xpFor(40) - 5 })]
+    // Eevee is one XP short of its next level.
+    const strong = [at('a', 'charizard', 60), at('b', 'pikachu', 25), member('c', 'eevee', 0, { xp: xpFor(40) - 1 })]
     await anew(strong, { fought: true })
     const before = xps()
     const { balance } = now()
     const paid = n => before.map(xp => xp + n)
     await comesAlone()
-    const [first] = [now().wild.name]
-    await opens('charizard', 'Charizard')
-    for (let n = 0; n < 8 && now().wild && now().plays !== 'wild-faint'; n++) {
-      await drawn(s => !s.plays && (!s.wild || movesOf(s).length))
-      if (!now().wild) break
-      const [id] = movesOf(now())
-      await presses(id, true)
-      await sleep(800)
-      if (now().said.some(text => text.includes('Press again'))) run(`pokemon.sign ${id}`)
-      await till(s => !s.plays || s.plays === 'wild-faint')
-    }
+    const first = now().wild
+    await fells('charizard', 'Charizard')
     const { toasts } = now()
     await film('fight-defeat', s => !s.wild && !s.plays)
     // Not before all has been seen, the level-up too.
-    await told(`The wild ${first} fainted and is gone. +5 XP for each of your party.`)
+    await told(`The wild ${first.name} fainted and is gone. +${first.level} XP for each of your party.`)
     assert.equal(now().toasts.length, toasts.length + 1)
     await drawn(isOver)
-    await isSaved(() => String(xps()) === String(paid(5)))
+    await isSaved(() => String(xps()) === String(paid(first.level)))
     await look('fight-defeated')
 
-    // One caught in a fight pays too, those who were there, once.
+    // One caught in a fight pays nothing, and no word of it.
     await comesAlone()
     await opens('eevee', 'Eevee')
     await presses(movesOf(now()).at(-1), true)
     await drawn(s => !s.plays)
     await hit('0.1')
-    await told(/was caught! It was sent to the PC Box\. \+5 XP for each of your party\./)
+    await told(/was caught! It was sent to the PC Box\.$/)
     await drawn(isOver)
-    await isSaved(s => s.box.length === 1 && String(xps()) === String(paid(10)))
+    await isSaved(s => s.box.length === 1)
+    assert.deepEqual(xps(), paid(first.level))
     await look('fight-caught')
 
     // One that was called pays nothing.
@@ -218,11 +229,14 @@ export const fight = parts => async box => {
     await drawn(isOver)
 
     await sleep(1500)
-    assert.deepEqual([xps(), now().balance], [paid(10), balance], 'paid once, and no money')
+    assert.deepEqual([xps(), now().balance], [paid(first.level), balance], 'paid once, and no money')
   }
 
   if (parts.includes('faint')) {
-    // Three weak ones against a strong one: one rests and says why, then all do, and it takes fright and runs.
+    // In a light theme, from here to the end. Three weak ones against a strong one: one rests and says why, then all do,
+    // and it takes fright and runs.
+    const layout = `${app}/layouts/e2e.json`
+    fs.writeFileSync(layout, fs.readFileSync(layout, 'utf8').replace('atom-one-dark', 'paper'))
     await anew([at('a', 'bulbasaur', 6), at('b', 'caterpie', 5), at('c', 'abra', 14)], { fought: true })
     const before = xps()
     await comes('charizard')
@@ -237,6 +251,8 @@ export const fight = parts => async box => {
         await drawn(s => !s.plays && isOpen(name)(s))
         await presses(movesOf(now()).at(-1))
         await till(s => !s.plays || s.fight?.party[i].isDown || s.plays === 'faint' || s.plays === 'escape')
+        // A ball for it while the last one falls comes too late.
+        for (let n = 0; i === 2 && n < 4 && now().plays === 'faint'; n++) (clickWild(now().party[2]), await sleep(150))
         if (now().plays === 'faint') await film(`fight-faints-${i}`, s => s.plays !== 'faint', 4000)
       }
       if (i) continue
@@ -246,6 +262,7 @@ export const fight = parts => async box => {
       await look('fight-says-why')
       assert.deepEqual(movesOf(now()), [])
     }
+    await drawn(s => s.words === 'Too late for your Poké Ball! Charizard runs away.')
     await film('fight-escape', isOver, 16_000)
     await drawn(isOver)
     assert.equal(now().toasts.length, news, 'the strip says it all')
@@ -299,6 +316,139 @@ export const fight = parts => async box => {
     await drawn(isOver)
     await drawn(s => !s.signs.some(id => /^(move-|more|hint)/.test(id)))
     await look('fight-after')
+  }
+
+  if (parts.includes('shared')) {
+    // The party is on den, and all that is paid is held against the save there.
+    const den = box.second()
+    const strong = [at('a', 'mewtwo', 100), at('b', 'pikachu', 45), at('c', 'eevee', 45)]
+    const { save } = saveOf(strong)
+    save.box = [at('d', 'snorlax', 45)]
+    den.put({ format: 1, state: 'live', writers: {}, store: JSON.stringify({ save }) })
+    await anew(TRIO, { fought: true, shared: { id: den.id, name: 'den' } })
+    const theirs = () => den.store().save
+    const xpThere = () => theirs().party.map(m => m.xp)
+    const start = xpThere()
+    const paid = n => start.map(xp => xp + n)
+    // Past the next look at the save there: nothing more comes.
+    const isPaid = async n => {
+      await until(() => String(xpThere()) === String(paid(n)), 20_000)
+      await sleep(11_000)
+      assert.deepEqual(xpThere(), paid(n), 'once')
+    }
+    const gone = () => now().toasts.filter(text => text.includes('fainted and is gone'))
+    // Someone plays on den too.
+    const there = change => {
+      const all = den.get()
+      const store = JSON.parse(all.store)
+      change(store.save)
+      den.put({ ...all, store: JSON.stringify(store) })
+    }
+    // The game looks there every 10 s: right after such a look, there is time till the next.
+    let names = 0
+    const looked = async () => {
+      const nickname = `Pip${++names}`
+      there(s => (s.party[1].nickname = nickname))
+      await drawn(s => s.party[1].name.includes(nickname))
+      return { nickname, at: Date.now() }
+    }
+
+    await comesAlone()
+    const first = now().wild
+    await fells('mewtwo', 'Mewtwo')
+    await told(`The wild ${first.name} fainted and is gone. +${first.level} XP for each of your party.`)
+    await drawn(isOver)
+    await isPaid(first.level)
+    assert.equal(gone().length, 1, 'told once')
+    await look('share-defeated')
+
+    await comesAlone()
+    await opens('eevee', 'Eevee')
+    await presses(movesOf(now()).at(-1))
+    await drawn(s => !s.plays)
+    assert.ok(now().fight.wild < 100, 'hurt')
+    await hit('0.1')
+    await told(/was caught! It was sent to the PC Box\.$/)
+    await drawn(isOver)
+    await isPaid(first.level)
+    assert.equal(theirs().box.length, 2)
+    await look('share-caught')
+
+    // The line is cut in the middle of a hit, and the fight goes on.
+    await comesAlone()
+    const { name, level } = now().wild
+    const both = first.level + level
+    assert.notEqual(level, first.level, 'each its own')
+    await opens('eevee', 'Eevee')
+    await looked()
+    await presses(movesOf(now()).at(-1))
+    den.cut()
+    await drawn(s => !s.plays)
+    assert.equal(now().trouble, null, 'not known yet')
+    assert.ok(now().fight.wild < 100, 'the hit counts')
+    await fells('mewtwo', 'Mewtwo')
+    await film('share-cut', s => s.trouble && s.toasts.at(-1).includes('is gone'), 8000)
+    await told(`The wild ${name} fainted and is gone. The XP follow as soon as your party can be reached.`)
+    await drawn(s => s.trouble, 30_000)
+    await look('share-waiting')
+    assert.equal(now().plays, null, 'nothing plays behind the notice')
+    den.mend()
+    // Written before the notice goes, a message tells of them, else the signs over their heads.
+    const late = `The XP for the wild ${name} are here: +${level} for each of your party.`
+    let signs = 0
+    await film(
+      'share-xp',
+      s => {
+        assert.ok(!s.trouble || !s.plays, 'nothing plays behind the notice')
+        if (s.plays === 'xp') signs = 1
+        return !s.trouble && !s.plays && (signs || s.toasts.includes(late))
+      },
+      25_000,
+    )
+    await look('share-paid')
+    await isPaid(both)
+    assert.equal(signs + now().toasts.filter(text => text === late).length, 1, 'seen once')
+    assert.equal(gone().length, 2, 'told once')
+    await drawn(isOver)
+    await look('share-back')
+
+    // Cut and back with it still out: it is as hurt as it was.
+    await comes('snorlax')
+    await opens('eevee', 'Eevee')
+    await presses(movesOf(now()).at(-1))
+    await drawn(s => !s.plays)
+    const { wild: left, party: health } = now().fight
+    den.cut()
+    await drawn(s => s.trouble, 30_000)
+    den.mend()
+    run('pokemon.again')
+    await drawn(s => !s.trouble && s.wild && s.party?.length === 3, 30_000)
+    assert.deepEqual([now().fight.wild, now().fight.party], [left, health])
+    await look('share-goes-on')
+
+    // Another one takes Eevee's place on den in the middle of Pikachu's hit.
+    const { nickname, at: from } = await looked()
+    await opens('pikachu', nickname)
+    there(s => ([s.party[2], s.box[0]] = [s.box[0], s.party[2]]))
+    await sleep(Math.max(0, from + 8600 - Date.now()))
+    await presses(movesOf(now()).at(-1))
+    let during = now()
+    await film('share-swap', s => (s.party[2].species === 'snorlax' ? true : void (during = s)))
+    await drawn(s => s.party[2].species === 'snorlax')
+    assert.equal(during.plays, 'hit', 'in the middle of it')
+    await drawn(s => !s.plays)
+    assert.ok(now().fight.wild < left, 'the hit counts')
+    assert.deepEqual(now().fight.party[2], { hp: 100, isDown: false })
+    await look('share-swapped')
+    // The fight goes on with those there now, and it was called: no XP.
+    await opens('snorlax', 'Snorlax')
+    await look('share-swapped-moves')
+    await fells('mewtwo', 'Mewtwo')
+    await told('The wild Snorlax fainted and is gone. No XP: you called it with a command.')
+    await drawn(isOver)
+    await sleep(11_000)
+    assert.deepEqual([xpThere().slice(0, 2), theirs().party[2].xp], [paid(both).slice(0, 2), save.box[0].xp])
+    await look('share-over')
   }
 }
 const all = ['first', 'paid']
