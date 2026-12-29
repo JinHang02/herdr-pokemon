@@ -317,10 +317,7 @@ for (const when of ['before that is told', 'after it is told', 'and the game sta
     if (when === 'and the game starts again') it.again()
     await advance(30_000)
     assert.equal(xpOf('bulbasaur'), xpForLevel(12))
-    assert.deepEqual(
-      [told(it, 'XP'), told(it, 'fainted')],
-      [[], isLate ? [] : [`The wild ${name} fainted.`]],
-    )
+    assert.deepEqual([told(it, 'XP'), told(it, 'fainted')], [[], isLate ? [] : [`The wild ${name} fainted.`]])
   })
 
 test('it is never said that the XP follow once they are there', async t => {

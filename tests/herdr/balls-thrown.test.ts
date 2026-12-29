@@ -438,7 +438,7 @@ test('the message of a visitor names the ball that flies, and why it is that one
     ['eevee', ALL, 'net-ball', ' Poké Ball. Your Net Ball waits for Bug and Water types.'],
     ['eevee', ALL, 'dusk-ball', ' Poké Ball. Your Dusk Ball waits for 5 pm.'],
     ['eevee', ALL, 'timer-ball', ' Poké Ball. Your Timer Ball waits until the Pokémon breaks free once.'],
-    ['eevee', ALL, 'great-ball', " Great Ball. A Dusk Ball is better now.", NIGHT],
+    ['eevee', ALL, 'great-ball', ' Great Ball. A Dusk Ball is better now.', NIGHT],
     ['eevee', ALL, 'dusk-ball', ' Dusk Ball.', NIGHT],
     ['vaporeon', ALL, 'net-ball', ' Net Ball.'],
     ['vaporeon', ALL, 'dusk-ball', ' Dusk Ball. A Net Ball is better now.', NIGHT],

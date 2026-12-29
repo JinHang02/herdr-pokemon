@@ -1093,8 +1093,14 @@ test("the game's messages wait while a window is open; after it those come that 
   ])
     game.toast(text)
   // The words as that copy of the game makes them: it notes there what asks for a click.
-  const { askText } = (await import(`../../src/game/register.ts?test=${copies()}`)) as typeof import('../../src/game/register')
-  for (const [name, level] of [['Mew', 50], ['Abra', 7]] as const) game.toast(askText({ name, level, ball: 'a ball' }))
+  const { askText } = (await import(
+    `../../src/game/register.ts?test=${copies()}`
+  )) as typeof import('../../src/game/register')
+  for (const [name, level] of [
+    ['Mew', 50],
+    ['Abra', 7],
+  ] as const)
+    game.toast(askText({ name, level, ball: 'a ball' }))
   const { state } = game
   mock.method(game, 'state', () => ({ ...state(), wild: { name: 'Abra', level: 7 } }))
   game.toast('Gotcha! Abra was caught!')

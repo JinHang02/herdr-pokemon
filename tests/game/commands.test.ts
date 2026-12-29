@@ -1386,7 +1386,7 @@ test(
     const said = async (query: string) =>
       (await cmd($, 'pokemon', query)).replaceAll('✨ ', '').replace(/Lv \d+/g, 'Lv ?')
     expect(await said('add porygon 2')).toBe('Porygon2 (Lv ?) joined your party!')
-    expect(await said('zygarde 10')).toContain("A wild Zygarde (10) (Lv ?) appeared! It's your new lead.")
+    expect(await said('zygarde 10')).toContain("A wild Zygarde (10), Lv ?! It's your new lead.")
     expect(w.saveNow().party.map(m => `${m.species}:${m.form}`)).toEqual(['zygarde:10', 'porygon2:regular'])
     expect(await said('porygon 2')).toBe('Porygon2 leads the party now (Lv ?).')
     expect(w.saveNow().box?.map(m => m.id)).toEqual(['lone', 'plain', 'p'])
@@ -2458,9 +2458,9 @@ test(
     await cmd($, 'pokemon', 'party')
     await mountBand($)
     expect(await cmd($, 'pokemon-play', 'wild')).toBe('A wild Caterpie wanders by.')
-    expect(
-      w.toasts.some(t => /^(✨ Shiny! )?A wild Caterpie, Lv [3-6]! Click it to throw a ball\.$/.test(t)),
-    ).toBe(true)
+    expect(w.toasts.some(t => /^(✨ Shiny! )?A wild Caterpie, Lv [3-6]! Click it to throw a ball\.$/.test(t))).toBe(
+      true,
+    )
   },
 )
 
@@ -2516,7 +2516,7 @@ test(
       await w.clock.advance(5_000)
     }
     expect(came().length).toBe(100)
-    const water = came().filter(t => WATER.some(n => t.includes(`wild ${displayName(n)} (Lv `))).length
+    const water = came().filter(t => WATER.some(n => t.includes(`wild ${displayName(n)}, Lv `))).length
     expect(water).toBeGreaterThanOrEqual(60)
     expect(came().every(t => FILLER.every(f => !t.includes(f.name)))).toBe(true)
   },

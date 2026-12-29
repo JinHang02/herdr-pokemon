@@ -180,7 +180,7 @@ test('the Pokédex and the map count the same, and the next ticket is on sale on
     const here = TRAVEL_REGIONS.findIndex(r => r.id === save.journey.current)
     const [from, to] = [LAST[here - 1] ?? 0, LAST[here]!]
     const texts = draw('region', { at: save.journey.current })
-    says(`${met(from, to).length} of ${to - from} seen, ${caught(from, to).length} caught`)
+    says(`${met(from, to).length}`, 'Seen', `${caught(from, to).length}`, 'Caught', `${to - from}`, 'In all')
     const next = TRAVEL_REGIONS[here + 1]!.name
     const lack = Math.ceil((to - from) * 0.6) - met(from, to).length
     assert.equal(texts.includes(`${next}, on sale`), lack <= 0)

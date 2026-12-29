@@ -254,7 +254,10 @@ test('any set of tickets can be looked at, one with gaps too, here and in the Ma
       drawn(mart, desk, { ...mart.start(desk), tab: 'Tickets', at: `ticket-${at}` })
       const { sign, main } = panel(desk, at)
       const owned = sign?.label.match(/^After (\w+)/)?.[1]?.toLowerCase()
-      assert.ok(main.label && !(owned && ['kanto', ...tickets].includes(owned)), `${at} with ${tickets}: ${sign?.label}`)
+      assert.ok(
+        main.label && !(owned && ['kanto', ...tickets].includes(owned)),
+        `${at} with ${tickets}: ${sign?.label}`,
+      )
     }
   }
 })

@@ -186,7 +186,7 @@ test(
     expect(await cmd($, 'pokemon', 'release zygarde 10')).toMatch(/^No zygarde 10 in your party or PC Box\./)
     const said = (text: string) => text.replaceAll('✨ ', '').replace(/Lv \d+/g, 'Lv ?')
     expect(said(await cmd($, 'pokemon', 'zygarde 10'))).toBe(
-      "A wild Zygarde (10) (Lv ?) appeared! It's your new lead. Pikachu (Lv ?) went into the PC Box.",
+      "A wild Zygarde (10), Lv ?! It's your new lead. Pikachu (Lv ?) went into the PC Box.",
     )
     expect(said(await cmd($, 'pokemon', hintOf(list, 2).replace(/^release /, '')))).toBe(
       'Zygarde (Lv ?) came out of the PC Box to lead your party. Zygarde (10) (Lv ?) went into the PC Box.',

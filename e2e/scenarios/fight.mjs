@@ -120,9 +120,7 @@ export const fight = parts => async box => {
   if (parts.includes('first')) {
     // The first time ever, a sign and the message say that one can fight.
     await comes('squirtle')
-    await told(
-      /A wild Squirtle, Lv \d+! Click it to throw a ball, or click Charmander to weaken it first\./,
-    )
+    await told(/A wild Squirtle, Lv \d+! Click it to throw a ball, or click Charmander to weaken it first\./)
     await drawn(s => s.signs.includes('hint'))
     assert.ok(now().said.includes('Fight with Charmander'))
     await look('fight-hint')

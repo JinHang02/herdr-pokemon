@@ -485,7 +485,14 @@ function sheet(hands: Hands<RegionPlace>): Element {
           ? [
               div()
                 .w_full()
-                .child(bar(ui, { ...of, family: 'region', isThin: true, speech: `${of.seen} of the ${of.total} needed seen` })),
+                .child(
+                  bar(ui, {
+                    ...of,
+                    family: 'region',
+                    isThin: true,
+                    speech: `${of.seen} of the ${of.total} needed seen`,
+                  }),
+                ),
             ]
           : []),
       ],
