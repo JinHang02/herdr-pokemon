@@ -135,7 +135,7 @@ $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_
 Copy-Item -Recurse -Force -ErrorAction Stop mods\pokemon, mods\pokemon-add "$app\mods\"
 ```
 
-**Check:** `herdr-app status` shows no error of `pokemon`.
+**Check:** `herdr-app status` shows no error of `pokemon`. If the strip says "pokemon did not load", a file is missing or half copied: copy again. The save is as it was.
 
 ### 3B. The party is shared
 
