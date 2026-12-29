@@ -33,7 +33,7 @@ test('/pokemon region shows, sets, resets and guesses near misses, saved in the 
   for (const r of ['alola', 'galar', 'hisui', 'paldea']) expect(shown).toContain(`${r}: `)
   expect(await cmd($, 'pokemon', 'region alola')).toContain('Alolan form')
   expect(w.saveNow().region).toBe('alola')
-  expect(await cmd($, 'pokemon', 'region')).toContain('alola: Alolan forms (Raichu, Exeggutor, Marowak) (current)')
+  expect(await cmd($, 'pokemon', 'region')).toContain('alola: Alolan forms (Raichu, Exeggutor) (current)')
   // A near miss changes nothing.
   expect(await cmd($, 'pokemon', 'region alolla')).toMatch(/^Did you mean alola\?/)
   expect(await cmd($, 'pokemon', 'region johto')).not.toContain('Did you mean')
@@ -41,7 +41,9 @@ test('/pokemon region shows, sets, resets and guesses near misses, saved in the 
   // The adjective works as well.
   await cmd($, 'pokemon', 'region Galarian')
   expect(w.saveNow().region).toBe('galar')
-  expect(await cmd($, 'pokemon', 'region kanto')).toContain('own form')
+  expect(await cmd($, 'pokemon', 'region kanto')).toBe(
+    'Region: kanto. Evolving, each Pokémon keeps its own form, but a Cubone at night becomes Alolan.',
+  )
   expect(w.saveNow().region).toBeUndefined()
   expect('region' in (w.store.get('save') as object)).toBe(false)
   await cmd($, 'pokemon', 'region hisui')

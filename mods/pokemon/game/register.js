@@ -1413,7 +1413,7 @@ async function setRegion($                 , word        )                  {
   })
   return region
     ? `Region: ${region}. Evolutions take ${REGIONAL[region]} forms unless you name one.`
-    : 'Region: kanto. Evolving, each Pokémon keeps its own form.'
+    : 'Region: kanto. Evolving, each Pokémon keeps its own form, but a Cubone at night becomes Alolan.'
 }
 
 const regionNames = (regions                         ) => regions.map(r => r.name).join(', ')

@@ -11,7 +11,7 @@ export const isRegion = (word: unknown): word is Region => REGIONS.includes(word
 // Each word /pokemon region takes, Kanto (no region: each Pokémon's own form) first, with what it does.
 export const REGION_TEXT: Record<Region | 'kanto', string> = {
   kanto: "each Pokémon's own form, the default",
-  alola: 'Alolan forms (Raichu, Exeggutor, Marowak)',
+  alola: 'Alolan forms (Raichu, Exeggutor)',
   galar: 'Galarian forms (Weezing, Mr. Mime)',
   hisui: 'Hisuian forms (Typhlosion, Samurott, Decidueye)',
   paldea: 'Paldean forms, where a Pokémon has one',
