@@ -205,8 +205,6 @@ export function sizesFor(width        , height        ) {
     ),
     /** A row of cards with its gap. */
     cardRow: isSmall ? 104 : 124,
-    /** A row of the Mart with its gap. */
-    itemRow: isSmall ? 60 : 66,
     /** The picture on a card. */
     picture: isSmall ? 58 : 76,
     text: isSmall
