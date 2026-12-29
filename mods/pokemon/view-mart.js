@@ -671,19 +671,15 @@ function sheet(hands                  )          {
         ring: paint.ink,
       },
     )
-  // How a ball stands, as a sign under its name; the reason is told with it.
-  const tags                                                    = [
-    ...(use?.off ? [{ label: 'In use', icon: 'ok'         , says: 'In use' }] : []),
-    ...(moment
-      ? [
-          {
-            label: moment.isGood ? 'Good now' : 'Waits',
-            icon: moment.isGood ? ('up'         ) : ('clock'         ),
-            says: moment.text,
-          },
-        ]
-      : []),
-  ]
+  // How a ball stands, as one sign: there is room for no more in the lowest window. All of it is told with it.
+  const sign                                                = moment
+    ? moment.isGood
+      ? { label: 'Good now', icon: 'up' }
+      : { label: 'Waits', icon: 'clock' }
+    : use?.off
+      ? { label: 'In use', icon: 'ok' }
+      : undefined
+  const says = [use?.off && 'In use.', moment?.text].filter(Boolean).join(' ')
   const taken =
     use &&
     !use.off &&
@@ -703,6 +699,7 @@ function sheet(hands                  )          {
     ...(taken ? [taken] : []),
   ]
   const isPoor = item !== FREE && item.ticket?.state !== 'owned' && desk.money < item.price
+  const notes = works.notes.length ? () => note(ui, { text: works.notes.join(' ') }) : undefined
   return side(ui, {
     paint,
     art: artwork(ui, {
@@ -715,7 +712,7 @@ function sheet(hands                  )          {
       over: ware.over,
       ...(about ? { beside: [toggle()] } : {}),
       name: ware.name,
-      ...(tags.length ? { tags } : {}),
+      ...(sign ? { tags: [{ ...sign, says }] } : {}),
       ...(isDim(item.id, ui) ? { isDim: true } : {}),
       ...(isTicket
         ? {}
@@ -729,10 +726,16 @@ function sheet(hands                  )          {
     }),
     parts: [
       isOpen && (() => box(ui, [words(ui, about )])),
-      (said.length > 0 || others.length > 0) &&
-        (() => box(ui, [...said.map(f => f()), others.length > 0 && boxed(hands, others, party.length)])),
+      // What is said of them stands over those in the box, but under those of the party.
+      (said.length > 0 || others.length > 0 || (rows.length === 0 && notes !== undefined)) &&
+        (() =>
+          box(ui, [
+            ...said.map(f => f()),
+            rows.length === 0 && notes?.(),
+            others.length > 0 && boxed(hands, others, party.length),
+          ])),
       ...rows,
-      works.notes.length > 0 && (() => note(ui, { text: works.notes.join(' ') })),
+      rows.length > 0 && notes,
       uses.length > 0 && (() => box(ui, [ways(hands, uses, ware.more)])),
     ],
     foot:
