@@ -85,15 +85,15 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Caught: into the party, else the PC Box                               | catch:97, 102                                                | catch-party, catch-box             | ok        |
 | With no one in the party it has its own size, and is caught           | catch:146, 147                                               | catch-empty-party                  | ok        |
 | No room: no ball flies                                                | catch:111, 112                                               | catch-full                         | ok        |
-| The sign of the balls on the strip: only with one out, and some owned | strip-balls:54, 62, 164                                      | balls-shut, balls-open, balls-none | to run    |
-| A ball chosen there flies next; one no better now only says why       | strip-balls:73, 76                                           | balls-chosen                       | to run    |
-| A bought ball flies; a miss gives it back, a hit uses it up           | balls:40, 43, 49                                             | balls-missed, balls-great-opens    | to run    |
+| The sign of the balls on the strip: only with one out, and some owned | strip-balls:54, 62, 164                                      | balls-shut, balls-open, balls-none | ok        |
+| A ball chosen there flies next; one no better now only says why       | strip-balls:73, 76                                           | balls-chosen                       | ok        |
+| A bought ball flies; a miss gives it back, a hit uses it up           | balls:40, 43, 49                                             | balls-missed, balls-great-opens    | ok        |
 | Each ball's own chance                                                | tests/herdr/balls-thrown.test:135                            |                                    | unit only |
 | One no better than the free one stays in the Bag                      | tests/herdr/balls-thrown.test:119                            |                                    | unit only |
-| The last one: told once, and the free one flies next                  | balls:51, 55; strip-balls:160                                | balls-last                         | to run    |
-| The Timer Ball flies once the Pokémon broke free                      | balls:79, 81, 88                                             | balls-timer-next                   | to run    |
-| The choice is still there after a restart                             | balls:92                                                     |                                    | to run    |
-| Shared party: the balls are all of theirs, the choice each its own    | strip-balls:176, 183, 202 (run `strip-balls-narrow`)         | balls-shared                       | to run    |
+| The last one: told once, and the free one flies next                  | balls:51, 55; strip-balls:160                                | balls-last                         | ok        |
+| The Timer Ball flies once the Pokémon broke free                      | balls:79, 81, 88                                             | balls-timer-next                   | ok        |
+| The choice is still there after a restart                             | balls:92                                                     |                                    | ok        |
+| Shared party: the balls are all of theirs, the choice each its own    | strip-balls:176, 183, 202 (run `strip-balls-narrow`)         | balls-shared                       | ok        |
 | Two throw the last one, an answer lost, closed in mid-throw           | tests/herdr/balls-thrown.test:257, 275, 293                  |                                    | unit only |
 | One that is not kept uses up no ball                                  | tests/herdr/balls-thrown.test:326                            |                                    | unit only |
 | An older version beside it takes no ball away                         | tests/herdr/balls-thrown.test:369; tests/herdr/host.test:775 |                                    | unit only |
@@ -181,10 +181,10 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | By typing: `buy`                                                   | commands:113                      |                                              | ok        |
 | Shut while a visitor is out                                        | catch:70                          |                                              | ok        |
 | A click on a Pokémon beside it opens no menu, then or later        | screens:84, 88, 91                | screens-mart-clicked-beside                  | ok        |
-| Balls shelf: ten bought, or five by keys; the one bought is in use | window-balls:46, 49, 81, 82       | balls-bought, balls-five-bought              | to run    |
-| `Use this ball`, by keys: the free one again, nothing paid         | window-balls:59, 62               | balls-free-used                              | to run    |
-| By typing: `buy` a ball, which is then in use                      | balls:33                          |                                              | to run    |
-| Just enough ₽ buys one                                             | window-balls:138, 144             | balls-last                                   | to run    |
+| Balls shelf: ten bought, or five by keys; the one bought is in use | window-balls:46, 49, 81, 82       | balls-bought, balls-five-bought              | ok        |
+| `Use this ball`, by keys: the free one again, nothing paid         | window-balls:59, 62               | balls-free-used                              | ok        |
+| By typing: `buy` a ball, which is then in use                      | balls:33                          |                                              | ok        |
+| Just enough ₽ buys one                                             | window-balls:138, 144             | balls-last                                   | ok        |
 | Too little ₽, and no more than 999 of a ball                       | tests/herdr/view-mart.test:597    |                                              | unit only |
 | A ball is not given to a Pokémon                                   | tests/herdr/balls-thrown.test:532 |                                              | unit only |
 
