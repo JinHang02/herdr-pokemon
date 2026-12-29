@@ -594,7 +594,8 @@ test('opened again after a close whose answers never came, it shows everything, 
   await until(it, () => show(it, ALL.slice(0, 2)).every(Boolean))
   isLost = true
   show(it, ALL.slice(0, 12), 240)
-  await until(it, () => h.kept().length === 10 && h.wraps().length === 4)
+  // Not before the last has ended: a file still being written has a name too, and is given up by a new window.
+  await until(it, () => h.kept().length === 10 && h.wraps().length === 4 && !h.running())
   void it.art.close()
   await sleep(50)
   assert.equal(h.asked.length, 10)
@@ -602,6 +603,29 @@ test('opened again after a close whose answers never came, it shows everything, 
   await until(it, () => show(it, ALL.slice(0, 12)).every(Boolean))
   assert.equal(h.asked.length, 12)
   assert.equal(h.wraps().length, 12, 'and what was left behind is gone')
+})
+
+test('a first look at the folder that only runs once the window is open again takes nothing from it', async t => {
+  const h = home(t, fine)
+  let go = () => {}
+  let isFirst = true
+  const exec: typeof h.host.exec = async (cmd, args) => {
+    if (isFirst) {
+      isFirst = false
+      await new Promise<void>(resolve => (go = resolve))
+    }
+    return h.host.exec(cmd, args)
+  }
+  const it = { ...h, art: createArt({ ...h.host, exec }, h.dir) }
+  show(it, ['mew'])
+  it.art.make()
+  await it.art.close()
+  h.host.time += 1000
+  await until(it, () => show(it, ['mew'])[0])
+  go()
+  await beats(it)
+  const [file] = show(it, ['mew'])
+  assert.ok(file && fs.existsSync(`${h.dir}/${file}`), `${file} is not there`)
 })
 
 test('an answer that never comes keeps nothing waiting for longer than it could take', async t => {
