@@ -674,7 +674,7 @@ test("the app's window made smaller: once it stands still, ours opens anew to fi
   Object.assign(globalThis, { offsets: { y: 0 } })
   herdr.rows.length = 0
   mount()
-  assert.deepEqual([herdr.rows.length, herdr.rows[0][1]], [1, undefined], 'the list goes back to where it stood')
+  assert.deepEqual([herdr.rows.length, herdr.rows[0][1]], [1, 'center'], 'the chosen one, as the rows are others now')
   old.close()
   wait(300)
   assert.deepEqual([deskState()!.tab, deskState()!.steps, herdr.ran, told], ['dex', 1, [], [true, true]])
