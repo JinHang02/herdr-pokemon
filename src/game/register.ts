@@ -1204,7 +1204,8 @@ async function nicknameCommand($: EngineInterface, args: string): Promise<string
   const named = words.length > 1 && (typeof whole === 'string' || isModifier)
   const spot = named ? pickIn(save, words.slice(0, -1).join(' '), ['party', 'box'], 'nickname ') : whole
   // More than one word for a name: its rule says so, where `old Big Bob` would be told that there is no old Big.
-  for (let n = words.length - 2; typeof spot === 'string' && n > 0; n--) {
+  // No one is called by more than a dozen words, and a pasted page would take a full box longer than Herdr lets it.
+  for (let n = Math.min(12, words.length - 2); typeof spot === 'string' && n > 0; n--) {
     const found = pickIn(save, words.slice(0, n).join(' '), ['party', 'box'], 'nickname ')
     if (typeof found !== 'string') return setNickname($, found.member.id, words.slice(n).join(' '))
   }

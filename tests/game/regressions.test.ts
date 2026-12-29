@@ -9,6 +9,7 @@ import { formatChoices } from '../../src/game/members'
 import { classify } from '../../src/game/reactions'
 import { parseAnsi } from '../../src/game/sprite'
 import { emptySave, level, SAVE_VERSION, xpForLevel } from '../../src/game/save'
+import { SPECIES } from '../../src/game/species-data'
 import { CHAIN_OF, CHAINS } from './fixtures/evolutions'
 import { ART, begin, cmd, KIT, LIST, member, until } from './world'
 
@@ -187,6 +188,15 @@ test('a pasted sentence after a command answers at once instead of holding the p
   const t0 = performance.now()
   expect(await cmd($, 'pokemon', `evolve ${words}`)).toContain('No ')
   expect(performance.now() - t0).toBeLessThan(1500)
+})
+
+test('nor does a pasted page after nickname, with a full box', KIT, async ($, on) => {
+  const box = Object.keys(SPECIES).map((name, i) => member(name, { id: `b${i}`, nickname: `Nick${i}`, next: [] }))
+  await begin($, on, { ...emptySave(), party: [member('eevee', { id: 'e', next: [] })], box })
+  const words = 'the quick brown fox jumps over a lazy dog '.repeat(50)
+  const t0 = performance.now()
+  expect(await cmd($, 'pokemon', `nickname ${words}`)).toContain('No ')
+  expect(performance.now() - t0).toBeLessThan(500)
 })
 
 test('full-width digits pick and count like plain ones', KIT, async ($, on) => {

@@ -140,14 +140,14 @@ export const emptySave = (): Save => ({
   journey: keptJourney(),
 })
 
-// Species and form names as the sprite list spells them; anything else never reaches a file path or URL.
+// Species and form names as the sprite list spells them, 24 letters at most; anything else never reaches a file path, a
+// URL or the screen.
 export const isName = (name: unknown): name is string =>
-  typeof name === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)
+  typeof name === 'string' && name.length <= 40 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)
 
 // An item's id, one of a newer version too: that is kept for it, and nothing is offered for it here. `constructor` is
 // something every object has.
-const isKeptItem = (id: unknown): id is string =>
-  isItemId(id) || (isName(id) && id.length <= 40 && !(id in Object.prototype))
+const isKeptItem = (id: unknown): id is string => isItemId(id) || (isName(id) && !(id in Object.prototype))
 const MAX_NEWER_ITEMS = 100
 
 // A nickname as nickname.ts lets one through, whatever words, items and species there are by now, or with a hyphen, which
