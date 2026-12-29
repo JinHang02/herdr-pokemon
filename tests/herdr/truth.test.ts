@@ -197,10 +197,11 @@ test('the Mart takes the price from the money, and says what is missing', () =>
     ] as const) {
       const owned = save.bag[id] ?? 0
       draw('mart', { at: id, tab, had: owned })
-      says('You have', yen(money))
+      // The money alone is written, and whose it is spoken.
+      says(yen(money))
       says(`${owned}`, 'In your Bag')
       if (owned === 999) says("Your Bag can't hold another Rare Candy (999 already).")
-      else says(money < price ? `You need ${yen(price - money)} more.` : `You'll have ${yen(money - price)} left`)
+      else says(money < price ? `You need ${yen(price - money)} more.` : `${yen(money - price)} left`)
       says(`Buy for ${yen(price)}`)
     }
     const bag = formatBag(save, 0)

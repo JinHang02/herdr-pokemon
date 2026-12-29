@@ -667,8 +667,8 @@ export default class Sample extends View {
         keyOf: it => it.key,
         speechOf: it => it.name,
         chosen: this.item,
-        columns: 1,
-        rowHeight: ui.size.itemRow,
+        columns: K.wareColumns(ui.size),
+        rowHeight: K.wareRow(ui.size),
         onChoose: key => (this.item = key),
         onOpen: (_key, cx) => ui.go('buy', cx),
         face: (it, look) =>
@@ -677,8 +677,9 @@ export default class Sample extends View {
             {
               picture: picture(it.i + 1),
               title: it.name,
-              ...(it.i === 2 ? { sub: '1 in your bag' } : {}),
-              ...(it.i === 5 ? { endIcon: 'lock', endSub: 'Not yet' } : { end: '₽3,000' }),
+              ...(it.i === 2 ? { owned: 1 } : {}),
+              ...(it.i === 5 ? { sign: { icon: 'lock' } } : {}),
+              end: '₽3,000',
               speech: it.name,
             },
             look,

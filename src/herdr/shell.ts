@@ -362,7 +362,9 @@ export class Shell {
     this.hasLine = true
     this.isPlan = isPlan
     const { text, ...more } = this.said(isPlan)
-    return message(this.ui, { text: windows.doing?.told || preview || text || rest, ...more })
+    const says = windows.doing?.told || preview || text || rest
+    // A view with nothing to say at rest, as the Mart, leaves no empty box.
+    return says ? message(this.ui, { text: says, ...more }) : v_flex()
   }
 
   // What stays until it is over.

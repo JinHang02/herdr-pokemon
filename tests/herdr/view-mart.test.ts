@@ -19,7 +19,7 @@ import { boxed, deskFor, inParty, SAVES, SCENES } from '../desk-sample'
 import { boxOf } from './box-of'
 import { drawn, WINDOWS } from './stand-in'
 
-const { itemFace } = await import('../../src/herdr/kit')
+const { itemFace, wareColumns, widthOf } = await import('../../src/herdr/kit')
 const { EARN, goodsOf, mart, rowOf, SHELVES, step, toShelf, wareOf, yen } = await import('../../src/herdr/view-mart')
 
 const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
@@ -34,6 +34,8 @@ const sinnoh = SCENES.sinnoh.desk!
 const all = SCENES.allRegions.desk!
 const old = SCENES.undecided.desk!
 const labels = (list: { label: string }[]) => list.map(c => c.label)
+/** What a choice does, without whose picture it has. */
+const bare = ({ mon: _, short: __, says: ___, ...c }: Record<string, any>) => c
 const SEEN = Object.fromEntries(Object.keys(SPECIES).map(name => [name, { seen: 1, caught: 0, firstSeen: 1 }]))
 /** The Kanto save with others in it, and every species seen. */
 const having = (more: Partial<typeof SAVES.kanto>) => deskFor({ ...SAVES.kanto, dex: SEEN, ...more })
@@ -70,7 +72,7 @@ test('the Bag is written as in the messages, on the shelf and on the page', () =
   for (const id of ['fire-stone', 'lucky-egg', 'water-stone']) {
     const { texts } = drawn(mart, full, on(full, id))
     const told = texts.filter(text => /\bbag\b/i.test(text))
-    assert.ok(told.length >= 2, id)
+    assert.ok(told.length >= 1, id)
     assert.deepEqual(
       told.filter(text => !/\bBag\b/.test(text)),
       [],
@@ -113,7 +115,7 @@ test('the number stops where the money does, both ways, and holds for its own it
   assert.equal(wareOf(s, kanto)!.count, 1)
   for (let i = 0; i < 9; i++) press(1)
   const it = wareOf(s, kanto)!
-  assert.deepEqual([it.count, it.main.label, it.why], [6, 'Buy for ₽18,000', "You'll have ₽0 left"])
+  assert.deepEqual([it.count, it.main.label, it.why], [6, 'Buy for ₽18,000', '₽0 left'])
   assert.equal(wareOf(mart.choose(s, 'water-stone'), kanto)!.count, 1)
   const richer = deskFor({ ...SAVES.kanto, bag: { ...SAVES.kanto.bag, 'fire-stone': 998 } })
   assert.equal(ware(richer, 'fire-stone', { count: 6, had: 998 }).count, 1)
@@ -127,16 +129,14 @@ test('why it is off, in the order that matters', () => {
   assert.deepEqual(ware(kanto, 'thunder-stone', {}, 'Waiting for studio.').works.notes, [], 'said once')
   // Exactly enough is enough.
   const exact = { ...old, money: 3000 }
-  assert.deepEqual([ware(exact, 'fire-stone').isBad, ware(exact, 'fire-stone').why], [false, "You'll have ₽0 left"])
+  assert.deepEqual([ware(exact, 'fire-stone').isBad, ware(exact, 'fire-stone').why], [false, '₽0 left'])
 })
 
 test('what works on yours: a button for one owned, a link for the others, or that none can use it', () => {
   const thunder = ware(kanto, 'thunder-stone')
-  assert.equal(thunder.works.choices[0]!.label, 'Use on Volt…')
-  const whom = 'Volt, Lv\u00a019'
-  assert.deepEqual(thunder.works.choices[0], { label: 'Use on Volt…', set: { ask: 'use p2' }, whom })
+  assert.deepEqual(bare(thunder.works.choices[0]!), { label: 'Use on Volt…', set: { ask: 'use p2' } })
   const none = deskFor({ ...SAVES.kanto, bag: {} })
-  assert.deepEqual(ware(none, 'thunder-stone').works.choices[0], {
+  assert.deepEqual(bare(ware(none, 'thunder-stone').works.choices[0]!), {
     label: 'Volt, in your party',
     go: { to: 'box', at: 'p2' },
   })
@@ -144,7 +144,6 @@ test('what works on yours: a button for one owned, a link for the others, or tha
   assert.ok(leaf.works.choices.every(c => 'go' in c && c.go.to === 'box' && 'species' in c.go))
   assert.deepEqual(leaf.works.notes, ['Put one in your party to use it.'])
   assert.deepEqual(ware(kanto, 'dusk-stone').works, {
-    title: 'Works on',
     choices: [],
     notes: ['None of yours can use it now.'],
   })
@@ -153,24 +152,24 @@ test('what works on yours: a button for one owned, a link for the others, or tha
   const held = kanto.party.find(m => m.held?.id === 'lucky-egg')!
   const egg = ware(kanto, 'lucky-egg').works
   assert.deepEqual(
-    egg.choices,
+    egg.choices.map(bare),
     kanto.party.map(m => ({
       label: `Give to ${m.name}`,
       act: { do: 'give', id: m.id, item: 'lucky-egg' },
-      whom: `${m.name}, Lv\u00a0${m.level}`,
       ...(m === held ? { off: `${m.name} holds one already.` } : {}),
     })),
   )
-  // To those it does nothing for too, so it isn't said to work on them.
-  const claw = (bag: Record<string, number>) =>
-    ware(having({ party: SAVES.kanto.party, bag }), 'razor-claw').works.title
-  assert.deepEqual([egg.title, claw({ 'razor-claw': 1 }), claw({})], ['Give it to', 'Give it to', 'Works on'])
-  assert.deepEqual(egg.notes, [`${held.name} holds one already.`, 'Any Pokémon can hold it.'])
-  assert.deepEqual(ware(none, 'lucky-egg').works.choices, [])
+  // Said by its button, and no more beside it.
+  assert.deepEqual(egg.notes, [])
+  assert.deepEqual(ware(none, 'lucky-egg').works, { choices: [], notes: ['Any Pokémon can hold it.'] })
+  // A candy is used right there, and is told of before.
+  const [first] = ware(kanto, 'rare-candy').works.choices
+  assert.deepEqual(bare(first!), { label: 'Use on Charmeleon', act: { do: 'candy', id: 'p0', level: 25 } })
+  assert.match(first!.says!, /^Becomes Lv 25.*This can't be undone\.$/)
   assert.deepEqual(labels(ware(kanto, 'rare-candy').works.choices), [
-    'Charmeleon, Lv\u00a024',
-    'Kakuna, Lv\u00a012',
-    'Volt, Lv\u00a019',
+    'Use on Charmeleon',
+    'Use on Kakuna',
+    'Use on Volt',
   ])
   assert.deepEqual(ware(none, 'rare-candy').works.notes, ['Works on anyone in your party below Lv 100.'])
 })
@@ -178,11 +177,9 @@ test('what works on yours: a button for one owned, a link for the others, or tha
 test('when an item works is said before it is paid for', () => {
   const party = [inParty('p0', 'ursaring', 40), inParty('p1', 'sneasel', 40)]
   const desk = having({ party, bag: {} })
-  assert.deepEqual(ware(desk, 'peat-block').works, {
-    title: 'Works on',
-    choices: [{ label: 'Ursaring, in your party', go: { to: 'box', at: 'p0' } }],
-    notes: ['Only under a full moon.'],
-  })
+  const peat = ware(desk, 'peat-block').works
+  assert.deepEqual(peat.choices.map(bare), [{ label: 'Ursaring, in your party', go: { to: 'box', at: 'p0' } }])
+  assert.deepEqual(peat.notes, ['Only under a full moon.'])
   // What holds up a use doesn't hold up a look.
   assert.deepEqual(ware(desk, 'peat-block', {}, 'Waiting for studio.').works.notes, ['Only under a full moon.'])
   const owned = ware(having({ party, bag: { 'peat-block': 1 } }), 'peat-block').works
@@ -235,19 +232,37 @@ test('what an item that is called one to hold does here is said first, at every 
   }
 })
 
-test('in a low window the time stands before what the item is', () => {
+test('the time, and the gender, an evolution waits for stand under its pictures, at every size', () => {
   const desk = having({ party: [inParty('p0', 'sneasel', 40)], bag: {} })
-  const s = on(desk, 'razor-claw')
-  const { text } = desk.shelf().find(i => i.id === 'razor-claw')!
-  for (const [size, isLow] of [
-    [[640, 480], true],
-    [[960, 640], true],
-    [[1180, 780], false],
-  ] as const) {
-    const { texts } = drawn(mart, desk, s, [...size])
-    const time = texts.indexOf('Sneasel › Weavile, only at night')
-    assert.ok(time > 0 && time < texts.indexOf(text) === isLow, size.join())
+  for (const size of WINDOWS) {
+    const { texts } = drawn(mart, desk, on(desk, 'razor-claw'), size)
+    assert.ok(texts.includes('only at night') && texts.includes('only by day'), `${size}: ${texts.join(' | ')}`)
+    assert.ok(drawn(mart, all, on(all, 'dawn-stone'), size).texts.includes('male only'), `${size}`)
   }
+})
+
+test('the games\' own words are behind the "?", which opens and shuts them, and no other item opens with them', () => {
+  for (const i of all.shelf().filter(i => !i.ticket)) {
+    const s = on(all, i.id)
+    const { about, does } = ware(all, i.id)
+    const shut = drawn(mart, all, s)
+    assert.ok(about && !shut.texts.includes(about), i.id)
+    assert.deepEqual(shut.press('about'), { about: i.id }, i.id)
+    const open = drawn(mart, all, { ...s, about: i.id } as MartPlace)
+    assert.ok(open.texts.includes(about), i.id)
+    assert.deepEqual(open.press('about'), { about: '' }, i.id)
+    if (does) assert.ok(!/held by/.test(about) || i.kind === 'hold', i.id)
+    assert.ok(
+      !drawn(mart, all, { ...s, about: 'fire-stone' === i.id ? 'x' : 'fire-stone' } as MartPlace).texts.includes(about),
+      i.id,
+    )
+  }
+})
+
+test('how to earn ₽ is told only when it is short', () => {
+  const told = (desk: Desk, id: string) => drawn(mart, desk, on(desk, id)).lines
+  assert.deepEqual([told(kanto, 'fire-stone'), told(kanto, 'ticket-kanto')], [[''], ['']])
+  assert.deepEqual([told(old, 'metal-coat'), told(kanto, 'ticket-johto')], [[EARN], [EARN]])
 })
 
 test('an item is given to the one it works on, and a candy only to one that can grow', () => {
@@ -256,10 +271,9 @@ test('an item is given to the one it works on, and a candy only to one that can 
   const gives = (id: string) => labels(ware(desk, id).works.choices)
   assert.deepEqual(gives('razor-claw'), ['Give to Sneasel', 'Give to Pidgey', 'Give to Abra'])
   assert.deepEqual(gives('lucky-egg'), ['Give to Pidgey', 'Give to Sneasel', 'Give to Abra'])
-  assert.deepEqual(labels(ware(desk, 'rare-candy').works.choices), ['Pidgey, Lv\u00a09', 'Abra, Lv\u00a09'])
+  assert.deepEqual(labels(ware(desk, 'rare-candy').works.choices), ['Use on Pidgey', 'Use on Abra'])
   const grown = having({ party: [party[1]!], bag: { 'rare-candy': 1 } })
   assert.deepEqual(ware(grown, 'rare-candy').works, {
-    title: 'Use it on',
     choices: [],
     notes: ['Works on anyone in your party below Lv 100.'],
   })
@@ -326,7 +340,7 @@ test('a ticket in every state, with its way to the map', () => {
     return [it.name, it.state?.text ?? it.why, it.main.label]
   }
   assert.deepEqual(told(sinnoh, 'sinnoh'), ['Sinnoh', 'You own this ticket.', 'See Sinnoh on the map'])
-  assert.deepEqual(told(sinnoh, 'unova'), ['Unova', "You'll have ₽62,400 left", 'Buy for ₽150,000'])
+  assert.deepEqual(told(sinnoh, 'unova'), ['Unova', '₽62,400 left', 'Buy for ₽150,000'])
   assert.deepEqual(ware(sinnoh, 'ticket-unova').map, {
     label: 'See Unova on the map',
     go: { to: 'region', at: 'unova' },
@@ -339,8 +353,12 @@ test('a ticket in every state, with its way to the map', () => {
       desk.shelf().find(i => i.id === `ticket-${id}`)!,
       desk,
     )
-  assert.deepEqual([row(sinnoh, 'sinnoh').endSub, row(sinnoh, 'unova').end], ['Owned', '₽150,000'])
-  assert.deepEqual([row(sinnoh, 'kalos').endSub, row(kanto, 'johto').endSub], ['Not yet', 'See 30 more first'])
+  assert.deepEqual([row(sinnoh, 'sinnoh').sign!.icon, row(sinnoh, 'unova').end], ['ok', '₽150,000'])
+  assert.deepEqual(
+    [row(sinnoh, 'kalos').speech, row(kanto, 'johto').speech],
+    ['Kalos ticket, ₽150,000, Not yet', 'Johto ticket, ₽150,000, See 30 more first'],
+  )
+  assert.equal(row(sinnoh, 'kalos').sign!.icon, 'lock')
   // The shelf opens on the one that comes next.
   assert.equal(toShelf('Tickets', sinnoh).at, 'ticket-unova')
   assert.equal(toShelf('Tickets', all).at, 'ticket-kanto')
@@ -407,14 +425,18 @@ test('the shelf of the balls: the free one first, then what each does or how man
   // Each of them in use, and never two; one that has run out isn't, however often it was chosen.
   for (const id of BALL_IDS) {
     const used = (bag: Record<string, number>) =>
-      BALL_IDS.filter(b => rowIn(withBalls(bag, id), b).subGood === 'in use')
+      BALL_IDS.filter(b => rowIn(withBalls(bag, id), b).speech.includes(', in use'))
     assert.deepEqual([used(FIVE), used({})], [[id], [FREE_BALL]])
   }
-  const counts = [1, 2, 99, 998, 999].map(n => rowIn(withBalls({ 'great-ball': n }), 'great-ball').sub)
-  assert.deepEqual(counts, [1, 2, 99, 998].map(n => `${n} in your Bag`).concat('999 in your Bag, full'))
+  const counts = [1, 2, 99, 998, 999].map(n => rowIn(withBalls({ 'great-ball': n }), 'great-ball'))
+  assert.deepEqual(
+    counts.map(row => row.owned),
+    [1, 2, 99, 998, 999],
+  )
+  assert.match(counts[4]!.speech, /999 in your Bag, full/)
   // No other shelf speaks of use.
   for (const [, desk] of DESKS)
-    for (const i of desk.shelf()) if (i.kind !== 'ball') assert.equal(rowOf(i, desk).subGood, undefined, i.id)
+    for (const i of desk.shelf()) if (i.kind !== 'ball') assert.ok(!rowOf(i, desk).speech.includes('in use'), i.id)
 })
 
 test('the words of a ball have the very factors it flies with, in the order they come', () => {
@@ -432,72 +454,47 @@ test('the words of a ball have the very factors it flies with, in the order they
   }
 })
 
-test("nothing a ball's row says is cut, in any window", () => {
-  const cut = (of: any): any[] => [
-    ...(of.truncate ? [of] : []),
-    ...of.kids.flatMap((k: any) => (k.of ? cut(k.of) : [])),
-  ]
-  const wild = { phase: 'night', wild: squirtle } as Moment
-  for (const desk of [
-    withBalls({}),
-    withBalls({}, FREE_BALL, wild, 0),
-    withBalls({ 'net-ball': 999 }, 'net-ball', wild),
-  ])
-    for (const size of WINDOWS)
-      for (const id of BALL_IDS) {
-        const row = rowIn(desk, id)
-        const { of } = itemFace(drawn(mart, desk, on(desk, id), size).ui, row) as any
-        assert.deepEqual(
-          cut(of)
-            .flatMap(el => el.kids)
-            .filter(text => text !== row.title),
-          [],
-          `${id} ${size}`,
-        )
-      }
-})
-
-test('in a very narrow list the name of an item has the room of the words at the end, whose sign stays', () => {
-  const said = (el: any): string[] => el.of.kids.flatMap((k: any) => (k.of ? said(k) : [k]))
-  const signs = (el: any): string[] => [
-    ...[el.of.svg ?? []].flat(),
-    ...el.of.kids.flatMap((k: any) => (k.of ? signs(k) : [])),
-  ]
-  const desk = withBalls({ 'net-ball': 1 }, FREE_BALL, { phase: 'day', wild: squirtle }, 299)
-  // Of a window that wide the list is all but the tabs and the page.
-  for (const [width, hasWords] of [
-    [586, false],
-    [640, false],
-    [650, true],
-    [800, true],
-    [801, false],
-    [830, false],
-    [840, true],
-    [1180, true],
-  ] as const) {
-    const { ui } = drawn(mart, desk, on(desk, 'net-ball'), [width, 600])
-    const [great, net] = ['great-ball', 'net-ball'].map(id => itemFace(ui, rowIn(desk, id)))
-    assert.deepEqual(
-      [said(great), said(net)].map(all => all.some(t => /^(Too|Good)/.test(t))),
-      [hasWords, hasWords],
+test('every name on the shelves is whole on its card, in every window', () => {
+  const words = (el: any): { text: string; size: number }[] =>
+    el.of.kids.flatMap((k: any) =>
+      typeof k === 'string'
+        ? [{ text: k, size: el.of.text_size?.[0] ?? k.size }]
+        : words({ of: { ...k.of, text_size: k.of.text_size ?? el.of.text_size } }),
     )
-    assert.ok(
-      signs(net).some(path => path.includes('up')),
-      `${width}`,
-    )
-    assert.ok(said(great).includes('₽300') && rowIn(desk, 'great-ball').speech.endsWith('Too expensive'))
+  for (const size of [...WINDOWS, [586, 367], [801, 500], [2000, 1200]] as [number, number][]) {
+    const { ui } = drawn(mart, all, on(all, 'fire-stone'), size)
+    const { list, pad, gap, isSmall } = ui.size
+    const room = (list - 2 * pad + gap) / wareColumns(ui.size) - gap - (isSmall ? 6 : 8)
+    for (const i of goodsOf(all)) {
+      const row = rowOf(i, all)
+      const lines = words(itemFace(ui, row)).filter(w => row.title.includes(w.text))
+      assert.equal(
+        lines
+          .map(l => l.text)
+          .join(' ')
+          .replace('- ', '-'),
+        row.title,
+        `${i.id} ${size}`,
+      )
+      for (const { text, size: points } of lines)
+        assert.ok(widthOf(text) * points <= room, `${i.id} ${size}: ${text} in ${room}`)
+    }
   }
 })
 
 test('a ball is good now in its moment only, and dear to nobody who has one', () => {
-  const good = (desk: Desk) => BALL_IDS.filter(id => rowIn(desk, id).endSub === 'Good now')
+  const good = (desk: Desk) => BALL_IDS.filter(id => rowIn(desk, id).speech.endsWith('Good now'))
   const at = (phase: Moment['phase'], wild: Moment['wild'] = null) => good(withBalls(FIVE, FREE_BALL, { phase, wild }))
   assert.deepEqual([at('day'), at('dawn')], [[], []])
   assert.deepEqual([at('dusk'), at('night')], [['dusk-ball'], ['dusk-ball']])
   assert.deepEqual([at('day', squirtle), at('day', eevee)], [['net-ball'], []])
   assert.deepEqual(at('night', { ...squirtle!, broke: 1 }), ['net-ball', 'dusk-ball', 'timer-ball'])
   const poor = (bag: Record<string, number>, money: number) =>
-    BALL_IDS.map(id => rowIn(withBalls(bag, FREE_BALL, { phase: 'night', wild: null }, money), id).endSub)
+    BALL_IDS.map(id => {
+      const row = rowIn(withBalls(bag, FREE_BALL, { phase: 'night', wild: null }, money), id)
+      assert.equal(row.isPoor ?? false, row.speech.endsWith('Too expensive'), id)
+      return /(Too expensive|Good now)$/.exec(row.speech)?.[1]
+    })
   const dear = 'Too expensive'
   assert.deepEqual(poor({}, 0), [undefined, dear, dear, dear, dear, dear])
   assert.deepEqual(poor(FIVE, 0), [undefined, dear, dear, dear, 'Good now', dear])
@@ -506,29 +503,33 @@ test('a ball is good now in its moment only, and dear to nobody who has one', ()
 })
 
 test("a ball's page says how it does now, and has the button that takes it into use", () => {
-  const page = (desk: Desk, id: string, size?: [number, number]) => {
-    const it = drawn(mart, desk, on(desk, id), size)
-    const from = it.texts.lastIndexOf('Balls')
-    return { ...it, page: it.texts.slice(from + 1) }
+  const page = (desk: Desk, id: string, size?: [number, number], more: Partial<MartPlace> = {}) => {
+    const it = drawn(mart, desk, on(desk, id, more), size)
+    const from = it.texts.lastIndexOf('Tickets')
+    const after = it.texts.slice(from + 1)
+    // The line at the foot has nothing to say at rest.
+    return { ...it, page: after.slice(after.indexOf('Balls') + 1).filter(Boolean) }
   }
   const RULES = 'It flies only when it beats the free Poké Ball. One that misses comes back, one that hits is used up.'
-  const money = ["You'll have ₽40,600 left", '10', 'Max 41', '1', 'Buy for ₽1,000']
+  const money = ['₽40,600 left', '10', 'Max 41', '1', 'Buy for ₽1,000']
   const night: Moment = { phase: 'night', wild: null }
   const dusk = (bag: Record<string, number>, ball: string, moment: Moment) =>
-    page(withBalls(bag, ball, moment), 'dusk-ball').page
+    page(withBalls(bag, ball, moment), 'dusk-ball')
   const does = '3 times better from 5\u00a0pm to 5\u00a0am.'
-  const top = (n: number) => ['Dusk Ball', `${n}`, 'In your Bag', does]
-  assert.deepEqual(dusk({}, FREE_BALL, NOON), [...top(0), 'It waits for 5 pm.', RULES, EARN, ...money])
-  assert.deepEqual(dusk({}, FREE_BALL, night), [...top(0), "Good now: it's night.", RULES, EARN, ...money])
-  assert.deepEqual(dusk(FIVE, FREE_BALL, night), [
-    ...[...top(2), "Good now: it's night.", 'Use this ball', RULES, EARN],
-    ...money,
-  ])
-  assert.deepEqual(dusk(FIVE, 'dusk-ball', NOON), [...top(2), 'It waits for 5 pm.', 'In use', RULES, EARN, ...money])
+  const top = (n: number, ...signs: string[]) => ['Dusk Ball', ...signs, `${n}`, 'In your Bag', does]
+  const why = (it: ReturnType<typeof page>, sign: string) => it.parts.get(`tag-${sign}`)!.accessibility_label[0]
+  assert.deepEqual(dusk({}, FREE_BALL, NOON).page, [...top(0, 'Waits'), ...money])
+  assert.equal(why(dusk({}, FREE_BALL, NOON), 'Waits'), 'It waits for 5 pm.')
+  assert.deepEqual(dusk({}, FREE_BALL, night).page, [...top(0, 'Good now'), ...money])
+  assert.equal(why(dusk({}, FREE_BALL, night), 'Good now'), "Good now: it's night.")
+  assert.deepEqual(dusk(FIVE, FREE_BALL, night).page, [...top(2, 'Good now'), 'Use this ball', ...money])
+  assert.deepEqual(dusk(FIVE, 'dusk-ball', NOON).page, [...top(2, 'In use', 'Waits'), ...money])
+  // When it flies, and what becomes of it, is behind the "?".
+  assert.ok(page(withBalls(FIVE), 'dusk-ball', undefined, { about: 'dusk-ball' }).texts.includes(RULES))
   // Whoever is out.
   const says = (id: string, moment: Moment) => {
-    const { page: texts } = page(withBalls(FIVE, FREE_BALL, moment), id)
-    return texts.slice(4, texts.indexOf('Use this ball'))
+    const { parts } = page(withBalls(FIVE, FREE_BALL, moment), id)
+    return ['Waits', 'Good now'].flatMap(sign => parts.get(`tag-${sign}`)?.accessibility_label ?? [])
   }
   const by = (wild: Moment['wild']): Moment => ({ phase: 'day', wild })
   assert.deepEqual(says('net-ball', NOON), ['It waits for Bug and Water types.'])
@@ -545,9 +546,10 @@ test("a ball's page says how it does now, and has the button that takes it into 
   // The free one can't be bought, whatever there is to pay with.
   const free = (ball: string, size?: [number, number]) => page(withBalls(FIVE, ball), FREE_BALL, size)
   const always = ['Poké Ball', '∞', 'Always in your Bag', 'Free, and it never runs out.']
-  const rest = ['It also flies when the ball in use would do no better.', 'Nothing to buy here: you always have these.']
-  assert.deepEqual(free(FREE_BALL).page, [...always, 'In use', ...rest])
-  assert.deepEqual(free('great-ball').page, [...always, 'Use this ball', ...rest])
+  assert.deepEqual(free(FREE_BALL).page, ['Poké Ball', 'In use', ...always.slice(1)])
+  assert.deepEqual(free('great-ball').page, [...always, 'Use this ball'])
+  const behind = page(withBalls(FIVE), FREE_BALL, undefined, { about: FREE_BALL })
+  assert.ok(behind.texts.includes('It also flies when the ball in use would do no better.'))
   for (const size of WINDOWS) {
     assert.ok(!free(FREE_BALL, size).ids.some(id => /^(main|use|count|most|ten)/.test(id)))
     // Enter in the list leads to the one button there is.
@@ -555,11 +557,6 @@ test("a ball's page says how it does now, and has the button that takes it into 
     const great = () => page(withBalls(FIVE), 'great-ball', size)
     assert.deepEqual(great().press('use'), { act: { do: 'ball', id: 'great-ball' } })
     assert.deepEqual(great().press('main'), { act: { do: 'buy', id: 'great-ball', qty: 1 } })
-  }
-  // In a small window the button comes first: the note under it may be out of sight there, and the row says it too.
-  for (const size of WINDOWS) {
-    const { texts } = page(withBalls(FIVE, FREE_BALL, night), 'dusk-ball', size)
-    assert.equal(texts.indexOf('Use this ball') < texts.indexOf("Good now: it's night."), size[0] < 800, size.join())
   }
   // By a right click the same.
   const menu = (id: string, ball: string) => {
@@ -600,8 +597,8 @@ test('what a ball costs: too little, one ₽ short, just enough, and millions', 
   const need = (more: number) => `You need ₽${more} more.`
   assert.deepEqual(buy(0), [need(300), true, 'Buy for ₽300', need(300), 1])
   assert.deepEqual(buy(299), [need(1), true, 'Buy for ₽300', need(1), 1])
-  assert.deepEqual(buy(300), ["You'll have ₽0 left", false, 'Buy for ₽300', undefined, 1])
-  assert.deepEqual(buy(5_000_000, 5000), ["You'll have ₽4,700,300 left", false, 'Buy for ₽299,700', undefined, 999])
+  assert.deepEqual(buy(300), ['₽0 left', false, 'Buy for ₽300', undefined, 1])
+  assert.deepEqual(buy(5_000_000, 5000), ['₽4,700,300 left', false, 'Buy for ₽299,700', undefined, 999])
   const full = "Your Bag can't hold another Great Ball (999 already)."
   assert.deepEqual(buy(5_000_000, 1, { 'great-ball': 999 }), [full, true, 'Buy for ₽300', full, 1])
 })
@@ -698,7 +695,7 @@ test('what happens to a ball while its page is open is seen on it: bought, used 
     1,
   ])
   is(withBalls({}, 'dusk-ball', night))
-  assert.equal(rowIn(desk, FREE_BALL).subGood, 'in use')
+  assert.match(rowIn(desk, FREE_BALL).speech, /, in use/)
 })
 
 test('taking a ball into use asks the game, and there is nothing to undo', async () => {
@@ -729,7 +726,7 @@ test('after a purchase the number is 1 again, after a refusal it stays, and two 
   await soon()
   desk = deskFor({ ...SAVES.kanto, bag: { ...SAVES.kanto.bag, 'fire-stone': 3 }, spent: 9000 })
   later()
-  assert.deepEqual([now()!.count, now()!.item.owned, now()!.why], [1, 3, "You'll have ₽6,000 left"])
+  assert.deepEqual([now()!.count, now()!.item.owned, now()!.why], [1, 3, '₽6,000 left'])
 })
 
 test('a way to evolve open to one gender says so, in what it evolves and of one in the box', () => {
@@ -780,10 +777,10 @@ test('pressed as drawn: the stepper, the shelves, the link that evolves, and wha
     count: 1,
     had: 0,
   })
-  assert.deepEqual(drawn(mart, kanto, on(kanto, 'thunder-stone')).press('works-do-0'), {
-    set: { ask: 'use p2' },
-    whom: 'Volt, Lv\u00a019',
-  })
+  const thunder = () => drawn(mart, kanto, on(kanto, 'thunder-stone'))
+  assert.deepEqual((thunder().press('works-do-0') as any).set, { ask: 'use p2' })
+  // Its picture leads to it.
+  assert.deepEqual((thunder().press('works-0') as any).go, { to: 'box', at: 'p2' })
   const none = drawn(mart, kanto, { ...s, q: 'zzz', at: '' })
   assert.ok(none.texts.includes('The Mart has no “zzz”') && !none.ids.includes('main'))
   assert.equal((none.press('empty') as MartPlace).q, '')
@@ -799,11 +796,12 @@ test("the games' own picture of an item is asked for its row and the large one, 
 
 test('of an item that is used and not held it does not say that it is to be held', () => {
   for (const { id, kind, tab } of all.shelf().filter(it => it.tab === 'Hold items')) {
-    const { texts } = drawn(mart, all, on(all, id))
+    const { texts } = drawn(mart, all, { ...on(all, id), about: id } as MartPlace)
     const isToldHeld = texts.some(text => /to be held by/.test(text))
     assert.ok(kind === 'hold' || !isToldHeld, `${tab}: ${id} says ${texts.join(' | ')}`)
   }
-  assert.ok(drawn(mart, all, on(all, 'metal-coat')).texts.some(text => text.startsWith("It's a special metallic film")))
+  const coat = drawn(mart, all, { ...on(all, 'metal-coat'), about: 'metal-coat' } as MartPlace)
+  assert.ok(coat.texts.some(text => text.startsWith("It's a special metallic film")))
 })
 
 test('none is offered an item while the Bag has no room for the one it holds', () => {
@@ -811,15 +809,15 @@ test('none is offered an item while the Bag has no room for the one it holds', (
   const party = [{ ...first!, heldItem: 'lucky-egg' }, ...others.map(({ heldItem: _, ...m }) => m)]
   const offs = (eggs: number) =>
     ware(having({ party, bag: { 'soothe-bell': 1, 'lucky-egg': eggs } }), 'soothe-bell').works.choices.map(c => c.off)
-  const full = "Your Bag can't hold another Lucky Egg (999 already)."
+  const full = `${first!.species[0]!.toUpperCase()}${first!.species.slice(1)} holds a Lucky Egg, which would have to go back, and your Bag can't hold another (999 already).`
   assert.deepEqual(offs(999), [full, ...others.map(() => undefined)])
   assert.ok(offs(998).every(off => !off))
 })
 
 test('it says which of two of one name holds one already', () => {
   const party = [inParty('p0', 'eevee', 5, { heldItem: 'soothe-bell' }), inParty('p1', 'eevee', 5)]
-  const { notes } = ware(having({ party, bag: { 'soothe-bell': 1 } }), 'soothe-bell').works
-  assert.equal(notes[0], 'Eevee, Lv\u00a05 (Party, no.\u00a01) holds one already.')
+  const [first] = ware(having({ party, bag: { 'soothe-bell': 1 } }), 'soothe-bell').works.choices
+  assert.equal(first!.off, 'Eevee, Lv\u00a05 (Party, no.\u00a01) holds one already.')
 })
 
 test('whom to use an item on or give it to is read whole in every window, to the number that tells two alike apart', () => {
@@ -832,9 +830,8 @@ test('whom to use an item on or give it to is read whole in every window, to the
       const room = page.ui.sideWidth - (page.ui.size.isSmall ? 28 : 44)
       const parts = [...page.parts].filter(([key]) => key.startsWith('works-do-'))
       assert.equal(parts.length, 3, `${id} at ${size}`)
-      // Short only where the whole one has no room: it takes two lines, and the next one goes out of sight.
-      const isShort = page.texts.some(text => text === 'Use' || text === 'Give')
-      assert.equal(isShort, page.ui.size.isSmall, `${id} at ${size}`)
+      // The word alone under or beside the name; the whole of it is spoken.
+      assert.ok(page.texts.includes(id === 'ice-stone' ? 'Evolve' : 'Give'), `${id} at ${size}`)
       for (const [key, part] of parts) {
         const { w } = boxOf({ of: part }, room)
         assert.match(part.accessibility_label[0], /^(Use on|Give to) .*(no\.\s\d\)|Shiny)/)

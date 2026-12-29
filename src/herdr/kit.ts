@@ -1079,97 +1079,89 @@ export function list<T>(ui: Ui, props: ListProps<T>): Element {
 export type ItemProps = {
   picture?: Picture
   title: string
-  sub?: string
-  /** After it, in green. */
-  subGood?: string
-  /** At the right end, bold. */
+  /** How many are in the Bag, at the top left. */
+  owned?: number
+  /** Its price, under the name. */
   end?: string
-  /** Under it, or alone, plain; green when it `isGood`. */
-  endSub?: string
-  endIcon?: IconName
-  isGood?: boolean
+  /** The price is more than there is. */
+  isPoor?: boolean
+  /** At the top right. `isGood`: green. */
+  sign?: { icon: IconName; isGood?: boolean }
+  /** Nearly black: it lies on something light. */
+  isDim?: boolean
   speech: string
 }
-// Behind every item, whatever the theme is: some are nearly black, and the nearly white ones have a dark edge.
+// Behind an item that is nearly black.
 const ITEM_DISC = '#dbe2f1'
 /** How wide an item of the Mart is drawn: in its row, or large, where it stays under the name, however long that is. */
 export const itemSide = ({ isSmall, isShort }: Sizes, isLarge = false) =>
   isLarge ? (isSmall ? (isShort ? 74 : 112) : 160) : isSmall ? 32 : 36
-/** A row of the Mart as a list draws it, with no handlers of its own. */
+/** As many cards of the Mart beside one another as their names have room in. */
+export const wareColumns = ({ list, pad, gap, isSmall }: Sizes) =>
+  Math.max(1, Math.min(4, Math.floor((list - 2 * pad + gap) / (isSmall ? 100 : 130))))
+/** A row of them with its gap. */
+export const wareRow = ({ isSmall }: Sizes) => (isSmall ? 114 : 138)
+/** A card of the Mart as a list draws it, with no handlers of its own. */
 export function itemFace(ui: Ui, item: ItemProps, { isChosen, isFocused }: CardLook = {}): Element {
   const { p, size } = ui
   const border = size.isSmall ? 3 : 4
-  const small = (text: string, ink = p.muted) =>
-    div().text_size(size.text.label).font_normal().text_color(ink).child(text)
-  const endInk = item.isGood ? p.good : p.muted
-  // What stands under the title needs two lines there, beside "Too expensive".
-  const isNarrow = size.list < 430
-  // Beside those words not even the name would have its room.
-  const isTightest = size.list < (size.isSmall ? 290 : 335)
-  return h_flex()
+  const columns = wareColumns(size)
+  // What a name has: the card less its border and a little air.
+  const room = (size.list - 2 * size.pad + size.gap) / columns - size.gap - 2 * border - 4
+  const name = nameFit(item.title, room, size.text.body, 12)
+  const disc = size.isSmall ? 40 : 56
+  const corner = () => div().absolute().top(4).text_size(size.text.label).font_bold()
+  return v_flex()
     .relative()
     .size_full()
-    .pl(6)
-    .pr(size.isSmall ? 8 : 14)
-    .gap(size.isSmall ? 8 : 12)
     .items_center()
+    .justify_center()
+    .gap(size.isSmall ? 0 : 2)
+    .text_center()
     .rounded(18)
     .bg(p.card)
     .border(border)
     .border_color(isChosen ? p.ink : '#00000000')
     .hover(s => s.bg(pointedAt(p.card, p)))
     .text_color(p.ink)
-    .text_size(size.text.strong)
     .when(item.picture !== undefined, el =>
       el.child(
         h_flex()
           .flex_none()
-          .size(size.isSmall ? 40 : 48)
+          .size(disc)
           .items_center()
           .justify_center()
           .rounded_full()
-          .bg(ITEM_DISC)
+          .when(item.isDim === true, el => el.bg(ITEM_DISC))
           .child(pictureOf(ui, item.picture!, itemSide(size))),
       ),
     )
     .child(
       v_flex()
-        .flex_1()
-        .min_w(0)
-        .when(isNarrow, el => el.line_height(1.2))
-        .child(div().truncate().font_semibold().child(item.title))
-        .when(item.sub !== undefined, el =>
-          el.child(
-            div()
-              // A third line, in the narrowest there are, would run into the next row.
-              .when(isNarrow, el => el.max_h(2.4 * size.text.label).overflow_hidden())
-              .child(
-                item.subGood === undefined
-                  ? small(item.sub!)
-                  : h_flex()
-                      .flex_wrap()
-                      .child(small(`${item.sub},\u00a0`))
-                      .child(small(item.subGood, p.good).font_semibold()),
-              ),
-          ),
-        ),
+        .items_center()
+        .text_size(name.size)
+        .line_height(`${name.size + 3}px`)
+        .font_semibold()
+        .whitespace_nowrap()
+        .children(name.lines.map(line => div().child(line))),
     )
-    .child(
-      v_flex()
-        .flex_none()
-        .items_end()
-        .when(item.end !== undefined, el => el.child(div().font_bold().child(item.end!)))
-        .when(item.endSub !== undefined || item.endIcon !== undefined, el =>
-          el.child(
-            h_flex()
-              .gap(4)
-              .items_center()
-              .when(item.endIcon !== undefined, el => el.child(icon(item.endIcon!, 14, endInk)))
-              .when(!isTightest, el =>
-                el.child(small(item.endSub ?? '', endInk).when(item.isGood === true, el => el.font_semibold())),
-              ),
-          ),
-        ),
+    .when(item.end !== undefined, el =>
+      el.child(
+        div()
+          .text_size(size.text.body)
+          .line_height('18px')
+          .when(!item.isPoor, el => el.font_bold())
+          .text_color(item.isPoor ? p.muted : p.ink)
+          .child(item.end!),
+      ),
+    )
+    .when(Boolean(item.owned), el => el.child(corner().left(7).child(`×${item.owned}`)))
+    .when(item.sign !== undefined, el =>
+      el.child(
+        corner()
+          .right(6)
+          .child(icon(item.sign!.icon, 15, item.sign!.isGood ? p.good : p.muted)),
+      ),
     )
     .when(isFocused === true, el => el.child(ring(18, p.ink, border)))
 }
@@ -1447,7 +1439,8 @@ export type ArtProps = {
   onOver?: Act
   name: string
   types?: PokemonType[]
-  tags?: { label: string; icon: IconName }[]
+  /** `says`: more than what is written, for a screen reader and the pointer. */
+  tags?: { label: string; icon: IconName; says?: string }[]
   facts?: { value: string; label: string; icon?: IconName }[]
   /** One line under the name, such as `Not seen yet`. */
   line?: string
@@ -1455,6 +1448,10 @@ export type ArtProps = {
   isLow?: boolean
   /** An item fills its picture to the edge, so it is smaller. */
   isItem?: boolean
+  /** As of `ItemProps`: it has a light disc of its own size. */
+  isDim?: boolean
+  /** Buttons beside what is over the name. */
+  beside?: Element[]
 }
 /** The coloured panel with the big picture. */
 export function artwork(ui: Ui, art: ArtProps): Element {
@@ -1505,10 +1502,11 @@ export function artwork(ui: Ui, art: ArtProps): Element {
           ),
         ),
       )
-  // An item's is no larger than it needs, as white words can't be read on it.
-  const disc = Math.round(art.isItem ? picture * 1.12 : height * (art.isLow ? 1.28 : 1.13))
-  const pill = (label: string, name: IconName) =>
+  // A light one is no larger than it needs, as white words can't be read on it.
+  const disc = Math.round(art.isDim ? picture * 1.12 : height * (art.isLow ? 1.28 : 1.13))
+  const pill = (label: string, name: IconName, says?: string) =>
     h_flex()
+      .when(says !== undefined, el => el.id(`tag-${label}`).role('image').accessibility_label(says!).tooltip(says!))
       .flex_none()
       .h(size.isSmall ? 24 : 28)
       .pl(size.isSmall ? 7 : 8)
@@ -1522,7 +1520,7 @@ export function artwork(ui: Ui, art: ArtProps): Element {
       .font_bold()
       .child(icon(name, 15, paint.field))
       .child(label)
-  const tags = (art.tags ?? []).map(tag => pill(tag.label, tag.icon))
+  const tags = (art.tags ?? []).map(tag => pill(tag.label, tag.icon, tag.says))
   // There is room for one row of them in the lowest panel: what isn't a type is beside the number.
   const beside = isLowest && !art.isLow && art.over !== undefined ? tags : []
   const pills = [
@@ -1538,11 +1536,11 @@ export function artwork(ui: Ui, art: ArtProps): Element {
     .child(
       div()
         .absolute()
-        .right(art.isItem ? pad - 6 - (disc - picture) / 2 : Math.round(disc * -0.15))
-        .bottom(art.isItem ? 4 - (disc - picture) / 2 : Math.round(disc * -0.22))
+        .right(art.isDim ? pad - 6 - (disc - picture) / 2 : Math.round(disc * -0.15))
+        .bottom(art.isDim ? 4 - (disc - picture) / 2 : Math.round(disc * -0.22))
         .size(disc)
         .rounded_full()
-        .bg(art.isItem ? ITEM_DISC : paint.disc),
+        .bg(art.isDim ? ITEM_DISC : paint.disc),
     )
     .child(
       div()
@@ -1576,7 +1574,7 @@ export function artwork(ui: Ui, art: ArtProps): Element {
                       )
                   : div().text_size(size.text.strong).font_semibold().child(art.over!),
               )
-              .children(beside),
+              .children([...(art.beside ?? []), ...beside]),
           ),
         )
         .child(

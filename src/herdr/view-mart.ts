@@ -4,40 +4,47 @@ import { div } from 'gpui-kit'
 import type { Element } from 'gpui-kit'
 
 import { BALLS } from '../game/catch'
-import type { Desk, Into, ShelfItem } from '../game/desk'
+import type { Desk, Into, Mon, ShelfItem } from '../game/desk'
 import { regionIn } from '../game/desk-read'
-import { commas, FREE_BALL, itemById, MAX_BAG, TABS } from '../game/items'
-import { MAX_LEVEL, speciesName } from '../game/save'
+import { commas, FREE_BALL, itemById, MAX_BAG, TABS, withArticle } from '../game/items'
+import { MAX_LEVEL, orList, speciesName } from '../game/save'
+import { SPECIES } from '../game/species-data'
 import { walletLabel } from '../game/shop'
 import { goodPath } from './goods'
 import {
   artwork,
   button,
   chips,
-  count as countOf,
   empty,
   field,
   foot,
   header,
-  isTight,
+  icon,
   itemFace,
   itemSide,
   mix,
   note,
-  section,
+  pictureOf,
+  pressable,
   side,
   stepper,
   top,
+  typeIcon,
+  wareColumns,
+  wareRow,
+  widthOf,
 } from './kit'
-import type { ItemProps, Paint, Ui } from './kit'
+import type { IconName, ItemProps, Paint, Picture, Ui } from './kit'
 import { evolveQuestion, formAt, longName, named, nameAmong, withoutHeld } from './window'
 import type { Choice, Hands, Place, View } from './window'
 
 export type Shelf = ShelfItem['tab']
 // `count` holds for as long as `had` are owned: after a purchase it is 1 again, and after a refusal as it was.
-export type MartPlace = Place & { tab: Shelf; count: number; had: number }
-// `whom`: which of yours a button is for.
-type MartChoice = Choice<MartPlace> & { whom?: string }
+// `about`: the item whose "?" is open.
+export type MartPlace = Place & { tab: Shelf; count: number; had: number; about?: string }
+// `mon`: whose picture it goes with; `short`: what is written where the label is spoken; `says`: what else is spoken.
+type MartChoice = Choice<MartPlace> & { mon?: Mon; short?: string; says?: string }
+type Use = MartChoice & { from: Into; into: Into; under?: string }
 
 export const SHELVES: Shelf[] = [...TABS, 'Tickets']
 export const EARN = 'Your agents earn ₽ with finished turns, passing tests and commits.'
@@ -45,7 +52,7 @@ export const EARN = 'Your agents earn ₽ with finished turns, passing tests and
 export const shortYen = (n: number) => walletLabel(n).replace(/[🛒 ]/gu, '')
 /** Written out while there is room for it, then as the wallet has it: `₽1T`. */
 export const yen = (n: number) => (n < 1e9 ? `₽${commas(n)}` : shortYen(n))
-// So many at most of what it works on, and of what it evolves.
+// So many at most of what it evolves.
 const MOST_LINKS = 8
 
 // "kings rock", "King's Rock", "up-grade" and "poke ball" find what they mean.
@@ -57,6 +64,15 @@ const plain = (text: string) =>
 // "5 am" stays on one line.
 const whole = (text: string) => text.replace(/(\d) (?=[ap]m)/g, '$1\u00a0')
 const shelfOf = (id: string): Shelf => (id === FREE_BALL ? 'Balls' : (itemById(id)?.tab ?? 'Tickets'))
+// What the games' own words leave open: how much. Behind the "?" are theirs.
+const LINES: Record<string, string> = {
+  'rare-candy': "One level up. It can't be undone.",
+  'lucky-egg': 'Its holder gets half as much XP again, from work and from wild ones it defeats.',
+  'soothe-bell': 'Its holder grows friendly half again as fast.',
+}
+const NAMES = Object.keys(SPECIES)
+// Nearly black on a dark ground.
+const isDim = (id: string, { p }: Ui) => p.isDark && id === 'linking-cord'
 // Nobody can buy it: it is there to compare with, and to go back to.
 const FREE: ShelfItem = {
   id: FREE_BALL,
@@ -95,34 +111,44 @@ const chosen = (s: MartPlace, desk: Desk) => {
   return s.at ? goods.find(i => i.id === s.at) : goods[0]
 }
 
-/** What a row says of an item. */
+/** What a card says of an item, in signs, and in whole for a screen reader. */
 export function rowOf(i: ShelfItem, desk: Desk, path = goodPath(i.id)): ItemProps {
   const title = titleOf(i, desk)
   const isPoor = desk.money < i.price
   const ball = desk.balls.rows.find(b => b.id === i.id)
   const owned = i.owned >= MAX_BAG ? `${MAX_BAG} in your Bag, full` : `${i.owned} in your Bag`
   const sub = i.owned ? owned : ball && whole(BALLS[i.id]!.hint)
-  const said: Pick<ItemProps, 'sub' | 'subGood' | 'end' | 'endSub' | 'endIcon' | 'isGood'> =
-    i.ticket?.state === 'owned'
-      ? { endSub: 'Owned', endIcon: 'ok' }
-      : i.ticket?.state === 'unavailable'
-        ? { end: yen(i.price), endSub: waitOf(i, desk), endIcon: 'lock' }
-        : {
-            ...(sub ? { sub } : {}),
-            ...(i.id === desk.balls.inUse ? { subGood: 'in use' } : {}),
-            end: i === FREE ? 'Free' : yen(i.price),
-            // Of no use now to who has none and can't buy one.
-            ...(ball?.on && (i.owned || !isPoor)
-              ? { endSub: 'Good now', endIcon: 'up', isGood: true }
-              : isPoor
-                ? { endSub: 'Too expensive' }
-                : {}),
-          }
+  const inUse = i.id === desk.balls.inUse
+  const has = i.ticket?.state
+  // Of no use now to who has none and can't buy one.
+  const isGood = !has && Boolean(ball?.on && (i.owned || !isPoor))
+  const said =
+    has === 'owned'
+      ? [title, 'Owned']
+      : has === 'unavailable'
+        ? [title, yen(i.price), waitOf(i, desk)]
+        : [
+            title,
+            sub,
+            inUse && 'in use',
+            i === FREE ? 'Free' : yen(i.price),
+            isGood ? 'Good now' : isPoor && 'Too expensive',
+          ]
+  const sign: ItemProps['sign'] = isGood
+    ? { icon: 'up', isGood: true }
+    : inUse || has === 'owned'
+      ? { icon: 'ok', isGood: true }
+      : has === 'unavailable'
+        ? { icon: 'lock' }
+        : undefined
   return {
     picture: { path, mark: i.ticket ? 'region' : 'item' },
     title,
-    ...said,
-    speech: [title, said.sub, said.subGood, said.end, said.endSub].filter(Boolean).join(', '),
+    ...(i.owned && !i.ticket ? { owned: i.owned } : {}),
+    ...(has === 'owned' ? {} : { end: i === FREE ? 'Free' : yen(i.price) }),
+    ...(isPoor && !isGood && has !== 'owned' ? { isPoor } : {}),
+    ...(sign ? { sign } : {}),
+    speech: said.filter(Boolean).join(', '),
   }
 }
 function waitOf(i: ShelfItem, desk: Desk) {
@@ -140,14 +166,31 @@ function growthOf(i: ShelfItem, id: string, desk: Desk) {
 const sentence = (text: string) => `${text[0]!.toUpperCase()}${text.slice(1)}.`
 const forOnly = ({ only }: Into) => (only ? `, ${only} only` : '')
 
-function worksOn(i: ShelfItem, desk: Desk): { title: string; choices: MartChoice[]; notes: string[] } {
-  if (i.ticket || i.kind === 'ball') return { title: '', choices: [], notes: [] }
+function worksOn(i: ShelfItem, desk: Desk): { choices: MartChoice[]; notes: string[] } {
+  if (i.ticket || i.kind === 'ball') return { choices: [], notes: [] }
   if (i.kind === 'candy') {
+    const notes: string[] = []
     const choices = desk.party
       .filter(m => i.owned && m.level < MAX_LEVEL)
-      .map(m => ({ label: longName(m, desk), go: { to: 'box' as const, at: m.id } }))
-    const notes = choices.length ? [] : [`Works on anyone in your party below Lv ${MAX_LEVEL}.`]
-    return { title: 'Use it on', choices, notes }
+      .map((mon): MartChoice => {
+        const { level, into, off } = desk.detail(mon.id)!.candy!
+        // What it can become now already is no gain of the level.
+        const becomes =
+          mon.ready !== 'yes' && into.length ? orList(into.map(it => it.name ?? "one you haven't seen")) : ''
+        const then = becomes && `${desk.isAuto ? 'evolves' : 'can then evolve'} into ${becomes}`
+        if (off) notes.push(off)
+        else if (then) notes.push(`At Lv ${level} ${nameAmong(mon, desk)} ${then}.`)
+        return {
+          label: `Use on ${nameAmong(mon, desk)}`,
+          short: 'Use',
+          says: `Becomes Lv ${level}${then ? ` and ${then}` : ''}. This can't be undone.`,
+          act: { do: 'candy', id: mon.id, level },
+          mon,
+          ...(off ? { off } : {}),
+        }
+      })
+    if (!choices.length) notes.push(`Works on anyone in your party below Lv ${MAX_LEVEL}.`)
+    return { choices, notes: [...new Set(notes)] }
   }
   const ids = new Map(i.fits.map(f => [f.id, forOnly(f.into)]))
   const inParty = desk.party.filter(m => ids.has(m.id))
@@ -156,21 +199,31 @@ function worksOn(i: ShelfItem, desk: Desk): { title: string; choices: MartChoice
   const notes: string[] = []
   const isGiven = i.kind === 'hold' && i.owned > 0
   // Those it does something for first.
-  const choices = (isGiven ? [...new Set([...inParty, ...desk.party])] : inParty).map((m): MartChoice => {
-    const whom = longName(m, desk)
+  const choices = (isGiven ? [...new Set([...inParty, ...desk.party])] : inParty).map((mon): MartChoice => {
+    const whom = nameAmong(mon, desk)
     if (isGiven) {
       // What it holds goes back to the Bag, as when it is taken.
-      const off =
-        m.held?.id === i.id ? `${nameAmong(m, desk)} holds one already.` : m.held && desk.detail(m.id)?.off.take
-      if (off) notes.push(off)
-      const act = { do: 'give' as const, id: m.id, item: i.id }
-      return { label: `Give to ${nameAmong(m, desk)}`, act, whom, ...(off ? { off } : {}) }
+      const has = mon.held?.id === i.id
+      const isStuck = !has && mon.held && desk.detail(mon.id)?.off.take
+      const stuck = isStuck
+        ? `${whom} holds ${withArticle(mon.held!.name)}, which would have to go back, and your Bag can't hold another (${MAX_BAG} already).`
+        : undefined
+      if (stuck) notes.push(stuck)
+      const off = has ? `${whom} holds one already.` : stuck
+      const act = { do: 'give' as const, id: mon.id, item: i.id }
+      return { label: `Give to ${whom}`, short: has ? 'Has one' : 'Give', act, mon, ...(off ? { off } : {}) }
     }
-    const growth = i.kind === 'evolve' ? growthOf(i, m.id, desk) : undefined
+    const growth = i.kind === 'evolve' ? growthOf(i, mon.id, desk) : undefined
     const why = growth?.off
     if (why) notes.push(why)
-    if (!growth || !i.owned) return { label: `${nameAmong(m, desk)}, in your party`, go: { to: 'box', at: m.id } }
-    return { label: `Use on ${nameAmong(m, desk)}…`, set: { ask: `use ${m.id}` }, whom, ...(why ? { off: why } : {}) }
+    if (!growth || !i.owned) return { label: `${whom}, in your party`, go: { to: 'box', at: mon.id }, mon }
+    return {
+      label: `Use on ${whom}…`,
+      short: 'Evolve',
+      set: { ask: `use ${mon.id}` },
+      mon,
+      ...(why ? { off: why } : {}),
+    }
   })
   for (const [species, all] of kinds) {
     const first = all[0]!
@@ -180,9 +233,12 @@ function worksOn(i: ShelfItem, desk: Desk): { title: string; choices: MartChoice
     const many = all.length < total ? `${all.length} of ${total}` : `${all.length}`
     const kind = all.length < total || all.some(m => m.kind !== first.kind) ? speciesName(species) : first.kind
     const label = all.length > 1 ? `${many} ${kind} in your box` : `${named(first)}, in your box`
+    const rest = all.every(m => ids.get(m.id) === only) ? only : ''
     choices.push({
-      label: label + (all.every(m => ids.get(m.id) === only) ? only : ''),
+      label: label + rest,
+      short: (all.length > 1 ? `${many} ${kind}` : named(first)) + rest,
       go: { to: 'box', at: first.id, species },
+      mon: first,
     })
   }
   if (i.kind === 'evolve' && kinds.size && !inParty.length) notes.push('Put one in your party to use it.')
@@ -190,10 +246,10 @@ function worksOn(i: ShelfItem, desk: Desk): { title: string; choices: MartChoice
     const times = new Map(i.fits.map(f => [f.id, f.when]))
     for (const { id, kind } of [...inParty, ...inBox])
       if (times.get(id)) notes.push(`${kind} evolves only ${times.get(id)}.`)
-    notes.push('Any Pokémon can hold it.')
+    if (!isGiven) notes.push('Any Pokémon can hold it.')
   } else if (!choices.length)
     notes.push(`None of yours can use it now${i.isPartial ? ', as far as this version knows' : ''}.`)
-  return { title: isGiven ? 'Give it to' : 'Works on', choices, notes: [...new Set(notes)] }
+  return { choices, notes: [...new Set(notes)] }
 }
 
 export type Ware = {
@@ -203,10 +259,14 @@ export type Ware = {
   name: string
   /** What it is for here, where the games' own words say something else. */
   does?: string
+  /** What is read of it at once. */
+  line?: string
+  /** What its "?" opens. */
+  about?: string
   works: ReturnType<typeof worksOn>
   /** Of a ball that helps only now and then: whether it does now, and why. */
   moment?: { text: string; isGood: boolean }
-  uses: MartChoice[]
+  uses: Use[]
   /** How many more species it evolves than are shown. */
   more: number
   /** How a ticket stands that can't be bought. */
@@ -241,16 +301,29 @@ export function wareOf(s: MartPlace, desk: Desk, off: string | null = null): War
   const isClosed = item.ticket !== undefined && (desk.isUndecided || item.ticket.state !== 'buyable')
   const most = item.ticket ? 1 : Math.max(1, item.most)
   const count = isClosed ? 0 : s.had === item.owned ? Math.max(1, Math.min(s.count, most)) : 1
+  const does =
+    item.tab === 'Hold items'
+      ? item.kind === 'hold'
+        ? "Here it's held to evolve, then used up."
+        : "Here it's used to evolve, not held."
+      : undefined
+  const line = ball ? whole(item.text) : item.ticket ? (isClosed ? undefined : item.text) : (LINES[item.id] ?? does)
+  const about = item.ticket
+    ? undefined
+    : ball
+      ? item === FREE
+        ? 'It also flies when the ball in use would do no better.'
+        : 'It flies only when it beats the free Poké Ball. One that misses comes back, one that hits is used up.'
+      : does && item.kind !== 'hold'
+        ? withoutHeld(item.text)
+        : item.text
   const ware = {
     item,
     over: region ? 'Ferry ticket' : item.tab,
     name: region?.name ?? item.name,
-    ...(item.tab === 'Hold items'
-      ? {
-          does:
-            item.kind === 'hold' ? "Here it's held to evolve, then used up." : "Here it's used to evolve, not held.",
-        }
-      : {}),
+    ...(does ? { does } : {}),
+    ...(line ? { line } : {}),
+    ...(about ? { about } : {}),
     works: worksOn(item, desk),
     ...(ball && BALLS[ball.id]!.waits
       ? {
@@ -260,10 +333,17 @@ export function wareOf(s: MartPlace, desk: Desk, off: string | null = null): War
         }
       : {}),
     ...(use ? { use } : {}),
-    uses: item.uses.slice(0, MOST_LINKS).map(({ from, into, when }): MartChoice => ({
-      label: `${from.name ?? '???'} › ${into.name ?? '???'}${forOnly(into)}${when ? `, only ${when}` : ''}`,
-      go: { to: 'dex', ...formAt(from.number, from.form) },
-    })),
+    uses: item.uses.slice(0, MOST_LINKS).map(({ from, into, when }): Use => {
+      const under = [into.only && `${into.only} only`, when && `only ${when}`].filter(Boolean).join(', ')
+      return {
+        label: `${from.name ?? '???'} › ${into.name ?? '???'}${forOnly(into)}${when ? `, only ${when}` : ''}`,
+        says: `${from.name} evolves into ${into.name ?? "one you haven't seen"}${under ? `, ${under}` : ''}`,
+        go: { to: 'dex', ...formAt(from.number, from.form) },
+        from,
+        into,
+        ...(under ? { under } : {}),
+      }
+    }),
     more: Math.max(0, item.uses.length - MOST_LINKS),
     count,
     most,
@@ -288,7 +368,7 @@ export function wareOf(s: MartPlace, desk: Desk, off: string | null = null): War
   return {
     ...ware,
     isBad: Boolean(why),
-    why: why ?? `You'll have ${yen(desk.money - total)} left`,
+    why: why ?? `${yen(desk.money - total)} left`,
     main: { label: `Buy for ${yen(total)}`, act: { do: 'buy', id: item.id, qty: count }, ...(why ? { off: why } : {}) },
     ...(region ? { map: see(`See ${region.name} on the map`) } : {}),
   }
@@ -344,7 +424,9 @@ export const mart = {
     const item = goodsOf(desk).find(i => i.id === key)
     // The games' own picture, and our drawing until it is there.
     const path = picture(key, { size: itemSide(ui.size) }) ?? goodPath(key)
-    return item ? itemFace(ui, rowOf(item, desk, path), { ...look, isChosen: chosen(s, desk) === item }) : div()
+    if (!item) return div()
+    const face = { ...rowOf(item, desk, path), ...(isDim(item.id, ui) ? { isDim: true } : {}) }
+    return itemFace(ui, face, { ...look, isChosen: chosen(s, desk) === item })
   },
   draw(hands) {
     const { desk, s, ui } = hands
@@ -353,7 +435,7 @@ export const mart = {
     return {
       children: [
         top(ui, [
-          header(ui, { title: 'Mart', back: hands.back, end: countOf(ui, yen(desk.money), 'You have', false) }),
+          header(ui, { title: 'Mart', back: hands.back, end: purse(ui, yen(desk.money)) }),
           h_flex().child(
             field(ui, { id: 'search', field: hands.field('q'), label: 'Search the Mart', leadsTo: 'list' }),
           ),
@@ -373,7 +455,7 @@ export const mart = {
               title: `The Mart has no “${s.q.trim()}”`,
               action: { label: 'Show all', onPress: () => hands.set(toShelf(s.tab, desk)) },
             })
-          : hands.list({ label: s.q.trim() ? 'Found' : s.tab, columns: 1, rowHeight: size.itemRow }),
+          : hands.list({ label: s.q.trim() ? 'Found' : s.tab, columns: wareColumns(size), rowHeight: wareRow(size) }),
       ],
       side: sheet(hands),
     }
@@ -385,72 +467,242 @@ const paintOf = (ui: Ui): Paint => {
   const disc = mix(fill, '#000000', 0.28)
   return { field: fill, disc, tint: disc, ink }
 }
+/** The money alone; a screen reader is told whose it is. */
+const purse = (ui: Ui, money: string) =>
+  div()
+    .id('money')
+    .role('group')
+    .accessibility_label(`You have ${money}`)
+    .text_size(ui.size.text.count)
+    .font_bold()
+    .text_color(ui.p.ink)
+    .child(money)
 const words = (ui: Ui, text: string) => div().text_size(ui.size.text.body).text_color(ui.p.ink).child(text)
+/** The inner box of the side, as on the other pages. */
+const box = ({ p, size }: Ui, children: (Element | false | undefined)[]) =>
+  v_flex()
+    .p(size.isSmall ? 8 : 12)
+    .gap(8)
+    .rounded(size.isSmall ? 14 : 18)
+    .bg(p.ground)
+    .text_color(p.ink)
+    .children(children.filter(c => !!c))
 
-/** Choices in a row: what does something is a button, and a way elsewhere a chip. */
-function choices(hands: Hands<MartPlace>, id: string, label: string, list: MartChoice[]): Element {
+/** Its picture; of one not seen only the shape of the plain one. */
+function monPic({ ui, picture }: Hands<MartPlace>, it: Into | Mon, size: number): Picture {
+  if ('species' in it) {
+    const how = { size, form: it.form, isShiny: it.isShiny, gender: it.gender ?? null }
+    return { path: picture(it.species, how), mark: it.types[0] ? typeIcon(it.types[0]) : 'ask' }
+  }
+  const form = it.name === null ? 'regular' : it.form
+  const ink = it.name === null ? { ink: ui.p.silhouette } : {}
+  return { path: picture(NAMES[it.number - 1]!, { size, form, ...ink }), mark: 'ask' }
+}
+
+/** A thing to press that is more than words. */
+const press = (hands: Hands<MartPlace>, el: Element, id: string, c: MartChoice, radius: number, label = c.label) => {
+  const { onPress, off } = hands.deal(c)
+  const { p } = hands.ui
+  return pressable(
+    hands.ui,
+    el.when(!off, el => el.hover(s => s.bg(p.line))),
+    {
+      id,
+      label,
+      onPress,
+      off,
+      radius,
+    },
+  )
+}
+
+/** Those of the party it is for, each with its picture and what can be done: side by side where the names fit. */
+function faces(hands: Hands<MartPlace>, list: MartChoice[]): { row?: () => Element; rows: (() => Element)[] } {
+  const { ui, desk } = hands
+  const { size } = ui
+  // The side less its margins, the box's and the gaps.
+  const column = (ui.sideWidth - (size.isSmall ? 28 + 16 + 12 : 44 + 24 + 16)) / 3
+  const nameOfIt = (c: MartChoice) => nameAmong(c.mon!, desk)
+  const isAbreast = list.every(c => widthOf(nameOfIt(c)) * size.text.label <= column)
+  const one = (c: MartChoice, i: number) => {
+    const m = c.mon!
+    const isLink = 'go' in c
+    const see: MartChoice = { label: `${longName(m, desk)}, in your party`, go: { to: 'box', at: m.id } }
+    const does = () => {
+      const { label, ...how } = hands.deal(c)
+      const speech = c.says ? `${label}. ${c.says}` : label
+      return button(ui, {
+        ...how,
+        id: `works-do-${i}`,
+        label: how.isWaiting ? label : c.short!,
+        speech,
+        kind: 'main',
+        family: 'party',
+        isSmall: true,
+      })
+    }
+    const face = (isAbreast ? v_flex() : h_flex())
+      .min_w(0)
+      .gap(isAbreast ? 2 : 8)
+      .items_center()
+      .rounded(12)
+      .child(pictureOf(ui, monPic(hands, m, size.isSmall ? 40 : 56), size.isSmall ? 40 : 56))
+      .child(
+        v_flex()
+          .min_w(0)
+          .when(isAbreast, el => el.items_center().text_center())
+          .text_size(size.text.label)
+          .font_bold()
+          .child(nameOfIt(c)),
+      )
+    const link = press(hands, face, `works-${i}`, see, 12, isLink ? c.label : see.label)
+    if (isAbreast)
+      return v_flex()
+        .w(column)
+        .gap(6)
+        .items_center()
+        .child(link)
+        .when(!isLink, el => el.child(does()))
+    return h_flex()
+      .gap(8)
+      .items_center()
+      .child(link.flex_1())
+      .when(!isLink, el => el.child(does()))
+  }
+  if (!list.length) return { rows: [] }
+  // Else one by one in rows, so that the keys can bring each into sight.
+  return isAbreast
+    ? { row: () => h_flex().gap(8).items_start().children(list.map(one)), rows: [] }
+    : { rows: list.map((c, i) => () => box(ui, [one(c, i)])) }
+}
+
+/** Those in the box: to the box, where one can be put in the party. */
+function boxed(hands: Hands<MartPlace>, list: MartChoice[], from: number): Element {
   const { ui } = hands
-  const does = list.filter(c => !('go' in c))
-  const links = list.filter(c => 'go' in c)
-  // A column, as the chips wrap only at a width they are given.
-  return v_flex()
+  return h_flex()
+    .flex_wrap()
     .gap(6)
-    .when(does.length > 0, el =>
-      el.child(
-        // Where one would be cut, each says whom over a short button, as in the Pokédex.
-        does.some(c => isTight(ui, c.label))
-          ? v_flex()
-              .gap(8)
-              .children(
-                does.map((c, i) => {
-                  const { label, ...rest } = hands.deal(c)
-                  const short = label.split(' ')[0]!
-                  return v_flex()
-                    .gap(4)
-                    .items_start()
-                    .child(note(ui, { text: c.whom! }))
-                    .child(button(ui, { ...rest, id: `${id}-do-${i}`, label: short, speech: label, isSmall: true }))
-                }),
-              )
-          : h_flex()
-              .flex_wrap()
-              .gap(6)
-              .children(does.map((c, i) => button(ui, { id: `${id}-do-${i}`, isSmall: true, ...hands.deal(c) }))),
-      ),
+    .children(
+      list.map((c, i) => {
+        const chip = h_flex()
+          .flex_none()
+          .max_w_full()
+          .min_h(32)
+          .gap(5)
+          .px(9)
+          .items_center()
+          .rounded(16)
+          .bg(ui.p.off)
+          .text_size(ui.size.text.label)
+          .font_semibold()
+          .child(pictureOf(ui, monPic(hands, c.mon!, 24), 24))
+          .child(div().min_w(0).child(c.short!))
+          .child(icon('box', 14, ui.p.muted))
+        return press(hands, chip, `works-${from + i}`, c, 16)
+      }),
     )
-    .when(links.length > 0, el =>
-      el.child(chips(ui, { id, label, chips: links.map((c, i) => ({ id: `${i}`, ...hands.deal(c) })) })),
+}
+
+/** What it evolves, as from › to in pictures: a look into the Pokédex. */
+function ways(hands: Hands<MartPlace>, list: Use[], more: number): Element {
+  const { ui } = hands
+  const { size, p } = ui
+  const side = size.isSmall ? 28 : 44
+  return h_flex()
+    .flex_wrap()
+    .gap(4)
+    .justify_center()
+    .items_center()
+    .children(
+      list.map((u, i) => {
+        const el = v_flex()
+          .w(size.isSmall ? 76 : 112)
+          .min_h(size.isSmall ? 34 : 48)
+          .items_center()
+          .justify_center()
+          .rounded(12)
+          .bg(p.card)
+          .child(
+            h_flex()
+              .gap(2)
+              .items_center()
+              .child(pictureOf(ui, monPic(hands, u.from, side), side))
+              .child(icon('right', 12, p.muted))
+              .child(pictureOf(ui, monPic(hands, u.into, side), side)),
+          )
+          .when(u.under !== undefined, el =>
+            el.child(div().text_size(12).line_height('15px').text_center().child(u.under!)),
+          )
+        return press(hands, el, `uses-${i}`, u, 12, u.says).when(u.under === undefined, el => el.tooltip(u.says!))
+      }),
     )
+    .when(more > 0, el => el.child(note(ui, { text: `and ${more} more` })))
 }
 
 function sheet(hands: Hands<MartPlace>): Element {
   const { desk, s, ui } = hands
   const ware = wareOf(s, desk, hands.off)
+  const paint = paintOf(ui)
   if (!ware)
     return side(ui, {
-      paint: paintOf(ui),
-      art: artwork(ui, { paint: paintOf(ui), picture: { path: null, mark: 'mart' }, name: 'Nothing chosen' }),
-      parts: [() => words(ui, 'Choose an item to see it here.')],
+      paint,
+      art: artwork(ui, { paint, picture: { path: null, mark: 'mart' }, name: 'Pick an item' }),
+      parts: [],
     })
-  const { item, does, works, uses, state, moment, use } = ware
-  const isBall = item.kind === 'ball'
+  const { item, works, uses, state, moment, use, line, about } = ware
   const isTicket = item.ticket !== undefined
-  const paint = paintOf(ui)
-  // In a low window what it does for yours, and when, comes first, or it would be out of sight.
-  const isLow = ui.size.isSmall || ui.size.isShort
-  const about = () =>
-    isBall
-      ? words(ui, whole(item.text)).text_size(ui.size.text.heading).line_height(1.3).font_bold()
-      : words(ui, does && item.kind !== 'hold' ? withoutHeld(item.text) : item.text)
-  const now =
-    moment &&
-    (() => note(ui, { text: moment.text, ...(moment.isGood ? { kind: 'good', icon: 'up' } : { icon: 'clock' }) }))
+  const isOpen = about !== undefined && s.about === item.id
+  const toggle = () =>
+    pressable(
+      ui,
+      h_flex()
+        .flex_none()
+        .size(28)
+        .items_center()
+        .justify_center()
+        .rounded(14)
+        .when(isOpen, el => el.bg(paint.ink))
+        .child(icon('ask', 18, isOpen ? paint.field : paint.ink)),
+      {
+        id: 'about',
+        label: isOpen ? 'What it is, shown' : 'What it is',
+        onPress: () => hands.set({ about: isOpen ? '' : item.id }),
+        radius: 14,
+        ring: paint.ink,
+      },
+    )
+  // How a ball stands, as a sign under its name; the reason is told with it.
+  const tags: { label: string; icon: IconName; says: string }[] = [
+    ...(use?.off ? [{ label: 'In use', icon: 'ok' as const, says: 'In use' }] : []),
+    ...(moment
+      ? [
+          {
+            label: moment.isGood ? 'Good now' : 'Waits',
+            icon: moment.isGood ? ('up' as const) : ('clock' as const),
+            says: moment.text,
+          },
+        ]
+      : []),
+  ]
   const taken =
     use &&
-    (() =>
-      use.off
-        ? note(ui, { text: 'In use', kind: 'good', icon: 'ok' })
-        : h_flex().child(button(ui, { id: item === FREE ? 'main' : 'use', isSmall: true, ...hands.deal(use) })))
+    !use.off &&
+    (() => h_flex().child(button(ui, { id: item === FREE ? 'main' : 'use', isSmall: true, ...hands.deal(use) })))
+  const party = works.choices.filter(c => c.mon?.place === 'party')
+  const others = works.choices.filter(c => c.mon?.place === 'box')
+  const { row, rows } = faces(hands, party)
+  const said = [
+    ...(line ? [() => words(ui, line).font_bold()] : []),
+    ...(state
+      ? [
+          () =>
+            note(ui, { text: state.text, kind: state.isGood ? 'good' : 'plain', icon: state.isGood ? 'ok' : 'lock' }),
+        ]
+      : []),
+    ...(row ? [row] : []),
+    ...(taken ? [taken] : []),
+  ]
+  const isPoor = item !== FREE && item.ticket?.state !== 'owned' && desk.money < item.price
   return side(ui, {
     paint,
     art: artwork(ui, {
@@ -461,7 +713,10 @@ function sheet(hands: Hands<MartPlace>): Element {
       },
       isItem: true,
       over: ware.over,
+      ...(about ? { beside: [toggle()] } : {}),
       name: ware.name,
+      ...(tags.length ? { tags } : {}),
+      ...(isDim(item.id, ui) ? { isDim: true } : {}),
       ...(isTicket
         ? {}
         : {
@@ -473,96 +728,88 @@ function sheet(hands: Hands<MartPlace>): Element {
           }),
     }),
     parts: [
-      [...(does ? [() => words(ui, does).font_semibold()] : []), ...(isLow && !isBall ? [] : [about])],
-      // In a small one there may be no room for both.
-      ...(ui.size.isSmall ? [taken, now] : [now, taken]),
-      isBall &&
-        (() =>
-          words(
-            ui,
-            item === FREE
-              ? 'It also flies when the ball in use would do no better.'
-              : 'It flies only when it beats the free Poké Ball. One that misses comes back, one that hits is used up.',
-          )),
-      state &&
-        (() =>
-          note(ui, { text: state.text, kind: state.isGood ? 'good' : 'plain', icon: state.isGood ? 'ok' : 'lock' })),
-      state && !state.isGood && (() => words(ui, `Price: ${yen(item.price)}`)),
-      [
-        ...(works.choices.length
-          ? [() => section(ui, works.title, [choices(hands, 'works', works.title, works.choices)])]
-          : []),
-        ...(works.notes.length ? [() => note(ui, { text: works.notes.join(' ') })] : []),
-      ],
-      uses.length > 0 &&
-        (() =>
-          section(ui, 'Evolves', [
-            choices(hands, 'uses', 'What it evolves', uses),
-            ...(ware.more ? [note(ui, { text: `and ${ware.more} more` })] : []),
-          ])),
-      isLow && !isBall && about,
-      ware.map && (() => button(ui, { id: 'map', kind: 'link', ...hands.deal(ware.map!) })),
+      isOpen && (() => box(ui, [words(ui, about!)])),
+      (said.length > 0 || others.length > 0) &&
+        (() => box(ui, [...said.map(f => f()), others.length > 0 && boxed(hands, others, party.length)])),
+      ...rows,
+      works.notes.length > 0 && (() => note(ui, { text: works.notes.join(' ') })),
+      uses.length > 0 && (() => box(ui, [ways(hands, uses, ware.more)])),
     ],
-    foot: () =>
-      v_flex()
-        .gap(8)
-        .child(hands.line(item === FREE ? 'Nothing to buy here: you always have these.' : EARN))
-        .when(ware.why !== undefined, el =>
-          el.child(
-            h_flex()
-              .gap(ui.size.isSmall ? 8 : 16)
-              .items_center()
-              .child(
-                div()
-                  .flex_1()
-                  .min_w(0)
-                  .child(note(ui, { text: ware.why!, kind: ware.isBad ? 'bad' : 'plain' })),
-              )
-              .when(isBall && ware.most > 10, row =>
-                row.child(
-                  button(ui, {
-                    id: 'ten',
-                    kind: 'link',
-                    label: '10',
-                    speech: 'Make it 10',
-                    off: ware.count === 10 ? 'It is 10' : undefined,
-                    onPress: () => hands.set(step(ware, 10 - ware.count)),
-                  }),
+    foot:
+      item === FREE && !hands.off
+        ? undefined
+        : () =>
+            v_flex()
+              .gap(8)
+              .when(state !== undefined && !state.isGood, el => el.child(note(ui, { text: yen(item.price) })))
+              .when(ware.why !== undefined, el =>
+                el.child(
+                  h_flex()
+                    .gap(ui.size.isSmall ? 8 : 16)
+                    .items_center()
+                    .child(
+                      div()
+                        .flex_1()
+                        .min_w(0)
+                        .child(note(ui, { text: ware.why!, kind: ware.isBad ? 'bad' : 'plain' })),
+                    )
+                    .when(item.kind === 'ball' && ware.most > 10, row =>
+                      row.child(
+                        button(ui, {
+                          id: 'ten',
+                          kind: 'link',
+                          label: '10',
+                          speech: 'Make it 10',
+                          off: ware.count === 10 ? 'It is 10' : undefined,
+                          onPress: () => hands.set(step(ware, 10 - ware.count)),
+                        }),
+                      ),
+                    )
+                    .when(ware.most > 1, row =>
+                      row.child(
+                        button(ui, {
+                          id: 'most',
+                          kind: 'link',
+                          label: `Max ${ware.most}`,
+                          speech: `As many as you can buy: ${ware.most}`,
+                          off: ware.count === ware.most ? `${ware.most} is the most` : undefined,
+                          onPress: () => hands.set(step(ware, ware.most)),
+                        }),
+                      ),
+                    ),
                 ),
               )
-              .when(ware.most > 1, row =>
-                row.child(
-                  button(ui, {
-                    id: 'most',
-                    kind: 'link',
-                    label: `Max ${ware.most}`,
-                    speech: `As many as you can buy: ${ware.most}`,
-                    off: ware.count === ware.most ? `${ware.most} is the most` : undefined,
-                    onPress: () => hands.set(step(ware, ware.most)),
+              .when(item !== FREE, el => el.child(hands.line(isPoor ? EARN : '')))
+              .when(item !== FREE, el =>
+                el.child(
+                  foot(ui, {
+                    children: [
+                      ...(isTicket
+                        ? []
+                        : [
+                            stepper(ui, {
+                              id: 'count',
+                              label: 'How many',
+                              value: ware.count,
+                              most: ware.most,
+                              onStep: by => hands.set(step(ware, by)),
+                            }),
+                          ]),
+                      button(ui, { id: 'main', kind: 'main', isWide: true, ...hands.deal(ware.main) }),
+                      ...(ware.map
+                        ? [
+                            button(ui, {
+                              ...hands.deal(ware.map),
+                              id: 'map',
+                              label: '',
+                              icon: 'region',
+                              speech: ware.map.label,
+                            }),
+                          ]
+                        : []),
+                    ],
                   }),
                 ),
               ),
-          ),
-        )
-        .when(item !== FREE, el =>
-          el.child(
-            foot(ui, {
-              children: [
-                ...(isTicket
-                  ? []
-                  : [
-                      stepper(ui, {
-                        id: 'count',
-                        label: 'How many',
-                        value: ware.count,
-                        most: ware.most,
-                        onStep: by => hands.set(step(ware, by)),
-                      }),
-                    ]),
-                button(ui, { id: 'main', kind: 'main', isWide: true, ...hands.deal(ware.main) }),
-              ],
-            }),
-          ),
-        ),
   })
 }

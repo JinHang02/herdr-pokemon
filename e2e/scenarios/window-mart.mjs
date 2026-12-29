@@ -34,7 +34,7 @@ export default async function (box) {
   // Along the shelf by keys; Enter leads to the button and pays nothing.
   await desk(d => d.s.at === 'fire-stone' && d.keys === 10)
   await look('open')
-  await ask('key', 'down')
+  await ask('key', 'right')
   await desk(d => d.s.at === 'water-stone')
   const before = money()
   await ask('key', 'enter')
@@ -99,6 +99,13 @@ export default async function (box) {
   await idle(d => !d.parts.includes('works-do-0'))
   assert.equal(has('thunder-stone'), 0)
   await look('evolved')
+
+  // The games' own words, behind the "?", and shut again.
+  await ask('press', 'about')
+  await desk(d => d.s.about === d.s.at)
+  await look('about')
+  await ask('press', 'about')
+  await desk(d => !d.s.about)
 
   // One to hold, given to whom one likes.
   await ask('press', 'shelves-other')

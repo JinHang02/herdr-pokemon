@@ -105,7 +105,10 @@ test('of three alike in the party each choice says which one it is for, and that
     choices('water-stone'),
     three(name => `${name}, in your party`),
   )
-  assert.deepEqual(choices('rare-candy'), ['Shiny Eevee, Lv\u00a022', ...three(name => name).slice(1)])
+  assert.deepEqual(
+    choices('rare-candy'),
+    three(name => `Use on ${name}`),
+  )
   const ask = { ...mart.start(desk), at: 'thunder-stone', tab: 'Stones' as const, ask: 'use p1' }
   assert.equal(mart.question(ask, desk)!.title, 'Evolve Eevee, Lv\u00a022 (Party, no.\u00a02)?')
   const s = { ...BOX, at: 'b2' }

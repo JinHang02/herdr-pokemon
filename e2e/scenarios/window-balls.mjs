@@ -49,7 +49,7 @@ export default async function (box) {
   assert.equal(inUse(), 'great-ball')
 
   // Back to the free one by keys: Enter leads to its button, and then does it. Nothing is paid.
-  await ask('key', 'up')
+  await ask('key', 'left')
   await desk(d => d.s.at === 'poke-ball' && !d.parts.includes('count-more'))
   await look('balls-free')
   await ask('key', 'enter')
@@ -69,8 +69,8 @@ export default async function (box) {
       at = (await desk(d => d.at !== was)).at
     }
   }
-  await ask('key', 'down')
-  await ask('key', 'down')
+  await ask('key', 'right')
+  await ask('key', 'right')
   await desk(d => d.s.at === 'ultra-ball')
   await tabTo('count-more')
   for (let n = 0; n < 4; n++) await ask('key', 'up')
