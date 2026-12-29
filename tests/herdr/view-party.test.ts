@@ -319,7 +319,11 @@ test('in the smallest window how one evolves with an item is one line, for every
   const wrapped: string[] = []
   let kinds = 0
   const arrows = (el: any): any[] =>
-    typeof el === 'string' ? [] : el.of.max_w && el.of.kids.some((k: any) => k.of?.image) ? [el] : el.of.kids.flatMap(arrows)
+    typeof el === 'string'
+      ? []
+      : el.of.max_w && el.of.kids.some((k: any) => k.of?.image)
+        ? [el]
+        : el.of.kids.flatMap(arrows)
   for (const [species, { forms }] of Object.entries(SPECIES))
     for (const form of ['regular', ...Object.keys(forms)]) {
       kinds++
