@@ -31,7 +31,7 @@
 - With an empty party a wild Pokémon has its normal size, and after `restart yes` the old party is gone from the strip at once.
 - A shiny Pokémon stays shiny when the site with the pictures is busy, and the message says so and to try again in a minute.
 - A Poké Ball flies, falls and wobbles smoothly, and a wild Pokémon steps out, breaks free and runs the same way: Herdr moves them between the game's pictures, of which a throw now has 20 a second instead of 10.
-- Your Pokémon walk in small even steps instead of a whole pixel at a time, and hop in a curve. In rain and snow they walk as before.
+- Your Pokémon walk in small even steps instead of a whole pixel at a time, and hop in a curve. In rain and snow they take as few steps as before.
 - The strip is as sharp at any zoom of Herdr as at the normal one, where its pixels blended.
 - The ball wobbles on until the catch is saved, so "Gotcha!" is always true, and a catch that can't be saved gives the Pokémon back.
 - A thrown ball flies at once, and a visitor can be aimed at as soon as it stands still, however slow the network is.
