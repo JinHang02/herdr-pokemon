@@ -208,7 +208,7 @@ const PREFIX =
 const NODE =
   /^(?:node|tsx)(?: (?:(?:-[rC]|--(?:require|import|\S*loader|env-file|conditions|test-\S+)) [^-\s]\S*|-\S+))*? (?=--(?:test|run)(?: |$))/
 // A script handed to a shell (`bash -lc "pytest"`) is classified as its own command.
-const SHELL = /^(?:\S*\/)?(?:ba|z|da)?sh\s+-[a-z]*c[a-z]*\s+(['"])([\s\S]*)\1\s*$/
+const SHELL = /^(?:\S*\/)?(?:ba|z|da)?sh\s+(?:[-+](?:[a-z]*o\s+\w+|\S+)\s+)*-[a-z]*c[a-z]*\s+(['"])([\s\S]*)\1\s*$/
 // Runs a command somewhere else or in another way: after the wrapper come its options (`value` ones take the next word),
 // its target (host, container, image, service, a time) when it has one, then the command. Nix runs what follows `-c`.
 const WRAPPERS                                                   = [
@@ -410,6 +410,10 @@ function words(command        )           {
       if (word) out.push(word)
       word = ''
       continue
+    } else if (/^(?:[<>]|&>)/.test(command.slice(i, i + 2)) && /[^\d&*<>]/.test(word)) {
+      // `test>log`, `test&>log`
+      out.push(word)
+      word = ''
     }
     word += c
   }

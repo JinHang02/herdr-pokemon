@@ -34,7 +34,10 @@ const CLONE_MS = 10 * 60_000
 const UNLISTED_MS = 60_000
 // Of the tests that a terminal's subagents ran, one run is paid in this time.
 const HELPED_MS = 5 * 60_000
-const HEAD = 80
+// So long a paid one is remembered: a line can come late.
+const isRecent = (t        , now        ) => now - t < 2 * HELPED_MS && !isAhead(t, now)
+// Of the file no more than the time of its first line, by which a new file is told from it: `{"t":1800000000000`.
+const HEAD = 18
 
 // In the order the party acts them out, whatever the line's: a conflict's confusion over the faint of the failed merge.
 const SHOWN          = [
@@ -92,8 +95,8 @@ export function readNew(text        , offset        )                           
   return { outcomes: lines.map(outcomeIn).filter(o => o !== null), offset: Math.max(offset, end) }
 }
 
-// How far it has read, by the first words of the file it was, the commits paid by whichever saw them first, the runs of
-// subagents' tests that were paid, and what waits for its agent to be listed. `isOld`: from an earlier copy, so what
+// How far it has read, by the time the file it was begins with, the commits paid by whichever saw them first, the last
+// runs of subagents' tests that were paid, and what waits for its agent to be listed. `isOld`: from an earlier copy, so what
 // came since may be paid.
              
               
@@ -196,7 +199,7 @@ export function createEvents(out
     if (isOld) return { outcomes: [], head: text.slice(0, HEAD), offset: text.lastIndexOf('\n') + 1 }
     const isSame = text.startsWith(head)
     if (!text || (isSame && text.lastIndexOf('\n') < offset) || !(await out.isOurs()))
-      return unlisted || helped.some(h => isAhead(h.t, now)) ? { outcomes: [], head, offset } : null
+      return unlisted || helped.some(h => !isRecent(h.t, now)) ? { outcomes: [], head, offset } : null
     const old = isSame ? '' : await textOf(OLD)
     const left = old && old.startsWith(head) ? readNew(old, offset).outcomes : []
     const { outcomes, offset: end } = readNew(text, isSame ? offset : 0)
@@ -235,7 +238,7 @@ export function createEvents(out
       // Git has cheered for it.
       if (o.commit && !isMade && !o.tests) o.happenings = o.happenings.filter(h => h !== 'cheer')
     }
-    const next       = { head, offset, paid: paid.slice(-KEPT), helped: helped.slice(-KEPT) }
+    const next       = { head, offset, paid: paid.slice(-KEPT), helped: helped.filter(h => isRecent(h.t, now)) }
     if (unlisted.length) next.unlisted = unlisted
     return { mark: next, xp, all }
   }
