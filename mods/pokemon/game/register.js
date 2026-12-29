@@ -2396,9 +2396,10 @@ async function breakFree($                 , it         , ball        , flees   
   const nth = (it.broke = (it.broke ?? 0) + 1)
   let more = ''
   if (ball === FREE_BALL) {
-    const { next } = ballsHere()
+    const { next, rows } = ballsHere()
+    const isSure = rows.find(r => r.id === next) .chance === 1
     if (next !== FREE_BALL && !flees)
-      more = ` Your ${itemName(next)} flies next: ${BALLS[next] .times(momentNow())} times the chance.`
+      more = ` Your ${itemName(next)} flies next: ${isSure ? 'a sure catch' : `${BALLS[next] .times(momentNow())} times the chance`}.`
   } else {
     const spent = { id: newId(), ball }
     opened = [...opened, spent]

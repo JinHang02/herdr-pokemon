@@ -478,6 +478,13 @@ test('the Timer Ball waits for the first break-out, then flies, better each time
   await ends(a)
   await meets(a, 'eevee')
   assert.deepEqual([a.sign().next, chance()], [FREE_BALL, 1])
+  // Twice the chance of one as easy as this is more than there is.
+  await throws(a)
+  await ends(a)
+  await meets(a, 'pikachu')
+  await throws(a, FAILS)
+  await until(() => !a.glance().ball, 'it is out')
+  assert.ok(news(a).includes('Pikachu broke free! Your Timer Ball flies next: a sure catch. Click it to try again.'))
 })
 
 test('buying a ball is choosing it, here alone, and the answer says how it stands', async t => {
