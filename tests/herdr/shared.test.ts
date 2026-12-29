@@ -849,6 +849,28 @@ describe('a start', () => {
     assert.equal(cores.asked.length, length, 'then nothing more is asked')
   })
 
+  test('a late stop goes on after a write that failed once, of its request and of its own end', async () => {
+    for (const failing of ['request.json', 'store.json']) {
+      cores = createCores('a', 'b')
+      const files = wishing({ do: 'stop', isOwn: true })
+      cores.put('a', live())
+      cores.isSilent = true
+      const it = starts('a', files)
+      assert.equal(await it.partyOf(), 'mine')
+      const { write } = it.io
+      it.io.write = async (path, ...rest) => {
+        if (!path.endsWith(failing)) return write(path, ...rest)
+        it.io.write = write
+        throw new Error('The file changed outside Herdr')
+      }
+      cores.isSilent = false
+      await advance(60_000)
+      assert.equal(it.io.write, write, `${failing} failed once`)
+      assert.deepEqual([doc().state, at(files).wish], ['stopped', undefined], failing)
+      assert.equal(it.toasts.filter(text => /no longer shared/.test(text)).length, 1, 'said once')
+    }
+  })
+
   test('a late stop outlives a request that never ends, and asks no more where the answer would be the same', async () => {
     const files = wishing({ do: 'stop', isOwn: true })
     cores.put('a', live())

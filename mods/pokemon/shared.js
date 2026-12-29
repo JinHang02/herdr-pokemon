@@ -333,7 +333,7 @@ export async function findHome(io    , onAway                     , core = creat
         )
       } catch (err) {
         // It would be the same the next time.
-        if (!(err instanceof Away && PASSES.includes(err.kind))) return
+        if (err instanceof Away && !PASSES.includes(err.kind)) return
       }
     }
   }
