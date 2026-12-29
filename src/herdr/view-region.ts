@@ -9,42 +9,45 @@ import { WIPED } from '../game/dialogs'
 import { MAX_BOX, MAX_PARTY, titleCase } from '../game/save'
 import { regionById, TICKET_PRICE } from '../game/travel-regions'
 import type { RegionId } from '../game/travel-regions'
-import { islandPath } from './goods'
+import { goodPath, islandPath } from './goods'
 import {
   artwork,
   bar,
   button,
   card,
-  chips,
   foot,
   GOLD,
   header,
   icon,
-  note,
   paintFrom,
   paintOf,
-  section,
+  pictureOf,
   side,
   top,
   typeIcon,
   widthOf,
 } from './kit'
+import { tile } from './tiles'
 import type { IconName, Paint } from './kit'
 import { EARN, yen } from './view-mart'
-import type { Choice, Hands, Place, View } from './window'
+import type { Choice, Goal, Hands, Place, View } from './window'
 
 // `pick`: the first partner pointed out, not chosen for good yet.
 export type RegionPlace = Place & { pick?: string | undefined }
 type RegionChoice = Choice<RegionPlace>
 
-export type Step = { text: string; isDone: boolean; more?: string; bar?: { total: number; seen: number } }
+/** One of the three tiles on the way to the next region. `says` is all of it, for the pointer and a screen reader. */
+export type Step = { word: string; says: string; count?: number; bar?: { total: number; seen: number }; go?: Goal }
 export type Panel = {
   /** `old`: a save from before the regions, not decided on. `partner`: the first one is still to choose there. */
   kind: 'old' | 'partner' | 'mine' | 'next' | 'far'
   row: RegionRow
-  medal?: { title: string; text: string }
+  /** How it stands, in a word or three. */
+  sign?: { label: string; icon: IconName }
+  medal?: { label: string; says: string }
   steps?: Step[]
-  notes: string[]
+  /** What has to be read before choosing, or before the ticket can be paid. */
+  text?: string
   /** Why what changes something is off. */
   why?: string
   main: RegionChoice
@@ -57,8 +60,8 @@ const isFull = (r: RegionRow) => r.seen === r.total
 
 function medalOf(r: RegionRow): Panel['medal'] {
   if (!isFull(r)) return undefined
-  if (r.caught === r.total) return { title: `All ${r.total} caught`, text: `${r.name} is complete.` }
-  return { title: `All ${r.total} seen`, text: `${r.total - r.caught} left to catch.` }
+  if (r.caught === r.total) return { label: 'Complete', says: `All ${r.total} caught.` }
+  return { label: 'All seen', says: `All ${r.total} seen, ${r.total - r.caught} left to catch.` }
 }
 
 /** How many are finished, for over the map; null for none. */
@@ -71,21 +74,23 @@ export function finished(desk: Desk): string | null {
 
 function stepsTo(r: RegionRow, desk: Desk): Step[] {
   const from = before(r, desk)!
-  const isDone = r.ticket === 'buyable'
+  const short = TICKET_PRICE - desk.money
   return [
-    isDone
-      ? { isDone, text: `You've seen ${from.seen} Pokémon in ${from.name}` }
+    r.ticket === 'buyable'
+      ? { word: 'Seen', says: `You've seen enough in ${from.name}.` }
       : {
-          isDone,
-          text: `See ${from.toSee} more Pokémon in ${from.name}`,
+          count: from.toSee!,
+          word: 'to see',
+          says: `See ${from.toSee} more Pokémon in ${from.name}.`,
           bar: { total: from.needed!, seen: from.seen },
+          go: { to: 'dex', region: from.id, isUnseen: true },
         },
     {
-      isDone: false,
-      text: `Buy the ticket for ${yen(TICKET_PRICE)}`,
-      more: `You have ${yen(desk.money)}.${desk.money < TICKET_PRICE ? ` ${EARN}` : ''}`,
+      word: yen(TICKET_PRICE),
+      says: `Buy the ticket for ${yen(TICKET_PRICE)} in the Mart.${short > 0 ? ` You need ${yen(short)} more.` : ''}`,
+      go: { to: 'mart', at: `ticket-${r.id}` },
     },
-    { isDone: false, text: `Sail to ${r.name}` },
+    { word: 'Sail', says: `Then you can sail to ${r.name}.` },
   ]
 }
 
@@ -101,7 +106,7 @@ export function panelOf(s: RegionPlace, desk: Desk, off: string | null = null): 
     return {
       kind: 'old',
       row,
-      notes: ['Keep it and go on from Kanto, or start fresh with a first partner. Tickets wait until you choose.'],
+      text: 'Keep it and go on from Kanto, or start fresh with a first partner. Tickets wait until you choose.',
       ...why,
       main: act('Keep my save', { do: 'keep' }),
       more: { label: 'Start fresh…', isBad: true, set: { ask: 'fresh' }, ...(off ? { off } : {}) },
@@ -112,7 +117,7 @@ export function panelOf(s: RegionPlace, desk: Desk, off: string | null = null): 
     return {
       kind: 'partner',
       row,
-      notes: ['You choose once. The other two can still turn up in the wild.'],
+      text: 'You choose once. The other two can still turn up in the wild.',
       ...(isStuck ? { why: off ?? 'Your party and PC Box are full. Release one in PC Box first.' } : why),
       main: isStuck
         ? { label: 'Open PC Box', go: { to: 'box' } }
@@ -127,9 +132,9 @@ export function panelOf(s: RegionPlace, desk: Desk, off: string | null = null): 
     return {
       kind: 'mine',
       row,
+      sign: row.isHere ? { label: 'You are here', icon: 'pin' } : { label: 'Ticket owned', icon: 'ok' },
       ...(medal ? { medal } : {}),
-      notes: [row.isHere ? 'You are here' : 'You own the ticket'],
-      ...(row.isHere ? { main: { ...dex, label: `Open the ${row.name} Pokédex` } } : { ...why, main: sail, more: dex }),
+      ...(row.isHere ? { main: { ...dex, label: 'Open the Pokédex' } } : { ...why, main: sail, more: dex }),
     }
   }
   if (row.id !== desk.next) {
@@ -138,26 +143,24 @@ export function panelOf(s: RegionPlace, desk: Desk, off: string | null = null): 
     return {
       kind: 'far',
       row,
-      notes: [
-        // Only a save made by hand has a gap.
-        prior.ticket === 'owned' ? 'Closed, as a later region is open already' : `Closed until you own ${prior.name}`,
-        ...(next ? [`Regions open one after the other. Next is ${next.name}.`] : []),
-      ],
+      // Only a save made by hand has a gap.
+      sign: { label: prior.ticket === 'owned' ? 'Closed' : `After ${prior.name}`, icon: 'lock' },
       ...(next ? { main: { label: `Show ${next.name}`, set: { at: next.id } }, more: dex } : { main: dex }),
     }
   }
+  const from = before(row, desk)!
+  const isOnSale = row.ticket === 'buyable'
   return {
     kind: 'next',
     row,
+    sign: isOnSale ? { label: 'On sale', icon: 'mart' } : { label: 'Next', icon: 'lock' },
     steps: stepsTo(row, desk),
-    notes: [],
-    main:
-      row.ticket === 'buyable'
-        ? { label: 'Get the ticket in the Mart', go: { to: 'mart', at: `ticket-${row.id}` } }
-        : {
-            label: 'Show the ones not seen',
-            go: { to: 'dex', region: before(row, desk)!.id, isUnseen: true },
-          },
+    ...(isOnSale && desk.money < TICKET_PRICE
+      ? { text: `You need ${yen(TICKET_PRICE - desk.money)} more. ${EARN}` }
+      : {}),
+    main: isOnSale
+      ? { label: 'Get the ticket', go: { to: 'mart', at: `ticket-${row.id}` } }
+      : { label: `Find them in ${from.name}`, go: { to: 'dex', region: from.id, isUnseen: true } },
   }
 }
 
@@ -264,7 +267,7 @@ export const region = {
     if (s.ask !== 'partner' || !pick || !hasRoom(desk)) return null
     return {
       title: `Choose ${pick.name}?`,
-      text: `Your first partner in ${regionIn(desk, s.at)!.name}. You choose once. The other two can still turn up in the wild.`,
+      text: 'You choose once. The other two can still turn up in the wild.',
       keep: 'Not yet',
       yes: `Choose ${pick.name}`,
       act: { do: 'partner', region: desk.partner!.region, species: pick.species },
@@ -406,7 +409,6 @@ function map(hands: Hands<RegionPlace>): Element {
 }
 
 const typesOf = (of: Partner) => of.types.map(titleCase).join(', ')
-const DONE: Color = '#0f7a3d'
 
 function sheet(hands: Hands<RegionPlace>): Element {
   const { desk, s, ui } = hands
@@ -416,35 +418,79 @@ function sheet(hands: Hands<RegionPlace>): Element {
   const paint: Paint = paintFrom(row.color as Color)
   const words = (text: string) => div().text_size(size.text.body).text_color(p.ink).child(text)
   const isPlain = it.kind !== 'old' && it.kind !== 'partner'
-  const step = ({ text, isDone, more, bar: of }: Step, i: number) =>
-    h_flex()
-      .items_start()
-      .gap(12)
-      .child(
+  const stands = () =>
+    tile(ui, {
+      children: [
         h_flex()
-          .flex_none()
-          .size(32)
-          .rounded(16)
+          .w_full()
+          .justify_between()
           .items_center()
-          .justify_center()
-          .bg(isDone ? DONE : p.off)
-          .text_color(isDone ? '#ffffff' : p.ink)
-          .text_size(size.text.strong)
-          .font_bold()
-          .child(isDone ? icon('ok', 18, '#ffffff') : `${i + 1}`),
-      )
-      .child(
-        v_flex()
-          .flex_1()
-          .min_w(0)
-          .gap(6)
-          .pt(6)
-          .child(div().text_size(size.text.strong).font_semibold().text_color(p.ink).child(text))
-          .when(of !== undefined, el =>
-            el.child(bar(ui, { ...of!, family: 'region', speech: `${of!.seen} of the ${of!.total} needed seen` })),
+          .gap(8)
+          .child(
+            h_flex()
+              .gap(6)
+              .items_center()
+              .child(icon(it.sign!.icon, 15, p.ink))
+              .child(it.sign!.label),
           )
-          .when(more !== undefined, el => el.child(div().text_size(size.text.body).text_color(p.muted).child(more!))),
-      )
+          .when(it.medal !== undefined, el =>
+            el.child(
+              h_flex()
+                .id('medal')
+                .role('image')
+                .accessibility_label(`${it.medal!.label}. ${it.medal!.says}`)
+                .tooltip(it.medal!.says)
+                .flex_none()
+                .h(26)
+                .px(10)
+                .gap(5)
+                .items_center()
+                .rounded(13)
+                .bg(GOLD.fill)
+                .text_color(GOLD.ink)
+                .child(icon('medal', 15, GOLD.ink))
+                .child(it.medal!.label),
+            ),
+          ),
+        bar(ui, {
+          total: row.total,
+          seen: row.seen,
+          caught: row.caught,
+          speech: `${row.seen} of ${row.total} seen, ${row.caught} caught`,
+        }),
+      ],
+    })
+  const picture = size.isSmall ? 34 : 56
+  const step = ({ word, says, count, bar: of, go }: Step, i: number) => {
+    const top =
+      i === 0 && count !== undefined
+        ? div()
+            .text_size(size.isSmall ? 17 : 26)
+            .line_height(size.isSmall ? '22px' : '34px')
+            .child(`${count}`)
+        : i === 0
+          ? icon('ok', size.isSmall ? 18 : 26, p.good)
+          : i === 1
+            ? pictureOf(ui, { path: goodPath(`ticket-${row.id}`), mark: 'region' }, picture)
+            : icon('region', size.isSmall ? 24 : 34, p.ink)
+    return tile(ui, {
+      id: `step-${i}`,
+      label: says,
+      grow: 1,
+      ...(go ? { onPress: () => hands.go(go) } : {}),
+      children: [
+        top,
+        div().child(word),
+        ...(of
+          ? [
+              div()
+                .w_full()
+                .child(bar(ui, { ...of, family: 'region', isThin: true, speech: `${of.seen} of the ${of.total} needed seen` })),
+            ]
+          : []),
+      ],
+    })
+  }
   const three = (list: Partner[], press: (of: Partner) => void) =>
     h_flex()
       .gap(8)
@@ -461,75 +507,39 @@ function sheet(hands: Hands<RegionPlace>): Element {
             paint: paintOf(of.types, p.isDark),
             isChosen: it.kind === 'partner' && s.pick === of.species,
             onPress: () => press(of),
-            ...(of.name ? { sub: typesOf(of) } : {}),
+            ...(of.name && it.kind === 'partner' ? { sub: typesOf(of) } : {}),
             speech: of.name ? `${of.name}, ${typesOf(of)}` : `Not seen, number ${no(of.number)}`,
           }),
         ),
       )
-  const [first, ...rest] = it.notes
-  const common = `Most common ${row.isHere ? 'here' : 'there'}`
   return side(ui, {
     paint,
     art: artwork(ui, {
       paint,
       picture: { path: islandPath(row.id, 'big'), mark: 'region' },
       name: row.name,
-      line: `No. ${no(row.first)} to ${no(row.last)}`,
+      over: `No. ${no(row.first)} to ${no(row.last)}`,
       isLow: true,
+      ...(isPlain ? { types: row.types } : {}),
+      ...(it.kind === 'mine'
+        ? {
+            facts: [
+              { value: `${row.seen}`, label: 'Seen' },
+              { value: `${row.caught}`, label: 'Caught' },
+              { value: `${row.total}`, label: 'In all' },
+            ],
+          }
+        : it.sign
+          ? { tags: [it.sign] }
+          : {}),
     }),
     parts: [
-      it.kind === 'old' && (() => section(ui, 'Your save is older than the regions', [words(it.notes[0]!)])),
-      it.kind === 'partner' &&
-        (() =>
-          section(ui, 'Choose your first partner', [
-            three(desk.partner!.choices, of => hands.set({ pick: of.species })),
-          ])),
-      it.kind === 'partner' && (() => words(it.notes[0]!)),
-      it.medal &&
-        (() =>
-          h_flex()
-            .gap(12)
-            .px(16)
-            .py(10)
-            .rounded(16)
-            .bg(GOLD.fill)
-            .text_color(GOLD.ink)
-            .child(icon('medal', 32, GOLD.ink))
-            .child(
-              v_flex()
-                .child(div().text_size(size.text.heading).font_bold().child(it.medal!.title))
-                .child(div().text_size(size.text.body).child(it.medal!.text)),
-            )),
-      it.kind === 'mine' &&
-        (() =>
-          v_flex()
-            .gap(6)
-            .child(
-              bar(ui, {
-                total: row.total,
-                seen: row.seen,
-                caught: row.caught,
-                speech: `${row.seen} of ${row.total} seen, ${row.caught} caught`,
-              }),
-            )
-            .child(words(`${row.seen} of ${row.total} seen, ${row.caught} caught`))),
-      ...(it.steps ?? []).map((of, i) => () => step(of, i)),
-      isPlain &&
-        first !== undefined &&
-        (() => note(ui, { text: first, icon: it.kind === 'far' ? 'lock' : row.isHere ? 'pin' : 'ok' })),
-      isPlain && rest.length > 0 && (() => words(rest.join(' '))),
-      isPlain &&
-        (() =>
-          section(ui, common, [
-            chips(ui, {
-              id: 'types',
-              label: common,
-              chips: row.types.map(type => ({ id: type, label: titleCase(type), icon: typeIcon(type) })),
-            }),
-          ])),
-      isPlain &&
-        (() =>
-          section(ui, 'First partners', [three(partnersOf(row), of => hands.go({ to: 'dex', at: `${of.number}` }))])),
+      (it.kind === 'old' || it.kind === 'partner') && (() => tile(ui, { children: [words(it.text!)] })),
+      it.kind === 'mine' && stands,
+      it.steps && (() => h_flex().gap(8).items_stretch().children(it.steps!.map(step))),
+      it.kind === 'next' && it.text !== undefined && (() => words(it.text!)),
+      it.kind === 'partner' && (() => three(desk.partner!.choices, of => hands.set({ pick: of.species }))),
+      isPlain && (() => three(partnersOf(row), of => hands.go({ to: 'dex', at: `${of.number}` }))),
     ],
     foot: () =>
       v_flex()

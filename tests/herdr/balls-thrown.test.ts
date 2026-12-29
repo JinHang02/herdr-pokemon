@@ -92,7 +92,7 @@ async function shared(t: TestContext, extra: object = {}, { at = NOON, seed = 1,
 }
 const countOf = (it: { sign(): any }, id: string) => it.sign()?.rows.find((r: any) => r.id === id).count
 // Without the levels, which are another test's.
-const news = (it: { toasts: string[] }) => it.toasts.splice(0).map(text => text.replace(/ \(Lv \d+\)/, ''))
+const news = (it: { toasts: string[] }) => it.toasts.splice(0).map(text => text.replace(/, Lv \d+| \(Lv \d+\)/, ''))
 
 test('a ball that hits is used up, whether it keeps the Pokémon or not; one that misses comes back', async t => {
   const { all, meets, throws, ends, bagOf, caught, advance } = await shared(t, {
@@ -438,19 +438,19 @@ test('the message of a visitor names the ball that flies, and why it is that one
     ['eevee', ALL, 'net-ball', ' Poké Ball. Your Net Ball waits for Bug and Water types.'],
     ['eevee', ALL, 'dusk-ball', ' Poké Ball. Your Dusk Ball waits for 5 pm.'],
     ['eevee', ALL, 'timer-ball', ' Poké Ball. Your Timer Ball waits until the Pokémon breaks free once.'],
-    ['eevee', ALL, 'great-ball', " Great Ball. Your Dusk Ball is better now: it's night.", NIGHT],
+    ['eevee', ALL, 'great-ball', " Great Ball. A Dusk Ball is better now.", NIGHT],
     ['eevee', ALL, 'dusk-ball', ' Dusk Ball.', NIGHT],
     ['vaporeon', ALL, 'net-ball', ' Net Ball.'],
-    ['vaporeon', ALL, 'dusk-ball', ' Dusk Ball. Your Net Ball is better now: Vaporeon is a Water type.', NIGHT],
+    ['vaporeon', ALL, 'dusk-ball', ' Dusk Ball. A Net Ball is better now.', NIGHT],
     ['caterpie', ALL, 'net-ball', ' Net Ball.'],
-    ['caterpie', ALL, FREE_BALL, ' Poké Ball. Your Net Ball is better now: Caterpie is a Bug type.', NIGHT],
+    ['caterpie', ALL, FREE_BALL, ' Poké Ball. A Net Ball is better now.', NIGHT],
   ] as [string, Bag, string, string, number?][]) {
     const { all, meets } = await shared(t, { bag }, { ids: ['a'], at: at ?? NOON })
     const [a] = all as any
     a.use(use)
     news(a)
     await meets(a, name)
-    assert.deepEqual(news(a), [`A wild ${a.glance().wild.name} appeared! ${said}${more}`])
+    assert.deepEqual(news(a), [`A wild ${a.glance().wild.name}! ${said}${more}`])
     const { next } = a.sign() ?? { next: FREE_BALL }
     if (Object.keys(ballsIn(bag)).length) assert.ok(more.includes(itemById(next)?.name ?? 'Poké Ball'), 'as the sign')
     t.mock.restoreAll()

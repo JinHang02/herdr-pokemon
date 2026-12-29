@@ -299,7 +299,7 @@ test('a kept save with an empty party: no dialog, nothing added; /pokemon pikach
   await w.clock.advance(30_000)
   expect(await dialogOf(band)).toBeNull()
   expect(w.saveNow().party).toEqual([])
-  expect(await cmd($, 'pokemon', 'pikachu')).toMatch(/A wild Pikachu \(Lv \d+\) appeared! It's your new lead\.$/)
+  expect(await cmd($, 'pokemon', 'pikachu')).toMatch(/A wild Pikachu, Lv \d+! It's your new lead\.$/)
   expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu'])
   expect(await dialogOf(band)).toBeNull()
 })
@@ -513,7 +513,7 @@ test('the Mart refuses while a dialog is open; no wild visitor comes', SLOW, asy
   expect(await cmd($, 'pokemon', 'mart')).toMatch(/^A dialog is open/)
   expect(await dialogOf(band)).not.toBeNull()
   for (let i = 0; i < 25; i++) await w.clock.advance(60_000)
-  expect(w.toasts.filter(t => /A wild .+ appeared! Click it to throw a ball\.$/.test(t))).toEqual([])
+  expect(w.toasts.filter(t => /A wild .+! Click it to throw a ball\.$/.test(t))).toEqual([])
   expect(await dialogOf(band)).not.toBeNull()
 })
 
