@@ -227,22 +227,26 @@ test('no word, chip or sign lies on the island or under the close button, for an
           if (side < 64) low.add(`${what}: only ${side}`)
           const pad = words.px[0]
           const room = ui.sideWidth - 2 * pad
-          let y = words.pt[0]
-          for (const kid of words.kids) {
-            if (kid.of.flex_1) break
-            y += kid.of.mt?.[0] ?? 0
-            let [x, high] = [0, 0]
-            for (const it of kid.of.flex_wrap ? kid.of.kids : [kid]) {
-              const { w, h } = boxOf(it, room)
-              if (x && x + w > room) [x, y, high] = [0, y + high + kid.of.gap[0], 0]
-              high = Math.max(high, h)
-              if (pad + x + w > left && y + h > top)
-                low.add(
-                  `${what}: ${JSON.stringify(it.of.accessibility_label ?? it.of.kids.filter((k: any) => typeof k === 'string'))}`,
-                )
-              x += w + (kid.of.gap?.[0] ?? 0)
+          // A line in Herdr is narrower than `widthOf` says, so more of them stand in the first row.
+          for (const share of [0.9, 1]) {
+            let y = words.pt[0]
+            for (const kid of words.kids) {
+              if (kid.of.flex_1) break
+              y += kid.of.mt?.[0] ?? 0
+              let [x, high] = [0, 0]
+              for (const it of kid.of.flex_wrap ? kid.of.kids : [kid]) {
+                const { w: wide, h } = boxOf(it, room)
+                const w = wide * share
+                if (x && x + w > room) [x, y, high] = [0, y + high + kid.of.gap[0], 0]
+                high = Math.max(high, h)
+                if (pad + x + w > left && y + h > top)
+                  low.add(
+                    `${what}: ${JSON.stringify(it.of.accessibility_label ?? it.of.kids.filter((k: any) => typeof k === 'string'))}`,
+                  )
+                x += w + (kid.of.gap?.[0] ?? 0)
+              }
+              y += high
             }
-            y += high
           }
         }
   assert.deepEqual([low.size, [...low].slice(0, 12)], [0, []])

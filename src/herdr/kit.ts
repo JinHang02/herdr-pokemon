@@ -1500,14 +1500,15 @@ export function artwork(ui: Ui, art: ArtProps): Element {
   const types = (art.types ?? []).map(type => type[0]!.toUpperCase() + type.slice(1))
   const isWrapped = Boolean(art.isLow) || isLowest
   const pillHeight = size.isSmall ? 24 : 28
-  // How wide each row of them is.
-  const rows = types.reduce<number[]>((rows, label) => {
-    const wide = widthOf(label) * size.text.label + (size.isSmall ? 35 : 40)
-    const last = rows.at(-1)
-    return last !== undefined && last + 5 + wide <= width - 2 * pad
-      ? [...rows.slice(0, -1), last + 5 + wide]
-      : [...rows, wide]
-  }, [])
+  // How wide each row of them is. Herdr's lines are narrower than `widthOf` says: more may stand in a row than it tells.
+  const rowsAt = (share: number) =>
+    types.reduce<number[]>((rows, label) => {
+      const wide = widthOf(label) * size.text.label * share + (size.isSmall ? 35 : 40)
+      const last = rows.at(-1)
+      return last !== undefined && last + 5 + wide <= width - 2 * pad
+        ? [...rows.slice(0, -1), last + 5 + wide]
+        : [...rows, wide]
+    }, [])
   const picture = art.isItem
     ? itemSide(size, true)
     : Math.floor(
@@ -1516,7 +1517,11 @@ export function artwork(ui: Ui, art: ArtProps): Element {
           clear(art.badge || art.tags ? width : widthOf(art.over ?? '') * size.text.strong, under),
           clear(wide, under + high),
           size.isSmall ? (height - 46) / (1 - above) : height,
-          ...(isWrapped ? rows.map((row, i) => clear(row, under + high + 7 + (i + 1) * (pillHeight + 5))) : []),
+          ...(isWrapped
+            ? [0.85, 1].flatMap(share =>
+                rowsAt(share).map((row, i) => clear(row, under + high + 7 + (i + 1) * (pillHeight + 5))),
+              )
+            : []),
           clear(
             facts.reduce((sum, wide) => sum + wide + gap, -gap),
             height,
