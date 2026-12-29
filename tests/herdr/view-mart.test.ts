@@ -810,7 +810,7 @@ test('none is offered an item while the Bag has no room for the one it holds', (
   const party = [{ ...first!, heldItem: 'lucky-egg' }, ...others.map(({ heldItem: _, ...m }) => m)]
   const offs = (eggs: number) =>
     ware(having({ party, bag: { 'soothe-bell': 1, 'lucky-egg': eggs } }), 'soothe-bell').works.choices.map(c => c.off)
-  const full = `${first!.species[0]!.toUpperCase()}${first!.species.slice(1)} holds a Lucky Egg, which would have to go back, and your Bag can't hold another (999 already).`
+  const full = `${first!.species[0]!.toUpperCase()}${first!.species.slice(1)} holds a Lucky Egg, and your Bag has 999 already.`
   assert.deepEqual(offs(999), [full, ...others.map(() => undefined)])
   assert.ok(offs(998).every(off => !off))
 })
