@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { LANDSCAPES } from '../../src/game/backdrop'
 import { FREE_BALL, ITEMS } from '../../src/game/items'
 import { TRAVEL_REGIONS } from '../../src/game/travel-regions'
-import { goodPath, goodsFiles, islandPath } from '../../src/herdr/goods'
+import { goodPath, goodsFiles, islandPath, scenePath } from '../../src/herdr/goods'
 import { iconFiles } from '../../src/herdr/icons'
 import { SCENES } from '../desk-sample'
 import './stand-in'
@@ -15,7 +16,7 @@ const { mapOf } = await import('../../src/herdr/view-region')
 const files = goodsFiles(iconFiles())
 const has = (path: string | null) => path !== null && path.replace('mods/pokemon/goods/', '') in files
 
-test('every item, ticket and island of the game has its files, and there are no others', () => {
+test('every item, ticket, island and landscape of the game has its files, and there are no others', () => {
   const ids = [FREE_BALL, ...ITEMS.map(i => i.id), ...TRAVEL_REGIONS.map(r => `ticket-${r.id}`)]
   assert.deepEqual(
     ids.filter(id => !has(goodPath(id)) || !has(goodPath(id, true))),
@@ -23,7 +24,8 @@ test('every item, ticket and island of the game has its files, and there are no 
   )
   for (const { id } of TRAVEL_REGIONS)
     assert.ok([islandPath(id), islandPath(id, 'far'), islandPath(id, 'big')].every(has), id)
-  assert.equal(Object.keys(files).length, 2 * ids.length + 3 * TRAVEL_REGIONS.length)
+  assert.ok(LANDSCAPES.every(it => has(scenePath(it))))
+  assert.equal(Object.keys(files).length, 2 * ids.length + 3 * TRAVEL_REGIONS.length + LANDSCAPES.length)
   for (const { id } of SCENES.allRegions.desk!.shelf()) assert.ok(has(goodPath(id)), id)
 })
 

@@ -2,6 +2,7 @@
 // build.mjs writes them into mods/pokemon/goods/, where Herdr can load them.
                                      
 
+                                                 
 import { FREE_BALL, itemById } from './game/items.js'
                                                       
 import { TRAVEL_REGIONS } from './game/travel-regions.js'
@@ -131,6 +132,19 @@ const ISLANDS                                                      = {
   ],
 }
 
+// By day, in 160 by 100: where a species comes by most.
+const SKY =
+  '<path d="M0 0h160v100H0z" fill="#9fd8ff"/><path d="M0 34h160v66H0z" fill="#c9ebff"/><circle cx="98" cy="19" r="10" fill="#fff0a8"/>'
+const tree = (x        , y        ) =>
+  `<g transform="translate(${x} ${y}) scale(1.05)"><path d="M-2 32h4v7h-4z" fill="#6b4a2f"/><path d="M0 0l-9 20H9zM0 10l-11 22h22z" fill="#2f7a45"/></g>`
+const SCENES                            = {
+  meadow: `<path d="M0 62q40-12 80-4t80-4v46H0z" fill="#7cc65a"/><path d="M0 76q50-10 160 0v24H0z" fill="#5fb046"/><path d="M24 84v.1M52 91v.1M118 86v.1" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M38 92v.1M98 93v.1M136 92v.1" stroke="#ffd75e" stroke-width="5" stroke-linecap="round"/>`,
+  hills: `<circle cx="38" cy="104" r="52" fill="#d9a86a"/><circle cx="118" cy="112" r="62" fill="#c08a4e"/><path d="M0 84q70-12 160 2v14H0z" fill="#8fae4d"/>`,
+  mountains: `<path d="M-8 84 40 26l46 58z" fill="#8e97a8"/><path d="M58 84 108 18l58 66z" fill="#77819a"/><path d="M29 39.500 40 26l11 14-6 4-5-4-5 4zM95 35l13-17 15 17-8 5-7-5-6 5z" fill="#fff"/><path d="M0 82h160v18H0z" fill="#7aa460"/>`,
+  lake: `<path d="M0 58q40-14 80-6t80-4v20H0z" fill="#6db15a"/><path d="M0 64h160v36H0z" fill="#3f9be0"/><path d="M18 74h22M62 81h26M112 72h24M30 91h18M104 92h30" stroke="#fff" stroke-width="2.500" stroke-linecap="round" opacity=".7"/>`,
+  forest: `<path d="M0 60h160v40H0z" fill="#4f9a52"/>${tree(14, 34)}${tree(46, 28)}${tree(84, 33)}${tree(118, 26)}${tree(148, 34)}<path d="M0 86q80-9 160 0v14H0z" fill="#66b35c"/>`,
+}
+
 // ── Where they are ──
 
 /**
@@ -144,6 +158,8 @@ export const goodPath = (id        , isBig = false)                =>
     : null
 /** @param as `far`: without its colours, for one that is still closed. `big`: over its card, at the bottom of a square. */
 export const islandPath = (id          , as                ) => `${FOLDER}/island-${id}${as ? `-${as}` : ''}.svg`
+/** Eight wide to five high. */
+export const scenePath = (id           ) => `${FOLDER}/scene-${id}.svg`
 
 // ── For the build ──
 
@@ -202,5 +218,14 @@ export function goodsFiles(icons                        )                       
         [`island-${id}-big.svg`, file(near, '-20 -65 152 152', 240, 240)],
       ]
     }),
+    ...Object.entries(SCENES).map(([id, land]) => [
+      `scene-${id}.svg`,
+      file(
+        `<clipPath id="c"><rect width="160" height="100" rx="15"/></clipPath><g clip-path="url(#c)">${SKY}${land}</g>`,
+        '0 0 160 100',
+        208,
+        130,
+      ),
+    ]),
   ])
 }

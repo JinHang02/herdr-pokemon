@@ -93,7 +93,7 @@ export default async function ({ app, run, state, until, shot, status }) {
       assert.deepEqual([(await tally()).open, (await tally()).at], ['', 'more'])
       if (width === 640) {
         // The side by its own keys, to its end and back: nothing of it is out of reach.
-        await set({ page: 'dex', isWide: true, chosen: '4' })
+        await set({ page: 'dex', chosen: '4' })
         while ((await tally()).at !== 'side') await key('tab')
         const seen = [(await tally()).sideOffset]
         for (let i = 0; i < 20 && seen.at(-1) < (await tally()).sideEnd - 13; i++) {
@@ -116,7 +116,7 @@ export default async function ({ app, run, state, until, shot, status }) {
         await key('up')
         await key('home')
         assert.equal((await tally()).sideOffset, 0)
-        await set({ isWide: false, whom: 'Crabominable', asks: true })
+        await set({ whom: 'Crabominable', asks: true })
         await picture(`kit-long-question-${theme}`)
       }
       if (width !== 960) {
@@ -146,7 +146,7 @@ export default async function ({ app, run, state, until, shot, status }) {
       const end = await tally()
       assert.equal(end.chosen, '960')
       assert.ok(end.offset.y > 20_000, `the last entry is in view: ${end.offset.y}`)
-      await set({ chosen: '2', hasBack: true, isBare: true, isWide: true })
+      await set({ chosen: '2', hasBack: true, isBare: true })
       await ask('window', 'show', '2')
       await picture(`kit-unseen-${theme}`)
       await key('c')
