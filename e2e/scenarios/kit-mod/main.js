@@ -313,8 +313,9 @@ export default class Sample extends View {
       }),
       parts: [
         [
-          () => K.section(ui, 'You have 5', []),
-          ...[39, 34, 23].map(
+          () => K.section(ui, 'You have 16', []),
+          // More than the lowest window shows.
+          ...Array.from({ length: 16 }, (_, i) => 39 - i).map(
             (level, i) => () =>
               K.row(ui, {
                 id: `mine-${i}`,
@@ -338,7 +339,7 @@ export default class Sample extends View {
               id: 'main',
               kind: 'main',
               icon: 'box',
-              label: 'See in PC Box (5)',
+              label: 'See 16 in the box',
               isWide: true,
               onPress: () => TALLY.said.push('box'),
             }),
