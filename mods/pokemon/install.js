@@ -172,12 +172,19 @@ async function planFor(io     , herdr      , how           ) {
 /** The page of the dialog that adds the strip to the layout shown, or takes it out. `clear` deletes its pictures. */
 export function layoutPage(how           , herdr      , clear                     )       {
   const strip = () => nodesIn(herdr.layout()        ).find(node => isOurs(node) && !isBall(node))
+  const first = String(herdr.shared('layout') ?? 'main')
   return {
     id: 'layout',
     name: 'the layout',
     title: `${how === 'add' ? 'Add Pokémon to' : 'Remove Pokémon from'} “${herdr.shared('layout') ?? 'main'}”`,
     verb: how,
-    look: io => planFor(io, herdr, how),
+    async look(io) {
+      const plan = await planFor(io, herdr, how)
+      if (plan.name === first || !plan.text || JSON.parse(plan.text).cloned_from?.name !== first) return plan
+      // A yes that Herdr cut off had come this far.
+      const copy = `“${plan.name}”, a copy of “${first}”, is shown now. “${first}” is unchanged: ${layoutKeys()} steps back to it.`
+      return { ...plan, notes: [copy, ...plan.notes] }
+    },
     async apply(io, seen, until) {
       let plan = await planFor(io, herdr, how)
       if (plan.file !== seen.file || plan.text !== (seen               ).text)

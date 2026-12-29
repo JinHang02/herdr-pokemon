@@ -201,6 +201,8 @@ function desk(
   }
   const until = async (check: () => boolean) => (during.wait?.(), check())
   return {
+    io,
+    herdr,
     during,
     files,
     file,
@@ -247,6 +249,25 @@ test("a layout of Herdr's own is copied first, which the page says, and stays as
   assert.deepEqual(d.ran, ['layout.clone main'])
   assert.equal(d.files[d.file('main')], was)
   assert.deepEqual(treeOf(d.files[d.file('main-copy')]), { ...addTo(main), cloned_from: { name: 'main', version: 1 } })
+})
+
+test('a yes that Herdr cut off once its layout was copied: asked again, the page says that the copy is shown', async () => {
+  const d = desk('main', main)
+  const page = d.page('add')
+  const plan = await page.look(d.io as any)
+  assert.doesNotMatch(plan.notes.join(), /main-copy/)
+  await assert.rejects(
+    page.apply(d.io as any, plan, () => Promise.reject(new Error('cut off'))),
+    /cut off/,
+  )
+  const again = await page.look(d.io as any)
+  assert.deepEqual([again.file, d.wrote], ['/app/layouts/main-copy.json', []])
+  assert.match(again.notes[0]!, /“main-copy”.*copy.*“main”.*Cmd\+Shift\+L steps back/)
+  // Another one was shown meanwhile, by the person.
+  const other = desk('main', main, { switchesTo: zed })
+  const add = other.page('add')
+  other.herdr.run('layout.clone', { name: 'main' })
+  assert.doesNotMatch((await add.look(other.io as any)).notes.join(), /a copy of/)
 })
 
 test('hidden when it was last here, the strip is shown', async () => {
