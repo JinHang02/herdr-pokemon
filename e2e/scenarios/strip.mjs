@@ -129,9 +129,9 @@ export default async function (box) {
   // Its picture is a download too, and what a person asked for isn't made again by itself.
   const visit = () => (run('pokemon.run pokemon-play wild pidgey'), till(s => s.wild, 30_000))
   await visit().catch(visit)
-  // While it still rustles in the grass, a click throws nothing.
+  // While it still rustles in the grass, a click throws nothing. Over all heads: on one of the party it opens its moves.
   for (let tries = 0; tries < 20 && !now().ball; tries++) {
-    run('pokemon.click 100 10')
+    run('pokemon.click 100 1')
     await sleep(400)
   }
   await till(s => s.ball)
