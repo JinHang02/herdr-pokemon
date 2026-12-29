@@ -402,7 +402,7 @@ test('the party lists levels, xp to go and when each evolves', () => {
       'Your party:',
       '  Lead  Pikachu    Lv 4  (24 xp to Lv 5)  · evolves at Lv 30',
       '  2.    Eevee      Lv 1  (4 xp to Lv 2)   · Everstone',
-      '  3.    Charizard  Lv 1  (4 xp to Lv 2)   · final form',
+      "  3.    Charizard  Lv 1  (4 xp to Lv 2)   · doesn't evolve",
       '  4.    Mew        Lv 1  (4 xp to Lv 2)',
     ].join('\n'),
   )
@@ -424,7 +424,7 @@ test('a long "evolves" text goes last, so time together and the held item line u
   const lines = formatParty(save).split('\n')
   expect(lines[1]).toMatch(/^ {2}Lead {2}Eevee {4}Lv 1 .*· together 3h .*· holds a Lucky Egg {2}· evolves /)
   expect(lines[1]!.indexOf('· together')).toBe(lines[2]!.indexOf('· together'))
-  expect(lines[2]!.indexOf('· final form')).toBe(lines[1]!.indexOf('· evolves'))
+  expect(lines[2]!.indexOf("· doesn't evolve")).toBe(lines[1]!.indexOf('· evolves'))
 })
 
 test('a 1.0.0 save loads with no box and no caught counts; box entries that are not Pokémon are dropped', () => {
@@ -645,7 +645,7 @@ test('the party says how each one evolves, and the Bag lists what you have', () 
   expect(evolvesText(sweet('day', 'night'))).toBe(
     'evolves holding a Strawberry Sweet by day or holding a Strawberry Sweet at night',
   )
-  expect(evolvesText(m({ next: [] }))).toBe('final form')
+  expect(evolvesText(m({ next: [] }))).toBe("doesn't evolve")
   // How, whatever it holds: what an Everstone holds back is said where it is.
   expect(evolvesText(m({ next: [stone], heldItem: 'everstone' }))).toBe('evolves with a Thunder Stone')
   const s = withTogether(
@@ -740,7 +740,7 @@ test('the level stops at 100 everywhere it shows, however much XP comes after', 
   expect(level(xpForLevel(100) + 5000)).toBe(100)
   expect(level(1e12)).toBe(100)
   const top = { ...emptySave(), party: [{ ...pikachu, xp: 40_010, next: [] }] }
-  expect(formatParty(top)).toBe(['Your party:', '  Lead  Pikachu  Lv 100  (max level)  · final form'].join('\n'))
+  expect(formatParty(top)).toBe(['Your party:', "  Lead  Pikachu  Lv 100  (max level)  · doesn't evolve"].join('\n'))
   expect(formatBox({ ...emptySave(), box: [{ ...pikachu, xp: 1e12 }] })).toBe(
     ['Your PC Box (1 / 960):', '  #1  Pikachu  Lv 100  (max level)'].join('\n'),
   )
@@ -826,7 +826,7 @@ test('in a narrow terminal each row keeps its name and level on one line, the re
     "        together 3h · holds a King's Rock",
     '        evolves with a Thunder Stone',
     '  2.    ✨ Charizard (Mega X)  Lv 100  (max level)',
-    '        final form',
+    "        doesn't evolve",
   ])
   // Narrower still, the XP to the next level is left out: the level says enough.
   expect(formatParty(save, 50).split('\n').slice(1, 4)).toEqual([

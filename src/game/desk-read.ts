@@ -327,7 +327,7 @@ function build(at: Standing, rev: number): Desk {
     if (heldItem === 'everstone' && growsByItself(m)) return "won't evolve by itself while it holds the Everstone"
     // Of a male Combee: how a female does.
     const stages = mine.length ? mine : stagesOf(m.species, m.form)
-    if (!stages.length) return 'final form'
+    if (!stages.length) return "doesn't evolve"
     const isOwn = m.gender !== undefined && mine.length > 0
     // The times of one way are told together: "at Lv 25 by day or at night". A Burmy evolves at Lv 20 whatever its gender:
     // a way both share names none.

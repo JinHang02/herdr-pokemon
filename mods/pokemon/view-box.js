@@ -367,7 +367,7 @@ export function actionsOf(s          , desk      )          {
       isReady ? 'Ready to evolve. Put it in your party first.' : '',
       m.evolves.startsWith('evolves')
         ? `${isReady || grow.length || lacks.length ? 'Also e' : 'E'}${m.evolves.slice(1)}.`
-        : m.evolves === 'final form'
+        : m.evolves === "doesn't evolve"
           ? "This one doesn't evolve in this game."
           : '',
       works ? `Your ${works.name} works on ${m.name}. Put it in your party first.` : '',

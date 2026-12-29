@@ -714,7 +714,7 @@ export function xpToNext(xp: number): string {
 // Friendship as a percentage of the time together it takes, `ms` the time so far.
 export const friendship = (ms: number) => Math.min(100, Math.floor((ms / FRIENDSHIP_MS) * 100))
 
-// How a member evolves next: "evolves at Lv 36", "evolves with a Thunder Stone", "final form".
+// How a member evolves next: "evolves at Lv 36", "evolves with a Thunder Stone", "doesn't evolve".
 export function evolvesText(m: Member): string {
   if (!m.next) return ''
   const texts = [
@@ -724,7 +724,7 @@ export function evolvesText(m: Member): string {
         .filter(Boolean),
     ),
   ]
-  if (!texts.length) return 'final form'
+  if (!texts.length) return "doesn't evolve"
   return `evolves ${texts.length > 3 ? `${texts.slice(0, 3).join(', ')} or another way` : texts.join(' or ')}`
 }
 

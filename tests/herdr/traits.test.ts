@@ -70,7 +70,7 @@ test('one that never evolves, is held back or comes from a newer version says so
       const says =
         m.number === null
           ? 'From a newer version'
-          : evolves === 'final form'
+          : evolves === "doesn't evolve"
             ? "This one doesn't evolve in this game."
             : held?.id === 'everstone' && "It holds an Everstone, so it won't evolve by itself."
       if (!says) continue

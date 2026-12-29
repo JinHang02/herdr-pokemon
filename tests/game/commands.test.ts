@@ -141,7 +141,7 @@ test('a final stage is marked done; an everstone stops evolution', KIT, async ($
   await cmd($, 'pokemon', 'party')
   expect(w.saveNow().party.map(m => m.species)).toEqual(['charizard', 'pikachu'])
   expect(await cmd($, 'pokemon', 'party')).toMatch(/Charizard +Lv 40 /)
-  expect(await cmd($, 'pokemon', 'party')).toContain('final form')
+  expect(await cmd($, 'pokemon', 'party')).toContain("doesn't evolve")
   expect(w.toasts).toEqual([])
   expect(await cmd($, 'pokemon', 'everstone pikachu')).toBe('Pikachu dropped its Everstone.')
 })

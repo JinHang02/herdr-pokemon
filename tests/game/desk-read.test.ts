@@ -266,7 +266,7 @@ test('babies and Shedinja', () => {
   ])
   // It comes with Ninjask: no button makes it.
   expect(desk.detail(desk.party[1]!.id)!.growth).toEqual([{ into: { number: 291, form: 'regular', name: null } }])
-  expect(desk.detail(desk.party[2]!.id)).toMatchObject({ evolves: 'final form', growth: [] })
+  expect(desk.detail(desk.party[2]!.id)).toMatchObject({ evolves: "doesn't evolve", growth: [] })
 })
 
 test('a family has a tree for each form that evolves its own way, and none for another colour', () => {
@@ -349,7 +349,7 @@ test('an Everstone stops what comes by itself, and no stone', () => {
   expect(['pikachu', 'eevee', 'raichu'].map(s => of(s).evolves)).toEqual([
     '',
     "won't evolve by itself while it holds the Everstone",
-    'final form',
+    "doesn't evolve",
   ])
 })
 
