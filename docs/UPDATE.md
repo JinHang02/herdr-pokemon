@@ -216,4 +216,17 @@ In the folder of the repo, with the commit from before in place of `BEFORE` (`gi
 git switch --detach BEFORE
 ```
 
+Then take out the number of the newer version. An older one can have none of its own, and copying alone would leave this one there. On a Mac or Linux:
+
+```sh
+rm -f "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}/mods/pokemon/version.txt"
+```
+
+On Windows, in PowerShell:
+
+```powershell
+$app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
+Remove-Item "$app\mods\pokemon\version.txt" -ErrorAction SilentlyContinue
+```
+
 Then do steps 3 and 4 again; with a shared party, on all computers together, as in 3B. `git switch main` brings the repo back to the newest version, for the next update.
