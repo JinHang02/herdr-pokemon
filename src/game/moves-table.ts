@@ -579,7 +579,6 @@ darkrai dark-pulse quick-attack
 shaymin energy-ball magical-leaf
 shaymin:sky energy-ball quick-attack
 arceus judgment
-arceus:ground earth-power
 victini searing-shot quick-attack
 snivy leaf-blade tackle
 servine leaf-blade tackle
