@@ -125,9 +125,9 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | The Timer Ball flies once the Pokémon broke free                                               | balls:82, 84, 89                                                                             | balls-timer-next                                     | ok        |
 | The choice is still there after a restart                                                      | balls:95                                                                                     |                                                      | ok        |
 | Shared party: the balls are all of theirs, the choice each its own                             | strip-balls:176, 180, 199 (run `strip-balls-narrow`)                                         | balls-shared                                         | ok        |
-| Two throw the last one, an answer lost, closed in mid-throw                                    | tests/herdr/balls-thrown.test:272, 290, 308                                                  |                                                      | unit only |
-| One that is not kept uses up no ball                                                           | tests/herdr/balls-thrown.test:341                                                            |                                                      | unit only |
-| An older version beside it takes no ball away                                                  | tests/herdr/balls-thrown.test:399; tests/herdr/host.test:775                                 |                                                      | unit only |
+| Two throw the last one, an answer lost, closed in mid-throw                                    | tests/herdr/balls-thrown.test:290, 308, 326                                                  |                                                      | unit only |
+| One that is not kept uses up no ball                                                           | tests/herdr/balls-thrown.test:359                                                            |                                                      | unit only |
+| An older version beside it takes no ball away                                                  | tests/herdr/balls-thrown.test:417; tests/herdr/host.test:775                                 |                                                      | unit only |
 | A newer version's ball stays in the Bag and chosen                                             | tests/herdr/balls.test:100                                                                   |                                                      | unit only |
 | Seen and caught in the Pokédex                                                                 | catch:68, 100                                                                                |                                                      | ok        |
 | The odds by species                                                                            | catch.test:74                                                                                |                                                      | unit only |
@@ -217,7 +217,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | By typing: `buy` a ball, which is then in use                      | balls:36                          |                                              | ok        |
 | Just enough ₽ buys one                                             | window-balls:138, 144             | balls-last                                   | ok        |
 | Too little ₽, and no more than 999 of a ball                       | tests/herdr/view-mart.test:595    |                                              | unit only |
-| A ball is not given to a Pokémon                                   | tests/herdr/balls-thrown.test:561 |                                              | unit only |
+| A ball is not given to a Pokémon                                   | tests/herdr/balls-thrown.test:579 |                                              | unit only |
 
 ## 8. Regions
 

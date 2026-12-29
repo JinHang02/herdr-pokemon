@@ -308,12 +308,26 @@ export async function findHome(io    , onAway                     , core = creat
       if (!isLive(value)) return
       const store = storeIn({ value, version })
       if (!isPlayed)
-        await change(own => unstamped(store ? { ...joined(without(store, LOCAL), own), ...only(own, LOCAL) } : own))
+        await change(own => {
+          // Another start at the same time has given up on it, and plays the document.
+          if (!own.wish) throw new Error('something else was saved first')
+          return unstamped(store ? { ...joined(without(store, LOCAL), own), ...only(own, LOCAL) } : own)
+        })
       // Refused: another machine has played on, so once more with what it wrote.
       if ((await core.set(null, { ...value, state: 'stopped' }, version)) !== 'conflict')
         return say(store || isPlayed ? 'Your party is no longer shared: it is on this computer alone.' : OLD)
     }
     throw new Away('silent')
+  }
+
+  // Until the document is stopped the others play on in it, and lose what they do there.
+  async function stopLate() {
+    for (;;) {
+      await sleep(io, ASK_MS)
+      try {
+        return await stop(true)
+      } catch {}
+    }
   }
 
   // So that the machine `on` pays for the agents here again, and what its party never got is owed to the next one.
@@ -339,6 +353,8 @@ export async function findHome(io    , onAway                     , core = creat
   let news = ''
   // The wish the next start finds.
   let left                  
+  // Its own party is played, and nobody can tell whether a document of it is live.
+  let isUnheard = false
   try {
     const asked = core.get(null).then(({ value }) => isLive(value))
     const isNeeded = isStamped || (!pointer && (wish?.do === 'share' || (wish?.do === 'stop' && !wish.isOwn)))
@@ -366,6 +382,7 @@ export async function findHome(io    , onAway                     , core = creat
           if (isHere === null) left = { ...wish, isPlayed: true }
           if (wish.isOwn && !wish.isPlayed) news = 'This computer plays with its own party.'
         }
+        isUnheard = isHere === null
         isHere = isStamped = false
         pointer = null
       }
@@ -396,6 +413,7 @@ export async function findHome(io    , onAway                     , core = creat
       if (left) throw err
       console.error(`Pokémon: ${messageOf(err)}`)
     })
+    if (left || isUnheard) void stopLate()
     if (news) say(news)
     if (isHere) pointer = null
     else if (!pointer && !isStamped) return { on: null, name: null }
