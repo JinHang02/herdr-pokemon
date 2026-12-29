@@ -120,11 +120,8 @@ export function growthArrow(ui    , { text, item, ink }                         
 /** The most an arrow is wide, in a small window and a large one. */
 export const ARROW = [84, 104]         
 
-/** The ⋯ button at the end of a row, and what it opens over it. `row`: the one the keys start on. */
-export function moreMenu(
-  ui    ,
-  { id, items, row = 0, off }                                                               ,
-)          {
+/** The ⋯ button at the end of a row, and what it opens over it: a line to read, then what the keys start on. */
+export function moreMenu(ui    , items            )          {
   const { p, size } = ui
   const height = size.isSmall ? 33 : 36
   const el = h_flex()
@@ -133,8 +130,8 @@ export function moreMenu(
     .items_center()
     .justify_center()
     .rounded(13)
-    .bg(ui.open === id ? p.line : p.off)
-    .when(!off, el => el.hover(s => s.bg(p.line)))
-    .child(icon('more', 19, off ? p.muted : p.ink))
-  return opener(ui, el, { id, label: 'More', off, radius: 13, items, row, anchor: 'bottom_right' })
+    .bg(ui.open === 'more' ? p.line : p.off)
+    .hover(s => s.bg(p.line))
+    .child(icon('more', 19, p.ink))
+  return opener(ui, el, { id: 'more', label: 'More', radius: 13, items, row: 1, anchor: 'bottom_right' })
 }

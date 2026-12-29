@@ -6,16 +6,15 @@ import { div, image } from 'gpui-kit'
 
                                                         
                                                                                           
-import { no, regionIn, soughtIn } from './game/desk-read.js'
+import { NAMES, no, regionIn, soughtIn } from './game/desk-read.js'
 import { typesOf } from './game/encounter.js'
 import { stagesOf } from './game/evolutions.js'
 import { itemName } from './game/items.js'
 import { RARITIES, rarityOf } from './game/rarity.js'
 import { formName, orList, titleCase } from './game/save.js'
-import { SPECIES } from './game/species-data.js'
                                                       
 import { FORMS as PICTURED } from './art-forms.js'
-import { goodPath, scenePath } from './goods.js'
+import { scenePath } from './goods.js'
 import {
   artwork,
   bar,
@@ -44,6 +43,7 @@ import {
   widthOf,
 } from './kit.js'
                                                                       
+import { itemPicture } from './own-tiles.js'
 import { ARROW, rarityBadge, tile } from './tiles.js'
 import { speechOf } from './view-box.js'
 import { evolveQuestion, formAt, intoName, longName, nameAmong, named } from './window.js'
@@ -73,7 +73,6 @@ const TIMES                                                  = {
 }
 const FORMS                         = { Alola: 'Alolan', Galar: 'Galarian', Hisui: 'Hisuian', Gmax: 'Gigantamax' }
 const DAY_MS = 86_400_000
-const NAMES = Object.keys(SPECIES)
 
 /** Whose page was open since they were seen: no longer new. */
 export const looked = new Set        ()
@@ -363,11 +362,8 @@ function pictureOf({ ui, picture }   , r        , size = ui.size.picture, form =
   }
 }
 
-// As in the Mart, or our own drawing until it is there.
-const itemIn = ({ ui, picture }   , id        )          => ({
-  path: picture(id, { size: itemSide(ui.size) }) || goodPath(id),
-  mark: 'item',
-})
+// Of the size it has in the Mart: each size is a file of its own.
+const itemIn = (hands   , id        ) => itemPicture(hands, id, itemSide(hands.ui.size))
 
 const text = (ui    , words        ) => div().text_size(ui.size.text.body).line_height('20px').child(words)
 const small = (ui    , words        ) => div().text_size(ui.size.text.label).text_color(ui.p.muted).child(words)

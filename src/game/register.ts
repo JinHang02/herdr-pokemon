@@ -2341,11 +2341,6 @@ async function spawnWild($: EngineInterface, query = '', isOwn = false): Promise
   return null
 }
 
-const orFight = () => {
-  const lead = save.party[0]
-  return hasFought || !lead ? '' : `, or click ${callOf(lead)} to weaken it first`
-}
-
 /**
  * The texts that ask for a click, noted as they are made: who has to be there still for one that waited, if anyone, and
  * whether there is so little to read that it goes early.
@@ -2836,8 +2831,6 @@ function endVisit($: EngineInterface) {
     return showFight()
   }
   let up = 0
-  const [first] = ids
-  const m = save.party.find(p => p.id === first)
   const isOne = ids.length === 1
   enqueue($, {
     play: { kind: 'get-up', actors: ids.map(id => keysNow().indexOf(id)) },

@@ -320,7 +320,7 @@ function below(hands: Box, m: Mon): Element {
   const parts = (): Parts => {
     if (s.name !== undefined) return [() => naming(hands, m)]
     if (s.edit === 'item') return [() => gifts(hands, m, a)]
-    if (s.edit === 'evo' && all.next.length > 1) return [() => waysSheet(hands, all, a, width)]
+    if (s.edit === 'evo') return [() => waysSheet(hands, all, a, width)]
     return [
       [
         () => tiles(hands, all, a, { width, height, isSide: false }),

@@ -6,7 +6,6 @@ import type { Gender } from './evolution'
 import type { Item, Kind, Tab } from './items'
 import type { Place } from './members'
 import type { Region } from './region'
-import type { SpeciesInfo } from './species-data'
 import type { RegionId, TicketState } from './travel-regions'
 
 // ── Doing ──
@@ -95,8 +94,6 @@ export type MonDetail = Mon & {
   together: string
   // Percent.
   friendship: number
-  isByBall: boolean
-  evolvedAt?: number
   // In words: every way that `growth` doesn't tell, which has what it is ready for and, in the party, the items. '' when
   // it tells them all, and for a species this version doesn't know.
   evolves: string
@@ -120,7 +117,6 @@ export type DexRow = {
   species: string | null
   name: string | null
   types: string[]
-  tier: SpeciesInfo['tier'] | null
   // Null for one an old save kept no date of, too.
   firstSeen: number | null
 }
@@ -138,8 +134,6 @@ export type DexPage = DexRow & {
   // Where and when it comes most, told of an unseen one too; empty: no matter.
   places: Landscape[]
   times: Phase[]
-  // False until it is seen.
-  isRare: boolean
   yours: Mon[]
 }
 

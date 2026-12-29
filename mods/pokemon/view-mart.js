@@ -5,11 +5,10 @@ import { div } from 'gpui-kit'
 
 import { BALLS } from './game/catch.js'
                                                               
-import { regionIn } from './game/desk-read.js'
+import { NAMES, regionIn, sentence } from './game/desk-read.js'
 import { typesOf } from './game/encounter.js'
 import { commas, FREE_BALL, itemById, MAX_BAG, TABS, withArticle } from './game/items.js'
 import { MAX_LEVEL, orList, speciesName } from './game/save.js'
-import { SPECIES } from './game/species-data.js'
 import { walletLabel } from './game/shop.js'
 import { goodPath } from './goods.js'
 import {
@@ -36,6 +35,7 @@ import {
   widthOf,
 } from './kit.js'
                                                                     
+import { pictureFor } from './view-box.js'
 import { evolveQuestion, formAt, longName, named, nameAmong, withoutHeld } from './window.js'
                                                           
 
@@ -71,7 +71,6 @@ const LINES                         = {
   'lucky-egg': 'Its holder gets half as much XP again, from work and from wild ones it defeats.',
   'soothe-bell': 'Its holder grows friendly half again as fast.',
 }
-const NAMES = Object.keys(SPECIES)
 // Nearly black on a dark ground.
 const isDim = (id        , { p }    ) => p.isDark && id === 'linking-cord'
 // Nobody can buy it: it is there to compare with, and to go back to.
@@ -164,7 +163,6 @@ function growthOf(i           , id        , desk      ) {
   return desk.detail(id)?.growth?.find(g => g.item?.id === i.id)
 }
 
-const sentence = (text        ) => `${text[0] .toUpperCase()}${text.slice(1)}.`
 const forOnly = ({ only }      ) => (only ? `, ${only} only` : '')
 
 function worksOn(i           , desk      )                                             {
@@ -490,11 +488,9 @@ const box = ({ p, size }    , children                                 ) =>
     .children(children.filter(c => !!c))
 
 /** Its picture; of one not seen only the shape of the plain one. */
-function monPic({ ui, picture }                  , it            , size        )          {
-  if ('species' in it) {
-    const how = { size, form: it.form, isShiny: it.isShiny, gender: it.gender ?? null }
-    return { path: picture(it.species, how), mark: it.types[0] ? typeIcon(it.types[0]) : 'ask' }
-  }
+function monPic(hands                  , it            , size        )          {
+  if ('species' in it) return pictureFor(hands, it, size)
+  const { ui, picture } = hands
   const species = NAMES[it.number - 1] 
   if (it.name === null) return { path: picture(species, { size, form: 'regular', ink: ui.p.silhouette }), mark: 'ask' }
   return { path: picture(species, { size, form: it.form }), mark: typeIcon(typesOf(species, it.form)[0] ) }

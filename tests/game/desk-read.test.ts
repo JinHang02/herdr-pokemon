@@ -93,8 +93,8 @@ test('every sentence and field is silent about what is not seen, whatever is ask
     const page = desk.page(numberOf('mewtwo'))!
     const { places: _, times: __, ...rest } = page
     expect(rest).toEqual({
-      ...{ number: 150, region: 'kanto', state: 'unseen', species: null, name: null, types: [], tier: null },
-      ...{ firstSeen: null, seen: 0, caught: 0, shiny: 0, forms: [], isRare: false, yours: [] },
+      ...{ number: 150, region: 'kanto', state: 'unseen', species: null, name: null, types: [] },
+      ...{ firstSeen: null, seen: 0, caught: 0, shiny: 0, forms: [], yours: [] },
       ...{ form: 'regular', isWild: true },
     })
   }
@@ -634,7 +634,7 @@ test('an item tells which of yours it fits, and what it does for the species see
 
 test('an entry with nothing counted is seen, as in the game', () => {
   const save = { ...emptySave(), dex: { mew: { seen: 0, shiny: 0, first: 0 } } }
-  expect(deskOf(at(save)).page(151)).toMatchObject({ state: 'seen', name: 'Mew', firstSeen: null, isRare: true })
+  expect(deskOf(at(save)).page(151)).toMatchObject({ state: 'seen', name: 'Mew', firstSeen: null })
 })
 
 test('search folds accents, dots, spaces and hyphens, and tells what is not seen by whole name or number only', () => {
