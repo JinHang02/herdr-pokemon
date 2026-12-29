@@ -440,16 +440,25 @@ export const fight = parts => async box => {
     assert.deepEqual([now().fight.wild, now().fight.party], [left, health])
     await look('share-goes-on')
 
-    // Another one takes Eevee's place on den in the middle of Pikachu's hit.
-    const { nickname, at: from } = await looked()
-    await opens('pikachu', nickname)
-    there(s => ([s.party[2], s.box[0]] = [s.box[0], s.party[2]]))
-    await sleep(Math.max(0, from + 8600 - Date.now()))
-    await presses(movesOf(now()).at(-1))
-    let during = now()
-    await film('share-swap', s => (s.party[2].species === 'snorlax' ? true : void (during = s)))
-    await drawn(s => s.party[2].species === 'snorlax')
-    assert.equal(during.plays, 'hit', 'in the middle of it')
+    // Another one takes Eevee's place on den in the middle of Pikachu's hit. A look there can come early or late, and
+    // the hit is over then: all is put back for another try.
+    const change = there.bind(null, s => ([s.party[2], s.box[0]] = [s.box[0], s.party[2]]))
+    let during
+    for (let tries = 0; during?.plays !== 'hit'; tries++) {
+      assert.ok(tries < 4, 'in the middle of it')
+      if (tries) {
+        change()
+        await drawn(s => !s.plays && s.party[2].species === 'eevee')
+      }
+      const { nickname, at: from } = await looked()
+      await opens('pikachu', nickname)
+      change()
+      await sleep(Math.max(0, from + 8600 - Date.now()))
+      await presses(movesOf(now()).at(-1))
+      during = now()
+      await film(`share-swap${tries || ''}`, s => (s.party[2].species === 'snorlax' ? true : void (during = s)))
+      await drawn(s => s.party[2].species === 'snorlax')
+    }
     await drawn(s => !s.plays)
     assert.ok(now().fight.wild < left, 'the hit counts')
     assert.deepEqual(now().fight.party[2], { hp: 100, isDown: false })
