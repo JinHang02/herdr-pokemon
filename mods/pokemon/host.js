@@ -214,6 +214,16 @@ export async function keepCopy(io    , text        , path = copyPath(io)) {
     console.error(`Pokémon: no copy of the save: ${messageOf(err)}`)
   }
 }
+/** `now` for what waits: with the clock set back it goes on from where it was, or a wait would last until that has caught up. */
+export function steady(now              )               {
+  let [last, back] = [-Infinity, 0]
+  return () => {
+    const at = now()
+    back += Math.max(0, last - at)
+    last = at
+    return at + back
+  }
+}
 export const sleep = (io    , ms        ) => new Promise      (resolve => safely(() => io.after(ms, resolve)))
 
 /** @param hasCopy whether it keeps the copy of the last good save up to date. */

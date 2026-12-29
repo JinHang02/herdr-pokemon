@@ -5,7 +5,7 @@ import type { Act, Answer, Balls, Desk } from '../game/desk'
 import type { FightPress, FightSigns } from '../game/bout'
 import type { Suggestion } from '../game/commands'
 import Dialog from '../game/dialog'
-import type { DialogHit } from '../game/dialogs'
+import type { Asks, DialogHit } from '../game/dialogs'
 import Mart, { martRows } from '../game/mart'
 import {
   ballSign,
@@ -57,6 +57,7 @@ export type Drawn =
       hits: DialogHit<unknown>[]
       box?: Box
       idle?: TextRun[]
+      asks?: Asks
     }
 // The menu's panel among its empty cells, its ends left out.
 type Box = { x0: number; y0: number; x1: number; y1: number }
@@ -384,7 +385,15 @@ function screenIn(tree: Node | null): Drawn | null {
   const { key, props } = tree.props as ClientElement & { props: any }
   const hits = props.hits ?? martRows(props).hits
   const lines = linesIn(clients.screen.get(key)!.tree)
-  return { kind: 'cells', element: key, lines, hits, box: props.box, ...(props.idle && { idle: props.idle }) }
+  return {
+    kind: 'cells',
+    element: key,
+    lines,
+    hits,
+    box: props.box,
+    ...(props.idle && { idle: props.idle }),
+    ...(props.asks && { asks: props.asks }),
+  }
 }
 
 function isSame(a: Drawn | null, b: Drawn | null) {
@@ -706,6 +715,8 @@ export const game = {
   },
   /** What the five windows show, the same object until something did change; null until the save is there. */
   desk: (): Desk | null => (engine ? deskNow() : null),
+  /** Whose party it is: the id of the computer that keeps it, or 'here'. */
+  party: () => home?.on ?? 'here',
   /** Whether one of the five windows is open. */
   hasDesk: () => hasDesk,
   /** Whether a crossing just begun is to be seen: not at rest, nor with the strip hidden. */

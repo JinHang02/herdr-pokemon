@@ -27,7 +27,13 @@ import { CLEAR, resample, textRows } from './sprite.js'
                                                           
                                                                                         
                   
+                                                        
+             
  
+                                                               
+                  
+                                                                                     
+                                                                            
 // `types` as in SPECIES (lower case); `sprite` absent while or when it can't be downloaded.
                                                                                              
 // `columns` and `rows`: the band's size in cells. `summary`: the pre-feature save, for the fresh-or-keep screen.
@@ -36,7 +42,7 @@ import { CLEAR, resample, textRows } from './sprite.js'
               
                       
                       
-                                                            
+                   
  
 
 export const STARTER_ROWS = 14
@@ -685,6 +691,10 @@ function confirmView(d                                    , columns        , row
 export function dialogView(d        , data            )              {
   const columns = Math.max(0, Math.floor(data.columns))
   const rows = Math.max(0, Math.floor(data.rows))
-  if (d.kind === 'starter') return starterView(d, data, columns, rows)
-  return d.isConfirming ? confirmView(d, columns, rows) : choiceView(d, data, columns, rows)
+  if (d.kind === 'starter') {
+    const cards = [0, 1, 2].map(n => cardAt(data, n)).map(({ species, name, types }) => ({ species, name, types }))
+    return { ...starterView(d, data, columns, rows), asks: { ...d, cards } }
+  }
+  const view = d.isConfirming ? confirmView(d, columns, rows) : choiceView(d, data, columns, rows)
+  return { ...view, asks: { ...d, summary: data.summary } }
 }

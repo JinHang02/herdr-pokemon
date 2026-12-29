@@ -681,6 +681,29 @@ test('the mod loaded again under an open window: it goes on in the same one of t
   assert.deepEqual(herdr.closed, ['o1'])
 })
 
+test('a change with no answer from the party of another computer is not said to be undone in this one', async t => {
+  let party = 'studio'
+  t.mock.method(game, 'party', () => party)
+  t.mock.method(game, 'settle', async () => false)
+  for (const [next, says] of [
+    ['studio', /^Your last change was not saved: nothing was changed/],
+    ['here', /^Nobody can tell any more/],
+  ] as const) {
+    party = 'studio'
+    windows.around.note('one')
+    party = next
+    assert.equal(windows.around.noted(), 'one')
+    herdr.opened.push({ props: { view: 'desk', to: 'mart' } })
+    Object.assign(windows, { isOpen: false, unsure: null })
+    windows.unsure = { id: `${clock.toString(36)}-x`, at: 0 }
+    mount()
+    wait(300)
+    await soon()
+    assert.match(deskState()!.line.text!, says)
+    shell!.close()
+  }
+})
+
 // What a new start of the mod leaves: Herdr's window with its props, and what was stored.
 const reload = () => {
   Object.assign(windows, { states: {}, own: {}, tops: {}, steps: [], tab: 'dex', desk: null, isOpen: false })

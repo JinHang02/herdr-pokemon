@@ -27,7 +27,13 @@ export type DialogProps<A = DialogAct> = {
   box?: { x0: number; y0: number; x1: number; y1: number }
   /** The last line while the keys go elsewhere, where a key it names would be typed. */
   idle?: TextRun[]
+  /** What the lines ask, for who draws it otherwise. */
+  asks?: Asks
 }
+type Summary = { owned: number; seen: number; balance: number }
+export type Asks =
+  | (Extract<Dialog, { kind: 'starter' }> & { cards: Omit<StarterCard, 'sprite'>[] })
+  | (Extract<Dialog, { kind: 'fresh' }> & { summary?: Summary | undefined })
 // `types` as in SPECIES (lower case); `sprite` absent while or when it can't be downloaded.
 export type StarterCard = { species: string; name: string; types: string[]; sprite?: Pixels }
 // `columns` and `rows`: the band's size in cells. `summary`: the pre-feature save, for the fresh-or-keep screen.
@@ -36,7 +42,7 @@ export type DialogData = {
   rows: number
   region: TravelRegion
   cards: StarterCard[]
-  summary?: { owned: number; seen: number; balance: number }
+  summary?: Summary
 }
 
 export const STARTER_ROWS = 14
@@ -685,6 +691,10 @@ function confirmView(d: Extract<Dialog, { kind: 'fresh' }>, columns: number, row
 export function dialogView(d: Dialog, data: DialogData): DialogProps {
   const columns = Math.max(0, Math.floor(data.columns))
   const rows = Math.max(0, Math.floor(data.rows))
-  if (d.kind === 'starter') return starterView(d, data, columns, rows)
-  return d.isConfirming ? confirmView(d, columns, rows) : choiceView(d, data, columns, rows)
+  if (d.kind === 'starter') {
+    const cards = [0, 1, 2].map(n => cardAt(data, n)).map(({ species, name, types }) => ({ species, name, types }))
+    return { ...starterView(d, data, columns, rows), asks: { ...d, cards } }
+  }
+  const view = d.isConfirming ? confirmView(d, columns, rows) : choiceView(d, data, columns, rows)
+  return { ...view, asks: { ...d, summary: data.summary } }
 }

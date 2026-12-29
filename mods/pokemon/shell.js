@@ -42,7 +42,9 @@ let shell               = null
 let art             = null
 /** The large pictures: made, and given up, by the window alone. */
 export const lendArt = (it     ) => void (art = it)
-const pictureIn = (asked                  , ...[species, wanted]                       ) =>
+/** What it lent, for the game's own dialog, which is never there beside one of the five. */
+export const artNow = () => art
+export const pictureIn = (asked                  , ...[species, wanted]                       ) =>
   asked?.(species, { ...wanted, size: Math.round(wanted.size * zoom()) }) ?? null
 let openedAt = -Infinity
 // Opened anew at another size, it goes on where it was.
@@ -52,6 +54,8 @@ let isMoving = false
 let loses = ''
 // Herdr keeps it when the mod is loaded again and when the app quits.
 const NOTE = 'pokemon.change'
+// Whose party it was asked of: another one can't tell.
+const OF = 'pokemon.change.of'
 // Outlives every copy of the window.
 export const windows = new Windows(views, {
   desk: () => game.desk(),
@@ -61,8 +65,11 @@ export const windows = new Windows(views, {
     if (loses === 'late') return new Promise(() => {})
     return loses ? { text: 'It may have been saved.', isDone: false, isUnsure: true } : answer
   },
-  settle: id => game.settle(id),
-  note: id => void setShared(NOTE, id),
+  settle: async id => (await game.settle(id)) || (shared(OF) === game.party() ? false : null),
+  note(id) {
+    setShared(OF, id && game.party())
+    setShared(NOTE, id)
+  },
   noted: () => (shared(NOTE)                             ) ?? null,
   family: familyOf,
   toast: text => game.toast(text),

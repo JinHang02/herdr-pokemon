@@ -287,8 +287,11 @@ export function undoOff(undo     , desk      )                {
                            
                                                                           
                                                    
-                                                                                                 
-                                      
+     
+                                                                                                                        
+              
+     
+                                             
                                                                                                                            
                                
                         
@@ -715,7 +718,7 @@ export class Windows {
         if (!isMade) this.evolving = null
         const text = isMade
           ? 'Your last change was saved.'
-          : since(parseInt(unsure.id, 36)) < OLD_MS
+          : isMade === false && since(parseInt(unsure.id, 36)) < OLD_MS
             ? 'Your last change was not saved: nothing was changed.'
             : 'Nobody can tell any more whether your last change was saved. Look before you do it again.'
         const says = [text, unsure.lost].join(' ').trim()
