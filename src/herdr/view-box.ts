@@ -1082,8 +1082,11 @@ export const box: View<BoxPlace, 'box'> = {
     ui.sideScroll.scroll_to_item(0)
     if (m.place === 'party') return void (ui.at = 'aim')
     const aimed = desk.party.find(o => o.id === s.aim)
-    if (aimed || desk.party.length < MAX_PARTY)
+    if (aimed || desk.party.length < MAX_PARTY) {
+      // As after a press of that place's button: the keyboard goes along with the one who joins, who leaves the list.
+      ui.at = `swap-${aimed ? desk.party.indexOf(aimed) : desk.party.length}`
       return doDrop(hands, dropOf(m.id, { zone: PARTY, key: aimed?.id ?? '' }, desk, true))
+    }
     // The last place, not the lead's: that is the dearest one to change by mistake.
     ui.at = `swap-${MAX_PARTY - 1}`
     hands.set({ isAtParty: true })

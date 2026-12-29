@@ -801,7 +801,7 @@ test('Enter joins at once where nobody has to leave', () => {
   assert.deepEqual(it.asked, [{ do: 'move', id: 'b11', to: 'party' }])
 })
 
-test("from the party's side: its place is kept, one is picked, and Enter or its Swap finishes it", () => {
+test("from the party's side: its place is kept, one is picked, and Enter or its Swap finishes it", async () => {
   for (const how of ['enter', 'press']) {
     const it = open(kanto, { at: 'p0' })
     it.press('aim')
@@ -814,6 +814,11 @@ test("from the party's side: its place is kept, one is picked, and Enter or its 
     else it.press('swap-0')
     assert.deepEqual(it.asked, [{ do: 'swap', out: 'p0', in: 'b93' }])
     assert.equal(it.s.aim, undefined)
+    if (how === 'enter') {
+      await it.answer(swapped(kanto, 'p0', 'b93'))
+      // The one who joined has left the list, and the keyboard must not stay there unseen.
+      assert.deepEqual([it.s.at, it.ui.at], ['b93', 'b93'])
+    }
   }
   const it = open(kanto, { at: 'p0' })
   it.press('aim')
