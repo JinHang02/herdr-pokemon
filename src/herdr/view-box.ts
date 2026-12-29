@@ -1032,14 +1032,7 @@ export const box: View<BoxPlace, 'box'> = {
   cell(key, hands, look) {
     const { desk, ui } = hands
     const m = monOf(desk, key)
-    // Who left keeps the place until the page is opened again: it must not look like a picture that failed to load.
-    if (!m)
-      return div()
-        .size_full()
-        .rounded(ui.size.isSmall ? 14 : 18)
-        .border(2)
-        .border_dashed()
-        .border_color(ui.p.line)
+    if (!m) return div()
     const alike = placeIfAlike(desk, m)
     const under = alike ? { under: alike, underSays: `Number ${m.at + 1} in the box` } : {}
     return cardFace(ui, { ...faceOf(hands, m), corner: `Lv ${m.level}`, ...under }, look)

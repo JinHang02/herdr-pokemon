@@ -106,15 +106,6 @@ test('for the pointer too: the boat, a region’s three types, and the number of
   assert.deepEqual(parts.get('under-Number 2 in the box')?.tooltip, ['Number 2 in the box'])
 })
 
-test('the place of one who left is drawn as an empty place', () => {
-  const desk = SCENES.kanto.desk!
-  for (const size of SIZES) {
-    const { ui } = drawn(box, desk, box.start(desk), size)
-    const { of } = box.cell!('', { desk, ui, s: box.start(desk) } as never, {}) as any
-    assert.ok(of.border_dashed && of.border, `${size}`)
-  }
-})
-
 test('a Rare Candy that can’t be used keeps its name in a small window, for every species and form', () => {
   for (const [species, form] of KINDS) {
     const desk = one(species, MAX_LEVEL, { form })

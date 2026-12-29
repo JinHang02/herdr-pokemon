@@ -692,6 +692,29 @@ test('an empty place can not be chosen, and the arrow keys pass over it', () => 
     ui.settle(null)
     ui.go('list', cx)
   }
+  // Drawn as an empty place, not as nothing: that would look like a picture that didn't load.
+  let holes = 0
+  const walk = (el: any): void => {
+    if (!el?.of) return
+    if (el.of.id?.[0].startsWith('list- ')) (holes++, assert.ok(el.of.border_dashed && el.of.h_full))
+    el.of.kids.forEach(walk)
+  }
+  ui.begin('box')
+  walk(
+    K.list(ui, {
+      id: 'list',
+      label: '',
+      shelf,
+      groups: [{ items }],
+      columns: 3,
+      keyOf: k => k,
+      speechOf: k => k,
+      chosen: at,
+      onChoose() {},
+      face: k => K.itemFace(ui, { title: k, speech: k }),
+    }),
+  )
+  assert.equal(holes, 3)
   const go = (k: string) => (show(), ui.press({ key: k, keystroke: k, modifiers: {} } as any, cx), at)
   assert.deepEqual([go('right'), go('left'), go('down'), go('end'), go('home')], ['c', 'a', 'e', 'f', 'a'])
   // Its own place went empty: on from there.
