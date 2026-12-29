@@ -15,10 +15,23 @@ import { isObject } from './game/travel-regions.js'
                                                                                          
                                                                                   
 
-export const owedIn = ({ owed }       )       => ({
-  ...{ by: '', n: 0, xp: 0, work: 0, sent: {}, got: [] },
-  ...(isObject(owed) && owed),
-})
+const whole = (n         ) => (Number.isSafeInteger(n) ? Math.max(0, n          ) : 0)
+// One field that can't be read, as after an edit by hand, must not keep the rest from being paid.
+export function owedIn({ owed }       )       {
+  const it = isObject(owed) ? owed : {}
+  const sent = Object.entries(isObject(it.sent) ? it.sent : {}).flatMap(([on, p]) =>
+    isObject(p) && whole(p.n) ? [[on, { n: whole(p.n), xp: whole(p.xp), work: whole(p.work) }]         ] : [],
+  )
+  return {
+    ...it,
+    by: typeof it.by === 'string' ? it.by : '',
+    n: whole(it.n),
+    xp: whole(it.xp),
+    work: whole(it.work),
+    sent: Object.fromEntries(sent),
+    got: Array.isArray(it.got) ? it.got : [],
+  }
+}
 
 /** `own`, this computer's store, with it owed: nothing while the Pokémon rest here. */
 export function owing(own       , xp        , isWork         )        {
@@ -32,10 +45,13 @@ export function owing(own       , xp        , isWork         )        {
 export const KEPT = 200
 // Of a commit, a hook knows only the first letters.
 export const isSameCommit = (a        , b        ) => a.startsWith(b) || b.startsWith(a)
+/** The commits a store's `hooks` have as paid. */
+export const paidIn = (paid         )           =>
+  Array.isArray(paid) ? paid.filter(id => typeof id === 'string' && /^[0-9a-f]{7,64}$/.test(id)) : []
 /** `own` with the commit among those paid, or `own` itself: it is there already. */
 export function marked(own       , commit        )        {
   const hooks = isObject(own.hooks) ? own.hooks : {}
-  const paid           = Array.isArray(hooks.paid) ? hooks.paid : []
+  const paid = paidIn(hooks.paid)
   if (paid.some(id => isSameCommit(id, commit))) return own
   return { ...own, hooks: { ...hooks, paid: [...paid, commit].slice(-KEPT) } }
 }

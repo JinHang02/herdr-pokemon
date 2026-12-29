@@ -140,14 +140,14 @@ export const emptySave = ()       => ({
   journey: keptJourney(),
 })
 
-// Species and form names as the sprite list spells them; anything else never reaches a file path or URL.
+// Species and form names as the sprite list spells them, 24 letters at most; anything else never reaches a file path, a
+// URL or the screen.
 export const isName = (name         )                 =>
-  typeof name === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)
+  typeof name === 'string' && name.length <= 40 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)
 
 // An item's id, one of a newer version too: that is kept for it, and nothing is offered for it here. `constructor` is
 // something every object has.
-const isKeptItem = (id         )               =>
-  isItemId(id) || (isName(id) && id.length <= 40 && !(id in Object.prototype))
+const isKeptItem = (id         )               => isItemId(id) || (isName(id) && !(id in Object.prototype))
 const MAX_NEWER_ITEMS = 100
 
 // A nickname as nickname.ts lets one through, whatever words, items and species there are by now, or with a hyphen, which
@@ -269,9 +269,10 @@ export function loadSave(raw         , copy          )       {
   const s = isObject(raw) ? raw : {}
   const { party, box } = loadMembers(s)
   const folded = Array.isArray(s.folded) ? s.folded.filter(isLedgerKey) : []
+  const marks = new Set        (folded)
   const foldedXp                                         = {}
   for (const [key, xp] of Object.entries(isObject(s.foldedXp) ? s.foldedXp : {}))
-    if (folded.includes(key)) foldedXp[key] = loadLedger({ xp }).xp
+    if (marks.has(key)) foldedXp[key] = loadLedger({ xp }).xp
   const bag                         = {}
   let newer = 0
   for (const [id, n] of Object.entries(isObject(s.bag) ? s.bag : {}))
@@ -279,7 +280,7 @@ export function loadSave(raw         , copy          )       {
       bag[id] = Math.min(MAX_BAG, count(n))
   const foldedMoney                         = {}
   for (const [key, n] of Object.entries(isObject(s.foldedMoney) ? s.foldedMoney : {}))
-    if (folded.includes(key) && count(n)) foldedMoney[key] = count(n)
+    if (marks.has(key) && count(n)) foldedMoney[key] = count(n)
   const dex                           = {}
   for (const [name, e] of Object.entries(isObject(s.dex) ? s.dex : {}))
     if (isName(name) && isObject(e))
@@ -337,6 +338,10 @@ const isLedgerKey = (k         )              => typeof k === 'string' && k.star
 // XP by member id, with no inherited keys: an id like `constructor` reads as no XP yet.
 const tally = ()                         => Object.create(null)                          
 
+// The number of a payment goes up by one each time. One this high is broken: numbers after it can't be told apart, and
+// each computer that took it over would never be paid again, by any party.
+const MOST_PAID = 2 ** 50
+
 // A stored ledger, with anything malformed dropped.
 export function loadLedger(raw         )         {
   const l = isObject(raw) ? raw : {}
@@ -348,7 +353,7 @@ export function loadLedger(raw         )         {
     xp,
     money: count(l.money),
     ...(Object.keys(friendship).length ? { friendship } : {}),
-    ...(count(l.paid) ? { paid: count(l.paid) } : {}),
+    ...(count(l.paid) && count(l.paid) < MOST_PAID ? { paid: count(l.paid) } : {}),
   }
 }
 
