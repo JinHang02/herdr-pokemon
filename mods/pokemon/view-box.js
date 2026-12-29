@@ -48,6 +48,8 @@ import { evolveQuestion, formAt, intoName, longName, named, placeOf } from './wi
                           
                                   
                            
+                                             
+                          
                                                      
                            
                                                                                                   
@@ -244,7 +246,8 @@ export function badName(name        , m     , desk      )                {
 /** What becomes of the nickname being typed: nothing when it is as it was. */
 export function namedBy(s          , desk      )                                                                  {
   const m = monOf(desk, s.at)
-  const name = s.name && readNickname(s.name)
+  // A field nobody typed in changes nothing, whoever has given a name meanwhile.
+  const name = s.name === s.was ? undefined : s.name && readNickname(s.name)
   if (!m || name === undefined || name === (m.name === m.kind ? '' : m.name)) return {}
   const off = badName(name, m, desk)
   return off ? { off } : { act: { do: 'name', id: m.id, name } }
@@ -346,7 +349,7 @@ export function actionsOf(s          , desk      )          {
     gifts: givable.map(b => ({ label: `${b.name}, ${b.count} in Bag`, act: { do: 'give', id, item: b.id } })),
     name: {
       label: nick ? 'Change nickname' : 'Give nickname',
-      set: { name: nick, sent: undefined, edit: undefined, alike: undefined },
+      set: { name: nick, was: nick, sent: undefined, edit: undefined, alike: undefined },
     },
     release,
     ...(m.number === null ? {} : { dex: { label: 'Open in Pokédex', go: { to: 'dex', ...formAt(m.number, m.form) } } }),
@@ -733,7 +736,7 @@ export function naming(hands     , m     )          {
     const { act, off } = namedBy({ ...s, name }, desk)
     if (off || hands.off) return
     if (!act) close(cx)
-    else if (hands.act(act)) hands.set({ sent: name })
+    else if (hands.act(act)) hands.set({ sent: name, was: undefined })
   }
   line.onEnter = save
   const input = field(ui, { id: 'name', field: line, label: `Nickname for ${m.name}` })

@@ -48,6 +48,8 @@ export type BoxPlace = Place & {
   aim?: string | undefined
   /** The nickname being typed. */
   name?: string | undefined
+  /** As it was when its field was opened. */
+  was?: string | undefined
   /** As it was when it was last sent to be saved. */
   sent?: string | undefined
   /** What is open in the place of the tiles: what there is to give, or all the ways to evolve. */
@@ -244,7 +246,8 @@ export function badName(name: string, m: Mon, desk: Desk): string | null {
 /** What becomes of the nickname being typed: nothing when it is as it was. */
 export function namedBy(s: BoxPlace, desk: Desk): { act?: Extract<Offer, { act: unknown }>['act']; off?: string } {
   const m = monOf(desk, s.at)
-  const name = s.name && readNickname(s.name)
+  // A field nobody typed in changes nothing, whoever has given a name meanwhile.
+  const name = s.name === s.was ? undefined : s.name && readNickname(s.name)
   if (!m || name === undefined || name === (m.name === m.kind ? '' : m.name)) return {}
   const off = badName(name, m, desk)
   return off ? { off } : { act: { do: 'name', id: m.id, name } }
@@ -346,7 +349,7 @@ export function actionsOf(s: BoxPlace, desk: Desk): Actions {
     gifts: givable.map(b => ({ label: `${b.name}, ${b.count} in Bag`, act: { do: 'give', id, item: b.id } })),
     name: {
       label: nick ? 'Change nickname' : 'Give nickname',
-      set: { name: nick, sent: undefined, edit: undefined, alike: undefined },
+      set: { name: nick, was: nick, sent: undefined, edit: undefined, alike: undefined },
     },
     release,
     ...(m.number === null ? {} : { dex: { label: 'Open in Pokédex', go: { to: 'dex', ...formAt(m.number, m.form) } } }),
@@ -733,7 +736,7 @@ export function naming(hands: Box, m: Mon): Element {
     const { act, off } = namedBy({ ...s, name }, desk)
     if (off || hands.off) return
     if (!act) close(cx)
-    else if (hands.act(act)) hands.set({ sent: name })
+    else if (hands.act(act)) hands.set({ sent: name, was: undefined })
   }
   line.onEnter = save
   const input = field(ui, { id: 'name', field: line, label: `Nickname for ${m.name}` })
