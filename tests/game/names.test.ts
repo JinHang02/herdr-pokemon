@@ -186,10 +186,10 @@ test(
     expect(await cmd($, 'pokemon', 'release zygarde 10')).toMatch(/^No zygarde 10 in your party or PC Box\./)
     const said = (text: string) => text.replaceAll('✨ ', '').replace(/Lv \d+/g, 'Lv ?')
     expect(said(await cmd($, 'pokemon', 'zygarde 10'))).toBe(
-      "A wild Zygarde (10), Lv ?! It's your new lead. Pikachu (Lv ?) went into the PC Box.",
+      "A wild Zygarde (10%), Lv ?! It's your new lead. Pikachu (Lv ?) went into the PC Box.",
     )
     expect(said(await cmd($, 'pokemon', hintOf(list, 2).replace(/^release /, '')))).toBe(
-      'Zygarde (Lv ?) came out of the PC Box to lead your party. Zygarde (10) (Lv ?) went into the PC Box.',
+      'Zygarde (Lv ?) came out of the PC Box to lead your party. Zygarde (10%) (Lv ?) went into the PC Box.',
     )
     expect(w.saveNow().party.map(m => m.id)).toEqual(['z2'])
     expect(w.saveNow().box?.map(m => `${m.species}:${m.form}`)).toEqual([
@@ -590,7 +590,7 @@ test(
     })
     const numbers = (text: string) =>
       text.split('\n').flatMap(l => (/^ {2}#(\d+) /.exec(l)?.[1] ? [Number(/\d+/.exec(l)?.[0])] : []))
-    expect((await cmd($, 'pokemon', 'box zygarde 10')).split('\n')[0]).toBe('Zygarde (10) in your PC Box (1 of 11):')
+    expect((await cmd($, 'pokemon', 'box zygarde 10')).split('\n')[0]).toBe('Zygarde (10%) in your PC Box (1 of 11):')
     expect(numbers(await cmd($, 'pokemon', 'box porygon 2'))).toEqual([3])
     expect(numbers(await cmd($, 'pokemon', 'box porygon'))).toEqual([2])
     const fives = await cmd($, 'pokemon', 'box eevee lv 25')

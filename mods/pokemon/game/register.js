@@ -24,6 +24,7 @@ import {
   dueStages,
   evolvedForm,
   genderOf,
+  genderRateOf,
   isHoldItem,
   nextStages,
   pokeapiForm,
@@ -1907,7 +1908,7 @@ function goneText(s      , m        , given         ) {
 async function settleGender($                 , member        )                  {
   if (member.gender !== undefined) return member.gender
   const { genderRate } = await evolutionsOf($, member)
-  let gender = genderOf(genderRate, undefined)
+  let gender = genderOf(genderRateOf(member.form, genderRate), undefined)
   const isIt = (m        ) => m.id === member.id && m.species === member.species
   await mutate($, s => {
     const was = s.party.find(isIt)?.gender

@@ -650,6 +650,8 @@ const FORM_NAMES: Record<string, string> = {
   'spiky-eared': 'Spiky-eared',
   question: '?',
   exclamation: '!',
+  phd: 'Ph.D.',
+  '10': '10%',
 }
 
 export const formName = (form: string) =>
