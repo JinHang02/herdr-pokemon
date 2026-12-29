@@ -99,7 +99,7 @@ export function scene(
       .w(w * p)
       .h(h * p)
   const more = slack() / p
-  const land = layers.layers[0]
+  const land = layers.land === 0 ? undefined : layers.layers[0]
   // An element costs more than what it shows: a picture has a box about it only to be cut off, the same as its neighbours'.
   const out: { cut: number; glide: Box['glide']; parts: Element[] }[] = []
   for (const { x: left, y: top, w, h, colour, picture, view, glide } of boxesOf(
@@ -109,9 +109,12 @@ export function scene(
     land && pictures.before(land.img, scale),
     sheets?.drawing(),
   )) {
-    const [x, y] = [left - (glide?.left ?? 0), top - (glide?.top ?? 0)]
-    const cut = !glide && picture && h < picture.h ? y + h : 0
-    if (out.at(-1)?.cut !== cut || out.at(-1)?.glide !== glide) out.push({ cut, glide, parts: [] })
+    // Only what Herdr moves needs an element to move.
+    const moved = glide?.isSmooth ? glide : undefined
+    const x = left - (glide?.left ?? 0) + (moved ? 0 : (glide?.x ?? 0))
+    const y = top - (glide?.top ?? 0) + (moved ? 0 : (glide?.y ?? 0))
+    const cut = !moved && picture && h < picture.h ? top + h : 0
+    if (out.at(-1)?.cut !== cut || out.at(-1)?.glide !== moved) out.push({ cut, glide: moved, parts: [] })
     out
       .at(-1)!
       .parts.push(
@@ -131,7 +134,8 @@ export function scene(
         .absolute()
         .left(glide.x * p)
         .top(glide.y * p)
-        .when(glide.isSmooth, it => it.transition('left', glided).transition('top', glided))
+        .transition('left', glided)
+        .transition('top', glided)
         .children(parts)
     return cut ? place(div(), 0, 0, layers.width, cut).overflow_hidden().children(parts) : parts
   })

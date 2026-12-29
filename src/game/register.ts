@@ -164,8 +164,10 @@ import {
   initialStatus,
   isAsleep,
   isCalm,
+  figuresOf,
   layersOf,
   keepWildIn,
+  midway,
   newScene,
   phaseAt,
   react,
@@ -3637,6 +3639,7 @@ async function tick($: EngineInterface) {
   const isWaiting =
     deskSince !== null && Math.abs(now - deskSince) < WILD_WAITS_MS && isWildAimable() && !status.wild!.hop
   const visitor = status.wild
+  walked = { was: status, at: now }
   status = step(
     status,
     band.columns,
@@ -3667,10 +3670,26 @@ async function tick($: EngineInterface) {
   }
   // The places draw the frame themselves. A Pokémon that stops for a moment changes no rate, or the rain would stutter;
   // one that skips does, for as long as it skips.
-  const isPlaying = voyage || pitch || screen || menu || !isCalm(status)
-  const every = pitch ? 1 : isPlaying ? AIM_EVERY : isAsleep(status) ? CALM_EVERY : STROLL_EVERY
-  if (isStirred || tickNo % every === 0) $.ui.invalidate('ui.render')
+  const isCovered = voyage || screen || menu
+  const every = pitch ? 1 : isCovered || !isCalm(status) ? AIM_EVERY : isAsleep(status) ? CALM_EVERY : STROLL_EVERY
+  // Who walks has a pace of its own, over a landscape whose clouds drift slowly. Rain and snow are drawn with who walks in
+  // them, and so is a ball.
+  const isApart = !pitch && !isAsleep(status) && !['rain', 'snow'].includes(weatherNow())
+  pace = isApart ? every * TICK_MS : 0
+  if (isStirred || tickNo % (isApart && !isCovered ? STROLL_EVERY : every) === 0) $.ui.invalidate('ui.render')
   isStirred = false
+}
+
+// The step before the last one, and when that was.
+let walked = { was: status, at: 0 }
+let pace = 0
+/** How many ms apart who walks was drawn when all was drawn at once; 0: it still is. */
+export const paceNow = () => (band && fitted && !save.isOff ? pace : 0)
+/** All that is in front of the landscape, between two steps as far as it is by `now`: null while the strip shows none. */
+export function figuresNow(now: number) {
+  if (!band || !fitted || save.isOff) return null
+  const ago = Math.max(0, 1 - Math.abs(now - walked.at) / TICK_MS)
+  return figuresOf(midway(walked.was, status, ago), fitted.lefts, band.columns, band.rows, lookNow(), band.total)
 }
 
 // Plays one animation on demand, for trying them out.

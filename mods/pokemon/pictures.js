@@ -38,6 +38,8 @@ const SLOW_MS = 60 * 60_000
                                                    
                                                                                                                    
                      
+                                                                                                                        
+                    
                                                                                        
                  
                                                               
@@ -74,6 +76,7 @@ export function createPictures(
   const wanted                 = []
   let fresh         = []
   let isDrawing = false
+  let isWhole = true
   let since = 0
   let isLong = false
                                             
@@ -141,9 +144,10 @@ export function createPictures(
       return file?.isLoaded ? file.path : (old = null)
     },
     isBehind: () => old !== null,
+    isWhole: () => isWhole,
     stopped: () => void (slowUntil = now() + SLOW_MS),
     begin() {
-      if (!isDrawing) since = now()
+      if (!isDrawing) [since, isWhole] = [now(), true]
       isDrawing = true
     },
     of(img, scale, tint) {
@@ -161,6 +165,7 @@ export function createPictures(
           mine.file = fileOf(svg, sideOf(img.width) * sideOf(img.height) * scale ** 2 * BYTES)
         })
       const { file } = mine
+      isWhole &&= hasLoaded(file)
       if (!file?.isWritten) return null
       file.usedAt = ++uses
       if (!file.shownAt) fresh.push(file)

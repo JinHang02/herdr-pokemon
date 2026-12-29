@@ -1,10 +1,11 @@
 import { Button, h_flex, ScrollHandle, v_flex } from 'gpui-base'
 import { div, image, View } from 'gpui-kit'
-                                                                                                    
+                                                                                                                       
 import * as herdr from 'herdr'
 import { checking, layout, nextCommand, props, run, setShared, window } from 'herdr'
 
                                                   
+import { showing } from './game/scene.js'
                                            
 import { fitSheets } from './game/weather.js'
 import { createArt } from './art.js'
@@ -29,7 +30,7 @@ import { deskState, lendArt, openDesk, playDesk, Shell, windows } from './shell.
 import { sharePages } from './shared.js'
 import { createSheets } from './sheets.js'
                                       
-import { P, SIZES, snapTo } from './strip.js'
+import { isSameScene, P, SIZES, snapTo } from './strip.js'
 import { LINE } from './update.js'
                                     
 
@@ -41,6 +42,9 @@ const LOOK_MS = 250
 // How often the ball beats beside a strip, which drives the game.
 const BALL_MS = 1000
 const SNAP_MS = 400
+// Who walks is drawn in a view of its own, which costs less than all of the strip: so much sooner again, at the same cost.
+// 1 is 10 pictures a second at work and 5 on a stroll, 0.75 is 13 and 7.
+export const WALK_PACE = 0.75
 
               
              
@@ -210,9 +214,18 @@ export default class Pokemon extends View {
   glideMs = 0
   // When its next beat is due.
   beatAt = 0
-  // Null: Herdr refused one, and the strip draws its blocks itself.
-  sheets                
+  // The landscape, and all that is in front of it: each in a view of its own, or a step of the party would draw the rest
+  // of the strip anew. Null: Herdr refused one, and the strip draws all of it itself.
+  land                = null
+  figures                = null
+  parts                                            
+  // Those of the two that were drawn before all their pictures were there.
+  partial = new Set        ()
+  sheets                = null
+  isWalking = false
+  signed = ''
   cut = new Cut()
+  cuts = { land: new Cut(), figures: new Cut() }
   // How far the notice is scrolled, and which it was.
   scroll               
   noticed = ''
@@ -307,6 +320,8 @@ export default class Pokemon extends View {
       this.goOn(cx)
       tellStopped()
       if (this.cut.isDue()) cx.notify()
+      for (const name of ['land', 'figures']         )
+        if (this.cuts[name].isDue() && this.parts) cx.notify(this.parts[name])
       if (leader !== this && Math.abs(Date.now() - ledAt) >= SILENT_MS) leader = null
       // The leader's beats alone, or a frame drawn on another copy's would come early and the next one late.
       if (!leader || leader === this)
@@ -335,7 +350,7 @@ export default class Pokemon extends View {
   close() {
     if (this.screen) return this.screen.close()
     this.box?.close()
-    this.sheets?.release()
+    this.release()
     // Herdr closes a copy that it only made to check the mod too.
     this.scroll?.release()
     this.handle?.release()
@@ -348,7 +363,23 @@ export default class Pokemon extends View {
     game.cutOff()
   }
 
-  watch(cx              ) {
+  // Who walks, evenly apart whatever the game's steps are, and the rest with them.
+  walk(cx              ) {
+    // Where drawing takes long, or all is drawn at once, no more often than before.
+    const ms = game.pace() * (pictures .isSlow() || !this.parts ? 1 : WALK_PACE)
+    this.isWalking = ms > 0 && this.isInSight
+    if (!this.isWalking) return
+    cx.timer.after(ms, cx => {
+      if (!copies.includes(this)) return
+      const from = Date.now()
+      this.walk(cx)
+      tellStopped()
+      this.watch(cx, true)
+      took('a step', from)
+    })
+  }
+
+  watch(cx              , isDue = false) {
     // Closed meanwhile, it must not lead again.
     if (!copies.includes(this)) return
     if (test && chief() === this) this.publish(test)
@@ -360,27 +391,90 @@ export default class Pokemon extends View {
       this.screenSeen !== game.changes('screen')
     )
       this.look()
+    const isBehind = pictures .isBehind()
+    const isNew = this.seen !== game.changes('strip') || isBehind
     // Under an evolution or a crossing nothing moves, as when it covered the band.
-    if ((this.seen === game.changes('strip') && !pictures .isBehind()) || !this.isInSight || game.screen() === 'scene')
-      return
+    if (!this.isInSight || game.screen() === 'scene') return
+    const isApart = game.pace() > 0
+    if (isApart && !this.isWalking) this.walk(cx)
+    if (!isDue && (isApart || !isNew)) return
     this.seen = game.changes('strip')
+    const drawn = this.view()
+    const was = { land: this.land, figures: this.figures }
+    if (drawn?.kind === 'pixels') {
+      const { scene } = drawn
+      this.land = { ...scene, layers: scene.layers.slice(0, scene.land) }
+      this.figures = (isApart && game.figures()) || { ...scene, layers: scene.layers.slice(scene.land), land: 0 }
+    }
+    const { scene = null, ...signs } = drawn?.kind === 'pixels' ? drawn : {}
+    const signed = isNew
+      ? JSON.stringify([drawn?.kind, signs, scene?.width, scene?.height, this.width, zoom(), game.trouble()])
+      : this.signed
+    const isAll = isBehind || signed !== this.signed
+    const moved = (['land', 'figures']         ).filter(
+      name => isAll || (isNew && this.partial.has(name)) || (this[name] && !isSameScene(was[name] , this[name])),
+    )
+    if (!moved.length) return
     // A little longer, or it would stand still whenever a frame is late; the clock may have been set back.
-    const [now, was] = [Date.now(), this.drawnAt]
-    this.glideMs = Math.min(150, Math.max(BEAT_MS, now - was)) * 1.2
+    const now = Date.now()
+    this.glideMs = Math.min(150, Math.max(BEAT_MS, now - this.drawnAt)) * 1.2
     this.drawnAt = now
     if (test) test.asked++
-    this.ready = this.view()
-    if (this.ready?.kind === 'pixels' && this.sheets !== null)
+    if (drawn?.kind === 'pixels' && this.parts !== null)
       try {
-        ;(this.sheets ??= createSheets(pictures )).prepare(this.ready.scene, cx)
+        this.parts ??= { land: this.part('land', cx), figures: this.part('figures', cx) }
+        ;(this.sheets ??= createSheets(pictures )).prepare(this.all() , cx)
       } catch (err) {
         console.error(`Pokémon: drawn without views: ${err}`)
-        const { sheets } = this
-        this.sheets = null
-        sheets?.release()
+        this.release()
+        this.parts = null
       }
+    for (const name of this.parts ? moved : []) cx.notify(this.parts [name])
+    // The strip itself has its signs and its size.
+    if (this.parts && signed === this.signed) return
+    this.signed = signed
+    this.ready = drawn
     this.isOwn = true
     cx.notify()
+  }
+
+  all()                {
+    const { land, figures } = this
+    return land && figures && { ...land, layers: [...land.layers, ...figures.layers] }
+  }
+
+  part(name                    , cx              )         {
+    const strip = this
+    class Part extends View {
+               render() {
+        const cut = strip.cuts[name]
+        cut.isCut = true
+        const boxes = timed(`${name} at ${zoom()}`, () => div().children(strip.boxes(strip[name] )))
+        cut.isCut = false
+        if (pictures .isWhole()) strip.partial.delete(name)
+        else strip.partial.add(name)
+        return boxes.relative().size_full()
+      }
+    }
+    // Herdr's types call it a constructor.
+    return (cx                                                 ).new(Part)
+  }
+
+  boxes(of        )            {
+    const from = Date.now()
+    const shown = test && of.land !== 0 ? this.counted(test, of) : pictures 
+    const out = scene(of, P, P * zoom(), shown, this.glideMs, this.sheets)
+    if (test) {
+      if (of !== this.land) test.frames++
+      test.drawMs += Date.now() - from
+    }
+    return out
+  }
+
+  release() {
+    this.sheets?.release()
+    this.sheets = null
+    for (const part of Object.values(this.parts ?? {})) part.release()
   }
 
   look() {
@@ -483,7 +577,7 @@ export default class Pokemon extends View {
             ]),
           )
         : root
-    const from = Date.now()
+    const over = (part        ) => div().absolute().top(0).left(0).size_full().child(part)
     root.child(
       div()
         .id('scene')
@@ -495,20 +589,9 @@ export default class Pokemon extends View {
         .overflow_hidden()
         .on_mouse_down('left', (e, cx) => this.click(e, cx))
         .children(
-          scene(
-            drawn.scene,
-            P,
-            P * zoom(),
-            test ? this.counted(test, drawn.scene) : pictures ,
-            this.glideMs,
-            this.sheets,
-          ),
+          this.parts ? [over(this.parts.land), over(this.parts.figures)] : this.boxes(this.all() ?? drawn.scene),
         ),
     )
-    if (test) {
-      test.frames++
-      test.drawMs += Date.now() - from
-    }
     // Under Menu's pages, on a strip so narrow that they come this far down. It lets the click through to the scene.
     if (drawn.isDue)
       root.child(
@@ -561,9 +644,10 @@ export default class Pokemon extends View {
     const { width, height } = viewport()
     clicked = { x: position.x / width, bottom: (height - position.y + at.y) / zoom() }
     const spot = { x: at.x / zoom() / P, y: at.y / zoom() / P }
+    if (this.figures) showing(this.figures)
     cx.spawn(async cx => {
       await game.input('strip', spot)
-      this.watch(cx)
+      this.watch(cx, true)
     })
   }
 

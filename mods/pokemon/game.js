@@ -6,7 +6,18 @@ import { outsideBox } from './game/commands.js'
 import Dialog from './game/dialog.js'
                                                 
 import Mart, { martRows } from './game/mart.js'
-import { ballSign, glance, hasScreen, isBatched, isVisited, look as deskNow, register, welcome } from './game/register.js'
+import {
+  ballSign,
+  figuresNow,
+  glance,
+  hasScreen,
+  isBatched,
+  isVisited,
+  look as deskNow,
+  paceNow,
+  register,
+  welcome,
+} from './game/register.js'
 import { LEDGER, loadLedger, newId, UNSURE } from './game/save.js'
 import Pill from './game/shop.js'
                                            
@@ -791,6 +802,9 @@ export const game = {
     }
   },
   changes: (place       ) => changes[place],
+  /** What walks over the strip's landscape, where it is now, and how many ms apart it was drawn with it; 0: it still is. */
+  figures: () => figuresNow(io.now()),
+  pace: paceNow,
   /** The party sleeps, and only every sixth tick is drawn. */
   isDozing: isBatched,
   /** A wild Pokémon is out, or a ball. */

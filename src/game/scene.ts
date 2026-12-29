@@ -49,38 +49,14 @@ const ALERT_GLYPH = [0, 1, 1, 1, 0, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1,
 const ALERT_MARK = 0xe0352b
 const BUBBLE = 0xf4f4f4
 const BUBBLE_DOT = 0x2a2a2a
-// A thought bubble, 9 by 5; its three dots sit at columns 2, 4 and 6 of the middle row.
-const BUBBLE_GLYPH = [
-  0,
-  1,
-  1,
-  1,
-  1,
-  1,
-  1,
-  1,
-  0,
-  ...Array<number>(9).fill(1),
-  1,
-  1,
-  0,
-  1,
-  0,
-  1,
-  0,
-  1,
-  1,
-  ...Array<number>(9).fill(1),
-  0,
-  1,
-  1,
-  1,
-  1,
-  1,
-  1,
-  1,
-  0,
-]
+// A thought bubble without its corners, with none of its three dots up to all of them.
+const BUBBLES = [0, 1, 2, 3].map(dots => ({
+  pixels: Array.from({ length: 45 }, (_, i) =>
+    [0, 8, 36, 44].includes(i) ? CLEAR : [20, 22, 24].slice(0, dots).includes(i) ? BUBBLE_DOT : BUBBLE,
+  ),
+  width: 9,
+  height: 5,
+}))
 const BOLT = [
   [0, 0],
   [1, 1],
@@ -741,19 +717,25 @@ export const silhouette = kept(img => ({ ...img, pixels: img.pixels.map(c => (c 
 const easeOut = (p: number) => 1 - (1 - p) ** 2
 const easeIn = (p: number) => p * p
 export const curve = (p: number, peak: number) => 4 * peak * p * (1 - p)
-export const arc = (p: number, peak: number) => Math.round(curve(p, peak))
 
 // How a Pokémon shows this tick: stretched or squashed (`scale`), lifted, sunk below the grass,
 // shaken sideways and dimmed.
-export type Pose = { scale: number; lift: number; sink: number; shake: number; light: number }
+// `rise`: the lift finer than its pixel, where it has one.
+export type Pose = { scale: number; lift: number; sink: number; shake: number; light: number; rise?: number }
 
 const REST: Pose = { scale: 1, lift: 0, sink: 0, shake: 0, light: 1 }
+
+const lifted = (rise: number) => ({ ...REST, lift: Math.round(rise), rise })
+// Up and down again within `long` of the way walked: half of it nearer the upper pixel, as a lift of whole ones has it.
+const bob = (stride: number, long: number) => 0.5 - 0.5 * Math.sin((2 * Math.PI * stride) / long)
+// How much of it there is, so that it neither starts nor stops at a stroke.
+const gait = (v: number) => Math.min(1, Math.max(0, Math.abs(v) - 0.05) * 8)
 
 function hopPose(t: number): Pose {
   if (t < CROUCH) return { ...REST, scale: 0.85 }
   if (t < CROUCH + AIR) {
     const p = (t - CROUCH + 1) / (AIR + 1)
-    return { ...REST, lift: arc(p, HEADROOM), scale: p < 0.2 ? 1.08 : 1 }
+    return { ...lifted(curve(p, HEADROOM)), scale: p < 0.2 ? 1.08 : 1 }
   }
   return { ...REST, scale: t - CROUCH - AIR < LAND / 2 ? 0.85 : 0.95 }
 }
@@ -772,7 +754,7 @@ function faintPose(t: number, height: number): Pose {
     const p = easeOut(t / RISE)
     return { ...REST, sink: Math.round(height * (1 - p)), light: 0.45 + 0.55 * p }
   }
-  return { ...REST, lift: arc((t - RISE + 1) / (BOUNCE + 1), 2) }
+  return lifted(curve((t - RISE + 1) / (BOUNCE + 1), 2))
 }
 
 export function pose(s: Status, height: number, actor = 0): Pose {
@@ -802,29 +784,30 @@ export function pose(s: Status, height: number, actor = 0): Pose {
   // Digging: crouching down and up again, paws in the dirt.
   if (actor === 0 && s.stash !== undefined && 1 - s.stash / STASH < STASH_DIG)
     return { ...REST, scale: Math.floor(s.stash / ticks(200)) % 2 ? 0.86 : 0.95 }
-  if (s.alert > ALERT - STARTLE) return { ...REST, lift: arc((ALERT - s.alert + 1) / (STARTLE + 1), 2) }
+  if (s.alert > ALERT - STARTLE) return lifted(curve((ALERT - s.alert + 1) / (STARTLE + 1), 2))
   // Sitting by the campfire.
   if (s.camp && scene.v === 0) return { ...REST, scale: 0.9 }
   if (isAsleep(s)) {
     const breath = 0.5 + 0.5 * Math.sin((2 * Math.PI * (scene.t + actor * 13)) / ticks(3000))
     return { ...REST, scale: 1 - 0.05 * breath, sink: 1, light: 0.8 }
   }
-  if (scene.roam.kind === 'skip') return { ...REST, lift: arc(scene.roam.age / ticks(400), 2) }
-  if (Math.abs(scene.v) > 0.05) return { ...REST, lift: Math.floor(scene.stride / 2.5) % 2 }
+  if (scene.roam.kind === 'skip') return lifted(curve(scene.roam.age / ticks(400), 2))
+  if (Math.abs(scene.v) > 0.05)
+    return { ...REST, lift: Math.floor(scene.stride / 2.5) % 2, rise: gait(scene.v) * bob(scene.stride, 5) }
   return REST
 }
 
 // Where a wild Pokémon's sprite goes in a band `height` pixels tall: facing its way, feet on the ground, bobbing
 // as it walks and lifted while it hops.
 export function wildPlacement(w: Wild, img: Pixels, height: number): Placed & { glide: Glide } {
-  const bob = w.pause || w.isHeld ? 0 : Math.floor(w.stride / 2.5) % 2
+  const isStill = Boolean(w.pause || w.isHeld)
   const hop = w.hop ? curve(1 - w.hop / WILD_HOP, 3) : 0
-  const floor = height - 2 - bob
+  const ground = height - 2
   return {
     img: w.facing === 1 ? mirror(img) : img,
     left: Math.round(w.x),
-    floor: floor - Math.round(hop),
-    glide: { id: 'wild', left: w.x, floor: floor - hop },
+    floor: ground - (isStill ? 0 : Math.floor(w.stride / 2.5) % 2) - Math.round(hop),
+    glide: { id: 'wild', left: w.x, floor: ground - (isStill ? 0 : Math.min(1, w.stride) * bob(w.stride, 5)) - hop },
   }
 }
 
@@ -842,8 +825,8 @@ export type Layer = {
   isLate?: boolean
   glide?: Glide
 }
-// A picture made of layers, the last on top.
-export type Layers = { layers: Layer[]; width: number; height: number }
+// A picture made of layers, the last on top. `land`: how many of the first are the landscape.
+export type Layers = { layers: Layer[]; width: number; height: number; land?: number }
 
 // The wild Pokémon, or party member i as PARTY + i. A clone and all else are no one's, and hide who is under them; a
 // mote, a shimmer and the landscape hide no one.
@@ -862,6 +845,9 @@ const bodyAt = ({ layers }: Layers, x: number, y: number) => {
   return NOBODY
 }
 
+/** What a click is on from now: a frame may be made and not shown. */
+export const showing = (frame: Layers) => void (figures = frame)
+
 // Whose pixel (x, y) of the last frame is, the topmost Pokémon painted there.
 export function paintedBy(x: number, y: number): 'wild' | { party: number } | null {
   if (x < 0 || x >= figures.width || y < 0) return null
@@ -869,23 +855,24 @@ export function paintedBy(x: number, y: number): 'wild' | { party: number } | nu
   return who === WILD_BODY ? 'wild' : who >= PARTY ? { party: who - PARTY } : null
 }
 
-// Puts `img` over the rest with its feet on row `floor`; `avoidBodies` leaves any Pokémon in the frame untouched.
+// Puts `img` over the rest with its feet on row `floor`, or `isBehind` every Pokémon in the frame, if any of it shows.
 function paint(
   into: Layers,
   img: Pixels,
   left: number,
   floor: number,
   clip = into.height - 1,
-  avoidBodies = false,
+  isBehind = false,
   who = NOBODY,
   glide?: Glide,
 ) {
   const top = floor + 1 - img.height
-  if (avoidBodies) {
-    const isOver = (i: number) => bodyAt(into, left + (i % img.width), top + Math.floor(i / img.width)) !== NOBODY
-    img = { ...img, pixels: img.pixels.map((c, i) => (c !== CLEAR && isOver(i) ? CLEAR : c)) }
-  }
-  into.layers.push({ img, left, top, clip, who, ...(glide && { glide }) })
+  const { layers } = into
+  const isHidden = (_: number, i: number) =>
+    bodyAt(into, left + (i % img.width), top + Math.floor(i / img.width)) !== NOBODY
+  if (isBehind && img.pixels.every(isHidden)) return
+  const first = isBehind ? layers.findIndex(l => l.who > NOBODY) : -1
+  layers.splice(first < 0 ? layers.length : first, 0, { img, left, top, clip, who, ...(glide && { glide }) })
 }
 
 /** Paints layers over a picture. */
@@ -940,26 +927,34 @@ function rustle(out: Layers, from: number, t: number) {
 }
 
 // A thought bubble behind the lead's head while Claude works; its dots count up one, two, three.
-function thoughtBubble(out: Layers, lead: Scene, width: number, top: number, t: number) {
-  const dots = Math.floor(t / ticks(350)) % 4
-  const pixels = BUBBLE_GLYPH.map((on, i) => {
-    const isDot = i >= 18 && i < 27 && [20, 22, 24].indexOf(i) >= 0
-    if (isDot) return [20, 22, 24].indexOf(i) < dots ? BUBBLE_DOT : BUBBLE
-    return on ? BUBBLE : CLEAR
-  })
-  const bubble = { pixels, width: 9, height: 5 }
+function thoughtBubble(
+  out: Layers,
+  lead: Scene,
+  width: number,
+  top: number,
+  t: number,
+  glide: (left: number, floor: number) => Glide,
+) {
   const x = Math.round(lead.x)
   const bottom = top + 4
   const left = lead.facing === 1 ? x - 10 : x + width + 1
-  paint(out, bubble, left, bottom, out.height - 2, true)
+  const put = (img: Pixels, x: number, y: number) => paint(out, img, x, y, out.height - 2, true, NOBODY, glide(x, y))
+  put(BUBBLES[Math.floor(t / ticks(350)) % 4]!, left, bottom)
   const [near, far] = lead.facing === 1 ? [left + 9, left + 10] : [left - 1, left - 2]
-  paint(out, dot(BUBBLE), near, bottom + 1, out.height - 2, true)
-  paint(out, dot(BUBBLE), far, bottom + 2, out.height - 2, true)
+  put(dot(BUBBLE), near, bottom + 1)
+  put(dot(BUBBLE), far, bottom + 2)
 }
 
 // Gold motes drifting up from a Pokémon's feet and twinkling out above its head: it's ready to evolve.
 // They stay left of `right`, in the party's part of the band (never in the ₽ button's corner).
-function motes(out: Layers, { img, left, floor }: Placed, clip: number, t: number, seed: number, right: number) {
+function motes(
+  out: Layers,
+  { img, left, floor, glide }: Required<Placed>,
+  clip: number,
+  t: number,
+  seed: number,
+  right: number,
+) {
   const top = floor + 1 - img.height
   for (let j = 0; j < MOTES; j++) {
     const offset = Math.floor(((j * 0.618 + seed * 0.37) % 1) * MOTE_LIFE)
@@ -972,7 +967,11 @@ function motes(out: Layers, { img, left, floor }: Placed, clip: number, t: numbe
     const y = floor - Math.round(p * (img.height + 4))
     const color = p > 0.55 && (t + j) % 6 < 2 ? MOTE[2] : p < 0.25 ? MOTE[0] : MOTE[1]
     if (x >= 0 && x < Math.min(right, out.width) && y >= Math.max(0, top - 6) && y <= clip)
-      paint(out, dot(color ?? CLEAR), x, y, clip, false, HIDES_NONE)
+      paint(out, dot(color ?? CLEAR), x, y, clip, false, HIDES_NONE, {
+        ...glide,
+        left: x + glide.left - left,
+        floor: y + glide.floor - floor,
+      })
   }
 }
 
@@ -1054,18 +1053,47 @@ function land(width: number, rows: number, look: Look, t: number, scene: number)
 // `total`: how wide the whole picture is: the party keeps to the left `width` columns, the landscape (and a wild
 // visitor, who may use the button's corner while it is out) beyond.
 export function layersOf(s: Status, lefts: Pixels[], width: number, rows: number, look: Look, total: number): Layers {
-  const layers = land(total, rows, look, s.t, width)
-  const out: Layers = (figures = { layers, width: total, height: rows * 2 })
+  const under = land(total, rows, look, s.t, width)
+  const over = figuresOf(s, lefts, width, rows, look, total)
+  return { ...over, layers: [...under, ...over.layers], land: under.length }
+}
+
+/** `ago` of a tick before `s`, for who walks or hops: `was` is the step before it. */
+export function midway(was: Status, s: Status, ago: number): Status {
+  const amid = <T extends { x: number; stride: number }>(a: T, b?: T | null): T =>
+    // Further apart it did not walk there.
+    b && Math.abs(b.x - a.x) < 2 && b.stride <= a.stride
+      ? { ...a, x: a.x + (b.x - a.x) * ago, stride: a.stride + (b.stride - a.stride) * ago }
+      : a
+  const { mood, wild } = s
+  return {
+    ...s,
+    actors: s.actors.map((a, i) => {
+      const { roam } = a
+      return { ...amid(a, was.actors[i]), roam: { ...roam, age: Math.max(0, roam.age - ago) } }
+    }),
+    wild: wild && amid(wild, was.wild),
+    mood: mood?.kind === 'hop' || mood?.kind === 'cheer' ? { ...mood, t: Math.max(0, mood.t - ago) } : mood,
+  }
+}
+
+/** All of it but the landscape. Each layer that goes with a Pokémon has a `glide`, or it would shake on it as it walks. */
+export function figuresOf(s: Status, lefts: Pixels[], width: number, rows: number, look: Look, total: number): Layers {
+  const out: Layers = (figures = { layers: [], width: total, height: rows * 2, land: 0 })
   const ground = out.height - 2
   if (s.wild && s.wild.rustle > 0) rustle(out, s.wild.facing === 1 ? 0 : total - RUSTLE_COLUMNS, s.t)
   const night = look.phase === 'night' ? 0.85 : 1
   const lead = s.actors[0] ?? newScene()
   const leadLeft = lefts[0]
+  // How far the lead is off the pixel it is on, and with it all that keeps its distance to it.
+  const off = lead.x - Math.round(lead.x)
+  const beside = (left: number, floor: number): Glide => ({ id: 'party', left: left + off, floor })
 
   if (s.clones.length && leadLeft) {
     const mini = shrink(leadLeft, 2)
     const flipped = mirror(mini)
     const center = Math.round(lead.x) + Math.round(leadLeft.width / 2)
+    const on = lead.x + Math.round(leadLeft.width / 2) - (s.trail[0] ?? center)
     s.clones.forEach((born, i) => {
       const back = Math.round((leadLeft.width + mini.width) / 2) + 1 + (mini.width + 2) * i
       const at = s.trail[back] ?? center - lead.facing * back
@@ -1073,8 +1101,12 @@ export function layersOf(s: Status, lefts: Pixels[], width: number, rows: number
       const dir = ahead === at ? lead.facing : ahead > at ? 1 : -1
       const rise = Math.min(1, (s.t - born) / EMERGE)
       const sink = Math.round(mini.height * (1 - easeOut(rise)))
-      const lift = Math.floor((lead.stride + i * 1.3) / 2) % 2
-      paint(out, dim(dir === 1 ? flipped : mini, night), at - Math.round(mini.width / 2), ground + sink - lift, ground)
+      const stride = lead.stride + i * 1.3
+      const [left, floor] = [at - Math.round(mini.width / 2), ground + sink]
+      // On its way to the next column as far as the lead is.
+      const glide = { id: 'party', left: left + on * lead.facing * dir, floor: floor - gait(lead.v) * bob(stride, 4) }
+      const lift = Math.floor(stride / 2) % 2
+      paint(out, dim(dir === 1 ? flipped : mini, night), left, floor - lift, ground, false, NOBODY, glide)
     })
   }
 
@@ -1092,7 +1124,7 @@ export function layersOf(s: Status, lefts: Pixels[], width: number, rows: number
     const [first, last] = reach(lead.facing === 1 ? mirror(leadLeft) : leadLeft)
     const left = Math.round(lead.x)
     const stone = lead.facing === 1 ? left + last + 2 : left + first - 1 - rock.width
-    paint(out, dim(rock, night), stone, ground, ground)
+    paint(out, dim(rock, night), stone, ground, ground, false, NOBODY, beside(stone, ground))
   }
 
   // The campfire: logs that dim at night like the rest, flames that never do.
@@ -1104,7 +1136,9 @@ export function layersOf(s: Status, lefts: Pixels[], width: number, rows: number
   }
 
   const tops: number[] = []
-  const ready: (Placed & { seed: number })[] = []
+  // How much lower than its top each really is.
+  const drops: number[] = []
+  const ready: (Required<Placed> & { seed: number })[] = []
   // Last over the lead, so a Pokémon standing behind it never evolves out of sight.
   const evolving = s.mood?.kind === 'evolve' ? s.mood.actor : undefined
   const order = s.actors.map((_, i) => s.actors.length - 1 - i).filter(i => i !== evolving)
@@ -1116,31 +1150,32 @@ export function layersOf(s: Status, lefts: Pixels[], width: number, rows: number
     const facing = a.facing === 1 ? mirror(left) : left
     const p = pose(s, facing.height, i)
     const sprite = dim(scaleY(facing, p.scale), p.light * night)
-    const at: Placed = { img: sprite, left: Math.round(a.x) + p.shake, floor: ground - p.lift + p.sink }
-    if (look.ready?.[i]) ready.push({ ...at, seed: i })
-    paint(out, sprite, at.left, at.floor, ground, false, PARTY + i)
+    const drop = (drops[i] = p.lift - (p.rise ?? p.lift))
+    const at = { img: sprite, left: Math.round(a.x) + p.shake, floor: ground - p.lift + p.sink }
+    const glide = { id: 'party', left: a.x + p.shake, floor: at.floor + drop }
+    if (look.ready?.[i]) ready.push({ ...at, glide, seed: i })
+    paint(out, sprite, at.left, at.floor, ground, false, PARTY + i, glide)
     tops[i] = ground + 1 - sprite.height - p.lift + p.sink
+  }
+  // In the middle over a member's head, `half` its width to the left, its feet on row `floor`: for the tallest Pokémon that
+  // would be above the band, so it sinks onto the head instead, unless it `rises` from there.
+  const crown = (i: number, img: Pixels, half: number, floor: number, rises = false) => {
+    const x = (s.actors[i] ?? lead).x + (lefts[i]?.width ?? 0) / 2 - half
+    const least = rises ? -Infinity : img.height - 1
+    const glide = { id: 'party', left: x, floor: Math.max(least, floor + (drops[i] ?? 0)) }
+    paint(out, img, Math.round(x), Math.max(least, floor), out.height - 1, false, NOBODY, glide)
   }
 
   // Hidden while the party's "!" is up; back afterwards if Claude is still working.
   if (s.isWorking && !s.mood && !s.isCompacting && !s.alert && leadLeft && tops[0] !== undefined)
-    thoughtBubble(out, lead, leadLeft.width, tops[0], s.t)
+    thoughtBubble(out, lead, leadLeft.width, tops[0], s.t, (left, floor) => beside(left, floor + drops[0]!))
   if (s.alert > 0 || s.isBlocked)
-    s.actors.forEach((a, i) => {
-      const top = tops[i]
-      const w = lefts[i]?.width ?? 0
+    tops.forEach((top, i) => {
       const mark = { pixels: ALERT_GLYPH.map(v => (v === 2 ? ALERT_MARK : v ? BUBBLE : CLEAR)), width: 5, height: 6 }
-      // Resting on the head; for the tallest Pokémon in its startled hop that would be above the band, so it sinks
-      // onto the head instead (its bottom row is never above the glyph's height).
-      if (top !== undefined) paint(out, mark, Math.round(a.x + w / 2) - 2, Math.max(mark.height - 1, top))
+      crown(i, mark, 2, top)
     })
   // A box held over each head after an install, bobbing as they walk; a "?!" over the lead at a merge conflict.
-  if (s.boxes !== undefined)
-    s.actors.forEach((a, i) => {
-      const top = tops[i]
-      const w = lefts[i]?.width ?? 0
-      if (top !== undefined) paint(out, dim(BOX, night), Math.round(a.x + w / 2) - 2, Math.max(BOX.height - 1, top - 1))
-    })
+  if (s.boxes !== undefined) tops.forEach((top, i) => crown(i, dim(BOX, night), 2, top - 1))
   // A stash ahead of the lead, in front of the party: a Poké Ball on the ground, then sinking out of sight, then a heap of dirt over it.
   if (s.stash !== undefined && leadLeft) {
     const p = 1 - s.stash / STASH
@@ -1149,13 +1184,11 @@ export function layersOf(s: Status, lefts: Pixels[], width: number, rows: number
     const spot = lead.facing === 1 ? left + last + 2 : left + first - 1 - STASH_BALL.width
     if (p < STASH_SINK) {
       const sunk = p < STASH_DIG ? 0 : Math.round(((p - STASH_DIG) / (STASH_SINK - STASH_DIG)) * STASH_BALL.height)
-      paint(out, dim(STASH_BALL, night), spot, ground + sunk, ground)
-    } else paint(out, dim(MOUND, night), spot, ground, ground)
+      paint(out, dim(STASH_BALL, night), spot, ground + sunk, ground, false, NOBODY, beside(spot, ground + sunk))
+    } else paint(out, dim(MOUND, night), spot, ground, ground, false, NOBODY, beside(spot, ground))
   }
-  if (s.mood?.kind === 'confused' && tops[0] !== undefined && leadLeft)
-    paint(out, CONFUSED, Math.round(lead.x + leadLeft.width / 2) - 3, Math.max(CONFUSED.height - 1, tops[0] - 1))
-  if (s.mood?.kind === 'cringe' && tops[0] !== undefined && leadLeft)
-    paint(out, SQUINT, Math.round(lead.x + leadLeft.width / 2) - 3, Math.max(SQUINT.height - 1, tops[0] - 1))
+  if (s.mood?.kind === 'confused' && tops[0] !== undefined && leadLeft) crown(0, CONFUSED, 3, tops[0] - 1)
+  if (s.mood?.kind === 'cringe' && tops[0] !== undefined && leadLeft) crown(0, SQUINT, 3, tops[0] - 1)
 
   for (const fx of s.fx) {
     const age = fx.age / fx.life
@@ -1193,10 +1226,8 @@ export function layersOf(s: Status, lefts: Pixels[], width: number, rows: number
           paint(out, dot(SPARK[1] ?? 0xffffff), x + (dx ?? 0), y + (dy ?? 0), ground, true)
     }
     if (fx.kind === 'heart') {
-      const a = s.actors[fx.owner ?? 0] ?? lead
-      const w = lefts[fx.owner ?? 0]?.width ?? 0
       const rise = Math.floor(age * HEART_RISE)
-      paint(out, glyph(HEART, 5, HEART_RED), Math.round(a.x + w / 2) - 2, (tops[fx.owner ?? 0] ?? ground) - 1 - rise)
+      crown(fx.owner ?? 0, glyph(HEART, 5, HEART_RED), 2, (tops[fx.owner ?? 0] ?? ground) - 1 - rise, true)
     }
     if (fx.kind === 'z') {
       const actor = s.actors[fx.y] ?? lead

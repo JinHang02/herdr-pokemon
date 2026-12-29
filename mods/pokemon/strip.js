@@ -109,7 +109,7 @@ export const partsOf = (of        )           =>
  * @param viewOf the view that has these blocks, or null for none.
  */
 export function boxesOf(
-  { layers, width }                                  ,
+  { layers, width, land }                                           ,
   shown            ,
   isSlow = false,
   before                = null,
@@ -120,6 +120,7 @@ export function boxesOf(
   let hasLand = false
   for (const [i, layer] of layers.entries()) {
     const { img, left, top, tint, isLate, glide: to } = layer
+    const isLand = i === 0 && land !== 0
     const glide = to && {
       id: to.id,
       isSmooth: Boolean(to.isSmooth),
@@ -133,24 +134,26 @@ export function boxesOf(
     const file = shown?.(img, tint)
     const pictured = (path        ) => ({ path, w: sideOf(img.width), h: sideOf(img.height) })
     const picture = file && pictured(file.path)
-    if (i === 0) hasLand = !!file?.isLoaded
-    const shows = file?.isLoaded ? picture : i === 0 && before ? pictured(before) : null
-    // Under the landscape, where it loads unseen.
-    if (picture && !file.isLoaded) loading.push({ x: 0, y: 0, w: picture.w, h: picture.h, picture })
-    if (shows)
-      out.push({
-        x: left,
-        y: top,
-        w: img.width,
-        h: height < img.height ? height : shows.h,
-        picture: shows,
-        ...(glide && { glide }),
-      })
+    if (isLand) hasLand = !!file?.isLoaded
+    const shows = file?.isLoaded ? picture : isLand && before ? pictured(before) : null
+    const boxOf = (picture                             )      => ({
+      x: left,
+      y: top,
+      w: img.width,
+      h: height < img.height ? height : picture.h,
+      picture,
+      ...(glide && { glide }),
+    })
+    // It loads unseen under the landscape, or without one under its own blocks.
+    if (picture && !file.isLoaded)
+      if (land === 0) out.push(boxOf(picture))
+      else loading.push({ x: 0, y: 0, w: picture.w, h: picture.h, picture })
+    if (shows) out.push(boxOf(shows))
     else {
       // Its clouds would drift over the old night.
       if (i > 0 && before && img.width === layers[0] .img.width) continue
       if (isLate && (!hasLand || runsOf(img).length >= BLOCKS)) continue
-      const of = { img, height, tint, isLand: i === 0, isSlow: i === 0 && isSlow }
+      const of = { img, height, tint, isLand, isSlow: isLand && isSlow }
       const views = viewOf ? partsOf(of).map(viewOf) : [null]
       if (views.every(view => view !== null))
         for (const view of views) out.push({ x: left, y: top, w: img.width, h: height, view, ...(glide && { glide }) })

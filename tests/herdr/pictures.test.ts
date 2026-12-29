@@ -65,8 +65,8 @@ const at = (t: number, weather: 'clear' | 'rain' | 'snow' | 'fog' = 'clear') => 
 test('what stays the same from frame to frame is the same picture, and only a change is drawn again', () => {
   const [a, b] = [at(100, 'fog'), at(101, 'fog')]
   const kept = new Set(a.layers.filter(l => b.layers.some(m => m.img === l.img)).map(l => l.img))
-  // The landscape, the glints on the lake, the fog, the sun and the three of the party.
-  assert.equal(kept.size, 7)
+  // The landscape, the glints on the lake, the fog, the sun, the three of the party and the lead's bubble.
+  assert.equal(kept.size, 8)
   assert.ok(isSameScene(at(100), at(101)))
   assert.ok(!isSameScene(at(100), at(140)))
 })
@@ -77,7 +77,7 @@ test('the boxes of a visitor know its place between two pixels, and a move withi
     const wild = { x, facing: 1 as const, stride: 0, pause: 1, hasPaused: true, rustle: 0, ...of }
     return layersOf({ ...status, ...more, wild }, lefts, WIDTH, 14, { phase: 'day', wild: lefts[1]! }, TOTAL)
   }
-  const glides = (x: number) => boxesOf(visit(x)).flatMap(box => box.glide ?? [])
+  const glides = (x: number) => boxesOf(visit(x)).flatMap(({ glide }) => (glide?.id === 'wild' ? [glide] : []))
   assert.ok(glides(60.3).length > 20)
   for (const glide of glides(60.3))
     assert.deepEqual(glide, { id: 'wild', isSmooth: false, left: 60, top: 27, x: 60.3, y: 27 })

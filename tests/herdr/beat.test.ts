@@ -4,6 +4,7 @@ import { registerHooks } from 'node:module'
 import { test } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 
+import type { Layers } from '../../src/game/scene'
 import { ART, LIST } from '../game/world'
 import { save } from './opened'
 
@@ -19,6 +20,7 @@ const herdr = {
   reads: 0,
   opened: 0,
   px: 197,
+  agents: [] as object[],
   // Timers end on a multiple of this many ms.
   step: 1,
   runs: [] as string[],
@@ -41,7 +43,7 @@ const KIT = `
   export const settings = () => (h.reads++, { zoom: h.zoom }), theme = () => (h.reads++, {}), window = () => ({ visible: h.isVisible }), props = () => h.given
   export const checking = () => false, nextCommand = () => new Promise(() => {}), focused = () => null, closeOverlay = () => {}, openOverlay = () => (h.opened++, 'o1'), run = name => void h.runs.push(name), notify = () => {}, setShared = () => {}, shared = () => null
   export const layout = () => ({ children: [{ id: 'pokemon', hidden: h.isHidden, size: { px: h.px }, content: { mod: 'pokemon' } }] })
-  export const agents = () => [], panes = agents, terminals = agents, home = () => '/home', appHome = () => '/app'
+  export const agents = () => h.agents, panes = () => [], terminals = panes, machines = panes, home = () => '/home', appHome = () => '/app'
   export const exec = async cmd => (h.programs.push(cmd), { code: 0, stdout: '' }), readTextFile = async name => h.files[name] ?? null
   export const writeTextFile = async (name, text) => void (h.files[name] = text)`
 registerHooks({
@@ -52,7 +54,7 @@ registerHooks({
 })
 
 test('frames come evenly while the ball is there too, none while out of sight, and a leader dropped without a word stops nothing', async t => {
-  const { default: Pokemon } = await import('../../src/herdr/main')
+  const { default: Pokemon, WALK_PACE } = await import('../../src/herdr/main')
   const { game } = await import('../../src/herdr/game')
   const { runsOf } = await import('../../src/herdr/strip')
   let now = Date.UTC(2026, 11, 23, 4)
@@ -70,6 +72,16 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     render(): unknown
     press(element: string): void
     click(at: any): void
+    /** How often the strip itself was asked for, with its signs, and not only a view in it. */
+    wholes: number
+    /** Herdr measures it anew. */
+    resize(width: number): void
+    /** Herdr stops the drawing of who walks in it. */
+    stop(): void
+    /** When each of its two views was asked for, since this was last asked. */
+    parts(): Record<'land' | 'figures', number[]>
+    /** Who walks in it, as last drawn. */
+    shown(): Layers
     isDropped: boolean
   }
   // Herdr drops a closed copy's timers: the ones asked for while it ran something of that copy, whoever asked.
@@ -80,11 +92,19 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     const of: Copy = {
       frames: [],
       views: 0,
+      wholes: 0,
+      resize: width => void (copy.width = width),
+      stop: () => void (copy.cuts.figures.isCut = true),
       close: () => copy.close(),
       view: () => copy.view(),
       render: () => copy.render(cx),
       press: e => copy.press(e),
       click: at => copy.click(at, cx),
+      shown: () => copy.figures,
+      parts: () => {
+        const { land, figures } = copy.parts
+        return { land: land.asked.splice(0), figures: figures.asked.splice(0) }
+      },
       isDropped: false,
     }
     const cx: any = {
@@ -92,10 +112,14 @@ test('frames come evenly while the ball is there too, none while out of sight, a
       new: () => {
         if (isRefused) throw new Error('refused')
         of.views++
-        return { release: () => void of.views-- }
+        return { asked: [], release: () => void of.views-- }
       },
-      // A layer's view is no frame of the strip.
-      notify: (view?: object) => void (view || of.frames.push(now)),
+      // Its views asked for at once are drawn in one frame.
+      notify: (view?: { asked: number[] }) => {
+        if (view) view.asked.push(now)
+        else of.wholes++
+        if (of.frames.at(-1) !== now) of.frames.push(now)
+      },
       focus_handle: () => ({ release() {} }),
       timer: {
         after: (ms: number, fn: any) => {
@@ -202,11 +226,10 @@ test('frames come evenly while the ball is there too, none while out of sight, a
         const at = now
         if (target === 'shop') strip.press('shop')
         else {
-          const { scene } = strip.view() as any
-          const { left, top, img } = scene.layers.find((l: any) => l.who === LEAD)
+          const { img, glide } = strip.shown().layers.find(l => l.who === LEAD)!
           const [x, y] = runsOf(img)[0]!
-          // In the strip's pixels, 7 to one of the game's.
-          const spot = { x: (left + x + 0.5) * 7, y: (top + y + 0.5) * 7 }
+          // Where it is seen, between two pixels of the game's, 7 of the strip's to one.
+          const spot = { x: (glide!.left + x + 0.5) * 7, y: (glide!.floor + 1 - img.height + y + 0.5) * 7 }
           strip.click({ position: spot, local_position: spot })
         }
         // Its promises are done within the click, before any timer.
@@ -320,6 +343,49 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   play('work')
   await pass(90_000)
   assert.equal((game.state() as any).wild, null)
+
+  // In clear weather who walks is drawn more often, over a landscape that is drawn anew only when a cloud has moved.
+  const gapsOf = (all: number[]) => new Set(all.slice(1).map((at, i) => at - all[i]!))
+  play('day clear meadow')
+  play('work')
+  await pass(1000)
+  strip.parts()
+  strip.frames.length = 0
+  await pass(3000)
+  const { land, figures } = strip.parts()
+  assert.deepEqual(gapsOf(figures), new Set([100 * WALK_PACE]), 'at work in clear weather')
+  assert.ok(land.length > 2 && land.length < 15, `${land.length} landscapes in 3 s`)
+  assert.deepEqual(gapsOf(strip.frames), new Set([100 * WALK_PACE]), 'both in one frame')
+  // The same with one for each picture of who walks, and fewer drawings.
+  assert.ok((await timersOf(2000)) <= 40, 'timers a second in clear weather')
+  // The signs find their room by the strip's width: also where that changes by less than a column of the scene.
+  strip.wholes = 0
+  await pass(500)
+  assert.equal(strip.wholes, 0, 'the signs are drawn anew though nothing on them changed')
+  strip.resize(1623)
+  await pass(500)
+  assert.equal(strip.wholes, 1, 'the signs still lie as for the old width')
+  // An agent waits: all stand still, and are not drawn again, but for the clouds behind them.
+  await pass(2500)
+  herdr.agents = [{ address: 't1', status: 'blocked', focused: true, app: 'claude' }]
+  await pass(3000)
+  strip.parts()
+  await pass(3000)
+  const still = strip.parts()
+  assert.ok(still.figures.length === 0 && still.land.length < 15, `${still.figures.length} drawn of nobody walking`)
+  strip.stop()
+  await pass(1000)
+  assert.equal(strip.parts().figures.length, 1, 'a stopped drawing is made up for, though nobody walks')
+  herdr.agents = []
+  // Strolling half as often; where nothing has moved there is no picture.
+  await pass(8000)
+  strip.parts()
+  await pass(10_000)
+  const gapsNow = [...gapsOf(strip.parts().figures)]
+  assert.ok(
+    gapsNow.includes(200 * WALK_PACE) && gapsNow.every(gap => gap % (200 * WALK_PACE) === 0),
+    `strolling: ${gapsNow}`,
+  )
 
   // Neither when the party stops for a moment, as it does by chance.
   let seed = 7

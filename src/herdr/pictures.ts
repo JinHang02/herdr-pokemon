@@ -38,6 +38,8 @@ export type Pictures = {
   before(img: Pixels, scale: number): string | null
   /** Whether an old landscape stands: it must be drawn on until the new one shows, though nothing else changes. */
   isBehind(): boolean
+  /** Whether the last render had all it asked for as pictures; if not, it is to be drawn again with the next change. */
+  isWhole(): boolean
   /** Says that Herdr stopped a drawing: the landscape is drawn simpler for a while. */
   stopped(): void
   /** Says that a render begins, if it asks for no picture. */
@@ -74,6 +76,7 @@ export function createPictures(
   const wanted: (() => void)[] = []
   let fresh: File[] = []
   let isDrawing = false
+  let isWhole = true
   let since = 0
   let isLong = false
   type Land = { img: Pixels; scale: number }
@@ -141,9 +144,10 @@ export function createPictures(
       return file?.isLoaded ? file.path : (old = null)
     },
     isBehind: () => old !== null,
+    isWhole: () => isWhole,
     stopped: () => void (slowUntil = now() + SLOW_MS),
     begin() {
-      if (!isDrawing) since = now()
+      if (!isDrawing) [since, isWhole] = [now(), true]
       isDrawing = true
     },
     of(img, scale, tint) {
@@ -161,6 +165,7 @@ export function createPictures(
           mine.file = fileOf(svg, sideOf(img.width) * sideOf(img.height) * scale ** 2 * BYTES)
         })
       const { file } = mine
+      isWhole &&= hasLoaded(file)
       if (!file?.isWritten) return null
       file.usedAt = ++uses
       if (!file.shownAt) fresh.push(file)
