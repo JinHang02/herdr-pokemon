@@ -239,7 +239,7 @@ const theirsIn = (text        ) =>
 const MARK = '// Made by “Pokémon: connect agents”'
 /** Pi's extension. What it does is in the mod, so an update of the mod needs no other file here. */
 export const extensionOf = (script        ) => `${MARK} in Herdr.
-// “Pokémon: disconnect agents” takes it away again.
+// “Pokemon: disconnect agents” takes it away again.
 // It tells your Pokémon how Pi's commands went.
 // Outside Herdr, or without the mod, it does nothing.
 import { pathToFileURL } from 'url'
@@ -363,7 +363,7 @@ export async function apply(io     , plan      )                {
   const now = await planFor(io, plan.agent, plan.how)
   if (now.refusal) throw new Error(now.refusal)
   if (now.text !== plan.text || now.next !== plan.next)
-    throw new Error(`The file has changed meanwhile. Nothing was written. Choose “Pokémon: ${plan.how} agents” again.`)
+    throw new Error(`The file has changed meanwhile. Nothing was written. Choose “Pokemon: ${plan.how} agents” again.`)
   if (plan.next !== null) return io.write(plan.file, plan.next, plan.text)
   const { code, stderr } = await io.exec('rm', [plan.file], { timeout: 5000 })
   if (code) throw new Error(`The file can't be deleted: ${stderr?.trim()}`)

@@ -53,8 +53,8 @@ export function wordsFor(asks      ) {
       : {
           title: `Choose your first partner in ${region}`,
           text: 'You choose once. The other two can still turn up in the wild.',
-          keys: '← → look   Enter chooses   x is for later   or type choose <name> in Pokémon…',
-          idle: 'Click one, or type choose <name> in Pokémon… ✕ is for later.',
+          keys: '← → look   Enter chooses   x is for later   or type choose <name> in Pokemon…',
+          idle: 'Click one, or type choose <name> in Pokemon… ✕ is for later.',
         }
   }
   if (asks.isConfirming) {
@@ -64,8 +64,8 @@ export function wordsFor(asks      ) {
       text: `${WIPED} You start again in Kanto with ₽3,000 and a new first partner. This can't be undone.`,
       no: asks.isRestart ? 'Keep playing' : 'Keep my save',
       yes: 'Wipe and start',
-      keys: `n is no   x closes   for yes, click it or type ${typed} in Pokémon…`,
-      idle: `Click an answer, or type ${typed} in Pokémon…`,
+      keys: `n is no   x closes   for yes, click it or type ${typed} in Pokemon…`,
+      idle: `Click an answer, or type ${typed} in Pokemon…`,
     }
   }
   const { owned, seen, balance } = asks.summary ?? {}
@@ -74,8 +74,8 @@ export function wordsFor(asks      ) {
     text: asks.summary
       ? `Your save: ${commas(owned )} Pokémon, ${commas(seen )} seen, ₽${commas(balance )}.`
       : 'Choose what happens to your save.',
-    keys: '← → look   Enter chooses   x is for later   or type keep or fresh in Pokémon…',
-    idle: 'Click one, or type keep or fresh in Pokémon… ✕ is for later.',
+    keys: '← → look   Enter chooses   x is for later   or type keep or fresh in Pokemon…',
+    idle: 'Click one, or type keep or fresh in Pokemon… ✕ is for later.',
   }
 }
 
