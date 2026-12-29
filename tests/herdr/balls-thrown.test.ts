@@ -212,6 +212,24 @@ test("the count doesn't tell a catch before the ball has shut, and a ball that o
   assert.match(news(b).at(-1)!, /^Gotcha! .* That was your last Great Ball\. The free Poké Ball flies next\.$/)
 })
 
+test('sent to rest while the ball wobbles, the count has it used up, and the catch is told once they are back', async t => {
+  const { all, meets, throws, until, asked, bagOf, ends } = await shared(t, { bag: { 'great-ball': 2 } })
+  const [a] = all as any
+  const owned = () => a.desk().bag.find((i: any) => i.id === 'great-ball').count
+  a.use('great-ball')
+  await meets(a, 'eevee')
+  await throws(a)
+  await until(() => bagOf()['great-ball'] === 1, 'it is kept')
+  assert.equal(owned(), 2, 'the ball is still shut')
+  await asked(a.command('pokemon', 'off'))
+  assert.equal(owned(), 1)
+  news(a)
+  await asked(a.command('pokemon', 'on'))
+  await ends(a)
+  assert.equal(owned(), 1)
+  assert.deepEqual(news(a), ['Gotcha! Eevee was caught! It joined your party.'])
+})
+
 test('two of a kind right after each other: the second is the last, though it is saved first', async t => {
   const { all, meets, throws, until, bagOf, ends } = await shared(t, { bag: { 'great-ball': 2 } })
   const [, b] = all as any

@@ -4037,9 +4037,9 @@ function takeBall(s: Save, it: Spent): Save {
   return takeFromBag(s, it.ball)
 }
 // `s` with the Bag as it is shown: a ball that opened is gone at once, however long its write takes, and one still shut
-// is there, or the count would tell of the catch before the ball does.
+// is there, or the count would tell of the catch before the ball does. While they rest no ball is seen.
 function asShown(s: Save): Save {
-  const isEarly = catching && (catching.left ?? -1) >= 0 && isTaken(s, catching)
+  const isEarly = !s.isOff && catching && (catching.left ?? -1) >= 0 && isTaken(s, catching)
   const now = opened.reduce((all, it) => (isTaken(s, it) ? all : takeFromBag(all, it.ball)), s)
   return isEarly ? { ...now, bag: { ...now.bag, [catching!.ball]: (now.bag?.[catching!.ball] ?? 0) + 1 } } : now
 }
