@@ -82,18 +82,19 @@ const once =    (make         ) => {
 const formAfter = (s       , form        ) => evolvedForm(s, form, formsOf(s.species))
 
                                                           
+/** Whether the forms of `species` that `all` its stages lead one of `form` to are only looks. */
+export const isLooks = (all         , species        , form        ) =>
+  all.length > MAX_FORM_PICKS &&
+  new Set(all.flatMap(s => (s.species === species ? [formAfter(s, form)] : []))).size > MAX_FORM_PICKS
 // The species and forms `some` of its stages lead to, those that are only looks as one.
 function targets(some         , { species: from, form, gender }         ) {
   const all = stagesOf(from, form, gender)
-  const isLooks = (species        ) =>
-    all.length > MAX_FORM_PICKS &&
-    new Set(all.flatMap(s => (s.species === species ? [formAfter(s, form)] : []))).size > MAX_FORM_PICKS
   return unique(
     some.map(s => {
       const only = gender === undefined ? onlyFor(from, form, s) : undefined
       return {
         species: s.species,
-        form: isLooks(s.species) ? 'regular' : formAfter(s, form),
+        form: isLooks(all, s.species, form) ? 'regular' : formAfter(s, form),
         ...(only ? { only } : {}),
       }
     }),
