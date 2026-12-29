@@ -615,6 +615,9 @@ const refreshShown = () => {
   shown.filter(isOver).forEach(it => it.hide())
   shown = shown.filter(it => !isOver(it))
   if (!asks && held.size && !hasDesk) tellHeld()
+  // Of what asks for a click, only what can still be shown is remembered: a visitor comes every few minutes.
+  for (const text of asksClick.keys())
+    if (text !== asks && !held.has(text) && !shown.some(it => it.text === text)) asksClick.delete(text)
 }
 
 export const game = {

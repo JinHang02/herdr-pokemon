@@ -1342,3 +1342,15 @@ test('no answer for 40 s: the next change can be asked for, and it is said that 
   assert.deepEqual([answer!.isDone, answer!.isUnsure], [false, true])
   assert.match(answer!.text, /may have been saved/)
 })
+
+test('a thousand visitors leave nothing behind of what their messages asked for', async t => {
+  const { game, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  const { askText, asksClick } = (await import(
+    `../../src/game/register.ts?test=${copies()}`
+  )) as typeof import('../../src/game/register')
+  for (let level = 1; level <= 1000; level++) game.toast(askText({ name: 'Abra', level, ball: 'a ball' }))
+  // Those still on the screen, until the strip is drawn again.
+  await until(() => asksClick.size <= 10)
+})
