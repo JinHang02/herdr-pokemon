@@ -190,7 +190,7 @@ function worksOn(i           , desk      )                                      
     const times = new Map(i.fits.map(f => [f.id, f.when]))
     for (const { id, kind } of [...inParty, ...inBox])
       if (times.get(id)) notes.push(`${kind} evolves only ${times.get(id)}.`)
-    notes.push('Anyone in your party can hold it.')
+    notes.push('Any Pokémon can hold it.')
   } else if (!choices.length)
     notes.push(`None of yours can use it now${i.isPartial ? ', as far as this version knows' : ''}.`)
   return { title: isGiven ? 'Give it to' : 'Works on', choices, notes: [...new Set(notes)] }
@@ -482,7 +482,7 @@ function sheet(hands                  )          {
             ui,
             item === FREE
               ? 'It also flies when the ball in use would do no better.'
-              : 'It flies only when it beats the free Poké Ball, and a miss costs nothing. So none is wasted.',
+              : 'It flies only when it beats the free Poké Ball. One that misses comes back, one that hits is used up.',
           )),
       state &&
         (() =>

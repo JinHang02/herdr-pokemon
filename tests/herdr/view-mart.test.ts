@@ -165,7 +165,7 @@ test('what works on yours: a button for one owned, a link for the others, or tha
   const claw = (bag: Record<string, number>) =>
     ware(having({ party: SAVES.kanto.party, bag }), 'razor-claw').works.title
   assert.deepEqual([egg.title, claw({ 'razor-claw': 1 }), claw({})], ['Give it to', 'Give it to', 'Works on'])
-  assert.deepEqual(egg.notes, [`${held.name} holds one already.`, 'Anyone in your party can hold it.'])
+  assert.deepEqual(egg.notes, [`${held.name} holds one already.`, 'Any Pokémon can hold it.'])
   assert.deepEqual(ware(none, 'lucky-egg').works.choices, [])
   assert.deepEqual(labels(ware(kanto, 'rare-candy').works.choices), [
     'Charmeleon, Lv\u00a024',
@@ -192,7 +192,7 @@ test('when an item works is said before it is paid for', () => {
   assert.deepEqual(ware(having({ party, box: [hisui], bag: {} }), 'razor-claw').works.notes, [
     'Sneasel evolves only at night.',
     'Sneasel (Hisui) evolves only by day.',
-    'Anyone in your party can hold it.',
+    'Any Pokémon can hold it.',
   ])
   // Every one there is, of all the species; a Sweet works at any time.
   const timed = desk.shelf().flatMap(i => labels(ware(desk, i.id).uses).filter(label => label.includes('only ')))
@@ -513,7 +513,7 @@ test("a ball's page says how it does now, and has the button that takes it into 
     const from = it.texts.lastIndexOf('Balls')
     return { ...it, page: it.texts.slice(from + 1) }
   }
-  const RULES = 'It flies only when it beats the free Poké Ball, and a miss costs nothing. So none is wasted.'
+  const RULES = 'It flies only when it beats the free Poké Ball. One that misses comes back, one that hits is used up.'
   const money = ["You'll have ₽40,600 left", '10', 'Max 41', '1', 'Buy for ₽1,000']
   const night: Moment = { phase: 'night', wild: null }
   const dusk = (bag: Record<string, number>, ball: string, moment: Moment) =>
