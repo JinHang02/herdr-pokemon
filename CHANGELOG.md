@@ -8,7 +8,9 @@
 - Your money stands at the right of the strip, with what you just earned beside it.
 - In the PC Box window you find a Pokémon by its name or nickname and swap it into the party by a click, a key or a drag. In a window's search, Enter goes to the first one found. Undo takes back the last swap or move.
 - The Pokédex window shows how far each region is, the family of each Pokémon and how it evolves, and where to look for one you miss. The Mart shows what an item does for yours. The map has the tickets, the crossing and the first partners.
-- The windows have large pictures of Pokémon and items, loaded when they are first seen, 100 MB at most. All 43 items have their real pictures.
+- The windows have large pictures of Pokémon and items, loaded when they are first seen, 100 MB at most. All 48 items have their real pictures.
+- Better balls: the Mart sells Great, Ultra, Net, Dusk and Timer Balls, and the Poké Ball stays free. While a wild Pokémon is out, the sign in the money's place shows the ball that flies next; point at it to see your other balls with their chances, and click one to use it. A ball that misses comes back, one that would do no better than the free one stays in the Bag, and each computer of a shared party keeps its own choice.
+- While a wild Pokémon is out, the game shows one message at a time. What nobody had time to read comes once it is gone.
 - Wild Pokémon wait while a window is open. A window takes the game's last message off the screen, and tells it again after it closes when there was no time to read it.
 - From the windows a Pokémon evolves without a net too: what evolves into what is in the mod.
 - Computers that share a party have to be updated together: see docs/UPDATE.md.

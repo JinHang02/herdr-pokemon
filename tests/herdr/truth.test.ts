@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
 
+import { BALLS, ballsNow } from '../../src/game/catch'
 import { FRIENDSHIP_MS } from '../../src/game/evolution'
 import { befriend, WORK_MS } from '../../src/game/friendship'
 import { itemById, MAX_BAG } from '../../src/game/items'
@@ -245,6 +246,18 @@ test('docs/PLAY.md tells the rules with the numbers of the game', () => {
     `holds ${MAX_BAG} of each item, the PC Box ${MAX_BOX} Pokémon`,
   ])
     assert.ok(guide.includes(rule), rule)
+  // The table of the balls: the price, and the chance as the strip shows it.
+  const chances = (phase: 'day' | 'night', type: string, broke: number) =>
+    ballsNow({}, '', { phase, wild: { name: '', types: [type], rate: SPECIES.squirtle!.rate, broke } }).rows.map(
+      r => `${Math.round(r.chance! * 100)}%`,
+    )
+  const [plain, best] = [chances('day', 'fire', 1), chances('night', 'water', 3)]
+  Object.keys(BALLS).forEach((id, i) => {
+    const price = itemById(id) ? cost(id) : 'free'
+    const chance = id === 'timer-ball' ? `${plain[i]} to ${best[i]}` : best[i]
+    const name = itemById(id)?.name ?? 'Poké Ball'
+    assert.match(guide, new RegExp(`^\\| ${name} +\\| ${price} +\\|.*\\| ${chance} +\\|$`, 'm'), name)
+  })
   const pair = [boxed('plain', 'eevee', 1), boxed('bell', 'eevee', 1, { heldItem: 'soothe-bell' })]
   const together = { at: 1, ms: {} }
   for (const { ...ms } of [

@@ -5,7 +5,7 @@ Your Pokémon walk in a strip under your terminals in the [Herdr](https://herdr.
 ![Pikachu, Charmander and Eevee in a strip under a terminal in Herdr, with Menu open into its five pages at the left, the money at the right, and a Poké Ball at the right end of the status row](preview.png)
 
 - **One party for every agent** that Herdr shows: Claude Code, Codex, Pi and any other.
-- **A whole little game:** levels, evolutions, wild Pokémon to catch, 43 items, and windows for your party, the Pokédex, the PC Box, the Mart and a map of eight regions.
+- **A whole little game:** levels, evolutions, wild Pokémon to catch, 48 items, and windows for your party, the Pokédex, the PC Box, the Mart and a map of eight regions.
 - **Day and night, weather and the real phase of the moon** behind them.
 
 ![The menu of a Pikachu that was clicked: summary, item, pet, evolve, swap, nickname, move to PC, release](docs/menu.png)

@@ -4,16 +4,16 @@ This is for the person who plays, once the mod is [installed](INSTALL.md).
 
 ## The strip
 
-| Do this                               | And                                                              |
-| ------------------------------------- | ---------------------------------------------------------------- |
-| Click a Pokémon                       | its menu opens: summary, items, pet, evolve, nickname, PC Box    |
-| Click a wild Pokémon                  | you throw a Poké Ball                                            |
-| Point at **Menu**, top left           | it opens into Party, Pokédex, PC Box, Mart and Region: click one |
-| Click **Menu**                        | the same, and it stays open until you click it or the strip      |
-| Click the coin, top right             | the Mart opens; it shows your ₽, and what you just earned        |
-| Drag the strip's upper edge           | it snaps to small or normal, as **Pokemon: switch size** does    |
-| Click the Poké Ball in the status row | the strip hides or shows; the agents still earn XP               |
-| Right-click that Poké Ball            | the windows open where you left them                             |
+| Do this                               | And                                                                |
+| ------------------------------------- | ------------------------------------------------------------------ |
+| Click a Pokémon                       | its menu opens: summary, items, pet, evolve, nickname, PC Box      |
+| Click a wild Pokémon                  | you throw a Poké Ball, or [a better one you bought](#better-balls) |
+| Point at **Menu**, top left           | it opens into Party, Pokédex, PC Box, Mart and Region: click one   |
+| Click **Menu**                        | the same, and it stays open until you click it or the strip        |
+| Click the coin, top right             | the Mart opens; it shows your ₽, and what you just earned          |
+| Drag the strip's upper edge           | it snaps to small or normal, as **Pokemon: switch size** does      |
+| Click the Poké Ball in the status row | the strip hides or shows; the agents still earn XP                 |
+| Right-click that Poké Ball            | the windows open where you left them                               |
 
 On a narrow strip, Menu shows the five as pictures without their names. The status row is the thin row at the bottom of the window or the sidebar, if your layout has one. In a menu the arrow keys choose, Enter presses and Escape closes.
 
@@ -27,7 +27,24 @@ On a narrow strip, Menu shows the five as pictures without their names. The stat
 2. The grass rustles, then it steps out, and a message says who appeared. It crosses the strip once, stops for a moment in the middle, and is gone. The ₽ are off the strip until then. **Click it as soon as it stands there**, on its body: a click beside it, or on one of yours in front of it, misses.
 3. Three wobbles, and it is caught. If it breaks free, it mostly stays: click it again. Sometimes it runs away.
 
-Balls are free and never run out; one flies at a time. Catching and petting need a mouse or a trackpad. The one you caught joins the party while that has fewer than three, else it goes to the PC Box. With both full, no ball is thrown. Which Pokémon come depends on the region, the place, the time of day and the moon.
+A Poké Ball is free and never runs out; one ball flies at a time. Catching and petting need a mouse or a trackpad. The one you caught joins the party while that has fewer than three, else it goes to the PC Box. With both full, no ball is thrown. Which Pokémon come depends on the region, the place, the time of day and the moon.
+
+### Better balls
+
+The Mart sells five more on its **Balls** shelf. The last column is the chance of one that hits, on a Pokémon as hard to catch as Charmander or Squirtle; many others are easier, and a Pidgey never gets out of any ball.
+
+| Ball       | Price  | It is better                                     | Its chance |
+| ---------- | ------ | ------------------------------------------------ | ---------- |
+| Poké Ball  | free   |                                                  | 18%        |
+| Great Ball | ₽300   | always                                           | 26%        |
+| Ultra Ball | ₽600   | always                                           | 35%        |
+| Net Ball   | ₽1,000 | on Bug and Water types                           | 62%        |
+| Dusk Ball  | ₽1,000 | from 5 pm to 5 am                                | 53%        |
+| Timer Ball | ₽1,000 | once this Pokémon broke free, and more each time | 35% to 71% |
+
+- **Choose one** on its page in the Mart with **Use this ball**, or while a wild Pokémon is out: the sign at the top right of the strip, where your ₽ are otherwise, then shows the ball that flies next. Point at it, or click it, and your other balls come out with their chances; click one to use it. The sign is there once you own one.
+- **None is wasted.** A ball that misses comes back, and one that would do no better than the free one stays in the Bag: the Poké Ball flies in its place. A ball that hits is used up, caught or not.
+- In a [shared party](SHARE.md) the balls are everyone's, and each computer keeps its own choice.
 
 ## The rules in numbers
 
