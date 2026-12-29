@@ -37,12 +37,19 @@ function lowest(species        , form = 'regular')         {
   return Math.max(reachedAt(species) ?? first, tier === 'common' ? 0 : LEGENDARY, from ? lowest(from) : 0)
 }
 
+// Worked out once a kind: a box of 960 asks for each at every look, and Herdr cuts long work off.
+const ranges = new Map                          ()
 /** The lowest and the highest level one comes with: never one at which it evolves. */
 export function levelsOf(species        , form        )                   {
   if (!Object.hasOwn(SPECIES, species)) return [STARTER_LEVEL, STARTER_LEVEL]
-  const low = lowest(species, form)
-  const high = Math.min(low + SPAN, nextLevel(species, form) - 1)
-  return [Math.min(low, high), high]
+  const key = `${species} ${form}`
+  let range = ranges.get(key)
+  if (!range) {
+    const low = lowest(species, form)
+    const high = Math.min(low + SPAN, nextLevel(species, form) - 1)
+    ranges.set(key, (range = [Math.min(low, high), high]))
+  }
+  return range
 }
 
 /** Which of them this one comes with: always the same for the same id. */
