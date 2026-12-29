@@ -28,7 +28,7 @@ const topOf = (isLow         ) => EDGE + SIGN_HEIGHT + 2 + (isLow ? SIGN_HEIGHT 
 export const LOW = EDGE + SIGN_HEIGHT + EDGE
 
                                                                                                                
-                                                            
+                                                                           
 
 const inkOf = (hp        )        => (hp > 50 ? '#6fdc8c' : hp > 20 ? '#ffc83d' : '#ff7a6b')
 const bar = (id        , hp        , w        , h        ) =>
@@ -60,6 +60,17 @@ function spread                                       (signs     , room        )
   return signs
 }
 
+const cutName = (text        , ink       , w        ) => words(text, ink).w(w).overflow_hidden().text_ellipsis()
+/** The most each name may take that they all share `room`: the short ones leave the rest to the long. */
+function share(widths          , room        ) {
+  for (const [i, w] of [...widths].sort((a, b) => a - b).entries()) {
+    const each = room / (widths.length - i)
+    if (w > each) return Math.floor(each)
+    room -= w
+  }
+  return Infinity
+}
+
 /**
  * The signs that go with those they belong to, in points of the scene.
  * @param room how much of the scene is to be seen across.
@@ -72,35 +83,48 @@ export function tagsOf(fight            , { spots, width, height }        , room
   const out          = []
   const { foe, party } = fight
   // On a narrow strip the names at their feet go.
-  const feet = party.flatMap((it, i) => {
+  const named = party.flatMap((it, i) => {
     const spot = spots.party[i]
     // One has left the party, and the next is not there yet.
     if (!spot || !it.name) return []
     const [name, level] = [width >= 100 ? it.name : '', `Lv ${it.level}`]
+    const wide = name ? textWidth(name, 11) : 0
     const last = it.isDown ? textWidth('resting', 11) : 34
-    const w = 10 + (name ? textWidth(name, 11) + 5 : 0) + textWidth(level, 11) + 5 + last
+    const rest = 10 + (name ? 5 : 0) + textWidth(level, 11) + 5 + last
+    return [{ i, it, spot, name, level, wide, rest }]
+  })
+  const most = share(
+    named.map(it => it.wide),
+    named.reduce((left, it) => left - it.rest - 2, room - 2),
+  )
+  const feet = named.map(({ i, it, spot, name, level, wide, rest }) => {
+    const w = rest + Math.min(wide, most)
+    const says = wide > most ? `${name}, ${level}` : undefined
     const children = [
-      ...(name ? [words(name, '#ffffff')] : []),
+      ...(name ? [says ? cutName(name, '#ffffff', most) : words(name, '#ffffff')] : []),
       words(level, LEVEL),
       it.isDown ? words('resting', RESTING) : bar(`tag-${i}-hp`, it.hp, 34, 6),
     ]
-    return [{ i, w, left: spot.x * P - w / 2, children }]
+    return { i, w, left: spot.x * P - w / 2, children, says }
   })
-  for (const { i, w, left, children } of spread(feet, room))
-    out.push({ tag: { id: `tag-${i}`, who: i, left, top: ground - 14, w, h: 14 }, size: 11, children })
+  for (const { i, w, left, children, says } of spread(feet, room))
+    out.push({ tag: { id: `tag-${i}`, who: i, left, top: ground - 14, w, h: 14 }, size: 11, children, says })
   // Whole as long as any of its Pokémon is in sight.
   if (foe && spots.foe && Math.abs(spots.foe.x * P - room / 2) < (room + spots.foe.width * P) / 2) {
     const { x, up, isSmooth } = spots.foe
     const level = `Lv ${foe.level}`
-    const w = 14 + (foe.isShiny ? 18 : 0) + textWidth(foe.name, 12.5) + 5 + textWidth(level, 12.5) + 5 + 52
+    const rest = 14 + (foe.isShiny ? 18 : 0) + 5 + textWidth(level, 12.5) + 5 + 52
+    const [wide, most] = [textWidth(foe.name, 12.5), room - 4 - rest]
+    const w = rest + Math.min(wide, most)
     const left = Math.max(2, Math.min(room - w - 2, x * P - w / 2))
     const top = Math.max(least, ground - up * P - 20)
     out.push({
       tag: { id: 'tag-wild', who: 'wild', left, top, w, h: 18, isSmooth },
       size: 12.5,
+      says: wide > most ? `${foe.name}, ${level}` : undefined,
       children: [
         ...(foe.isShiny ? [icon('shiny', 13, GOLD.fill)] : []),
-        words(foe.name, FOE),
+        wide > most ? cutName(foe.name, FOE, most) : words(foe.name, FOE),
         words(level, LEVEL),
         bar('tag-wild-hp', foe.hp, 52, 7),
       ],
@@ -123,8 +147,10 @@ export function tagsOf(fight            , { spots, width, height }        , room
 
 /** @param ms how long what glides takes to its new place, as in `scene`. */
 export const drawTags = (tags         , ms        )            =>
-  tags.map(({ tag: { id, left, top, w, h, isSmooth }, size, children }) =>
+  tags.map(({ tag: { id, left, top, w, h, isSmooth }, size, children, says }) =>
     h_flex()
+      // Only of a name that is cut: the rest is read as it stands.
+      .when(says !== undefined, el => el.accessibility_label(says ))
       // The same element at rest and in motion, or its bar would jump.
       .id(id)
       .absolute()
