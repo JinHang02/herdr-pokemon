@@ -453,6 +453,7 @@ function sheet(hands                    )          {
             ),
           ),
         bar(ui, {
+          family: 'region',
           total: row.total,
           seen: row.seen,
           caught: row.caught,
@@ -488,7 +489,7 @@ function sheet(hands                    )          {
                 .child(
                   bar(ui, {
                     ...of,
-                    family: 'region',
+                    family: 'party',
                     isThin: true,
                     speech: `${of.seen} of the ${of.total} needed seen`,
                   }),
