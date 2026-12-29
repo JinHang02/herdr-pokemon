@@ -190,6 +190,22 @@ test('the lift: XP earned counts towards the level, nobody goes down, and a seco
   expect(levelsIn(lifted(huge))[0]).toBeGreaterThan(9)
 })
 
+test('the lift: one with an Everstone keeps it, level 100 stays, and a species of a later mod is not lost', () => {
+  const party = [
+    low('charmander', { heldItem: 'everstone' }),
+    low('pidgey', { xp: xpForLevel(100) }),
+    low('nobody', { evolutions: 1 }),
+  ]
+  const after = lifted({ ...emptySave(), party }).party
+  expect(after.map(m => [m.species, m.heldItem, level(m.xp) >= 5])).toEqual([
+    ['charmander', 'everstone', true],
+    ['pidgey', undefined, true],
+    ['nobody', undefined, true],
+  ])
+  expect(after[1]).toBe(party[1])
+  expect(level(after[2]!.xp)).toBe(5)
+})
+
 // 112 Pokémon, 103 of them at no XP, as after some weeks of play: wild ones of every kind, three partners.
 function played(): Save {
   const kinds = NAMES.filter((_, i) => i % 8 === 0).slice(0, 109)
