@@ -200,6 +200,7 @@ function release(s      , ledgers         , { id, as, name, place }             
  * @param shed who comes along (Shedinja, as Nincada evolves by level), with its level and shininess, where there is room.
  * @param extra its XP in the ledgers.
  * @param shedId its id: the same however often the change is made.
+ * @returns `aside`: what else is to be told of it, after the sentence of what it became.
  */
 export function grow(
   s      ,
@@ -207,7 +208,7 @@ export function grow(
   next       ,
   to                                                            ,
   { given, shed, extra = 0, shedId = newId() }                                                                   ,
-)                                   {
+)                                {
   const now = Date.now()
   const { next: _, heldItem, isAnnounced: __, ...kept } = m
   // A held item that made it evolve is used up; any other stays held.
@@ -225,7 +226,7 @@ export function grow(
   // The species it becomes counts as caught, as one caught with a Poké Ball does.
   const seen = recordCaught(recordSeen(given ? takeFromBag(s, given) : s, species, isShiny, now), species, now)
   const after = withMember(seen, grown)
-  if (!shed) return { save: after, shedText: '' }
+  if (!shed) return { save: after, aside: heldItem && !keeps ? ` It used up its ${itemName(heldItem)}.` : '' }
   const shedinja         = {
     id: shedId,
     species: shed.species,
@@ -241,10 +242,10 @@ export function grow(
   const found = recordCaught(recordSeen(after, shed.species, isShiny, now), shed.species, now)
   const stored = storeCaught(found, shedinja)
   if (!stored.isStored)
-    return { save: after, shedText: ` ${name} didn't come along: there's no more room in your PC Box.` }
+    return { save: after, aside: ` ${name} didn't come along: there's no more room in your PC Box.` }
   return {
     save: stored.save,
-    shedText: stored.isInParty ? ` ${name} joined your party!` : ` ${name} went to the PC Box.`,
+    aside: stored.isInParty ? ` ${name} joined your party!` : ` ${name} went to the PC Box.`,
   }
 }
 
@@ -283,13 +284,13 @@ function evolve(
   const to = { species: next.species, form: formOf(next), isShiny: m.isShiny, evolvedAt: now }
   const shed = next.way.kind === 'level' ? stages.find(st => st.way.kind === 'shed') : undefined
   const extra = extraXp(ledgers, s.folded, s.foldedXp)[m.id] ?? 0
-  const { save, shedText } = grow(s, m, next, to, {
+  const { save, aside } = grow(s, m, next, to, {
     ...(act.item ? { given: act.item } : {}),
     ...(shed ? { shed } : {}),
     extra,
     shedId,
   })
-  return done(save, `${name} evolved into ${displayName(to.species, to.form)}!${shedText}`)
+  return done(save, `${name} evolved into ${displayName(to.species, to.form)}!${aside}`)
 }
 
 // `standingOf`: a save as the windows would read it.

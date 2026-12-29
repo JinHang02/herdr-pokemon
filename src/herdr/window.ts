@@ -5,6 +5,7 @@ import type { Element } from 'gpui-kit'
 
 import type { Act, Answer, Desk, EvoStep, Growth, Into, Mon } from '../game/desk'
 import { no, regionIn } from '../game/desk-read'
+import { stagesOf } from '../game/evolutions'
 import { newId, TOO_NEW } from '../game/save'
 import type { RegionId } from '../game/travel-regions'
 import type { Trouble } from './game'
@@ -58,25 +59,29 @@ export const nameAmong = (mon: Mon, desk: Desk) =>
 
 /** Asked before one evolves. `becomes`: into what, in a sentence. */
 export const evolveQuestion = (
-  { id, name, isShiny, species, form }: Mon,
+  { id, name, isShiny, species, form, held }: Mon,
   { into, item }: Growth,
   {
     title = `Evolve ${named({ name, isShiny })}?`,
     becomes = into.name ? `It becomes ${into.name}.` : "You haven't seen what it becomes yet.",
   } = {},
-): Question => ({
-  title,
-  text: `${becomes} It can't change back.${item ? ` This uses one ${item.name}.` : ''}`,
-  keep: 'Not now',
-  yes: `Evolve ${name}`,
-  act: {
-    do: 'evolve',
-    id,
-    into: { number: into.number, form: into.form },
-    ...(item ? { item: item.id } : {}),
-    as: `${species}|${form}`,
-  },
-})
+): Question => {
+  const isByHeld = stagesOf(species, form).some(({ way }) => way.kind === 'hold' && way.item === held?.id)
+  const used = item ? `one ${item.name}` : isByHeld && `its ${held!.name}`
+  return {
+    title,
+    text: `${becomes} It can't change back.${used ? ` This uses ${used}.` : ''}`,
+    keep: 'Not now',
+    yes: `Evolve ${name}`,
+    act: {
+      do: 'evolve',
+      id,
+      into: { number: into.number, form: into.form },
+      ...(item ? { item: item.id } : {}),
+      as: `${species}|${form}`,
+    },
+  }
+}
 // Something to press, the same on a button and in the menu of a right click. `off`: why it can't be pressed.
 export type Choice<S> = { label: string; off?: string; isBad?: true } & (
   { act: Act } | { go: Goal } | { set: Partial<S> }

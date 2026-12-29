@@ -207,7 +207,11 @@ test('what an item that is called one to hold does here is said first, at every 
     const isEvolving = i.tab === 'Hold items'
     assert.equal(
       does,
-      !isEvolving ? undefined : i.kind === 'hold' ? "Here it's held to evolve." : "Here it's used to evolve, not held.",
+      !isEvolving
+        ? undefined
+        : i.kind === 'hold'
+          ? "Here it's held to evolve, then used up."
+          : "Here it's used to evolve, not held.",
       i.id,
     )
     // Whatever the games' own words promise of holding it, it can be held or this says that it can't.

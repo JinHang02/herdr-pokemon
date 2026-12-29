@@ -195,7 +195,10 @@ export function wareOf(s: MartPlace, desk: Desk, off: string | null = null): War
     over: region ? 'Ferry ticket' : item.tab,
     name: region?.name ?? item.name,
     ...(item.tab === 'Hold items'
-      ? { does: item.kind === 'hold' ? "Here it's held to evolve." : "Here it's used to evolve, not held." }
+      ? {
+          does:
+            item.kind === 'hold' ? "Here it's held to evolve, then used up." : "Here it's used to evolve, not held.",
+        }
       : {}),
     works: worksOn(item, desk),
     uses: item.uses.slice(0, MOST_LINKS).map(({ from, into, when }): MartChoice => ({

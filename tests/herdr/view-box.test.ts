@@ -277,6 +277,17 @@ test('one that is ready evolves after its question, by its name, and only as it 
   })
 })
 
+test('the question names the held item that is used up, and no other', () => {
+  const asked = (species: string, heldItem: string) => {
+    const desk = withLead({ species, heldItem, xp: 1e4 })
+    const s = at(desk, { at: 'p0' })
+    return box.question!({ ...s, ask: (actionsOf(s, desk).grow[0] as { set: Partial<BoxPlace> }).set.ask! }, desk)!.text
+  }
+  assert.match(asked('happiny', 'oval-stone'), / It can't change back\. This uses its Oval Stone\.$/)
+  assert.match(asked('milcery', 'strawberry-sweet'), / It can't change back\. This uses its Strawberry Sweet\.$/)
+  assert.match(asked('charmander', 'oval-stone'), / It can't change back\.$/)
+})
+
 test('a stone you own is used, one you lack is a link to the Mart, and one not seen is not named', () => {
   const s = at(kanto, { at: 'p2' })
   const { grow, lacks } = actionsOf(s, kanto)

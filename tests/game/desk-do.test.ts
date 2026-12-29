@@ -433,7 +433,13 @@ describe('evolving', () => {
   })
   test('a held item that made it evolve is used up', () => {
     const s = { ...saveOf(''), party: [mon('a', 'happiny', { heldItem: 'oval-stone' })] }
-    const { save } = did(s, { do: 'evolve', id: 'a', into: { number: 113, form: 'regular' }, as: 'happiny|regular' })
+    const { save, text } = did(s, {
+      do: 'evolve',
+      id: 'a',
+      into: { number: 113, form: 'regular' },
+      as: 'happiny|regular',
+    })
     assert.deepEqual([save.party[0]!.species, save.party[0]!.heldItem], ['chansey', undefined])
+    assert.equal(text, 'Happiny evolved into Chansey! It used up its Oval Stone.')
   })
 })

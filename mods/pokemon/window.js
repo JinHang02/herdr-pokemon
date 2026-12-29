@@ -5,6 +5,7 @@
 
                                                                                  
 import { no, regionIn } from './game/desk-read.js'
+import { stagesOf } from './game/evolutions.js'
 import { newId, TOO_NEW } from './game/save.js'
                                                       
                                      
@@ -58,25 +59,29 @@ export const nameAmong = (mon     , desk      ) =>
 
 /** Asked before one evolves. `becomes`: into what, in a sentence. */
 export const evolveQuestion = (
-  { id, name, isShiny, species, form }     ,
+  { id, name, isShiny, species, form, held }     ,
   { into, item }        ,
   {
     title = `Evolve ${named({ name, isShiny })}?`,
     becomes = into.name ? `It becomes ${into.name}.` : "You haven't seen what it becomes yet.",
   } = {},
-)           => ({
-  title,
-  text: `${becomes} It can't change back.${item ? ` This uses one ${item.name}.` : ''}`,
-  keep: 'Not now',
-  yes: `Evolve ${name}`,
-  act: {
-    do: 'evolve',
-    id,
-    into: { number: into.number, form: into.form },
-    ...(item ? { item: item.id } : {}),
-    as: `${species}|${form}`,
-  },
-})
+)           => {
+  const isByHeld = stagesOf(species, form).some(({ way }) => way.kind === 'hold' && way.item === held?.id)
+  const used = item ? `one ${item.name}` : isByHeld && `its ${held .name}`
+  return {
+    title,
+    text: `${becomes} It can't change back.${used ? ` This uses ${used}.` : ''}`,
+    keep: 'Not now',
+    yes: `Evolve ${name}`,
+    act: {
+      do: 'evolve',
+      id,
+      into: { number: into.number, form: into.form },
+      ...(item ? { item: item.id } : {}),
+      as: `${species}|${form}`,
+    },
+  }
+}
 // Something to press, the same on a button and in the menu of a right click. `off`: why it can't be pressed.
                                                                          
                                                    

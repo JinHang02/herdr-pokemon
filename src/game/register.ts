@@ -1987,12 +1987,12 @@ async function evolveNow(
     }
     // Shedinja comes along when Nincada evolves by level, with Nincada's level and shininess, and counts as caught.
     const shed = next.way.kind === 'level' ? stages.find(s => s.way.kind === 'shed') : undefined
-    let shedText = ''
+    let aside = ''
     // Another session may have evolved it first: then that evolution stands.
     let outcome = ''
     const evolvedAt = await $.clock.now()
     const change: SaveChange = (s, ledgers) => {
-      shedText = ''
+      aside = ''
       const i = s.party.findIndex(m => m.id === member.id && m.species === member.species)
       const latest = s.party[i]
       if (!latest) {
@@ -2023,13 +2023,13 @@ async function evolveNow(
         ...(shed ? { shed } : {}),
         extra: extraXp(ledgers, s.folded, s.foldedXp)[member.id] ?? 0,
       })
-      shedText = done.shedText
+      aside = done.aside
       return done.save
     }
     await mutate($, change, true)
     // Its new form is ready only once the next check says so.
     if (!outcome) readyKeys.delete(readyKey(member))
-    const said = `What? ${name} evolved into ${newName}!${shedText}`
+    const said = `What? ${name} evolved into ${newName}!${aside}`
     // The screen tells what it became, and draws the party again, when it ends.
     if (shows && !outcome) queueScreen($, { ...shows, said })
     else {
@@ -2040,7 +2040,7 @@ async function evolveNow(
     if (outcome) return { text: outcome }
     background($, learnEvolutions($))
     return {
-      text: shows ? `What? ${name} is evolving!` : `${name} evolved into ${newName}!${shedText}`,
+      text: shows ? `What? ${name} is evolving!` : `${name} evolved into ${newName}!${aside}`,
       isShown: true,
     }
   } catch (err) {

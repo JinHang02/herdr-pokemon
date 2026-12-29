@@ -127,6 +127,8 @@ PATHS.forEach((p, n) =>
       if ((w.kind === 'item' || w.kind === 'hold') && (after.bag?.[w.item] ?? 0) !== 0)
         problems.push(`${w.item} not used up`)
       if (w.kind === 'hold' && got?.heldItem) problems.push(`still holds ${got.heldItem}`)
+      if (w.kind === 'hold' && !env.toasts.some(t => t.endsWith(`! It used up its ${itemName(w.item)}.`)))
+        problems.push(`${w.item} used up without a word: ${env.toasts}`)
       expect(problems).toEqual([])
     },
   ),
