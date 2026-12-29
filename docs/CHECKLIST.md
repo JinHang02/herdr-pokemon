@@ -73,7 +73,6 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 
 | Feature                                                               | Check                                                        | Capture                            | Result    |
 | --------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------- | --------- |
-| --------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------- | --------- |
 | One comes by itself, 10 minutes on at the earliest                    | catch:38                                                     |                                    | ok        |
 | It is of the region the party is in                                   | catch:41                                                     |                                    | ok        |
 | It runs off when the party sails                                      | catch:43                                                     |                                    | ok        |
