@@ -1,4 +1,4 @@
-// What a visitor and the balls thrown at it cost, on a large window with the screen unlocked: a table, no limit. The CPU
+// What a visitor, a fight with it and the balls thrown at it cost, on a large window with the screen unlocked: a table, no limit. The CPU
 // time of Herdr's window and core, and how many pictures it showed a second, beside the party alone.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -41,11 +41,21 @@ export default async function (box) {
     say('pokemon-play day clear meadow')
     await sleep(8000)
     await measure('the party alone')
-    say('pokemon-play wild pidgey')
+    say('pokemon-play wild snorlax')
     await till(s => s.wild, 20_000)
     // In the grass for 2 s, then it steps out.
     await sleep(2000)
     await measure('a visitor comes and strolls')
+    let hits = 0
+    await measure('a fight, hit after hit', () => {
+      const { wild, plays, signs, party } = now()
+      if (!wild || plays) return
+      const move = signs.filter(id => id.startsWith('move-')).at(-1)
+      if (move) return void (hits++, run(`pokemon.sign ${move}`))
+      const one = party.find(({ x }) => x < wild.x - 24 || x > wild.x + 24)
+      if (one) run(`pokemon.click ${Math.round(one.x) + 8} 22`)
+    })
+    console.log(`  ${hits} moves pressed; the visitor is ${now().wild ? 'still there' : 'gone'}`)
     // Each breaks free and stays; one that misses is a flight as well.
     run('pokemon.dice 0.6 0.6 0.99 0.99')
     await measure('balls, one after another', () => {
