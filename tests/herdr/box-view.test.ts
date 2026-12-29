@@ -866,10 +866,7 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   assert.match(connectState()!.entries!, /pokemon\/pi\.mjs/)
   // An empty line is a row as well.
   const lines = view.rows().rows.map(row => row.text)
-  assert.deepEqual(
-    [lines.join(''), lines.includes('')],
-    [connectState()!.entries!.replaceAll('\n', ''), true],
-  )
+  assert.deepEqual([lines.join(''), lines.includes('')], [connectState()!.entries!.replaceAll('\n', ''), true])
   clock += 700
   await press(view, 'right', 'enter')
   assert.deepEqual(wrote, ['/x/hooks.json', PI])
