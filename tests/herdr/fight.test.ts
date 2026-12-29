@@ -344,6 +344,32 @@ test('all have fainted: no ball flies, also not one clicked in that hit, it esca
   assert.deepEqual([it.glance().fight, saved().bag, xpOf('caterpie')], [null, { 'great-ball': 2 }, xpForLevel(5)])
 })
 
+test('once the last that stands has left the party no ball flies either, however soon it is clicked', async t => {
+  for (const gap of [0, 50, 100, 150]) {
+    const { all, calls, hits, until, advance } = await shared(t, [mon('caterpie', 5), mon('eevee', 5)], {
+      box: [mon('rattata', 8)],
+    })
+    const [it] = all as any
+    await calls(it, 'mewtwo')
+    for (let n = 0; n < 20 && !it.glance().fight?.party[0].isDown; n++) {
+      await until(() => !it.fight()?.words, 'the words have gone')
+      await hits(it)
+      await until(() => !it.glance().plays, 'the hits have played')
+    }
+    await until(() => !it.fight()?.words, 'the words have gone')
+    const done = it.act({ do: 'move', id: 'eevee', to: 'box' })
+    for (let n = 0; n < 100 && it.glance().party.length > 1; n++) await advance(10)
+    assert.equal(it.glance().party.length, 1)
+    await it.draw()
+    await advance(gap)
+    await it.click(CATCHES)
+    assert.equal(it.glance().ball, null, `${gap} ms after`)
+    await until(() => !it.glance().wild, 'it escapes')
+    await done
+    t.mock.restoreAll()
+  }
+})
+
 test('a ball that breaks open in a fight: 1 in 10 flees, whatever its health, and all are well again without XP', async t => {
   const { all, comes, hits, idle, throws, until, advance, xpOf } = await shared(t, [
     mon('eevee', 14),

@@ -935,6 +935,17 @@ export function paintedBy(x: number, y: number): 'wild' | { party: number } | nu
   return who === WILD_BODY ? 'wild' : who >= PARTY ? { party: who - PARTY } : null
 }
 
+const AROUND = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => [a, b] as const))
+/** Who a click is meant for: up to 2 pixels beside one that walks still is on it, and the wild one comes first. */
+export function paintedNear(x: number, ys: number[]) {
+  for (const d of [0, 1, 2]) {
+    const all = ys.flatMap(y => AROUND.map(([a, b]) => paintedBy(x + a * d, y + b * d)))
+    const who = all.includes('wild') ? 'wild' : all.find(it => it !== null)
+    if (who) return who
+  }
+  return null
+}
+
 // Puts `img` over the rest with its feet on row `floor`, or `isBehind` every Pokémon in the frame, if any of it shows.
 function paint(
   into: Layers,

@@ -5,7 +5,17 @@ import { test } from 'node:test'
 import type { Play } from '../../src/game/bout'
 import { startPlay, stepPlay } from '../../src/game/duel'
 import type { Playing } from '../../src/game/duel'
-import { initialStatus, isCalm, layersOf, newScene, paintedBy, react, step } from '../../src/game/scene'
+import {
+  initialStatus,
+  isCalm,
+  layersOf,
+  newScene,
+  paintedBy,
+  paintedNear,
+  react,
+  showing,
+  step,
+} from '../../src/game/scene'
 import type { Layer, Status } from '../../src/game/scene'
 import { CLEAR } from '../../src/game/sprite'
 import { creature, dice, SIZES } from '../herdr/scenes'
@@ -235,6 +245,30 @@ test('a click meets the one that lies, and the wild one in front of all in a fig
   })
   const lying = it.of(PARTY + 2)
   assert.deepEqual(paintedBy(lying.left + Math.floor(lying.img.width / 2), 25), { party: 2 })
+})
+
+test('a click up to 2 pixels beside one is on it: who is right there first, then the nearest, the wild one before yours', () => {
+  const dot = (who: number, left: number) => ({
+    img: { pixels: [1], width: 1, height: 1 },
+    left,
+    top: 10,
+    clip: 20,
+    who,
+  })
+  const show = (...layers: Layer[]) => showing({ layers, width: 60, height: 28 })
+  show(dot(WILD, 10), dot(PARTY, 13), dot(PARTY + 1, 30))
+  const at = (x: number, y = 10) => paintedNear(x, [y])
+  assert.deepEqual(
+    [13, 12, 14, 15, 16].map(x => at(x)),
+    [{ party: 0 }, { party: 0 }, { party: 0 }, { party: 0 }, null],
+  )
+  assert.deepEqual(
+    [10, 11, 8, 7].map(x => at(x)),
+    ['wild', 'wild', 'wild', null],
+  )
+  assert.deepEqual([at(30, 8), at(32, 12), at(30, 13)], [{ party: 1 }, { party: 1 }, null])
+  show(dot(PARTY, 9), dot(WILD, 11))
+  assert.equal(at(10), 'wild')
 })
 
 test('a level-up comes after the XP, one after the other, over the one it is of', () => {

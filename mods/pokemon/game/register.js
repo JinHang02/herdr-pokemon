@@ -179,6 +179,7 @@ import {
   STROLL_EVERY,
   TICK_MS,
   paintedBy,
+  paintedNear,
   pet,
   ticks,
   wildPlacement,
@@ -2353,11 +2354,10 @@ export function welcome()                {
 function clickVisit($                 , click       ) {
   if (!band || !wild || !status.wild) return
   const { x, ys } = clickPixels(click)
-  const hits = ys.map(y => paintedBy(x, y))
-  // A hit is a pixel the wild Pokémon shows in the last frame: one a party member stands in front of is that one's.
-  const isHit = hits.includes('wild')
-  const at = hits.find(p => typeof p === 'object' && p !== null)
-  const id = !isHit && at ? fitted?.keys[at.party] : undefined
+  // By what the last frame shows: of one behind another, only what is to be seen.
+  const on = paintedNear(x, ys)
+  const isHit = on === 'wild'
+  const id = on && !isHit ? fitted?.keys[on.party] : undefined
   if (id !== undefined) return openRow($, id)
   if (isHit && (status.wild.isFleeing || steps[0]?.play.kind === 'escape'))
     return $.ui.toast(`Too late: ${wild.mon.name} is already running.`)
@@ -2371,7 +2371,7 @@ function clickVisit($                 , click       ) {
 // visitor stays to aim at once there's room.
 function throwBall($                 , to              , isHit         ) {
   const w = status.wild
-  if (!band || !wild || !w || !isWildAimable()) return
+  if (!band || !wild || !w || !isWildAimable() || isAllDown()) return
   if (isNoRoom(save)) {
     $.ui.toast(NO_ROOM_TO_CATCH)
     return
