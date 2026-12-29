@@ -117,6 +117,8 @@ export default async function ({ app, run, state, until, shot, status }) {
       }
       // The states a pointer or a key brings.
       await set({ page: 'dex' })
+      // A window opens with the keyboard on its list: Tab comes to the pages from the button before them.
+      await ask('window', 'go', 'shut')
       await key('tab')
       await picture(`kit-focus-rail-${theme}`)
       await key('down')

@@ -122,6 +122,9 @@ export default class Sample extends View {
     if (key === 'tab') globalThis.window.dispatch_action('pokemon_next')
     else this.ui.press({ key, keystroke: key, key_char: key.length === 1 ? key : undefined, modifiers: {} }, cx)
   }
+  go(cx, id) {
+    this.ui.go(id, cx)
+  }
   show(_cx, key) {
     this.shelves[this.page].show(key)
   }
