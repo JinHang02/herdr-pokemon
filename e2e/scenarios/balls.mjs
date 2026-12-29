@@ -31,7 +31,7 @@ export default async function (box) {
   say('pokemon-play day clear meadow')
 
   await buys('great ball 2', 'You bought 2 Great Balls. They are in use now. ₽22,400 left.')
-  await comes('eevee', 'A wild Eevee appeared! Click it to throw a Great Ball.')
+  await comes('eevee', /A wild Eevee \(Lv \d+\) appeared! Click it to throw a Great Ball\./)
   shot('balls-welcome')
   for (let tries = 0; tries < 20 && !now().ball; tries++) {
     run('pokemon.click 100 4')
@@ -53,7 +53,7 @@ export default async function (box) {
   await isSaved(s => !s.bag)
   await hit('0.1')
   await till(s => s.thrown === 'poke-ball')
-  await told('Eevee was caught! It joined your party.')
+  await told(/Eevee \(Lv \d+\) was caught! It joined your party\./)
 
   // The others, each on one that it is for, as they lie there.
   for (const [ball, name, welcome] of [
@@ -84,7 +84,7 @@ export default async function (box) {
   await hit('0.1')
   await till(s => s.ball === 'wobble')
   shot('balls-timer')
-  await told('Eevee was caught!')
+  await told(/Eevee \(Lv \d+\) was caught!/)
   await isSaved(s => s.bag['timer-ball'] === 1)
 
   // The choice stays with the computer.

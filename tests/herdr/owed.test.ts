@@ -4,7 +4,7 @@ import { beforeEach, describe, test } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 
 import { WORK_MS } from '../../src/game/friendship'
-import { loadSave, withExtra } from '../../src/game/save'
+import { loadSave, withExtra, xpForLevel } from '../../src/game/save'
 import type { Seen } from '../../src/herdr/feed'
 import { createOwed, restored } from '../../src/herdr/owed'
 import { member } from '../game/world'
@@ -368,7 +368,7 @@ describe('exactly once', () => {
     await b.pass(10_000)
     const { save, ...rest } = theirs()
     const [pikachu] = withExtra(loadSave(save), { p: paidIn(rest).xp }).party
-    assert.equal(pikachu!.xp, 7)
+    assert.equal(pikachu!.xp, xpForLevel(20) + 7)
   })
 })
 

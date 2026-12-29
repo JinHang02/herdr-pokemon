@@ -89,7 +89,8 @@ async function shared(t: TestContext, extra: object = {}, { at = NOON, seed = 1,
   return { ...w, all, store, meets, throws, ends, asked, bagOf, caught, older }
 }
 const countOf = (it: { sign(): any }, id: string) => it.sign()?.rows.find((r: any) => r.id === id).count
-const news = (it: { toasts: string[] }) => it.toasts.splice(0)
+// Without the levels, which are another test's.
+const news = (it: { toasts: string[] }) => it.toasts.splice(0).map(text => text.replace(/ \(Lv \d+\)/, ''))
 
 test('a ball that hits is used up, whether it keeps the Pokémon or not; one that misses comes back', async t => {
   const { all, meets, throws, ends, bagOf, caught, advance } = await shared(t, {

@@ -432,17 +432,17 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 
 | Feature                                                                        | Check                          | Capture                                    | Result    |
 | ------------------------------------------------------------------------------ | ------------------------------ | ------------------------------------------ | --------- |
-| “Use a shared party”: whose party it is, No first, Escape is a no              | share:47, 100, 107             | share-use                                  | ok        |
-| No computer shares; one that can't be reached is named                         | share:91, 117                  | share-none, share-use-one-away             | ok        |
-| After the yes and a restart: that party, and a toast that says so              | share:137, 138                 | share-used                                 | ok        |
-| What one computer changes, the other shows; no change is lost                  | share:151, 177                 | share-both                                 | ok        |
-| “Waiting for …”, and back by itself                                            | share:174, 177                 | share-waiting, share-back                  | ok        |
-| “Stop sharing”: this computer's own party, untouched                           | share:254, 259                 | share-stop, share-own                      | ok        |
-| A catch when the line goes down: kept once, or the visitor is back             | share:194                      | share-catch-lost                           | ok        |
-| A new computer still gets its first starter after it                           | share:306                      | share-new-mac                              | ok        |
-| “Share this party”, a restart, and “stop sharing” here                         | share:270, 271, 290, 291       | share-this, share-shared                   | ok        |
+| “Use a shared party”: whose party it is, No first, Escape is a no              | share:47, 106, 113             | share-use                                  | ok        |
+| No computer shares; one that can't be reached is named                         | share:97, 123                  | share-none, share-use-one-away             | ok        |
+| After the yes and a restart: that party, and a toast that says so              | share:143, 144                 | share-used                                 | ok        |
+| What one computer changes, the other shows; no change is lost                  | share:157, 183                 | share-both                                 | ok        |
+| “Waiting for …”, and back by itself                                            | share:180, 183                 | share-waiting, share-back                  | ok        |
+| “Stop sharing”: this computer's own party, untouched                           | share:260, 265                 | share-stop, share-own                      | ok        |
+| A catch when the line goes down: kept once, or the visitor is back             | share:200                      | share-catch-lost                           | ok        |
+| A new computer still gets its first starter after it                           | share:312                      | share-new-mac                              | ok        |
+| “Share this party”, a restart, and “stop sharing” here                         | share:276, 277, 296, 297       | share-this, share-shared                   | ok        |
 | Each agent is paid once                                                        | share:84                       | share-agents, share-agents-both            | ok        |
-| A turn that ends while that computer is away: paid once after it               | share:234, 239                 | share-start-waiting                        | ok        |
+| A turn that ends while that computer is away: paid once after it               | share:240, 245                 | share-start-waiting                        | ok        |
 | A window opened while that computer is away fills once it is back              | share-windows:53, 55           | box-share-start-away, box-share-start-back | ok        |
 | Swapped, undone and bought there from a window, with a full box                | share-windows:61, 67, 78       | box-share-swapped, box-share-bought        | ok        |
 | Changed there under a question, an Undo and the one chosen                     | share-windows:87, 102, 110     | box-share-renamed, box-share-undo-refused  | ok        |

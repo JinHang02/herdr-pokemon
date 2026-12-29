@@ -67,12 +67,17 @@ test('the strip has a sign of the balls while a wild Pokémon is out, for those 
   assert.deepEqual(it.game.desk()!.balls, signOf(it), 'the Mart says the same')
 })
 
+// The visitor as the messages name it.
+const named = ({ game }: { game: { state(): unknown } }) => {
+  const { name, level } = (game.state() as any).wild
+  return `${name} (Lv ${level})`
+}
+
 test('the ball chosen on the strip is in use at once, and still after a restart', async t => {
   const it = await playing(t, files())
   await it.game.command('pokemon-play', 'wild shiny vaporeon')
   await it.until(() => signOf(it))
-  const asks =
-    '✨ Shiny! A wild Vaporeon appeared! Click it to throw a Poké Ball. Your Net Ball is better now: Vaporeon is a Water type.'
+  const asks = `✨ Shiny! A wild ${named(it)} appeared! Click it to throw a Poké Ball. Your Net Ball is better now: Vaporeon is a Water type.`
   assert.deepEqual([it.box.toasts, it.box.hidden], [[asks], []])
   await it.game.input('strip', { ball: 'net-ball' })
   assert.deepEqual([signOf(it)!.inUse, signOf(it)!.next], ['net-ball', 'net-ball'])
@@ -136,13 +141,15 @@ test('what a window held back names the ball that flies by then, and a word on a
   await it.game.act({ do: 'ball', id: 'great-ball' })
   await it.game.command('pokemon-play', 'wild shiny raichu')
   await it.until(() => signOf(it))
-  assert.equal(it.box.toasts.at(-1), '✨ Shiny! A wild Raichu appeared! Click it to throw a Great Ball.')
+  assert.equal(it.box.toasts.at(-1), `✨ Shiny! A wild ${named(it)} appeared! Click it to throw a Great Ball.`)
   await it.game.input('strip', { ball: 'great-ball' })
   const { length } = it.box.toasts
   it.game.opened(true)
   await it.game.act({ do: 'ball', id: 'ultra-ball' })
   it.game.opened(false)
-  assert.deepEqual(it.box.toasts.slice(length), ['✨ Shiny! A wild Raichu appeared! Click it to throw an Ultra Ball.'])
+  assert.deepEqual(it.box.toasts.slice(length), [
+    `✨ Shiny! A wild ${named(it)} appeared! Click it to throw an Ultra Ball.`,
+  ])
 })
 
 test('one message at a time while a wild Pokémon is out; what nobody had time to read comes once it is gone', async t => {
@@ -156,7 +163,8 @@ test('one message at a time while a wild Pokémon is out; what nobody had time t
   assert.deepEqual(up(), ['Hello', 'Bo joined your party!'])
   await game.command('pokemon-play', 'wild shiny raichu')
   await it.until(() => signOf(it))
-  const asks = '✨ Shiny! A wild Raichu appeared! Click it to throw a Poké Ball.'
+  const raichu = named(it)
+  const asks = `✨ Shiny! A wild ${raichu} appeared! Click it to throw a Poké Ball.`
   assert.deepEqual(up(), [asks])
   for (const text of ['Eevee evolved!', 'Eevee evolved!', 'Great Ball: not now.']) game.toast(text)
   assert.deepEqual(up(), ['Great Ball: not now.'])
@@ -165,7 +173,7 @@ test('one message at a time while a wild Pokémon is out; what nobody had time t
   await hits(it, 0)
   await it.until(() => box.toasts.length > length + 3)
   assert.deepEqual(box.toasts.slice(length), [
-    'Gotcha! ✨ Shiny Raichu was caught! It joined your party.',
+    `Gotcha! ✨ Shiny ${raichu} was caught! It joined your party.`,
     'Hello',
     'Bo joined your party!',
     'Eevee evolved!',
