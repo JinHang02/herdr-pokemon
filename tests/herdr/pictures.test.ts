@@ -605,10 +605,12 @@ test('a write that fails stops new pictures for a minute, not those there are, a
   draw(second)
   await sleep(50)
   assert.equal(files().length, 1, 'not tried again at once')
+  now -= 24 * 60 * 60_000
+  draw(second)
   now += 60_000
   draw(second)
   await sleep(50)
-  assert.ok(draw(second), 'tried again, as there is room')
+  assert.ok(draw(second), 'tried again, as there is room, also with the clock set back')
   assert.equal(files().length, 2)
 })
 

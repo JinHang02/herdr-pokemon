@@ -1689,7 +1689,7 @@ async function evolveByName($: EngineInterface, query: string): Promise<string> 
   return answer
 }
 
-// `moonDays`: days until the next full moon, 0 within a day of one.
+// `moonDays`: days until the next full moon, 0 where the night to come, or this one, has it.
 type Surroundings = { phase: Phase; isFullMoon: boolean; moonDays: number; party: string[]; partyTypes: string[] }
 // What the last readiness check saw, for the menu to name what a ready Pokémon evolves into.
 let readyContext: Surroundings | null = null
@@ -1697,20 +1697,23 @@ let readyContext: Surroundings | null = null
 // The time of day, the moon and the party, as evolutions see them; types are fetched only when a member needs one.
 async function evolutionContext($: EngineInterface): Promise<Surroundings> {
   const ms = await $.clock.now()
-  const hour = localHour(ms)
+  const hour = ((localHour(ms) % 24) + 24) % 24
+  const phase = phaseAt(hour)
   const isFullMoon = isFullMoonAt(ms)
-  const moonDays = isFullMoon ? 0 : Math.max(1, Math.round((SYNODIC_DAYS * 1.5 - moonAge(ms)) % SYNODIC_DAYS))
+  // By day the moon may no longer be full once it is dark, at 19:00.
+  const isFullAtNight = isFullMoonAt(ms + (phase === 'night' ? 0 : 19 - hour) * 60 * 60_000)
+  const moonDays = isFullAtNight ? 0 : Math.max(1, Math.round((SYNODIC_DAYS * 1.5 - moonAge(ms)) % SYNODIC_DAYS))
   const party = save.party.map(m => m.species)
   const needsTypes = save.party.some(m => m.next?.some(s => s.way.kind === 'level' && s.way.partyType))
   const partyTypes = needsTypes ? save.party.flatMap(m => typesOf(m.species, m.form)) : []
-  return { phase: phaseAt(((hour % 24) + 24) % 24), isFullMoon, moonDays, party, partyTypes }
+  return { phase, isFullMoon, moonDays, party, partyTypes }
 }
 
 // When the full moon a full-moon evolution waits for comes: this one, once it's dark, or in so many days.
 const untilFullMoon = (c: Surroundings) =>
-  c.isFullMoon
-    ? ': the moon is full, so after dark'
-    : `: the next is in about ${c.moonDays} day${c.moonDays === 1 ? '' : 's'}`
+  c.moonDays
+    ? `: the next is in about ${c.moonDays} day${c.moonDays === 1 ? '' : 's'}`
+    : ': the moon is full, so after dark'
 
 // The stages `m` reaches by itself now.
 const dueFor = (m: Member, c: Surroundings): Stage[] =>

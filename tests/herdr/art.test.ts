@@ -511,6 +511,9 @@ for (const status of [429, 403])
     show(h, ALL.slice(0, 40))
     for (const minutes of [1, 2, 4, 8, 16, 32, 60, 60]) {
       const { length } = h.asked
+      // The clock set back lengthens none of them.
+      h.host.time -= 24 * 3_600_000
+      await beats(h, 1)
       h.host.time += minutes * 60_000 - 1
       await beats(h, 3)
       assert.equal(h.asked.length, length, `${minutes} minutes`)

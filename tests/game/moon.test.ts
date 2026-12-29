@@ -124,6 +124,20 @@ test('a Peat Block on a night without a full moon: not yet, and when the next on
   expect(w.saveNow().bag?.['peat-block']).toBe(1)
 })
 
+const fullNoons = Array.from({ length: 60 }, (_, d) => d * DAY_MS + hourAt(12)).filter(isFullMoonAt)
+for (const isStill of [true, false])
+  test(
+    `a Peat Block on a day with a full moon that is ${isStill ? 'still' : 'no longer'} full after dark`,
+    KIT,
+    async ($, on) => {
+      const now = fullNoons.find(ms => isFullMoonAt(ms + 7 * 3_600_000) === isStill)!
+      await begin($, on, ursaringSave(), undefined, undefined, { ...netAt(0), now })
+      expect(await cmd($, 'pokemon', 'give peat-block ursaring')).toMatch(
+        isStill ? /: the moon is full, so after dark\.$/ : /: the next is in about 2[89] days\.$/,
+      )
+    },
+  )
+
 test('a Peat Block under a full moon: Ursaring becomes Ursaluna', KIT, async ($, on) => {
   const w = await begin($, on, ursaringSave(), undefined, undefined, netAt(fullNight))
   await cmd($, 'pokemon', 'give peat-block ursaring')

@@ -178,7 +178,7 @@ export class Box {
     this.take(text, isRun)
     cx.timer.every(WATCH_MS, cx => {
       if (this.isShut) return
-      if (Date.now() - this.openedAt < KEYS_LATE_MS) this.input.focus()
+      if (Math.abs(Date.now() - this.openedAt) < KEYS_LATE_MS) this.input.focus()
       if (!this.isDirty) return
       this.isDirty = false
       cx.notify()

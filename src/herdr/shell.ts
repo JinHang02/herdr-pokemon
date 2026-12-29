@@ -52,6 +52,8 @@ let isMoving = false
 let loses = ''
 // Herdr keeps it when the mod is loaded again and when the app quits.
 const NOTE = 'pokemon.change'
+// Whose party it was asked of: another one can't tell.
+const OF = 'pokemon.change.of'
 // Outlives every copy of the window.
 export const windows = new Windows(views, {
   desk: () => game.desk(),
@@ -61,8 +63,11 @@ export const windows = new Windows(views, {
     if (loses === 'late') return new Promise(() => {})
     return loses ? { text: 'It may have been saved.', isDone: false, isUnsure: true } : answer
   },
-  settle: id => game.settle(id),
-  note: id => void setShared(NOTE, id),
+  settle: async id => (await game.settle(id)) || (shared(OF) === game.party() ? false : null),
+  note(id) {
+    setShared(OF, id && game.party())
+    setShared(NOTE, id)
+  },
   noted: () => (shared(NOTE) as string | null | undefined) ?? null,
   family: familyOf,
   toast: text => game.toast(text),

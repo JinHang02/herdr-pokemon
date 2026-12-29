@@ -706,6 +706,8 @@ export const game = {
   },
   /** What the five windows show, the same object until something did change; null until the save is there. */
   desk: (): Desk | null => (engine ? deskNow() : null),
+  /** Whose party it is: the id of the computer that keeps it, or 'here'. */
+  party: () => home?.on ?? 'here',
   /** Whether one of the five windows is open. */
   hasDesk: () => hasDesk,
   /** Whether a crossing just begun is to be seen: not at rest, nor with the strip hidden. */
