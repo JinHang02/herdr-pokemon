@@ -583,6 +583,7 @@ async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ 
     drawn.all[0]?.['on_window_mouse_up:left']?.(e, cx)
     const now = id && drawn.ids.get(id)
     if (button === 'left' && now) now.on_click?.[0](e, cx)
+    return Boolean(button === 'left' && now && now.cursor_pointer)
   }
   const within = (of: Of | undefined, it: Of): boolean => Boolean(of && (of === it || within(of.up, it)))
   // Under a question or a menu nothing else can be reached.
@@ -797,13 +798,14 @@ async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ 
       // A menu from before a change, and an Undo with others in between, may be refused, and say so.
       const isOld = id === 'undo' ? !undoes : /^menu-/.test(id) && desk !== menuFor!.desk
       pressed = { label: label || id, isStale: isStale || !isFull || isOld }
-      click(of, how)
+      const isOnNow = click(of, how)
       await wait(600)
       count(isOn ? 'pressed' : 'pressed, off')
       if (isOn && isFull && !trouble && !isChosen && !/^tab-/.test(id) && shell && !/, (on|shown)$/.test(label))
         holds(looks() !== was || shell.ui.at !== id || isAgain, `nothing answers ${id} “${label}”`)
       if (isOn && isFull && !trouble && !isAgain) led(id, label)
-      if (!isOn && !isNaming) holds(asked === before, `${id} is off, and does it: “${label}”`)
+      // The change before can be saved between the press and the click.
+      if (!isOn && !isOnNow && !isNaming) holds(asked === before, `${id} is off, and does it: “${label}”`)
     }
     // A nickname takes a hand that types while its line is open.
     const naming = shell.ui.stops.find(s => s.id === 'name' && s.field)
@@ -937,7 +939,7 @@ async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ 
       pressed = isUndo
         ? { label: 'Undo', isStale: true }
         : isPress && !stop?.field && ui.at !== 'list'
-          ? { label: labelOf(of), isStale: isStale || !isTold() }
+          ? { label: labelOf(of), isStale: isStale || !isTold() || (ui.menu !== null && desk !== menuFor?.desk) }
           : null
       if (key === 'tab' || key === 'shift-tab') ui.step(key === 'tab' ? 1 : -1, cx)
       else if (stop?.field && key.length === 1) (stop.field.input as any).replace(key)
