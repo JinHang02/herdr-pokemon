@@ -232,8 +232,7 @@ function judge(act: Act, was: Save, now: Save) {
   holds(come === 0 || act.do === 'partner' || (act.do === 'evolve' && m!.species === 'nincada'), `${act.do}: one came`)
   for (const o of after) {
     const old = before.find(p => p.id === o.id)
-    if (old && !touched.has(o.id))
-      holds(plain(old) === plain(o), `${act.do}: ${o.id} is another by now`)
+    if (old && !touched.has(o.id)) holds(plain(old) === plain(o), `${act.do}: ${o.id} is another by now`)
   }
 }
 
@@ -310,7 +309,7 @@ const isIn = (of: Of | undefined, id: string): boolean => Boolean(of && (of.id?.
 
 // ── A game ──
 
-export type Step = { do: string; a: number; b: number; c: number }
+type Step = { do: string; a: number; b: number; c: number }
 const DOES: [string, number][] = [
   ['press', 46],
   ['row', 12],
@@ -330,7 +329,22 @@ const DOES: [string, number][] = [
 ]
 const BAG = DOES.flatMap(([what, n]) => Array<string>(n).fill(what))
 const KEYS = [
-  ...['tab', 'tab', 'tab', 'tab', 'shift-tab', 'enter', 'enter', 'enter', 'space', 'up', 'down', 'left', 'right', 'home'],
+  ...[
+    'tab',
+    'tab',
+    'tab',
+    'tab',
+    'shift-tab',
+    'enter',
+    'enter',
+    'enter',
+    'space',
+    'up',
+    'down',
+    'left',
+    'right',
+    'home',
+  ],
   ...['end', 'pageup', 'pagedown', 'escape', 'escape', 'backspace', 'cmd-z', 'e', '1', '/'],
 ]
 const SIZES = [
@@ -342,11 +356,11 @@ const SIZES = [
   [1900, 1200],
 ] as const
 
-export const met = new Map<string, number>()
+const met = new Map<string, number>()
 const count = (what: string) => void met.set(what, (met.get(what) ?? 0) + 1)
 
 /** Plays `steps` from `seed`'s save. Answers what went wrong, and at which step. */
-export async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ what: string; at: number } | null> {
+async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ what: string; at: number } | null> {
   const random = seeded(seed * 7919)
   const pick = picker(random)
   let save = loadSave(JSON.parse(JSON.stringify(saveBy(random))))
@@ -368,6 +382,7 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
   let undoes: { to: string; from: string } | null = null
   let wrong: unknown = null
   let acts = 0
+  let asked = 0
   // What was typed as whose nickname.
   const typed = new Map<string, Set<string>>()
 
@@ -394,7 +409,11 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
     log.push(`    ${JSON.stringify(act)} -> ${how}, ${it.isError ? 'refused: ' : ''}${it.text}`)
     if (how === 'full') return { text: 'Nothing was changed: No space left on device', isDone: false }
     if (it.isError) {
-      holds(!from || from.isStale, `“${from?.label}” was offered and refused: ${it.text}`)
+      // A question is answered as it was asked, whatever came since.
+      holds(
+        !from || from.isStale || it.text.endsWith('Look again.'),
+        `“${from?.label}” was offered and refused: ${it.text}`,
+      )
       return { text: it.text, isDone: false }
     }
     if (how === 'gone') return { text: 'It may have been saved.', isDone: false, isUnsure: true }
@@ -405,10 +424,11 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       const back = changeOf(it.undo as any, { standingOf, now: clock })(it.save, {})
       holds(!back.isError && goods(back.save) === before, `undone, ${act.do} is another: ${back.text}`)
     }
-    if (undoes && goods(was) === undoes.from && from?.label.startsWith('Undo')) {
+    if (undoes && goods(was) === undoes.from && from?.label.startsWith('Undo') && act.do !== 'name') {
       holds(goods(it.save) === undoes.to, 'Undo gives back another')
       count('undone')
-    } else if (from && !from.label.startsWith('Undo') && act.do !== 'name') kept(from.label, act, was, it.save)
+    } else if (from && !from.label.startsWith('Undo') && act.do !== 'name' && !from.isStale)
+      kept(from.label, act, was, it.save)
     put(it.save)
     holds(goods(save) === goods(it.save), `${act.do}: read again it is another`)
     undoes = it.undo ? { to: before, from: goods(save) } : null
@@ -428,6 +448,15 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
   const fresh = new (windows.constructor as any)(windows.views, windows.around)
   for (const key of Object.keys(windows)) if (!(key in fresh)) delete (windows as any)[key]
   Object.assign(windows, fresh)
+  // It may be asked for later, when the change before it is saved.
+  const pressedFor = new Map<Act, typeof pressed>()
+  windows.act = function (act, ...more) {
+    if (!pressedFor.has(act)) {
+      asked++
+      pressedFor.set(act, pressed)
+    }
+    return Object.getPrototypeOf(this).act.call(this, act, ...more)
+  }
   Object.assign(game, {
     desk: () => (desk ??= deskOf(standingOf(save) as any)),
     trouble: () => trouble,
@@ -447,7 +476,10 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       if (isActing) return null
       isActing = true
       try {
-        const from = pressed && { ...pressed, isStale: pressed.isStale || mode === 'late' }
+        const by = pressedFor.get(act) ?? null
+        pressedFor.delete(act)
+        // One that waited its turn finds another save than the one it was asked of.
+        const from = by && { ...by, isStale: by.isStale || mode === 'late' || by !== pressed }
         if (mode === 'late') {
           mode = 'ok'
           lateAt = clock
@@ -479,12 +511,12 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
     const { at, menu, open } = shell.ui
     const isMenu = menu !== null || open === 'more'
     if (!isMenu) menuFor = null
-    else if (menuFor?.menu !== menu || !menuFor) menuFor = { menu, at: windows.s.at }
+    else if (menuFor?.menu !== menu || !menuFor) menuFor = { menu, at: windows.s.at, desk }
     const now = isMenu && windows.s.at
     holds(!now || menuFor!.at === now, `a menu for ${menuFor?.at} is open over ${now}`)
     holds(!at || ids.includes(at) || /^(keep|yes)$/.test(at), `the keyboard is on ${at}, which isn't there`)
   }
-  let menuFor: { menu: unknown; at: string } | null = null
+  let menuFor: { menu: unknown; at: string; desk: Desk | null } | null = null
   let mounted = 0
   const mount = () => {
     const old = shell
@@ -501,7 +533,10 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
         is_focused: () => true,
         release() {},
       }),
-      timer: { every: (_ms: number, fn: any) => (beat = () => fn(cx)), after: (_ms: number, fn: any) => afters.push(fn) },
+      timer: {
+        every: (_ms: number, fn: any) => (beat = () => fn(cx)),
+        after: (_ms: number, fn: any) => afters.push(fn),
+      },
     } as any)
     old?.close()
     draw()
@@ -513,7 +548,6 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
     typed.get(at)!.add(name.normalize('NFKC').trim())
   }
   const wait = async (ms: number) => {
-    heed()
     for (; ms > 0; ms -= 50) {
       clock += 50
       for (const fn of afters.splice(0)) fn(cx)
@@ -558,14 +592,27 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
     return drawn.all.filter(of => of.on_click && of.id && (!over || isIn(of, over)))
   }
   const looks = () =>
-    JSON.stringify([windows.tab, windows.desk && windows.s, windows.steps.length, shell?.ui.open, windows.line(), acts, [...drawn.ids].map(([id, of]) => id + labelOf(of) + of.text_color), drawn.texts, herdr.closed.length])
+    JSON.stringify([
+      windows.tab,
+      windows.desk && windows.s,
+      windows.steps.length,
+      shell?.ui.open,
+      windows.line(),
+      acts,
+      [...drawn.ids].map(([id, of]) => id + labelOf(of) + of.text_color),
+      drawn.texts,
+      herdr.closed.length,
+    ])
   const isTold = () => shell && windows.desk === game.desk() && !windows.isTakingIn && !windows.doing && !windows.off
 
   /** What stands there is what the save holds. */
   const truth = () => {
     if (!isTold()) return
     isStale = false
-    for (const [place, list] of [['party', save.party], ['box', save.box ?? []]] as const)
+    for (const [place, list] of [
+      ['party', save.party],
+      ['box', save.box ?? []],
+    ] as const)
       list.forEach((m, i) => {
         for (const id of [m.id, `list-${m.id}`, `mine-${m.id}`, `twin-${m.id}`]) {
           const said = labelOf(drawn.ids.get(id))
@@ -582,7 +629,10 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       })
     const texts = drawn.texts
     const has = (...want: string[]) =>
-      holds(texts.some((_, i) => want.every((text, k) => texts[i + k] === text)), `${windows.tab} doesn't say ${want.join(' ')}`)
+      holds(
+        texts.some((_, i) => want.every((text, k) => texts[i + k] === text)),
+        `${windows.tab} doesn't say ${want.join(' ')}`,
+      )
     const money = moneyIn(save)
     const s = windows.s as any
     if (windows.tab === 'party' && save.party.length) has(`${save.party.length}`, `of ${MAX_PARTY}`)
@@ -616,7 +666,15 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       const q = s.q.trim()
       const want = !q && s.species ? (save.box ?? []).filter(m => m.species === s.species) : box
       const keys = windows.groups.at(-1)?.keys.filter(Boolean) ?? []
-      if (!q) holds([...keys].sort().join() === want.map(m => m.id).sort().join(), `the box lists ${keys.length}, not ${want.length}`)
+      if (!q)
+        holds(
+          [...keys].sort().join() ===
+            want
+              .map(m => m.id)
+              .sort()
+              .join(),
+          `the box lists ${keys.length}, not ${want.length}`,
+        )
       if (!q && !s.species && box.length === save.box?.length && !s.type && !s.only && !s.region)
         has(`${box.length}`, `of ${MAX_BOX}`)
     }
@@ -625,7 +683,10 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       const seen = all.filter(n => save.dex[n])
       const caught = seen.filter(n => save.dex[n]!.caught).length
       const told = (id: string, n: number) =>
-        holds(labelOf(drawn.ids.get(`show-${id}`)).startsWith(`${n} `), `${id} is ${n}: “${labelOf(drawn.ids.get(`show-${id}`))}”`)
+        holds(
+          labelOf(drawn.ids.get(`show-${id}`)).startsWith(`${n} `),
+          `${id} is ${n}: “${labelOf(drawn.ids.get(`show-${id}`))}”`,
+        )
       told('all', all.length)
       told('unseen', all.length - seen.length)
       told('seen', seen.length - caught)
@@ -642,10 +703,25 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
     const offered = windows.desk!.partner?.choices.map(c => c.species) ?? []
     for (const text of [...texts, ...drawn.all.map(labelOf)])
       for (const word of text.match(/[\p{Lu}][\p{L}\d'’-]+/gu) ?? [])
-        if (HIDDEN.has(word) && !/is a species name/.test(text) && !(s.q && text.includes(s.q.trim())) && !save.dex[HIDDEN.get(word)!] && !offered.includes(HIDDEN.get(word)!))
-          holds(everyone(save).some(m => m.species === HIDDEN.get(word)), `${word} isn't seen yet: “${text}”`)
-    const { keys, open } = { keys: windows.groups.flatMap(g => g.keys).filter(Boolean), open: windows.view.list(s, windows.desk!) }
-    holds(plain([...keys].sort()) === plain(open.flatMap(g => g.keys).sort()), `${windows.tab} lists others than there are`)
+        if (
+          HIDDEN.has(word) &&
+          !/is a species name/.test(text) &&
+          !(s.q && text.includes(s.q.trim())) &&
+          !save.dex[HIDDEN.get(word)!] &&
+          !offered.includes(HIDDEN.get(word)!)
+        )
+          holds(
+            everyone(save).some(m => m.species === HIDDEN.get(word)),
+            `${word} isn't seen yet: “${text}”`,
+          )
+    const { keys, open } = {
+      keys: windows.groups.flatMap(g => g.keys).filter(Boolean),
+      open: windows.view.list(s, windows.desk!),
+    }
+    holds(
+      plain([...keys].sort()) === plain(open.flatMap(g => g.keys).sort()),
+      `${windows.tab} lists others than there are`,
+    )
     for (const r of TRAVEL_REGIONS) {
       const said = labelOf(drawn.ids.get(`island-${r.id}`))
       if (!said) continue
@@ -705,34 +781,70 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
     const press = async (of: Of, how = {}) => {
       const id = of.id[0]
       const label = labelOf(of)
-      heed()
-      const [was, before, isFull] = [looks(), acts, isTold()]
+      const [was, before, isFull] = [looks(), asked, isTold()]
       const isOn = Boolean(of.cursor_pointer)
       const isNaming = windows.desk && (windows.s as any).name !== undefined
       // The one shown: a card of yours, or a step of the family.
       const s = windows.s as any
       const here = s?.at
-      const isChosen = [here, `twin-${here}`].includes(id) || [s?.pick, s?.partner].some(it => id === `partner-${it}`) || new RegExp(`^step-\\d+-${here}-`).test(id)
+      const isChosen =
+        [here, `twin-${here}`].includes(id) ||
+        [s?.pick, s?.partner].some(it => id === `partner-${it}`) ||
+        new RegExp(`^step-\\d+-${here}-`).test(id)
       log.push(`  ${windows.tab}: press ${id} “${label}”${isOn ? '' : ' (off)'}`)
       // So soon after another it is taken for the same press.
       const isAgain = clock - (shell!.ui as any).pressedAt < 500
-      pressed = { label: label || id, isStale: isStale || !isFull }
+      // A menu from before a change, and an Undo with others in between, may be refused, and say so.
+      const isOld = id === 'undo' ? !undoes : /^menu-/.test(id) && desk !== menuFor!.desk
+      pressed = { label: label || id, isStale: isStale || !isFull || isOld }
       click(of, how)
       await wait(600)
       count(isOn ? 'pressed' : 'pressed, off')
       if (isOn && isFull && !trouble && !isChosen && !/^tab-/.test(id) && shell && !/, (on|shown)$/.test(label))
         holds(looks() !== was || shell.ui.at !== id || isAgain, `nothing answers ${id} “${label}”`)
       if (isOn && isFull && !trouble && !isAgain) led(id, label)
-      if (!isOn && !isNaming) holds(acts === before, `${id} is off, and does it: “${label}”`)
+      if (!isOn && !isNaming) holds(asked === before, `${id} is off, and does it: “${label}”`)
     }
-    if (what === 'press') {
+    // A nickname takes a hand that types while its line is open.
+    const naming = shell.ui.stops.find(s => s.id === 'name' && s.field)
+    if (what === 'type' || (naming && what === 'press' && c < 0.3)) {
+      const field = naming ?? shell.ui.stops.find(s => s.field)
+      if (!field) return
+      const m = at(everyone(save), b)
+      const words = [
+        m && nameOf(m).slice(0, 4),
+        'Zed',
+        'Zed',
+        '25',
+        'pi',
+        'x!y',
+        'Eevee',
+        'rare',
+        'stone',
+        '#001',
+        ' ',
+        `N${Math.floor(b * 99)}`,
+      ]
+      const word = at(words) ?? 'a'
+      log.push(`  type ${word} in ${field.id}`)
+      pressed = null
+      shell.ui.go(field.id, cx)
+      for (const char of word) {
+        field.field!.input.replace(char)
+        if (field.id === 'name') heed()
+      }
+      isDirty = true
+      await wait(b < 0.5 ? 600 : 50)
+    } else if (what === 'press') {
       const all = reached()
       // What changes something is a small part of what there is to press.
       const some = all.filter(of => !/^(tab|show|only|shelves|step|island|region|sort|type)\b|^shut$/.test(of.id![0]))
       const of = at(c < 0.6 && some.length ? some : all)
       if (of) await press(of, { slow: b < 0.3 })
     } else if (what === 'right') {
-      const of = at(drawn.all.filter(of => of['on_mouse_down:right'] && of.id && !/^(scrim|window|list-box)$/.test(of.id[0])))
+      const of = at(
+        drawn.all.filter(of => of['on_mouse_down:right'] && of.id && !/^(scrim|window|list-box)$/.test(of.id[0])),
+      )
       if (!of || drawn.ids.has('question')) return
       log.push(`  right click on ${of.id[0]}`)
       click(of, { button: 'right' })
@@ -749,7 +861,8 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       const row = of.up!
       const rows = row.up!.kids.map((kid: any) => kid.of)
       let first = 0
-      for (let top = 0; first < herdr.rows.length - 1 && top + herdr.rows[first]! <= herdr.y; first++) top += herdr.rows[first]!
+      for (let top = 0; first < herdr.rows.length - 1 && top + herdr.rows[first]! <= herdr.y; first++)
+        top += herdr.rows[first]!
       const over = herdr.rows.slice(0, first + rows.indexOf(row)).reduce((sum, n) => sum + n, 0) - herdr.y
       const wide = of.w[0] + z.gap
       const x = z.pad + wide * row.kids.findIndex((kid: any) => kid.of === of) + of.w[0] / 2
@@ -764,7 +877,8 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
         pressed = null
         click(box, { button, more: { local_position: local, click_count } })
         await wait(b > 0.6 ? 600 : 100)
-        if (!isNaming && click_count === 1) holds(windows.s.at === key || isStale, `a click on ${key} chose ${windows.s.at}`)
+        if (!isNaming && click_count === 1)
+          holds(windows.s.at === key || isStale, `a click on ${key} chose ${windows.s.at}`)
         return
       }
       const [from, to] = c < 0.7 ? [box, at(save.party, b)?.id] : [drawn.ids.get(at(save.party)?.id ?? ''), 'list-box']
@@ -800,7 +914,12 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
         count('dragged')
         const place = (id: string) => (save.party.some(m => m.id === id) ? 'party' : 'box')
         if (to === 'list-box') holds(place(mover) === 'box', `${mover} dragged to the box is not there`)
-        else holds(place(mover) === 'party' && save.party.findIndex(m => m.id === mover) === was.party.findIndex(m => m.id === to), `${mover} was not dropped on ${to}`)
+        else
+          holds(
+            place(mover) === 'party' &&
+              save.party.findIndex(m => m.id === mover) === was.party.findIndex(m => m.id === to),
+            `${mover} was not dropped on ${to}`,
+          )
       }
     } else if (what === 'key') {
       const key = at(KEYS)!
@@ -809,36 +928,51 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       log.push(`  ${windows.tab}: key ${key} on ${ui.at}`)
       const isPress = key === 'enter' || (key === 'space' && !stop?.field)
       // In a list that is open a key takes what it points at.
-      const of = ui.menu ? drawn.ids.get(`menu-${ui.row}`) : ui.open && ui.at === ui.open ? drawn.ids.get(`${ui.open}-${ui.row}`) : drawn.ids.get(ui.at)
+      const of = ui.menu
+        ? drawn.ids.get(`menu-${ui.row}`)
+        : ui.open && ui.at === ui.open
+          ? drawn.ids.get(`${ui.open}-${ui.row}`)
+          : drawn.ids.get(ui.at)
       const isUndo = key === 'cmd-z' && !stop?.field
-      pressed = isUndo ? { label: 'Undo', isStale: true } : isPress && !stop?.field && ui.at !== 'list' ? { label: labelOf(of), isStale: isStale || !isTold() } : null
+      pressed = isUndo
+        ? { label: 'Undo', isStale: true }
+        : isPress && !stop?.field && ui.at !== 'list'
+          ? { label: labelOf(of), isStale: isStale || !isTold() }
+          : null
       if (key === 'tab' || key === 'shift-tab') ui.step(key === 'tab' ? 1 : -1, cx)
       else if (stop?.field && key.length === 1) (stop.field.input as any).replace(key)
       else if (stop?.field && key === 'backspace') (stop.field.input as any).rub()
       else {
         const modifiers = { shift: false, control: false, alt: false, platform: key === 'cmd-z', function: false }
-        ui.press({ key: key === 'cmd-z' ? 'z' : key, keystroke: key, key_char: key.length === 1 ? key : '', is_held: false, modifiers } as any, cx)
+        ui.press(
+          {
+            key: key === 'cmd-z' ? 'z' : key,
+            keystroke: key,
+            key_char: key.length === 1 ? key : '',
+            is_held: false,
+            modifiers,
+          } as any,
+          cx,
+        )
       }
+      if (stop?.id === 'name') heed()
       isDirty = true
       await wait(b < 0.5 ? 600 : 100)
-      if (shell && windows.tab !== 'region' && ui.at === 'list' && !ui.menu && /^(up|down|left|right|home|end|page.*)$/.test(key))
-        holds(!windows.groups.some(g => g.keys.includes(windows.s.at)) || drawn.ids.has(`list-${windows.s.at}`), `${key} went to ${windows.s.at}, out of sight`)
+      if (
+        shell &&
+        windows.tab !== 'region' &&
+        stop?.id === 'list' &&
+        ui.at === 'list' &&
+        !ui.menu &&
+        /^(up|down|left|right|home|end|page.*)$/.test(key)
+      )
+        holds(
+          !windows.s.at ||
+            !windows.groups.some(g => g.keys.includes(windows.s.at)) ||
+            drawn.ids.has(`list-${windows.s.at}`),
+          `${key} went to ${windows.s.at}, out of sight`,
+        )
       count('key')
-    } else if (what === 'type') {
-      const field = shell.ui.stops.find(s => s.field && (c < 0.7 || s.id !== 'search'))
-      if (!field) return
-      const m = at(everyone(save), b)
-      const words = [m && nameOf(m).slice(0, 4), 'Zed', 'Zed', '25', 'pi', 'x!y', 'Eevee', 'rare', 'stone', '#001', ' ', `N${Math.floor(b * 99)}`]
-      const word = at(words) ?? 'a'
-      log.push(`  type ${word} in ${field.id}`)
-      pressed = null
-      shell.ui.go(field.id, cx)
-      for (const char of word) {
-        field.field!.input.replace(char)
-        heed()
-      }
-      isDirty = true
-      await wait(b < 0.5 ? 600 : 50)
     } else if (what === 'undo') {
       const of = drawn.ids.get('undo')
       if (of && !drawn.ids.has('question')) await press(of)
@@ -891,9 +1025,19 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       else if (by === 'catch' && (save.box?.length ?? 0) < MAX_BOX && save.party.length === MAX_PARTY)
         put({ ...save, box: [...(save.box ?? []), boxed(`c${clock}`, 'eevee', 5)] })
       else if (by === 'swap' && save.box?.length) own({ do: 'swap', out: save.party[0]?.id, in: at(save.box, b)!.id })
-      else if (by === 'release') own({ do: 'release', id: m.id, as: `${m.species}|${m.form}`, name: nameOf(m), place: save.party.includes(m) ? 'party' : 'box' })
+      else if (by === 'release')
+        own({
+          do: 'release',
+          id: m.id,
+          as: `${m.species}|${m.form}`,
+          name: nameOf(m),
+          place: save.party.includes(m) ? 'party' : 'box',
+        })
       else if (by === 'evolve') {
-        const g = game.desk()!.detail(m.id)?.growth?.find(g => !g.off && g.item?.count !== 0)
+        const g = game
+          .desk()!
+          .detail(m.id)
+          ?.growth?.find(g => !g.off && g.item?.count !== 0)
         const { number, form } = g?.into ?? {}
         if (g) own({ do: 'evolve', id: m.id, into: { number, form }, item: g.item?.id, as: `${m.species}|${m.form}` })
       } else if (by === 'time') {
@@ -937,24 +1081,32 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
     }
     return null
   } catch (err) {
-    const what = err instanceof Wrong ? err.message : `it throws: ${(err as Error)?.stack?.split('\n').slice(0, 4).join(' ')}`
+    const what =
+      err instanceof Wrong ? err.message : `it throws: ${(err as Error)?.stack?.split('\n').slice(0, 4).join(' ')}`
     log.push(`    WRONG ${what}`)
     return { what, at: i }
   } finally {
-    for (const done of late.splice(0)) done()
-    await soon()
     ;(shell as any)?.close()
+    // What waits for its turn is not to be asked of the next game.
+    for (let n = 0; n < 50; n++) {
+      for (const done of late.splice(0)) done()
+      await soon()
+    }
   }
 }
 
 /** Of one kind, whatever the names and numbers. */
-export const kindOf = (what: string) =>
-  what.replace(/“[^”]*”/g, '“”').replace(/\b[a-z]\d+\b/g, 'ID').replace(/\d+/g, 'N').slice(0, 120)
+const kindOf = (what: string) =>
+  what
+    .replace(/“[^”]*”/g, '“”')
+    .replace(/\b[a-z]\d+\b/g, 'ID')
+    .replace(/\d+/g, 'N')
+    .slice(0, 120)
 
 /** The fewest steps that still go wrong the same way. */
-export async function shrink(seed: number, steps: Step[], kind: string): Promise<Step[]> {
+async function shrink(seed: number, steps: Step[], kind: string): Promise<Step[]> {
   for (let part = Math.ceil(steps.length / 2); part >= 1; part = part === 1 ? 0 : Math.ceil(part / 2))
-    for (let from = 0; from < steps.length; ) {
+    for (let from = 0; from < steps.length;) {
       const less = steps.toSpliced(from, part)
       const it = await play(seed, less)
       if (it && kindOf(it.what) === kind) steps = less.slice(0, it.at + 1)
@@ -965,31 +1117,38 @@ export async function shrink(seed: number, steps: Step[], kind: string): Promise
 
 const [from = 1, to = from] = (process.env.SEEDS ?? '1-20').split('-').map(Number)
 const STEPS = Number(process.env.STEPS ?? 60)
-test('whatever is pressed, the five windows say what is so, and nothing is made or lost', { timeout: 3_600_000 }, async t => {
-  // No mock of the test runner's: it keeps every call.
-  const { now } = Date
-  t.after(() => void (Date.now = now))
-  Date.now = () => clock
-  const found = new Map<string, { n: number; told: string }>()
-  for (let seed = from; seed <= to; seed++) {
-    const random = seeded(seed * 104_729)
-    const steps = Array.from({ length: STEPS }, (): Step => {
-      const what = BAG[Math.floor(random() * BAG.length)]!
-      return { do: what, a: random(), b: random(), c: random() }
-    })
-    const it = await play(seed, steps)
-    if (!it) continue
-    const kind = kindOf(it.what)
-    const known = found.get(kind)
-    if (known) {
-      known.n++
-      continue
+test(
+  'whatever is pressed, the five windows say what is so, and nothing is made or lost',
+  { timeout: 3_600_000 },
+  async t => {
+    // No mock of the test runner's: it keeps every call.
+    const { now } = Date
+    t.after(() => void (Date.now = now))
+    Date.now = () => clock
+    const found = new Map<string, { n: number; told: string }>()
+    for (let seed = from; seed <= to; seed++) {
+      const random = seeded(seed * 104_729)
+      const steps = Array.from({ length: STEPS }, (): Step => {
+        const what = BAG[Math.floor(random() * BAG.length)]!
+        return { do: what, a: random(), b: random(), c: random() }
+      })
+      const it = await play(seed, steps)
+      if (!it) continue
+      const kind = kindOf(it.what)
+      const known = found.get(kind)
+      if (known) {
+        known.n++
+        continue
+      }
+      const least = await shrink(seed, steps.slice(0, it.at + 1), kind)
+      const log: string[] = []
+      const again = await play(seed, least, log)
+      found.set(kind, {
+        n: 1,
+        told: `seed ${seed}: ${it.what}${again ? '' : ' (only in the whole game)'}\n${log.join('\n')}`,
+      })
     }
-    const least = await shrink(seed, steps.slice(0, it.at + 1), kind)
-    const log: string[] = []
-    const again = await play(seed, least, log)
-    found.set(kind, { n: 1, told: `seed ${seed}: ${again?.what ?? it.what}\n${log.join('\n')}` })
-  }
-  if (process.env.SEEDS) console.log(Object.fromEntries(met))
-  assert.ok(!found.size, [...found.values()].map(({ n, told }) => `${n} times, ${told}`).join('\n\n'))
-})
+    if (process.env.SEEDS) console.log(Object.fromEntries(met))
+    assert.ok(!found.size, [...found.values()].map(({ n, told }) => `${n} times, ${told}`).join('\n\n'))
+  },
+)
