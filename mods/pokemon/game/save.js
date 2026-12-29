@@ -257,7 +257,7 @@ export const versionOf = (raw         )         =>
   isObject(raw) && typeof raw.version === 'number' && Number.isInteger(raw.version) ? raw.version : 0
 // Of a write whose answer never came.
 export const UNSURE = 'It may have been saved, but no answer came. Look before you do it again.'
-export const TOO_NEW = 'Your save is from a newer Pokémon Journey. Update the mod.'
+export const TOO_NEW = 'A newer Pokémon Journey wrote your save. Update the mod.'
 
 // One this version doesn't know may be called `constructor`.
 const entryOf = (dex             , species        ) => (Object.hasOwn(dex, species) ? dex[species] : undefined)
