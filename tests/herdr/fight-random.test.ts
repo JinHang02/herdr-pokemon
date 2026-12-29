@@ -9,7 +9,7 @@ import { FORMAT } from '../../src/herdr/shared'
 import { member } from '../game/world'
 import { LEAD, seeded, world } from './far'
 
-const SEEDS = process.env.SEEDS?.split(',').map(Number) ?? [1, 3, 5, 6, 7, 9, 16, 18, 222]
+const SEEDS = process.env.SEEDS?.split(',').map(Number) ?? [1, 3, 5, 7, 9, 16, 18, 21, 37, 222]
 const STEPS = Number(process.env.STEPS ?? 250)
 const mon = (id: string, species: string, level: number, extra: Partial<Member> = {}) =>
   member(species, { id, gender: 'male', next: [], xp: xpForLevel(level), ...extra })
@@ -90,7 +90,7 @@ for (const seed of SEEDS)
     let [isOpen, isHidden, seen, toasts, hasAsked] = [false, false, 0, 0, false]
     let last = { sign: '', since: 0, x: NaN, xSince: 0, wild: false, ball: null as string | null, down: 0 }
     let full = 0
-    const isFit = () => !isOpen && !isHidden && !cores.isDown && !line.drops
+    const isFit = () => !it.glance().isOff && !isOpen && !isHidden && !cores.isDown && !line.drops
 
     async function look() {
       holds(!wrong, wrong)
@@ -158,7 +158,10 @@ for (const seed of SEEDS)
         ...(balls?.rows.flatMap((r: any) => [r.on, r.off]) ?? []),
       ]
       toasts = it.toasts.length
-      for (const text of texts) holds(!ODDS.test(text ?? ''), `odds told: ${text}`)
+      for (const text of texts) {
+        holds(!ODDS.test(text ?? ''), `odds told: ${text}`)
+        holds(!/undefined|\bNaN\b|\bnull\b|Cannot read/.test(text ?? ''), `no words for anybody: ${text}`)
+      }
       Object.assign(last, { wild: Boolean(wild), ball })
     }
     const wait = async (ms: number) => {
@@ -208,6 +211,11 @@ for (const seed of SEEDS)
       [1, 'to the box', () => void it.act({ do: 'move', id: pick<Member>(saved().party)?.id, to: 'box' })],
       [1, 'to the party', () => void it.act({ do: 'move', id: pick<Member>(saved().box ?? [])?.id, to: 'party' })],
       [1, 'sail', () => void it.act({ do: 'sail', to: pick(['johto', 'kanto']) })],
+      [1, 'call', () => it.wild(pick(CALLED))],
+      [1, 'lead', () => void it.command('pokemon', pick(['1', '2', '3', 'eevee']))],
+      [2, 'agent', () => it.agent('mood', { mood: pick(['turn-start', 'turn-end', 'blocked', 'turn-answer']) })],
+      [1, 'tests pass', () => it.agent('earn', { xp: pick([5, 400]), isWork: true })],
+      [1, 'off', () => void it.command('pokemon', 'off')],
       [2, 'refuse', () => void (cores.isDown = !cores.isDown)],
       [2, 'drop', () => void Object.assign(line, { drops: line.drops ? 0 : 0.4, cutMs: pick([0, 5000]) })],
       [1, 'again', () => it.again()],
@@ -238,6 +246,7 @@ for (const seed of SEEDS)
       }
       if (isHidden && random() < 0.4) await strip.show()
       else if (isOpen && random() < 0.4) await strip.window()
+      else if (it.glance().isOff) void it.command('pokemon', 'on')
       else if (random() < 0.1) (Object.assign(line, { drops: 0 }), (cores.isDown = false))
       let roll = random() * total
       const [, name, act] = acts.find(([weight]) => (roll -= weight) < 0)!
@@ -253,8 +262,11 @@ for (const seed of SEEDS)
     log.push('left alone')
     cores.isDown = false
     Object.assign(line, { drops: 0, cutMs: 0, cut: {} })
+    it.agent('mood', { mood: 'turn-end' })
     if (isOpen) await strip.window()
     await strip.show()
+    void it.command('pokemon', 'on')
+    await advance(1000)
     it.resize(200)
     await it.draw()
     for (let n = 0; n < 200 && (it.glance().wild || it.glance().plays || it.glance().ball); n++) await wait(1000)
