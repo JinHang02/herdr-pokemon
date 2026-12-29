@@ -299,8 +299,7 @@ export class Shell {
       desk: windows.desk!,
       s: windows.s,
       ui,
-      // Why is told by `notice`.
-      off: windows.trouble ? 'Changes are off for now.' : windows.off,
+      off: windows.offShort,
       set: next => windows.set(next),
       act: act => windows.act(act),
       go: goal => windows.go(goal),

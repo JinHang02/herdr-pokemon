@@ -561,6 +561,29 @@ test('offline: said at the bottom with a way to try again, and the last ones can
   assert.deepEqual([deskState()!.toast, has('again')], [undefined, false])
 })
 
+test('while the party is out of reach, the notice is told once on every page, and every button has the short one', () => {
+  const told: string[] = []
+  const read = (el: any): void => {
+    if (typeof el === 'string') return void told.push(el)
+    if (!el?.of) return
+    told.push(...[el.of.accessibility_label?.[0], el.of.tooltip?.[0]].filter(words => typeof words === 'string'))
+    el.of.kids.forEach(read)
+  }
+  for (const to of ['party', 'dex', 'box', 'mart', 'region'] as const)
+    for (const m of to === 'party' || to === 'box' ? desk.party : [undefined]) {
+      trouble = { text: 'Waiting for macbook.', isAsking: false, isAway: true }
+      open({ to, ...(m ? { at: m.id } : {}) })
+      told.length = 0
+      read(shell!.render())
+      // Its words, what a screen reader hears of them, and its own button.
+      const whole = told.filter(words => words.includes('Waiting for macbook.') && !words.startsWith('Try again. '))
+      assert.ok(
+        whole.length > 0 && whole.every(words => words === 'Waiting for macbook.'),
+        `${to}: ${whole.join(' | ')}`,
+      )
+    }
+})
+
 test('resting: it says so, and lets them out', async () => {
   desk = { ...desk, isResting: true }
   open({ to: 'box' })

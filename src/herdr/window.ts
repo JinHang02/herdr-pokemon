@@ -405,6 +405,11 @@ export class Windows {
     return this.unsure && (this.unsure.why || 'Checking your save…')
   }
 
+  /** `off` as every button tells it: the notice has the whole of it. */
+  get offShort() {
+    return this.trouble ? 'Changes are off for now.' : this.off
+  }
+
   // ── Opening, links and back ──
 
   /** The window at `goal`, from outside. */
@@ -776,7 +781,7 @@ export class Windows {
     // Also what only leads to the question.
     const isAct = 'act' in choice || ('set' in choice && Boolean(choice.set.ask))
     const isWaiting = 'act' in choice && Boolean(this.doing?.told) && same(this.doing!.act, choice.act)
-    const off = choice.off ?? (isAct ? (this.off ?? (this.doing?.told ? 'One moment' : undefined)) : undefined)
+    const off = choice.off ?? (isAct ? (this.offShort ?? (this.doing?.told ? 'One moment' : undefined)) : undefined)
     return {
       label: isWaiting ? 'Saving…' : choice.label,
       ...(off ? { off } : {}),

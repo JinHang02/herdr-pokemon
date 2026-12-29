@@ -656,7 +656,7 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
         desk: w.desk!,
         s: it.s,
         ui,
-        off: w.off,
+        off: w.offShort,
         set: next => w.set(next),
         act: act => w.act(act),
         go: goal => w.go(goal),
@@ -1017,7 +1017,7 @@ test('nothing of the party that leads to a change is on while the party is away'
   it.w.trouble = { text: 'Waiting for the party.' } as any
   it.draw()
   for (const id of ['aim', 'lead', 'tobox', 'item', 'candy', 'grow-0']) {
-    assert.match(it.says.get(id)!, /\. Waiting for the party\.$/, id)
+    assert.match(it.says.get(id)!, /\. Changes are off for now\.$/, id)
     it.press(id)
   }
   for (const word of [/nickname/, /^Release/, /evolving/]) it.more(word)
@@ -1408,7 +1408,7 @@ test('the first partner is shown once it has joined, and can be used at once', a
   it.press('partner')
   const now = SCENES.onePokemon.desk!
   await it.answer(now)
-  assert.ok(!it.texts.includes('Nobody chosen'))
+  assert.ok(!it.texts.includes('Pick a Pokémon'))
   it.more(/nickname$/)
   assert.equal(it.s.at, now.party[0]!.id)
 })
