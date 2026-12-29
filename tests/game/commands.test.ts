@@ -863,6 +863,24 @@ test('a broken download (a Wi-Fi login page) is never cached, and is reported', 
   expect(w.toasts.some(t => t.includes('broken download'))).toBe(true)
 })
 
+for (const list of ['{}', '[]', 'null', '[null]', '[{"name":"../x","forms":["a"]}]'])
+  test(
+    `a list with no Pokémon in it is not kept for 30 days, and one kept is asked for again: ${list}`,
+    KIT,
+    async ($, on) => {
+      const path = '/home/ash/.cache/claude-code-pokemon/pokemon.json'
+      const files = new Map([[path, list]])
+      const w = await begin($, on, { ...emptySave(), party: [member('mew', { next: [] })] }, ART, files, {
+        isOnline: true,
+        list,
+      })
+      expect(await cmd($, 'pokemon', 'add eevee')).not.toContain('joined')
+      w.net.list = JSON.stringify(LIST)
+      expect(await cmd($, 'pokemon', 'add eevee')).toContain('joined')
+      expect(files.get(path)).toBe(w.net.list)
+    },
+  )
+
 test(
   'an old species list still serves when its refresh fails, and nothing else is asked how old it is',
   KIT,

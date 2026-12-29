@@ -454,8 +454,9 @@ function deciders(command: string): string[] {
 }
 
 // A command, or what it runs: a shell's script, or the command a wrapper runs (a quoted one read as a script).
-// `of`: which of a script's commands: those that decide, or every one.
-function expand(command: string, of = deciders): string[] {
+// `of`: which of a script's commands: those that decide, or every one. `most`: of wrappers in wrappers, or a word such as
+// `env` a thousand times over would take the square of its length.
+function expand(command: string, of = deciders, most = 20): string[] {
   const shell = SHELL.exec(command)
   if (shell) return of(shell[2] ?? '')
   const wrapper = WRAPPERS.find(w => w.at.test(command))
@@ -480,7 +481,7 @@ function expand(command: string, of = deciders): string[] {
   const script = !entry && ws.length === i + 1 ? unquote(ws[i] ?? '') : undefined
   if (script !== undefined) return of(script)
   const run = [entry, ...ws.slice(i)].filter(Boolean).join(' ')
-  return run ? expand(commandAt(run), of) : []
+  return run && most ? expand(commandAt(run), of, most - 1) : []
 }
 
 const STARTS = RUNNERS.flatMap(({ run, asks }) => (run ? [{ at: new RegExp(`^(${run})(?=\\s|$)`), asks }] : []))

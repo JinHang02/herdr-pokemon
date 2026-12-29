@@ -53,7 +53,7 @@ import {
 import { FRIENDSHIP_MS } from '../../src/game/evolution'
 import type { Stage, Time } from '../../src/game/evolution'
 import { itemById } from '../../src/game/items'
-import { preFeature } from './world'
+import { member, preFeature } from './world'
 
 const pikachu: Member = { id: 'p1', species: 'pikachu', form: 'regular', isShiny: false, xp: 0, evolutions: 0 }
 
@@ -947,4 +947,11 @@ test("the windows' last changes are kept by their ids, and no more than are need
   const ids = Array.from({ length: MAX_ACTS + 5 }, (_, i) => `id${i}`)
   expect(loadSave({ acts: [3, ...ids, null] }).acts).toEqual(ids.slice(0, MAX_ACTS))
   for (const acts of [undefined, 'id0', [], [null]]) expect(Object.hasOwn(loadSave({ acts }), 'acts')).toBe(false)
+})
+
+test('a name far longer than any there is, as a broken party has it, is taken for none', () => {
+  const [good, long] = [member('mew', { id: 'a' }), member('a'.repeat(100_000), { id: 'b' })]
+  const { party, dex } = loadSave({ party: [good, long, { ...good, id: 'c', form: 'b-'.repeat(40_000) + 'b' }] })
+  expect(party.map(m => m.id)).toEqual(['a'])
+  expect(Object.keys(dex)).toEqual(['mew'])
 })

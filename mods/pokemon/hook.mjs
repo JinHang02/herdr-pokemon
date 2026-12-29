@@ -455,8 +455,9 @@ function deciders(command        )           {
 }
 
 // A command, or what it runs: a shell's script, or the command a wrapper runs (a quoted one read as a script).
-// `of`: which of a script's commands: those that decide, or every one.
-function expand(command        , of = deciders)           {
+// `of`: which of a script's commands: those that decide, or every one. `most`: of wrappers in wrappers, or a word such as
+// `env` a thousand times over would take the square of its length.
+function expand(command        , of = deciders, most = 20)           {
   const shell = SHELL.exec(command)
   if (shell) return of(shell[2] ?? '')
   const wrapper = WRAPPERS.find(w => w.at.test(command))
@@ -481,7 +482,7 @@ function expand(command        , of = deciders)           {
   const script = !entry && ws.length === i + 1 ? unquote(ws[i] ?? '') : undefined
   if (script !== undefined) return of(script)
   const run = [entry, ...ws.slice(i)].filter(Boolean).join(' ')
-  return run ? expand(commandAt(run), of) : []
+  return run && most ? expand(commandAt(run), of, most - 1) : []
 }
 
 const STARTS = RUNNERS.flatMap(({ run, asks }) => (run ? [{ at: new RegExp(`^(${run})(?=\\s|$)`), asks }] : []))
@@ -664,7 +665,8 @@ const ends = (text        , most        ) =>
 // Turbo puts the task before each line of a runner: `web:test: Tests:  5 passed`.
 const plain = (text        ) =>
   stripVTControlCharacters(text)
-    .replace(/\r\n?/g, '\n')
+    // The two others that end a line for a pattern: a long row of them takes one the square of its length.
+    .replace(/\r\n?|[\u2028\u2029]/g, '\n')
     .replace(/^[^\s:]+:test\S*: /gm, '')
 const HALF = 30_000
 // Both ends of a long output in whole lines, and of its middle the piece that forbids a pass: one with a failure, else

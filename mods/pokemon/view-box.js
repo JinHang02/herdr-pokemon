@@ -195,10 +195,7 @@ export function nothing(s          , desk      )                                
     const last = on.pop()
     return { title: `Nothing for ${on.length ? `${on.join(', ')} and ` : ''}${last}`, isAll: false }
   }
-  const text = desk.party.length
-    ? 'When your party has three, new catches come here.'
-    : 'It fills with the Pokémon you catch.'
-  return { title: 'Your box is empty', text, isAll: true }
+  return { title: 'Your box is empty', text: 'When your party has three, new catches come here.', isAll: true }
 }
 
 // ── What can be done ──
