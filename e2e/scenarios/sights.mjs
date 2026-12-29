@@ -44,9 +44,38 @@ const names = saveOf({
   money: 999_999_999,
 })
 const full = saveOf({ party: SAVES.kanto.party, released: EVERY, tickets: TICKETS, money: 5_000 })
+const thrower = saveOf({
+  party: SAVES.kanto.party,
+  released: EVERY,
+  bag: { 'great-ball': 12, 'ultra-ball': 3, 'dusk-ball': 1, 'net-ball': 999 },
+  spent: 1_500,
+})
+const poor = saveOf({ party: SAVES.kanto.party, bag: { 'great-ball': 1 }, spent: 2_750 })
 
 // `>name`: a picture. `+3`, `-9`: Herdr's zoom, from its normal one. A save by its name: the game anew on it.
 const WALKS = {
+  balls: [
+    [
+      'thrower',
+      'mart >open',
+      'press use >use',
+      'choose poke-ball >poke',
+      'choose great-ball >great',
+      'press most >great-most',
+      'choose ultra-ball >ultra',
+      'press most >ultra-most',
+      'choose dusk-ball >dusk',
+      'choose timer-ball >timer',
+      'choose net-ball >net',
+      'press use >net-used',
+      'zoom 9 >small',
+      'theme paper >small-light',
+      'zoom 0 >light',
+      'press shut >strip',
+    ],
+    ['newPlayer', 'mart >new', 'choose ultra-ball >new-ultra'],
+    ['poor', 'mart >poor', 'choose great-ball >poor-great', 'press shut', 'wait 6000 >poor-strip'],
+  ],
   dex: [
     ['kanto', 'dex >open', 'choose 25 >volt', 'choose 14 >kakuna', 'choose 133 >eevee', 'choose 1 >1'],
     [
@@ -366,7 +395,7 @@ const rare = saveOf({
 })
 
 export const cap = 290_000
-const saves = { ...SAVES, names, full, rare }
+const saves = { ...SAVES, names, full, rare, thrower, poor }
 const walk = LOOKS.split(',').flatMap(of => WALKS[of].map(([save, ...steps]) => ({ of, save, steps })))
 export const store = { save: saves[walk[0].save] }
 
