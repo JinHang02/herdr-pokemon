@@ -2707,8 +2707,10 @@ function defeat($: EngineInterface): Step {
   }
 }
 const gone = ({ name }: Win) => `The wild ${name} fainted and is gone.`
+// None of those who fought is left once a new game was started over there: its party has no part in it.
+const isOurs = (s: Save, { levels }: Win) => [...levels.keys()].some(id => isOwned(s, id))
 async function payWin($: EngineInterface, win: Win) {
-  const isPaid = await once($, win, s => rewarded(s, win.xp))
+  const isPaid = await once($, win, s => (isOurs(s, win) ? rewarded(s, win.xp) : s))
   if (!wins.includes(win)) return
   win.isPaid = isPaid
   tellWin($, win)
@@ -2717,6 +2719,7 @@ function tellWin($: EngineInterface, win: Win) {
   if (!win.isGone || win.isPaid === undefined) return
   wins = wins.filter(w => w !== win)
   if (!win.isPaid) return tell($, `${gone(win)} No XP: the save can't be written now.`)
+  if (!isOurs(save, win)) return win.isTold ? undefined : tell($, gone(win))
   if (!win.isTold) news.push(`${gone(win)} +${win.xp} XP for each of your party.`)
   showXp($, win)
 }

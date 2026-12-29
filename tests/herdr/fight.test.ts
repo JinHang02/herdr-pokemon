@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import type { TestContext } from 'node:test'
 
 import { FLEE_ODDS } from '../../src/game/catch'
+import { startFresh } from '../../src/game/journey'
 import { emptySave, SAVE_VERSION, xpForLevel } from '../../src/game/save'
 import type { Member } from '../../src/game/save'
 import { FORMAT } from '../../src/herdr/shared'
@@ -281,6 +282,46 @@ test('XP that were to follow, and the party there is no longer shared: it is sai
   await advance(20_000)
   assert.deepEqual([told(it, "No XP: the save can't be written now.").length, xpOf('charizard')], [1, XP[0]])
 })
+
+for (const when of ['before that is told', 'after it is told', 'and the game starts again'] as const)
+  test(`the party's computer starts a new game while the XP wait, ${when}: its partner gets none, nor is it said`, async t => {
+    const { all, cores, saved, comes, opens, fells, until, advance, xpOf } = await shared(
+      t,
+      strong(),
+      {},
+      { ids: ['b'] },
+    )
+    const [it] = all as any
+    await comes(it)
+    const { name } = it.glance().wild
+    await opens(it)
+    cores.isDown = true
+    await advance(5500)
+    await fells(it)
+    const isLate = when !== 'before that is told'
+    if (isLate) {
+      await until(() => !it.glance().wild, 'it is gone')
+      await advance(5000)
+      // XP that come unseen are told in a message.
+      await it.hide()
+    }
+    assert.equal(told(it, 'The XP follow').length, Number(isLate))
+    const { save } = startFresh(saved(), {})
+    const party = [mon('bulbasaur', 12)]
+    cores.put('a', {
+      ...cores.get('a').value,
+      store: JSON.stringify({ save: { ...save, version: SAVE_VERSION, party } }),
+    })
+    news(it)
+    cores.isDown = false
+    if (when === 'and the game starts again') it.again()
+    await advance(30_000)
+    assert.equal(xpOf('bulbasaur'), xpForLevel(12))
+    assert.deepEqual(
+      [told(it, 'XP'), told(it, 'is gone')],
+      [[], isLate ? [] : [`The wild ${name} fainted and is gone.`]],
+    )
+  })
 
 test('it is never said that the XP follow once they are there', async t => {
   for (const [ms, isLate] of [
