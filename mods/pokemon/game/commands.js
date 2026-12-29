@@ -8,7 +8,7 @@ import { EVOLUTION_STYLES } from './evolution-style.js'
 import { forSale, itemName, ITEMS } from './items.js'
 import { slug } from './lookup.js'
 import { REGION_TEXT, REGION_WORDS } from './region.js'
-import { TICKET_PRICE, TRAVEL_REGIONS } from './travel-regions.js'
+import { dueStarter, regionById, TICKET_PRICE, TRAVEL_REGIONS } from './travel-regions.js'
 import { displayName, formatMoney, nameOf } from './save.js'
                                           
 import { SPECIES } from './species-data.js'
@@ -202,7 +202,11 @@ export const ALL_HELP = [
 
 // What the typeahead knows of the save: the party, the PC box and the Bag, and a member's level now; the Pokédex,
 // for /pokedex.
-                                                                                                               
+                                                           
+                                
+                   
+                           
+ 
 
                                                                                
 
@@ -365,11 +369,16 @@ function rowsFor(kind     , typed        , owned       , wordsBefore           =
         lower,
         TRAVEL_REGIONS.map(r => [r.id, `sail to ${r.name}`]),
       )
-    case 'starter':
+    case 'starter': {
+      // The one `choose` takes: all 24 are cut to MAX_ROWS, and a later region's would not be among them.
+      const due = owned.journey && dueStarter(owned.journey)
       return fixed(
         lower,
-        TRAVEL_REGIONS.flatMap(r => r.starters.map((s)                   => [s, `a ${r.name} starter`])),
+        (due ? [regionById(due)] : TRAVEL_REGIONS).flatMap(r =>
+          r.starters.map((s)                   => [s, `a ${r.name} starter`]),
+        ),
       )
+    }
     case 'answer':
       return fixed(lower, [
         ['yes', 'wipe it'],
