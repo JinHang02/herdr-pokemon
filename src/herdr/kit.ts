@@ -1442,7 +1442,7 @@ export type ArtProps = {
   onOver?: Act
   name: string
   types?: PokemonType[]
-  /** `says`: more than what is written, for a screen reader and the pointer. */
+  /** Beside the number, no type. `says`: more than what is written, for a screen reader and the pointer. */
   tags?: { label: string; icon: IconName; says?: string }[]
   /** Beside the number. */
   badge?: Element | undefined
@@ -1501,7 +1501,7 @@ export function artwork(ui: Ui, art: ArtProps): Element {
     : Math.floor(
         Math.min(
           height * share,
-          clear(art.badge ? width : widthOf(art.over ?? '') * size.text.strong, under),
+          clear(art.badge || art.tags ? width : widthOf(art.over ?? '') * size.text.strong, under),
           // An island lies low in its picture: under the name, and under the close button.
           ...(ui.family === 'region' ? [] : [clear(wide, under + high), size.isSmall ? height - 46 : height]),
           clear(
@@ -1512,7 +1512,7 @@ export function artwork(ui: Ui, art: ArtProps): Element {
       )
   // A light one is no larger than it needs, as white words can't be read on it.
   const disc = Math.round(art.isDim ? picture * 1.12 : height * (art.isLow ? 1.28 : 1.13))
-  const pill = (label: string, name: IconName, says?: string) =>
+  const pill = (label: string, name: IconName, radius: number, says?: string) =>
     h_flex()
       .when(says !== undefined, el => el.id(`tag-${label}`).role('image').accessibility_label(says!).tooltip(says!))
       .flex_none()
@@ -1521,20 +1521,16 @@ export function artwork(ui: Ui, art: ArtProps): Element {
       .pr(size.isSmall ? 9 : 11)
       .gap(size.isSmall ? 4 : 6)
       .items_center()
-      .rounded(14)
+      .rounded(radius)
+      .whitespace_nowrap()
       .bg(paint.ink)
       .text_color(paint.field)
       .text_size(size.text.label)
       .font_bold()
       .child(icon(name, 15, paint.field))
       .child(label)
-  const tags = (art.tags ?? []).map(tag => pill(tag.label, tag.icon, tag.says))
-  // There is room for one row of them in the lowest panel: what isn't a type is beside the number.
-  const beside = isLowest && !art.isLow && art.over !== undefined ? tags : []
-  const pills = [
-    ...(art.types ?? []).map(type => pill(type[0]!.toUpperCase() + type.slice(1), typeIcon(type))),
-    ...(beside.length ? [] : tags),
-  ]
+  const tags = (art.tags ?? []).map(tag => pill(tag.label, tag.icon, 7, tag.says))
+  const pills = (art.types ?? []).map(type => pill(type[0]!.toUpperCase() + type.slice(1), typeIcon(type), 14))
   return div()
     .relative()
     .flex_none()
@@ -1583,7 +1579,7 @@ export function artwork(ui: Ui, art: ArtProps): Element {
                   : div().text_size(size.text.strong).font_semibold().child(art.over!),
               )
               .when(art.badge !== undefined, el => el.child(art.badge!))
-              .children([...(art.beside ?? []), ...beside]),
+              .children([...(art.beside ?? []), ...tags]),
           ),
         )
         .child(

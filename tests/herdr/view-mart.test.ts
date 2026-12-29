@@ -516,7 +516,7 @@ test("a ball's page says how it does now, and has the button that takes it into 
   const dusk = (bag: Record<string, number>, ball: string, moment: Moment) =>
     page(withBalls(bag, ball, moment), 'dusk-ball')
   const does = '3 times better from 5\u00a0pm to 5\u00a0am.'
-  const top = (n: number, ...signs: string[]) => ['Dusk Ball', ...signs, `${n}`, 'In your Bag', does]
+  const top = (n: number, ...signs: string[]) => [...signs, 'Dusk Ball', `${n}`, 'In your Bag', does]
   const why = (it: ReturnType<typeof page>, sign: string) => it.parts.get(`tag-${sign}`)!.accessibility_label[0]
   assert.deepEqual(dusk({}, FREE_BALL, NOON).page, [...top(0, 'Waits'), ...money])
   assert.equal(why(dusk({}, FREE_BALL, NOON), 'Waits'), 'It waits for 5 pm.')
@@ -547,7 +547,7 @@ test("a ball's page says how it does now, and has the button that takes it into 
   // The free one can't be bought, whatever there is to pay with.
   const free = (ball: string, size?: [number, number]) => page(withBalls(FIVE, ball), FREE_BALL, size)
   const always = ['Poké Ball', '∞', 'Always in your Bag', 'Free, and it never runs out.']
-  assert.deepEqual(free(FREE_BALL).page, ['Poké Ball', 'In use', ...always.slice(1)])
+  assert.deepEqual(free(FREE_BALL).page, ['In use', ...always])
   assert.deepEqual(free('great-ball').page, [...always, 'Use this ball'])
   const behind = page(withBalls(FIVE), FREE_BALL, undefined, { about: FREE_BALL })
   assert.ok(behind.texts.includes('It also flies when the ball in use would do no better.'))

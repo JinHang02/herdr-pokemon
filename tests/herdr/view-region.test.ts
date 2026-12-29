@@ -10,6 +10,7 @@ import { drawn, WINDOWS } from './stand-in'
 
 const { finished, labelOf, mapOf, panelOf, partnersOf, region } = await import('../../src/herdr/view-region')
 const { mart } = await import('../../src/herdr/view-mart')
+const { widthOf } = await import('../../src/herdr/look')
 
 const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
 const { newPlayer, kanto, sinnoh, allRegions, undecided } = Object.fromEntries(DESKS) as Record<string, Desk>
@@ -183,6 +184,30 @@ test('the map names where one is and what is next, never by colour alone', () =>
   assert.deepEqual(told(allRegions!).slice(0, 3), ['medal Kanto', 'medal Johto', 'ok Hoenn'])
 })
 
+test('how a region stands is beside its number, square as a badge, clear of the close button, and among no types', () => {
+  for (const [name, desk] of DESKS)
+    for (const size of WINDOWS)
+      for (const { id, name: called } of desk.regions) {
+        const it = panel(desk, id)
+        if (!it.sign || it.kind === 'mine') continue
+        const { ui, whole } = drawn(region, desk, { at: id, q: '' }, size)
+        const what = `${name}, ${called} at ${size}`
+        const rows: any[] = []
+        const walk = (el: any) => el?.of && (rows.push(el.of), el.of.kids.forEach(walk))
+        whole.forEach(walk)
+        const says = (of: any): string[] =>
+          of.kids.flatMap((kid: any) => (typeof kid === 'string' ? kid : says(kid.of)))
+        const badge = rows.find(of => of.id?.[0]?.startsWith('tag-'))
+        assert.deepEqual([badge.rounded, badge.tooltip], [[7], [it.sign.label]], what)
+        const row = rows.find(of => of.kids.some((kid: any) => kid.of === badge))
+        assert.match(says(row)[0]!, /^No\. /, what)
+        const { size: s } = ui
+        const [over, label] = says(row) as [string, string]
+        const wide = widthOf(over) * s.text.strong + 8 + widthOf(label) * s.text.label + 15 + 26
+        assert.ok(wide <= ui.sideWidth - (s.isSmall ? 14 : 24) - 44, `${what}: ${wide} of ${ui.sideWidth}`)
+      }
+})
+
 test('a screen reader hears how each region stands, which on the map is a sign, in the narrowest window too', () => {
   for (const size of WINDOWS) {
     const { parts } = drawn(region, sinnoh!, { at: 'galar', q: '' }, size)
@@ -230,11 +255,13 @@ test('every region is drawn in every save and size, with its button', () => {
     for (const size of WINDOWS)
       for (const { id } of desk.regions)
         for (const off of [null, 'Waiting for studio.']) {
-          const { texts, ids } = drawn(region, desk, on(desk, id), size, off)
+          const { texts, ids, parts } = drawn(region, desk, on(desk, id), size, off)
           const it = panel(desk, id, {}, off)
           assert.ok(ids.includes('main') && ids.includes('list') && texts.includes(it.main.label), `${name} ${id}`)
           if (it.why) assert.ok(texts.includes(it.why), `${name} ${id}`)
-          if (it.sign) assert.ok(texts.includes(it.sign.label), `${name} ${id}`)
+          // In a small one it is told in short, and whole to the pointer.
+          const told = parts.get('tag-Closed')?.tooltip[0]
+          if (it.sign) assert.ok([...texts, told].includes(it.sign.label), `${name} ${id}`)
         }
 })
 
