@@ -314,15 +314,14 @@ export function header(ui    , { title, back, end }             )          {
 }
 
 /** A number and what it is of: 94 of 960. */
-export function count(ui    , number        , rest        , isFirst = true)          {
-  const strong = div().text_size(ui.size.text.count).font_bold().child(number)
-  const small = div().text_size(ui.size.text.label).text_color(ui.p.muted).child(rest)
+export function count(ui    , number        , rest        )          {
   return h_flex()
     .flex_none()
     .gap(4)
     .items_baseline()
     .text_color(ui.p.ink)
-    .children(isFirst ? [strong, small] : [small, strong])
+    .child(div().text_size(ui.size.text.count).font_bold().child(number))
+    .child(div().text_size(ui.size.text.label).text_color(ui.p.muted).child(rest))
 }
 
 // What is typed in, and what opens a drop-down.
@@ -604,17 +603,16 @@ export function select(ui    , { id, label, value, options, onPick }            
   })
 }
 
-                                                                         
+                                                                                 
               
                                    
-              
+             
                                                                                                         
                                      
  
 /** Makes an element open a list, with the keys of a drop-down. */
-export function opener(ui    , el         , { items, row = 0, anchor, ...press }        )          {
-  const { id, off } = press
-  if (off && ui.open === id) ui.shutMenus()
+export function opener(ui    , el         , { items, row, anchor, ...press }        )          {
+  const { id } = press
   const isOpen = ui.open === id
   const open      = cx => {
     ui.shutMenus()
@@ -636,7 +634,7 @@ export function opener(ui    , el         , { items, row = 0, anchor, ...press }
     },
     onKey(key, cx) {
       if (ui.open === id) return ui.menuKey(key, items, cx)
-      if (key !== 'down' || off) return false
+      if (key !== 'down') return false
       open(cx)
       return true
     },
@@ -1171,7 +1169,6 @@ export function itemFace(ui    , item           , { isChosen, isFocused }       
 
                         
             
-                   
                
                                                                                 
                           
@@ -1179,17 +1176,16 @@ export function itemFace(ui    , item           , { isChosen, isFocused }       
                     
                
  
-/** A row on the right side: one of yours, one step of a long evolution. */
-export function row(ui    , { id, picture, title, cells, speech, isChosen, onPress }          )          {
+/** A row on the right side: one of yours. */
+export function row(ui    , { id, title, cells, speech, isChosen, onPress }          )          {
   const { p, size } = ui
   const last = cells.length > 1 && typeof cells.at(-1) === 'string' ? (cells.at(-1)          ) : null
   const place = () => div().font_normal().text_size(size.text.label).text_color(p.muted).child(last )
   const el = h_flex()
     .flex_none()
     .w_full()
-    .min_h(picture ? 46 : 38)
-    .pl(picture ? 4 : 12)
-    .pr(12)
+    .min_h(38)
+    .px(12)
     .gap(size.isSmall ? 6 : 8)
     .items_center()
     .rounded(12)
@@ -1199,7 +1195,6 @@ export function row(ui    , { id, picture, title, cells, speech, isChosen, onPre
     .text_color(p.ink)
     .text_size(size.text.body)
     .font_semibold()
-    .when(picture !== undefined, el => el.child(pictureOf(ui, picture , 40)))
     .child(
       v_flex()
         .flex_1()

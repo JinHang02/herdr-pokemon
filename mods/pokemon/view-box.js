@@ -5,12 +5,11 @@ import { div } from 'gpui-kit'
                                                 
 
                                                                      
-import { isNo, no, regionIn, soughtIn } from './game/desk-read.js'
+import { isNo, NAMES, no, regionIn, soughtIn } from './game/desk-read.js'
 import { growsByItself } from './game/evolutions.js'
 import { nicknameError } from './game/nickname.js'
 import { MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from './game/save.js'
                                         
-import { SPECIES } from './game/species-data.js'
 import {
   artwork,
   button,
@@ -68,7 +67,6 @@ import { evolveQuestion, formAt, intoName, longName, named, placeOf } from './wi
 
 const [LIST, PARTY] = ['list', 'party']
 export const CLEAN = { sort: 'box', type: '', region: '', only: '' }         
-const NAMES = Object.keys(SPECIES)
 
 // ── Who is there ──
 
@@ -428,7 +426,7 @@ export function dropOf(id        , { zone, key }      , desk      , isTold      
 const AFTER_SWAP = /^swap-/
 
 export const pictureFor = (
-  { ui, picture }     ,
+  { ui, picture }                             ,
   m                                               ,
   size = ui.size.picture,
 )          => ({
@@ -776,7 +774,7 @@ function below(hands     , m           , a         )        {
   const width = ui.sideWidth - 2 * (isSmall ? 14 : 22)
   const spaced = (part               ) => () => (isSmall ? part() : part().pt(6))
   if (s.alike === m.species) return [twinsSheet(hands, monOf(desk, m.id) , twinsOf(desk, m))]
-  if (s.edit === 'evo' && m.next.length > 1) return [() => waysSheet(hands, m, a, width)]
+  if (s.edit === 'evo') return [() => waysSheet(hands, m, a, width)]
   const first = [
     () => party(hands, m),
     ...(isIn
@@ -793,7 +791,7 @@ function below(hands     , m           , a         )        {
       : []),
   ]
   if (s.name !== undefined) return [first, () => naming(hands, m)]
-  if (s.edit === 'item' && isIn) return [first, () => gifts(hands, m, a)]
+  if (s.edit === 'item') return [first, () => gifts(hands, m, a)]
   // "Held at night" under the picture of the item.
   const isLong = isSmall && m.next.length === 1 && m.next[0] .item && m.next[0] .text
   const height = !isSmall ? (ui.size.isShort ? 124 : 150) : isLong ? 108 : isIn ? 84 : 74
@@ -940,14 +938,17 @@ export function withForm(given     , next                   , make              
   const { name, sent } = given.s
   const { act, off } = namedBy(given.s, desk)
   const isNamed = name !== undefined && name === sent && !act && !off
-  const now = { ...next, ...(isNamed ? { name: undefined } : {}) }
+  const { at, edit } = { ...given.s, ...next }
+  // It has evolved, or is no longer in the party.
+  const of = edit && desk.detail(at)
+  const isOver = edit && !(of && (edit === 'evo' ? of.next.length > 1 : of.place === 'party'))
+  const now = { ...next, ...(isNamed ? { name: undefined } : {}), ...(isOver ? { edit: undefined } : {}) }
   const s = { ...given.s, ...now }
   const hands = { ...given, s }
   // After the drawing: none may write to a field.
   if (Object.keys(now).length) queueMicrotask(() => given.set(now))
   const m = monOf(desk, s.at)
-  const isIn = m?.place === 'party'
-  const form = s.name !== undefined ? 'name' : s.alike ? 'alike' : s.edit === 'evo' || (isIn && s.edit) ? s.edit : ''
+  const form = s.name !== undefined ? 'name' : s.alike ? 'alike' : (s.edit ?? '')
   // It was closed, by Escape too: the keyboard is where it was opened.
   if (!form && opened.endsWith(` ${s.at}`)) {
     const was = opened.split(' ')[0] 

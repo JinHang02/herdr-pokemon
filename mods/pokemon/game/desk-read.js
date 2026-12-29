@@ -60,7 +60,8 @@ import {
                  
  
 
-const NAMES = Object.keys(SPECIES)
+export const NAMES = Object.keys(SPECIES)
+export const sentence = (text        ) => `${text[0] .toUpperCase()}${text.slice(1)}.`
 const numberOf = (species        ) => (DEX_INDEX.get(species) ?? -1) + 1
 const formsOf = (species        ) => Object.keys(SPECIES[species]?.forms ?? {})
 // More forms of one species than this to evolve into are only looks, which the game picks (Vivillon's patterns).
@@ -411,8 +412,6 @@ function build(at          , rev        )       {
       toNext: xpToNext(m.xp),
       together: formatSpan(together),
       friendship: friendship(together),
-      isByBall: m.isCaught === true,
-      ...(m.evolvedAt ? { evolvedAt: m.evolvedAt } : {}),
       evolves: isKnown ? evolvesOf(m, isInParty) : '',
       growth: isKnown ? growth(m, isInParty) : null,
       next: nextFor(m),
@@ -425,15 +424,13 @@ function build(at          , rev        )       {
 
   const row = (species        )         => {
     const seen = isSeen(species) ? dex[species] : undefined
-    const info = SPECIES[species] 
     return {
       number: numberOf(species),
       region: regionOf(species) .id,
       state: !seen ? 'unseen' : seen.caught ? 'caught' : 'seen',
       species: seen ? species : null,
       name: seen ? speciesName(species) : null,
-      types: seen ? info.types : [],
-      tier: seen ? info.tier : null,
+      types: seen ? SPECIES[species] .types : [],
       firstSeen: seen?.first || null,
     }
   }
@@ -469,7 +466,6 @@ function build(at          , rev        )       {
       isWild: !seen || isWildForm(species, form),
       places: best(LANDSCAPES, landscape => odds({ landscape })),
       times: best(PHASES, phase => (isOutAtDusk && phase === 'dusk' ? Infinity : odds({ phase }))),
-      isRare: seen !== undefined && SPECIES[species] .tier !== 'common',
       yours: yoursThat(m => m.species === species),
     }
   }
