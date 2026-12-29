@@ -308,7 +308,11 @@ export async function findHome(io: Io, onAway: (why: Away) => void, core = creat
       if (!isLive(value)) return
       const store = storeIn({ value, version })
       if (!isPlayed)
-        await change(own => unstamped(store ? { ...joined(without(store, LOCAL), own), ...only(own, LOCAL) } : own))
+        await change(own => {
+          // Another start at the same time has given up on it, and plays the document.
+          if (!own.wish) throw new Error('something else was saved first')
+          return unstamped(store ? { ...joined(without(store, LOCAL), own), ...only(own, LOCAL) } : own)
+        })
       // Refused: another machine has played on, so once more with what it wrote.
       if ((await core.set(null, { ...value, state: 'stopped' }, version)) !== 'conflict')
         return say(store || isPlayed ? 'Your party is no longer shared: it is on this computer alone.' : OLD)

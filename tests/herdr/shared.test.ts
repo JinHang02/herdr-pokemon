@@ -940,6 +940,32 @@ describe('a start', () => {
       assert.ok(!it.toasts.join().includes("can't be read"))
     }))
 
+  test('of two starts at once, the slower one stops nothing once the other has given up on it and shares on', async () => {
+    const files = shared()
+    const [slow, fast] = [starts('a', files), starts('a', files)]
+    let go = () => {}
+    const { exec } = slow.io
+    slow.io.exec = async (...call) => {
+      slow.io.exec = exec
+      const answer = await exec(...call)
+      await new Promise<void>(resolve => (go = resolve))
+      return answer
+    }
+    const late = findHome(slow.io, () => {})
+    await settle()
+    const { write } = fast.io
+    fast.io.write = async (path, ...rest) => {
+      if (path !== FILE) return write(path, ...rest)
+      fast.io.write = write
+      throw new Error('No space left on device')
+    }
+    assert.equal(await fast.partyOf(), 'p')
+    assert.deepEqual([at(files).shared, at(files).wish, doc().state], ['here', undefined, 'live'])
+    go()
+    await answered(late)
+    assert.deepEqual([at(files).shared, doc().state], ['here', 'live'])
+  })
+
   test('a machine that plays on while it stops loses nothing', async () => {
     const files = shared()
     let spent = 1
