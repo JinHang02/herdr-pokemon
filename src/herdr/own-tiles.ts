@@ -5,11 +5,10 @@ import { div } from 'gpui-kit'
 import type { Element } from 'gpui-kit'
 
 import type { Mon, MonDetail, Next } from '../game/desk'
-import { HELD_BACK, no } from '../game/desk-read'
+import { HELD_BACK, NAMES, no, sentence } from '../game/desk-read'
 import { comesFrom } from '../game/evolutions'
 import { itemById } from '../game/items'
 import { speciesName } from '../game/save'
-import { SPECIES } from '../game/species-data'
 import { goodPath } from './goods'
 import { icon, nameFit, note, pictureOf, pressable, row, widthOf } from './kit'
 import type { ButtonProps, IconName, MenuItem, Picture, Ui } from './kit'
@@ -23,8 +22,6 @@ type Room = { width: number; height: number; isSide: boolean }
 /** Of one tile, inside its edge. */
 type Inner = Room
 
-const NAMES = Object.keys(SPECIES)
-const sentence = (text: string) => `${text[0]!.toUpperCase()}${text.slice(1)}.`
 const padOf = ({ size }: Ui) => (size.isSmall ? 6 : 10)
 const gapOf = ({ size }: Ui) => (size.isSmall ? 2 : 4)
 const lineOf = ({ size }: Ui) => (size.isSmall ? 16 : 18)

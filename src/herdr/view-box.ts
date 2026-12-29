@@ -5,12 +5,11 @@ import { div } from 'gpui-kit'
 import type { Context, Element } from 'gpui-kit'
 
 import type { Act, Desk, Growth, Mon, MonDetail } from '../game/desk'
-import { isNo, no, regionIn, soughtIn } from '../game/desk-read'
+import { isNo, NAMES, no, regionIn, soughtIn } from '../game/desk-read'
 import { growsByItself } from '../game/evolutions'
 import { nicknameError } from '../game/nickname'
 import { MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from '../game/save'
 import type { Save } from '../game/save'
-import { SPECIES } from '../game/species-data'
 import {
   artwork,
   button,
@@ -68,7 +67,6 @@ export type Offer = Choice<BoxPlace>
 
 const [LIST, PARTY] = ['list', 'party']
 export const CLEAN = { sort: 'box', type: '', region: '', only: '' } as const
-const NAMES = Object.keys(SPECIES)
 
 // ── Who is there ──
 

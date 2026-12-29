@@ -5,11 +5,10 @@ import type { Element } from 'gpui-kit'
 
 import { BALLS } from '../game/catch'
 import type { Desk, Into, Mon, ShelfItem } from '../game/desk'
-import { regionIn } from '../game/desk-read'
+import { NAMES, regionIn, sentence } from '../game/desk-read'
 import { typesOf } from '../game/encounter'
 import { commas, FREE_BALL, itemById, MAX_BAG, TABS, withArticle } from '../game/items'
 import { MAX_LEVEL, orList, speciesName } from '../game/save'
-import { SPECIES } from '../game/species-data'
 import { walletLabel } from '../game/shop'
 import { goodPath } from './goods'
 import {
@@ -71,7 +70,6 @@ const LINES: Record<string, string> = {
   'lucky-egg': 'Its holder gets half as much XP again, from work and from wild ones it defeats.',
   'soothe-bell': 'Its holder grows friendly half again as fast.',
 }
-const NAMES = Object.keys(SPECIES)
 // Nearly black on a dark ground.
 const isDim = (id: string, { p }: Ui) => p.isDark && id === 'linking-cord'
 // Nobody can buy it: it is there to compare with, and to go back to.
@@ -164,7 +162,6 @@ function growthOf(i: ShelfItem, id: string, desk: Desk) {
   return desk.detail(id)?.growth?.find(g => g.item?.id === i.id)
 }
 
-const sentence = (text: string) => `${text[0]!.toUpperCase()}${text.slice(1)}.`
 const forOnly = ({ only }: Into) => (only ? `, ${only} only` : '')
 
 function worksOn(i: ShelfItem, desk: Desk): { choices: MartChoice[]; notes: string[] } {

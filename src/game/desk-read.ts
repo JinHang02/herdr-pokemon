@@ -60,7 +60,8 @@ export type Standing = {
   moment?: Moment
 }
 
-const NAMES = Object.keys(SPECIES)
+export const NAMES = Object.keys(SPECIES)
+export const sentence = (text: string) => `${text[0]!.toUpperCase()}${text.slice(1)}.`
 const numberOf = (species: string) => (DEX_INDEX.get(species) ?? -1) + 1
 const formsOf = (species: string) => Object.keys(SPECIES[species]?.forms ?? {})
 // More forms of one species than this to evolve into are only looks, which the game picks (Vivillon's patterns).

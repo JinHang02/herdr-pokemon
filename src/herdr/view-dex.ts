@@ -6,13 +6,12 @@ import type { Element } from 'gpui-kit'
 
 import type { Landscape, Phase } from '../game/backdrop'
 import type { Desk, DexPage, DexRow, EvoStep, Growth, Mon, MonDetail } from '../game/desk'
-import { no, regionIn, soughtIn } from '../game/desk-read'
+import { NAMES, no, regionIn, soughtIn } from '../game/desk-read'
 import { typesOf } from '../game/encounter'
 import { stagesOf } from '../game/evolutions'
 import { itemName } from '../game/items'
 import { RARITIES, rarityOf } from '../game/rarity'
 import { formName, orList, titleCase } from '../game/save'
-import { SPECIES } from '../game/species-data'
 import type { RegionId } from '../game/travel-regions'
 import { FORMS as PICTURED } from './art-forms'
 import { goodPath, scenePath } from './goods'
@@ -73,7 +72,6 @@ const TIMES: Record<Phase, { icon: IconName; says: string }> = {
 }
 const FORMS: Record<string, string> = { Alola: 'Alolan', Galar: 'Galarian', Hisui: 'Hisuian', Gmax: 'Gigantamax' }
 const DAY_MS = 86_400_000
-const NAMES = Object.keys(SPECIES)
 
 /** Whose page was open since they were seen: no longer new. */
 export const looked = new Set<number>()
