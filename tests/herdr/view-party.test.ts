@@ -34,6 +34,14 @@ test('every save at every size shows who is there, and free places for the rest'
     }
 })
 
+test('while nothing can be changed, what is spoken has one full stop before the reason', () => {
+  for (const [name, desk] of DESKS)
+    for (const m of desk.party)
+      for (const [id, { accessibility_label: says }] of drawn(party, desk, at(desk, { at: m.id }), undefined, 'Away.')
+        .parts)
+        assert.doesNotMatch(says?.[0] ?? '', /\.\./, `${name}: ${id}`)
+})
+
 test('why an item can not be taken is told on its tile in short, and in full to a pointer and a screen reader', () => {
   const full = deskFor({ ...SAVES.kanto, bag: { ...SAVES.kanto.bag, 'lucky-egg': 999 } })
   const { id } = full.party.find(m => m.held?.id === 'lucky-egg')!
