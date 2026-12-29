@@ -340,6 +340,10 @@ test('a subshell or a quoted script whose output goes elsewhere still runs its t
     '(cd web; npm test) > out.txt 2>&1',
     '(npm test) &> "$LOG"',
     '(npm test 2>&1)',
+    'npm test>log 2>&1',
+    'npm test&>log',
+    `bash -euo pipefail -c 'npm test'`,
+    `bash -x --norc -o errexit -lc "npm test">log`,
   ])
     expect(xpFor(cmd)).toEqual(cheer)
   for (const cmd of [
