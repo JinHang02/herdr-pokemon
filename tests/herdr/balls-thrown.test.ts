@@ -348,12 +348,9 @@ test('one that is not kept, for want of room or as the party sailed away, uses u
     [CATCHES, a],
     [FAILS, b],
   ]) {
-    // Not one that the free ball always catches.
-    do {
-      await until(() => !b.glance().wild, 'nobody is there')
-      b.wild('')
-      await until(() => b.glance().wild?.isOut, 'one is out')
-    } while (b.sign().next !== 'great-ball')
+    await until(() => !b.glance().wild, 'nobody is there')
+    b.wild('')
+    await until(() => b.glance().wild?.isOut, 'one is out')
     await throws(b, roll)
     news(b)
     const to = b.desk().regions.find((r: any) => r.isHere).id === 'kanto' ? 'johto' : 'kanto'
@@ -463,7 +460,7 @@ test('the Timer Ball waits for the first break-out, then flies, better each time
     await advance(1000)
     assert.deepEqual(
       news(a).filter(text => !text.startsWith('Missed')),
-      n ? [] : ['Eevee broke free! Your Timer Ball flies next: 2 times the chance. Click it to try again.'],
+      n ? [] : ['Eevee broke free! Your Timer Ball flies next. Click it to try again.'],
     )
   }
   assert.deepEqual(seen, [
@@ -482,9 +479,7 @@ test('the Timer Ball waits for the first break-out, then flies, better each time
   await meets(a, 'pikachu')
   await throws(a, FAILS)
   await until(() => !a.glance().ball, 'it is out')
-  assert.ok(
-    news(a).includes('Pikachu broke free! Your Timer Ball flies next: 2 times the chance. Click it to try again.'),
-  )
+  assert.ok(news(a).includes('Pikachu broke free! Your Timer Ball flies next. Click it to try again.'))
 })
 
 test('buying a ball is choosing it, here alone, and the answer says how it stands', async t => {

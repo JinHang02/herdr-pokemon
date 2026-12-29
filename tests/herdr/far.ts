@@ -31,8 +31,9 @@ let copies = 0
 export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
   let waits: { due: number; fn: () => void }[] = []
   const cores = createCores('a', 'b')
-  // How often an answer is lost, and until when the computer that lost one hears nothing more.
-  const line = { drops: 0, cutMs: 0, cut: {} as Record<string, number> }
+  // How often an answer is lost, and until when the computer that lost one hears nothing more. `artMs`: how long a picture
+  // of a Pokémon takes.
+  const line = { drops: 0, cutMs: 0, artMs: 0, cut: {} as Record<string, number> }
   const after = (ms: number, fn: () => void) => {
     const wait = { due: now + ms, fn }
     waits.push(wait)
@@ -82,16 +83,19 @@ export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
         await sleep(random() * 150)
         return said
       },
-      fetch: async url => ({
-        status: 200,
-        text: url.endsWith('pokemon.json')
-          ? JSON.stringify(LIST)
-          : url.includes('colorscripts')
-            ? ART
-            : JSON.stringify(
-                url.includes('pokemon-species') ? { evolution_chain: { url: 'https://x/1/' } } : { chain: fox },
-              ),
-      }),
+      fetch: async url => {
+        if (line.artMs && url.includes('colorscripts')) await sleep(line.artMs)
+        return {
+          status: 200,
+          text: url.endsWith('pokemon.json')
+            ? JSON.stringify(LIST)
+            : url.includes('colorscripts')
+              ? ART
+              : JSON.stringify(
+                  url.includes('pokemon-species') ? { evolution_chain: { url: 'https://x/1/' } } : { chain: fox },
+                ),
+        }
+      },
       agents: () => [],
       now: () => now,
       after: (ms, fn) => after(ms, () => void (isClosed || fn())),

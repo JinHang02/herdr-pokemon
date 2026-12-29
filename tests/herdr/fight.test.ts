@@ -191,7 +191,7 @@ for (const [what, drop] of [
         const said = way === 'catch' ? 'Gotcha!' : 'fainted and is gone.'
         await until(() => told(it, said).length || (way === 'catch' && it.glance().wild?.isOut), `seed ${seed}: told`)
         await advance(20_000)
-        const isPaid = told(it, '+5 XP').length
+        const isPaid = told(it, '+5 XP').length + told(it, 'The XP follow').length
         assert.ok(isPaid <= 1, 'told once')
         assert.deepEqual([xpOf('charizard'), xpOf('eevee')], isPaid ? [XP[0]! + 5, XP[1]! + 7] : XP, `seed ${seed}`)
         t.mock.restoreAll()
@@ -368,6 +368,57 @@ test('once the last that stands has left the party no ball flies either, however
     await done
     t.mock.restoreAll()
   }
+})
+
+test('one swapped in still stands, though its picture is not there yet: the wild one stays', async t => {
+  const w = await shared(t, [mon('caterpie', 5), mon('eevee', 5)], { box: [mon('charmander', 8)] })
+  const { all, calls, hits, until, advance, line } = w
+  const [it] = all as any
+  await calls(it, 'mewtwo')
+  for (let n = 0; n < 20 && !it.glance().fight?.party[0].isDown; n++) {
+    await until(() => !it.fight()?.words, 'the words have gone')
+    await hits(it)
+    await until(() => !it.glance().plays, 'the hits have played')
+  }
+  line.artMs = 300
+  void it.act({ do: 'swap', out: 'eevee', in: 'charmander' })
+  for (let n = 0; n < 60; n++) {
+    await advance(50)
+    await it.draw()
+    assert.notEqual(it.glance().plays, 'escape')
+  }
+  assert.deepEqual([it.glance().fight.party.length, told(it, 'got away')], [2, []])
+})
+
+test('its moves go with the one that leaves the party: the next click beside throws', async t => {
+  const { all, calls, opens, until } = await shared(t, [mon('charizard', 40), mon('eevee', 5)])
+  const [it] = all as any
+  await calls(it, 'mewtwo')
+  await opens(it, 1)
+  void it.act({ do: 'move', id: 'eevee', to: 'box' })
+  await until(() => it.glance().party.length === 1, 'it has left')
+  await it.draw()
+  assert.equal(it.fight().hint, 'Fight with Charizard')
+  await it.click(undefined, false)
+  assert.equal(it.glance().ball, 'fly')
+})
+
+test('a defeat that cannot be written yet is told at once, without XP; they come, once, when it is', async t => {
+  const { all, comes, fells, idle, advance, xpOf, line } = await shared(t, strong(), {}, { ids: ['b'] })
+  const [it] = all as any
+  await comes(it)
+  const { name } = it.glance().wild
+  line.cut.b = Infinity
+  await fells(it)
+  await idle(it)
+  await advance(2000)
+  const late = `The wild ${name} fainted and is gone. The XP follow as soon as your party can be reached.`
+  assert.deepEqual([told(it, 'is gone').length, told(it, late).length, xpOf('charizard')], [1, 1, XP[0]])
+  await advance(30_000)
+  line.cut.b = 0
+  let pops = 0
+  for (let n = 0; n < 100; n++) (await advance(100), (pops ||= Number(it.glance().plays === 'xp')))
+  assert.deepEqual([pops, told(it, 'is gone').length, xpOf('charizard')], [1, 1, XP[0]! + 5])
 })
 
 test('a ball that breaks open in a fight: 1 in 10 flees, whatever its health, and all are well again without XP', async t => {

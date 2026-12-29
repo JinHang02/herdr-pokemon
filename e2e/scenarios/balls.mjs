@@ -81,7 +81,7 @@ export default async function (box) {
   await buys('timer ball 2', 'You bought 2 Timer Balls. They wait until the Pokémon breaks free once.')
   await comes('eevee', 'a Poké Ball. Your Timer Ball waits until the Pokémon breaks free once.')
   await hit('0.9')
-  await told('Eevee broke free! Your Timer Ball flies next: 2 times the chance. Click it to try again.')
+  await told('Eevee broke free! Your Timer Ball flies next. Click it to try again.')
   shot('balls-timer-next')
   await till(s => !s.ball)
   await hit('0.1')

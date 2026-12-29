@@ -346,12 +346,14 @@ let wish                = null
 const WILD_KEY = 'wild'
 // Whether anybody has fought on this computer: until then a sign says that they can.
 let hasFought = false
-// Those that fainted and came by themselves, until their XP is told: `isPaid` once it is known, `isGone` once they lie.
+// Those that fainted and came by themselves, until their XP is told: `isPaid` once it is known, `isGone` once they lie,
+// `isTold` once it was said that the XP come later.
             
             
               
                              
                      
+                  
                   
                   
  
@@ -2524,10 +2526,8 @@ async function breakFree($                 , it         , ball        , flees   
   const weaken = !flees && !hasFought && save.party.length ? ' Weaken it first: click one of your Pokémon.' : ''
   let more = ''
   if (ball === FREE_BALL) {
-    const { next, rows } = ballsHere()
-    const isSure = rows.find(r => r.id === next) .chance === 1
-    if (next !== FREE_BALL && !flees)
-      more = ` Your ${itemName(next)} flies next: ${isSure ? 'a sure catch' : `${BALLS[next] .times(momentNow())} times the chance`}.`
+    const { next } = ballsHere()
+    if (next !== FREE_BALL && !flees) more = ` Your ${itemName(next)} flies next.`
   } else {
     const spent = { id: newId(), ball }
     opened = [...opened, spent]
@@ -2567,7 +2567,8 @@ const PAID = ` +${FIGHT_XP} XP for each of your party.`
 const CALLED = ' No XP: you called it with a command.'
 
 const keysNow = () => fitted?.keys ?? []
-const isAllDown = () => keysNow().length > 0 && keysNow().every(id => bout?.downs.includes(id))
+// By the save: one that has just joined is on the strip only once its picture is there.
+const isAllDown = () => save.party.length > 0 && save.party.every(m => bout?.downs.includes(m.id))
 const levelsNow = () => new Map(view().party.map(m => [m.id, level(m.xp)]))
 const rateNow = () => rateAt(wildRate, bout?.wild ?? FULL)
 const stay = () => {
@@ -2709,6 +2710,7 @@ function defeat($                 )       {
       win = wins.find(w => w.id === id) 
       win.isGone = true
       tellWin($, win)
+      background($, tellLate($, win))
     },
   }
 }
@@ -2722,10 +2724,19 @@ async function payWin($                 , win     ) {
 function tellWin($                 , win     ) {
   if (!win.isGone || win.isPaid === undefined) return
   wins = wins.filter(w => w !== win)
-  $.ui.toast(`${gone(win)}${win.isPaid ? PAID : " No XP: the save can't be written now."}`, {
-    timeoutMs: LONG_TOAST_MS,
-  })
+  if (!win.isTold || !win.isPaid)
+    $.ui.toast(`${gone(win)}${win.isPaid ? PAID : " No XP: the save can't be written now."}`, {
+      timeoutMs: LONG_TOAST_MS,
+    })
   if (win.isPaid) showXp($, win.levels)
+}
+
+// The computer that keeps the party can be out of reach for long.
+async function tellLate($                 , win     ) {
+  await $.clock.sleep(1000)
+  if (!wins.includes(win)) return
+  win.isTold = true
+  $.ui.toast(`${gone(win)} The XP follow as soon as your party can be reached.`, { timeoutMs: LONG_TOAST_MS })
 }
 
 // Over those who were there. @param was their levels before.
@@ -4645,6 +4656,7 @@ export const register           = on => {
       // What plays is of places: with others there now it is over. One more behind them changes none.
       if (fitted?.keys.some((key, i) => key !== keys[i])) skipPlays($)
       fitted = { budget, keys, looks, lefts }
+      if (row && !keys.includes(row.id)) row = null
       showFight()
       if (wild) wild = { ...wild, left: fitWild(wild.mon) }
     }
