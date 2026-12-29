@@ -5,7 +5,7 @@ import { outsideBox } from './game/commands.js'
                                                           
                                                   
 import Dialog from './game/dialog.js'
-                                                
+                                                      
 import Mart, { martRows } from './game/mart.js'
 import {
   ballSign,
@@ -56,6 +56,7 @@ import { createUpdates } from './update.js'
                                 
                
                       
+                 
      
 // The menu's panel among its empty cells, its ends left out.
                                                              
@@ -383,7 +384,15 @@ function screenIn(tree             )               {
   const { key, props } = tree.props                                  
   const hits = props.hits ?? martRows(props).hits
   const lines = linesIn(clients.screen.get(key) .tree)
-  return { kind: 'cells', element: key, lines, hits, box: props.box, ...(props.idle && { idle: props.idle }) }
+  return {
+    kind: 'cells',
+    element: key,
+    lines,
+    hits,
+    box: props.box,
+    ...(props.idle && { idle: props.idle }),
+    ...(props.asks && { asks: props.asks }),
+  }
 }
 
 function isSame(a              , b              ) {

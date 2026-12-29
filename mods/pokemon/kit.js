@@ -84,7 +84,7 @@ export function pictureOf(ui    , { path, mark }         , size        , ink = u
 }
 
 // Drawn outside the edge, as Herdr has no outline. `border`: the element's own, inside which it is placed.
-const ring = (radius        , colour       , border = 0) =>
+export const ring = (radius        , colour       , border = 0) =>
   div()
     .absolute()
     .inset(-5 - border)
