@@ -87,9 +87,9 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Caught: into the party, else the PC Box                               | catch:100, 105                                               | catch-party, catch-box             | ok        |
 | With no one in the party it has its own size, and is caught           | catch:149, 150                                               | catch-empty-party                  | ok        |
 | No room: no ball flies                                                | catch:114, 115                                               | catch-full                         | ok        |
-| The sign of the balls on the strip: only with one out, and some owned | strip-balls:54, 62, 164                                      | balls-shut, balls-open, balls-none | to run    |
-| A ball chosen there flies next; one no better now only says why       | strip-balls:73, 76                                           | balls-chosen                       | to run    |
-| A bought ball flies; a miss gives it back, a hit uses it up           | balls:40, 43, 49                                             | balls-missed, balls-great-opens    | to run    |
+| The sign of the balls on the strip: only with one out, and some owned | strip-balls:54, 62, 164                                      | balls-shut, balls-open, balls-none | ok        |
+| A ball chosen there flies next; one no better now only says why       | strip-balls:73, 76                                           | balls-chosen                       | ok        |
+| A bought ball flies; a miss gives it back, a hit uses it up           | balls:40, 43, 49                                             | balls-missed, balls-great-opens    | ok        |
 | Each ball's own chance                                                | tests/herdr/balls-thrown.test:135                            |                                    | unit only |
 | One no better than the free one stays in the Bag                      | tests/herdr/balls-thrown.test:119                            |                                    | unit only |
 | The last one: told once, and the free one flies next                  | balls:51, 55; strip-balls:160                                | balls-last                         | ok        |
