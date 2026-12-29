@@ -281,7 +281,7 @@ export function header(ui    , { title, back, end }             )          {
               .flex_none()
               .h(34)
               .pl(8)
-              .pr(13)
+              .pr(size.isNarrow ? 7 : 13)
               .gap(3)
               .items_center()
               .rounded(17)
@@ -291,13 +291,13 @@ export function header(ui    , { title, back, end }             )          {
               .font_semibold()
               .hover(s => s.bg(mix(ink, under, 0.15)))
               .child(icon('left', 15, under))
-              .child(back .label),
+              .when(!size.isNarrow, el => el.child(back .label)),
             { id: 'back', label: `Back to ${back .label}`, onPress: back .onPress, radius: 17, ring: ink },
           ),
         ),
       )
-      // The way back says where one is as well as the title does, where there is no room for both.
-      .when(!(back && size.isSmall && end), el =>
+      // The way back, or the tab, says where one is as well as the title does, where there is no room for both.
+      .when(!(end && (size.isNarrow || (back && size.list < 400))), el =>
         el.child(
           div()
             .flex_none()
@@ -346,7 +346,7 @@ const well = ({ p, size }    , isOn         ) =>
                   
  
 export function field(ui    , { id, field, label, leadsTo }            )          {
-  const { p } = ui
+  const { p, size } = ui
   const isSearch = id === 'search'
   const hasKeys = field.hasKeys || (ui.at === id && ui.isByKeys)
   ui.stop({
@@ -363,7 +363,7 @@ export function field(ui    , { id, field, label, leadsTo }            )        
     well(ui, hasKeys)
       .id(`${id}-box`)
       .flex_1()
-      .min_w(90)
+      .min_w(size.isNarrow ? 64 : 90)
       .pl(10)
       .pr(3)
       .gap(8)
@@ -571,12 +571,15 @@ function menuAt(ui    , { items, x, y }                                         
                
                
                                              
+                                                                
+                 
                                                      
  
 /** A drop-down: Enter, Space or Down opens it, the arrows choose, Enter takes, Escape leaves it. */
-export function select(ui    , { id, label, value, options, onPick }             )          {
-  const { p } = ui
+export function select(ui    , { id, label, value, options, sign, onPick }             )          {
+  const { p, size } = ui
   const isOpen = ui.open === id
+  const isSign = sign !== undefined && size.isNarrow
   const items        = options.map(o => ({
     label: o.label,
     icon: o.value === value ? 'ok' : undefined,
@@ -585,12 +588,12 @@ export function select(ui    , { id, label, value, options, onPick }            
   }))
   const trigger = well(ui, isOpen)
     .flex_none()
-    .px(11)
+    .px(isSign ? 10 : 11)
     .gap(7)
     .font_semibold()
     .whitespace_nowrap()
-    .child(options.find(o => o.value === value)?.label ?? value)
-    .child(icon('down', 13, p.ink))
+    .child(isSign ? icon(sign, 16, p.ink) : (options.find(o => o.value === value)?.label ?? value))
+    .when(!isSign, el => el.child(icon('down', 13, p.ink)))
   return opener(ui, trigger, {
     id,
     label: `${label}: ${options.find(o => o.value === value)?.label ?? value}`,
@@ -1489,16 +1492,31 @@ export function artwork(ui    , art          )          {
     Math.max(icon ? number : widthOf(value) * number, widthOf(label) * size.text.label),
   )
   // No word lies on the picture, which is as narrow as leaves room beside the word, or as low as leaves it above.
-  const clear = (wide        , bottom        ) => Math.max(width - pad - wide - right, height - bottom) - 4
+  // An island fills only a part of its picture: none lies further left or higher in it than this.
+  const [left, above] = ui.family === 'region' ? [0.15, 0.48] : [0, 0]
+  const clear = (wide        , bottom        ) =>
+    Math.max((width - pad - wide - right) / (1 - left), (height - bottom) / (1 - above)) - 4
   const under = top + (art.over === undefined ? 0 : 24)
+  const types = (art.types ?? []).map(type => type[0] .toUpperCase() + type.slice(1))
+  const isWrapped = Boolean(art.isLow) || isLowest
+  const pillHeight = size.isSmall ? 24 : 28
+  // How wide each row of them is.
+  const rows = types.reduce          ((rows, label) => {
+    const wide = widthOf(label) * size.text.label + (size.isSmall ? 35 : 40)
+    const last = rows.at(-1)
+    return last !== undefined && last + 5 + wide <= width - 2 * pad
+      ? [...rows.slice(0, -1), last + 5 + wide]
+      : [...rows, wide]
+  }, [])
   const picture = art.isItem
     ? itemSide(size, true)
     : Math.floor(
         Math.min(
           height * share,
           clear(art.badge || art.tags ? width : widthOf(art.over ?? '') * size.text.strong, under),
-          // An island lies low in its picture: under the name, and under the close button.
-          ...(ui.family === 'region' ? [] : [clear(wide, under + high), size.isSmall ? height - 46 : height]),
+          clear(wide, under + high),
+          size.isSmall ? (height - 46) / (1 - above) : height,
+          ...(isWrapped ? rows.map((row, i) => clear(row, under + high + 7 + (i + 1) * (pillHeight + 5))) : []),
           clear(
             facts.reduce((sum, wide) => sum + wide + gap, -gap),
             height,
@@ -1511,7 +1529,7 @@ export function artwork(ui    , art          )          {
     h_flex()
       .when(says !== undefined, el => el.id(`tag-${label}`).role('image').accessibility_label(says ).tooltip(says ))
       .flex_none()
-      .h(size.isSmall ? 24 : 28)
+      .h(pillHeight)
       .pl(size.isSmall ? 7 : 8)
       .pr(size.isSmall ? 9 : 11)
       .gap(size.isSmall ? 4 : 6)
@@ -1525,7 +1543,7 @@ export function artwork(ui    , art          )          {
       .child(icon(name, 15, paint.field))
       .child(label)
   const tags = (art.tags ?? []).map(tag => pill(tag.label, tag.icon, 7, tag.says))
-  const pills = (art.types ?? []).map(type => pill(type[0] .toUpperCase() + type.slice(1), typeIcon(type), 14))
+  const pills = (art.types ?? []).map((type, i) => pill(types[i] , typeIcon(type), 14))
   return div()
     .relative()
     .flex_none()
@@ -1588,7 +1606,7 @@ export function artwork(ui    , art          )          {
         .when(art.line !== undefined, el => el.child(div().mt(4).text_size(16).font_bold().child(art.line )))
         .when(pills.length > 0, el =>
           el.child(
-            (art.isLow || isLowest ? h_flex().flex_wrap() : v_flex())
+            (isWrapped ? h_flex().flex_wrap() : v_flex())
               .mt(size.isSmall ? 4 : 7)
               .gap(5)
               .items_start()

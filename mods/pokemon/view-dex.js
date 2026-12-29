@@ -373,7 +373,7 @@ const nameIn = (desk      , region                    ) =>
   region === 'all' ? 'All regions' : regionIn(desk, region) .name
 
 // Opens the regions over the list, and shuts them.
-function picker({ ui, s, desk, set }   )          {
+function picker({ ui, s, desk, set, back }   )          {
   const { p, size } = ui
   const name = nameIn(desk, s.region)
   const onPress        = cx => {
@@ -385,8 +385,8 @@ function picker({ ui, s, desk, set }   )          {
     h_flex()
       .flex_none()
       .h(38)
-      .px(11)
-      .gap(7)
+      .px(size.isNarrow ? 8 : 11)
+      .gap(size.isNarrow ? 5 : 7)
       .items_center()
       .rounded(14)
       .bg(p.card)
@@ -398,7 +398,8 @@ function picker({ ui, s, desk, set }   )          {
       .font_semibold()
       .whitespace_nowrap()
       .child(dot(ui, desk, s.region))
-      .child(name)
+      // Beside the way back only its colour has room.
+      .when(!(size.isNarrow && back), el => el.child(size.isNarrow && s.region === 'all' ? 'All' : name))
       .child(icon('down', 13, p.ink)),
     {
       id: 'region',
@@ -423,7 +424,7 @@ function regions({ ui, s, desk, set }   )          {
     const { seen, caught, total, done } = standingOf(id, desk)
     const r = id === 'all' ? null : regionIn(desk, id)
     const [mark, words]                            = r?.isHere
-      ? [null, 'You are here']
+      ? [size.isNarrow ? 'pin' : null, 'You are here']
       : r && r.ticket !== 'owned'
         ? ['lock', 'Closed']
         : done
@@ -436,7 +437,7 @@ function regions({ ui, s, desk, set }   )          {
       v_flex()
         .flex_none()
         .h(height)
-        .px(12)
+        .px(size.isNarrow ? 8 : 12)
         .justify_center()
         .gap(height < 54 ? 1 : 4)
         .when(height < 54, el => el.line_height(1.2))
@@ -456,7 +457,7 @@ function regions({ ui, s, desk, set }   )          {
             .child(name)
             .child(div().flex_1())
             .when(mark !== null, el => el.child(icon(mark , 14, p.ink)))
-            .child(div().text_size(size.text.label).child(words)),
+            .when(!(mark && size.isNarrow), el => el.child(div().text_size(size.text.label).child(words))),
         )
         .child(
           h_flex()
@@ -593,7 +594,15 @@ function welcome({ ui, s, desk, go }   )            {
               : `A partner waits for you in ${regionIn(desk, region) .name}.`,
           ),
         )
-        .child(button(ui, { id: 'partner', kind: 'main', label: 'Choose your partner', onPress })),
+        .child(
+          button(ui, {
+            id: 'partner',
+            kind: 'main',
+            label: size.isNarrow ? 'Choose' : 'Choose your partner',
+            speech: 'Choose your partner',
+            onPress,
+          }),
+        ),
     ]
   }
   if (s.show !== 'all' || standingOf('all', desk).seen > 1) return []
@@ -784,7 +793,7 @@ function chain(hands   , page         , { stages }       )          {
   const last = stages.at(-1) 
   const line = (steps        , isLast         ) => {
     const isLong = stages.length > 2
-    const width = size.isSmall ? (isLong ? 54 : 80) : isLong ? 82 : 104
+    const width = size.isSmall ? (isLong ? (size.isNarrow ? 50 : 54) : 80) : isLong ? 82 : 104
     // What the steps and the gaps leave.
     const left = Math.floor((roomIn(ui) - stages.length * width) / (stages.length - 1)) - 4
     const arrow = Math.min(left, ARROW[size.isSmall ? 0 : 1])

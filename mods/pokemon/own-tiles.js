@@ -28,7 +28,7 @@ const lineOf = ({ size }    ) => (size.isSmall ? 16 : 18)
 const verbOf = ({ size }    ) => (size.isSmall ? 26 : 32)
 
 export const itemPicture = ({ picture }                      , id        , size        )          => ({
-  path: (itemById(id) && picture(id, { size })) ?? goodPath(id),
+  path: (itemById(id) && picture(id, { size })) ?? goodPath(id, size > 56),
   mark: 'item',
 })
 /** What a click does, under the picture. */

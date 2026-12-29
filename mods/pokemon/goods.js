@@ -203,9 +203,10 @@ export function goodsFiles(icons                        )                       
     ...TRAVEL_REGIONS.map((r)                   => [`ticket-${r.id}`, ticket(r.color         )]),
   ]
   // Herdr keeps a picture in memory at the size its file names: a small one for the rows, a big one for the one chosen.
+  // The small one is as large as the ticket of the Region at 250 percent.
   return Object.fromEntries([
     ...goods.flatMap(([id, inner]) => [
-      [`${id}.svg`, file(inner, '0 0 48 48', 48, 48)],
+      [`${id}.svg`, file(inner, '0 0 48 48', 144, 144)],
       [`${id}-big.svg`, file(inner, '0 0 48 48', 240, 240)],
     ]),
     // The coast is wider than the island's own box. No file is smaller than it is drawn: Herdr mixes into the edge of an
