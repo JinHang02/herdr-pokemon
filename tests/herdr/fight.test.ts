@@ -681,6 +681,71 @@ test('a click on its name throws at it wherever it walks, behind one of yours to
   await until(() => it.glance().ball === 'fly', 'it flies')
 })
 
+test('two presses at once on its name throw one ball; one with a move does what came first, then what still can be', async t => {
+  const bag = { 'great-ball': 3 }
+  const { all, calls, opens, until, saved } = await shared(t, [mon('charmander', 12)], { bag })
+  const [it] = all as any
+  it.use('great-ball')
+  await calls(it, 'mr-mime')
+  const foe = () => it.press({ foe: true })
+  const isBack = async () => {
+    await until(() => !it.glance().ball, 'the throw is over')
+    assert.ok(it.glance().wild, 'it is out again')
+  }
+  await Promise.all([foe(), foe()])
+  await until(() => it.glance().ball === 'shrink', 'it hits')
+  await isBack()
+  await until(() => saved().bag['great-ball'] === 2, 'one is used up')
+
+  const [, light] = (await opens(it)).rows
+  await Promise.all([foe(), it.press({ move: light.id })])
+  assert.deepEqual([it.glance().ball, it.glance().plays, it.glance().fight.wild], ['fly', null, 100])
+  await isBack()
+  await until(() => saved().bag['great-ball'] === 1, 'one more is')
+
+  await opens(it)
+  await Promise.all([it.press({ move: light.id }), foe()])
+  assert.deepEqual([it.glance().ball, it.glance().plays], [null, 'hit'])
+  await until(() => it.glance().ball === 'fly', 'it flies after the hits')
+  assert.ok(it.glance().fight.wild < 100)
+  await until(() => !saved().bag?.['great-ball'], 'and the last')
+})
+
+test('a press on its name as it goes, or once it is gone, throws nothing, then or at the next one', async t => {
+  const { all, calls, fells, idle, until, advance, saved } = await shared(t, strong(), { bag: { 'great-ball': 3 } })
+  const [it] = all as any
+  it.use('great-ball')
+  const foe = async () => {
+    await it.press({ foe: true })
+    assert.equal(it.glance().ball, null)
+  }
+  await calls(it, 'caterpie')
+  await fells(it)
+  assert.equal(it.glance().plays, 'wild-faint')
+  await foe()
+  await until(() => !it.glance().wild, 'it is gone')
+  await foe()
+  await idle(it)
+  await foe()
+  // The next one is still in the grass.
+  it.wild('caterpie')
+  await until(() => it.glance().wild, 'the next one')
+  assert.equal(it.glance().wild.isOut, false)
+  await foe()
+  await until(() => it.glance().wild.isOut, 'it steps out')
+  await advance(1000)
+  assert.equal(it.glance().ball, null)
+  // It breaks free, and runs.
+  await it.click(FLEES())
+  await until(() => it.glance().ball === 'burst', 'it is out')
+  await until(() => !it.glance().ball, 'the ball is gone')
+  assert.ok(it.glance().wild)
+  await foe()
+  await until(() => !it.glance().wild, 'it ran')
+  await advance(3000)
+  assert.deepEqual([it.glance().ball, saved().bag], [null, { 'great-ball': 2 }])
+})
+
 for (const what of ['another one is called', 'the strip is hidden'])
   test(`one comes while a change is being saved, and ${what}: one visitor comes, and nothing goes wrong`, async t => {
     for (let seed = 1; seed <= 12; seed++) {
