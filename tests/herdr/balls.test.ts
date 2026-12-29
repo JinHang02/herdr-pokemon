@@ -69,10 +69,10 @@ test('the strip has a sign of the balls while a wild Pokémon is out, for those 
 
 test('the ball chosen on the strip is in use at once, and still after a restart', async t => {
   const it = await playing(t, files())
-  await it.game.command('pokemon-play', 'wild vaporeon')
+  await it.game.command('pokemon-play', 'wild shiny vaporeon')
   await it.until(() => signOf(it))
   const asks =
-    'A wild Vaporeon appeared! Click it to throw a Poké Ball. Your Net Ball is better now: Vaporeon is a Water type.'
+    '✨ Shiny! A wild Vaporeon appeared! Click it to throw a Poké Ball. Your Net Ball is better now: Vaporeon is a Water type.'
   assert.deepEqual([it.box.toasts, it.box.hidden], [[asks], []])
   await it.game.input('strip', { ball: 'net-ball' })
   assert.deepEqual([signOf(it)!.inUse, signOf(it)!.next], ['net-ball', 'net-ball'])
@@ -86,6 +86,15 @@ test('the ball chosen on the strip is in use at once, and still after a restart'
   it.close()
   const again = await playing(t, it.box.files)
   assert.equal(again.game.desk()!.balls.inUse, 'net-ball')
+})
+
+test('a ball only a newer version knows stays in the Bag and chosen, while the free one flies', async t => {
+  const box = { [STORE]: JSON.stringify({ save: { ...save, bag: { ...BAG, 'quick-ball': 3 } }, ball: 'quick-ball' }) }
+  const it = await playing(t, box)
+  assert.equal(it.game.desk()!.balls.inUse, FREE_BALL)
+  assert.ok((await it.game.act({ do: 'buy', id: 'net-ball', qty: 1 })).isDone)
+  assert.deepEqual(stored(it.box.files).save.bag, { ...BAG, 'net-ball': 3, 'quick-ball': 3 })
+  await it.until(() => stored(it.box.files).ball === 'net-ball')
 })
 
 test("the Mart's choice changes nothing in the save", async t => {
