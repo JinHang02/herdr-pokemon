@@ -71,51 +71,57 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 
 ## 3. Wild visitors
 
-| Feature                                                               | Check                                                        | Capture                            | Result    |
-| --------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------- | --------- |
-| One comes by itself, 10 minutes on at the earliest                    | catch:38                                                     |                                    | ok        |
-| It is of the region the party is in                                   | catch:41                                                     |                                    | ok        |
-| It runs off when the party sails                                      | catch:43                                                     |                                    | ok        |
-| `/pokemon-play wild <name>`, shiny too                                | catch:66, 102, 105                                           | catch-visitor                      | ok        |
-| It comes at a level that fits its kind, and is caught at it           | levels.test, catch:99                                        | catch-party                        | ok        |
-| Those of an older save or version are lifted, told once               | levels:28; tests/herdr/at-once, model                        | levels-strip, party-levels         | ok        |
-| It is told, and closes an open menu                                   | catch:38, 60                                                 | catch-menu-gone                    | ok        |
-| The rustle before it, the "!" of the party                            | scene.test:310                                               | plays-normal-wild-pidgey-2         | unit only |
-| A throw by click, and a miss                                          | catch:62, 76                                                 | catch-missed                       | ok        |
-| It breaks free and stays                                              | catch:82, 85                                                 | catch-broke-free                   | ok        |
-| It flees                                                              | catch:87, 89                                                 | catch-fled                         | ok        |
-| Caught: into the party, else the PC Box                               | catch:100, 105                                               | catch-party, catch-box             | ok        |
-| With no one in the party it has its own size, and is caught           | catch:149, 150                                               | catch-empty-party                  | ok        |
-| No room: no ball flies                                                | catch:114, 115                                               | catch-full                         | ok        |
-| The sign of the balls on the strip: only with one out, and some owned | strip-balls:54, 62, 164                                      | balls-shut, balls-open, balls-none | ok        |
-| A ball chosen there flies next; one no better now only says why       | strip-balls:73, 76                                           | balls-chosen                       | ok        |
-| A bought ball flies; a miss gives it back, a hit uses it up           | balls:41, 44, 50                                             | balls-missed, balls-great-opens    | ok        |
-| A fight: what a hit takes, what comes back, and the ball's chance     | fight.test:216; tests/herdr/fight.test:235                   |                                    | unit only |
-| Every species and form has its moves                                  | fight.test:236                                               |                                    | unit only |
-| A move without effect costs nothing                                   | tests/herdr/fight.test:252                                   |                                    | unit only |
-| One that would make a shiny or legendary one faint asks               | tests/herdr/fight.test:387                                   |                                    | unit only |
-| Its moves open by a click, and close; the menu behind the dots        | tests/herdr/fight.test:405                                   |                                    | unit only |
-| The hint, until the first hit on this computer                        | tests/herdr/fight.test:433                                   |                                    | unit only |
-| XP once, for one that came by itself, caught or defeated              | tests/herdr/fight.test:93, 145, 174, 201, 219                |                                    | unit only |
-| None for one called by a command                                      | tests/herdr/fight.test:108, 129                              |                                    | unit only |
-| It breaks free in a fight: it stays, or flees one time in ten         | tests/herdr/fight.test:347                                   |                                    | unit only |
-| A click during a hit or a throw counts right after it                 | tests/herdr/fight.test:370                                   |                                    | unit only |
-| All have fainted: no ball flies, it gets away                         | tests/herdr/fight.test:317                                   |                                    | unit only |
-| A window, a hidden strip, a swap, a sail or a restart in a fight      | tests/herdr/fight.test:274, 470                              |                                    | unit only |
-| One swapped out and back has the health it had                        | tests/herdr/fight.test:450                                   |                                    | unit only |
-| Each ball's own chance                                                | tests/herdr/balls-thrown.test:134                            |                                    | unit only |
-| One no better than the free one stays in the Bag                      | tests/herdr/balls-thrown.test:123                            |                                    | unit only |
-| The last one: told once, and the free one flies next                  | balls:52, 56; strip-balls:160                                | balls-last                         | ok        |
-| The Timer Ball flies once the Pokémon broke free                      | balls:80, 82, 89                                             | balls-timer-next                   | ok        |
-| The choice is still there after a restart                             | balls:93                                                     |                                    | ok        |
-| Shared party: the balls are all of theirs, the choice each its own    | strip-balls:176, 183, 202 (run `strip-balls-narrow`)         | balls-shared                       | ok        |
-| Two throw the last one, an answer lost, closed in mid-throw           | tests/herdr/balls-thrown.test:256, 274, 292                  |                                    | unit only |
-| One that is not kept uses up no ball                                  | tests/herdr/balls-thrown.test:325                            |                                    | unit only |
-| An older version beside it takes no ball away                         | tests/herdr/balls-thrown.test:368; tests/herdr/host.test:775 |                                    | unit only |
-| A newer version's ball stays in the Bag and chosen                    | tests/herdr/balls.test:98                                    |                                    | unit only |
-| Seen and caught in the Pokédex                                        | catch:68, 100                                                |                                    | ok        |
-| The odds by species                                                   | catch.test:74                                                |                                    | unit only |
-| Rarity, and who comes at dusk, at the lake, under a full moon         | encounter.test:111, 171; moon.test:157, 182                  |                                    | unit only |
+| Feature                                                                                        | Check                                                              | Capture                                              | Result    |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------- | --------- |
+| One comes by itself, 10 minutes on at the earliest                                             | catch:38                                                           |                                                      | ok        |
+| It is of the region the party is in                                                            | catch:41                                                           |                                                      | ok        |
+| It runs off when the party sails                                                               | catch:43                                                           |                                                      | ok        |
+| `/pokemon-play wild <name>`, shiny too                                                         | catch:66, 102, 105                                                 | catch-visitor                                        | ok        |
+| It comes at a level that fits its kind, and is caught at it                                    | levels.test, catch:99                                              | catch-party                                          | ok        |
+| Those of an older save or version are lifted, told once                                        | levels:28; tests/herdr/at-once, model                              | levels-strip, party-levels                           | ok        |
+| It is told, and closes an open menu                                                            | catch:38, 60                                                       | catch-menu-gone                                      | ok        |
+| The rustle before it, the "!" of the party                                                     | scene.test:310                                                     | plays-normal-wild-pidgey-2                           | unit only |
+| A throw by click, and a miss                                                                   | catch:62, 76                                                       | catch-missed                                         | ok        |
+| It breaks free and stays                                                                       | catch:82, 85                                                       | catch-broke-free                                     | ok        |
+| It flees                                                                                       | catch:87, 89                                                       | catch-fled                                           | ok        |
+| Caught: into the party, else the PC Box                                                        | catch:100, 105                                                     | catch-party, catch-box                               | ok        |
+| With no one in the party it has its own size, and is caught                                    | catch:149, 150                                                     | catch-empty-party                                    | ok        |
+| No room: no ball flies                                                                         | catch:114, 115                                                     | catch-full                                           | ok        |
+| The sign of the balls on the strip: only with one out, and some owned                          | strip-balls:54, 62, 164                                            | balls-shut, balls-open, balls-none                   | ok        |
+| A ball chosen there flies next; one no better now only says why                                | strip-balls:73, 76                                                 | balls-chosen                                         | ok        |
+| A bought ball flies; a miss gives it back, a hit uses it up                                    | balls:43, 46, 50                                                   | balls-missed, balls-great-opens                      | ok        |
+| A fight: what a hit takes, what comes back; it walks on meanwhile                              | fight:118, 128, 129; fight.test:216; tests/herdr/fight.test:235    | fight-hit-NN                                         | ok        |
+| Every species and form has its moves                                                           | fight.test:236                                                     |                                                      | unit only |
+| A move without effect costs nothing                                                            | tests/herdr/fight.test:252                                         |                                                      | unit only |
+| Its name in red and its health over its head, theirs at their feet, never a figure or a chance | fight:94; tests/herdr/fight-signs.test                             | fight-moves, fight-super-effective                   | ok        |
+| One that would make a shiny or legendary one faint asks                                        | fight:207; tests/herdr/fight.test:464                              | fight-asks                                           | ok        |
+| Its moves open by a click, and close; the menu behind the dots                                 | fight:122, 123, 138; tests/herdr/fight.test:482                    | fight-super-effective, fight-menu                    | ok        |
+| The hint, until the first hit on this computer                                                 | fight:104, 107, 133; tests/herdr/fight.test:510                    | fight-hint                                           | ok        |
+| XP once and no ₽, for one that came by itself, caught or defeated                              | fight:177, 188, 216; tests/herdr/fight.test:93, 145, 174, 201, 219 | fight-defeat-NN, fight-defeated, fight-caught        | ok        |
+| The party's computer can't be reached then: told at once, the XP later                         | tests/herdr/fight.test:406                                         |                                                      | unit only |
+| None for one called by a command                                                               | fight:197; tests/herdr/fight.test:108, 129                         |                                                      | ok        |
+| It breaks free in a fight: it stays, or flees one time in ten                                  | fight:147, 153; tests/herdr/fight.test:424                         | fight-broke-free, fight-fled                         | ok        |
+| A click during a hit or a throw counts right after it                                          | tests/herdr/fight.test:447                                         |                                                      | unit only |
+| One has fainted: it rests, can't attack and says why                                           | fight:237, 241 (run `fight-rest`)                                  | fight-rests, fight-says-why                          | ok        |
+| All have fainted: no ball flies, it gets away, and all get up                                  | fight:245, 246 (run `fight-rest`); tests/herdr/fight.test:317, 347 | fight-escape-NN, fight-all-up                        | ok        |
+| A window or a hidden strip in the middle of a hit: it counts, nothing stays                    | fight:268, 270 (run `fight-rest`); tests/herdr/fight.test:274      | fight-window, fight-after-window, fight-after-hidden | ok        |
+| A swap, a sail or a restart in a fight                                                         | tests/herdr/fight.test:174, 274, 373, 393, 547                     |                                                      | unit only |
+| On a small and a narrow strip                                                                  | fight:276, 294 (run `fight-rest`)                                  | fight-small, fight-small-narrow, fight-narrow        | ok        |
+| One ready to evolve hops in its place                                                          | duel.test:334                                                      | fight-defeat-NN                                      | unit only |
+| One swapped out and back has the health it had                                                 | tests/herdr/fight.test:527                                         |                                                      | unit only |
+| Each ball's own chance                                                                         | tests/herdr/balls-thrown.test:134                                  |                                                      | unit only |
+| One no better than the free one stays in the Bag                                               | tests/herdr/balls-thrown.test:123                                  |                                                      | unit only |
+| The last one: told once, and the free one flies next                                           | balls:54, 58; strip-balls:160                                      | balls-last                                           | ok        |
+| The Timer Ball flies once the Pokémon broke free                                               | balls:82, 84, 89                                                   | balls-timer-next                                     | ok        |
+| The choice is still there after a restart                                                      | balls:95                                                           |                                                      | ok        |
+| Shared party: the balls are all of theirs, the choice each its own                             | strip-balls:176, 180, 199 (run `strip-balls-narrow`)               | balls-shared                                         | ok        |
+| Two throw the last one, an answer lost, closed in mid-throw                                    | tests/herdr/balls-thrown.test:256, 274, 292                        |                                                      | unit only |
+| One that is not kept uses up no ball                                                           | tests/herdr/balls-thrown.test:325                                  |                                                      | unit only |
+| An older version beside it takes no ball away                                                  | tests/herdr/balls-thrown.test:365; tests/herdr/host.test:775       |                                                      | unit only |
+| A newer version's ball stays in the Bag and chosen                                             | tests/herdr/balls.test:98                                          |                                                      | unit only |
+| Seen and caught in the Pokédex                                                                 | catch:68, 100                                                      |                                                      | ok        |
+| The odds by species                                                                            | catch.test:74                                                      |                                                      | unit only |
+| Rarity, and who comes at dusk, at the lake, under a full moon                                  | encounter.test:111, 171; moon.test:157, 182                        |                                                      | unit only |
 
 ## 4. Progress
 
@@ -164,7 +170,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Asked for in a window during a crossing: it plays after it                                | evolution-screen-band.test:526 |                                     | unit only |
 | Asked for while an earlier one of the same Pokémon waits: both, in order, then it is told | evolution-screen-band.test:548 |                                     | unit only |
 | None can be shown (strip hidden, a question of the game open): told at once               | tests/herdr/screen.test:368    |                                     | unit only |
-| Closed, the next one still shows                                                          | tests/herdr/box-view.test:835  |                                     | unit only |
+| Closed, the next one still shows                                                          | tests/herdr/box-view.test:951  |                                     | unit only |
 | The evolution screen, to its end and closed early                                         | evolve:102, 54                 | evolve-rays-end                     | ok        |
 | Style: rays                                                                               | evolve:94                      | evolve-rays                         | ok        |
 | Style: white                                                                              | evolve:47, called at 116       | evolve-white                        | ok        |
@@ -198,10 +204,10 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | A click on a Pokémon beside it opens no menu, then or later        | screens:84, 88, 91                | screens-mart-clicked-beside                  | ok        |
 | Balls shelf: ten bought, or five by keys; the one bought is in use | window-balls:46, 49, 81, 82       | balls-bought, balls-five-bought              | ok        |
 | `Use this ball`, by keys: the free one again, nothing paid         | window-balls:59, 62               | balls-free-used                              | ok        |
-| By typing: `buy` a ball, which is then in use                      | balls:34                          |                                              | ok        |
+| By typing: `buy` a ball, which is then in use                      | balls:36                          |                                              | ok        |
 | Just enough ₽ buys one                                             | window-balls:138, 144             | balls-last                                   | ok        |
-| Too little ₽, and no more than 999 of a ball                       | tests/herdr/view-mart.test:597    |                                              | unit only |
-| A ball is not given to a Pokémon                                   | tests/herdr/balls-thrown.test:532 |                                              | unit only |
+| Too little ₽, and no more than 999 of a ball                       | tests/herdr/view-mart.test:595    |                                              | unit only |
+| A ball is not given to a Pokémon                                   | tests/herdr/balls-thrown.test:527 |                                              | unit only |
 
 ## 8. Regions
 
@@ -284,7 +290,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Feature                                                 | Check                         | Capture                               | Result    |
 | ------------------------------------------------------- | ----------------------------- | ------------------------------------- | --------- |
 | `off`, `on`                                             | commands:113                  |                                       | ok        |
-| "Let them out", the button in the strip while they rest | tests/herdr/box-view.test:558 | commands-off                          | unit only |
+| "Let them out", the button in the strip while they rest | tests/herdr/box-view.test:674 | commands-off                          | unit only |
 | `size small`, `normal`, `auto`                          | commands:113, save:38         | save-changed                          | ok        |
 | `evolution <style>`                                     | commands:113, evolve:113      |                                       | ok        |
 | `region <name>`                                         | commands:113, evolve:132      |                                       | ok        |
@@ -304,7 +310,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | A newer one is told once, over a restart too                                                   | update:103, 121, 181           | update-told                                               | ok        |
 | A click on the message copies the line of UPDATE.md, and says so                               | update:106, 111                | update-copied                                             | ok        |
 | About says which version is here, and whether there is a newer one, also with the strip hidden | update:97, 114, 158, 180       | update-about-same, update-about-news, update-about-hidden | ok        |
-| `update` in the command box says the same                                                      | tests/herdr/box-view.test:1596 |                                                           | unit only |
+| `update` in the command box says the same                                                      | tests/herdr/box-view.test:1712 |                                                           | unit only |
 | Off: nothing is asked; on again                                                                | update:84, 89, 168, 172, 178   | update-on, update-off                                     | ok        |
 | The message goes with the strip; not seen for its 15 s, it comes again with it                 | update:131, 134                | update-hidden, update-back                                | ok        |
 | Found while the strip is hidden: told with the strip, over a restart too                       | update:162; 254, 317           |                                                           | ok        |
@@ -482,7 +488,7 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------- | --------- |
 | Opened by the command, closed by the same; the keys go back to the terminal | windows:71, 76                                                                                    | windows-box                         | ok        |
 | Opened from the command box                                                 | windows:240, commands:146                                                                         | windows-from-the-box                | ok        |
-| Right click on the Poké Ball                                                | tests/herdr/box-view.test:463                                                                     |                                     | unit only |
+| Right click on the Poké Ball                                                | tests/herdr/box-view.test:579                                                                     |                                     | unit only |
 | Menu on the strip: the five pages slide out under the pointer               | strip-signs:36, 37                                                                                | signs-out                           | ok        |
 | It stays 1.5 s once the pointer has left, and longer if that comes back     | strip-signs:40, 44, 48, 49                                                                        | signs-in                            | ok        |
 | Pressed, it stays until it is pressed again, or the scene is                | strip-signs:53, 58, 60, 64                                                                        |                                     | ok        |
