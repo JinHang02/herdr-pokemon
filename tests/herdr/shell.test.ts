@@ -13,7 +13,7 @@ import type { Member } from '../../src/game/save'
 import { SPECIES } from '../../src/game/species-data'
 import type { Name } from '../../src/herdr/window'
 import type { Trouble } from '../../src/herdr/game'
-import { boxed, deskFor, inParty, saveOf, SCENES } from '../desk-sample'
+import { boxed, deskFor, inParty, saveOf, SAVES, SCENES } from '../desk-sample'
 
 const herdr = {
   background: '#101010',
@@ -165,6 +165,12 @@ test('a menu left open goes with the page or the Pokémon it was for, when a com
     wait(600)
     assert.deepEqual([windows.tab, ui.menu, ui.open], ['dex', null, ''])
   }
+  ui.open = 'more'
+  desk = deskFor({ ...SAVES.kanto })
+  wait(600)
+  assert.equal(ui.open, 'more', 'news of others leaves it')
+  windows.choose('26')
+  assert.equal(ui.open, '')
 })
 
 test('closed, it gives back every list, field and keyboard it had, once', () => {

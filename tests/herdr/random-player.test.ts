@@ -9,6 +9,7 @@ import { setImmediate as soon } from 'node:timers/promises'
 import type { Act, Answer, Desk } from '../../src/game/desk'
 import { changeOf } from '../../src/game/desk-do'
 import { deskOf } from '../../src/game/desk-read'
+import { stagesOf } from '../../src/game/evolutions'
 import { forSale, itemById, itemName, MAX_BAG } from '../../src/game/items'
 import { displayName, level, loadSave, MAX_BOX, MAX_PARTY, xpForLevel } from '../../src/game/save'
 import type { Member, Save } from '../../src/game/save'
@@ -28,6 +29,8 @@ const herdr = {
   // The list: how far down it is, and how high its rows are.
   y: 0,
   rows: [] as number[],
+  // The row to bring into sight as it is drawn next.
+  to: null as number | null,
   typing: null as any,
 }
 Object.assign(globalThis, { herdrs: herdr })
@@ -45,13 +48,18 @@ const KIT = `
   export const Input = { new: div }, Button = Input, Scrollbar = { vertical: div }, Popup = { new: (_id, trigger) => div().child(trigger) }
   export const v_virtual_list = (_id, count, sizes, key, rows) => {
     h.rows = sizes
-    let start = 0
-    for (let top = 0; start < count - 1 && top + sizes[start] <= h.y; start++) top += sizes[start]
-    return div().children(rows({ start, end: Math.min(count, start + 5) }))
+    const over = row => sizes.slice(0, row).reduce((sum, n) => sum + n, 0)
+    // By the least scrolling.
+    if (h.to !== null) h.y = Math.max(Math.min(h.y, over(h.to)), over(h.to + 1) - 400)
+    h.to = null
+    h.y = Math.max(0, Math.min(h.y, over(count) - 400))
+    const start = Math.max(0, sizes.findIndex((_, i) => over(i + 1) > h.y))
+    const end = sizes.findIndex((_, i) => over(i + 1) >= h.y + 400)
+    return div().children(rows({ start, end: end < 0 ? count : end + 1 }))
   }
   const handle = more => ({ offset: () => ({ x: 0, y: 0 }), content_size: () => ({ height: 900 }), viewport_size: () => ({ height: 300 }), scroll_to_item() {}, release() {}, ...more })
   export const ScrollHandle = { new: handle }
-  export const VirtualListScrollHandle = { new: () => handle({ offset: () => ({ x: 0, y: h.y }), scroll_to_item: row => void (h.y = h.rows.slice(0, row).reduce((sum, n) => sum + n, 0)) }) }
+  export const VirtualListScrollHandle = { new: () => handle({ offset: () => ({ x: 0, y: h.y }), scroll_to_item: row => void (h.to = row) }) }
   const cx = { notify() {} }
   export const InputState = { new() {
     let text = '', isAll = false
@@ -132,14 +140,16 @@ function saveBy(random: Random): Save {
       ...(random() < 0.2 ? { nickname: `Nick${id}` } : {}),
     })
   }
+  const party = Array.from({ length: pick([1, 2, 3, 3, 3]) }, (_, i) => one(`p${i}`))
+  const needs = party.flatMap(m => stagesOf(m.species, m.form).flatMap(({ way }) => ('item' in way ? [way.item!] : [])))
   const count = pick([0, 0, 1, 2, 5, 13, 40, random() < 0.2 ? MAX_BOX - pick([0, 0, 1]) : 3])
   const save = saveOf({
     money: pick([0, 299, 300, 3000, 4800, 24_000, 149_999, 150_000, 999_999, 4_995_000, 2e9]),
-    party: Array.from({ length: pick([1, 2, 3, 3, 3]) }, (_, i) => one(`p${i}`)),
+    party,
     box: Array.from({ length: count }, (_, i) => one(`b${i}`)),
     bag: Object.fromEntries(
       forSale().flatMap(i => {
-        const n = pick([0, 0, 1, 2, 998, 999])
+        const n = pick([needs.includes(i.id) ? 1 : 0, 0, 1, 2, 998, 999])
         return n ? [[i.id, n]] : []
       }),
     ),
@@ -175,6 +185,15 @@ const plain = (it: unknown) =>
   JSON.stringify(it, (_, v) =>
     v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v,
   )
+// Names of one word, which are no other word, and which the games don't tell of an item.
+const told = forSale()
+  .map(i => i.text)
+  .join()
+const HIDDEN = new Map(
+  Object.keys(SPECIES)
+    .map(n => [displayName(n), n] as const)
+    .filter(([name]) => /^[\p{L}]+$/u.test(name) && name !== 'Mew' && !told.includes(name)),
+)
 const goods = (s: Save) => plain([s.party, s.box ?? [], s.bag ?? {}, moneyIn(s)])
 const digits = (text: string) => Number(text.replace(/,/g, ''))
 
@@ -226,6 +245,7 @@ function kept(label: string, act: Act, was: Save, now: Save) {
   if (act.do === 'candy') {
     holds(/Candy|^Use on/.test(label), `“${label}” fed one`)
     if (label.includes('Becomes')) says(`Becomes Lv ${level(then!.xp)}`)
+    if (label.includes('You have')) says(`You have ${was.bag!['rare-candy']}.`)
     if (label.startsWith('Use on')) says(nameOf(m!))
     const into = /evolves? into/.test(label.split('Becomes')[1] ?? '')
     return holds(!into || m!.species in SPECIES, label)
@@ -340,6 +360,7 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
   // How the next change is answered, and those that wait for it.
   let mode = 'ok'
   let late: (() => void)[] = []
+  let lateAt = 0
   // What was pressed, until the step is over; whether the window may not know yet what changed elsewhere.
   let pressed: { label: string; isStale: boolean } | null = null
   let isStale = false
@@ -347,6 +368,8 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
   let undoes: { to: string; from: string } | null = null
   let wrong: unknown = null
   let acts = 0
+  // What was typed as whose nickname.
+  const typed = new Map<string, Set<string>>()
 
   const put = (next: Save) => {
     save = loadSave(JSON.parse(JSON.stringify(next)))
@@ -362,6 +385,8 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       return { text: 'In use.', isDone: true }
     }
     if (lost.has(id)) return { text: 'It came too late, and was not done.', isDone: false }
+    if (act.do === 'name')
+      holds(typed.get(act.id)?.has(act.name), `${act.id} is to be called “${act.name}”, which nobody typed for it`)
     const was = save
     const it = changeOf(act, { standingOf, now: clock })(save, {})
     const how = mode
@@ -396,7 +421,7 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
   clock = 1_800_000_000_000 + seed * 100_000_000
   size = { width: 1280, height: 820 }
   stored.clear()
-  Object.assign(herdr, { opened: [], closed: [], shared: {}, y: 0, rows: [], typing: null })
+  Object.assign(herdr, { opened: [], closed: [], shared: {}, y: 0, rows: [], to: null, typing: null })
   herdr.background = pick(['#101010', '#fafafa'])
   const [w, h] = pick(SIZES)
   size = { width: w, height: h }
@@ -425,6 +450,7 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
         const from = pressed && { ...pressed, isStale: pressed.isStale || mode === 'late' }
         if (mode === 'late') {
           mode = 'ok'
+          lateAt = clock
           await new Promise<void>(done => late.push(done))
         } else await soon()
         return answerTo(act, id, from)
@@ -450,9 +476,15 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
     drawn = read(shell.render())
     const ids = shell.ui.stops.map(s => s.id)
     holds(new Set(ids).size === ids.length, `two stops of one id in ${ids}`)
-    const { at } = shell.ui
+    const { at, menu, open } = shell.ui
+    const isMenu = menu !== null || open === 'more'
+    if (!isMenu) menuFor = null
+    else if (menuFor?.menu !== menu || !menuFor) menuFor = { menu, at: windows.s.at }
+    const now = isMenu && windows.s.at
+    holds(!now || menuFor!.at === now, `a menu for ${menuFor?.at} is open over ${now}`)
     holds(!at || ids.includes(at) || /^(keep|yes)$/.test(at), `the keyboard is on ${at}, which isn't there`)
   }
+  let menuFor: { menu: unknown; at: string } | null = null
   let mounted = 0
   const mount = () => {
     const old = shell
@@ -474,7 +506,14 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
     old?.close()
     draw()
   }
+  const heed = () => {
+    const { at, name } = (windows.desk ? windows.s : {}) as { at: string; name?: string }
+    if (name === undefined) return
+    if (!typed.has(at)) typed.set(at, new Set())
+    typed.get(at)!.add(name.normalize('NFKC').trim())
+  }
   const wait = async (ms: number) => {
+    heed()
     for (; ms > 0; ms -= 50) {
       clock += 50
       for (const fn of afters.splice(0)) fn(cx)
@@ -483,6 +522,8 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
         shell?.close()
         shell = null
       }
+      // The game waits no longer.
+      if (clock - lateAt > 38_000) for (const done of late.splice(0)) done()
       if (shell) beat()
       if (herdr.opened.length > mounted) mount()
       if (isDirty) draw()
@@ -494,14 +535,17 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
     isStopped = false
     for (let of = from; of && !isStopped; of = of.up) of[what]?.(e, cx)
   }
+  const down = (of: Of, button: string, e: object) => {
+    for (const it of drawn.all) if (it.on_mouse_down_out && !within(of, it)) it.on_mouse_down_out[0](e, cx)
+    bubble(of, `on_mouse_down:${button}`, e)
+  }
   let presses = 0
   /** The button goes down on a part and up again; Herdr may draw in between. */
   const click = (of: Of, { button = 'left', more = {}, slow = false } = {}) => {
     const at = { x: ++presses, y: 7 }
     const e = { position: at, local_position: { x: 200, y: 100 }, click_count: 1, pressed_button: button, ...more }
     const id = of.id?.[0]
-    for (const it of drawn.all) if (it.on_mouse_down_out && !within(of, it)) it.on_mouse_down_out[0](e, cx)
-    bubble(of, `on_mouse_down:${button}`, e)
+    down(of, button, e)
     if (slow) draw()
     drawn.all[0]?.['on_window_mouse_up:left']?.(e, cx)
     const now = id && drawn.ids.get(id)
@@ -587,6 +631,21 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       told('seen', seen.length - caught)
       told('caught', caught)
     }
+    if (windows.tab === 'dex' && s.at) {
+      const it = save.dex[Object.keys(SPECIES)[s.at - 1]!]
+      if (it) {
+        has(`${it.seen}`, 'Seen')
+        has(`${it.caught ?? 0}`, 'Caught')
+      } else has('Not seen yet')
+    }
+    // What isn't seen yet has no name anywhere, but for the first partners on offer.
+    const offered = windows.desk!.partner?.choices.map(c => c.species) ?? []
+    for (const text of [...texts, ...drawn.all.map(labelOf)])
+      for (const word of text.match(/[\p{Lu}][\p{L}\d'’-]+/gu) ?? [])
+        if (HIDDEN.has(word) && !/is a species name/.test(text) && !(s.q && text.includes(s.q.trim())) && !save.dex[HIDDEN.get(word)!] && !offered.includes(HIDDEN.get(word)!))
+          holds(everyone(save).some(m => m.species === HIDDEN.get(word)), `${word} isn't seen yet: “${text}”`)
+    const { keys, open } = { keys: windows.groups.flatMap(g => g.keys).filter(Boolean), open: windows.view.list(s, windows.desk!) }
+    holds(plain([...keys].sort()) === plain(open.flatMap(g => g.keys).sort()), `${windows.tab} lists others than there are`)
     for (const r of TRAVEL_REGIONS) {
       const said = labelOf(drawn.ids.get(`island-${r.id}`))
       if (!said) continue
@@ -595,6 +654,30 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       holds(said.endsWith(`${seen.length} of ${speciesIn(r).length} seen, ${caught} caught`), `${r.id}: “${said}”`)
       holds(said.includes('you are here') === (save.journey.current === r.id), `${r.id}: “${said}”`)
     }
+  }
+
+  /** Whether a link led to what it names. */
+  const led = (id: string, label: string) => {
+    if (!shell || !windows.desk) return
+    const { tab, s } = windows
+    const isAt = (to: string, at?: string) =>
+      holds(tab === to && (at === undefined || s.at === at), `${id} “${label}” led to ${tab} ${s.at}, not ${to} ${at}`)
+    const who = /^(?:mine|whose)-(.+)/.exec(id)?.[1]
+    if (who) isAt('box', who)
+    const ware = /^(?:Buy )?(.+?),? in the Mart/.exec(label)?.[1]
+    if (ware && id !== 'tohold') isAt('mart', forSale().find(i => i.name === ware)?.id)
+    if (id === 'over' && /^No\. \d/.test(label)) isAt('dex', `${Number(label.slice(4))}`)
+    if (id.startsWith('tab-')) isAt(id.slice(4))
+    const all = /^See (?:all )?(\d+) in the box/.exec(label)?.[1]
+    if (all) {
+      isAt('box')
+      const { species } = s as any
+      const n = (id === 'twins' ? everyone(save) : save.box!).filter(m => m.species === species).length
+      holds(n === Number(all), `“${label}”, and there are ${n}`)
+    }
+    const back = /^Back to (.+)/.exec(label)?.[1]
+    if (back) holds(drawn.texts.includes(back), `“${label}” led to ${tab}`)
+    count('link')
   }
 
   const goals = (a: number, b: number): Goal => {
@@ -622,9 +705,10 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
     const press = async (of: Of, how = {}) => {
       const id = of.id[0]
       const label = labelOf(of)
+      heed()
       const [was, before, isFull] = [looks(), acts, isTold()]
       const isOn = Boolean(of.cursor_pointer)
-      const typed = windows.desk && (windows.s as any).name
+      const isNaming = windows.desk && (windows.s as any).name !== undefined
       // The one shown: a card of yours, or a step of the family.
       const s = windows.s as any
       const here = s?.at
@@ -638,10 +722,14 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       count(isOn ? 'pressed' : 'pressed, off')
       if (isOn && isFull && !trouble && !isChosen && !/^tab-/.test(id) && shell && !/, (on|shown)$/.test(label))
         holds(looks() !== was || shell.ui.at !== id || isAgain, `nothing answers ${id} “${label}”`)
-      if (!isOn && typed === undefined) holds(acts === before, `${id} is off, and does it: “${label}”`)
+      if (isOn && isFull && !trouble && !isAgain) led(id, label)
+      if (!isOn && !isNaming) holds(acts === before, `${id} is off, and does it: “${label}”`)
     }
     if (what === 'press') {
-      const of = at(reached())
+      const all = reached()
+      // What changes something is a small part of what there is to press.
+      const some = all.filter(of => !/^(tab|show|only|shelves|step|island|region|sort|type)\b|^shut$/.test(of.id![0]))
+      const of = at(c < 0.6 && some.length ? some : all)
       if (of) await press(of, { slow: b < 0.3 })
     } else if (what === 'right') {
       const of = at(drawn.all.filter(of => of['on_mouse_down:right'] && of.id && !/^(scrim|window|list-box)$/.test(of.id[0])))
@@ -668,7 +756,7 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       const local = { x, y: over + 30 }
       const key = of.id[0].slice(5)
       const box = drawn.ids.get('list-box')!
-      const typed = (windows.s as any).name
+      const isNaming = (windows.s as any).name !== undefined
       if (what === 'row') {
         const button = b < 0.2 ? 'right' : 'left'
         const click_count = b > 0.8 ? 2 : 1
@@ -676,7 +764,7 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
         pressed = null
         click(box, { button, more: { local_position: local, click_count } })
         await wait(b > 0.6 ? 600 : 100)
-        if (!typed && click_count === 1) holds(windows.s.at === key || isStale, `a click on ${key} chose ${windows.s.at}`)
+        if (!isNaming && click_count === 1) holds(windows.s.at === key || isStale, `a click on ${key} chose ${windows.s.at}`)
         return
       }
       const [from, to] = c < 0.7 ? [box, at(save.party, b)?.id] : [drawn.ids.get(at(save.party)?.id ?? ''), 'list-box']
@@ -686,7 +774,7 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       const was = save
       const isFull = isTold() && !isStale
       pressed = null
-      bubble(from, 'on_mouse_down:left', { position: { x: 0, y: 0 }, local_position: local, click_count: 1 })
+      down(from, 'left', { position: { x: 0, y: 0 }, local_position: local, click_count: 1 })
       const move = (on: string | null) => {
         draw()
         for (const it of drawn.all)
@@ -708,7 +796,7 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       draw()
       drawn.all[0]!['on_window_mouse_up:left']({}, cx)
       await wait(600)
-      if (isFull && goods(save) !== goods(was) && typed === undefined) {
+      if (isFull && goods(save) !== goods(was) && !isNaming) {
         count('dragged')
         const place = (id: string) => (save.party.some(m => m.id === id) ? 'party' : 'box')
         if (to === 'list-box') holds(place(mover) === 'box', `${mover} dragged to the box is not there`)
@@ -733,6 +821,8 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       }
       isDirty = true
       await wait(b < 0.5 ? 600 : 100)
+      if (shell && windows.tab !== 'region' && ui.at === 'list' && !ui.menu && /^(up|down|left|right|home|end|page.*)$/.test(key))
+        holds(!windows.groups.some(g => g.keys.includes(windows.s.at)) || drawn.ids.has(`list-${windows.s.at}`), `${key} went to ${windows.s.at}, out of sight`)
       count('key')
     } else if (what === 'type') {
       const field = shell.ui.stops.find(s => s.field && (c < 0.7 || s.id !== 'search'))
@@ -743,7 +833,10 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       log.push(`  type ${word} in ${field.id}`)
       pressed = null
       shell.ui.go(field.id, cx)
-      for (const char of word) field.field!.input.replace(char)
+      for (const char of word) {
+        field.field!.input.replace(char)
+        heed()
+      }
       isDirty = true
       await wait(b < 0.5 ? 600 : 50)
     } else if (what === 'undo') {
@@ -785,7 +878,7 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
     } else if (what === 'outside') {
       const m = at(everyone(save), b)
       if (!m) return
-      const by = at(['xp', 'money', 'catch', 'swap', 'release', 'time'])
+      const by = at(['xp', 'money', 'catch', 'swap', 'release', 'time', 'evolve', 'evolve'])
       log.push(`  outside: ${by} ${m.id}`)
       const own = (act: any) => {
         const it = changeOf(act, { standingOf, now: clock })(save, {})
@@ -799,7 +892,11 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
         put({ ...save, box: [...(save.box ?? []), boxed(`c${clock}`, 'eevee', 5)] })
       else if (by === 'swap' && save.box?.length) own({ do: 'swap', out: save.party[0]?.id, in: at(save.box, b)!.id })
       else if (by === 'release') own({ do: 'release', id: m.id, as: `${m.species}|${m.form}`, name: nameOf(m), place: save.party.includes(m) ? 'party' : 'box' })
-      else if (by === 'time') {
+      else if (by === 'evolve') {
+        const g = game.desk()!.detail(m.id)?.growth?.find(g => !g.off && g.item?.count !== 0)
+        const { number, form } = g?.into ?? {}
+        if (g) own({ do: 'evolve', id: m.id, into: { number, form }, item: g.item?.id, as: `${m.species}|${m.form}` })
+      } else if (by === 'time') {
         where = { ...where, now: { landscape: at(LANDS, b)!, phase: at(PHASES, c)! } }
         desk = null
       }
@@ -818,6 +915,25 @@ export async function play(seed: number, steps: Step[], log: string[] = []): Pro
       if (isDirty) draw()
       truth()
       pressed = null
+    }
+    // Tab comes to every part there is, and Escape leads out of whatever is open.
+    if (shell) {
+      log.push('the end')
+      const { ui } = shell as any
+      ui.shutMenus()
+      const all = ui.stops.filter(s => !s.group && !s.isIdle?.()).map(s => s.id)
+      const been = new Set<string>()
+      for (let n = ui.stops.length + 1; n; n--) {
+        ui.step(1, cx)
+        been.add(ui.at)
+      }
+      const missed = all.filter(id => !been.has(id))
+      holds(!missed.length, `Tab never comes to ${missed}`)
+      for (let n = windows.steps.length * 4 + 8; n && shell; n--) {
+        if (shell as any) ui.press({ key: 'escape', keystroke: 'escape', modifiers: {} } as any, cx)
+        await wait(600)
+      }
+      holds(!shell, 'Escape never closes it')
     }
     return null
   } catch (err) {
