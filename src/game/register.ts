@@ -2308,9 +2308,10 @@ async function spawnWild($: EngineInterface, query = '', isOwn = false): Promise
     ])
     if (isRandom) await sync($)
     // Another visitor may have stepped out, an evolution's screen begun or the strip been hidden during all that.
-    if (!band || !fitted || status.wild || pitch) return null
+    if (status.wild || pitch) return null
     if (isRandom && regionOf(pick.species)?.id !== save.journey.current) return null
-    if (screen || voyage || (deskSince !== null && !isAsked)) {
+    if (!band || !fitted || screen || voyage || (deskSince !== null && !isAsked)) {
+      if (isAsked && !band) return null
       if (isAsked) return voyage ? AT_SEA : 'No wild Pokémon comes by while an evolution is on screen.'
       // The timer's visitor isn't lost: the first tick after the screen brings it.
       wildHeld = { pick, isShiny, isOwn: pays }

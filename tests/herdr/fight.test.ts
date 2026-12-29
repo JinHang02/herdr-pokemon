@@ -682,7 +682,7 @@ test('a click on its name throws at it wherever it walks, behind one of yours to
 })
 
 for (const what of ['another one is called', 'the strip is hidden'])
-  test(`one comes while a change is being saved, and ${what}: one visitor or none, and nothing goes wrong`, async t => {
+  test(`one comes while a change is being saved, and ${what}: one visitor comes, and nothing goes wrong`, async t => {
     for (let seed = 1; seed <= 12; seed++) {
       // Of no gender yet: finding it out is one more change in the queue.
       const { all, advance, line } = await shared(t, [mon('charmander', 30, { gender: undefined })], {}, { seed })
@@ -699,7 +699,10 @@ for (const what of ['another one is called', 'the strip is hidden'])
       if (what.startsWith('the strip')) await it.hide()
       await advance(4000)
       assert.deepEqual(told(it, 'Pokémon: '), [])
-      assert.ok(told(it, 'A wild ').length <= 1, it.toasts.join(' / '))
+      // One that came too late waits until the strip is there again.
+      await it.draw()
+      await advance(1000)
+      assert.equal(told(it, 'A wild ').length, 1, it.toasts.join(' / '))
       t.mock.restoreAll()
     }
   })
