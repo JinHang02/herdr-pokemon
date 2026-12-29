@@ -5,6 +5,7 @@ import type { Owned } from '../../src/game/commands'
 import type { EvoStep } from '../../src/game/desk'
 import { familyOf } from '../../src/game/desk-read'
 import { formatDexEntry } from '../../src/game/dex-entry'
+import { RARITIES, rarityOf } from '../../src/game/rarity'
 import { emptySave, formatDex, level, xpForLevel } from '../../src/game/save'
 import { SPECIES } from '../../src/game/species-data'
 import { deskFor } from '../desk-sample'
@@ -28,7 +29,7 @@ test('/pokedex <name>: its number, types, Pokédex counts, evolutions, forms and
   await begin($, on, saved())
   expect(await cmd($, 'pokedex', 'eevee')).toBe(
     [
-      '#3 Eevee · Normal · common · caught ✓ (2 seen, 1 caught, 0 shiny)',
+      '#3 Eevee · Normal · rare · caught ✓ (2 seen, 1 caught, 0 shiny)',
       'Evolves into: Vaporeon (Water Stone) · Jolteon (Thunder Stone) · Flareon (Fire Stone) · Espeon (friendship, by day) · Umbreon (friendship, at night) · Leafeon (Leaf Stone) · Glaceon (Ice Stone) · Sylveon (Lv 30)',
       'Forms: none',
       'You have: Eevee Lv 32 (lead) · Eevee Lv 23 (PC Box #1)',
@@ -37,7 +38,7 @@ test('/pokedex <name>: its number, types, Pokédex counts, evolutions, forms and
   // Seen, not caught; what it evolves from; a final stage.
   expect(await cmd($, 'pokedex', 'raichu')).toBe(
     [
-      '#2 Raichu · Electric · common · not seen yet',
+      '#2 Raichu · Electric · uncommon · not seen yet',
       'Evolves from: Pikachu (Thunder Stone)',
       'Evolves into: none',
       'Forms: none',
@@ -64,6 +65,15 @@ const entry = (species: string, form = 'regular') =>
   })
 const line = (label: string, species: string, form?: string) =>
   new RegExp(`^${label}: (.*)$`, 'm').exec(entry(species, form))?.[1]
+
+test("/pokedex <name> says the word of the window's badge, for every species and form", KIT, () => {
+  const wrong = Object.entries(SPECIES).flatMap(([name, { forms }]) =>
+    ['regular', ...Object.keys(forms)].filter(
+      form => !entry(name, form).includes(` · ${RARITIES[rarityOf(name)!].name.toLowerCase()} · not seen yet`),
+    ),
+  )
+  expect(wrong).toEqual([])
+})
 
 test(
   "/pokedex <name> says what the Pokédex window's page says: what evolves into what, how, and which gender",
@@ -155,7 +165,7 @@ test('/pokedex <name> asks PokeAPI nothing: all it tells is there without a conn
   const asked = w.fetched.length
   expect(await cmd($, 'pokedex', 'charmander')).toBe(
     [
-      '#7 Charmander · Fire · common · not seen yet',
+      '#7 Charmander · Fire · rare · not seen yet',
       'Evolves into: Charmeleon (Lv 16)',
       'Forms: none',
       'You have: none',
@@ -184,7 +194,7 @@ test('/pokedex <name> names six of yours, counts the rest, and fits a narrow ter
     expect(text).toContain('Umbreon (friendship, at night)')
   }
   expect((await sized($, 'eevee', 40)).split('\n').slice(0, 5)).toEqual([
-    '#3 Eevee · Normal · common',
+    '#3 Eevee · Normal · rare',
     'caught ✓ (2 seen, 1 caught, 0',
     'shiny)',
     'Evolves into:',
