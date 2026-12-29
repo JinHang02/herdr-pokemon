@@ -80,6 +80,9 @@ export default async function (box) {
 
   // Off, as every test's Herdr starts.
   await w.ready()
+  // One that is there already: another that came by itself would lay its message over the one that is counted here.
+  run('pokemon.run pokemon-play wild pikachu')
+  await till(s => s.wild?.isOut)
   await later(DAY)
   assert.deepEqual(asked, [])
 
