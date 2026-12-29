@@ -426,7 +426,7 @@ export type Box = Hands<BoxPlace>
 const AFTER_SWAP = /^swap-/
 
 export const pictureFor = (
-  { ui, picture }: Box,
+  { ui, picture }: Pick<Box, 'ui' | 'picture'>,
   m: Pick<Mon, 'species' | 'types'> & Partial<Mon>,
   size = ui.size.picture,
 ): Picture => ({

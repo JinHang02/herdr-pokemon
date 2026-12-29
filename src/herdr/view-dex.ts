@@ -14,7 +14,7 @@ import { RARITIES, rarityOf } from '../game/rarity'
 import { formName, orList, titleCase } from '../game/save'
 import type { RegionId } from '../game/travel-regions'
 import { FORMS as PICTURED } from './art-forms'
-import { goodPath, scenePath } from './goods'
+import { scenePath } from './goods'
 import {
   artwork,
   bar,
@@ -43,6 +43,7 @@ import {
   widthOf,
 } from './kit'
 import type { Act as Press, IconName, Mark, Picture, Ui } from './kit'
+import { itemPicture } from './own-tiles'
 import { ARROW, rarityBadge, tile } from './tiles'
 import { speechOf } from './view-box'
 import { evolveQuestion, formAt, intoName, longName, nameAmong, named } from './window'
@@ -361,11 +362,8 @@ function pictureOf({ ui, picture }: H, r: DexRow, size = ui.size.picture, form =
   }
 }
 
-// As in the Mart, or our own drawing until it is there.
-const itemIn = ({ ui, picture }: H, id: string): Picture => ({
-  path: picture(id, { size: itemSide(ui.size) }) || goodPath(id),
-  mark: 'item',
-})
+// Of the size it has in the Mart: each size is a file of its own.
+const itemIn = (hands: H, id: string) => itemPicture(hands, id, itemSide(hands.ui.size))
 
 const text = (ui: Ui, words: string) => div().text_size(ui.size.text.body).line_height('20px').child(words)
 const small = (ui: Ui, words: string) => div().text_size(ui.size.text.label).text_color(ui.p.muted).child(words)

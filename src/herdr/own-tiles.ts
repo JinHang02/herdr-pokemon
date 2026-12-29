@@ -27,7 +27,7 @@ const gapOf = ({ size }: Ui) => (size.isSmall ? 2 : 4)
 const lineOf = ({ size }: Ui) => (size.isSmall ? 16 : 18)
 const verbOf = ({ size }: Ui) => (size.isSmall ? 26 : 32)
 
-const itemPicture = ({ picture }: Box, id: string, size: number): Picture => ({
+export const itemPicture = ({ picture }: Pick<Box, 'picture'>, id: string, size: number): Picture => ({
   path: (itemById(id) && picture(id, { size })) ?? goodPath(id),
   mark: 'item',
 })

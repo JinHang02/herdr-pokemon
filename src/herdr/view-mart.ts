@@ -35,6 +35,7 @@ import {
   widthOf,
 } from './kit'
 import type { IconName, ItemProps, Paint, Picture, Ui } from './kit'
+import { pictureFor } from './view-box'
 import { evolveQuestion, formAt, longName, named, nameAmong, withoutHeld } from './window'
 import type { Choice, Hands, Place, View } from './window'
 
@@ -487,11 +488,9 @@ const box = ({ p, size }: Ui, children: (Element | false | undefined)[]) =>
     .children(children.filter(c => !!c))
 
 /** Its picture; of one not seen only the shape of the plain one. */
-function monPic({ ui, picture }: Hands<MartPlace>, it: Into | Mon, size: number): Picture {
-  if ('species' in it) {
-    const how = { size, form: it.form, isShiny: it.isShiny, gender: it.gender ?? null }
-    return { path: picture(it.species, how), mark: it.types[0] ? typeIcon(it.types[0]) : 'ask' }
-  }
+function monPic(hands: Hands<MartPlace>, it: Into | Mon, size: number): Picture {
+  if ('species' in it) return pictureFor(hands, it, size)
+  const { ui, picture } = hands
   const species = NAMES[it.number - 1]!
   if (it.name === null) return { path: picture(species, { size, form: 'regular', ink: ui.p.silhouette }), mark: 'ask' }
   return { path: picture(species, { size, form: it.form }), mark: typeIcon(typesOf(species, it.form)[0]!) }
