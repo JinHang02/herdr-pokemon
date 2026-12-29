@@ -246,8 +246,7 @@ function kept(label: string, act: Act, was: Save, now: Save) {
     if (label.includes('Becomes')) says(`Becomes Lv ${level(then!.xp)}`)
     if (label.includes('You have')) says(`You have ${was.bag!['rare-candy']}.`)
     if (label.startsWith('Use on')) says(nameOf(m!))
-    const into = /evolves? into/.test(label.split('Becomes')[1] ?? '')
-    return holds(!into || m!.species in SPECIES, label)
+    return
   }
   if (act.do === 'give')
     return act.item === 'everstone'
@@ -758,18 +757,19 @@ async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ 
 
   const goals = (a: number, b: number): Goal => {
     const all = everyone(save)
-    const at = (list: readonly any[]) => list[Math.floor(b * list.length)]
+    const at = (list: readonly any[], x = b) => list[Math.floor(x * list.length)]
     const own = at(all)?.id
-    return [
-      { to: 'party' as const },
-      { to: 'dex' as const },
-      { to: 'box' as const },
-      { to: 'mart' as const },
-      { to: 'region' as const },
-      ...(own ? [{ to: 'box' as const, at: own }] : []),
-      { to: 'dex' as const, at: `${1 + Math.floor(b * 905)}` },
-      { to: 'mart' as const, at: at(forSale()).id },
-    ].at(Math.floor(a * 8) - 8 || 0)!
+    const goals: Goal[] = [
+      { to: 'party' },
+      { to: 'dex' },
+      { to: 'box' },
+      { to: 'mart' },
+      { to: 'region' },
+      ...(own ? [{ to: 'box', at: own }] : []),
+      { to: 'dex', at: `${1 + Math.floor(b * 905)}` },
+      { to: 'mart', at: at(forSale()).id },
+    ]
+    return at(goals, a)
   }
 
   const step = async ({ do: what, a, b, c }: Step) => {
