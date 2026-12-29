@@ -841,11 +841,38 @@ describe('a start', () => {
     cores.isSilent = false
     await advance(20_000)
     assert.equal(doc().state, 'stopped')
+    assert.equal(at(files).wish, undefined, 'and the next start has nothing left to do')
     assert.equal(await it.partyOf(), 'mine')
     assert.equal(it.toasts.at(-1), 'Your party is no longer shared: it is on this computer alone.')
     const { length } = cores.asked
     await advance(60_000)
     assert.equal(cores.asked.length, length, 'then nothing more is asked')
+  })
+
+  test('a late stop outlives a request that never ends, and asks no more where the answer would be the same', async () => {
+    const files = wishing({ do: 'stop', isOwn: true })
+    cores.put('a', live())
+    cores.isSilent = true
+    const it = starts('a', files)
+    assert.equal(await it.partyOf(), 'mine')
+    const { exec } = it.io
+    it.io.exec = () => {
+      it.io.exec = exec
+      return new Promise(() => {})
+    }
+    cores.isSilent = false
+    await advance(60_000)
+    assert.equal(doc().state, 'stopped')
+
+    const newer = wishing({ do: 'stop', isOwn: true })
+    cores.put('a', { ...live(), format: FORMAT + 1 })
+    cores.isSilent = true
+    assert.equal(await starts('a', newer).partyOf(), 'mine')
+    cores.isSilent = false
+    await advance(60_000)
+    const { length } = cores.asked
+    await advance(600_000)
+    assert.deepEqual([cores.asked.length, doc().state], [length, 'live'])
   })
 
   test("its own party goes on, and the stop waits, when the core won't stop the document found later", async () => {
@@ -953,6 +980,41 @@ describe('a start', () => {
     assert.equal(doc('b').state, 'stopped')
     assert.equal(await starts('b', files).partyOf(), 'mine')
     assert.deepEqual([at(files).save.spent, at(files).shared], [3, undefined])
+  })
+
+  test("back from another's party, Herdr closed before it answered: the next start still plays what was played since", async () => {
+    const files = filesOf({ ...eevee(), shared: { id: 'a', name: 'Mac a' }, wish: { do: 'stop' } })
+    cores.put('b', live())
+    cores.isSilent = true
+    assert.equal(await starts('b', files).partyOf(), 'mine')
+    // Its waits end with it.
+    waits = []
+    files.set(FILE, JSON.stringify({ ...at(files), save: { ...at(files).save, spent: 3 } }))
+    cores.isSilent = false
+    assert.equal(await starts('b', files).partyOf(), 'mine')
+    assert.deepEqual([doc('b').state, at(files).save.spent, at(files).shared], ['stopped', 3, undefined])
+  })
+
+  test('of two starts at once that both stop sharing, the slower one finds it done', async () => {
+    const files = shared()
+    const [slow, fast] = [starts('a', files), starts('a', files)]
+    let go = () => {}
+    const { exec } = slow.io
+    let n = 0
+    // After its second look: the party it is about to bring home.
+    slow.io.exec = async (...call) => {
+      if (++n < 2) return exec(...call)
+      slow.io.exec = exec
+      const answer = await exec(...call)
+      await new Promise<void>(resolve => (go = resolve))
+      return answer
+    }
+    const late = findHome(slow.io, () => {})
+    await settle()
+    assert.equal(await fast.partyOf(), 'p')
+    go()
+    assert.equal(await idsOf(await answered(late), slow.io), 'p')
+    assert.deepEqual([at(files).shared, at(files).save.version, doc().state], [undefined, SAVE_VERSION, 'stopped'])
   })
 
   test('of two starts at once, the slower one stops nothing once the other has given up on it and shares on', async () => {
