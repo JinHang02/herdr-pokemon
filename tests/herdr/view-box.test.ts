@@ -132,7 +132,8 @@ test('nothing found names what was asked, and nothing there says what will come'
     text: 'When your party has three, new catches come here.',
     isAll: true,
   })
-  assert.equal(nothing(at(newPlayer.desk!), newPlayer.desk!).text, 'It fills with the Pokémon you catch.')
+  // Who has no partner yet: the first three caught go to the party all the same.
+  assert.equal(nothing(at(newPlayer.desk!), newPlayer.desk!).text, 'When your party has three, new catches come here.')
 })
 
 test('a link brings its own filter over a clean one', () => {
