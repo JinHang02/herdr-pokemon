@@ -60,3 +60,8 @@ test('no island is drawn larger than its file', () => {
     assert.ok(widthOf(islandPath(id, 'big')) >= 212, id)
   }
 })
+// Where Herdr scales a picture it mixes the straight edge with the black of the clear pixel beside it: a thin grey line.
+test('beside the straight edges of a ticket lies its own colour, too pale to be seen', () => {
+  for (const { id } of TRAVEL_REGIONS)
+    assert.match(files[`ticket-${id}.svg`]!, /fill="(#\w{6})" stroke="\1" stroke-opacity="\.02" stroke-width="2"/, id)
+})
