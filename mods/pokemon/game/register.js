@@ -826,6 +826,7 @@ function mutate($                 , change            , withLedgers = false) {
     if (isRedrawn) background($, refreshParty($))
     // The open Mart shows the Bag, the wallet and the party's evolutions: any change to the save may move them.
     if (mart.isOpen) $.ui.invalidate('ui.render')
+    dismissStrayVisitor($)
     reconcileDialog($)
     // A held item taken, a partner deposited or released: who is ready may have changed.
     recheck($)
@@ -873,10 +874,7 @@ async function sync($                 ) {
   isSaveLoaded = true
   // In the background: a stalled download holds up neither the next look nor an action.
   if (isNewParty) background($, refreshParty($))
-  if (isNewRegion) {
-    wildHeld = null
-    dismissStrayVisitor($)
-  }
+  dismissStrayVisitor($)
   if (isNewLook || isNewRegion) $.ui.invalidate('ui.render')
   reconcileDialog($)
   recheck($)
@@ -1583,8 +1581,6 @@ async function travelCommand($                 , word        )                  
 
 // The crossing, once it is saved.
 function setSail($                 , from              , to              )         {
-  wildHeld = null
-  dismissStrayVisitor($)
   closeMart($)
   dropScreens($)
   closeDialog($)
@@ -2076,7 +2072,9 @@ async function evolveNow(
       }
     }
     const form = formOf(next)
-    const { art, isShiny } = await fetchArt($, fileOf({ species: next.species, form }), member.isShiny)
+    // It stays shiny, though the site has only the plain picture.
+    const { isShiny } = member
+    const { art } = await fetchArt($, fileOf({ species: next.species, form }), isShiny)
     // It may have moved, left, or been given an everstone during the downloads.
     const now = save.party.find(m => m.id === member.id && m.species === member.species)
     if (!now) return { text: gone(save) }
@@ -2339,11 +2337,6 @@ async function spawnWild($                 , query = '', isOwn = false)         
     await report($, err)
   }
   return null
-}
-
-const orFight = () => {
-  const lead = save.party[0]
-  return hasFought || !lead ? '' : `, or click ${callOf(lead)} to weaken it first`
 }
 
 /**
@@ -2836,8 +2829,6 @@ function endVisit($                 ) {
     return showFight()
   }
   let up = 0
-  const [first] = ids
-  const m = save.party.find(p => p.id === first)
   const isOne = ids.length === 1
   enqueue($, {
     play: { kind: 'get-up', actors: ids.map(id => keysNow().indexOf(id)) },

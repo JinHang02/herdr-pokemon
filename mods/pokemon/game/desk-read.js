@@ -60,7 +60,8 @@ import {
                  
  
 
-const NAMES = Object.keys(SPECIES)
+export const NAMES = Object.keys(SPECIES)
+export const sentence = (text        ) => `${text[0] .toUpperCase()}${text.slice(1)}.`
 const numberOf = (species        ) => (DEX_INDEX.get(species) ?? -1) + 1
 const formsOf = (species        ) => Object.keys(SPECIES[species]?.forms ?? {})
 // More forms of one species than this to evolve into are only looks, which the game picks (Vivillon's patterns).
@@ -83,18 +84,19 @@ const once =    (make         ) => {
 const formAfter = (s       , form        ) => evolvedForm(s, form, formsOf(s.species))
 
                                                           
+/** Whether the forms of `species` that `all` its stages lead one of `form` to are only looks. */
+export const isLooks = (all         , species        , form        ) =>
+  all.length > MAX_FORM_PICKS &&
+  new Set(all.flatMap(s => (s.species === species ? [formAfter(s, form)] : []))).size > MAX_FORM_PICKS
 // The species and forms `some` of its stages lead to, those that are only looks as one.
 function targets(some         , { species: from, form, gender }         ) {
   const all = stagesOf(from, form, gender)
-  const isLooks = (species        ) =>
-    all.length > MAX_FORM_PICKS &&
-    new Set(all.flatMap(s => (s.species === species ? [formAfter(s, form)] : []))).size > MAX_FORM_PICKS
   return unique(
     some.map(s => {
       const only = gender === undefined ? onlyFor(from, form, s) : undefined
       return {
         species: s.species,
-        form: isLooks(s.species) ? 'regular' : formAfter(s, form),
+        form: isLooks(all, s.species, form) ? 'regular' : formAfter(s, form),
         ...(only ? { only } : {}),
       }
     }),
@@ -411,8 +413,6 @@ function build(at          , rev        )       {
       toNext: xpToNext(m.xp),
       together: formatSpan(together),
       friendship: friendship(together),
-      isByBall: m.isCaught === true,
-      ...(m.evolvedAt ? { evolvedAt: m.evolvedAt } : {}),
       evolves: isKnown ? evolvesOf(m, isInParty) : '',
       growth: isKnown ? growth(m, isInParty) : null,
       next: nextFor(m),
@@ -425,15 +425,13 @@ function build(at          , rev        )       {
 
   const row = (species        )         => {
     const seen = isSeen(species) ? dex[species] : undefined
-    const info = SPECIES[species] 
     return {
       number: numberOf(species),
       region: regionOf(species) .id,
       state: !seen ? 'unseen' : seen.caught ? 'caught' : 'seen',
       species: seen ? species : null,
       name: seen ? speciesName(species) : null,
-      types: seen ? info.types : [],
-      tier: seen ? info.tier : null,
+      types: seen ? SPECIES[species] .types : [],
       firstSeen: seen?.first || null,
     }
   }
@@ -469,7 +467,6 @@ function build(at          , rev        )       {
       isWild: !seen || isWildForm(species, form),
       places: best(LANDSCAPES, landscape => odds({ landscape })),
       times: best(PHASES, phase => (isOutAtDusk && phase === 'dusk' ? Infinity : odds({ phase }))),
-      isRare: seen !== undefined && SPECIES[species] .tier !== 'common',
       yours: yoursThat(m => m.species === species),
     }
   }

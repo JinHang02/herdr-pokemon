@@ -5,11 +5,10 @@ import { div } from 'gpui-kit'
 import type { Element } from 'gpui-kit'
 
 import type { Mon, MonDetail, Next } from '../game/desk'
-import { HELD_BACK, no } from '../game/desk-read'
+import { HELD_BACK, NAMES, no, sentence } from '../game/desk-read'
 import { comesFrom } from '../game/evolutions'
 import { itemById } from '../game/items'
 import { speciesName } from '../game/save'
-import { SPECIES } from '../game/species-data'
 import { goodPath } from './goods'
 import { icon, nameFit, note, pictureOf, pressable, row, widthOf } from './kit'
 import type { ButtonProps, IconName, MenuItem, Picture, Ui } from './kit'
@@ -23,14 +22,12 @@ type Room = { width: number; height: number; isSide: boolean }
 /** Of one tile, inside its edge. */
 type Inner = Room
 
-const NAMES = Object.keys(SPECIES)
-const sentence = (text: string) => `${text[0]!.toUpperCase()}${text.slice(1)}.`
 const padOf = ({ size }: Ui) => (size.isSmall ? 6 : 10)
 const gapOf = ({ size }: Ui) => (size.isSmall ? 2 : 4)
 const lineOf = ({ size }: Ui) => (size.isSmall ? 16 : 18)
 const verbOf = ({ size }: Ui) => (size.isSmall ? 26 : 32)
 
-const itemPicture = ({ picture }: Box, id: string, size: number): Picture => ({
+export const itemPicture = ({ picture }: Pick<Box, 'picture'>, id: string, size: number): Picture => ({
   path: (itemById(id) && picture(id, { size })) ?? goodPath(id),
   mark: 'item',
 })
@@ -79,17 +76,10 @@ const numbered = ({ p, size }: Ui, picture: Element, side: number, count: number
       ),
     )
 /** A quiet word: a name, or why not. */
-const cap = (ui: Ui, text: string, width: number) => {
-  const { size, lines } = nameFit(text, width, ui.size.text.label, 11)
-  return v_flex()
-    .text_size(size)
-    .line_height(`${lines.length > 1 ? size + 2 : lineOf(ui)}px`)
-    .font_semibold()
-    .text_color(ui.p.muted)
-    .children(lines)
-}
-const strong = (ui: Ui, text: string, width: number) => {
-  const { size, lines } = nameFit(text, width, ui.size.text.body, 11)
+const cap = (ui: Ui, text: string, width: number) =>
+  strong(ui, text, width, ui.size.text.label).font_semibold().text_color(ui.p.muted)
+const strong = (ui: Ui, text: string, width: number, font = ui.size.text.body) => {
+  const { size, lines } = nameFit(text, width, font, 11)
   return v_flex()
     .text_size(size)
     .line_height(`${lines.length > 1 ? size + 2 : lineOf(ui)}px`)
@@ -477,23 +467,19 @@ const more = (hands: Box, m: MonDetail, a: Actions) => {
     const { label, onPress, off = offer === a.name ? hands.off : undefined } = hands.deal(offer)
     return [{ icon, label, onPress, ...(off ? { off } : {}), ...(offer.isBad ? { isBad: true } : {}) }]
   }
-  return moreMenu(hands.ui, {
-    id: 'more',
-    row: 1,
-    items: [
-      // Nothing to press: what there is to know of the two.
-      {
-        icon: 'clock',
-        label: `Friendship ${m.friendship}%`,
-        off: `Together for ${m.together}, ${m.toNext}`,
-        onPress() {},
-      },
-      ...item('pen', a.name),
-      ...item(a.still?.label === 'Let it evolve' ? 'up' : 'lock', a.still),
-      ...item('dex', a.dex),
-      ...item('free', a.release),
-    ],
-  })
+  return moreMenu(hands.ui, [
+    // Nothing to press: what there is to know of the two.
+    {
+      icon: 'clock',
+      label: `Friendship ${m.friendship}%`,
+      off: `Together for ${m.together}, ${m.toNext}`,
+      onPress() {},
+    },
+    ...item('pen', a.name),
+    ...item(a.still?.label === 'Let it evolve' ? 'up' : 'lock', a.still),
+    ...item('dex', a.dex),
+    ...item('free', a.release),
+  ])
 }
 const acting = (
   hands: Box,

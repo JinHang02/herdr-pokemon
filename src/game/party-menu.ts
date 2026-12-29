@@ -20,6 +20,8 @@ export type Menu = {
   typed: string
   at: number
   from: number
+  // The `key` of the row under the cursor, '' for CANCEL.
+  on?: string
 }
 export type MenuData = {
   member: Member
@@ -58,18 +60,21 @@ export type MenuAct =
   | 'close'
   | 'prev'
   | 'next'
-  | { pick: number }
+  // `of`: whose row was drawn there.
+  | { pick: number; of?: string }
   | { hover: number }
   | { typed: string }
 const WORDS = new Set(['up', 'down', 'left', 'right', 'enter', 'close', 'prev', 'next'])
 // What a menu Client posted, checked: it comes from another thread.
 export function isMenuAct(a: unknown): a is MenuAct {
   if (typeof a === 'string') return WORDS.has(a)
-  if (typeof a !== 'object' || a === null || Object.keys(a).length !== 1) return false
-  const { typed, pick, hover } = a as Record<string, unknown>
+  if (typeof a !== 'object' || a === null) return false
+  const { typed, pick, hover, of } = a as Record<string, unknown>
+  if (Object.keys(a).length !== (pick !== undefined && typeof of === 'string' ? 2 : 1)) return false
   return typeof typed === 'string' || Number.isInteger(pick) || Number.isInteger(hover)
 }
-type Row = { label: string; tag?: string; tone?: 'gold' | 'red' | 'blue'; go: (m: Menu) => Result }
+// `key`: in a list that another computer may change, whose row it is.
+type Row = { key?: string; label: string; tag?: string; tone?: 'gold' | 'red' | 'blue'; go: (m: Menu) => Result }
 type Result = { menu: Menu | null; run?: MenuRun }
 
 export const MENU_IDLE_MS = 60_000
@@ -127,9 +132,17 @@ function rows(m: Menu, d: MenuData): Row[] {
     case 'items':
       return [
         ...(d.member.heldItem
-          ? [{ label: `TAKE ${itemName(d.member.heldItem)}`, tone: 'blue' as const, go: () => run({ kind: 'take' }) }]
+          ? [
+              {
+                key: 'take',
+                label: `TAKE ${itemName(d.member.heldItem)}`,
+                tone: 'blue' as const,
+                go: () => run({ kind: 'take' }),
+              },
+            ]
           : []),
         ...d.bag.map(([item, label, count, into]): Row => ({
+          key: item,
           label: `${label} ×${count}`,
           tag: into && `→ ${into}`,
           go: () => run({ kind: 'give', item }),
@@ -160,6 +173,7 @@ function rows(m: Menu, d: MenuData): Row[] {
         return names.some(n => (want ? plain(n).startsWith(want) : n.startsWith(m.typed.trim())))
       }
       return d.box.filter(hit).map((b): Row => ({
+        key: b.id,
         label: clip(`${nameOf(b)} Lv${level(b.xp)}${b.heldItem ? ` · ${itemName(b.heldItem)}` : ''}`, ROW),
         go: () => run({ kind: 'swap', boxId: b.id }),
       }))
@@ -183,11 +197,16 @@ const PAGE_ROWS = 6
 
 export const pages = (m: Menu, d: MenuData) => (isList(m) ? Math.max(1, Math.ceil(rows(m, d).length / PAGE_ROWS)) : 1)
 
-// On the last page and its CANCEL at most, when the list has got shorter since.
+// The cursor stays on what it was on when the list has changed since, and on CANCEL when that is gone; on the last page
+// at most.
 function settled(m: Menu, d: MenuData): Menu {
   if (!isList(m)) return m
+  const all = rows(m, d)
+  const i = all.findIndex(r => r.key === m.on)
+  if (i >= 0) return { ...m, page: Math.floor(i / PAGE_ROWS), sel: i % PAGE_ROWS }
   const page = Math.min(m.page, pages(m, d) - 1)
-  return { ...m, page, sel: Math.min(m.sel, PAGE_ROWS, rows(m, d).length - page * PAGE_ROWS) }
+  const cancel = Math.min(PAGE_ROWS, all.length - page * PAGE_ROWS)
+  return { ...m, page, sel: m.on === undefined ? Math.min(m.sel, cancel) : cancel }
 }
 
 // The rows on screen: one page of a list, then CANCEL.
@@ -204,6 +223,13 @@ export const entries = (m: Menu, d: MenuData) => shown(m, d).map(({ label, tag, 
 export const columns = (m: Menu) => (m.screen === 'cmd' || m.screen === 'deposit' || m.screen === 'release' ? 2 : 1)
 
 export function act(m: Menu, a: MenuAct, d: MenuData, now: number): Result {
+  const { menu, ...rest } = next(m, a, d, now)
+  if (!menu || !isList(menu)) return { menu, ...rest }
+  const { on: _, ...moved } = menu
+  return { menu: { ...moved, on: shown(moved, d)[moved.sel]?.key ?? '' }, ...rest }
+}
+
+function next(m: Menu, a: MenuAct, d: MenuData, now: number): Result {
   if (now - m.at > MENU_IDLE_MS) return { menu: null }
   m = settled({ ...m, at: now }, d)
   const list = shown(m, d)
@@ -221,6 +247,10 @@ export function act(m: Menu, a: MenuAct, d: MenuData, now: number): Result {
       // Typing moves the cursor back to SAVE, so Enter after typing never cancels.
       if (m.screen === 'name') return { menu: { ...m, typed: a.typed.slice(0, NICK_MAX), sel: 0 } }
       return { menu: { ...m, typed: a.typed, page: 0, sel: 0 } }
+    }
+    if ('pick' in a && a.of !== undefined) {
+      const row = [...rows(m, d), CANCEL].find(r => (r.key ?? r.label) === a.of)
+      return row ? row.go({ ...m, sel: a.pick }) : { menu: m }
     }
     const i = 'pick' in a ? a.pick : a.hover
     if (!(i >= 0 && i < n)) return { menu: m }
@@ -360,7 +390,7 @@ function layout(m: Menu, d: MenuData, bandWidth: number) {
 // The band's rows for the panel, `columns` wide: its own, and
 // the top row (the region and ₽ pills) and bottom row it keeps clear. Measured on the first page, the fullest, so a page
 // turn keeps the band's height.
-export const menuHeight = (m: Menu, d: MenuData, columns: number) => layout({ ...m, page: 0 }, d, columns).h + 2
+export const menuHeight = (m: Menu, d: MenuData, columns: number) => layout({ ...m, page: 0, on: '' }, d, columns).h + 2
 
 /**
  * The band's text rows with the menu's panel drawn over them.
@@ -415,6 +445,7 @@ export function menuView(menu: Menu, d: MenuData, band: TextRun[][]): DialogProp
       cx += widthOf(t)
     }
   })
+  const drawn = shown(menu, d)
   at.opts.forEach((o, i) => {
     const bg = i === menu.sel ? BUTTON : o.tone === 'gold' ? GOLD : PANEL_BG
     // Ink on the cursor's colour: blue and red on it fall short of WCAG AA.
@@ -425,7 +456,12 @@ export function menuView(menu: Menu, d: MenuData, band: TextRun[][]): DialogProp
     put(ox, oy, ' '.repeat(at.colW), fg, bg, inner)
     put(ox + 1, oy, `${i === menu.sel ? '▸' : ' '} ${o.label}`, fg, bg, inner)
     if (o.tag) put(ox + 4 + widthOf(o.label), oy, o.tag, GOLD_INK, bg, inner)
-    hits.push({ y: oy, x0: ox, x1: Math.min(ox + at.colW, inner), act: { pick: i } })
+    hits.push({
+      y: oy,
+      x0: ox,
+      x1: Math.min(ox + at.colW, inner),
+      act: { pick: i, of: drawn[i]!.key ?? drawn[i]!.label },
+    })
   })
   const out = cells.map(row => {
     const runs: TextRun[] = []

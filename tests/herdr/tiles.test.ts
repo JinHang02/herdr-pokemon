@@ -113,16 +113,12 @@ test('a tile without an act is no button, and says why it is off all the same', 
   assert.deepEqual(of.accessibility_label, ['Evolves into Raichu. Evolving is off'])
 })
 
-const menu = (off?: string) =>
+const menu = () =>
   drawn(() =>
-    moreMenu(ui, {
-      id: 'more',
-      items: [
-        { label: 'Nickname', off: 'no', onPress: say('name') },
-        { label: 'Release…', isBad: true, onPress: say('release') },
-      ],
-      off,
-    }),
+    moreMenu(ui, [
+      { label: 'Nickname', off: 'no', onPress: say('name') },
+      { label: 'Release…', isBad: true, onPress: say('release') },
+    ]),
   )
 test('the ⋯ button opens its menu by keys, and Escape closes that alone', () => {
   ui.keys = { onShut: say('shut') }
@@ -138,6 +134,7 @@ test('the ⋯ button opens its menu by keys, and Escape closes that alone', () =
   assert.deepEqual(said, ['shut'])
   key('down')
   menu()
+  key('up')
   key('enter')
   assert.equal(ui.open, 'more', 'what is off does nothing')
   key('down')
@@ -145,19 +142,6 @@ test('the ⋯ button opens its menu by keys, and Escape closes that alone', () =
   key('enter')
   assert.deepEqual([said.at(-1), ui.open, ui.at], ['release', '', 'more'])
 })
-test('a ⋯ button that is off opens nothing, and shuts what it had open', () => {
-  menu()
-  ui.go('more', cx)
-  key('enter')
-  assert.equal(ui.open, 'more')
-  const of = find(menu('Waiting for studio'), 'more')
-  assert.equal(ui.open, '')
-  for (const by of ['enter', 'space', 'down']) key(by)
-  of.on_click[0]({}, cx)
-  assert.equal(ui.open, '')
-  assert.deepEqual(of.accessibility_label, ['More. Waiting for studio'])
-})
-
 test('every way to evolve there is fits its arrow, and every item has its picture', () => {
   const names = Object.keys(SPECIES)
   const dex = Object.fromEntries(names.map(name => [name, { seen: 1, shiny: 0, first: 5, caught: 1 }]))

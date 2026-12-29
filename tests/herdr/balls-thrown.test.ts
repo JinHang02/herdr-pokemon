@@ -378,6 +378,24 @@ test('one that is not kept, for want of room or as the party sailed away, uses u
   }
 })
 
+test('one that breaks free as the other computer sails away runs off, whichever change tells of it first', async t => {
+  const { all, asked, throws, until, advance } = await shared(t, { bag: { 'great-ball': 40 } })
+  const [a, b] = all as any
+  b.use('great-ball')
+  for (let ms = 0; ms <= 900; ms += 100) {
+    b.wild('')
+    await until(() => b.glance().wild?.isOut, 'one is out')
+    await throws(b, FAILS)
+    await until(() => b.glance().ball === 'burst', 'it breaks free')
+    const to = b.desk().regions.find((r: any) => r.isHere).id === 'kanto' ? 'johto' : 'kanto'
+    await advance(ms)
+    assert.ok((await asked<any>(a.act({ do: 'sail', to }))).isDone)
+    await until(() => / ran off: you're in /.test(b.toasts.at(-1) ?? ''), `it is told, sailed ${ms} ms after`)
+    await until(() => !b.glance().wild, 'it is gone')
+    await advance(20_000)
+  }
+})
+
 test('an older computer that changes something, as guest or as host, takes no ball away', async t => {
   const { all, asked, older, store, bagOf, advance, meets, throws, ends, player } = await shared(t)
   const [a, b] = all as any

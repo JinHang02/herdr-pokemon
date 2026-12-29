@@ -4,12 +4,14 @@ import { describe, test } from 'node:test'
 
 import type { Act } from '../../src/game/desk'
 import { changeOf } from '../../src/game/desk-do'
-import { growthOf } from '../../src/game/desk-read'
+import { growthOf, MAX_FORM_PICKS } from '../../src/game/desk-read'
+import { evolvedForm } from '../../src/game/evolution'
 import { evolvers } from '../../src/game/evolutions'
 import { ITEMS } from '../../src/game/items'
 import type { Made } from '../../src/game/desk-do'
 import { callOf, loadSave, MAX_BOX, emptySave, xpForLevel } from '../../src/game/save'
 import type { Ledger, Member, Save } from '../../src/game/save'
+import { SPECIES } from '../../src/game/species-data'
 import { DEX_INDEX, TRAVEL_REGIONS, speciesIn } from '../../src/game/travel-regions'
 
 const mon = (id: string, species = 'eevee', more: Partial<Member> = {}): Member => ({
@@ -430,6 +432,32 @@ describe('evolving', () => {
           }
         }
     assert.ok(made > 1500, `${made} made`)
+  })
+  test('of many looks each Pokémon gets its own, and every look comes to somebody', () => {
+    let kinds = 0
+    for (const { species, form, stages } of evolvers()) {
+      const looks = (to: string) =>
+        new Set(stages.filter(s => s.species === to).map(s => evolvedForm(s, form, Object.keys(SPECIES[to]!.forms))))
+      for (const to of new Set(stages.map(s => s.species))) {
+        if (looks(to).size <= MAX_FORM_PICKS) continue
+        kinds++
+        const got = new Set<string>()
+        const hold = stages.flatMap(({ way }) => (way.kind === 'hold' ? [way.item] : []))[0]
+        for (const phase of ['day', 'dusk', 'night'] as const)
+          for (let i = 0; i < 400; i++) {
+            const m = mon(`x${i}`, species, { form, xp: xpForLevel(60), ...(hold ? { heldItem: hold } : {}) })
+            const standingOf = (save: Save) =>
+              ({ save, cash: 0, now: { landscape: 'lake', phase }, isFullMoon: false }) as const
+            const into = { number: DEX_INDEX.get(to)! + 1, form: 'regular' }
+            const act = { do: 'evolve', id: m.id, into, as: `${species}|${form}` } as const
+            const it = changeOf(act, { standingOf, now: 1 })({ ...saveOf(''), party: [m] }, {})
+            assert.equal(it.isError, false, it.text)
+            got.add(it.save.party[0]!.form)
+          }
+        assert.deepEqual([...got].sort(), [...looks(to)].sort(), `${species} ${form}`)
+      }
+    }
+    assert.ok(kinds >= 2, `${kinds}`)
   })
   test('a held item that made it evolve is used up', () => {
     const s = { ...saveOf(''), party: [mon('a', 'happiny', { heldItem: 'oval-stone' })] }

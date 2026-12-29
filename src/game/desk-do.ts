@@ -1,7 +1,7 @@
 // What the windows may ask for (Act in desk.ts), as changes to the save as it stands: each is made anew on what another
 // computer wrote meanwhile, so everything it depends on is looked at in here. The typed commands and the menu share them.
 import type { Act } from './desk'
-import { dueOf, growthOf } from './desk-read'
+import { dueOf, growthOf, isLooks } from './desk-read'
 import type { Standing } from './desk-read'
 import { chooseStage, evolvedForm, timeMatches } from './evolution'
 import type { Stage } from './evolution'
@@ -278,8 +278,8 @@ function evolve(
   const fits = stages.filter(
     st => DEX_INDEX.get(st.species) === number - 1 && (act.item ? isUsable(st) : due.includes(st)),
   )
-  // A look that the game picks (Vivillon's) has none of its own in `into`.
-  const own = fits.filter(st => formOf(st) === form)
+  // A look is the game's pick, though one of Vivillon's is the plain one that `into` names.
+  const own = fits.filter(st => formOf(st) === form && !isLooks(stages, st.species, m.form))
   const next = chooseStage(m.id, own.length ? own : fits)
   if (!next) return refuse(s, `${name} can't evolve like that now.`)
   const to = { species: next.species, form: formOf(next), isShiny: m.isShiny, evolvedAt: now }

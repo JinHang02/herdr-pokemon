@@ -415,7 +415,7 @@ export default class Sample extends View {
             .child(
               K.button(ui, { id: 'swap', label: 'Swap…', icon: 'swap', isSmall: true, isWide: true, onPress() {} }),
             )
-            .child(T.moreMenu(ui, { id: 'more', items: this.menu() })),
+            .child(T.moreMenu(ui, this.menu())),
         ),
     ]
     const side = K.side(ui, {
@@ -620,7 +620,7 @@ export default class Sample extends View {
     const paint = { ...K.paintFrom(mart.fill), disc: K.mix(mart.fill, '#ff8b3d', 0.35) }
     const left = [
       K.top(ui, [
-        K.header(ui, { title: 'Mart', end: K.count(ui, '₽18,000', 'You have', false) }),
+        K.header(ui, { title: 'Mart', end: K.count(ui, '₽18,000', 'to spend') }),
         K.field(ui, { id: 'search', field: this.search, label: 'Search', leadsTo: 'list' }),
         K.chips(ui, {
           id: 'tabs',
