@@ -29,7 +29,7 @@ const KIT = `
   export const settings = () => ({ zoom: 1 }), theme = () => ({ background: globalThis.background ?? '#101010' })
   globalThis.window = { paint_path: div, viewport_size: () => ({ width: 1000, height: 800 }) }
   export const window = () => ({ platform: 'macos', width: 1000, height: 800, viewport: { width: 1000, height: 800 } })
-  export const openOverlay = () => '', closeOverlay = () => {}, focused = () => null, run = () => {}, setShared = () => {}`
+  export const openOverlay = () => '', closeOverlay = () => {}, focused = () => null, run = () => {}, shared = () => null, setShared = () => {}`
 registerHooks({
   resolve: (name, context, next) =>
     /^gpui-|^herdr$/.test(name)

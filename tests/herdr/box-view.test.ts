@@ -839,11 +839,8 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   await press(view, 'enter')
   assert.deepEqual([wrote, connectState()!.file, connectState()!.at], [[], '/x/hooks.json', 0])
   assert.deepEqual(herdr.rows, [0], 'its entries from the first')
-  assert.match(
-    connectState()!.notes.join(),
-    /until you trust it: .*\/hooks.*read from Codex's own log/,
-    'before the yes',
-  )
+  for (const fact of [/until you trust it: .*\/hooks/, /read from Codex's own log/])
+    assert.match(connectState()!.notes.join(), fact, 'before the yes')
   assert.doesNotMatch(
     connectState()!.notes.join(),
     /failed edits|each finished reply|Claude/,
@@ -864,7 +861,8 @@ test('the dialog of the agents: No comes first and writes nothing, a yes writes 
   clock += 700
   await press(view, 'enter')
   assert.deepEqual([connectState()!.file, connectState()!.at], [PI, 0])
-  assert.match(connectState()!.notes.join(), /failed edits, subagents.*Pi extensions.*not pi -p/)
+  for (const fact of [/failed edits, subagents/, /Pi extensions/, /not pi -p/])
+    assert.match(connectState()!.notes.join(), fact)
   assert.match(connectState()!.entries!, /pokemon\/pi\.mjs/)
   // An empty line is a row as well.
   assert.deepEqual(
@@ -1281,7 +1279,7 @@ test('the buttons of a dialog and the line of the box stay in the 85% of the win
     for (zoomed of [1, 1.5, 2, 3]) {
       Object.assign(globalThis, { window: { viewport_size: () => ({ width, height }) } })
       reread()
-      const [across, down] = [Math.min(640, width / zoomed), (height / zoomed) * 0.85]
+      const [across, down] = [Math.min(720, width / zoomed), (height / zoomed) * 0.85]
       const fits = (root: any, least: number, what: string) => {
         const tall = tallOf(root, across)
         assert.ok(tall + least <= down, `${what} at ${width} x ${height}, zoom ${zoomed}: ${tall} of ${down}`)
@@ -1304,6 +1302,93 @@ test('the buttons of a dialog and the line of the box stay in the 85% of the win
           assert.ok(read.includes(words.replace(/\s/g, '')), `all of it is there: ${words}`)
       }
       for (box.answer of ['', 'One line.\n'.repeat(60)]) fits(box.render(), 0, 'the box')
+    }
+})
+
+test('before a yes each agent is told all that is read, kept and changed: in tiles, or in rows where they have no room', async t => {
+  const { window } = globalThis
+  t.after(() => ((zoomed = 1), reread(), Object.assign(globalThis, { window })))
+  const HOME = /~\/\.local\/state\/pokemon-herdr/
+  const COMMON = [/shell command and its result/, /subagents and compactions/, /Node\.js script on this computer/]
+  const KEPT = [
+    /Only what happened, when, in which terminal, failures in a row/,
+    /a commit's short id/,
+    HOME,
+    /last 200/,
+  ]
+  const SHARED = [/entries below to this file, or renews them/, /The rest stays, and no copy is kept/]
+  const HERE = /on this computer, inside Herdr/
+  const facts = {
+    connect: {
+      claude: [/failed edits, each finished reply/, ...SHARED],
+      codex: [
+        /failed is read from Codex's own log of the session/,
+        /code made from the folder/,
+        /config\.toml/,
+        ...SHARED,
+      ],
+      pi: [
+        /failed edits/,
+        /among your Pi extensions, or renews it/,
+        /other extensions and your settings stay/,
+        /not pi -p/,
+      ],
+    },
+    disconnect: {
+      claude: [/Takes the entries below out of this file/, /The rest stays, and no copy is kept/],
+      codex: [/Takes the entries below out of this file/, /The rest stays, and no copy is kept/],
+      pi: [/This file is deleted, as it is shown here/, /other extensions and your settings stay/],
+    },
+  }
+  for (const how of ['connect', 'disconnect'] as const)
+    for (const [i, agent] of (['claude', 'codex', 'pi'] as const).entries()) {
+      const files: Record<string, string> = {}
+      const io = {
+        claudeDir: '/c',
+        codexDir: '/x',
+        piDir: '/p',
+        hook: '/app/mods/pokemon/hook.mjs',
+        read: async (file: string) => files[file] ?? null,
+        write: async (file: string, text: string) => void (files[file] = text),
+        exec: async (cmd: string) => ({ code: 0, stdout: cmd === 'node' ? 'v22.18.0' : 'ok' }),
+      } as any
+      if (how === 'disconnect') {
+        const page = agentPages('connect')[i]!
+        await page.apply(io, await page.look(io), async () => true)
+      }
+      const view = new ConnectView('mod-connect', [agentPages(how)[i]!], {
+        focus_handle: () => ({ focus() {}, release() {} }),
+        timer: { every() {} },
+      } as any)
+      await view.show(io)
+      const all = [
+        ...facts[how][agent],
+        ...(how === 'connect'
+          ? [...COMMON, ...KEPT, HERE, /react to tests, commits, pushes/, /Disconnect before you remove the mod/]
+          : [HOME, /delete that folder if you like/, /last 200 commit ids stay in the game's save/]),
+      ]
+      for (const [width, height, zoom, isTiled] of [
+        [1280, 820, 1, true],
+        [640, 480, 1, null],
+        [1280, 820, 3, false],
+      ] as const) {
+        zoomed = zoom
+        reread()
+        Object.assign(globalThis, { window: { viewport_size: () => ({ width, height }) } })
+        const parts = partsOf(view.render() as any)
+        const what = `${how} ${agent} at ${width} x ${height}, ${zoom}`
+        const read = parts
+          .filter(el => typeof el === 'string')
+          .join(' ')
+          .replace(/\s+/g, ' ')
+        for (const fact of all) assert.match(read, fact, what)
+        const titles = parts.map(el => el?.of?.id?.[0]).filter(id => /^fact-/.test(id))
+        const tiles = how === 'connect' ? ['fact-Reads', 'fact-Keeps', 'fact-Changes'] : ['fact-Removes', 'fact-Stays']
+        if (isTiled !== null) assert.deepEqual(titles, isTiled ? tiles : [], what)
+        assert.ok(read.includes(connectState()?.file ?? view.plan!.file), what)
+        assert.deepEqual([view.buttons(), view.at], [['No', `Yes, ${how}`], 0], what)
+      }
+      view.close()
     }
 })
 

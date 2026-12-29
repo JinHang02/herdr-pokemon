@@ -41,7 +41,9 @@ let shell: Shell | null = null
 let art: Art | null = null
 /** The large pictures: made, and given up, by the window alone. */
 export const lendArt = (it: Art) => void (art = it)
-const pictureIn = (asked: PictureOf | null, ...[species, wanted]: Parameters<PictureOf>) =>
+/** What it lent, for the game's own dialog, which is never there beside one of the five. */
+export const artNow = () => art
+export const pictureIn = (asked: PictureOf | null, ...[species, wanted]: Parameters<PictureOf>) =>
   asked?.(species, { ...wanted, size: Math.round(wanted.size * zoom()) }) ?? null
 let openedAt = -Infinity
 // Opened anew at another size, it goes on where it was.
