@@ -1,6 +1,7 @@
 // A nickname: its rules, where it shows, and how commands find it.
 import { expect, test } from 'claude-code/testing'
 
+import { rename } from '../../src/game/desk-do'
 import { isNicknamed } from '../../src/game/members'
 import { nicknameError } from '../../src/game/nickname'
 import { setNickname, swapMember } from '../../src/game/register'
@@ -109,7 +110,7 @@ test('a nickname is one lookup word, so a command reads it back as that one', KI
   const w = await begin($, on, { ...emptySave(), party: [a] } as Save)
   for (const bad of ['Id-Card', 'Shiny-Bolt', 'Eevee-2', '-'])
     expect(nicknameError(w.saveNow(), a, bad, ['eevee'])).toBe(
-      "A nickname is one word: letters and digits, with ' or . if you like.",
+      "A nickname is one word: letters and digits (A-Z, 0-9), with ' or . if you like.",
     )
 })
 
@@ -139,4 +140,45 @@ test('one that was called Auto before that was refused can still be evolved and 
   await until($, () => w.saveNow().party[0]?.species === 'charmeleon')
   expect(w.saveNow().evolution).not.toBe('auto')
   expect(await cmd($, 'pokemon', 'nickname auto Bolt')).toContain('is now called Bolt.')
+})
+
+// What a keyboard, an emoji picker or a paste brings; and what it is as a name, if it is one.
+const REFUSED = [
+  ...['😀', 'Bo😀', '❤️', '👨‍👩‍👧', '🇸🇬', '5️⃣', 'مرحبا', 'שלום', '\u202eBolt', 'Bólt', 'Bo\u0301lt', 'Zo\u0308e\u0300'],
+  ...['皮卡丘', 'ピカ', 'Bo\u200blt', '\u200b', 'B\u200dolt', 'Bo\tlt', 'Bo\nlt', 'Bo lt', ' ', '   ', '\t', '\u3000'],
+  ...['WWWWWWWWWWWWW', '😀😀😀😀😀😀😀', 'O’Neil', 'Bo-lt', '⁂'],
+]
+const TYPED: [string, string?][] = [
+  ...REFUSED.map((typed): [string] => [typed]),
+  ['WWWWWWWWWWWW', 'WWWWWWWWWWWW'],
+  ['Ｂｏｌｔ２', 'Bolt2'],
+  [' Bolt ', 'Bolt'],
+  ['Bolt\n', 'Bolt'],
+  ["O'Neil", "O'Neil"],
+]
+
+test('whatever is typed or pasted is either kept as it was told, also after a restart, or refused with why', () => {
+  const m = member('eevee', { id: 'e', nickname: 'Old' })
+  const save = { ...emptySave(), party: [m] }
+  for (const [typed, name] of TYPED) {
+    const { save: after, text } = rename(save, 'e', typed)
+    const kept = loadSave(JSON.parse(JSON.stringify(after))).party[0]!.nickname
+    expect([typed, kept]).toEqual([typed, name ?? 'Old'])
+    if (name) expect(text).toBe(`Eevee is now called ${name}.`)
+    else expect(text).toMatch(/^A nickname is (one word: letters and digits \(A-Z, 0-9\)|at most 12)/)
+  }
+})
+
+test('and so does the command: it never clears or cuts one by the way', KIT, async ($, on) => {
+  const w = await begin($, on, {
+    ...emptySave(),
+    party: [member('eevee', { nickname: 'Old' }), member('pikachu')],
+  } as Save)
+  for (const who of ['old', 'eevee'])
+    for (const [typed, name] of TYPED) {
+      if (name || !typed.trim()) continue
+      const said = await cmd($, 'pokemon', `nickname ${who} ${typed}`)
+      expect([typed, w.saveNow().party[0]?.nickname]).toEqual([typed, 'Old'])
+      expect(said).toMatch(/^A nickname is /)
+    }
 })

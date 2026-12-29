@@ -208,6 +208,11 @@ export default async function (box) {
   type('Mr')
   key('v', '')
   type('LongerThanItMayBe')
+  // Too long: refused whole, not cut.
+  await says('…ThanItMayBe▏')
+  key('enter')
+  await told('at most 12')
+  for (let i = 0; i < 12; i++) key('backspace')
   await says('MrPasteLonge▏')
   shot('menu-nickname')
   key('enter')
