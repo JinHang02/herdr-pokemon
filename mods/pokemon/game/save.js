@@ -147,7 +147,8 @@ export const isName = (name         )                 =>
 
 // An item's id, one of a newer version too: that is kept for it, and nothing is offered for it here. `constructor` is
 // something every object has.
-const isKeptItem = (id         )               => isItemId(id) || (isName(id) && !(id in Object.prototype))
+const isKeptItem = (id         )               =>
+  isItemId(id) || (isName(id) && id.length <= 40 && !(id in Object.prototype))
 const MAX_NEWER_ITEMS = 100
 
 // A nickname as nickname.ts lets one through, whatever words, items and species there are by now, or with a hyphen, which

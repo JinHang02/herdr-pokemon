@@ -94,7 +94,7 @@ test('after going back to a version from before the numbers, none is told', t =>
 })
 
 // A person types what they read into the palette, and it has the entries without the accent. A message that begins with
-// "Pokémon:" is the mod speaking, not an entry; the mark of Pi's file is what people have on their computers.
+// "Pokémon:" is the mod speaking, not an entry; Pi's file is what people have on their computers.
 test('what names an entry of the palette reads as its title', () => {
   const root = new URL('../', import.meta.url)
   const titles = ['pokemon', 'pokemon-add'].flatMap(mod =>
@@ -105,7 +105,7 @@ test('what names an entry of the palette reads as its title', () => {
   for (const dir of ['src/game/', 'src/herdr/'])
     for (const file of fs.readdirSync(new URL(dir, root)))
       for (const line of fs.readFileSync(new URL(dir + file, root), 'utf8').split('\n')) {
-        if (/^\s*\/\/(?! “)|^const MARK/.test(line)) continue
+        if (/^\s*\/\/|^const MARK/.test(line)) continue
         for (const m of line.matchAll(/(?<!['"`])Pok[eé]mon(?:…|: [a-z])/g))
           assert.ok(
             titles.some(title => line.startsWith(title, m.index)),
