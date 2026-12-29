@@ -161,12 +161,12 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | By a trade with an item                                                                   | evolve:160                     | evolve-trade                        | ok        |
 | By friendship                                                                             | evolve:126                     | evolve-gradient                     | ok        |
 | By friendship at night: Umbreon                                                           | hours:54, 106                  | hours-umbreon                       | ok        |
-| By friendship by day: Espeon                                                              | commands.test:1911             |                                     | unit only |
+| By friendship by day: Espeon                                                              | commands.test:1929             |                                     | unit only |
 | By an item held at night, by day                                                          | hours:54, called at 83, 107    | hours-weavile, hours-chansey        | ok        |
 | Refused at the wrong time of day, told why                                                | hours:69, 82                   | hours-refused                       | ok        |
 | Under a full moon: Ursaluna                                                               | hours:54, called at 99         | hours-ursaluna                      | ok        |
 | Beside a species, beside a type in the party                                              | evolve:170, hours:54           | evolve-party, hours-pangoro         | ok        |
-| By gender                                                                                 | commands.test:991, 1070        |                                     | unit only |
+| By gender                                                                                 | commands.test:1009, 1088       |                                     | unit only |
 | One that brings another along: Shedinja                                                   | evolve:179                     | evolve-shed                         | ok        |
 | The form of the time of day: Midnight Lycanroc                                            | hours:101                      | hours-lycanroc                      | ok        |
 | The form of the region chosen: Alola                                                      | evolve:134                     | evolve-alola                        | ok        |
@@ -216,7 +216,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | `Use this ball`, by keys: the free one again, nothing paid         | window-balls:59, 62               | balls-free-used                              | ok        |
 | By typing: `buy` a ball, which is then in use                      | balls:36                          |                                              | ok        |
 | Just enough ₽ buys one                                             | window-balls:138, 144             | balls-last                                   | ok        |
-| Too little ₽, and no more than 999 of a ball                       | tests/herdr/view-mart.test:593    |                                              | unit only |
+| Too little ₽, and no more than 999 of a ball                       | tests/herdr/view-mart.test:595    |                                              | unit only |
 | A ball is not given to a Pokémon                                   | tests/herdr/balls-thrown.test:561 |                                              | unit only |
 
 ## 8. Regions
@@ -485,10 +485,10 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | Also days later, with Herdr closed meanwhile, or before it is known to be away | tests/herdr/owed.test:142, 164 |                                            | unit only |
 | Levels and evolutions from it: each told once                                  | tests/herdr/owed.test:126      |                                            | unit only |
 | Nothing is earned while the Pokémon rest                                       | tests/herdr/owed.test:220      |                                            | unit only |
-| The answer to the payment is lost: there once                                  | tests/herdr/owed.test:318      |                                            | unit only |
-| Stopped sharing with some owed: paid to the party played next, once            | tests/herdr/owed.test:443, 467 |                                            | unit only |
-| An earlier copy of the save: nothing paid twice                                | tests/herdr/owed.test:375      |                                            | unit only |
-| A full disk: saved once there is room, once each                               | tests/herdr/owed.test:575, 596 |                                            | unit only |
+| The answer to the payment is lost: there once                                  | tests/herdr/owed.test:365      |                                            | unit only |
+| Stopped sharing with some owed: paid to the party played next, once            | tests/herdr/owed.test:490, 514 |                                            | unit only |
+| An earlier copy of the save: nothing paid twice                                | tests/herdr/owed.test:422      |                                            | unit only |
+| A full disk: saved once there is room, once each                               | tests/herdr/owed.test:622, 643 |                                            | unit only |
 | A line that drops during a purchase, a catch or XP: made once                  | tests/herdr/shared.test        |                                            | unit only |
 | The move to another computer by hand                                           | tests/herdr/game.test          |                                            | unit only |
 
@@ -534,8 +534,8 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | By a stone, with a wild one out too                                      | window-party:131, 132, 166, 169, 170 | party-evolves-middle                                              | ok        |
 | Its menu by a right click; to its Pokédex page and back                  | window-party:137, 140, 142           |                                                                   | ok        |
 | In a small window, in light, with one place free, on the first day       | window-party:178                     | party-small, party-small-name, party-light, party-room, party-new | ok        |
-| That a Rare Candy is gone for good is told on its tile before it is used | tests/herdr/view-party.test:233      |                                                                   | unit only |
-| What one holds is named whole on its tile, every item at any size        | tests/herdr/view-party.test:290      |                                                                   | unit only |
+| That a Rare Candy is gone for good is told on its tile before it is used | tests/herdr/view-party.test:235      |                                                                   | unit only |
+| What one holds is named whole on its tile, every item at any size        | tests/herdr/view-party.test:292      |                                                                   | unit only |
 | The ⋯ button by keys: Escape closes its menu alone                       | tests/herdr/tiles.test:123           |                                                                   | unit only |
 
 ### Pokédex
@@ -565,7 +565,7 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | Evolves by a stone, after its question                 | window-box:247, 250           | window-box-evolve, window-box-evolved   | ok        |
 | Shiny only, nothing found, all again                   | window-box:258, 261           | window-box-shiny, window-box-nothing    | ok        |
 | The first partner, with an empty box                   | window-box:328                | window-box-partner, window-box-first    | ok        |
-| Dragged onto one of the party                          | tests/herdr/view-box.test:890 |                                         | unit only |
+| Dragged onto one of the party                          | tests/herdr/view-box.test:891 |                                         | unit only |
 
 ### Mart
 
@@ -576,7 +576,7 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | No more than the money allows                        | window-mart:59, 67                  | mart-poor                       | ok        |
 | Search over all shelves; nothing found buys nothing  | window-mart:71, 78, 81              | mart-search, mart-nothing       | ok        |
 | A stone used on one of the party, after its question | window-mart:90, 94, 97              | mart-works-on, mart-question    | ok        |
-| A Rare Candy used from its page in the Mart          | tests/herdr/view-mart.test:135, 268 |                                 | unit only |
+| A Rare Candy used from its page in the Mart          | tests/herdr/view-mart.test:135, 270 |                                 | unit only |
 | Links to the Box, the Pokédex and the map, and back  | window-mart:122, 126, 132, 124      |                                 | ok        |
 | A ticket bought, and the crossing from the map       | window-mart:146, 150, 153           | mart-unova-bought, mart-to-sail | ok        |
 
