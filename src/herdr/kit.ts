@@ -1489,16 +1489,31 @@ export function artwork(ui: Ui, art: ArtProps): Element {
     Math.max(icon ? number : widthOf(value) * number, widthOf(label) * size.text.label),
   )
   // No word lies on the picture, which is as narrow as leaves room beside the word, or as low as leaves it above.
-  const clear = (wide: number, bottom: number) => Math.max(width - pad - wide - right, height - bottom) - 4
+  // An island fills only a part of its picture: none lies further left or higher in it than this.
+  const [left, above] = ui.family === 'region' ? [0.15, 0.48] : [0, 0]
+  const clear = (wide: number, bottom: number) =>
+    Math.max((width - pad - wide - right) / (1 - left), (height - bottom) / (1 - above)) - 4
   const under = top + (art.over === undefined ? 0 : 24)
+  const types = (art.types ?? []).map(type => type[0]!.toUpperCase() + type.slice(1))
+  const isWrapped = Boolean(art.isLow) || isLowest
+  const pillHeight = size.isSmall ? 24 : 28
+  // How wide each row of them is.
+  const rows = types.reduce<number[]>((rows, label) => {
+    const wide = widthOf(label) * size.text.label + (size.isSmall ? 35 : 40)
+    const last = rows.at(-1)
+    return last !== undefined && last + 5 + wide <= width - 2 * pad
+      ? [...rows.slice(0, -1), last + 5 + wide]
+      : [...rows, wide]
+  }, [])
   const picture = art.isItem
     ? itemSide(size, true)
     : Math.floor(
         Math.min(
           height * share,
           clear(art.badge || art.tags ? width : widthOf(art.over ?? '') * size.text.strong, under),
-          // An island lies low in its picture: under the name, and under the close button.
-          ...(ui.family === 'region' ? [] : [clear(wide, under + high), size.isSmall ? height - 46 : height]),
+          clear(wide, under + high),
+          size.isSmall ? (height - 46) / (1 - above) : height,
+          ...(isWrapped ? rows.map((row, i) => clear(row, under + high + 7 + (i + 1) * (pillHeight + 5))) : []),
           clear(
             facts.reduce((sum, wide) => sum + wide + gap, -gap),
             height,
@@ -1511,7 +1526,7 @@ export function artwork(ui: Ui, art: ArtProps): Element {
     h_flex()
       .when(says !== undefined, el => el.id(`tag-${label}`).role('image').accessibility_label(says!).tooltip(says!))
       .flex_none()
-      .h(size.isSmall ? 24 : 28)
+      .h(pillHeight)
       .pl(size.isSmall ? 7 : 8)
       .pr(size.isSmall ? 9 : 11)
       .gap(size.isSmall ? 4 : 6)
@@ -1588,7 +1603,7 @@ export function artwork(ui: Ui, art: ArtProps): Element {
         .when(art.line !== undefined, el => el.child(div().mt(4).text_size(16).font_bold().child(art.line!)))
         .when(pills.length > 0, el =>
           el.child(
-            (art.isLow || isLowest ? h_flex().flex_wrap() : v_flex())
+            (isWrapped ? h_flex().flex_wrap() : v_flex())
               .mt(size.isSmall ? 4 : 7)
               .gap(5)
               .items_start()

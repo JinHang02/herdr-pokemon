@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import type { Desk } from '../../src/game/desk'
 import { TRAVEL_REGIONS } from '../../src/game/travel-regions'
 import { deskFor, SAVES, SCENES } from '../desk-sample'
+import { boxOf } from './box-of'
 import { drawn, WINDOWS } from './stand-in'
 
 const { finished, labelOf, mapOf, panelOf, partnersOf, region } = await import('../../src/herdr/view-region')
@@ -17,6 +18,8 @@ const { newPlayer, kanto, sinnoh, allRegions, undecided } = Object.fromEntries(D
 const on = (desk: Desk, at: string, more = {}) => ({ ...region.start(desk), at, ...more })
 const panel = (desk: Desk, at: string, more = {}, off: string | null = null) => panelOf(on(desk, at, more), desk, off)!
 const IDS = TRAVEL_REGIONS.map(r => r.id)
+
+const partsIn = (el: any): any[] => (el?.of ? [el.of, ...el.of.kids.flatMap(partsIn)] : [])
 
 test('it opens on what comes next, or where there is something to choose', () => {
   assert.deepEqual(
@@ -206,6 +209,43 @@ test('how a region stands is beside its number, square as a badge, clear of the 
         const wide = widthOf(over) * s.text.strong + 8 + widthOf(label) * s.text.label + 15 + 26
         assert.ok(wide <= ui.sideWidth - (s.isSmall ? 14 : 24) - 44, `${what}: ${wide} of ${ui.sideWidth}`)
       }
+})
+
+test('no word, chip or sign lies on the island or under the close button, for any region in a window of any size', () => {
+  const low = new Set<string>()
+  for (const [name, desk] of DESKS)
+    for (let width = 480; width <= 1180; width += 10)
+      for (const height of [width * 0.62, width * 0.7])
+        for (const { id } of desk.regions) {
+          const { ui, whole } = drawn(region, desk, { at: id, q: '' }, [width, height])
+          const art = partsIn(whole.at(-1)).find(of => of.overflow_hidden && of.h && of.kids[1]?.of.right)!
+          const [, place, words] = art.kids.map((it: any) => it.of)
+          const side = place.kids[0].of.size[0]
+          const [left, top] = [ui.sideWidth - place.right[0] - side * 0.85, art.h[0] - place.bottom[0] - side * 0.512]
+          const what = `${name}, ${id} at ${width} x ${Math.round(height)}`
+          if (top < 44) low.add(`${what}: the close button`)
+          if (side < 64) low.add(`${what}: only ${side}`)
+          const pad = words.px[0]
+          const room = ui.sideWidth - 2 * pad
+          let y = words.pt[0]
+          for (const kid of words.kids) {
+            if (kid.of.flex_1) break
+            y += kid.of.mt?.[0] ?? 0
+            let [x, high] = [0, 0]
+            for (const it of kid.of.flex_wrap ? kid.of.kids : [kid]) {
+              const { w, h } = boxOf(it, room)
+              if (x && x + w > room) [x, y, high] = [0, y + high + kid.of.gap[0], 0]
+              high = Math.max(high, h)
+              if (pad + x + w > left && y + h > top)
+                low.add(
+                  `${what}: ${JSON.stringify(it.of.accessibility_label ?? it.of.kids.filter((k: any) => typeof k === 'string'))}`,
+                )
+              x += w + (kid.of.gap?.[0] ?? 0)
+            }
+            y += high
+          }
+        }
+  assert.deepEqual([low.size, [...low].slice(0, 12)], [0, []])
 })
 
 test('a screen reader hears how each region stands, which on the map is a sign, in the narrowest window too', () => {
