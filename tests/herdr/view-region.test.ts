@@ -46,39 +46,40 @@ for (const [name, desk] of DESKS)
     }
   })
 
-test('the road to the next one, step by step, with the right button at each', () => {
-  const steps = (desk: Desk, at: string) => panel(desk, at).steps!.map(s => `${s.isDone ? 'done' : 'open'}: ${s.text}`)
-  assert.deepEqual(steps(kanto!, 'johto'), [
-    'open: See 30 more Pokémon in Kanto',
-    'open: Buy the ticket for ₽150,000',
-    'open: Sail to Johto',
+test('the road to the next one, tile by tile, with the right button at each', () => {
+  const says = (desk: Desk, at: string) => panel(desk, at).steps!.map(s => s.says)
+  assert.deepEqual(says(kanto!, 'johto'), [
+    'See 30 more Pokémon in Kanto.',
+    'Buy the ticket for ₽150,000 in the Mart. You need ₽132,000 more.',
+    'Then you can sail to Johto.',
   ])
-  assert.deepEqual(panel(kanto!, 'johto').steps![0]!.bar, { total: 91, seen: 61 })
-  assert.match(panel(kanto!, 'johto').steps![1]!.more!, /^You have ₽18,000\. Your agents earn ₽ with finished turns/)
+  const [first, second, third] = panel(kanto!, 'johto').steps!
+  assert.deepEqual(first!.bar, { total: 91, seen: 61 })
+  assert.deepEqual(first!.go, { to: 'dex', region: 'kanto', isUnseen: true })
+  assert.deepEqual(second!.go, { to: 'mart', at: 'ticket-johto' })
+  assert.equal(third!.go, undefined)
+  // How to earn it only once the ticket is all that is missing, and money is short.
+  assert.equal(panel(kanto!, 'johto').text, undefined)
+  assert.deepEqual(panel(kanto!, 'johto').sign, { label: 'Next', icon: 'lock' })
   assert.deepEqual(panel(kanto!, 'johto').main, {
-    label: 'Show the ones not seen',
+    label: 'Find them in Kanto',
     go: { to: 'dex', region: 'kanto', isUnseen: true },
   })
-  assert.deepEqual(steps(sinnoh!, 'unova'), [
-    "done: You've seen 71 Pokémon in Sinnoh",
-    'open: Buy the ticket for ₽150,000',
-    'open: Sail to Unova',
+  assert.deepEqual(says(sinnoh!, 'unova'), [
+    "You've seen enough in Sinnoh.",
+    'Buy the ticket for ₽150,000 in the Mart.',
+    'Then you can sail to Unova.',
   ])
-  assert.equal(panel(sinnoh!, 'unova').steps![1]!.more, 'You have ₽212,400.')
-  assert.deepEqual(panel(sinnoh!, 'unova').main, {
-    label: 'Get the ticket in the Mart',
-    go: { to: 'mart', at: 'ticket-unova' },
-  })
+  assert.equal(panel(sinnoh!, 'unova').text, undefined)
+  assert.match(panel({ ...sinnoh!, money: 250 }, 'unova').text!, /^You need ₽149,750 more\. Your agents earn ₽/)
+  assert.deepEqual(panel(sinnoh!, 'unova').main, { label: 'Get the ticket', go: { to: 'mart', at: 'ticket-unova' } })
   // Bought, not sailed yet.
   const bought = deskFor({
     ...SAVES.sinnoh,
     journey: { ...SAVES.sinnoh.journey, tickets: ['johto', 'hoenn', 'sinnoh', 'unova'] },
   })
   assert.deepEqual(panel(bought, 'unova').main, { label: 'Sail to Unova', act: { do: 'sail', to: 'unova' } })
-  assert.deepEqual(panel(sinnoh!, 'galar').notes, [
-    'Closed until you own Alola',
-    'Regions open one after the other. Next is Unova.',
-  ])
+  assert.deepEqual(panel(sinnoh!, 'galar').sign, { label: 'After Alola', icon: 'lock' })
   assert.deepEqual(panel(sinnoh!, 'galar').main, { label: 'Show Unova', set: { at: 'unova' } })
 })
 
@@ -86,7 +87,7 @@ test('sailing back and forth, here, and why it is off', () => {
   assert.deepEqual(panel(sinnoh!, 'kanto').main, { label: 'Sail to Kanto', act: { do: 'sail', to: 'kanto' } })
   assert.deepEqual(panel(sinnoh!, 'kanto').more, { label: 'Pokédex', go: { to: 'dex', region: 'kanto' } })
   assert.deepEqual(panel(sinnoh!, 'sinnoh').main, {
-    label: 'Open the Sinnoh Pokédex',
+    label: 'Open the Pokédex',
     go: { to: 'dex', region: 'sinnoh' },
   })
   assert.equal(panel(sinnoh!, 'kanto', {}, 'Waiting for studio.').why, 'Waiting for studio.')
@@ -95,12 +96,12 @@ test('sailing back and forth, here, and why it is off', () => {
 })
 
 test('a finished region is something to be proud of', () => {
-  assert.deepEqual(panel(allRegions!, 'kanto').medal, { title: 'All 151 caught', text: 'Kanto is complete.' })
+  assert.deepEqual(panel(allRegions!, 'kanto').medal, { label: 'Complete', says: 'All 151 caught.' })
   assert.equal(panel(allRegions!, 'galar').medal, undefined)
   assert.equal(finished(allRegions!), '2 of 8 complete')
   assert.equal(finished(kanto!), null)
   const seen = { ...sinnoh!, regions: sinnoh!.regions.map(r => ({ ...r, seen: r.total })) }
-  assert.deepEqual(panel(seen, 'johto').medal, { title: 'All 100 seen', text: '52 left to catch.' })
+  assert.deepEqual(panel(seen, 'johto').medal, { label: 'All seen', says: 'All 100 seen, 52 left to catch.' })
   assert.equal(finished(seen), '8 of 8 all seen')
 })
 
@@ -112,7 +113,7 @@ test('the first partner: one is picked, then asked for by name; nothing before t
   assert.deepEqual(panelOf(picked, newPlayer!)!.main, { label: 'Choose Charmander…', set: { ask: 'partner' } })
   assert.deepEqual(region.question!({ ...picked, ask: 'partner' }, newPlayer!), {
     title: 'Choose Charmander?',
-    text: 'Your first partner in Kanto. You choose once. The other two can still turn up in the wild.',
+    text: 'You choose once. The other two can still turn up in the wild.',
     keep: 'Not yet',
     yes: 'Choose Charmander',
     act: { do: 'partner', region: 'kanto', species: 'charmander' },
@@ -210,8 +211,7 @@ test('every region is drawn in every save and size, with its button', () => {
           const it = panel(desk, id, {}, off)
           assert.ok(ids.includes('main') && ids.includes('list') && texts.includes(it.main.label), `${name} ${id}`)
           if (it.why) assert.ok(texts.includes(it.why), `${name} ${id}`)
-          const { isHere } = desk.regions.find(r => r.id === id)!
-          assert.ok(!texts.includes(`Most common ${isHere ? 'there' : 'here'}`), `${name} ${id}`)
+          if (it.sign) assert.ok(texts.includes(it.sign.label), `${name} ${id}`)
         }
 })
 
@@ -252,12 +252,12 @@ test('any set of tickets can be looked at, one with gaps too, here and in the Ma
     for (const at of IDS) {
       drawn(region, desk, on(desk, at))
       drawn(mart, desk, { ...mart.start(desk), tab: 'Tickets', at: `ticket-${at}` })
-      const { notes, main } = panel(desk, at)
-      const owned = notes
-        .join()
-        .match(/Closed until you own (\w+)/)?.[1]
-        ?.toLowerCase()
-      assert.ok(main.label && !(owned && ['kanto', ...tickets].includes(owned)), `${at} with ${tickets}: ${notes}`)
+      const { sign, main } = panel(desk, at)
+      const owned = sign?.label.match(/^After (\w+)/)?.[1]?.toLowerCase()
+      assert.ok(
+        main.label && !(owned && ['kanto', ...tickets].includes(owned)),
+        `${at} with ${tickets}: ${sign?.label}`,
+      )
     }
   }
 })

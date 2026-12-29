@@ -120,9 +120,7 @@ export const fight = parts => async box => {
   if (parts.includes('first')) {
     // The first time ever, a sign and the message say that one can fight.
     await comes('squirtle')
-    await told(
-      /A wild Squirtle \(Lv \d+\) appeared! Click it to throw a ball, or click Charmander to weaken it first\./,
-    )
+    await told(/A wild Squirtle, Lv \d+! Click it to throw a ball, or click Charmander to weaken it first\./)
     await drawn(s => s.signs.includes('hint'))
     assert.ok(now().said.includes('Fight with Charmander'))
     await look('fight-hint')
@@ -188,7 +186,7 @@ export const fight = parts => async box => {
     const { toasts } = now()
     await film('fight-defeat', s => !s.wild && !s.plays)
     // Not before all has been seen, the level-up too.
-    await told(`The wild ${first.name} fainted and is gone. +${first.level} XP for each of your party.`)
+    await told(`The wild ${first.name} fainted. +${first.level} XP for each of your party.`)
     assert.equal(now().toasts.length, toasts.length + 1)
     await drawn(isOver)
     await isSaved(() => String(xps()) === String(paid(first.level)))
@@ -210,7 +208,7 @@ export const fight = parts => async box => {
     await comes('caterpie')
     await opens('charizard', 'Charizard')
     await presses(movesOf(now())[0])
-    await told('The wild Caterpie fainted and is gone. No XP: you called it with a command.')
+    await told('The wild Caterpie fainted. No XP: you called it with a command.')
     await drawn(isOver)
 
     // A shiny one that would faint: the button asks, and two quick clicks are one.
@@ -339,7 +337,7 @@ export const fight = parts => async box => {
       await sleep(11_000)
       assert.deepEqual(xpThere(), paid(n), 'once')
     }
-    const gone = () => now().toasts.filter(text => text.includes('fainted and is gone'))
+    const gone = () => now().toasts.filter(text => text.includes('fainted'))
     // Someone plays on den too.
     const there = change => {
       const all = den.get()
@@ -359,7 +357,7 @@ export const fight = parts => async box => {
     await comesAlone()
     const first = now().wild
     await fells('mewtwo', 'Mewtwo')
-    await told(`The wild ${first.name} fainted and is gone. +${first.level} XP for each of your party.`)
+    await told(`The wild ${first.name} fainted. +${first.level} XP for each of your party.`)
     await drawn(isOver)
     await isPaid(first.level)
     assert.equal(gone().length, 1, 'told once')
@@ -401,7 +399,7 @@ export const fight = parts => async box => {
       assert.equal(now().trouble, null, 'not known yet')
       await fells('mewtwo', 'Mewtwo')
       await film(`${name}-cut`, s => s.trouble && s.toasts.at(-1).includes('is gone'), 8000)
-      await told(`The wild ${foe} fainted and is gone. The XP follow as soon as your party can be reached.`)
+      await told(`The wild ${foe} fainted. The XP follow as soon as your party can be reached.`)
       await drawn(s => s.trouble, 30_000)
       await look(`${name}-waiting`)
       assert.equal(now().plays, null, 'nothing plays behind the notice')
@@ -460,7 +458,7 @@ export const fight = parts => async box => {
     await opens('snorlax', 'Snorlax')
     await look('share-swapped-moves')
     await fells('mewtwo', 'Mewtwo')
-    await told('The wild Snorlax fainted and is gone. No XP: you called it with a command.')
+    await told('The wild Snorlax fainted. No XP: you called it with a command.')
     await drawn(isOver)
     await sleep(11_000)
     assert.deepEqual([xpThere().slice(0, 2), theirs().party[2].xp], [paid(all).slice(0, 2), save.box[0].xp])

@@ -30,7 +30,7 @@ export const balls = parts => async box => {
   const comes = async name => {
     await till(s => !s.ball && !s.wild)
     say(`pokemon-play wild ${name}`)
-    await drawn(s => s.wild && s.toasts.at(-1)?.includes('appeared!') && !s.money.length)
+    await drawn(s => s.wild && s.toasts.at(-1)?.includes('! Click it') && !s.money.length)
   }
   const opens = () => (run('pokemon.point over balls'), drawn(s => s.out === 'balls' && s.signs.length > 2))
   const shuts = () => (run('pokemon.click 199 1'), drawn(s => s.out === null))

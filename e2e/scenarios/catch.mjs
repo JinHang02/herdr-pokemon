@@ -24,7 +24,7 @@ export default async function (box) {
   const comes = async name => {
     await till(s => !s.ball && !s.wild)
     say(`pokemon-play wild ${name}`)
-    await till(s => s.wild && s.toasts.at(-1)?.includes('appeared!'), 20_000)
+    await till(s => s.wild && s.toasts.at(-1)?.includes('! Click it'), 20_000)
   }
   const isBack = () => till(s => s.wild && !s.ball)
   await w.ready()
@@ -35,7 +35,7 @@ export default async function (box) {
   run('pokemon.later 600000')
   await sleep(1500)
   say('pokemon-play day clear meadow')
-  await till(s => s.wild && s.toasts.at(-1)?.includes('appeared!'), 20_000)
+  await till(s => s.wild && s.toasts.at(-1)?.includes('! Click it'), 20_000)
   run('pokemon.dice')
   const [met] = Object.keys(saved().dex)
   assert.ok(Object.keys(SPECIES).indexOf(met) < 151, `${met} is not from Kanto`)

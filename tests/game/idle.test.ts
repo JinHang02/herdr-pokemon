@@ -61,7 +61,7 @@ test('a wild Pokémon still comes by after the clock was set back a day', HALF_H
   await mountBand($)
   await w.clock.advance(1000)
   back = 86_400_000
-  const came = () => w.toasts.some(t => t.includes('appeared!'))
+  const came = () => w.toasts.some(t => t.includes('! Click it'))
   for (let i = 0; i < 1300 && !came(); i++) {
     if (i % 60 === 0) await $.agent.mood({ mood: 'wake' })
     await w.clock.advance(1000)

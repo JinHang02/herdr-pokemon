@@ -476,7 +476,7 @@ test('with the clock set back an hour the menu still closes by itself', SLOW, as
 
 test('no wild visitor comes while a menu is open', SLOW, async ($, on) => {
   const { w, band } = await setUp($ as never, on as never, pair())
-  const appeared = () => w.toasts.filter(t => /A wild .+ appeared! Click it to throw a ball\.$/.test(t))
+  const appeared = () => w.toasts.filter(t => /A wild .+! Click it to throw a ball\.$/.test(t))
   // An agent at work keeps the party from dozing off, which would hold visitors back too.
   await $.agent.mood({ mood: 'turn-start' })
   await clickOn(band, EEVEE[0], w.clock)
@@ -691,14 +691,14 @@ for (const [name, message] of [
     expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee'])
     if (name === 'Unsure') {
       // Nobody can say yet: the ball wobbles on, and shuts once the save has it.
-      expect(w.toasts.at(-1)).toContain('appeared')
+      expect(w.toasts.at(-1)).toContain('A wild ')
       await w.clock.advance(4000)
       expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee', 'caterpie'])
       expect(w.toasts.filter(t => t.startsWith('Gotcha'))).toHaveLength(1)
       return
     }
     // Told once.
-    expect(w.toasts.slice(w.toasts.findLastIndex(t => t.includes('appeared')) + 1)).toEqual([
+    expect(w.toasts.slice(w.toasts.findLastIndex(t => t.includes('A wild ')) + 1)).toEqual([
       "Caterpie couldn't be kept: the save can't be written now.",
     ])
     // It is back, and the next ball catches it.

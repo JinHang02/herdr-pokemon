@@ -75,7 +75,9 @@ function read()                      {
 export function movesOf({ species, form }                                   )         {
   table ??= read()
   // One of a newer version has no line.
-  return table.get(`${species}:${form}`) ?? table.get(species) ?? [STRUGGLE]
+  const moves = table.get(`${species}:${form}`) ?? table.get(species) ?? [STRUGGLE]
+  // Arceus's Judgment is of the type its plate gives it; the form of the type ??? keeps it plain.
+  return moves.map(m => (m.id === 'judgment' && Object.hasOwn(CHART, form) ? { ...m, type: form } : m))
 }
 
                                                               

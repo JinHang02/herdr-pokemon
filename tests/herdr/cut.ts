@@ -349,7 +349,7 @@ const cases: Record<string, () => Promise<unknown>> = {
     picture.goOn!()
     await sleep(1000)
     assert.equal((game.state() as unknown as { wild: { name: string } }).wild.name, 'Caterpie')
-    assert.deepEqual(box.toasts.filter(t => t.includes('appeared')).length, 1, box.toasts.join())
+    assert.deepEqual(box.toasts.filter(t => t.includes('A wild ')).length, 1, box.toasts.join())
   },
 
   async 'nothing, and the party camps'() {

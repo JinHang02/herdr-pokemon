@@ -17,6 +17,7 @@ import {
   look as deskNow,
   register,
   welcome,
+  asksClick,
 } from './game/register.js'
 import { LEDGER, loadLedger, newId, UNSURE } from './game/save.js'
 import Pill from './game/shop.js'
@@ -585,32 +586,38 @@ const takeDown = (its              ) => {
 }
 const wildName = () => {
   const { wild } = game.state()                                                     
-  return wild && `${wild.name} (Lv ${wild.level})`
+  return wild && `${wild.name}, Lv ${wild.level}`
 }
 // Two ask for a click on the strip, which may be too late by then, and one for a choice made in the window meanwhile. One
 // more in the box the window tells by itself, and that there is no room the next ball says again. Of the balls, others may
 // have been bought or chosen meanwhile, and the strip has a sign of them.
-const isStillSo = (text        ) =>
-  !/^(Gotcha! |There's no more room )| Ball\b/.test(text.replace(/^.* appeared! .*/, '')) &&
-  (text.includes(' is ready to evolve!')
-    ? !game.desk()?.isResting &&
+const isStillSo = (text        ) => {
+  const who = asksClick.get(text)?.who
+  if (who !== undefined) return who === wildName()
+  if (/^(Gotcha! |There's no more room )| Ball\b/.test(text)) return false
+  if (text.includes(' is ready to evolve!'))
+    return (
+      !game.desk()?.isResting &&
       Boolean(game.desk()?.party.some(m => m.ready === 'yes' && text.startsWith((m.isShiny ? 'Shiny ' : '') + m.name)))
-    : text.startsWith('Choose your partner later')
-      ? Boolean(game.desk()?.partner)
-      : !text.includes(' appeared! Click it') || text.includes(`A wild ${wildName()} appeared!`))
+    )
+  return !text.startsWith('Choose your partner later') || Boolean(game.desk()?.partner)
+}
 const tellHeld = () => {
   const texts = [...held]
   held.clear()
   for (const [text, { ms, action }] of texts)
-    if (isStillSo(text)) io.toast((text.includes(' appeared! Click it') && welcome()) || text, ms, action)
+    if (isStillSo(text)) io.toast((asksClick.get(text)?.who !== undefined && welcome()) || text, ms, action)
 }
 // Another ball flies next by now, or the visitor is gone: what asks for a click goes with it, and what waited comes.
 const refreshShown = () => {
   const asks = welcome()
-  const isOver = (it                        ) => it.text.includes('Click it to ') && it.asks !== asks
+  const isOver = (it                        ) => asksClick.has(it.text) && it.asks !== asks
   shown.filter(isOver).forEach(it => it.hide())
   shown = shown.filter(it => !isOver(it))
   if (!asks && held.size && !hasDesk) tellHeld()
+  // Of what asks for a click, only what can still be shown is remembered: a visitor comes every few minutes.
+  for (const text of asksClick.keys())
+    if (text !== asks && !held.has(text) && !shown.some(it => it.text === text)) asksClick.delete(text)
 }
 
 export const game = {

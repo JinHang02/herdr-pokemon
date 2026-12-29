@@ -3,6 +3,7 @@ import { PLAY, POKEMON } from './commands'
 import { itemById } from './items'
 import { slug } from './lookup'
 import type { Member, Save } from './save'
+import { stop } from './told'
 
 export const NICK_MAX = 12
 
@@ -30,5 +31,5 @@ export function nicknameError(s: Save, target: Member, name: string, species: st
   const taken = [...s.party, ...(s.box ?? [])].some(
     m => m.id !== target.id && m.nickname && plain(m.nickname) === wanted,
   )
-  return taken ? `Another of your Pokémon is already called ${name}.` : null
+  return taken ? stop(`Another of your Pokémon is already called ${name}`) : null
 }
