@@ -812,8 +812,8 @@ export function cardFace(
 /** A card beside the list, such as one of the party. */
 export function card(ui    , { id, isChosen, onPress, zone, menu, width, height, ...face }               )          {
   const spot = zone === undefined ? null : { zone, key: id }
-  // Three in a row on the side, those of the party each on a ground of its own.
-  const third = (ui.sideWidth - (ui.size.isSmall ? 28 : 44) - 16) / 3 - (spot ? 2 * ui.size.tile : 0)
+  // Three in a row on the side.
+  const third = (ui.sideWidth - (ui.size.isSmall ? 28 : 44) - 16) / 3
   const drag = spot ? ui.dragOf(spot.zone, id) : ''
   const el = pressable(ui, div().h(height ?? ui.size.cardRow - ui.size.gap), {
     id,
@@ -1381,7 +1381,7 @@ export function message(ui    , { text, kind = 'quiet', icon: name, action }    
     .flex_none()
     .min_h(size.isSmall ? 44 : 48)
     .pl(12)
-    .pr(6)
+    .pr(action ? 6 : 12)
     .py(4)
     .gap(8)
     .items_center()
@@ -1451,6 +1451,8 @@ export function empty(ui    , { title, text, action }            )          {
                                                              
                                                          
                
+                                                                                                    
+                                                                                                
                                                       
                  
                                                                  
@@ -1616,6 +1618,30 @@ export function artwork(ui    , art          )          {
                             .child(fact.value),
                     )
                     .child(div().text_size(size.text.label).font_semibold().whitespace_nowrap().child(fact.label)),
+                ),
+              )
+              .when(art.more !== undefined, el =>
+                el.child(
+                  pressable(
+                    ui,
+                    h_flex()
+                      .flex_none()
+                      .h(size.isSmall ? 28 : 32)
+                      .px(size.isSmall ? 9 : 12)
+                      .gap(5)
+                      .items_center()
+                      .rounded(16)
+                      .bg(paint.field)
+                      .border(2)
+                      .border_color(paint.ink)
+                      .text_size(size.text.body)
+                      .font_bold()
+                      .hover(s => s.bg(paint.disc))
+                      .tooltip(art.more .speech)
+                      .child(icon(art.more .icon, 15, paint.ink))
+                      .child(art.more .label),
+                    { ...art.more , label: art.more .speech, radius: 16, border: 2, ring: paint.ink },
+                  ),
                 ),
               ),
           ),

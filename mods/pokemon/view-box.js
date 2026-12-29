@@ -4,8 +4,8 @@ import { h_flex, v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
                                                 
 
-                                                          
-import { HELD_BACK, isNo, no, regionIn, soughtIn } from './game/desk-read.js'
+                                                                     
+import { isNo, no, regionIn, soughtIn } from './game/desk-read.js'
 import { growsByItself } from './game/evolutions.js'
 import { nicknameError } from './game/nickname.js'
 import { MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from './game/save.js'
@@ -22,10 +22,11 @@ import {
   empty,
   field,
   header,
+  icon,
+  markOf,
   message,
   note,
   paintOf,
-  row,
   section,
   select,
   side,
@@ -33,8 +34,9 @@ import {
   typeIcon,
 } from './kit.js'
                                                                                       
+import { candyTold, gifts, nameRow, placeRow, tiles, twinsSheet, waysSheet } from './own-tiles.js'
 import { evolveQuestion, formAt, intoName, longName, named, placeOf } from './window.js'
-                                                                                 
+                                                                           
 
                                 
                                            
@@ -49,8 +51,11 @@ import { evolveQuestion, formAt, intoName, longName, named, placeOf } from './wi
                            
                                                      
                            
-                           
-                                                        
+                                                                                                  
+                                   
+                                                                                
+                            
+                                                                                                        
                            
                                                                        
                                  
@@ -64,9 +69,6 @@ import { evolveQuestion, formAt, intoName, longName, named, placeOf } from './wi
 const [LIST, PARTY] = ['list', 'party']
 export const CLEAN = { sort: 'box', type: '', region: '', only: '' }         
 const NAMES = Object.keys(SPECIES)
-// More of one kind than this are looked through in the list.
-const MOST_TWINS = 12
-const NEEDS_ONE = 'Your party needs at least one.'
 
 // ── Who is there ──
 
@@ -266,13 +268,11 @@ export function namedBy(s          , desk      )                                
                
               
                 
+                                  
+                      
              
                 
              
-                                                                                  
-               
-                                                                 
-               
  
 /** Every button for the chosen one but those of the three places. Only with somebody chosen. */
 export function actionsOf(s          , desk      )          {
@@ -280,6 +280,7 @@ export function actionsOf(s          , desk      )          {
   const { id, off } = m
   const isIn = m.place === 'party'
   const nick = m.name === m.kind ? '' : m.name
+  const givable = isIn ? desk.bag.filter(b => b.kind === 'hold' && b.count > 0) : []
   const isStill = m.held?.id === 'everstone'
   const all = m.growth ?? []
   const owned = all.filter(g => !g.item || g.item.count > 0)
@@ -293,8 +294,6 @@ export function actionsOf(s          , desk      )          {
   const lacks = missing
     .filter((it, i) => missing.findIndex(o => o.id === it.id) === i)
     .map((it)        => ({ label: it.name + (it.when ? `, only ${it.when}` : ''), go: { to: 'mart', at: it.id } }))
-  const isReady = !isIn && m.ready === 'yes'
-  const works = !isIn && owned.find(g => g.item)?.item
   const withOff = (choice       , why         )        => (why ? { ...choice, off: why } : choice)
   const take                    = m.held && withOff({ label: `Take ${m.held.name}`, act: { do: 'take', id } }, off.take)
   const canGrow = m.number !== null && growsByItself(m)
@@ -307,13 +306,6 @@ export function actionsOf(s          , desk      )          {
   // What it can become now already is no gain of the level.
   const becomes =
     candy && m.ready !== 'yes' && candy.into.length ? orList(candy.into.map(into => into.name ?? '???')) : ''
-  const why = [
-    ...grow.map(c => c.off),
-    isStill && canGrow && HELD_BACK,
-    item?.off,
-    release.off,
-    m.number === null && NEWER,
-  ]
   return {
     ...(isIn
       ? {
@@ -352,43 +344,23 @@ export function actionsOf(s          , desk      )          {
         }
       : {}),
     ...(item ? { item } : {}),
-    gifts: isIn
-      ? desk.bag
-          .filter(b => b.kind === 'hold' && b.count > 0)
-          .map(b => ({ label: `${b.name}, ${b.count} in Bag`, act: { do: 'give', id, item: b.id } }))
-      : [],
+    givable,
+    gifts: givable.map(b => ({ label: `${b.name}, ${b.count} in Bag`, act: { do: 'give', id, item: b.id } })),
     name: {
       label: nick ? 'Change nickname' : 'Give nickname',
       set: { name: nick, sent: undefined, edit: undefined },
     },
     release,
     ...(m.number === null ? {} : { dex: { label: 'Open in Pokédex', go: { to: 'dex', ...formAt(m.number, m.form) } } }),
-    how: [
-      isReady ? 'Ready to evolve. Put it in your party first.' : '',
-      m.evolves.startsWith('evolves')
-        ? `${isReady || grow.length || lacks.length ? 'Also e' : 'E'}${m.evolves.slice(1)}.`
-        : m.evolves === "doesn't evolve"
-          ? "This one doesn't evolve in this game."
-          : '',
-      works ? `Your ${works.name} works on ${m.name}. Put it in your party first.` : '',
-    ].filter(Boolean),
-    // The line under the party says this one.
-    why: [...new Set(why)].filter((w)              => Boolean(w) && w !== NEEDS_ONE),
   }
 }
 
-/** What the fixed line says while nothing has happened. `off`: why nothing can be changed. */
+/** What the fixed line says while there is no news: what is about to be done. Why nothing can be, it says by itself. */
 export function restOf(s          , desk      , off               )         {
+  if (off) return ''
   const m = monOf(desk, s.at)
-  if (off) return off
-  if (!desk.party.length) return 'Your party is empty.'
-  if (!m) return 'Your party is up to date.'
   const aimed = desk.party.find(o => o.id === s.aim)
-  if (m.place === 'box' && aimed) return joins(m, aimed, desk, Boolean(s.isTold))
-  if (m.place === 'box') return desk.party.length < MAX_PARTY ? 'There is room in your party.' : 'You can undo a swap.'
-  const why = desk.detail(m.id)?.off.toBox
-  if (why === NEEDS_ONE) return "Your party needs at least one, so this one can't move or be released."
-  return why ?? 'Swaps and moves can be undone.'
+  return m?.place === 'box' && aimed ? joins(m, aimed, desk, Boolean(s.isTold)) : ''
 }
 
 export function question(s          , desk      )                  {
@@ -485,13 +457,6 @@ const faceOf = (hands     , m     )                            => ({
 
 export const press = (hands     , id        , choice       , how                       = {}) =>
   button(hands.ui, { id, isSmall: true, ...hands.deal(choice), ...how })
-export const wrapped = (children           ) => h_flex().flex_wrap().gap(8).items_center().children(children)
-export const lacksOf = (hands     , { lacks }         ) =>
-  wrapped([
-    div().text_size(hands.ui.size.text.body).text_color(hands.ui.p.ink).child('Evolves with:'),
-    ...lacks.map((c, i) => press(hands, `lack-${i}`, c, { kind: 'link' })),
-  ])
-
 const doDrop = (hands     , drop                           ) => {
   if (drop && hands.act(drop.act))
     hands.set({ at: drop.at, aim: undefined, over: undefined, ...(drop.act.do === 'swap' ? { isTold: true } : {}) })
@@ -501,7 +466,7 @@ const showAll = (hands     ) => {
   hands.set({ ...CLEAN, q: '', species: undefined })
 }
 
-function left(hands     )            {
+function left(hands     , m                       , a                     )            {
   const { desk, s, ui } = hands
   const { size } = ui
   const species = kindOf(s)
@@ -609,33 +574,58 @@ function left(hands     )            {
           ...(none.text ? { text: none.text } : {}),
           ...(none.isAll ? {} : { action: { label: `Show all ${desk.box.length}`, onPress: () => showAll(hands) } }),
         }),
+    // Under the list, that no card is half covered.
+    hands
+      .line(
+        restOf(s, desk, hands.off),
+        (a && candyTold(hands, a)) ?? previewOf(hands, m),
+        Boolean(s.aim) && m?.place === 'box',
+      )
+      .mx(size.pad)
+      .my(10),
   ]
 }
 
+// Who leads wears the crown.
+const led = (ui    , { at }     , card         ) =>
+  card.when(!at, el =>
+    el.child(
+      div()
+        .absolute()
+        .left(ui.size.isSmall ? 6 : 8)
+        .top(ui.size.isSmall ? 5 : 7)
+        .child(markOf({ icon: 'crown', says: 'Leads your party' }, ui.size.isSmall ? 13 : 16, ui.p.ink)),
+    ),
+  )
+
 // The three, each over its own press, in one place whoever is chosen.
-function party(hands     , m      , a          )          {
+function party(hands     , m      )          {
   const { desk, s, ui } = hands
   const { size, p } = ui
   const slots = slotsOf(s, desk)
   const aimed = slots.findIndex(slot => slot.isAimed)
   const isBoxed = m?.place === 'box'
-  const height = size.isSmall ? 90 : 104
+  const height = size.isSmall ? 90 : 112
   const cards = slots.map(({ mon }, i) => {
     if (mon)
-      return card(ui, {
-        ...faceOf(hands, mon),
-        speech: speechOf(mon),
-        id: mon.id,
-        zone: PARTY,
-        height,
-        isChosen: mon === m,
-        sub: `${mon.at ? '' : 'Lead, '}Lv ${mon.level}`,
-        onPress: () => hands.set({ ...still(s), at: mon.id, aim: undefined }),
-        menu: () => {
-          hands.set({ ...still(s), at: mon.id, aim: undefined })
-          return menu({ ...s, at: mon.id }, desk).map(c => hands.deal(c))
-        },
-      })
+      return led(
+        ui,
+        mon,
+        card(ui, {
+          ...faceOf(hands, mon),
+          speech: speechOf(mon),
+          id: mon.id,
+          zone: PARTY,
+          height,
+          isChosen: mon === m,
+          sub: `Lv ${mon.level}`,
+          onPress: () => hands.set({ ...still(s), at: mon.id, aim: undefined }),
+          menu: () => {
+            hands.set({ ...still(s), at: mon.id, aim: undefined })
+            return menu({ ...s, at: mon.id }, desk).map(c => hands.deal(c))
+          },
+        }),
+      )
     const spot = { zone: PARTY, key: `empty ${i}` }
     const isOver = ui.dragOf(PARTY, spot.key) === 'over'
     return dropPlace(
@@ -653,7 +643,7 @@ function party(hands     , m      , a          )          {
         .when(isOver, el => el.bg(p.family.box.fill).text_color(p.family.box.ink))
         .when(!isOver, el => el.text_color(p.muted))
         .text_size(size.text.label)
-        .child('Empty'),
+        .child('Free place'),
       spot,
     )
   })
@@ -666,7 +656,7 @@ function party(hands     , m      , a          )          {
       .on_hover((isOver, cx) => isOver && point(`${i} ${s.at}`, cx))
       .child(
         press(hands, `swap-${i}`, choice , {
-          ...(deal.isWaiting ? {} : { label: mon ? 'Swap' : 'Move here' }),
+          ...(deal.isWaiting ? {} : { label: mon ? 'Swap' : 'Move in' }),
           speech: deal.label,
           group: 'swaps',
           // The last place, not the lead's: that is the dearest one to change by mistake.
@@ -690,60 +680,32 @@ function party(hands     , m      , a          )          {
         }),
       )
   }
-  const acts = ({ swap, lead, toBox }         ) => {
-    const aiming = hands.deal(swap )
-    return h_flex()
-      .gap(8)
-      .child(
-        press(hands, 'aim', swap , {
-          kind: 'main',
-          speech: aiming.label,
-          off: swap .off ?? hands.off ?? undefined,
-          label: size.isSmall ? 'Swap…' : 'Swap with…',
-          onPress: cx => (aiming.onPress(cx), ui.go(LIST, cx)),
-        }),
-      )
-      .child(press(hands, 'lead', lead , { isWide: true }))
-      .child(press(hands, 'tobox', toBox , { isWide: true }))
-  }
-  const title = !isBoxed
-    ? 'Your party'
-    : desk.party.length < MAX_PARTY
-      ? `Put ${m.name} in your party:`
-      : `Swap ${m.name} into your party, with:`
-  return section(ui, title, [
-    h_flex()
-      .id('party')
-      .gap(8)
-      .when(isBoxed, el => el.on_hover((isOver, cx) => !isOver && point(undefined, cx)))
-      .children(
-        cards.map((el, i) =>
-          v_flex()
-            .flex_1()
-            .min_w(0)
-            .p(size.tile)
-            .gap(6)
-            .rounded(size.isSmall ? 14 : 18)
-            .bg(p.ground)
-            // In a row of its own, as a share of a column would be its height.
-            .child(
-              h_flex()
-                .id(`card-${i}`)
-                .when(isBoxed, el => el.on_hover((isOver, cx) => isOver && point(undefined, cx)))
-                .child(el),
-            )
-            .when(isBoxed, el => el.child(swapOf(slots[i] , i))),
-        ),
+  return h_flex()
+    .id('party')
+    .gap(8)
+    .when(isBoxed, el => el.on_hover((isOver, cx) => !isOver && point(undefined, cx)))
+    .children(
+      cards.map((el, i) =>
+        v_flex()
+          .flex_1()
+          .min_w(0)
+          .gap(6)
+          // In a row of its own, as a share of a column would be its height.
+          .child(
+            h_flex()
+              .id(`card-${i}`)
+              .when(isBoxed, el => el.on_hover((isOver, cx) => isOver && point(undefined, cx)))
+              .child(el),
+          )
+          .when(isBoxed, el => el.child(swapOf(slots[i] , i))),
       ),
-    ...(a && !isBoxed ? [acts(a)] : []),
-  ])
+    )
 }
 
 /** What a press on the part pointed at would do. */
-function previewOf({ desk, s, ui }     )                     {
+function previewOf({ desk, s, ui }     , m      )                     {
   if (ui.drag?.isOn)
     return (ui.drag.over && dropOf(ui.drag.from.key, ui.drag.over, desk, Boolean(s.isTold))?.text) ?? undefined
-  const m = monOf(desk, s.at)
   if (m?.place !== 'box') return
   const byKey = ui.isByKeys && AFTER_SWAP.test(ui.at) ? ui.at.slice(5) : undefined
   const over = s.over?.endsWith(` ${s.at}`) ? s.over.split(' ')[0] : undefined
@@ -751,11 +713,13 @@ function previewOf({ desk, s, ui }     )                     {
   return i === undefined ? undefined : joins(m, desk.party[Number(i)], desk, Boolean(s.isTold))
 }
 
+// Where its name is given: a button of its own, or the ⋯.
+const nickOf = (m                 ) => (m?.place === 'box' ? 'nick' : 'more')
 export function naming(hands     , m     )          {
   const { desk, s, ui } = hands
   const line = hands.field('name')
   const { act, off } = namedBy(s, desk)
-  const close = (cx         ) => (hands.set({ name: undefined }), ui.go('nick', cx))
+  const close = (cx         ) => (hands.set({ name: undefined }), ui.go(nickOf(m), cx))
   // It stays open until the save has the name (`draw`): it may be refused.
   const save = (cx         ) => {
     // A letter typed in the same moment isn't drawn yet.
@@ -802,106 +766,42 @@ export function naming(hands     , m     )          {
   )
 }
 
-export function gifts(hands     , m     , a         )          {
-  const { ui } = hands
-  const shelf       = { to: 'mart', at: 'lucky-egg' }
-  const done        = { label: 'Cancel', set: { edit: undefined } }
-  return section(ui, `Give ${m.name} an item`, [
-    a.gifts.length
-      ? wrapped(
-          a.gifts.map((gift, i) => {
-            const deal = hands.deal(gift)
-            const onPress                         = cx => (
-              hands.set({ edit: undefined }),
-              deal.onPress(cx),
-              ui.go('item', cx)
-            )
-            return press(hands, `gift-${i}`, gift, { onPress })
-          }),
-        )
-      : note(ui, { text: 'Nothing in your Bag can be held.' }),
-    wrapped([
-      press(hands, 'tohold', { label: 'Buy one in the Mart', go: shelf }, { kind: 'link' }),
-      press(hands, 'noitem', done, {
-        kind: 'link',
-        onPress: cx => (hands.set({ edit: undefined }), ui.go('item', cx)),
-      }),
-    ]),
-  ])
-}
-
                                                        
                                                
-function care(hands     , m     , a         )        {
+/** All that is under the picture. */
+function below(hands     , m           , a         )        {
   const { desk, s, ui } = hands
-  if (s.name !== undefined) return [() => naming(hands, m)]
-  if (s.edit === 'item' && m.place === 'party') return [() => gifts(hands, m, a)]
-  const twins = twinsOf(desk, m)
-  const shown = twins.slice(0, MOST_TWINS)
-  if (!shown.includes(m)) shown[MOST_TWINS - 1] = m
-  const isReady = a.grow.some(c => !c.off)
+  const { isSmall } = ui.size
+  const isIn = m.place === 'party'
+  const width = ui.sideWidth - 2 * (isSmall ? 14 : 22)
+  const spaced = (part               ) => () => (isSmall ? part() : part().pt(6))
+  if (s.alike === m.species) return [twinsSheet(hands, monOf(desk, m.id) , twinsOf(desk, m))]
+  if (s.edit === 'evo' && m.next.length > 1) return [() => waysSheet(hands, m, a, width)]
+  const first = [
+    () => party(hands, m),
+    ...(isIn
+      ? [
+          spaced(() =>
+            div().child(
+              placeRow(hands, m, a, {
+                kind: 'main',
+                onPress: cx => (hands.deal(a.swap ).onPress(cx), ui.go(LIST, cx)),
+              }),
+            ),
+          ),
+        ]
+      : []),
+  ]
+  if (s.name !== undefined) return [first, () => naming(hands, m)]
+  if (s.edit === 'item' && isIn) return [first, () => gifts(hands, m, a)]
+  // "Held at night" under the picture of the item.
+  const isLong = isSmall && m.next.length === 1 && m.next[0] .item && m.next[0] .text
+  const height = !isSmall ? (ui.size.isShort ? 124 : 150) : isLong ? 108 : isIn ? 84 : 74
   return [
-    a.grow.length > 0 &&
-      (() =>
-        wrapped([
-          ...(isReady
-            ? [
-                h_flex()
-                  .flex_none()
-                  .child(note(ui, { text: 'Can evolve', kind: 'good', icon: 'up' })),
-              ]
-            : []),
-          ...a.grow.map((c, i) => press(hands, `grow-${i}`, c)),
-        ])),
-    a.lacks.length > 0 && (() => lacksOf(hands, a)),
-    ...a.how.map(text => () => note(ui, { text })),
-    a.candy !== undefined &&
-      (() =>
-        h_flex()
-          .gap(12)
-          .items_center()
-          .child(press(hands, 'candy', a.candy .choice))
-          .child(
-            div()
-              .flex_1()
-              .min_w(0)
-              .text_size(ui.size.text.label)
-              .line_height('17px')
-              .text_color(ui.p.ink)
-              .child(a.candy .text),
-          )),
-    () =>
-      wrapped([
-        ...(a.item ? [press(hands, 'item', a.item, { off: a.item.off ?? hands.off ?? undefined })] : []),
-        ...(a.still ? [press(hands, 'still', a.still)] : []),
-        press(hands, 'nick', a.name, { off: hands.off ?? undefined }),
-        press(hands, 'release', a.release, a.release.off || !hands.off ? {} : { off: hands.off }),
-      ]),
-    ...a.why.map(text => () => note(ui, { text })),
-    twins.length > 1 && [
-      () => section(ui, `Compare your ${twins.length} ${speciesName(m.species)}`, []),
-      ...shown.map(
-        o => () =>
-          row(ui, {
-            id: `twin-${o.id}`,
-            title: o.name,
-            cells: cellsOf(o),
-            speech: speechOf(o),
-            isChosen: o === m,
-            onPress: () => hands.set({ ...still(s), at: o.id }),
-          }),
-      ),
-      ...(twins.length > MOST_TWINS
-        ? [
-            () =>
-              press(
-                hands,
-                'twins',
-                { label: 'See all of them in the box', go: { to: 'box', species: m.species, at: m.id } },
-                { kind: 'link' },
-              ),
-          ]
-        : []),
+    [
+      ...first,
+      spaced(() => div().child(tiles(hands, m, a, { width, height, isSide: true }))),
+      ...(isIn ? [] : [spaced(() => div().child(nameRow(hands, m, a)))]),
     ],
   ]
 }
@@ -954,25 +854,32 @@ const bare = (ui    , title        ) =>
     .text_color(paintOf([], ui.p.isDark).ink)
     .child(title)
 
-function right(hands     )          {
+function right(hands     , m                       , a                     )          {
   const { desk, s, ui } = hands
-  const m = monOf(desk, s.at)
-  const line = () => hands.line(restOf(s, desk, hands.off), previewOf(hands), Boolean(s.aim) && m?.place === 'box')
   if (!m) {
     const paint = paintOf([], ui.p.isDark)
     if (desk.partner && !desk.party.length && !desk.box.length)
-      return side(ui, { paint, art: bare(ui, 'Your partner'), parts: [...partners(hands, desk.partner), line] })
-    const parts = [[() => party(hands), line], () => note(ui, { text: 'Choose a Pokémon to see it here.' })]
-    return side(ui, { paint, art: bare(ui, 'Nobody chosen'), parts })
+      return side(ui, { paint, art: bare(ui, 'Your partner'), parts: partners(hands, desk.partner) })
+    const pick = () =>
+      v_flex()
+        .pt(ui.size.isSmall ? 24 : 80)
+        .gap(10)
+        .items_center()
+        .text_color(ui.p.muted)
+        .font_semibold()
+        .child(icon('ball', ui.size.isSmall ? 36 : 56, ui.p.muted))
+        .child('Pick a Pokémon')
+    return side(ui, { paint, art: bare(ui, ''), parts: [() => party(hands), pick] })
   }
-  const place = m.place === 'party' && !m.at ? 'Lead' : placeOf(m)
-  // Once a drawing: it is the dearest part of one.
-  const a = actionsOf(s, desk)
-  const { dex } = a
+  const place = m.place === 'party' ? (m.at ? 'Party' : 'Lead') : 'Box'
+  const { dex } = a 
+  const twins = twinsOf(desk, m).length
   const art = artwork(ui, {
     paint: paintOf(m.types, ui.p.isDark),
     picture: pictureFor(hands, m, ui.size.isSmall ? 123 : 208),
-    over: dex ? `${speciesName(m.species)}, No. ${no(m.number )}` : 'From a newer version',
+    over: dex
+      ? `${m.name === m.kind ? '' : `${speciesName(m.species)}, `}No. ${no(m.number )}`
+      : 'From a newer version',
     ...(dex ? { onOver: hands.deal(dex).onPress } : {}),
     name: m.name,
     types: m.types,
@@ -982,13 +889,19 @@ function right(hands     )          {
       // Not a pill beside the types, which would lie over its face.
       ...(m.isShiny ? [{ value: '', label: 'Shiny', icon: 'shiny'          }] : []),
     ],
+    more:
+      twins > 1
+        ? {
+            id: 'alike',
+            icon: 'same',
+            label: `${twins}`,
+            speech: `Compare your ${twins} ${speciesName(m.species)}`,
+            onPress: () => hands.set({ alike: s.alike === m.species ? undefined : m.species }),
+          }
+        : undefined,
     isLow: true,
   })
-  return side(ui, {
-    paint: paintOf(m.types, ui.p.isDark),
-    art,
-    parts: [[() => party(hands, m, a), line], ...care(hands, m, a)],
-  })
+  return side(ui, { paint: paintOf(m.types, ui.p.isDark), art, parts: below(hands, m, a ) })
 }
 
 const drag = (hands     )           => {
@@ -1006,7 +919,13 @@ const drag = (hands     )           => {
   }
 }
 
-const FORM = /^(name|gift-\d+|tohold|noitem)$/
+// The parts of each of what opens in the tiles' place.
+const OPENED                         = {
+  name: /^(name|save|cancel)$/,
+  item: /^(gift-\d+|tohold|noitem)$/,
+  evo: /^((grow|lack|way)-\d+|noevo)$/,
+  alike: /^(twin-.+|twins|noalike)$/,
+}
 let wasAtParty = false
 // What was open to type or to pick in at the last drawing, and of whom.
 let opened = ''
@@ -1027,14 +946,19 @@ export function withForm(given     , next                   , make              
   // After the drawing: none may write to a field.
   if (Object.keys(now).length) queueMicrotask(() => given.set(now))
   const m = monOf(desk, s.at)
-  const form = s.name !== undefined ? 'nick' : m?.place === 'party' && s.edit ? 'item' : ''
-  // Escape has closed it.
-  if (!form && FORM.test(ui.at)) ui.at = ui.at === 'name' ? 'nick' : 'item'
+  const isIn = m?.place === 'party'
+  const form = s.name !== undefined ? 'name' : s.alike ? 'alike' : s.edit === 'evo' || (isIn && s.edit) ? s.edit : ''
+  // It was closed, by Escape too: the keyboard is where it was opened.
+  if (!form && opened.endsWith(` ${s.at}`)) {
+    const was = opened.split(' ')[0] 
+    if (OPENED[was] .test(ui.at)) ui.at = { name: nickOf(m), item: 'item', evo: 'ways', alike: 'alike' }[was] 
+  }
   const drawn = make(hands)
   if (m && form && opened !== `${form} ${s.at}`) {
     const { child } = ui.stops.findLast(stop => stop.child !== undefined) 
-    ui.at = ui.stops.find(stop => stop.child === child) .id
-    ui.sideScroll.scroll_to_item(child )
+    const at = ui.stops.find(stop => (form === 'alike' ? stop.id === `twin-${s.at}` : stop.child === child)) 
+    ui.at = at.id
+    ui.sideScroll.scroll_to_item(at.child )
     const { input, text } = hands.field('name')
     // The old name goes with the first letter, what was typed doesn't.
     if (s.name && s.name === m.name) queueMicrotask(() => input.set_selected_range({ start: 0, end: text.length }))
@@ -1058,11 +982,12 @@ export const box                        = {
   question,
   escape(s) {
     if (s.name !== undefined || s.edit) return { ...s, name: undefined, edit: undefined }
+    if (s.alike) return { ...s, alike: undefined }
     if (s.isAtParty) return { ...s, isAtParty: undefined }
     return s.aim ? { ...s, aim: undefined } : null
   },
   leave(s) {
-    const { aim: _, ...rest } = still(s)
+    const { aim: _, alike: _a, ...rest } = still(s)
     return rest
   },
   unsaved: (s, desk) => (s.name === s.sent ? {} : namedBy(s, desk)),
@@ -1102,13 +1027,19 @@ export const box                        = {
     const { desk, ui } = given
     // With an empty box there is no list to choose from: the lead is shown, as right after the first partner joined.
     const lead = !desk.box.length && !monOf(desk, given.s.at) ? desk.party[0] : undefined
-    return withForm(given, lead ? { at: lead.id } : {}, hands => {
+    // Compared are those of one kind: with another chosen, no more.
+    const { at, alike } = given.s
+    const kind = alike && monOf(desk, at)?.species !== alike ? { alike: undefined } : {}
+    return withForm(given, { ...(lead ? { at: lead.id } : {}), ...kind }, hands => {
       const { s } = hands
       const m = monOf(desk, s.at)
       if (m?.place === 'party' && AFTER_SWAP.test(ui.at)) ui.at = m.id
       else if (wasAtParty && !s.isAtParty && ui.at !== 'search' && !monOf(desk, ui.at)) ui.at = LIST
       wasAtParty = s.isAtParty === true
-      return { children: left(hands), side: right(hands) }
+      // Once a drawing: it is the dearest part of one.
+      const all = desk.detail(s.at) ?? undefined
+      const a = all && actionsOf(s, desk)
+      return { children: left(hands, all, a), side: right(hands, all, a) }
     })
   },
 }
