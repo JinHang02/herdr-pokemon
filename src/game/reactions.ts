@@ -260,7 +260,9 @@ function isCutSummary(lines: string[]) {
 export const OMITTED =
   /^(?:\[?\.\.\. (?:\d+ bytes omitted|command output truncated for persistence|\[\d+ characters truncated\]) \.\.\.|\[Showing (?:lines|last) .* of )/m
 function isCut(command: string, output: string) {
-  const ran = split(command).flatMap(p => expand(commandAt(p.text), everyRun).map(text => ({ ...p, text: text.replace(/\s+/g, ' ') })))
+  const ran = split(command).flatMap(p =>
+    expand(commandAt(p.text), everyRun).map(text => ({ ...p, text: text.replace(/\s+/g, ' ') })),
+  )
   const filters = ran.slice(ran.findIndex(p => isTestRun(p.text))).filter(({ text, op }, i, all) => {
     // The end of what git or `ls` prints is none of the tests'.
     const from = op !== '|' && all[i - 1]?.op === '|' ? all[i - 1]!.text : ''

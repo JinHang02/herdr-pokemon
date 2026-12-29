@@ -335,7 +335,12 @@ test('a test whose result is hidden inside a script handed to a shell is judged 
 })
 
 test('a subshell or a quoted script whose output goes elsewhere still runs its test', () => {
-  for (const cmd of ['(cd web && npm test) 2>&1', '(cd web; npm test) > out.txt 2>&1', '(npm test) &> "$LOG"', '(npm test 2>&1)'])
+  for (const cmd of [
+    '(cd web && npm test) 2>&1',
+    '(cd web; npm test) > out.txt 2>&1',
+    '(npm test) &> "$LOG"',
+    '(npm test 2>&1)',
+  ])
     expect(xpFor(cmd)).toEqual(cheer)
   for (const cmd of [
     '(cd web && npm test) 2>&1 | tail -20',
