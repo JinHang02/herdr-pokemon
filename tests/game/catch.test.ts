@@ -213,7 +213,7 @@ test('each ball has its chance on who is there, and the best of those you have i
   expect(best(at(EEVEE))).toEqual(['ultra-ball'])
   expect(best(at(SQUIRTLE))).toEqual(['net-ball'])
   expect(best(at(SQUIRTLE), { 'great-ball': 1 })).toEqual(['great-ball'])
-  expect(best(at(CATERPIE))).toEqual([FREE_BALL])
+  expect(best(at(CATERPIE))).toEqual([FREE_BALL, 'great-ball', 'ultra-ball', 'net-ball'])
   expect(best(at(visitor('Pidgey', 190, ['normal', 'flying'])))).toEqual(['great-ball', 'ultra-ball'])
   expect(best(at(null, 'night'))).toEqual([])
   expect(ballsNow(ALL, FREE_BALL, at(null)).rows.map(r => r.chance)).toEqual(Array(6).fill(null))
@@ -226,11 +226,11 @@ test('a bought ball flies only while there is one and it beats the free one; the
   }
   expect(next(FREE_BALL, at(EEVEE))).toEqual([FREE_BALL, FREE_BALL])
   expect(next('great-ball', at(EEVEE))).toEqual(['great-ball', 'great-ball'])
-  expect(next('great-ball', at(CATERPIE))).toEqual(['great-ball', FREE_BALL])
+  // Also while one lies that any ball would catch: its sign doesn't change for that moment.
+  expect(next('great-ball', at(CATERPIE))).toEqual(['great-ball', 'great-ball'])
   expect(next('great-ball', at(EEVEE), { 'ultra-ball': 1 })).toEqual([FREE_BALL, FREE_BALL])
   expect(next('net-ball', at(EEVEE))).toEqual(['net-ball', FREE_BALL])
   expect(next('net-ball', at(visitor('Surskit', 200, ['bug', 'water'])))).toEqual(['net-ball', 'net-ball'])
-  expect(next('net-ball', at(CATERPIE))).toEqual(['net-ball', FREE_BALL])
   expect(next('dusk-ball', at(EEVEE, 'dusk'))).toEqual(['dusk-ball', 'dusk-ball'])
   expect(next('timer-ball', at(EEVEE))).toEqual(['timer-ball', FREE_BALL])
   expect(next('timer-ball', at({ ...EEVEE, broke: 1 }))).toEqual(['timer-ball', 'timer-ball'])
@@ -264,8 +264,6 @@ test('a ball says why it would do no better, or what makes this its moment', () 
   })
   const often = [2, 3].map(broke => said(at({ ...EEVEE, broke }))['timer-ball'])
   expect(often).toEqual(['now: Eevee broke free twice', 'now: Eevee broke free 3 times'])
-  const isSure = 'not needed: a Poké Ball always catches Caterpie'
-  expect(said(at(CATERPIE, 'night'))).toEqual(Object.fromEntries(Object.keys(ALL).map(id => [id, isSure])))
   expect(ballsNow({ 'net-ball': 2 }, FREE_BALL, at(EEVEE)).rows.map(r => [r.name, r.count])).toEqual([
     ['Poké Ball', null],
     ['Great Ball', 0],

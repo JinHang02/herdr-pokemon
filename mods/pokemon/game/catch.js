@@ -66,18 +66,18 @@ const typeFor = ({ wild }        ) => wild?.types.find(type => type === 'bug' ||
 /** By their ids, the free one first: the others are the Mart's. */
 export const BALLS                       = {
   [FREE_BALL]: { paint: { l: 0xe3350d, r: 0xe3350d, k: 0x222222 }, hint: 'Never runs out', times: () => 1 },
-  'great-ball': { paint: { l: 0x2f6fe0, r: 0x2f6fe0, k: 0xd8343a }, hint: '1.5 times the chance', times: () => 1.5 },
-  'ultra-ball': { paint: { l: 0xf6c52c, r: 0xf6c52c, k: 0x222222 }, hint: '2 times the chance', times: () => 2 },
+  'great-ball': { paint: { l: 0x2f6fe0, r: 0x2f6fe0, k: 0xd8343a }, hint: '1.5 times better', times: () => 1.5 },
+  'ultra-ball': { paint: { l: 0xf6c52c, r: 0xf6c52c, k: 0x222222 }, hint: '2 times better', times: () => 2 },
   'net-ball': {
     paint: { l: 0x26b0a8, r: 0x26b0a8, k: 0x14565c },
-    hint: '3.5 times on Bug and Water types',
+    hint: '3.5 times better on Bug and Water types',
     times: now => (typeFor(now) ? 3.5 : 1),
     waits: 'for Bug and Water types',
     because: now => `${now.wild .name} is a ${typeFor(now) === 'bug' ? 'Bug' : 'Water'} type`,
   },
   'dusk-ball': {
     paint: { l: 0x3fa35c, r: 0x3fa35c, k: 0xe0702a },
-    hint: '3 times from 5 pm to 5 am',
+    hint: '3 times better from 5 pm to 5 am',
     times: now => (isDark(now) ? 3 : 1),
     waits: 'for 5 pm',
     because: now => `it's ${now.phase}`,
@@ -99,19 +99,15 @@ export const BALLS                       = {
 export function ballsNow(bag                        , chosen        , now        )        {
   const { wild } = now
   const chanceOf = (ball      ) => (wild ? catchChance(wild.rate * ball.times(now)) : null)
-  const free = chanceOf(BALLS[FREE_BALL] )
   const all = Object.entries(BALLS).map(([id, ball])                          => {
     const isFree = id === FREE_BALL
-    const chance = chanceOf(ball)
-    const helps = isFree || (wild ? chance  > free  : ball.times(now) > 1)
-    const off =
-      free === 1 || !ball.waits ? `not needed: a Poké Ball always catches ${wild?.name}` : `it waits ${ball.waits}`
+    const helps = isFree || ball.times(now) > 1
     return {
       id,
       name: isFree ? 'Poké Ball' : itemName(id),
       count: isFree ? null : (bag[id] ?? 0),
-      chance,
-      ...(helps ? ball.because && { on: ball.because(now) } : { off }),
+      chance: chanceOf(ball),
+      ...(helps ? ball.because && { on: ball.because(now) } : { off: `it waits ${ball.waits}` }),
     }
   })
   const has = all.filter(b => b.count !== 0)

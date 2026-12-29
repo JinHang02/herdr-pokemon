@@ -202,16 +202,13 @@ export const balls = parts => async box => {
 
   if (parts.includes('narrow')) {
     await anew(ALL)
-    // Always caught by the free one: the others are not needed. And narrower and narrower.
+    // Narrower and narrower.
     await zooms(3)
     await comes('caterpie')
     assert.equal(now().out, null)
     await first('Poké Ball flies next, free. Change the ball')
     await opens()
-    assert.deepEqual(said(now()).slice(0, 2), [
-      'Poké Ball flies next, free. Change the ball',
-      'Great Ball, 5 left, not needed: a Poké Ball always catches Caterpie',
-    ])
+    assert.deepEqual(said(now()).slice(0, 2), ['Poké Ball flies next, free. Change the ball', 'Great Ball, 5 left'])
     await look('balls-sure')
     await goes()
     await zooms(6)

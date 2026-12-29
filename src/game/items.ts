@@ -34,16 +34,16 @@ const stock = (tab: Tab, kind: Kind, price: number, rows: string): Item[] =>
     })
 
 export const ITEMS: Item[] = [
-  ...stock('Balls', 'ball', 300, 'Great Ball #2f6fe0 1.5 times the chance of a Poké Ball.'),
-  ...stock('Balls', 'ball', 600, 'Ultra Ball #f6c52c 2 times the chance of a Poké Ball.'),
+  ...stock('Balls', 'ball', 300, 'Great Ball #2f6fe0 1.5 times better than a Poké Ball.'),
+  ...stock('Balls', 'ball', 600, 'Ultra Ball #f6c52c 2 times better than a Poké Ball.'),
   ...stock(
     'Balls',
     'ball',
     1000,
     `
-    Net Ball #26b0a8 3.5 times the chance on Bug and Water types.
-    Dusk Ball #3fa35c 3 times the chance from 5 pm to 5 am.
-    Timer Ball #d8d8e0 Better each time the same one breaks free: 2, 3, then 4 times the chance.
+    Net Ball #26b0a8 3.5 times better on Bug and Water types.
+    Dusk Ball #3fa35c 3 times better from 5 pm to 5 am.
+    Timer Ball #d8d8e0 Better each time the same one breaks free: 2, 3, then 4 times.
   `,
   ),
   ...stock(

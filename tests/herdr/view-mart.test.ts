@@ -390,10 +390,10 @@ test('the shelf of the balls: the free one first, then what each does or how man
   assert.deepEqual(mart.list({ ...mart.start(none), tab: 'Balls' }, none), [{ keys: BALL_IDS }])
   assert.deepEqual(spoken(none), [
     'Poké Ball, Never runs out, in use, Free',
-    'Great Ball, 1.5 times the chance, ₽300',
-    'Ultra Ball, 2 times the chance, ₽600',
-    'Net Ball, 3.5 times on Bug and Water types, ₽1,000',
-    'Dusk Ball, 3 times from 5\u00a0pm to 5\u00a0am, ₽1,000',
+    'Great Ball, 1.5 times better, ₽300',
+    'Ultra Ball, 2 times better, ₽600',
+    'Net Ball, 3.5 times better on Bug and Water types, ₽1,000',
+    'Dusk Ball, 3 times better from 5\u00a0pm to 5\u00a0am, ₽1,000',
     'Timer Ball, 2, 3, then 4 times, as it breaks free, ₽1,000',
   ])
   assert.deepEqual(spoken(withBalls(FIVE, 'great-ball')), [
@@ -496,8 +496,6 @@ test('a ball is good now in its moment only, and dear to nobody who has one', ()
   assert.deepEqual([at('dusk'), at('night')], [['dusk-ball'], ['dusk-ball']])
   assert.deepEqual([at('day', squirtle), at('day', eevee)], [['net-ball'], []])
   assert.deepEqual(at('night', { ...squirtle!, broke: 1 }), ['net-ball', 'dusk-ball', 'timer-ball'])
-  // A Poké Ball always catches it: nothing bought is any better.
-  assert.deepEqual(at('night', { ...caterpie!, broke: 2 }), [])
   const poor = (bag: Record<string, number>, money: number) =>
     BALL_IDS.map(id => rowIn(withBalls(bag, FREE_BALL, { phase: 'night', wild: null }, money), id).endSub)
   const dear = 'Too expensive'
@@ -518,7 +516,7 @@ test("a ball's page says how it does now, and has the button that takes it into 
   const night: Moment = { phase: 'night', wild: null }
   const dusk = (bag: Record<string, number>, ball: string, moment: Moment) =>
     page(withBalls(bag, ball, moment), 'dusk-ball').page
-  const does = '3 times the chance from 5\u00a0pm to 5\u00a0am.'
+  const does = '3 times better from 5\u00a0pm to 5\u00a0am.'
   const top = (n: number) => ['Dusk Ball', `${n}`, 'In your Bag', does]
   assert.deepEqual(dusk({}, FREE_BALL, NOON), [...top(0), 'It waits for 5 pm.', RULES, EARN, ...money])
   assert.deepEqual(dusk({}, FREE_BALL, night), [...top(0), "Good now: it's night.", RULES, EARN, ...money])
@@ -527,7 +525,7 @@ test("a ball's page says how it does now, and has the button that takes it into 
     ...money,
   ])
   assert.deepEqual(dusk(FIVE, 'dusk-ball', NOON), [...top(2), 'It waits for 5 pm.', 'In use', RULES, EARN, ...money])
-  // Whoever is out, and whether a Poké Ball would do.
+  // Whoever is out.
   const says = (id: string, moment: Moment) => {
     const { page: texts } = page(withBalls(FIVE, FREE_BALL, moment), id)
     return texts.slice(4, texts.indexOf('Use this ball'))
@@ -536,7 +534,7 @@ test("a ball's page says how it does now, and has the button that takes it into 
   assert.deepEqual(says('net-ball', NOON), ['It waits for Bug and Water types.'])
   assert.deepEqual(says('net-ball', by(eevee)), ['It waits for Bug and Water types.'])
   assert.deepEqual(says('net-ball', by(squirtle)), ['Good now: Squirtle is a Water type.'])
-  assert.deepEqual(says('net-ball', by(caterpie)), ['Not needed: a Poké Ball always catches Caterpie.'])
+  assert.deepEqual(says('net-ball', by(caterpie)), ['Good now: Caterpie is a Bug type.'])
   assert.deepEqual(says('timer-ball', by(eevee)), ['It waits until the Pokémon breaks free once.'])
   assert.deepEqual(says('timer-ball', by({ ...eevee!, broke: 1 })), ['Good now: Eevee broke free once.'])
   assert.deepEqual(says('timer-ball', by({ ...eevee!, broke: 7 })), ['Good now: Eevee broke free 7 times.'])
@@ -699,9 +697,7 @@ test('what happens to a ball while its page is open is seen on it: bought, used 
     "Good now: it's night.",
     1,
   ])
-  const enough: Moment = { ...night, wild: caterpie }
-  const none = [0, undefined, 'Not needed: a Poké Ball always catches Caterpie.']
-  assert.deepEqual(is(withBalls({}, 'dusk-ball', enough)).slice(0, 3), none)
+  is(withBalls({}, 'dusk-ball', night))
   assert.equal(rowIn(desk, FREE_BALL).subGood, 'in use')
 })
 
