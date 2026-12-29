@@ -107,7 +107,7 @@ test('one that came by itself pays each as many XP as its level once it is defea
     await idle(it)
     await advance(5000)
     assert.deepEqual([xpOf('charizard'), xpOf('eevee')], paid(level))
-    assert.equal(told(it, `The wild ${name} fainted and is gone. +${level} XP for each of your party.`).length, 1)
+    assert.equal(told(it, `The wild ${name} fainted. +${level} XP for each of your party.`).length, 1)
     assert.equal(it.glance().balance, balance)
     assert.deepEqual([it.glance().wild, it.glance().fight, it.fight(), saved().box ?? []], [null, null, null, []])
     t.mock.restoreAll()
@@ -124,7 +124,7 @@ test('one called by a command pays nothing, with its name or without, and it is 
     await idle(it)
     await advance(5000)
     assert.deepEqual([xpOf('charizard'), xpOf('eevee')], XP)
-    assert.equal(told(it, 'fainted and is gone. No XP: you called it with a command.').length, 1)
+    assert.equal(told(it, 'fainted. No XP: you called it with a command.').length, 1)
     t.mock.restoreAll()
   }
 })
@@ -141,7 +141,7 @@ test('one called while a window is open, which the clock brings later, pays noth
   await fells(it)
   await idle(it)
   await advance(5000)
-  assert.equal(told(it, 'fainted and is gone.').length, 1)
+  assert.equal(told(it, 'fainted.').length, 1)
   assert.deepEqual([xpOf('charizard'), xpOf('eevee')], XP)
 })
 
@@ -189,7 +189,7 @@ for (const [what, drop] of [
       if (seed % 2) it.again()
       await advance(30_000)
       Object.assign(line, { drops: 0, cutMs: 0 })
-      await until(() => told(it, 'fainted and is gone.').length, `seed ${seed}: told`)
+      await until(() => told(it, 'fainted.').length, `seed ${seed}: told`)
       await advance(20_000)
       const isPaid = told(it, `+${level} XP`).length + told(it, 'The XP follow').length
       assert.ok(isPaid <= 1, 'told once')
@@ -226,12 +226,12 @@ for (const [why, change] of [
     await until(() => !it.glance().wild, 'it is gone')
     await idle(it)
     await advance(3000)
-    const no = "fainted and is gone. No XP: the save can't be written now."
-    assert.deepEqual([told(it, 'is gone').length, told(it, no).length], [1, 1])
+    const no = "fainted. No XP: the save can't be written now."
+    assert.deepEqual([told(it, 'fainted').length, told(it, no).length], [1, 1])
     cores.isRefusing = false
     if (change) cores.put('a', kept)
     await advance(30_000)
-    assert.deepEqual([xpOf('charizard'), xpOf('eevee'), told(it, 'is gone').length], [...XP, 1])
+    assert.deepEqual([xpOf('charizard'), xpOf('eevee'), told(it, 'fainted').length], [...XP, 1])
     await calls(it, 'caterpie')
     assert.equal(it.fight()!.foe!.hp, 100)
   })
@@ -261,7 +261,7 @@ for (const how of ['refused', 'silent'] as const)
       line.cut.b = 0
       await advance(60_000)
       assert.deepEqual([xpOf('charizard'), xpOf('eevee')], paid(level), `seed ${seed}`)
-      assert.equal(told(it, 'is gone').length, 1)
+      assert.equal(told(it, 'fainted').length, 1)
       t.mock.restoreAll()
     }
   })
@@ -317,10 +317,7 @@ for (const when of ['before that is told', 'after it is told', 'and the game sta
     if (when === 'and the game starts again') it.again()
     await advance(30_000)
     assert.equal(xpOf('bulbasaur'), xpForLevel(12))
-    assert.deepEqual(
-      [told(it, 'XP'), told(it, 'is gone')],
-      [[], isLate ? [] : [`The wild ${name} fainted and is gone.`]],
-    )
+    assert.deepEqual([told(it, 'XP'), told(it, 'fainted')], [[], isLate ? [] : [`The wild ${name} fainted.`]])
   })
 
 test('it is never said that the XP follow once they are there', async t => {
@@ -553,13 +550,13 @@ test('a defeat that cannot be written yet is told at once, without XP; they come
   await fells(it)
   await idle(it)
   await advance(2000)
-  const late = `The wild ${name} fainted and is gone. The XP follow as soon as your party can be reached.`
-  assert.deepEqual([told(it, 'is gone').length, told(it, late).length, xpOf('charizard')], [1, 1, XP[0]])
+  const late = `The wild ${name} fainted. The XP follow as soon as your party can be reached.`
+  assert.deepEqual([told(it, 'fainted').length, told(it, late).length, xpOf('charizard')], [1, 1, XP[0]])
   await advance(30_000)
   line.cut.b = 0
   let pops = 0
   for (let n = 0; n < 100; n++) (await advance(100), (pops ||= Number(it.glance().plays === 'xp')))
-  assert.deepEqual([pops, told(it, 'is gone').length, xpOf('charizard')], [1, 1, paid(level)[0]])
+  assert.deepEqual([pops, told(it, 'fainted').length, xpOf('charizard')], [1, 1, paid(level)[0]])
 })
 
 test('XP that come late while nobody can see the strip are told in a message, once', async t => {
@@ -595,7 +592,7 @@ test('the end of a visit is told once: when all has played, or in one message wh
     await fells(it)
     if (cut === 'window') await it.window(true)
     if (cut === 'hide') await it.hide()
-    const end = `The wild ${name} fainted and is gone. +${level} XP for each of your party.`
+    const end = `The wild ${name} fainted. +${level} XP for each of your party.`
     if (!cut) {
       await until(() => it.glance().plays === 'xp', 'the XP play')
       await until(() => it.glance().plays !== 'xp' || assert.deepEqual(it.toasts, []), 'they have played')

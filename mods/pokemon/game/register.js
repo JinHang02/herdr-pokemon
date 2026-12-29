@@ -24,6 +24,7 @@ import {
   dueStages,
   evolvedForm,
   genderOf,
+  genderRateOf,
   isHoldItem,
   nextStages,
   pokeapiForm,
@@ -141,6 +142,7 @@ import {
   xpForLevel,
   xpToNext,
 } from './save.js'
+import * as wording from './told.js'
                                                                              
 import { EVOLUTION_STYLES, isEvolutionStyle } from './evolution-style.js'
                                                        
@@ -1097,8 +1099,12 @@ async function setLead($                 , query        )                  {
     }
     const s = recordSeen(latest, caught.species, caught.isShiny, Date.now())
     isCaught = true
-    text = `${caught.isShiny ? '✨ Shiny! ' : ''}A wild ${displayName(caught.species, caught.form)} (Lv ${levelNow(caught)}) appeared! It's your new lead.`
-    if (gone) text += ` ${nameOf(gone)} (Lv ${levelWithLedger(gone)}) went into the PC Box.`
+    text = wording.newLead({
+      name: displayName(caught.species, caught.form),
+      level: levelNow(caught),
+      isShiny: caught.isShiny,
+      ...(gone ? { boxed: `${nameOf(gone)} (Lv ${levelWithLedger(gone)})` } : {}),
+    })
     return {
       ...s,
       party: [caught, ...s.party.slice(1)],
@@ -1126,7 +1132,7 @@ async function addMember($                 , query        )                  {
   const name = displayName(caught.species, caught.form)
   let text = ''
   await mutate($, s => {
-    text = `${caught.isShiny ? '✨ Shiny! ' : ''}${name} (Lv ${levelNow(caught)}) joined your party!`
+    text = wording.added(name, levelNow(caught), caught.isShiny)
     if (s.party.length >= MAX_PARTY) text = `Your party is full (${MAX_PARTY}). ${MAKE_ROOM}`
     else return { ...recordSeen(s, caught.species, caught.isShiny, Date.now()), party: [...s.party, caught] }
     return s
@@ -1157,12 +1163,11 @@ async function leadOwned($                 , query        )                     
     if (!m) return s
     isMoved = true
     if (spot.place === 'party') {
-      text = `${nameOf(m)} leads the party now (Lv ${lv(m)}).`
+      text = wording.leads(nameOf(m), lv(m))
       return { ...s, party: [m, ...s.party.filter((_, i) => i !== spot.at)] }
     }
     const old = s.party[0]
-    text = `${nameOf(m)} (Lv ${lv(m)}) came out of the PC Box to lead your party.`
-    if (old) text += ` ${nameOf(old)} (Lv ${lv(old)}) went into the PC Box.`
+    text = wording.outToLead(nameOf(m), lv(m), old && `${nameOf(old)} (Lv ${lv(old)})`)
     return {
       ...s,
       party: [m, ...s.party.slice(1)],
@@ -1233,7 +1238,7 @@ async function addFromBox($                 , query        )                    
     const m = box[spot.at]
     if (!m) return s
     isMoved = true
-    text = `${nameOf(m)} came out of the PC Box and joined your party!`
+    text = wording.outOfBox(nameOf(m))
     return { ...s, party: [...s.party, m], box: box.filter((_, i) => i !== spot.at) }
   })
   if (isMoved) {
@@ -1258,11 +1263,11 @@ async function askRelease($                 , typed        )                  {
   const isParty = spot.place === 'party'
   const m = (isParty ? save.party : (save.box ?? []))[spot.at] 
   if (isParty && save.party.length === 1) return 'Pick a new lead first.'
-  if (/no/i.test(answer)) return `Nothing changed: ${nameOf(m)} stays with you.`
+  if (/no/i.test(answer)) return wording.stays(nameOf(m))
   if (answer && asked === m.id) return releaseOne($, memberQuery(m), 'release')
   releasing = m.id
   const where = `Lv ${levelWithLedger(m)}, ${isParty ? 'party' : 'PC Box'}`
-  return `Release ${nameOf(m)} (${where}) back to the wild? This can't be undone. release ${query} yes lets it go, release ${query} no keeps it.`
+  return wording.releaseAsked(nameOf(m), where, query)
 }
 
 // `/pokemon release <name> [n]` (or `remove`): that one, from the party or the PC box, goes back to the wild, with no
@@ -1301,7 +1306,7 @@ async function depositMember($                 , query        )                 
       text = 'That would leave your party empty. Pick a new lead with /pokemon <name> instead.'
     else if (m && isBoxFull(s)) text = `${BOX_FULL} ${nameOf(m)} stays in your party. ${MAKE_ROOM}`
     else if (m) {
-      text = `${nameOf(m)} (Lv ${levelWithLedger(m)}) went into the PC Box.`
+      text = wording.toBox(nameOf(m), levelWithLedger(m))
       return { ...s, party: s.party.filter((_, i) => i !== at), box: [...(s.box ?? []), m] }
     }
     return s
@@ -1348,7 +1353,7 @@ async function giveItem($                 , args        )                  {
     return answerSoon(
       $,
       evolveMember($, spot.member.id, false, item.id, undefined, into ? { into, as } : undefined),
-      `Giving the ${item.name} to ${name}: what it does shows ${whenShown()}.`,
+      wording.giving(item.name, name, whenShown()),
     )
   }
   return answer
@@ -1672,7 +1677,7 @@ async function evolveByName($                 , query        )                  
           into: slug(rest.join(' ')),
           as: firstWords(n),
         }),
-        `Evolving ${callOf(spot.member)}: what it comes to shows ${whenShown()}.`,
+        wording.evolving(callOf(spot.member), whenShown()),
       )
     // Words that name one of yours without the level asked: no one of them is at it, which says more than the longer
     // name's answer (`eevee lv 50 espeon`).
@@ -1823,7 +1828,7 @@ async function announceReady($                 ) {
   const there = (await read($, party)).map(d => d.key)
   for (const m of told) {
     const how = there.includes(m.id) ? ' Click it in the strip, then EVOLVE.' : ''
-    $.ui.toast(`${m.isShiny ? 'Shiny ' : ''}${callOf(m)} is ready to evolve!${how}`, { timeoutMs: 6000 })
+    $.ui.toast(wording.ready(callOf(m), m.isShiny, how), { timeoutMs: 6000 })
   }
 }
 
@@ -1898,8 +1903,8 @@ const whenShown = () => (isEvolutionAhead() ? 'after the one on screen' : 'in a 
 function goneText(s      , m        , given         ) {
   const name = callOf(m)
   return s.party.some(p => p.id === m.id)
-    ? `${name} already evolved.`
-    : `${name} is no longer in your party.${given ? ` Your ${itemName(given)} is still in your Bag.` : ''}`
+    ? wording.alreadyEvolved(name)
+    : wording.leftParty(name, given && itemName(given))
 }
 
 // A member's gender, rolled from its species' ratio and saved when it has none yet (kept through evolutions when the
@@ -1907,7 +1912,7 @@ function goneText(s      , m        , given         ) {
 async function settleGender($                 , member        )                  {
   if (member.gender !== undefined) return member.gender
   const { genderRate } = await evolutionsOf($, member)
-  let gender = genderOf(genderRate, undefined)
+  let gender = genderOf(genderRateOf(member.form, genderRate), undefined)
   const isIt = (m        ) => m.id === member.id && m.species === member.species
   await mutate($, s => {
     const was = s.party.find(isIt)?.gender
@@ -1977,7 +1982,7 @@ async function evolveNow(
       return displayName(species, form)
     }
     const pickOne = (ps          ) => ({
-      text: `${name} can evolve into ${orList(ps.map(labelOf))}.\nPick one: /pokemon evolve ${ask?.as ?? spell(member)} <name>`,
+      text: wording.pickEvolution(name, orList(ps.map(labelOf)), ask?.as ?? spell(member)),
     })
     const picks = [...new Set(allowed.map(pickOf))]
     let choices = allowed
@@ -2014,14 +2019,14 @@ async function evolveNow(
         const wanted = speciesName(slug(into))
         const isShed = stages.some(s => s.way.kind === 'shed' && s.species === slug(into))
         return {
-          text: `${name} can't evolve into ${wanted}. It can evolve into ${orList((allowed.length ? picks : all).map(labelOf))}.${isShed ? ` ${wanted} comes along if there is room.` : ''}`,
+          text: wording.notInto(name, wanted, orList((allowed.length ? picks : all).map(labelOf)), isShed),
         }
       }
       // A branch it has, but not now: how it gets there.
       if (named.length && options.some(isNamed) && !due.length) {
         const ways = evolvesText(withTime({ ...member, next: options.filter(isNamed) }, times))
         const label = look ? displayName(look.species, look.form) : orList(named.map(labelOf))
-        return { text: `${name} ${ways.replace(/^evolves/, `evolves into ${label}`)}.` }
+        return { text: wording.itsWays(name, ways.replace(/^evolves/, `evolves into ${label}`)) }
       }
       if (duePicks.length > 1) return pickOne(duePicks)
       choices = due
@@ -2049,9 +2054,11 @@ async function evolveNow(
         const way = byItem[0]?.way
         const time = way?.kind === 'item' ? way.time : undefined
         return {
-          text: time
-            ? `${name} can use ${withArticle(itemName(given))} only ${TIME_TEXT[time]}${time === 'full-moon' ? untilFullMoon(context) : ''}.`
-            : `${name} can't use ${withArticle(itemName(given))}.`,
+          text: wording.noUse(
+            name,
+            withArticle(itemName(given)),
+            time && `${TIME_TEXT[time]}${time === 'full-moon' ? untilFullMoon(context) : ''}`,
+          ),
         }
       }
       // Of a male Combee: how a female does.
@@ -2059,10 +2066,10 @@ async function evolveNow(
       const only = all[0] && onlyFor(member.species, member.form, all[0])
       return {
         text: options.length
-          ? `${name} ${evolvesText(withTime({ ...member, next: stages }, times))}.`
+          ? wording.itsWays(name, evolvesText(withTime({ ...member, next: stages }, times)))
           : only
-            ? `${name} ${evolvesText({ ...member, next: all })}, ${only} only.`
-            : `${name} doesn't evolve in this game.`,
+            ? wording.itsWays(name, `${evolvesText({ ...member, next: all })}, ${only} only`)
+            : wording.neverEvolves(name),
       }
     }
     const form = formOf(next)
@@ -2081,7 +2088,7 @@ async function evolveNow(
       const grown = withTime({ ...latest, xp: latest.xp + (extra[member.id] ?? 0), next: stages }, times)
       return dueIn(s, grown, later).includes(next)
     }
-    const notDue = () => `${name} ${evolvesText(withTime({ ...member, next: stages }, times))}.`
+    const notDue = () => wording.itsWays(name, evolvesText(withTime({ ...member, next: stages }, times)))
     if (!isStillDue(save)) return { text: notDue() }
     const { next: _, ...rest } = member
     const evolved         = { ...rest, species: next.species, form, isShiny, evolutions: member.evolutions + 1 }
@@ -2107,18 +2114,18 @@ async function evolveNow(
     if (!shows) await update($, party, list => list.map(m => (m.key === member.id ? mon : m)))
     if (isPreview && shows) {
       // A screen leaves the lead as it is; it only waits, like any screen, for a visitor to go.
-      const what = `${name} evolving into ${newName} in the ${shows.style} style`
+      const what = wording.intoWhat(name, newName, shows.style)
       const isWaiting = isVisited()
       const isBehind = isEvolutionAhead()
       queueScreen($, shows)
       const text = isWaiting
-        ? `A wild ${wild?.mon.name ?? 'Pokémon'} is out: ${what} plays once it has gone.`
-        : `Previewing ${what}${isBehind ? ', after the one on screen' : ''}.`
+        ? wording.previewWaits(wild?.mon.name ?? 'Pokémon', what)
+        : wording.previewScreen(what, isBehind ? ', after the one on screen' : '')
       return { text, isShown: true }
     }
     if (isPreview) {
       $.clock.after(7500, () => background($, refreshParty($)))
-      const text = `Previewing ${name} evolving into ${newName}; it changes back in a few seconds.`
+      const text = wording.preview(name, newName)
       // The style asked for needs the screen.
       return { text: style ? `No room for the ${style} screen here. ${text}` : text, isShown: true }
     }
@@ -2166,7 +2173,7 @@ async function evolveNow(
     await mutate($, change, true)
     // Its new form is ready only once the next check says so.
     if (!outcome) readyKeys.delete(readyKey(member))
-    const said = `What? ${name} evolved into ${newName}!${aside}`
+    const said = wording.evolved(name, newName, aside)
     // The screen tells what it became, and draws the party again, when it ends.
     if (shows && !outcome) queueScreen($, { ...shows, said })
     else {
@@ -2177,13 +2184,13 @@ async function evolveNow(
     if (outcome) return { text: outcome }
     background($, learnEvolutions($))
     return {
-      text: shows ? `What? ${name} is evolving!` : `${name} evolved into ${newName}!${aside}`,
+      text: shows ? wording.isEvolving(name) : wording.nowEvolved(name, newName, aside),
       isShown: true,
     }
   } catch (err) {
     if (!isPreview) await report($, err)
     return {
-      text: `${name} couldn't evolve right now: ${err instanceof Error ? err.message : String(err)}`,
+      text: wording.cantEvolveNow(name, err instanceof Error ? err.message : String(err)),
       // The report has told it.
       isShown: !isPreview,
     }
@@ -2322,7 +2329,7 @@ async function spawnWild($                 , query = '', isOwn = false)         
     closeMart($)
     closeMenu($)
     const text = welcome() 
-    $.ui.toast(text, { timeoutMs: /ball\.$/i.test(text) ? 3000 : LONG_TOAST_MS })
+    $.ui.toast(text, { timeoutMs: asksClick.get(text) .isShort ? 3000 : LONG_TOAST_MS })
     await mutate($, s => recordSeen(s, pick.species, isShiny, Date.now()))
   } catch (err) {
     await report($, err)
@@ -2336,24 +2343,52 @@ const orFight = () => {
 }
 
 /**
+ * The texts that ask for a click, noted as they are made: who has to be there still for one that waited, if anyone, and
+ * whether there is so little to read that it goes early.
+ */
+export const asksClick = new Map                                             ()
+
+/** What is told as `name` steps out, in one line. `ball` has its article; `waits` and `better` name a ball. */
+export function askText(of   
+              
+               
+                   
+              
+               
+                
+                 
+ )         {
+  const { name, level, isShiny, ball, lead, waits, better } = of
+  const weaken = lead ? `, or click ${lead} to weaken it first` : ''
+  const more = waits ? ` Your ${waits}.` : better ? ` ${better[0] .toUpperCase()}${better.slice(1)} is better now.` : ''
+  const text = `${isShiny ? '✨ Shiny! ' : ''}A wild ${name}, Lv ${level}! Click it to throw ${ball}${weaken}.${more}`
+  asksClick.set(text, { who: `${name}, Lv ${level}`, isShort: !lead && !more })
+  return text
+}
+
+/**
  * What is told of the visitor that stepped out: the ball a click throws now, and why where that isn't the one in use, or
  * which other of yours would do better. Null with nobody there.
  */
 export function welcome()                {
   if (!wild) return null
   const { name, isShiny } = wild.mon
-  const told = `${isShiny ? '✨ Shiny! ' : ''}A wild ${name} (Lv ${wild.level}) appeared! Click it to throw`
+  const lead = save.party[0]
+  const told = { name, level: wild.level, isShiny, ...(hasFought || !lead ? {} : { lead: callOf(lead) }) }
   const balls = ballSign()
-  if (!balls) return `${told} a ball${orFight()}.`
+  if (!balls) return askText({ ...told, ball: 'a ball' })
   const rowOf = (id        ) => balls.rows.find(r => r.id === id) 
   const [flies, mine] = [rowOf(balls.next), rowOf(balls.inUse)]
   const better = balls.rows
     .filter(r => r.count && r.on && r.chance  > flies.chance )
     .sort((a, b) => b.chance  - a.chance )[0]
-  const more = !mine.off
-    ? better && ` Your ${better.name} is better now: ${better.on}.`
-    : ` Your ${mine.name} waits ${BALLS[mine.id] .waits}.`
-  return `${told} ${withArticle(flies.name)}${orFight()}.${more ?? ''}`
+  return askText({
+    ...told,
+    ball: withArticle(flies.name),
+    ...(mine.off
+      ? { waits: `${mine.name} waits ${BALLS[mine.id] .waits}` }
+      : better && { better: withArticle(better.name) }),
+  })
 }
 
 // A click with a visitor there: on it, or beside all, a ball flies; on one of the party its moves open. What is open
@@ -2449,7 +2484,7 @@ async function keepCatch($                 , it       ) {
     } catch (err) {
       // It may be there already: only a read of the save can tell.
       it.isUnknown ||= isUnsure(err)
-      if (!it.isUnknown) return end(`${mon.name} couldn't be kept: the save can't be written now.`)
+      if (!it.isUnknown) return end(wording.notKept(mon.name))
       await $.clock.sleep(1000)
     }
   if (isStray) return end(ranOff(visitor, save.journey.current), true)
@@ -2467,7 +2502,13 @@ function showCatch($                 ) {
   // In neither, it was released before the ball had shut.
   const isInParty = save.party.some(m => m.id === caught.id)
   const where = isInParty ? ' It joined your party.' : isOwned(save, caught.id) ? ' It was sent to the PC Box.' : ''
-  const text = `Gotcha! ${mon.isShiny ? '✨ Shiny ' : ''}${mon.name} (Lv ${visitor.level}) was caught!${where}${noneLeft(it)}`
+  const text = wording.caughtOne({
+    name: mon.name,
+    level: visitor.level,
+    isShiny: mon.isShiny,
+    where,
+    ball: noneLeft(it),
+  })
   $.ui.toast(text, { timeoutMs: LONG_TOAST_MS })
   feel('cheer')
   if (isInParty)
@@ -2480,7 +2521,7 @@ function showCatch($                 ) {
 const isStrayIn = (visitor         , current          )          =>
   visitor.isRandom && regionOf(visitor.pick.species)?.id !== current
 const ranOff = (visitor         , current          )         =>
-  `The wild ${visitor.mon.name} ran off: you're in ${regionById(current).name} now.`
+  wording.ranOffTo(visitor.mon.name, regionById(current).name)
 
 function dismissStrayVisitor($                 ) {
   // One being kept is seen to there.
@@ -2534,7 +2575,9 @@ async function breakFree($                 , it         , ball        , flees   
   // The next ball may have caught it by then, or it broke out of that too.
   if (!(more || weaken) || (!flees && (wild?.mon !== it.mon || wild.broke !== nth))) return
   const canThrow = !flees && (!pitch || pitch.phase === 'burst')
-  const text = `${it.mon.name} ${flees ? 'ran away.' : 'broke free!'}${more}${weaken || (canThrow ? ' Click it to try again.' : '')}`
+  const again = weaken || (canThrow ? ' Click it to try again.' : '')
+  const text = wording.outOfTheBall(it.mon.name, flees, `${more}${again}`)
+  if (again === ' Click it to try again.') asksClick.set(text, {})
   $.ui.toast(text, { timeoutMs: LONG_TOAST_MS })
 }
 
@@ -2597,7 +2640,7 @@ function openRow($                 , id        ) {
   closeRow($)
   $.ui.invalidate('ui.render')
   if (isOpen) return
-  if (bout?.downs.includes(id)) return say(id, `${callOf(m)} rests until ${wild.mon.name} is gone.`, 2200)
+  if (bout?.downs.includes(id)) return say(id, wording.rests(callOf(m), wild.mon.name), 2200)
   row = { id, at: tickNo }
   bout ??= { wild: FULL, hp: new Map(), downs: [] }
   showFight()
@@ -2622,7 +2665,7 @@ function attack($                 , id        ) {
   if (!move) return
   const [name, foeName] = [callOf(m), wild .mon.name]
   const { times, takes } = hitOf(move, own, foe)
-  if (!takes) return say(m.id, `It doesn't affect ${foeName}.`, 1500)
+  if (!takes) return say(m.id, wording.noEffect(foeName), 1500)
   if (wouldAsk(takes)) {
     if (!askedFor(id)) return void (row.asks = { move: id, at: tickNo })
     // Two quick clicks are one.
@@ -2643,10 +2686,10 @@ function attack($                 , id        ) {
   const left = Math.max(0, now.wild - takes)
   const effect = (n        , plain        ) =>
     n > 1 ? "It's super effective!" : n < 1 ? "It's not very effective…" : plain
-  const used = `${name} used ${move.name}!`
+  const used = wording.usedMove(name, move.name)
   const back = left ? hitBack(foe, own) : null
   const tip = () => {
-    if (isFirst) say(m.id, `${foeName} is easier to catch now: click it to throw!`, 3000)
+    if (isFirst) say(m.id, wording.easier(foeName), 3000)
   }
   const ours       = {
     play: { kind: 'hit', by: 'party', actor, type: move.type, isFar: move.isFar, times },
@@ -2660,7 +2703,7 @@ function attack($                 , id        ) {
   if (!left) return void enqueue($, ours, defeat($))
   if (!back) return void enqueue($, ours)
   const hp = Math.max(0, (now.hp.get(m.id) ?? FULL) - back.takes)
-  const answer = `${foeName} hits back with ${back.move.name}!`
+  const answer = wording.hitsBack(foeName, back.move.name)
   const theirs       = {
     play: { kind: 'hit', by: 'wild', actor, type: back.move.type, isFar: back.move.isFar, times: back.times },
     start: () => say(m.id, answer),
@@ -2678,7 +2721,7 @@ function attack($                 , id        ) {
       row = null
     },
     end: () => {
-      if (!isAllDown()) say(m.id, `${name} fainted. It's only resting.`, 1800)
+      if (!isAllDown()) say(m.id, wording.onlyResting(name), 1800)
     },
   })
 }
@@ -2697,7 +2740,7 @@ function defeat($                 )       {
     end: () => {
       wild = null
       status = { ...status, wild: null }
-      if (!isOwn) return tell($, `${gone(win)} No XP: you called it with a command.`)
+      if (!isOwn) return tell($, wording.noXp(win.name, 'you called it with a command.'))
       // A new start has taken over.
       win = wins.find(w => w.id === id) 
       win.isGone = true
@@ -2706,7 +2749,6 @@ function defeat($                 )       {
     },
   }
 }
-const gone = ({ name }     ) => `The wild ${name} fainted and is gone.`
 // None of those who fought is left once a new game was started over there: its party has no part in it.
 const isOurs = (s      , { levels }     ) => [...levels.keys()].some(id => isOwned(s, id))
 async function payWin($                 , win     ) {
@@ -2718,9 +2760,9 @@ async function payWin($                 , win     ) {
 function tellWin($                 , win     ) {
   if (!win.isGone || win.isPaid === undefined) return
   wins = wins.filter(w => w !== win)
-  if (!win.isPaid) return tell($, `${gone(win)} No XP: the save can't be written now.`)
-  if (!isOurs(save, win)) return win.isTold ? undefined : tell($, gone(win))
-  if (!win.isTold) news.push(`${gone(win)} +${win.xp} XP for each of your party.`)
+  if (!win.isPaid) return tell($, wording.noXp(win.name, "the save can't be written now."))
+  if (!isOurs(save, win)) return win.isTold ? undefined : tell($, wording.gone(win))
+  if (!win.isTold) news.push(wording.xpEach(win.name, win.xp))
   showXp($, win)
 }
 
@@ -2730,7 +2772,7 @@ async function tellLate($                 , win     ) {
   while (steps.length)
   if (!wins.includes(win)) return
   win.isTold = true
-  tell($, `${gone(win)} The XP follow as soon as your party can be reached.`)
+  tell($, wording.xpLater(win.name))
 }
 
 // Over those who were there.
@@ -2748,8 +2790,8 @@ function showXp($                 , { name, xp, levels: was, isTold }     ) {
     },
     end: isSeen => {
       if (isSeen) return
-      if (isTold) news.push(`The XP for the wild ${name} are here: +${xp} for each of your party.`)
-      news.push(...levels.map(({ m, level }) => `${callOf(m)} is Lv ${level} now. Its hits take more.`))
+      if (isTold) news.push(wording.xpCame(name, xp))
+      news.push(...levels.map(({ m, level }) => wording.levelled(callOf(m), level)))
     },
   })
 }
@@ -2764,15 +2806,12 @@ function escape($                 ) {
     land: () => {
       const { next, rows } = ballsHere()
       const isLate = wish === WILD_KEY
-      say(
-        last,
-        isLate ? `Too late for your ${rows.find(r => r.id === next) .name}! ${name} runs away.` : `${name} runs away!`,
-      )
+      say(last, isLate ? wording.tooLate(rows.find(r => r.id === next) .name, name) : wording.runsAway(name))
     },
     end: isSeen => {
       wild = null
       status = { ...status, wild: null }
-      if (!isSeen) news.push(`${name} got away. Your party was only resting.`)
+      if (!isSeen) news.push(wording.gotAway(name))
     },
   })
 }
@@ -3108,7 +3147,7 @@ const notShowing = () =>
 function martRefusal()                {
   if (!band || save.isOff) return `The PokéMart needs the Pokémon strip, and ${notShowing()}`
   // The visitor would go on walking under the Mart, out of reach: no Mart while it's out (the button hides then too).
-  if (isVisited()) return `A wild ${wild?.mon.name ?? 'Pokémon'} is out: catch it or let it go first.`
+  if (isVisited()) return wording.isOut(wild?.mon.name ?? 'Pokémon')
   if (dialog) return 'A dialog is open: answer it or close it (x) first.'
   if (screen) return 'An evolution is on screen: the PokéMart opens once it ends.'
   return null
@@ -3195,8 +3234,7 @@ async function chooseCommand($                 , word        )                  
     openDueDialog($)
     return `Choose your ${r.name} starter: /pokemon choose ${starterWords(r)}`
   }
-  if (!r.starters.includes(species))
-    return `${speciesName(species)} isn't one of ${r.name}'s starters: /pokemon choose ${starterWords(r)}`
+  if (!r.starters.includes(species)) return wording.notStarter(speciesName(species), r.name, starterWords(r))
   const asked = dialog?.kind === 'starter' && dialog.region === id ? dialog : null
   return chooseStarterNow($, asked, id, species)
 }
@@ -3283,7 +3321,7 @@ function reconcileDialog($                 ) {
   const choice = save.journey.starters[r.id]
   if (choice === 'due') return
   closeDialog($)
-  if (choice) $.ui.toast(`${speciesName(choice.species)} was chosen as your ${r.name} starter elsewhere.`)
+  if (choice) $.ui.toast(wording.chosenElsewhere(speciesName(choice.species), r.name))
 }
 
 const dialogProps = (d        , columns        , rows        )              =>
@@ -4202,14 +4240,14 @@ async function play($                 , args        )                  {
     return answerSoon(
       $,
       evolveMember($, lead?.id ?? '', true, undefined, asked),
-      `Previewing ${name} evolution${asked || canScreen() ? ` in the ${asked ?? styleOf(save)} style` : ''} ${whenShown()}.`,
+      wording.previewOwn(name, asked || canScreen() ? ` in the ${asked ?? styleOf(save)} style` : '', whenShown()),
     )
   } else if (words[0] === 'wild') {
     // One visitor at a time: a second call doesn't bring (or claim) another.
-    if (wild && status.wild) return `${wild.mon.name} is still here.`
+    if (wild && status.wild) return wording.stillHere(wild.mon.name)
     const said = await spawnWild($, words.slice(1).join(' '))
     if (said) return said
-    return wild ? `A wild ${wild.mon.name} wanders by.` : 'No wild Pokémon showed up.'
+    return wild ? wording.wanders(wild.mon.name) : 'No wild Pokémon showed up.'
   } else
     return `Try one of: ${[...ANIMATION_ABOUT.map(([word]) => word), '/pokemon-play evolve', 'wild', ...PHASES, ...LANDSCAPES, ...WEATHERS, 'moon', 'full moon'].join(', ')}.`
   return `Playing ${name}.`
@@ -4673,7 +4711,7 @@ export const register           = on => {
     // Gone from the party (another window released or boxed it, and this one has caught up): it closes, saying so.
     if (menu && !member) {
       closeMenu($)
-      $.ui.toast(`${menuName} left the party, so the menu closed.`)
+      $.ui.toast(wording.leftMenu(menuName))
     }
     const rows = budget + headroom
     status = {

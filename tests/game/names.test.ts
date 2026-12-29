@@ -25,7 +25,7 @@ test(
       party: [member('pikachu', { id: 'p', xp: xpForLevel(22), heldItem: 'lucky-egg' }), member('eevee', { id: 'e' })],
     })
     expect(await cmd($, 'pokemon', 'charmander')).toMatch(
-      /^(✨ Shiny! )?A wild Charmander \(Lv \d+\) appeared! It's your new lead\. Pikachu \(Lv 22\) went into the PC Box\.$/,
+      /^(✨ Shiny! )?A wild Charmander, Lv \d+! It's your new lead\. Pikachu \(Lv 22\) went into the PC Box\.$/,
     )
     const s = w.saveNow()
     expect(s.party.map(m => m.species)).toEqual(['charmander', 'eevee'])
@@ -186,10 +186,10 @@ test(
     expect(await cmd($, 'pokemon', 'release zygarde 10')).toMatch(/^No zygarde 10 in your party or PC Box\./)
     const said = (text: string) => text.replaceAll('✨ ', '').replace(/Lv \d+/g, 'Lv ?')
     expect(said(await cmd($, 'pokemon', 'zygarde 10'))).toBe(
-      "A wild Zygarde (10) (Lv ?) appeared! It's your new lead. Pikachu (Lv ?) went into the PC Box.",
+      "A wild Zygarde (10%), Lv ?! It's your new lead. Pikachu (Lv ?) went into the PC Box.",
     )
     expect(said(await cmd($, 'pokemon', hintOf(list, 2).replace(/^release /, '')))).toBe(
-      'Zygarde (Lv ?) came out of the PC Box to lead your party. Zygarde (10) (Lv ?) went into the PC Box.',
+      'Zygarde (Lv ?) came out of the PC Box to lead your party. Zygarde (10%) (Lv ?) went into the PC Box.',
     )
     expect(w.saveNow().party.map(m => m.id)).toEqual(['z2'])
     expect(w.saveNow().box?.map(m => `${m.species}:${m.form}`)).toEqual([
@@ -243,7 +243,7 @@ for (const [owned, saved] of plainOnes)
       const w = await begin($, on, saved)
       const ids = [...saved.party, ...(saved.box ?? [])].map(m => m.id)
       expect(await cmd($, 'pokemon', 'shiny eevee')).toMatch(
-        /^✨ Shiny! A wild Eevee \(Lv \d+\) appeared! It's your new lead\. Pikachu \(Lv 20\) went into the PC Box\.$/,
+        /^✨ Shiny! A wild Eevee, Lv \d+! It's your new lead\. Pikachu \(Lv 20\) went into the PC Box\.$/,
       )
       const s = w.saveNow()
       expect(s.party[0]?.isShiny).toBe(true)
@@ -494,7 +494,7 @@ test(
     expect(await cmd($, 'pokemon-play', 'wild shiny pikchu')).toBe(
       'Did you mean Pikachu? Run /pokemon-play wild shiny pikachu',
     )
-    expect(w.toasts.filter(t => t.includes('appeared'))).toEqual([])
+    expect(w.toasts.filter(t => t.includes('A wild '))).toEqual([])
     expect(await cmd($, 'pokemon-play', 'wild porygon 2')).toBe('A wild Porygon2 wanders by.')
   },
 )
@@ -505,7 +505,7 @@ test('/pokemon-play wild shiny <name> brings a shiny one, as /pokemon shiny <nam
   await mountBand($ as never)
   expect(await cmd($, 'pokemon-play', 'wild pikachu shiny')).toBe('A wild Pikachu wanders by.')
   expect(w.toasts).toContainEqual(
-    expect.stringMatching(/^✨ Shiny! A wild Pikachu \(Lv \d+\) appeared! Click it to throw a ball\.$/),
+    expect.stringMatching(/^✨ Shiny! A wild Pikachu, Lv \d+! Click it to throw a ball\.$/),
   )
   expect(w.saveNow().dex.pikachu?.shiny).toBe(1)
 })
@@ -543,7 +543,7 @@ test(
       'Bye bye, Rattata (Alola) (Lv 17, PC Box)! It went back to the wild.',
     )
     expect((await cmd($, 'pokemon', 'rattata')).replace(/^✨ /, '')).toMatch(
-      /^A wild Rattata \(Lv \d+\) appeared! It's your new lead\./,
+      /^A wild Rattata, Lv \d+! It's your new lead\./,
     )
     expect(w.saveNow().box?.map(m => m.id)).toEqual(['a1', 'p'])
   },
@@ -590,7 +590,7 @@ test(
     })
     const numbers = (text: string) =>
       text.split('\n').flatMap(l => (/^ {2}#(\d+) /.exec(l)?.[1] ? [Number(/\d+/.exec(l)?.[0])] : []))
-    expect((await cmd($, 'pokemon', 'box zygarde 10')).split('\n')[0]).toBe('Zygarde (10) in your PC Box (1 of 11):')
+    expect((await cmd($, 'pokemon', 'box zygarde 10')).split('\n')[0]).toBe('Zygarde (10%) in your PC Box (1 of 11):')
     expect(numbers(await cmd($, 'pokemon', 'box porygon 2'))).toEqual([3])
     expect(numbers(await cmd($, 'pokemon', 'box porygon'))).toEqual([2])
     const fives = await cmd($, 'pokemon', 'box eevee lv 25')

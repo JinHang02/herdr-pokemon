@@ -304,7 +304,7 @@ test("the timer's visitor due while a screen plays comes as soon as it has ended
   // The first visitor is due ten minutes after the band is first drawn: here, four seconds into the screen.
   for (let i = 0; i < 9; i++) await w.clock.advance(60_000)
   await w.clock.advance(60_000 - 4000)
-  const appeared = () => w.toasts.some(t => /A wild .+ appeared! Click it to throw a ball\.$/.test(t))
+  const appeared = () => w.toasts.some(t => /A wild .+! Click it to throw a ball\.$/.test(t))
   expect(appeared()).toBe(false)
   await cmd($, 'pokemon', 'give water stone eevee')
   const seen: { kind: string; isOut: boolean }[] = []
@@ -341,7 +341,7 @@ test(
     await watch(w.clock, band, 3000)
     // The visitor's draw runs on real time: a busy machine may ask for its sprite only after the fake clock moved on.
     await until($, () => stalled !== '')
-    const appeared = () => w.toasts.filter(t => /A wild .+ appeared! Click it to throw a ball\.$/.test(t))
+    const appeared = () => w.toasts.filter(t => /A wild .+! Click it to throw a ball\.$/.test(t))
     expect(await cmd($, 'pokemon', 'give water stone eevee')).toBe('What? Eevee is evolving!')
     await w.clock.advance(300)
     expect((await look(band)).kind).toBe('screen')

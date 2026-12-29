@@ -95,7 +95,7 @@ test('the first partner of every region: each by its name and types, asked for b
         box: [],
       } as unknown as Desk)!
       for (const words of [title, text, keep, yes])
-        assert.ok(ask.texts.includes(words), `as in the Region window: ${words}`)
+        assert.ok(ask.texts.join('\n').includes(words), `as in the Region window: ${words}`)
       assert.match(ask.root.accessibility_label[0], new RegExp(`Choose ${name}\\?.*${of.name}.*You choose once`))
       assert.deepEqual(
         [...ask.parts.keys()].filter(id => /^ask-(yes|no)$/.test(id)),

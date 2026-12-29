@@ -542,8 +542,8 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | Found by nickname, by an unseen one's whole name; nobody found             | window-dex:104, 114, 109 | dex-mochi, dex-greninja, dex-nobody | ok     |
 | Only the unseen, and what opens the next region                            | window-dex:120, 123      | dex-unseen                          | ok     |
 | One region, and all 905 at once                                            | window-dex:130, 139, 142 | dex-regions, dex-all                | ok     |
-| A family of nine, all of it reached by keys, and a stone's way to the Mart | window-dex:253, 254, 152 | dex-eevee, dex-small-eevee-end      | ok     |
-| Evolves after its question                                                 | window-dex:205, 211, 215 | dex-question, dex-evolved           | ok     |
+| A family of nine, all of it reached by keys, and a stone's way to the Mart | window-dex:254, 255, 152 | dex-eevee, dex-small-eevee-end      | ok     |
+| Evolves after its question                                                 | window-dex:206, 212, 216 | dex-question, dex-evolved           | ok     |
 
 ### PC Box
 

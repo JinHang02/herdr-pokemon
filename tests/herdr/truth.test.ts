@@ -176,11 +176,12 @@ test('the Pokédex and the map count the same, and the next ticket is on sale on
     const met = (from: number, to: number) => NAMES.slice(from, to).filter(n => save.dex[n])
     const caught = (from: number, to: number) => met(from, to).filter(n => save.dex[n]!.caught)
     draw('dex', { at: '1', region: 'all' })
-    says(`${met(0, 905).length}`, 'of 905 seen,', `${caught(0, 905).length}`, 'caught')
+    const [all, known] = [met(0, 905).length, caught(0, 905).length]
+    says(...['905', 'All', `${905 - all}`, 'Not seen', `${all - known}`, 'Seen, not caught', `${known}`, 'Caught'])
     const here = TRAVEL_REGIONS.findIndex(r => r.id === save.journey.current)
     const [from, to] = [LAST[here - 1] ?? 0, LAST[here]!]
     const texts = draw('region', { at: save.journey.current })
-    says(`${met(from, to).length} of ${to - from} seen, ${caught(from, to).length} caught`)
+    says(`${met(from, to).length}`, 'Seen', `${caught(from, to).length}`, 'Caught', `${to - from}`, 'In all')
     const next = TRAVEL_REGIONS[here + 1]!.name
     const lack = Math.ceil((to - from) * 0.6) - met(from, to).length
     assert.equal(texts.includes(`${next}, on sale`), lack <= 0)
@@ -212,24 +213,26 @@ test('the Mart takes the price from the money, and says what is missing', () =>
 
 // By heart, from the games; one who evolves by trade needs a Linking Cord here.
 const PAGES: Record<string, string[]> = {
-  bulbasaur: ['Evolution', 'Bulbasaur', 'Ivysaur', 'Level 16', 'Venusaur', 'Level 32'],
-  raichu: ['Evolution', 'Pichu', 'Johto', 'Pikachu', 'Friendship', 'Raichu', 'Thunder Stone'],
-  ninetales: ['Evolution', 'Vulpix', 'Ninetales', 'Fire Stone', 'Evolution, Alolan form'],
-  'nidoran-f': ['Evolution', 'Nidoran♀', 'Nidorina', 'Level 16', 'Nidoqueen', 'Moon Stone'],
-  kadabra: ['Evolution', 'Abra', 'Kadabra', 'Level 16', 'Alakazam', 'Linking Cord'],
-  magikarp: ['Evolution', 'Magikarp', 'Gyarados', 'Level 20'],
-  tauros: ['Evolution', "This one doesn't evolve in this game."],
-  umbreon: ['Umbreon', 'Friendship, at night'],
-  lucario: ['Evolution', 'Riolu', 'Lucario', 'Friendship, by day'],
-  snorunt: ['Evolution', 'Snorunt', 'Glalie', 'Level 42', 'Froslass', 'Dawn Stone', 'female only'],
+  bulbasaur: ['Bulbasaur', 'Ivysaur, at Lv 16', 'Venusaur, at Lv 32'],
+  raichu: ['Pichu, in Johto', 'Pikachu, with friendship', 'Raichu, with a Thunder Stone'],
+  ninetales: ['Vulpix', 'Ninetales, with a Fire Stone'],
+  'nidoran-f': ['Nidoran♀', 'Nidorina, at Lv 16', 'Nidoqueen, with a Moon Stone'],
+  kadabra: ['Abra', 'Kadabra, at Lv 16', 'Alakazam, with a Linking Cord'],
+  magikarp: ['Magikarp', 'Gyarados, at Lv 20'],
+  umbreon: ['Umbreon, with friendship at night'],
+  lucario: ['Riolu', 'Lucario, with friendship by day'],
+  snorunt: ['Snorunt', 'Glalie, at Lv 42', 'Froslass, in Sinnoh, with a Dawn Stone, female only'],
 }
 test('the Pokédex tells how each evolves', () => {
   const desk = deskFor(saveOf({ party: [inParty('a', 'mew', 5)], sighted: NAMES }))
+  const pageOf = (species: string) =>
+    drawn(dex, desk, { ...dex.start(desk), at: `${NAMES.indexOf(species) + 1}`, region: 'all' as const }, [1180, 780])
   for (const [species, want] of Object.entries(PAGES)) {
-    const place = { ...dex.start(desk), at: `${NAMES.indexOf(species) + 1}`, region: 'all' as const }
-    const said = drawn(dex, desk, place, [1180, 780]).texts.join(' | ')
+    const steps = [...pageOf(species).parts].filter(([id]) => id.startsWith('step-'))
+    const said = steps.map(([, of]) => of.accessibility_label[0]).join(' | ')
     assert.ok(said.includes(want.join(' | ')), `${species}: ${said}`)
   }
+  assert.ok(pageOf('tauros').texts.includes("Doesn't evolve"))
 })
 
 test('docs/PLAY.md tells the rules with the numbers of the game', () => {

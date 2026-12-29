@@ -52,7 +52,7 @@ for (const [name, save] of Object.entries(TRAITS).filter(([name]) => name !== 'f
           assert.deepEqual(bare, [], where)
           for (const trait of traitsOf(m))
             assert.ok(
-              words.some(w => w.includes(trait)),
+              words.some(w => w.toLowerCase().includes(trait.toLowerCase())),
               `${where}: ${trait} in ${words}`,
             )
         }

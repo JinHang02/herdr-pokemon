@@ -34,7 +34,7 @@ export default async function (box) {
   say('pokemon-play day clear meadow')
 
   await buys('great ball 2', 'You bought 2 Great Balls. They are in use now. ₽22,400 left.')
-  await comes('eevee', /A wild Eevee \(Lv \d+\) appeared! Click it to throw a Great Ball\./)
+  await comes('eevee', /A wild Eevee, Lv \d+! Click it to throw a Great Ball\./)
   shot('balls-welcome')
   for (let tries = 0; tries < 20 && !now().ball; tries++) {
     run('pokemon.click 100 1')
