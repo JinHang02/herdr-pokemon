@@ -664,6 +664,8 @@ export function opener(ui    , el         , { items, row, anchor, ...press }    
                  
                                                          
                 
+                                          
+                    
                 
                          
                              
@@ -749,7 +751,14 @@ export function cardFace(
         .line_height('14px')
         .text_color(muted)
         .child(card.corner ?? '')
-        .when(under, el => el.child(div().font_normal().child(card.under ))),
+        .when(under, el =>
+          el.child(
+            div()
+              .font_normal()
+              .when(card.underSays !== undefined, el => el.id(`under-${card.underSays}`).tooltip(card.underSays ))
+              .child(card.under ),
+          ),
+        ),
     )
     .when(Boolean(card.marks?.length), el =>
       el.child(
@@ -1444,6 +1453,8 @@ export function empty(ui    , { title, text, action }            )          {
               
               
                        
+                                                                                  
+                                     
                                                                                                             
                                                            
                            
@@ -1495,6 +1506,8 @@ export function artwork(ui    , art          )          {
   const facts = (art.facts ?? []).map(({ value, label, icon }) =>
     Math.max(icon ? number : widthOf(value) * number, widthOf(label) * size.text.label),
   )
+  // The sign of those alike stands after them: its picture, words and edges.
+  if (art.more) facts.push(widthOf(art.more.label) * size.text.body + (size.isSmall ? 42 : 48))
   // No word lies on the picture, which is as narrow as leaves room beside the word, or as low as leaves it above.
   // An island fills only a part of its picture: none lies further left or higher in it than this.
   const [left, above] = ui.family === 'region' ? [0.15, 0.48] : [0, 0]
@@ -1552,7 +1565,7 @@ export function artwork(ui    , art          )          {
       .child(icon(name, 15, paint.field))
       .child(label)
   const tags = (art.tags ?? []).map(tag => pill(tag.label, tag.icon, 7, tag.says))
-  const pills = (art.types ?? []).map((type, i) => pill(types[i] , typeIcon(type), 14))
+  const pills = (art.types ?? []).map((type, i) => pill(types[i] , typeIcon(type), 14, art.typeSays?.(types[i] )))
   return div()
     .relative()
     .flex_none()

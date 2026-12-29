@@ -530,7 +530,10 @@ function sheet(hands                    )          {
       name: row.name,
       over: `No. ${no(row.first)} to ${no(row.last)}`,
       isLow: true,
-      ...(isPlain ? { types: row.types } : {}),
+      // Alone they would read as what can be caught now.
+      ...(isPlain
+        ? { types: row.types, typeSays: (type        ) => `${type}: one of the three commonest types in ${row.name}` }
+        : {}),
       ...(it.kind === 'mine'
         ? {
             facts: [

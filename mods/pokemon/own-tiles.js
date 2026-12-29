@@ -396,15 +396,10 @@ function candyTile(hands     , m           , a         , { width, height, isSide
   const count = desk.bag.find(b => b.id === 'rare-candy')?.count ?? 0
   const isTop = m.candy .into.length === 0 && m.toNext === 'max level'
   const why = isTop ? 'Max level' : desk.isResting ? 'Resting' : undefined
-  const name = !count
-    ? isSide || size.isSmall
-      ? 'No candy'
-      : 'No Rare Candy'
-    : isTight
-      ? (why ?? 'Candy')
-      : 'Rare Candy'
-  const isTwoLines = !isTight && count > 0
-  const under = lineOf(ui) + (isTwoLines ? verbOf(ui) : 0)
+  const name = !count ? (isSide || size.isSmall ? 'No candy' : 'No Rare Candy') : isTight ? 'Candy' : 'Rare Candy'
+  // A tight one says why under the name, not in place of it.
+  const isTwoLines = count > 0 && (!isTight || why !== undefined)
+  const under = lineOf(ui) + (isTwoLines ? (isTight ? lineOf(ui) : verbOf(ui)) : 0)
   const side = Math.min(
     isTight ? 38 : isSide ? 64 : 96,
     width - (count ? 16 : 0),
