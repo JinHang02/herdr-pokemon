@@ -287,8 +287,11 @@ export type Around = {
   trouble(): Trouble | null
   /** Null: another one is still on its way, and this one wasn't asked. */
   act(act: Act, id: string): Promise<Answer | null>
-  /** Whether the change `id` was made; if not, it never will be. Fails while nobody can tell. */
-  settle(id: string): Promise<boolean>
+  /**
+   * Whether the change `id` was made; if not, it never will be. Null: it was asked of another party. Fails while nobody
+   * can tell.
+   */
+  settle(id: string): Promise<boolean | null>
   /** Keeps the id of the change on its way, also when the mod is loaded again; null once it is known what became of it. */
   note(id: string | null): void
   noted(): string | null
@@ -715,7 +718,7 @@ export class Windows {
         if (!isMade) this.evolving = null
         const text = isMade
           ? 'Your last change was saved.'
-          : since(parseInt(unsure.id, 36)) < OLD_MS
+          : isMade === false && since(parseInt(unsure.id, 36)) < OLD_MS
             ? 'Your last change was not saved: nothing was changed.'
             : 'Nobody can tell any more whether your last change was saved. Look before you do it again.'
         const says = [text, unsure.lost].join(' ').trim()
