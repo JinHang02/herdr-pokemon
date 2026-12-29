@@ -258,19 +258,18 @@ test('SWAP W/ PC swaps it for a boxed one, and the band draws the new one', KIT,
   expect(await cellIn(band, EEVEE[0])).toBeNull()
 })
 
-test(
-  'a letter past the nickname limit is not taken, so Backspace then takes off a letter shown',
-  KIT,
-  async ($, on) => {
-    const { w, band } = await setUp($ as never, on as never, pair())
-    await clickOn(band, EEVEE[0], w.clock)
-    await choose(band, 'NICKNAME')
-    for (const key of [...'abcdefghijklm']) await band.key({ key, in: 'menu' })
-    expect(await menuText(band)).toContain('abcdefghijkl▏')
-    await band.key({ key: 'backspace', in: 'menu' })
-    expect(await menuText(band)).toContain('abcdefghijk▏')
-  },
-)
+test('a nickname too long is refused whole, never cut: its end stays in sight to be fixed', KIT, async ($, on) => {
+  const { w, band } = await setUp($ as never, on as never, pair())
+  await clickOn(band, EEVEE[0], w.clock)
+  await choose(band, 'NICKNAME')
+  for (const key of [...'abcdefghijklm']) await band.key({ key, in: 'menu' })
+  expect(await menuText(band)).toContain('…cdefghijklm▏')
+  await band.key({ key: 'return', in: 'menu' })
+  expect(last(w.toasts)).toBe('A nickname is at most 12 characters.')
+  expect(w.saveNow().party[1]?.nickname).toBeUndefined()
+  await band.key({ key: 'backspace', in: 'menu' })
+  expect(await menuText(band)).toContain('abcdefghijkl▏')
+})
 
 test('NICKNAME names it as /pokemon nickname does', KIT, async ($, on) => {
   const { w, band } = await setUp($ as never, on as never, pair())

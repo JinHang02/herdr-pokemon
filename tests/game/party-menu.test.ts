@@ -238,11 +238,10 @@ test('deposit and release start on NO; YES runs it', () => {
   expect(entries(at('deposit'), d)[1]!.tone).toBe('blue')
 })
 
-test('the name screen: letters (x too) fill the field up to 12, Enter saves, CANCEL or Backspace on empty goes back', () => {
+test('the name screen: letters (x too) fill the field, Enter saves, CANCEL or Backspace on empty goes back', () => {
   const d = data()
   const m = act(at('name'), { typed: 'x' }, d, 1).menu!
   expect(m).toMatchObject({ screen: 'name', typed: 'x' })
-  expect(act(m, { typed: 'abcdefghijklmnop' }, d, 1).menu?.typed).toBe('abcdefghijkl')
   // SAVE keeps the field open: a refused name stays there to fix; a saved one closes it (register.tsx).
   expect(act(act(m, { typed: 'xy' }, d, 1).menu!, 'enter', d, 1)).toMatchObject({
     menu: { screen: 'name', typed: 'xy' },

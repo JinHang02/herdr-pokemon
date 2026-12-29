@@ -645,14 +645,14 @@ test('a form with a family of its own has a chain of its own, on the pages it le
     steps(desk, 52).map(c => [c.title, c.stages.at(-1)]),
     [
       ['Evolution', ['Persian: Lv 28']],
-      ['Evolution, Alolan form', ['Persian (Alola): <Friendship>']],
-      ['Evolution, Galarian form', ['Perrserker: Lv 28']],
+      ['Evolution, Alola form', ['Persian (Alola): <Friendship>']],
+      ['Evolution, Galar form', ['Perrserker: Lv 28']],
     ],
   )
   assert.deepEqual(steps(desk, 863), [{ title: 'Evolution', stages: [['Meowth (Galar)'], ['Perrserker: Lv 28']] }])
   assert.deepEqual(
     steps(desk, 83).map(c => c.title),
-    ['Evolution, Galarian form'],
+    ['Evolution, Galar form'],
     'the plain one evolves into nothing',
   )
   assert.deepEqual(steps(desk, 128), [], 'Tauros')
@@ -662,8 +662,7 @@ test('every arrow is an evolution that can happen, from the very form it is draw
   const desk = everything(true)
   const mime = { title: 'Evolution', stages: [['Mime Jr.'], ['Mr. Mime: Lv 30']] }
   const rime = [['Mime Jr.'], ['Mr. Mime (Galar): Lv 30 {galar}'], ['Mr. Rime: Lv 42']]
-  for (const n of [122, 439])
-    assert.deepEqual(steps(desk, n), [mime, { title: 'Evolution, Galarian form', stages: rime }])
+  for (const n of [122, 439]) assert.deepEqual(steps(desk, n), [mime, { title: 'Evolution, Galar form', stages: rime }])
   assert.deepEqual(steps(desk, 866), [{ title: 'Evolution', stages: rime }])
   // The table's own lines: from which form, into which.
   const lines = new Map([...evolvers()].map(l => [`${l.species}:${l.form}`, l.stages]))
@@ -1077,18 +1076,35 @@ test('every type has an icon, also the ??? of Arceus', () => {
   )
 })
 
+test('a form has one name: on its button, on its page and in the names of those that have it', () => {
+  const desk = everything(true)
+  let count = 0
+  for (const [i, [species, { forms }]] of Object.entries(SPECIES).entries()) {
+    const names = Object.keys(forms).map(form => displayName(species, form))
+    for (const form of Object.keys(forms)) {
+      const it = draw(at({ at: `${i + 1}`, form: `${i + 1}-${form}` }), desk)
+      for (const says of buttonsOf(it, /^form-/).filter(says => says !== 'Regular')) {
+        assert.ok(names.includes(`${speciesName(species)} (${says})`), `${species}: ${says}`)
+        count++
+      }
+      assert.doesNotMatch([...it.texts, ...it.speech].join(' | '), /Alolan|Galarian|Hisuian|Gigantamax/)
+    }
+  }
+  assert.ok(count > 424, String(count))
+})
+
 test('forms: each with a picture of its own is a chip, the one shown is on, and one that is never wild says so', () => {
   const desk = everything(true)
   const chips = (s: Partial<DexPlace>) => buttonsOf(draw(at(s), desk), /^form-/)
-  assert.deepEqual(chips({ at: '6' }), ['Regular', 'Gigantamax', 'Mega X', 'Mega Y'])
-  assert.deepEqual(chips({ at: '144' }), ['Regular', 'Galarian'])
+  assert.deepEqual(chips({ at: '6' }), ['Regular', 'Gmax', 'Mega X', 'Mega Y'])
+  assert.deepEqual(chips({ at: '144' }), ['Regular', 'Galar'])
   assert.deepEqual(chips({ at: '741' }), ['Regular', "Pa'u", 'Pom-Pom', 'Sensu'])
   assert.deepEqual(chips({ at: '1' }), [])
   assert.deepEqual(chips({ at: '249' }), [], 'Shadow Lugia has no picture of its own')
   // One look under two names is one chip, on for both.
   const colours = ['Regular', 'Blue', 'Green', 'Indigo', 'Orange', 'Red', 'Violet', 'Yellow']
   assert.deepEqual(chips({ at: '774' }), colours)
-  assert.deepEqual(chips({ at: '59' }), ['Regular', 'Hisuian'])
+  assert.deepEqual(chips({ at: '59' }), ['Regular', 'Hisui'])
   assert.ok(draw(at({ at: '774', form: '774-blue-gen7' }), desk).speech.includes('Blue, on'))
   const mega = draw(at({ at: '6', form: '6-mega-x' }), desk)
   assert.ok(mega.speech.includes('Mega X, on') && mega.speech.includes('Regular'))

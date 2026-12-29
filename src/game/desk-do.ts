@@ -10,7 +10,7 @@ import { buyTicket, chooseStarter, keepSave, startFreshIfUndecided, travelTo } f
 import type { Change } from './journey'
 import { isForSale, itemById, itemName, MAX_BAG, withArticle } from './items'
 import type { Item } from './items'
-import { nicknameError } from './nickname'
+import { nicknameError, readNickname } from './nickname'
 import {
   bagFull,
   buy,
@@ -92,8 +92,9 @@ function move(s: Save, { id, to, at, was, near }: Extract<Act, { do: 'move' }>):
   }
 }
 
-/** @param name the new nickname; an empty one clears it. */
-export function rename(s: Save, id: string, name: string): Made {
+/** @param typed the new nickname; an empty one clears it. */
+export function rename(s: Save, id: string, typed: string): Made {
+  const name = readNickname(typed)
   const m = memberOf(s, id)
   if (!m) return refuse(s, GONE)
   const error = nicknameError(s, m, name, Object.keys(SPECIES))

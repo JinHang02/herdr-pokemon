@@ -71,13 +71,11 @@ const TIMES                                                  = {
   dusk: { icon: 'dusk', says: 'at dusk' },
   night: { icon: 'type_dark', says: 'at night' },
 }
-const FORMS                         = { Alola: 'Alolan', Galar: 'Galarian', Hisui: 'Hisuian', Gmax: 'Gigantamax' }
 const DAY_MS = 86_400_000
 
 /** Whose page was open since they were seen: no longer new. */
 export const looked = new Set        ()
 
-const labelOf = (form        ) => FORMS[titleCase(form)] ?? formName(form)
 const pageOf = (s          , desk      ) =>
   s.at ? desk.page(+s.at, s.form?.startsWith(`${s.at}-`) ? s.form.slice(s.at.length + 1) : undefined) : null
 const isAs = (show      ) => (r        ) => show === 'all' || r.state === show
@@ -285,7 +283,7 @@ export function chainsOf(page         , families           , desk      )        
     // Obstagoon has one form, whatever its first stage was.
     const isPlain = form === 'regular' || its.length === 1
     // Of one not seen not even that is told.
-    const which = page.state === 'unseen' ? 'another' : labelOf(form)
+    const which = page.state === 'unseen' ? 'another' : formName(form)
     return { title: isPlain ? 'Evolution' : `Evolution, ${which} form`, stages }
   })
 }
@@ -1085,7 +1083,7 @@ function forms({ ui, set }   , page         )                                   
   const all = page.forms.filter(form => pictures[form] && page.forms.find(f => lookOf(f) === lookOf(form)) === form)
   const one = (form        ) => ({
     id: form,
-    label: labelOf(form),
+    label: formName(form),
     isOn: lookOf(form) === lookOf(page.form),
     onPress: () => set(formAt(page.number, form)),
   })

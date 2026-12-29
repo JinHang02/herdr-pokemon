@@ -63,6 +63,7 @@ import { act, isAct, START } from './mart.js'
 import { lifted, startLevel } from './levels.js'
 import { didYouMean, findMembers, formatChoices, inBox, isList, memberQuery, readLevel } from './members.js'
                                                    
+import { readNickname } from './nickname.js'
 import { act as menuAct, isMenuAct, MENU_IDLE_MS, menuHeight, menuView, openMenu } from './party-menu.js'
                                                                     
 import { distance, guessItem, lookup, randomPick, readName, slug, spell, typedRest } from './lookup.js'
@@ -1199,6 +1200,11 @@ async function nicknameCommand($                 , args        )                
   const isModifier = /^(?:shiny|lv\d*|level\d*)?$/.test(slug(words[words.length - 1] ?? ''))
   const named = words.length > 1 && (typeof whole === 'string' || isModifier)
   const spot = named ? pickIn(save, words.slice(0, -1).join(' '), ['party', 'box'], 'nickname ') : whole
+  // More than one word for a name: its rule says so, where `old Big Bob` would be told that there is no old Big.
+  for (let n = words.length - 2; typeof spot === 'string' && n > 0; n--) {
+    const found = pickIn(save, words.slice(0, n).join(' '), ['party', 'box'], 'nickname ')
+    if (typeof found !== 'string') return setNickname($, found.member.id, words.slice(n).join(' '))
+  }
   if (typeof spot === 'string') return spot
   return setNickname($, spot.member.id, named ? (words[words.length - 1] ?? '') : '')
 }
@@ -3791,7 +3797,8 @@ async function runMenu($                 , run         , id        )            
     (err         ) => `Couldn't do that: ${err instanceof Error ? err.message : String(err)}`,
   )
   // A saved name closes the field; a refused one leaves it open with its text to fix.
-  const isNamed = run.kind === 'nickname' && view().party.find(p => p.id === id)?.nickname === (run.name || undefined)
+  const isNamed =
+    run.kind === 'nickname' && view().party.find(p => p.id === id)?.nickname === (readNickname(run.name) || undefined)
   if (isNamed && menu?.id === id && menu.screen === 'name') closeMenu($)
   // An evolution's screen or animation has told it already, as for a command answering late.
   if (!shownAnswers.delete(text)) $.ui.toast(text)

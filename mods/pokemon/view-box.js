@@ -7,7 +7,7 @@ import { div } from 'gpui-kit'
                                                                      
 import { isNo, NAMES, no, regionIn, soughtIn } from './game/desk-read.js'
 import { growsByItself } from './game/evolutions.js'
-import { nicknameError } from './game/nickname.js'
+import { nicknameError, readNickname } from './game/nickname.js'
 import { MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from './game/save.js'
                                         
 import {
@@ -247,7 +247,7 @@ export function badName(name        , m     , desk      )                {
 /** What becomes of the nickname being typed: nothing when it is as it was. */
 export function namedBy(s          , desk      )                                                                  {
   const m = monOf(desk, s.at)
-  const name = s.name?.normalize('NFKC').trim()
+  const name = s.name && readNickname(s.name)
   if (!m || name === undefined || name === (m.name === m.kind ? '' : m.name)) return {}
   const off = badName(name, m, desk)
   return off ? { off } : { act: { do: 'name', id: m.id, name } }

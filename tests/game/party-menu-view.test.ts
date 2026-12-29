@@ -291,12 +291,12 @@ function hosted(first: Menu, d: MenuData) {
   return { c, menu: () => m }
 }
 
-test('with keys, the model owns the text: its 12-letter cap holds, and a new screen starts empty', () => {
+test('with keys, the model owns the text, and a new screen starts empty', () => {
   const d = data()
   const h = hosted(at('name'), d)
   for (const ch of 'abcdefghijklmno') h.c.key({ key: ch })
   h.c.key({ key: 'backspace' })
-  expect(h.menu().typed).toBe('abcdefghijk')
+  expect(h.menu().typed).toBe('abcdefghijklmn')
   // The name field opened from the command screen is empty, with no re-keying.
   const cmd = hosted(at('cmd', { sel: 6 }), d)
   cmd.c.key({ key: 'return' })
@@ -306,7 +306,7 @@ test('with keys, the model owns the text: its 12-letter cap holds, and a new scr
 })
 
 test('letters typed faster than the menu redraws all arrive, in order; a new screen starts from its own text', () => {
-  const name = { lines: LINES, hits: [], keys: MENU_KEYS, typed: '', field: 'name', max: 12 }
+  const name = { lines: LINES, hits: [], keys: MENU_KEYS, typed: '', field: 'name' }
   // The host hasn't answered yet: each key redraws the client with the props it had.
   const d = mount(name)
   for (const ch of 'Sparky2') d.key({ key: ch })
@@ -317,13 +317,6 @@ test('letters typed faster than the menu redraws all arrive, in order; a new scr
   d.redraw({ ...name, typed: 'Pre' })
   d.key({ key: 'z' })
   expect(d.posts.at(-1)).toEqual({ typed: 'Prez' })
-})
-
-test('a full field takes no more letters: Backspace after one takes off a letter shown, redrawn or not', () => {
-  const d = mount({ lines: LINES, hits: [], keys: { return: 'enter' }, typed: 'abcdefghijkl', max: 12 })
-  d.key({ key: 'm' })
-  d.key({ key: 'backspace' })
-  expect(d.posts).toEqual([{ typed: 'abcdefghijk' }])
 })
 
 test('with keys, Backspace on an empty field still posts the empty text, so the menu can go back', () => {

@@ -7,7 +7,7 @@ import type { Context, Element } from 'gpui-kit'
 import type { Act, Desk, Growth, Mon, MonDetail } from '../game/desk'
 import { isNo, NAMES, no, regionIn, soughtIn } from '../game/desk-read'
 import { growsByItself } from '../game/evolutions'
-import { nicknameError } from '../game/nickname'
+import { nicknameError, readNickname } from '../game/nickname'
 import { MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from '../game/save'
 import type { Save } from '../game/save'
 import {
@@ -247,7 +247,7 @@ export function badName(name: string, m: Mon, desk: Desk): string | null {
 /** What becomes of the nickname being typed: nothing when it is as it was. */
 export function namedBy(s: BoxPlace, desk: Desk): { act?: Extract<Offer, { act: unknown }>['act']; off?: string } {
   const m = monOf(desk, s.at)
-  const name = s.name?.normalize('NFKC').trim()
+  const name = s.name && readNickname(s.name)
   if (!m || name === undefined || name === (m.name === m.kind ? '' : m.name)) return {}
   const off = badName(name, m, desk)
   return off ? { off } : { act: { do: 'name', id: m.id, name } }
