@@ -12,6 +12,7 @@ import { P } from './strip'
 
 // The signs over the scene read on any sky, in light and dark: as the game colours its own.
 export const SIGN = '#1d2029'
+export const SIGN_HOVER = '#3b4052'
 export const SIGN_HEIGHT = 26
 export const SIGN_TEXT = 13
 /** Around a row. */
@@ -49,6 +50,16 @@ const bar = (id: string, hp: number, w: number, h: number) =>
     )
 const words = (text: string, ink: Color) => div().flex_none().text_color(ink).child(text)
 
+// Beside each other where they stand in each other, and all of them in sight.
+function spread<T extends { left: number; w: number }>(signs: T[], room: number): T[] {
+  signs.sort((a, b) => a.left - b.left)
+  let end = 2
+  for (const it of signs) end = (it.left = Math.max(it.left, end)) + it.w + 2
+  end = room - 2
+  for (const it of signs.toReversed()) end = (it.left = Math.min(it.left, end - it.w)) - 2
+  return signs
+}
+
 /**
  * The signs that go with those they belong to, in points of the scene.
  * @param room how much of the scene is to be seen across.
@@ -74,21 +85,14 @@ export function tagsOf(fight: FightSigns, { spots, width, height }: Layers, room
     ]
     return [{ i, w, left: spot.x * P - w / 2, children }]
   })
-  // Beside each other where they stand in each other, and all of them in sight.
-  feet.sort((a, b) => a.left - b.left)
-  let end = 2
-  for (const it of feet) end = (it.left = Math.max(it.left, end)) + it.w + 2
-  end = room - 2
-  for (const it of feet.toReversed()) end = (it.left = Math.min(it.left, end - it.w)) - 2
-  for (const { i, w, left, children } of feet)
+  for (const { i, w, left, children } of spread(feet, room))
     out.push({ tag: { id: `tag-${i}`, who: i, left, top: ground - 14, w, h: 14 }, size: 11, children })
-  if (foe && spots.foe) {
-    const { x, up, width, isSmooth } = spots.foe
+  // Whole as long as any of its Pokémon is in sight.
+  if (foe && spots.foe && Math.abs(spots.foe.x * P - room / 2) < (room + spots.foe.width * P) / 2) {
+    const { x, up, isSmooth } = spots.foe
     const level = `Lv ${foe.level}`
     const w = 14 + (foe.isShiny ? 18 : 0) + textWidth(foe.name, 12.5) + 5 + textWidth(level, 12.5) + 5 + 52
-    // In sight at the edges as long as its Pokémon is.
-    const [from, to] = [(x - width / 2) * P, (x + width / 2) * P]
-    const left = Math.min(Math.max(x * P - w / 2, Math.min(2, to - 40)), Math.max(room - w - 2, from + 40 - w))
+    const left = Math.max(2, Math.min(room - w - 2, x * P - w / 2))
     const top = Math.max(least, ground - up * P - 20)
     out.push({
       tag: { id: 'tag-wild', who: 'wild', left, top, w, h: 18, isSmooth },
@@ -101,9 +105,11 @@ export function tagsOf(fight: FightSigns, { spots, width, height }: Layers, room
       ],
     })
   }
-  for (const [i, { x, up, text }] of spots.pops.entries()) {
+  const pops = spots.pops.map(({ x, up, text }, i) => {
     const w = textWidth(text) + 16
-    const left = Math.max(2, Math.min(room - w - 2, x * P - w / 2))
+    return { i, up, text, w, left: x * P - w / 2 }
+  })
+  for (const { i, up, text, w, left } of spread(pops, room)) {
     const top = Math.max(least, ground - up * P - 22)
     out.push({
       tag: { id: `pop-${i}-${text}`, who: null, left, top, w, h: 22, isSmooth: true },
@@ -143,10 +149,10 @@ export const drawTags = (tags: Drawn[], ms: number): Element[] =>
 // ── The moves ──
 
 const ASKS = 'Press again'
-const EFFECTS: Record<NonNullable<MoveRow['note']>, [IconName, Color]> = {
+export const EFFECTS: Record<NonNullable<MoveRow['note']>, [IconName, Color]> = {
   'super effective': ['strong', '#8ff0a4'],
   'not very effective': ['down', '#c3c8d4'],
-  'no effect': ['x', '#a4a9b6'],
+  'no effect': ['x', '#a8adba'],
 }
 const EFFECT_ICON = 14
 export const MORE_ICON = 16

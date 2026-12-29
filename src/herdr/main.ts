@@ -26,6 +26,7 @@ import {
   sayMove,
   SIGN,
   SIGN_HEIGHT,
+  SIGN_HOVER,
   SIGN_TEXT,
   tagsOf,
   textWidth,
@@ -134,7 +135,7 @@ function tellStopped() {
   rendering.what = ''
 }
 const startedAt = Date.now()
-const [SIGN_HOVER, SIGN_INK] = ['#3b4052', '#ffd75e'] as const
+const SIGN_INK = '#ffd75e'
 const [COIN, COIN_INK, GAIN] = ['#ffc83d', '#5c3d00', '#8ff0a4'] as const
 const SIGN_PAD = 10
 const SIGN_ICON = 15

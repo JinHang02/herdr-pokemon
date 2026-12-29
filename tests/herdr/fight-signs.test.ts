@@ -9,7 +9,8 @@ import { initialStatus, layersOf, newScene, step } from '../../src/game/scene'
 import type { Status } from '../../src/game/scene'
 import { creature, dice, SIZES } from './scenes'
 
-const { fitMoves, LOW, SIGN_HEIGHT, tagsOf } = await import('../../src/herdr/fight-signs')
+const { EFFECTS, fitMoves, LOW, SIGN, SIGN_HEIGHT, SIGN_HOVER, tagsOf } = await import('../../src/herdr/fight-signs')
+const { contrast } = await import('../../src/herdr/look')
 const { P } = await import('../../src/herdr/strip')
 
 const FEET = ['Charmander', 'Pikachu', 'Crabominable'].map(name => ({ name, level: 100, hp: 50, isDown: false }))
@@ -83,4 +84,46 @@ test('two long moves fit from a few words down to signs alone, never wider than 
     forms.add(fit === fitMoves(rows, 1e4).fit)
   }
   assert.equal(forms.size, 2)
+})
+
+const spotsAt = (foe: number, pops: number[] = []) => ({
+  width: 140,
+  height: 28,
+  layers: [],
+  land: 0,
+  spots: {
+    party: [],
+    foe: { x: foe, up: 12, width: 14, isSmooth: true },
+    pops: pops.map(x => ({ x, up: 10, text: '+5 XP' })),
+  },
+})
+
+test('its name is whole from the first pixel of it that is seen to the last, and gone with it', () => {
+  const room = 140 * P
+  for (let x = -20; x < 160; x += 0.5) {
+    const foe = tagsOf(signsOf(0), spotsAt(x) as any, room, false).find(it => it.tag.who === 'wild')?.tag
+    assert.equal(Boolean(foe), x > -7 && x < 147, `at ${x}`)
+    if (foe) assert.ok(foe.left >= 2 && foe.left + foe.w <= room - 2, `cut at ${x}`)
+  }
+})
+
+test('the XP of those who stand together are beside each other', () => {
+  for (const xs of [
+    [40, 44, 48],
+    [44, 40, 44],
+    [2, 3, 4],
+    [138, 139, 137],
+  ]) {
+    const room = 140 * P
+    const pops = tagsOf(signsOf(0), spotsAt(70, xs) as any, room, false).filter(it => it.tag.id.startsWith('pop'))
+    const at = pops.map(it => it.tag).toSorted((a, b) => a.left - b.left)
+    assert.equal(at.length, 3)
+    assert.ok(at[0]!.left >= 2 && at[2]!.left + at[2]!.w <= room - 2, `${xs}: in sight`)
+    for (const i of [1, 2]) assert.ok(at[i]!.left >= at[i - 1]!.left + at[i - 1]!.w, `${xs}: on each other`)
+  }
+})
+
+test('what a move does is read on its button, pointed at too', () => {
+  for (const [note, [, ink]] of Object.entries(EFFECTS))
+    for (const on of [SIGN, SIGN_HOVER]) assert.ok(contrast(ink, on) >= 4.5, `${note} on ${on}: ${contrast(ink, on)}`)
 })
