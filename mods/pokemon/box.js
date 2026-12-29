@@ -111,7 +111,8 @@ export const isBoxDue = () => !box && Math.abs(Date.now() - dueAt) < DUE_MS
  */
 export function giveWay()                 {
   if (!box) return null
-  if (box.asked === null || !OPENS.test(route(box.asked).args) || Date.now() - box.enteredAt > SCREEN_MS) return false
+  if (box.asked === null || !OPENS.test(route(box.asked).args) || Math.abs(Date.now() - box.enteredAt) > SCREEN_MS)
+    return false
   box.hasGivenWay = true
   closeOverlay(box.id)
   return true
@@ -230,7 +231,7 @@ export class Box {
 
   enter() {
     const line = this.input.value()
-    const isHeld = !line && Date.now() - this.enteredAt < ENTER_MS
+    const isHeld = !line && Math.abs(Date.now() - this.enteredAt) < ENTER_MS
     this.enteredAt = Date.now()
     // Pressed again to be rid of the answer, it must not buy or give away once more.
     if (line !== this.asked && !isHeld) void this.run(line)

@@ -46,21 +46,22 @@ const CALM_MS = 10_000
 export class Cut {
   /** Set while it is drawn, and left so by a drawing that was stopped. */
   isCut = false
-          at = -Infinity
-  // How many in a row, and when it is drawn again.
+          at = 0
+  // How many in a row, and how long after the last it is drawn again.
           count = 0
-          againAt = Infinity
+          wait = Infinity
   /** To be asked by a timer of the view's own. */
   isDue(now = Date.now()) {
     if (this.isCut) {
       this.isCut = false
-      if (now - this.at > CALM_MS) this.count = 0
+      if (Math.abs(now - this.at) > CALM_MS) this.count = 0
       this.at = now
       // At once, then ever more seldom: where it stops them all Herdr would have time for nothing else.
-      this.againAt = now + Math.min(8000, this.count++ && 250 * 2 ** this.count)
+      this.wait = Math.min(8000, this.count++ && 250 * 2 ** this.count)
     }
-    if (now < this.againAt) return false
-    this.againAt = Infinity
+    // Either way: the clock may have been set back.
+    if (Math.abs(now - this.at) < this.wait) return false
+    this.wait = Infinity
     return true
   }
 }

@@ -66,7 +66,7 @@ registerHooks({
 const { Box, fitting, giveWay, isBoxDue, openBox, rowsOf, scrollRows } = await import('../../src/herdr/box')
 const { agentPages, ConnectView, connectState, openConnect } = await import('../../src/herdr/connect-view')
 const { ballButton } = await import('../../src/herdr/button')
-const { reread, slack, viewport } = await import('../../src/herdr/cells')
+const { Cut, reread, slack, viewport } = await import('../../src/herdr/cells')
 const { P } = await import('../../src/herdr/strip')
 const { default: Pokemon } = await import('../../src/herdr/main')
 const { closeScreen, hasKeys, openScreen, overlay, pressKey, Screen } = await import('../../src/herdr/screen')
@@ -135,6 +135,23 @@ test("the palette's Enter, still held, runs nothing; pressed anew it shows the p
   assert.deepEqual(asked, ['pokemon party'])
   box.close()
 })
+
+for (const [way, ms] of [
+  ['back', -3_600_000],
+  ['back', -86_400_000],
+  ['forward', 3_600_000],
+  ['forward', 86_400_000],
+] as const)
+  test(`with the clock set ${way} ${Math.abs(ms) / 3_600_000} h, the first Enter counts, and no old line gives the keys away`, async () => {
+    const box = open()
+    clock += ms
+    await enter(box)
+    assert.deepEqual(asked, ['pokemon party'])
+    await enter(box, 'restart')
+    clock += ms
+    assert.equal(giveWay(), false)
+    box.close()
+  })
 
 test('closed, it gives the keys back to the terminal; to a screen its own line opened, it leaves them', async () => {
   const box = open()
@@ -1796,6 +1813,15 @@ test("a size or a way out of the Poké Balls that can't be saved is told, and on
   now.size = 'normal'
   answer = () => refused
   assert.deepEqual(await told(drag), [refused])
+  // Asked for once, and with the clock set back in the middle of a drag it still snaps.
+  assert.deepEqual(await told(drag), [])
+  view.dragged = null
+  for (const ms of [-3_600_000, -86_400_000, 3_600_000, 86_400_000])
+    assert.deepEqual(
+      await told(() => (view.fit('pokemon', 120), (clock += ms), view.fit('pokemon', 120), (view.dragged = null))),
+      [refused],
+      `${ms}`,
+    )
   now.isOff = true
   const letOut = () =>
     partsOf(view.draw())
@@ -1826,6 +1852,29 @@ test('every entry of the palette does something', async t => {
     const done = [...asked, ...herdr.ran, ...(command === 'pokemon.size' ? [] : herdr.told)]
     assert.equal(done.length, 1, command)
   }
+  view.close()
+})
+
+test('an entry of the palette that Herdr refuses is told, and the next one works', async t => {
+  still(t)
+  const { view, beat } = await strip()
+  beat()
+  const choose = async (command: string) => {
+    clock += 100_000
+    herdr.ran.length = herdr.told.length = 0
+    herdr.waiting.splice(0).forEach(done => done(command))
+    await soon()
+  }
+  const { opens } = globalThis as any
+  Object.assign(globalThis, { opens: () => assert.fail('no room') })
+  t.after(() => Object.assign(globalThis, { opens }))
+  for (const command of ['mart', 'connect', 'share']) {
+    await choose(command)
+    assert.deepEqual(herdr.told, ["Couldn't do that: no room"], command)
+  }
+  Object.assign(globalThis, { opens })
+  await choose('mart')
+  assert.deepEqual(herdr.ran, ['open mart'])
   view.close()
 })
 
@@ -1910,4 +1959,23 @@ test('a copy closes without a word however far it has come: only checked, or clo
       for (let n = 0; n < 50; n++) await soon()
       assert.deepEqual(failed, [], what)
     }
+})
+
+test('a drawing that Herdr stopped is asked for again within 8 s, however the clock is set meanwhile or the Mac sleeps', () => {
+  for (const jump of [-86_400_000, -3_600_000, 0, 3_600_000, 86_400_000]) {
+    const cut = new Cut()
+    let now = 1e12
+    assert.equal(cut.isDue(now), false, 'none was stopped')
+    for (let i = 0; i < 9; i++) {
+      cut.isCut = true
+      while (!cut.isDue(now)) now += 100
+    }
+    cut.isCut = true
+    assert.equal(cut.isDue(now), false, 'one stopped again and again waits')
+    now += jump
+    let waited = 0
+    while (!cut.isDue(now) && waited <= 9000) ((now += 100), (waited += 100))
+    assert.ok(waited <= 8000, `set by ${jump / 3_600_000} h it waits longer than ${waited} ms`)
+    assert.equal(cut.isDue(now + 100_000), false, 'once')
+  }
 })
