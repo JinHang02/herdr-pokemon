@@ -471,6 +471,8 @@ test('a Rare Candy says the level it brings and what comes of it', () => {
   assert.match(text({}), /^Becomes Lv 16 and can then evolve into Charmeleon\./)
   assert.match(text({ evolution: 'auto' }), /^Becomes Lv 16 and evolves into Charmeleon\./)
   assert.match(text({}, 16), /^Becomes Lv 17\. You have/, 'it can evolve without')
+  // A screen reader says it too, and has nothing to say for "???".
+  assert.match(text({ dex: {} }), / evolve into one you haven't seen\. /)
   const top = SCENES.allRegions.desk!
   const most = actionsOf(at(top, { at: 'p2' }), top).candy!
   assert.deepEqual([most.choice.off, most.text], ['Already at the top level, 100.', 'Already at the top level, 100.'])
