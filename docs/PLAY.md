@@ -41,7 +41,7 @@ At full health a wild Pokémon is hard to catch: the lower its health, the easie
 
 - **Take care:** with no health left it faints and is gone. Before a move that would do that to a shiny or a legendary one, the game asks: click the move again.
 - **Yours only rest.** One that fainted can't attack until the wild one is gone; then all are well again. When all of them have fainted, the wild one gets away.
-- **XP:** defeating one that came by itself gives each of your party as many XP as its level, half again with a Lucky Egg, and no ₽: 3 for one at Lv 3, 50 for one at Lv 50. A catch gives none, and neither does one you called with `wild`.
+- **XP:** defeating one that came by itself gives each of your party as many XP as its level, half again with a Lucky Egg, and no ₽: 3 for one at Lv 3, 50 for one at Lv 50. A catch gives none, and neither does one you called with `wild`. When the computer that keeps a shared party can't be reached, they come once it can again; quit Herdr before that, and they are lost.
 
 ### Better balls
 
