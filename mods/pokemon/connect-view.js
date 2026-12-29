@@ -211,7 +211,7 @@ export class ConnectView {
   cuts = 0
   // Counts what the person asked for: an answer to anything before that is dropped.
   turn = 0
-  waits                                                                   = []
+  waits                                                                    = []
 
   constructor(id        , pages        , cx              ) {
     this.id = id
@@ -222,13 +222,13 @@ export class ConnectView {
     cx.timer.every(WATCH_MS, cx => {
       if (this.isShut) return
       const now = Date.now()
-      if (now - this.openedAt < KEYS_LATE_MS) this.handle.focus()
+      if (Math.abs(now - this.openedAt) < KEYS_LATE_MS) this.handle.focus()
       if (this.isBusy && now - this.beatAt >= CUT_MS) this.cutAt = now
       this.beatAt = now
       if (this.io && !this.waits.length && now - this.cutAt >= (this.plan ? UNTIL_MS : SETTLE_MS)) this.lookAgain()
-      this.waits = this.waits.filter(({ check, end, done }) => {
+      this.waits = this.waits.filter(({ check, from, done }) => {
         const is = check()
-        if (is || Date.now() > end) done(is)
+        if (is || Math.abs(Date.now() - from) > UNTIL_MS) done(is)
         else return true
       })
       if (!this.isDirty) return
@@ -315,7 +315,7 @@ export class ConnectView {
   async yes(plan      ) {
     const turn = ++this.turn
     Object.assign(this, { isBusy: true, isDirty: true, yesAt: Date.now(), cuts: 0 })
-    const until        = check => new Promise(done => this.waits.push({ check, end: Date.now() + UNTIL_MS, done }))
+    const until        = check => new Promise(done => this.waits.push({ check, from: Date.now(), done }))
     let isDone = true
     const said = await this.pages[this.page] .apply(this.io , plan, until).catch(
       err => ((isDone = false), `It didn't work: ${messageOf(err)}`),
@@ -353,7 +353,7 @@ export class ConnectView {
     const count = this.buttons().length
     // Closed while a yes is carried out, it could neither put a file back nor say what came of it.
     if (key === 'escape') {
-      if (!this.isBusy || !this.plan || Date.now() - this.yesAt >= STUCK_MS) closeOverlay(this.id)
+      if (!this.isBusy || !this.plan || Math.abs(Date.now() - this.yesAt) >= STUCK_MS) closeOverlay(this.id)
     } else if (key === 'enter' || key === 'space') this.choose(this.at)
     else if (key === 'tab' || key === 'left' || key === 'right') this.at = count ? (this.at + 1) % count : 0
     else if (key === 'up' || key === 'down') {
