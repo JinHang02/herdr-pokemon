@@ -247,9 +247,9 @@ test('it is when they ended that counts, not when they are read or in which orde
   const at = (...minutes: number[]) => minutes.map(m => ({ ...helped, t: NOW + m * MINUTE }))
   add(...at(0, 4, 5, 9, 10))
   assert.deepEqual(await see(HOUR), ['+15'], 'after an hour away: paid, and no news')
-  add(...at(14, 3, 13, 30, 24, 29, 31, 24.9, 15))
-  assert.deepEqual(await see(), ['+15'], '30, 24 and 15 or their like')
-  add(...at(30, 24, 15, 10, 5, 0))
+  add(...at(74, 67, 73, 79, 74.9, 66))
+  assert.equal((await see(20 * MINUTE)).filter(did => did.startsWith('+')).join(), '+15', '74, 67 and 79')
+  add(...at(79, 75, 74, 73, 70))
   assert.deepEqual(await see(), [])
 })
 
@@ -333,20 +333,35 @@ test('odd lines and an odd place in the store take no pay from subagents, and gi
   }
 })
 
-test('no more than the last 200 runs of subagents are kept', async () => {
+test("of subagents' runs those of the last minutes alone are kept, and the surplus of an older version goes", async () => {
   const { box, see, add } = open()
-  add(...Array.from({ length: 250 }, (_, n) => ({ ...helped, t: NOW - (250 - n) * 5 * MINUTE })))
-  assert.deepEqual(await see(), ['+1250'])
-  const kept = () => (box.stored as { helped: { t: number }[] }).helped
-  assert.equal(kept().length, 200)
+  const kept = () => (box.stored as { helped: { t: number }[] }).helped.map(h => box.now - h.t)
+  const older = Array.from({ length: 200 }, (_, n) => ({ terminal: 't1', t: NOW - (200 - n) * 5 * MINUTE }))
+  box.stored = { head: '', offset: 0, paid: ['abcdef1'], helped: older }
+  assert.deepEqual(await see(), [])
+  assert.deepEqual([kept(), (box.stored as any).paid], [[5 * MINUTE + 2000], ['abcdef1']])
   // One every 5 minutes, for a day.
   for (let n = 0; n < 288; n++) {
     add({ ...helped, t: box.now })
     assert.deepEqual(await see(5 * MINUTE), ['+5'])
+    assert.ok(kept().length <= 2)
   }
-  add({ happenings: [] })
-  await see()
-  assert.deepEqual([kept().length, kept().at(-1)!.t], [200, box.now - 2000 - 5 * MINUTE], 'the newest')
+  const { saves } = box
+  await see(10 * MINUTE)
+  assert.deepEqual(kept(), [], 'nothing new was told')
+  await see(HOUR)
+  assert.equal(box.saves, saves + 1, 'and nothing more is saved')
+})
+
+test('of the notes the save holds the time of the first and no more, and one of an older version is read on', async () => {
+  const { box, see, add } = open()
+  add({ ...tests, commit: 'abcdef1' })
+  const file = box.files['events.jsonl']!
+  box.stored = { head: file.slice(0, 80), offset: file.length, paid: ['abcdef1'], helped: [] }
+  assert.deepEqual(await see(), [], 'read before')
+  add(tests)
+  assert.deepEqual(await see(), ['+5', 'cheer'])
+  assert.equal((box.stored as { head: string }).head, `{"t":${NOW + 1000}`)
 })
 
 test('200 kept from a clock a day ahead take nothing from the limit once it is set back, with a save that fails too', async () => {
