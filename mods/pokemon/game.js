@@ -568,11 +568,11 @@ const takeDown = (its              ) => {
     if (Math.abs(io.now() - at) < ((action && ms) || READ_MS)) held.set(text, { ms, action })
   }
 }
-// Two ask for a click on the strip, which may be too late by then, and one for a choice made in the window meanwhile. One
 const wildName = () => {
   const { wild } = game.state()                                                     
   return wild && `${wild.name} (Lv ${wild.level})`
 }
+// Two ask for a click on the strip, which may be too late by then, and one for a choice made in the window meanwhile. One
 // more in the box the window tells by itself, and that there is no room the next ball says again. Of the balls, others may
 // have been bought or chosen meanwhile, and the strip has a sign of them.
 const isStillSo = (text        ) =>

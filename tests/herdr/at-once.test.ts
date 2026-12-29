@@ -16,6 +16,7 @@ import {
   loadSave,
   MAX_BOX,
   SAVE_VERSION,
+  level,
   xpForLevel,
 } from '../../src/game/save'
 import type { Ledger, Member } from '../../src/game/save'
@@ -95,7 +96,7 @@ async function player(id: string, chain: object = fox) {
   }
   const keeper = docKeeper(io, createCore(io), id === 'a' ? null : 'a', id, () => {})
   // `register` keeps its state in module variables: each computer plays its own copy.
-  const { register } = await import(`../../src/game/register.ts?at-once=${++copies}`)
+  const { register, look } = await import(`../../src/game/register.ts?at-once=${++copies}`)
   const engine = createEngine(register, createHost(io, { ...keeper, local: fileKeeper(io, false) }))
   await answered(engine.call('session.start', { surface: 'terminal', isInteractive: true }))
   const run = async (args: string): Promise<string> =>
@@ -106,6 +107,8 @@ async function player(id: string, chain: object = fox) {
     act: (act: Act): Promise<Answer> => answered(engine.call('desk.do', { act })),
     desk: (): Promise<Desk> => answered(engine.call('desk.look', {})),
     earn: (xp: number) => answered(engine.call('agent.earn', { xp, isWork: false })),
+    /** What it shows without a new look at the save. */
+    shows: () => look() as Desk,
     toasts,
     /** As when the mod is loaded again: nothing of this one goes on. */
     stop: () => void (isGone = true),
@@ -393,6 +396,17 @@ test('one that an older version catches is at its level at the next look, and wh
   await advance(5000)
   assert.ok(seen().all.get('p')!.xp >= xpForLevel(20) + 30)
   assert.ok(seen().all.get('i')!.xp > base(caught('ivysaur', 'i')))
+})
+
+test('what is earned right after an older version put one in the party shows it at its level', async () => {
+  fill({ party: [eevee('p')] })
+  const b = await player('b')
+  const ivysaur = caught('ivysaur', 'i')
+  olderWrites(({ save, ...store }) => ({ ...store, save: { ...save, party: [...save.party, ivysaur] } }))
+  // The first payment brings what stands there back with it, the second counts with that.
+  await b.earn(1)
+  await b.earn(1)
+  assert.equal(b.shows().party.find(m => m.id === 'i')?.level, level(base(ivysaur)))
 })
 
 test('an earlier copy of the save put back, from before the lift, is lifted to the same levels, not further', async () => {
