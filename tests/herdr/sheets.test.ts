@@ -183,3 +183,16 @@ test('a view that Herdr stopped is drawn again with the next step, the landscape
   for (let i = 0; i < 20; i++) slow.draw(drawn)
   assert.equal(slow.stops.count, count)
 })
+
+test('a picture is shown as large as its file is, at any zoom, or its pixels would blend', () => {
+  const pictures = { ...strip().pictures, of: () => ({ path: 'a.svg', isLoaded: true }) }
+  const { status, look } = shots(SIZES[0]!).next().value as Shot
+  const drawn = layersOf(status, SIZES[0]!.lefts, 300, SIZES[0]!.rows, look, 324)
+  for (const zoom of [0.8, 0.9, 1, 1.1, 1.3]) {
+    const sizes = scene(drawn, P, P * zoom, pictures, 60).flatMap(function inside({ of }: any): number[] {
+      return of.image ? [of.w[0] * zoom, of.h[0] * zoom] : of.kids.flatMap(inside)
+    })
+    assert.ok(sizes.length > 8)
+    for (const size of sizes) assert.ok(Math.abs(size - Math.round(size)) < 1e-6, `${size} points at ${zoom}`)
+  }
+})

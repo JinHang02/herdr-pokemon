@@ -99,6 +99,8 @@ export function scene(
       .w(w * p)
       .h(h * p)
   const more = slack() / p
+  // As large as its file is: stretched by a part of a point its pixels would blend, and differently at each place.
+  const whole = (n: number) => Math.round(n * scale) / scale
   const land = layers.land === 0 ? undefined : layers.layers[0]
   // An element costs more than what it shows: a picture has a box about it only to be cut off, the same as its neighbours'.
   const out: { cut: number; glide: Box['glide']; parts: Element[] }[] = []
@@ -119,7 +121,7 @@ export function scene(
       .at(-1)!
       .parts.push(
         picture
-          ? place(image(picture.path), x, y, picture.w, picture.h)
+          ? place(image(picture.path), x, y, whole(picture.w), whole(picture.h))
           : view
             ? place(div(), x, y, w, h).child(view)
             : place(div(), x, y, w + more, h + more).bg(colour!),
