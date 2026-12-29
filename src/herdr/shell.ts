@@ -1,6 +1,7 @@
 // The window over the chat with the Party, the Pokédex, the PC Box, the Mart and the Region: opens and closes it, and lends the
 // views what window.ts knows and kit.ts draws.
 import { v_flex } from 'gpui-base'
+import { div } from 'gpui-kit'
 import type { AsyncContext, Element, KeyEvent } from 'gpui-kit'
 import { closeOverlay, focused, openOverlay, run, setShared, shared } from 'herdr'
 
@@ -129,6 +130,8 @@ export class Shell {
   isLeaving = false
   // Whether the view drew the line with Undo; without it a toast has its words.
   hasLine = false
+  // Whether that line, with nothing else to say, has what stays until it is over.
+  hasNotice = false
   // Whether that line is for what is about to be done: no Undo stands on it then, nor behind Cmd+Z.
   isPlan = false
   renders = 0
@@ -362,7 +365,14 @@ export class Shell {
     this.hasLine = true
     this.isPlan = isPlan
     const { text, ...more } = this.said(isPlan)
-    return message(this.ui, { text: windows.doing?.told || preview || text || rest, ...more })
+    const news = windows.doing?.told || preview || text
+    // With nothing to say it takes no room.
+    if (!news && !rest) {
+      const notice = this.notice() ?? (windows.off ? { text: windows.off, kind: 'loud' as const } : null)
+      this.hasNotice = true
+      return notice ? message(this.ui, notice) : div().absolute()
+    }
+    return message(this.ui, { text: news || rest, ...(rest ? {} : { kind: 'loud' }), ...more })
   }
 
   // What stays until it is over.
@@ -395,7 +405,7 @@ export class Shell {
       const see = { id: 'see', label: 'See it', onPress: () => (windows.closeNews(), windows.go(goal!)) }
       return { text: [news.joy, news.text].filter(Boolean).join(' '), ...(goal ? { action: see } : {}) }
     }
-    return this.notice() ?? undefined
+    return (!this.hasNotice && this.notice()) || undefined
   }
 
   render(): Element {
@@ -403,7 +413,7 @@ export class Shell {
     this.renders++
     const asked = art?.draw() ?? null
     this.picture = (species, wanted) => pictureIn(asked, species, wanted)
-    this.hasLine = this.isPlan = false
+    this.hasLine = this.isPlan = this.hasNotice = false
     this.cut.isCut = true
     ui.begin(windows.tab)
     const { desk } = windows
@@ -465,7 +475,7 @@ export const deskState = () =>
     parts: shell.ui.stops.map(s => s.id),
     line: windows.line(),
     off: windows.off,
-    toast: shell.toast()?.text,
+    toast: (shell.toast() ?? shell.notice())?.text,
     question: windows.question()?.title,
     isWaiting: windows.doing !== null,
     steps: windows.steps.length,

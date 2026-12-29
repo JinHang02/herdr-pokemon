@@ -83,6 +83,10 @@ export type Into = { number: number; form: string; name: string | null; only?: '
 // `when`: the one time the item works at, in words.
 export type Growth = { into: Into; item?: Thing & { count: number }; when?: string; off?: string }
 
+// A way it can still go, now or later. `how`: in words, 'evolves at Lv 36'. `text`: the same in short, beside the picture of
+// an `item` it takes: 'Lv 36', 'at dusk'. `isHeld`: the item works while it is held.
+export type Next = { into: Into; how: string; text?: string; item?: Thing; isHeld?: true }
+
 export type MonDetail = Mon & {
   xp: number
   // '120 xp to Lv 6' or 'max level'.
@@ -98,6 +102,8 @@ export type MonDetail = Mon & {
   evolves: string
   // Null for one it doesn't know, too.
   growth: Growth[] | null
+  // Every way to evolve, whatever it takes. Empty: it doesn't, or isn't known.
+  next: Next[]
   // In the party only. `into`: what that level makes it ready for; it evolves at once when Desk.isAuto.
   candy?: { level: number; into: Into[]; off?: string }
   // Why a button is off, by button; one that isn't here works.

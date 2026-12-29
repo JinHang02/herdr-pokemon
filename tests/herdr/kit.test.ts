@@ -204,7 +204,7 @@ test('the lead at level 100 has air on both sides of its line in a small PC Box'
       onPress() {},
     }) as any
   ).of.kids[0].of
-  const third = (small.sideWidth - 28 - 2 * 8) / 3 - 2 * small.size.tile
+  const third = (small.sideWidth - 28 - 2 * 8) / 3
   // 64 points is what the line takes in Herdr.
   assert.ok((third - 2 * face.border[0] - 64) / 2 >= 3, `${third}`)
 })
@@ -254,7 +254,7 @@ test('a name that is cut is in the middle too, and the signs beside the picture 
   for (const [width, height] of SIZES) {
     const small = new K.Ui(context, width, height)
     small.begin('box')
-    const side = (small.sideWidth - (small.size.isSmall ? 28 : 44) - 16) / 3 - 2 * small.size.tile
+    const side = (small.sideWidth - (small.size.isSmall ? 28 : 44) - 16) / 3
     const list = (small.size.list - 2 * small.size.pad + small.size.gap) / small.size.columns - small.size.gap
     for (const [room, more] of [
       [side, { sub: 'Lv 9' }],
@@ -1232,7 +1232,7 @@ test('the ring of what has the keyboard has room in the side, wherever its part 
 test('three signs on a small card end above its name, or are beside it', () => {
   const small = new K.Ui(context, 650, 408)
   small.begin('box')
-  const width = (small.sideWidth - 28 - 2 * 8) / 3 - 2 * small.size.tile
+  const width = (small.sideWidth - 28 - 2 * 8) / 3
   const { of } = (
     K.card(small, {
       id: 'a',

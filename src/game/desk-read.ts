@@ -2,7 +2,7 @@
 import { LANDSCAPES, PHASES } from './backdrop'
 import { ballsNow } from './catch'
 import type { Moment } from './catch'
-import type { Desk, DexRow, EvoStep, Growth, Into, Mon, MonDetail, RegionRow, ShelfItem, Thing } from './desk'
+import type { Desk, DexRow, EvoStep, Growth, Into, Mon, MonDetail, Next, RegionRow, ShelfItem, Thing } from './desk'
 import { isWildForm, typesOf, weightOf } from './encounter'
 import { dueStages, evolvedForm, FRIENDSHIP_MS, timeMatches } from './evolution'
 import type { Stage } from './evolution'
@@ -30,6 +30,7 @@ import {
   orList,
   speciesName,
   TIME_TEXT,
+  titleCase,
   untimed,
   xpToNext,
 } from './save'
@@ -301,6 +302,35 @@ function build(at: Standing, rev: number): Desk {
     ]
   }
 
+  function nextFor(m: Member): Next[] {
+    // A Shedinja comes along.
+    const stages = stagesOf(m.species, m.form, m.gender).filter(({ way }) => way.kind !== 'shed')
+    // Of a regional form and the Pokémon's own, the one the game takes, as in `growth`.
+    const isTaken = (s: Stage) => {
+      const same = stages.filter(o => isSame(o.way, s.way))
+      return regionPool(same, o => formAfter(o, m.form), m.form, save.region).includes(s)
+    }
+    return unique(
+      untimed(stages.filter(isTaken)).map(({ way, ...to }) => {
+        const text = [
+          way.kind === 'level' && `Lv\u00a0${way.level}`,
+          way.kind === 'level' && way.partyType && `with a\u00a0${titleCase(way.partyType)} type`,
+          way.kind === 'friendship' && `♥\u00a0${friendship(m.togetherMs ?? 0)}%`,
+          way.kind === 'party' && hush(`With ${speciesName(way.species)}`),
+          way.kind === 'hold' && 'Held',
+          'time' in way && way.time && TIME_TEXT[way.time],
+        ].filter(Boolean)
+        return {
+          into: intosOf([{ way, ...to }], m)[0]!,
+          how: hush(evolvesText({ ...m, next: [{ way, ...to }] })),
+          ...(text.length ? { text: text.join(' ') } : {}),
+          ...('item' in way ? { item: thing(way.item) } : {}),
+          ...(way.kind === 'hold' ? { isHeld: true as const } : {}),
+        }
+      }),
+    )
+  }
+
   function offOf(m: Member, isInParty: boolean, isLead: boolean): MonDetail['off'] {
     const needsOne = isInParty && party.length === 1 && 'Your party needs at least one.'
     const isBagFull = m.heldItem !== undefined && (bag[m.heldItem] ?? 0) >= MAX_BAG
@@ -385,6 +415,7 @@ function build(at: Standing, rev: number): Desk {
       ...(m.evolvedAt ? { evolvedAt: m.evolvedAt } : {}),
       evolves: isKnown ? evolvesOf(m, isInParty) : '',
       growth: isKnown ? growth(m, isInParty) : null,
+      next: nextFor(m),
       ...(isInParty ? { candy: candyOf(m) } : {}),
       off: offOf(m, isInParty, isInParty && i === 0),
     }

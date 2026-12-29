@@ -115,7 +115,7 @@ export default async function (box) {
   await isSaved(() => order().join() === 'a,b,c')
   await ask('key', 'escape')
   await desk(d => d.s.q === '' && d.keys === MAX_BOX)
-  await ask('press', 'release')
+  await ask('menu', 'Release')
   await desk(d => d.question)
   await look('windows-question')
   await ask('key', 'escape')

@@ -5,7 +5,6 @@ import { div } from 'gpui-kit'
 import type { Color, Element } from 'gpui-kit'
 
 import type { Desk, Mon, MonDetail } from '../game/desk'
-import { itemById } from '../game/items'
 import { MAX_LEVEL, MAX_PARTY, titleCase, xpForLevel } from '../game/save'
 import {
   bar,
@@ -16,44 +15,37 @@ import {
   icon,
   markOf,
   nameFit,
-  note,
   paintOf,
   pictureOf,
   pointedAt,
   pressable,
-  section,
   side,
   top,
   widthOf,
   withMenu,
 } from './kit'
 import type { IconName, Ui } from './kit'
+import { candyTold, gifts, placeRow, tiles, waysSheet } from './own-tiles'
 import {
   actionsOf,
   box,
   CLEAN,
-  gifts,
-  lacksOf,
   marksOf,
   menu,
   monOf,
   naming,
-  NEWER,
   partners,
   pictureFor,
   press,
   question,
-  restOf,
   speechOf,
   still,
   withForm,
-  wrapped,
 } from './view-box'
 import type { Actions, Box, BoxPlace, Offer, Parts } from './view-box'
-import { withoutHeld } from './window'
 import type { View } from './window'
 
-// From this width on, what is under the cards stands in three columns, and the cards tell more.
+// From this width on the cards tell more.
 const WIDE = 960
 
 /** How much of the way to its next level it has gone, up to 1. */
@@ -75,8 +67,13 @@ const HIGHEST = 222
 function heightsOf(ui: Ui): [number, number] {
   const { height, isSmall, pad } = ui.size
   const words = isWide(ui) ? 152 : isSmall ? 75 : 114
-  const others = (isSmall ? 57 : 72) + pad + (isSmall ? 190 : 296)
+  const others = headOf(ui) + pad + (isSmall ? 190 : isWide(ui) ? 320 : 250)
   return [Math.max(isSmall ? 58 : 78, Math.min(HIGHEST, height - others - words)), words]
+}
+const headOf = ({ size }: Ui) => (size.isSmall ? 57 : 72)
+const panelOf = (ui: Ui) => {
+  const [high, words] = heightsOf(ui)
+  return ui.size.height - headOf(ui) - high - words - ui.size.pad
 }
 
 function big(hands: Box, m: Mon, width: number): Element {
@@ -239,8 +236,7 @@ function big(hands: Box, m: Mon, width: number): Element {
                 .gap(18)
                 .items_start()
                 .child(fact('Friendship', `${all.friendship}%`))
-                .child(fact('Together', all.together))
-                .child(fact('Item', m.held?.name ?? 'None').flex_1()),
+                .child(fact('Together', all.together)),
             ),
           ),
       )
@@ -286,7 +282,8 @@ const free = (hands: Box, i: number, width: number): Element => {
     .border_color(p.line)
     .text_color(p.muted)
     .text_center()
-    .child('A free place. New catches come here.')
+    .child(icon('ball', size.isSmall ? 24 : 40, p.muted))
+    .child('Free place')
     .when(desk.box.length > 0, el =>
       el.child(
         press(hands, `free-${i}`, { label: size.isSmall ? 'PC Box' : 'Pick from the PC Box', go: { to: 'box' } }),
@@ -310,138 +307,32 @@ function three(hands: Box): Element {
     )
 }
 
-// The words of one button among many.
-const candyOf = ({ candy }: Actions) => candy && (candy.choice.off ?? `Rare Candy: ${candy.text}`)
-// In a narrow window not all is in sight, but what can't be taken back is: right under the buttons.
-const warnOf = (ui: Ui, a: Actions) => (isWide(ui) || a.candy?.choice.off ? undefined : candyOf(a))
-
-// What can be done with it under three titles, and what is to be known of each.
-function groupsOf(hands: Box, a: ReturnType<typeof actsOf>, all: MonDetail) {
-  const { ui } = hands
-  const off = (offer: Offer) => ({ off: offer.off ?? hands.off ?? undefined })
-  // The one way without an item, by the name of what it leads to, if that is known.
-  const plain = all.growth?.filter(g => !g.item)
-  const into = plain?.length === 1 ? plain[0]!.into.name : null
-  const grow = a.grow.map((c, i) =>
-    press(
-      hands,
-      `grow-${i}`,
-      c.label === 'Evolve' && into ? { ...c, label: `Evolve into ${into}` } : c,
-      i || c.off ? {} : { kind: 'main' },
-    ),
-  )
-  const held = all.held ? withoutHeld(itemById(all.held.id)?.text ?? NEWER) : 'It holds nothing.'
-  const notes = (texts: (string | null | undefined)[]) =>
-    [...new Set(texts)].flatMap(text => (text ? [note(ui, { text })] : []))
-  return [
-    {
-      title: 'Grow',
-      presses: [
-        ...grow,
-        ...(a.candy ? [press(hands, 'candy', a.candy.choice)] : []),
-        ...(a.still ? [press(hands, 'still', a.still)] : []),
-      ],
-      about: [
-        ...notes([warnOf(ui, a) ? null : candyOf(a), ...a.how, ...a.why.filter(text => text !== a.item?.off)]),
-        ...(a.lacks.length ? [lacksOf(hands, a)] : []),
-      ],
-    },
-    {
-      title: 'Item',
-      width: 220,
-      presses: a.item ? [press(hands, 'item', a.item, off(a.item))] : [],
-      about: notes([a.item?.off, held]),
-    },
-    {
-      title: 'Place',
-      width: 290,
-      presses: [
-        press(hands, 'lead', a.lead!),
-        press(hands, 'aim', a.swap, { ...off(a.swap), label: 'Swap…', speech: a.swap.label }),
-        press(hands, 'tobox', a.toBox!),
-      ],
-      about: [],
-    },
-  ]
-}
-
+/** Under the cards: what can be done with the one chosen, or the form that is open. */
 function below(hands: Box, m: Mon): Element {
   const { desk, s, ui } = hands
   const { p, size } = ui
   const a = actsOf(s, desk)
   const all = desk.detail(m.id)!
-  const isTyping = s.name !== undefined
-  const isOpen = isTyping || s.edit === 'item'
-  // Made where they are drawn: a button learns from that which part to scroll to for the keyboard.
-  const others = () => [
-    press(hands, 'nick', a.name, { off: hands.off ?? undefined }),
-    ...(a.dex ? [press(hands, 'over', a.dex)] : []),
-    press(hands, 'release', a.release, a.release.off || !hands.off ? {} : { off: hands.off }),
-  ]
+  const pad = size.isSmall ? 14 : 22
+  const width = size.width - size.rail - 2 * size.pad - 2 * pad
+  // What the panel has beside them: its edges, the row, and between the two.
+  const height = Math.max(size.isSmall ? 76 : 104, panelOf(ui) - (size.isSmall ? 70 : 80))
   const parts = (): Parts => {
-    if (isTyping) return [() => naming(hands, m)]
-    if (isOpen) return [() => gifts(hands, m, a)]
-    // What there is to press comes first where not all of it can be seen.
-    if (!isWide(ui)) {
-      let groups: ReturnType<typeof groupsOf> = []
-      return [
-        () => wrapped((groups = groupsOf(hands, a, all)).flatMap(it => it.presses)),
-        () => wrapped(others()),
-        () =>
-          note(ui, {
-            text: [
-              size.isSmall && `${all.toNext[0]!.toUpperCase()}${all.toNext.slice(1)}.`,
-              warnOf(ui, a),
-              `Friendship ${all.friendship}%. Together for ${all.together}.`,
-            ]
-              .filter(Boolean)
-              .join(' '),
-          }),
-        () =>
-          v_flex()
-            .gap(8)
-            .text_color(p.ink)
-            .children(groups.flatMap(it => it.about)),
-      ]
-    }
-    const columns = () =>
-      groupsOf(hands, a, all).map(({ title, width, presses, about }) =>
-        v_flex()
-          .min_w(0)
-          .gap(8)
-          .when(width === undefined, el => el.flex_1())
-          .when(width !== undefined, el => el.flex_none().w(width!))
-          .child(div().text_size(size.text.label).font_semibold().text_color(p.muted).child(title))
-          .child(wrapped(presses))
-          .children(about),
-      )
+    if (s.name !== undefined) return [() => naming(hands, m)]
+    if (s.edit === 'item') return [() => gifts(hands, m, a)]
+    if (s.edit === 'evo' && all.next.length > 1) return [() => waysSheet(hands, all, a, width)]
     return [
-      () => section(ui, `What you can do with ${m.name}`, [h_flex().pt(4).gap(24).items_start().children(columns())]),
+      [
+        () => tiles(hands, all, a, { width, height, isSide: false }),
+        () =>
+          div()
+            .when(!size.isSmall, el => el.pt(6))
+            .child(placeRow(hands, all, a)),
+      ],
     ]
   }
   ui.showing.name = m.id
-  return side(ui, {
-    paint: { ...paintOf([], p.isDark), field: p.ground },
-    art: null,
-    parts: parts(),
-    // In a small one a form has all the room there is, and so have the buttons over the word that they rest: what is
-    // told comes there.
-    foot:
-      size.isSmall && (isOpen || desk.isResting)
-        ? undefined
-        : () => {
-            const line = div()
-              .flex_1()
-              .min_w(0)
-              .child(hands.line(restOf(s, desk, hands.off)))
-            return isOpen || !isWide(ui)
-              ? line
-              : h_flex()
-                  .gap(8)
-                  .items_center()
-                  .children([...others(), line])
-          },
-  })
+  return side(ui, { paint: { ...paintOf([], p.isDark), field: p.ground }, art: null, parts: parts() })
 }
 
 export const party: View<BoxPlace, 'party'> = {
@@ -467,10 +358,23 @@ export const party: View<BoxPlace, 'party'> = {
       // There is no list to have the keyboard.
       if (m && (ui.at === 'list' || !ui.at)) ui.at = m.id
       const end = count(ui, `${desk.party.length}`, `of ${MAX_PARTY}`)
+      const a = m && actsOf(s, desk)
       const head = div()
+        .relative()
         // The close button is there.
         .pr(isSmall ? 40 : 52)
         .child(header(ui, { title: 'Party', back: hands.back, ...(desk.party.length ? { end } : {}) }))
+        // Over what is there, that nothing moves for it.
+        .when(m !== undefined, el =>
+          el.child(
+            hands
+              .line('', a && candyTold(hands, a))
+              .absolute()
+              .top(-5)
+              .right(isSmall ? 40 : 52)
+              .max_w(Math.min(620, ui.size.width - ui.size.rail - 2 * ui.size.pad - (isSmall ? 100 : 130))),
+          ),
+        )
       const rest = () => {
         if (m) return below(hands, m)
         if (desk.partner && !desk.party.length)
