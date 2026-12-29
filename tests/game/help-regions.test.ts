@@ -80,3 +80,13 @@ test("buy's typeahead offers a later region's ticket by name, word by word, and 
   expect(texts('/pokemon buy ka')).not.toContain('kanto ticket ')
   expect(texts('/pokemon buy johto x')).toEqual([])
 })
+
+test('choose offers the three starters it takes now, in every region; with none due, any', () => {
+  const offered = (journey?: Owned['journey']) =>
+    suggest('/pokemon choose ', 16, '', 16, { ...owned, ...(journey && { journey }) }).map(r => r.text)
+  for (const r of TRAVEL_REGIONS)
+    expect(offered({ current: r.id, tickets: [], starters: { [r.id]: 'due' } })).toEqual(r.starters)
+  // Sailed on with a choice still open: the game still takes that one.
+  expect(offered({ current: 'johto', tickets: [], starters: { sinnoh: 'due' } })).toEqual(TRAVEL_REGIONS[3]!.starters)
+  expect(offered({ current: 'kanto', tickets: [], starters: {} })).toHaveLength(MAX_ROWS)
+})

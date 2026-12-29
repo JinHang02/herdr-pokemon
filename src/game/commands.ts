@@ -8,7 +8,7 @@ import { EVOLUTION_STYLES } from './evolution-style'
 import { forSale, itemName, ITEMS } from './items'
 import { slug } from './lookup'
 import { REGION_TEXT, REGION_WORDS } from './region'
-import { TICKET_PRICE, TRAVEL_REGIONS } from './travel-regions'
+import { dueStarter, regionById, TICKET_PRICE, TRAVEL_REGIONS } from './travel-regions'
 import { displayName, formatMoney, nameOf } from './save'
 import type { Member, Save } from './save'
 import { SPECIES } from './species-data'
@@ -202,7 +202,11 @@ export const ALL_HELP = [
 
 // What the typeahead knows of the save: the party, the PC box and the Bag, and a member's level now; the Pokédex,
 // for /pokedex.
-export type Owned = Pick<Save, 'party' | 'box' | 'bag'> & { levelOf: (m: Member) => number; dex?: Save['dex'] }
+export type Owned = Pick<Save, 'party' | 'box' | 'bag'> & {
+  levelOf: (m: Member) => number
+  dex?: Save['dex']
+  journey?: Save['journey']
+}
 
 export type Suggestion = { text: string; label?: string; description?: string }
 
@@ -365,11 +369,16 @@ function rowsFor(kind: Arg, typed: string, owned: Owned, wordsBefore: string[] =
         lower,
         TRAVEL_REGIONS.map(r => [r.id, `sail to ${r.name}`]),
       )
-    case 'starter':
+    case 'starter': {
+      // The one `choose` takes: all 24 are cut to MAX_ROWS, and a later region's would not be among them.
+      const due = owned.journey && dueStarter(owned.journey)
       return fixed(
         lower,
-        TRAVEL_REGIONS.flatMap(r => r.starters.map((s): [string, string] => [s, `a ${r.name} starter`])),
+        (due ? [regionById(due)] : TRAVEL_REGIONS).flatMap(r =>
+          r.starters.map((s): [string, string] => [s, `a ${r.name} starter`]),
+        ),
       )
+    }
     case 'answer':
       return fixed(lower, [
         ['yes', 'wipe it'],
