@@ -271,7 +271,7 @@ export const fight = parts => async box => {
       await look(`fight-after-${name}`)
       await sleep(700)
     }
-    // Small, then narrow: the row goes under Menu.
+    // Small, then narrow.
     say('pokemon size small')
     await drawn(s => s.size === 'small')
     await opens('charmander', 'Charmander')
