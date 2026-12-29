@@ -60,15 +60,17 @@ export type MenuAct =
   | 'close'
   | 'prev'
   | 'next'
-  | { pick: number }
+  // `of`: whose row was drawn there.
+  | { pick: number; of?: string }
   | { hover: number }
   | { typed: string }
 const WORDS = new Set(['up', 'down', 'left', 'right', 'enter', 'close', 'prev', 'next'])
 // What a menu Client posted, checked: it comes from another thread.
 export function isMenuAct(a: unknown): a is MenuAct {
   if (typeof a === 'string') return WORDS.has(a)
-  if (typeof a !== 'object' || a === null || Object.keys(a).length !== 1) return false
-  const { typed, pick, hover } = a as Record<string, unknown>
+  if (typeof a !== 'object' || a === null) return false
+  const { typed, pick, hover, of } = a as Record<string, unknown>
+  if (Object.keys(a).length !== (pick !== undefined && typeof of === 'string' ? 2 : 1)) return false
   return typeof typed === 'string' || Number.isInteger(pick) || Number.isInteger(hover)
 }
 // `key`: in a list that another computer may change, whose row it is.
@@ -245,6 +247,10 @@ function next(m: Menu, a: MenuAct, d: MenuData, now: number): Result {
       // Typing moves the cursor back to SAVE, so Enter after typing never cancels.
       if (m.screen === 'name') return { menu: { ...m, typed: a.typed.slice(0, NICK_MAX), sel: 0 } }
       return { menu: { ...m, typed: a.typed, page: 0, sel: 0 } }
+    }
+    if ('pick' in a && a.of !== undefined) {
+      const row = [...rows(m, d), CANCEL].find(r => (r.key ?? r.label) === a.of)
+      return row ? row.go({ ...m, sel: a.pick }) : { menu: m }
     }
     const i = 'pick' in a ? a.pick : a.hover
     if (!(i >= 0 && i < n)) return { menu: m }
@@ -439,6 +445,7 @@ export function menuView(menu: Menu, d: MenuData, band: TextRun[][]): DialogProp
       cx += widthOf(t)
     }
   })
+  const drawn = shown(menu, d)
   at.opts.forEach((o, i) => {
     const bg = i === menu.sel ? BUTTON : o.tone === 'gold' ? GOLD : PANEL_BG
     // Ink on the cursor's colour: blue and red on it fall short of WCAG AA.
@@ -449,7 +456,12 @@ export function menuView(menu: Menu, d: MenuData, band: TextRun[][]): DialogProp
     put(ox, oy, ' '.repeat(at.colW), fg, bg, inner)
     put(ox + 1, oy, `${i === menu.sel ? '▸' : ' '} ${o.label}`, fg, bg, inner)
     if (o.tag) put(ox + 4 + widthOf(o.label), oy, o.tag, GOLD_INK, bg, inner)
-    hits.push({ y: oy, x0: ox, x1: Math.min(ox + at.colW, inner), act: { pick: i } })
+    hits.push({
+      y: oy,
+      x0: ox,
+      x1: Math.min(ox + at.colW, inner),
+      act: { pick: i, of: drawn[i]!.key ?? drawn[i]!.label },
+    })
   })
   const out = cells.map(row => {
     const runs: TextRun[] = []

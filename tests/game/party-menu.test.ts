@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { act, entries, MENU_IDLE_MS, openMenu, pages } from '../../src/game/party-menu'
+import { act, entries, isMenuAct, MENU_IDLE_MS, menuView, openMenu, pages } from '../../src/game/party-menu'
 import type { Menu, MenuData } from '../../src/game/party-menu'
 import { member } from './world'
 
@@ -185,6 +185,42 @@ test('a list that changes under the cursor, for the other computer bought or use
   const box = boxed(9)
   const swap = act(act(openMenu('p1', 0), { pick: 5 }, data({ box }), 1).menu!, 'down', data({ box }), 1).menu!
   expect(chosen(swap, data({ box: box.slice(1) })).run).toEqual({ kind: 'swap', boxId: 'b1' })
+})
+
+test('a click takes what was drawn in that row, whatever changed since, or nothing when that is gone', () => {
+  const stone = (name: string): MenuData['bag'][number] => [name, name, 1]
+  const [fire, water] = [stone('fire'), stone('water')]
+  const drawn = (m: Menu, d: MenuData, label: string) => {
+    const empty = Array.from({ length: 20 }, (): [string, string, string][] => [[' '.repeat(80), '', '']])
+    const { lines, hits } = menuView(m, d, empty)!
+    const rows = lines.map(row => row.map(([t]) => t).join(''))
+    const hit = hits.find(h => rows[h.y]!.slice(h.x0, h.x1).includes(label))!.act
+    expect(isMenuAct(hit)).toBe(true)
+    return hit
+  }
+  const open = openMenu('p1', 0)
+  const was = data({ bag: [water, stone('leaf')] })
+  const items = act(open, { pick: 1 }, was, 1).menu!
+  const click = drawn(items, was, 'water')
+  expect(act(items, click, data({ bag: [fire, water] }), 1).run).toEqual({ kind: 'give', item: 'water' })
+  const gone = act(items, click, data({ bag: [fire] }), 1)
+  expect([gone.run, gone.menu?.screen]).toEqual([undefined, 'items'])
+  const cancel = drawn(items, was, 'CANCEL')
+  expect(act(items, cancel, data({ bag: [fire, water, ...was.bag] }), 1).menu?.screen).toBe('cmd')
+
+  const box = boxed(3)
+  const swap = act(open, { pick: 5 }, data({ box }), 1).menu!
+  const second = drawn(swap, data({ box }), 'Charmander')
+  expect(act(swap, second, data({ box: box.slice(1) }), 1).run).toEqual({ kind: 'swap', boxId: 'b1' })
+  expect(act(swap, second, data({ box: [box[0]!, box[2]!] }), 1).run).toBeUndefined()
+
+  // The choices too: one that comes or goes moves those after it.
+  const lead = drawn(open, data({ canEvolve: false }), 'LEAD')
+  expect(act(open, lead, data(), 1).run).toEqual({ kind: 'lead' })
+  // Two quick clicks on ITEM: the second is not for the Bag, which nobody saw yet.
+  const item = drawn(open, was, 'ITEM')
+  expect(act(act(open, item, was, 1).menu!, item, was, 1).run).toBeUndefined()
+  for (const bad of [{ pick: 1, of: 2 }, { pick: 1, to: 'x' }, { of: 'x' }]) expect(isMenuAct(bad)).toBe(false)
 })
 
 test('deposit and release start on NO; YES runs it', () => {
