@@ -287,7 +287,7 @@ test('while a wild Pokémon is out, the ball that flies has the place of the mon
   const { copy, timers, point, draw, said, written, press } = signs()
   const balls = ballsFor(BAG, 'great-ball')
   assert.deepEqual(draw(balls), ['balls', 'menu'])
-  // No chance on it: a throw keeps its tension.
+  // No chance anywhere: a throw keeps its tension.
   assert.deepEqual(written(), ['Great Ball', '×5'])
   assert.deepEqual(said(), ['Great Ball flies next, 5 left. Change the ball'])
 
@@ -302,14 +302,14 @@ test('while a wild Pokémon is out, the ball that flies has the place of the mon
     'menu',
   ])
   assert.deepEqual(written(), [
-    ...['Great Ball', '26%', '×5'],
-    ...['Poké', '18%', 'free', 'Ultra', '35%', '×99', 'Net', '62%', '×999', 'Timer', '×1'],
+    ...['Great Ball', '×5'],
+    ...['Poké', 'free', 'Ultra', '×99', 'Net', 'best', '×999', 'Timer', '×1'],
   ])
   assert.deepEqual(said(), [
-    'Great Ball flies next, 5 left, 26% chance. Change the ball',
-    'Poké Ball, free, 18% chance',
-    'Ultra Ball, 99 left, 35% chance',
-    'Net Ball, 999 left, 62% chance, your best',
+    'Great Ball flies next, 5 left. Change the ball',
+    'Poké Ball, free',
+    'Ultra Ball, 99 left',
+    'Net Ball, 999 left, your best',
     'Timer Ball, 1 left, it waits until the Pokémon breaks free once',
   ])
   point(false, 'balls')
@@ -332,18 +332,135 @@ test('while a wild Pokémon is out, the ball that flies has the place of the mon
   assert.equal(copy.out, 'balls')
 })
 
-test('a chance is never called sure, nor nothing, when it is not', () => {
-  const { copy, point, draw, written, said } = signs()
+test('no chance is told on the strip, however sure or small it is', () => {
+  const { copy, point, draw, parts } = signs()
   draw(ballsFor(BAG, 'net-ball'))
   point(true, 'balls')
-  const chances = (...of: [string, number]) => (
-    draw(ballsFor({ 'great-ball': 1 }, 'great-ball', ...of)),
-    written().filter(text => /%|sure/.test(text))
-  )
-  assert.deepEqual(chances('Eevee', 0.5), ['1%', '1%'])
-  assert.deepEqual(chances('Eevee', 254), ['sure', '99%'])
-  assert.ok(said().includes('Great Ball flies next, 1 left, a sure catch, your best. Change the ball'))
+  for (const [name, rate] of [
+    ['Eevee', 0.5],
+    ['Eevee', 254],
+    ['Squirtle', 45],
+  ] as const)
+    for (const chosen of ['great-ball', 'poke-ball', 'net-ball']) {
+      draw(ballsFor(BAG, chosen, name, rate))
+      const all = parts().flatMap(el =>
+        typeof el === 'string' ? [el] : [el?.of?.accessibility_label?.[0], el?.of?.tooltip?.[0]].filter(Boolean),
+      )
+      assert.ok(all.length > 9)
+      assert.deepEqual(
+        all.filter(text => /%|chance|sure/.test(text)),
+        [],
+      )
+    }
   assert.equal(copy.out, 'balls')
+})
+
+const MOVES = [
+  { id: 'flamethrower', name: 'Flamethrower', type: 'fire', note: 'super effective' },
+  { id: 'struggle', name: 'Struggle', type: null, note: 'no effect' },
+] as const
+const FIGHT = {
+  foe: { name: 'Pidgey', level: 9, isShiny: true, hp: 46 },
+  party: [{ name: 'Charmander', level: 12, hp: 83, isDown: false }],
+  moves: { actor: 0, of: 'Charmander', rows: MOVES },
+  hint: null,
+  words: null,
+}
+// The strip with a fight on it, its one Pokémon in the middle at `x`.
+const fighting = (t: TestContext, width = 1000, x = 60) => {
+  const it = signs()
+  const { copy, cx } = it
+  copy.width = width
+  copy.handle = { focus() {} }
+  copy.figures = { width: Math.ceil(width / P), height: 28, layers: [], spots: { party: [{ x, up: 0 }], pops: [] } }
+  t.mock.method(copy, 'watch', () => {})
+  Object.assign(cx, { spawn: (work: any) => work(cx) })
+  const asked = t.mock.method(game, 'input', async () => {})
+  const balls = ballsFor(BAG, 'great-ball')
+  let line: any
+  const draw = (fight: object) => {
+    copy.layRow({ kind: 'pixels', scene: copy.figures, pills: [], balls, fight, isDue: false })
+    it.draw(balls)
+    ;[line] = copy.fightRow()
+    return partsOf(line).filter(el => typeof el === 'string')
+  }
+  const sent = () => asked.mock.calls.map(call => (call.arguments as unknown[])[1])
+  return { ...it, draw, sent, line: () => line.of }
+}
+
+test('the moves say their type, their name and how they strike, and no number; pressed, the game is told which', t => {
+  const { copy, draw, press, sent, line } = fighting(t)
+  assert.deepEqual(draw(FIGHT), ['Flamethrower', 'super effective', 'Struggle', 'no effect'])
+  assert.deepEqual(copy.said.slice(-3), [
+    'Flamethrower, Fire type, super effective',
+    'Struggle, no type, no effect',
+    "More: Charmander's menu",
+  ])
+  press('move-flamethrower')
+  press('more')
+  line().on_key_down[0]({ key: 'escape' }, { spawn: (work: any) => work({}) })
+  assert.deepEqual(sent(), [{ move: 'flamethrower' }, { more: 0 }, { shut: true }])
+  // Something happens: its words have the place of the moves.
+  assert.deepEqual(draw({ ...FIGHT, words: { actor: 0, text: 'Charmander used Struggle!' } }), [
+    'Charmander used Struggle!',
+  ])
+  assert.deepEqual(draw({ ...FIGHT, moves: null, hint: 'Fight with Charmander' }), ['Fight'])
+  press('hint')
+  assert.deepEqual(sent().at(-1), { moves: 0 })
+})
+
+test('a move that asks stays where it is under the second press, and so does the row though its Pokémon walks on', t => {
+  const { copy, draw, line } = fighting(t)
+  const rows = (isAsking: boolean) => MOVES.map(move => ({ ...move, name: 'Bite', isAsking }))
+  const at = () => [line().left[0], line().w[0]]
+  draw({ ...FIGHT, moves: { ...FIGHT.moves, rows: rows(false) } })
+  const before = at()
+  copy.figures.spots.party[0].x += 20
+  const asks = draw({ ...FIGHT, moves: { ...FIGHT.moves, rows: rows(true) } })
+  assert.deepEqual(at(), before)
+  assert.ok(asks.includes('Press again'))
+  assert.ok(copy.said.some((text: string) => text.endsWith('It would make Pidgey faint. Press again to do it')))
+})
+
+test('the row lies between Menu and the balls, or under them where there is no room, and never past the edge', t => {
+  for (let width = 260; width <= 1400; width += 20)
+    for (const x of [0, width / P / 2, width / P]) {
+      const { copy, draw, line } = fighting(t, width, x)
+      draw(FIGHT)
+      const { left, w, top } = line()
+      assert.ok(left[0] >= 6 && left[0] + w[0] <= width - 6, `${left} and ${w} in ${width}`)
+      assert.equal(top[0], copy.row.isLow ? 38 : 6)
+      // The picture of the ball with its count at least, and Menu.
+      if (!copy.row.isLow) assert.ok(left[0] >= 100 && left[0] + w[0] <= width - 70, `${left} and ${w} in ${width}`)
+      t.mock.restoreAll()
+    }
+})
+
+test('a click on the name over its head is a click on it, one at the feet of yours opens its moves', t => {
+  Object.assign(globalThis, { window: { viewport_size: () => ({ width: 1280, height: 820 }) } })
+  const { copy, cx, draw, sent } = fighting(t)
+  const img = { pixels: [-1, 1, 1, 1], width: 2, height: 2 }
+  copy.figures.layers = [{ img, left: 30, top: 20, clip: 26, who: 1 }]
+  copy.figures.spots.foe = { x: 31, up: 6, width: 2 }
+  draw(FIGHT)
+  const [foe, feet] = ['wild', 0].map(who => copy.tagsIn(copy.figures).find((it: any) => it.tag.who === who).tag)
+  for (const { left, top, w, h } of [foe, feet]) {
+    const at = { x: left + w / 2, y: top + h / 2 }
+    copy.click({ position: at, local_position: at }, cx)
+  }
+  const beside = { x: foe.left - 5, y: foe.top }
+  copy.click({ position: beside, local_position: beside }, cx)
+  assert.deepEqual(sent(), [{ x: 31, y: 20 }, { moves: 0 }, { x: beside.x / P, y: beside.y / P }])
+})
+
+test('with the moves open the pointer opens nothing beside them, and a press there shuts them', t => {
+  const { copy, draw, point, press, sent } = fighting(t)
+  draw(FIGHT)
+  point(true, 'balls')
+  point(true)
+  assert.equal(copy.out, null)
+  press('balls')
+  assert.deepEqual([copy.out, sent()], ['balls', [{ shut: true }]])
 })
 
 test('a press on a ball uses it, and on one that would do no better only says why', async t => {
@@ -380,8 +497,7 @@ test('the balls go with the visitor: the next one finds them shut; with the last
   assert.deepEqual(said(), ['Poké Ball flies next, free'])
   point(true, 'balls')
   draw(none)
-  // The only one is nobody's best.
-  assert.deepEqual([written(), said()], [['Poké Ball', '18%', 'free'], ['Poké Ball flies next, free, 18% chance']])
+  assert.deepEqual([written(), said()], [['Poké Ball', 'free'], ['Poké Ball flies next, free']])
 })
 
 test('on a narrow strip the balls lose their names, then Menu makes way, then they go on under it', () => {
@@ -417,7 +533,7 @@ test('on a narrow strip the balls lose their names, then Menu makes way, then th
   copy.width = 1000
   draw(balls)
   point(true, 'balls')
-  assert.deepEqual([1000, 800, 700, 300].map(at), [
+  assert.deepEqual([1000, 800, 600, 300].map(at), [
     [true, true, true, true],
     [true, true, false, true],
     [false, true, false, true],
@@ -425,7 +541,7 @@ test('on a narrow strip the balls lose their names, then Menu makes way, then th
   ])
   // Two to a line at least, or the last ones would be under the small strip's edge: at 126 their pictures alone.
   copy.width = 126
-  assert.deepEqual([draw(balls).length, written()], [6, ['26%']])
+  assert.deepEqual([draw(balls).length, written()], [6, []])
   // With Menu open they make room for it, as the money does, and it keeps its word.
   copy.width = 320
   copy.fan(null, cx)

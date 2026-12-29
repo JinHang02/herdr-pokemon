@@ -4,8 +4,10 @@ import { div, image, View } from 'gpui-kit'
 import * as herdr from 'herdr'
 import { checking, layout, nextCommand, props, run, setShared, window } from 'herdr'
 
+                                                          
                                                   
-import { showing } from './game/scene.js'
+import { TYPE_COLOURS } from './game/moments.js'
+import { paintedBy, showing } from './game/scene.js'
                                            
 import { fitSheets } from './game/weather.js'
 import { createArt } from './art.js'
@@ -14,13 +16,28 @@ import { boxState, Box, openBox, pickRow, rowsOf, scroller, scrollRows, typeKey 
 import { ballButton, labelOf, pressBall } from './button.js'
 import { Cut, longest, rendering, reread, scene, theme, timed, took, viewport, zoom } from './cells.js'
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view.js'
+import {
+  drawTags,
+  EDGE,
+  fitMoves,
+  LOW,
+  MORE_ICON,
+  moveFace,
+  sayMove,
+  SIGN,
+  SIGN_HEIGHT,
+  SIGN_TEXT,
+  tagsOf,
+  textWidth,
+} from './fight-signs.js'
+                                        
 import { BEAT_MS, EARLY_MS, game } from './game.js'
                                             
 import { goodPath } from './goods.js'
 import { createIo } from './host.js'
                                      
 import { layoutPage } from './install.js'
-import { FAMILIES, font, icon, iconOf, widthOf } from './kit.js'
+import { FAMILIES, font, icon, iconOf, typeIcon, widthOf } from './kit.js'
 import { createPictures } from './pictures.js'
                                           
                                   
@@ -117,12 +134,9 @@ function tellStopped() {
   rendering.what = ''
 }
 const startedAt = Date.now()
-// The signs over the scene read on any sky, in light and dark: as the game colours its own.
-const [SIGN, SIGN_HOVER, SIGN_INK] = ['#1d2029', '#3b4052', '#ffd75e']         
+const [SIGN_HOVER, SIGN_INK] = ['#3b4052', '#ffd75e']         
 const [COIN, COIN_INK, GAIN] = ['#ffc83d', '#5c3d00', '#8ff0a4']         
-const SIGN_HEIGHT = 26
 const SIGN_PAD = 10
-const SIGN_TEXT = 13
 const SIGN_ICON = 15
 const DUE = 'Click here to choose your partner'
 const SIGN_GAP = 6
@@ -140,8 +154,7 @@ const START_MS = 3000
 const BALL_ICON = 22
 // Of how many there are, and of a ball that would do no better than the free one.
 const [COUNT_INK, OFF_INK] = ['#b4b9c6', '#a8adba']         
-// Around a row, and past the edge of an open one, where it still has the pointer. Shut, what walks under it is near.
-const EDGE = 6
+// Past the edge of an open row, where it still has the pointer. Shut, what walks under it is near.
 const SLACK = 16
 const DIVIDER = 1
 
@@ -160,27 +173,36 @@ const row = (id        ) =>
 const slide = (width        , children           ) =>
   h_flex().flex_none().items_center().overflow_hidden().w(width).transition('width', SLIDE).children(children)
 const divider = () => div().flex_none().w(DIVIDER).h(14).bg('#ffffff40')
-const textWidth = (text        ) => Math.ceil(widthOf(text) * SIGN_TEXT)
 const wide = (text        ) => textWidth(text) + 2 * SIGN_PAD
 
-const percent = (chance        ) => (chance === 1 ? 'sure' : `${Math.min(99, Math.max(1, Math.round(chance * 100)))}%`)
 // What a ball says beside its picture, and what a screen reader says of it.
                                
-const ballTexts = ({ count, chance, isBest, off }         , name        , hasChance         , hasCount = true) =>
+const ballTexts = ({ count, isBest, off }         , name        , hasCount = true) =>
   (
     [
       [name, off ? OFF_INK : '#ffffff'],
-      [hasChance && !off ? percent(chance ) : '', isBest ? GAIN : '#ffffff'],
+      [isBest ? 'best' : '', GAIN],
       [hasCount ? (count === null ? 'free' : `×${count}`) : '', off ? OFF_INK : COUNT_INK],
     ]              
   ).filter(([text]) => text)
 const ballWidth = (texts            ) =>
   texts.reduce((sum, [text]) => sum + SIGN_GAP + textWidth(text), BALL_ICON + 2 * SIGN_PAD)
-const sayBall = ({ count, chance, isBest, off }         ) => [
-  count === null ? 'free' : `${count} left`,
-  off ?? (chance === 1 ? 'a sure catch' : `${percent(chance )} chance`),
-  ...(isBest ? ['your best'] : []),
-]
+const sayBall = ({ name, count, isBest, off }         ) =>
+  [name, count === null ? 'free' : `${count} left`, off, isBest && 'your best'].filter(Boolean).join(', ')
+// Of the ball that flies, with its name and without.
+const ballForms = ({ next, rows }       ) => {
+  const flies = rows.find(b => b.id === next) 
+  const own = { ...flies, isBest: false }
+  return [ballTexts(own, own.name), ballTexts(own, ''), []]
+}
+const moneyOf = (pills                 ) =>
+  (pills.find(p => p.element === 'shop')?.lines ?? []).map(runs =>
+    runs
+      .map(([text]) => text)
+      .join('')
+      .replace(/[🛒₽ ]/gu, ''),
+  )
+                                                
                            
 const isWindow = (name        )               => name in windows.views
 
@@ -237,6 +259,10 @@ export default class Pokemon extends View {
   presses = new Map                               ()
   said           = []
   money           = []
+  // The signs of a fight, and where its row lies: the moves, what is happening, or the sign that one can fight. It stays
+  // where it came, though its Pokémon walks on: the pointer is on its way. `isLow`: on a line of its own.
+  fight                    = null
+  row                                                                  = null
 
   init(_props         , cx              ) {
     if (checking()) return
@@ -382,8 +408,18 @@ export default class Pokemon extends View {
       this.land = { ...scene, layers: scene.layers.slice(0, scene.land) }
       this.figures = { ...scene, layers: scene.layers.slice(scene.land), land: 0 }
     }
+    this.layRow(drawn)
     const { scene = null, ...signs } = drawn?.kind === 'pixels' ? drawn : {}
-    const signed = JSON.stringify([drawn?.kind, signs, scene?.width, scene?.height, this.width, zoom(), game.trouble()])
+    const signed = JSON.stringify([
+      drawn?.kind,
+      signs,
+      this.row,
+      scene?.width,
+      scene?.height,
+      this.width,
+      zoom(),
+      game.trouble(),
+    ])
     const isAll = isBehind || signed !== this.signed
     const moved = (['land', 'figures']         ).filter(
       name => isAll || this.partial.has(name) || (this[name] && !isSameScene(was[name] , this[name])),
@@ -423,7 +459,11 @@ export default class Pokemon extends View {
                render() {
         const cut = strip.cuts[name]
         cut.isCut = true
-        const boxes = timed(`${name} at ${zoom()}`, () => div().children(strip.boxes(strip[name] )))
+        const boxes = timed(`${name} at ${zoom()}`, () =>
+          div()
+            .children(strip.boxes(strip[name] ))
+            .children(name === 'figures' ? strip.tags(strip.figures ) : []),
+        )
         cut.isCut = false
         if (pictures .isWhole()) strip.partial.delete(name)
         else strip.partial.add(name)
@@ -443,6 +483,15 @@ export default class Pokemon extends View {
       test.drawMs += Date.now() - from
     }
     return out
+  }
+
+  // The signs that go with the Pokémon: drawn with them, to go as smoothly.
+  tagsIn(of        ) {
+    return this.fight ? tagsOf(this.fight, of, this.width / zoom(), Boolean(this.row?.isLow)) : []
+  }
+
+  tags(of        )            {
+    return drawTags(this.tagsIn(of), this.glideMs)
   }
 
   release() {
@@ -551,6 +600,7 @@ export default class Pokemon extends View {
             ]),
           )
         : root
+    this.layRow(drawn)
     const over = (part        ) => div().absolute().top(0).left(0).size_full().child(part)
     root.child(
       div()
@@ -563,7 +613,9 @@ export default class Pokemon extends View {
         .overflow_hidden()
         .on_mouse_down('left', (e, cx) => this.click(e, cx))
         .children(
-          this.parts ? [over(this.parts.land), over(this.parts.figures)] : this.boxes(this.all() ?? drawn.scene),
+          this.parts
+            ? [over(this.parts.land), over(this.parts.figures)]
+            : [...this.boxes(this.all() ?? drawn.scene), ...this.tags(this.figures ?? drawn.scene)],
         ),
     )
     // Under Menu's pages, on a strip so narrow that they come this far down. It lets the click through to the scene.
@@ -592,7 +644,9 @@ export default class Pokemon extends View {
               .child(DUE),
           ),
       )
-    return root.child(this.signs(drawn.pills, drawn.balls))
+    const signs = this.signs(drawn.pills, drawn.balls)
+    // Under them, as Menu's pages may come down that far.
+    return root.children([...this.fightRow(), signs])
   }
 
   // How many of the rain's, snow's, fog's and glints' pictures are to be seen, of how many: `late`.
@@ -619,8 +673,28 @@ export default class Pokemon extends View {
     clicked = { x: position.x / width, bottom: (height - position.y + at.y) / zoom() }
     const spot = { x: at.x / zoom() / P, y: at.y / zoom() / P }
     if (this.figures) showing(this.figures)
+    // The sign over its head, or at its feet, is part of it.
+    const [px, py] = [spot.x * P, spot.y * P]
+    const on = (this.figures ? this.tagsIn(this.figures) : []).findLast(
+      ({ tag }) => px >= tag.left && px < tag.left + tag.w && py >= tag.top && py < tag.top + tag.h,
+    )?.tag.who
+    this.send(typeof on === 'number' ? { moves: on } : on === 'wild' ? (this.wildSpot() ?? spot) : spot, cx)
+  }
+
+  // Its highest pixel that is in sight.
+  wildSpot() {
+    for (const { img, left, top, who } of this.figures .layers) {
+      if (who !== 1) continue
+      const at = (i        ) => ({ x: left + (i % img.width), y: top + Math.floor(i / img.width) })
+      const i = img.pixels.findIndex((_, i) => paintedBy(at(i).x, at(i).y) === 'wild')
+      if (i >= 0) return at(i)
+    }
+    return null
+  }
+
+  send(what                                                          , cx                        ) {
     cx.spawn(async cx => {
-      await game.input('strip', spot)
+      await game.input('strip', what)
       this.watch(cx)
     })
   }
@@ -632,7 +706,8 @@ export default class Pokemon extends View {
   // The pointer is at Menu and its pages or at the balls, or has left them: a hand that slipped off has time to come back.
   point(row     , isOver         , cx         ) {
     const turn = ++this.turn
-    if (isOver) return this.fan(row, cx)
+    // Beside the moves there is no room for either: a press on it is what shuts them.
+    if (isOver) return this.fight?.moves || this.fight?.words ? undefined : this.fan(row, cx)
     cx.timer.after(FAN_MS, cx => {
       if (turn === this.turn && this.out === row && !this.isPinned) this.fan(null, cx)
     })
@@ -650,10 +725,17 @@ export default class Pokemon extends View {
     const isPinned = this.out !== row || !this.isPinned
     this.fan(isPinned ? row : null, cx)
     this.isPinned = isPinned
+    if (isPinned && this.fight?.moves) this.send({ shut: true }, cx)
     cx.notify()
   }
 
-  sign(id        , label        , onPress                       , children           ) {
+  sign(
+    id        ,
+    label        ,
+    onPress                       ,
+    children           ,
+    { pad, gap }                           = { pad: SIGN_PAD, gap: SIGN_GAP },
+  ) {
     this.presses.set(id, onPress)
     this.said.push(label)
     return (
@@ -671,32 +753,31 @@ export default class Pokemon extends View {
           cx.stop_propagation()
         })
         .on_click((_e, cx) => onPress(cx))
-        .child(h_flex().h(SIGN_HEIGHT).px(SIGN_PAD).gap(SIGN_GAP).items_center().children(children))
+        .child(h_flex().h(SIGN_HEIGHT).px(pad).gap(gap).items_center().children(children))
     )
   }
 
-  // The ball that flies at the next click, and beside it the others there are, each with its chance. `room`: what is left
+  // The ball that flies at the next click, and beside it the others there are, the best one marked. `room`: what is left
   // beside Menu, which makes way for the open row where that is too little.
-  balls({ next, rows }       , room        ) {
+  balls(balls       , room        ) {
+    const { next, rows } = balls
     const isOut = this.out === 'balls'
     const kinds = rows.filter(b => b.count !== 0)
-    // The only one is nobody's best.
-    const owned = kinds.length > 1 ? kinds : kinds.map(b => ({ ...b, isBest: false }))
-    const flies = owned.find(b => b.id === next) 
-    const others = owned.filter(b => b !== flies)
+    // Among the others alone one is called the best.
+    const flies = { ...kinds.find(b => b.id === next) , isBest: false }
+    const others = kinds.filter(b => b.id !== next)
     // Its form goes by its width shut, or the row would come under a pointer that is about to press the sign.
-    const forms = [ballTexts(flies, flies.name, false), ballTexts(flies, '', false), []]
-    const form = forms.findIndex(texts => ballWidth(texts) <= room)
+    const form = ballForms(balls).findIndex(texts => ballWidth(texts) <= room)
     // Where not even its picture fits, Menu goes without its word; or it makes room for Menu, as the money does.
     const isTight = form < 0
     const most = this.out === 'menu' ? room : room + MENU_WORD
     if (isTight && !isOut && ballWidth([]) > most) return { el: div() }
-    const own = ballTexts(flies, form ? '' : flies.name, isOut, form === 0 || form === 1)
+    const own = ballTexts(flies, form ? '' : flies.name, form === 0 || form === 1)
     const left = room - ballWidth(own)
     const whole = room + MENU_WIDTH - EDGE - SLACK
     const fan = isOut ? others : []
-    const fanTexts = (isNamed         , hasCount         , hasChance = true) =>
-      fan.map(b => ballTexts(b, isNamed ? b.name.replace(' Ball', '') : '', hasChance, hasCount))
+    const fanTexts = (isNamed         , hasCount         ) =>
+      fan.map(b => ballTexts(b, isNamed ? b.name.replace(' Ball', '') : '', hasCount))
     const width = () => texts.reduce((sum, of) => sum + ballWidth(of), DIVIDER)
     let texts = fanTexts(true, true)
     if (width() > left) texts = fanTexts(false, true)
@@ -704,7 +785,7 @@ export default class Pokemon extends View {
     const isUnder = width() > whole - ballWidth(own)
     if (isUnder) texts = fanTexts(false, false)
     // Two to a line at least, or the last ones would be past the small strip's edge.
-    if (isUnder && Math.max(...texts.map(ballWidth)) * 2 > whole) texts = fanTexts(false, false, false)
+    if (isUnder && Math.max(...texts.map(ballWidth)) * 2 > whole) texts = fan.map(() => [])
     const face = (b         , texts            ) => [
       image(goodPath(b.id) )
         .flex_none()
@@ -712,12 +793,11 @@ export default class Pokemon extends View {
         .opacity(b.off ? 0.45 : 1),
       ...texts.map(([text, ink]) => div().text_color(ink).child(text)),
     ]
-    const [count, ...odds] = sayBall(flies)
-    const says = [`${flies.name} flies next`, count, ...(isOut ? odds : [])].join(', ')
+    const says = `${flies.name} flies next, ${flies.count === null ? 'free' : `${flies.count} left`}`
     const label = others.length ? `${says}. Change the ball` : says
     const sign = this.sign('balls', label, cx => this.pin('balls', cx), face(flies, own)).track_focus(this.handle )
     const signs = fan.map((b, i) => {
-      const label = [b.name, ...sayBall(b)].join(', ')
+      const label = sayBall(b)
       const sign = this.sign(`ball-${b.id}`, label, cx => this.use(b, cx), face(b, texts[i] )).tooltip(label)
       return isUnder ? sign : sign.flex_grow_1()
     })
@@ -748,10 +828,101 @@ export default class Pokemon extends View {
   use({ id, name, off }         , cx         ) {
     if (off) return game.toast(`${name}: ${off}.`)
     this.shutBalls(cx)
-    cx.spawn(async cx => {
-      await game.input('strip', { ball: id })
-      this.watch(cx)
+    this.send({ ball: id }, cx)
+  }
+
+  // What the row of a fight shows, how wide it is and where it lies: between Menu and what is at the right, or under them.
+  layRow(drawn              ) {
+    const { fight = null, balls, pills = [], scene } = drawn?.kind === 'pixels' ? drawn : {}
+    this.fight = fight
+    const shown = this.shownRow()
+    if (!shown || !scene) return void (this.row = null)
+    const room = this.width / zoom()
+    const { actor, w } = shown
+    const [money] = moneyOf(pills)
+    const rights = balls ? ballForms(balls).slice(0, 2).map(ballWidth) : [money ? wide(money) + COIN_WIDTH : 0]
+    const isLow = this.out !== null || MENU_WIDTH + w + SIGN_GAP + Math.min(...rights) + EDGE > room
+    const right = rights.find(it => MENU_WIDTH + w + SIGN_GAP + it + EDGE <= room) ?? 0
+    const [from, to] = isLow ? [EDGE, room - EDGE] : [MENU_WIDTH, room - EDGE - right - SIGN_GAP]
+    const middle = (scene.spots?.party[actor]?.x ?? 0) * P
+    // The sign alone keeps near the one it stands over.
+    const key = JSON.stringify([
+      shown.kind,
+      shown.kind === 'words' && shown.text,
+      actor,
+      room,
+      isLow,
+      shown.kind === 'hint' && Math.round(middle / 100),
+    ])
+    const wish = this.row?.key === key ? this.row.left : Math.round(middle - w / 2)
+    this.row = { key, w, isLow, left: Math.max(from, Math.min(to - w, wish)) }
+  }
+
+  // One of the three at a time; the sign that one can fight makes way for an open row.
+  shownRow() {
+    const { words, moves, hint } = this.fight ?? {}
+    const room = this.width / zoom() - 2 * EDGE
+    if (words)
+      return {
+        kind: 'words',
+        text: words.text,
+        actor: words.actor,
+        w: Math.min(room, textWidth(words.text) + 24),
+      }         
+    if (moves) return { kind: 'moves', moves, actor: moves.actor, ...fitMoves(moves.rows, room) }         
+    if (hint && !this.out) return { kind: 'hint', hint, actor: 0, w: wide('Fight') + SIGN_ICON + SIGN_GAP }         
+    return null
+  }
+
+  fightRow()            {
+    const [shown, at] = [this.shownRow(), this.row]
+    if (!shown || !at) return []
+    const line = row('fight-row')
+      .absolute()
+      .top(at.isLow ? LOW : EDGE)
+      .left(at.left)
+      .w(at.w)
+      .overflow_hidden()
+      .transition('left', SLIDE)
+      // Or a press between them would throw a ball.
+      .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
+    if (shown.kind === 'words')
+      return [
+        line
+          .role('status')
+          .accessibility_label(shown.text)
+          .h(SIGN_HEIGHT)
+          .items_center()
+          .justify_center()
+          .child(div().min_w(0).text_ellipsis().child(shown.text)),
+      ]
+    if (shown.kind === 'hint') {
+      const face = [icon('fight', SIGN_ICON, SIGN_INK), div().child('Fight')]
+      return [line.child(this.sign('hint', shown.hint, cx => this.send({ moves: 0 }, cx), face))]
+    }
+    const { moves, names, fit } = shown
+    const { actor, of, rows } = moves
+    const buttons = rows.map((move, i) => {
+      const name = sayMove(move, this.fight?.foe?.name)
+      const colour = TYPE_COLOURS[move.type ?? 'normal'] ?? '#ffffff'
+      const type = icon(move.type ? typeIcon(move.type) : 'minus', SIGN_ICON, colour)
+      const face = moveFace(move, type, shown, names[i] )
+      return this.sign(`move-${move.id}`, name, cx => this.send({ move: move.id }, cx), face, fit)
     })
+    const more = this.sign(
+      'more',
+      `More: ${of}'s menu`,
+      cx => this.send({ more: actor }, cx),
+      [icon('more', MORE_ICON, '#ffffff')],
+      fit,
+    ).tooltip(`${of}'s menu`)
+    return [
+      line
+        .role('group')
+        .accessibility_label(`${of}'s moves`)
+        .on_key_down(({ key }, cx) => key === 'escape' && this.send({ shut: true }, cx))
+        .children([...buttons.flatMap(button => [button, divider()]), more]),
+    ]
   }
 
   // By the pointer it leaves the keys where the person was typing.
@@ -761,7 +932,7 @@ export default class Pokemon extends View {
   }
 
   // Over the scene, whose clicks go through between them: the way into the window, and what there is to spend.
-  signs(pills                                             , balls        ) {
+  signs(pills                 , balls        ) {
     this.presses.clear()
     this.said = []
     // Herdr doesn't tell that the pointer left what went from under it.
@@ -778,12 +949,7 @@ export default class Pokemon extends View {
     const out = isNarrow ? pages.length * (SIGN_ICON + 2 * SIGN_PAD) : named
     // Without room beside Menu even for the pictures, they go under it.
     const isUnder = this.width / zoom() < out + MENU_WIDTH
-    const [money, gain] = (this.money = (pills.find(p => p.element === 'shop')?.lines ?? []).map(runs =>
-      runs
-        .map(([text]) => text)
-        .join('')
-        .replace(/[🛒₽ ]/gu, ''),
-    ))
+    const [money, gain] = (this.money = moneyOf(pills))
     const coin = h_flex()
       .flex_none()
       .size(16)
@@ -798,8 +964,10 @@ export default class Pokemon extends View {
       .font_bold()
       .text_color(COIN_INK)
       .child('₽')
-    // What is left beside Menu: first for the money, then for what was earned.
-    const room = this.width / zoom() - out - MENU_WIDTH - wide(money ?? '') - COIN_WIDTH
+    // What is left beside Menu and a fight's row: first for the money, then for what was earned.
+    const taken = this.row && !this.row.isLow ? this.row.w + SIGN_GAP : 0
+    const beside = this.width / zoom() - out - MENU_WIDTH - taken
+    const room = beside - wide(money ?? '') - COIN_WIDTH
     const gained = gain && room >= wide(gain) ? gain : ''
     const purse =
       money && room >= 0
@@ -819,7 +987,7 @@ export default class Pokemon extends View {
               ),
             )
         : div()
-    const ball = balls && this.balls(balls, this.width / zoom() - out - MENU_WIDTH)
+    const ball = balls && this.balls(balls, beside)
     const over = h_flex().absolute().top(0).left(0).right(0).items_start()
     if (ball?.isAlone) return over.child(div().flex_1()).child(ball.el)
     return over

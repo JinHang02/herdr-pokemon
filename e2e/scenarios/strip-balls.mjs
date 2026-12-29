@@ -1,5 +1,5 @@
-// The balls on the strip while a wild Pokémon is out: the one that flies in the money's place, the others beside it with
-// their chances, choosing one, the last one thrown, in any weather, behind a window, and what is left on a narrow strip.
+// The balls on the strip while a wild Pokémon is out: the one that flies in the money's place, the others beside it,
+// choosing one, the last one thrown, in any weather, behind a window, and what is left on a narrow strip.
 // Part of it: BALLS=choose, few, shared or narrow; the last two are `strip-balls-narrow`.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -60,10 +60,10 @@ export const balls = parts => async box => {
     await look('balls-shut')
     await opens()
     assert.deepEqual(said(now()), [
-      'Poké Ball flies next, free, 18% chance. Change the ball',
-      'Great Ball, 5 left, 26% chance',
-      'Ultra Ball, 99 left, 35% chance',
-      'Net Ball, 999 left, 62% chance, your best',
+      'Poké Ball flies next, free. Change the ball',
+      'Great Ball, 5 left',
+      'Ultra Ball, 99 left',
+      'Net Ball, 999 left, your best',
       'Dusk Ball, 1 left, it waits for 5 pm',
       'Timer Ball, 2 left, it waits until the Pokémon breaks free once',
     ])
@@ -94,8 +94,8 @@ export const balls = parts => async box => {
     await look('balls-small')
     for (const [sky, dusk] of [
       ['rain', 'Dusk Ball, 1 left, it waits for 5 pm'],
-      ['dusk', 'Dusk Ball, 1 left, 53% chance'],
-      ['night', 'Dusk Ball, 1 left, 53% chance'],
+      ['dusk', 'Dusk Ball, 1 left'],
+      ['night', 'Dusk Ball, 1 left'],
     ]) {
       say(`pokemon-play ${sky}`)
       await drawn(
@@ -140,7 +140,7 @@ export const balls = parts => async box => {
     fs.writeFileSync(layout, fs.readFileSync(layout, 'utf8').replace('atom-one-dark', 'paper'))
     await comes('squirtle')
     await opens()
-    assert.equal(said(now())[1], 'Ultra Ball, 1 left, 35% chance, your best')
+    assert.equal(said(now())[1], 'Ultra Ball, 1 left, your best')
     await look('balls-one')
     run('pokemon.sign ball-ultra-ball')
     await first('Ultra Ball flies next, 1 left. Change the ball')
@@ -152,7 +152,7 @@ export const balls = parts => async box => {
     await first('Poké Ball flies next, free')
     await look('balls-last')
     run('pokemon.point over balls')
-    await first('Poké Ball flies next, free, 18% chance')
+    await first('Poké Ball flies next, free')
     assert.equal(said(now()).length, 1)
     await look('balls-last-open')
     await hit('0.9')
@@ -173,10 +173,7 @@ export const balls = parts => async box => {
     await anew({ 'great-ball': 7 }, { shared: { id: den.id, name: 'den' } })
     await comes('squirtle')
     await opens()
-    assert.deepEqual(said(now()).slice(1), [
-      'Ultra Ball, 2 left, 35% chance',
-      'Net Ball, 3 left, 62% chance, your best',
-    ])
+    assert.deepEqual(said(now()).slice(1), ['Ultra Ball, 2 left', 'Net Ball, 3 left, your best'])
     run('pokemon.sign ball-net-ball')
     await first('Net Ball flies next, 3 left. Change the ball')
     await look('balls-shared')
@@ -212,7 +209,7 @@ export const balls = parts => async box => {
     await first('Poké Ball flies next, free. Change the ball')
     await opens()
     assert.deepEqual(said(now()).slice(0, 2), [
-      'Poké Ball flies next, free, a sure catch, your best. Change the ball',
+      'Poké Ball flies next, free. Change the ball',
       'Great Ball, 5 left, not needed: a Poké Ball always catches Caterpie',
     ])
     await look('balls-sure')

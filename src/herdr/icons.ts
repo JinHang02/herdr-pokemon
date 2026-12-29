@@ -25,10 +25,13 @@ const LINES = {
   plus: `<path d="M12 5v14M5 12h14"/>`,
   wait: `<path d="M12 3a9 9 0 1 1-9 9"/>`,
   clock: `<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`,
+  strong: `<path d="m5 12 7-7 7 7M5 19l7-7 7 7"/>`,
+  more: `<path d="M5 12v.1M12 12v.1M19 12v.1"/>`,
+  fight: `<path d="M14.500 17.500 3 6V3h3l11.500 11.500M13 19l6-6M16 16l4 4M14.500 6.500 18 3h3v3l-3.500 3.500M5 14l4 4M7 17l-3 3"/>`,
   pin: `<path d="M12 21.500c5-6 7-8.500 7-12a7 7 0 0 0-14 0c0 3.500 2 6 7 12z"/><circle cx="12" cy="9.500" r="2.300"/>`,
 }
 // Drawn thicker, as they are shown smaller.
-const THICK: Record<string, number> = { x: 3, left: 3, right: 3, down: 3.5, ok: 3 }
+const THICK: Record<string, number> = { x: 3, left: 3, right: 3, down: 3.5, ok: 3, strong: 2.8, more: 3.6 }
 const SOLID = {
   type_fire: `<path d="M12.500 2c.6 4.300 6 6 6 12a6.500 6.500 0 0 1-13 .2c0-3 1.700-4.300 2.200-7.200 1.800.8 2.800 2 3 3.800C12.300 8.500 12.900 5.500 12.500 2z"/>`,
   type_water: `<path d="M12 2.500c4.200 5 6.500 8 6.500 11.700a6.500 6.500 0 0 1-13 0c0-3.700 2.300-6.700 6.500-11.700z"/>`,

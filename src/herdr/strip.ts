@@ -178,6 +178,7 @@ export const isSameScene = (a: Layers, b: Layers) =>
   a.width === b.width &&
   a.height === b.height &&
   a.layers.length === b.layers.length &&
+  JSON.stringify(a.spots) === JSON.stringify(b.spots) &&
   a.layers.every((l, i) => {
     const m = b.layers[i]!
     return (
