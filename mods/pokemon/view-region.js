@@ -540,7 +540,12 @@ function sheet(hands                    )          {
             ],
           }
         : it.sign
-          ? { tags: [it.sign] }
+          ? // No room there for another region's name, which the map and the sign's words have.
+            {
+              tags: [
+                { ...it.sign, ...(size.isSmall && it.kind === 'far' ? { label: 'Closed' } : {}), says: it.sign.label },
+              ],
+            }
           : {}),
     }),
     parts: [

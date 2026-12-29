@@ -1108,8 +1108,8 @@ function right(hands   )          {
     const paint = paintOf([], isDark)
     return side(ui, {
       paint,
-      art: artwork(ui, { paint, picture: { path: null, mark: 'dex' }, name: 'Nobody chosen' }),
-      parts: [() => text(ui, 'Choose a species to see it here.').text_color(ui.p.ink)],
+      art: artwork(ui, { paint, picture: { path: null, mark: 'dex' }, name: 'Pick a Pokémon' }),
+      parts: [],
     })
   }
   const isSeen = page.state !== 'unseen'
