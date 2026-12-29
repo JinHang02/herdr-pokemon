@@ -671,7 +671,8 @@ function party(hands     , m      , a          )          {
           group: 'swaps',
           // The last place, not the lead's: that is the dearest one to change by mistake.
           isOn: aimed < 0 ? i === MAX_PARTY - 1 : isAimed,
-          kind: s.aim && !isAimed ? 'quiet' : 'main',
+          // After Undo the one aimed at may be gone from the party.
+          kind: aimed >= 0 && !isAimed ? 'quiet' : 'main',
           isWide: true,
           ...(mon && !size.isSmall ? { icon: 'swap'          } : {}),
           onPress: cx => {

@@ -783,6 +783,17 @@ test('by keys alone: search, down, Enter, a card, Enter; the keyboard stays with
   assert.equal(it.s.q, '', 'the swap is over: no Escape is spent on it')
 })
 
+test('the Swap buttons are not greyed for one who has left the party, as after Undo while picking', () => {
+  const looks = (aim?: string) => {
+    const find = (el: any): any =>
+      el?.of?.id?.[0] === 'swap-0' ? el.of : (el?.of ?? el)?.kids?.map(find).find(Boolean)
+    const { bg, text_color } = find(box.draw(open(kanto, { at: 'b93', ...(aim ? { aim } : {}) }).draw()).side)
+    return { bg, text_color }
+  }
+  assert.notDeepEqual(looks('p0'), looks('p1'))
+  assert.deepEqual(looks('b93'), looks())
+})
+
 test('Enter joins at once where nobody has to leave', () => {
   const it = open(SCENES.roomInParty.desk!)
   it.ui.go('list', cx)
