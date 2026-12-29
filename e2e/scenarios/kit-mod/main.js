@@ -294,15 +294,6 @@ export default class Sample extends View {
             action: { label: 'Show all', onPress: () => this.search.set('') },
           }),
     ]
-    const step = (n, ways, isHere) => ({
-      id: `${n}`,
-      name: ALL[n - 1].name,
-      picture: picture(n),
-      isHere,
-      ways,
-      onPress: () => (this.chosen = `${n}`),
-      speech: ALL[n - 1].name,
-    })
     const side = K.side(ui, {
       paint,
       art: K.artwork(ui, {
@@ -315,30 +306,12 @@ export default class Sample extends View {
               types: at.types,
               facts: [
                 { value: '5', label: 'Seen' },
-                { value: '5', label: 'Times caught' },
+                { value: '5', label: 'Caught' },
               ],
             }
           : { line: 'Not seen yet' }),
       }),
       parts: [
-        [
-          () => K.section(ui, 'Evolution', []),
-          ...K.evolutionParts(ui, {
-            paint,
-            stages: this.isWide
-              ? [
-                  [step(133, [{ text: 'First' }], true)],
-                  [134, 135, 136, 196, 197, 470, 471, 700].map((n, i) =>
-                    step(n, i % 2 ? [{ text: 'Friendship, by day' }] : [{ text: 'Water Stone', onPress() {} }]),
-                  ),
-                ]
-              : [
-                  [step(4, [], true)],
-                  [step(5, [{ text: 'Level 16' }])],
-                  [step(6, [{ text: 'Fire Stone', onPress() {} }])],
-                ],
-          }),
-        ],
         [
           () => K.section(ui, 'You have 5', []),
           ...[39, 34, 23].map(
@@ -353,7 +326,7 @@ export default class Sample extends View {
           ),
         ],
         () =>
-          K.section(ui, 'Where to look', [
+          K.section(ui, 'Kanto', [
             'Lives in Kanto. Most often in the hills, by day.',
             K.note(ui, { text: 'A good time', kind: 'good', icon: 'ok' }),
           ]),
