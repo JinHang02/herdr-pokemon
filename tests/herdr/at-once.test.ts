@@ -444,3 +444,24 @@ test('the lift is told once for a party: not by a second computer or start, nor 
   }
   assert.equal(seen().money, money)
 })
+
+test('a box lifted while XP is still to be added is looked through once, not at every read', async t => {
+  const journey = { ...newJourney(), starters: { kanto: { species: 'charmander' } } }
+  fill({ party: before(), box: [], journey })
+  olderWrites(store => ({ ...store, 'xp:gone': { at: now, xp: { z: 700 }, money: 80 } }))
+  await player('a')
+  await advance(30_000)
+  // Each one looked through is asked once whether it was a first partner: the only walk over the starters' values.
+  const values = t.mock.method(Object, 'values')
+  await advance(10 * 60_000)
+  const asked = values.mock.calls.filter(c => (c.arguments[0] as any)?.kanto?.species === 'charmander')
+  values.mock.restore()
+  assert.equal(asked.length, 0)
+})
+
+test('a save from a later version with one below this level is not tried again and again, and refused each time', async () => {
+  fill({ version: SAVE_VERSION + 1, party: [eevee('p', { xp: 0, isCaught: true })], box: [] })
+  const a = await player('a')
+  await advance(60_000)
+  assert.deepEqual(a.toasts, [])
+})

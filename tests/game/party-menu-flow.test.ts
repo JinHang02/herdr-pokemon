@@ -3,6 +3,7 @@
 // after a minute without input, when a prompt is sent, or when the prompt is edited (a paste).
 import { expect, test } from 'claude-code/testing'
 
+import { startLevel } from '../../src/game/levels'
 import { MENU_IDLE_MS } from '../../src/game/party-menu'
 import { emptySave, XP, xpForLevel } from '../../src/game/save'
 import type { Member, Save } from '../../src/game/save'
@@ -713,4 +714,14 @@ test('SUMMARY and the question before a release say that one is shiny', KIT, asy
   await choose(band, 'back')
   await choose(band, 'RELEASE')
   expect(await menuText(band)).toContain('Release your shiny EEVEE back to the wild?')
+})
+
+test('work done before the next look finds one an older version caught at its level already', KIT, async ($, on) => {
+  const { w, band } = await setUp($ as never, on as never, pair())
+  const [pikachu, eevee] = w.saveNow().party
+  w.store.set('save', { ...w.saveNow(), party: [pikachu, { ...eevee, xp: 0 }] })
+  await ($ as any).agent.earn({ xp: 1, isWork: false })
+  await clickOn(band, EEVEE[0], w.clock)
+  const at = startLevel({ id: eevee!.id, species: 'eevee', form: 'regular' })
+  expect(await menuText(band)).toContain(`Lv${at} `)
 })

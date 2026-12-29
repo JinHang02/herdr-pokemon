@@ -701,8 +701,14 @@ async function readSave($: EngineInterface): Promise<{ raw: unknown; stored: Sav
     if (copy !== undefined) lastCopiedJourneyJson = JSON.stringify(copy)
     stored = loadSave(raw, copy)
   }
-  if (stored === sound || lifted(stored) === stored) return { raw, stored, latest: (sound = stored) }
-  return { raw, stored, latest: lifted(stored, extraXp(await readLedgers($), stored.folded, stored.foldedXp)) }
+  // A later version's save is left as it is: every write of it is refused, and says so.
+  // The ledgers are read only when someone is low without them.
+  if (stored === sound || versionOf(raw) > SAVE_VERSION || lifted(stored) === stored)
+    return { raw, stored, latest: (sound = stored) }
+  const latest = lifted(stored, extraXp(await readLedgers($), stored.folded, stored.foldedXp))
+  // One lifted by less than its XP there is low in the save until that is folded in, and sound all the same.
+  if (latest === stored) sound = stored
+  return { raw, stored, latest }
 }
 
 // At once: what someone below their level earns until then would count towards it, not on top.

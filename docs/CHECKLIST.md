@@ -47,7 +47,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | SUMMARY                                                      | menu:70                  | menu-summary                         | ok           |
 | ITEM: its pages, by mouse and by key                         | menu:81, 84, 87          | menu-items, menu-items-2             | ok           |
 | ITEM: one it can't use is refused, and kept                  | menu:89, 91              | menu-item-refused                    | ok           |
-| ITEM: a stone's row names the form it gives in the region    | party-menu-flow.test:591 |                                      | unit only    |
+| ITEM: a stone's row names the form it gives in the region    | party-menu-flow.test:592 |                                      | unit only    |
 | ITEM: give, take, swap for the one held                      | menu:97, 103, 122        | menu-take, menu-item-swapped         | ok           |
 | ITEM: a Rare Candy is a level                                | menu:131                 | menu-rare-candy                      | ok           |
 | PET, which writes nothing                                    | menu:138, 140            | menu-pet                             | ok           |
@@ -67,7 +67,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | The last one can't leave                                     | menu:270                 | menu-last                            | ok           |
 | Arrow keys and Enter                                         | menu:79, 174, 81         |                                      | ok           |
 | Left alone for a minute it closes                            | menu:282                 |                                      | ok           |
-| Its Pokémon gone meanwhile: it says so and closes            | party-menu-flow.test:445 |                                      | unit only    |
+| Its Pokémon gone meanwhile: it says so and closes            | party-menu-flow.test:446 |                                      | unit only    |
 
 ## 3. Wild visitors
 
