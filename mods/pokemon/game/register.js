@@ -52,7 +52,7 @@ import {
 import { deskOf, MAX_FORM_PICKS } from './desk-read.js'
                                            
 import { formatDexEntry, readDexQuery } from './dex-entry.js'
-import { FIGHT_XP, FULL, hitBack, hitOf, isDear, movesOf, noteOf, rateAt, rewarded } from './fight.js'
+import { FULL, hitBack, hitOf, isDear, movesOf, noteOf, rateAt, rewarded } from './fight.js'
 import { formatFind } from './find.js'
 import { ICONS } from './item-icons.js'
 import { forSale, FREE_BALL, isForSale, itemById, itemName, ITEMS, splitGive, TABS, withArticle } from './items.js'
@@ -298,8 +298,8 @@ let status         = initialStatus()
 let tickNo = 0
 // `id`: its member's, if it is caught: its level is by it.
 // `isRandom`: drawn for the current region, not named. `broke`: how often it broke free. `hasSign`: there were bought
-// balls while it was out, so the strip's sign of them stays till it is gone. `isOwn`: it came by itself, and pays XP.
-// `levels`: the party's by id, before that XP: they are shown until it is told.
+// balls while it was out, so the strip's sign of them stays till it is gone. `isOwn`: it came by itself, and pays XP
+// once defeated. `levels`: the party's by id, before that XP: they are shown until it is told.
                 
             
                
@@ -349,10 +349,11 @@ const WILD_KEY = 'wild'
 // Whether anybody has fought on this computer: until then a sign says that they can.
 let hasFought = false
 // Those that fainted and came by themselves, until their XP is told: `isPaid` once it is known, `isGone` once they lie,
-// `isTold` once it was said that the XP come later.
+// `isTold` once it was said that the XP come later. `xp`: as many as its level.
             
             
               
+            
                              
                      
                   
@@ -2413,7 +2414,6 @@ function startCatch($                 ) {
     evolutions: 0,
     isCaught: true,
   }
-  wild.levels = levelsNow()
   catching = { id: caught.id, ball: pitch.ball , visitor: wild, caught }
   pitch = { ...pitch, isSaving: true }
   background($, keepCatch($, catching))
@@ -2441,9 +2441,7 @@ async function keepCatch($                 , it       ) {
         isStray = !isStored && isStrayIn(visitor, s.journey.current)
         if (isStored || isStray || isNoRoom(s)) return s
         isStored = true
-        // Paid before it joins, so the one just caught gets none.
-        const paid = visitor.isOwn ? rewarded(s) : s
-        return withAct(storeCaught(recordCaught(takeBall(paid, it), pick.species, Date.now()), caught).save, caught.id)
+        return withAct(storeCaught(recordCaught(takeBall(s, it), pick.species, Date.now()), caught).save, caught.id)
       })
       break
     } catch (err) {
@@ -2467,12 +2465,8 @@ function showCatch($                 ) {
   // In neither, it was released before the ball had shut.
   const isInParty = save.party.some(m => m.id === caught.id)
   const where = isInParty ? ' It joined your party.' : isOwned(save, caught.id) ? ' It was sent to the PC Box.' : ''
-  const more = `${noneLeft(it)}${visitor.isOwn ? PAID : CALLED}`
-  const text = `Gotcha! ${mon.isShiny ? '✨ Shiny ' : ''}${mon.name} (Lv ${visitor.level}) was caught!${where}${more}`
-  // Where nobody sees the XP, in one with a level-up they bring.
-  if (visitor.isOwn && !isSeen()) news.push(text)
-  else $.ui.toast(text, { timeoutMs: LONG_TOAST_MS })
-  if (visitor.isOwn) showXp($, visitor.levels )
+  const text = `Gotcha! ${mon.isShiny ? '✨ Shiny ' : ''}${mon.name} (Lv ${visitor.level}) was caught!${where}${noneLeft(it)}`
+  $.ui.toast(text, { timeoutMs: LONG_TOAST_MS })
   feel('cheer')
   if (isInParty)
     background(
@@ -2511,7 +2505,6 @@ function afterThrow($                 , event            , { ball = FREE_BALL, f
     $.ui.toast(`Missed.${noneLeft({ id: '', ball }) || ` Your ${itemName(ball)} came back.`}`)
   if (event === 'broke-free') {
     status = hopWild(status)
-    if (wild) delete wild.levels
     if (catching?.refusal) $.ui.toast(catching.refusal)
     // Else the ball only opened as the party sailed away.
     else if (wild && !isStrayIn(wild, save.journey.current)) background($, breakFree($, wild, ball, flees))
@@ -2564,9 +2557,6 @@ async function useUp($                 , it                         ) {
 }
 
 // ── The fight ──
-
-const PAID = ` +${FIGHT_XP} XP for each of your party.`
-const CALLED = ' No XP: you called it with a command.'
 
 const keysNow = () => fitted?.keys ?? []
 // By the save: one that has just joined is on the strip only once its picture is there.
@@ -2695,7 +2685,7 @@ function attack($                 , id        ) {
 function defeat($                 )       {
   const { id, mon, isOwn } = wild 
   const levels = (wild .levels = levelsNow())
-  let win      = { id, name: mon.name, levels }
+  let win      = { id, name: mon.name, xp: wild .level, levels }
   if (isOwn) {
     wins = [...wins, win]
     background($, payWin($, win))
@@ -2705,7 +2695,7 @@ function defeat($                 )       {
     end: () => {
       wild = null
       status = { ...status, wild: null }
-      if (!isOwn) return tell($, `${gone(win)}${CALLED}`)
+      if (!isOwn) return tell($, `${gone(win)} No XP: you called it with a command.`)
       // A new start has taken over.
       win = wins.find(w => w.id === id) 
       win.isGone = true
@@ -2716,7 +2706,7 @@ function defeat($                 )       {
 }
 const gone = ({ name }     ) => `The wild ${name} fainted and is gone.`
 async function payWin($                 , win     ) {
-  const isPaid = await once($, win, rewarded)
+  const isPaid = await once($, win, s => rewarded(s, win.xp))
   if (!wins.includes(win)) return
   win.isPaid = isPaid
   tellWin($, win)
@@ -2725,8 +2715,8 @@ function tellWin($                 , win     ) {
   if (!win.isGone || win.isPaid === undefined) return
   wins = wins.filter(w => w !== win)
   if (!win.isPaid) return tell($, `${gone(win)} No XP: the save can't be written now.`)
-  if (!win.isTold) news.push(`${gone(win)}${PAID}`)
-  showXp($, win.levels)
+  if (!win.isTold) news.push(`${gone(win)} +${win.xp} XP for each of your party.`)
+  showXp($, win)
 }
 
 // The computer that keeps the party can be out of reach for long.
@@ -2737,8 +2727,8 @@ async function tellLate($                 , win     ) {
   tell($, `${gone(win)} The XP follow as soon as your party can be reached.`)
 }
 
-// Over those who were there. @param was their levels before.
-function showXp($                 , was                     ) {
+// Over those who were there.
+function showXp($                 , { name, xp, levels: was, isTold }     ) {
   const paid = view().party.flatMap(m => {
     const actor = keysNow().indexOf(m.id)
     return was.has(m.id) && actor >= 0 ? [{ m, actor, level: level(m.xp) }] : []
@@ -2747,11 +2737,13 @@ function showXp($                 , was                     ) {
   enqueue($, {
     play: {
       kind: 'xp',
-      xp: paid.map(({ m, actor }) => ({ actor, xp: earned(m, FIGHT_XP) })),
+      xp: paid.map(({ m, actor }) => ({ actor, xp: earned(m, xp) })),
       levels: levels.map(({ actor, level }) => ({ actor, level })),
     },
     end: isSeen => {
-      if (!isSeen) news.push(...levels.map(({ m, level }) => `${callOf(m)} is Lv ${level} now. Its hits take more.`))
+      if (isSeen) return
+      if (isTold) news.push(`The XP for the wild ${name} are here: +${xp} for each of your party.`)
+      news.push(...levels.map(({ m, level }) => `${callOf(m)} is Lv ${level} now. Its hits take more.`))
     },
   })
 }

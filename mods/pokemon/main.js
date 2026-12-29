@@ -406,9 +406,11 @@ export default class Pokemon extends View {
     const was = { land: this.land, figures: this.figures }
     if (drawn?.kind === 'pixels') {
       const { scene } = drawn
-      this.land = { ...scene, layers: scene.layers.slice(0, scene.land) }
+      // Where they stand is not of the landscape: it would be drawn anew at each step.
+      this.land = { ...scene, spots: undefined, layers: scene.layers.slice(0, scene.land) }
       this.figures = { ...scene, layers: scene.layers.slice(scene.land), land: 0 }
-    }
+      // Or the first picture after a notice would show who was there before it.
+    } else this.land = this.figures = null
     this.layRow(drawn)
     const { scene = null, ...signs } = drawn?.kind === 'pixels' ? drawn : {}
     const signed = JSON.stringify([
@@ -440,7 +442,7 @@ export default class Pokemon extends View {
         this.release()
         this.parts = null
       }
-    for (const name of this.parts ? moved : []) cx.notify(this.parts [name])
+    for (const name of this.parts ? moved : []) if (this[name]) cx.notify(this.parts [name])
     // The strip itself has its signs and its size.
     if (this.parts && signed === this.signed) return
     this.signed = signed
@@ -614,7 +616,7 @@ export default class Pokemon extends View {
         .overflow_hidden()
         .on_mouse_down('left', (e, cx) => this.click(e, cx))
         .children(
-          this.parts
+          this.parts && this.figures
             ? [over(this.parts.land), over(this.parts.figures)]
             : [...this.boxes(this.all() ?? drawn.scene), ...this.tags(this.figures ?? drawn.scene)],
         ),

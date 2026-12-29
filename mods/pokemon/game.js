@@ -353,10 +353,11 @@ const linesIn = (tree     )              =>
     )
   })
 
+// Behind the notice nobody sees the strip, and nothing plays there.
 const inPlace = (place       ) =>
   engine .render(
     'AbovePrompt',
-    { maxRows: sizes[place].rows, bodyColumns: sizes[place].columns },
+    { maxRows: sizes[place].rows, bodyColumns: place === 'strip' && away ? 0 : sizes[place].columns },
     { surface: 'terminal', place },
   )
 
