@@ -476,7 +476,7 @@ export function chips(ui: Ui, { id, label, chips }: { id: string; label: string;
 }
 
 // Beside what scrolls. Herdr's own would show once it is scrolled, and nothing told before that there is more.
-const barOf = (id: string) => Scrollbar.vertical(id).mode('always').absolute().inset_0()
+export const barOf = (id: string) => Scrollbar.vertical(id).mode('always').absolute().inset_0()
 
 type Row = { label: string; icon?: IconName | undefined; isBad?: boolean; off?: string; isOn?: boolean; onPress: Act }
 // What a drop-down and a menu open.

@@ -124,6 +124,15 @@ const buttonsOf = ({ hands }: ReturnType<typeof draw>, id: RegExp) =>
 
 // ── Where it starts, and the list ──
 
+test('the list of regions has a bar that always shows: in a zoomed window not all nine are in sight', () => {
+  const { hands } = draw(at({ isPicking: true }), desks.sinnoh, { size: [650, 408] })
+  const bars = dex
+    .draw(hands)
+    .children.flatMap(drawn)
+    .filter(of => of.mode?.[0] === 'always')
+  assert.equal(bars.length, 1)
+})
+
 test('it opens in the region you are in, on the first one caught there', () => {
   for (const [name, desk] of all) {
     const s = dex.start(desk)

@@ -15,6 +15,7 @@ import { FORMS as PICTURED } from './art-forms'
 import {
   artwork,
   bar,
+  barOf,
   button,
   cardFace,
   chips,
@@ -410,19 +411,20 @@ function regions({ ui, s, desk, set }: H): Element {
       },
     )
   }
-  return v_flex()
+  const list = v_flex()
     .id('regions')
     .role('group')
     .accessibility_label('Regions')
-    .flex_1()
     .min_h(0)
     .overflow_y_scroll()
     .track_scroll(ui.menuScroll)
     .px(size.pad)
-    .pt(6)
-    .pb(8)
+    // Room for the ring of the first and the last one.
+    .py(3)
     .gap(5)
     .children(ids.map(one))
+  // The rest of the room is not on what scrolls: Herdr counts it twice there.
+  return v_flex().relative().flex_1().min_h(0).pt(3).pb(5).child(list).child(barOf('regions'))
 }
 
 function progress(hands: H): Element {
