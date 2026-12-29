@@ -161,6 +161,10 @@ test('what works on yours: a button for one owned, a link for the others, or tha
       ...(m === held ? { off: `${m.name} holds one already.` } : {}),
     })),
   )
+  // To those it does nothing for too, so it isn't said to work on them.
+  const claw = (bag: Record<string, number>) =>
+    ware(having({ party: SAVES.kanto.party, bag }), 'razor-claw').works.title
+  assert.deepEqual([egg.title, claw({ 'razor-claw': 1 }), claw({})], ['Give it to', 'Give it to', 'Works on'])
   assert.deepEqual(egg.notes, [`${held.name} holds one already.`, 'Anyone in your party can hold it.'])
   assert.deepEqual(ware(none, 'lucky-egg').works.choices, [])
   assert.deepEqual(labels(ware(kanto, 'rare-candy').works.choices), [
@@ -220,7 +224,12 @@ test('what an item that is called one to hold does here is said first, at every 
       for (const size of WINDOWS) {
         const { texts } = drawn(mart, kanto, on(kanto, i.id), size)
         const before = texts.slice(0, texts.indexOf(does))
-        const after = [i.text, 'Works on', ...texts.filter(t => /Anyone in|None of yours|Buy for/.test(t))]
+        const after = [
+          i.text,
+          'Works on',
+          'Give it to',
+          ...texts.filter(t => /Anyone in|None of yours|Buy for/.test(t)),
+        ]
         assert.ok(texts.includes(does) && !after.some(t => before.includes(t)), `${i.id} ${size}`)
       }
   }

@@ -156,7 +156,7 @@ function worksOn(i           , desk      )                                      
     notes.push('Anyone in your party can hold it.')
   } else if (!choices.length)
     notes.push(`None of yours can use it now${i.isPartial ? ', as far as this version knows' : ''}.`)
-  return { title: 'Works on', choices, notes: [...new Set(notes)] }
+  return { title: isGiven ? 'Give it to' : 'Works on', choices, notes: [...new Set(notes)] }
 }
 
                     
