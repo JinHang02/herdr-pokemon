@@ -498,7 +498,7 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | Evolves by a stone, after its question                 | window-box:234, 237           | window-box-evolve, window-box-evolved   | ok        |
 | Shiny only, nothing found, all again                   | window-box:245, 248           | window-box-shiny, window-box-nothing    | ok        |
 | The first partner, with an empty box                   | window-box:316                | window-box-partner, window-box-first    | ok        |
-| Dragged onto one of the party                          | tests/herdr/view-box.test:847 |                                         | unit only |
+| Dragged onto one of the party                          | tests/herdr/view-box.test:850 |                                         | unit only |
 
 ### Mart
 
