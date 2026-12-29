@@ -161,6 +161,32 @@ test('one that gets ready, or no longer is, while its evolve screen is open turn
   expect(did(open(ready), not)).toBeUndefined()
 })
 
+test('a list that changes under the cursor, for the other computer bought or used one, never puts another in its place', () => {
+  const stone = (name: string, n = 1): MenuData['bag'][number] => [name, name, n]
+  const [fire, water, leaf] = [stone('fire'), stone('water'), stone('leaf')]
+  const chosen = (m: Menu, d: MenuData) => act(m, 'enter', d, 1)
+  const on = (d: MenuData, ...keys: ('down' | 'next')[]) =>
+    [...keys].reduce((m, key) => act(m, key, d, 1).menu!, act(openMenu('p1', 0), { pick: 1 }, d, 1).menu!)
+  const was = data({ bag: [water, leaf] })
+  for (const [m, item] of [
+    [on(was), 'water'],
+    [on(was, 'down'), 'leaf'],
+  ] as const) {
+    expect(chosen(m, data({ bag: [fire, stone('water', 3), leaf] })).run).toEqual({ kind: 'give', item })
+    const many = Array.from({ length: 6 }, (_, i) => stone(`a${i}`))
+    expect(chosen(m, data({ bag: [...many, water, leaf] })).run).toEqual({ kind: 'give', item })
+    // Used up there: back, as by CANCEL.
+    expect(chosen(m, data({ bag: [fire, stone('sun'), stone('moon')] }))).toMatchObject({ menu: { screen: 'cmd' } })
+  }
+  expect(chosen(on(was, 'down', 'down'), data({ bag: [fire, water, leaf] }))).toMatchObject({ menu: { screen: 'cmd' } })
+  // Nor when it holds something now, for TAKE comes first.
+  const holding = data({ ...was, member: member('pikachu', { id: 'p1', heldItem: 'oran-berry' }) })
+  expect(chosen(on(was), holding).run).toEqual({ kind: 'give', item: 'water' })
+  const box = boxed(9)
+  const swap = act(act(openMenu('p1', 0), { pick: 5 }, data({ box }), 1).menu!, 'down', data({ box }), 1).menu!
+  expect(chosen(swap, data({ box: box.slice(1) })).run).toEqual({ kind: 'swap', boxId: 'b1' })
+})
+
 test('deposit and release start on NO; YES runs it', () => {
   const d = data()
   for (const [screen, kind] of [
