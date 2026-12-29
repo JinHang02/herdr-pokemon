@@ -136,7 +136,10 @@ export default async function (box) {
     }
     await ask('press', 'main')
     if (money === 300) await isSaved(s => s.bag['great-ball'] === 1 && s.spent === 3000)
-    else await sleep(500)
+    else {
+      await sleep(1000)
+      assert.deepEqual([saved().bag?.['great-ball'], saved().spent], [undefined, 2701], 'nothing bought')
+    }
   }
   await says('You bought a Great Ball. It is in use now.')
   await look('balls-last')
