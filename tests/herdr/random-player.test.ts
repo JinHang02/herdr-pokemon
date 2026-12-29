@@ -850,7 +850,10 @@ export async function shrink(seed: number, steps: Step[], kind: string): Promise
 const [from = 1, to = from] = (process.env.SEEDS ?? '1-20').split('-').map(Number)
 const STEPS = Number(process.env.STEPS ?? 60)
 test('whatever is pressed, the five windows say what is so, and nothing is made or lost', { timeout: 3_600_000 }, async t => {
-  t.mock.method(Date, 'now', () => clock)
+  // No mock of the test runner's: it keeps every call.
+  const { now } = Date
+  t.after(() => void (Date.now = now))
+  Date.now = () => clock
   const found = new Map<string, { n: number; told: string }>()
   for (let seed = from; seed <= to; seed++) {
     const random = seeded(seed * 104_729)

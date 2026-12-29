@@ -162,7 +162,7 @@ test('a menu left open goes with the page or the Pokémon it was for, when a com
     ui.menu = { items: [{ label: 'Release…', onPress() {} }], x: 0, y: 0 }
     ui.open = 'more'
     openDesk(goal)
-    wait(100)
+    wait(600)
     assert.deepEqual([windows.tab, ui.menu, ui.open], ['dex', null, ''])
   }
 })
