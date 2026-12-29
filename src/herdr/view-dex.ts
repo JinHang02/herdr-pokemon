@@ -527,6 +527,7 @@ function progress(hands: H): Element {
       .when(link !== undefined || (done !== undefined && goal === undefined), el =>
         el.child(
           h_flex()
+            .gap(12)
             .items_center()
             .min_h(32)
             .text_size(size.text.label)
