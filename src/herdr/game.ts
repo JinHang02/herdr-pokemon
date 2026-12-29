@@ -254,11 +254,11 @@ const pay = () => void owed.see(engine && !away ? (home?.on ?? 'here') : null).c
 let mood: { mood: string; since?: number } | undefined
 const feed = createFeed({
   mood: (event, since) => tell('agent.mood', (mood = { mood: event, since })),
-  earn: (xp, isWork, commit) => void earn(xp, isWork, commit).catch(logged),
+  // One that no longer shares its party pays for the turns it sees here, and may share it again.
+  earn: (xp, isWork, commit) => void ((isWork || away?.kind !== 'gone') && earn(xp, isWork, commit).catch(logged)),
   cheer: () => tell('agent.feel', { happening: 'cheer' }),
   git: gitIn((...all) => io.exec(...all)),
-  // One that no longer shares its party pays for the turns it sees here, and may share it again.
-  pays: (agent, since) => away?.kind !== 'gone' && (home?.keeper?.pays?.(agent, since) ?? true),
+  pays: (agent, since) => home?.keeper?.pays?.(agent, since) ?? true,
 })
 const noted = () => `${io.home}/.local/state/pokemon-herdr`
 const OURS = 'for f; do [ -O "$f" ] && [ ! -L "$f" ] || exit 1; done'

@@ -68,7 +68,7 @@ It worked when both Macs show the same Pokémon and the same ₽. What you do on
 ## Good to know
 
 - **This Mac's own party is kept.** It is put aside when you use a shared one, and comes back with **Pokemon: stop sharing**.
-- **"Waiting for studio":** that Mac is off, asleep or can't be reached. Your Pokémon are safe there. The strip comes back by itself. What this Mac's agents earn until then is saved here, also when you close Herdr, and your Pokémon get it once when `studio` is back, even days later. If `studio` is on, `hc machine ls` tells why.
+- **"Waiting for studio":** that Mac is off, asleep or can't be reached. Your Pokémon are safe there. The strip comes back by itself. What this Mac's agents earn until then is saved here, also when you close Herdr, and your Pokémon get it once when `studio` is back, even days later. Only a reply that begins and ends while Herdr is still starting, up to 20 seconds, earns nothing. If `studio` is on, `hc machine ls` tells why.
 - **"studio needs a login":** run `hc machine login studio`. If your ssh key has a passphrase, on a Mac `ssh-add --apple-use-keychain ~/.ssh/id_ed25519` (or your key's name) before that saves you from typing it each time.
 - **"Update the mod on this computer"**: another one has a newer version whose party this one can't read. Update this one.
 - **After `studio` restarts**, such as for a macOS update, someone has to log in there and open Herdr before its agents earn again. To choose the time yourself, turn off **System Settings → General → Software Update → Automatic Updates → Install macOS updates**.

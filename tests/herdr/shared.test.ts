@@ -1200,7 +1200,7 @@ test('each reason to wait has its own words', () => {
   for (const kind of ['silent', 'unavailable'] as const)
     assert.equal(
       said(kind),
-      "Waiting for den. Your Pokémon are safe there. To play with this computer's own: “Pokémon: stop sharing”.",
+      "Waiting for den. Your Pokémon are safe there, and what your agents earn is kept. To play with this computer's own: “Pokémon: stop sharing”.",
     )
   assert.equal(said('gone'), "den no longer shares a party. To play with this computer's own: “Pokémon: stop sharing”.")
   assert.equal(said('machine_unknown'), "Herdr doesn't know den any more. Add it again, or “Pokémon: stop sharing”.")

@@ -152,7 +152,7 @@ export function restored(own       )        {
   const next = xp ? { [on]: { n: n + 1, xp, work } } : {}
   return {
     ...own,
-    hooks: { ...(own.hooks          ), isOld: true },
+    hooks: { ...(own.hooks          ), isOld: true, unlisted: undefined },
     owed: { ...rest, n: n + 1, xp: 0, work: 0, sent: { ...sent, ...next } },
   }
 }

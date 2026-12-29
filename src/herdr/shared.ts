@@ -423,7 +423,8 @@ export function noticeOf({ kind }: Away, name: string | null): string {
   if (kind === 'too-new') return 'Update the mod on this computer.'
   if (kind === 'damaged')
     return `The party on ${name ?? 'this computer'} can't be read. Nothing there was changed.${name ? ` ${own}` : ''}`
-  return `Waiting for ${name ?? 'Herdr on this computer'}. Your Pokémon are safe there.${name ? ` ${own}` : ''}`
+  if (!name) return 'Waiting for Herdr on this computer. Your Pokémon are safe there.'
+  return `Waiting for ${name}. Your Pokémon are safe there, and what your agents earn is kept. ${own}`
 }
 
 const UNSTOPPED = "Herdr hasn't answered since you stopped sharing. Quit it and open it again, then try again."

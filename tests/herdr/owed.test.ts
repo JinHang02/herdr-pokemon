@@ -245,6 +245,9 @@ describe('earned while the computer with the party is away', () => {
     cores.put('a', { ...value, state: 'stopped' })
     await b.pass(20_000)
     await b.turn()
+    // Also one that its hook tells of before its end is seen.
+    await b.pass(60_000)
+    await b.told({ reply: true })
     await b.told({ tests: true })
     await b.pass(5000)
     assert.equal(stored(files).owed.xp, 5)
@@ -563,8 +566,10 @@ test('at random: earned, cut off, answers lost, killed and started again, other 
 
 test('an earlier copy with a payment in doubt still pays all it owed besides', () => {
   const owed = { by: 'mine', n: 1, xp: 50, work: 10, sent: { a: { n: 1, xp: 5, work: 1 } }, got: [] }
-  const next = restored({ shared: { id: 'a', name: 'den' }, owed }).owed as typeof owed
-  assert.deepEqual([next.sent, next.xp], [{ a: { n: 2, xp: 50, work: 10 } }, 0])
+  const old = { shared: { id: 'a', name: 'den' }, hooks: { unlisted: [{}] }, owed }
+  const next = restored(old) as any
+  assert.deepEqual([next.owed.sent, next.owed.xp], [{ a: { n: 2, xp: 50, work: 10 } }, 0])
+  assert.equal(next.hooks.unlisted, undefined, 'what waited for its agent may be paid since')
 })
 
 test('however many a full disk held back, each is saved once, also after a write that landed and was called a failure', async () => {

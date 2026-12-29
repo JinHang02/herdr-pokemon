@@ -681,7 +681,7 @@ test('a crossing plays on the first screen there is: the game has been told its 
 })
 
 const WAITING =
-  "Waiting for den. Your Pokémon are safe there. To play with this computer's own: “Pokémon: stop sharing”."
+  "Waiting for den. Your Pokémon are safe there, and what your agents earn is kept. To play with this computer's own: “Pokémon: stop sharing”."
 const EVENTS = '/home/.local/state/pokemon-herdr/events.jsonl'
 const agent = (status: Seen['status']): Seen => ({ address: 'a', status, focused: true, folder: null, isLocal: true })
 
