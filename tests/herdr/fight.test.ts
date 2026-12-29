@@ -664,6 +664,46 @@ test('the same throw that fails at full health catches one that was hit, whose s
   await until(() => told(it, 'Gotcha!').length, 'it is caught')
 })
 
+test('a click on its name throws at it wherever it walks, behind one of yours too', async t => {
+  const { all, calls, hits, until } = await shared(t, [mon('charmander', 12)])
+  const [it] = all as any
+  await calls(it, 'mr-mime')
+  await it.press({ foe: true })
+  assert.equal(it.glance().ball, 'fly')
+  await until(() => it.glance().ball === 'shrink', 'it hits')
+  t.mock.method(Math, 'random', STAYS)
+  await until(() => !it.glance().ball, 'it is out again')
+  // Right after the hits here too, and never twice at once.
+  await hits(it, 0, 1)
+  await it.press({ foe: true })
+  await it.press({ foe: true })
+  assert.equal(it.glance().ball, null)
+  await until(() => it.glance().ball === 'fly', 'it flies')
+})
+
+for (const what of ['another one is called', 'the strip is hidden'])
+  test(`one comes while a change is being saved, and ${what}: one visitor or none, and nothing goes wrong`, async t => {
+    for (let seed = 1; seed <= 12; seed++) {
+      // Of no gender yet: finding it out is one more change in the queue.
+      const { all, advance, line } = await shared(t, [mon('charmander', 30, { gender: undefined })], {}, { seed })
+      const [it] = all as any
+      news(it)
+      // Its picture takes longer than the first look at the save, and ends in the middle of the change.
+      line.artMs = 600
+      it.wild('')
+      await advance(100)
+      if (what.startsWith('another')) it.wild('')
+      await advance(400)
+      void it.command('pokemon', 'nickname charmander Zap')
+      await advance(120 + 10 * seed)
+      if (what.startsWith('the strip')) await it.hide()
+      await advance(4000)
+      assert.deepEqual(told(it, 'Pokémon: '), [])
+      assert.ok(told(it, 'A wild ').length <= 1, it.toasts.join(' / '))
+      t.mock.restoreAll()
+    }
+  })
+
 test('a ball clicked during a hit flies right after it, and a Pokémon clicked during a throw opens its moves after', async t => {
   const { all, calls, hits, until, idle, advance } = await shared(t, [mon('charmander', 12)])
   const [it] = all as any

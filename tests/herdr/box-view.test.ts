@@ -450,7 +450,7 @@ test('a click on the name over its head is a click on it, one at the feet of you
   }
   const beside = { x: foe.left - 5, y: foe.top }
   copy.click({ position: beside, local_position: beside }, cx)
-  assert.deepEqual(sent(), [{ x: 31, y: 20 }, { moves: 0 }, { x: beside.x / P, y: beside.y / P }])
+  assert.deepEqual(sent(), [{ foe: true }, { moves: 0 }, { x: beside.x / P, y: beside.y / P }])
 })
 
 test('with the moves open the pointer opens nothing beside them, and a press there shuts them', t => {

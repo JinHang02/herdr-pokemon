@@ -47,5 +47,8 @@ export type FightSigns = {
   words: { actor: number; text: string } | null
 }
 
-/** What a press on them sends to the game. A click on the scene goes there as it does today. */
-export type FightPress = { move: string } | { moves: number } | { more: number } | { shut: true }
+/**
+ * What a press on them sends to the game. A click on the scene goes there as it does today. `foe`: on the wild one's
+ * name, which is to be seen though all of it may be behind one of yours.
+ */
+export type FightPress = { foe: true } | { move: string } | { moves: number } | { more: number } | { shut: true }
