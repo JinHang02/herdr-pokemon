@@ -70,7 +70,7 @@ export default async function (box) {
   await till(s => s.answer.includes('catch it or let it go first'))
   assert.equal(now().screen, null)
   for (let tries = 0; tries < 20 && !now().ball; tries++) {
-    run('pokemon.click 100 4')
+    run('pokemon.click 100 1')
     await sleep(400)
   }
   await till(s => s.ball === 'miss')
@@ -108,7 +108,7 @@ export default async function (box) {
   // Full: no ball flies, and it can be aimed at again once there is room.
   await comes('bulbasaur')
   for (let tries = 0; tries < 20 && !now().toasts.at(-1).includes('full too'); tries++) {
-    run('pokemon.click 100 20')
+    run('pokemon.click 100 1')
     await sleep(400)
   }
   await told('Your party is full too')

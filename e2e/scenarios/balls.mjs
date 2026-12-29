@@ -37,7 +37,7 @@ export default async function (box) {
   await comes('eevee', /A wild Eevee \(Lv \d+\) appeared! Click it to throw a Great Ball\./)
   shot('balls-welcome')
   for (let tries = 0; tries < 20 && !now().ball; tries++) {
-    run('pokemon.click 100 4')
+    run('pokemon.click 100 1')
     await sleep(400)
   }
   await till(s => s.thrown === 'great-ball')
