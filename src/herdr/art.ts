@@ -66,15 +66,16 @@ touch "$1"
 [ -d "\${2%/*}" ] || mkdir -p "\${2%/*}"
 part="\${2%.svg}.part.svg"
 printf '%s%s"/></svg>' "$3" "$bytes" > "$part" && mv -f "$part" "$2" || { rm -f "$part"; exit 1; }`
-// The strip's picture as it is kept, downloaded first where it isn't: then its status and the text.
+// The strip's picture as it is kept, downloaded first where it isn't: then its status and the text. One that broke off,
+// with curl failing under a status of 200, can end as a whole one does, and is not kept.
 const SPRITE = `name="\${2##*/}"
 mkdir -p "\${2%/*}"
 cd "\${2%/*}" || exit 1
 if [ ! -s "$name" ]; then
   part="$name.$$.part"
   trap 'rm -f "$part"' EXIT
-  status=$(curl -sSL --proto =https --connect-timeout 5 --max-time 20 --max-filesize 1M -o "$part" -w '%{http_code}' "$1")
-  [ "$status" = 200 ] && mv -f "$part" "$name" || { printf %s "$status"; exit; }
+  status=$(curl -sSL --proto =https --connect-timeout 5 --max-time 20 --max-filesize 1M -o "$part" -w '%{http_code}' "$1") &&
+    [ "$status" = 200 ] && mv -f "$part" "$name" || { printf %s "$status"; exit; }
 fi
 echo 200
 cat "$name"`

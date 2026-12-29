@@ -24,7 +24,8 @@ const png = (bytes = 100, width = 512, height = width) => {
 const PATH = `${COMMIT}/sprites/`
 const CDN = `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@${PATH}`
 const GITHUB = `https://raw.githubusercontent.com/PokeAPI/sprites/${PATH}`
-type Answer = { status: number; body?: Buffer }
+// `code`: curl's own, which is not 0 for an answer that broke off, though the status is 200.
+type Answer = { status: number; body?: Buffer; code?: number }
 
 // Herdr's calls, on a folder of its own: the mod's own shell commands run, with a curl that only gives what `web` says.
 function home(t: { after(fn: () => void): void }, web: (url: string) => Answer | Promise<Answer>) {
@@ -38,7 +39,8 @@ function home(t: { after(fn: () => void): void }, web: (url: string) => Answer |
 echo "$*" >> "$CURLED"
 while [ $# -gt 0 ]; do [ "$1" != -o ] || out=$2; shift; done
 [ -z "$BODY" ] || cp "$BODY" "$out"
-printf %s "$STATUS"`,
+printf %s "$STATUS"
+exit $CODE`,
     { mode: 0o755 },
   )
   const asked: string[] = []
@@ -55,7 +57,8 @@ printf %s "$STATUS"`,
       if (url) {
         // A file of its own: several start at once, and one would copy what the next is just writing.
         const nth = asked.push(url.replace(CDN, '').replace(GITHUB, 'github ').replace('pokemon/other/', ''))
-        const { status, body } = await web(asked.at(-1)!)
+        const { status, body, code = 0 } = await web(asked.at(-1)!)
+        env.CODE = String(code)
         env.STATUS = String(status).padStart(3, '0')
         if (body) fs.writeFileSync((env.BODY = `${dir}/body-${nth}`), body)
       }
@@ -844,5 +847,20 @@ test('a strip picture that comes broken is not kept, and one that is nowhere lea
   await beats(h)
   assert.equal(lugia(), null)
   await beats(h)
+  assert.equal(h.asked.length, 2)
+})
+
+test('a strip picture that breaks off after a whole line is not kept for good', async t => {
+  // Curl exit 18: less came than the site said. What is here ends as a whole line of art does.
+  let answer: Answer = { status: 200, body: Buffer.from(SPRITE.split('\n')[1]!), code: 18 }
+  const h = home(t, () => answer)
+  const lugia = () => h.art.draw()('lugia', { size: 64, form: 'shadow' })
+  lugia()
+  await beats(h)
+  assert.equal(lugia(), null)
+  assert.ok(!fs.existsSync(`${h.dir}/data/pokemon/claude-code-pokemon/sprites/regular/lugia-shadow`))
+  answer = { status: 200, body: Buffer.from(SPRITE) }
+  h.host.time += 61_000
+  await until(h, () => lugia())
   assert.equal(h.asked.length, 2)
 })
