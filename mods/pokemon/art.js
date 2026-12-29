@@ -7,6 +7,7 @@ import { SPECIES } from './game/species-data.js'
 import { parseAnsi } from './game/sprite.js'
                                             
 import { COMMIT, FEMALE, FORMS, ITEMS } from './art-forms.js'
+import { steady } from './host.js'
                                      
 import { FOLDER, pathsOf } from './pictures.js'
 import { colourOf } from './strip.js'
@@ -191,7 +192,9 @@ export function sourcesOf(species        , { form = '', isShiny, gender }       
   return { name: `${file}${isHers ? '-female' : ''}${isShiny ? '-shiny' : ''}`, sources: [...sources, sprite] }
 }
 
-export function createArt({ exec, dataDir, now }                                           , appHome        )      {
+export function createArt(io                                           , appHome        )      {
+  const { exec, dataDir } = io
+  const now = steady(() => io.now())
   const downloads = `${dataDir}/claude-code-pokemon/art`
   // No name is used twice, or Herdr could still show what it was.
   const born = now().toString(36)

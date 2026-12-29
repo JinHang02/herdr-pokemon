@@ -1,5 +1,6 @@
 // The strip's pictures, as SVG files for Herdr to show: a scene made of blocks alone costs too much to draw.
                                             
+import { steady } from './host.js'
                                 
 import { BLOCKS, colourOf, runsOf, sideOf } from './strip.js'
 
@@ -72,8 +73,9 @@ export function svgOf(img        , scale        , tint         ) {
 /** Keeps the pictures in a folder of their own, emptied first, and deletes those drawn longest ago when they are too many. */
 export function createPictures(
   { exec, writeTextFile, appHome }                                                                              ,
-  now = () => Date.now(),
+  clock = () => Date.now(),
 )           {
+  const now = steady(clock)
   const files = new Map              ()
   const seen = new WeakMap                                                     ()
   // No name is used twice, or Herdr could still show what it was.
