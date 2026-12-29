@@ -660,6 +660,8 @@ export function opener(ui    , el         , { items, row = 0, anchor, ...press }
                                                          
                 
                 
+                         
+                             
                   
               
                                        
@@ -756,7 +758,8 @@ export function cardFace(
             card.marks .map(mark =>
               markOf(mark, card.marks .length > 2 ? (size.isSmall ? 10 : 13) : size.isSmall ? 13 : 16, ink),
             ),
-          ),
+          )
+          .when(card.badge !== undefined, el => el.items_end().gap(3).child(card.badge )),
       ),
     )
     .children(
@@ -1448,6 +1451,8 @@ export function empty(ui    , { title, text, action }            )          {
               
                        
                                             
+                           
+                             
                                                              
                                                          
                
@@ -1478,7 +1483,8 @@ export function artwork(ui    , art          )          {
   const width = ui.sideWidth
   const pad = size.isSmall ? 14 : 24
   const isLowest = size.isSmall && size.isShort
-  const top = isLowest ? 6 : size.isSmall ? 8 : art.isLow ? 12 : 16
+  const isTightest = Boolean(art.isLow) && size.isShort
+  const top = isLowest ? 6 : size.isSmall || isTightest ? 8 : art.isLow ? 12 : 16
   // A low one reaches as high as the close button.
   const right = art.isItem ? pad - 6 : size.isSmall ? 0 : art.isLow ? 40 : -6
   const most = Math.round(size.text.name * (art.isLow ? 0.8 : 1))
@@ -1498,7 +1504,7 @@ export function artwork(ui    , art          )          {
     : Math.floor(
         Math.min(
           height * share,
-          clear(widthOf(art.over ?? '') * size.text.strong, under),
+          clear(art.badge ? width : widthOf(art.over ?? '') * size.text.strong, under),
           // An island lies low in its picture: under the name, and under the close button.
           ...(ui.family === 'region' ? [] : [clear(wide, under + high), size.isSmall ? height - 46 : height]),
           clear(
@@ -1559,7 +1565,7 @@ export function artwork(ui    , art          )          {
         .size_full()
         .px(pad)
         .pt(top)
-        .pb(size.isSmall ? 8 : 14)
+        .pb(size.isSmall || isTightest ? 8 : 14)
         .when(size.isSmall, el => el.line_height(1.25))
         .items_start()
         .text_color(paint.ink)
@@ -1578,6 +1584,7 @@ export function artwork(ui    , art          )          {
                       )
                   : div().text_size(size.text.strong).font_semibold().child(art.over ),
               )
+              .when(art.badge !== undefined, el => el.child(art.badge ))
               .children(beside),
           ),
         )
@@ -1793,109 +1800,6 @@ export function section(ui    , title        , children                      )  
     .text_size(ui.size.text.strong)
     .child(div().text_size(ui.size.text.heading).font_bold().child(title))
     .children(children)
-}
-
-                                                 
-                             
-            
-              
-                  
-                 
-                                                                      
-                                          
-                                                            
-             
-              
-                
- 
-                                                                 
-/**
- * The chain as parts of a `side`, after a heading: a column a stage; with a stage of more than two, a row for each, so that
- * every condition can be read and the keyboard gets to it.
- */
-export function evolutionParts(ui    , { paint, stages }                )                    {
-  const { p, size } = ui
-  const where = ({ name, color }                                      ) =>
-    h_flex()
-      .gap(4)
-      .items_center()
-      .text_size(size.text.note)
-      .text_color(p.muted)
-      .child(regionDot(ui, color, 10))
-      .child(name)
-  const way = (step               ) => (w     , i        ) =>
-    w.onPress
-      ? button(ui, { id: `way-${step.id}-${i}`, label: w.text, kind: 'link', isSmall: true, onPress: w.onPress })
-      : div().text_size(size.text.note).text_color(p.muted).child(w.text)
-  if (stages.some(stage => stage.length > 2))
-    return stages.flat().map(step => () => {
-      const el = row(ui, {
-        id: `step-${step.id}`,
-        picture: step.picture,
-        title: step.name,
-        cells: [],
-        speech: step.speech,
-        isChosen: step.isHere,
-        onPress: step.onPress,
-      })
-      const ways = step.ways.map(way(step))
-      return el.child(
-        h_flex()
-          .flex_none()
-          .max_w('62%')
-          .flex_wrap()
-          .justify_end()
-          .gap_x(6)
-          .items_center()
-          .when(step.region !== undefined, el => el.child(where(step.region )))
-          .children(ways),
-      )
-    })
-  const width = size.isSmall && stages.length > 2 ? 74 : 104
-  const one = (step               )          => {
-    const face = pressable(
-      ui,
-      v_flex()
-        .w_full()
-        .pt(4)
-        .pb(6)
-        .items_center()
-        .rounded(16)
-        .when(step.isHere, el => el.bg(paint.tint).text_color(paint.ink))
-        .when(!step.isHere, el => el.hover(s => s.bg(p.off)))
-        .child(pictureOf(ui, step.picture, size.isSmall ? 54 : 70))
-        .child(
-          div()
-            .text_size(fitText(step.name, width - 2, size.text.label, 12))
-            .font_semibold()
-            .text_center()
-            .child(step.name),
-        ),
-      { id: `step-${step.id}`, label: step.speech, onPress: step.onPress, radius: 16, isQuick: true },
-    )
-    return v_flex()
-      .w(width)
-      .gap(2)
-      .items_center()
-      .text_center()
-      .child(face)
-      .children(step.ways.map(way(step)))
-      .when(step.region !== undefined, el => el.child(where(step.region )))
-  }
-  return [
-    () =>
-      h_flex()
-        .w_full()
-        .items_start()
-        .justify_between()
-        .children(
-          stages.flatMap((stage, i) => [
-            // Beside the pictures.
-            ...(i ? [icon('right', size.isSmall ? 13 : 18, p.muted).mt(size.isSmall ? 25 : 30)] : []),
-            v_flex().gap(8).children(stage.map(one)),
-          ]),
-        ),
-  ]
 }
 
                              

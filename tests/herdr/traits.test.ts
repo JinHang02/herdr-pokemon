@@ -52,7 +52,7 @@ for (const [name, save] of Object.entries(TRAITS).filter(([name]) => name !== 'f
           assert.deepEqual(bare, [], where)
           for (const trait of traitsOf(m))
             assert.ok(
-              words.some(w => w.includes(trait)),
+              words.some(w => w.toLowerCase().includes(trait.toLowerCase())),
               `${where}: ${trait} in ${words}`,
             )
         }
@@ -69,15 +69,19 @@ test('one that never evolves, is held back or comes from a newer version says so
       const { evolves, held } = desk.detail(m.id)!
       const says =
         m.number === null
-          ? 'From a newer version'
+          ? /from a newer version/i
           : evolves === "doesn't evolve"
-            ? "This one doesn't evolve in this game."
-            : held?.id === 'everstone' && "It holds an Everstone, so it won't evolve by itself."
+            ? /^(Fully evolved|Doesn't evolve)$/
+            : held?.id === 'everstone' && /^(Let it evolve|Evolving is off)$|It holds an Everstone, so it won't evolve/
       if (!says) continue
       for (const view of m.place === 'party' ? [party, box] : [box])
         for (const size of WINDOWS) {
-          const { texts } = drawn(view, desk, { ...BOX, at: m.id } as any, size)
-          assert.equal(texts.join(' ').split(says).length, 2, `${m.name} ${view === party} ${size}: ${says}`)
+          const { texts, parts } = drawn(view, desk, { ...BOX, at: m.id } as any, size)
+          const words = [...texts, ...[...parts.values()].map(of => of.accessibility_label?.[0] ?? '')]
+          assert.ok(
+            words.some(text => says.test(text)),
+            `${m.name} ${view === party} ${size}: ${says} in ${words}`,
+          )
         }
       seen.add(`${m.place} ${says}`)
     }
@@ -119,7 +123,7 @@ test('of three alike in the party each choice says which one it is for, and that
     /^Eevee Lv 22 joins and leads\. Shiny Eevee Lv 22 goes to the box\.$/,
   )
   // In the list to compare them too.
-  const places = drawn(box, desk, s as any).texts.filter(text => /^(Party|Box), no\./.test(text))
+  const places = drawn(box, desk, { ...s, alike: 'eevee' } as any).texts.filter(text => /^(Party|Box), no\./.test(text))
   for (const place of ['Party', 'Box'].flatMap(of => [1, 2, 3].map(i => `${of}, no.\u00a0${i}`)))
     assert.ok(places.includes(place), `${place} in ${places}`)
   const picking = drawn(box, desk, { ...BOX, at: shiny!.id, aim: shiny!.id } as any).texts

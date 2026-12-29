@@ -184,13 +184,14 @@ test('forms and shinies have the names their files have, and a stranger none', a
   const h = home(t, fine)
   const picture = h.art.draw()
   picture('charizard', { size: 64, form: 'mega-x', isShiny: true })
-  picture('charizard', { size: 64, form: '"; touch hacked; "' })
-  picture('unown', { size: 64, form: 'constructor' })
+  // A form this version doesn't know may look like anything: no picture of another stands for it.
+  assert.equal(picture('charizard', { size: 64, form: '"; touch hacked; "' }), null)
+  assert.equal(picture('unown', { size: 64, form: 'constructor' }), null)
   assert.equal(picture('futuremon', { size: 64 }), null)
   assert.equal(picture('constructor', { size: 64 }), null)
-  await until(h, () => h.wraps().length === 3)
-  assert.deepEqual(h.asked.sort(), ['home/201.png', 'home/6.png', 'home/shiny/10034.png'])
-  assert.deepEqual(h.kept(), ['10034-shiny.png', '201.png', '6.png'])
+  await until(h, () => h.wraps().length === 1)
+  assert.deepEqual(h.asked, ['home/shiny/10034.png'])
+  assert.deepEqual(h.kept(), ['10034-shiny.png'])
   // The game draws these as the core of that colour, without its shell.
   for (const colour of ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'])
     assert.equal(FORMS.minior![`${colour}-gen7`], FORMS.minior![colour])
@@ -201,18 +202,27 @@ test('forms and shinies have the names their files have, and a stranger none', a
     }
 })
 
-test('without a HOME render the official artwork is taken, then the species without its form, then none', async t => {
-  const h = home(t, url => (url === 'home/6.png' ? fine() : { status: 404, body: Buffer.from('404: Not Found') }))
+test('without a HOME render the official artwork is taken, then the strip picture, never another form', async t => {
+  const h = home(t, url =>
+    url.startsWith('https://gitlab') ? { status: 200, body: Buffer.from(SPRITE) } : { status: 404 },
+  )
   h.art.draw()('charizard', { size: 64, form: 'mega-x' })
   await until(h, () => h.wraps().length)
   const both = (...files: string[]) => files.flatMap(file => [file, `github ${file}`])
-  assert.deepEqual(h.asked, [...both('home/10034.png', 'official-artwork/10034.png'), 'home/6.png'])
+  assert.deepEqual(h.asked, [
+    ...both('home/10034.png', 'official-artwork/10034.png'),
+    `${sprites}regular/charizard-mega-x`,
+  ])
   show(h, ['pikachu'])
-  await until(h, () => h.asked.length === 9)
+  await until(h, () => h.asked.length === 10)
   await beats(h)
   h.host.time += 3_600_000
   await beats(h)
-  assert.deepEqual(h.asked.slice(5), both('home/25.png', 'official-artwork/25.png'), 'not asked again')
+  assert.deepEqual(
+    h.asked.slice(5),
+    [...both('home/25.png', 'official-artwork/25.png'), `${sprites}regular/pikachu`],
+    'not asked again',
+  )
 })
 
 test('a 404 of the first site alone is not believed, and one of both only until the window is closed', async t => {
@@ -740,4 +750,42 @@ test('a host whose commands fail stops nothing', async t => {
   await beats({ ...h, art })
   assert.equal(art.draw()('mew', { size: 64 }), null)
   await art.clear()
+})
+
+const SPRITE = '\x1b[38;2;255;0;0m\x1b[48;2;0;0;255m▀\x1b[0m\x1b[38;2;0;255;0m▄\n\x1b[38;2;255;0;0m█\x1b[0m'
+const sprites = 'https://gitlab.com/phoneybadger/pokemon-colorscripts/-/raw/main/colorscripts/small/'
+
+test('a form with no large picture of its own is its strip picture, crisp, asked for once and kept', async t => {
+  const h = home(t, () => ({ status: 200, body: Buffer.from(SPRITE) }))
+  const lugia = (ink?: `#${string}`) => h.art.draw()('lugia', { size: 64, form: 'shadow', ...(ink ? { ink } : {}) })
+  await until(h, () => lugia())
+  assert.deepEqual(h.asked, [`${sprites}regular/lugia-shadow`])
+  // Two pixels by four, each a whole number of the screen's.
+  assert.equal(
+    fs.readFileSync(`${h.dir}/${lugia()}`, 'utf8'),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="-1 0 4 4" shape-rendering="crispEdges"><path fill="#ff0000" d="M0 0h1v1h-1zM0 2h1v1h-1zM0 3h1v1h-1z"/><path fill="#0000ff" d="M0 1h1v1h-1z"/><path fill="#00ff00" d="M1 1h1v1h-1z"/></svg>',
+  )
+  await until(h, () => lugia('#141217'))
+  assert.match(fs.readFileSync(`${h.dir}/${lugia('#141217')}`, 'utf8'), /^<svg(?!.*#ff0000).*fill="#141217"/)
+  await h.art.close()
+  await until(h, () => lugia())
+  await beats(h)
+  assert.equal(fs.readFileSync(`${h.dir}/curled`, 'utf8').trim().split('\n').length, 1, 'the next window asks no site')
+})
+
+test('a strip picture that comes broken is not kept, and one that is nowhere leaves the mark', async t => {
+  let status = 200
+  const h = home(t, () => ({ status, body: Buffer.from('a login page') }))
+  const lugia = () => h.art.draw()('lugia', { size: 64, form: 'shadow' })
+  lugia()
+  await beats(h)
+  assert.equal(lugia(), null)
+  assert.equal(h.asked.length, 1)
+  assert.ok(!fs.existsSync(`${h.dir}/data/pokemon/claude-code-pokemon/sprites/regular/lugia-shadow`))
+  status = 404
+  h.host.time += 61_000
+  await beats(h)
+  assert.equal(lugia(), null)
+  await beats(h)
+  assert.equal(h.asked.length, 2)
 })

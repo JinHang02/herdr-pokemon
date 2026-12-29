@@ -448,11 +448,11 @@ function build(at          , rev        )       {
     // Of one not seen not even the type of its form is told.
     const known = seen ? { name: displayName(species, form), types: typesOf(species, form) } : {}
     const region = regionOf(species) .id
-    // Where the game's own odds are above their lowest.
+    // Where the game's own odds are at their highest; nowhere, where they are the same everywhere.
     const best =    (list     , weight                   ) => {
       const odds = list.map(weight)
-      const least = Math.min(...odds)
-      return list.filter((_, i) => odds[i]  > least)
+      const [least, most] = [Math.min(...odds), Math.max(...odds)]
+      return list.filter((_, i) => odds[i]  > least && odds[i] === most)
     }
     const shown = seen ? form : 'regular'
     const odds = (where                      ) => weightOf(species, shown, { ...now, dex: {}, region, ...where })

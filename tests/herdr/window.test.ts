@@ -16,7 +16,7 @@ import { deskFor, SAVES, SCENES } from '../desk-sample'
 import type { BoxPlace } from './plain-box'
 
 const NAMES =
-  'div,Shelf,artwork,bar,barOf,button,card,cardFace,chips,count,dropPlace,empty,evolutionParts,field,foot,frame,h_flex,header,icon,isTight,linesOf,list,markOf,message,nameFit,note,opener,paintOf,pictureOf,pressable,regionDot,row,section,select,side,top,typeIcon,v_flex,widthOf'.split(
+  'div,Shelf,artwork,bar,barOf,button,card,cardFace,chips,count,dropPlace,empty,field,foot,frame,h_flex,header,icon,image,isTight,itemSide,linesOf,list,markOf,message,nameFit,note,opener,paintOf,pictureOf,pressable,regionDot,row,section,select,side,top,typeIcon,v_flex,widthOf'.split(
     ',',
   )
 registerHooks({

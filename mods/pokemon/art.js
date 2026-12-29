@@ -1,11 +1,15 @@
 // The windows' large pictures of Pokémon and items: downloaded once one is to be seen, kept in data/, and put for
-// Herdr into SVG files as large as they are shown, or each would take twelve times the memory.
+// Herdr into SVG files as large as they are shown, or each would take twelve times the memory. Where there is no large
+// picture of a Pokémon's own form, its small one from the strip stands for it.
                                      
 
 import { SPECIES } from './game/species-data.js'
+import { parseAnsi } from './game/sprite.js'
+                                            
 import { COMMIT, FEMALE, FORMS, ITEMS } from './art-forms.js'
                                      
-import { FOLDER } from './pictures.js'
+import { FOLDER, pathsOf } from './pictures.js'
+import { colourOf } from './strip.js'
 
 // The first that may be asked, for the files of one commit: jsDelivr keeps those for good, but looks a branch up again
 // every 12 hours, and nobody can put others in their place. GitHub soon refuses who asks for many (429); jsDelivr promises no repository of this size.
@@ -14,6 +18,8 @@ const SITES = [
   `https://raw.githubusercontent.com/PokeAPI/sprites/${COMMIT}`,
 ]
 const POKEMON = 'pokemon/other'
+// The strip's pictures: where the game gets them, and it keeps them in the same folder.
+const SPRITES = 'https://gitlab.com/phoneybadger/pokemon-colorscripts/-/raw/main/colorscripts/small'
 // The most room they may take on the disk, in bytes.
 const MOST = 100 * 2 ** 20
 // Downloads under way, and files being made.
@@ -59,21 +65,42 @@ touch "$1"
 [ -d "\${2%/*}" ] || mkdir -p "\${2%/*}"
 part="\${2%.svg}.part.svg"
 printf '%s%s"/></svg>' "$3" "$bytes" > "$part" && mv -f "$part" "$2" || { rm -f "$part"; exit 1; }`
+// The strip's picture as it is kept, downloaded first where it isn't: then its status and the text.
+const SPRITE = `name="\${2##*/}"
+mkdir -p "\${2%/*}"
+cd "\${2%/*}" || exit 1
+if [ ! -s "$name" ]; then
+  part="$name.$$.part"
+  trap 'rm -f "$part"' EXIT
+  status=$(curl -sSL --proto =https --connect-timeout 5 --max-time 20 --max-filesize 1M -o "$part" -w '%{http_code}' "$1")
+  [ "$status" = 200 ] && mv -f "$part" "$name" || { printf %s "$status"; exit; }
+fi
+echo 200
+cat "$name"`
+// A file of its own for Herdr, from the text it is given.
+const PUT = `[ -d "\${1%/*}" ] || mkdir -p "\${1%/*}"
+part="\${1%.svg}.part.svg"
+printf %s "$2" > "$part" && mv -f "$part" "$1" || { rm -f "$part"; exit 1; }`
 // What to show of a small picture: `box`, its left, top, width and height in a file of `side` pixels. `pixel`: it is drawn
 // in pixels, each so many of the file's wide.
                                                                                           
+// Of a picture drawn in pixels. Herdr draws a file at twice its size. Each pixel gets as many whole ones of those as
+// fit, or some look wider.
+function viewOf(size        , [x, y, width, height]             , pixel        ) {
+  const fit = (2 * size * pixel) / Math.max(width, height)
+  const scale = (Math.floor(fit) || fit) / pixel
+  const [left, top] = [width, height].map(length => Math.floor(size - (length * scale) / 2) / scale)
+  return [x - left , y - top , (2 * size) / scale, (2 * size) / scale]
+}
+function spriteSvg(size        , img        , ink        ) {
+  const view = viewOf(size, [0, 0, img.width, img.height], 1).join(' ')
+  const paths = pathsOf(img, c => ink ?? colourOf(c))
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${view}" shape-rendering="crispEdges">${paths}</svg>`
+}
 // The file up to the picture's bytes. In `ink` it is the shape alone: `svg()` would draw that of any file, but in the middle
 // of a drawing, 5 to 200 ms each. What `image()` shows is made beside it.
 function headOf(size        , { side, box, pixel }      , ink        ) {
-  let view = box
-  if (pixel) {
-    // Herdr draws a file at twice its size. Each pixel gets as many whole ones of those as fit, or some look wider.
-    const [x, y, width, height] = box
-    const fit = (2 * size * pixel) / Math.max(width, height)
-    const scale = (Math.floor(fit) || fit) / pixel
-    const [left, top] = [width, height].map(length => Math.floor(size - (length * scale) / 2) / scale)
-    view = [x - left , y - top , (2 * size) / scale, (2 * size) / scale]
-  }
+  const view = pixel ? viewOf(size, box, pixel) : box
   const shape =
     ink &&
     `<filter id="ink" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feFlood flood-color="${ink}"/><feComposite in2="SourceGraphic" operator="in"/></filter>`
@@ -120,6 +147,8 @@ const REMOVE = 'cd "$1" && shift && rm -f "$@"'
             
               
                
+                                            
+              
                             
                 
                   
@@ -132,12 +161,35 @@ const REMOVE = 'cd "$1" && shift && rm -f "$@"'
               
               
               
+                        
                    
                
                  
  
 
 const NUMBERS = new Map(Object.keys(SPECIES).map((species, i) => [species, `${i + 1}`]))
+
+/**
+ * Where a Pokémon's picture comes from, the first that is there: large ones of its own form, else its own small one from
+ * the strip (`sprite:`), never one of another form or colour. Null for one this version doesn't know.
+ */
+export function sourcesOf(species        , { form = '', isShiny, gender }                              ) {
+  const number = NUMBERS.get(species)
+  const isPlain = !form || form === 'regular'
+  if (!number || !(isPlain || Object.hasOwn(SPECIES[species] .forms, form))) return null
+  // By the strip's pictures of the two, pixel by pixel: a noble Pokémon is not the one of its land, nor the shiny of a
+  // "gen7" one that of its form; and no shiny starter has a large picture. Marshadow's "gen7" alone looks as the plain one.
+  const isOther = form.endsWith('noble') || (isShiny && /(^|-)gen7$|^starter$/.test(form))
+  const forms = Object.hasOwn(FORMS, species) ? FORMS[species]  : {}
+  const file = isPlain || form === 'gen7' ? number : Object.hasOwn(forms, form) ? forms[form]  : null
+  const shiny = isShiny ? 'shiny/' : ''
+  const sprite = `sprite:${isShiny ? 'shiny' : 'regular'}/${isPlain ? species : `${species}-${form}`}`
+  if (!file || isOther) return { name: `${species}-${form}${isShiny ? '-shiny' : ''}`, sources: [sprite] }
+  const isHers = gender === 'female' && FEMALE.has(file)
+  const sources = [`${POKEMON}/home/${shiny}${file}.png`, `${POKEMON}/official-artwork/${shiny}${file}.png`]
+  if (isHers) sources.unshift(`${POKEMON}/home/${shiny}female/${file}.png`)
+  return { name: `${file}${isHers ? '-female' : ''}${isShiny ? '-shiny' : ''}`, sources: [...sources, sprite] }
+}
 
 export function createArt({ exec, dataDir, now }                                           , appHome        )      {
   const downloads = `${dataDir}/claude-code-pokemon/art`
@@ -185,7 +237,7 @@ export function createArt({ exec, dataDir, now }                                
 
   function wishOf(id        , { size, form = '', isShiny, gender, ink }        )              {
     const wish = (name        , sources          , crop = WHOLE) => {
-      const how = { look: `${size} ${ink}`, head: headOf(size, crop, ink) }
+      const how = { look: `${size} ${ink}`, head: headOf(size, crop, ink), ink }
       const pic = picOf(name)
       return { pic, size, ...how, sources, since: draws, isKept: isUnknown || pic.bytes > 0 }
     }
@@ -193,18 +245,8 @@ export function createArt({ exec, dataDir, now }                                
       const crop = ITEMS[id]
       return wish(`item-${id}`, [`items/${crop ? '' : 'dream-world/'}${id}.png`], crop ?? WHOLE)
     }
-    const number = NUMBERS.get(id)
-    if (!number) return null
-    const forms = Object.hasOwn(FORMS, id) ? FORMS[id]  : {}
-    const file = Object.hasOwn(forms, form) ? forms[form]  : number
-    const shiny = isShiny ? 'shiny/' : ''
-    const isHers = gender === 'female' && FEMALE.has(file)
-    const sources = [...new Set([file, number])].flatMap(name => [
-      `${POKEMON}/home/${shiny}${name}.png`,
-      `${POKEMON}/official-artwork/${shiny}${name}.png`,
-    ])
-    if (isHers) sources.unshift(`${POKEMON}/home/${shiny}female/${file}.png`)
-    return wish(`${file}${isHers ? '-female' : ''}${isShiny ? '-shiny' : ''}`, sources)
+    const found = sourcesOf(id, { form, isShiny, gender })
+    return found && wish(found.name, found.sources)
   }
 
   async function run(pic     , isLoad         , timeout        , script        , ...args          ) {
@@ -287,10 +329,29 @@ export function createArt({ exec, dataDir, now }                                
     } else pic.siteAt[at] = now() + RETRY_MS
   }
 
-  async function wrap({ pic, look, head }      ) {
+  async function loadSprite(pic     , file        ) {
+    const to = `${dataDir}/claude-code-pokemon/sprites/${file}`
+    const { stdout, isWanted } = await run(pic, true, LOAD_MS, SPRITE, `${SPRITES}/${file}`, to)
+    if (!isWanted) return
+    const [status, text] = [stdout.slice(0, 3), stdout.slice(4)]
+    // Whole art ends with a colour reset.
+    if (status === '200' && text.trimEnd().endsWith('\x1b[0m')) {
+      pic.img = parseAnsi(text)
+      pic.bytes = text.length
+      return
+    }
+    if (status === '404') pic.source++
+    else pic.retryAt = now() + RETRY_MS
+    // Broken: the strip would not take it either.
+    if (status === '200') void sh(MAKE_MS, 'rm -f "$1"', to)
+  }
+
+  async function wrap({ pic, size, look, head, ink, sources }      ) {
     const name = `${born}-art-${count++}.svg`
     const [from, to] = [`${downloads}/${pic.name}.png`, `${appHome}/${FOLDER}/${name}`]
-    const { code, isWanted } = await run(pic, false, MAKE_MS, WRAP, from, to, head)
+    const { code, isWanted } = sources[pic.source]?.startsWith('sprite:')
+      ? await run(pic, false, MAKE_MS, PUT, to, spriteSvg(size, pic.img , ink))
+      : await run(pic, false, MAKE_MS, WRAP, from, to, head)
     if (!isWanted) return void removeFiles([name])
     if (code) {
       if (code === 3) {
@@ -367,6 +428,8 @@ export function createArt({ exec, dataDir, now }                                
         const file = sources[pic.source]
         if (pic.bytes) {
           if (isFree(false)) void wrap(wish)
+        } else if (file?.startsWith('sprite:')) {
+          if (isFree(true)) void loadSprite(pic, file.slice('sprite:'.length))
         } else if (file && isFree(true)) {
           const at = sites.findIndex((site, i) => now() >= Math.max(site.pausedUntil, pic.siteAt[i] ))
           if (at >= 0) void load(pic, file, at)

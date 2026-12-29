@@ -32,6 +32,7 @@ import {
   takeFromBag,
   xpForLevel,
 } from './save'
+import { stop } from './told'
 import type { Ledger, Member, Save } from './save'
 import { SPECIES } from './species-data'
 import { DEX_INDEX, regionById, TRAVEL_REGIONS } from './travel-regions'
@@ -101,7 +102,7 @@ export function rename(s: Save, id: string, name: string): Made {
   const { nickname: _, ...rest } = m
   return done(
     withMember(s, name ? { ...rest, nickname: name } : rest),
-    name ? `${label} is now called ${name}.` : `${label} has no nickname now.`,
+    name ? stop(`${label} is now called ${name}`) : `${label} has no nickname now.`,
   )
 }
 

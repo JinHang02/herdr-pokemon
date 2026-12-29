@@ -12,7 +12,7 @@ import { xpForLevel } from '../../src/game/save'
 import { runsOf } from '../../src/herdr/strip'
 import { ART, member } from '../game/world'
 import { createCores } from './core'
-import { away, CLAUDE, claude, open, save, STORE, stored } from './opened'
+import { away, CLAUDE, claude, copies, open, save, STORE, stored } from './opened'
 import { pictureOf } from './scenes'
 
 test('the party comes over, is drawn, and a click on it opens its menu on the screen', async t => {
@@ -144,7 +144,7 @@ for (const [what, download, again] of [
     t.after(copy())
     await until(() => view() && walking(game).length)
     const wild = () => (game.state() as { wild: { name: string } | null }).wild?.name
-    const isTold = () => box.toasts.some(text => /A wild Vaporeon \(Lv \d+\) appeared!/.test(text))
+    const isTold = () => box.toasts.some(text => /A wild Vaporeon, Lv \d+!/.test(text))
     const asked = game.command('pokemon-play', 'wild vaporeon')
     await sleep(500)
     assert.deepEqual([wild(), isTold(), walking(game)], [undefined, false, ['pikachu']])
@@ -1092,8 +1092,15 @@ test("the game's messages wait while a window is open; after it those come that 
     'Nobody is ready to evolve! Click it in the strip, then EVOLVE.',
   ])
     game.toast(text)
-  game.toast('A wild Mew (Lv 50) appeared! Click it to throw a ball.')
-  game.toast('A wild Abra (Lv 7) appeared! Click it to throw a ball.')
+  // The words as that copy of the game makes them: it notes there what asks for a click.
+  const { askText } = (await import(
+    `../../src/game/register.ts?test=${copies()}`
+  )) as typeof import('../../src/game/register')
+  for (const [name, level] of [
+    ['Mew', 50],
+    ['Abra', 7],
+  ] as const)
+    game.toast(askText({ name, level, ball: 'a ball' }))
   const { state } = game
   mock.method(game, 'state', () => ({ ...state(), wild: { name: 'Abra', level: 7 } }))
   game.toast('Gotcha! Abra was caught!')
@@ -1103,7 +1110,7 @@ test("the game's messages wait while a window is open; after it those come that 
   game.opened(false)
   assert.deepEqual(box.toasts, [
     'Eevee evolved!',
-    'A wild Abra (Lv 7) appeared! Click it to throw a ball.',
+    'A wild Abra, Lv 7! Click it to throw a ball.',
     'Kakuna is ready to evolve! Click it in the strip, then EVOLVE.',
   ])
   game.toast('Hello')
@@ -1191,7 +1198,7 @@ test('a wild Pokémon due while a window is open comes a moment after it, once, 
   await until(() => wildIn(game))
   assert.match(
     box.toasts.join(),
-    /^(✨ Shiny! )?A wild \S.* \(Lv \d+\) appeared! Click it to throw a ball, or click \S+ to weaken it first\.$/,
+    /^(✨ Shiny! )?A wild \S.*, Lv \d+! Click it to throw a ball, or click \S+ to weaken it first\.$/,
   )
 })
 
@@ -1297,7 +1304,7 @@ test('one asked for under an open window comes at once, and is told of after it'
   assert.ok(wildIn(game)!.isOut)
   assert.deepEqual(box.toasts, [])
   game.opened(false)
-  assert.match(box.toasts.join(), /^(✨ Shiny! )?A wild Raichu \(Lv \d+\) appeared!/)
+  assert.match(box.toasts.join(), /^(✨ Shiny! )?A wild Raichu, Lv \d+!/)
 })
 
 test('a change from a window is made and answered though the window has closed, one at a time', async t => {
@@ -1334,4 +1341,16 @@ test('no answer for 40 s: the next change can be asked for, and it is said that 
   const answer = await lost
   assert.deepEqual([answer!.isDone, answer!.isUnsure], [false, true])
   assert.match(answer!.text, /may have been saved/)
+})
+
+test('a thousand visitors leave nothing behind of what their messages asked for', async t => {
+  const { game, copy, until, view } = await open(claude(JSON.stringify({ save })))
+  t.after(copy())
+  await until(view)
+  const { askText, asksClick } = (await import(
+    `../../src/game/register.ts?test=${copies()}`
+  )) as typeof import('../../src/game/register')
+  for (let level = 1; level <= 1000; level++) game.toast(askText({ name: 'Abra', level, ball: 'a ball' }))
+  // Those still on the screen, until the strip is drawn again.
+  await until(() => asksClick.size <= 10)
 })

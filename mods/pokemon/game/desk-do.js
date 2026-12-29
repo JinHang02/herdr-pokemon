@@ -32,6 +32,7 @@ import {
   takeFromBag,
   xpForLevel,
 } from './save.js'
+import { stop } from './told.js'
                                                   
 import { SPECIES } from './species-data.js'
 import { DEX_INDEX, regionById, TRAVEL_REGIONS } from './travel-regions.js'
@@ -101,7 +102,7 @@ export function rename(s      , id        , name        )       {
   const { nickname: _, ...rest } = m
   return done(
     withMember(s, name ? { ...rest, nickname: name } : rest),
-    name ? `${label} is now called ${name}.` : `${label} has no nickname now.`,
+    name ? stop(`${label} is now called ${name}`) : `${label} has no nickname now.`,
   )
 }
 

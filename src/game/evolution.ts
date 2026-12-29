@@ -124,6 +124,10 @@ export function genderOf(rate: unknown, was: Gender | undefined, rand = Math.ran
   return was === 'female' || was === 'male' ? was : rand() < rate / 8 ? 'female' : 'male'
 }
 
+// Looks only one gender has, whatever its species' ratio: Pikachu's costumes, its caps, Ash's Greninja.
+export const genderRateOf = (form: string, rate: unknown): unknown =>
+  /^(belle|cosplay|libre|phd|pop-star|rock-star|spiky-eared)$/.test(form) ? 8 : /(-cap|^ash)$/.test(form) ? 0 : rate
+
 const GENDER_CODES: Record<number, Gender> = { 1: 'female', 2: 'male' }
 
 // What `name` evolves into and how, from the PokeAPI form `formName` (`meowth-galar`); empty for a final stage or a

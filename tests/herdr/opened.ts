@@ -15,10 +15,12 @@ export const VERSION = '/mod/version.txt'
 export const CLAUDE = '/claude/plugins/store/pokemon_claude-code-pokemon-a.json'
 export const save = { ...emptySave(), party: [member('pikachu'), member('eevee')] }
 
-let copies = 0
+let count = 0
+/** The number of the copy opened last. */
+export const copies = () => count
 // The game over files in memory, its copy of the module its own. `hold`: writes made while it is set never settle.
 export async function open(files: Record<string, string>) {
-  const { game } = (await import(`../../src/herdr/game.ts?test=${++copies}`)) as typeof import('../../src/herdr/game')
+  const { game } = (await import(`../../src/herdr/game.ts?test=${++count}`)) as typeof import('../../src/herdr/game')
   const box = {
     files,
     hold: false,

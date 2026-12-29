@@ -1,17 +1,21 @@
 // The Pokédex window: a region's species with silhouettes for those not seen, how far it is and what opens the next one,
 // and on the right the page of the one chosen.
 import { h_flex, v_flex } from 'gpui-base'
-import { div } from 'gpui-kit'
+import { div, image } from 'gpui-kit'
                                        
 
+                                                        
                                                                                           
 import { no, regionIn, soughtIn } from './game/desk-read.js'
 import { typesOf } from './game/encounter.js'
+import { stagesOf } from './game/evolutions.js'
 import { itemName } from './game/items.js'
+import { RARITIES, rarityOf } from './game/rarity.js'
 import { formName, orList, titleCase } from './game/save.js'
 import { SPECIES } from './game/species-data.js'
                                                       
 import { FORMS as PICTURED } from './art-forms.js'
+import { goodPath, scenePath } from './goods.js'
 import {
   artwork,
   bar,
@@ -20,25 +24,28 @@ import {
   cardFace,
   chips,
   empty,
-  evolutionParts,
   field,
   foot,
   header,
   icon,
   isTight,
+  itemSide,
+  markOf,
   message,
+  nameFit,
   note,
   paintOf,
+  pictureOf as shown,
   pressable,
   regionDot,
-  row,
-  section,
   side,
   top,
   typeIcon,
+  widthOf,
 } from './kit.js'
                                                                       
-import { cellsOf, speechOf } from './view-box.js'
+import { ARROW, rarityBadge, tile } from './tiles.js'
+import { speechOf } from './view-box.js'
 import { evolveQuestion, formAt, intoName, longName, nameAmong, named } from './window.js'
                                                                 
 
@@ -51,16 +58,21 @@ const SHOWS                   = [
   ['seen', 'Seen, not caught'],
   ['caught', 'Caught'],
 ]
-const PLACES = {
+const PLACES                            = {
   meadow: 'in the meadow',
   hills: 'in the hills',
   mountains: 'in the mountains',
   lake: 'by the lake',
   forest: 'in the forest',
 }
+const TIMES                                                  = {
+  dawn: { icon: 'dawn', says: 'at dawn' },
+  day: { icon: 'sun', says: 'by day' },
+  dusk: { icon: 'dusk', says: 'at dusk' },
+  night: { icon: 'type_dark', says: 'at night' },
+}
 const FORMS                         = { Alola: 'Alolan', Galar: 'Galarian', Hisui: 'Hisuian', Gmax: 'Gigantamax' }
 const DAY_MS = 86_400_000
-const MOST_YOURS = 6
 const NAMES = Object.keys(SPECIES)
 
 /** Whose page was open since they were seen: no longer new. */
@@ -148,46 +160,86 @@ export function standingOf(region                    , desk      )           {
 
 // ── A species' page ──
 
+             
+                            
+              
+              
+                                                       
+                                                
+                                    
+ 
 /** Where to look, as far as the game's odds go. */
-export function whereOf(page         , desk      )                                                                     {
-  const { places, times, isRare } = page
+export function whereOf(page         , desk      )       {
+  const { places, times } = page
   const r = regionIn(desk, page.region) 
+  if (!page.isWild)
+    return { text: 'This form never comes by in the wild.', sign: { text: 'Never in the wild', icon: 'x' } }
   const where = places.length ? `Most often ${orList(places.map(p => PLACES[p]))}` : 'Turns up anywhere'
   const dark = times.filter(t => t !== 'day')
   const when = [times.includes('day') && 'by day', dark.length > 0 && `at ${orList(dark)}`].filter(Boolean).join(' or ')
-  const text = `Lives in ${r.name}. ${where}${when && `, ${when}`}.${isRare ? ' Very rare.' : ''}`
+  const text = `Lives in ${r.name}. ${where}${when && `, ${when}`}.`
   const go       = { to: 'region', at: r.id }
-  if (!page.isWild) return { text: 'This form never comes by in the wild.' }
-  if (r.ticket !== 'owned') return { text, link: { label: `How to open ${r.name}`, go } }
+  if (r.ticket !== 'owned')
+    return { text, sign: { text: 'Not yet', icon: 'lock' }, link: { label: `How to open ${r.name}`, go } }
   const here = desk.regions.find(it => it.isHere) 
-  if (!r.isHere) return { text, link: { label: `You are in ${here.name}. Sail to ${r.name}`, go } }
+  if (!r.isHere)
+    return {
+      text,
+      sign: { text: 'Not here', icon: 'region' },
+      link: { label: `You are in ${here.name}. Sail to ${r.name}`, go },
+    }
   const { landscape, phase } = desk.now
+  const now = `Now: ${PLACES[landscape]}, ${TIMES[phase].says}.`
+  // Nobody comes by then.
+  if (!desk.party.length)
+    return { text, now: 'Wild Pokémon come once you have a partner.', sign: { text: 'Not yet', icon: 'lock' } }
+  if (desk.isResting)
+    return { text, now: 'No wild one comes while your Pokémon are resting.', sign: { text: 'Not now', icon: 'clock' } }
   const isGood = (!places.length || places.includes(landscape)) && (!times.length || times.includes(phase))
-  const now = `Now: ${PLACES[landscape]}, ${phase === 'day' ? 'by day' : `at ${phase}`}.`
-  return { text, now: now + (isGood ? ' A good time.' : '') }
+  return {
+    text,
+    now,
+    sign: isGood ? { text: 'Best time now', icon: 'ok', isGood } : { text: 'Can come now', icon: 'clock' },
+  }
 }
 
-                                          
-// The game's sentences ("at Lv 35 at night") in the few words there is room for.
-function waysOf({ ways }         )        {
-  const items = [...new Set(ways.flatMap(w => w.item ?? []))]
-  const byItem = items.map((item)        => {
-    const texts = ways.flatMap(w => (w.item === item ? [w.text] : []))
-    const when = orList(
-      texts.map(text => text.slice(text.indexOf(itemName(item)) + itemName(item).length).replace(/^,? /, '')),
-    )
-    const how = [texts[0] .startsWith('holding') && 'held', when].filter(Boolean).join(', ')
-    return [{ text: itemName(item), item }, ...(how ? [{ text: how }] : [])]
-  })
-  const others = ways.flatMap(({ text, item })          => {
-    if (item) return []
-    const short = text
-      .replace(/^at Lv (\d+),? ?/, 'level $1, ')
-      .replace(/^with friendship,? ?/, 'friendship, ')
-      .replace(/, $/, '')
-    return [[{ text: short[0] .toUpperCase() + short.slice(1) }]]
-  })
-  return [...byItem, ...others].flatMap((way, i) => (i ? [{ text: 'or' }, ...way] : way))
+            
+                                               
+              
+               
+                                                     
+               
+               
+                                                     
+                 
+ 
+// The game's sentence in as much as an arrow has room for: `Lv 25` and a moon.
+function wayOf({ text, item }                         )      {
+  let rest = text
+  const take = (what        ) => {
+    const [found, part = found] = rest.match(what) ?? []
+    if (found) rest = rest.replace(found, '')
+    return part
+  }
+  const words           = []
+  const marks         = []
+  const region = take(/ after Pokémon… › region (\w+)/)
+  if (item) {
+    if (take(/^holding an? /)) words.push('Held')
+    else take(/^with an? /)
+    rest = rest.replace(itemName(item), '')
+  }
+  const level = take(/^at (Lv \d+)/)
+  if (level) words.push(level)
+  if (take(/^with friendship/)) marks.push({ icon: 'type_fairy', says: 'Friendship' })
+  if (take(/,? only under a full moon/)) words.push('Full moon')
+  for (const { icon, says } of Object.values(TIMES))
+    if (take(new RegExp(`(?<!not) ${says}`))) marks.push({ icon, says: says[0] .toUpperCase() + says.slice(1) })
+  const only = take(/, (female|male) only/)                                 
+  if (only) marks.push({ icon: only, says: `Only a ${only} one` })
+  rest = rest.replace(/^[, ]+/, '')
+  if (rest) words.push(words.length ? rest : rest[0] .toUpperCase() + rest.slice(1))
+  return { text, words: words.join(', '), marks, ...(item ? { item } : {}), ...(region ? { region } : {}) }
 }
 
              
@@ -199,6 +251,7 @@ function waysOf({ ways }         )        {
              
                                                                   
                                   
+                     
              
  
 // One for each way through a family that goes on after it parts: only one of the two Mr. Mime becomes Mr. Rime.
@@ -223,7 +276,7 @@ export function chainsOf(page         , families           , desk      )        
           isHere: it.number === page.number && it.form === page.form,
           row: it,
           ...(it.region === page.region ? {} : { region: regionIn(desk, it.region) }),
-          ways: waysOf(it),
+          ways: it.ways.map(wayOf),
         })),
       ),
     }))
@@ -238,12 +291,26 @@ export function chainsOf(page         , families           , desk      )        
   })
 }
 
+                                                
+/** Those of the form shown: one with no way of its own evolves as the plain one does. Else another's, with its title. */
+export function ownChains(page         , families           , desk      )                                      {
+  const all = chainsOf(page, families, desk)
+  const its = [page.form, 'regular'].map(form =>
+    all.filter(c => c.stages.flat().some(it => it.number === page.number && it.form === form)),
+  )
+  const own = its.find(chains => chains.length)
+  // The game's table says of a form by its name that it never evolves (Eternal Floette), unlike the plain one.
+  const [mine, plain] = [page.form, 'regular'].map(form => stagesOf(NAMES[page.number - 1] , form).length)
+  if (!its[0] .length && !mine && plain) return { chains: [] }
+  return own ? { chains: own } : { chains: all, ...(all[0] ? { title: all[0].title } : {}) }
+}
+
 // Into which, where it could become several by itself.
 const evolves = (name        , { into, item }        , ways          ) =>
   `Evolve ${name}${!item && ways.filter(g => !g.item).length > 1 ? ` into ${intoName(into)}` : ''}`
 
 // Those of yours that can evolve now by a press: ready, or by an item in the Bag. `short`: under its name.
-function growthsOf(page         , desk      )                                                          {
+function growthsOf(page         , desk      )                                                                         {
   return page.yours
     .filter(m => m.place === 'party')
     .flatMap(mon => {
@@ -254,7 +321,7 @@ function growthsOf(page         , desk      )                                   
         const label = item ? `Use ${item.name} on ${name}` : evolves(name, way, ways)
         const short = item ? `Use ${item.name}` : label === `Evolve ${name}` ? 'Evolve' : `Into ${intoName(into)}`
         const set = { ask: JSON.stringify([mon.id, into.number, into.form, item?.id]) }
-        return { mon, short, choice: { label, ...(off ? { off } : {}), set } }
+        return { mon, short, ...(item ? { item: item.id } : {}), choice: { label, ...(off ? { off } : {}), set } }
       })
     })
 }
@@ -272,12 +339,18 @@ function askedOf(ask        , desk      )                                       
 const inBox = (page         ) => page.yours.filter(m => m.place === 'box')
 function seeInBox(page         )                     {
   const count = inBox(page).length
-  return count && page.species ? [{ label: `See in PC Box (${count})`, go: { to: 'box', species: page.species } }] : []
+  return count && page.species ? [{ label: `See ${count} in the box`, go: { to: 'box', species: page.species } }] : []
 }
 
 // ── Drawing ──
 
                         
+
+// On its card, of one that isn't common. Nothing of one not seen.
+function badgeOf({ species }        ) {
+  const rarity = species && rarityOf(species)
+  return rarity && rarity !== 'common' ? rarity : null
+}
 
 // Larger than any on a card, one size for all windows: each size is a file of its own.
 const bigSize = (ui    ) => (ui.size.isSmall ? 154 : 244)
@@ -289,6 +362,12 @@ function pictureOf({ ui, picture }   , r        , size = ui.size.picture, form =
     mark: isUnseen ? 'ask' : typeIcon(typesOf(NAMES[r.number - 1] , form)[0] ),
   }
 }
+
+// As in the Mart, or our own drawing until it is there.
+const itemIn = ({ ui, picture }   , id        )          => ({
+  path: picture(id, { size: itemSide(ui.size) }) || goodPath(id),
+  mark: 'item',
+})
 
 const text = (ui    , words        ) => div().text_size(ui.size.text.body).line_height('20px').child(words)
 const small = (ui    , words        ) => div().text_size(ui.size.text.label).text_color(ui.p.muted).child(words)
@@ -431,56 +510,52 @@ function progress(hands   )          {
   const { ui, s, desk } = hands
   const { p, size } = ui
   const { seen, caught, total, goal, done, link } = standingOf(s.region, desk)
-  return v_flex()
-    .flex_none()
-    .gap(size.isSmall ? 3 : 6)
-    .child(
-      bar(ui, {
-        total,
-        seen,
-        caught,
-        ...(goal === undefined ? {} : { goal }),
-        speech: `${seen} seen and ${caught} caught of ${total}`,
-      }),
-    )
-    .child(
-      h_flex()
-        .flex_wrap()
-        .items_center()
-        .justify_between()
-        .gap_x(10)
-        .min_h(32)
-        .text_size(size.text.label)
-        .text_color(p.ink)
-        .child(
-          h_flex()
-            .gap(4)
-            .items_baseline()
-            .children([bold(`${seen}`), `of ${total} seen,`, bold(`${caught}`), 'caught']),
-        )
-        .when(done !== undefined && goal === undefined, el =>
-          el.child(
-            h_flex()
-              .gap(5)
-              .items_center()
-              .text_color(p.good)
-              .child(icon('medal', 16, p.good))
-              .child(bold(done )),
-          ),
-        )
-        .when(link !== undefined, el => {
-          const { isLocked, ...choice } = link 
-          return el.child(
-            button(ui, {
-              id: 'goal',
-              kind: 'link',
-              isSmall: true,
-              ...(isLocked ? { icon: 'lock'          } : {}),
-              ...hands.deal(choice),
-            }),
-          )
+  return (
+    v_flex()
+      .flex_none()
+      .gap(size.isSmall ? 3 : 6)
+      .child(
+        bar(ui, {
+          total,
+          seen,
+          caught,
+          ...(goal === undefined ? {} : { goal }),
+          speech: `${seen} seen and ${caught} caught of ${total}`,
         }),
-    )
+      )
+      // The filters under it tell the numbers.
+      .when(link !== undefined || (done !== undefined && goal === undefined), el =>
+        el.child(
+          h_flex()
+            .items_center()
+            .min_h(32)
+            .text_size(size.text.label)
+            .text_color(p.ink)
+            .when(done !== undefined && goal === undefined, el =>
+              el.child(
+                h_flex()
+                  .gap(5)
+                  .items_center()
+                  .text_color(p.good)
+                  .child(icon('medal', 16, p.good))
+                  .child(bold(done )),
+              ),
+            )
+            .when(link !== undefined, el => {
+              const { isLocked, ...choice } = link 
+              return el.child(
+                button(ui, {
+                  id: 'goal',
+                  kind: 'link',
+                  isSmall: true,
+                  ...(isLocked ? { icon: 'lock'          } : {}),
+                  ...hands.deal(choice),
+                }),
+              )
+            }),
+        ),
+      )
+  )
 }
 
 // Whose nickname was typed: over the list, with the way to them.
@@ -590,45 +665,217 @@ function left(hands   )            {
   ]
 }
 
-function chain(hands   , page         , { title, stages }                                     )                    {
+// How a step's Pokémon is told where only its picture is.
+const toldOf = ({ name, row, region, ways }      ) =>
+  [
+    row.state === 'unseen' ? `Not seen, number ${no(row.number)}` : name,
+    region && `in ${region.name}`,
+    ways.map(({ text }) => text).join(' or '),
+  ]
+    .filter(Boolean)
+    .join(', ')
+
+function stepOf(hands   , page         , it      , how                                                     )          {
   const { ui, s, desk } = hands
-  const isLong = stages.some(stage => stage.length > 2)
-  const steps = stages.map((stage, depth) =>
-    stage.map(it => ({
-      id: it.id,
-      name: it.row.state === 'unseen' && isLong ? `???, No. ${no(it.number)}` : it.name,
-      picture: pictureOf(hands, it.row, ui.size.picture, it.form),
-      isHere: it.isHere,
-      // In a narrow row its number needs the room.
-      ...(it.region && !(isLong && ui.size.isSmall) ? { region: it.region } : {}),
-      ways:
-        isLong && !depth
-          ? [{ text: 'First' }]
-          : it.ways.map(({ text, item }) =>
-              item ? { text, onPress: () => hands.go({ to: 'mart', at: item }) } : { text },
-            ),
-      speech: it.row.state === 'unseen' ? `Not seen, number ${no(it.number)}` : it.name,
-      onPress: () => {
+  const { p, size } = ui
+  const { picture, width, isBare } = how
+  const { field, ink } = paintOf(page.types, p.isDark)
+  const name = nameFit(it.name, width - 4, size.text.label, 11)
+  return pressable(
+    ui,
+    v_flex()
+      .w(width)
+      .flex_none()
+      .py(size.isSmall ? 2 : 4)
+      .items_center()
+      .text_center()
+      .rounded(size.isSmall ? 12 : 16)
+      .tooltip(toldOf(it))
+      .when(it.isHere, el => el.bg(field).text_color(ink))
+      .when(!it.isHere, el => el.hover(s => s.bg(p.off)))
+      .child(shown(ui, pictureOf(hands, it.row, size.picture, it.form), picture))
+      .when(!isBare, el =>
+        el.children(
+          name.lines.map(line =>
+            div()
+              .text_size(name.size)
+              .line_height(`${name.size + 3}px`)
+              .whitespace_nowrap()
+              .child(line),
+          ),
+        ),
+      )
+      .when(!isBare && it.region !== undefined, el =>
+        el.child(
+          h_flex()
+            .gap(4)
+            .items_center()
+            .text_size(size.text.note)
+            .line_height('15px')
+            .font_normal()
+            .text_color(p.muted)
+            .child(regionDot(ui, it.region .color, 10))
+            .child(it.region .name),
+        ),
+      ),
+    {
+      id: `step-${it.id}`,
+      label: toldOf(it),
+      radius: size.isSmall ? 12 : 16,
+      isQuick: true,
+      onPress() {
         const to = formAt(it.number, it.form)
         if (it.isHere) return
         if (isListed({ ...s, ...to }, desk)) hands.set(to)
         else hands.go({ to: 'dex', ...to })
       },
-    })),
+    },
   )
-  // A part each, or the keys would pass over what a low window doesn't show of a long one.
-  return [
-    ...(title ? [() => section(ui, title, [])] : []),
-    ...evolutionParts(ui, { paint: paintOf(page.types, ui.p.isDark), stages: steps }),
-  ]
+}
+
+// How it comes about: a level, an item that leads to the Mart, signs. In a `row`, or over the ›.
+function howOf(hands   , { id, ways }      , isRow = false)          {
+  const { ui, go } = hands
+  const { p, size } = ui
+  const [sign, picture] = size.isSmall ? [14, 22] : [16, 30]
+  const words = ways.map(w => w.words).filter(Boolean)
+  const marks = ways.flatMap(w => w.marks)
+  const items = ways.flatMap(({ item }, i) =>
+    item
+      ? [
+          pressable(
+            ui,
+            h_flex()
+              .size(Math.max(28, picture + 4))
+              .flex_none()
+              .items_center()
+              .justify_center()
+              .rounded(9)
+              .tooltip(`${itemName(item)}, in the Mart`)
+              .hover(s => s.bg(p.off))
+              .child(shown(ui, itemIn(hands, item), picture)),
+            {
+              id: `way-${id}-${i}`,
+              label: `${itemName(item)}, in the Mart`,
+              radius: 9,
+              onPress: () => go({ to: 'mart', at: item }),
+            },
+          ),
+        ]
+      : [],
+  )
+  return (isRow ? h_flex() : v_flex())
+    .flex_none()
+    .max_w(ARROW[size.isSmall ? 0 : 1])
+    .gap(1)
+    .items_center()
+    .justify_center()
+    .text_center()
+    .text_size(size.isSmall ? 12 : 14)
+    .line_height(size.isSmall ? '15px' : '18px')
+    .font_bold()
+    .when(items.length > 0, el => el.child(h_flex().children(items)))
+    .children(words.map(text => div().child(text)))
+    .when(marks.length > 0, el => el.child(h_flex().children(marks.map(mark => markOf(mark, sign, p.ink)))))
+    .when(!isRow, el => el.child(icon('right', size.isSmall ? 14 : 18, p.muted)))
+}
+
+// The room in a tile, from side to side.
+export const roomIn = (ui    ) => ui.sideWidth - (ui.size.isSmall ? 40 : 64)
+
+function chain(hands   , page         , { stages }       )          {
+  const { ui } = hands
+  const { size } = ui
+  const last = stages.at(-1) 
+  const line = (steps        , isLast         ) => {
+    const isLong = stages.length > 2
+    const width = size.isSmall ? (isLong ? 54 : 80) : isLong ? 82 : 104
+    // What the steps and the gaps leave.
+    const left = Math.floor((roomIn(ui) - stages.length * width) / (stages.length - 1)) - 4
+    const arrow = Math.min(left, ARROW[size.isSmall ? 0 : 1])
+    const how = {
+      width,
+      picture: isLast || last.length === 2 ? (size.isSmall ? 40 : 54) : size.isSmall ? 46 : size.picture,
+      isBare: size.isSmall && isLong,
+    }
+    return steps.map(it =>
+      h_flex()
+        .flex_none()
+        .gap(2)
+        .items_center()
+        // All as wide, or pictures under each other would not be in line.
+        .when(it.ways.length > 0, el => el.child(howOf(hands, it).w(arrow)))
+        .child(stepOf(hands, page, it, how)),
+    )
+  }
+  if (last.length <= 2)
+    return h_flex()
+      .w_full()
+      .gap(2)
+      .items_center()
+      .justify_center()
+      .children(stages.slice(0, -1).flatMap(stage => line(stage, false)))
+      .child(
+        v_flex()
+          .gap(4)
+          .children(line(last, last.length > 1)),
+      )
+  // Two rows of four, and over them the one they come from, unless it is the one shown.
+  const columns = Math.min(4, last.length)
+  const gap = 4
+  const width = Math.floor((roomIn(ui) - gap * (columns - 1)) / columns)
+  const from = stages.slice(0, -1).flat()
+  return v_flex()
+    .w_full()
+    .gap(gap)
+    .items_center()
+    .when(!from.some(it => it.isHere), el =>
+      el.child(h_flex().children(line(from, true))).child(icon('down', size.isSmall ? 12 : 14, ui.p.muted)),
+    )
+    .child(
+      h_flex()
+        .w_full()
+        .flex_wrap()
+        .justify_center()
+        .gap(gap)
+        .children(
+          last.map(it =>
+            v_flex()
+              .items_center()
+              .child(stepOf(hands, page, it, { width, picture: size.isSmall ? 34 : 50, isBare: last.length > 4 }))
+              .child(howOf(hands, it, true).min_h(28)),
+          ),
+        ),
+    )
+}
+
+function evolution(hands   , page         , { chains, title }                              )          {
+  const { ui } = hands
+  const { p, size } = ui
+  const quiet = (words        ) => div().text_size(size.text.label).font_semibold().text_color(p.muted).child(words)
+  const steps = chains.flatMap(c => c.stages.flat())
+  return tile(ui, {
+    id: 'evolution',
+    label: 'Evolution',
+    children: [
+      ...(title ? [quiet(title)] : []),
+      ...(chains.length ? chains.map(it => chain(hands, page, it)) : [quiet("Doesn't evolve")]),
+      ...steps.flatMap(({ name, ways }) =>
+        ways.flatMap(({ region }) =>
+          region ? [quiet(`For ${name}, first choose “Pokémon…” in the palette and type “region ${region}”.`)] : [],
+        ),
+      ),
+    ],
+  }).when(!size.isSmall && !size.isShort, el => el.min_h(130))
 }
 
 // A press that evolves one of them, or what has to be done first.
-function growths({ ui, desk, off, deal }   , page         )                    {
+function growths(hands   , page         )                    {
+  const { ui, desk, off, deal } = hands
   const all = growthsOf(page, desk)
   const whyOf = ({ choice }                      ) => choice.off ?? off ?? undefined
   const buttons = all.map((it, i) => () => {
-    const { choice, mon, short } = it
+    const { choice, mon, short, item } = it
     const why = whyOf(it)
     const next = all[i + 1]
     const { label, ...rest } = deal({ ...choice, ...(why ? { off: why } : {}) })
@@ -637,17 +884,21 @@ function growths({ ui, desk, off, deal }   , page         )                    {
     return (
       v_flex()
         .gap(4)
-        .items_start()
         .when(isShort && all[i - 1]?.mon !== mon, el => el.child(note(ui, { text: longName(mon, desk) })))
         .child(
-          button(ui, {
-            id: `evolve-${i}`,
-            label: isShort ? short : label,
-            speech: label,
-            isSmall: true,
-            icon: label.startsWith('Use') ? 'gem' : 'up',
-            ...rest,
-          }),
+          h_flex().child(
+            button(ui, {
+              id: `evolve-${i}`,
+              label: isShort ? short : label,
+              speech: label,
+              isSmall: true,
+              isWide: true,
+              // One is what there is to do here; several are a choice.
+              ...(all.length > 1 ? {} : { kind: 'main'         , family: 'party'          }),
+              ...(item ? {} : { icon: 'up'          }),
+              ...rest,
+            }).when(item !== undefined, el => el.child(shown(ui, itemIn(hands, item ), 22))),
+          ),
         )
         // Of several off for the same reason, under the last.
         .when(why !== undefined && !(next && whyOf(next) === why), el => el.child(note(ui, { text: why  })))
@@ -666,58 +917,172 @@ function growths({ ui, desk, off, deal }   , page         )                    {
   return [() => text(ui, `Your ${use.item.name} works on ${whom}. Put one in your party first.`)]
 }
 
-function yours({ ui, go }   , page         )                    {
+// The highest levels, each a way to it. The rest are in the Box.
+function yours({ ui, go }   , page         )          {
+  const { p, size } = ui
   const all = [...page.yours].sort((a, b) => b.level - a.level)
-  if (!all.length) return page.caught ? [() => section(ui, 'You have none now', [])] : []
-  const rows = all.slice(0, MOST_YOURS).map(m => () => {
-    return row(ui, {
-      id: `mine-${m.id}`,
-      title: m.name,
-      cells: cellsOf(m),
-      speech: speechOf(m),
-      onPress: () => go({ to: 'box', at: m.id }),
-    })
-  })
-  return [
-    () => section(ui, `You have ${all.length}`, []),
-    ...rows,
-    ...(all.length > MOST_YOURS ? [() => small(ui, `and ${all.length - MOST_YOURS} more`)] : []),
-    ...(all.length > page.caught
-      ? [() => small(ui, `${all.length > 1 ? 'Some' : 'It'} joined you without being caught.`)]
-      : []),
-  ]
-}
-
-function where(hands   , page         )                {
-  const { ui, desk } = hands
-  const { text: words, now, link } = whereOf(page, desk)
-  return () =>
-    section(ui, 'Where to look', [
-      text(ui, words),
-      ...(now ? [small(ui, now)] : []),
-      ...(link ? [button(ui, { id: 'where', kind: 'link', isSmall: true, ...hands.deal(link) })] : []),
-    ])
-}
-
-function facts(ui    , desk      , page         )          {
-  const pairs = [
-    ['Rarity', titleCase(page.tier )],
-    ['Region', nameIn(desk, page.region)],
-    ...(page.shiny ? [['Shiny seen', `${page.shiny}`]] : []),
-  ]
-  return h_flex()
-    .flex_wrap()
-    .gap_x(16)
-    .gap_y(4)
-    .text_color(ui.p.ink)
-    .text_size(ui.size.text.body)
-    .children(
-      pairs.map(([what, is]) => h_flex().gap(6).child(div().text_color(ui.p.muted).child(what )).child(bold(is ))),
+  const most = size.isSmall ? 2 : 3
+  const rest = [...all.slice(most, 6).map(speechOf), ...(all.length > 6 ? [`${all.length - 6} more`] : [])].join('; ')
+  const one = (m     ) =>
+    pressable(
+      ui,
+      h_flex()
+        .flex_none()
+        .h(size.isSmall ? 28 : 32)
+        .px(size.isSmall ? 8 : 10)
+        .gap(5)
+        .items_center()
+        .rounded(12)
+        .bg(p.off)
+        .hover(s => s.bg(p.line))
+        .tooltip(speechOf(m))
+        .child(`Lv ${m.level}`)
+        .when(m.isShiny, el => el.child(markOf({ icon: 'shiny', says: 'Shiny' }, 13, p.ink)))
+        .when(Boolean(m.gender), el => el.child(markOf({ icon: m.gender , says: titleCase(m.gender ) }, 13, p.ink))),
+      { id: `mine-${m.id}`, label: speechOf(m), radius: 12, isQuick: true, onPress: () => go({ to: 'box', at: m.id }) },
     )
+  const uncaught = all.length > page.caught ? ` ${all.length > 1 ? 'Some' : 'It'} joined you without being caught.` : ''
+  return tile(ui, {
+    id: 'yours',
+    label: `You have ${all.length}.${uncaught}`,
+    children: [
+      h_flex()
+        .w_full()
+        .gap(6)
+        .items_center()
+        .text_size(size.text.label)
+        .child(div().id('yours-word').tooltip(`You have ${all.length}.${uncaught}`).child('Yours'))
+        .children(all.slice(0, most).map(one))
+        .when(all.length > most, el =>
+          el.child(
+            small(ui, `+${all.length - most}`)
+              .id('yours-more')
+              .role('label')
+              .accessibility_label(rest)
+              .tooltip(rest),
+          ),
+        ),
+    ],
+  }).px(size.isSmall ? 9 : 14)
+}
+
+function home(hands   , page         )          {
+  const { ui, desk } = hands
+  const { p, size } = ui
+  const { text: words, now, sign, link } = whereOf(page, desk)
+  const r = regionIn(desk, page.region) 
+  const { landscape, phase } = desk.now
+  const { places, times } = page
+  const pad = size.isSmall ? 9 : 14
+  const room = roomIn(ui) + 2 * (size.isSmall ? 6 : 10) - 2 * pad
+  const isOff = r.isHere && times.length > 0 && !times.includes(phase)
+  // Beside the times if they aren't too small then, else over them.
+  const wideIn = (points        ) => Math.min(size.isSmall ? 48 : 104, Math.floor(points / places.length) - 6)
+  const beside = wideIn(room - 8 - (times.length + Number(isOff)) * (size.isSmall ? 34 : 44) - (isOff ? 70 : 0))
+  const wide = beside >= (size.isSmall ? 40 : 56) ? beside : wideIn(room)
+  const pill = h_flex()
+    .flex_none()
+    .h(28)
+    .pl(8)
+    .pr(11)
+    .gap(size.isSmall ? 4 : 6)
+    .items_center()
+    .rounded(14)
+    .bg(sign.isGood ? p.good : p.off)
+    .text_color(sign.isGood ? p.card : p.ink)
+    .text_size(size.text.label)
+    .whitespace_nowrap()
+    .child(icon(sign.icon, 15, sign.isGood ? p.card : p.ink))
+    .child(sign.text)
+  const deal = link && hands.deal(link)
+  const told = deal
+    ? pressable(ui, pill.hover(s => s.bg(p.line)).tooltip(deal.label), {
+        id: 'where',
+        radius: 14,
+        ...deal,
+        label: `${sign.text}. ${deal.label}`,
+      })
+    : pill.when(now !== undefined, el => el.id('sign').tooltip(`${now} ${words}`))
+  const scene = (it           ) =>
+    div()
+      .id(`scene-${it}`)
+      .flex_none()
+      .p(1)
+      .border(2)
+      .border_color(r.isHere && it === landscape ? p.ink : '#00000000')
+      .rounded(size.isSmall ? 8 : 13)
+      .tooltip(`Most often ${PLACES[it]}`)
+      .child(
+        image(scenePath(it))
+          .w(wide)
+          .h(Math.round(wide / 1.6)),
+      )
+  // Ringed: it is now. Dashed: it is now, and not the best.
+  const time = (it       , isBest         ) =>
+    h_flex()
+      .id(`time-${it}`)
+      .flex_none()
+      .size(size.isSmall ? 30 : 38)
+      .items_center()
+      .justify_center()
+      .rounded(size.isSmall ? 9 : 12)
+      .border(2)
+      .border_color(!isBest ? p.edge : r.isHere && it === phase ? p.ink : '#00000000')
+      .when(isBest, el => el.bg(p.off))
+      .when(!isBest, el => el.border_dashed())
+      .tooltip(isBest ? `Best ${TIMES[it].says}` : `It is ${it} now`)
+      .child(icon(TIMES[it].icon, size.isSmall ? 17 : 22, p.ink))
+  return tile(ui, {
+    id: 'home',
+    label: [words, `${sign.text}.`, now].filter(Boolean).join(' '),
+    children: [
+      h_flex()
+        .w_full()
+        .gap(8)
+        .items_center()
+        .justify_between()
+        .child(h_flex().gap(6).items_center().child(regionDot(ui, r.color)).child(r.name))
+        .child(told),
+      ...(page.isWild
+        ? [
+            h_flex()
+              .w_full()
+              .mt(size.isSmall ? 2 : 5)
+              .flex_wrap()
+              .gap_x(8)
+              .gap_y(4)
+              .items_center()
+              .justify_between()
+              .child(
+                places.length
+                  ? h_flex().children(places.map(scene))
+                  : h_flex()
+                      .gap(6)
+                      .items_center()
+                      .child(icon('pin', 18, p.ink))
+                      .child('Anywhere'),
+              )
+              .when(times.length > 0, el =>
+                el.child(
+                  h_flex()
+                    .gap(size.isSmall ? 4 : 6)
+                    .items_center()
+                    .when(isOff, el => el.child(small(ui, 'Best')))
+                    .children(times.map(it => time(it, true)))
+                    .when(isOff, el => el.child(small(ui, 'Now')).child(time(phase, false))),
+                ),
+              ),
+          ]
+        : []),
+    ],
+  })
+    .px(pad)
+    .when(!size.isSmall && !size.isShort, el => el.min_h(110))
 }
 
 // Only those there is a picture of, and one look once: the sprite list has some under two names.
-function forms({ ui, set }   , page         )                    {
+// `isTall`: in more than two rows, which would push all else out of sight.
+function forms({ ui, set }   , page         )                                                  {
   const pictures = PICTURED[page.species ] ?? {}
   const lookOf = (form        ) => pictures[form] ?? form
   const all = page.forms.filter(form => pictures[form] && page.forms.find(f => lookOf(f) === lookOf(form)) === form)
@@ -727,8 +1092,11 @@ function forms({ ui, set }   , page         )                    {
     isOn: lookOf(form) === lookOf(page.form),
     onPress: () => set(formAt(page.number, form)),
   })
-  const row = () => chips(ui, { id: 'form', label: 'Forms', chips: ['regular', ...all].map(one) })
-  return all.length ? [() => section(ui, 'Forms', [row()])] : []
+  const its = ['regular', ...all].map(one)
+  const width = its.reduce((sum, { label }) => sum + widthOf(label) * ui.size.text.label + 27, 0)
+  return all.length
+    ? { part: () => chips(ui, { id: 'form', label: 'Forms', chips: its }), isTall: width > 2 * roomIn(ui) }
+    : null
 }
 
 function right(hands   )          {
@@ -748,37 +1116,33 @@ function right(hands   )          {
   const paint = paintOf(page.types, isDark)
   const art = artwork(ui, {
     paint,
+    isLow: true,
     picture: pictureOf(hands, page, bigSize(ui), page.form),
     over: `No. ${no(page.number)}`,
     name: page.name ?? '???',
     ...(isSeen
       ? {
+          badge: rarityBadge(ui, rarityOf(page.species ) ),
           types: page.types,
-          ...(page.isRare ? { tags: [{ label: titleCase(page.tier ), icon: 'crown'          }] } : {}),
           facts: [
             { value: `${page.seen}`, label: 'Seen' },
             { value: `${page.caught}`, label: 'Caught' },
+            ...(page.shiny ? [{ value: `${page.shiny}`, label: 'Shiny' }] : []),
           ],
         }
       : { line: 'Not seen yet' }),
   })
-  const chains = chainsOf(page, hands.family(page.number), desk).map((it, i, all) =>
-    // Two lines of one name are under one heading.
-    chain(hands, page, { ...it, title: it.title === all[i - 1]?.title ? '' : it.title }),
-  )
-  const look = where(hands, page)
-  const parts = isSeen
-    ? [
-        ...(chains.length
-          ? chains
-          : [() => section(ui, 'Evolution', [small(ui, "This one doesn't evolve in this game.")])]),
-        growths(hands, page),
-        yours(hands, page),
-        look,
-        forms(hands, page),
-        () => facts(ui, desk, page),
-      ]
-    : [look, ...chains]
+  const its = isSeen ? forms(hands, page) : null
+  const family = ownChains(page, hands.family(page.number), desk)
+  const parts = [
+    its && !its.isTall && its.part,
+    // Of one not seen, what it doesn't do is a hint as well.
+    (isSeen || family.chains.length > 0) && (() => evolution(hands, page, family)),
+    isSeen && growths(hands, page),
+    () => home(hands, page),
+    page.yours.length > 0 && (() => yours(hands, page)),
+    its?.isTall && its.part,
+  ]
   const [see] = seeInBox(page)
   return side(ui, {
     paint,
@@ -836,13 +1200,16 @@ export const dex                        = {
     const it = rowOf(key, desk)
     if (!it) return ''
     const how = { unseen: 'not seen yet', seen: 'seen, not caught', caught: 'caught' }[it.state]
-    return `${no(it.number)} ${it.name ? `${it.name}, ` : ''}${how}${isNew(it) ? ', new' : ''}`
+    const rarity = badgeOf(it)
+    const rare = rarity ? `, ${RARITIES[rarity].name.toLowerCase()}` : ''
+    return `${no(it.number)} ${it.name ? `${it.name}, ` : ''}${how}${rare}${isNew(it) ? ', new' : ''}`
   },
   cell(key, hands, look) {
     const { desk, ui } = hands
     const it = rowOf(key, desk)
     if (!it) return div()
     const { state, number } = it
+    const rarity = badgeOf(it)
     const marks         =
       state === 'unseen'
         ? []
@@ -852,6 +1219,7 @@ export const dex                        = {
       {
         corner: no(number),
         marks,
+        ...(rarity ? { badge: rarityBadge(ui, rarity, { isSmall: true }) } : {}),
         picture: pictureOf(hands, it),
         name: it.name ?? '???',
         state,

@@ -53,14 +53,19 @@ const SLOW_MS = 60 * 60_000
  
                                                                                                                  
 
-export function svgOf(img        , scale        , tint         ) {
-  const [width, height] = [sideOf(img.width), sideOf(img.height)]
+/** A picture's pixels as one path for each colour. */
+export function pathsOf(img        , colourFor                       ) {
   const shapes = new Map                ()
   for (const [x, y, w, c] of runsOf(img)) {
-    const colour = colourOf(c, tint)
+    const colour = colourFor(c)
     shapes.set(colour, `${shapes.get(colour) ?? ''}M${x} ${y}h${w}v1h-${w}z`)
   }
-  const paths = [...shapes].map(([colour, d]) => `<path fill="${colour}" d="${d}"/>`).join('')
+  return [...shapes].map(([colour, d]) => `<path fill="${colour}" d="${d}"/>`).join('')
+}
+
+export function svgOf(img        , scale        , tint         ) {
+  const [width, height] = [sideOf(img.width), sideOf(img.height)]
+  const paths = pathsOf(img, c => colourOf(c, tint))
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(width * scale)}" height="${Math.round(height * scale)}" viewBox="0 0 ${width} ${height}" shape-rendering="crispEdges">${paths}</svg>`
 }
 

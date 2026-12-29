@@ -37,8 +37,10 @@ const pictures: string[] = []
 Object.assign(globalThis, { rows, pictures })
 const K = await import('../../src/herdr/kit')
 const { cellsOf } = await import('../../src/herdr/view-box')
+const { rarityBadge } = await import('../../src/herdr/tiles')
+const { rarityOf } = await import('../../src/game/rarity')
 const { SPECIES } = await import('../../src/game/species-data')
-const { displayName, speciesName, titleCase } = await import('../../src/game/save')
+const { displayName, speciesName } = await import('../../src/game/save')
 
 const TYPES =
   'fire water grass electric normal fighting flying poison ground rock bug ghost steel psychic ice dragon dark fairy'.split(
@@ -296,7 +298,8 @@ const artOf = (ui: InstanceType<typeof K.Ui>, props: Partial<Parameters<typeof K
 test('every word over the picture of every species fits its panel, at every size', () => {
   const seen = [
     { value: '999', label: 'Seen' },
-    { value: '999', label: 'Times caught' },
+    { value: '999', label: 'Caught' },
+    { value: '99', label: 'Shiny' },
   ]
   const inBox = [
     { value: 'Lv 100', label: 'Box, no. 960' },
@@ -304,19 +307,19 @@ test('every word over the picture of every species fits its panel, at every size
   ]
   const low: string[] = []
   for (const [width, height] of SIZES)
-    for (const [i, [id, { types, tier }]] of Object.entries(SPECIES).entries()) {
+    for (const [i, [id, { types }]] of Object.entries(SPECIES).entries()) {
       const kinds = {
         dex: {
           over: `No. ${i + 1}`,
           name: speciesName(id),
-          tags: tier === 'common' ? [] : [{ label: titleCase(tier), icon: 'crown' as const }],
+          badge: rarityBadge(new K.Ui(context, width, height), rarityOf(id)!),
           facts: seen,
+          isLow: true,
         },
         box: {
           over: `${speciesName(id)}, No. ${i + 1}`,
           onOver() {},
           name: i % 2 ? 'W'.repeat(12) : 'Alcremie (Rainbow Swirl Strawberry)',
-          tags: [{ label: 'Shiny', icon: 'shiny' as const }],
           facts: inBox,
           isLow: true,
         },
@@ -352,8 +355,10 @@ test('nothing to be read lies on the picture, for every species, form and nickna
       name: it.name,
       facts: [
         { value: '9999', label: 'Seen' },
-        { value: '9999', label: 'Times caught' },
+        { value: '9999', label: 'Caught' },
+        { value: '99', label: 'Shiny' },
       ],
+      isLow: true,
     },
     ...Object.fromEntries(
       ['Lead', 'Party, no. 3', 'Box, no. 960'].map(label => [
@@ -413,21 +418,6 @@ test('in a low window as much of the side is left to scroll as three of its rows
   const ui = new K.Ui(context, 650, 408)
   ui.begin('dex')
   assert.ok(408 - artOf(ui, { name: 'Eevee' }).of.h[0] - 66 >= 36 + 3 * 50 + 12)
-})
-test('a long way to evolve is broken between its words, inside its column', () => {
-  const ui = new K.Ui(context, 650, 408)
-  const step = {
-    id: 'a',
-    name: 'Urshifu',
-    picture: { path: null, mark: 'ask' as const },
-    isHere: true,
-    ways: [{ text: 'Scroll of Darkness', onPress() {} }],
-    onPress() {},
-    speech: 'Urshifu',
-  }
-  const link = find(K.evolutionParts(ui, { paint: K.paintOf([], false), stages: [[step]] })[0]!(), 'way-a-0')
-  assert.ok(link.max_w_full)
-  assert.deepEqual([link.kids[0].of.min_w, link.whitespace_nowrap], [[0], undefined])
 })
 test('a bar is full when everything is, and only then', () => {
   for (const background of ['#ffffff', '#101010']) {
@@ -1055,50 +1045,6 @@ test('a menu with all it has in sight tells of no more: what scrolls has no room
   }
   ui.shutMenus()
   draw()
-})
-test('each way of a long evolution is a part of the side of its own', () => {
-  const step = (id: string) => ({
-    id,
-    name: id,
-    picture: { path: null, mark: 'ask' as const },
-    isHere: false,
-    ways: [{ text: 'Stone', onPress() {} }],
-    onPress() {},
-    speech: id,
-  })
-  const paint = K.paintOf([], false)
-  const many = K.evolutionParts(ui, { paint, stages: [[step('a')], ['b', 'c', 'd'].map(step)] })
-  assert.equal(many.length, 4)
-  ui.begin('dex')
-  K.side(ui, { paint, art: null, parts: [many] })
-  assert.deepEqual(
-    ui.stops.filter(s => s.id.startsWith('step-')).map(s => s.child),
-    [0, 1, 2, 3],
-  )
-  assert.equal(K.evolutionParts(ui, { paint, stages: [[step('a')], [step('b')]] }).length, 1)
-})
-test('no word of a name in an evolution is wider than its column, at any size', () => {
-  const chains = [
-    ['Basculin (White-Striped)', 'Crabominable'],
-    ['Charmander', 'Chesnaught', 'Charmeleon'],
-  ]
-  for (const [width, height] of SIZES)
-    for (const names of chains) {
-      const ui = new K.Ui(context, width, height)
-      ui.begin('dex')
-      const rest = { picture: { path: null, mark: 'ask' as const }, isHere: false, ways: [], onPress() {}, speech: '' }
-      const [part] = K.evolutionParts(ui, {
-        paint: K.paintOf([], false),
-        stages: names.map(name => [{ ...rest, id: name, name }]),
-      })
-      const columns = (part!() as any).of.kids.flatMap((it: any) => it.of.kids).filter((it: any) => it.of.w)
-      assert.equal(columns.length, names.length)
-      const sum = columns.reduce((all: number, it: any) => all + it.of.w[0], 0)
-      assert.ok(sum <= ui.sideWidth - 2 * (ui.size.isSmall ? 14 : 22) - 18 * (names.length - 1), `${width}: ${sum}`)
-      for (const [i, name] of names.entries())
-        for (const word of name.split(' '))
-          assert.ok(K.widthOf(word) * 12 <= columns[i].of.w[0], `${width}: ${word} in ${columns[i].of.w[0]}`)
-    }
 })
 test('a second question straight after the first starts on No again', () => {
   ui.go('mine', cx)

@@ -289,7 +289,7 @@ function growthTile(hands     , m           , a         , room       , grow     
     const text = `${ways.length} ways`
     return tile(ui, {
       id: 'ways',
-      label: `${text} to evolve${ready ? ', one of them now' : ''}`,
+      label: `${text} to evolve${ready ? ', one of them now' : ''}${m.held?.id === 'everstone' ? `. ${HELD_BACK}` : ''}`,
       isMain: ready !== undefined,
       grow,
       onPress: () => hands.set({ edit: 'evo', name: undefined }),

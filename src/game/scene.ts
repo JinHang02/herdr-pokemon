@@ -767,9 +767,9 @@ const tall = kept((img, height) => {
 })
 
 // One that lies on its back: its own picture turned a quarter and flattened to three fifths. It looks left, so its head
-// is on the right.
+// is on the right. A wide one never lies higher than it stood.
 const lying = kept(({ pixels, width, height }) => {
-  const rows = Math.max(1, Math.round(width * 0.6))
+  const rows = Math.max(1, Math.min(height, Math.round(width * 0.6)))
   const column = (y: number) => Math.min(width - 1, Math.floor(((y + 0.5) * width) / rows))
   return {
     width: height,
@@ -1248,7 +1248,8 @@ export function layersOf(s: Status, lefts: Pixels[], width: number, rows: number
       const name = !dizzy ? 'rest' : Math.floor(dizzy.age / ticks(250)) % 2 ? 'dizzy2' : 'dizzy'
       const sign = shapeOf(name, dizzy ? 0xffd75e : 0xdde4ff)
       const at = Math.round(face === 1 ? glide.left : glide.left + img.width - sign.width)
-      paint(out, sign, at, ground - img.height + (dizzy ? 1 : 0))
+      // On the head of one that lies high, or it would be cut at the strip's top.
+      paint(out, sign, at, Math.max(sign.height - 1, ground - img.height + (dizzy ? 1 : 0)))
       return
     }
     const facing = face === 1 ? mirror(left) : left
