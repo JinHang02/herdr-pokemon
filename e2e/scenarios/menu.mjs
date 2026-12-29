@@ -127,7 +127,7 @@ export default async function (box) {
   await says('1/2')
   await onItsPage('Rare Candy')
   await click('Rare Candy')
-  await isSaved(s => s.bag['rare-candy'] === 1)
+  await isSaved(s => s.bag?.['rare-candy'] === 1)
   await till(s => of(s, 'a').level === level + 1)
   shot('menu-rare-candy')
 

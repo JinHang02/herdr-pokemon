@@ -48,7 +48,7 @@ export default async function (box) {
   await hit('0.9')
   await till(s => s.ball === 'burst')
   shot('balls-great-opens')
-  await isSaved(s => s.bag['great-ball'] === 1)
+  await isSaved(s => s.bag?.['great-ball'] === 1)
   await hit('0.9')
   await told('Eevee broke free! That was your last Great Ball. The free Poké Ball flies next. Click it to try again.')
   shot('balls-last')
@@ -87,7 +87,7 @@ export default async function (box) {
   await till(s => s.ball === 'wobble')
   shot('balls-timer')
   await told(/Eevee \(Lv \d+\) was caught!/)
-  await isSaved(s => s.bag['timer-ball'] === 1)
+  await isSaved(s => s.bag?.['timer-ball'] === 1)
 
   // The choice stays with the computer.
   await w.again(restart)

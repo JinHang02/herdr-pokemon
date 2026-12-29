@@ -43,7 +43,7 @@ export default async function (box) {
   await desk(d => d.s.count === 10)
   await look('balls-ten')
   await ask('press', 'main,main')
-  await isSaved(s => s.bag['great-ball'] === 10 && s.earned - (s.spent ?? 0) === 41_600 - 3000 - 3000)
+  await isSaved(s => s.bag?.['great-ball'] === 10 && s.earned - (s.spent ?? 0) === 41_600 - 3000 - 3000)
   await says('You bought 10 Great Balls. They are in use now.')
   await look('balls-bought')
   assert.equal(inUse(), 'great-ball')
@@ -78,7 +78,7 @@ export default async function (box) {
   await tabTo('main')
   await look('balls-five')
   await ask('key', 'enter')
-  await isSaved(s => s.bag['ultra-ball'] === 5 && s.spent === 6000)
+  await isSaved(s => s.bag?.['ultra-ball'] === 5 && s.spent === 6000)
   await says('You bought 5 Ultra Balls. They are in use now.')
   await look('balls-five-bought')
 
@@ -135,7 +135,7 @@ export default async function (box) {
       await resize('normal')
     }
     await ask('press', 'main')
-    if (money === 300) await isSaved(s => s.bag['great-ball'] === 1 && s.spent === 3000)
+    if (money === 300) await isSaved(s => s.bag?.['great-ball'] === 1 && s.spent === 3000)
     else {
       await sleep(1000)
       assert.deepEqual([saved().bag?.['great-ball'], saved().spent], [undefined, 2701], 'nothing bought')
