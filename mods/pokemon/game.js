@@ -679,8 +679,8 @@ export const game = {
       .suggestions
   },
   core: () => core,
-  /** Leaves for the next start what it is to do with the party. */
-  async wish(value      ) {
+  /** Leaves for the next start what it is to do with the party; null: nothing. */
+  async wish(value             ) {
     await host .store.get({ key: 'wish' })
     await host .store.set({ key: 'wish', value })
   },

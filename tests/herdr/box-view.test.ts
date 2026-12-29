@@ -1058,7 +1058,7 @@ test('a dialog whose look Herdr cut off looks once more by itself; cut again, it
   await pass(1100)
   await held()
   await pass(1100)
-  assert.match(view.text(), /took too long.*Try again: that only looks, and writes nothing/)
+  assert.match(view.text(), /took too long.*Try again: that only looks, and carries nothing out/)
   assert.deepEqual(view.buttons(), ['Try again', 'Next: Codex'])
   await pass(5000)
   assert.equal(file.reads, 4, 'no third time by itself')

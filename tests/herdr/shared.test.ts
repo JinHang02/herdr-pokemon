@@ -1277,6 +1277,58 @@ describe("the palette's three", () => {
     assert.match((await dialog('stop', left).look()).refusal!, /^Nothing is shared/)
   })
 
+  test('a yes that Herdr cut off before the restart leaves nothing for the next start, so that its No is one', async () => {
+    cores.put('a', live())
+    const waiting = { do: 'share' }
+    const cases: [Wish['do'], Store, unknown][] = [
+      ['share', eevee(), null],
+      ['use', eevee(), null],
+      ['stop', { ...eevee(), shared: { id: 'a', name: 'Mac a' } }, null],
+      // Its yes takes back what waits: a No leaves that waiting.
+      ['stop', { ...eevee(), wish: waiting }, waiting],
+    ]
+    for (const [how, own, left] of cases) {
+      const files = filesOf(own)
+      const it = machine('b', own, files)
+      const now = () => at(files)
+      const pages = sharePages(how, {
+        core: () => it.core,
+        wish: async wish => void files.set(FILE, JSON.stringify({ ...now(), wish })),
+        // As cut off: the wish is kept, and the rest never comes.
+        restart() {
+          throw new Error('cut off')
+        },
+      })
+      await answered(pages[0]!.look(it.io))
+      const asked = JSON.stringify(now())
+      await answered(pages[0]!.look(it.io))
+      assert.equal(JSON.stringify(now()), asked, 'a look alone changes nothing')
+      await assert.rejects(
+        pages[0]!.apply(it.io, {} as any, async () => true),
+        /cut off/,
+      )
+      assert.equal(now().wish.do, how)
+      assert.equal((await answered(pages[0]!.look(it.io))).refusal, undefined)
+      assert.deepEqual(now().wish, left, how)
+    }
+    // One that waits for Herdr's answer since an earlier yes is not this dialog's.
+    const it = machine('b', { ...eevee(), shared: 'here', wish: { do: 'stop' } })
+    const wish = async () => assert.fail('taken back')
+    await answered(sharePages('stop', { core: () => it.core, wish, restart() {} })[0]!.look(it.io))
+  })
+
+  test("a yes that can't be taken back is told as kept", async () => {
+    const it = machine('b', eevee())
+    let isFull = false
+    const wish = async () => {
+      if (isFull) throw new Error('ENOSPC')
+      isFull = true
+    }
+    const [page] = sharePages('share', { core: () => it.core, wish, restart() {} })
+    await page!.apply(it.io, {} as any, async () => true)
+    assert.match((await answered(page!.look(it.io))).refusal!, /^Your yes is kept.*when Herdr is opened again/)
+  })
+
   test("a Mac that can't be reached is named, also beside others that share", async () => {
     const gone = "Can't reach den just now. Check that it is on and connected (Settings → Machines), then try again."
     cores = createCores('a', 'b', 'c')

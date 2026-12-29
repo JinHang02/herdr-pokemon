@@ -433,20 +433,30 @@ function linesOf(name: string, { save }: Store) {
 /** The pages of the dialog for the palette's three entries. Their yes only leaves a wish and restarts Herdr. */
 export function sharePages(
   how: Wish['do'],
-  desk: { core(): Core; wish(wish: Wish): Promise<void>; restart(): void },
+  desk: { core(): Core; wish(wish: Wish | null): Promise<void>; restart(): void },
 ): Page[] {
+  // What waited before the yes: a yes that Herdr cut off before the restart would else come true at the next start,
+  // whatever the person answers when asked again.
+  let before: Wish | null | undefined
   const page = (id: string, name: string, title: string, verb: string, look: Page['look'], wish: Wish): Page => ({
     id,
     name,
     title,
     verb,
     isLast: true,
-    look: io =>
-      look(io).catch(err => {
+    async look(io) {
+      try {
+        if (before !== undefined) await desk.wish(before)
+      } catch {
+        return no("Your yes is kept, and can't be taken back just now: it happens when Herdr is opened again.")
+      }
+      return look(io).catch(err => {
         if (!(err instanceof Away)) throw err
         return no(err.kind === 'silent' ? "Herdr didn't answer. Close this and try again." : noticeOf(err, null))
-      }),
-    async apply() {
+      })
+    },
+    async apply(io) {
+      before = (await ownOf(io)).wish
       await desk.wish(wish)
       desk.restart()
       return "Herdr restarts now. If it doesn't, quit it and open it again: the change happens then."

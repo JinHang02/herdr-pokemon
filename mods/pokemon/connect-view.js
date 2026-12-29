@@ -43,7 +43,7 @@ const STUCK_MS = 30_000
 const CUT_MS = 500
 const SETTLE_MS = 1000
 const CUT =
-  'This took too long, and Herdr stopped it. The computer may be busy just now. Try again: that only looks, and writes nothing.'
+  'This took too long, and Herdr stopped it. The computer may be busy just now. Try again: that only looks, and carries nothing out.'
 const UNDONE = 'Your yes took too long, and Herdr stopped it before it was done. Say it again, or leave it at No.'
 const LINE = 17
 // Of the notes: how high a line is, about how many letters it takes, and the gap under it.
