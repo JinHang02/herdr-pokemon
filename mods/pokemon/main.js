@@ -7,7 +7,7 @@ import { checking, layout, nextCommand, props, run, setShared, window } from 'he
                                                           
                                                   
 import { TYPE_COLOURS } from './game/moments.js'
-import { paintedBy, showing } from './game/scene.js'
+import { showing } from './game/scene.js'
                                            
 import { fitSheets } from './game/weather.js'
 import { createArt } from './art.js'
@@ -684,18 +684,7 @@ export default class Pokemon extends View {
     const on = (this.figures ? this.tagsIn(this.figures) : []).findLast(
       ({ tag }) => px >= tag.left && px < tag.left + tag.w && py >= tag.top && py < tag.top + tag.h,
     )?.tag.who
-    this.send(typeof on === 'number' ? { moves: on } : on === 'wild' ? (this.wildSpot() ?? spot) : spot, cx)
-  }
-
-  // Its highest pixel that is in sight.
-  wildSpot() {
-    for (const { img, left, top, who } of this.figures .layers) {
-      if (who !== 1) continue
-      const at = (i        ) => ({ x: left + (i % img.width), y: top + Math.floor(i / img.width) })
-      const i = img.pixels.findIndex((_, i) => paintedBy(at(i).x, at(i).y) === 'wild')
-      if (i >= 0) return at(i)
-    }
-    return null
+    this.send(typeof on === 'number' ? { moves: on } : on === 'wild' ? { foe: true } : spot, cx)
   }
 
   send(what                                                          , cx                        ) {

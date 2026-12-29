@@ -402,8 +402,8 @@ let mart = shut()
 const AIM_EVERY = 2
 // A wild Pokémon is out (rustling, aimable or in a ball): no ₽ button and no Mart then, as the Mart would cover it.
 const isVisited = () => Boolean(status.wild || pitch)
-/** Something on the strip changes with each tick. */
-export const isLively = () => isVisited() || steps.length > 0
+/** Something on the strip changes with each tick: nothing does at rest, out of sight or away, whoever stands there. */
+export const isLively = () => Boolean(band) && (isVisited() || steps.length > 0)
 // The band was last drawn without its button for a visitor; it is drawn again when the visitor comes or goes.
 let isButtonHidden = false
 const isWildAimable = () => Boolean(wild && status.wild && status.wild.rustle === 0 && !status.wild.isFleeing && !pitch)
@@ -2306,9 +2306,9 @@ async function spawnWild($                 , query = '', isOwn = false)         
       SPECIES[pick.species]?.rate ??
         captureRateOf($, pick.species).catch(err => report($, err).then(() => DEFAULT_RATE)),
     ])
-    // Another visitor may have stepped out, or an evolution's screen begun, during the downloads.
-    if (!band || !fitted || status.wild || pitch) return null
     if (isRandom) await sync($)
+    // Another visitor may have stepped out, an evolution's screen begun or the strip been hidden during all that.
+    if (!band || !fitted || status.wild || pitch) return null
     if (isRandom && regionOf(pick.species)?.id !== save.journey.current) return null
     if (screen || voyage || (deskSince !== null && !isAsked)) {
       if (isAsked) return voyage ? AT_SEA : 'No wild Pokémon comes by while an evolution is on screen.'
@@ -2398,14 +2398,20 @@ function clickVisit($                 , click       ) {
   const { x, ys } = clickPixels(click)
   // By what the last frame shows: of one behind another, only what is to be seen.
   const on = paintedNear(x, ys)
-  const isHit = on === 'wild'
-  const id = on && !isHit ? fitted?.keys[on.party] : undefined
+  const at = { x, y: ys[ys.length - 1] ?? 0 }
+  if (on === 'wild') return clickFoe($, at)
+  const id = on ? fitted?.keys[on.party] : undefined
   if (id !== undefined) return openRow($, id)
-  if (isHit && (status.wild.isFleeing || steps[0]?.play.kind === 'escape')) return
+  if (steps.length) return
+  if (row || menu) return closeRow($)
+  throwBall($, at, false)
+}
+
+function clickFoe($                 , at              ) {
+  if (status.wild?.isFleeing || steps[0]?.play.kind === 'escape') return
   // It flies once the hits have played.
-  if (steps.length) return void (isHit && (wish = WILD_KEY))
-  if (!isHit && (row || menu)) return closeRow($)
-  throwBall($, { x, y: ys[ys.length - 1] ?? 0 }, isHit)
+  if (steps.length) return void (wish = WILD_KEY)
+  throwBall($, at, true)
 }
 
 // A Poké Ball, one at a time, at a wild Pokémon out of the grass. With nowhere to keep a catch none is thrown, and the
@@ -2577,7 +2583,7 @@ async function breakFree($                 , it         , ball        , flees   
   const canThrow = !flees && (!pitch || pitch.phase === 'burst')
   const again = weaken || (canThrow ? ' Click it to try again.' : '')
   const text = wording.outOfTheBall(it.mon.name, flees, `${more}${again}`)
-  if (again === ' Click it to try again.') asksClick.set(text, {})
+  if (again) asksClick.set(text, { who: `${it.mon.name}, Lv ${it.level}` })
   $.ui.toast(text, { timeoutMs: LONG_TOAST_MS })
 }
 
@@ -2912,6 +2918,7 @@ function pressFight($                 , press            ) {
   $.ui.invalidate('ui.render')
   if ('move' in press) return attack($, press.move)
   if ('shut' in press) return closeRow($)
+  if ('foe' in press) return clickFoe($, null)
   const at = 'moves' in press ? press.moves : press.more
   const id = keysNow()[at]
   if (id === undefined) return
