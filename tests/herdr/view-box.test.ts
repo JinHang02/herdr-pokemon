@@ -15,7 +15,7 @@ import { SPECIES } from '../../src/game/species-data'
 import type { Spot } from '../../src/herdr/ui'
 import type { BoxPlace } from '../../src/herdr/view-box'
 import type { Choice, Goal, Hands, Name, View } from '../../src/herdr/window'
-import { deskFor, SAVES, SCENES } from '../desk-sample'
+import { deskFor, inParty, SAVES, SCENES } from '../desk-sample'
 
 // A stand-in for Herdr: elements keep what they were told, a field its text.
 const KIT = `
@@ -1209,6 +1209,28 @@ test('an item is given from what is in the bag, and the keyboard is back at its 
   it.press('item')
   it.press('gift-0')
   assert.deepEqual([it.asked, it.s.edit, it.ui.at], [[{ do: 'give', id: 'p2', item: 'lucky-egg' }], undefined, 'item'])
+})
+
+test('what is open for one that has no more use for it closes: Escape goes on, and the keyboard is where it was', async () => {
+  const whole = (species: string, isIn = true) => {
+    const it = inParty('it', species, 30)
+    return change(SAVES.kanto, ({ party: [lead] }) =>
+      isIn ? { party: [lead!, it], box: [] } : { party: [lead!], box: [it] },
+    )
+  }
+  for (const [tile, after] of [
+    ['ways', whole('espeon')],
+    ['item', whole('eevee', false)],
+  ] as const) {
+    const it = open(whole('eevee'), { at: 'it' })
+    it.press(tile)
+    assert.ok(it.s.edit, tile)
+    it.see(after)
+    await Promise.resolve()
+    it.draw()
+    assert.deepEqual([it.s.edit, box.escape!(it.s)], [undefined, null], tile)
+    assert.doesNotMatch(it.ui.at, /^(grow|gift)-/, tile)
+  }
 })
 
 test('one of many of a kind is compared with the highest dozen, itself among them', () => {
