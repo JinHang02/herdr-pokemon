@@ -164,7 +164,7 @@ test('the Pokédex reads every species and form as unseen, seen and caught: its 
         page.form === form &&
         ids.includes(page.region) &&
         (state === 'unseen'
-          ? page.species === null && page.name === null && !page.types.length && !page.tier && !page.forms.length
+          ? page.species === null && page.name === null && !page.types.length && !page.forms.length
           : page.species === species &&
             page.name === name &&
             page.types.join() === types &&

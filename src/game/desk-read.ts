@@ -412,8 +412,6 @@ function build(at: Standing, rev: number): Desk {
       toNext: xpToNext(m.xp),
       together: formatSpan(together),
       friendship: friendship(together),
-      isByBall: m.isCaught === true,
-      ...(m.evolvedAt ? { evolvedAt: m.evolvedAt } : {}),
       evolves: isKnown ? evolvesOf(m, isInParty) : '',
       growth: isKnown ? growth(m, isInParty) : null,
       next: nextFor(m),
@@ -426,15 +424,13 @@ function build(at: Standing, rev: number): Desk {
 
   const row = (species: string): DexRow => {
     const seen = isSeen(species) ? dex[species] : undefined
-    const info = SPECIES[species]!
     return {
       number: numberOf(species),
       region: regionOf(species)!.id,
       state: !seen ? 'unseen' : seen.caught ? 'caught' : 'seen',
       species: seen ? species : null,
       name: seen ? speciesName(species) : null,
-      types: seen ? info.types : [],
-      tier: seen ? info.tier : null,
+      types: seen ? SPECIES[species]!.types : [],
       firstSeen: seen?.first || null,
     }
   }
@@ -470,7 +466,6 @@ function build(at: Standing, rev: number): Desk {
       isWild: !seen || isWildForm(species, form),
       places: best(LANDSCAPES, landscape => odds({ landscape })),
       times: best(PHASES, phase => (isOutAtDusk && phase === 'dusk' ? Infinity : odds({ phase }))),
-      isRare: seen !== undefined && SPECIES[species]!.tier !== 'common',
       yours: yoursThat(m => m.species === species),
     }
   }
