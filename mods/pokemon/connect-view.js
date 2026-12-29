@@ -370,7 +370,7 @@ export class ConnectView {
         ...tilesOf([text, ...notes.filter(isFirst)].filter(Boolean)),
         ...facts.flatMap(fact => inTile([{ text: fact.title, fact }, ...words(fact.text)])),
         ...tilesOf(notes.filter(note => !isFirst(note))),
-        ...words(last),
+        ...(last ? [...words(last), { text: '' }] : []),
         ...(rows.length ? inTile(rows) : []),
       ],
     }

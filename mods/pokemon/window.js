@@ -637,9 +637,9 @@ export class Windows {
     this.set({ ask: undefined })
   }
 
-  /** Before the window opens anew at another size: it goes on as it is. */
+  /** Before the window opens anew at another size: it goes on as it is, at the chosen one, as its rows hold others there. */
   keep() {
-    Object.assign(this, { wants: { top: this.around.top(), isAsLeft: true }, focus: this.around.focus() })
+    Object.assign(this, { wants: {}, focus: this.around.focus() })
   }
 
   /** On the fixed line. */
