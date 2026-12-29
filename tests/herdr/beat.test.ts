@@ -421,6 +421,13 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   play('wild caterpie')
   await pass(4000)
   await steady('beside a visitor')
+  strip.parts()
+  await pass(3000)
+  const beside = strip.parts()
+  assert.ok(
+    beside.land.length < 15,
+    `${beside.land.length} landscapes and ${beside.figures.length} figures in 3 s beside a visitor`,
+  )
   play('work')
   await pass(90_000)
 

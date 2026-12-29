@@ -406,7 +406,8 @@ export default class Pokemon extends View {
     const was = { land: this.land, figures: this.figures }
     if (drawn?.kind === 'pixels') {
       const { scene } = drawn
-      this.land = { ...scene, layers: scene.layers.slice(0, scene.land) }
+      // Where they stand is not of the landscape: it would be drawn anew at each step.
+      this.land = { ...scene, spots: undefined, layers: scene.layers.slice(0, scene.land) }
       this.figures = { ...scene, layers: scene.layers.slice(scene.land), land: 0 }
     }
     this.layRow(drawn)
