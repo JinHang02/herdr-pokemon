@@ -701,7 +701,7 @@ async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ 
     // What isn't seen yet has no name anywhere, but for the first partners on offer.
     const offered = windows.desk!.partner?.choices.map(c => c.species) ?? []
     for (const text of [...texts, ...drawn.all.map(labelOf)])
-      for (const word of text.match(/[\p{Lu}][\p{L}\d'’-]+/gu) ?? [])
+      for (const word of text.match(/(?<![\p{L}\d])\p{Lu}[\p{L}\d'’-]+/gu) ?? [])
         if (
           HIDDEN.has(word) &&
           !/is a species name/.test(text) &&

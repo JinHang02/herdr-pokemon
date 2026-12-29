@@ -536,7 +536,7 @@ test('a nickname: what is typed is saved, cleared, or refused with its reason', 
   assert.equal(badName('Volt', kanto.party[2]!, kanto), null)
   assert.deepEqual(actionsOf(at(kanto, { at: 'p2' }), kanto).name, {
     label: 'Change nickname',
-    set: { name: 'Volt', sent: undefined, edit: undefined, alike: undefined },
+    set: { name: 'Volt', was: 'Volt', sent: undefined, edit: undefined, alike: undefined },
   })
   assert.equal(actionsOf(at(kanto, { at: 'p1' }), kanto).name.label, 'Give nickname')
 })
@@ -1093,6 +1093,26 @@ for (const [way, go] of Object.entries(WAYS))
     assert.deepEqual(it.asked, [], 'taken back')
     assert.ok(it.toasts.length === 0 && !it.w.line().text)
   })
+
+// Such as by another computer, or by a change of one's own that was late.
+test('a field for a nickname that nobody typed in changes nothing, though the name came or changed meanwhile', async () => {
+  for (const [way, go] of Object.entries({ ...WAYS, 'the Enter key': enter })) {
+    const it = typed('')
+    it.see(named('Bean'))
+    go(it)
+    assert.deepEqual(it.asked, [], way)
+  }
+  // Typed back to what it was while the other is being saved: that is typed.
+  const it = typed('Bean')
+  enter(it)
+  it.fields.name!.input.set_selected_range({ start: 0, end: 4 })
+  it.fields.name!.input.replace('')
+  it.draw()
+  it.see(named('Bean'))
+  it.w.show('mart')
+  await it.answer(named('Bean'))
+  assert.deepEqual(it.asked.at(-1), { do: 'name', id: 'p1', name: '' })
+})
 
 test('a nickname that could not be saved as a link was followed is there again on the way back', () => {
   for (const [name, isAway] of [
