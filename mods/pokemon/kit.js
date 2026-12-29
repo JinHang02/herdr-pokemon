@@ -2033,6 +2033,7 @@ export function frame(ui    , props            )          {
               .when(Boolean(toast) && !isSea, el =>
                 el.child(
                   div()
+                    .id('toast')
                     .flex_none()
                     .px(size.pad)
                     .py(10)
@@ -2052,6 +2053,7 @@ export function frame(ui    , props            )          {
       .when(Boolean(toast) && isSea, el =>
         el.child(
           div()
+            .id('toast')
             .absolute()
             .left(size.rail + 12)
             .bottom(12)
