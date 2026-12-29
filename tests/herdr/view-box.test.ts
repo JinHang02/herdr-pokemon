@@ -1088,6 +1088,25 @@ for (const [way, go] of Object.entries(WAYS))
     assert.ok(it.toasts.length === 0 && !it.w.line().text)
   })
 
+test('a nickname that could not be saved as a link was followed is there again on the way back', () => {
+  for (const [name, isAway] of [
+    ['two words', false],
+    ['Bean', true],
+  ] as const) {
+    const it = typed(name)
+    if (isAway) it.w.trouble = { text: 'Waiting for the party.' } as any
+    it.w.go({ to: 'dex', at: '1' })
+    assert.deepEqual(it.asked, [])
+    it.w.back()
+    it.draw()
+    assert.deepEqual([it.s.at, it.s.name, it.has('name')], ['p1', name, true])
+  }
+  const it = typed('Bean')
+  it.w.go({ to: 'dex', at: '1' })
+  it.w.back()
+  assert.deepEqual([it.asked, it.s.name], [[{ do: 'name', id: 'p1', name: 'Bean' }], undefined])
+})
+
 test('a search that hides the one whose name is typed saves it too; one that shows it leaves the name open', () => {
   const it = open(kanto, { at: 'b7' })
   it.press('nick')

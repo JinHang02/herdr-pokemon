@@ -32,7 +32,7 @@ export type Goal =
 
 // Every view's state has these; plain data, as going back copies it. `at`: the key of what is chosen, '' for nobody.
 // `q`: what is searched for. `ask`: which question is open. `form`: which one of it the Pokédex shows, as `formAt` puts it.
-export type Place = { at: string; q: string; ask?: string; form?: string }
+export type Place = { at: string; q: string; ask?: string; form?: string; name?: string | undefined }
 // What the list shows. A key is a Pokémon's id, a national number, an item's id or a region's. No count in a title: by it
 // a group is known again.
 export type Group = { title?: string; keys: string[] }
@@ -473,9 +473,11 @@ export class Windows {
 
   go(goal: Goal) {
     if (!this.desk) return
-    const [top, focus] = [this.around.top(), this.around.focus()]
-    this.leave()
-    this.steps.push({ tab: this.tab, states: { ...this.states }, own: { ...this.own }, top, focus })
+    const [top, focus, { name }] = [this.around.top(), this.around.focus(), this.s]
+    const isKept = this.leave()
+    const states = { ...this.states }
+    if (isKept) states[this.tab] = { ...states[this.tab]!, name }
+    this.steps.push({ tab: this.tab, states, own: { ...this.own }, top, focus })
     this.arrive(goal)
   }
 
@@ -526,18 +528,21 @@ export class Windows {
   }
 
   /** Whatever leads away from a nickname that is typed, but Escape, saves it for the one it is of, or says why not. */
-  private finish(tell: (text: string) => void = text => this.tell(text, true)) {
+  private finish(tell: (text: string) => void = text => this.tell(text, true)): boolean {
     const { act, off } = this.view.unsaved?.(this.s, this.desk!) ?? {}
     const why = off ?? (act && this.off)
     if (why) tell(`The nickname wasn't saved. ${why}`)
     else if (act) this.act(act)
+    return Boolean(why)
   }
 
-  private leave(tell?: (text: string) => void) {
-    this.finish(tell)
+  /** Answers whether a nickname that was typed couldn't be saved. */
+  private leave(tell?: (text: string) => void): boolean {
+    const isRefused = this.finish(tell)
     const { ask: _, ...s } = this.s
     this.states[this.tab] = this.view.leave?.(s) ?? s
     this.tops[this.tab] = this.around.top()
+    return isRefused
   }
 
   // No way back any more: every window shows the person's own again.
