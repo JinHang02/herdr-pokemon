@@ -2,9 +2,9 @@ import { expect, test } from 'claude-code/testing'
 
 import { hold, take } from '../../src/game/desk-do'
 import { itemById } from '../../src/game/items'
-import { formatBag, loadSave, releaseMember } from '../../src/game/save'
+import { emptySave, formatBag, loadSave, releaseMember } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
-import { member } from './world'
+import { ART, begin, cmd, KIT, member } from './world'
 
 test('items of a newer version are kept, in the Bag and held, through every change; what is no item is not', () => {
   const orb = 'future-orb'
@@ -48,4 +48,10 @@ test('items of a newer version are kept, in the Bag and held, through every chan
   expect(loadSave({ bag: JSON.parse('{"__proto__": 3, "future-orb": 5000}') }).bag).toEqual({ [orb]: 999 })
   const kept = loadSave({ bag: { ...many, 'fire-stone': 2 } }).bag!
   expect([Object.keys(kept).length, kept['fire-stone']]).toEqual([101, 2])
+})
+
+test('the party list never says of a Pokémon of a newer version that it has no evolution', KIT, async ($, on) => {
+  const party = [member('futuremon', { next: [] }), member('pikachu')]
+  await begin($, on, { ...emptySave(), party }, ART)
+  expect(await cmd($, 'pokemon', 'party')).toMatch(/Futuremon .*comes from a newer version/)
 })
