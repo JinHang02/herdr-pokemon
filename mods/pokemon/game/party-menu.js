@@ -20,6 +20,8 @@ import { callOf, displayName, level, nameOf, widthOf } from './save.js'
                
             
               
+                                                          
+             
  
                         
                 
@@ -69,7 +71,8 @@ export function isMenuAct(a         )               {
   const { typed, pick, hover } = a                           
   return typeof typed === 'string' || Number.isInteger(pick) || Number.isInteger(hover)
 }
-                                                                                                   
+// `key`: in a list that another computer may change, whose row it is.
+                                                                                                                 
                                                   
 
 export const MENU_IDLE_MS = 60_000
@@ -127,9 +130,17 @@ function rows(m      , d          )        {
     case 'items':
       return [
         ...(d.member.heldItem
-          ? [{ label: `TAKE ${itemName(d.member.heldItem)}`, tone: 'blue'         , go: () => run({ kind: 'take' }) }]
+          ? [
+              {
+                key: 'take',
+                label: `TAKE ${itemName(d.member.heldItem)}`,
+                tone: 'blue'         ,
+                go: () => run({ kind: 'take' }),
+              },
+            ]
           : []),
         ...d.bag.map(([item, label, count, into])      => ({
+          key: item,
           label: `${label} ×${count}`,
           tag: into && `→ ${into}`,
           go: () => run({ kind: 'give', item }),
@@ -160,6 +171,7 @@ function rows(m      , d          )        {
         return names.some(n => (want ? plain(n).startsWith(want) : n.startsWith(m.typed.trim())))
       }
       return d.box.filter(hit).map((b)      => ({
+        key: b.id,
         label: clip(`${nameOf(b)} Lv${level(b.xp)}${b.heldItem ? ` · ${itemName(b.heldItem)}` : ''}`, ROW),
         go: () => run({ kind: 'swap', boxId: b.id }),
       }))
@@ -183,11 +195,16 @@ const PAGE_ROWS = 6
 
 export const pages = (m      , d          ) => (isList(m) ? Math.max(1, Math.ceil(rows(m, d).length / PAGE_ROWS)) : 1)
 
-// On the last page and its CANCEL at most, when the list has got shorter since.
+// The cursor stays on what it was on when the list has changed since, and on CANCEL when that is gone; on the last page
+// at most.
 function settled(m      , d          )       {
   if (!isList(m)) return m
+  const all = rows(m, d)
+  const i = all.findIndex(r => r.key === m.on)
+  if (i >= 0) return { ...m, page: Math.floor(i / PAGE_ROWS), sel: i % PAGE_ROWS }
   const page = Math.min(m.page, pages(m, d) - 1)
-  return { ...m, page, sel: Math.min(m.sel, PAGE_ROWS, rows(m, d).length - page * PAGE_ROWS) }
+  const cancel = Math.min(PAGE_ROWS, all.length - page * PAGE_ROWS)
+  return { ...m, page, sel: m.on === undefined ? Math.min(m.sel, cancel) : cancel }
 }
 
 // The rows on screen: one page of a list, then CANCEL.
@@ -204,6 +221,13 @@ export const entries = (m      , d          ) => shown(m, d).map(({ label, tag, 
 export const columns = (m      ) => (m.screen === 'cmd' || m.screen === 'deposit' || m.screen === 'release' ? 2 : 1)
 
 export function act(m      , a         , d          , now        )         {
+  const { menu, ...rest } = next(m, a, d, now)
+  if (!menu || !isList(menu)) return { menu, ...rest }
+  const { on: _, ...moved } = menu
+  return { menu: { ...moved, on: shown(moved, d)[moved.sel]?.key ?? '' }, ...rest }
+}
+
+function next(m      , a         , d          , now        )         {
   if (now - m.at > MENU_IDLE_MS) return { menu: null }
   m = settled({ ...m, at: now }, d)
   const list = shown(m, d)
@@ -360,7 +384,7 @@ function layout(m      , d          , bandWidth        ) {
 // The band's rows for the panel, `columns` wide: its own, and
 // the top row (the region and ₽ pills) and bottom row it keeps clear. Measured on the first page, the fullest, so a page
 // turn keeps the band's height.
-export const menuHeight = (m      , d          , columns        ) => layout({ ...m, page: 0 }, d, columns).h + 2
+export const menuHeight = (m      , d          , columns        ) => layout({ ...m, page: 0, on: '' }, d, columns).h + 2
 
 /**
  * The band's text rows with the menu's panel drawn over them.
