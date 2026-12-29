@@ -220,7 +220,6 @@ export default async function (box) {
   await menuOf('charmander')
   await click('NICKNAME')
   await says('Up to 12')
-  type('Q')
   key('backspace')
   await says('MrPasteLong▏')
   await click('CANCEL')
