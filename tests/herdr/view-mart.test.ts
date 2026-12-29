@@ -523,7 +523,8 @@ test("a ball's page says how it does now, and has the button that takes it into 
   assert.deepEqual(dusk({}, FREE_BALL, night).page, [...top(0, 'Good now'), ...money])
   assert.equal(why(dusk({}, FREE_BALL, night), 'Good now'), "Good now: it's night.")
   assert.deepEqual(dusk(FIVE, FREE_BALL, night).page, [...top(2, 'Good now'), 'Use this ball', ...money])
-  assert.deepEqual(dusk(FIVE, 'dusk-ball', NOON).page, [...top(2, 'In use', 'Waits'), ...money])
+  assert.deepEqual(dusk(FIVE, 'dusk-ball', NOON).page, [...top(2, 'Waits'), ...money])
+  assert.equal(why(dusk(FIVE, 'dusk-ball', NOON), 'Waits'), 'In use. It waits for 5 pm.')
   // When it flies, and what becomes of it, is behind the "?".
   assert.ok(page(withBalls(FIVE), 'dusk-ball', undefined, { about: 'dusk-ball' }).texts.includes(RULES))
   // Whoever is out.
