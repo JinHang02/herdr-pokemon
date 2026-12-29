@@ -228,7 +228,7 @@ export default class Pokemon extends View {
   block: Block | undefined
   // The height last asked for, and one the person dragged to: how long it has stayed.
   height = 0
-  dragged: { px: number; since: number } | null = null
+  dragged: { px: number; since: number | null } | null = null
   // When it was last drawn anew, and how long the time before that one: what glides is under way for about as long.
   drawnAt = 0
   glideMs = 0
@@ -542,9 +542,9 @@ export default class Pokemon extends View {
     }
     if (px === height) return void (this.dragged = null)
     if (this.dragged?.px !== px) return void (this.dragged = { px, since: Date.now() })
-    if (Date.now() - this.dragged.since < SNAP_MS) return
+    if (this.dragged.since === null || Math.abs(Date.now() - this.dragged.since) < SNAP_MS) return
     // Once: a height that can't be had, or a size that can't be saved, isn't asked for over and over.
-    this.dragged.since = Infinity
+    this.dragged.since = null
     const size = snapTo(px)
     if (SIZES[size] === height) run('layout.resize', { id, px: height })
     else this.resize(size)
