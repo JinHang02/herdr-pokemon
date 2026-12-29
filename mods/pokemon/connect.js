@@ -165,7 +165,8 @@ export function connect(config        , agent        , script        )         {
     throw new Error(
       "is valid JSON, but its hooks aren't written as the agent's own documentation has them. Correct or remove them, then try again",
     )
-  let text = isEmpty ? '{}' : config
+  // One of ours beside another, the person's or our own, goes first: the one that has a group to itself is renewed.
+  let text = isEmpty ? '{}' : remove(config, agent, (_, { handlers }) => handlers.items.length === 1)
   for (const { event, group } of entries) {
     const span = aloneIn(text, event)
     if (!span) text = add(text, event, group)

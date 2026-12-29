@@ -606,6 +606,20 @@ test('a file set far in takes no more looks to read than one that is not', t => 
   assert.equal(far, near)
 })
 
+test("two entries of ours in one group are renewed to one, and the person's beside them stays", () => {
+  for (const agent of AGENTS)
+    for (const mine of [[], [theirs]]) {
+      const old = JSON.parse(connect('{}', agent, '/gone/mods/pokemon/hook.mjs')).hooks.PostToolUse[0]
+      const group = { ...old, hooks: [...old.hooks, ...mine, ...old.hooks] }
+      const text = JSON.stringify({ hooks: { PostToolUse: [group] } }, null, 2)
+      const there = on(text, agent)
+      assert.ok(!there.includes('/gone/'), there)
+      assert.equal(on(there, agent), there)
+      const commands = JSON.parse(there).hooks.PostToolUse.flatMap((g: any) => g.hooks.map((h: any) => h.command))
+      assert.deepEqual([commands.length, commands.includes(theirs.command)], [1 + mine.length, mine.length > 0])
+    }
+})
+
 test('any formatting comes back to the letter', () => {
   // Every mix of what stands around the four places an entry can go to.
   const gaps = ['', ' ', '\n', '\n  ', '\t']
