@@ -805,7 +805,8 @@ test('on a computer by itself the balls are still there after an older version h
   // It is put aside from here too: a computer can stay on this version while another goes on.
   for (const more of [{ 'great-ball': 1 }, {}]) {
     await store.get({ key: 'save' })
-    await store.set({ key: 'save', value: { ...save, bag: { ...more, 'moon-ball': 3 } } })
+    await store.set({ key: 'save', value: { ...save, bag: { ...more, 'moon-ball': 3, 'fire-stone': 2 } } })
+    // It has used up one of the stones, which it knows.
     older()
     assert.deepEqual(await bagNow(), { ...more, 'fire-stone': 1, 'moon-ball': 3 })
   }

@@ -88,6 +88,12 @@ export default async function (box) {
   await w.ready()
   const den = box.second()
   let page = await open('use a shared party')
+  // It may not be connected yet.
+  for (let i = 0; i < 10 && page.text.startsWith("Can't reach den just now"); i++) {
+    await shut()
+    await sleep(1000)
+    page = await open('use a shared party')
+  }
   assert.match(
     page.text,
     /^No connected computer shares a party\. On the computer that has the party, choose “Pokémon: share this party”\. Then add/,

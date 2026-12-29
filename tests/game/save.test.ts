@@ -33,7 +33,6 @@ import {
   STARTING_MONEY,
   storeCaught,
   takeFromBag,
-  ballsOf,
   TOGETHER_CAP_MS,
   togetherOf,
   withExtra,
@@ -589,14 +588,6 @@ test('the Bag: taking one out removes an emptied item; putting one back stops at
   expect(takeFromBag(s, 'fire-stone').bag).toEqual({ 'rare-candy': 999 })
   expect(putInBag(s, 'fire-stone')?.bag).toEqual({ 'fire-stone': 2, 'rare-candy': 999 })
   expect(putInBag(s, 'rare-candy')).toBeNull()
-})
-
-test('the balls in the Bag, without what else is in it', () => {
-  expect(ballsOf(loadSave({ bag: { 'fire-stone': 1, 'net-ball': 2, 'great-ball': 5 } }))).toEqual({
-    'net-ball': 2,
-    'great-ball': 5,
-  })
-  expect(ballsOf(loadSave({}))).toEqual({})
 })
 
 test('time together: the gap since the last beat, capped, a Soothe Bell ×1.5, the same stamp for every session', () => {
