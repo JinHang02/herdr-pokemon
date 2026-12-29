@@ -148,7 +148,7 @@ Then the person lets Pi run a test that passes, in Herdr: the party cheers.
 Where this guide says "Mac", a Linux or Windows computer is meant too, unless it says otherwise. On Windows `~` is the person's own folder (`$HOME`).
 
 - **Nothing about you or your work leaves the computer.** A party you share goes to your own computers only. What the download sites see is [below](#what-is-loaded-from-the-net).
-- **The save** is in `~/.config/herdr-app/data/pokemon`. Beside it is a copy (`store.json.last`), made at each start and once an hour: should the save ever be damaged, the game goes on from that and tells you. With another computer's party, only what your agents earned here since that copy may be missing.
+- **The save** is in `~/.config/herdr-app/data/pokemon`. Beside it is a copy (`store.json.last`), made at each start and once an hour: should the save ever be damaged, the game goes on from that and tells you. If this computer uses another one's party, the party itself is safe there: only what your agents earned here since that copy, and the party hadn't got yet, can be missing.
 - **The Claude Code mod's save**, in `~/.claude/plugins/store`, is read while there is no party here, to bring that one over. It is never changed.
 - **The look for a newer version:** `update.json` beside the save holds when the mod last asked, the version GitHub had, the last one it told you of, and whether you turned it off. If that file is lost or damaged, it is on again.
 - **Pictures it draws** are in `mods/pokemon-pictures` in Herdr's folder. **Pokemon: remove from my layout** deletes them.

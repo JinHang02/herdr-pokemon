@@ -47,7 +47,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | SUMMARY                                                      | menu:70                  | menu-summary                         | ok           |
 | ITEM: its pages, by mouse and by key                         | menu:81, 84, 87          | menu-items, menu-items-2             | ok           |
 | ITEM: one it can't use is refused, and kept                  | menu:89, 91              | menu-item-refused                    | ok           |
-| ITEM: a stone's row names the form it gives in the region    | party-menu-flow.test:582 |                                      | unit only    |
+| ITEM: a stone's row names the form it gives in the region    | party-menu-flow.test:591 |                                      | unit only    |
 | ITEM: give, take, swap for the one held                      | menu:97, 103, 122        | menu-take, menu-item-swapped         | ok           |
 | ITEM: a Rare Candy is a level                                | menu:131                 | menu-rare-candy                      | ok           |
 | PET, which writes nothing                                    | menu:138, 140            | menu-pet                             | ok           |
@@ -67,27 +67,40 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | The last one can't leave                                     | menu:270                 | menu-last                            | ok           |
 | Arrow keys and Enter                                         | menu:79, 174, 81         |                                      | ok           |
 | Left alone for a minute it closes                            | menu:282                 |                                      | ok           |
-| Its Pokémon gone meanwhile: it says so and closes            | party-menu-flow.test:436 |                                      | unit only    |
+| Its Pokémon gone meanwhile: it says so and closes            | party-menu-flow.test:445 |                                      | unit only    |
 
 ## 3. Wild visitors
 
-| Feature                                                       | Check                                       | Capture                    | Result    |
-| ------------------------------------------------------------- | ------------------------------------------- | -------------------------- | --------- |
-| One comes by itself, 10 minutes on at the earliest            | catch:38                                    |                            | ok        |
-| It is of the region the party is in                           | catch:41                                    |                            | ok        |
-| It runs off when the party sails                              | catch:43                                    |                            | ok        |
-| `/pokemon-play wild <name>`, shiny too                        | catch:66, 99, 102                           | catch-visitor              | ok        |
-| It is told, and closes an open menu                           | catch:38, 60                                | catch-menu-gone            | ok        |
-| The rustle before it, the "!" of the party                    | scene.test:310                              | plays-normal-wild-pidgey-2 | unit only |
-| A throw by click, and a miss                                  | catch:62, 76                                | catch-missed               | ok        |
-| It breaks free and stays                                      | catch:82, 85                                | catch-broke-free           | ok        |
-| It flees                                                      | catch:87, 89                                | catch-fled                 | ok        |
-| Caught: into the party, else the PC Box                       | catch:97, 102                               | catch-party, catch-box     | ok        |
-| With no one in the party it has its own size, and is caught   | catch:146, 147                              | catch-empty-party          | ok        |
-| No room: no ball flies                                        | catch:111, 112                              | catch-full                 | ok        |
-| Seen and caught in the Pokédex                                | catch:68, 97                                |                            | ok        |
-| The odds by species                                           | catch.test:71                               |                            | unit only |
-| Rarity, and who comes at dusk, at the lake, under a full moon | encounter.test:111, 171; moon.test:157, 182 |                            | unit only |
+| Feature                                                               | Check                                                        | Capture                            | Result    |
+| --------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------- | --------- |
+| One comes by itself, 10 minutes on at the earliest                    | catch:38                                                     |                                    | ok        |
+| It is of the region the party is in                                   | catch:41                                                     |                                    | ok        |
+| It runs off when the party sails                                      | catch:43                                                     |                                    | ok        |
+| `/pokemon-play wild <name>`, shiny too                                | catch:66, 99, 102                                            | catch-visitor                      | ok        |
+| It is told, and closes an open menu                                   | catch:38, 60                                                 | catch-menu-gone                    | ok        |
+| The rustle before it, the "!" of the party                            | scene.test:310                                               | plays-normal-wild-pidgey-2         | unit only |
+| A throw by click, and a miss                                          | catch:62, 76                                                 | catch-missed                       | ok        |
+| It breaks free and stays                                              | catch:82, 85                                                 | catch-broke-free                   | ok        |
+| It flees                                                              | catch:87, 89                                                 | catch-fled                         | ok        |
+| Caught: into the party, else the PC Box                               | catch:97, 102                                                | catch-party, catch-box             | ok        |
+| With no one in the party it has its own size, and is caught           | catch:146, 147                                               | catch-empty-party                  | ok        |
+| No room: no ball flies                                                | catch:111, 112                                               | catch-full                         | ok        |
+| The sign of the balls on the strip: only with one out, and some owned | strip-balls:54, 62, 164                                      | balls-shut, balls-open, balls-none | to run    |
+| A ball chosen there flies next; one no better now only says why       | strip-balls:73, 76                                           | balls-chosen                       | to run    |
+| A bought ball flies; a miss gives it back, a hit uses it up           | balls:40, 43, 49                                             | balls-missed, balls-great-opens    | to run    |
+| Each ball's own chance                                                | tests/herdr/balls-thrown.test:135                            |                                    | unit only |
+| One no better than the free one stays in the Bag                      | tests/herdr/balls-thrown.test:119                            |                                    | unit only |
+| The last one: told once, and the free one flies next                  | balls:51, 55; strip-balls:160                                | balls-last                         | to run    |
+| The Timer Ball flies once the Pokémon broke free                      | balls:79, 81, 88                                             | balls-timer-next                   | to run    |
+| The choice is still there after a restart                             | balls:92                                                     |                                    | to run    |
+| Shared party: the balls are all of theirs, the choice each its own    | strip-balls:176, 183, 202 (run `strip-balls-narrow`)         | balls-shared                       | to run    |
+| Two throw the last one, an answer lost, closed in mid-throw           | tests/herdr/balls-thrown.test:257, 275, 293                  |                                    | unit only |
+| One that is not kept uses up no ball                                  | tests/herdr/balls-thrown.test:326                            |                                    | unit only |
+| An older version beside it takes no ball away                         | tests/herdr/balls-thrown.test:369; tests/herdr/host.test:767 |                                    | unit only |
+| A newer version's ball stays in the Bag and chosen                    | tests/herdr/balls.test:91                                    |                                    | unit only |
+| Seen and caught in the Pokédex                                        | catch:68, 97                                                 |                                    | ok        |
+| The odds by species                                                   | catch.test:74                                                |                                    | unit only |
+| Rarity, and who comes at dusk, at the lake, under a full moon         | encounter.test:111, 171; moon.test:157, 182                  |                                    | unit only |
 
 ## 4. Progress
 
@@ -97,7 +110,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Nothing for an empty commit                                       | agents:189                                       |                              | ok     |
 | A commit of a turn that ends in an error is paid                  | agents:199                                       | agents-error-commit          | ok     |
 | +5 XP for tests that pass                                         | hooks:114, hooks-codex, hooks-pi                 |                              | ok     |
-| The same for a subagent's, one run in 5 minutes for each terminal | hooks:228, 234, tests/herdr/events.test:225, 303 | hooks-claude-subagent-passed | ok     |
+| The same for a subagent's, one run in 5 minutes for each terminal | hooks:228, 234, tests/herdr/events.test:224, 301 | hooks-claude-subagent-passed | ok     |
 | ₽10 for each XP                                                   | agents:49                                        |                              | ok     |
 | A level by work                                                   | agents:223                                       |                              | ok     |
 | Lucky Egg: half as much again                                     | agents:234                                       |                              | ok     |
@@ -136,7 +149,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Asked for in a window during a crossing: it plays after it                                | evolution-screen-band.test:526 |                                     | unit only |
 | Asked for while an earlier one of the same Pokémon waits: both, in order, then it is told | evolution-screen-band.test:548 |                                     | unit only |
 | None can be shown (strip hidden, a question of the game open): told at once               | tests/herdr/screen.test:368    |                                     | unit only |
-| Closed, the next one still shows                                                          | tests/herdr/box-view.test:637  |                                     | unit only |
+| Closed, the next one still shows                                                          | tests/herdr/box-view.test:835  |                                     | unit only |
 | The evolution screen, to its end and closed early                                         | evolve:102, 54                 | evolve-rays-end                     | ok        |
 | Style: rays                                                                               | evolve:94                      | evolve-rays                         | ok        |
 | Style: white                                                                              | evolve:47, called at 116       | evolve-white                        | ok        |
@@ -154,20 +167,26 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 
 ## 7. The PokéMart
 
-| Feature                                                     | Check                           | Capture                                      | Result |
-| ----------------------------------------------------------- | ------------------------------- | -------------------------------------------- | ------ |
-| Opened by `pokemon.press shop` in a test                    | screens:54                      | screens-mart                                 | ok     |
-| Tab Stones                                                  | screens:66                      | screens-mart-tab-1                           | ok     |
-| Tab Hold items                                              | screens:136                     | screens-mart-metal-coat                      | ok     |
-| Tab Special                                                 | screens:136                     | screens-mart-linking-cord                    | ok     |
-| Tab Other                                                   | screens:136                     | screens-mart-lucky-egg                       | ok     |
-| Tab Tickets                                                 | screens:156                     | screens-tickets                              | ok     |
-| How many, Max, the buy, by mouse                            | screens:64, 72, 66              | screens-mart-bought                          | ok     |
-| Tabs, rows, how many, the buy, x, by key                    | screens:104, 115, 117, 120, 173 | screens-mart-scrolled                        | ok     |
-| Not enough ₽; no more than 999                              | screens:146, 77                 | screens-mart-too-dear, screens-mart-bag-full | ok     |
-| By typing: `buy`                                            | commands:113                    |                                              | ok     |
-| Shut while a visitor is out                                 | catch:70                        |                                              | ok     |
-| A click on a Pokémon beside it opens no menu, then or later | screens:84, 88, 91              | screens-mart-clicked-beside                  | ok     |
+| Feature                                                            | Check                             | Capture                                      | Result    |
+| ------------------------------------------------------------------ | --------------------------------- | -------------------------------------------- | --------- |
+| Opened by `pokemon.press shop` in a test                           | screens:54                        | screens-mart                                 | ok        |
+| Tab Stones                                                         | screens:66                        | screens-mart-tab-1                           | ok        |
+| Tab Hold items                                                     | screens:136                       | screens-mart-metal-coat                      | ok        |
+| Tab Special                                                        | screens:136                       | screens-mart-linking-cord                    | ok        |
+| Tab Other                                                          | screens:136                       | screens-mart-lucky-egg                       | ok        |
+| Tab Tickets                                                        | screens:156                       | screens-tickets                              | ok        |
+| How many, Max, the buy, by mouse                                   | screens:64, 72, 66                | screens-mart-bought                          | ok        |
+| Tabs, rows, how many, the buy, x, by key                           | screens:104, 115, 117, 120, 173   | screens-mart-scrolled                        | ok        |
+| Not enough ₽; no more than 999                                     | screens:146, 77                   | screens-mart-too-dear, screens-mart-bag-full | ok        |
+| By typing: `buy`                                                   | commands:113                      |                                              | ok        |
+| Shut while a visitor is out                                        | catch:70                          |                                              | ok        |
+| A click on a Pokémon beside it opens no menu, then or later        | screens:84, 88, 91                | screens-mart-clicked-beside                  | ok        |
+| Balls shelf: ten bought, or five by keys; the one bought is in use | window-balls:46, 49, 81, 82       | balls-bought, balls-five-bought              | to run    |
+| `Use this ball`, by keys: the free one again, nothing paid         | window-balls:59, 62               | balls-free-used                              | to run    |
+| By typing: `buy` a ball, which is then in use                      | balls:33                          |                                              | to run    |
+| Just enough ₽ buys one                                             | window-balls:138, 141             | balls-last                                   | to run    |
+| Too little ₽, and no more than 999 of a ball                       | tests/herdr/view-mart.test:597    |                                              | unit only |
+| A ball is not given to a Pokémon                                   | tests/herdr/balls-thrown.test:532 |                                              | unit only |
 
 ## 8. Regions
 
@@ -250,7 +269,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Feature                                                 | Check                         | Capture                               | Result    |
 | ------------------------------------------------------- | ----------------------------- | ------------------------------------- | --------- |
 | `off`, `on`                                             | commands:113                  |                                       | ok        |
-| "Let them out", the button in the strip while they rest | tests/herdr/box-view.test:360 | commands-off                          | unit only |
+| "Let them out", the button in the strip while they rest | tests/herdr/box-view.test:558 | commands-off                          | unit only |
 | `size small`, `normal`, `auto`                          | commands:113, save:38         | save-changed                          | ok        |
 | `evolution <style>`                                     | commands:113, evolve:113      |                                       | ok        |
 | `region <name>`                                         | commands:113, evolve:132      |                                       | ok        |
@@ -270,7 +289,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | A newer one is told once, over a restart too                                                   | update:103, 121, 181           | update-told                                               | ok        |
 | A click on the message copies the line of UPDATE.md, and says so                               | update:106, 111                | update-copied                                             | ok        |
 | About says which version is here, and whether there is a newer one, also with the strip hidden | update:97, 114, 158, 180       | update-about-same, update-about-news, update-about-hidden | ok        |
-| `update` in the command box says the same                                                      | tests/herdr/box-view.test:1397 |                                                           | unit only |
+| `update` in the command box says the same                                                      | tests/herdr/box-view.test:1596 |                                                           | unit only |
 | Off: nothing is asked; on again                                                                | update:84, 89, 168, 172, 178   | update-on, update-off                                     | ok        |
 | The message goes with the strip; not seen for its 15 s, it comes again with it                 | update:131, 134                | update-hidden, update-back                                | ok        |
 | Found while the strip is hidden: told with the strip, over a restart too                       | update:162; 254, 317           |                                                           | ok        |
@@ -409,28 +428,36 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 
 Two cores on one computer stand for two computers; the test restarts Herdr itself. It doesn't try a real second computer, `ssh` or Herdr's own restart after a yes.
 
-| Feature                                                            | Check                       | Capture                                    | Result    |
-| ------------------------------------------------------------------ | --------------------------- | ------------------------------------------ | --------- |
-| “Use a shared party”: whose party it is, No first, Escape is a no  | share:47, 100, 107          | share-use                                  | ok        |
-| No computer shares; one that can't be reached is named             | share:91, 117               | share-none, share-use-one-away             | ok        |
-| After the yes and a restart: that party, and a toast that says so  | share:137, 138              | share-used                                 | ok        |
-| What one computer changes, the other shows; no change is lost      | share:151, 177              | share-both                                 | ok        |
-| “Waiting for …”, and back by itself                                | share:174, 177              | share-waiting, share-back                  | ok        |
-| “Stop sharing”: this computer's own party, untouched               | share:254, 259              | share-stop, share-own                      | ok        |
-| A catch when the line goes down: kept once, or the visitor is back | share:194                   | share-catch-lost                           | ok        |
-| A new computer still gets its first starter after it               | share:306                   | share-new-mac                              | ok        |
-| “Share this party”, a restart, and “stop sharing” here             | share:270, 271, 290, 291    | share-this, share-shared                   | ok        |
-| Each agent is paid once                                            | share:84                    | share-agents, share-agents-both            | ok        |
-| A turn that ends while that computer is away: paid once after it   | share:234, 239              | share-start-waiting                        | ok        |
-| A window opened while that computer is away fills once it is back  | share-windows:53, 55        | box-share-start-away, box-share-start-back | ok        |
-| Swapped, undone and bought there from a window, with a full box    | share-windows:61, 67, 78    | box-share-swapped, box-share-bought        | ok        |
-| Changed there under a question, an Undo and the one chosen         | share-windows:87, 102, 110  | box-share-renamed, box-share-undo-refused  | ok        |
-| Away in the middle of a swap: all is off, then what became of it   | share-windows:120, 134, 138 | box-share-away, box-share-back             | ok        |
-| Killed at any step of share, use and stop: one whole party         | tests/herdr/shared.test     |                                            | unit only |
-| Killed at any step of paying what was earned meanwhile: paid once  | tests/herdr/owed.test       |                                            | unit only |
-| Asleep at any moment of paying what was earned: paid once          | tests/herdr/model.test      |                                            | unit only |
-| A line that drops during a purchase, a catch or XP: made once      | tests/herdr/shared.test     |                                            | unit only |
-| The move to another computer by hand                               | tests/herdr/game.test       |                                            | unit only |
+| Feature                                                                        | Check                          | Capture                                    | Result    |
+| ------------------------------------------------------------------------------ | ------------------------------ | ------------------------------------------ | --------- |
+| “Use a shared party”: whose party it is, No first, Escape is a no              | share:47, 100, 107             | share-use                                  | ok        |
+| No computer shares; one that can't be reached is named                         | share:91, 117                  | share-none, share-use-one-away             | ok        |
+| After the yes and a restart: that party, and a toast that says so              | share:137, 138                 | share-used                                 | ok        |
+| What one computer changes, the other shows; no change is lost                  | share:151, 177                 | share-both                                 | ok        |
+| “Waiting for …”, and back by itself                                            | share:174, 177                 | share-waiting, share-back                  | ok        |
+| “Stop sharing”: this computer's own party, untouched                           | share:254, 259                 | share-stop, share-own                      | ok        |
+| A catch when the line goes down: kept once, or the visitor is back             | share:194                      | share-catch-lost                           | ok        |
+| A new computer still gets its first starter after it                           | share:306                      | share-new-mac                              | ok        |
+| “Share this party”, a restart, and “stop sharing” here                         | share:270, 271, 290, 291       | share-this, share-shared                   | ok        |
+| Each agent is paid once                                                        | share:84                       | share-agents, share-agents-both            | ok        |
+| A turn that ends while that computer is away: paid once after it               | share:234, 239                 | share-start-waiting                        | ok        |
+| A window opened while that computer is away fills once it is back              | share-windows:53, 55           | box-share-start-away, box-share-start-back | ok        |
+| Swapped, undone and bought there from a window, with a full box                | share-windows:61, 67, 78       | box-share-swapped, box-share-bought        | ok        |
+| Changed there under a question, an Undo and the one chosen                     | share-windows:87, 102, 110     | box-share-renamed, box-share-undo-refused  | ok        |
+| Away in the middle of a swap: all is off, then what became of it               | share-windows:120, 134, 138    | box-share-away, box-share-back             | ok        |
+| Killed at any step of share, use and stop: one whole party                     | tests/herdr/shared.test        |                                            | unit only |
+| Killed at any step of paying what was earned meanwhile: paid once              | tests/herdr/owed.test          |                                            | unit only |
+| Asleep at any moment of paying what was earned: paid once                      | tests/herdr/model.test         |                                            | unit only |
+| Turns, tests and commits earned while it is away: paid once it is back         | tests/herdr/owed.test:107      |                                            | unit only |
+| Also days later, with Herdr closed meanwhile, or before it is known to be away | tests/herdr/owed.test:142, 164 |                                            | unit only |
+| Levels and evolutions from it: each told once                                  | tests/herdr/owed.test:126      |                                            | unit only |
+| Nothing is earned while the Pokémon rest                                       | tests/herdr/owed.test:220      |                                            | unit only |
+| The answer to the payment is lost: there once                                  | tests/herdr/owed.test:318      |                                            | unit only |
+| Stopped sharing with some owed: paid to the party played next, once            | tests/herdr/owed.test:443, 467 |                                            | unit only |
+| An earlier copy of the save: nothing paid twice                                | tests/herdr/owed.test:375      |                                            | unit only |
+| A full disk: saved once there is room, once each                               | tests/herdr/owed.test:575, 596 |                                            | unit only |
+| A line that drops during a purchase, a catch or XP: made once                  | tests/herdr/shared.test        |                                            | unit only |
+| The move to another computer by hand                                           | tests/herdr/game.test          |                                            | unit only |
 
 ## 17. The five windows
 
@@ -440,7 +467,7 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------- | --------- |
 | Opened by the command, closed by the same; the keys go back to the terminal | windows:71, 76                                                                                    | windows-box                         | ok        |
 | Opened from the command box                                                 | windows:240, commands:146                                                                         | windows-from-the-box                | ok        |
-| Right click on the Poké Ball                                                | tests/herdr/box-view.test:265                                                                     |                                     | unit only |
+| Right click on the Poké Ball                                                | tests/herdr/box-view.test:463                                                                     |                                     | unit only |
 | Menu on the strip: the five pages slide out under the pointer               | strip-signs:36, 37                                                                                | signs-out                           | ok        |
 | It stays 1.5 s once the pointer has left, and longer if that comes back     | strip-signs:40, 44, 48, 49                                                                        | signs-in                            | ok        |
 | Pressed, it stays until it is pressed again, or the scene is                | strip-signs:53, 58, 60, 64                                                                        |                                     | ok        |
@@ -458,7 +485,7 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | The mod loaded again under it: the word typed and the change are kept       | windows:209, 210, 214                                                                             | windows-reloaded                    | ok        |
 | Light and dark, at once                                                     | windows:227, 231                                                                                  | windows-light-dex, windows-dark-dex | ok        |
 | Sailed while the Pokémon rest                                               | windows:255, 256                                                                                  | windows-sailed-at-rest              | ok        |
-| At rest nothing is drawn                                                    | windows:157, window-box:249, window-party:168, window-dex:286, window-mart:193, window-region:133 |                                     | ok        |
+| At rest nothing is drawn                                                    | windows:157, window-box:249, window-party:168, window-dex:286, window-mart:194, window-region:133 |                                     | ok        |
 
 ### Party
 

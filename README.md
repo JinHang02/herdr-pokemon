@@ -37,7 +37,7 @@ There is a guide for each task. It begins with the line to paste, and works by h
 | Do this                                                       | And                                                           |
 | ------------------------------------------------------------- | ------------------------------------------------------------- |
 | Click a Pokémon                                               | its menu opens: summary, items, pet, evolve, nickname, PC Box |
-| Click a wild Pokémon                                          | you throw a Poké Ball                                         |
+| Click a wild Pokémon                                          | you throw a Poké Ball, or a better one you bought             |
 | Point at **Menu** on the strip                                | your Party, the Pokédex, the PC Box, the Mart and the map     |
 | Click the Poké Ball in the status row, if your layout has one | the strip hides or shows; the agents still earn XP            |
 | Type `help` in **Pokemon…**                                   | every command there is                                        |
