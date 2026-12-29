@@ -1057,11 +1057,17 @@ export function list   (ui    , props              )          {
                 .children(
                   line.items.map((entry, i) => {
                     const key = keyOf(entry)
+                    // Who left keeps the place (window.ts `steady`): it must not look like a picture that didn't load.
                     if (!key)
                       return div()
                         .id(`${id}- ${line.from + i}`)
                         .flex_none()
                         .w(cell - size.gap)
+                        .h_full()
+                        .rounded(size.isSmall ? 14 : 18)
+                        .border(2)
+                        .border_dashed()
+                        .border_color(ui.p.line)
                     const isChosen = key === chosen
                     return div()
                       .id(`${id}-${key}`)
