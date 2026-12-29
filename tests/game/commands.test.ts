@@ -2733,6 +2733,20 @@ for (const status of [429, 503])
     expect(w.saveNow().party[1]?.isShiny).toBe(false)
   })
 
+test('a shiny one whose next form has no shiny picture on the site evolves and stays shiny', KIT, async ($, on) => {
+  const net: Net = {
+    isOnline: true,
+    list: JSON.stringify(LIST),
+    statusOf: url => (url.endsWith('/shiny/charmeleon') ? 404 : undefined),
+  }
+  const saved = { ...emptySave(), party: [member('charmander', { isShiny: true, xp: xpForLevel(16) })] }
+  const w = await begin($, on, saved, ART, undefined, net)
+  await until($, () => w.saveNow().party[0]?.next !== undefined)
+  await cmd($, 'pokemon', 'evolve charmander')
+  await until($, () => w.saveNow().party[0]?.species === 'charmeleon')
+  expect(w.saveNow().party[0]?.isShiny).toBe(true)
+})
+
 for (const mate of ['morpeko', 'urshifu', 'umbreon'])
   test(`Pancham evolves beside ${mate}, with no host to ask what type it is`, KIT, async ($, on) => {
     const list = [...LIST, { name: 'morpeko', forms: ['regular'] }, { name: 'urshifu', forms: ['regular'] }]

@@ -2073,7 +2073,9 @@ async function evolveNow(
       }
     }
     const form = formOf(next)
-    const { art, isShiny } = await fetchArt($, fileOf({ species: next.species, form }), member.isShiny)
+    // It stays shiny, though the site has only the plain picture.
+    const { isShiny } = member
+    const { art } = await fetchArt($, fileOf({ species: next.species, form }), isShiny)
     // It may have moved, left, or been given an everstone during the downloads.
     const now = save.party.find(m => m.id === member.id && m.species === member.species)
     if (!now) return { text: gone(save) }
