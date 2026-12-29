@@ -459,13 +459,14 @@ export async function importSave(
 }
 
 // `theirs` with the ₽ agents earned here before the party came. Our ledgers come along, and count anew in a save that
-// doesn't mark them folded; what our save holds from ledgers since gone is added to theirs. Our other keys would only
-// hide theirs.
+// doesn't mark them folded; what our save holds from ledgers since gone is added to theirs. What stays with this
+// computer does too; our other keys would only hide theirs.
 function withEarned(theirs: Store, own: Store): Store {
   const ledgers = Object.entries(own).filter(([key]) => key.startsWith(LEDGER))
   const { earned = 0, foldedMoney = {} } = loadSave(own.save)
   const gone = ledgers.reduce((left, [key]) => left - (foldedMoney[key] ?? 0), earned)
-  const store: Store = { ...Object.fromEntries(ledgers), ...theirs, imported: true }
+  const local = Object.entries(own).filter(([key]) => LOCAL.includes(key))
+  const store: Store = { ...Object.fromEntries([...ledgers, ...local]), ...theirs, imported: true }
   if (gone > 0) store.save = { ...(theirs.save as Store), earned: (loadSave(theirs.save).earned ?? 0) + gone }
   return store
 }

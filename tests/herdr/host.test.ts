@@ -427,6 +427,14 @@ describe('the first start', () => {
     assert.deepEqual([written, toasts], [[], []])
   })
 
+  test('what is still owed here, and what the hooks told and was paid, is known after it', async () => {
+    const mine = { owed: { by: 'me', n: 3, xp: 500, work: 9, sent: {}, got: [] }, hooks: { offset: 70 } }
+    put(file(), mine)
+    put(claude('pokemon_claude-code-pokemon-new.json'), claudeStore('eevee'))
+    assert.equal(await importSave(await open()), 'imported')
+    assert.deepEqual(stored(), { ...brought('eevee'), ...mine })
+  })
+
   test('a store with no save in it is passed over for one that has', async () => {
     put(claude('pokemon_claude-code-pokemon-new.json'), { together: { ms: {} } })
     put(claude('pokemon_claude-code-pokemon-old.json'), claudeStore('pikachu'), 60)

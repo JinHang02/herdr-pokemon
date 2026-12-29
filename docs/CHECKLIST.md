@@ -184,7 +184,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Balls shelf: ten bought, or five by keys; the one bought is in use | window-balls:46, 49, 81, 82       | balls-bought, balls-five-bought              | to run    |
 | `Use this ball`, by keys: the free one again, nothing paid         | window-balls:59, 62               | balls-free-used                              | to run    |
 | By typing: `buy` a ball, which is then in use                      | balls:33                          |                                              | to run    |
-| Just enough ₽ buys one                                             | window-balls:138, 141             | balls-last                                   | to run    |
+| Just enough ₽ buys one                                             | window-balls:138, 144             | balls-last                                   | to run    |
 | Too little ₽, and no more than 999 of a ball                       | tests/herdr/view-mart.test:597    |                                              | unit only |
 | A ball is not given to a Pokémon                                   | tests/herdr/balls-thrown.test:532 |                                              | unit only |
 
