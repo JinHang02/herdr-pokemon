@@ -1211,6 +1211,18 @@ test('with the clock set back an hour, the buttons of an open dialog still work'
   view.close()
 })
 
+test('with the clock set back an hour, an open command box leaves the keyboard where the person puts it', () => {
+  const box = open()
+  let taken = 0
+  box.input.focus = () => void taken++
+  clock += 700
+  tick()
+  clock -= 3_600_000
+  tick()
+  assert.equal(taken, 0)
+  box.close()
+})
+
 test('a yes that hangs holds no one longer than 30 s', async () => {
   let isHung = false
   const io = {
