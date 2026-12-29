@@ -273,3 +273,14 @@ test('a shiny one says so in a word on its card, once and at every size, the lea
     drawn(party, of, at(of), size as [number, number]).texts.filter(text => text === 'Shiny').length
   for (const size of WINDOWS) assert.deepEqual([said(desk, size), said(kanto, size)], [1, 0], `${size}`)
 })
+
+// Tab goes through them in this order, and the page scrolls only to a stop that says which of its parts it is in.
+test('in a small window every button says which part to scroll to for it', () => {
+  const { ui } = drawn(party, kanto, at(kanto), [650, 408])
+  // Without the three cards, which are always in sight, and the page itself.
+  const stops = ui.stops.filter(stop => stop.id !== 'side' && !kanto.party.some(m => m.id === stop.id))
+  assert.deepEqual(
+    stops.filter(stop => stop.child === undefined).map(stop => stop.id),
+    [],
+  )
+})

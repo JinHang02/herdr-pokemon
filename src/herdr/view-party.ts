@@ -372,7 +372,8 @@ function below(hands: Box, m: Mon): Element {
   const all = desk.detail(m.id)!
   const isTyping = s.name !== undefined
   const isOpen = isTyping || s.edit === 'item'
-  const others = [
+  // Made where they are drawn: a button learns from that which part to scroll to for the keyboard.
+  const others = () => [
     press(hands, 'nick', a.name, { off: hands.off ?? undefined }),
     ...(a.dex ? [press(hands, 'over', a.dex)] : []),
     press(hands, 'release', a.release, a.release.off || !hands.off ? {} : { off: hands.off }),
@@ -380,11 +381,12 @@ function below(hands: Box, m: Mon): Element {
   const parts = (): Parts => {
     if (isTyping) return [() => naming(hands, m)]
     if (isOpen) return [() => gifts(hands, m, a)]
-    const groups = groupsOf(hands, a, all)
     // What there is to press comes first where not all of it can be seen.
-    if (!isWide(ui))
+    if (!isWide(ui)) {
+      let groups: ReturnType<typeof groupsOf> = []
       return [
-        () => wrapped([...groups.flatMap(it => it.presses), ...others]),
+        () => wrapped((groups = groupsOf(hands, a, all)).flatMap(it => it.presses)),
+        () => wrapped(others()),
         () =>
           note(ui, {
             text: [
@@ -395,20 +397,26 @@ function below(hands: Box, m: Mon): Element {
               .filter(Boolean)
               .join(' '),
           }),
-        ...groups.filter(it => it.about.length).map(it => () => v_flex().gap(8).text_color(p.ink).children(it.about)),
+        () =>
+          v_flex()
+            .gap(8)
+            .text_color(p.ink)
+            .children(groups.flatMap(it => it.about)),
       ]
-    const columns = groups.map(({ title, width, presses, about }) =>
-      v_flex()
-        .min_w(0)
-        .gap(8)
-        .when(width === undefined, el => el.flex_1())
-        .when(width !== undefined, el => el.flex_none().w(width!))
-        .child(div().text_size(size.text.label).font_semibold().text_color(p.muted).child(title))
-        .child(wrapped(presses))
-        .children(about),
-    )
+    }
+    const columns = () =>
+      groupsOf(hands, a, all).map(({ title, width, presses, about }) =>
+        v_flex()
+          .min_w(0)
+          .gap(8)
+          .when(width === undefined, el => el.flex_1())
+          .when(width !== undefined, el => el.flex_none().w(width!))
+          .child(div().text_size(size.text.label).font_semibold().text_color(p.muted).child(title))
+          .child(wrapped(presses))
+          .children(about),
+      )
     return [
-      () => section(ui, `What you can do with ${m.name}`, [h_flex().pt(4).gap(24).items_start().children(columns)]),
+      () => section(ui, `What you can do with ${m.name}`, [h_flex().pt(4).gap(24).items_start().children(columns())]),
     ]
   }
   ui.showing.name = m.id
@@ -431,7 +439,7 @@ function below(hands: Box, m: Mon): Element {
               : h_flex()
                   .gap(8)
                   .items_center()
-                  .children([...others, line])
+                  .children([...others(), line])
           },
   })
 }
