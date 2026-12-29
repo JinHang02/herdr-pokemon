@@ -183,11 +183,9 @@ test(`each of the ${KINDS.length} kinds is drawn whole on an item's page, and no
         if (!it.texts.includes(name)) wrong.push(`${species}/${form} ${id}: "${name}" isn't written`)
         const spoken = [...it.parts.values()].map(p => p.accessibility_label?.[0] ?? '')
         if (!spoken.some(t => t.includes(name))) wrong.push(`${species}/${form} ${id}: not spoken`)
-        // What it evolves stands above, in pictures of the same species.
-        const own = asked.some(
-          ([of, w]) => of === species && w.form === form && w.isShiny === isShiny && w.gender === m.gender,
-        )
-        if (!own) wrong.push(`${species}/${form} ${id}: its picture isn't its own`)
+        const own = asked.find(([of, w]) => of === species && w.form === form)
+        if (!own || own[1].isShiny !== isShiny || own[1].gender !== m.gender)
+          wrong.push(`${species}/${form} ${id}: its picture isn't its own`)
       }
       // Pictures of others are shapes alone, of the plain one.
       for (const [of, w] of asked)

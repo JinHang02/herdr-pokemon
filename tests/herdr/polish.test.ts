@@ -51,23 +51,37 @@ test('“Can evolve” stands on every one whose tile offers it now, by level or
   assert.ok(byItem > 50, `${byItem}`)
 })
 
-test('the Mart shows what an item evolves before anything else, and says why not in few words', () => {
+test('the Mart shows what an item evolves before the sentences about yours, which are short', () => {
+  // The ids and words of the side, as they stand.
+  const order = (el: any): string[] =>
+    typeof el === 'string' ? [el] : [...(el.of.id ? [`#${el.of.id[0]}`] : []), ...el.of.kids.flatMap(order)]
   const sweet = { heldItem: 'strawberry-sweet' }
-  const desk = deskFor({
-    ...SAVES.kanto,
-    dex: DEX,
-    bag: BAG,
-    party: [inParty('p0', 'sneasel', 30, sweet), inParty('p1', 'eevee', 30, sweet)],
-  })
-  let ways = 0
-  for (const item of goodsOf(desk))
-    for (const size of SIZES) {
-      const page = drawn(mart, desk, { ...mart.start(desk), tab: item.tab, at: item.id }, size)
-      const first = page.ids.findIndex(id => /^(works|uses)-/.test(id))
-      if (page.ids.includes('uses-0')) (ways++, assert.equal(page.ids[first], 'uses-0', item.id))
-      assert.doesNotMatch(page.texts.join(' '), /would have to go back/, item.id)
-    }
-  assert.ok(ways > 100, `${ways}`)
+  const long = { ...sweet, nickname: 'WWWWWWWWWWWW' }
+  let [ways, said] = [0, 0]
+  for (const how of [sweet, long]) {
+    const desk = deskFor({
+      ...SAVES.kanto,
+      dex: DEX,
+      bag: BAG,
+      party: [inParty('p0', 'sneasel', 30, how), inParty('p1', 'eevee', 30, sweet)],
+    })
+    for (const item of goodsOf(desk))
+      for (const size of SIZES) {
+        const page = drawn(mart, desk, { ...mart.start(desk), tab: item.tab, at: item.id }, size)
+        const all = order(page.whole.at(-1))
+        const use = all.indexOf('#uses-0')
+        const note = all.findIndex(text => /evolves only|already\.|Any Pokémon|None of yours|Put one/.test(text))
+        if (use >= 0) {
+          ways++
+          if (note >= 0) (said++, assert.ok(use < note, `${item.id} ${size}: ${all[note]}`))
+          // Rows of long names are under the pictures.
+          const row = all.indexOf('#works-0')
+          if (how === long && row >= 0 && item.kind === 'hold') assert.ok(use < row, `${item.id} ${size}`)
+        }
+        assert.doesNotMatch(page.texts.join(' '), /would have to go back/, item.id)
+      }
+  }
+  assert.ok(ways > 100 && said > 10, `${ways} ${said}`)
 })
 
 test('for the pointer too: the boat, a region’s three types, and the number of an alike one', () => {
