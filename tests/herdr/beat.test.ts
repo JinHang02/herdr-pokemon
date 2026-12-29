@@ -57,7 +57,8 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   const { default: Pokemon } = await import('../../src/herdr/main')
   const { game } = await import('../../src/herdr/game')
   const { runsOf } = await import('../../src/herdr/strip')
-  let now = Date.UTC(2026, 11, 23, 4)
+  // Noon wherever it runs: at night the stars have the landscape drawn more often.
+  let now = new Date(2026, 11, 23, 12).getTime()
   t.mock.method(Date, 'now', () => now)
   const { mock: warned } = t.mock.method(console, 'warn', () => {})
   t.mock.method(Math, 'random', () => 0.5)
@@ -395,7 +396,10 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   strip.parts()
   await pass(3000)
   const still = strip.parts()
-  assert.ok(still.figures.length === 0 && still.land.length < 15, `${still.figures.length} drawn of nobody walking`)
+  assert.ok(
+    still.figures.length === 0 && still.land.length < 15,
+    `${still.figures.length} drawn of nobody walking, ${still.land.length} landscapes`,
+  )
   assert.ok((await timersOf(5000)) <= 27, 'timers a second while an agent waits')
   strip.stop()
   await pass(1000)

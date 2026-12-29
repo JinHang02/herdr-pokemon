@@ -89,12 +89,12 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | No room: no ball flies                                                | catch:114, 115                                               | catch-full                         | ok        |
 | The sign of the balls on the strip: only with one out, and some owned | strip-balls:54, 62, 164                                      | balls-shut, balls-open, balls-none | ok        |
 | A ball chosen there flies next; one no better now only says why       | strip-balls:73, 76                                           | balls-chosen                       | ok        |
-| A bought ball flies; a miss gives it back, a hit uses it up           | balls:40, 43, 49                                             | balls-missed, balls-great-opens    | ok        |
+| A bought ball flies; a miss gives it back, a hit uses it up           | balls:42, 45, 49                                             | balls-missed, balls-great-opens    | ok        |
 | Each ball's own chance                                                | tests/herdr/balls-thrown.test:136                            |                                    | unit only |
 | One no better than the free one stays in the Bag                      | tests/herdr/balls-thrown.test:120                            |                                    | unit only |
-| The last one: told once, and the free one flies next                  | balls:51, 55; strip-balls:160                                | balls-last                         | ok        |
-| The Timer Ball flies once the Pokémon broke free                      | balls:79, 81, 88                                             | balls-timer-next                   | ok        |
-| The choice is still there after a restart                             | balls:92                                                     |                                    | ok        |
+| The last one: told once, and the free one flies next                  | balls:53, 57; strip-balls:160                                | balls-last                         | ok        |
+| The Timer Ball flies once the Pokémon broke free                      | balls:81, 83, 88                                             | balls-timer-next                   | ok        |
+| The choice is still there after a restart                             | balls:94                                                     |                                    | ok        |
 | Shared party: the balls are all of theirs, the choice each its own    | strip-balls:176, 183, 202 (run `strip-balls-narrow`)         | balls-shared                       | ok        |
 | Two throw the last one, an answer lost, closed in mid-throw           | tests/herdr/balls-thrown.test:258, 276, 294                  |                                    | unit only |
 | One that is not kept uses up no ball                                  | tests/herdr/balls-thrown.test:327                            |                                    | unit only |
@@ -185,7 +185,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | A click on a Pokémon beside it opens no menu, then or later        | screens:84, 88, 91                | screens-mart-clicked-beside                  | ok        |
 | Balls shelf: ten bought, or five by keys; the one bought is in use | window-balls:46, 49, 81, 82       | balls-bought, balls-five-bought              | ok        |
 | `Use this ball`, by keys: the free one again, nothing paid         | window-balls:59, 62               | balls-free-used                              | ok        |
-| By typing: `buy` a ball, which is then in use                      | balls:33                          |                                              | ok        |
+| By typing: `buy` a ball, which is then in use                      | balls:35                          |                                              | ok        |
 | Just enough ₽ buys one                                             | window-balls:138, 144             | balls-last                                   | ok        |
 | Too little ₽, and no more than 999 of a ball                       | tests/herdr/view-mart.test:597    |                                              | unit only |
 | A ball is not given to a Pokémon                                   | tests/herdr/balls-thrown.test:533 |                                              | unit only |
@@ -574,13 +574,13 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | CPU: calm, walking, hidden, covered                                                                               | cpu, cpu-lake, cpu-forest, cost                 |         | ok        |
 | A misspelt name compares few of the 905 names                                                                     | members.test:566                                |         | unit only |
 | A screen that stands still is not drawn again                                                                     | menu:43, screens:59                             |         | ok        |
-| 10 pictures a second at work, 5 strolling, 3.3 asleep                                                             | beat.test:176, 209, 219, 364, 409               |         | unit only |
-| They walk in even steps, finer than a pixel; the landscape is drawn only when it changes, nobody who stands still | beat.test:365, 382, 398, 410, 414, walk.test:38 |         | unit only |
+| 10 pictures a second at work, 5 strolling, 3.3 asleep                                                             | beat.test:177, 210, 220, 365, 413               |         | unit only |
+| They walk in even steps, finer than a pixel; the landscape is drawn only when it changes, nobody who stands still | beat.test:366, 383, 398, 414, 418, walk.test:38 |         | unit only |
 | Nobody jumps who stops, falls asleep or is pushed by the edge                                                     | walk.test:63                                    |         | unit only |
-| What goes with a Pokémon keeps its place on it, and a click meets who is seen there, between two pixels too       | beat.test:229, walk.test:85, 105                |         | unit only |
+| What goes with a Pokémon keeps its place on it, and a click meets who is seen there, between two pixels too       | beat.test:230, walk.test:85, 105                |         | unit only |
 | Sharp at any zoom: a picture is shown as large as its file                                                        | sheets.test:187                                 |         | unit only |
-| A part that Herdr stopped drawing is drawn again                                                                  | beat.test:402                                   |         | unit only |
-| 20 a second while a ball flies, moved between them by Herdr; 600 ms also where timers are late                    | beat.test:318, 348, pictures.test:74            |         | unit only |
+| A part that Herdr stopped drawing is drawn again                                                                  | beat.test:406                                   |         | unit only |
+| 20 a second while a ball flies, moved between them by Herdr; 600 ms also where timers are late                    | beat.test:319, 349, pictures.test:74            |         | unit only |
 | CPU: a visitor and balls, told without a limit                                                                    | cpu-catch                                       |         | to run    |
 | An evolution and the ferry: 10 redraws a second at most                                                           | evolve:102, screens:187                         |         | ok        |
 
