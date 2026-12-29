@@ -112,7 +112,7 @@ If the strip isn't in Herdr yet, follow [INSTALL.md](INSTALL.md) up to its step 
 
 **A. Herdr had no save in step 1.** The game brings the party over by itself when the strip first shows. A message says "Brought your party over from Claude Code." Go to step 4.
 
-If Herdr asks for a first partner instead, it didn't find Claude Code's save when it started. Choose none. Quit Herdr and open it again, as in steps 1, 2 and 4 of B. If it asks again, stop: Herdr probably looks in another folder than step 1 did (`CLAUDE_CONFIG_DIR`).
+If Herdr asks for a first partner instead, it didn't find Claude Code's save when it started. Choose none: ✕ closes the window. Quit Herdr and open it again, as in steps 1, 2 and 4 of B. If it asks again, stop: Herdr probably looks in another folder than step 1 did (`CLAUDE_CONFIG_DIR`).
 
 **B. Herdr has a save already.** It is one from before, or one with a new game. Bringing the party over again replaces it: what was earned or caught in Herdr since then is no longer in the game. Tell the person which Pokémon are in each save, and ask which one they want to keep. If it is Herdr's, change nothing and go to step 5. If it is Claude Code's:
 

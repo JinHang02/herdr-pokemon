@@ -20,7 +20,7 @@ On a narrow strip, Menu shows the five as pictures without their names. The stat
 
 - **XP and ₽:** your agents earn both, ₽10 for each XP. [What pays how much](INSTALL.md#5-connect-the-agents-if-they-want). Up to three Pokémon are in the party, and only those get XP; the PC Box has room for 960 more.
 - **Levels:** a wild Pokémon comes at a level that fits its kind, as in the games: a Pidgey at Lv 6 to 16, a Venusaur at 32 to 42, a Mewtwo at 50 to 60. An evolved one is never below the level at which it evolves, and none has already reached the level at which it evolves. The partner you choose in a region starts at Lv 5. Pokémon caught before levels worked like this were lifted once to a level their kind comes with: none was lowered, evolved or paid you for it, and a message told you. One you evolved yourself counts as what it was: a Raichu you made from a Pikachu was lifted only as far as a Pikachu is, to between Lv 10 and 20. A partner you chose in a region was lifted to Lv 5 only, and so were others of its kind from a ball: the save can't tell them apart.
-- **Evolving:** a Pokémon that glows gold is ready. Click it and choose EVOLVE, or use its button on the Party page. You see it change; Escape or a click ends that early, and it has evolved all the same. After `evolve auto` in the command box they evolve by themselves.
+- **Evolving:** a Pokémon that glows gold is ready. Click it and choose EVOLVE, or use its yellow **Evolve** tile on the Party page. You see it change; Escape or a click ends that early, and it has evolved all the same. After `evolve auto` in the command box they evolve by themselves.
 - **When nobody sees it:** while the strip is hidden, behind another window, or on a locked screen, XP and time together go on, and wild Pokémon wait. They also wait while one of the five windows is open: the next one comes some seconds after it, and one that is there already stands still for up to 5 minutes. `off` in the command box lets your Pokémon rest and stops all motion; `on` brings them back.
 
 ## Catch a wild one
@@ -39,7 +39,7 @@ At full health a wild Pokémon is hard to catch: the lower its health, the easie
 2. The wild one hits back, at the one that attacked. Levels and types decide how much a hit takes, never luck. A move without effect does nothing, and costs nothing.
 3. Click the wild one to throw as soon as you like. The bar over its head is its health. Each hit, and each ball that hits it, keeps it there for another 30 seconds; it walks on all the time.
 
-- **Take care:** with no health left it faints and is gone. Before a move that would do that to a shiny or a legendary one, the game asks: click the move again.
+- **Take care:** with no health left it faints and is gone. Before a move that would do that to a shiny, Legendary, Mythical or Ultra Beast one, the game asks: click the move again.
 - **Yours only rest.** One that fainted can't attack until the wild one is gone; then all are well again. When all of them have fainted, the wild one gets away.
 - **XP:** defeating one that came by itself gives each of your party as many XP as its level, half again with a Lucky Egg, and no ₽: 3 for one at Lv 3, 50 for one at Lv 50. A catch gives none, and neither does one you called with `wild`. When the computer that keeps a shared party can't be reached, they come once it can again; quit Herdr before that, and they are lost.
 
@@ -90,9 +90,40 @@ Once a day the mod looks whether there is one, and says so once: "Pokémon: an u
 
 It is one window with five tabs. The same command again closes it, and it opens where you left it.
 
-The small signs on a card say what they mean when you point at them: a star on gold is a **shiny** one, a gift is an item it holds, a ball is one you have caught, an eye one you have only seen.
+The small signs on a card say what they mean when you point at them: a star on gold is a **shiny** one, a gift is an item it holds, a ball is one you have caught, an eye one you have only seen, a crown the one that leads, and a coloured sign how [rare](#rarity) it is.
 
-The **Party** shows your three side by side: level and XP, friendship, time together, and the item each one holds. Click one, and under them is all you can do with it: evolve, Rare Candy, held item, make it the lead, swap, move to the box, nickname, release. **Swap…** goes to the PC Box to pick who takes its place.
+- **Party:** your three side by side, with level and XP, and in a wide window friendship and time together. Click one, and you get three tiles (how it evolves, the item it holds, the Rare Candy) and a row: **Swap…**, **Make lead**, **To box** and **⋯**. **Swap…** goes to the PC Box to pick who takes its place.
+- **⋯** has friendship and time together, the nickname, for one of your three **Stop it evolving** (it then holds an Everstone, which is free) or **Let it evolve**, **Open in Pokédex**, and **Release…**.
+- **PC Box:** all you have boxed, to search, sort and filter. Beside a boxed one are your three, each with its own **Swap** (**Move in** on a free place), then how it evolves, **Nickname** and **⋯**. A button with a number beside its level compares all you have of its kind.
+- **Pokédex:** a region at a time, or all, with a shadow for each one not seen. A page shows rarity, the family and what each step takes, where it lives and at what time, and [whether it can come now](#when-can-it-come).
+- **Mart:** an item's page shows how many you have, and who of yours can use it, with the button right there, and what it evolves. **?** tells what it is. For a Rare Candy open the **Other** shelf, choose it and press **Use** under a Pokémon: it goes up a level at once. A stone's **Evolve** asks first.
+- **Region:** a map of the eight. The next one shows the three steps to it: how many more to see, the ticket, and sailing.
+
+### Rarity
+
+| Badge       | Means            |
+| ----------- | ---------------- |
+| Common      | Easy to catch.   |
+| Uncommon    | Harder to catch. |
+| Rare        | Hard to catch.   |
+| Legendary   | Very rare.       |
+| Mythical    | Very rare.       |
+| Ultra Beast | Very rare.       |
+
+The Pokédex page of one you have seen has the badge, its cards have the sign from Uncommon up, and `dex pikachu` in the command box says the word. Of one not seen nothing is told.
+
+### When can it come
+
+A Pokédex page has a sign beside the region's name. Under it are the landscapes the Pokémon likes (the one you are in now is ringed) and its best times of day.
+
+| Sign              | Means                                                      |
+| ----------------- | ---------------------------------------------------------- |
+| Best time now     | the landscape and the time of day suit it                  |
+| Can come now      | you are in its region, but not at its best                 |
+| Not now           | your Pokémon are resting                                   |
+| Not here          | you are in another region; click the sign to go to the map |
+| Not yet           | its region is closed to you, or you have no partner yet    |
+| Never in the wild | this form is never met                                     |
 
 | Key                                   | Does                                                                           |
 | ------------------------------------- | ------------------------------------------------------------------------------ |
@@ -102,15 +133,15 @@ The **Party** shows your three side by side: level and XP, friendship, time toge
 | Enter in the search                   | go to the first one found                                                      |
 | Enter, or a double click on an entry  | go to its buttons; in the Box, a boxed one joins a party with room at once     |
 | Space or Enter on a button            | press it                                                                       |
-| Escape                                | one step out: the question, the search, the link you followed, then the window |
+| Escape                                | one step out: the menu, question, search or link you followed, then the window |
 | Backspace                             | back, after a link                                                             |
 | ⌘Z on a Mac, Ctrl+Z elsewhere         | Undo                                                                           |
 
 A right click on an entry opens a menu with the same actions. To swap in the Box, click a boxed Pokémon, then **Swap** under the one of your party it replaces, or drag it onto that one.
 
-- **Links** lead from window to window: from a Pokémon in the Box to its page in the Pokédex and to the item it needs in the Mart, from an item to those of yours it works on, from a page or a ticket to the region on the map.
+- **Links** lead from window to window: from a Pokémon in the Box to its page in the Pokédex and to the item it needs in the Mart, from an item to those of yours it works on, from a ticket, or a Pokédex page of one that lives elsewhere, to the region on the map.
 - **Undo** takes back the last swap or move, until another change is made or the window closes.
-- **For good:** a release, an evolution, a Rare Candy, a purchase, the first partner and starting fresh. In the five windows a release, an evolution and starting fresh ask first. A stone evolves a Pokémon at once, without a question, from its menu on the strip and with `give` in the command box. A nickname or a held item you change back by hand.
+- **For good:** a release, an evolution, a Rare Candy, a purchase, the first partner and starting fresh. The first partner and starting fresh ask first, and so do a release and an evolution in the five windows. A stone evolves a Pokémon at once, without a question, from its menu on the strip and with `give` in the command box. A nickname or a held item you change back by hand.
 - **"Your last change was not saved: nothing was changed."** Then do it again. While a change is on its way, the buttons wait.
 
 No key opens a window at first. To set one, add it to `keys.json` in Herdr's folder (`~/.config/herdr-app`), such as `"cmd-alt-p": "pokemon.dex"` under `"global"` on a Mac. There are `pokemon.party`, `pokemon.dex`, `pokemon.box`, `pokemon.mart` and `pokemon.region`, and `mod.open:pokemon` for the command box.
