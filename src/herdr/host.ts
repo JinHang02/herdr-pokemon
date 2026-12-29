@@ -58,7 +58,7 @@ export type Keeper = {
   local?: Keeper
 }
 // What stays with each machine, in its store.json, whoever keeps the party.
-export const LOCAL = ['hooks', 'imported', 'owed', 'shared', 'wish', 'ball']
+export const LOCAL = ['hooks', 'imported', 'owed', 'shared', 'wish', 'ball', 'fought']
 
 export const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
 

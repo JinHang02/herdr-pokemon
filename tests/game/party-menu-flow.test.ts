@@ -8,7 +8,7 @@ import { MENU_IDLE_MS } from '../../src/game/party-menu'
 import { emptySave, XP, xpForLevel } from '../../src/game/save'
 import type { Member, Save } from '../../src/game/save'
 import type { TextRun } from '../../src/game/sprite'
-import { begin, cellIn, cmd, commit, hourAt, KIT, LIST, lv, member, mountBand, seenIn } from './world'
+import { begin, cellIn, cmd, commit, hourAt, KIT, LIST, lucky, lv, member, mountBand, seenIn } from './world'
 import type { Net } from './world'
 import { CHAIN_OF, CHAINS as ALL_CHAINS, LIST as ALL } from './fixtures/evolutions'
 
@@ -682,7 +682,8 @@ for (const [name, message] of [
       }
       return null
     }
-    await band.pointer((await caterpie())!)
+    const at = (await caterpie())!
+    await lucky(() => band.pointer(at))
     w.net.beforeSet = failing(name, message)
     await w.clock.advance(12_000)
     if (name === 'Unsure') expect(await caterpie()).toBeNull()
@@ -701,7 +702,8 @@ for (const [name, message] of [
       "Caterpie couldn't be kept: the save can't be written now.",
     ])
     // It is back, and the next ball catches it.
-    await band.pointer((await caterpie())!)
+    const back = (await caterpie())!
+    await lucky(() => band.pointer(back))
     await w.clock.advance(12_000)
     expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee', 'caterpie'])
   })

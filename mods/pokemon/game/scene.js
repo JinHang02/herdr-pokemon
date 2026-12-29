@@ -1,3 +1,4 @@
+                                   
 import { drawMoving, glintsAt, LIGHT, stillOf } from './backdrop.js'
 import { SCREEN_MS } from './evolution-screen.js'
                                                          
@@ -151,6 +152,8 @@ const SEAT_GAP = 2
                
                   
               
+                                                
+                
  
 
 // `glide`: where it really is, finer than its pixel; `id` tells it from the others. `isSmooth`: to be moved there from
@@ -189,6 +192,7 @@ const SEAT_GAP = 2
                                   
                                                                                  
                      
+               
  
 
                        

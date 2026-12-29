@@ -8,6 +8,7 @@ import { person } from '../person.mjs'
 const journey = { current: 'kanto', tickets: [], starters: { kanto: { species: 'charmander' } } }
 export const store = {
   save: { party: [member('a', 'pikachu', 400)], box: [], earned: 20_000, journey },
+  fought: true,
 }
 
 export default async function (box) {

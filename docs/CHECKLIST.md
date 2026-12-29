@@ -89,17 +89,30 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | No room: no ball flies                                                | catch:114, 115                                               | catch-full                         | ok        |
 | The sign of the balls on the strip: only with one out, and some owned | strip-balls:54, 62, 164                                      | balls-shut, balls-open, balls-none | ok        |
 | A ball chosen there flies next; one no better now only says why       | strip-balls:73, 76                                           | balls-chosen                       | ok        |
-| A bought ball flies; a miss gives it back, a hit uses it up           | balls:42, 45, 49                                             | balls-missed, balls-great-opens    | ok        |
-| Each ball's own chance                                                | tests/herdr/balls-thrown.test:136                            |                                    | unit only |
-| One no better than the free one stays in the Bag                      | tests/herdr/balls-thrown.test:120                            |                                    | unit only |
-| The last one: told once, and the free one flies next                  | balls:53, 57; strip-balls:160                                | balls-last                         | ok        |
-| The Timer Ball flies once the Pokémon broke free                      | balls:81, 83, 88                                             | balls-timer-next                   | ok        |
-| The choice is still there after a restart                             | balls:94                                                     |                                    | ok        |
+| A bought ball flies; a miss gives it back, a hit uses it up           | balls:41, 44, 50                                             | balls-missed, balls-great-opens    | ok        |
+| A fight: what a hit takes, what comes back, and the ball's chance     | fight.test:216; tests/herdr/fight.test:235                   |                                    | unit only |
+| Every species and form has its moves                                  | fight.test:236                                               |                                    | unit only |
+| A move without effect costs nothing                                   | tests/herdr/fight.test:252                                   |                                    | unit only |
+| One that would make a shiny or legendary one faint asks               | tests/herdr/fight.test:387                                   |                                    | unit only |
+| Its moves open by a click, and close; the menu behind the dots        | tests/herdr/fight.test:405                                   |                                    | unit only |
+| The hint, until the first hit on this computer                        | tests/herdr/fight.test:433                                   |                                    | unit only |
+| XP once, for one that came by itself, caught or defeated              | tests/herdr/fight.test:93, 145, 174, 201, 219                |                                    | unit only |
+| None for one called by a command                                      | tests/herdr/fight.test:108, 129                              |                                    | unit only |
+| It breaks free in a fight: it stays, or flees one time in ten         | tests/herdr/fight.test:347                                   |                                    | unit only |
+| A click during a hit or a throw counts right after it                 | tests/herdr/fight.test:370                                   |                                    | unit only |
+| All have fainted: no ball flies, it gets away                         | tests/herdr/fight.test:317                                   |                                    | unit only |
+| A window, a hidden strip, a swap, a sail or a restart in a fight      | tests/herdr/fight.test:274, 470                              |                                    | unit only |
+| One swapped out and back has the health it had                        | tests/herdr/fight.test:450                                   |                                    | unit only |
+| Each ball's own chance                                                | tests/herdr/balls-thrown.test:134                            |                                    | unit only |
+| One no better than the free one stays in the Bag                      | tests/herdr/balls-thrown.test:123                            |                                    | unit only |
+| The last one: told once, and the free one flies next                  | balls:52, 56; strip-balls:160                                | balls-last                         | ok        |
+| The Timer Ball flies once the Pokémon broke free                      | balls:80, 82, 89                                             | balls-timer-next                   | ok        |
+| The choice is still there after a restart                             | balls:93                                                     |                                    | ok        |
 | Shared party: the balls are all of theirs, the choice each its own    | strip-balls:176, 183, 202 (run `strip-balls-narrow`)         | balls-shared                       | ok        |
-| Two throw the last one, an answer lost, closed in mid-throw           | tests/herdr/balls-thrown.test:258, 276, 294                  |                                    | unit only |
-| One that is not kept uses up no ball                                  | tests/herdr/balls-thrown.test:327                            |                                    | unit only |
-| An older version beside it takes no ball away                         | tests/herdr/balls-thrown.test:370; tests/herdr/host.test:775 |                                    | unit only |
-| A newer version's ball stays in the Bag and chosen                    | tests/herdr/balls.test:96                                    |                                    | unit only |
+| Two throw the last one, an answer lost, closed in mid-throw           | tests/herdr/balls-thrown.test:256, 274, 292                  |                                    | unit only |
+| One that is not kept uses up no ball                                  | tests/herdr/balls-thrown.test:325                            |                                    | unit only |
+| An older version beside it takes no ball away                         | tests/herdr/balls-thrown.test:368; tests/herdr/host.test:775 |                                    | unit only |
+| A newer version's ball stays in the Bag and chosen                    | tests/herdr/balls.test:98                                    |                                    | unit only |
 | Seen and caught in the Pokédex                                        | catch:68, 100                                                |                                    | ok        |
 | The odds by species                                                   | catch.test:74                                                |                                    | unit only |
 | Rarity, and who comes at dusk, at the lake, under a full moon         | encounter.test:111, 171; moon.test:157, 182                  |                                    | unit only |
@@ -132,12 +145,12 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | By a trade with an item                                                                   | evolve:160                     | evolve-trade                        | ok        |
 | By friendship                                                                             | evolve:126                     | evolve-gradient                     | ok        |
 | By friendship at night: Umbreon                                                           | hours:54, 106                  | hours-umbreon                       | ok        |
-| By friendship by day: Espeon                                                              | commands.test:1910             |                                     | unit only |
+| By friendship by day: Espeon                                                              | commands.test:1913             |                                     | unit only |
 | By an item held at night, by day                                                          | hours:54, called at 83, 107    | hours-weavile, hours-chansey        | ok        |
 | Refused at the wrong time of day, told why                                                | hours:69, 82                   | hours-refused                       | ok        |
 | Under a full moon: Ursaluna                                                               | hours:54, called at 99         | hours-ursaluna                      | ok        |
 | Beside a species, beside a type in the party                                              | evolve:170, hours:54           | evolve-party, hours-pangoro         | ok        |
-| By gender                                                                                 | commands.test:990, 1069        |                                     | unit only |
+| By gender                                                                                 | commands.test:993, 1072        |                                     | unit only |
 | One that brings another along: Shedinja                                                   | evolve:179                     | evolve-shed                         | ok        |
 | The form of the time of day: Midnight Lycanroc                                            | hours:101                      | hours-lycanroc                      | ok        |
 | The form of the region chosen: Alola                                                      | evolve:134                     | evolve-alola                        | ok        |
@@ -185,10 +198,10 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | A click on a Pokémon beside it opens no menu, then or later        | screens:84, 88, 91                | screens-mart-clicked-beside                  | ok        |
 | Balls shelf: ten bought, or five by keys; the one bought is in use | window-balls:46, 49, 81, 82       | balls-bought, balls-five-bought              | ok        |
 | `Use this ball`, by keys: the free one again, nothing paid         | window-balls:59, 62               | balls-free-used                              | ok        |
-| By typing: `buy` a ball, which is then in use                      | balls:35                          |                                              | ok        |
+| By typing: `buy` a ball, which is then in use                      | balls:34                          |                                              | ok        |
 | Just enough ₽ buys one                                             | window-balls:138, 144             | balls-last                                   | ok        |
 | Too little ₽, and no more than 999 of a ball                       | tests/herdr/view-mart.test:597    |                                              | unit only |
-| A ball is not given to a Pokémon                                   | tests/herdr/balls-thrown.test:533 |                                              | unit only |
+| A ball is not given to a Pokémon                                   | tests/herdr/balls-thrown.test:532 |                                              | unit only |
 
 ## 8. Regions
 

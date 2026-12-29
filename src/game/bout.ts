@@ -13,9 +13,13 @@ export type Play =
   | { kind: 'escape'; actor: number }
   // The first to fall is the first up.
   | { kind: 'get-up'; actors: number[] }
-  | { kind: 'xp'; xp: number; levels: { actor: number; level: number }[] }
+  // Not over one just caught, and more over the holder of a Lucky Egg.
+  | { kind: 'xp'; xp: { actor: number; xp: number }[]; levels: { actor: number; level: number }[] }
 
-/** `landed`: the hit has struck, and the health may fall. `over`: the next may play. */
+/**
+ * `landed`: the hit has struck, and the health may fall; the fallen one lies; the fleeing one begins to run; one more is up,
+ * for each of `actors`. `over`: the next may play.
+ */
 export type PlayEvent = 'landed' | 'over'
 
 /** Health is 0 to 100. In the status, by the party's places; there from the first moves opened until all are up again. */
@@ -26,7 +30,7 @@ export type MoveRow = {
   name: string
   type: string | null
   note?: 'super effective' | 'not very effective' | 'no effect'
-  // Pressed once: a shiny or legendary one would faint.
+  // There when a shiny or legendary one would faint: true once it was pressed, and asks to be pressed again.
   isAsking?: boolean
 }
 

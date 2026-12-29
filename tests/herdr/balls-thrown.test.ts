@@ -9,6 +9,7 @@ import { emptySave, MAX_BOX, SAVE_VERSION } from '../../src/game/save'
 import { FORMAT } from '../../src/herdr/shared'
 import { member } from '../game/world'
 import { seeded, world } from './far'
+import { STORE } from './opened'
 
 const NOON = new Date(2026, 11, 23, 12).getTime()
 const NIGHT = new Date(2026, 11, 23, 22).getTime()
@@ -27,6 +28,7 @@ const ballsIn = (bag: Bag = {}) =>
   Object.fromEntries(Object.entries(bag).filter(([id]) => itemById(id)?.kind === 'ball'))
 // What a version from before the balls leaves of a save: it knows no such item, and leaves every other key alone.
 const OLD = new Set(ITEMS.filter(i => i.kind !== 'ball').map(i => i.id))
+const CALLED = ' No XP: you called it with a command.'
 const byOlder = ({ bag, ...save }: any) => {
   const kept = Object.entries((bag ?? {}) as Bag).filter(([id]) => OLD.has(id))
   return { ...save, ...(kept.length ? { bag: Object.fromEntries(kept) } : {}) }
@@ -54,7 +56,8 @@ async function shared(t: TestContext, extra: object = {}, { at = NOON, seed = 1,
   cores.put('a', { format: FORMAT, state: 'live', writers: {}, store: JSON.stringify({ save }) })
   const store = () => JSON.parse(cores.get('a').value.store)
   const all = []
-  for (const id of ids) all.push(await w.player(id))
+  // Somebody has fought on each before: the first time is the fight's test's.
+  for (const id of ids) all.push(await w.player(id, new Map([[STORE, JSON.stringify({ fought: true })]])))
   type Player = (typeof all)[number]
   const meets = async (it: Player, name: string) => {
     it.wild(name)
@@ -114,17 +117,12 @@ test('a ball that hits is used up, whether it keeps the Pokémon or not; one tha
   news(a)
   await ends(a)
   assert.deepEqual([bagOf(), caught().length], [{ 'great-ball': 3, 'fire-stone': 1 }, 1])
-  assert.deepEqual(news(a), ['Gotcha! Eevee was caught! It joined your party.'])
+  assert.deepEqual(news(a), [`Gotcha! Eevee was caught! It joined your party.${CALLED}`])
 })
 
 test('the free ball flies when the chosen one would do no better, and nothing is used up', async t => {
   const { all, meets, throws, ends, bagOf } = await shared(t, { bag: { 'ultra-ball': 2, 'net-ball': 1 } })
   const [a] = all as any
-  a.use('ultra-ball')
-  await meets(a, 'caterpie')
-  await throws(a)
-  assert.equal(a.glance().thrown, FREE_BALL)
-  await ends(a)
   a.use('net-ball')
   await meets(a, 'eevee')
   await throws(a, FAILS)
@@ -135,7 +133,7 @@ test('the free ball flies when the chosen one would do no better, and nothing is
 
 test('each ball has its own chance: a throw that fails with the free one catches with a better one', async t => {
   // Between the free ball's chance of a wobble on an Eevee and that of the others.
-  const LUCK = () => 0.6
+  const LUCK = () => 0.42
   for (const [use, isCaught, at] of [
     [FREE_BALL, false, NIGHT],
     ['great-ball', true, NIGHT],
@@ -161,7 +159,7 @@ test('the last one: the free ball flies next, and the sign stays to say so until
     [FLEES(), 'Eevee ran away. That was your last Great Ball. The free Poké Ball flies next.'],
     [
       CATCHES,
-      'Gotcha! Eevee was caught! It joined your party. That was your last Great Ball. The free Poké Ball flies next.',
+      `Gotcha! Eevee was caught! It joined your party. That was your last Great Ball. The free Poké Ball flies next.${CALLED}`,
     ],
   ] as const) {
     const { all, meets, throws, ends, store } = await shared(t, { bag: { 'great-ball': 1 } })
@@ -212,7 +210,7 @@ test("the count doesn't tell a catch before the ball has shut, and a ball that o
   await ends(b)
   await advance(10_000)
   assert.equal(bagOf()['great-ball'], undefined)
-  assert.match(news(b).at(-1)!, /^Gotcha! .* That was your last Great Ball\. The free Poké Ball flies next\.$/)
+  assert.match(news(b).at(-1)!, /^Gotcha! .* That was your last Great Ball\. The free Poké Ball flies next\. No XP: /)
 })
 
 test('two of a kind right after each other: the second is the last, though it is saved first', async t => {
@@ -227,7 +225,7 @@ test('two of a kind right after each other: the second is the last, though it is
   news(b)
   await ends(b)
   assert.deepEqual(news(b), [
-    'Gotcha! Eevee was caught! It joined your party. That was your last Great Ball. The free Poké Ball flies next.',
+    `Gotcha! Eevee was caught! It joined your party. That was your last Great Ball. The free Poké Ball flies next.${CALLED}`,
   ])
   assert.deepEqual(bagOf(), {})
 })
@@ -431,8 +429,8 @@ test('the message of a visitor names the ball that flies, and why it is that one
     ['eevee', ALL, 'dusk-ball', ' Dusk Ball.', NIGHT],
     ['vaporeon', ALL, 'net-ball', ' Net Ball.'],
     ['vaporeon', ALL, 'dusk-ball', ' Dusk Ball. Your Net Ball is better now: Vaporeon is a Water type.', NIGHT],
-    ['caterpie', ALL, 'net-ball', ' Poké Ball. That always catches Caterpie, so your Net Ball stays in the Bag.'],
-    ['caterpie', ALL, FREE_BALL, ' Poké Ball.', NIGHT],
+    ['caterpie', ALL, 'net-ball', ' Net Ball.'],
+    ['caterpie', ALL, FREE_BALL, ' Poké Ball. Your Net Ball is better now: Caterpie is a Bug type.', NIGHT],
   ] as [string, Bag, string, string, number?][]) {
     const { all, meets } = await shared(t, { bag }, { ids: ['a'], at: at ?? NOON })
     const [a] = all as any
@@ -479,13 +477,14 @@ test('the Timer Ball waits for the first break-out, then flies, better each time
   await ends(a)
   await meets(a, 'eevee')
   assert.deepEqual([a.sign().next, chance()], [FREE_BALL, 1])
-  // Twice the chance of one as easy as this is more than there is.
   await throws(a)
   await ends(a)
   await meets(a, 'pikachu')
   await throws(a, FAILS)
   await until(() => !a.glance().ball, 'it is out')
-  assert.ok(news(a).includes('Pikachu broke free! Your Timer Ball flies next: a sure catch. Click it to try again.'))
+  assert.ok(
+    news(a).includes('Pikachu broke free! Your Timer Ball flies next: 2 times the chance. Click it to try again.'),
+  )
 })
 
 test('buying a ball is choosing it, here alone, and the answer says how it stands', async t => {

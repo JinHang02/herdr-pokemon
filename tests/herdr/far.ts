@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { setImmediate as soon } from 'node:timers/promises'
 
 import { createEngine } from '../../src/engine/claude-code'
+import type { FightPress, FightSigns } from '../../src/game/bout'
 import type { Act, Answer, Balls, Desk } from '../../src/game/desk'
 import { CLEAR } from '../../src/game/sprite'
 import { createHost, fileKeeper } from '../../src/herdr/host'
@@ -12,6 +13,8 @@ import { ART, fox, LIST } from '../game/world'
 import { createCores } from './core'
 
 const VISITOR = 1
+// Of the first of the party; the others follow.
+export const LEAD = 2
 // Always the same games.
 export function seeded(seed: number) {
   let n = seed
@@ -104,7 +107,9 @@ export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
     }
     const keeper = docKeeper(io, createCore(io), id === 'a' ? null : 'a', id, () => {})
     // `register` keeps its state in module variables: each computer plays its own copy.
-    const { register, glance, ballSign, look } = await import(`../../src/game/register.ts?test=${9000 + ++copies}`)
+    const { register, glance, ballSign, fightSigns, look } = await import(
+      `../../src/game/register.ts?test=${9000 + ++copies}`
+    )
     const host = createHost(io, { ...keeper, local: fileKeeper(io, false) })
     const engine = createEngine(register, host)
     const draw = (): Promise<any> =>
@@ -117,6 +122,15 @@ export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
       files,
       glance,
       sign: (): Balls | null => ballSign(),
+      fight: (): FightSigns | null => fightSigns(),
+      // As on the signs of the fight.
+      press: (data: FightPress): Promise<unknown> =>
+        engine.call('ui.message', { surface: 'terminal', place: 'strip', element: 'fight', data }),
+      // As a window opens over the strip, or closes; and as the strip is hidden, or shown.
+      window: (isOpen: boolean): Promise<unknown> => engine.call('desk.open', { isOpen }),
+      draw,
+      hide: (): Promise<any> =>
+        engine.render('AbovePrompt', { maxRows: 14, bodyColumns: 0 }, { surface: 'terminal', place: 'strip' }),
       desk: (): Desk => look(),
       // In the middle of whatever it does.
       close: () => void (isClosed = true),
@@ -140,10 +154,11 @@ export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
       /**
        * @param roll what the throw's chances are held against: 0 catches with any ball.
        * @param isAimed at the visitor, else at the sky.
+       * @param who another one to click, by its layer.
        */
-      async click(roll = () => 0, isAimed = true) {
+      async click(roll = () => 0, isAimed = true, who = VISITOR) {
         const { scene } = (await draw()).props.children.find((c: any) => c.type === 'Raster').props
-        const at = scene.layers.find((l: any) => l.who === VISITOR)
+        const at = scene.layers.find((l: any) => l.who === who)
         if (!at) return
         const n = at.img.pixels.findIndex((c: number) => c !== CLEAR)
         const { width } = at.img

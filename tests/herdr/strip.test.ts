@@ -63,13 +63,13 @@ test(
   },
 )
 
-test('with a visitor out, the same click throws a ball and opens no menu', KIT, async ($, on) => {
+test('with a visitor out, the same click opens no menu, and throws no ball', KIT, async ($, on) => {
   const { w, picture, click, covering } = await open($, on)
   await cmd($, 'pokemon-play', 'wild eevee')
   await w.clock.advance(2500)
   await click(RED)
   await w.clock.advance(200)
-  expect((await picture()).pixels).toContain(BALL)
+  expect((await picture()).pixels).not.toContain(BALL)
   expect(await covering()).toBe(null)
 })
 

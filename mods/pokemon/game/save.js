@@ -423,6 +423,9 @@ export function foldLedger(save      , key        , ledger        )       {
 export const level = (xp        ) => Math.min(MAX_LEVEL, 1 + Math.floor(Math.sqrt(xp / 4)))
 export const xpForLevel = (lv        ) => 4 * (lv - 1) ** 2
 
+/** What `m` gets of `amount` XP: half again with a Lucky Egg. */
+export const earned = (m        , amount        ) => (m.heldItem === 'lucky-egg' ? Math.floor(amount * 1.5) : amount)
+
 // A session's ledger after every party member earns `amount` XP (a Lucky Egg holder half again) and the wallet
 // `amount` × MONEY_PER_XP, once.
 export const earnInto = (ledger        , party          , amount        , now        )         => ({
@@ -431,11 +434,7 @@ export const earnInto = (ledger        , party          , amount        , now   
     tally(),
     ledger.xp,
     Object.fromEntries(
-      party.map(m => [
-        m.id,
-        (Object.hasOwn(ledger.xp, m.id) ? (ledger.xp[m.id] ?? 0) : 0) +
-          (m.heldItem === 'lucky-egg' ? Math.floor(amount * 1.5) : amount),
-      ]),
+      party.map(m => [m.id, (Object.hasOwn(ledger.xp, m.id) ? (ledger.xp[m.id] ?? 0) : 0) + earned(m, amount)]),
     ),
   ),
   money: ledger.money + amount * MONEY_PER_XP,

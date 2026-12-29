@@ -237,6 +237,13 @@ export type Net = {
   missing?: string[]
 }
 
+/** A throw with this much luck: it catches one as easy as a Caterpie at full health, and none of the others. */
+export async function lucky(work: () => unknown) {
+  const { random } = Math
+  Math.random = () => 0.6
+  await Promise.resolve(work()).finally(() => (Math.random = random))
+}
+
 // The cells of the bands mounted in this test, as last drawn.
 let cellsNow: (() => Promise<string>) | null = null
 
@@ -271,6 +278,8 @@ export function world(
     return { value: undefined }
   })
   const store = new Map<string, unknown>([
+    // Somebody has fought here before: the first time is tests/herdr/fight.test's.
+    ['fought', true],
     ...(saved ? [['save', saved] as const] : []),
     ...Object.entries(net.keys ?? {}),
   ])

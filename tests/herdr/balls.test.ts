@@ -41,7 +41,9 @@ async function hits({ game, view }: Played, roll: number) {
     Math.random = random
   }
 }
-const files = (bag: Record<string, number> = BAG) => ({ [STORE]: JSON.stringify({ save: { ...save, bag } }) })
+const files = (bag: Record<string, number> = BAG) => ({
+  [STORE]: JSON.stringify({ save: { ...save, bag }, fought: true }),
+})
 
 test('the strip has a sign of the balls while a wild Pokémon is out, for those who have any', async t => {
   const none = await playing(t, files({ 'fire-stone': 1 }))
@@ -173,7 +175,7 @@ test('one message at a time while a wild Pokémon is out; what nobody had time t
   await hits(it, 0)
   await it.until(() => box.toasts.length > length + 3)
   assert.deepEqual(box.toasts.slice(length), [
-    `Gotcha! ✨ Shiny ${raichu} was caught! It joined your party.`,
+    `Gotcha! ✨ Shiny ${raichu} was caught! It joined your party. No XP: you called it with a command.`,
     'Hello',
     'Bo joined your party!',
     'Eevee evolved!',

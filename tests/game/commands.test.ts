@@ -22,6 +22,7 @@ import {
   hourAt,
   KIT,
   LIST,
+  lucky,
   lv,
   member,
   mount,
@@ -425,14 +426,14 @@ test(
     open()
     await said
     const cell = await seenIn(w, aim, CYAN)
-    await aim.pointer({ type: 'down', ...cell, button: 'left' })
+    await lucky(() => aim.pointer({ type: 'down', ...cell, button: 'left' }))
     await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
   },
 )
 
 test('a Poké Ball thrown at a sure catch: it joins the party with ◓, and the Pokédex counts it', KIT, async ($, on) => {
   const { w, aim, cell } = await visited($, on, 'caterpie')
-  await aim.pointer({ type: 'down', ...cell, button: 'left' })
+  await lucky(() => aim.pointer({ type: 'down', ...cell, button: 'left' }))
   await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
   expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'caterpie'])
   // The level it was seen at is the one it has.
@@ -441,7 +442,7 @@ test('a Poké Ball thrown at a sure catch: it joins the party with ◓, and the 
   expect(w.toasts.map(t => t.replace(/✨ Shiny!? /, ''))).toEqual(
     expect.arrayContaining([
       `A wild Caterpie (Lv ${lv}) appeared! Click it to throw a ball.`,
-      `Gotcha! Caterpie (Lv ${lv}) was caught! It joined your party.`,
+      `Gotcha! Caterpie (Lv ${lv}) was caught! It joined your party. No XP: you called it with a command.`,
     ]),
   )
   expect(w.saveNow().party[1]).toMatchObject({ isCaught: true })
@@ -524,7 +525,7 @@ test(
   KIT,
   async ($, on) => {
     const { w, aim, cell } = await visited($, on, 'caterpie', { ...emptySave(), party: fullParty(), box: boxOf(960) })
-    await aim.pointer({ type: 'down', ...cell, button: 'left' })
+    await lucky(() => aim.pointer({ type: 'down', ...cell, button: 'left' }))
     let flew = false
     for (let i = 0; i < 40; i++) {
       await w.clock.advance(50)
@@ -538,10 +539,12 @@ test(
     // A release makes room: the next ball catches it, into the box.
     expect(await cmd($, 'pokemon', 'release caterpie 1')).toContain('Bye bye, Caterpie')
     const again = await seenIn(w, aim, CYAN)
-    await aim.pointer({ type: 'down', ...again, button: 'left' })
+    await lucky(() => aim.pointer({ type: 'down', ...again, button: 'left' }))
     await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
     expect(
-      w.toasts.some(t => /^Gotcha! (✨ Shiny )?Caterpie \(Lv [3-6]\) was caught! It was sent to the PC Box\.$/.test(t)),
+      w.toasts.some(t =>
+        /^Gotcha! (✨ Shiny )?Caterpie \(Lv [3-6]\) was caught! It was sent to the PC Box\. No XP: /.test(t),
+      ),
     ).toBe(true)
     expect(w.saveNow().box).toHaveLength(960)
   },
@@ -552,7 +555,7 @@ test(
   KIT,
   async ($, on) => {
     const { w, aim, cell } = await visited($, on, 'caterpie', { ...emptySave(), party: fullParty(), box: boxOf(959) })
-    await aim.pointer({ type: 'down', ...cell, button: 'left' })
+    await lucky(() => aim.pointer({ type: 'down', ...cell, button: 'left' }))
     await w.clock.advance(100)
     w.store.set('save', { ...w.saveNow(), box: boxOf(960) })
     await seen(w, () => w.toasts.find(t => t.startsWith("There's no more room")) ?? null)
@@ -2673,7 +2676,7 @@ test(
     for (let i = 0; i < 200 && (await colors()).has(EEVEE); i++) await w.clock.advance(50)
     expect((await colors()).has(EEVEE)).toBe(false)
     const cell = await seenIn(w, aim, CYAN)
-    await aim.pointer({ type: 'down', ...cell, button: 'left' })
+    await lucky(() => aim.pointer({ type: 'down', ...cell, button: 'left' }))
     await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
     expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'caterpie'])
     expect(w.toasts.filter(t => t.startsWith('Pokémon:'))).toEqual([])

@@ -2,6 +2,7 @@ import { atom, h, read, update } from '../engine/claude-code.js'
                                                             
 
                                    
+                                                          
 import {
   ballOverlays,
   BALLS,
@@ -14,7 +15,9 @@ import {
   stepThrow,
   wildLook,
 } from './catch.js'
-                                                               
+                                                                      
+import { startPlay, stepPlay } from './duel.js'
+                                     
 import { drawWild, typesOf } from './encounter.js'
 import {
   chooseStage,
@@ -49,6 +52,7 @@ import {
 import { deskOf, MAX_FORM_PICKS } from './desk-read.js'
                                            
 import { formatDexEntry, readDexQuery } from './dex-entry.js'
+import { FIGHT_XP, FULL, hitBack, hitOf, isDear, movesOf, noteOf, rateAt, rewarded } from './fight.js'
 import { formatFind } from './find.js'
 import { ICONS } from './item-icons.js'
 import { forSale, FREE_BALL, isForSale, itemById, itemName, ITEMS, splitGive, TABS, withArticle } from './items.js'
@@ -94,6 +98,7 @@ import {
   formatParty,
   formatSpan,
   friendship,
+  earned,
   earnInto,
   evolvesText,
   extraMoney,
@@ -292,7 +297,8 @@ let status         = initialStatus()
 let tickNo = 0
 // `id`: its member's, if it is caught: its level is by it.
 // `isRandom`: drawn for the current region, not named. `broke`: how often it broke free. `hasSign`: there were bought
-// balls while it was out, so the strip's sign of them stays till it is gone.
+// balls while it was out, so the strip's sign of them stays till it is gone. `isOwn`: it came by itself, and pays XP.
+// `levels`: the party's by id, before that XP: they are shown until it is told.
                 
             
                
@@ -300,6 +306,8 @@ let tickNo = 0
               
             
                    
+                
+                              
                 
                    
  
@@ -320,6 +328,39 @@ let catching               = null
                                                         
 // Those that a Pokémon broke out of, until the save is written without them.
 let opened                                      = []
+// The fight, in memory only. Health is 0 to 100, by member id for those hurt; `downs`: who has fainted, the first first.
+                                                                      
+let bout              = null
+// Whose moves are open, and since which tick. `asks`: the move that asks to be pressed again.
+let row                                                                         = null
+// In the row's place, up to a tick.
+let words                                                     = null
+// What plays, one after the other. All is settled as it is pressed: `land` and `end` only show it, and tell. They come at
+// once where nobody can see it play.
+                                                                                           
+let steps         = []
+let playing                 = null
+// Clicked while something played or a ball flew: the visitor, or one of the party by its id. It comes right after.
+let wish                = null
+const WILD_KEY = 'wild'
+// Whether anybody has fought on this computer: until then a sign says that they can.
+let hasFought = false
+// Those that fainted and came by themselves, until their XP is told: `isPaid` once it is known, `isGone` once they lie.
+            
+            
+              
+                             
+                     
+                  
+                  
+ 
+let wins        = []
+// The visitor turns round at the edges for so long after a hit, or a ball that hit.
+const STAY = ticks(30_000)
+// A button asks for so long. The second click of a double click comes sooner than `TWICE`, and is meant for nothing.
+const ASK = ticks(5000)
+const TWICE = ticks(400)
+const ASKED = ticks(700)
 // What can wait does while a ball is out, as a look at the save holds up the drawing. Not for ever: a ball can wait too.
 const landed = async ($                 ) => {
   for (let n = 0; pitch && n < 25; n++) await $.clock.sleep(200)
@@ -352,7 +393,9 @@ let mart = shut()
 // The strip is drawn anew this often, in ticks: a ball on its arc at each, all else at most every other one.
 const AIM_EVERY = 2
 // A wild Pokémon is out (rustling, aimable or in a ball): no ₽ button and no Mart then, as the Mart would cover it.
-export const isVisited = () => Boolean(status.wild || pitch)
+const isVisited = () => Boolean(status.wild || pitch)
+/** Something on the strip changes with each tick. */
+export const isLively = () => isVisited() || steps.length > 0
 // The band was last drawn without its button for a visitor; it is drawn again when the visitor comes or goes.
 let isButtonHidden = false
 const isWildAimable = () => Boolean(wild && status.wild && status.wild.rustle === 0 && !status.wild.isFleeing && !pitch)
@@ -366,7 +409,7 @@ let menuPassed = 0
 // The clock time the next visitor is due.
 let wildAt                = null
 // The timer's visitor whose downloads ended under an evolution's screen: it comes as soon as the screen is over.
-let wildHeld                                          = null
+let wildHeld                                                          = null
 // An evolution shown on its own screen over the whole band, `from` and `to` at their downloaded size. `said`: the
 // toast telling what it became, held back until the screen has shown it (or plays none after all).
 // `isAsked`: by a person at this computer, and not by itself or elsewhere.
@@ -2213,8 +2256,9 @@ async function captureRateOf($                 , name        )                  
 
 const AT_SEA = 'No wild Pokémon comes by while the ferry sails.'
 
-// A wild Pokémon comes by: the one `query` names, or a random one. Answers why not when the name isn't one.
-async function spawnWild($                 , query = '')                         {
+// A wild Pokémon comes by: the one `query` names, or a random one. Answers why not when the name isn't one. `isOwn`: it
+// comes by itself, and nobody called it.
+async function spawnWild($                 , query = '', isOwn = false)                         {
   if (!band || !fitted || status.wild || pitch) return null
   if (screen) return 'No wild Pokémon comes by while an evolution is on screen.'
   if (voyage) return AT_SEA
@@ -2232,6 +2276,8 @@ async function spawnWild($                 , query = '')                        
     const kept = isAsked ? null : wildHeld
     wildHeld = null
     const held = kept && regionOf(kept.pick.species)?.id === region ? kept : null
+    // One held back that was called pays no more for coming by the clock.
+    const pays = isOwn && (held?.isOwn ?? true)
     const pick =
       named.pick ??
       held?.pick ??
@@ -2252,14 +2298,16 @@ async function spawnWild($                 , query = '')                        
     if (screen || voyage || (deskSince !== null && !isAsked)) {
       if (isAsked) return voyage ? AT_SEA : 'No wild Pokémon comes by while an evolution is on screen.'
       // The timer's visitor isn't lost: the first tick after the screen brings it.
-      wildHeld = { pick, isShiny }
+      wildHeld = { pick, isShiny, isOwn: pays }
       wildAt = 0
       return null
     }
     const mon      = { key: 'wild', name: displayName(pick.species, pick.form), isShiny, ...art }
     const id = newId()
     const level = startLevel({ id, ...pick })
-    wild = { id, level, mon, left: fitWild(mon), pick, isRandom }
+    // Those of the last fight may still be getting up.
+    skipPlays($)
+    wild = { id, level, mon, left: fitWild(mon), pick, isRandom, isOwn: pays }
     wildRate = rate
     status = startWild(status, band.total, wild.left.width)
     wake()
@@ -2274,6 +2322,11 @@ async function spawnWild($                 , query = '')                        
   return null
 }
 
+const orFight = () => {
+  const lead = save.party[0]
+  return hasFought || !lead ? '' : `, or click ${callOf(lead)} to weaken it first`
+}
+
 /**
  * What is told of the visitor that stepped out: the ball a click throws now, and why where that isn't the one in use, or
  * which other of yours would do better. Null with nobody there.
@@ -2283,7 +2336,7 @@ export function welcome()                {
   const { name, isShiny } = wild.mon
   const told = `${isShiny ? '✨ Shiny! ' : ''}A wild ${name} (Lv ${wild.level}) appeared! Click it to throw`
   const balls = ballSign()
-  if (!balls) return `${told} a ball.`
+  if (!balls) return `${told} a ball${orFight()}.`
   const rowOf = (id        ) => balls.rows.find(r => r.id === id) 
   const [flies, mine] = [rowOf(balls.next), rowOf(balls.inUse)]
   const better = balls.rows
@@ -2291,34 +2344,51 @@ export function welcome()                {
     .sort((a, b) => b.chance  - a.chance )[0]
   const more = !mine.off
     ? better && ` Your ${better.name} is better now: ${better.on}.`
-    : flies.chance === 1
-      ? ` That always catches ${name}, so your ${mine.name} stays in the Bag.`
-      : ` Your ${mine.name} waits ${BALLS[mine.id] .waits}.`
-  return `${told} ${withArticle(flies.name)}.${more ?? ''}`
+    : ` Your ${mine.name} waits ${BALLS[mine.id] .waits}.`
+  return `${told} ${withArticle(flies.name)}${orFight()}.${more ?? ''}`
 }
 
-// A left click on the band: a Poké Ball at that spot while a wild Pokémon is out of the grass, one at a time. With
-// nowhere to keep a catch, no ball is thrown, and the visitor stays to aim at once there's room.
-function throwAt($                 , click       ) {
-  feel('activity')
+// A click with a visitor there: on it, or beside all, a ball flies; on one of the party its moves open. What is open
+// closes first at a click beside.
+function clickVisit($                 , click       ) {
+  if (!band || !wild || !status.wild) return
+  const { x, ys } = clickPixels(click)
+  const hits = ys.map(y => paintedBy(x, y))
+  // A hit is a pixel the wild Pokémon shows in the last frame: one a party member stands in front of is that one's.
+  const isHit = hits.includes('wild')
+  const at = hits.find(p => typeof p === 'object' && p !== null)
+  const id = !isHit && at ? fitted?.keys[at.party] : undefined
+  if (id !== undefined) return openRow($, id)
+  if (isHit && (status.wild.isFleeing || steps[0]?.play.kind === 'escape'))
+    return $.ui.toast(`Too late: ${wild.mon.name} is already running.`)
+  // It flies once the hits have played.
+  if (steps.length) return void (isHit && (wish = WILD_KEY))
+  if (!isHit && (row || menu)) return closeRow($)
+  throwBall($, { x, y: ys[ys.length - 1] ?? 0 }, isHit)
+}
+
+// A Poké Ball, one at a time, at a wild Pokémon out of the grass. With nowhere to keep a catch none is thrown, and the
+// visitor stays to aim at once there's room.
+function throwBall($                 , to              , isHit         ) {
   const w = status.wild
   if (!band || !wild || !w || !isWildAimable()) return
   if (isNoRoom(save)) {
     $.ui.toast(NO_ROOM_TO_CATCH)
     return
   }
+  closeRow($)
   const height = band.rows * 2
-  const place = wildPlacement(w, wild.left, height)
-  const { x, ys } = clickPixels(click)
-  // A hit is a pixel the wild Pokémon shows in the last frame: one a party member stands in front of misses.
-  const isHit = ys.some(y => paintedBy(x, y) === 'wild')
-  const to = { x, y: ys[ys.length - 1] ?? 0 }
+  const { img, left, floor } = wildPlacement(w, wild.left, height)
+  const middle = { x: left + img.width / 2, y: floor - img.height / 2 }
   // The ball comes to rest with its bottom on the ground row, in front of the Pokémon's middle.
-  const rest = restSpot(place.left, place.img.width, band.total, height)
+  const rest = restSpot(left, img.width, band.total, height)
   const ball = ballsHere().next
-  const rate = wildRate * BALLS[ball] .times(momentNow())
-  pitch = { ...startThrow({ x: -3, y: height - 2 }, to, rest, isHit, rate), ball }
-  if (isHit) status = holdWild(status, true)
+  const rate = rateNow() * BALLS[ball] .times(momentNow())
+  pitch = { ...startThrow({ x: -3, y: height - 2 }, to ?? middle, rest, isHit, rate), ball }
+  if (isHit) {
+    stay()
+    status = holdWild(status, true)
+  }
   $.ui.invalidate('ui.render')
 }
 
@@ -2340,6 +2410,7 @@ function startCatch($                 ) {
     evolutions: 0,
     isCaught: true,
   }
+  wild.levels = levelsNow()
   catching = { id: caught.id, ball: pitch.ball , visitor: wild, caught }
   pitch = { ...pitch, isSaving: true }
   background($, keepCatch($, catching))
@@ -2367,7 +2438,9 @@ async function keepCatch($                 , it       ) {
         isStray = !isStored && isStrayIn(visitor, s.journey.current)
         if (isStored || isStray || isNoRoom(s)) return s
         isStored = true
-        return withAct(storeCaught(recordCaught(takeBall(s, it), pick.species, Date.now()), caught).save, caught.id)
+        // Paid before it joins, so the one just caught gets none.
+        const paid = visitor.isOwn ? rewarded(s) : s
+        return withAct(storeCaught(recordCaught(takeBall(paid, it), pick.species, Date.now()), caught).save, caught.id)
       })
       break
     } catch (err) {
@@ -2387,14 +2460,15 @@ function showCatch($                 ) {
   const { mon } = visitor
   catching = wild = null
   status = { ...status, wild: null }
+  endVisit($)
   // In neither, it was released before the ball had shut.
   const isInParty = save.party.some(m => m.id === caught.id)
   const where = isInParty ? ' It joined your party.' : isOwned(save, caught.id) ? ' It was sent to the PC Box.' : ''
-  const more = noneLeft(it)
-  $.ui.toast(
-    `Gotcha! ${mon.isShiny ? '✨ Shiny ' : ''}${mon.name} (Lv ${visitor.level}) was caught!${where}${more}`,
-    more ? { timeoutMs: LONG_TOAST_MS } : undefined,
-  )
+  const more = `${noneLeft(it)}${visitor.isOwn ? PAID : CALLED}`
+  if (visitor.isOwn) showXp($, visitor.levels )
+  $.ui.toast(`Gotcha! ${mon.isShiny ? '✨ Shiny ' : ''}${mon.name} (Lv ${visitor.level}) was caught!${where}${more}`, {
+    timeoutMs: LONG_TOAST_MS,
+  })
   feel('cheer')
   if (isInParty)
     background(
@@ -2419,6 +2493,10 @@ function dismissStrayVisitor($                 ) {
     !isStrayIn(wild, save.journey.current)
   )
     return
+  closeRow($)
+  // One that has just fainted has paid, and is gone already.
+  skipPlays($)
+  if (!status.wild || !wild) return
   if (pitch?.isHit) pitch = { ...pitch, isCaught: false, flees: true }
   else status = fleeWild(status, band?.total ?? 0, wild.left.width)
   $.ui.toast(ranOff(wild, save.journey.current))
@@ -2429,6 +2507,7 @@ function afterThrow($                 , event            , { ball = FREE_BALL, f
     $.ui.toast(`Missed.${noneLeft({ id: '', ball }) || ` Your ${itemName(ball)} came back.`}`)
   if (event === 'broke-free') {
     status = hopWild(status)
+    if (wild) delete wild.levels
     if (catching?.refusal) $.ui.toast(catching.refusal)
     // Else the ball only opened as the party sailed away.
     else if (wild && !isStrayIn(wild, save.journey.current)) background($, breakFree($, wild, ball, flees))
@@ -2442,6 +2521,7 @@ function afterThrow($                 , event            , { ball = FREE_BALL, f
 // `it` is out of the ball again, which is used up. Told where that changes what flies next.
 async function breakFree($                 , it         , ball        , flees         ) {
   const nth = (it.broke = (it.broke ?? 0) + 1)
+  const weaken = !flees && !hasFought && save.party.length ? ' Weaken it first: click one of your Pokémon.' : ''
   let more = ''
   if (ball === FREE_BALL) {
     const { next, rows } = ballsHere()
@@ -2455,25 +2535,377 @@ async function breakFree($                 , it         , ball        , flees   
     more = noneLeft(spent)
   }
   // The next ball may have caught it by then, or it broke out of that too.
-  if (!more || (!flees && (wild?.mon !== it.mon || wild.broke !== nth))) return
+  if (!(more || weaken) || (!flees && (wild?.mon !== it.mon || wild.broke !== nth))) return
   const canThrow = !flees && (!pitch || pitch.phase === 'burst')
-  const text = `${it.mon.name} ${flees ? 'ran away.' : 'broke free!'}${more}${canThrow ? ' Click it to try again.' : ''}`
+  const text = `${it.mon.name} ${flees ? 'ran away.' : 'broke free!'}${more}${weaken || (canThrow ? ' Click it to try again.' : '')}`
   $.ui.toast(text, { timeoutMs: LONG_TOAST_MS })
+}
+
+// `change` made and written once, however often it is tried; false where that fails for sure.
+async function once($                 , it                                     , change                   ) {
+  for (;;)
+    try {
+      await landed($)
+      await mutate($, s => (s.acts?.includes(it.id) ? s : withAct(change(s), it.id)))
+      return true
+    } catch (err) {
+      it.isUnknown ||= isUnsure(err)
+      if (!it.isUnknown) return false
+      await $.clock.sleep(1000)
+    }
 }
 
 // Once the save is written without `it`. Where that fails for sure, the ball is back in the Bag.
 async function useUp($                 , it                         ) {
-  for (;;)
-    try {
-      await landed($)
-      await mutate($, s => (s.acts?.includes(it.id) ? s : withAct(takeBall(s, it), it.id)))
-      break
-    } catch (err) {
-      it.isUnknown ||= isUnsure(err)
-      if (!it.isUnknown) break
-      await $.clock.sleep(1000)
-    }
+  await once($, it, s => takeBall(s, it))
   opened = opened.filter(o => o !== it)
+}
+
+// ── The fight ──
+
+const PAID = ` +${FIGHT_XP} XP for each of your party.`
+const CALLED = ' No XP: you called it with a command.'
+
+const keysNow = () => fitted?.keys ?? []
+const isAllDown = () => keysNow().length > 0 && keysNow().every(id => bout?.downs.includes(id))
+const levelsNow = () => new Map(view().party.map(m => [m.id, level(m.xp)]))
+const rateNow = () => rateAt(wildRate, bout?.wild ?? FULL)
+const stay = () => {
+  if (status.wild) status = { ...status, wild: { ...status.wild, stays: STAY } }
+}
+const said = () => (words && tickNo < words.until ? words : null)
+function say(id        , text        , ms = 9000) {
+  words = { id, text, until: tickNo + ticks(ms) }
+}
+
+// The health as the strip shows it, by the places there now.
+function showFight() {
+  const { fight: _, ...rest } = status
+  const partyOf = ({ hp, downs }      ) => keysNow().map(id => ({ hp: hp.get(id) ?? FULL, isDown: downs.includes(id) }))
+  status = bout ? { ...rest, fight: { party: partyOf(bout), wild: bout.wild } } : rest
+}
+
+function closeRow($                 ) {
+  if (row) $.ui.invalidate('ui.render')
+  row = null
+  closeMenu($)
+}
+
+// The two moves of one of the party, or closed again.
+function openRow($                 , id        ) {
+  const m = save.party.find(p => p.id === id)
+  if (!m || !wild || !status.wild || status.wild.rustle || status.wild.isFleeing) return
+  if (steps.length || pitch) return void (wish = id)
+  const isOpen = row?.id === id
+  if (isOpen && tickNo - row .at < TWICE) return
+  closeRow($)
+  $.ui.invalidate('ui.render')
+  words = null
+  if (isOpen) return
+  if (bout?.downs.includes(id)) {
+    const [name, foe] = [callOf(m), wild.mon.name]
+    say(id, `${name} rests until ${foe} is gone.`, 2200)
+    return $.ui.toast(`${name} has fainted, so it can't attack. It gets up as soon as ${foe} is gone.`)
+  }
+  row = { id, at: tickNo }
+  bout ??= { wild: FULL, hp: new Map(), downs: [] }
+  showFight()
+  // One hop, without the heart of a pat.
+  status = { ...pet(status, keysNow().indexOf(id)), fx: status.fx }
+}
+
+/** Who fights: the one whose moves are open, and the visitor. */
+const fighters = () => {
+  const m = row && view().party.find(p => p.id === row .id)
+  return m && wild && { m, own: { ...m, level: level(m.xp) }, foe: { ...wild.pick, level: wild.level } }
+}
+const wouldAsk = (takes        ) => bout .wild <= takes && isDear(wild .pick.species, wild .mon.isShiny)
+const askedFor = (move        ) => row?.asks?.move === move && tickNo - row.asks.at < ASK
+
+// Settled here, both ways, before anything of it is seen.
+function attack($                 , id        ) {
+  const it = fighters()
+  if (!it || !row || !bout || steps.length || said() || !isWildAimable() || tickNo - row.at < TWICE) return
+  const { m, own, foe } = it
+  const move = movesOf(own).find(o => o.id === id)
+  if (!move) return
+  const [name, foeName] = [callOf(m), wild .mon.name]
+  const { times, takes } = hitOf(move, own, foe)
+  if (!takes) return say(m.id, `It doesn't affect ${foeName}.`, 1500)
+  if (wouldAsk(takes)) {
+    if (!askedFor(id)) return void (row.asks = { move: id, at: tickNo })
+    // Two quick clicks are one.
+    if (tickNo - row.asks .at < ASKED) return
+  }
+  delete row.asks
+  const now = bout
+  const isFirst = !hasFought
+  if (isFirst) {
+    hasFought = true
+    background(
+      $,
+      queued(() => $.store.set('fought', true)),
+    )
+  }
+  stay()
+  const actor = keysNow().indexOf(m.id)
+  const left = Math.max(0, now.wild - takes)
+  const effect = (n        , plain        ) =>
+    n > 1 ? "It's super effective!" : n < 1 ? "It's not very effective…" : plain
+  const used = `${name} used ${move.name}!`
+  const back = left ? hitBack(foe, own) : null
+  const ours       = {
+    play: { kind: 'hit', by: 'party', actor, type: move.type, isFar: move.isFar, times },
+    start: () => say(m.id, used),
+    land: () => {
+      now.wild = left
+      say(m.id, effect(times, used), back ? undefined : 500)
+      if (isFirst && left) $.ui.toast(`${foeName} is weaker. It is easier to catch now: click it to throw.`)
+    },
+  }
+  if (!left) return void enqueue($, ours, defeat($))
+  if (!back) return void enqueue($, ours)
+  const hp = Math.max(0, (now.hp.get(m.id) ?? FULL) - back.takes)
+  const answer = `${foeName} hits back with ${back.move.name}!`
+  const theirs       = {
+    play: { kind: 'hit', by: 'wild', actor, type: back.move.type, isFar: back.move.isFar, times: back.times },
+    start: () => say(m.id, answer),
+    land: () => {
+      now.hp.set(m.id, hp)
+      say(m.id, effect(back.times, answer), hp ? 700 : undefined)
+    },
+  }
+  if (hp) return void enqueue($, ours, theirs)
+  enqueue($, ours, theirs, {
+    play: { kind: 'faint', actor },
+    land: () => {
+      now.downs = [...now.downs, m.id]
+      row = null
+    },
+    end: () => {
+      if (isAllDown()) return
+      say(m.id, `${name} fainted. It's only resting.`, 1800)
+      $.ui.toast(`${name} fainted. It rests until ${foeName} is gone. The others can go on.`)
+    },
+  })
+}
+
+// Paid as the move is pressed, told once it has fainted.
+function defeat($                 )       {
+  const { id, mon, isOwn } = wild 
+  const levels = (wild .levels = levelsNow())
+  let win      = { id, name: mon.name, levels }
+  if (isOwn) {
+    wins = [...wins, win]
+    background($, payWin($, win))
+  }
+  return {
+    play: { kind: 'wild-faint' },
+    end: () => {
+      wild = null
+      status = { ...status, wild: null }
+      if (!isOwn) return $.ui.toast(`${gone(win)}${CALLED}`)
+      // A new start has taken over.
+      win = wins.find(w => w.id === id) 
+      win.isGone = true
+      tellWin($, win)
+    },
+  }
+}
+const gone = ({ name }     ) => `The wild ${name} fainted and is gone.`
+async function payWin($                 , win     ) {
+  const isPaid = await once($, win, rewarded)
+  if (!wins.includes(win)) return
+  win.isPaid = isPaid
+  tellWin($, win)
+}
+function tellWin($                 , win     ) {
+  if (!win.isGone || win.isPaid === undefined) return
+  wins = wins.filter(w => w !== win)
+  $.ui.toast(`${gone(win)}${win.isPaid ? PAID : " No XP: the save can't be written now."}`, {
+    timeoutMs: LONG_TOAST_MS,
+  })
+  if (win.isPaid) showXp($, win.levels)
+}
+
+// Over those who were there. @param was their levels before.
+function showXp($                 , was                     ) {
+  const paid = view().party.flatMap(m => {
+    const actor = keysNow().indexOf(m.id)
+    return was.has(m.id) && actor >= 0 ? [{ m, actor, level: level(m.xp) }] : []
+  })
+  const levels = paid.filter(({ m, level }) => level > was.get(m.id) )
+  enqueue($, {
+    play: {
+      kind: 'xp',
+      xp: paid.map(({ m, actor }) => ({ actor, xp: earned(m, FIGHT_XP) })),
+      levels: levels.map(({ actor, level }) => ({ actor, level })),
+    },
+    start: () => {
+      const text = levels.map(({ m, level }) => `${callOf(m)} is Lv ${level} now. Its hits take more.`).join(' ')
+      if (text) $.ui.toast(text)
+    },
+  })
+}
+
+function escape($                 ) {
+  const { name } = wild .mon
+  const last = bout .downs.at(-1) 
+  row = null
+  let late = ''
+  enqueue($, {
+    play: { kind: 'escape', actor: keysNow().indexOf(last) },
+    start: () => say(last, 'All of yours need a rest.'),
+    land: () => say(last, `${name} runs away!`),
+    end: () => {
+      const { next, rows } = ballsHere()
+      if (wish === WILD_KEY) late = ` Your ${rows.find(r => r.id === next) .name} didn't fly: it was too late.`
+      wild = null
+      status = { ...status, wild: null }
+      $.ui.toast(`${name} got away. Your party was only resting.${late}`)
+    },
+  })
+}
+
+// The visitor is gone, whatever the reason: all are well again, and the fainted get up for it.
+function endVisit($                 ) {
+  row = wish = words = null
+  const now = bout
+  const ids = (now?.downs ?? []).filter(id => keysNow().includes(id))
+  if (!now || !ids.length) {
+    bout = null
+    return showFight()
+  }
+  let up = 0
+  const [first] = ids
+  const m = save.party.find(p => p.id === first)
+  const isOne = ids.length === 1
+  enqueue($, {
+    play: { kind: 'get-up', actors: ids.map(id => keysNow().indexOf(id)) },
+    land: () => {
+      const id = ids[up++]
+      if (id === undefined) return
+      now.hp.delete(id)
+      now.downs = now.downs.filter(d => d !== id)
+      if (up === ids.length) say(id, isOne ? 'All is well again!' : 'Everyone is fine again!', 900)
+      else say(id, 'They get up again!')
+    },
+    end: () => {
+      if (bout === now) bout = null
+    },
+  })
+}
+
+function enqueue($                 , ...more        ) {
+  steps.push(...more)
+  $.ui.invalidate('ui.render')
+  if (!band || deskSince !== null) skipPlays($)
+  else if (!playing) startStep()
+}
+function startStep() {
+  if (!steps[0]) return
+  playing = startPlay(steps[0].play)
+  steps[0].start?.()
+}
+function endStep($                 ) {
+  const it = steps.shift() 
+  playing = null
+  if (!it.isLanded) it.land?.()
+  it.end?.()
+  showFight()
+  if (!steps.length) followUp($)
+  else if (!playing) startStep()
+}
+// The rest without pictures: nobody can see them, or those they are of are no longer in their places.
+function skipPlays($                 ) {
+  wish = null
+  if (!steps.length) followUp($)
+  while (steps.length) endStep($)
+  words = null
+}
+function stepPlays($                 ) {
+  const it = steps[0]
+  if (!playing || !it || !band || !fitted) return
+  const widths = [...fitted.lefts.map(l => l.width), wild?.left.width ?? 0]
+  const next = stepPlay(status, playing, widths, band.total)
+  status = next.status
+  playing = next.playing
+  if (next.event === 'landed') {
+    it.isLanded = true
+    it.land?.()
+    showFight()
+  }
+  if (!playing) endStep($)
+}
+// What comes once nothing plays and no ball is out.
+function followUp($                 ) {
+  if (steps.length || pitch) return
+  if (!status.wild) return bout || row || wish ? endVisit($) : undefined
+  if (isAllDown() && !status.wild.isFleeing) return escape($)
+  if (!wish) return
+  const it = wish
+  wish = null
+  if (it === WILD_KEY) throwBall($, null, true)
+  else if (it !== row?.id) openRow($, it)
+}
+
+function pressFight($                 , press            ) {
+  feel('activity')
+  $.ui.invalidate('ui.render')
+  if ('move' in press) return attack($, press.move)
+  if ('shut' in press) return closeRow($)
+  const at = 'moves' in press ? press.moves : press.more
+  const id = keysNow()[at]
+  if (id === undefined) return
+  if ('moves' in press) return openRow($, id)
+  row = null
+  return openMenuOf($, at)
+}
+
+/** What the signs over the scene show; null with nobody out and nothing playing. */
+export function fightSigns()                    {
+  const [w, now] = [status.wild, said()]
+  if (!wild && !status.fight && !now) return null
+  const isInBall = pitch && !['fly', 'miss', 'burst'].includes(pitch.phase)
+  const mons = view().party
+  const shown = keysNow().map(id => mons.find(m => m.id === id))
+  const it = !steps.length && !now && isWildAimable() ? fighters() : null
+  const lead = shown[0]
+  const isNew = !hasFought && !row && !steps.length && !now && isWildAimable()
+  return {
+    foe:
+      wild && w && !w.rustle && !isInBall
+        ? {
+            name: wild.mon.name,
+            level: wild.level,
+            isShiny: wild.mon.isShiny,
+            hp: status.fight?.wild ?? FULL,
+          }
+        : null,
+    party: (status.fight?.party ?? []).map((of, i) => {
+      const m = shown[i]
+      return { name: m ? callOf(m) : '', level: m ? (wild?.levels?.get(m.id) ?? level(m.xp)) : 1, ...of }
+    }),
+    moves: it
+      ? {
+          actor: keysNow().indexOf(it.m.id),
+          of: callOf(it.m),
+          rows: movesOf(it.own).map(move => {
+            const { times, takes } = hitOf(move, it.own, it.foe)
+            const note = noteOf(times)
+            return {
+              id: move.id,
+              name: move.name,
+              type: move.type,
+              ...(note && { note }),
+              ...(takes && wouldAsk(takes) ? { isAsking: askedFor(move.id) } : {}),
+            }
+          }),
+        }
+      : null,
+    hint: isNew && lead ? `Fight with ${callOf(lead)}` : null,
+    words: now && keysNow().includes(now.id) ? { actor: keysNow().indexOf(now.id), text: now.text } : null,
+  }
 }
 
 function openMart($                 , tab = 0) {
@@ -2994,7 +3426,7 @@ const heldBack = (m     ) => [screen, ...screensDue].find(d => d && !d.isPreview
 function startScreen($                 ) {
   while (!screen && screensDue.length) {
     if (voyage || dialog) return
-    if (band && (pitch || (status.wild && deskSince === null) || status.mood?.kind === 'evolve')) return
+    if (band && (pitch || steps.length || (status.wild && deskSince === null) || status.mood?.kind === 'evolve')) return
     const at = canScreen() && deskSince !== null ? screensDue.findIndex(d => d.isAsked) : 0
     if (at < 0) return
     const next = screensDue.splice(at, 1)[0] 
@@ -3113,6 +3545,7 @@ export const isBatched = () =>
   isAsleep(status) &&
   isCalm(status) &&
   !pitch &&
+  !steps.length &&
   !screen &&
   !voyage &&
   !mart.isOpen
@@ -3147,25 +3580,30 @@ function wake() {
   if (pending?.isLong) pending.rearm()
 }
 
-// A left click on the band. With a wild Pokémon out it throws a ball, as ever; else a click on one of the
-// party opens its menu (any open one gives way), and anywhere else closes the open one. Any click is the person's
-// activity, as before the menu: it wakes a dozing party.
+// A left click on the band. With a wild Pokémon out it is the fight's (`clickVisit`); else a click on one of the party
+// opens its menu (any open one gives way), and anywhere else closes the open one. Any click is the person's activity, as
+// before the menu: it wakes a dozing party.
 async function clickBand($                 , click       ) {
-  if (isVisited()) return throwAt($, click)
   feel('activity')
-  // Under a screen the menu would come up by itself once that closes, and take the keys.
-  if (hasCover()) return
+  if (isVisited()) return clickVisit($, click)
+  // Under a screen the menu would come up by itself once that closes, and take the keys. Nor while they get up.
+  if (hasCover() || steps.length) return
   if (!save.party.length) return openDueDialog($)
   const { x, ys } = clickPixels(click)
   const at = ys.map(y => paintedBy(x, y)).find(p => typeof p === 'object' && p !== null)
-  const m = at && save.party.find(p => p.id === fitted?.keys[at.party])
-  if (!at || !m) return closeMenu($)
+  if (!at) return closeMenu($)
+  await openMenuOf($, at.party)
+}
+
+async function openMenuOf($                 , at        ) {
+  const m = save.party.find(p => p.id === fitted?.keys[at])
+  if (!m) return closeMenu($)
   // Its own menu stays as it is, whatever screen it shows.
   if (menu?.id === m.id) return
   menu = openMenu(m.id, await readClock($))
   menuName = callOf(m)
   menuPassed = 0
-  status = pet(status, at.party)
+  status = pet(status, at)
   $.ui.invalidate('ui.render')
 }
 
@@ -3337,7 +3775,7 @@ function screenTree($                 , e     ) {
   const elements = $.ui.resolve(e)
   const cover = coverOf(elements, { columns: total, total, rows: Math.min(e.props.maxRows, wanted) })
   const member = menu && menuOf(menu)
-  if (cover || !menu || !member || isVisited()) return cover
+  if (cover || !menu || !member) return cover
   const data = menuData(member)
   const rows = Math.min(e.props.maxRows, menuHeight(menu, data, total))
   const empty = Array.from({ length: rows }, ()            => [[' '.repeat(total), '', '']])
@@ -3485,6 +3923,10 @@ function openDesk($                 , isOpen         ) {
   // It covers what was playing.
   const isCovered = isOpen && deskSince === null && isScreenPlaying()
   deskSince = isOpen ? (deskSince ?? now) : null
+  if (isOpen) {
+    row = null
+    skipPlays($)
+  }
   if (isCovered) background($, endScreen($))
   if (isOpen) return
   // The person was here all the time: a party that dozed off meanwhile would have no visitor.
@@ -3504,7 +3946,7 @@ const momentNow = ()         => ({
   wild: wild && {
     name: wild.mon.name,
     types: typesOf(wild.pick.species, wild.pick.form),
-    rate: wildRate,
+    rate: rateNow(),
     broke: wild.broke ?? 0,
   },
 })
@@ -3531,7 +3973,7 @@ function noneLeft({ ball, left = -1 }       )         {
 }
 /** What the strip's sign of the balls shows; null while it has none: nobody is out, or none was bought. */
 export function ballSign()               {
-  if (!wild) return null
+  if (!wild || isAllDown()) return null
   wild.hasSign ||= ballsHere().rows.some(ball => ball.count)
   return wild.hasSign ? ballsHere() : null
 }
@@ -3562,7 +4004,7 @@ export function look()              {
   // One that evolves is shown as it was until its screen has played.
   if (looked && (doing?.do === 'evolve' || (screen && !screen.isPreview))) return looked.desk
   const at = whereAndWhen()
-  const balls = [chosen, wild, wild?.broke, wildRate, phaseNow(), opened, catching]
+  const balls = [chosen, wild, wild?.broke, rateNow(), phaseNow(), opened, catching]
   const of = [save, extra, cash, times, works, at.now.landscape, at.now.phase, at.isFullMoon, ...balls]
   if (!looked || of.some((it, i) => it !== looked .of[i]))
     looked = { of, desk: deskOf({ save: asShown(view()), cash, ...at, ball: chosen, moment: momentNow() }) }
@@ -3595,6 +4037,9 @@ export const glance = () => ({
   region: save.journey.current,
   sky: [phaseNow(), landscapeNow(), weatherNow(), moonNow()],
   wild: wild && { name: wild.mon.name, level: wild.level, x: status.wild?.x, isOut: isWildAimable() },
+  fight: status.fight ?? null,
+  plays: steps[0]?.play.kind ?? null,
+  stays: status.wild?.stays ?? 0,
   ball: pitch?.phase ?? null,
   thrown: pitch?.ball ?? null,
   menu: menu?.id ?? null,
@@ -3632,7 +4077,7 @@ async function tick($                 ) {
     save.party.length
   ) {
     wildAt = now + between(...WILD_EVERY)
-    background($, spawnWild($))
+    background($, spawnWild($, '', true))
   }
   const isWaiting =
     deskSince !== null && Math.abs(now - deskSince) < WILD_WAITS_MS && isWildAimable() && !status.wild .hop
@@ -3654,7 +4099,9 @@ async function tick($                 ) {
     if (event) afterThrow($, event, pitch ?? was)
     else if (pitch?.phase === 'wobble' && pitch.isCaught && !catching) startCatch($)
   }
+  stepPlays($)
   if (!status.wild) wild = null
+  followUp($)
   if (screen && (!isScreenPlaying() || !save.party.some(m => m.id === screen .key))) {
     await endScreen($)
     if (!band) return
@@ -3668,7 +4115,7 @@ async function tick($                 ) {
   // The places draw the frame themselves. A Pokémon that stops for a moment changes no rate, or the rain would stutter;
   // one that skips does, for as long as it skips.
   const isPlaying = voyage || pitch || screen || menu || !isCalm(status)
-  const every = pitch ? 1 : isPlaying ? AIM_EVERY : isAsleep(status) ? CALM_EVERY : STROLL_EVERY
+  const every = pitch || steps.length ? 1 : isPlaying ? AIM_EVERY : isAsleep(status) ? CALM_EVERY : STROLL_EVERY
   if (isStirred || tickNo % every === 0) $.ui.invalidate('ui.render')
   isStirred = false
 }
@@ -3923,6 +4370,7 @@ async function load($                 ) {
     })
     const ball          = await $.store.get('ball')
     if (typeof ball === 'string' && Object.hasOwn(BALLS, ball)) chosen = ball
+    hasFought = Boolean(await $.store.get('fought'))
     isSaveLoaded = true
   } catch (err) {
     await report($, err)
@@ -3979,6 +4427,9 @@ export const register           = on => {
     ready = load($)
     if (catching && pitch?.isSaving) background($, keepCatch($, (catching = { ...catching, isUnknown: true })))
     for (const it of opened) background($, useUp($, Object.assign(it, { isUnknown: true })))
+    // Of those whose write was cut off the payment is made again; the one before no longer tells of it.
+    wins = wins.map(win => (win.isPaid === undefined ? { ...win, isUnknown: true } : win))
+    for (const win of wins) if (win.isPaid === undefined) background($, payWin($, win))
     startupSettled = ready
       .then(() => start($, e.isAgain))
       .catch(err => report($, err))
@@ -4102,6 +4553,10 @@ export const register           = on => {
       if (ballSign()?.next !== id) $.ui.toast(text)
       return {}
     }
+    if (element === 'fight') {
+      await pressFight($, e.data              )
+      return {}
+    }
     // Beside the menu's panel.
     if (element === 'edge' && click) closeMenu($)
     if (element === 'menu') {
@@ -4155,6 +4610,8 @@ export const register           = on => {
     // Off, maybe from another session: the Mart doesn't come back with the party, nor an evolution's screen.
     if (save.isOff) {
       band = null
+      skipPlays($)
+      row = null
       mart = { ...mart, isOpen: false }
       dropScreens($)
       return null
@@ -4162,7 +4619,8 @@ export const register           = on => {
     if (!e.props.bodyColumns) {
       // The strip is out of sight: nothing moves until it is back, and a menu left open would then take the keys.
       band = null
-      closeMenu($)
+      closeRow($)
+      skipPlays($)
       return null
     }
     const { Box, Client, Raster } = $.ui.resolve(e)
@@ -4184,7 +4642,10 @@ export const register           = on => {
           newScene(Math.floor(Math.random() * Math.max(1, columns - (lefts[i]?.width ?? 0)))),
         ),
       }
+      // What plays is of places: with others there now it is over. One more behind them changes none.
+      if (fitted?.keys.some((key, i) => key !== keys[i])) skipPlays($)
       fitted = { budget, keys, looks, lefts }
+      showFight()
       if (wild) wild = { ...wild, left: fitWild(wild.mon) }
     }
     const member = menu && menuOf(menu)
@@ -4194,7 +4655,6 @@ export const register           = on => {
       closeMenu($)
       $.ui.toast(`${menuName} left the party, so the menu closed.`)
     }
-    if (isVisited()) closeMenu($)
     const rows = budget + headroom
     status = {
       ...status,

@@ -1,3 +1,4 @@
+import type { Fight } from './bout'
 import { drawMoving, glintsAt, LIGHT, stillOf } from './backdrop'
 import { SCREEN_MS } from './evolution-screen'
 import type { Landscape, Phase, Sheet } from './backdrop'
@@ -151,6 +152,8 @@ export type Wild = {
   isHeld?: true
   isFleeing?: true
   hop?: number
+  // Ticks in which it turns round at the edges.
+  stays?: number
 }
 
 // `glide`: where it really is, finer than its pixel; `id` tells it from the others. `isSmooth`: to be moved there from
@@ -189,6 +192,7 @@ export type Status = {
   camp?: { t: number; x?: number }
   // An agent waits for the person: all stand still under a "!" until it goes on.
   isBlocked?: boolean
+  fight?: Fight
 }
 
 export type Happening =

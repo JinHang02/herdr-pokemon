@@ -2,11 +2,22 @@ import { createClients, createEngine } from '../engine/claude-code'
 import type { ClientElement, ClientKeyEvent, ClientPointerEvent, Engine, Node } from '../engine/claude-code'
 import { outsideBox } from '../game/commands'
 import type { Act, Answer, Balls, Desk } from '../game/desk'
+import type { FightPress, FightSigns } from '../game/bout'
 import type { Suggestion } from '../game/commands'
 import Dialog from '../game/dialog'
 import type { DialogHit } from '../game/dialogs'
 import Mart, { martRows } from '../game/mart'
-import { ballSign, glance, hasScreen, isBatched, isVisited, look as deskNow, register, welcome } from '../game/register'
+import {
+  ballSign,
+  fightSigns,
+  glance,
+  hasScreen,
+  isBatched,
+  isLively,
+  look as deskNow,
+  register,
+  welcome,
+} from '../game/register'
 import { LEDGER, loadLedger, newId, UNSURE } from '../game/save'
 import Pill from '../game/shop'
 import type { Layers } from '../game/scene'
@@ -31,6 +42,8 @@ export type Drawn =
       scene: Layers
       pills: { element: string; lines: TextRun[][] }[]
       balls?: Balls
+      // Over the scene while a wild Pokémon is out, or what comes after a fight plays.
+      fight?: FightSigns
       isDue: boolean
     }
   // `film`: which evolution it is, if any.
@@ -183,7 +196,7 @@ function beat(apart = (work: () => unknown) => void work()) {
   for (const place of engine ? PLACES : []) {
     // What this beat's tick asks for comes after the beat. With a visitor or a ball the strip looks for it then, or each
     // picture would be a beat late, and the ball stand still once thrown; else on the next beat, which takes no timer.
-    if (place === 'strip' && isVisited()) apart(() => (enter(), isDue(place, now) && draw(place)))
+    if (place === 'strip' && isLively()) apart(() => (enter(), isDue(place, now) && draw(place)))
     else if (isDue(place, now)) apart(() => (enter(), draw(place)))
   }
   // While it rests too: the agents work on.
@@ -354,7 +367,8 @@ function stripIn(tree: Node | null): Drawn | null {
   prepare(scene)
   const pills = clients.strip.keys().map(element => ({ element, lines: linesIn(clients.strip.get(element)!.tree) }))
   const balls = ballSign()
-  return { kind: 'pixels', scene, pills, ...(balls && { balls }), isDue: glance().isDue }
+  const fight = fightSigns()
+  return { kind: 'pixels', scene, pills, ...(balls && { balls }), ...(fight && { fight }), isDue: glance().isDue }
 }
 
 function screenIn(tree: Node | null): Drawn | null {
@@ -373,7 +387,7 @@ function screenIn(tree: Node | null): Drawn | null {
 
 function isSame(a: Drawn | null, b: Drawn | null) {
   if (a?.kind !== 'pixels' || b?.kind !== 'pixels') return JSON.stringify(a) === JSON.stringify(b)
-  const signs = ({ isDue, pills, balls }: typeof a) => JSON.stringify([isDue, pills, balls])
+  const signs = ({ isDue, pills, balls, fight }: typeof a) => JSON.stringify([isDue, pills, balls, fight])
   return isSameScene(a.scene, b.scene) && signs(a) === signs(b)
 }
 
@@ -641,7 +655,8 @@ export const game = {
     return drawn[place]
   },
   /**
-   * @param data on the strip `{ x, y }` in sprite pixels, `{ press }`, a pill's element, or `{ ball }`, the one to use;
+   * @param data on the strip `{ x, y }` in sprite pixels, `{ press }`, a pill's element, `{ ball }`, the one to use, or a
+   *   `FightPress`;
    *   on the screen a client's own key or pointer event, in cells.
    * @returns once a click on the scene, or the ball in use, is drawn.
    */
@@ -662,6 +677,7 @@ export const game = {
       })
     if (data.press) return clients.strip.get(data.press)?.pointer({ type: 'down', button: 'left', x: 0, y: 0 })
     if (data.ball) return send('ball', { id: data.ball }).then(() => draw('strip'), logged)
+    if (!('x' in data)) return send('fight', data as FightPress).then(() => draw('strip'), logged)
     const [x, y] = [Math.floor(data.x), Math.floor(data.y / 2)]
     // Not on the next beat but one: what a click does is seen at once.
     return send('aim', { x, y, fine: { x: data.x, y: data.y / 2 } }).then(() => draw('strip'), logged)
@@ -793,8 +809,8 @@ export const game = {
   changes: (place: Place) => changes[place],
   /** The party sleeps, and only every sixth tick is drawn. */
   isDozing: isBatched,
-  /** A wild Pokémon is out, or a ball. */
-  isVisited,
+  /** A wild Pokémon is out, or a ball, or what comes after a fight plays. */
+  isVisited: isLively,
   /** The element the screen shows. */
   screen: () => (drawn.screen?.kind === 'cells' ? drawn.screen.element : null),
   state: () => ({ ...(engine ? glance() : {}), trouble, screen: game.screen() }),

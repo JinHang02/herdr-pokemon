@@ -8,6 +8,7 @@ This is for the person who plays, once the mod is [installed](INSTALL.md).
 | ------------------------------------- | ------------------------------------------------------------------ |
 | Click a Pokémon                       | its menu opens: summary, items, pet, evolve, nickname, PC Box      |
 | Click a wild Pokémon                  | you throw a Poké Ball, or [a better one you bought](#better-balls) |
+| Click one of yours while it is there  | its two moves come up: [weaken the wild one](#weaken-it-first)     |
 | Point at **Menu**, top left           | it opens into Party, Pokédex, PC Box, Mart and Region: click one   |
 | Click **Menu**                        | the same, and it stays open until you click it or the strip        |
 | Click the coin, top right             | the Mart opens; it shows your ₽, and what you just earned          |
@@ -26,24 +27,36 @@ On a narrow strip, Menu shows the five as pictures without their names. The stat
 
 1. It comes by itself, 10 to 20 minutes after the last one, while the strip is in sight, your party is awake and no agent waits for you. The party dozes off after 5 minutes in which no agent works and you do nothing in the game: a click on the strip wakes it. `wild` in the command box calls one now, and `wild pikachu` calls that one.
 2. The grass rustles, then it steps out, and a message says who appeared, and at what level. It crosses the strip once, stops for a moment in the middle, and is gone. The ₽ are off the strip until then. **Click it as soon as it stands there**, on its body: a click beside it, or on one of yours in front of it, misses.
-3. Three wobbles, and it is caught. If it breaks free, it mostly stays: click it again. Sometimes it runs away.
+3. Three wobbles, and it is caught. If it breaks free, it mostly stays: click it again, or [weaken it](#weaken-it-first). One time in ten it runs away.
 
 A Poké Ball is free and never runs out; one ball flies at a time. Catching and petting need a mouse or a trackpad. The one you caught joins the party while that has fewer than three, else it goes to the PC Box. With both full, no ball is thrown. Which Pokémon come depends on the region, the place, the time of day and the moon.
 
+### Weaken it first
+
+At full health a wild Pokémon is hard to catch: a third of the chance it has when it has nearly fainted. So let your party fight it.
+
+1. Click one of yours. Its two moves come up over it: the strong one of its own type, and a light one. Click a move. A click on the same Pokémon, or beside all of them, closes the moves; the dots beside them open its menu.
+2. The wild one hits back, at the one that attacked. Levels and types decide how much a hit takes, never luck. A move without effect does nothing, and costs nothing.
+3. Click the wild one to throw as soon as you like. The lower its health, the easier it is to catch. From your first hit on it stays longer: each hit, and each ball that hits it, keeps it for another 30 seconds.
+
+- **Take care:** at no health left it has fainted, and is gone. Before a move that would do that to a shiny or a legendary one, the game asks: click the move again.
+- **Yours only rest.** One that fainted can't attack until the wild one is gone; then all are well again. When all of them have fainted, the wild one gets away.
+- **XP:** catching or defeating one that came by itself gives each of your party 5 XP, 7 with a Lucky Egg, and no ₽. One you called with `wild` gives none.
+
 ### Better balls
 
-The Mart sells five more on its **Balls** shelf. The last column is the chance of one that hits, on a Pokémon as hard to catch as Charmander or Squirtle; many others are easier, and a Pidgey never gets out of any ball.
+The Mart sells five more on its **Balls** shelf. The last column is how much better your chance is than with the free one, whatever the Pokémon and its health.
 
-| Ball       | Price  | It is better                                     | Its chance |
-| ---------- | ------ | ------------------------------------------------ | ---------- |
-| Poké Ball  | free   |                                                  | 18%        |
-| Great Ball | ₽300   | always                                           | 26%        |
-| Ultra Ball | ₽600   | always                                           | 35%        |
-| Net Ball   | ₽1,000 | on Bug and Water types                           | 62%        |
-| Dusk Ball  | ₽1,000 | from 5 pm to 5 am                                | 53%        |
-| Timer Ball | ₽1,000 | once this Pokémon broke free, and more each time | 35% to 71% |
+| Ball       | Price  | It is better                                     | Its chance   |
+| ---------- | ------ | ------------------------------------------------ | ------------ |
+| Poké Ball  | free   |                                                  | 1            |
+| Great Ball | ₽300   | always                                           | 1.5 times    |
+| Ultra Ball | ₽600   | always                                           | 2 times      |
+| Net Ball   | ₽1,000 | on Bug and Water types                           | 3.5 times    |
+| Dusk Ball  | ₽1,000 | from 5 pm to 5 am                                | 3 times      |
+| Timer Ball | ₽1,000 | once this Pokémon broke free, and more each time | 2 to 4 times |
 
-- **Choose one** on its page in the Mart with **Use this ball** (one you buy is chosen at once), or while a wild Pokémon is out: the sign at the top right of the strip, where your ₽ are otherwise, then shows the ball that flies next. Point at it, or click it, and your other balls come out with their chances; click one to use it. The sign is there once you own one.
+- **Choose one** on its page in the Mart with **Use this ball** (one you buy is chosen at once), or while a wild Pokémon is out: the sign at the top right of the strip, where your ₽ are otherwise, then shows the ball that flies next. Point at it, or click it, and your other balls come out; click one to use it. The sign is there once you own one.
 - **None is wasted.** A ball that misses comes back, and one that would do no better than the free one stays in the Bag: the Poké Ball flies in its place. A ball that hits is used up, caught or not.
 - In a [shared party](SHARE.md) the balls are everyone's, and each computer keeps its own choice.
 
