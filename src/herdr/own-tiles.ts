@@ -7,7 +7,7 @@ import type { Element } from 'gpui-kit'
 import type { Mon, MonDetail, Next } from '../game/desk'
 import { HELD_BACK, NAMES, no, sentence } from '../game/desk-read'
 import { comesFrom } from '../game/evolutions'
-import { itemById } from '../game/items'
+import { itemById, MAX_BAG } from '../game/items'
 import { speciesName } from '../game/save'
 import { goodPath } from './goods'
 import { icon, nameFit, note, pictureOf, pressable, row, widthOf } from './kit'
@@ -349,9 +349,10 @@ function itemTile(hands: Box, m: MonDetail, a: Actions, { width, height, isSide 
   const offer = a.item ?? { ...a.still!, label: `Take ${held?.name}` }
   const deal = hands.deal(offer)
   const off = offer.off ?? hands.off ?? deal.off
-  const name = nameFit(held?.name ?? 'Give item', width, size.text.body, 11)
-  const under = isTight ? lineOf(ui) : name.lines.length * lineOf(ui) + (held ? verbOf(ui) : 0)
-  const side = Math.min(isTight ? 38 : isSide ? 64 : 96, width, height - under - (held && !isTight ? 2 : 1) * gapOf(ui))
+  const title = held?.name ?? (isTight ? 'Give' : 'Give item')
+  const name = nameFit(title, width, size.text.body, 11)
+  const under = name.lines.length * lineOf(ui) + (held ? (isTight ? lineOf(ui) : verbOf(ui)) : 0)
+  const side = Math.min(isTight ? 38 : isSide ? 64 : 96, width, height - under - (held ? 2 : 1) * gapOf(ui))
   const label = held ? `${offer.label}. ${doesOf(held.id)}` : 'Give item'
   const face = held
     ? pictureOf(ui, itemPicture(hands, held.id, side), side)
@@ -365,21 +366,19 @@ function itemTile(hands: Box, m: MonDetail, a: Actions, { width, height, isSide 
         .border_dashed()
         .border_color(p.edge)
         .child(icon('plus', Math.round(side * 0.4), p.muted))
-  const words = isTight
-    ? [strong(ui, offer.off ? 'Bag full' : held ? 'Take' : 'Give', width)]
-    : [
-        strong(ui, held?.name ?? 'Give item', width),
-        ...(held
-          ? [offer.off ? cap(ui, size.isSmall ? 'Bag full' : 'Your Bag is full', width) : verb(ui, 'Take')]
-          : []),
-      ]
+  // Only of this item is the Bag full.
+  const act = offer.off
+    ? cap(ui, size.isSmall ? `Bag: ${MAX_BAG}` : `${MAX_BAG} in your Bag`, width)
+    : isTight
+      ? cap(ui, 'Take', width)
+      : verb(ui, 'Take')
   return tile(ui, {
     id: 'item',
     label,
     onPress: deal.onPress,
     ...(off ? { off } : {}),
     grow: 1,
-    children: [face, ...words],
+    children: [face, strong(ui, title, width), ...(held ? [act] : [])],
   }).when(held !== undefined && !off, el => el.tooltip(label))
 }
 

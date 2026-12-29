@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import type { Desk } from '../../src/game/desk'
+import { ITEMS } from '../../src/game/items'
 import { MAX_PARTY, titleCase, xpForLevel } from '../../src/game/save'
 import type { BoxPlace } from '../../src/herdr/view-box'
 import { deskFor, inParty, SAVES, SCENES } from '../desk-sample'
@@ -48,7 +49,7 @@ test('why an item can not be taken is told on its tile in short, and in full to 
   const why = "Your Bag can't hold another Lucky Egg (999 already)."
   for (const size of WINDOWS) {
     const { texts, parts } = drawn(party, full, at(full, { at: id }), size)
-    assert.equal(texts.filter(text => /^(Your )?Bag (is )?full$/.test(text)).length, 1, `${size}`)
+    assert.equal(texts.filter(text => /^(Bag: 999|999 in your Bag)$/.test(text)).length, 1, `${size}`)
     const { tooltip, accessibility_label: says } = parts.get('item')
     assert.equal(tooltip[0], why)
     assert.ok(says[0].startsWith('Take Lucky Egg. ') && says[0].endsWith(why), says[0])
@@ -284,4 +285,29 @@ test('in a small window every button says which part to scroll to for it', () =>
     stops.filter(stop => stop.child === undefined).map(stop => stop.id),
     [],
   )
+})
+
+test('the tile of what one holds names it whole, and has the room for it, for every item at any size', () => {
+  const rowOf = (els: any[]): any =>
+    els.reduce(
+      (found, el) =>
+        found ?? (el.of?.kids.some((kid: any) => kid.of?.id?.[0] === 'item') ? el.of : el.of && rowOf(el.of.kids)),
+      undefined,
+    )
+  for (const { id, name } of ITEMS)
+    for (const [view, place] of [
+      [party, 'party'],
+      [box, 'party'],
+      [box, 'box'],
+    ] as const) {
+      const desk = deskFor({ ...SAVES.kanto, [place]: [inParty('h', 'charmander', 30, { heldItem: id })] })
+      for (const size of [...WINDOWS, [533, 341], [616, 376], [650, 408]] as [number, number][]) {
+        const { parts, whole } = drawn(view, desk, { ...view.start(desk), at: 'h' }, size)
+        const what = `${name} in the ${place} at ${size}`
+        const tile = parts.get('item')
+        assert.doesNotThrow(() => linesOf({ of: tile }, name), what)
+        const over = boxOf({ of: tile }).h - rowOf(whole).h[0]
+        assert.ok(over <= 0, `${what}: ${over} too high`)
+      }
+    }
 })

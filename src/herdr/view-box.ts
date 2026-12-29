@@ -803,9 +803,9 @@ function below(hands: Box, m: MonDetail, a: Actions): Parts {
   ]
   if (s.name !== undefined) return [first, () => naming(hands, m)]
   if (s.edit === 'item') return [first, () => gifts(hands, m, a)]
-  // "Held at night" under the picture of the item.
+  // "Held at night" under the picture of the item, or the name of the one it holds over what a press does.
   const isLong = isSmall && m.next.length === 1 && m.next[0]!.item && m.next[0]!.text
-  const height = !isSmall ? (ui.size.isShort ? 124 : 150) : isLong ? 108 : isIn ? 84 : 74
+  const height = !isSmall ? (ui.size.isShort ? 124 : 150) : isLong || m.held ? 108 : isIn ? 84 : 74
   return [
     [
       ...first,
