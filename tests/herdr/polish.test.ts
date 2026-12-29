@@ -153,7 +153,7 @@ test('a way that needs another region is told in one short line, for all such sp
     const { texts } = drawn(dex, desk, { ...dex.start(desk), region: 'all', at: `${number}` })
     for (const text of texts)
       if (/“region \w+”/.test(text)) {
-        assert.match(text, /^[^:]+: first type “region \w+” in “Pokémon…”\.$/)
+        assert.match(text, /^[^:]+: first type “region \w+” in “Pokemon…”\.$/)
         told.add(text.split(':')[0]!)
       }
   }

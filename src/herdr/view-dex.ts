@@ -865,7 +865,7 @@ function evolution(hands: H, page: DexPage, { chains, title }: ReturnType<typeof
       ...(title ? [quiet(title)] : []),
       ...(chains.length ? chains.map(it => chain(hands, page, it)) : [quiet("Doesn't evolve")]),
       ...steps.flatMap(({ name, ways }) =>
-        ways.flatMap(({ region }) => (region ? [quiet(`${name}: first type “region ${region}” in “Pokémon…”.`)] : [])),
+        ways.flatMap(({ region }) => (region ? [quiet(`${name}: first type “region ${region}” in “Pokemon…”.`)] : [])),
       ),
     ],
   }).when(!size.isSmall && !size.isShort, el => el.min_h(130))
