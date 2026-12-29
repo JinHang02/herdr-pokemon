@@ -282,6 +282,37 @@ test('XP that were to follow, and the party there is no longer shared: it is sai
   assert.deepEqual([told(it, "No XP: the save can't be written now.").length, xpOf('charizard')], [1, XP[0]])
 })
 
+test('it is never said that the XP follow once they are there', async t => {
+  for (const [ms, isLate] of [
+    [1500, 0],
+    [5000, 1],
+  ] as const) {
+    const party = [mon('mewtwo', 100), mon('caterpie', 1)]
+    const { all, cores, comes, hits, until, idle, advance, xpOf } = await shared(t, party, {}, { ids: ['b'], seed: 3 })
+    const [it] = all as any
+    await comes(it)
+    const { level } = it.glance().wild
+    for (let n = 0; n < 12 && !it.glance().fight?.party[1]?.isDown; n++) (await hits(it, 1, 1), await idle(it))
+    assert.ok(it.glance().fight.party[1].isDown, 'it has to get up')
+    let lands = () => {}
+    cores.beforeSet = () => new Promise<void>(resolve => (lands = resolve))
+    await hits(it, 0)
+    await until(() => it.glance().plays === 'wild-faint', 'it faints')
+    await until(() => !it.glance().wild, 'it is gone')
+    await advance(ms)
+    cores.beforeSet = async () => {}
+    lands()
+    await advance(20_000)
+    assert.equal(xpOf('mewtwo'), xpForLevel(100) + level)
+    assert.deepEqual(
+      [told(it, 'The XP follow').length, told(it, `+${level} XP`).length],
+      [isLate, 1 - isLate],
+      `${ms} ms`,
+    )
+    t.mock.restoreAll()
+  }
+})
+
 test('it is defeated while another computer changes the party: those of the party then are paid, once', async t => {
   const { all, comes, fells, idle, advance, saved, until } = await shared(t, strong(), {}, { ids: ['a', 'b'] })
   const [it, other] = all as any

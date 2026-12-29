@@ -2723,7 +2723,8 @@ function tellWin($: EngineInterface, win: Win) {
 
 // The computer that keeps the party can be out of reach for long.
 async function tellLate($: EngineInterface, win: Win) {
-  await $.clock.sleep(1000)
+  do await $.clock.sleep(1000)
+  while (steps.length)
   if (!wins.includes(win)) return
   win.isTold = true
   tell($, `${gone(win)} The XP follow as soon as your party can be reached.`)
