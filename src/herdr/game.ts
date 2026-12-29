@@ -6,18 +6,7 @@ import type { Suggestion } from '../game/commands'
 import Dialog from '../game/dialog'
 import type { DialogHit } from '../game/dialogs'
 import Mart, { martRows } from '../game/mart'
-import {
-  ballSign,
-  figuresNow,
-  glance,
-  hasScreen,
-  isBatched,
-  isVisited,
-  look as deskNow,
-  paceNow,
-  register,
-  welcome,
-} from '../game/register'
+import { ballSign, glance, hasScreen, isBatched, isVisited, look as deskNow, register, welcome } from '../game/register'
 import { LEDGER, loadLedger, newId, UNSURE } from '../game/save'
 import Pill from '../game/shop'
 import type { Layers } from '../game/scene'
@@ -802,9 +791,6 @@ export const game = {
     }
   },
   changes: (place: Place) => changes[place],
-  /** What walks over the strip's landscape, where it is now, and how many ms apart it was drawn with it; 0: it still is. */
-  figures: () => figuresNow(io.now()),
-  pace: paceNow,
   /** The party sleeps, and only every sixth tick is drawn. */
   isDozing: isBatched,
   /** A wild Pokémon is out, or a ball. */

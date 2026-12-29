@@ -1053,33 +1053,9 @@ function land(width: number, rows: number, look: Look, t: number, scene: number)
 // `total`: how wide the whole picture is: the party keeps to the left `width` columns, the landscape (and a wild
 // visitor, who may use the button's corner while it is out) beyond.
 export function layersOf(s: Status, lefts: Pixels[], width: number, rows: number, look: Look, total: number): Layers {
-  const under = land(total, rows, look, s.t, width)
-  const over = figuresOf(s, lefts, width, rows, look, total)
-  return { ...over, layers: [...under, ...over.layers], land: under.length }
-}
-
-/** `ago` of a tick before `s`, for who walks or hops: `was` is the step before it. */
-export function midway(was: Status, s: Status, ago: number): Status {
-  const amid = <T extends { x: number; stride: number }>(a: T, b?: T | null): T =>
-    // Further apart it did not walk there.
-    b && Math.abs(b.x - a.x) < 2 && b.stride <= a.stride
-      ? { ...a, x: a.x + (b.x - a.x) * ago, stride: a.stride + (b.stride - a.stride) * ago }
-      : a
-  const { mood, wild } = s
-  return {
-    ...s,
-    actors: s.actors.map((a, i) => {
-      const { roam } = a
-      return { ...amid(a, was.actors[i]), roam: { ...roam, age: Math.max(0, roam.age - ago) } }
-    }),
-    wild: wild && amid(wild, was.wild),
-    mood: mood?.kind === 'hop' || mood?.kind === 'cheer' ? { ...mood, t: Math.max(0, mood.t - ago) } : mood,
-  }
-}
-
-/** All of it but the landscape. Each layer that goes with a Pokémon has a `glide`, or it would shake on it as it walks. */
-export function figuresOf(s: Status, lefts: Pixels[], width: number, rows: number, look: Look, total: number): Layers {
-  const out: Layers = (figures = { layers: [], width: total, height: rows * 2, land: 0 })
+  const layers = land(total, rows, look, s.t, width)
+  // Each layer that goes with a Pokémon has a `glide`, or it would shake on it as it walks.
+  const out: Layers = (figures = { layers, width: total, height: rows * 2, land: layers.length })
   const ground = out.height - 2
   if (s.wild && s.wild.rustle > 0) rustle(out, s.wild.facing === 1 ? 0 : total - RUSTLE_COLUMNS, s.t)
   const night = look.phase === 'night' ? 0.85 : 1

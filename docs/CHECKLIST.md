@@ -569,20 +569,20 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 
 ## Speed
 
-| Feature                                                                                                                                 | Check                                                 | Capture | Result    |
-| --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------- | --------- |
-| CPU: calm, walking, hidden, covered                                                                                                     | cpu, cpu-lake, cpu-forest, cost                       |         | ok        |
-| A misspelt name compares few of the 905 names                                                                                           | members.test:566                                      |         | unit only |
-| A screen that stands still is not drawn again                                                                                           | menu:43, screens:59                                   |         | ok        |
-| In rain and snow 10 pictures a second at work and 5 strolling; 3.3 asleep                                                               | beat.test:175, 208, 218                               |         | unit only |
-| Else who walks as often as `WALK_PACE` says, evenly and finer than a pixel; the landscape only when it changes, nobody who stands still | beat.test:356, 375, 387, walk.test:43, strip.test:129 |         | unit only |
-| Nobody jumps who stops, falls asleep or is pushed by the edge                                                                           | walk.test:74                                          |         | unit only |
-| What goes with a Pokémon keeps its place on it, and a click meets who is seen there, between two pixels too                             | walk.test:97, 117                                     |         | unit only |
-| Sharp at any zoom: a picture is shown as large as its file                                                                              | sheets.test:187                                       |         | unit only |
-| A part that Herdr stopped drawing is drawn again                                                                                        | beat.test:378                                         |         | unit only |
-| 20 a second while a ball flies, moved between them by Herdr; 600 ms also where timers are late                                          | beat.test:310, 340, pictures.test:74                  |         | unit only |
-| CPU: a visitor and balls, told without a limit                                                                                          | cpu-catch                                             |         | to run    |
-| An evolution and the ferry: 10 redraws a second at most                                                                                 | evolve:102, screens:187                               |         | ok        |
+| Feature                                                                                                           | Check                                           | Capture | Result    |
+| ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------- | --------- |
+| CPU: calm, walking, hidden, covered                                                                               | cpu, cpu-lake, cpu-forest, cost                 |         | ok        |
+| A misspelt name compares few of the 905 names                                                                     | members.test:566                                |         | unit only |
+| A screen that stands still is not drawn again                                                                     | menu:43, screens:59                             |         | ok        |
+| 10 pictures a second at work, 5 strolling, 3.3 asleep                                                             | beat.test:176, 209, 219, 364, 409               |         | unit only |
+| They walk in even steps, finer than a pixel; the landscape is drawn only when it changes, nobody who stands still | beat.test:365, 382, 398, 410, 414, walk.test:38 |         | unit only |
+| Nobody jumps who stops, falls asleep or is pushed by the edge                                                     | walk.test:63                                    |         | unit only |
+| What goes with a Pokémon keeps its place on it, and a click meets who is seen there, between two pixels too       | beat.test:229, walk.test:85, 105                |         | unit only |
+| Sharp at any zoom: a picture is shown as large as its file                                                        | sheets.test:187                                 |         | unit only |
+| A part that Herdr stopped drawing is drawn again                                                                  | beat.test:402                                   |         | unit only |
+| 20 a second while a ball flies, moved between them by Herdr; 600 ms also where timers are late                    | beat.test:318, 348, pictures.test:74            |         | unit only |
+| CPU: a visitor and balls, told without a limit                                                                    | cpu-catch                                       |         | to run    |
+| An evolution and the ferry: 10 redraws a second at most                                                           | evolve:102, screens:187                         |         | ok        |
 
 `cpu`, measured on 2026-12-28 on an M2 Pro, in points of one core. Over the hidden strip: walking in rain +11.0, in clear weather +10.0, calm +5.2 and +3.6. Hidden, over a layout without it: +0.6. `cpu-lake` and `cpu-forest` last ran before the clean-up of the code.
 

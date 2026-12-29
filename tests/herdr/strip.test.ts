@@ -1,8 +1,8 @@
 import type { On } from 'claude-code'
-import { expect, played, test } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
 
 import { emptySave } from '../../src/game/save'
-import { isSameScene, P, SIZES, snapTo } from '../../src/herdr/strip'
+import { P, SIZES, snapTo } from '../../src/herdr/strip'
 import { begin, cmd, KIT, member, mount } from '../game/world'
 
 const RED = 0xff0000
@@ -125,43 +125,19 @@ test('the party walks on with the pointer over it and with its menu open', KIT, 
   }
 })
 
-test(
-  'the strip asks for at most 10 frames a second, and none while hidden; who walks has a pace of its own, and none at rest',
-  KIT,
-  async ($, on) => {
-    const { w, strip } = await open($, on)
-    // How often the whole of it asks to be drawn in 5 s, and how often who walks has moved by the time that is due.
-    const drawn = async () => {
-      w.band.invalidated = 0
-      let [was, moved] = [null as ReturnType<typeof played.figuresNow>, 0]
-      for (let ms = 0; ms < 5000; ms += 75) {
-        await w.clock.advance(75)
-        if (!played.paceNow()) continue
-        const now = played.figuresNow(await $.clock.now())
-        if (!was || !isSameScene(was, now!)) moved++
-        was = now
-      }
-      return [w.band.invalidated, moved] as const
-    }
-    await cmd($, 'pokemon-play', 'day clear meadow')
-    await cmd($, 'pokemon-play', 'work')
-    const [whole, walking] = await drawn()
-    expect(played.paceNow()).toBe(100)
-    expect(whole).toBeGreaterThan(20)
-    expect(whole).toBeLessThanOrEqual(55)
-    expect(walking).toBeGreaterThan(60)
-    // Hidden while they walk: asleep nobody would be drawn anyway.
-    await strip.redraw({ maxRows: 14, bodyColumns: 0 })
-    expect(await strip.drawn()).toBe(null)
-    expect(played.paceNow()).toBe(0)
-    expect(await drawn()).toEqual([0, 0])
-    await strip.redraw({ maxRows: 14, bodyColumns: 200 })
-    // Once that work is over, which wakes them.
-    await w.clock.advance(2000)
-    await cmd($, 'pokemon-play', 'sleep')
-    expect((await drawn())[1]).toBe(0)
-  },
-)
+test('the strip asks for at most 10 frames a second, and none while hidden', KIT, async ($, on) => {
+  const { w, strip } = await open($, on)
+  await cmd($, 'pokemon-play', 'work')
+  w.band.invalidated = 0
+  await w.clock.advance(5000)
+  expect(w.band.invalidated).toBeGreaterThan(30)
+  expect(w.band.invalidated).toBeLessThanOrEqual(55)
+  await strip.redraw({ maxRows: 14, bodyColumns: 0 })
+  expect(await strip.drawn()).toBe(null)
+  w.band.invalidated = 0
+  await w.clock.advance(5000)
+  expect(w.band.invalidated).toBe(0)
+})
 
 test('with the party in its Poké Balls there is no scene', KIT, async ($, on) => {
   const { strip, picture } = await open($, on)

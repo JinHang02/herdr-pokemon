@@ -54,7 +54,7 @@ registerHooks({
 })
 
 test('frames come evenly while the ball is there too, none while out of sight, and a leader dropped without a word stops nothing', async t => {
-  const { default: Pokemon, WALK_PACE } = await import('../../src/herdr/main')
+  const { default: Pokemon } = await import('../../src/herdr/main')
   const { game } = await import('../../src/herdr/game')
   const { runsOf } = await import('../../src/herdr/strip')
   let now = Date.UTC(2026, 11, 23, 4)
@@ -160,6 +160,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     return new Set(of.frames.slice(1).map((at, i) => at - of.frames[i]!))
   }
 
+  const leadIn = ({ layers }: Layers) => layers.find(l => l.who === LEAD)!
   const ball = await add('button')
   await pass(20)
   herdr.programs = []
@@ -223,11 +224,18 @@ test('frames come evenly while the ball is there too, none while out of sight, a
         play(what === 'stroll' ? 'work' : what)
         // The work asked for is over after 6 s.
         await pass((what === 'stroll' ? 8000 : 3000) + wait)
+        // The game may be a step ahead of what is seen.
+        const ahead = () => leadIn((strip.view() as any).scene).glide!.left - leadIn(strip.shown()).glide!.left
+        while (what === 'work' && wait && !ahead()) await pass(10)
         const at = now
         if (target === 'shop') strip.press('shop')
         else {
-          const { img, glide } = strip.shown().layers.find(l => l.who === LEAD)!
-          const [x, y] = runsOf(img)[0]!
+          const { img, glide } = leadIn(strip.shown())
+          const runs = runsOf(img).map(([x, y, w]) => [x, x + w - 1, y] as const)
+          let [x, , y] = runs[0]!
+          // The edge it leaves behind.
+          if (ahead() > 0) [x, , y] = runs.reduce((a, b) => (b[0] < a[0] ? b : a))
+          if (ahead() < 0) [, x, y] = runs.reduce((a, b) => (b[1] > a[1] ? b : a))
           // Where it is seen, between two pixels of the game's, 7 of the strip's to one.
           const spot = { x: (glide!.left + x + 0.5) * 7, y: (glide!.floor + 1 - img.height + y + 0.5) * 7 }
           strip.click({ position: spot, local_position: spot })
@@ -344,7 +352,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   await pass(90_000)
   assert.equal((game.state() as any).wild, null)
 
-  // In clear weather who walks is drawn more often, over a landscape that is drawn anew only when a cloud has moved.
+  // In clear weather who walks is drawn over a landscape that is drawn anew only when a cloud has moved.
   const gapsOf = (all: number[]) => new Set(all.slice(1).map((at, i) => at - all[i]!))
   play('day clear meadow')
   play('work')
@@ -353,19 +361,26 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   strip.frames.length = 0
   await pass(3000)
   const { land, figures } = strip.parts()
-  assert.deepEqual(gapsOf(figures), new Set([100 * WALK_PACE]), 'at work in clear weather')
+  assert.deepEqual(gapsOf(figures), new Set([100]), 'at work in clear weather')
   assert.ok(land.length > 2 && land.length < 15, `${land.length} landscapes in 3 s`)
-  assert.deepEqual(gapsOf(strip.frames), new Set([100 * WALK_PACE]), 'both in one frame')
-  // Each picture is as far on as the time since the last.
-  const lefts: number[] = []
-  for (let i = 0; i < 20; i++) {
-    lefts.push(strip.shown().layers.find(l => l.who === LEAD)!.glide!.left)
-    await pass(100 * WALK_PACE)
+  assert.deepEqual(gapsOf(strip.frames), new Set([100]), 'both in one frame')
+  // From each picture to the next the lead is seen to go as far as before, until it slows down to turn or rest.
+  const steady = async (what: string, gap = 100, least = 10) => {
+    strip.parts()
+    let [run, longest, was, step, seen] = [0, 0, NaN, 0, now]
+    for (const end = now + 100 * gap; now < end;) {
+      await pass(gap / 4)
+      const [at] = strip.parts().figures
+      if (at === undefined) continue
+      const { left } = leadIn(strip.shown()).glide!
+      const next = Math.abs(left - was)
+      run = next > 0 && Math.abs(next - step) < 0.01 && at - seen === gap ? run + 1 : 1
+      ;[longest, was, step, seen] = [Math.max(longest, run), left, next, at]
+    }
+    assert.ok(longest >= least, `${what}: no more than ${longest} even steps in a row`)
   }
-  const steps = lefts.slice(1).map((left, i) => Math.abs(left - lefts[i]!))
-  assert.ok(Math.min(...steps) > 0 && Math.max(...steps) - Math.min(...steps) < 0.01, `uneven steps: ${steps}`)
-  // The same with one for each picture of who walks, and fewer drawings.
-  assert.ok((await timersOf(2000)) <= 40, 'timers a second in clear weather')
+  await steady('at work', 100, 19)
+  assert.ok((await timersOf(2000)) <= 32, 'timers a second in clear weather')
   // The signs find their room by the strip's width: also where that changes by less than a column of the scene.
   strip.wholes = 0
   await pass(500)
@@ -391,10 +406,19 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   strip.parts()
   await pass(10_000)
   const gapsNow = [...gapsOf(strip.parts().figures)]
-  assert.ok(
-    gapsNow.includes(200 * WALK_PACE) && gapsNow.every(gap => gap % (200 * WALK_PACE) === 0),
-    `strolling: ${gapsNow}`,
-  )
+  assert.ok(gapsNow.includes(200) && gapsNow.every(gap => gap % 200 === 0), `strolling: ${gapsNow}`)
+  await steady('strolling', 200, 6)
+  assert.ok((await timersOf(5000)) <= 27, 'timers a second strolling')
+  play('work')
+  herdr.step = 15.625
+  await steady('where timers come late', 125)
+  herdr.step = 1
+  now = Math.ceil(now)
+  play('wild caterpie')
+  await pass(4000)
+  await steady('beside a visitor')
+  play('work')
+  await pass(90_000)
 
   // Neither when the party stops for a moment, as it does by chance.
   let seed = 7

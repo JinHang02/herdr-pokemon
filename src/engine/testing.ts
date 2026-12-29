@@ -37,15 +37,12 @@ const settled = () => new Promise<void>(resolve => setImmediate(resolve))
 
 const CLIENTS = ['dialog', 'mart', 'shop']
 let loads = 0
-/** The copy of the game that the test at hand plays. */
-export let played: typeof import('../game/register')
 
 // One test's world: `on` puts its hooks beneath the game's, and the first call on `$` loads the game over them.
 async function kit() {
   // `register` keeps its state in module variables: each test plays its own copy, apart from the one its file imports.
   const copy = `?test=${++loads}`
-  played = await import(`../game/register.ts${copy}`)
-  const { register } = played
+  const { register } = await import(`../game/register.ts${copy}`)
   const modules: Record<string, ClientModule> = {}
   for (const name of CLIENTS) modules[`./${name}.tsx`] = (await import(`../game/${name}.ts${copy}`)).default
   const beneath: Parameters<On>[] = []

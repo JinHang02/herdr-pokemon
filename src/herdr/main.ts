@@ -42,9 +42,6 @@ const LOOK_MS = 250
 // How often the ball beats beside a strip, which drives the game.
 const BALL_MS = 1000
 const SNAP_MS = 400
-// Who walks is drawn in a view of its own, which costs less than all of the strip: so much sooner again, at the same cost.
-// 1 is 10 pictures a second at work and 5 on a stroll, 0.75 is 13 and 7.
-export const WALK_PACE = 0.75
 
 type Block = {
   id?: string
@@ -222,7 +219,6 @@ export default class Pokemon extends View {
   // Those of the two that were drawn before all their pictures were there.
   partial = new Set<string>()
   sheets: Sheets | null = null
-  isWalking = false
   signed = ''
   cut = new Cut()
   cuts = { land: new Cut(), figures: new Cut() }
@@ -363,23 +359,7 @@ export default class Pokemon extends View {
     game.cutOff()
   }
 
-  // Who walks, evenly apart whatever the game's steps are, and the rest with them.
-  walk(cx: AsyncContext) {
-    // Where drawing takes long, or all is drawn at once, no more often than before.
-    const ms = game.pace() * (pictures!.isSlow() || !this.parts ? 1 : WALK_PACE)
-    this.isWalking = ms > 0 && this.isInSight
-    if (!this.isWalking) return
-    cx.timer.after(ms, cx => {
-      if (!copies.includes(this)) return
-      const from = Date.now()
-      this.walk(cx)
-      tellStopped()
-      this.watch(cx, true)
-      took('a step', from)
-    })
-  }
-
-  watch(cx: AsyncContext, isDue = false) {
+  watch(cx: AsyncContext) {
     // Closed meanwhile, it must not lead again.
     if (!copies.includes(this)) return
     if (test && chief() === this) this.publish(test)
@@ -392,27 +372,21 @@ export default class Pokemon extends View {
     )
       this.look()
     const isBehind = pictures!.isBehind()
-    const isNew = this.seen !== game.changes('strip') || isBehind
     // Under an evolution or a crossing nothing moves, as when it covered the band.
-    if (!this.isInSight || game.screen() === 'scene') return
-    const isApart = game.pace() > 0
-    if (isApart && !this.isWalking) this.walk(cx)
-    if (!isDue && (isApart || !isNew)) return
+    if ((this.seen === game.changes('strip') && !isBehind) || !this.isInSight || game.screen() === 'scene') return
     this.seen = game.changes('strip')
     const drawn = this.view()
     const was = { land: this.land, figures: this.figures }
     if (drawn?.kind === 'pixels') {
       const { scene } = drawn
       this.land = { ...scene, layers: scene.layers.slice(0, scene.land) }
-      this.figures = (isApart && game.figures()) || { ...scene, layers: scene.layers.slice(scene.land), land: 0 }
+      this.figures = { ...scene, layers: scene.layers.slice(scene.land), land: 0 }
     }
     const { scene = null, ...signs } = drawn?.kind === 'pixels' ? drawn : {}
-    const signed = isNew
-      ? JSON.stringify([drawn?.kind, signs, scene?.width, scene?.height, this.width, zoom(), game.trouble()])
-      : this.signed
+    const signed = JSON.stringify([drawn?.kind, signs, scene?.width, scene?.height, this.width, zoom(), game.trouble()])
     const isAll = isBehind || signed !== this.signed
     const moved = (['land', 'figures'] as const).filter(
-      name => isAll || (isNew && this.partial.has(name)) || (this[name] && !isSameScene(was[name]!, this[name])),
+      name => isAll || this.partial.has(name) || (this[name] && !isSameScene(was[name]!, this[name])),
     )
     if (!moved.length) return
     // A little longer, or it would stand still whenever a frame is late; the clock may have been set back.
@@ -647,7 +621,7 @@ export default class Pokemon extends View {
     if (this.figures) showing(this.figures)
     cx.spawn(async cx => {
       await game.input('strip', spot)
-      this.watch(cx, true)
+      this.watch(cx)
     })
   }
 
