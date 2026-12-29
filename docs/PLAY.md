@@ -35,7 +35,7 @@ A Poké Ball is free and never runs out; one ball flies at a time. Catching and 
 
 At full health a wild Pokémon is hard to catch: the lower its health, the easier. So let your party fight it.
 
-1. Click one of yours. Its moves come up over it, mostly a strong one of its own type and a light one; a few know only Struggle. Click a move. A click on the same Pokémon, or beside all of them, closes the moves; the dots beside them open its menu.
+1. Click one of yours. Its moves come up over it, mostly a strong one of its own type and a light one; a few know only Struggle. Click a move. A click on the same Pokémon, or beside all of them, closes the moves; the dots beside them open its menu. Until your first fight, a **Fight** sign stands over your lead: it opens the lead's moves too.
 2. The wild one hits back, at the one that attacked. Levels and types decide how much a hit takes, never luck. A move without effect does nothing, and costs nothing.
 3. Click the wild one to throw as soon as you like. The bar over its head is its health. Each hit, and each ball that hits it, keeps it there for another 30 seconds; it walks on all the time.
 

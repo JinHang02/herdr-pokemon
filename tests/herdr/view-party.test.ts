@@ -5,6 +5,8 @@ import { test } from 'node:test'
 import type { Desk } from '../../src/game/desk'
 import { ITEMS } from '../../src/game/items'
 import { MAX_PARTY, titleCase, xpForLevel } from '../../src/game/save'
+import { SPECIES } from '../../src/game/species-data'
+import { widthOf } from '../../src/herdr/look'
 import type { BoxPlace } from '../../src/herdr/view-box'
 import { deskFor, inParty, SAVES, SCENES } from '../desk-sample'
 import { boxOf, linesOf, overOf } from './box-of'
@@ -310,4 +312,28 @@ test('the tile of what one holds names it whole, and has the room for it, for ev
         assert.ok(over <= 0, `${what}: ${over} too high`)
       }
     }
+})
+
+// Two lines of them over the item's picture make the tile higher than its row in the lowest window.
+test('in the smallest window how one evolves with an item is one line, for every species and form', () => {
+  const wrapped: string[] = []
+  let kinds = 0
+  const arrows = (el: any): any[] =>
+    typeof el === 'string'
+      ? []
+      : el.of.max_w && el.of.kids.some((k: any) => k.of?.image)
+        ? [el]
+        : el.of.kids.flatMap(arrows)
+  for (const [species, { forms }] of Object.entries(SPECIES))
+    for (const form of ['regular', ...Object.keys(forms)]) {
+      kinds++
+      const desk = deskFor({ ...SAVES.kanto, party: [inParty('p0', species, 30, { form, gender: 'female' })] })
+      // Several ways are one button there, or small tiles with room of their own.
+      if (desk.detail('p0')!.next.length !== 1) continue
+      const [arrow] = drawn(party, desk, at(desk), [480, 360]).whole.flatMap(arrows)
+      for (const text of arrow?.of.kids.filter((k: any) => typeof k === 'string') ?? [])
+        if (widthOf(text) * 12 * 0.88 > arrow.of.max_w[0]) wrapped.push(`${species} ${form}: ${text}`)
+    }
+  assert.equal(kinds, 905 + 424)
+  assert.deepEqual(wrapped, [])
 })

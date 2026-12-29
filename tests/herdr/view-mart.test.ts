@@ -260,6 +260,8 @@ test('the games\' own words are behind the "?", which opens and shuts them, and 
 })
 
 test('how to earn ₽ is told only when it is short', () => {
+  // Tests pay only for a connected agent: the line stays true for one that isn't.
+  assert.doesNotMatch(EARN, /tests/)
   const told = (desk: Desk, id: string) => drawn(mart, desk, on(desk, id)).lines
   assert.deepEqual([told(kanto, 'fire-stone'), told(kanto, 'ticket-kanto')], [[''], ['']])
   assert.deepEqual([told(old, 'metal-coat'), told(kanto, 'ticket-johto')], [[EARN], [EARN]])

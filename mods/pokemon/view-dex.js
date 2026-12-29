@@ -220,7 +220,7 @@ function wayOf({ text, item }                         )      {
   }
   const words           = []
   const marks         = []
-  const region = take(/ after Pokémon… › region (\w+)/)
+  const region = take(/ after Pokemon… › region (\w+)/)
   if (item) {
     if (take(/^holding an? /)) words.push('Held')
     else take(/^with an? /)
@@ -866,7 +866,7 @@ function evolution(hands   , page         , { chains, title }                   
       ...(chains.length ? chains.map(it => chain(hands, page, it)) : [quiet("Doesn't evolve")]),
       ...steps.flatMap(({ name, ways }) =>
         ways.flatMap(({ region }) =>
-          region ? [quiet(`For ${name}, first choose “Pokémon…” in the palette and type “region ${region}”.`)] : [],
+          region ? [quiet(`For ${name}, first choose “Pokemon…” in the palette and type “region ${region}”.`)] : [],
         ),
       ),
     ],

@@ -52,7 +52,8 @@ const ends = (text: string, most: number) =>
 // Turbo puts the task before each line of a runner: `web:test: Tests:  5 passed`.
 const plain = (text: string) =>
   stripVTControlCharacters(text)
-    .replace(/\r\n?/g, '\n')
+    // The two others that end a line for a pattern: a long row of them takes one the square of its length.
+    .replace(/\r\n?|[\u2028\u2029]/g, '\n')
     .replace(/^[^\s:]+:test\S*: /gm, '')
 const HALF = 30_000
 // Both ends of a long output in whole lines, and of its middle the piece that forbids a pass: one with a failure, else

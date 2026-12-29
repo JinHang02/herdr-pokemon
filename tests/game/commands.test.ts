@@ -863,6 +863,24 @@ test('a broken download (a Wi-Fi login page) is never cached, and is reported', 
   expect(w.toasts.some(t => t.includes('broken download'))).toBe(true)
 })
 
+for (const list of ['{}', '[]', 'null', '[null]', '[{"name":"../x","forms":["a"]}]'])
+  test(
+    `a list with no Pokémon in it is not kept for 30 days, and one kept is asked for again: ${list}`,
+    KIT,
+    async ($, on) => {
+      const path = '/home/ash/.cache/claude-code-pokemon/pokemon.json'
+      const files = new Map([[path, list]])
+      const w = await begin($, on, { ...emptySave(), party: [member('mew', { next: [] })] }, ART, files, {
+        isOnline: true,
+        list,
+      })
+      expect(await cmd($, 'pokemon', 'add eevee')).not.toContain('joined')
+      w.net.list = JSON.stringify(LIST)
+      expect(await cmd($, 'pokemon', 'add eevee')).toContain('joined')
+      expect(files.get(path)).toBe(w.net.list)
+    },
+  )
+
 test(
   'an old species list still serves when its refresh fails, and nothing else is asked how old it is',
   KIT,
@@ -2219,7 +2237,7 @@ test('/pokemon mart opens it in the band and says so without one; /pokemon off c
   await begin($, on, { ...emptySave(), party: [member('pikachu')] })
   await cmd($, 'pokemon', 'party')
   expect(await cmd($, 'pokemon', 'mart')).toBe(
-    "The PokéMart needs the Pokémon strip, and it isn't showing here. Show it with Pokémon: hide / show in the palette. /pokemon buy <item> [count] works too.",
+    "The PokéMart needs the Pokémon strip, and it isn't showing here. Show it with Pokemon: hide / show in the palette. /pokemon buy <item> [count] works too.",
   )
   const band = await mountBand($)
   // Claude Code gives a band the keys only on a click: the reply says to click it.

@@ -48,7 +48,7 @@ type MartChoice = Choice<MartPlace> & { mon?: Mon; short?: string; says?: string
 type Use = MartChoice & { from: Into; into: Into; under?: string }
 
 export const SHELVES: Shelf[] = [...TABS, 'Tickets']
-export const EARN = 'Your agents earn ₽ with finished turns, passing tests and commits.'
+export const EARN = 'Your agents earn ₽ with finished turns and commits.'
 /** In full up to 99,999, as the rail has no room for more. */
 export const shortYen = (n: number) => walletLabel(n).replace(/[🛒 ]/gu, '')
 /** Written out while there is room for it, then as the wallet has it: `₽1T`. */

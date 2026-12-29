@@ -105,9 +105,9 @@ test('a row taken takes the place of the word at the cursor, and the line then m
 
 test('outside the box, a command is named by the palette entry that takes it', () => {
   for (const [said, told] of [
-    ['Eevee is ready to evolve! /pokemon evolve eevee', 'Eevee is ready to evolve! Pokémon… › evolve eevee'],
-    ['Make room with /pokemon release <name>.', 'Make room with Pokémon… › release <name>.'],
-    ['Run /pokemon-play wild ditto or /pokedex ditto', 'Run Pokémon… › wild ditto or Pokémon… › dex ditto'],
+    ['Eevee is ready to evolve! /pokemon evolve eevee', 'Eevee is ready to evolve! Pokemon… › evolve eevee'],
+    ['Make room with /pokemon release <name>.', 'Make room with Pokemon… › release <name>.'],
+    ['Run /pokemon-play wild ditto or /pokedex ditto', 'Run Pokemon… › wild ditto or Pokemon… › dex ditto'],
     ['kept as /a/data/pokemon/store.json', 'kept as /a/data/pokemon/store.json'],
   ])
     assert.equal(outsideBox(said!), told)

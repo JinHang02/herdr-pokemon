@@ -116,7 +116,7 @@ export default async function (box) {
   shot('update-copied')
   assert.match(
     await about('update-about-news'),
-    /An update is available: close this, choose “Pokémon: copy the update line”/,
+    /An update is available: close this, choose “Pokemon: copy the update line”/,
   )
 
   // The next day it is not told again.

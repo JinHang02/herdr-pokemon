@@ -790,7 +790,7 @@ export const game = {
     const { own, isOld } = (await updates?.state().catch(logged)) ?? {}
     if (!own) return ''
     const news =
-      " An update is available: close this, choose “Pokémon: copy the update line” in Herdr's palette, then paste it to an agent like Claude Code."
+      " An update is available: close this, choose “Pokemon: copy the update line” in Herdr's palette, then paste it to an agent like Claude Code."
     return `Version ${own}.${isOld ? news + together() : ''}`
   },
   /** Once the line for an agent is copied. */

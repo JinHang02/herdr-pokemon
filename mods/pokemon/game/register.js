@@ -573,14 +573,24 @@ async function fetchText($                 , url        ) {
   return Promise.race([$.http.fetch(url), timeout])
 }
 
-const isJson = (text        ) => {
+// Null for no JSON.
+const jsonIn = (text        )          => {
   try {
-    JSON.parse(text)
-    return true
+    return JSON.parse(text)
   } catch {
-    return false
+    return null
   }
 }
+const isEntry = (text        ) => isObject(jsonIn(text))
+// Names become file paths and URLs: only plain lowercase names and forms are kept.
+const listIn = (text        )            => {
+  const raw = jsonIn(text)
+  return (Array.isArray(raw) ? raw : []).flatMap((p                                            ) =>
+    isName(p?.name) && Array.isArray(p.forms) ? [{ name: p.name, forms: p.forms.filter(isName) }] : [],
+  )
+}
+// One with nobody in it would be kept for 30 days, and no Pokémon come by until then.
+const hasSpecies = (text        ) => listIn(text).length > 0
 // An answer with no chain in it is a broken one, and so is one with a name no Pokémon, type or item could have: they are
 // shown.
 const isChain = (text        ) => {
@@ -641,16 +651,9 @@ function loadSpecies($                 )                     {
 }
 
 async function downloadSpecies($                 )                     {
-  const res = await cachedFetch($, `${BASE}/pokemon.json`, 'pokemon.json', isJson, LIST_MAX_AGE_MS)
+  const res = await cachedFetch($, `${BASE}/pokemon.json`, 'pokemon.json', hasSpecies, LIST_MAX_AGE_MS)
   if (!res.ok) throw new Error(`pokemon list: HTTP ${res.status}`)
-  // Names become file paths and URLs: only plain lowercase names and forms are kept.
-  const raw = JSON.parse(res.text)           
-  const list = (Array.isArray(raw) ? raw : []).flatMap((p                                     ) =>
-    isName(p.name) && Array.isArray(p.forms) ? [{ name: p.name, forms: p.forms.filter(isName) }] : [],
-  )
-  if (!list.length) throw new Error('pokemon list: empty')
-  species = list
-  return species
+  return (species = listIn(res.text))
 }
 
 class NoSprite extends Error {}
@@ -1201,7 +1204,8 @@ async function nicknameCommand($                 , args        )                
   const named = words.length > 1 && (typeof whole === 'string' || isModifier)
   const spot = named ? pickIn(save, words.slice(0, -1).join(' '), ['party', 'box'], 'nickname ') : whole
   // More than one word for a name: its rule says so, where `old Big Bob` would be told that there is no old Big.
-  for (let n = words.length - 2; typeof spot === 'string' && n > 0; n--) {
+  // No one is called by more than a dozen words, and a pasted page would take a full box longer than Herdr lets it.
+  for (let n = Math.min(12, words.length - 2); typeof spot === 'string' && n > 0; n--) {
     const found = pickIn(save, words.slice(0, n).join(' '), ['party', 'box'], 'nickname ')
     if (typeof found !== 'string') return setNickname($, found.member.id, words.slice(n).join(' '))
   }
@@ -1608,7 +1612,7 @@ async function evolutionsOf($                 , member        )                 
     $,
     `${POKEAPI}/pokemon-species/${member.species}`,
     `pokeapi/species-${member.species}.json`,
-    isJson,
+    isEntry,
   )
   // A species PokeAPI doesn't have (the sprite list ahead of it): no evolutions, stored once, never asked every minute.
   if (res.status === 404) return { stages: [], genderRate: undefined }
@@ -2271,7 +2275,7 @@ function fitWild(mon     )         {
 
 // A species' capture rate, from the PokeAPI entry its evolution data comes from (and is cached with).
 async function captureRateOf($                 , name        )                  {
-  const res = await cachedFetch($, `${POKEAPI}/pokemon-species/${name}`, `pokeapi/species-${name}.json`, isJson)
+  const res = await cachedFetch($, `${POKEAPI}/pokemon-species/${name}`, `pokeapi/species-${name}.json`, isEntry)
   const rate = res.ok ? (JSON.parse(res.text)                              ).capture_rate : undefined
   return typeof rate === 'number' && Number.isFinite(rate) ? rate : DEFAULT_RATE
 }
@@ -3149,7 +3153,7 @@ async function toPrompt($                 , more        ) {
 const notShowing = () =>
   save.isOff
     ? 'your Pokémon are resting. To bring them back, use the command: /pokemon on.'
-    : "it isn't showing here. Show it with Pokémon: hide / show in the palette."
+    : "it isn't showing here. Show it with Pokemon: hide / show in the palette."
 
 // Why the Mart can't open now, or null when it can.
 function martRefusal()                {

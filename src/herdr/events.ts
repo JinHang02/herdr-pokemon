@@ -5,7 +5,7 @@ import { XP } from '../game/save'
 import { folderKey } from '../hook/folder'
 import type { Outcome, Shown } from '../hook/outcome'
 import type { Seen } from './feed'
-import { isSameCommit, KEPT } from './owed'
+import { isSameCommit, KEPT, paidIn } from './owed'
 
 const FILE = 'events.jsonl'
 // Where a hook puts the full one.
@@ -116,7 +116,7 @@ function markOf(stored: any): Mark {
     ...(typeof head === 'string' && Number.isSafeInteger(offset) && offset >= 0
       ? { head, offset }
       : { head: '', offset: 0 }),
-    paid: Array.isArray(paid) ? paid.filter(id => /^[0-9a-f]{7,64}$/.test(id)) : [],
+    paid: paidIn(paid),
     helped: Array.isArray(helped) ? helped.filter(h => Number.isSafeInteger(h?.t)) : [],
     ...(waiting.length && { unlisted: waiting }),
     ...(isOld === true && { isOld }),

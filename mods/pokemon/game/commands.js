@@ -155,7 +155,7 @@ export const insideBox = (text        ) =>
  * the line would be typed to an agent.
  */
 export const outsideBox = (text        ) =>
-  text.replace(/(?<!\S)\/(?:pokemon(?:-play)?|(pokedex)) (?=\S)/g, (_, dex) => `Pokémon… › ${dex ? 'dex ' : ''}`)
+  text.replace(/(?<!\S)\/(?:pokemon(?:-play)?|(pokedex)) (?=\S)/g, (_, dex) => `Pokemon… › ${dex ? 'dex ' : ''}`)
 
 const USAGE_COLUMNS = 19
 const line = (s     ) => `  ${s.usage.padEnd(USAGE_COLUMNS)}  ${s.about}`

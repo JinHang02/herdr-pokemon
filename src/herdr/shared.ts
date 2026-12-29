@@ -348,7 +348,7 @@ export async function findHome(io: Io, onAway: (why: Away) => void, core = creat
       if (wish?.do === 'share' && !pointer) {
         await share()
         isHere = true
-        say('Your party is shared. On each other computer, choose “Pokémon: use a shared party”.')
+        say('Your party is shared. On each other computer, choose “Pokemon: use a shared party”.')
       } else if (wish?.do === 'use' && !isHere && wish.id) {
         pointer = { id: wish.id, name: wish.name ?? wish.id }
         isStamped = false
@@ -414,13 +414,13 @@ export async function findHome(io: Io, onAway: (why: Away) => void, core = creat
 
 /** Why the game waits, in words for the person. @param name the machine's, null for this one. */
 export function noticeOf({ kind }: Away, name: string | null): string {
-  const own = "To play with this computer's own: “Pokémon: stop sharing”."
+  const own = "To play with this computer's own: “Pokemon: stop sharing”."
   if (kind === 'gone')
     return name
       ? `${name} no longer shares a party. ${own}`
-      : 'The shared party on this computer is gone. To go back to your own: “Pokémon: stop sharing”.'
+      : 'The shared party on this computer is gone. To go back to your own: “Pokemon: stop sharing”.'
   if (kind === 'machine_unknown')
-    return `Herdr doesn't know ${name} any more. Add it again, or “Pokémon: stop sharing”.`
+    return `Herdr doesn't know ${name} any more. Add it again, or “Pokemon: stop sharing”.`
   if (kind === 'needs_login') return `${name} needs a login. In a terminal: hc machine login ${name}`
   if (kind === 'needs_update') return `Update Herdr on ${name ? `${name} and here` : 'this computer'}.`
   if (kind === 'too-new') return 'Update the mod on this computer.'
@@ -496,17 +496,17 @@ export function sharePages(
           if (wish?.isOwn) return no(UNSTOPPED)
           if (pointer)
             return no(
-              `This computer plays with the party on ${pointer.name}. To share its own, “Pokémon: stop sharing” first.`,
+              `This computer plays with the party on ${pointer.name}. To share its own, “Pokemon: stop sharing” first.`,
             )
           if (isShared)
-            return no('This party is shared already. On each other computer, choose “Pokémon: use a shared party”.')
+            return no('This party is shared already. On each other computer, choose “Pokemon: use a shared party”.')
           if (!loadSave(own.save).party.length) return no('There is no party on this computer to share yet.')
           // A share waits for it, and the game with it.
           await desk.core().get(null)
           return plan(
             linesOf('This computer', own),
             'Other computers with this mod that are connected to this one can then play with this party, as you do here. This computer keeps it, and has to be on for them.',
-            '“Pokémon: stop sharing” ends it, and the party stays here.',
+            '“Pokemon: stop sharing” ends it, and the party stays here.',
           )
         },
         { do: how },
@@ -542,7 +542,7 @@ export function sharePages(
           if (!store) return plan(linesOf('This computer', own), OLD)
           return plan(
             linesOf('This computer', store),
-            'The party stays here, as it is now. Computers that use it can no longer play with it. “Pokémon: stop sharing” there brings back their own.',
+            'The party stays here, as it is now. Computers that use it can no longer play with it. “Pokemon: stop sharing” there brings back their own.',
           )
         },
         taken,
@@ -561,10 +561,10 @@ export function sharePages(
       async io => {
         const { pointer, isShared, wish: waiting } = await ownOf(io)
         if (waiting?.isOwn) return no(UNSTOPPED)
-        if (isShared) return no('This computer shares its own party. To use another, “Pokémon: stop sharing” first.')
+        if (isShared) return no('This computer shares its own party. To use another, “Pokemon: stop sharing” first.')
         if (pointer)
           return no(
-            `This computer plays with the party on ${pointer.name}. To use another, “Pokémon: stop sharing” first.`,
+            `This computer plays with the party on ${pointer.name}. To use another, “Pokemon: stop sharing” first.`,
           )
         const found: Page[] = []
         const silent: string[] = []
@@ -592,7 +592,7 @@ export function sharePages(
               const { notes, ...rest } = plan(
                 linesOf(name, store),
                 `This computer then shows this party and plays with it. ${name} keeps it: when it can't be reached, your Pokémon wait there.`,
-                `This computer's own party stays as it is, and comes back with “Pokémon: stop sharing”.`,
+                `This computer's own party stays as it is, and comes back with “Pokemon: stop sharing”.`,
               )
               return { ...rest, notes: [...notes, ...missing()] }
             }
@@ -609,8 +609,8 @@ export function sharePages(
         }
         if (!found.length)
           return no(
-            missing(' To share one, choose “Pokémon: share this party” on the computer that has it.').join('\n') ||
-              'No connected computer shares a party. On the computer that has the party, choose “Pokémon: share this party”. Then add that computer here in Settings → Machines and try again.',
+            missing(' To share one, choose “Pokemon: share this party” on the computer that has it.').join('\n') ||
+              'No connected computer shares a party. On the computer that has the party, choose “Pokemon: share this party”. Then add that computer here in Settings → Machines and try again.',
           )
         // Unless a look before this one has put them there.
         if (pages[0]!.id === how) pages.splice(0, 1, ...found)

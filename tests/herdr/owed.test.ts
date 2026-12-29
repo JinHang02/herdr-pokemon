@@ -271,6 +271,51 @@ describe('earned while the computer with the party is away', () => {
   })
 })
 
+describe('with something broken in what is kept', () => {
+  test('a party that says it has had an endless number of payments is paid all the same, and so is each one after it', async () => {
+    const files = using()
+    const b = await herdr(files)
+    await b.pass(5000)
+    await b.turn()
+    const { by } = stored(files).owed
+    for (const paid of [1e308, 2 ** 53, 2 ** 53 - 1]) {
+      const party = theirs()
+      party[`xp:${by}`].paid = paid
+      cores.put('a', { ...cores.get('a').value, store: JSON.stringify(party) })
+      const before = paidIn(theirs()).xp
+      await b.pass(20_000)
+      for (let n = 0; n < 3; n++) await b.turn()
+      await b.pass(20_000)
+      assert.equal(paidIn(theirs()).xp - before, 6, `after ${paid}`)
+      assert.ok(stored(files).owed.n < 100, `${stored(files).owed.n}`)
+    }
+  })
+
+  test('one field of the store that nobody can read keeps no turn, test or commit from being paid', async () => {
+    const broken = [null, -1, 'x', {}]
+    for (const it of broken)
+      for (const own of [
+        ...['sent', 'got', 'n', 'xp', 'work', 'by'].map(key => ({ owed: { [key]: it } })),
+        { owed: { sent: { a: it } } },
+        { owed: it },
+        ...['paid', 'helped', 'unlisted', 'head', 'offset'].map(key => ({ hooks: { [key]: it } })),
+        ...[[''], [1234567], [null]].map(paid => ({ hooks: { paid } })),
+        { hooks: it },
+      ]) {
+        cores.put('a', { ...cores.get('a').value, writers: {}, store: JSON.stringify({ save: theirs().save }) })
+        const b = await herdr(using(own))
+        await b.pass(5000)
+        await b.turn()
+        await b.told({ tests: true })
+        await b.told({ commit: 'abcdef1' })
+        await b.pass(12_000)
+        const was = Number(Number.isInteger((own as any).owed?.xp) && Math.max(0, (own as any).owed.xp))
+        assert.equal(paidIn(theirs()).xp - was, 17, JSON.stringify(own))
+        b.kill()
+      }
+  })
+})
+
 describe('exactly once', () => {
   // 7 XP and a test run that wait in store.json, in one of the ways a crash can leave them.
   const owing = (more = {}) => using({ owed: { by: 'me', n: 5, xp: 7, work: 1, sent: {} }, ...more })
