@@ -65,7 +65,7 @@ const cutName = (text        , ink       , w        ) => words(text, ink).w(w).o
 function share(widths          , room        ) {
   for (const [i, w] of [...widths].sort((a, b) => a - b).entries()) {
     const each = room / (widths.length - i)
-    if (w > each) return Math.floor(each)
+    if (w > each) return Math.max(0, Math.floor(each))
     room -= w
   }
   return Infinity
@@ -90,15 +90,17 @@ export function tagsOf(fight            , { spots, width, height }        , room
     const [name, level] = [width >= 100 ? it.name : '', `Lv ${it.level}`]
     const wide = name ? textWidth(name, 11) : 0
     const last = it.isDown ? textWidth('resting', 11) : 34
-    const rest = 10 + (name ? 5 : 0) + textWidth(level, 11) + 5 + last
+    const rest = (name ? 5 : 0) + textWidth(level, 11) + 5 + last
     return [{ i, it, spot, name, level, wide, rest }]
   })
+  // What is left for the names; less than none, and they stand closer.
+  const left = named.reduce((left, it) => left - it.rest - 12, room - 2)
   const most = share(
     named.map(it => it.wide),
-    named.reduce((left, it) => left - it.rest - 2, room - 2),
+    left,
   )
   const feet = named.map(({ i, it, spot, name, level, wide, rest }) => {
-    const w = rest + Math.min(wide, most)
+    const w = (left < 0 ? 4 : 10) + rest + Math.min(wide, most)
     const says = wide > most ? `${name}, ${level}` : undefined
     const children = [
       ...(name ? [says ? cutName(name, '#ffffff', most) : words(name, '#ffffff')] : []),
@@ -114,7 +116,9 @@ export function tagsOf(fight            , { spots, width, height }        , room
     const { x, up, isSmooth } = spots.foe
     const level = `Lv ${foe.level}`
     const rest = 14 + (foe.isShiny ? 18 : 0) + 5 + textWidth(level, 12.5) + 5 + 52
-    const [wide, most] = [textWidth(foe.name, 12.5), room - 4 - rest]
+    const wide = textWidth(foe.name, 12.5)
+    // On a strip with no room for any of it the start of the name stays, and the bar runs out.
+    const most = Math.max(Math.min(wide, 50), room - 4 - rest)
     const w = rest + Math.min(wide, most)
     const left = Math.max(2, Math.min(room - w - 2, x * P - w / 2))
     const top = Math.max(least, ground - up * P - 20)
