@@ -497,7 +497,7 @@ function sheet(hands: Hands<RegionPlace>): Element {
             ]
           : []),
       ],
-    })
+    }).tooltip(says)
   }
   const three = (list: Partner[], press: (of: Partner) => void) =>
     h_flex()

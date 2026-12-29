@@ -83,6 +83,12 @@ test('the road to the next one, tile by tile, with the right button at each', ()
   assert.deepEqual(panel(sinnoh!, 'galar').main, { label: 'Show Unova', set: { at: 'unova' } })
 })
 
+test('what each tile on the road stands for is told to the pointer too', () => {
+  const { parts } = drawn(region, kanto!, { at: 'johto', q: '' })
+  for (const [i, { says }] of panel(kanto!, 'johto').steps!.entries())
+    assert.deepEqual([parts.get(`step-${i}`).tooltip, parts.get(`step-${i}`).accessibility_label], [[says], [says]])
+})
+
 test('sailing back and forth, here, and why it is off', () => {
   assert.deepEqual(panel(sinnoh!, 'kanto').main, { label: 'Sail to Kanto', act: { do: 'sail', to: 'kanto' } })
   assert.deepEqual(panel(sinnoh!, 'kanto').more, { label: 'Pokédex', go: { to: 'dex', region: 'kanto' } })
