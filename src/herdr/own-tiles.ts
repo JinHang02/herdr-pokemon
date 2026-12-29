@@ -544,7 +544,7 @@ function sheet(hands: Box, title: string, id: string, child?: Element): Element 
       .bg(p.off)
       .hover(s => s.bg(p.line))
       .child(icon('x', 14, p.ink)),
-    { id, label: 'Close', onPress: () => hands.set({ edit: undefined }), radius: 13, isQuick: true },
+    { id, label: 'Close', onPress: () => hands.set({ edit: undefined, alike: undefined }), radius: 13, isQuick: true },
   )
   return v_flex()
     .gap(size.isSmall ? 6 : 10)

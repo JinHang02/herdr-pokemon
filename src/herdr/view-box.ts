@@ -300,7 +300,8 @@ export function actionsOf(s: BoxPlace, desk: Desk): Actions {
   const release = withOff({ label: 'Release…', isBad: true, set: { ask: 'release' } }, off.release)
   const item =
     !isIn || !isStill || !canGrow
-      ? (take ?? (isIn ? { label: 'Give item', set: { edit: 'item' as const, name: undefined } } : undefined))
+      ? (take ??
+        (isIn ? { label: 'Give item', set: { edit: 'item' as const, name: undefined, alike: undefined } } : undefined))
       : undefined
   const { candy } = m
   // What it can become now already is no gain of the level.
@@ -348,7 +349,7 @@ export function actionsOf(s: BoxPlace, desk: Desk): Actions {
     gifts: givable.map(b => ({ label: `${b.name}, ${b.count} in Bag`, act: { do: 'give', id, item: b.id } })),
     name: {
       label: nick ? 'Change nickname' : 'Give nickname',
-      set: { name: nick, sent: undefined, edit: undefined },
+      set: { name: nick, sent: undefined, edit: undefined, alike: undefined },
     },
     release,
     ...(m.number === null ? {} : { dex: { label: 'Open in Pokédex', go: { to: 'dex', ...formAt(m.number, m.form) } } }),
@@ -947,7 +948,7 @@ export function withForm(given: Box, next: Partial<BoxPlace>, make: (hands: Box)
   if (Object.keys(now).length) queueMicrotask(() => given.set(now))
   const m = monOf(desk, s.at)
   const isIn = m?.place === 'party'
-  const form = s.name !== undefined ? 'name' : s.alike ? 'alike' : s.edit === 'evo' || (isIn && s.edit) ? s.edit : ''
+  const form = s.alike ? 'alike' : s.name !== undefined ? 'name' : s.edit === 'evo' || (isIn && s.edit) ? s.edit : ''
   // It was closed, by Escape too: the keyboard is where it was opened.
   if (!form && opened.endsWith(` ${s.at}`)) {
     const was = opened.split(' ')[0]!
@@ -981,8 +982,9 @@ export const box: View<BoxPlace, 'box'> = {
   choose: (s, key) => ({ ...still(s), at: key }),
   question,
   escape(s) {
-    if (s.name !== undefined || s.edit) return { ...s, name: undefined, edit: undefined }
+    // It lies over the others.
     if (s.alike) return { ...s, alike: undefined }
+    if (s.name !== undefined || s.edit) return { ...s, name: undefined, edit: undefined }
     if (s.isAtParty) return { ...s, isAtParty: undefined }
     return s.aim ? { ...s, aim: undefined } : null
   },
