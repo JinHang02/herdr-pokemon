@@ -27,7 +27,7 @@ const views        = { party, dex, box, mart, region }
 const WATCH_MS = 50
 // How often it asks what the save holds and how large the app's window is.
 const LOOK_MS = 250
-// Herdr gives the keys back to the terminal a moment after its palette has closed.
+// Herdr gives the keys back to the terminal a moment after its palette, or what lay over a window, has closed.
 const KEYS_LATE_MS = 600
 // The second click of a double one on a sign doesn't close what the first has opened.
 const DOUBLE_MS = 500
@@ -120,7 +120,8 @@ export class Shell {
   fields = new Map               ()
   room = Ui.room()
   roomSeen = JSON.stringify(this.room)
-  bornAt = Date.now()
+  /** Since when the keyboard is its own: it opened, or what lay over it went. */
+  keysFrom = Date.now()
   lookedAt = -Infinity
   isDirty = false
   drawnAt = Date.now()
@@ -200,7 +201,7 @@ export class Shell {
   watch(cx              ) {
     if (this.isShut || isMoving || shell !== this) return
     const now = Date.now()
-    if (Math.abs(now - this.bornAt) < KEYS_LATE_MS && !this.ui.stops.some(s => s.id === this.ui.at && s.field))
+    if (Math.abs(now - this.keysFrom) < KEYS_LATE_MS && !this.ui.stops.some(s => s.id === this.ui.at && s.field))
       this.ui.handle.focus()
     if (Math.abs(now - this.lookedAt) >= LOOK_MS || windows.doing || windows.isTakingIn) {
       windows.tick()
@@ -214,7 +215,10 @@ export class Shell {
     if (this.cut.isDue(now)) this.isDirty = true
     // What lay over it had the keyboard.
     const isUnder = screenOver() !== null
-    if (this.isUnder && !isUnder) this.ui.go(this.ui.at, cx                                 )
+    if (this.isUnder && !isUnder) {
+      this.keysFrom = now
+      this.ui.go(this.ui.at, cx                                 )
+    }
     this.isUnder = isUnder
     art?.make()
     if (art && this.artSeen !== art.changes()) {

@@ -199,6 +199,21 @@ test('with the clock set back an hour, an open window leaves the keyboard where 
   assert.equal(taken, 0)
 })
 
+test('after an evolution over it a window takes the keyboard again for a moment, as Herdr may hand it on late', () => {
+  open({ to: 'box' })
+  wait(1000)
+  let taken = 0
+  shell!.ui.handle.focus = () => void taken++
+  // What lay over it is gone.
+  shell!.isUnder = true
+  wait(300)
+  assert.ok(taken > 2, `${taken}`)
+  wait(500)
+  taken = 0
+  wait(500)
+  assert.equal(taken, 0, 'then it is left where the person puts it')
+})
+
 test('one that Herdr dropped without a word is asked to close, and opened anew at the next press', () => {
   open({ to: 'box' })
   // However long its timer was silent, as in a Mac asleep, it may live.
