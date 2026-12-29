@@ -446,7 +446,7 @@ test('nobody can tell because the party is away, or something else was saved fir
     await soon()
   }
   for (let n = 0; n < 3; n++) await fails(new Error('Waiting for studio.'))
-  assert.equal(off(), 'Waiting for studio.')
+  assert.deepEqual([off(), w.off], ['Changes are off for now.', 'Waiting for studio.'])
   trouble = null
   const { length } = reads
   later(50)
@@ -533,7 +533,7 @@ test('offline, every act is off with its reason, and looking goes on', () => {
   w.open({ to: 'box' })
   trouble = SCENES.offline.trouble
   w.tick()
-  assert.equal(w.deal({ label: 'Swap', act: swap }).off, trouble!.text)
+  assert.deepEqual([w.deal({ label: 'Swap', act: swap }).off, w.off], ['Changes are off for now.', trouble!.text])
   assert.equal(w.act(swap), false)
   assert.equal(w.deal({ label: 'Pokédex', go: { to: 'dex' } }).off, undefined)
   w.choose('b9')

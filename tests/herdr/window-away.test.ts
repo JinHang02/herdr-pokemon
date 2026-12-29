@@ -88,9 +88,9 @@ test('the party goes away in the middle of a purchase: nothing is asked twice, a
   w.act(buy)
   trouble = AWAY
   later()
-  assert.equal(off(), AWAY.text)
+  assert.deepEqual([off(), w.off], ['Changes are off for now.', AWAY.text])
   await answer(UNSURE)
-  assert.deepEqual([w.line().text, off(), w.act(buy)], [UNSURE.text, AWAY.text, false])
+  assert.deepEqual([w.line().text, off(), w.act(buy)], [UNSURE.text, 'Changes are off for now.', false])
   reads[0]!.fail(new Error('away'))
   await soon()
   // Back, but not read yet.
@@ -300,7 +300,7 @@ test('what leads to a question is off like the act itself, on a button and in a 
   assert.equal(early.off, undefined)
   trouble = AWAY
   later()
-  assert.equal(ask().off, 'Waiting for studio.')
+  assert.equal(ask().off, 'Changes are off for now.')
   early.onPress(null as any)
   assert.equal(w.question(), null, 'pressed before it was drawn anew')
   assert.equal(w.deal({ label: 'Rename', set: { q: 'a' } }).off, undefined)
