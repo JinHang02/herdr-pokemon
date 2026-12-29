@@ -698,7 +698,8 @@ const screens = {
 } as Record<string, (columns: number, rows: number, data?: typeof menu) => any>
 
 // What is wrong with a screen in a window of the app: past which side it goes, what it doesn't say, where a press lands.
-function faultsOf(t: TestContext, name: string, draw: (columns: number, rows: number) => any, side: number) {
+// `scale`: of the computer's screen. Herdr makes every part of a drawing whole pixels of it.
+function faultsOf(t: TestContext, name: string, draw: (columns: number, rows: number) => any, side: number, scale = 1) {
   const { width, height } = viewport()
   let shown: any
   let pressed: any
@@ -715,7 +716,9 @@ function faultsOf(t: TestContext, name: string, draw: (columns: number, rows: nu
   if (!cells) faults.push('is not there')
   else {
     const { of } = cells
-    const [across, down] = [of.text_size[0] * 0.6, parseFloat(of.line_height[0])]
+    const [across, down] = [of.text_size[0] * 0.6, parseFloat(of.line_height[0])].map(
+      size => Math.round(size * zoomed * scale) / scale / zoomed,
+    ) as [number, number]
     const { x0, x1, y0, y1 } = shown.box ?? {
       x0: 0,
       y0: 0,
@@ -743,7 +746,8 @@ function faultsOf(t: TestContext, name: string, draw: (columns: number, rows: nu
   views.restore()
   inputs.restore()
   return faults.map(
-    fault => `${name} at ${width} x ${height}, ${zoomed * 100}%, ${side > 0.5 ? 'right' : 'left'}: ${fault}`,
+    fault =>
+      `${name} at ${width} x ${height}, ${Math.round(zoomed * 100)}%, ${side > 0.5 ? 'right' : 'left'}, scale ${scale}: ${fault}`,
   )
 }
 const sized = (t: TestContext) => {
@@ -765,10 +769,12 @@ test('every screen beside the strip is whole in the window, at any zoom', t => {
     [900, 600],
     [640, 480],
   ] as const)
-    for (const zoom of [1, 1.5, 2, 3]) {
-      size(width, height, zoom)
+    // Herdr's own steps, from 50% to 300%, a little beside them as it tells them.
+    for (let tenths = 5; tenths <= 30; tenths++) {
+      size(width, height, Math.fround(tenths / 10))
       for (const [name, draw] of Object.entries(screens))
-        for (const side of [0.2, 0.9]) faults.push(...faultsOf(t as TestContext, name, draw, side))
+        for (const side of [0.2, 0.9])
+          for (const scale of [1, 2]) faults.push(...faultsOf(t as TestContext, name, draw, side, scale))
     }
   assert.deepEqual(faults, [])
 })

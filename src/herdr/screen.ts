@@ -42,11 +42,11 @@ const KEYS_KEPT_MS = 1000
 // As the system's double click.
 const DOUBLE_MS = 500
 
-/** A cell in the app window's pixels: as the zoom asks, or the largest in whole pixels that leaves room for the menu. */
+/** A cell in the app window's whole pixels: as the zoom asks, or the largest that leaves room for the menu. */
 export function cell() {
   const { width, height } = viewport()
   const most = Math.min(width / (MENU.columns + FREE.columns), height / (MENU.rows + FREE.rows) / 2)
-  const across = Math.min(CELL * zoom(), Math.max(1, Math.floor(most)))
+  const across = Math.min(Math.round(CELL * zoom()), Math.max(1, Math.floor(most)))
   return { width: across, height: 2 * across }
 }
 
