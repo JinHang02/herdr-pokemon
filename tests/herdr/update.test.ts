@@ -55,7 +55,7 @@ test('a newer version is told once, a minute after the start, asked for once a d
   assert.doesNotMatch(text, /share/)
   assert.equal(box.actions[text], 'pokemon.update')
   const about = await game.version()
-  assert.match(about, new RegExp(`^Version ${OWN}\\. An update is available: .*“Pokémon: copy the update line”`))
+  assert.match(about, new RegExp(`^Version ${OWN}\\. An update is available: .*“Pokemon: copy the update line”`))
   assert.ok(!about.includes(NEWER))
   for (let hour = 1; hour < 24; hour++) await (hour % 6 ? void (box.later += 60 * MINUTE) : pass(60 * MINUTE))
   assert.equal(asked.length, 1, 'not again within the day')

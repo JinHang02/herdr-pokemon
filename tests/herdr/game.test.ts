@@ -228,7 +228,7 @@ test('a toast says where in Herdr to type what the game asks for, and the box ke
   const answer = await game.command('pokemon', 'nickname')
   assert.match(answer, /\/pokemon nickname <pokémon> <name>/)
   game.toast(answer)
-  assert.match(box.toasts.at(-1)!, /^Whose\? Pokémon… › nickname /)
+  assert.match(box.toasts.at(-1)!, /^Whose\? Pokemon… › nickname /)
 })
 
 test('a scene is ready to draw before it is shown: Herdr stops a render that has more to work out', async t => {
@@ -681,7 +681,7 @@ test('a crossing plays on the first screen there is: the game has been told its 
 })
 
 const WAITING =
-  "Waiting for den. Your Pokémon are safe there, and what your agents earn is kept. To play with this computer's own: “Pokémon: stop sharing”."
+  "Waiting for den. Your Pokémon are safe there, and what your agents earn is kept. To play with this computer's own: “Pokemon: stop sharing”."
 const EVENTS = '/home/.local/state/pokemon-herdr/events.jsonl'
 const agent = (status: Seen['status']): Seen => ({ address: 'a', status, focused: true, folder: null, isLocal: true })
 

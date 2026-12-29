@@ -126,12 +126,12 @@ const GLOW_SIZE = 16
 const GLOW_RING: [number, number] = [6.2, 7.6]
 
 const LOOK_HINT = '  ← → or hover to look · click or Enter on a ball to choose it'
-const TYPED_HINT = ' · Pokémon… › choose <name>'
+const TYPED_HINT = ' · Pokemon… › choose <name>'
 const SHORT_LOOK_HINT = '  click or Enter on a ball'
 const IDLE_HINT = '  Click a ball to choose it · ✕ later'
 const LOOK_MESSAGE = 'Three Poké Balls! Look at each, then choose one.'
-const CHOOSE_HINT = 'click, or Pokémon… › choose <name>'
-const KEEP_HINT = 'click, or Pokémon… › keep or fresh'
+const CHOOSE_HINT = 'click, or Pokemon… › choose <name>'
+const KEEP_HINT = 'click, or Pokemon… › keep or fresh'
 const ANSWER_HINT = 'Enter Yes · n No'
 
 export const width = (text: string) => [...text].length
@@ -668,7 +668,7 @@ function confirmView(d: Extract<Dialog, { kind: 'fresh' }>, columns: number, row
   const isFull = lineWidth(warning ? fullButtons : fullButtons.slice(0, 2)) <= columns
   const buttons: Block = { first: isFull ? fullButtons : shortButtons, rest: [] }
   const hint: Block = {
-    first: [{ text: ` click, or Pokémon… › ${d.isRestart ? 'restart' : 'fresh'} yes or no`, fg: PINK, bg: RED }],
+    first: [{ text: ` click, or Pokemon… › ${d.isRestart ? 'restart' : 'fresh'} yes or no`, fg: PINK, bg: RED }],
     rest: [],
     isPinned: true,
   }

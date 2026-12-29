@@ -696,7 +696,7 @@ test('the hint rows name the typed answers, not ctrl+x tab', SLOW, async ($, on)
   await play($, on, undefined, net())
   const band = await mountBand($)
   const text = textOf(await dialogOf(band))
-  expect(text).toContain('Pokémon… › choose')
+  expect(text).toContain('Pokemon… › choose')
   expect(text).not.toContain('ctrl+x')
 })
 

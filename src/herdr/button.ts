@@ -39,7 +39,7 @@ export const labelOf = (strip: Strip) => (strip && !strip.hidden ? 'Hide Pokémo
 export function pressBall(strip: Strip) {
   if (strip?.id) run(strip.hidden ? 'layout.show' : 'layout.hide', { id: strip.id })
   else
-    notify({ title: 'There is no Pokémon strip in this layout. “Pokémon: add to my layout” in the palette adds it.' })
+    notify({ title: 'There is no Pokémon strip in this layout. “Pokemon: add to my layout” in the palette adds it.' })
 }
 
 const redOf = (colour: string) => parseInt(colour.slice(1, 3), 16)

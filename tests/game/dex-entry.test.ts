@@ -84,7 +84,7 @@ test(
     const desk = deskFor({ ...emptySave(), dex })
     // The two say it in their own small words, and the page also which region a form is of.
     const bare = (text: string) =>
-      text.replace(/ after Pokémon… › region \w+|,|\b(?:an?|at|with) |\bonly (?=under)/g, '').replace(/ +/g, ' ')
+      text.replace(/ after Pokemon… › region \w+|,|\b(?:an?|at|with) |\bonly (?=under)/g, '').replace(/ +/g, ' ')
     const told = (step: EvoStep, by = step) => `${step.name} (${by.ways.map(w => bare(w.text)).join(' or ')})`
     // A form that evolves as the plain one does has no line on the page: there only the species count.
     const plain = (text: string) => text.replace(/ \([^()]*\)(?= \()/g, '')

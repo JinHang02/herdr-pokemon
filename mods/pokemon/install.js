@@ -140,7 +140,7 @@ async function planFor(io     , herdr      , how           ) {
   }
   if (nodes.some(isStrip))
     return no(
-      'The strip is already in this layout. If you don’t see it, “Pokémon: hide / show” brings it back. To take it out, show it, then choose “Pokémon: remove from my layout”.',
+      'The strip is already in this layout. If you don’t see it, “Pokemon: hide / show” brings it back. To take it out, show it, then choose “Pokemon: remove from my layout”.',
     )
   const next = addTo(tree)
   if (!next)
@@ -163,8 +163,8 @@ async function planFor(io     , herdr      , how           ) {
       : `What goes into the file is shown below. ${stays(tree, text)}`,
     blocks.length > 1 || nodes.some(isBall)
       ? 'Your Pokémon walk in a strip under the terminals. The Poké Ball at the right end of the status row hides and shows it.'
-      : 'Your Pokémon walk in a strip under the terminals. This layout has no status row for the Poké Ball that hides it: “Pokémon: hide / show” in the palette does that.',
-    `“Pokémon: remove from my layout” takes it out again${isShipped ? `, and ${layoutKeys()} steps back to this layout` : ''}.`,
+      : 'Your Pokémon walk in a strip under the terminals. This layout has no status row for the Poké Ball that hides it: “Pokemon: hide / show” in the palette does that.',
+    `“Pokemon: remove from my layout” takes it out again${isShipped ? `, and ${layoutKeys()} steps back to this layout` : ''}.`,
   ]
   return { ...plan, entries: JSON.stringify(blocks, null, 2), notes, text, next: write(next, text), isShipped }
 }

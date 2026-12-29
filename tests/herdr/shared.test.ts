@@ -1200,22 +1200,22 @@ test('each reason to wait has its own words', () => {
   for (const kind of ['silent', 'unavailable'] as const)
     assert.equal(
       said(kind),
-      "Waiting for den. Your Pokémon are safe there, and what your agents earn is kept. To play with this computer's own: “Pokémon: stop sharing”.",
+      "Waiting for den. Your Pokémon are safe there, and what your agents earn is kept. To play with this computer's own: “Pokemon: stop sharing”.",
     )
-  assert.equal(said('gone'), "den no longer shares a party. To play with this computer's own: “Pokémon: stop sharing”.")
-  assert.equal(said('machine_unknown'), "Herdr doesn't know den any more. Add it again, or “Pokémon: stop sharing”.")
+  assert.equal(said('gone'), "den no longer shares a party. To play with this computer's own: “Pokemon: stop sharing”.")
+  assert.equal(said('machine_unknown'), "Herdr doesn't know den any more. Add it again, or “Pokemon: stop sharing”.")
   assert.equal(said('needs_login'), 'den needs a login. In a terminal: hc machine login den')
   assert.equal(said('needs_update'), 'Update Herdr on den and here.')
   assert.equal(said('too-new'), 'Update the mod on this computer.')
   assert.equal(
     said('damaged'),
-    "The party on den can't be read. Nothing there was changed. To play with this computer's own: “Pokémon: stop sharing”.",
+    "The party on den can't be read. Nothing there was changed. To play with this computer's own: “Pokemon: stop sharing”.",
   )
   assert.equal(said('damaged', null), "The party on this computer can't be read. Nothing there was changed.")
   assert.equal(said('needs_update', null), 'Update Herdr on this computer.')
   assert.equal(
     said('gone', null),
-    'The shared party on this computer is gone. To go back to your own: “Pokémon: stop sharing”.',
+    'The shared party on this computer is gone. To go back to your own: “Pokemon: stop sharing”.',
   )
 })
 
@@ -1335,7 +1335,7 @@ describe("the palette's three", () => {
     cores.names = { a: 'den', c: 'attic' }
     cores.isDown = true
     const both = (await dialog('use', eevee()).look()).refusal
-    const how = ' To share one, choose “Pokémon: share this party” on the computer that has it.'
+    const how = ' To share one, choose “Pokemon: share this party” on the computer that has it.'
     assert.equal(both, gone.replace('den', 'den, attic').replace('it is', 'they are') + how)
     cores.isDown = false
     cores.put('c', live())
@@ -1434,7 +1434,7 @@ describe("the palette's three", () => {
     cores = createCores('a', 'b')
     assert.equal(
       await refusal('use', eevee()),
-      'No connected computer shares a party. On the computer that has the party, choose “Pokémon: share this party”. Then add that computer here in Settings → Machines and try again.',
+      'No connected computer shares a party. On the computer that has the party, choose “Pokemon: share this party”. Then add that computer here in Settings → Machines and try again.',
     )
     assert.match(await refusal('stop', eevee()), /^Nothing is shared/)
   })
