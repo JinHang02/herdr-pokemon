@@ -111,8 +111,6 @@ const ITEMS: Record<string, string> = {
 }
 const yen = (n: number) => (n < 1e9 ? `₽${n.toLocaleString('en-US')}` : `₽${Math.floor(n / 1e8) / 10}B`)
 
-const NEWER = 'This one came from a newer version of the game. It is safe here. Update to see it.'
-
 // ── Held against them ──
 
 type Draw = (tab: keyof typeof VIEWS, place: object) => string[]
@@ -138,18 +136,17 @@ const each = (check: (save: Save, says: (...texts: string[]) => void, draw: Draw
   }
 }
 
-test('the Party tells of each its name, level, xp, friendship, time together and item', () =>
+test('the Party tells of each its name, level, xp, friendship and time together, and what the one chosen holds', () =>
   each((save, says, draw) => {
     const texts = draw('party', { at: 'p0' })
     const { heldItem } = save.party[0]!
-    assert.equal(texts.includes('It holds nothing.'), !heldItem)
-    assert.equal(texts.includes(NEWER), heldItem === 'future-orb')
+    assert.equal(texts.includes('Give item'), !heldItem)
+    if (heldItem) assert.ok(texts.includes(ITEMS[heldItem]!), heldItem)
     for (const m of save.party) {
       const what = [...(name(m) === kind(m) ? [] : [kind(m)]), ...types(m)].join(', ')
       says(name(m), `Lv ${level(m)}`, what, toNext(m))
       const friendship = Math.min(100, Math.floor(m.togetherMs! / (HOUR / 10)))
-      const held = m.heldItem ? ITEMS[m.heldItem]! : 'None'
-      says('Friendship', `${friendship}%`, 'Together', span(m.togetherMs!), 'Item', held)
+      says('Friendship', `${friendship}%`, 'Together', span(m.togetherMs!))
     }
     const lines = formatParty(save).split('\n').slice(1)
     for (const [i, m] of save.party.entries())
@@ -159,12 +156,14 @@ test('the Party tells of each its name, level, xp, friendship, time together and
 test('the PC Box counts who is in it, and says of the one chosen who and where it is', () =>
   each((save, says, draw) => {
     const all = save.box ?? []
-    for (const [i, m] of all.entries()) {
+    for (const m of all) {
       const texts = draw('box', { at: m.id })
       says(`${all.length}`, 'of 960')
-      says(`Lv ${level(m)}`, `Box, no.\u00a0${i + 1}`)
+      says(`Lv ${level(m)}`, 'Box')
       assert.ok(
-        texts.includes(`${kind({ ...m, form: 'regular' })}, No. ${`${NAMES.indexOf(m.species) + 1}`.padStart(3, '0')}`),
+        texts.includes(
+          `${name(m) === kind(m) ? '' : `${kind({ ...m, form: 'regular' })}, `}No. ${`${NAMES.indexOf(m.species) + 1}`.padStart(3, '0')}`,
+        ),
       )
     }
     const lines = formatBox(save).split('\n').slice(1)

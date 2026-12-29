@@ -160,7 +160,7 @@ export type Hands<S extends Place> = {
   list(how: { label: string; zone?: string; columns?: number; rowHeight?: number }): Element
   /**
    * The one fixed line that says what will happen, what happened, and has Undo.
-   * @param rest what it says otherwise.
+   * @param rest what it says otherwise; with '' it is there only while there is something to say.
    * @param preview what a press would do, while one is pointed at.
    * @param isPlan `rest` says what is about to be done: only news covers it.
    */

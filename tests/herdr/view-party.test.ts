@@ -19,34 +19,32 @@ const kanto = SCENES.kanto.desk!
 test('every save at every size shows who is there, and free places for the rest', () => {
   for (const [name, desk] of DESKS)
     for (const size of WINDOWS) {
-      const { texts, ids } = drawn(party, desk, at(desk), size)
+      const { texts, ids, parts } = drawn(party, desk, at(desk), size)
       const what = `${name} at ${size}`
       for (const m of desk.party) {
         assert.ok(texts.includes(m.name) && texts.includes(`Lv ${m.level}`), what)
         assert.ok(ids.includes(m.id), what)
-        // In the smallest it is told under the cards, of the one chosen.
-        if (size[0]! > 800 || m === desk.party[0])
-          assert.ok(
-            texts.some(text => text.startsWith(desk.detail(m.id)!.toNext)),
-            what,
-          )
+        // In a small one its bar shows it, and the ⋯ says it.
+        if (size[0]! > 800) assert.ok(texts.includes(desk.detail(m.id)!.toNext), what)
+        assert.ok(parts.get(m.id).accessibility_label[0].includes(desk.detail(m.id)!.toNext), what)
       }
-      const free = texts.filter(text => text.startsWith('A free place.')).length
+      const free = texts.filter(text => text === 'Free place').length
       assert.equal(free, desk.party.length ? MAX_PARTY - desk.party.length : 0, what)
       if (desk.party.length) assert.equal(texts.filter(text => text === 'Lead').length, 1, what)
     }
 })
 
-test('why an item can not be taken is told under Item, once', () => {
+test('why an item can not be taken is told on its tile in short, and in full to a pointer and a screen reader', () => {
   const full = deskFor({ ...SAVES.kanto, bag: { ...SAVES.kanto.bag, 'lucky-egg': 999 } })
   const { id } = full.party.find(m => m.held?.id === 'lucky-egg')!
-  const { texts } = drawn(party, full, at(full, { at: id }), [1180, 780])
-  const parts = ['Grow', 'Item', "Your Bag can't hold another Lucky Egg (999 already).", 'Place']
-  assert.deepEqual(
-    // Each card has a word Item too.
-    texts.slice(texts.indexOf('Grow')).filter(text => parts.includes(text)),
-    parts,
-  )
+  const why = "Your Bag can't hold another Lucky Egg (999 already)."
+  for (const size of WINDOWS) {
+    const { texts, parts } = drawn(party, full, at(full, { at: id }), size)
+    assert.equal(texts.filter(text => /^(Your )?Bag (is )?full$/.test(text)).length, 1, `${size}`)
+    const { tooltip, accessibility_label: says } = parts.get('item')
+    assert.equal(tooltip[0], why)
+    assert.ok(says[0].startsWith('Take Lucky Egg. ') && says[0].endsWith(why), says[0])
+  }
 })
 
 test('no card is lower than its words, with some room under them, at any size', () => {
@@ -166,14 +164,6 @@ test('the name of a species or form is never cut on a Party card, alone or under
   assert.deepEqual([low.size, [...low].slice(0, 20)], [0, []])
 })
 
-test('what is told under the cards begins with a capital, at the highest level too', () => {
-  const top = deskFor({ ...SAVES.kanto, party: [inParty('p0', 'pikachu', 100)] })
-  for (const size of WINDOWS) {
-    const told = drawn(party, top, at(top), size).texts.find(text => text.includes('Together for '))
-    if (told) assert.match(told, /^[A-Z\d]/, `${size}`)
-  }
-})
-
 test('each of the three can be chosen, and all there is to do with it is there and asks for just that', () => {
   for (const [name, desk] of DESKS)
     for (const m of desk.party)
@@ -183,9 +173,11 @@ test('each of the three can be chosen, and all there is to do with it is there a
         const what = `${name}, ${m.name} at ${size}`
         for (const it of desk.party) assert.equal((page.press(it.id) as BoxPlace).at, it.id, what)
         const a = actsOf(s, desk)
-        for (const id of ['lead', 'aim', 'tobox', 'nick', 'release', ...(a.item ? ['item'] : [])])
+        for (const id of ['lead', 'aim', 'tobox', 'more', ...(a.item ? ['item'] : [])])
           assert.ok(page.ids.includes(id), `${what}: ${id}`)
-        assert.equal(page.ids.filter(id => id.startsWith('grow-')).length, a.grow.length, what)
+        const grows = page.ids.filter(id => id.startsWith('grow-')).length
+        // Many are behind one tile where there is no room; one held back by its Everstone is let go first.
+        assert.ok(grows === a.grow.length || page.ids.includes('ways') || page.ids.includes('still'), what)
         assert.equal(page.ids.includes('candy'), a.candy !== undefined && a.candy !== null, what)
         // A right click offers the same, and nothing that the PC Box doesn't.
         const labels = party.menu!(s, desk).map(c => c.label)
@@ -202,7 +194,9 @@ test('Evolve names what it leads to, whatever a stone could do too', () => {
   const seen = { slowbro: { seen: 1, first: 1 }, slowking: { seen: 1, first: 1 } }
   const three = [inParty('p0', 'slowpoke', 37), ...save.party.slice(1)]
   const desk = deskFor({ ...save, party: three, dex: { ...save.dex, ...seen } })
-  assert.ok(drawn(party, desk, at(desk)).texts.includes('Evolve into Slowbro'))
+  const { parts, press } = drawn(party, desk, at(desk))
+  assert.deepEqual(parts.get('grow-0').accessibility_label, ['Evolve into Slowbro'])
+  assert.deepEqual(press('grow-0'), { set: { ask: 'evolve 80 regular' } })
 })
 
 test('the keyboard is with the one chosen once the part that had it is gone', () => {
@@ -215,24 +209,23 @@ test('the keyboard is with the one chosen once the part that had it is gone', ()
   assert.equal(ui.at, 'p1')
 })
 
-test('what is told of it is told once', () => {
+test('while they rest the candy says so in a word, and no sentence is on the page', () => {
   const desk = SCENES.resting.desk!
-  const { texts } = drawn(party, desk, at(desk, { at: 'p1' }))
-  assert.equal(texts.filter(text => text === 'Your Pokémon are resting.').length, 1)
-})
-
-test('while they rest a small window keeps the room for the buttons, and tells the rest where it says so', () => {
-  const desk = SCENES.resting.desk!
-  for (const size of WINDOWS) assert.equal(drawn(party, desk, at(desk), size).lines.length, size[0] > 800 ? 1 : 0)
-  assert.equal(drawn(party, kanto, at(kanto), WINDOWS[0]).lines.length, 1)
-})
-
-test('that a Rare Candy is gone for good is told in every window, once, and not where news takes its place', () => {
-  const isWarning = (text: string) => /Rare Candy: .*can't be undone/.test(text)
   for (const size of WINDOWS) {
-    const { texts, lines } = drawn(party, kanto, at(kanto), size)
-    assert.equal(texts.filter(isWarning).length, 1, `${size}`)
-    assert.ok(!lines.some(isWarning), `${size}`)
+    const { texts, lines, parts } = drawn(party, desk, at(desk, { at: 'p1' }), size)
+    assert.equal(texts.filter(text => text === 'Resting').length, 1, `${size}`)
+    assert.match(parts.get('candy').accessibility_label[0], /\. Your Pokémon are resting\.$/)
+    // The line itself says that they rest.
+    assert.deepEqual(lines, [''], `${size}`)
+  }
+})
+
+test('that a Rare Candy is gone for good is told on its tile before it is used, and is no text on the page', () => {
+  const told = "Becomes Lv 25. You have 3. This can't be undone."
+  for (const size of WINDOWS) {
+    const { texts, parts, lines } = drawn(party, kanto, at(kanto), size)
+    assert.deepEqual(parts.get('candy').accessibility_label, [`Use Rare Candy. ${told}`])
+    assert.ok(![...texts, ...lines].some(text => text.includes('undone')), `${size}`)
   }
 })
 

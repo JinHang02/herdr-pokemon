@@ -20,6 +20,11 @@ export default async function (box) {
       .join()
   const of = id => [...saved().party, ...saved().box].find(m => m.id === id)
   const idle = check => desk(d => !d.isWaiting && check(d))
+  // Tab to the ⋯, which opens on the nickname.
+  const more = async () => {
+    for (let n = 0; n < 40 && now().desk.at !== 'more'; n++) await ask('key', 'tab')
+    await ask('key', 'enter')
+  }
   await open()
 
   // The lead is chosen and has the keyboard; the arrow keys go to the others, and Enter chooses.
@@ -83,17 +88,22 @@ export default async function (box) {
   await isSaved(() => Boolean(of('p0').heldItem))
 
   // A nickname, letter by letter, and Enter.
-  await idle(d => d.parts.includes('nick'))
-  await ask('press', 'nick')
+  // Behind the ⋯, with the keys on it.
+  await idle(d => d.parts.includes('more'))
+  await more()
+  await look('more')
+  await ask('key', 'enter')
   await desk(d => d.at === 'name')
   await type('Blaze')
   await look('name')
   await ask('key', 'enter')
   await isSaved(() => of('p0').nickname === 'Blaze')
-  await idle(d => !d.parts.includes('name'))
+  await idle(d => !d.parts.includes('name') && d.at === 'more')
 
   // Its questions: No changes nothing, Yes evolves.
-  await ask('press', 'release')
+  await more()
+  await ask('key', 'end')
+  await ask('key', 'enter')
   await desk(d => d.question === 'Release Blaze, Lv\u00a024?')
   await look('release')
   await ask('key', 'escape')
@@ -126,14 +136,16 @@ export default async function (box) {
   await ask('menu', 'lead')
   await isSaved(() => order() === 'p2,p0,p1')
   await idle(d => d.s.at === 'p2')
-  await ask('press', 'over')
+  await ask('menu', 'Pokédex')
   await desk(d => d.tab === 'dex' && d.s.at === '26')
   await ask('press', 'back')
   await desk(d => d.tab === 'party' && d.s.at === 'p2')
 
   await resize('small')
   await look('small')
-  await ask('press', 'nick')
+  await more()
+  await look('small-more')
+  await ask('key', 'enter')
   await look('small-name')
   await ask('key', 'escape')
   await resize('normal')

@@ -80,7 +80,7 @@ export default async function (box) {
   // Named there while its release is asked about here: it stays, and the window has the new name.
   await ask('press', 'tab-box')
   await ask('choose', 'x7')
-  await ask('press', 'release')
+  await ask('menu', 'Release')
   await desk(d => d.question)
   there(s => (s.box.find(m => m.id === 'x7').nickname = 'Tom'))
   await ask('press', 'yes')

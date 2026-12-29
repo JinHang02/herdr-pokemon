@@ -59,13 +59,16 @@ export type TileProps = {
   onPress?: Act
   /** Why it can't be used now, in words. */
   off?: string
+  /** The one thing to do now: on the page's own colour. */
+  isMain?: boolean
   /** Its share of the room in a row or column; without it, it is as large as what is in it. */
   grow?: number
 }
 /** The inner box on a card or side, with what is in it in the middle. Its row needs `items_stretch`. */
-export function tile(ui: Ui, { id, label = '', children, onPress, off, grow }: TileProps): Element {
+export function tile(ui: Ui, { id, label = '', children, onPress, off, isMain, grow }: TileProps): Element {
   const { p, size } = ui
   const radius = size.isSmall ? 14 : 18
+  const main = isMain && !off ? p.family[ui.family] : undefined
   const el = v_flex()
     .min_w(0)
     .p(size.isSmall ? 6 : 10)
@@ -74,8 +77,8 @@ export function tile(ui: Ui, { id, label = '', children, onPress, off, grow }: T
     .justify_center()
     .text_center()
     .rounded(radius)
-    .bg(p.ground)
-    .text_color(off ? p.muted : p.ink)
+    .bg(main?.fill ?? p.ground)
+    .text_color(off ? p.muted : (main?.ink ?? p.ink))
     .text_size(size.text.body)
     .line_height(size.isSmall ? '16px' : '18px')
     .font_bold()
@@ -85,7 +88,7 @@ export function tile(ui: Ui, { id, label = '', children, onPress, off, grow }: T
   if (onPress)
     return pressable(
       ui,
-      el.when(!off, el => el.hover(s => s.bg(p.off))),
+      el.when(!off, el => el.hover(s => s.bg(main?.hover ?? p.off))),
       { id: id!, label, onPress, off, radius },
     )
   return el
@@ -117,8 +120,11 @@ export function growthArrow(ui: Ui, { text, item, ink }: { text?: string; item?:
 /** The most an arrow is wide, in a small window and a large one. */
 export const ARROW = [84, 104] as const
 
-/** The ⋯ button at the end of a row, and what it opens over it. */
-export function moreMenu(ui: Ui, { id, items, off }: { id: string; items: MenuItem[]; off?: string }): Element {
+/** The ⋯ button at the end of a row, and what it opens over it. `row`: the one the keys start on. */
+export function moreMenu(
+  ui: Ui,
+  { id, items, row = 0, off }: { id: string; items: MenuItem[]; row?: number; off?: string },
+): Element {
   const { p, size } = ui
   const height = size.isSmall ? 33 : 36
   const el = h_flex()
@@ -130,5 +136,5 @@ export function moreMenu(ui: Ui, { id, items, off }: { id: string; items: MenuIt
     .bg(ui.open === id ? p.line : p.off)
     .when(!off, el => el.hover(s => s.bg(p.line)))
     .child(icon('more', 19, off ? p.muted : p.ink))
-  return opener(ui, el, { id, label: 'More', off, radius: 13, items, anchor: 'bottom_right' })
+  return opener(ui, el, { id, label: 'More', off, radius: 13, items, row, anchor: 'bottom_right' })
 }

@@ -6,7 +6,7 @@ import type { TestContext } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 
 import type { Act, Answer, Desk, Mon } from '../../src/game/desk'
-import { deskOf } from '../../src/game/desk-read'
+import { deskOf, HELD_BACK } from '../../src/game/desk-read'
 import { evolvers } from '../../src/game/evolutions'
 import { isForSale, itemById, itemName, ITEMS } from '../../src/game/items'
 import { speciesName, TIME_TEXT, titleCase, xpForLevel } from '../../src/game/save'
@@ -46,6 +46,7 @@ const K = await import('../../src/herdr/kit')
 const { Windows } = await import('../../src/herdr/window')
 const { actionsOf, badName, box, dropOf, joins, namedBy, nothing, restOf, slotsOf } =
   await import('../../src/herdr/view-box')
+const { waysOf } = await import('../../src/herdr/own-tiles')
 
 const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
 const at = (desk: Desk, more: Partial<BoxPlace> = {}): BoxPlace => ({ ...box.start(desk), ...more })
@@ -237,24 +238,27 @@ test('make lead and move to box, and why not', () => {
   const one = SCENES.onePokemon.desk!
   assert.equal(actionsOf(at(one), one).toBox!.off, 'Your party needs at least one.')
   assert.equal(actionsOf(at(one), one).release.off, 'Your party needs at least one.')
-  assert.equal(restOf(at(one), one, null), "Your party needs at least one, so this one can't move or be released.")
   const full = SCENES.sinnoh.desk!
   assert.match(actionsOf(at(full, { at: 'p1' }), full).toBox!.off!, /^Your box is full/)
-  assert.match(restOf(at(full, { at: 'p1' }), full, null), /^Your box is full/)
   assert.ok(
     slotsOf(at(full), full).every(slot => slot.choice && !slot.choice.off),
     'a swap needs no room',
   )
 })
 
-test('the fixed line says how things stand when nothing has happened', () => {
+test('the fixed line is there for what is about to be done, and says nothing at rest', () => {
   const of = (desk: Desk, more: Partial<BoxPlace> = {}, off: string | null = null) => restOf(at(desk, more), desk, off)
-  assert.equal(of(kanto), 'You can undo a swap.')
-  assert.equal(of(kanto, { at: 'p1' }), 'Swaps and moves can be undone.')
-  assert.equal(of(kanto, {}, 'Changes are off for now.'), 'Changes are off for now.')
-  assert.equal(of(SCENES.roomInParty.desk!), 'There is room in your party.')
-  assert.equal(of(SCENES.newPlayer.desk!), 'Your party is empty.')
-  assert.equal(of(kanto, { at: '' }), 'Your party is up to date.')
+  for (const [name, desk] of DESKS)
+    for (const m of [
+      '',
+      ...all(desk)
+        .slice(0, 9)
+        .map(m => m.id),
+    ])
+      assert.equal(of(desk, { at: m }), '', name)
+  assert.match(of(kanto, { at: 'b93', aim: 'p1' }), /^Mochi Lv 14 joins\. Kakuna Lv 12 goes to the box/)
+  // Why is told in its place.
+  assert.equal(of(kanto, { at: 'b93', aim: 'p1' }, 'Changes are off for now.'), '')
 })
 
 // ── Evolving ──
@@ -330,26 +334,23 @@ test('an evolution that is off stays, and says why: at night, Everstone, resting
   const night = withLead({ species: 'charmander', heldItem: 'everstone', xp: 1e4 })
   const held = actionsOf(at(night, { at: 'p0' }), night)
   assert.match(held.grow[0]!.off!, /Everstone/)
-  assert.ok(held.why.includes(held.grow[0]!.off!))
   const resting = SCENES.resting.desk!
   assert.equal(actionsOf(at(resting, { at: 'p2' }), resting).grow[0]!.off, 'Your Pokémon are resting.')
   const boxed = change(SAVES.kanto, s => ({ box: [{ ...s.box![0]!, id: 'm', species: 'pikachu', nickname: 'Pip' }] }))
   const inBox = actionsOf(at(boxed), boxed)
   assert.deepEqual([inBox.grow, inBox.lacks], [[], []])
-  // Right under how it evolves.
-  assert.deepEqual(inBox.how.slice(1), ['Your Thunder Stone works on Pip. Put it in your party first.'])
-  assert.match(inBox.how[0]!, /^Evolves with/)
-  assert.deepEqual(inBox.why, [])
+  const [way] = waysOf(boxed.detail('m')!, inBox)
+  assert.match(way!.offer.off!, /^Evolves with .*\. Your Thunder Stone works on it\. Put it in your party first\.$/)
 })
 
 test('one in the box whose level has come is said to be ready, not to evolve at a level it is past', () => {
   const boxed = (more: Partial<Member>) => {
     const desk = change(SAVES.kanto, s => ({ box: [{ ...s.box![0]!, id: 'm', species: 'gastly', ...more }] }))
-    return actionsOf(at(desk), desk).how
+    return waysOf(desk.detail('m')!, actionsOf(at(desk), desk)).map(way => way.offer.off)
   }
   assert.deepEqual(boxed({ xp: 25 ** 3 * 2 }), ['Ready to evolve. Put it in your party first.'])
   assert.deepEqual(boxed({ xp: 100 }), ['Evolves at Lv 25.'])
-  assert.deepEqual(boxed({ xp: 25 ** 3 * 2, heldItem: 'everstone' }), [])
+  assert.deepEqual(boxed({ xp: 25 ** 3 * 2, heldItem: 'everstone' }), [HELD_BACK])
 })
 
 test('every way that any species evolves by is told, in the party and in the box, with the item and without', () => {
@@ -377,12 +378,12 @@ test('every way that any species evolves by is told, in the party and in the box
               }
               return { bag, dex, party: place === 'party' ? [it] : [s.party[0]!], box: place === 'box' ? [it] : [] }
             })
-            const { grow, lacks, how, why } = actionsOf(at(desk, { at: 'it' }), desk)
-            const told = [...labels(grow), ...labels(lacks), ...how, ...why].join(' | ')
-            for (const text of how) words.add(text)
-            const isReady = how.some(t => t.startsWith('Ready')) || grow.some(c => /^Evolve\b/.test(c.label))
-            if (isReady && stages.length === 1 && how.some(t => t.startsWith('Also')))
-              missing.push(`${species}: told twice`)
+            // As it is spoken on the tile, or on each picture in it.
+            const ways = waysOf(desk.detail('it')!, actionsOf(at(desk, { at: 'it' }), desk))
+            const says = ways.map(({ label, offer: { off } }) => [label, off].filter(Boolean).join('. '))
+            const told = says.join(' | ')
+            for (const text of says) words.add(text)
+            const isReady = ways.some(({ state, item }) => !item && (state === 'now' || state === 'join'))
             for (const [i, { way }] of stages.entries()) {
               if (gender && (only.get(i) ?? gender) !== gender) continue
               // A Shedinja comes along when the level is told.
@@ -417,8 +418,7 @@ test('every way that any species evolves by is told, in the party and in the box
     text => /(holding a.+|friendship.+|Lv \d+ (?:by|at).+)\1/.test(text) || text.split('holding').length > 2,
   )
   assert.deepEqual(twice, [])
-  assert.ok(words.has('Evolves holding a Strawberry Sweet.'))
-  assert.ok(words.has('Also evolves at Lv 37.'))
+  assert.ok(words.size > 500, `${words.size}`)
 })
 
 test('a question that can no longer be asked is none', () => {
@@ -479,6 +479,25 @@ test('a Rare Candy says the level it brings and what comes of it', () => {
   assert.equal(actionsOf(at(kanto), kanto).candy, undefined, 'for the party only')
 })
 
+test('that a Rare Candy is gone for good is said while it is pointed at or has the keys, and gives way to what came of it', async () => {
+  const told = /^Becomes Lv 13.* You have 3\. This can't be undone\.$/
+  const it = open(kanto, { at: 'p1' })
+  assert.equal(it.line, '')
+  it.w.set({ over: 'candy p1' } as Partial<BoxPlace>)
+  it.draw()
+  assert.match(it.line, told)
+  it.w.set({ over: undefined } as Partial<BoxPlace>)
+  it.ui.isByKeys = true
+  it.ui.go('candy', cx)
+  it.draw()
+  assert.match(it.line, told)
+  it.press('candy')
+  it.press('candy')
+  assert.deepEqual(it.asked, [{ do: 'candy', id: 'p1', level: 13 }])
+  await it.answer(kanto)
+  assert.equal(it.line, 'Done.')
+})
+
 test('items: taken from both, given in the party, only those that are held', () => {
   const lead = actionsOf(at(kanto, { at: 'p0' }), kanto)
   assert.deepEqual(lead.item, { label: 'Take Lucky Egg', act: { do: 'take', id: 'p0' } })
@@ -491,7 +510,7 @@ test('items: taken from both, given in the party, only those that are held', () 
   const crammed = change(SAVES.kanto, () => ({ bag: { 'lucky-egg': 999 } }))
   const full = actionsOf(at(crammed, { at: 'p0' }), crammed)
   assert.match(full.item!.off!, /can't hold another Lucky Egg/)
-  assert.equal(full.why.filter(w => /Lucky Egg/.test(w)).length, 1, 'said once, for taking and for releasing')
+  assert.equal(full.release.off, full.item!.off, 'for releasing too')
 })
 
 test('a nickname: what is typed is saved, cleared, or refused with its reason', () => {
@@ -599,8 +618,12 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
   w.set(more)
   const texts: string[] = []
   const pictures: string[] = []
+  const rows = new Map<string, (e: unknown, cx: unknown) => void>()
+  const says = new Map<string, string>()
   const it = {
     pictures,
+    /** What a screen reader says of each part. */
+    says,
     w,
     ui,
     asked,
@@ -670,7 +693,10 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
       ui.begin('box' as Name)
       const parts = box.draw(hands)
       texts.length = 0
+      rows.clear()
       const read = (el: any) => {
+        if (el?.of?.id && el.of.accessibility_label) says.set(el.of.id[0], el.of.accessibility_label[0])
+        if (/^more-\d/.test(el?.of?.id?.[0])) rows.set(el.of.accessibility_label[0], el.of.on_click[0])
         if (typeof el === 'string') texts.push(el)
         else for (const kid of el?.of?.kids ?? el?.kids ?? []) read(kid)
       }
@@ -685,6 +711,15 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
         }),
       )
       return hands
+    },
+    /** By a word of the ⋯ menu. */
+    more(word: RegExp) {
+      if (ui.open !== 'more') it.press('more')
+      const row = [...rows].find(([label]) => word.test(label))
+      assert.ok(row, `${word} in ${[...rows.keys()]}`)
+      clock += 600
+      row[1]({}, cx)
+      it.draw()
     },
     has: (id: string) => ui.stops.some(stop => stop.id === id),
     press(id: string) {
@@ -746,7 +781,7 @@ for (const [name, desk] of DESKS)
           const it = open(desk, { at, ...more }, size)
           const parts = it.ui.stops.map(s => s.id)
           assert.equal(new Set(parts).size, parts.length, parts.join())
-          assert.ok(it.has('search') && it.has('sort') && it.line)
+          assert.ok(it.has('search') && it.has('sort'))
         }
     })
 
@@ -887,7 +922,7 @@ const away = (it: Opened) => {
 const typed = (text: string, before = (_: Opened) => {}) => {
   const it = open(kanto, { at: 'p1' })
   before(it)
-  it.press('nick')
+  it.more(/nickname$/)
   assert.deepEqual([it.s.name, it.ui.at], ['', 'name'])
   it.fields.name!.input.replace(text)
   it.draw()
@@ -906,12 +941,12 @@ test('a nickname: typed, saved by Enter, by its button or by clicking away, and 
     save(it)
     assert.deepEqual([it.asked, it.s.name], [[act], 'Bean'])
     await it.answer(named('Bean'))
-    assert.deepEqual([it.s.name, it.ui.at, it.has('name'), it.line], [undefined, 'nick', false, 'Done.'])
+    assert.deepEqual([it.s.name, it.ui.at, it.has('name'), it.line], [undefined, 'more', false, 'Done.'])
     // Nothing of it is left: neither for Escape nor for an undo.
     assert.equal(box.escape!(it.s), null)
     it.see(kanto)
     assert.equal(it.has('name'), false)
-    it.press('nick')
+    it.more(/nickname$/)
     assert.deepEqual([it.s.name, it.has('name')], ['', true])
   }
   let it = typed('two words')
@@ -919,7 +954,7 @@ test('a nickname: typed, saved by Enter, by its button or by clicking away, and 
   assert.deepEqual([it.asked, it.s.name], [[], 'two words'])
   assert.ok(it.texts.some(text => /one word/.test(text)))
   it.key('escape')
-  assert.deepEqual([it.s.name, it.ui.at, it.asked], [undefined, 'nick', []])
+  assert.deepEqual([it.s.name, it.ui.at, it.asked], [undefined, 'more', []])
   it = typed('')
   away(it)
   assert.deepEqual([it.asked, it.s.name], [[], undefined], 'as it was: nothing is saved')
@@ -935,11 +970,11 @@ for (const id of ['p1', 'b7'])
     }
     pick(/nickname$/)
     assert.equal(it.ui.at, 'name')
-    assert.equal((it.ui.sideScroll as any).to, 2)
+    assert.equal((it.ui.sideScroll as any).to, id === 'p1' ? 2 : 1)
     it.key('b', 'b')
     assert.deepEqual([it.s.q, it.ui.at], ['', 'name'])
     it.key('escape')
-    assert.deepEqual([it.s.name, it.ui.at], [undefined, 'nick'])
+    assert.deepEqual([it.s.name, it.ui.at], [undefined, id === 'p1' ? 'more' : 'nick'])
     if (id !== 'p1') return
     for (const at of ['gift-0', 'tohold', 'noitem']) {
       ;(it.ui.sideScroll as any).to = 0
@@ -981,7 +1016,11 @@ test('nothing of the party that leads to a change is on while the party is away'
   const it = open(kanto, { at: 'p1' })
   it.w.trouble = { text: 'Waiting for the party.' } as any
   it.draw()
-  for (const id of ['aim', 'item', 'nick', 'release']) it.press(id)
+  for (const id of ['aim', 'lead', 'tobox', 'item', 'candy', 'grow-0']) {
+    assert.match(it.says.get(id)!, /\. Waiting for the party\.$/, id)
+    it.press(id)
+  }
+  for (const word of [/nickname/, /^Release/, /evolving/]) it.more(word)
   assert.deepEqual(
     [it.s.aim, it.s.edit, it.s.name, it.s.ask, it.asked],
     [undefined, undefined, undefined, undefined, []],
@@ -1153,12 +1192,13 @@ test('an open question about an evolution stays while that can be done, and is t
   ]
   for (const [name, before, after, phase, stays] of cases) {
     const it = open(at(before, 'day'), { at: 'p0' })
+    if (it.has('ways')) it.press('ways')
     it.press('grow-0')
     const asked = it.w.question()!
     assert.ok(asked, name)
     it.see(at(after, phase))
     assert.deepEqual(it.w.question(), stays ? asked : null, name)
-    assert.equal(it.line, stays ? 'Swaps and moves can be undone.' : 'It has changed since: look again.', name)
+    assert.equal(it.line, stays ? '' : 'It has changed since: look again.', name)
     it.w.yes()
     assert.deepEqual(it.asked, stays ? [asked.act] : [], name)
   }
@@ -1176,16 +1216,26 @@ test('one of many of a kind is compared with the highest dozen, itself among the
     box: Array.from({ length: 30 }, (_, i) => ({ ...s.box![0]!, id: `z${i}`, species: 'zubat', xp: i * 400 })),
   }))
   const it = open(many, { at: 'z0' })
+  assert.ok(it.has('candy') === false && it.has('nick') && !it.has('twin-z0'), 'only when asked for')
+  it.press('alike')
+  assert.equal(it.ui.at, 'twin-z0')
   const twins = it.ui.stops.filter(s => /^twin-/.test(s.id)).map(s => s.id)
   assert.deepEqual([twins.length, twins.at(-1), it.has('twins')], [12, 'twin-z0', true])
   it.press('twin-z29')
-  assert.equal(it.s.at, 'z29')
+  assert.deepEqual([it.s.at, it.has('twin-z29')], ['z29', true], 'the next one is looked at beside them')
+  it.key('escape')
+  assert.deepEqual([it.has('twin-z29'), it.has('nick'), it.ui.at], [false, true, 'alike'])
+  it.press('alike')
+  it.w.choose('p1')
+  it.draw()
+  assert.ok(!it.has('noalike') && it.has('candy'), 'nor with one of another kind')
 })
 
-test('where one is, is said in the same words over its picture and where it is compared', () => {
+test('where each of a kind is, is said where they are compared', () => {
   const twins = change(SAVES.kanto, s => ({ party: [s.party[0]!, s.party[1]!, { ...s.party[1]!, id: 'p2' }] }))
-  const { texts } = open(twins, { at: 'p2' })
-  assert.equal(texts.filter(text => /^Party, no\.\s3$/.test(text)).length, 2)
+  const it = open(twins, { at: 'p2' })
+  it.press('alike')
+  for (const n of [2, 3]) assert.equal(it.texts.filter(text => text === `Party, no.\u00a0${n}`).length, 1)
 })
 
 test('while one is looked for to swap with, what was done to another is told all the same', async () => {
@@ -1193,7 +1243,7 @@ test('while one is looked for to swap with, what was done to another is told all
   const tells = (key: string) =>
     assert.match(it.line, new RegExp(`^${mon(kanto, key).name} Lv \\d+ joins\\. Volt Lv 19 goes to the box`))
   tells('b7')
-  it.press('release')
+  it.more(/^Release/)
   it.w.yes()
   const now = { ...kanto, rev: kanto.rev + 1, box: kanto.box.filter(m => m.id !== 'b7') }
   await it.answer(now, { text: 'Bye bye!', undo: { do: 'lead', id: 'p1' } })
@@ -1273,7 +1323,7 @@ test('release: renamed or moved by another computer while it is asked, it is ref
   const was = mon(kanto, 'b7')
   for (const change of [{ name: 'Rex' }, { place: 'party' as const }, { species: 'jynx' }]) {
     const it = open(kanto, { at: 'b7' })
-    it.press('release')
+    it.more(/^Release/)
     assert.ok(it.w.question())
     const now = deskWith(
       kanto,
@@ -1299,7 +1349,6 @@ test('the first partner is shown once it has joined, and can be used at once', a
   const now = SCENES.onePokemon.desk!
   await it.answer(now)
   assert.ok(!it.texts.includes('Nobody chosen'))
-  assert.ok(it.has('nick'))
-  it.press('nick')
+  it.more(/nickname$/)
   assert.equal(it.s.at, now.party[0]!.id)
 })
