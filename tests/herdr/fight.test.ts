@@ -197,23 +197,89 @@ for (const [what, drop] of [
     }
   })
 
-test('a write that fails for sure pays nothing, says so, and the game goes on', async t => {
-  const { all, cores, comes, fells, idle, advance, calls, xpOf } = await shared(t, strong())
+for (const [why, change] of [
+  ['the core refuses the write', null],
+  ['the party there is no longer shared', { state: 'stopped' }],
+  ['the party there is from a newer mod', { format: FORMAT + 1 }],
+  ['the party there is damaged', { store: '{' }],
+] as const)
+  test(`no XP, and it is said so at once, where ${why}; and the game goes on`, async t => {
+    const { all, cores, comes, opens, hits, until, idle, advance, calls, xpOf } = await shared(
+      t,
+      strong(),
+      {},
+      { ids: ['b'] },
+    )
+    const [it] = all as any
+    await comes(it)
+    await opens(it)
+    const kept = cores.get('a').value
+    if (change) cores.put('a', { ...kept, ...change })
+    else cores.isRefusing = true
+    // What was read last is no longer good.
+    await advance(5500)
+    for (let n = 0; n < 30 && it.glance().plays !== 'wild-faint'; n++) {
+      await hits(it)
+      await until(() => !it.glance().plays || it.glance().plays === 'wild-faint', 'the hits have played')
+    }
+    await until(() => !it.glance().wild, 'it is gone')
+    await idle(it)
+    await advance(3000)
+    const no = "fainted and is gone. No XP: the save can't be written now."
+    assert.deepEqual([told(it, 'is gone').length, told(it, no).length], [1, 1])
+    cores.isRefusing = false
+    if (change) cores.put('a', kept)
+    await advance(30_000)
+    assert.deepEqual([xpOf('charizard'), xpOf('eevee'), told(it, 'is gone').length], [...XP, 1])
+    await calls(it, 'caterpie')
+    assert.equal(it.fight()!.foe!.hp, 100)
+  })
+
+for (const how of ['refused', 'silent'] as const)
+  test(`a line that is already down as it is defeated, and ${how}: the XP come once it is back`, async t => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const { all, cores, line, comes, opens, fells, until, advance, xpOf } = await shared(
+        t,
+        strong(),
+        {},
+        { ids: ['b'], seed },
+      )
+      const [it] = all as any
+      await comes(it)
+      const { level } = it.glance().wild
+      await opens(it)
+      if (how === 'refused') cores.isDown = true
+      else line.cut.b = Infinity
+      // What was read last is good for 5 s: before and after that.
+      await advance(seed * 3000 - 2500)
+      await fells(it)
+      await until(() => !it.glance().wild, 'it is gone')
+      await advance(20_000)
+      assert.deepEqual([told(it, 'The XP follow').length, told(it, 'No XP').length, xpOf('charizard')], [1, 0, XP[0]])
+      cores.isDown = false
+      line.cut.b = 0
+      await advance(60_000)
+      assert.deepEqual([xpOf('charizard'), xpOf('eevee')], paid(level), `seed ${seed}`)
+      assert.equal(told(it, 'is gone').length, 1)
+      t.mock.restoreAll()
+    }
+  })
+
+test('XP that were to follow, and the party there is no longer shared: it is said that none come', async t => {
+  const { all, cores, comes, opens, fells, until, advance, xpOf } = await shared(t, strong(), {}, { ids: ['b'] })
   const [it] = all as any
   await comes(it)
-  const { level } = it.glance().wild
-  cores.dropNext = undefined
+  await opens(it)
   cores.isDown = true
+  await advance(5500)
   await fells(it)
-  await idle(it)
-  await advance(60_000)
+  await until(() => !it.glance().wild, 'it is gone')
+  await advance(5000)
+  assert.equal(told(it, 'The XP follow').length, 1)
+  cores.put('a', { ...cores.get('a').value, state: 'stopped' })
   cores.isDown = false
   await advance(20_000)
-  const isPaid = told(it, `+${level} XP`).length
-  assert.equal(isPaid + told(it, "No XP: the save can't be written now.").length, 1)
-  assert.deepEqual([xpOf('charizard'), xpOf('eevee')], isPaid ? paid(level) : XP)
-  await calls(it, 'caterpie')
-  assert.equal(it.fight()!.foe!.hp, 100)
+  assert.deepEqual([told(it, "No XP: the save can't be written now.").length, xpOf('charizard')], [1, XP[0]])
 })
 
 test('it is defeated while another computer changes the party: those of the party then are paid, once', async t => {

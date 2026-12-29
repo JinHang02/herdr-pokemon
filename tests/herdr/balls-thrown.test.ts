@@ -252,6 +252,23 @@ test('a ball whose write Herdr cut off for good is used up once the game starts 
   }
 })
 
+test('a ball that opens while the line is down already is used up, once, when it is back', async t => {
+  const { all, cores, meets, throws, until, bagOf, advance } = await shared(t, { bag: { 'great-ball': 2 } })
+  const [, b] = all as any
+  b.use('great-ball')
+  await meets(b, 'eevee')
+  cores.isDown = true
+  // What was read last is good for 5 s.
+  await advance(5500)
+  await throws(b, FAILS)
+  await until(() => !b.glance().ball, 'it has opened')
+  await advance(5000)
+  assert.deepEqual([bagOf(), countOf(b, 'great-ball')], [{ 'great-ball': 2 }, 1])
+  cores.isDown = false
+  await advance(20_000)
+  assert.deepEqual([bagOf(), countOf(b, 'great-ball')], [{ 'great-ball': 1 }, 1])
+})
+
 test('two computers throw the last one: both fly, both catches stay, and each is told who had it', async t => {
   const { all, meets, throws, ends, bagOf, caught, until } = await shared(t, { bag: { 'ultra-ball': 1 } }, {})
   const [a, b] = all as any

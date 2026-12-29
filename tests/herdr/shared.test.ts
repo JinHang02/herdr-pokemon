@@ -432,7 +432,7 @@ describe('a write with no answer', () => {
     assert.ok(b.away.length && b.away.every(kind => kind === 'unavailable'))
     assert.equal(saved().bag, undefined)
     // By its name the game tells it from a write that surely failed.
-    assert.deepEqual([new Away('silent', UNSURE).name, new Away('silent').name], ['Unsure', 'Error'])
+    assert.deepEqual([new Away('silent', UNSURE).name, new Away('silent').name], ['Unsure', 'Away'])
   })
 })
 

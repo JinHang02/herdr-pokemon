@@ -687,6 +687,8 @@ function queued<T>(work: () => Promise<T>): Promise<T> {
 const isConflict = (err: unknown) => err instanceof Error && err.name === 'Conflict'
 // The write may have landed, but no answer came.
 const isUnsure = (err: unknown) => err instanceof Error && err.name === 'Unsure'
+// The computer that keeps the party can't be reached just now, and nothing was written.
+const isAway = (err: unknown) => err instanceof Error && err.name === 'Away'
 // `work`, done again on what stands now after a conflict.
 async function again<T>(work: () => Promise<T>): Promise<T> {
   for (let tries = 1; ; tries++)
@@ -2545,7 +2547,7 @@ async function once($: EngineInterface, it: { id: string; isUnknown?: boolean },
       return true
     } catch (err) {
       it.isUnknown ||= isUnsure(err)
-      if (!it.isUnknown) return false
+      if (!it.isUnknown && !isAway(err)) return false
       await $.clock.sleep(1000)
     }
 }
