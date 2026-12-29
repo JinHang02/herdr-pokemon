@@ -319,10 +319,31 @@ test('a command over several lines, and a script of several handed to a shell, a
     expect(classify('Bash', `npm test | ${filter}`, false, 0, 'Tests: 5 passed, 5 total').xp).toBe(0)
 })
 
-test('a subshell whose output goes elsewhere still runs its test', () => {
-  for (const cmd of ['(cd web && npm test) 2>&1', '(cd web; npm test) > out.txt 2>&1', '(npm test) &> "$LOG"'])
+test('a test whose result is hidden inside a script handed to a shell is judged by its summary too', () => {
+  for (const cmd of [
+    `docker compose exec -T web sh -c 'npm test 2>&1 | tail -20'`,
+    `ssh host 'cd app; pytest; echo done'`,
+    `bash -c '(pytest) || true' 2>&1 | cat`,
+  ]) {
+    expect(classify('Bash', cmd, false, 0, '5 passed in 0.1s')).toEqual(cheer)
+    expect(classify('Bash', cmd, false, 0, '1 failed, 4 passed in 0.1s').happenings).toEqual(['tool-error'])
+    expect(classify('Bash', cmd, false, 0, 'collected 5 items')).toEqual(quiet)
+  }
+  // A filter in there hides the failures as one outside does.
+  expect(classify('Bash', `bash -c 'pytest | grep passed'`, false, 0, '5 passed in 0.1s')).toEqual(quiet)
+  expect(classify('Bash', `bash -c 'pytest | head -1'`, false, 0, '5 passed in 0.1s')).toEqual(quiet)
+})
+
+test('a subshell or a quoted script whose output goes elsewhere still runs its test', () => {
+  for (const cmd of ['(cd web && npm test) 2>&1', '(cd web; npm test) > out.txt 2>&1', '(npm test) &> "$LOG"', '(npm test 2>&1)'])
     expect(xpFor(cmd)).toEqual(cheer)
-  for (const cmd of ['(cd web && npm test) 2>&1 | tail -20', '(cd web; pytest -q) 2>&1 | tee out.txt; ls']) {
+  for (const cmd of [
+    '(cd web && npm test) 2>&1 | tail -20',
+    '(cd web; pytest -q) 2>&1 | tee out.txt; ls',
+    `bash -c 'cd web && npm test' 2>&1 | tail -20`,
+    'docker compose exec -T web sh -c "npm test" 2>&1 | tail -20',
+    `ssh host 'cd app && pytest' < /dev/null 2> err.txt | cat`,
+  ]) {
     expect(classify('Bash', cmd, false, 0, '5 passed in 0.1s')).toEqual(cheer)
     expect(classify('Bash', cmd, false, 0, '1 failed, 4 passed in 0.1s').happenings).toEqual(['tool-error'])
   }
