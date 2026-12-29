@@ -130,7 +130,7 @@ export function pressKey(e          , pasted                          )         
     enteredAt = Date.now()
     // The first may have brought the question that the second would say yes to.
     if (isDouble && cells()?.element === 'dialog') return false
-  }
+  } else enteredAt = -Infinity
   if (key) game.input('screen', key)
   return !key
 }

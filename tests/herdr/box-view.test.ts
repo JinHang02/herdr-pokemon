@@ -830,6 +830,10 @@ test('Enter twice at once asks and takes nothing, as a double click; a second En
   clock += 600
   enter()
   assert.deepEqual(pressed, ['return', 'return'])
+  // With another key between them they are two of their own, however fast.
+  pressKey({ key: 'right', modifiers: {} } as any, () => undefined)
+  enter()
+  assert.deepEqual(pressed, ['return', 'return', 'right', 'return'])
 })
 
 test('after a yes to one of several shared parties there is no next one', async () => {
