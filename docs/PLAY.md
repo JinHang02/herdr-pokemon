@@ -110,7 +110,7 @@ The small signs on a card say what they mean when you point at them: a star on g
 | Mythical    | Very rare.       |
 | Ultra Beast | Very rare.       |
 
-The Pokédex page of one you have seen has the badge, its cards have the sign from Uncommon up, and `dex pikachu` in the command box says the word. Of one not seen nothing is told.
+The Pokédex page of one you have seen has the badge, its cards have the sign from Uncommon up, and `dex pikachu` in the command box says the word. The window tells nothing of one not seen; `dex` answers for any you name.
 
 ### When can it come
 
