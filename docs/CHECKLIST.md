@@ -103,7 +103,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Behind the notice nothing plays, and the first picture after it is of now                      | fight:405, 415 (run `fight-share`); game.test:762; beat.test                                 | share-paid                                           | ok        |
 | Shared party: a defeat is paid there once, a catch is kept there without XP                    | fight:360, 362, 372, 374 (run `fight-share`)                                                 | share-defeated, share-caught                         | ok        |
 | Shared party: cut off and back in a fight, it is as hurt as it was                             | fight:440 (run `fight-share`)                                                                | share-goes-on                                        | ok        |
-| Shared party: swapped on the other computer in the middle of a hit                             | fight:452, 454, 455, 464 (run `fight-share`)                                                 | share-swap-NN, share-swapped, share-swapped-moves    | ok        |
+| Shared party: swapped on the other computer in the middle of a hit                             | fight:448, 463, 464, 473 (run `fight-share`)                                                 | share-swap-NN, share-swapped, share-swapped-moves    | ok        |
 | None for one called by a command                                                               | fight:211; tests/herdr/fight.test:118, 132                                                   |                                                      | ok        |
 | It breaks free in a fight: it stays, or flees one time in ten                                  | fight:167, 173; tests/herdr/fight.test:622                                                   | fight-broke-free, fight-fled                         | ok        |
 | A click during a hit or a throw counts right after it                                          | tests/herdr/fight.test:775                                                                   |                                                      | unit only |
@@ -534,7 +534,8 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | By a stone, with a wild one out too                                      | window-party:131, 132, 166, 169, 170 | party-evolves-middle                                              | ok        |
 | Its menu by a right click; to its Pokédex page and back                  | window-party:137, 140, 142           |                                                                   | ok        |
 | In a small window, in light, with one place free, on the first day       | window-party:178                     | party-small, party-small-name, party-light, party-room, party-new | ok        |
-| That a Rare Candy is gone for good is told on its tile before it is used | tests/herdr/view-party.test:232      |                                                                   | unit only |
+| That a Rare Candy is gone for good is told on its tile before it is used | tests/herdr/view-party.test:233      |                                                                   | unit only |
+| What one holds is named whole on its tile, every item at any size        | tests/herdr/view-party.test:290      |                                                                   | unit only |
 | The ⋯ button by keys: Escape closes its menu alone                       | tests/herdr/tiles.test:123           |                                                                   | unit only |
 
 ### Pokédex
