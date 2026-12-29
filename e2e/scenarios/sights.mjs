@@ -441,7 +441,10 @@ export default async function (box) {
     choose: what => ask('choose', what),
     // By the keys, which go on in what it opens.
     async more() {
-      for (let n = 0; n < 60 && w.now().desk.at !== 'more'; n++) await ask('key', 'tab')
+      for (let n = 0, was; n < 60 && (was = w.now().desk.at) !== 'more'; n++) {
+        await ask('key', 'tab')
+        await desk(d => d.at !== was)
+      }
       await ask('key', 'enter')
     },
     async key(name, times = 1) {
