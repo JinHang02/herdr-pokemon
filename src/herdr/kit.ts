@@ -1450,6 +1450,7 @@ export type ArtProps = {
   onOver?: Act
   name: string
   types?: PokemonType[]
+  tags?: { label: string; icon: IconName }[]
   /** Beside the number. */
   badge?: Element | undefined
   facts?: { value: string; label: string; icon?: IconName }[]
@@ -1527,7 +1528,13 @@ export function artwork(ui: Ui, art: ArtProps): Element {
       .font_bold()
       .child(icon(name, 15, paint.field))
       .child(label)
-  const pills = (art.types ?? []).map(type => pill(type[0]!.toUpperCase() + type.slice(1), typeIcon(type)))
+  const tags = (art.tags ?? []).map(tag => pill(tag.label, tag.icon))
+  // There is room for one row of them in the lowest panel: what isn't a type is beside the number.
+  const beside = isLowest && !art.isLow && art.over !== undefined ? tags : []
+  const pills = [
+    ...(art.types ?? []).map(type => pill(type[0]!.toUpperCase() + type.slice(1), typeIcon(type))),
+    ...(beside.length ? [] : tags),
+  ]
   return div()
     .relative()
     .flex_none()
@@ -1575,7 +1582,8 @@ export function artwork(ui: Ui, art: ArtProps): Element {
                       )
                   : div().text_size(size.text.strong).font_semibold().child(art.over!),
               )
-              .when(art.badge !== undefined, el => el.child(art.badge!)),
+              .when(art.badge !== undefined, el => el.child(art.badge!))
+              .children(beside),
           ),
         )
         .child(
