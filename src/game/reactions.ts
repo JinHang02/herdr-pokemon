@@ -260,7 +260,7 @@ function isCutSummary(lines: string[]) {
 export const OMITTED =
   /^(?:\[?\.\.\. (?:\d+ bytes omitted|command output truncated for persistence|\[\d+ characters truncated\]) \.\.\.|\[Showing (?:lines|last) .* of )/m
 function isCut(command: string, output: string) {
-  const ran = split(command).flatMap(p => expand(commandAt(p.text)).map(text => ({ ...p, text })))
+  const ran = split(command).flatMap(p => expand(commandAt(p.text)).map(text => ({ ...p, text: text.replace(/\s+/g, ' ') })))
   const filters = ran.slice(ran.findIndex(p => isTestRun(p.text))).filter(({ text, op }, i, all) => {
     // The end of what git or `ls` prints is none of the tests'.
     const from = op !== '|' && all[i - 1]?.op === '|' ? all[i - 1]!.text : ''
@@ -300,7 +300,7 @@ export type Outcome = { happenings: Happening[]; xp: number; streak: number }
 type Piece = { text: string; op: string }
 
 // Splits a shell command at its operators (`&&`, `||`, `|`, `;`, `&`, newlines), keeping quoted text and
-// `$(...)` whole, so a commit message never splits. A heredoc's body is left out.
+// `$(...)` whole, so a commit message never splits. A heredoc's body and comments are left out.
 function split(command: string): Piece[] {
   const pieces: Piece[] = []
   let text = ''
@@ -311,7 +311,9 @@ function split(command: string): Piece[] {
   for (let i = 0; i < command.length; i++) {
     const c = command[i] ?? ''
     if (c === '\\' && quote !== "'") {
-      text += c + (command[++i] ?? '')
+      const next = command[++i] ?? ''
+      // A line that goes on in the next.
+      if (next !== '\n') text += c + next
       continue
     }
     if (c === '$' && command[i + 1] === '(' && quote !== "'") {
@@ -324,6 +326,13 @@ function split(command: string): Piece[] {
     if (quote) {
       if (c === quote) quote = ''
       text += c
+      continue
+    }
+    // A comment, up to the end of its line: `# Let's test`.
+    if (c === '#' && /^[\s;&|()]?$/.test(text.at(-1) ?? '')) {
+      const end = command.indexOf('\n', i)
+      if (end === -1) break
+      i = end - 1
       continue
     }
     // A here-string (`<<<`) has no body.
@@ -413,7 +422,8 @@ const asElsewhere = (text: string) =>
   text.replace(/^[^\s\\]\S*/, program => program.replaceAll('\\', '/').replace(/\.(?:exe|cmd|bat)$/i, ''))
 
 const commandAt = (text: string) => {
-  let rest = asElsewhere(text.replace(/\s+/g, ' '))
+  // A quoted script keeps its lines.
+  let rest = asElsewhere(words(text).join(' '))
   for (let next = rest.replace(PREFIX, ''); next !== rest; next = rest.replace(PREFIX, '')) rest = asElsewhere(next)
   rest = rest.replace(NODE, 'node ')
   // The `)` closing a subshell: `(cd x && npm test)`.
