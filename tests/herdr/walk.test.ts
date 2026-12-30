@@ -2,7 +2,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { initialStatus, isAsleep, layersOf, newScene, paintedBy, react, step } from '../../src/game/scene'
+import {
+  carryActors,
+  initialStatus,
+  isAsleep,
+  layersOf,
+  newPlace,
+  newScene,
+  paintedBy,
+  react,
+  step,
+} from '../../src/game/scene'
 import type { Layer, Status } from '../../src/game/scene'
 import { CLEAR } from '../../src/game/sprite'
 import { P } from '../../src/herdr/strip'
@@ -76,7 +86,10 @@ test('nobody jumps who stops, falls asleep, or has the edge of the strip pushed 
     if (isAsleep(s)) naps++
     const was = drawn()
     // The edge goes in and out by 80 pixels, one a step.
-    s = step(s, WIDTH - 80 + Math.abs((t % 160) - 80), widths, 0, rand, TOTAL)
+    const width = WIDTH - 80 + Math.abs((t % 160) - 80)
+    // As the strip does when it is drawn: asleep too, all are kept inside.
+    s = { ...s, actors: s.actors.map((a, i) => ({ ...a, x: Math.min(a.x, width - widths[i]!) })) }
+    s = step(s, width, widths, 0, rand, TOTAL)
     for (const [i, x] of drawn().entries()) assert.ok(Math.abs(x - was[i]!) < 2, `${was[i]} to ${x} in a step at ${t}`)
   }
   assert.ok(naps > 100, `${naps} steps asleep`)
@@ -113,4 +126,75 @@ test('a click meets whom it is on where they are seen, between two pixels too', 
       assert.deepEqual(met, c === CLEAR ? null : { party: 0 }, `${x.toFixed(2)}, ${y.toFixed(2)}`)
     })
   }
+})
+
+// How much of the time two of them are over each other, and the most of one that another is over, as a share of it.
+function together(widths: number[], width: number, isWork: boolean, ticks: number) {
+  const rand = dice(7)
+  const keys = widths.map((_, i) => `${i}`)
+  const actors = carryActors([], keys, [], (i, others) => newPlace(i, others, widths, width, rand))
+  let s: Status = { ...initialStatus(), actors }
+  if (isWork) s = react(s, 'turn-start')
+  let [over, most, walked] = [0, 0, 0]
+  for (let t = 0; t < ticks; t++) {
+    const was = s.actors
+    s = step({ ...s, idleTicks: 0, fx: [] }, width, widths, 0, rand, width)
+    let isOver = false
+    s.actors.forEach((a, i) => {
+      const speed = Math.abs(a.x - was[i]!.x)
+      walked += speed
+      assert.ok(a.x >= 0 && a.x <= Math.max(0, width - widths[i]!), `${a.x} of ${width}`)
+      // No faster than it eases, brakes and comes to a stand, unless it turned round.
+      if (a.facing === was[i]!.facing) assert.ok(Math.abs(a.v - was[i]!.v) < 0.181, `${was[i]!.v} to ${a.v} at ${t}`)
+      s.actors.slice(0, i).forEach((b, j) => {
+        const shared = Math.min(a.x + widths[i]!, b.x + widths[j]!) - Math.max(a.x, b.x)
+        if (shared > 0.5) isOver = true
+        most = Math.max(most, shared / Math.min(widths[i]!, widths[j]!))
+      })
+    })
+    if (isOver) over++
+  }
+  return { over: over / ticks, most, perMinute: walked / widths.length / (ticks / 1200) }
+}
+
+test('one to six of them, of any size, keep off each other on a strip with room, and walk all the same', () => {
+  // The largest and the smallest too, at both sizes of the strip.
+  const parties = [
+    [20, 18, 22, 19, 21, 17],
+    [40, 7, 20, 9, 34, 12],
+    [20, 4, 10, 5, 17, 6],
+  ]
+  for (const all of parties)
+    for (let n = 1; n <= 6; n++)
+      for (const width of [48, 90, 136, 430])
+        for (const isWork of [false, true]) {
+          const widths = all.slice(0, n)
+          // With the gaps between them and a few steps for each.
+          if (widths.reduce((sum, w) => sum + w + 5, 0) > width) continue
+          const { over, perMinute } = together(widths, width, isWork, 20_000)
+          const what = `${widths.join()} on ${width}${isWork ? ' at work' : ''}`
+          assert.equal(over, 0, what)
+          assert.ok(perMinute > 40, `${what}: ${perMinute.toFixed(0)} a minute`)
+        }
+})
+
+test('without room for all they stand over each other in part, and nobody is hidden', () => {
+  for (const [widths, width] of [
+    [[20, 18, 22], 48],
+    [[40, 38, 34], 90],
+    [[10, 9, 11], 24],
+  ] as const)
+    for (const isWork of [false, true]) {
+      const { over, most } = together([...widths], width, isWork, 20_000)
+      assert.ok(over > 0 && most < 0.8, `${widths.join()} on ${width}: ${most.toFixed(2)} of one`)
+    }
+})
+
+test('around the campfire each has its own seat, whatever their sizes', () => {
+  const widths = [8, 20, 30, 12]
+  let s: Status = { ...initialStatus(), actors: [0, 90, 60, 30].map(x => newScene(x)), isWorking: true }
+  s = react(s, 'camp-start')
+  for (let t = 0; t < 400; t++) s = step(s, WIDTH, widths, 0, dice(3), TOTAL)
+  const seats = s.actors.map(({ x }, i) => [x, x + widths[i]!] as const).sort((a, b) => a[0] - b[0])
+  seats.slice(1).forEach(([x], i) => assert.ok(x > seats[i]![1], `${seats.join(' | ')}`))
 })

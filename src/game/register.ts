@@ -174,7 +174,7 @@ import {
   isCalm,
   layersOf,
   keepWildIn,
-  newScene,
+  newPlace,
   phaseAt,
   react,
   startWild,
@@ -4717,8 +4717,13 @@ export const register: Register = on => {
       const lefts = mons.map(m => fit(m, budget))
       status = {
         ...status,
-        actors: carryActors(fitted?.keys ?? [], keys, status.actors, i =>
-          newScene(Math.floor(Math.random() * Math.max(1, columns - (lefts[i]?.width ?? 0)))),
+        actors: carryActors(fitted?.keys ?? [], keys, status.actors, (i, others) =>
+          newPlace(
+            i,
+            others,
+            lefts.map(l => l.width),
+            columns,
+          ),
         ),
       }
       // What plays is of places: with others there now it is over. One more behind them changes none.
