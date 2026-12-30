@@ -531,7 +531,7 @@ function faces(hands                  , list              )                     
       const speech = c.says ? `${label}. ${c.says}` : label
       return button(ui, {
         ...how,
-        id: `works-do-${i}`,
+        id: `works-do-${m.id}`,
         label: how.isWaiting ? label : c.short ,
         speech,
         kind: 'main',

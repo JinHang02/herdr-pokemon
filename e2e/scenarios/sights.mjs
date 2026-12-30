@@ -202,7 +202,7 @@ const WALKS = {
       'choose thunder-stone >thunder',
       'press about >about',
       'press about',
-      'press works-do-0 >use',
+      'press works-do-p2 >use',
       'press keep',
       'press count-more >two',
       'press shelves-other >candy',
