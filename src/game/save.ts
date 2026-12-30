@@ -658,6 +658,8 @@ const FORM_NAMES: Record<string, string> = {
   question: '?',
   exclamation: '!',
   phd: 'Ph.D.',
+  // Its id in the sprite list; the games call it so.
+  starter: 'Partner',
   '10': '10%',
   // The giant one stands for the usual one, which has no picture.
   'rapid-strike-gmax': 'Rapid Strike',

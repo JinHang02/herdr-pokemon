@@ -1,5 +1,5 @@
 // What the strip and the windows draw of a Pokémon, for every species and form there is, not a few of them.
-import './stand-in'
+import { drawn } from './stand-in'
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -7,16 +7,19 @@ import { test } from 'node:test'
 import type { FightSigns } from '../../src/game/bout'
 import { deskOf, familyOf } from '../../src/game/desk-read'
 import { isWildForm } from '../../src/game/encounter'
-import { displayName, emptySave } from '../../src/game/save'
+import { displayName, emptySave, formName } from '../../src/game/save'
 import { initialStatus, layersOf, newScene } from '../../src/game/scene'
 import type { Status } from '../../src/game/scene'
 import { SPECIES } from '../../src/game/species-data'
 import { sourcesOf } from '../../src/herdr/art'
 import { FEMALE, FORMS } from '../../src/herdr/art-forms'
+import { widthOf } from '../../src/herdr/look'
+import { boxed, deskFor, saveOf } from '../desk-sample'
 import { creature } from './scenes'
 
 const { drawTags, tagsOf, textWidth } = await import('../../src/herdr/fight-signs')
 const { P, SIZES } = await import('../../src/herdr/strip')
+const { box } = await import('../../src/herdr/view-box')
 const { whereOf } = await import('../../src/herdr/view-dex')
 
 const KINDS = Object.entries(SPECIES).flatMap(([species, { forms }]) =>
@@ -184,6 +187,27 @@ test('the Pokédex reads every species and form as unseen, seen and caught: its 
     }
   }
   assert.deepEqual([wrong.length, wrong.slice(0, 8)], [0, []])
+})
+
+test('with a nickname the PC Box says what each species and form is, form and all, clear of the close button', () => {
+  const lost: string[] = []
+  for (const [n, { species, form, name }] of KINDS.entries()) {
+    const desk = deskFor(saveOf({ party: [], box: [boxed('b', species, 50, { form, nickname: 'Bo' })] }))
+    for (const size of [
+      [480, 307],
+      [640, 410],
+      [1180, 755],
+    ] as [number, number][]) {
+      const { parts, ui } = drawn(box, desk, { ...box.start(desk), at: 'b' }, size)
+      const said = parts.get('over')?.accessibility_label?.[0] ?? ''
+      const number = String(NAMES.indexOf(species) + 1).padStart(3, '0')
+      const isWhole =
+        said === `${name}, No. ${number}` || said === name || (form !== 'regular' && said === formName(form))
+      const room = ui.sideWidth - (ui.size.isSmall ? 14 : 24) - 62
+      if (!isWhole || widthOf(said) * ui.size.text.strong > room) lost.push(`${n} ${name} at ${size[0]}: ${said}`)
+    }
+  }
+  assert.deepEqual([lost.length, lost.slice(0, 8)], [0, []])
 })
 
 test('however narrow the strip, the start of every name over a head is to be read', () => {

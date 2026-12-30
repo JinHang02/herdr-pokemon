@@ -459,18 +459,30 @@ const PIVOT_ODDS = 1 / ticks(7000)
 // Closer to a wall than this, a new stroll heads away from it.
 const WALL_ROOM = 8
 
+// It strolls off from where it is, not on to where it was going before.
+const UP_NEXT: Roam = { kind: 'idle', left: 1, age: 0 }
+
 // Columns kept free between two of the party, and what each has to walk in before they are let closer than that.
 const APART = 2
 const PACING = 3
 
-// How far left and right member `i` may go without coming near the others, or near where they walk to. Each keeps its
-// place in the row. In a strip too narrow for all, they come closer by the same share, so that a part of each shows.
-export function roomOf(i: number, actors: Scene[], widths: number[], width: number): [number, number] {
-  const wide = actors.map((_, j) => (widths[j] ?? 1) + APART)
+/** Whether all of them can stand and walk in `width` without coming near each other. */
+export const hasRoom = (widths: number[], width: number) =>
+  widths.reduce((sum, w) => sum + w + APART + PACING, 0) <= width
+
+// In a strip too narrow for all, they come closer by the same share, so that a part of each shows.
+function shareOf(wide: number[], width: number) {
   const most = Math.max(...wide)
   const rest = wide.reduce((n, w) => n + w, -most)
   const free = Math.max(0, width + APART - most)
-  const share = rest ? Math.min(1, (free - Math.min(free / 2, PACING * actors.length)) / rest) : 1
+  return rest ? Math.min(1, (free - Math.min(free / 2, PACING * wide.length)) / rest) : 1
+}
+
+// How far left and right member `i` may go without coming near the others, or near where they walk to. Each keeps its
+// place in the row.
+export function roomOf(i: number, actors: Scene[], widths: number[], width: number): [number, number] {
+  const wide = actors.map((_, j) => (widths[j] ?? 1) + APART)
+  const share = shareOf(wide, width)
   const own = wide[i]!
   const middle = actors[i]!.x + own / 2
   let [lo, hi] = [0, Math.max(0, width - own + APART)]
@@ -484,6 +496,31 @@ export function roomOf(i: number, actors: Scene[], widths: number[], width: numb
     else hi = Math.min(hi, Math.min(x, to) + wide[j]! / 2 - apart - own / 2)
   })
   return [lo, hi]
+}
+
+/**
+ * All inside a strip that has changed, or whose Pokémon have, and off each other at once, in the same order. If anyone
+ * has to move for it, nobody goes on to where it was walking before.
+ */
+export function setApart(actors: Scene[], widths: number[], width: number): Scene[] {
+  const wide = actors.map((_, i) => (widths[i] ?? 1) + APART)
+  const share = shareOf(wide, width)
+  const middles = actors.map(({ x }, i) => x + wide[i]! / 2)
+  const row = actors.map((_, i) => i).sort((a, b) => middles[a]! - middles[b]!)
+  const apart = (a: number, b: number) => (share * (wide[a]! + wide[b]!)) / 2
+  // Off the one on its left, then back from the right edge.
+  row.forEach((i, n) => {
+    if (n) middles[i] = Math.max(middles[i]!, middles[row[n - 1]!]! + apart(row[n - 1]!, i))
+  })
+  row.reduceRight((next, i, n) => {
+    const most = n < row.length - 1 ? middles[next]! - apart(i, next) : Infinity
+    middles[i] = Math.min(middles[i]!, most, width + APART - wide[i]! / 2)
+    return i
+  }, 0)
+  const places = middles.map((middle, i) => Math.max(0, middle - wide[i]! / 2))
+  return places.every((x, i) => Math.abs(x - actors[i]!.x) < 0.01)
+    ? actors
+    : actors.map((a, i) => ({ ...a, x: places[i]!, v: 0, roam: UP_NEXT }))
 }
 
 // Somewhere for a newcomer, member `i`, clear of those there already (`actors` has holes for who has no place yet), or
@@ -616,9 +653,6 @@ function seat(fire: number, i: number, widths: number[], width: number): number 
   const x = i % 2 === 0 ? fire - SEAT_GAP - w - nearer : fire + FIRE_W + SEAT_GAP + nearer
   return Math.min(Math.max(0, x), Math.max(0, width - w))
 }
-
-// It strolls off from its seat, not on to where it was going before.
-const UP_NEXT: Roam = { kind: 'idle', left: 1, age: 0 }
 
 // One tick toward a seat by the fire, running; once there it sits facing the flames.
 function toSeat(scene: Scene, target: number, w: number, fireMiddle: number): Scene {

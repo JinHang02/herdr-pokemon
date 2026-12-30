@@ -166,6 +166,7 @@ import {
   evolve,
   fleeWild,
   flatten,
+  hasRoom,
   HEADROOM,
   holdWild,
   hopWild,
@@ -177,6 +178,7 @@ import {
   newPlace,
   phaseAt,
   react,
+  setApart,
   startWild,
   step,
   STROLL_EVERY,
@@ -291,7 +293,8 @@ let cacheDir = ''
 
 // `columns`: where the party may go; `total`: the band's picture, the button's corner beyond `columns` included,
 // where only a wild visitor may go.
-let band: { columns: number; rows: number; total: number } | null = null
+// `lefts`: the party's pictures as it was last set apart.
+let band: { columns: number; rows: number; total: number; lefts: Pixels[] } | null = null
 // The scene and what covers it are drawn in two places of their own (`e.place`, 'strip' and 'screen'): the screen's
 // size, for what opens there.
 let placed: { total: number; rows: number } | null = null
@@ -4699,27 +4702,24 @@ export const register: Register = on => {
       return null
     }
     const { Box, Client, Raster } = $.ui.resolve(e)
-    // The party kept out of the button's corner (none on a strip too narrow for both).
     const total = e.props.bodyColumns
-    const button = total > 2 * STRIP_BUTTON_COLUMNS ? STRIP_BUTTON_COLUMNS : 0
-    const columns = total - button
     const headroom = Math.ceil(HEADROOM / 2)
     // The strip's height is its size's own, so its sprites are what fits in `maxRows` at the normal size, or half that.
     const tallest = e.props.maxRows - headroom
     const budget = save.size === 'small' ? Math.ceil(tallest / 2) : tallest
     const keys = mons.map(m => m.key)
     const looks = looksOf(mons)
-    if (!fitted || fitted.budget !== budget || looks !== fitted.looks) {
-      const lefts = mons.map(m => fit(m, budget))
+    const isNew = !fitted || fitted.budget !== budget || looks !== fitted.looks
+    const lefts = isNew ? mons.map(m => fit(m, budget)) : fitted!.lefts
+    const widths = lefts.map(l => l.width)
+    // The party kept out of the button's corner, but on a strip too narrow for both.
+    const beside = total - STRIP_BUTTON_COLUMNS
+    const columns = beside > STRIP_BUTTON_COLUMNS && hasRoom(widths, beside) ? beside : total
+    if (isNew) {
       status = {
         ...status,
         actors: carryActors(fitted?.keys ?? [], keys, status.actors, (i, others) =>
-          newPlace(
-            i,
-            others,
-            lefts.map(l => l.width),
-            columns,
-          ),
+          newPlace(i, others, widths, columns),
         ),
       }
       // What plays is of places: with others there now it is over. One more behind them changes none.
@@ -4737,15 +4737,10 @@ export const register: Register = on => {
       $.ui.toast(wording.leftMenu(menuName))
     }
     const rows = budget + headroom
-    status = {
-      ...status,
-      actors: status.actors.map((a, i) => ({
-        ...a,
-        x: Math.min(a.x, Math.max(0, columns - (fitted?.lefts[i]?.width ?? 0))),
-      })),
-    }
+    if (!band || band.columns !== columns || band.lefts !== lefts)
+      status = { ...status, actors: setApart(status.actors, widths, columns) }
     status = keepWildIn(status, total, wild?.left.width ?? 0)
-    band = { columns, rows, total }
+    band = { columns, rows, total, lefts }
     isButtonHidden = isVisited()
     const wallet = walletProps()
     const region = regionProps(total)
@@ -4756,7 +4751,7 @@ export const register: Register = on => {
       const { columns, rows } = shopSize(props)
       return h(Client, { key, module: './shop.tsx', width: columns, height: rows, props })
     })
-    const scene = layersOf(status, fitted.lefts, columns, rows, lookNow(), total)
+    const scene = layersOf(status, lefts, columns, rows, lookNow(), total)
     return h(Box, null, h(Raster, { key: 'scene', columns: total, rows, scene }), !isButtonHidden && pills)
   })
 }

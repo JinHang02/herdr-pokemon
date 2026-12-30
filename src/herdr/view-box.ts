@@ -8,7 +8,7 @@ import type { Act, Desk, Growth, Mon, MonDetail } from '../game/desk'
 import { isNo, NAMES, no, regionIn, soughtIn } from '../game/desk-read'
 import { growsByItself } from '../game/evolutions'
 import { nicknameError, readNickname } from '../game/nickname'
-import { MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from '../game/save'
+import { formName, MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from '../game/save'
 import type { Save } from '../game/save'
 import {
   artwork,
@@ -32,6 +32,7 @@ import {
   top,
   typeIcon,
 } from './kit'
+import { widthOf } from './look'
 import type { ButtonProps, CardProps, Dragging, Mark, Picture, Spot, Ui } from './kit'
 import { candyTold, gifts, nameRow, placeRow, tiles, twinsSheet, waysSheet } from './own-tiles'
 import { evolveQuestion, formAt, intoName, longName, named, partnerQuestion, placeOf } from './window'
@@ -874,6 +875,14 @@ const bare = (ui: Ui, title: string) =>
     .text_color(paintOf([], ui.p.isDark).ink)
     .child(title)
 
+/** Its number, and of one with a nickname what it is, form and all: as much of that as has room beside the close button. */
+function overOf({ size, sideWidth }: Ui, m: MonDetail): string {
+  const number = `No. ${no(m.number!)}`
+  if (m.name === m.kind) return number
+  const room = sideWidth - (size.isSmall ? 14 : 24) - 62
+  return [`${m.kind}, ${number}`, m.kind].find(text => widthOf(text) * size.text.strong <= room) ?? formName(m.form)
+}
+
 function right(hands: Box, m: MonDetail | undefined, a: Actions | undefined): Element {
   const { desk, s, ui } = hands
   if (!m) {
@@ -897,9 +906,7 @@ function right(hands: Box, m: MonDetail | undefined, a: Actions | undefined): El
   const art = artwork(ui, {
     paint: paintOf(m.types, ui.p.isDark),
     picture: pictureFor(hands, m, ui.size.isSmall ? 123 : 208),
-    over: dex
-      ? `${m.name === m.kind ? '' : `${speciesName(m.species)}, `}No. ${no(m.number!)}`
-      : 'From a newer version',
+    over: dex ? overOf(ui, m) : 'From a newer version',
     ...(dex ? { onOver: hands.deal(dex).onPress } : {}),
     name: m.name,
     types: m.types,

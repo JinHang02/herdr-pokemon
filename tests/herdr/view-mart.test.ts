@@ -189,7 +189,6 @@ test('when an item works is said before it is paid for', () => {
   assert.deepEqual(ware(having({ party, box: [hisui], bag: {} }), 'razor-claw').works.notes, [
     'Sneasel evolves only at night.',
     'Sneasel (Hisui) evolves only by day.',
-    'Any Pokémon can hold it.',
   ])
   // Every one there is, of all the species; a Sweet works at any time.
   const timed = desk.shelf().flatMap(i => labels(ware(desk, i.id).uses).filter(label => label.includes('only ')))
@@ -271,7 +270,7 @@ test('an item is given to the one it works on, and a candy only to one that can 
   const party = [inParty('p0', 'pidgey', 9), inParty('p1', 'sneasel', 100), inParty('p2', 'abra', 9)]
   const desk = having({ party, bag: { 'razor-claw': 1, 'lucky-egg': 1, 'rare-candy': 1 } })
   const gives = (id: string) => labels(ware(desk, id).works.choices)
-  assert.deepEqual(gives('razor-claw'), ['Give to Sneasel', 'Give to Pidgey', 'Give to Abra'])
+  assert.deepEqual(gives('razor-claw'), ['Give to Sneasel'])
   assert.deepEqual(gives('lucky-egg'), ['Give to Pidgey', 'Give to Sneasel', 'Give to Abra'])
   assert.deepEqual(labels(ware(desk, 'rare-candy').works.choices), ['Use on Pidgey', 'Use on Abra'])
   const grown = having({ party: [party[1]!], bag: { 'rare-candy': 1 } })
@@ -520,19 +519,19 @@ test("a ball's page says how it does now, and has the button that takes it into 
   const does = '3 times better from 5\u00a0pm to 5\u00a0am.'
   const top = (n: number, ...signs: string[]) => [...signs, 'Dusk Ball', `${n}`, 'In your Bag', does]
   const why = (it: ReturnType<typeof page>, sign: string) => it.parts.get(`tag-${sign}`)!.accessibility_label[0]
-  assert.deepEqual(dusk({}, FREE_BALL, NOON).page, [...top(0, 'Waits'), ...money])
-  assert.equal(why(dusk({}, FREE_BALL, NOON), 'Waits'), 'It waits for 5 pm.')
+  assert.deepEqual(dusk({}, FREE_BALL, NOON).page, [...top(0, 'Not now'), ...money])
+  assert.equal(why(dusk({}, FREE_BALL, NOON), 'Not now'), 'It waits for 5 pm.')
   assert.deepEqual(dusk({}, FREE_BALL, night).page, [...top(0, 'Good now'), ...money])
   assert.equal(why(dusk({}, FREE_BALL, night), 'Good now'), "Good now: it's night.")
   assert.deepEqual(dusk(FIVE, FREE_BALL, night).page, [...top(2, 'Good now'), 'Use this ball', ...money])
-  assert.deepEqual(dusk(FIVE, 'dusk-ball', NOON).page, [...top(2, 'Waits'), ...money])
-  assert.equal(why(dusk(FIVE, 'dusk-ball', NOON), 'Waits'), 'In use. It waits for 5 pm.')
+  assert.deepEqual(dusk(FIVE, 'dusk-ball', NOON).page, [...top(2, 'Not now'), ...money])
+  assert.equal(why(dusk(FIVE, 'dusk-ball', NOON), 'Not now'), 'In use. It waits for 5 pm.')
   // When it flies, and what becomes of it, is behind the "?".
   assert.ok(page(withBalls(FIVE), 'dusk-ball', undefined, { about: 'dusk-ball' }).texts.includes(RULES))
   // Whoever is out.
   const says = (id: string, moment: Moment) => {
     const { parts } = page(withBalls(FIVE, FREE_BALL, moment), id)
-    return ['Waits', 'Good now'].flatMap(sign => parts.get(`tag-${sign}`)?.accessibility_label ?? [])
+    return ['Not now', 'Good now'].flatMap(sign => parts.get(`tag-${sign}`)?.accessibility_label ?? [])
   }
   const by = (wild: Moment['wild']): Moment => ({ phase: 'day', wild })
   assert.deepEqual(says('net-ball', NOON), ['It waits for Bug and Water types.'])

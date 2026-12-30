@@ -83,10 +83,10 @@ const level = ({ xp }: One) => {
   return at
 }
 const toNext = (m: One) => (level(m) === 100 ? 'max level' : `${4 * level(m) ** 2 - m.xp} xp to Lv ${level(m) + 1}`)
-const ODD: Record<string, string> = { 'nidoran-f': 'Nidoran♀', 'mr-mime': 'Mr. Mime' }
+const ODD: Record<string, string> = { 'nidoran-f': 'Nidoran♀', 'mr-mime': 'Mr. Mime', starter: 'Partner' }
 const kind = ({ species, form }: One) => {
   const words = (text: string) => text.replace(/^.|-./g, c => c.replace('-', ' ').toUpperCase())
-  return (ODD[species] ?? words(species)) + (form === 'regular' ? '' : ` (${words(form)})`)
+  return (ODD[species] ?? words(species)) + (form === 'regular' ? '' : ` (${ODD[form] ?? words(form)})`)
 }
 const name = (m: One) => m.nickname ?? kind(m)
 const types = ({ species, form }: One) =>
@@ -164,7 +164,7 @@ test('the PC Box counts who is in it, and says of the one chosen who and where i
       says(`Lv ${level(m)}`, 'Box')
       assert.ok(
         texts.includes(
-          `${name(m) === kind(m) ? '' : `${kind({ ...m, form: 'regular' })}, `}No. ${`${NAMES.indexOf(m.species) + 1}`.padStart(3, '0')}`,
+          `${name(m) === kind(m) ? '' : `${kind(m)}, `}No. ${`${NAMES.indexOf(m.species) + 1}`.padStart(3, '0')}`,
         ),
       )
     }

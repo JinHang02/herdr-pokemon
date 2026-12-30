@@ -2,8 +2,9 @@ import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
 import { emptySave } from '../../src/game/save'
+import type { Layers } from '../../src/game/scene'
 import { P, SIZES, snapTo } from '../../src/herdr/strip'
-import { begin, cmd, KIT, member, mount } from '../game/world'
+import { begin, cmd, KIT, member, mount, solid } from '../game/world'
 
 const RED = 0xff0000
 const BALL = 0xe3350d
@@ -108,6 +109,44 @@ for (const columns of [26, 47])
       expect([left <= 2, right >= columns - 3]).toEqual([true, true])
     },
   )
+
+test('a new zoom leaves nobody over another where there is room, in a fight too', KIT, async ($, on) => {
+  const { w, strip } = await open($, on)
+  const redraw = async (columns: number) => {
+    await strip.redraw({ maxRows: 14, bodyColumns: columns })
+    const { layers } = (await strip.find({ type: 'Raster' })).props.scene as Layers
+    const party = layers.filter(l => l.who >= 2).map(l => [l.left, l.left + l.img.width] as const)
+    expect(party.length).toBe(3)
+    party.sort((a, b) => a[0] - b[0])
+    return party.slice(1).map(([left], i) => left - party[i]![1])
+  }
+  const wide = async () => Math.min(...(await redraw(400)))
+  for (const isFight of [false, true]) {
+    if (isFight) {
+      await cmd($, 'pokemon-play', 'wild eevee')
+      await w.clock.advance(2500)
+    }
+    for (let i = 0; i < 12; i++) {
+      await w.clock.advance(5000)
+      // Too narrow for all three, then wide again; and one narrow strip with just the room.
+      await redraw(30)
+      expect(await wide()).toBeGreaterThan(-1)
+      await w.clock.advance(5000)
+      expect(Math.min(...(await redraw(110)))).toBeGreaterThan(-1)
+      await wide()
+    }
+  }
+})
+
+test("the money's corner is the party's too where they would stand over each other beside it", KIT, async ($, on) => {
+  await begin($, on, { ...emptySave(), party: three }, solid('255;0;0', 8, 15))
+  await cmd($, 'pokemon', 'party')
+  const { strip } = await mount($, { columns: 56 })
+  const { layers } = (await strip.find({ type: 'Raster' })).props.scene as Layers
+  const lefts = layers.filter(l => l.who >= 2).map(l => l.left)
+  lefts.sort((a, b) => a - b)
+  expect([lefts.length, lefts[1]! - lefts[0]! >= 15, lefts[2]! - lefts[1]! >= 15]).toEqual([3, true, true])
+})
 
 test('the party walks on with the pointer over it and with its menu open', KIT, async ($, on) => {
   const { w, picture, click } = await open($, on)

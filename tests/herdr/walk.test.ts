@@ -11,6 +11,7 @@ import {
   newScene,
   paintedBy,
   react,
+  setApart,
   step,
 } from '../../src/game/scene'
 import type { Layer, Status } from '../../src/game/scene'
@@ -188,6 +189,45 @@ test('without room for all they stand over each other in part, and nobody is hid
       const { over, most } = together([...widths], width, isWork, 20_000)
       assert.ok(over > 0 && most < 0.8, `${widths.join()} on ${width}: ${most.toFixed(2)} of one`)
     }
+})
+
+test('on a strip that has changed they are off each other at once, of every width, and stay so', () => {
+  const rand = dice(11)
+  const roll = (most: number) => Math.floor(rand() * (most + 1))
+  // The widest at the normal size is 42 pixels.
+  for (let own = 3; own <= 42; own++)
+    for (let n = 2; n <= 6; n++)
+      for (const [was, width] of [
+        [430, 260],
+        [430, 60],
+        [60, 430],
+        [90, 44],
+      ] as const) {
+        const widths = Array.from({ length: n }, (_, i) => (i ? 3 + roll(39) : own))
+        // Under way, as the walk leaves them, then all in one heap at the edge or in the middle.
+        const actors = widths.map(w => ({ ...newScene(roll(Math.max(0, was - w))), v: 0.5, facing: 1 as const }))
+        const heap = actors.map(a => ({ ...a, x: Math.floor(width / 2) }))
+        for (const before of [actors, heap]) {
+          const what = `${widths.join()} from ${was} to ${width}`
+          let s: Status = { ...initialStatus(), actors: setApart(before, widths, width), isWorking: true }
+          const hasRoom = widths.reduce((sum, w) => sum + w + 5, 0) <= width
+          for (let t = 0; t < 40; t++) {
+            s.actors.forEach((a, i) => {
+              assert.ok(a.x >= 0 && a.x + widths[i]! <= width + 0.01, `${a.x}: ${what}`)
+              s.actors.slice(0, i).forEach((b, j) => {
+                const middles = Math.abs(a.x + widths[i]! / 2 - b.x - widths[j]! / 2)
+                const shared = (widths[i]! + widths[j]!) / 2 - middles
+                if (hasRoom) assert.ok(shared <= 0.5, `${shared} at ${t}: ${what}`)
+                else if (!t && n <= 3) assert.ok(middles > 0.3, `one on the other: ${what}`)
+              })
+            })
+            s = step(s, width, widths, 0, rand, width)
+          }
+          // Set apart already, nobody moves.
+          const stood = setApart(before, widths, width)
+          assert.equal(setApart(stood, widths, width), stood, what)
+        }
+      }
 })
 
 test('around the campfire each has its own seat, whatever their sizes', () => {

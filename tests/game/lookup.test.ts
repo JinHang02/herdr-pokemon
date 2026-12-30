@@ -1,5 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
+import { displayName, formName } from '../../src/game/save'
+import { SPECIES } from '../../src/game/species-data'
 import { guessItem, lookup, randomPick, readName, slug, spell, typedRest } from '../../src/game/lookup'
 
 const LIST = [
@@ -41,6 +43,22 @@ test("something that isn't a Pokémon, or a form it doesn't have, says so", () =
   expect(lookup(LIST, ['mega', 'taurso'])).toEqual({ error: 'Tauros has no other forms.' })
   expect(lookup(LIST, ['agumon'])).toEqual({ error: 'No Pokémon called "agumon".' })
   expect(lookup(LIST, ['y'])).toEqual({ error: 'No Pokémon called "y".' })
+})
+
+test('every form is found by its id, by the name it is shown by and as an answer spells it, and none is shown as Starter', () => {
+  const list = Object.entries(SPECIES).map(([name, { forms }]) => ({ name, forms: ['regular', ...Object.keys(forms)] }))
+  const lost = list.flatMap(({ name: species, forms }, dex) =>
+    forms.slice(1).flatMap(form => {
+      const ways = [`${species} ${form}`, `${form} ${species}`, displayName(species, form), spell({ species, form })]
+      if (/starter/i.test(ways.slice(2).join())) return [`${species}/${form} is shown as ${ways[2]}`]
+      return ways.filter(text => {
+        const found = readName(list, text)
+        return !('pick' in found && found.pick?.dex === dex && found.pick.form === form)
+      })
+    }),
+  )
+  expect(lost).toEqual([])
+  expect(formName('starter')).toBe('Partner')
 })
 
 test('spells a pick back as the words that select it', () => {

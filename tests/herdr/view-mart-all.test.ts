@@ -70,6 +70,8 @@ test(`for each of the ${NAMES.length} species and its forms, ${KINDS.length} kin
     // By item, over every gender, hour and region: what it was seen to lead to, and what the shop says.
     const became = new Map<string, Set<string>>()
     const told = new Map<string, Set<string>>()
+    // What is held to evolve: to whom of it the Mart offers it, and who evolves by it at any hour.
+    const [offered, evolves] = [new Set<string>(), new Set<string>()]
     for (const region of regions)
       for (const gender of gendersOf(species, form)) {
         // Every other one shiny: its picture is asked for as that.
@@ -107,11 +109,14 @@ test(`for each of the ${NAMES.length} species and its forms, ${KINDS.length} kin
                   wrong.push(`${what}: asked "${asked.text}", got ${now.species}/${now.form}: ${made.text}`)
               }
             } else if (item.kind === 'hold') {
+              const made = run({ do: 'give', id: 'm', item: item.id })
+              after = can(made.save).filter(to => !unaided.includes(to))
               const act = tile && 'act' in tile ? tile.act : undefined
-              const made = act && run(act)
-              if (!made || made.isError || made.save.party[0]!.heldItem !== item.id)
-                wrong.push(`${what}: can't be given`)
-              else after = can(made.save).filter(to => !unaided.includes(to))
+              const isGiven = act && run(act).save.party[0]!.heldItem === item.id
+              if (item.tab === 'For evolving') {
+                if (isGiven) offered.add(`${item.id} ${gender} ${region}`)
+                if (after.length) evolves.add(`${item.id} ${gender} ${region}`)
+              } else if (!isGiven) wrong.push(`${what}: can't be given`)
             } else if (item.kind === 'candy') {
               const act = tile && 'act' in tile ? tile.act : undefined
               const made = act && run(act)
@@ -133,6 +138,8 @@ test(`for each of the ${NAMES.length} species and its forms, ${KINDS.length} kin
           }
         }
       }
+    if ([...offered].sort().join() !== [...evolves].sort().join())
+      wrong.push(`${species}/${form}: to hold it is offered ${[...offered]}, and does something for ${[...evolves]}`)
     for (const [item, to] of became) {
       seen.evolved.add(item)
       seen.pairs += to.size

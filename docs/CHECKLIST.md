@@ -43,7 +43,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | ------------------------------------------------------------ | ------------------------ | ------------------------------------ | ------------ |
 | A click on a Pokémon opens its menu, on another one moves it | menu:36, 47              | menu-rows, menu-moved                | ok           |
 | A click on the sky closes it, on its own one it stays        | menu:53, 64              |                                      | ok           |
-| The clicked one stands still, facing front                   | strip.test:112           | menu-rows                            | not in Herdr |
+| The clicked one stands still, facing front                   | strip.test:151           | menu-rows                            | not in Herdr |
 | SUMMARY                                                      | menu:70                  | menu-summary                         | ok           |
 | ITEM: its pages, by mouse and by key                         | menu:81, 84, 87          | menu-items, menu-items-2             | ok           |
 | ITEM: one it can't use is refused, and kept                  | menu:89, 91              | menu-item-refused                    | ok           |
@@ -220,7 +220,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | `Use this ball`, by keys: the free one again, nothing paid         | window-balls:59, 62               | balls-free-used                              | ok        |
 | By typing: `buy` a ball, which is then in use                      | balls:36                          |                                              | ok        |
 | Just enough ₽ buys one                                             | window-balls:138, 144             | balls-last                                   | ok        |
-| Too little ₽, and no more than 999 of a ball                       | tests/herdr/view-mart.test:595    |                                              | unit only |
+| Too little ₽, and no more than 999 of a ball                       | tests/herdr/view-mart.test:594    |                                              | unit only |
 | A ball is not given to a Pokémon                                   | tests/herdr/balls-thrown.test:572 |                                              | unit only |
 
 ## 8. Regions
@@ -583,7 +583,7 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | No more than the money allows                        | window-mart:59, 67                  | mart-poor                       | ok        |
 | Search over all shelves; nothing found buys nothing  | window-mart:71, 78, 81              | mart-search, mart-nothing       | ok        |
 | A stone used on one of the party, after its question | window-mart:90, 94, 97              | mart-works-on, mart-question    | ok        |
-| A Rare Candy used from its page in the Mart          | tests/herdr/view-mart.test:135, 270 |                                 | unit only |
+| A Rare Candy used from its page in the Mart          | tests/herdr/view-mart.test:135, 269 |                                 | unit only |
 | Links to the Box, the Pokédex and the map, and back  | window-mart:122, 126, 132, 124      |                                 | ok        |
 | A ticket bought, and the crossing from the map       | window-mart:146, 150, 153           | mart-unova-bought, mart-to-sail | ok        |
 
@@ -618,11 +618,11 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | A misspelt name compares few of the 905 names                                                                     | members.test:566                                |         | unit only |
 | A screen that stands still is not drawn again                                                                     | menu:43, screens:59                             |         | ok        |
 | 10 pictures a second at work, 5 strolling, 3.3 asleep                                                             | beat.test:182, 215, 225, 370, 418               |         | unit only |
-| They walk in even steps, finer than a pixel; the landscape is drawn only when it changes, nobody who stands still | beat.test:371, 388, 403, 419, 423, walk.test:48 |         | unit only |
-| Nobody jumps who stops, falls asleep or is pushed by the edge                                                     | walk.test:73                                    |         | unit only |
-| What goes with a Pokémon keeps its place on it, and a click meets who is seen there, between two pixels too       | beat.test:235, walk.test:98, 118                |         | unit only |
+| They walk in even steps, finer than a pixel; the landscape is drawn only when it changes, nobody who stands still | beat.test:371, 388, 403, 419, 423, walk.test:49 |         | unit only |
+| Nobody jumps who stops, falls asleep or is pushed by the edge                                                     | walk.test:74                                    |         | unit only |
+| What goes with a Pokémon keeps its place on it, and a click meets who is seen there, between two pixels too       | beat.test:235, walk.test:99, 119                |         | unit only |
 | Sharp at any zoom: a picture is shown as large as its file                                                        | sheets.test:187                                 |         | unit only |
-| They keep apart where there is room, one to six of any size, at the campfire too; else a part of each shows       | walk.test:160, 181, 193                         |         | unit only |
+| They keep apart where there is room, one to six of any size, after a zoom at once; else a part of each shows      | walk.test:161, 182, 194, 233                    |         | unit only |
 | A part that Herdr stopped drawing is drawn again                                                                  | beat.test:411                                   |         | unit only |
 | 20 a second while a ball flies, moved between them by Herdr; 600 ms also where timers are late                    | beat.test:324, 354, pictures.test:74            |         | unit only |
 | CPU: a visitor and balls, told without a limit                                                                    | cpu-catch                                       |         | to run    |
