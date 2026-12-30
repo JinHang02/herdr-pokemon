@@ -182,7 +182,7 @@ export default async function (box) {
   await look('small')
   await ask('hold', 'p2,p1')
   await look('small-drag')
-  await ask('hold', 'p2,p2')
+  await ask('key', 'escape')
   await ask('letgo', 'now')
   await more()
   await look('small-more')
@@ -194,7 +194,7 @@ export default async function (box) {
   await look('light')
   await ask('hold', 'p2,p0')
   await look('light-drag')
-  await ask('hold', 'p2,p2')
+  await ask('key', 'escape')
   await ask('letgo', 'now')
 
   await anew(SAVES.roomInParty)

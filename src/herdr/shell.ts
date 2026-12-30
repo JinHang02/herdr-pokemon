@@ -500,15 +500,19 @@ export function playDesk(how: string, what: string, char = '') {
     else if (what === 'tab') ui.step(1, cx)
     // By a word of its label.
     else if (how === 'menu') windows.deal(windows.choices().find(c => c.label.includes(what))!).onPress(cx)
-    // One of the party over another, `p2,p0`, and let go.
+    // One of the party over another, `p2,p0`, and let go. The real pointer, its button up, would end it meanwhile.
     else if (how === 'hold') {
       const [from, over] = what.split(',').map(key => ({ zone: 'party', key }))
       const { width, height } = ui.size
       ui.grab(from!, { x: 0, y: 0 })
       ui.moveDrag({ position: { x: 90, y: 90 }, pressed_button: 'left' }, { x: width / 3, y: height / 3 }, cx)
       ui.hover(over!.zone, over!.key, cx)
-    } else if (how === 'letgo') ui.drop(cx)
-    else if (how === 'choose') (windows.choose(what), shell!.shelf.show(what))
+      Object.assign(ui, { moveDrag() {}, hover() {} })
+    } else if (how === 'letgo') {
+      Reflect.deleteProperty(ui, 'moveDrag')
+      Reflect.deleteProperty(ui, 'hover')
+      ui.drop(cx)
+    } else if (how === 'choose') (windows.choose(what), shell!.shelf.show(what))
     else {
       // Herdr gives a letter to the field that has the keyboard.
       const field = char && ui.stops.find(s => s.id === ui.at)?.field
