@@ -1559,6 +1559,45 @@ test('whose place somebody was to take has left the party on another computer: n
     }
 })
 
+test('a choice of a menu that another computer has made impossible says so, and asks nothing later', async () => {
+  let count = 0
+  for (const [name, desk] of DESKS)
+    for (const tab of ['box', 'party'] as const)
+      for (const m of desk.party) {
+        const it = open(desk, { at: m.id }, [960, 640], tab)
+        // As a right click made it, before the change.
+        const asking = it.w.choices().filter(c => 'set' in c && c.set.ask)
+        // Alone in the party, and with nothing left to evolve by.
+        const alone = deskWith(desk, [{ ...m, at: 0 }], desk.box)
+        const now: Desk = {
+          ...alone,
+          detail: id => {
+            const all = alone.detail(id)
+            return all && { ...all, growth: [], off: { release: 'Your party needs at least one.' } }
+          },
+        }
+        it.see(now)
+        clock += 20_000
+        it.see(now)
+        for (const c of asking) {
+          const what = `${name}, ${tab}, ${m.id}: ${c.label}`
+          it.w.deal(c).onPress(cx)
+          it.draw()
+          assert.deepEqual([it.w.question(), it.s.ask], [null, undefined], what)
+          assert.deepEqual(
+            it.w.line(),
+            { text: 'It has changed since: look again.', isBad: true, canUndo: false },
+            what,
+          )
+          it.see({ ...desk, rev: now.rev + 1 })
+          assert.equal(it.w.question(), null, `${what}: nor once it is as it was`)
+          it.see(now)
+          count++
+        }
+      }
+  assert.ok(count > 20, `${count}`)
+})
+
 test('the first partner is picked, then chosen by its name', () => {
   const it = open(SCENES.newPlayer.desk!)
   it.press('partner')

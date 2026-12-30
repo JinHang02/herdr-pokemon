@@ -587,6 +587,8 @@ export class Windows {
     if (!this.desk) return
     const { at } = this.s
     this.change(next)
+    // Asked from a menu that was open while another computer changed what it is about.
+    if (next.ask) this.check()
     if (this.s.at !== at) this.wants ??= { top: this.around.top() }
   }
 
