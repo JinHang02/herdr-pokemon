@@ -24,6 +24,8 @@ export type Props = {
   view?: 'screen' | 'button' | 'connect' | 'desk'
   /** Which of the five windows. */
   to?: Name
+  /** The size it was opened at. */
+  room?: { width: number; height: number }
   how?: How | LayoutHow | Wish['do']
   overlay?: string
   hasKeys?: boolean

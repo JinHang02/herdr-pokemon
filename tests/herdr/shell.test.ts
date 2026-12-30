@@ -1079,6 +1079,41 @@ test('the mod loaded again under an open window: it goes on in the same one of t
   assert.deepEqual(herdr.closed, ['o1'])
 })
 
+test('loaded again right after the app was zoomed or made smaller, the open window is opened anew at the new size', () => {
+  open({ to: 'mart' })
+  const was = size
+  size = { width: 700, height: 520 }
+  // The new code knows nothing but what Herdr gives it.
+  shell!.close()
+  Object.assign(windows, { isOpen: false })
+  mount()
+  wait(600)
+  size = was
+  assert.equal(herdr.opened.length, 2, 'it lies past the edges')
+  const { width, height } = herdr.opened[1]
+  assert.deepEqual([width, height], [676, 496])
+})
+
+test('the same in the middle of a nickname, with the save read just as the window is opened anew: the keys stay in its field', () => {
+  open({ to: 'party' })
+  const [was, save] = [size, desk]
+  windows.deal(windows.choices().find(c => c.label.includes('ickname'))!).onPress(cx)
+  wait(600)
+  for (const c of 'zip') play('key', c, c)
+  size = { width: 700, height: 520 }
+  desk = null as any
+  shell!.close()
+  Object.assign(windows, { isOpen: false, desk: null })
+  mount()
+  wait(100)
+  desk = save
+  wait(300)
+  mount()
+  wait(300)
+  size = was
+  assert.deepEqual([herdr.opened.length, windows.s.name, deskState()!.at], [2, 'zip', 'name'])
+})
+
 test('a change with no answer from the party of another computer is not said to be undone in this one', async t => {
   let party = 'studio'
   t.mock.method(game, 'party', () => party)

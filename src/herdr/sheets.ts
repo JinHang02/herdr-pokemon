@@ -5,6 +5,7 @@ import type { AsyncContext, Element, Entity, ViewClass } from 'gpui-kit'
 
 import type { Layers } from '../game/scene'
 import { slack, timed } from './cells'
+import { safely } from './host'
 import type { Pictures } from './pictures'
 import { blocksOf, colourOf, heightOf, P, partsOf, runsOf } from './strip'
 import type { Blocks } from './strip'
@@ -108,7 +109,7 @@ export function createSheets(pictures: Pictures) {
       }
     },
     release() {
-      for (const { entity } of slots.splice(0)) entity!.release()
+      for (const { entity } of slots.splice(0)) safely(() => entity!.release())
     },
   }
 }

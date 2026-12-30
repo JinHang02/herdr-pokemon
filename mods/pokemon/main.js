@@ -14,6 +14,7 @@ import { createArt } from './art.js'
                                 
 import { boxState, Box, openBox, pickRow, rowsOf, scroller, scrollRows, typeKey } from './box.js'
 import { ballButton, labelOf, pressBall } from './button.js'
+                                     
 import { Cut, longest, rendering, reread, scene, theme, timed, took, viewport, zoom } from './cells.js'
 import { agentPages, connectKey, connectState, ConnectView, openConnect } from './connect-view.js'
 import {
@@ -63,18 +64,28 @@ const SNAP_MS = 400
 
               
              
+               
+                                             
+                 
                                            
                   
+               
                         
                     
  
-// The strip's own block, hidden when anything around it is; undefined when the layout has none.
-function blockIn(node       , isHidden = false)                    {
-  isHidden ||= Boolean(node.hidden)
+// The strip's own block, hidden when anything around it is, or in a tab behind another; undefined when the layout has none.
+// `opens`: what brings it into sight, from the inside out, as only a child that isn't hidden can be chosen.
+function blockIn(node       , around        = [])                    {
+  const opens        = node.hidden ? [['layout.show', { id: node.id }], ...around] : around
   // The button is a copy too, told apart by its props.
-  if (node.content?.mod === 'pokemon' && !node.content.props?.view) return { ...node, hidden: isHidden }
-  for (const child of node.children ?? []) {
-    const found = blockIn(child, isHidden)
+  if (node.content?.mod === 'pokemon' && !node.content.props?.view) return { ...node, hidden: opens.length > 0, opens }
+  const { id, type, active, children = [] } = node
+  const seen = children.filter(child => !child.hidden)
+  // As Herdr has it: the first one where the one chosen is hidden or gone.
+  const front = type === 'stack' ? (seen.find(child => child.id === active) ?? seen[0]) : null
+  for (const child of children) {
+    const isBehind = type === 'stack' && child !== front
+    const found = blockIn(child, isBehind ? [['layout.select', { stack: id, child: child.id }], ...opens] : opens)
     if (found) return found
   }
 }
@@ -433,16 +444,22 @@ export default class Pokemon extends View {
     this.glideMs = Math.min(150, Math.max(BEAT_MS, now - this.drawnAt)) * 1.2
     this.drawnAt = now
     if (test) test.asked++
-    if (drawn?.kind === 'pixels' && this.parts !== null)
+    if (this.parts !== null) {
+      const isNew = !this.parts
       try {
-        this.parts ??= { land: this.part('land', cx), figures: this.part('figures', cx) }
-        ;(this.sheets ??= createSheets(pictures )).prepare(this.all() , cx)
+        if (drawn?.kind === 'pixels') {
+          this.parts ??= { land: this.part('land', cx), figures: this.part('figures', cx) }
+          ;(this.sheets ??= createSheets(pictures )).prepare(this.all() , cx)
+        }
+        for (const name of this.parts ? moved : []) cx.notify(this.parts [name])
       } catch (err) {
-        console.error(`Pokémon: drawn without views: ${err}`)
         this.release()
+        // Views die with the call they were made in when Herdr cuts that off: made anew at the next beat.
+        if (!isNew) return void Object.assign(this, { signed: '', seen: -1 })
+        console.error(`Pokémon: drawn without views: ${err}`)
         this.parts = null
       }
-    for (const name of this.parts ? moved : []) cx.notify(this.parts [name])
+    }
     // The strip itself has its signs and its size.
     if (this.parts && signed === this.signed) return
     this.signed = signed
@@ -503,7 +520,9 @@ export default class Pokemon extends View {
   release() {
     this.sheets?.release()
     this.sheets = null
-    for (const part of Object.values(this.parts ?? {})) part.release()
+    // Herdr refuses for one that is gone already.
+    for (const part of Object.values(this.parts ?? {})) safely(() => part.release())
+    this.parts = undefined
   }
 
   look() {

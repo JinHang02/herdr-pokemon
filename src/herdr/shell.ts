@@ -13,6 +13,7 @@ import { focusOf } from './grid'
 import { empty, FAMILIES, frame, linesOf, list, message, Shelf, top } from './kit'
 import type { MessageProps } from './kit'
 import { overlay as screenOver } from './screen'
+import type { Props } from './screen'
 import { Field, Ui } from './ui'
 import type { Act, MenuItem } from './ui'
 import { box } from './view-box'
@@ -88,7 +89,15 @@ export const windows = new Windows(views, {
 const overlay = (to: Name) => {
   openedAt = Date.now()
   // As large as fits: Herdr keeps a window's points when the app's own gets smaller, and cuts it off.
-  openOverlay({ mod: 'pokemon', kind: 'window', key: 'desk', frame: 'none', ...Ui.room(), props: { view: 'desk', to } })
+  const room = Ui.room()
+  openOverlay({
+    mod: 'pokemon',
+    kind: 'window',
+    key: 'desk',
+    frame: 'none',
+    ...room,
+    props: { view: 'desk', to, room },
+  })
 }
 
 /** Opens the window at `goal`, or where the person left it; asked again for what it shows, it closes. */
@@ -133,8 +142,9 @@ export class Shell {
   ui: Ui
   shelf = new Shelf()
   fields = new Map<string, Field>()
-  room = Ui.room()
-  roomSeen = JSON.stringify(this.room)
+  // The size it was opened at, also once the mod is loaded again under it.
+  room: { width: number; height: number }
+  roomSeen: string
   /** Since when the keyboard is its own: it opened, or what lay over it went. */
   keysFrom = Date.now()
   lookedAt = -Infinity
@@ -163,8 +173,10 @@ export class Shell {
   // What the e2e tests press, on the next beat.
   asked: Act[] = []
 
-  constructor({ overlay, to }: { overlay?: string; to?: Name }, cx: AsyncContext) {
+  constructor({ overlay, to, room = Ui.room() }: Props, cx: AsyncContext) {
     this.id = overlay!
+    this.room = room
+    this.roomSeen = JSON.stringify(room)
     if (isMoving) art?.leave()
     isMoving = false
     this.ui = new Ui(cx, this.room.width, this.room.height)
