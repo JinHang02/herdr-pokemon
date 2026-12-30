@@ -292,9 +292,7 @@ test('two computers throw the last one: both fly, both catches stay, and each is
   await ends(a)
   await until(() => !b.glance().ball, 'the other ends')
   assert.deepEqual([bagOf(), caught().length], [{}, 2])
-  const who = [a, b].map(
-    it => / (Last|Your other computer used the last) Ultra Ball/.exec(news(it).at(-1)!)?.[1],
-  )
+  const who = [a, b].map(it => / (Last|Your other computer used the last) Ultra Ball/.exec(news(it).at(-1)!)?.[1])
   assert.deepEqual(who.sort(), ['Last', 'Your other computer used the last'])
 })
 
