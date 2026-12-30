@@ -115,6 +115,11 @@ function read(file) {
 
 /** Every change from `a` to `b` by its cause; throws for one that has none. `may`: what the step can have caused. */
 function judge(a, b, may) {
+  // Asked twice, a save from before the regions may start anew: all of it goes, and nothing but that.
+  if (a.save.journey.isUndecided && !b.save.journey.isUndecided && !b.party.length) {
+    holds(!b.all.length && !Object.keys(b.items).length && b.earned === b.spent, 'started fresh with something left')
+    return { did: ['fresh'], work: 0 }
+  }
   const did = []
   const ids = new Set(b.all.map(m => m.id))
   holds(ids.size === b.all.length, 'somebody is there twice')
