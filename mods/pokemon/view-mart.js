@@ -301,7 +301,7 @@ export function wareOf(s           , desk      , off                = null)     
   const most = item.ticket ? 1 : Math.max(1, item.most)
   const count = isClosed ? 0 : s.had === item.owned ? Math.max(1, Math.min(s.count, most)) : 1
   const does =
-    item.tab === 'Hold items'
+    item.tab === 'For evolving'
       ? item.kind === 'hold'
         ? "Here it's held to evolve, then used up."
         : "Here it's used to evolve, not held."

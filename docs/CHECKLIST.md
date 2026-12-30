@@ -204,9 +204,9 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | ------------------------------------------------------------------ | --------------------------------- | -------------------------------------------- | --------- |
 | Opened by `pokemon.press shop` in a test                           | screens:54                        | screens-mart                                 | ok        |
 | Tab Stones                                                         | screens:66                        | screens-mart-tab-1                           | ok        |
-| Tab Hold items                                                     | screens:136                       | screens-mart-metal-coat                      | ok        |
+| Tab For evolving                                                   | screens:136                       | screens-mart-metal-coat                      | ok        |
 | Tab Special                                                        | screens:136                       | screens-mart-linking-cord                    | ok        |
-| Tab Other                                                          | screens:136                       | screens-mart-lucky-egg                       | ok        |
+| Tab Hold items                                                     | screens:136                       | screens-mart-lucky-egg                       | ok        |
 | Tab Tickets                                                        | screens:156                       | screens-tickets                              | ok        |
 | How many, Max, the buy, by mouse                                   | screens:64, 72, 66                | screens-mart-bought                          | ok        |
 | Tabs, rows, how many, the buy, x, by key                           | screens:104, 115, 117, 120, 173   | screens-mart-scrolled                        | ok        |

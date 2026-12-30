@@ -6,6 +6,9 @@
 - Your party, the Pokédex, the PC Box, the Mart and a map of the regions have a window of their own. Menu on the strip opens into the five, and stays open for a moment when the pointer slips off. A right click on the Poké Ball, the palette and `dex`, `box` and `mart` in the command box open them too. It works by mouse and by keys, with links from one to the next and back.
 - The Party window shows your three with all you can do with each. Drag one onto another, and they change places. An evolution you ask for in a window plays over it.
 - The five windows and the small ones show pictures and tiles where they had sentences. Nickname, Everstone, Pokédex and Release are behind a ⋯ button.
+- In the Mart and the Bag, what makes a Pokémon evolve is under **For evolving**, and **Hold items** has the Lucky Egg and the Soothe Bell, which it goes on holding.
+- In the light theme the shapes of Pokémon not seen yet are darker and easier to make out.
+- A friendship still to be made is written as so much of 100% on the tile that shows how one evolves.
 - How rare a Pokémon is shows in the Pokédex and in `dex`: Common, Uncommon, Rare, Legendary, Mythical or Ultra Beast.
 - A Pokédex page says whether the Pokémon can come now, and shows its landscapes and best times.
 - Your money stands at the right of the strip, with what you just earned beside it.

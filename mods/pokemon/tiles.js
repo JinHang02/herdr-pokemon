@@ -101,7 +101,10 @@ export function tile(ui    , { id, label = '', children, onPress, off, isMain, g
  * From one stage to the next: how, over the ›. It breaks into lines rather than being cut. A picture says nothing to a
  * screen reader: the tile's label has to. `ink`: on another ground than a tile's own.
  */
-export function growthArrow(ui    , { text, item, ink }                                                )          {
+export function growthArrow(
+  ui    ,
+  { text, item, ink }                                                           ,
+)          {
   const { p, size } = ui
   return v_flex()
     .flex_none()
@@ -114,7 +117,7 @@ export function growthArrow(ui    , { text, item, ink }                         
     .font_bold()
     .text_color(ink ?? p.ink)
     .when(item !== undefined, el => el.child(pictureOf(ui, item , size.isSmall ? 22 : 30)))
-    .when(text !== undefined, el => el.child(text ))
+    .children(text === undefined ? [] : [text].flat())
     .child(icon('right', size.isSmall ? 14 : 18, ink ?? p.muted))
 }
 /** The most an arrow is wide, in a small window and a large one. */

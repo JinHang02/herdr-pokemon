@@ -845,10 +845,10 @@ export function formatParty(save      , columns = Infinity, ready           = []
 // The most PC box holders the Bag lists by name.
 const BAG_BOX_HOLDERS = 10
 
-// One tab's line of a list (`  Stones      Fire Stone ×2 · Water Stone ×1`), wrapped under its items for a terminal
+// One tab's line of a list (`  Stones        Fire Stone ×2 · Water Stone ×1`), wrapped under its items for a terminal
 // `columns` wide; an unknown width keeps it on one line.
 export function tabLines(label        , items          , columns = Infinity)           {
-  const head = `  ${label.padEnd(10)}  `
+  const head = `  ${label.padEnd(12)}  `
   const room = columns - REPLY_INDENT - head.length
   if (!(room > 0) || widthOf(items.join(' · ')) <= room) return [`${head}${items.join(' · ')}`]
   return wrapSegments(items, Math.max(room, 20)).map((line, i) => (i ? ' '.repeat(head.length) : head) + line)
@@ -874,7 +874,7 @@ export function formatBag(save      , cash        , columns = Infinity)         
     ...(more > 0 ? [`… and ${more} more in the PC Box.`] : []),
   ]
   // One a line, under the first.
-  held.forEach((text, i) => lines.push(`  ${(i ? '' : 'Held').padEnd(10)}  ${text}`))
+  held.forEach((text, i) => lines.push(`  ${(i ? '' : 'Held').padEnd(12)}  ${text}`))
   if (lines.length === 1) lines.push('  Empty. Buy items at the PokéMart: /pokemon mart')
   return lines.join('\n')
 }

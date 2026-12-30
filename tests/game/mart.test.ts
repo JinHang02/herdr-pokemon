@@ -60,7 +60,8 @@ test('every line is exactly the band wide, one per row; title, tabs, list, detai
   expect(drawn).toHaveLength(7)
   for (const line of drawn) expect([...line].length).toBe(80)
   expect(drawn[0]).toMatch(/^ ● KANTO  POKé MART .* ₽ 12,400 ✕ $/)
-  for (const tab of [' Stones 10 ', ' Hold items 18 ', ' Special 11 ', ' Other 3 ']) expect(drawn[1]).toContain(tab)
+  for (const tab of [' Stones 10 ', ' For evolving 18 ', ' Special 11 ', ' Hold items 2 ', ' Other 1 '])
+    expect(drawn[1]).toContain(tab)
   // The list: 44% of the width, the price on the right; the details beside it.
   expect(drawn[2]?.slice(0, left)).toMatch(/^▶ Fire Stone +₽3,000 $/)
   expect(drawn[3]?.slice(0, left)).toMatch(/^  Water Stone +₽3,000 $/)
@@ -189,7 +190,7 @@ test('a description takes the rows it needs; past the last it ends with …, ins
 test('the selected tab is drawn in blue; the bag count and the message show', () => {
   const s = after(props(), 'right')
   const runs = martRows(props(), s).lines[1] ?? []
-  expect(runs.find(r => r[0].includes('Hold items'))?.[2]).toBe('#3a6ea5')
+  expect(runs.find(r => r[0].includes('For evolving'))?.[2]).toBe('#3a6ea5')
   expect(runs.find(r => r[0].includes('Stones'))?.[2]).not.toBe('#3a6ea5')
   expect(lines(props(), s)[2]).toContain('▶ Metal Coat')
   const owned = lines(props({ bag: { 'fire-stone': 2 }, message: 'Bought 2 × Fire Stone!' }))
@@ -222,7 +223,7 @@ test('quantity: 1 at least, the room in the Bag at most; Max is what the wallet 
   expect(most(props({ balance: 0 }), STONES)).toBe(1)
   expect(after(p, 'more', 'down').qty).toBe(1)
   expect(after(p, 'more', 'right')).toEqual({ tab: 2, sel: 0, top: 0, qty: 1 })
-  expect(after(p, 'left', 'left').tab).toBe(4)
+  expect(after(p, 'left', 'left').tab).toBe(5)
 })
 
 test('Max with not even one affordable says how much more is needed, and stays at ×1', () => {
@@ -309,7 +310,7 @@ test('the button is just its pill: the wallet, and +₽ right-aligned under it w
 
 // ── Tickets tab ──
 
-const TICKETS = 5
+const TICKETS = 6
 const ticketItems = (states: TicketState[], regions: readonly TravelRegion[] = TRAVEL_REGIONS.slice(1)): MartItem[] =>
   regions.map((r, i) => ({
     id: `ticket-${r.id}`,
@@ -338,7 +339,8 @@ test('the Tickets tab lists Kanto, Owned, then Johto to Galar, and the tab says 
     rows: 13,
   })
   const drawn = lines(p)
-  expect(drawn[1]).toContain(' Tickets 8 ')
+  // Seven tabs: their counts need more than 80 columns.
+  expect(lines({ ...p, columns: 100 })[1]).toContain(' Tickets 8 ')
   const listed = body(p).map(l => l.slice(0, left).trim())
   expect(listed.slice(0, 8).map(l => /^▶? ?(\w+) ferry ticket/.exec(l)?.[1])).toEqual(TRAVEL_REGIONS.map(r => r.name))
   expect(listed[0]).toMatch(/^▶ Kanto ferry ticket +Owned$/)
