@@ -494,7 +494,7 @@ test(
     expect(await cmd($, 'pokemon-play', 'wild shiny pikchu')).toBe(
       'Did you mean Pikachu? Run /pokemon-play wild shiny pikachu',
     )
-    expect(w.toasts.filter(t => t.includes('A wild '))).toEqual([])
+    expect(w.toasts.filter(t => t.includes('Wild '))).toEqual([])
     expect(await cmd($, 'pokemon-play', 'wild porygon 2')).toBe('A wild Porygon2 wanders by.')
   },
 )

@@ -690,14 +690,14 @@ for (const [name, message] of [
     expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee'])
     if (name === 'Unsure') {
       // Nobody can say yet: the ball wobbles on, and shuts once the save has it.
-      expect(w.toasts.at(-1)).toContain('A wild ')
+      expect(w.toasts.at(-1)).toContain('Wild ')
       await w.clock.advance(4000)
       expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee', 'caterpie'])
       expect(w.toasts.filter(t => t.startsWith('Gotcha'))).toHaveLength(1)
       return
     }
     // Told once.
-    expect(w.toasts.slice(w.toasts.findLastIndex(t => t.includes('A wild ')) + 1)).toEqual([
+    expect(w.toasts.slice(w.toasts.findLastIndex(t => t.includes('Wild ')) + 1)).toEqual([
       "Caterpie couldn't be kept: the save can't be written now.",
     ])
     // It is back, and the next ball catches it.

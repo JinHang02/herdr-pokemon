@@ -164,7 +164,7 @@ test('a catch leaves the XP of all as they were, whoever called it, also after a
       saved().party.map((m: Member) => m.xp),
       [xpForLevel(10) - 1, xpForLevel(21) - 1, xpForLevel(level)],
     )
-    assert.match(told(it, 'Gotcha!')[0]!, / It joined your party\.$/)
+    assert.match(told(it, 'Gotcha!')[0]!, / joined your party\.$/)
     assert.deepEqual(told(it, 'XP'), [])
     t.mock.restoreAll()
   }
@@ -189,7 +189,7 @@ for (const [what, drop] of [
       if (seed % 2) it.again()
       await advance(30_000)
       Object.assign(line, { drops: 0, cutMs: 0 })
-      await until(() => told(it, 'fainted.').length, `seed ${seed}: told`)
+      await until(() => told(it, ' fainted').length, `seed ${seed}: told`)
       await advance(20_000)
       const isPaid = told(it, `+${level} XP`).length + told(it, 'The XP follow').length
       assert.ok(isPaid <= 1, 'told once')
@@ -767,7 +767,7 @@ for (const what of ['another one is called', 'the strip is hidden'])
       // One that came too late waits until the strip is there again.
       await it.draw()
       await advance(1000)
-      assert.equal(told(it, 'A wild ').length, 1, it.toasts.join(' / '))
+      assert.equal(told(it, 'Wild ').length, 1, it.toasts.join(' / '))
       t.mock.restoreAll()
     }
   })

@@ -144,7 +144,7 @@ for (const [what, download, again] of [
     t.after(copy())
     await until(() => view() && walking(game).length)
     const wild = () => (game.state() as { wild: { name: string } | null }).wild?.name
-    const isTold = () => box.toasts.some(text => /A wild Vaporeon, Lv \d+!/.test(text))
+    const isTold = () => box.toasts.some(text => /Wild Vaporeon, Lv \d+!/.test(text))
     const asked = game.command('pokemon-play', 'wild vaporeon')
     await sleep(500)
     assert.deepEqual([wild(), isTold(), walking(game)], [undefined, false, ['pikachu']])
@@ -1296,7 +1296,7 @@ test('one asked for under an open window comes at once, and is told of after it'
   assert.ok(wildIn(game)!.isOut)
   assert.deepEqual(box.toasts, [])
   game.opened(false)
-  assert.match(box.toasts.join(), /^(✨ Shiny! )?A wild Raichu, Lv \d+!/)
+  assert.match(box.toasts.join(), /^(✨ Shiny! )?Wild Raichu, Lv \d+!/)
 })
 
 test('a change from a window is made and answered though the window has closed, one at a time', async t => {

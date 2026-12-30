@@ -293,9 +293,9 @@ test('two computers throw the last one: both fly, both catches stay, and each is
   await until(() => !b.glance().ball, 'the other ends')
   assert.deepEqual([bagOf(), caught().length], [{}, 2])
   const who = [a, b].map(
-    it => / (That was your|Your other computer used the) last Ultra Ball\. The free/.exec(news(it).at(-1)!)?.[1],
+    it => / (Last|Your other computer used the last) Ultra Ball/.exec(news(it).at(-1)!)?.[1],
   )
-  assert.deepEqual(who.sort(), ['That was your', 'Your other computer used the'])
+  assert.deepEqual(who.sort(), ['Last', 'Your other computer used the last'])
 })
 
 for (const roll of [CATCHES, FAILS])
@@ -466,9 +466,9 @@ test('the message of a visitor names the ball that flies, and why it is that one
     ['eevee', { 'great-ball': 5 }, 'great-ball', ' Great Ball.'],
     ['eevee', { 'ultra-ball': 5 }, 'ultra-ball', 'n Ultra Ball.'],
     ['eevee', { 'ultra-ball': 5 }, 'great-ball', ' Poké Ball.'],
-    ['eevee', ALL, 'net-ball', ' Poké Ball. Your Net Ball waits for Bug and Water types.'],
-    ['eevee', ALL, 'dusk-ball', ' Poké Ball. Your Dusk Ball waits for 5 pm.'],
-    ['eevee', ALL, 'timer-ball', ' Poké Ball. Your Timer Ball waits until the Pokémon breaks free once.'],
+    ['eevee', ALL, 'net-ball', ' Poké Ball. Net Ball waits for Bug and Water types.'],
+    ['eevee', ALL, 'dusk-ball', ' Poké Ball. Dusk Ball waits for 5 pm.'],
+    ['eevee', ALL, 'timer-ball', ' Poké Ball. Timer Ball waits until the Pokémon breaks free once.'],
     ['eevee', ALL, 'great-ball', ' Great Ball. Dusk Ball is better.', NIGHT],
     ['eevee', ALL, 'dusk-ball', ' Dusk Ball.', NIGHT],
     ['vaporeon', ALL, 'net-ball', ' Net Ball.'],
@@ -481,7 +481,7 @@ test('the message of a visitor names the ball that flies, and why it is that one
     a.use(use)
     news(a)
     await meets(a, name)
-    assert.deepEqual(news(a), [`A wild ${a.glance().wild.name}! ${said}${more}`])
+    assert.deepEqual(news(a), [`Wild ${a.glance().wild.name}! ${said}${more}`])
     const { next } = a.sign() ?? { next: FREE_BALL }
     if (Object.keys(ballsIn(bag)).length) assert.ok(more.includes(itemById(next)?.name ?? 'Poké Ball'), 'as the sign')
     t.mock.restoreAll()

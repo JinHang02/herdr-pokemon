@@ -421,7 +421,7 @@ test(
     net.speciesStall = new Promise<void>(resolve => (open = resolve))
     const said = cmd($, 'pokemon-play', 'wild newmon')
     for (let i = 0; i < 60; i++) await w.clock.advance(50)
-    expect(w.toasts.filter(t => t.includes('A wild '))).toEqual([])
+    expect(w.toasts.filter(t => t.includes('Wild '))).toEqual([])
     net.speciesStall = undefined
     open()
     await said
@@ -554,7 +554,7 @@ test(
     await lucky(() => aim.pointer({ type: 'down', ...cell, button: 'left' }))
     await w.clock.advance(100)
     w.store.set('save', { ...w.saveNow(), box: boxOf(960) })
-    await seen(w, () => w.toasts.find(t => t.startsWith("There's no more room")) ?? null)
+    await seen(w, () => w.toasts.find(t => t.startsWith('No room for a catch')) ?? null)
     expect(w.toasts.some(t => t.startsWith('Gotcha'))).toBe(false)
     for (let i = 0; i < 30; i++) await w.clock.advance(50)
     expect(await cellIn(aim, CYAN)).not.toBeNull()
@@ -625,7 +625,7 @@ test(
     await cmd($, 'pokemon-play', 'wild caterpie')
     open()
     await slow
-    expect(w.toasts.filter(t => t.includes('A wild '))).toEqual([
+    expect(w.toasts.filter(t => t.includes('Wild '))).toEqual([
       expect.stringMatching(/Caterpie, Lv [3-6]! Click it to throw a ball\.$/),
     ])
     expect(w.saveNow().dex.mewtwo).toBeUndefined()
@@ -673,7 +673,7 @@ test(
     expect(await cmd($, 'pokemon-play', 'wild caterpie')).toBe('A wild Caterpie wanders by.')
     expect(await cmd($, 'pokemon-play', 'wild')).toBe('Caterpie is still here.')
     expect(await cmd($, 'pokemon-play', 'wild mewtwo')).toBe('Caterpie is still here.')
-    expect(w.toasts.filter(t => t.includes('A wild '))).toHaveLength(1)
+    expect(w.toasts.filter(t => t.includes('Wild '))).toHaveLength(1)
     expect(w.saveNow().dex.mewtwo).toBeUndefined()
   },
 )
@@ -2530,7 +2530,7 @@ test(
       await w.clock.advance(5_000)
     }
     expect(came().length).toBe(100)
-    const water = came().filter(t => WATER.some(n => t.includes(`wild ${displayName(n)}, Lv `))).length
+    const water = came().filter(t => WATER.some(n => t.includes(`Wild ${displayName(n)}, Lv `))).length
     expect(water).toBeGreaterThanOrEqual(60)
     expect(came().every(t => FILLER.every(f => !t.includes(f.name)))).toBe(true)
   },
