@@ -5,7 +5,7 @@
 // longer one. A failure tells the round and what each was told.
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { crew, vars } from '../crew.mjs'
+import { crew, vars as noon } from '../crew.mjs'
 import { follow } from '../party.mjs'
 
 await import('../../tests/loader.mjs')
@@ -19,7 +19,9 @@ const { TRAVEL_REGIONS, speciesIn } = await import('../../src/game/travel-region
 const { seeded } = await import('../../tests/herdr/world.ts')
 
 const { SEED = '1', ROUNDS = '14', LOG } = process.env
-export { vars }
+// Nothing goes on to the net: a wild one whose pictures no earlier run brought doesn't come.
+const NOWHERE = 'http://127.0.0.1:9'
+export const vars = { ...noon, HTTPS_PROXY: NOWHERE, https_proxy: NOWHERE }
 export const cap = 285_000
 const random = seeded(Number(SEED) * 7919)
 const chance = p => random() < p
@@ -42,13 +44,17 @@ const one = (make = boxed) => {
     more,
   )
 }
+// Every other game has a second region with its first partner to choose, or they evolve by themselves, or the party has
+// room; and one in five a full box.
 const PARTY = saveOf({
-  party: [one(inParty), one(inParty), one(inParty)],
-  box: Array.from({ length: 18 }, () => one()),
+  party: Array.from({ length: chance(0.3) ? 2 : 3 }, () => one(inParty)),
+  box: Array.from({ length: Number(SEED) % 5 === 4 ? saves.MAX_BOX : 18 }, () => one()),
+  ...(chance(0.3) && { evolution: 'auto' }),
   bag: { ...Object.fromEntries(GOODS.map(id => [id, 1])), 'rare-candy': 2 },
   money: pick([4800, 21_000, 160_000]),
   sighted: speciesIn(TRAVEL_REGIONS[0]).slice(0, 120),
 })
+if (chance(0.5)) PARTY.journey.tickets = ['johto']
 export const store = { save: saveOf({ party: [inParty('own', 'pidgey', 20)] }) }
 
 // ── The rules, on what the document holds ──
@@ -126,6 +132,8 @@ const NOT_MADE =
 const SAVED = /^Your last change was saved\./
 // Whether it is a he or a she is looked up some time after it joined.
 const plain = text => text.replace(/ ?[✨♀♂]/gu, '').trim()
+// Typed into the command box, that is the last word.
+const UNSURE = /^It may have been saved, but no answer came\. Look/
 const OPEN = /^(Saving…|Evolving…|Still waiting)|no answer came/
 
 /**
@@ -139,6 +147,19 @@ function explain(from, after, ops, known) {
     if (!left.length) {
       const got = print(it, known)
       if (got === goal) return way
+      // Those that evolve by themselves do so after it all, on whichever computer sees it first.
+      if (it.save.evolution === 'auto')
+        for (const m of it.save.party) {
+          const next = after.save.party.concat(after.save.box ?? []).find(o => o.id === m.id)
+          if (!next || next.species === m.species) continue
+          for (const { into, item, off } of deskIn(it).detail(m.id)?.growth ?? []) {
+            if (item || off) continue
+            const act = { do: 'evolve', id: m.id, into, as: `${m.species}|${m.form}` }
+            const { save, isError } = changeOf(act, { standingOf: standing(it.ms), now: 1 })(it.save, it.ledgers)
+            const found = !isError && go({ ...it, save }, [], way)
+            if (found) return found
+          }
+        }
       if (!near || got.length + apart(got, goal).length < near.length) near = apart(got, goal)
       return null
     }
@@ -239,26 +260,45 @@ export default async function (box) {
 
   // ── What a person can do ──
 
-  const act = (p, it, isUndo = false) => ({
+  /** The same as a line for the command box, where there is one. */
+  const typed = ({ do: what, id, to, item, name, qty }) =>
+    ({
+      name: name && `nickname id ${id} ${name}`,
+      give: `give ${item} id ${id}`,
+      take: `take id ${id}`,
+      candy: `give rare-candy id ${id}`,
+      buy: !id?.startsWith('ticket-') && `buy ${id} ${qty}`,
+      move: to === 'box' && `deposit id ${id}`,
+    })[what]
+  const act = (p, it, isUndo = false, line = !isUndo && chance(0.25) && typed(it)) => ({
     who: p.name,
-    say: `${p.name} ${isUndo ? 'undoes: ' : ''}${JSON.stringify(it)}`,
+    say: `${p.name} ${isUndo ? 'undoes: ' : line ? 'types: ' : ''}${JSON.stringify(it)}`,
     isAct: true,
     isUndo,
-    fire: () =>
-      p.of.runSoon(
-        isUndo ? 'pokemon.desk press undo' : `pokemon.desk act ${JSON.stringify(it).replaceAll(' ', '\\u0020')}`,
-      ),
+    line,
+    async fire() {
+      if (!line)
+        return p.of.runSoon(
+          isUndo ? 'pokemon.desk press undo' : `pokemon.desk act ${JSON.stringify(it).replaceAll(' ', '\\u0020')}`,
+        )
+      const isAnswer = text => text && !text.startsWith('{"party"')
+      await p.of.runSoon(`pokemon.run pokemon ${line}`)
+      if (p.isBlown) return
+      await until(() => isAnswer(p.now().answer), 60_000)
+      p.answer = p.now().answer
+    },
     ways(from) {
       const made = changeOf(it, { standingOf: standing(from.ms), now: 1 })(from.save, from.ledgers)
       const text = `${isUndo && !made.isError ? 'Undone. ' : ''}${made.text}`
       const { told } = p
       const isTold = told === null || plain(told).startsWith(plain(text).slice(0, 40)) || p.isLost
-      const isBall = it.do === 'buy' && told?.startsWith('You bought ')
+      const isBall = it.do === 'buy' && /^You bought /.test(told)
       const isSea = it.do === 'sail' && !made.isError
+      const isUnsure = UNSURE.test(told)
       const ways = []
-      if (!made.isError && (isTold || isBall || isSea || SAVED.test(told)))
+      if (!made.isError && (isUnsure || isTold || isBall || isSea || SAVED.test(told)))
         ways.push({ next: { ...from, save: made.save }, made })
-      if (made.isError ? isTold || NOT_MADE.test(told) : told === null || NOT_MADE.test(told))
+      if (made.isError ? isTold || NOT_MADE.test(told) : told === null || isUnsure || NOT_MADE.test(told))
         ways.push({ next: from, made: null })
       return ways
     },
@@ -283,15 +323,32 @@ export default async function (box) {
       await sleep(1500)
       // They dozed off meanwhile.
       run('pokemon.run pokemon-play day clear meadow')
-      // Some seconds after the window closed; one that came later would be there in the middle of something else.
-      await until(() => (p.of.shot('now'), p.now().wild), 45_000)
-      p.isPaid = true
+      // Some seconds after the window closed, unless its picture can't be had.
+      await until(() => (p.of.shot('now'), p.now().wild), 25_000).catch(() => {})
+      p.isPaid = Boolean(p.now().wild)
     }
-    if (!p.now().wild) run(`pokemon.run pokemon-play wild ${pick(['pidgey', 'rattata', 'sandshrew', 'geodude'])}`)
+    // None comes while an evolution is on screen, the other person's too.
+    for (let n = 0; n < 5 && !p.now().wild; n++) {
+      run(`pokemon.run pokemon-play wild ${pick(['pidgey', 'rattata', 'sandshrew', 'geodude'])}`)
+      await p.till(s => s.wild, 4000).catch(() => {})
+    }
     await p.till(s => (p.of.shot('now'), s.wild?.isOut), 25_000)
   }
   const toStrip = (p, x, y) => p.of.run(`pokemon.click ${Math.round(x)} ${y}`)
   const isQuiet = p => !p.now().ball && !p.now().plays
+  /** What a ball at `p.foe` can have come to. */
+  function thrown(p, from, after) {
+    const news = said(p).find(t => t.startsWith('Gotcha!'))
+    const m = everyone(after).find(m => m.isCaught && !p.known.has(m.id) && saves.displayName(m.species) === p.foe)
+    const ball = s => (p.thrown && p.thrown !== 'poke-ball' && s.bag?.[p.thrown] ? saves.takeFromBag(s, p.thrown) : s)
+    const ways = []
+    if (m) {
+      const it = saves.storeCaught(saves.recordCaught(ball(from.save), m.species, 1), m)
+      const isTold = news?.includes(it.isInParty ? 'party' : 'PC Box')
+      if (isTold) ways.push({ next: { ...from, save: it.save }, made: {} })
+    } else if (!news) ways.push({ next: from, made: null }, { next: { ...from, save: ball(from.save) }, made: null })
+    return ways
+  }
   const caught = p => ({
     who: p.name,
     say: `${p.name} throws a ball at ${p.now().wild.name}`,
@@ -309,41 +366,37 @@ export default async function (box) {
       p.thrown = p.now().thrown
       await until(() => p.now().trouble || isQuiet(p))
     },
-    ways(from, after) {
-      const news = said(p).find(t => t.startsWith('Gotcha!'))
-      const m = everyone(after).find(m => m.isCaught && !p.known.has(m.id) && saves.displayName(m.species) === p.foe)
-      const ball = s => (p.thrown && p.thrown !== 'poke-ball' && s.bag?.[p.thrown] ? saves.takeFromBag(s, p.thrown) : s)
-      const ways = []
-      if (m) {
-        const it = saves.storeCaught(saves.recordCaught(ball(from.save), m.species, 1), m)
-        const isTold = news?.includes(it.isInParty ? 'party' : 'PC Box')
-        if (isTold) ways.push({ next: { ...from, save: it.save }, made: {} })
-      } else if (!news) ways.push({ next: from, made: null }, { next: { ...from, save: ball(from.save) }, made: null })
-      return ways
-    },
+    ways: (from, after) => thrown(p, from, after),
   })
   const fought = p => ({
     who: p.name,
     say: `${p.name} fights ${p.isPaid ? 'its own ' : ''}${p.now().wild.name}, Lv ${p.now().wild.level}`,
     kind: 'fight',
     async fire() {
-      p.level = p.now().wild?.level
+      Object.assign(p, { level: p.now().wild?.level, foe: p.now().wild?.name, thrown: null })
       const moves = () => (p.now().signs ?? []).filter(id => id.startsWith('move-'))
-      for (let n = 0; n < 24 && p.now().wild && !p.now().trouble; n++) {
+      for (let n = 0; n < 40 && p.now().wild && !p.now().trouble; n++) {
         const { party } = p.now()
         if (moves().length) p.of.run(`pokemon.sign ${moves()[0]}`)
-        else toStrip(p, (party[n % party.length].x ?? 0) + 6 + (n % 3) * 3, 19 + (n % 2) * 3)
+        else {
+          const x = (party[n % party.length].x ?? 0) + 6 + (n % 3) * 3
+          const wild = p.now().wild.x
+          if (x < wild - 4 || x > wild + 28) toStrip(p, x, 19 + (n % 2) * 3)
+        }
         await sleep(450)
+        // It walked in front all the same: that was a ball.
+        p.thrown = p.now().thrown ?? p.thrown
         for (let i = 0; i < 12 && p.now().plays && !p.now().trouble; i++) await sleep(300)
       }
       await until(() => p.now().trouble || isQuiet(p))
     },
-    ways(from) {
+    ways(from, after) {
+      if (p.thrown && !p.isPaid) return thrown(p, from, after)
       const isTold = said(p).some(t => /fainted: \+|The XP follow|The XP for the wild/.test(t))
       const ways = []
-      if (p.isPaid) ways.push({ next: earn(from, p.level, false), made: {} })
+      if (p.isPaid && isTold) ways.push({ next: earn(from, p.level, false), made: {} })
       if (!isTold) ways.push({ next: from, made: null })
-      return ways
+      return p.thrown ? ways.flatMap(({ next, made }) => thrown(p, next, after).map(w => ({ ...w, made }))) : ways
     },
   })
   /** What this one could do to `m`, by what it sees. */
@@ -487,7 +540,7 @@ export default async function (box) {
       const known = new Set(everyone(it).map(m => m.id))
       for (const p of both) {
         const { toasts, desk } = p.now()
-        Object.assign(p, { told: null, isLost: false, isBlown: Boolean(blow?.startsWith(p.name)), known })
+        Object.assign(p, { told: null, answer: null, isLost: false, isBlown: Boolean(blow?.startsWith(p.name)), known })
         Object.assign(p, { toasted: toasts.length, before: desk?.line.text })
       }
       if (LOG) console.log(`${round} ${ops.map(o => o.say).join(' + ')}${blow ? `; ${blow}` : ''}`)
@@ -509,7 +562,13 @@ export default async function (box) {
       steps += ops.length
       if (blow) for (const p of both) await p.isOpen()
       await sleep(500)
-      for (const p of both) await until(() => isDone(p) || (!p.now().desk && !p.now().trouble && !blow), 45_000)
+      const asked = Date.now()
+      for (const p of both) {
+        // On a busy Mac the press itself can come late.
+        const isTold = () => p.told || p.answer || p.isBlown || !ops[both.indexOf(p)].isAct || Date.now() - asked > 8000
+        const isAtSea = () => !p.now().desk && !p.now().trouble && !blow
+        await until(() => (listen(), isAtSea() || (isDone(p) && isTold())), 45_000)
+      }
       for (const p of both) {
         const { desk, toasts } = p.now()
         if (p.isBlown) p.toasted = 0
@@ -518,7 +577,9 @@ export default async function (box) {
         if (text && !OPEN.test(text)) p.told = text
         if (p.isBlown && !SAVED.test(p.told) && !NOT_MADE.test(p.told)) p.told = null
         const { isAct, say } = ops[both.indexOf(p)]
-        if (isAct && !p.told && !p.isBlown && !say.includes('"sail"')) throw new Wrong(`${p.name} was told nothing`)
+        if (isAct && !p.told && !p.answer && !p.isBlown && !say.includes('"sail"'))
+          throw new Wrong(`${p.name} was told nothing`)
+        if (p.answer) p.told = p.answer
         // Another word took its place: that the one chosen here is gone.
         p.isLost = /is no longer here/.test(text ?? '')
         const bad = [text, desk?.toast, ...toasts].find(t => /undefined|NaN|\[object|Infinity/.test(t ?? ''))
@@ -539,7 +600,8 @@ export default async function (box) {
         if (op.kind) p.met = `${op.kind}${made ? '' : ' for nothing'}`
         if (op.kind) met[p.met] = (met[p.met] ?? 0) + 1
         if (!op.isAct) continue
-        if (made) p.undo = op.isUndo ? null : (made.undo ?? null)
+        // What the command box did the window doesn't take back, nor does it forget its own for it.
+        if (made && !op.line) p.undo = op.isUndo ? null : (made.undo ?? null)
         const what = `${op.isUndo ? 'undo' : op.say.match(/"do":"(\w+)/)[1]}${made ? '' : ' refused'}`
         met[what] = (met[what] ?? 0) + 1
       }
