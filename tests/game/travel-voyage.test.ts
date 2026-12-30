@@ -406,6 +406,8 @@ test('a named visitor is refused while the ferry sails', SLOW, async ($, on) => 
   await cmd($, 'pokemon', 'travel johto')
   await w.clock.advance(500)
   expect(await cmd($, 'pokemon-play', 'wild chikorita')).toBe('No wild Pokémon comes by while the ferry sails.')
+  // Nor is one without a name said to wander by.
+  expect(await cmd($, 'pokemon-play', 'wild')).toBe('No wild Pokémon comes by while the ferry sails.')
   expect((await look(band)).kind).toBe('ferry')
 })
 

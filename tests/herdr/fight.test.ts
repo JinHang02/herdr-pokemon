@@ -834,6 +834,21 @@ test('a shiny or legendary one that would faint is asked about, and two quick cl
   await until(() => !it.glance().wild, 'it is gone')
 })
 
+test('a hit that would take exactly the health that is left asks too', async t => {
+  const { all, calls, opens, until } = await shared(t, [mon('charmander', 15)])
+  const [it] = all as any
+  // One of which each Scratch takes exactly a fifth.
+  await calls(it, 'shiny caterpie')
+  let scratch = (await opens(it)).rows[1]!
+  for (let n = 0; n < 4; n++) {
+    await it.press({ move: scratch.id })
+    await until(() => !it.glance().plays, 'the hits have played')
+    scratch = (await opens(it)).rows[1]!
+  }
+  await it.press({ move: scratch.id })
+  assert.deepEqual([it.fight().moves.rows[1].isAsking, it.glance().plays], [true, null])
+})
+
 test('a legendary one asks as well before it faints', async t => {
   const { all, calls, opens, until } = await shared(t, [mon('charizard', 90)])
   const [it] = all as any
@@ -1022,4 +1037,88 @@ test('one held back while a window is open still comes after another that a comm
   news(it)
   await until(() => it.glance().wild?.isOut, 'one comes')
   assert.equal(told(it, 'Shiny!').length, 1)
+})
+
+test('a second click right after opening its moves attacks nothing: the two are one', async t => {
+  const { all, calls, advance } = await shared(t, strong())
+  const [it] = all as any
+  await calls(it, 'caterpie')
+  await it.press({ moves: 0 })
+  await advance(100)
+  await it.press({ move: it.fight().moves.rows[0].id })
+  assert.equal(it.glance().plays, null)
+})
+
+test('a ball clicked during a hit is dropped when a window opens before it has flown', async t => {
+  const bag = { 'great-ball': 2 }
+  const { all, calls, hits, advance, saved } = await shared(t, [mon('caterpie', 5)], { bag })
+  const [it] = all as any
+  it.use('great-ball')
+  await calls(it, 'mewtwo')
+  await hits(it)
+  await it.click(CATCHES)
+  await it.window(true)
+  await advance(5000)
+  assert.deepEqual([it.glance().ball, saved().bag], [null, bag])
+})
+
+test("a commit's XP owed by a closed terminal is paid though the game is off by then", async t => {
+  const { all, advance, cores } = await shared(t, [mon('eevee', 20)])
+  const [it] = all as any
+  const off = it.command('pokemon', 'off')
+  await advance(3000)
+  assert.match(await off, /resting/)
+  it.agent('pay', { by: 'gone', n: 1, xp: 5, work: 0 })
+  await advance(5000)
+  assert.equal(JSON.parse(cores.get('a').value.store)['xp:gone']?.xp.eevee, 5)
+})
+
+test('no wild one comes by itself to a party with no one in it, and closing a window brings none early', async t => {
+  for (const party of [[], strong()]) {
+    const { all, advance } = await shared(t, party)
+    const [it] = all as any
+    await advance(5000)
+    // Past the longest wait for one, where there is no one for it to come to.
+    if (!party.length)
+      for (let n = 0; n < 25; n++) (await it.window(true), await it.window(false), await advance(60_000))
+    else {
+      await it.window(true)
+      await it.window(false)
+      await advance(30_000)
+    }
+    assert.deepEqual([it.glance().wild, told(it, 'Wild ')], [null, []])
+    t.mock.restoreAll()
+  }
+})
+
+test('one held back while a window is open does not follow the party to another region', async t => {
+  const { all, until, advance } = await shared(t, strong())
+  const [it] = all as any
+  await it.window(true)
+  const own = Math.random
+  // The rare one.
+  Math.random = () => 0
+  it.wild('')
+  await advance(3000)
+  Math.random = own
+  const sailed = it.act({ do: 'sail', to: 'johto' })
+  await advance(3000)
+  assert.equal((await sailed).isDone, true)
+  await it.window(false)
+  await until(() => it.glance().wild?.isOut, 'one comes')
+  assert.deepEqual(told(it, 'Shiny!'), [])
+})
+
+test('the party sails as the ball holds one already kept: it is not said to have run off', async t => {
+  const { all, comes, throws, until, advance, saved } = await shared(t, strong())
+  const [it] = all as any
+  await comes(it)
+  news(it)
+  await throws(it)
+  for (let n = 0; n < 200 && saved().party.length < 3; n++) await advance(20)
+  assert.equal(saved().party.length, 3, 'kept')
+  assert.ok(it.glance().wild, 'the ball has not shut')
+  void it.act({ do: 'sail', to: 'johto' })
+  await until(() => !it.glance().wild, 'it is caught')
+  assert.deepEqual([told(it, 'ran off'), told(it, 'Gotcha!').length], [[], 1])
 })

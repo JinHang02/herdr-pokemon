@@ -369,6 +369,9 @@ test('/pokemon restart: the confirmation lists what is wiped; nothing changes ye
   const shown = flat(await dialogOf(band))
   expect(shown).toContain('Restart your journey from scratch?')
   expect(shown).toContain('party, box, Pokédex, ₽, items, XP, stats and ferry tickets')
+  // It stays open over the looks at the save that come meanwhile, for the person to answer.
+  for (let i = 0; i < 15; i++) await w.clock.advance(1000)
+  expect(flat(await dialogOf(band))).toContain('Restart your journey from scratch?')
   expect(stored(w)).toEqual(before)
 })
 
