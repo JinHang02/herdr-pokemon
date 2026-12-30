@@ -2225,12 +2225,10 @@ async function evolveNow(
       isShown: true,
     }
   } catch (err) {
-    if (!isPreview) await report($, err)
-    return {
-      text: wording.cantEvolveNow(name, err instanceof Error ? err.message : String(err)),
-      // The report has told it.
-      isShown: !isPreview,
-    }
+    // Who asked for it gets the answer.
+    const isOwn = !isPreview && !isAsked && !given
+    if (isOwn) await report($, err)
+    return { text: wording.cantEvolveNow(name, err instanceof Error ? err.message : String(err)), isShown: isOwn }
   }
 }
 

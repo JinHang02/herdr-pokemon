@@ -726,3 +726,34 @@ test('work done before the next look finds one an older version caught at its le
   const at = startLevel({ id: eevee!.id, species: 'eevee', form: 'regular' })
   expect(await menuText(band)).toContain(`Lv${at} `)
 })
+
+for (const [name, message] of [
+  ['Error', 'No space left on device'],
+  ['Away', 'nobody there'],
+  ['Unsure', UNSURE],
+] as const)
+  test(`an evolution asked for whose write ends in "${message}" says so to who asked, once`, SLOW, async ($, on) => {
+    const party = [member('pikachu', { xp: xpForLevel(30) }), member('eevee')]
+    const saved = { ...emptySave(), party, bag: { 'water-stone': 1 }, evolution: 'manual' as const }
+    const { w, band } = await setUp($ as never, on as never, saved)
+    await w.clock.advance(12_000)
+    const why = (who: string) => `${who} couldn't evolve right now: ${message}`
+    for (const [line, who] of [
+      ['evolve pikachu', 'Pikachu'],
+      ['give water-stone eevee', 'Eevee'],
+    ] as const) {
+      w.toasts.length = 0
+      w.net.beforeSet = failing(name, message)
+      expect(await cmd($, 'pokemon', line)).toBe(why(who))
+      await w.clock.advance(3000)
+      expect(w.toasts).toEqual([])
+    }
+    delete w.net.beforeSet
+    await clickOn(band, PIKA[0], w.clock)
+    await choose(band, 'EVOLVE')
+    w.net.beforeSet = failing(name, message)
+    await choose(band, 'EVOLVE INTO RAICHU NOW')
+    await w.clock.advance(3000)
+    expect(w.toasts).toEqual([why('Pikachu')])
+    expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee'])
+  })
