@@ -2,7 +2,7 @@
 // works offline. `ball`: thrown at a wild Pokémon (catch.ts), its text what it does here. `evolve`: given, it evolves the
 // Pokémon at once and is used up (stones, trade items, the Linking Cord). `hold`: given, the Pokémon holds it. `candy`:
 // given, one level.
-export type Tab = 'Balls' | 'Stones' | 'Hold items' | 'Special' | 'Other'
+export type Tab = 'Balls' | 'Stones' | 'For evolving' | 'Special' | 'Hold items' | 'Other'
 export type Kind = 'ball' | 'evolve' | 'hold' | 'candy'
 export type Item = {
   id: string
@@ -16,7 +16,7 @@ export type Item = {
   isSold?: false
 }
 
-export const TABS: Tab[] = ['Balls', 'Stones', 'Hold items', 'Special', 'Other']
+export const TABS: Tab[] = ['Balls', 'Stones', 'For evolving', 'Special', 'Hold items', 'Other']
 export const MAX_BAG = 999
 // The ball that is always there: in no Mart and no Bag, but with a picture like theirs.
 export const FREE_BALL = 'poke-ball'
@@ -64,7 +64,7 @@ export const ITEMS: Item[] = [
   `,
   ),
   ...stock(
-    'Hold items',
+    'For evolving',
     'evolve',
     5000,
     `
@@ -85,7 +85,7 @@ export const ITEMS: Item[] = [
   `,
   ),
   ...stock(
-    'Hold items',
+    'For evolving',
     'hold',
     5000,
     `
@@ -122,7 +122,7 @@ export const ITEMS: Item[] = [
   `,
   ),
   ...stock(
-    'Other',
+    'Hold items',
     'hold',
     10000,
     `
@@ -130,7 +130,7 @@ export const ITEMS: Item[] = [
   `,
   ),
   ...stock(
-    'Other',
+    'Hold items',
     'hold',
     4000,
     `
@@ -138,7 +138,7 @@ export const ITEMS: Item[] = [
   `,
   ),
   ...stock(
-    'Other',
+    'Hold items',
     'hold',
     0,
     `

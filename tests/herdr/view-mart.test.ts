@@ -205,7 +205,7 @@ test('when an item works is said before it is paid for', () => {
 test('what an item that is called one to hold does here is said first, at every size', () => {
   for (const i of kanto.shelf()) {
     const { does } = ware(kanto, i.id)
-    const isEvolving = i.tab === 'Hold items'
+    const isEvolving = i.tab === 'For evolving'
     assert.equal(
       does,
       !isEvolving
@@ -798,7 +798,7 @@ test("the games' own picture of an item is asked for its row and the large one, 
 })
 
 test('of an item that is used and not held it does not say that it is to be held', () => {
-  for (const { id, kind, tab } of all.shelf().filter(it => it.tab === 'Hold items')) {
+  for (const { id, kind, tab } of all.shelf().filter(it => it.tab === 'For evolving')) {
     const { texts } = drawn(mart, all, { ...on(all, id), about: id } as MartPlace)
     const isToldHeld = texts.some(text => /to be held by/.test(text))
     assert.ok(kind === 'hold' || !isToldHeld, `${tab}: ${id} says ${texts.join(' | ')}`)

@@ -1748,7 +1748,7 @@ test('holding: one item each, a new one sends the old back to the Bag; take puts
     'Pikachu is now holding a Soothe Bell. Its Lucky Egg went back to your Bag.',
   )
   expect(w.saveNow().bag).toEqual({ 'lucky-egg': 1 })
-  expect(await cmd($, 'pokemon', 'bag')).toContain('  Held        Pikachu holds a Soothe Bell')
+  expect(await cmd($, 'pokemon', 'bag')).toContain('  Held          Pikachu holds a Soothe Bell')
   expect(await cmd($, 'pokemon', 'take pikachu')).toBe("Pikachu's Soothe Bell went back to your Bag.")
   expect(await cmd($, 'pokemon', 'take pikachu')).toBe("Pikachu isn't holding anything.")
   expect(w.saveNow().bag).toEqual({ 'lucky-egg': 1, 'soothe-bell': 1 })
@@ -1772,9 +1772,9 @@ test(
     await cmd($, 'pokemon', 'party')
     expect(await cmd($, 'pokemon', 'bag')).toContain(
       [
-        '  Held        Pikachu holds a Lucky Egg',
-        '              Eevee (box) holds a Soothe Bell',
-        '              Pikachu (box) holds a Metal Coat',
+        '  Held          Pikachu holds a Lucky Egg',
+        '                Eevee (box) holds a Soothe Bell',
+        '                Pikachu (box) holds a Metal Coat',
       ].join('\n'),
     )
     expect(await cmd($, 'pokemon', 'take eevee')).toBe("Eevee's Soothe Bell went back to your Bag.")
@@ -2457,7 +2457,8 @@ test('a bare /pokemon buy lists the Mart by tab with prices and the balance', KI
   await begin($, on, { ...emptySave(), party: [member('pikachu')] })
   const text = await cmd($, 'pokemon', 'buy')
   expect(text.split('\n')[0]).toBe('PokéMart · ₽3,000')
-  for (const tab of ['Stones', 'Hold items', 'Special', 'Other']) expect(text).toContain(`  ${tab.padEnd(10)}  `)
+  for (const tab of ['Stones', 'For evolving', 'Special', 'Hold items', 'Other'])
+    expect(text).toContain(`  ${tab.padEnd(12)}  `)
   expect(text).toContain('Fire Stone ₽3,000')
   expect(text).toContain('Rare Candy ₽4,800')
   expect(text).not.toContain('Everstone')

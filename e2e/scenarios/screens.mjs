@@ -97,12 +97,12 @@ export default async function (box) {
   const tabs = []
   for (let n = 0; n < 8; n++) {
     tabs.push(words().split('\n').slice(2, 4).join())
-    if (n < 6) shot(`screens-mart-tab-${n + 1}`)
+    if (n < 7) shot(`screens-mart-tab-${n + 1}`)
     key('right')
     await sleep(350)
   }
-  assert.equal(new Set(tabs).size, 6, tabs.join('\n'))
-  assert.equal(tabs[6], tabs[0], 'round again')
+  assert.equal(new Set(tabs).size, 7, tabs.join('\n'))
+  assert.equal(tabs[7], tabs[0], 'round again')
   await click('✕')
   await isShut()
   await mart()
@@ -125,9 +125,9 @@ export default async function (box) {
   // One buy in each other tab, and one there is no money for.
   await mart()
   for (const [tab, name, id] of [
-    ['Hold items', 'Metal Coat', 'metal-coat'],
+    ['For evolving', 'Metal Coat', 'metal-coat'],
     ['Special', 'Linking Cord', 'linking-cord'],
-    ['Other', 'Lucky Egg', 'lucky-egg'],
+    ['Hold items', 'Lucky Egg', 'lucky-egg'],
   ]) {
     await click(tab)
     await click(name)

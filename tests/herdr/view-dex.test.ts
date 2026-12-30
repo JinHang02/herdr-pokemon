@@ -91,14 +91,17 @@ function draw(
     isLinked: false,
     unlink() {},
     family: number => familyOf(desk, number),
-    picture: (species, { size, form, ink }) => (asked.push([species, size, form]), ink ? `${ink} ${species}` : species),
+    picture: (species, { size, form, ink }) => (
+      asked.push([species, size, form, ink]),
+      ink ? `${ink} ${species}` : species
+    ),
     back,
     list: () => ({ of: { kids: ['<list>'] } }) as any,
     line: () => assert.fail('no line here'),
     field: () => new Field('', () => {}),
   }
   const { children, side } = dex.draw(hands)
-  const isShape = (path: string) => path.startsWith(`${ui.p.silhouette} `)
+  const isShape = (path: string) => [ui.p.silhouette, ui.p.shade].some(ink => path.startsWith(`${ink} `))
   const [texts, speech, coloured]: string[][] = [[], [], []] as [string[], string[], string[]]
   const read = (it: any): void => {
     if (typeof it === 'string') return void (it && texts!.push(it))
@@ -1336,4 +1339,18 @@ test('in the chain the sign of the one shown has the ink of its field, whatever 
     )
   }
   assert.ok(kinds.size > 12, `${kinds.size}`)
+})
+
+test('every species not seen is the darker shape on the grey of its own page, and the usual one beside it', () => {
+  const desk = desks.newPlayer
+  const rows = desk.dex()
+  assert.equal(rows.length, NAMES.length)
+  for (const { number, region } of rows) {
+    const { asked, hands } = draw(at({ at: `${number}`, region }), desk)
+    const { silhouette, shade } = hands.ui.p
+    const wrong = (asked as [string, number, string, string][]).filter(
+      ([species, , , ink]) => NAMES.includes(species) && ink !== (species === NAMES[number - 1] ? shade : silhouette),
+    )
+    assert.deepEqual(wrong, [], `page ${number}`)
+  }
 })

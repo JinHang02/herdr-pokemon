@@ -34,7 +34,9 @@ import { TYPE_COLOURS } from './game/moments.js'
            
                                                     
              
+                                                                                                            
                    
+              
               
                               
  
@@ -95,7 +97,8 @@ const LIGHT          = {
   good: '#0b6b3a',
   bad: fillOf('#a31a17'),
   seen: '#c95761',
-  silhouette: '#b6b5b8',
+  silhouette: '#86848a',
+  shade: '#6f6a7a',
   scrim: '#0a080c9e',
   family: {
     party: fillOf('#f7b71d', INK),
@@ -118,6 +121,7 @@ const DARK          = {
   bad: fillOf('#ff9c93', '#26232c'),
   seen: '#c8626b',
   silhouette: '#6f6a7a',
+  shade: '#6f6a7a',
   scrim: '#0a080c9e',
   family: {
     party: fillOf('#e9aa14', INK),

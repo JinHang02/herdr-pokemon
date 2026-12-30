@@ -115,6 +115,27 @@ for (const background of ['#ffffff', '#101010']) {
       ['over a drop target', p.family.box.ink, p.family.box.fill],
     ])
   })
+  if (!p.isDark)
+    test('a shape not seen is about 3 to 1 against what it stands on, and no darker than that takes', () => {
+      const { field, disc } = K.paintOf([], false)
+      const on: [string, string, string][] = [
+        ['on the ground', p.silhouette, p.ground],
+        ['on a card', p.silhouette, p.card],
+        ['on its page', p.shade, field],
+        ['on the disc of its page', p.shade, disc],
+      ]
+      check(3, on)
+      // Pointed at, a card and a step of a chain are a little darker.
+      check(2.8, [
+        ['pointed at', p.silhouette, K.pointedAt(p.ground, p)],
+        ['a step pointed at', p.silhouette, p.off],
+      ])
+      for (const [shape, ground] of [
+        [p.silhouette, p.ground],
+        [p.shade, field],
+      ] as const)
+        assert.ok(K.contrast(shape, ground) < 3.5, `${shape} on ${ground}`)
+    })
   if (p.isDark)
     test('a silhouette stands out from everything it lies on in the dark, and is no text', () => {
       const { field, disc, tint } = K.paintOf([], true)
