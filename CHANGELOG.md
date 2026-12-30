@@ -49,6 +49,7 @@
 - What you asked for in the command box or a Pokémon's menu is told as not made when the computer with the shared party gave no answer. It promised a message, and none came.
 - An evolution you asked for that can't be saved says so. With no answer from the computer with the shared party, not a word was said.
 - A Pokémon asked to evolve the moment it has joined the party does so on the strip too. It was changed at once, with nothing to see.
+- With a slow net, an evolution you ask for in a window plays over it as soon as its picture is there. It waited until you closed the window, and for a Pokémon just put in the party it never played.
 - An evolution that was saved though its answer was lost plays on the strip. The new form was suddenly there.
 - A choice in a Pokémon's menu or a question on the strip that takes long to save says so after 6 seconds, as commands do. For up to 40 seconds there was nothing to see.
 - A first partner you chose is no longer said to be chosen elsewhere when the answer of the computer with the shared party was lost.

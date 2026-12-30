@@ -999,7 +999,7 @@ async function together($                 ) {
 }
 
 // Draws each of the party as soon as its sprite is in. One whose sprite fails or doesn't answer leaves out only itself,
-// its place empty as on a starter's card, and keeps nobody waiting. A refresh overtaken by a newer one draws nothing.
+// its place empty as on a starter's card, and keeps nobody waiting.
 async function refreshParty($                 ) {
   const mine = ++refreshes
   isPartyStale = false
@@ -1010,7 +1010,9 @@ async function refreshParty($                 ) {
   const draw = async () => {
     const now = await $.clock.now()
     await update($, party, was => {
-      if (mine !== refreshes) return was
+      // Overtaken: it still draws one that has no picture yet, or an evolution asked for meanwhile starts from none.
+      if (mine !== refreshes)
+        return save.party.flatMap(m => was.find(d => d.key === m.id) ?? mons.get(m.id) ?? []).map(heldBack)
       const drawn = members.flatMap(m => mons.get(m.id) ?? was.find(d => d.key === m.id) ?? [])
       noticeEvolutions($, was, drawn, now)
       // One whose screen hasn't played yet keeps its old form until then.
@@ -3511,7 +3513,7 @@ function noticeEvolutions($                 , was       , drawn       , now     
     const after = drawn.find(p => p.key === m.id)
     if (!before || !after || before.name === after.name || evolvedHere.has(lookOf(m))) continue
     if (!m.evolvedAt || now - m.evolvedAt > NOTICE_MS || !canScreen()) continue
-    const isAsked = doing?.do === 'evolve' && doing.id === m.id
+    const isAsked = askedFilms.delete(m.id)
     const isIts = (d               ) => d?.key === m.id
     if (!isAsked && [screen, ...screensDue].some(isIts)) continue
     // One of its that still waits comes with it, first.
@@ -3903,6 +3905,8 @@ function screenTree($                 , e     ) {
 // What the windows ask for (Act in desk.ts), one thing at a time: a second press while the first is being saved does
 // nothing.
 let doing             = null
+// Who was asked to evolve there, until it is drawn: on a slow net long after the answer.
+const askedFilms = new Set        ()
 /** @param id the save holds it once `act` is made. */
 async function doAct($                 , act     , id = newId())                  {
   if (act.do === 'ball') return useBall($, act.id)
@@ -3986,6 +3990,7 @@ async function changeAct($                 , act                              , 
       ? dialog?.kind === 'starter' && dialog.region === act.region
       : (act.do === 'keep' || act.do === 'fresh') && dialog?.kind === 'fresh' && !dialog.isRestart
   const asked = isAnswer ? dialog : null
+  if (act.do === 'evolve') askedFilms.add(act.id)
   let from = currentRegion()
   let made       = { save, text: '', isError: true }
   const applied = await applyChoice($, asked, (s, ledgers) => {

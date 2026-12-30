@@ -8,7 +8,7 @@ import { FORMAT } from '../../src/herdr/shared'
 import { member } from '../game/world'
 import { LEAD, seeded, world } from './far'
 
-async function shared(t: TestContext, starters: object = {}) {
+async function shared(t: TestContext, starters: object = {}, more: object = {}) {
   const random = seeded(3)
   t.mock.method(Math, 'random', random)
   const w = world(random, new Date(2026, 11, 23, 10).getTime())
@@ -27,6 +27,7 @@ async function shared(t: TestContext, starters: object = {}) {
       tickets: ['johto'],
       starters: { kanto: { species: 'charmander' }, johto: { species: 'chikorita' }, ...starters },
     },
+    ...more,
   }
   cores.put('a', { format: FORMAT, state: 'live', writers: {}, store: JSON.stringify({ save }) })
   const saved = () => JSON.parse(cores.get('a').value.store).save
@@ -99,6 +100,32 @@ test('one that has just come evolves before the strip has drawn it: its evolutio
   await until(() => here.glance().film, 'it plays')
   await until(() => !here.glance().film, 'it ends')
   assert.equal(here.desk().party[1].species, 'vaporeon')
+})
+
+const slow = async (t: TestContext, artMs: number) => {
+  const box = [member('pikachu', { id: 'pikachu', gender: 'male' })]
+  const it = await shared(t, {}, { box, bag: { 'water-stone': 1, 'thunder-stone': 1 } })
+  it.line.artMs = artMs
+  await it.here.window(true)
+  return it
+}
+
+test('one put in the party in a window and evolved there before its picture has come: its evolution plays', async t => {
+  const { here, goOn, until, asked } = await slow(t, 3000)
+  await asked(here.act({ do: 'move', id: 'pikachu', to: 'party' }))
+  await goOn(500)
+  const into = { number: 26, form: 'regular' }
+  void here.act({ do: 'evolve', id: 'pikachu', into, item: 'thunder-stone', as: 'pikachu|regular' })
+  await until(() => here.glance().film, 'it plays')
+  assert.equal(here.glance().film, 'pikachu Raichu')
+})
+
+test('an evolution asked for in a window plays over it, also when the new picture takes longer than the answer', async t => {
+  const { here, until, asked } = await slow(t, 7000)
+  const into = { number: 134, form: 'regular' }
+  await asked(here.act({ do: 'evolve', id: 'eevee', into, item: 'water-stone', as: 'eevee|regular' }))
+  assert.equal(here.glance().film, undefined, 'the answer has waited for it')
+  await until(() => here.glance().film, 'it plays')
 })
 
 test('the strip hidden while the ball wobbles: the Bag has it used up, as nobody sees the ball', async t => {
