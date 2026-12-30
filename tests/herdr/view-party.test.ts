@@ -14,6 +14,7 @@ import { drawn, WINDOWS } from './stand-in'
 
 const { actsOf, party, progressOf } = await import('../../src/herdr/view-party')
 const { box } = await import('../../src/herdr/view-box')
+const { region } = await import('../../src/herdr/view-region')
 
 const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
 const at = (desk: Desk, more: Partial<BoxPlace> = {}): BoxPlace => ({ ...party.start(desk), ...more })
@@ -262,8 +263,15 @@ test('the bar of its level runs from none to all, and stays full at the highest'
   assert.equal(progressOf({ level: 100, xp: xpForLevel(100) + 5000 }), 1)
 })
 
-test('with nobody yet, the first partner is chosen here', () => {
+test('with nobody yet, the first partner is chosen here, and asked about in the words of the Region window', () => {
   const desk = SCENES.newPlayer.desk!
+  for (const { species } of desk.partner!.choices) {
+    const asked = party.question!(at(desk, { partner: species, ask: 'partner' }), desk)
+    assert.ok(asked)
+    const pick = { at: desk.partner!.region, q: '', pick: species, ask: 'partner' }
+    assert.deepEqual(asked, region.question!(pick, desk))
+  }
+  assert.equal(party.question!(at(desk, { ask: 'partner' }), desk), null)
   const { ids, texts } = drawn(party, desk, at(desk))
   assert.ok(ids.some(id => id.startsWith('partner-')))
   assert.ok(!texts.some(text => /^\d of 3$/.test(text)))

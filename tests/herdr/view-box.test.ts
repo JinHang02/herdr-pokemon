@@ -1380,8 +1380,14 @@ test('the first partner is picked, then chosen by its name', () => {
   it.press('partner')
   assert.deepEqual(it.asked, [])
   it.press('partner-squirtle')
-  assert.ok(it.texts.includes('Choose Squirtle'))
+  assert.ok(it.texts.includes('Choose Squirtle…'))
   it.press('partner')
+  assert.deepEqual([it.asked, it.w.question()?.title], [[], 'Choose Squirtle?'])
+  it.w.set({ ask: undefined })
+  it.draw()
+  assert.ok(it.texts.includes('Choose Squirtle…'), 'after No it is still picked')
+  it.press('partner')
+  it.w.yes()
   assert.deepEqual(it.asked, [{ do: 'partner', region: 'kanto', species: 'squirtle' }])
 })
 
@@ -1454,6 +1460,7 @@ test('the first partner is shown once it has joined, and can be used at once', a
   const it = open(SCENES.newPlayer.desk!)
   it.press('partner-squirtle')
   it.press('partner')
+  it.w.yes()
   const now = SCENES.onePokemon.desk!
   await it.answer(now)
   assert.ok(!it.texts.includes('Pick a Pokémon'))

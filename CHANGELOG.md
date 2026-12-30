@@ -9,7 +9,7 @@
 - How rare a Pokémon is shows in the Pokédex and in `dex`: Common, Uncommon, Rare, Legendary, Mythical or Ultra Beast.
 - A Pokédex page says whether the Pokémon can come now, and shows its landscapes and best times.
 - Your money stands at the right of the strip, with what you just earned beside it.
-- In the PC Box window you find a Pokémon by its name or nickname and swap it into the party by a click, a key or a drag. In a window's search, Enter goes to the first one found. Undo takes back the last swap or move.
+- In the PC Box window you find a Pokémon by its name or nickname and swap it into the party by a click, a key or a drag. In a window's search, Enter goes to the first one found. Undo takes back the last swap or move, also while a nickname is typed, which it doesn't save.
 - The Pokédex window shows how far each region is, the family of each Pokémon and how it evolves, and where to look for one you miss. The Mart shows what an item does for yours. The map has the tickets, the crossing and the first partners.
 - The windows have large pictures of Pokémon and items, loaded when they are first seen, 100 MB at most. All 48 items have their real pictures.
 - Fight a wild Pokémon before you throw: click one of yours, and its moves come up over it. The wild one's name, level and health go with it over its head. It hits back, levels and types decide how much a hit takes, and the lower its health, the easier it is to catch: at full health it is harder than before. A fight keeps it on the strip for longer. Before a hit that would make a shiny, Legendary, Mythical or Ultra Beast one faint the game asks. Yours are well again as soon as it is gone; when all of them have fainted, it gets away.

@@ -38,6 +38,8 @@ const LIST = 'list'
 const REST = 'desk'
 const NOWHERE: Top = { offset: 0, height: 0 }
 
+type Lines = ReturnType<typeof linesOf<string>>
+
 let shell: Shell | null = null
 let art: Art | null = null
 /** The large pictures: made, and given up, by the window alone. */
@@ -148,6 +150,8 @@ export class Shell {
   rowsPicture: PictureOf | null = null
   // Of a drawing, and of the list's rows, which Herdr draws apart.
   cut = new Cut()
+  // The list's rows as last drawn.
+  lines: Lines = []
   rest = ''
   // Which page, and whom on it.
   shown = ''
@@ -328,10 +332,15 @@ export class Shell {
     const columns = how.columns ?? ui.size.columns
     const groups = windows.groups.map(({ title, keys }) => ({ ...(title ? { title } : {}), items: keys }))
     const lines = linesOf(groups, columns, how.rowHeight ?? ui.size.cardRow)
+    const was = this.lines
+    this.lines = lines
     if (windows.wants && !isMoving) {
       this.scroll(windows.wants, lines)
       windows.wants = null
     }
+    // One more row over the chosen one, come by itself, doesn't push it out of sight.
+    else if (this.isSeen(was) && !this.isSeen(lines) && this.rowIn(lines) >= 0)
+      shelf.scroll.scroll_to_item(this.rowIn(lines))
     return list(ui, {
       ...how,
       id: LIST,
@@ -355,14 +364,21 @@ export class Shell {
     })
   }
 
-  scroll({ top, isAsLeft }: NonNullable<Windows['wants']>, lines: ReturnType<typeof linesOf<string>>) {
+  rowIn(lines: Lines) {
+    return lines.findIndex(line => 'items' in line && line.items.includes(windows.s.at))
+  }
+  /** Whether the row of the chosen one is all in sight. */
+  isSeen(lines: Lines, top: Top = windows.around.top()) {
+    const row = this.rowIn(lines)
+    const above = lines.slice(0, row).reduce((sum, { height }) => sum + height, 0)
+    return row >= 0 && above >= top.offset && above + lines[row]!.height <= top.offset + top.height
+  }
+
+  scroll({ top, isAsLeft }: NonNullable<Windows['wants']>, lines: Lines) {
     const { scroll } = this.shelf
-    const { at } = windows.s
     const heights = lines.map(line => line.height)
-    const row = lines.findIndex(line => 'items' in line && line.items.includes(at))
-    const above = heights.slice(0, row).reduce((sum, h) => sum + h, 0)
-    const isSeen = top && above >= top.offset && above + heights[row]! <= top.offset + top.height
-    if (row >= 0 && !isSeen && !isAsLeft) return scroll.scroll_to_item(row, 'center')
+    const row = this.rowIn(lines)
+    if (row >= 0 && !(top && this.isSeen(lines, top)) && !isAsLeft) return scroll.scroll_to_item(row, 'center')
     const to = top ? rowTo(heights, top, scroll.offset().y) : null
     if (to !== null && lines.length) scroll.scroll_to_item(to)
   }
@@ -370,7 +386,17 @@ export class Shell {
   said(isPlan?: boolean): { text: string | null; action?: MessageProps['action'] } {
     const { text, canUndo } = windows.line(isPlan)
     if (!canUndo) return { text }
-    return { text, action: { id: 'undo', label: 'Undo', onPress: () => windows.takeBack() } }
+    // A press beside a name being typed saves it, and is told of before Undo is: only this says that it is on Undo.
+    const onPoint = (isOver: boolean) => void (this.ui.isOverUndo = isOver)
+    return {
+      text,
+      action: {
+        id: 'undo',
+        label: 'Undo',
+        onPress: () => windows.takeBack(),
+        ...(windows.s.name === undefined ? {} : { onPoint }),
+      },
+    }
   }
 
   line(rest: string, preview?: string, isPlan = false): Element {

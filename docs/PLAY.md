@@ -140,7 +140,7 @@ A Pokédex page has a sign beside the region's name. Under it are the landscapes
 A right click on an entry opens a menu with the same actions. To swap in the Box, click a boxed Pokémon, then **Swap** under the one of your party it replaces, or drag it onto that one.
 
 - **Links** lead from window to window: from a Pokémon in the Box to its page in the Pokédex and to the item it needs in the Mart, from an item to those of yours it works on, from a ticket, or a Pokédex page of one that lives elsewhere, to the region on the map.
-- **Undo** takes back the last swap or move, until another change is made or the window closes.
+- **Undo** takes back the last swap or move, until another change is made or the window closes. A nickname you have typed stays in its line, not saved; if its Pokémon leaves the page with the Undo, a message says that it wasn't saved.
 - **For good:** a release, an evolution, a Rare Candy, a purchase, the first partner and starting fresh. The first partner and starting fresh ask first, and so do a release and an evolution in the five windows. A stone evolves a Pokémon at once, without a question, from its menu on the strip and with `give` in the command box. A nickname or a held item you change back by hand.
 - **"Your last change was not saved: nothing was changed."** Then do it again. While a change is on its way, the buttons wait.
 
