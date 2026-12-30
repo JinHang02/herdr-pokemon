@@ -586,6 +586,8 @@ export default async function (box) {
       const [how, ...what] = step
       const line = String(what[0] ?? '')
       if (how === 'type') for (let i = 1; i <= what[0].length; i++) may.names.add(what[0].slice(0, i).trim())
+      // What stands in the field, typed key by key too, is what a press of OK gives.
+      for (const l of before.lines ?? []) if (l.includes('▏')) may.names.add(l.replace(/[│▏]/g, '').trim())
       // Where the Pokémon's own name ends the game knows.
       for (const text of [line, before.box?.line ?? '']) {
         const words =
