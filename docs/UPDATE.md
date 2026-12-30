@@ -96,7 +96,7 @@ git status --short
 git log -1 --format='%h %cs'
 ```
 
-The first line must name `JinHang02/herdr-pokemon`. The second command must print nothing. If it prints something, there are local changes: stop and ask the person what to do with them. The last line is the commit and date of this copy: keep it, as the version before. Otherwise:
+The first line must name `JinHang02/herdr-pokemon`. The second command must print nothing. If it prints something, there are local changes: stop and ask the person what to do with them. The last line is the commit and date of this copy: keep it, as the version before. It is that only if the copy is what is installed: run [Check the copy](#4-open-herdr-again) of step 4 now. If it prints more than it says there, an update was stopped before or the copy was pulled since, and the version before isn't known. Then:
 
 ```sh
 git switch main
