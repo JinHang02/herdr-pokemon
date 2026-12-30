@@ -64,6 +64,13 @@ test('shiny and a form narrow the match before any list', () => {
   expect(ids(findMembers(foxes, 'alolan vulpix', ['party'], '', levelOf))).toBe(alolan.id)
 })
 
+test('shiny before a nickname never picks a plain one, which a release would then let go', () => {
+  const plain = member('eevee', { nickname: 'Bob' })
+  const s = { ...emptySave(), party: [member('pikachu'), plain] }
+  expect(ids(findMembers(s, 'bob', ['party'], 'release ', levelOf))).toBe(plain.id)
+  expect(findMembers(s, 'shiny bob', ['party'], 'release ', levelOf)).toHaveProperty('error')
+})
+
 test('a last word that is a form stays the form', () => {
   const a = member('unown', { form: 'a' })
   const unowns = { ...emptySave(), party: [member('unown', { form: 'b' }), a] }

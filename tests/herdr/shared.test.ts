@@ -1193,6 +1193,17 @@ describe("another machine's party", () => {
     assert.deepEqual(doc(), { ...live(), writers: { a: '1' }, left: { b: now }, store: doc().store })
   })
 
+  test('is out of the writers though that Mac played on as this one left, or it would never pay its agents', async () => {
+    const files = filesOf({ ...at(using()), wish: { do: 'stop' } })
+    cores.put('a', { ...live(), writers: { a: '1', b: '2' } })
+    cores.beforeSet = async () => {
+      cores.beforeSet = async () => {}
+      cores.put('a', { ...doc(), writers: { a: '3', b: '2' } })
+    }
+    await starts('b', files).home()
+    assert.deepEqual(doc().writers, { a: '3' })
+  })
+
   test('a Mac with no party of its own still has its first starter to choose after it', async () => {
     const own = { together: { at: 0, ms: {} } }
     const b = await player('b', { ...own, shared: { id: 'a', name: 'Mac a' } })
