@@ -20,7 +20,7 @@ export type Menu = {
   typed: string
   at: number
   from: number
-  // The `key` of the row under the cursor, '' for CANCEL.
+  // The row under the cursor, by its `key` or its label.
   on?: string
 }
 export type MenuData = {
@@ -197,13 +197,16 @@ const PAGE_ROWS = 6
 
 export const pages = (m: Menu, d: MenuData) => (isList(m) ? Math.max(1, Math.ceil(rows(m, d).length / PAGE_ROWS)) : 1)
 
-// The cursor stays on what it was on when the list has changed since, and on CANCEL when that is gone; on the last page
+const keyOf = (row: Row) => row.key ?? row.label
+
+// The cursor stays on what it was on when the rows have changed since, and on CANCEL when that is gone; on the last page
 // at most.
 function settled(m: Menu, d: MenuData): Menu {
-  if (!isList(m)) return m
   const all = rows(m, d)
-  const i = all.findIndex(r => r.key === m.on)
-  if (i >= 0) return { ...m, page: Math.floor(i / PAGE_ROWS), sel: i % PAGE_ROWS }
+  const size = isList(m) ? PAGE_ROWS : all.length
+  const i = all.findIndex(r => keyOf(r) === m.on)
+  if (i >= 0) return { ...m, page: Math.floor(i / size), sel: i % size }
+  if (!isList(m)) return m.on === undefined ? m : { ...m, sel: Math.max(0, all.indexOf(CANCEL)) }
   const page = Math.min(m.page, pages(m, d) - 1)
   const cancel = Math.min(PAGE_ROWS, all.length - page * PAGE_ROWS)
   return { ...m, page, sel: m.on === undefined ? Math.min(m.sel, cancel) : cancel }
@@ -224,9 +227,10 @@ export const columns = (m: Menu) => (m.screen === 'cmd' || m.screen === 'deposit
 
 export function act(m: Menu, a: MenuAct, d: MenuData, now: number): Result {
   const { menu, ...rest } = next(m, a, d, now)
-  if (!menu || !isList(menu)) return { menu, ...rest }
+  if (!menu) return { menu, ...rest }
   const { on: _, ...moved } = menu
-  return { menu: { ...moved, on: shown(moved, d)[moved.sel]?.key ?? '' }, ...rest }
+  const row = shown(moved, d)[moved.sel]
+  return { menu: { ...moved, on: row ? keyOf(row) : '' }, ...rest }
 }
 
 function next(m: Menu, a: MenuAct, d: MenuData, now: number): Result {
@@ -249,7 +253,7 @@ function next(m: Menu, a: MenuAct, d: MenuData, now: number): Result {
       return { menu: { ...m, typed: a.typed, page: 0, sel: 0 } }
     }
     if ('pick' in a && a.of !== undefined) {
-      const row = [...rows(m, d), CANCEL].find(r => (r.key ?? r.label) === a.of)
+      const row = [...rows(m, d), CANCEL].find(r => keyOf(r) === a.of)
       return row ? row.go({ ...m, sel: a.pick }) : { menu: m }
     }
     const i = 'pick' in a ? a.pick : a.hover
@@ -464,7 +468,7 @@ export function menuView(menu: Menu, d: MenuData, band: TextRun[][]): DialogProp
       y: oy,
       x0: ox,
       x1: Math.min(ox + at.colW, inner),
-      act: { pick: i, of: drawn[i]!.key ?? drawn[i]!.label },
+      act: { pick: i, of: keyOf(drawn[i]!) },
     })
   })
   const out = cells.map(row => {

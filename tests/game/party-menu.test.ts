@@ -157,7 +157,7 @@ test('one that gets ready, or no longer is, while its evolve screen is open turn
   const did = (m: Menu, d: MenuData) => act(m, 'enter', d, 1).run
   expect(did(open(ready), ready)).toEqual({ kind: 'evolve', into: 'raichu' })
   expect(did(open(not), ready)).toBeUndefined()
-  expect(did({ ...open(not), sel: 1 }, ready)).toEqual({ kind: 'everstone' })
+  expect(did(act(open(not), 'down', not, 1).menu!, ready)).toEqual({ kind: 'everstone' })
   expect(did(open(ready), not)).toBeUndefined()
 })
 
@@ -185,6 +185,38 @@ test('a list that changes under the cursor, for the other computer bought or use
   const box = boxed(9)
   const swap = act(act(openMenu('p1', 0), { pick: 5 }, data({ box }), 1).menu!, 'down', data({ box }), 1).menu!
   expect(chosen(swap, data({ box: box.slice(1) })).run).toEqual({ kind: 'swap', boxId: 'b1' })
+})
+
+test('a choice that comes or goes on another computer never puts another one under the cursor', () => {
+  const some = { box: boxed(2), partySize: 3 }
+  const ways: [string, Partial<MenuData>][] = [
+    ['it leads now', { isLead: true }],
+    ['it leads no longer', { isLead: false }],
+    ['the box is empty', { box: [] }],
+    ['it is alone', { partySize: 1 }],
+    ['it has evolved for the last time', { canEvolve: false }],
+    ['two ways at once', { evolvesNow: ['espeon', 'umbreon'] }],
+    ['the other way', { evolvesNow: ['umbreon'] }],
+    ['held back', { isStopped: true }],
+  ]
+  let count = 0
+  for (const screen of ['cmd', 'evolve'] as const)
+    for (const [before, from] of ways)
+      for (const [after, to] of ways) {
+        const [was, now] = [data({ ...some, ...from }), data({ ...some, ...to })]
+        let m = at(screen)
+        for (let n = 1; n < labels(m, was).length; n++) {
+          m = act(m, 'down', was, 1).menu!
+          const label = labels(m, was)[m.sel]!
+          const what = `${screen}, ${label}: ${before}, then ${after}`
+          const did = act(m, 'enter', now, 1)
+          if (labels(m, now).includes(label))
+            expect([what, did]).toEqual([what, act(m, { pick: labels(m, now).indexOf(label) }, now, 1)])
+          else expect([what, did.run]).toEqual([what, undefined])
+          count++
+        }
+      }
+  expect(count > 500).toBe(true)
 })
 
 test('a click takes what was drawn in that row, whatever changed since, or nothing when that is gone', () => {
