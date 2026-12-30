@@ -197,8 +197,9 @@ function worksOn(i           , desk      )                                      
   const kinds = Map.groupBy(inBox, m => m.species)
   const notes           = []
   const isGiven = i.kind === 'hold' && i.owned > 0
-  // Those it does something for first.
-  const choices = (isGiven ? [...new Set([...inParty, ...desk.party])] : inParty).map((mon)             => {
+  // What is held to evolve does nothing here for the others.
+  const isForAll = i.tab === 'Hold items'
+  const choices = (isGiven && isForAll ? desk.party : inParty).map((mon)             => {
     const whom = nameAmong(mon, desk)
     if (isGiven) {
       // What it holds goes back to the Bag, as when it is taken.
@@ -240,11 +241,13 @@ function worksOn(i           , desk      )                                      
       mon: first,
     })
   }
-  if (i.kind === 'evolve' && kinds.size && !inParty.length) notes.push('Put one in your party to use it.')
+  if (kinds.size && !inParty.length) notes.push('Put one in your party to use it.')
   if (i.kind === 'hold') {
     const times = new Map(i.fits.map(f => [f.id, f.when]))
     for (const { id, kind } of [...inParty, ...inBox])
       if (times.get(id)) notes.push(`${kind} evolves only ${times.get(id)}.`)
+  }
+  if (isForAll) {
     if (!isGiven) notes.push('Any Pokémon can hold it.')
   } else if (!choices.length)
     notes.push(`None of yours can use it now${i.isPartial ? ', as far as this version knows' : ''}.`)
@@ -670,7 +673,7 @@ function sheet(hands                  )          {
   const sign                                                = moment
     ? moment.isGood
       ? { label: 'Good now', icon: 'up' }
-      : { label: 'Waits', icon: 'clock' }
+      : { label: 'Not now', icon: 'clock' }
     : use?.off
       ? { label: 'In use', icon: 'ok' }
       : undefined

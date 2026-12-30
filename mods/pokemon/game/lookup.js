@@ -276,7 +276,7 @@ export function guessItem(
 export const spell = (p                                      ) =>
   [p.species, ...(p.form === 'regular' ? [] : [toldForm(p.form)])].join(' ').replace(/-/g, ' ')
 // Of Rapid Strike Urshifu the sprites have only the giant one.
-const toldForm = (form        ) => form.replace('-gmax', '')
+const toldForm = (form        ) => (form === 'starter' ? 'partner' : form.replace('-gmax', ''))
 
 // Any species; now and then one of its alternate forms.
 export function randomPick(list           , rand = Math.random)       {
