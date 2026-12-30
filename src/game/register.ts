@@ -3326,7 +3326,7 @@ function putOff($: EngineInterface) {
   const isStarter = dialog?.kind === 'starter'
   isPutOff = true
   closeDialog($)
-  if (isStarter) $.ui.toast('Choose your first partner later, in the Region window.')
+  if (isStarter) $.ui.toast('Your first partner waits in the Region window.')
 }
 
 function reconcileDialog($: EngineInterface) {

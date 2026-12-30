@@ -681,7 +681,7 @@ for (const [name, saved] of [
     await act(band, 'enter')
     await act(band, 'close')
     expect(await dialogOf(band)).toBeNull()
-    expect(w.toasts).toEqual(['Choose your first partner later, in the Region window.'])
+    expect(w.toasts).toEqual(['Your first partner waits in the Region window.'])
     expect(await cmd($, 'pokemon', 'choose')).toMatch(/^Choose your .* first partner: /)
     expect(textOf(await dialogOf(band))).toContain(name)
   })
