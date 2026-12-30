@@ -2297,3 +2297,19 @@ test('that the last change was not saved, or that nobody knows, is told on whate
     assert.equal(/last change was/.test(told()), isTold, `${isMade}`)
   }
 })
+
+test('a page asked for under an evolution by one who typed to an agent: the window has the keyboard after it', t => {
+  const play = evolves(t)
+  open({ to: 'box' })
+  herdr.give('terminal')
+  wait(1000)
+  play('a')
+  wait(2000)
+  assert.equal(typedTo(), 'terminal')
+  openDesk({ to: 'mart' })
+  wait(2000)
+  assert.equal(typedTo(), 'film')
+  closeScreen()
+  handLate()
+  assert.equal(typedTo(), 'window')
+})

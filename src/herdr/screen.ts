@@ -181,7 +181,11 @@ export class Screen {
           this.seen = -1
         }
       }
-      if (isOverDesk() && isHandedOn()) this.handle.focus()
+      // Also when a page was asked for under it: the person is with the window now, and no longer with an agent.
+      if (isOverDesk() && isHandedOn()) {
+        open!.isDesks = true
+        this.handle.focus()
+      }
       const isFocused = this.handle.is_focused()
       if (isFocused) keysAt = Date.now()
       if (!this.cut.isDue() && this.seen === game.changes('screen') && this.isFocused === isFocused) return
