@@ -749,3 +749,36 @@ test('an old save kept or started over in a window leaves the first partner to i
   await $.desk.open({ isOpen: false })
   expect(textOf(await dialogOf(band))).toContain('Kanto')
 })
+
+for (const isLanded of [true, false])
+  for (const how of ['a click', 'a window'] as const)
+    test(
+      `a first partner chosen by ${how}, no answer, ${isLanded ? '' : 'not '}saved: nobody else is said to have chosen it`,
+      SLOW,
+      async ($, on) => {
+        const w = await play($, on, player(JOHTO_DUE), net())
+        await cmd($, 'pokemon', 'party')
+        const band = await mountBand($)
+        expect(await dialogOf(band)).not.toBeNull()
+        const set = w.store.set.bind(w.store)
+        w.store.set = (key, value) => {
+          if (key !== 'save') return set(key, value)
+          w.store.set = set
+          if (isLanded) set(key, value)
+          throw Object.assign(new Error('no answer came'), { name: 'Unsure' })
+        }
+        if (how === 'a click') {
+          await act(band, { pick: 0 })
+          await act(band, 'yes')
+        } else {
+          await $.desk.open({ isOpen: true })
+          const it = { do: 'partner', region: 'johto', species: 'chikorita' }
+          expect((await $.desk.do({ act: it, id: 'x' })).isDone).toBe(isLanded)
+          await $.desk.open({ isOpen: false })
+        }
+        await w.clock.advance(3000)
+        expect(w.toasts.filter(t => t.includes('elsewhere'))).toEqual([])
+        expect((await dialogOf(band)) === null).toBe(isLanded)
+        expect(w.saveNow().journey.starters.johto).toEqual(isLanded ? { species: 'chikorita' } : 'due')
+      },
+    )

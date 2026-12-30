@@ -726,3 +726,61 @@ test('work done before the next look finds one an older version caught at its le
   const at = startLevel({ id: eevee!.id, species: 'eevee', form: 'regular' })
   expect(await menuText(band)).toContain(`Lv${at} `)
 })
+
+for (const [name, message] of [
+  ['Error', 'No space left on device'],
+  ['Away', 'nobody there'],
+  ['Unsure', UNSURE],
+] as const)
+  test(`an evolution asked for whose write ends in "${message}" says so to who asked, once`, SLOW, async ($, on) => {
+    const party = [member('pikachu', { xp: xpForLevel(30) }), member('eevee')]
+    const saved = { ...emptySave(), party, bag: { 'water-stone': 1 }, evolution: 'manual' as const }
+    const { w, band } = await setUp($ as never, on as never, saved)
+    await w.clock.advance(12_000)
+    const why = (who: string) => `${who} couldn't evolve right now: ${message}`
+    for (const [line, who] of [
+      ['evolve pikachu', 'Pikachu'],
+      ['give water-stone eevee', 'Eevee'],
+    ] as const) {
+      w.toasts.length = 0
+      w.net.beforeSet = failing(name, message)
+      expect(await cmd($, 'pokemon', line)).toBe(why(who))
+      await w.clock.advance(3000)
+      expect(w.toasts).toEqual([])
+    }
+    delete w.net.beforeSet
+    await clickOn(band, PIKA[0], w.clock)
+    await choose(band, 'EVOLVE')
+    w.net.beforeSet = failing(name, message)
+    await choose(band, 'EVOLVE INTO RAICHU NOW')
+    await w.clock.advance(3000)
+    expect(w.toasts).toEqual([why('Pikachu')])
+    expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee'])
+  })
+
+test(
+  'one whose evolution was saved, though no answer came, evolves on the screen all the same',
+  SLOW,
+  async ($, on) => {
+    const party = [member('pikachu', { xp: xpForLevel(30) }), member('eevee')]
+    const { w, band } = await setUp($ as never, on as never, { ...emptySave(), party, evolution: 'manual' })
+    await w.clock.advance(12_000)
+    const set = w.store.set.bind(w.store)
+    w.store.set = (key, value) => {
+      set(key, value)
+      if (key !== 'save') return w.store
+      w.store.set = set
+      return failing('Unsure', UNSURE)(key) ?? w.store
+    }
+    await cmd($, 'pokemon', 'evolve pikachu')
+    expect(w.saveNow().party[0]?.species).toBe('raichu')
+    const isPlaying = async () => (await band.screen.findAll({ type: 'Raster' })).length > 0
+    let isSeen = false
+    for (let i = 0; i < 40 && !isSeen; i++) {
+      await w.clock.advance(100)
+      await band.redraw()
+      isSeen = await isPlaying()
+    }
+    expect(isSeen).toBe(true)
+  },
+)

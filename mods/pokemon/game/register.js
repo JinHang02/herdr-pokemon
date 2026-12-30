@@ -1516,9 +1516,10 @@ async function setOff($                 , isOff         )                  {
     dropScreens($)
     voyage = null
   }
-  let was = false
+  // As first found: made again after a refusal, this computer's own part is there already.
+  let was                     
   await mutate($, s => {
-    was = Boolean(s.isOff)
+    was ??= Boolean(s.isOff)
     const { isOff: _, ...rest } = s
     return isOff ? { ...rest, isOff: true } : rest
   })
@@ -2207,7 +2208,11 @@ async function evolveNow(
       aside = done.aside
       return done.save
     }
-    await mutate($, change, true)
+    await mutate($, change, true).catch(err => {
+      // It may be there with no answer: then its screen plays as another computer's would.
+      evolvedHere.delete(lookOf(evolved))
+      throw err
+    })
     // Its new form is ready only once the next check says so.
     if (!outcome) readyKeys.delete(readyKey(member))
     const said = wording.evolved(name, newName, aside)
@@ -2225,12 +2230,10 @@ async function evolveNow(
       isShown: true,
     }
   } catch (err) {
-    if (!isPreview) await report($, err)
-    return {
-      text: wording.cantEvolveNow(name, err instanceof Error ? err.message : String(err)),
-      // The report has told it.
-      isShown: !isPreview,
-    }
+    // Who asked for it gets the answer.
+    const isOwn = !isPreview && !isAsked && !given
+    if (isOwn) await report($, err)
+    return { text: wording.cantEvolveNow(name, err instanceof Error ? err.message : String(err)), isShown: isOwn }
   }
 }
 
@@ -3386,9 +3389,9 @@ async function dialogActOn($                 , a           ) {
   dialog = next
   if (next !== was) $.ui.invalidate('ui.render')
   if (post && 'choose' in post && next.kind === 'starter')
-    $.ui.toast(await chooseStarterNow($, next, next.region, post.choose))
+    $.ui.toast(await patiently($, chooseStarterNow($, next, next.region, post.choose)))
   if (post && !('choose' in post) && next.kind === 'fresh')
-    $.ui.toast(await chooseSaveNow($, next, 'keep' in post ? 'keep' : 'fresh'))
+    $.ui.toast(await patiently($, chooseSaveNow($, next, 'keep' in post ? 'keep' : 'fresh')))
 }
 
                                                                      
@@ -3410,7 +3413,13 @@ async function applyChoice(
   try {
     return { change: await make($, change) }
   } catch (err) {
-    if (asked) dialog ??= asked
+    // Made after all, it would be taken for another computer's answer: what the save says decides whether to ask again.
+    if (asked && isUnsure(err))
+      background(
+        $,
+        sync($).then(() => openDueDialog($)),
+      )
+    else if (asked) dialog ??= asked
     $.ui.invalidate('ui.render')
     return { failure: `Couldn't do that: ${err instanceof Error ? err.message : String(err)}`, err }
   }
@@ -3817,13 +3826,14 @@ async function runMenu($                 , run         , id        )            
                   ? `evolve ${q} ${run.into}`
                   : `${run.kind} ${q}`,
           )
-  const text = await answer.catch(
-    (err         ) => `Couldn't do that: ${err instanceof Error ? err.message : String(err)}`,
+  const text = await patiently(
+    $,
+    answer.catch((err         ) => `Couldn't do that: ${err instanceof Error ? err.message : String(err)}`),
   )
-  // A saved name closes the field; a refused one leaves it open with its text to fix.
+  // A saved name closes the field; a refused one leaves it open with its text to fix, as does one typed on meanwhile.
   const isNamed =
     run.kind === 'nickname' && view().party.find(p => p.id === id)?.nickname === (readNickname(run.name) || undefined)
-  if (isNamed && menu?.id === id && menu.screen === 'name') closeMenu($)
+  if (isNamed && menu?.id === id && menu.screen === 'name' && menu.typed === run.name) closeMenu($)
   // An evolution's screen or animation has told it already, as for a command answering late.
   if (!shownAnswers.delete(text)) $.ui.toast(text)
 }
@@ -4476,6 +4486,14 @@ async function load($                 ) {
 // answer in time or, late, say in one line what it did, never "run it again".
 const COMMAND_MS = 6000
 const STILL_WORKING = "Still working on it… What comes of it is told in a notification when it's done."
+// Of a click, whose menu or question has closed: nothing else shows that it is still being saved.
+function patiently   ($                 , work            )             {
+  const late = $.clock.after(COMMAND_MS, () => {
+    // Under a window it would come only once that closes.
+    if (deskSince === null) $.ui.toast(STILL_WORKING)
+  })
+  return work.finally(() => late.cancel())
+}
 async function promptly($                 , line        , work                       )                  {
   const run = work()
   const answer = await Promise.race([run, $.clock.sleep(COMMAND_MS).then(() => null)])

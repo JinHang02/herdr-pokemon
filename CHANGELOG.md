@@ -43,6 +43,13 @@
 - With the strip hidden while a ball wobbles, the Bag no longer counts that ball as still there.
 - Sailing with the strip hidden is over at once and says so. The crossing used to come up whenever the strip was shown again.
 - Close a crossing and sail again at once, and the next one shows. It stayed away, and the map closed for nothing.
+- What you asked for in the command box or a Pokémon's menu is told as not made when the computer with the shared party gave no answer. It promised a message, and none came.
+- An evolution you asked for that can't be saved says so. With no answer from the computer with the shared party, not a word was said.
+- An evolution that was saved though its answer was lost plays on the strip. The new form was suddenly there.
+- A choice in a Pokémon's menu or a question on the strip that takes long to save says so after 6 seconds, as commands do. For up to 40 seconds there was nothing to see.
+- A first partner you chose is no longer said to be chosen elsewhere when the answer of the computer with the shared party was lost.
+- Type on in the nickname field on the strip while a name is being saved, and it stays open with your text. It closed over it.
+- `off` says that your Pokémon now rest, also when another computer saved something in the same moment. It said they were resting already.
 - When a choice of a Pokémon's menu on the strip comes or goes because of another computer, the cursor stays on the choice it was on.
 - A choice in a window's menu that another computer has made impossible meanwhile says so. It did nothing without a word, and could ask its question later by itself.
 - Take, and Let it evolve, take only the item you saw. When another computer gave the Pokémon a different one meanwhile, nothing is taken and the window says so.
