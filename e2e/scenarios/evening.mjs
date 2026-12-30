@@ -496,8 +496,8 @@ export default async function (box) {
       }
       if (++a.n % 2 === 0) may.work += 2
       run('terminal.send_key', { keys: 'enter', terminal: a.terminal })
-      // The game looks once a second, and a little later while a strip opens: a shorter turn may go unseen.
-      await sleep(1500)
+      // The game looks once a second, later while a strip opens or on a busy Mac: a shorter turn may go unseen.
+      await sleep(a.n % 2 ? 2500 : 1500)
     },
     restart: () => again(() => box.restart()),
     kill: () =>
