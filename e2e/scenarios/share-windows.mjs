@@ -124,6 +124,25 @@ export default async function (box) {
   await slowly(d => d.keys === 3)
   await ask('press', 'tab-box')
 
+  // Taken out of the party there while one to take its place is looked for here: no more of that, and Undo is back.
+  await ask('choose', 'x5')
+  await ask('press', 'swap-0')
+  await isThere('a swap before it', s => s.party[0].id === 'x5')
+  await desk(d => d.line.canUndo && !d.isWaiting)
+  await ask('choose', 'c')
+  await ask('press', 'aim')
+  await desk(d => d.s.aim === 'c')
+  await look('share-aim')
+  swapped((mine, boxed) => [boxed, mine])
+  await slowly(d => !d.s.aim)
+  await look('share-aim-gone')
+  await slowly(d => d.line.canUndo)
+  await look('share-aim-undo')
+  swapped((mine, boxed) => [boxed, mine])
+  await ask('press', 'undo')
+  await isThere('its Undo', s => s.party.map(m => m.id).join() === 'a,b,c')
+  await desk(d => !d.isWaiting)
+
   // Den goes in the middle of a change: nothing can be changed, all can be looked at, and what became of it is said.
   await ask('choose', 'x20')
   den.cut()
