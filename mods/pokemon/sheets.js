@@ -5,6 +5,7 @@ import { div, View } from 'gpui-kit'
 
                                            
 import { slack, timed } from './cells.js'
+import { safely } from './host.js'
                                           
 import { blocksOf, colourOf, heightOf, P, partsOf, runsOf } from './strip.js'
                                      
@@ -108,7 +109,7 @@ export function createSheets(pictures          ) {
       }
     },
     release() {
-      for (const { entity } of slots.splice(0)) entity .release()
+      for (const { entity } of slots.splice(0)) safely(() => entity .release())
     },
   }
 }

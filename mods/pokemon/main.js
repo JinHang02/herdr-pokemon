@@ -444,16 +444,22 @@ export default class Pokemon extends View {
     this.glideMs = Math.min(150, Math.max(BEAT_MS, now - this.drawnAt)) * 1.2
     this.drawnAt = now
     if (test) test.asked++
-    if (drawn?.kind === 'pixels' && this.parts !== null)
+    if (this.parts !== null) {
+      const isNew = !this.parts
       try {
-        this.parts ??= { land: this.part('land', cx), figures: this.part('figures', cx) }
-        ;(this.sheets ??= createSheets(pictures )).prepare(this.all() , cx)
+        if (drawn?.kind === 'pixels') {
+          this.parts ??= { land: this.part('land', cx), figures: this.part('figures', cx) }
+          ;(this.sheets ??= createSheets(pictures )).prepare(this.all() , cx)
+        }
+        for (const name of this.parts ? moved : []) cx.notify(this.parts [name])
       } catch (err) {
-        console.error(`Pokémon: drawn without views: ${err}`)
         this.release()
+        // Views die with the call they were made in when Herdr cuts that off: made anew at the next beat.
+        if (!isNew) return void Object.assign(this, { signed: '', seen: -1 })
+        console.error(`Pokémon: drawn without views: ${err}`)
         this.parts = null
       }
-    for (const name of this.parts ? moved : []) cx.notify(this.parts [name])
+    }
     // The strip itself has its signs and its size.
     if (this.parts && signed === this.signed) return
     this.signed = signed
@@ -514,7 +520,9 @@ export default class Pokemon extends View {
   release() {
     this.sheets?.release()
     this.sheets = null
-    for (const part of Object.values(this.parts ?? {})) part.release()
+    // Herdr refuses for one that is gone already.
+    for (const part of Object.values(this.parts ?? {})) safely(() => part.release())
+    this.parts = undefined
   }
 
   look() {

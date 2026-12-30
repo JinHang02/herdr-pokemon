@@ -85,6 +85,8 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     parts(): Record<'land' | 'figures', number[]>
     /** Herdr ended a beat after the game had drawn, before the strip had taken it over. */
     cutShort(): void
+    /** Herdr cut off the call its views were made in: they are gone. */
+    die(): void
     /** Who walks in it, as last drawn. */
     shown(): Layers
     isDropped: boolean
@@ -107,6 +109,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
       click: at => copy.click(at, cx),
       shown: () => copy.figures,
       cutShort: () => void Object.assign(copy, { land: null, figures: null, signed: '' }),
+      die: () => void Object.values(copy.parts).forEach((part: any) => (of.views--, (part.isDead = true))),
       parts: () => {
         const { land, figures } = copy.parts
         return { land: land.asked.splice(0), figures: figures.asked.splice(0) }
@@ -118,10 +121,19 @@ test('frames come evenly while the ball is there too, none while out of sight, a
       new: (Part: any) => {
         if (isRefused) throw new Error('refused')
         of.views++
-        return { asked: [], Part, release: () => void of.views-- }
+        return {
+          asked: [],
+          Part,
+          release() {
+            if (this.isDead) throw new TypeError('released already')
+            of.views--
+          },
+          isDead: false,
+        }
       },
       // Its views asked for at once are drawn in one frame.
-      notify: (view?: { asked: number[]; Part: any }) => {
+      notify: (view?: { asked: number[]; Part: any; isDead?: boolean }) => {
+        if (view?.isDead) throw new TypeError('no live Entity')
         if (view) {
           view.asked.push(now)
           // With pictures as well it would be drawn anew until they are loaded, which here they never are.
@@ -498,6 +510,15 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   assert.ok(!herdr.children.some(it => it.Part?.name === 'Part'), 'its views have nobody yet')
   await pass(2000)
   assert.ok(next.shown())
+
+  // Its views died: it has new ones at once, and is drawn whole for them.
+  next.die()
+  next.wholes = 0
+  await pass(1000)
+  next.parts()
+  await pass(1000)
+  assert.ok(next.parts().figures.length > 2, 'the strip stands still')
+  assert.ok(next.wholes > 0, 'the new views are in no drawing')
 
   // Herdr refuses a view: the strip draws its blocks itself from then on, and says so once.
   const { mock: told } = t.mock.method(console, 'error', () => {})
