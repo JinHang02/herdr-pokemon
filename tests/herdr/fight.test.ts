@@ -107,7 +107,7 @@ test('one that came by itself pays each as many XP as its level once it is defea
     await idle(it)
     await advance(5000)
     assert.deepEqual([xpOf('charizard'), xpOf('eevee')], paid(level))
-    assert.equal(told(it, `The wild ${name} fainted. +${level} XP for each of your party.`).length, 1)
+    assert.equal(told(it, `Wild ${name} fainted: +${level} XP each.`).length, 1)
     assert.equal(it.glance().balance, balance)
     assert.deepEqual([it.glance().wild, it.glance().fight, it.fight(), saved().box ?? []], [null, null, null, []])
     t.mock.restoreAll()
@@ -124,7 +124,7 @@ test('one called by a command pays nothing, with its name or without, and it is 
     await idle(it)
     await advance(5000)
     assert.deepEqual([xpOf('charizard'), xpOf('eevee')], XP)
-    assert.equal(told(it, 'fainted. No XP: you called it with a command.').length, 1)
+    assert.equal(told(it, 'fainted. No XP: a command called it.').length, 1)
     t.mock.restoreAll()
   }
 })
@@ -164,7 +164,7 @@ test('a catch leaves the XP of all as they were, whoever called it, also after a
       saved().party.map((m: Member) => m.xp),
       [xpForLevel(10) - 1, xpForLevel(21) - 1, xpForLevel(level)],
     )
-    assert.match(told(it, 'Gotcha!')[0]!, / It joined your party\.$/)
+    assert.match(told(it, 'Gotcha!')[0]!, / joined your party\.$/)
     assert.deepEqual(told(it, 'XP'), [])
     t.mock.restoreAll()
   }
@@ -189,7 +189,7 @@ for (const [what, drop] of [
       if (seed % 2) it.again()
       await advance(30_000)
       Object.assign(line, { drops: 0, cutMs: 0 })
-      await until(() => told(it, 'fainted.').length, `seed ${seed}: told`)
+      await until(() => told(it, ' fainted').length, `seed ${seed}: told`)
       await advance(20_000)
       const isPaid = told(it, `+${level} XP`).length + told(it, 'The XP follow').length
       assert.ok(isPaid <= 1, 'told once')
@@ -576,7 +576,7 @@ test('XP that come late while nobody can see the strip are told in a message, on
   line.cut.b = 0
   await advance(20_000)
   assert.equal(xpOf('charizard'), XP[0]! + level)
-  const late = `The XP for the wild ${name} are here: +${level} for each of your party. Eevee is Lv 21 now. Its hits take more.`
+  const late = `The XP for the wild ${name} are here: +${level} for each of your party. Eevee is Lv 21 now.`
   assert.deepEqual([it.toasts.at(-1), told(it, `the wild ${name}`).length], [late, 1])
 })
 
@@ -592,14 +592,14 @@ test('the end of a visit is told once: when all has played, or in one message wh
     await fells(it)
     if (cut === 'window') await it.window(true)
     if (cut === 'hide') await it.hide()
-    const end = `The wild ${name} fainted. +${level} XP for each of your party.`
+    const end = `Wild ${name} fainted: +${level} XP each.`
     if (!cut) {
       await until(() => it.glance().plays === 'xp', 'the XP play')
       await until(() => it.glance().plays !== 'xp' || assert.deepEqual(it.toasts, []), 'they have played')
     }
     await idle(it)
     await advance(5000)
-    assert.deepEqual(it.toasts, [cut ? `${end} Eevee is Lv 21 now. Its hits take more.` : end], cut)
+    assert.deepEqual(it.toasts, [cut ? `${end} Eevee is Lv 21 now.` : end], cut)
     t.mock.restoreAll()
   }
 })
@@ -616,7 +616,7 @@ test('one that gets away with nobody looking is told, once', async t => {
   }
   await it.window(true)
   await advance(5000)
-  assert.deepEqual(it.toasts, ['Mewtwo got away. Your party was only resting.'])
+  assert.deepEqual(it.toasts, ['Mewtwo got away. Your party is fine.'])
 })
 
 test('a ball that breaks open in a fight: 1 in 10 flees, whatever its health, and all are well again without XP', async t => {
@@ -767,7 +767,7 @@ for (const what of ['another one is called', 'the strip is hidden'])
       // One that came too late waits until the strip is there again.
       await it.draw()
       await advance(1000)
-      assert.equal(told(it, 'A wild ').length, 1, it.toasts.join(' / '))
+      assert.equal(told(it, 'Wild ').length, 1, it.toasts.join(' / '))
       t.mock.restoreAll()
     }
   })
@@ -855,7 +855,7 @@ test('the first time a sign and the message say that you can fight, on this comp
   const [it] = all as any
   await calls(it, 'mewtwo')
   assert.equal(it.fight().hint, 'Fight with Charizard')
-  assert.match(news(it).at(-1)!, /Click it to throw a ball, or click Charizard to weaken it first\.$/)
+  assert.match(news(it).at(-1)!, /Click it to throw a ball, or Charizard to weaken it\.$/)
   await hits(it)
   const tip = 'Mewtwo is easier to catch now: click it to throw!'
   await until(() => it.fight().words?.text === tip, 'it is said after the hit back')

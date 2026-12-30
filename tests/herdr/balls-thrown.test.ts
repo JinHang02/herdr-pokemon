@@ -116,7 +116,7 @@ test('a ball that hits is used up, whether it keeps the Pokémon or not; one tha
   news(a)
   await ends(a)
   assert.deepEqual([bagOf(), caught().length], [{ 'great-ball': 3, 'fire-stone': 1 }, 1])
-  assert.deepEqual(news(a), [`Gotcha! Eevee was caught! It joined your party.`])
+  assert.deepEqual(news(a), [`Gotcha! Eevee joined your party.`])
 })
 
 test('the free ball flies when the chosen one would do no better, and nothing is used up', async t => {
@@ -154,12 +154,9 @@ test('each ball has its own chance: a throw that fails with the free one catches
 
 test('the last one: the free ball flies next, and the sign stays to say so until this visitor is gone', async t => {
   for (const [roll, said] of [
-    [FAILS, 'Eevee broke free! That was your last Great Ball. The free Poké Ball flies next. Click it to try again.'],
-    [FLEES(), 'Eevee ran away. That was your last Great Ball. The free Poké Ball flies next.'],
-    [
-      CATCHES,
-      `Gotcha! Eevee was caught! It joined your party. That was your last Great Ball. The free Poké Ball flies next.`,
-    ],
+    [FAILS, 'Eevee broke free! Last Great Ball used. Poké Ball is next. Click it again.'],
+    [FLEES(), 'Eevee ran away. Last Great Ball used. Poké Ball is next.'],
+    [CATCHES, `Gotcha! Eevee joined your party. Last Great Ball used. Poké Ball is next.`],
   ] as const) {
     const { all, meets, throws, ends, store } = await shared(t, { bag: { 'great-ball': 1 } })
     const [a] = all as any
@@ -209,7 +206,7 @@ test("the count doesn't tell a catch before the ball has shut, and a ball that o
   await ends(b)
   await advance(10_000)
   assert.equal(bagOf()['great-ball'], undefined)
-  assert.match(news(b).at(-1)!, /^Gotcha! .* That was your last Great Ball\. The free Poké Ball flies next\.$/)
+  assert.match(news(b).at(-1)!, /^Gotcha! .* Last Great Ball used\. Poké Ball is next\.$/)
 })
 
 test('sent to rest while the ball wobbles, the count has it used up, and the catch is told once they are back', async t => {
@@ -227,7 +224,7 @@ test('sent to rest while the ball wobbles, the count has it used up, and the cat
   await asked(a.command('pokemon', 'on'))
   await ends(a)
   assert.equal(owned(), 1)
-  assert.deepEqual(news(a), ['Gotcha! Eevee was caught! It joined your party.'])
+  assert.deepEqual(news(a), ['Gotcha! Eevee joined your party.'])
 })
 
 test('two of a kind right after each other: the second is the last, though it is saved first', async t => {
@@ -241,9 +238,7 @@ test('two of a kind right after each other: the second is the last, though it is
   assert.deepEqual([b.glance().thrown, bagOf()], ['great-ball', { 'great-ball': 2 }], 'none is saved yet')
   news(b)
   await ends(b)
-  assert.deepEqual(news(b), [
-    `Gotcha! Eevee was caught! It joined your party. That was your last Great Ball. The free Poké Ball flies next.`,
-  ])
+  assert.deepEqual(news(b), [`Gotcha! Eevee joined your party. Last Great Ball used. Poké Ball is next.`])
   assert.deepEqual(bagOf(), {})
 })
 
@@ -297,10 +292,8 @@ test('two computers throw the last one: both fly, both catches stay, and each is
   await ends(a)
   await until(() => !b.glance().ball, 'the other ends')
   assert.deepEqual([bagOf(), caught().length], [{}, 2])
-  const who = [a, b].map(
-    it => / (That was your|Your other computer used the) last Ultra Ball\. The free/.exec(news(it).at(-1)!)?.[1],
-  )
-  assert.deepEqual(who.sort(), ['That was your', 'Your other computer used the'])
+  const who = [a, b].map(it => / (Last|Your other computer used the last) Ultra Ball/.exec(news(it).at(-1)!)?.[1])
+  assert.deepEqual(who.sort(), ['Last', 'Your other computer used the last'])
 })
 
 for (const roll of [CATCHES, FAILS])
@@ -368,7 +361,7 @@ test('one that is not kept, for want of room or as the party sailed away, uses u
   assert.match(await asked(a.command('pokemon', 'add caterpie')), /Caterpie/)
   news(b)
   await ends(b)
-  assert.match(news(b)[0]!, /full too/)
+  assert.match(news(b)[0]!, /No room: /)
   assert.deepEqual([bagOf(), countOf(b, 'great-ball')], [bag, 3])
   const [free, , , , , timer] = b.sign().rows
   assert.equal(timer.chance, free.chance, 'nor did it break free, for the Timer Ball')
@@ -471,22 +464,22 @@ test('the message of a visitor names the ball that flies, and why it is that one
     ['eevee', { 'great-ball': 5 }, 'great-ball', ' Great Ball.'],
     ['eevee', { 'ultra-ball': 5 }, 'ultra-ball', 'n Ultra Ball.'],
     ['eevee', { 'ultra-ball': 5 }, 'great-ball', ' Poké Ball.'],
-    ['eevee', ALL, 'net-ball', ' Poké Ball. Your Net Ball waits for Bug and Water types.'],
-    ['eevee', ALL, 'dusk-ball', ' Poké Ball. Your Dusk Ball waits for 5 pm.'],
-    ['eevee', ALL, 'timer-ball', ' Poké Ball. Your Timer Ball waits until the Pokémon breaks free once.'],
-    ['eevee', ALL, 'great-ball', ' Great Ball. A Dusk Ball is better now.', NIGHT],
+    ['eevee', ALL, 'net-ball', ' Poké Ball. Net Ball waits for Bug and Water types.'],
+    ['eevee', ALL, 'dusk-ball', ' Poké Ball. Dusk Ball waits for 5 pm.'],
+    ['eevee', ALL, 'timer-ball', ' Poké Ball. Timer Ball waits until the Pokémon breaks free once.'],
+    ['eevee', ALL, 'great-ball', ' Great Ball. Dusk Ball is better.', NIGHT],
     ['eevee', ALL, 'dusk-ball', ' Dusk Ball.', NIGHT],
     ['vaporeon', ALL, 'net-ball', ' Net Ball.'],
-    ['vaporeon', ALL, 'dusk-ball', ' Dusk Ball. A Net Ball is better now.', NIGHT],
+    ['vaporeon', ALL, 'dusk-ball', ' Dusk Ball. Net Ball is better.', NIGHT],
     ['caterpie', ALL, 'net-ball', ' Net Ball.'],
-    ['caterpie', ALL, FREE_BALL, ' Poké Ball. A Net Ball is better now.', NIGHT],
+    ['caterpie', ALL, FREE_BALL, ' Poké Ball. Net Ball is better.', NIGHT],
   ] as [string, Bag, string, string, number?][]) {
     const { all, meets } = await shared(t, { bag }, { ids: ['a'], at: at ?? NOON })
     const [a] = all as any
     a.use(use)
     news(a)
     await meets(a, name)
-    assert.deepEqual(news(a), [`A wild ${a.glance().wild.name}! ${said}${more}`])
+    assert.deepEqual(news(a), [`Wild ${a.glance().wild.name}! ${said}${more}`])
     const { next } = a.sign() ?? { next: FREE_BALL }
     if (Object.keys(ballsIn(bag)).length) assert.ok(more.includes(itemById(next)?.name ?? 'Poké Ball'), 'as the sign')
     t.mock.restoreAll()
@@ -512,7 +505,7 @@ test('the Timer Ball waits for the first break-out, then flies, better each time
     await advance(1000)
     assert.deepEqual(
       news(a).filter(text => !text.startsWith('Missed')),
-      n ? [] : ['Eevee broke free! Your Timer Ball flies next. Click it to try again.'],
+      n ? [] : ['Eevee broke free! Timer Ball is next. Click it again.'],
     )
   }
   assert.deepEqual(seen, [
@@ -531,7 +524,7 @@ test('the Timer Ball waits for the first break-out, then flies, better each time
   await meets(a, 'pikachu')
   await throws(a, FAILS)
   await until(() => !a.glance().ball, 'it is out')
-  assert.ok(news(a).includes('Pikachu broke free! Your Timer Ball flies next. Click it to try again.'))
+  assert.ok(news(a).includes('Pikachu broke free! Timer Ball is next. Click it again.'))
 })
 
 test('buying a ball is choosing it, here alone, and the answer says how it stands', async t => {
@@ -701,7 +694,7 @@ async function play(t: TestContext, seed: number, rounds: number) {
     for (const it of players) await until(() => !it.glance().ball, `seed ${seed}, round ${round}: it ends`)
     await advance(60_000)
     for (const [it, ball] of thrown) {
-      const isOff = it.toasts.some((x: string) => /couldn't be kept| ran off: |full too/.test(x))
+      const isOff = it.toasts.some((x: string) => /couldn't be kept| ran off: |No room: /.test(x))
       if (ball === FREE_BALL) tally.free++
       else if (!isOff) tally.thrown++
     }

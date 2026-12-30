@@ -99,10 +99,10 @@ test('never leaves the band, however long it roams', { timeoutMs: 30_000 }, () =
 })
 
 test('party members roam on their own, the lead drawn in front', () => {
-  const party: Status = { ...walkingRight, actors: [lead(walkingRight), { ...newScene(30), facing: -1, roam: walk }] }
+  const party: Status = { ...walkingRight, actors: [lead(walkingRight), { ...newScene(30), facing: 1, roam: walk }] }
   const later = run(party, 30, [4, 4])
   expect(later.actors[0]?.x).toBeGreaterThan(10)
-  expect(later.actors[1]?.x).toBeLessThan(30)
+  expect(later.actors[1]?.x).toBeGreaterThan(30)
   const overlap: Status = {
     ...still,
     actors: [

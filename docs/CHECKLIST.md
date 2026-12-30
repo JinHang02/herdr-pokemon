@@ -618,10 +618,11 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | A misspelt name compares few of the 905 names                                                                     | members.test:566                                |         | unit only |
 | A screen that stands still is not drawn again                                                                     | menu:43, screens:59                             |         | ok        |
 | 10 pictures a second at work, 5 strolling, 3.3 asleep                                                             | beat.test:182, 215, 225, 370, 418               |         | unit only |
-| They walk in even steps, finer than a pixel; the landscape is drawn only when it changes, nobody who stands still | beat.test:371, 388, 403, 419, 423, walk.test:38 |         | unit only |
-| Nobody jumps who stops, falls asleep or is pushed by the edge                                                     | walk.test:63                                    |         | unit only |
-| What goes with a Pokémon keeps its place on it, and a click meets who is seen there, between two pixels too       | beat.test:235, walk.test:85, 105                |         | unit only |
+| They walk in even steps, finer than a pixel; the landscape is drawn only when it changes, nobody who stands still | beat.test:371, 388, 403, 419, 423, walk.test:48 |         | unit only |
+| Nobody jumps who stops, falls asleep or is pushed by the edge                                                     | walk.test:73                                    |         | unit only |
+| What goes with a Pokémon keeps its place on it, and a click meets who is seen there, between two pixels too       | beat.test:235, walk.test:98, 118                |         | unit only |
 | Sharp at any zoom: a picture is shown as large as its file                                                        | sheets.test:187                                 |         | unit only |
+| They keep apart where there is room, one to six of any size, at the campfire too; else a part of each shows       | walk.test:160, 181, 193                         |         | unit only |
 | A part that Herdr stopped drawing is drawn again                                                                  | beat.test:411                                   |         | unit only |
 | 20 a second while a ball flies, moved between them by Herdr; 600 ms also where timers are late                    | beat.test:324, 354, pictures.test:74            |         | unit only |
 | CPU: a visitor and balls, told without a limit                                                                    | cpu-catch                                       |         | to run    |

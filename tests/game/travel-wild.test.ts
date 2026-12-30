@@ -125,7 +125,7 @@ test('Rattata and Alolan Rattata as random visitors count once for Kanto', { tim
   await banded($)
   const kanto = seenOf(w, KANTO)
   const came = (name: string) =>
-    w.toasts.some(t => t.replace(/, Lv \d+!/, '!').endsWith(`A wild ${name}! Click it to throw a ball.`))
+    w.toasts.some(t => t.replace(/, Lv \d+!/, '!').endsWith(`Wild ${name}! Click it to throw a ball.`))
   for (let i = 0; i < 600 && !(came('Rattata') && came('Rattata (Alola)')); i++) {
     await cmd($, 'pokemon-play', 'wild')
     await w.clock.advance(5_000)
@@ -198,7 +198,7 @@ test(
     for (let i = 0; i < 40 && (await cmd($, 'pokemon-play', 'wild')).endsWith('is still here.'); i++)
       await w.clock.advance(1_000)
     expect(w.toasts.filter(t => /! Click it to throw a ball\.$/.test(t)).at(-1)).toMatch(
-      /A wild Chikorita, Lv \d+! Click it to throw a ball\.$/,
+      /Wild Chikorita, Lv \d+! Click it to throw a ball\.$/,
     )
   },
 )
@@ -231,7 +231,7 @@ test(
       await aim.pointer({ type: 'down', ...at, button: 'left' })
       for (let t = 0; t < 20 && !w.toasts.some(x => x.includes('ran off')); t++) await w.clock.advance(250)
     }
-    expect(w.toasts.filter(t => t === `The wild ${name} ran off: you're in Johto now.`)).toHaveLength(1)
+    expect(w.toasts.filter(t => t === `${name} ran off: you're in Johto now.`)).toHaveLength(1)
     expect(gotcha(w)).toEqual([])
     expect(caught(w.saveNow())).toEqual({ ...before, dex: w.saveNow().dex })
     expect(Object.values(w.saveNow().dex).filter(e => e.caught)).toEqual(

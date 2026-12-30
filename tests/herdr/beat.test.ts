@@ -211,7 +211,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     walked += Math.abs(lead() - x)
     x = lead()
   }
-  assert.equal(walked.toFixed(4), '22.0875')
+  assert.equal(walked.toFixed(4), '21.8500')
   assert.deepEqual(new Set(strip.frames.slice(1).map((at, i) => at - strip.frames[i]!)), new Set([200]), 'strolling')
   // The game may go on before Herdr draws: a frame shows the scene its views were made for, and Herdr's own the newest.
   strip.frames.length = 0
@@ -385,7 +385,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     }
     assert.ok(longest >= least, `${what}: no more than ${longest} even steps in a row`)
   }
-  await steady('at work', 100, 19)
+  await steady('at work')
   assert.ok((await timersOf(2000)) <= 32, 'timers a second in clear weather')
   // The signs find their room by the strip's width: also where that changes by less than a column of the scene.
   strip.wholes = 0

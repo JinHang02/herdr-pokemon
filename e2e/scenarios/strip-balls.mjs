@@ -147,7 +147,7 @@ export const balls = parts => async box => {
     await look('balls-one-chosen')
     await hit('0.9')
     await isSaved(s => !s.bag)
-    const last = 'That was your last Ultra Ball. The free Poké Ball flies next.'
+    const last = 'Last Ultra Ball used. Poké Ball is next.'
     await told(last)
     await first('Poké Ball flies next, free')
     await look('balls-last')

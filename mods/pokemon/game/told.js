@@ -39,14 +39,13 @@ export const intoWhat = (name        , into        , style        ) =>
 export const previewWaits = (foe        , what        ) => `A wild ${foe} is out: ${what} plays once it has gone.`
 export const preview = (name        , into        ) =>
   `Previewing ${name} evolving into ${into}; it changes back in a few seconds.`
-export const evolved = (name        , into        , aside        ) => `What? ${name} evolved into ${into}!${aside}`
-export const nowEvolved = (name        , into        , aside        ) => `${name} evolved into ${into}!${aside}`
+export const evolved = (name        , into        , aside        ) => `${name} evolved into ${into}!${aside}`
 export const isEvolving = (name        ) => `What? ${name} is evolving!`
 export const cantEvolveNow = (name        , why        ) => `${name} couldn't evolve right now: ${why}`
 export const notKept = (name        ) => `${name} couldn't be kept: the save can't be written now.`
 export const caughtOne = (of                                                                                 ) =>
-  `Gotcha! ${of.isShiny ? '✨ Shiny ' : ''}${of.name} (Lv ${of.level}) was caught!${of.where}${of.ball}`
-export const ranOffTo = (name        , region        ) => `The wild ${name} ran off: you're in ${region} now.`
+  `Gotcha! ${of.isShiny ? '✨ Shiny ' : ''}${of.name} (Lv ${of.level}) ${of.where}.${of.ball}`
+export const ranOffTo = (name        , region        ) => `${name} ran off: you're in ${region} now.`
 export const outOfTheBall = (name        , flees         , more        ) =>
   `${name} ${flees ? 'ran away.' : 'broke free!'}${more}`
 export const rests = (name        , foe        ) => `${name} rests until ${foe} is gone.`
@@ -56,15 +55,15 @@ export const easier = (foe        ) => `${foe} is easier to catch now: click it 
 export const hitsBack = (foe        , move        ) => `${foe} hits back with ${move}!`
 export const onlyResting = (name        ) => `${name} fainted. It's only resting.`
 export const gone = ({ name }                  ) => `The wild ${name} fainted.`
-export const xpEach = (name        , xp        ) => `${gone({ name })} +${xp} XP for each of your party.`
+export const xpEach = (name        , xp        ) => `Wild ${name} fainted: +${xp} XP each.`
 export const noXp = (name        , why        ) => `${gone({ name })} No XP: ${why}`
 export const xpLater = (name        ) => `${gone({ name })} The XP follow as soon as your party can be reached.`
 export const xpCame = (name        , xp        ) =>
   `The XP for the wild ${name} are here: +${xp} for each of your party.`
-export const levelled = (name        , level        ) => `${name} is Lv ${level} now. Its hits take more.`
+export const levelled = (name        , level        ) => `${name} is Lv ${level} now.`
 export const tooLate = (ball        , foe        ) => `Too late for your ${ball}! ${foe} runs away.`
 export const runsAway = (name        ) => `${name} runs away!`
-export const gotAway = (name        ) => `${name} got away. Your party was only resting.`
+export const gotAway = (name        ) => `${name} got away. Your party is fine.`
 export const isOut = (foe        ) => `A wild ${foe} is out: catch it or let it go first.`
 export const chosenElsewhere = (name        , region        ) =>
   `${name} was chosen as your ${region} starter elsewhere.`
@@ -73,4 +72,4 @@ export const notStarter = (name        , region        , words        ) =>
 export const previewOwn = (name        , style        , when        ) => `Previewing ${name} evolution${style} ${when}.`
 export const stillHere = (name        ) => `${name} is still here.`
 export const wanders = (name        ) => `A wild ${name} wanders by.`
-export const leftMenu = (name        ) => `${name} left the party, so the menu closed.`
+export const leftMenu = (name        ) => `${name} left the party.`

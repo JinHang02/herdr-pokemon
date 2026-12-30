@@ -142,7 +142,7 @@ test(
     }
     const last = seen.map(l => l.kind).lastIndexOf('screen')
     expect(told.slice(0, last).some(Boolean)).toBe(false)
-    expect(evolvedToasts(w.toasts)).toEqual(['What? Eevee evolved into Vaporeon!'])
+    expect(evolvedToasts(w.toasts)).toEqual(['Eevee evolved into Vaporeon!'])
     const screens = seen.filter(l => l.kind === 'screen')
     // About ten seconds of screen, one of them, from the first frame on.
     expect(seen[0]?.kind).toBe('screen')
@@ -243,7 +243,7 @@ test(
     release()
     const seen = await watch(w.clock, band, 2 * SCREEN_MS + 2000, 250)
     expect(starts(seen)).toHaveLength(2)
-    expect(evolvedToasts(w.toasts)).toEqual(['What? Eevee evolved into Vaporeon!'])
+    expect(evolvedToasts(w.toasts)).toEqual(['Eevee evolved into Vaporeon!'])
   },
 )
 
@@ -275,7 +275,7 @@ test(
     // Told once the screen has shown it.
     expect(evolvedToasts(w.toasts)).toEqual([])
     await watch(w.clock, band, SCREEN_MS + 500, 500)
-    expect(evolvedToasts(w.toasts)).toEqual(['What? Eevee evolved into Vaporeon!'])
+    expect(evolvedToasts(w.toasts)).toEqual(['Eevee evolved into Vaporeon!'])
   },
 )
 
@@ -304,7 +304,7 @@ test("the timer's visitor due while a screen plays comes as soon as it has ended
   // The first visitor is due ten minutes after the band is first drawn: here, four seconds into the screen.
   for (let i = 0; i < 9; i++) await w.clock.advance(60_000)
   await w.clock.advance(60_000 - 4000)
-  const appeared = () => w.toasts.some(t => /A wild .+! Click it to throw a ball\.$/.test(t))
+  const appeared = () => w.toasts.some(t => /Wild .+! Click it to throw a ball\.$/.test(t))
   expect(appeared()).toBe(false)
   await cmd($, 'pokemon', 'give water stone eevee')
   const seen: { kind: string; isOut: boolean }[] = []
@@ -341,7 +341,7 @@ test(
     await watch(w.clock, band, 3000)
     // The visitor's draw runs on real time: a busy machine may ask for its sprite only after the fake clock moved on.
     await until($, () => stalled !== '')
-    const appeared = () => w.toasts.filter(t => /A wild .+! Click it to throw a ball\.$/.test(t))
+    const appeared = () => w.toasts.filter(t => /Wild .+! Click it to throw a ball\.$/.test(t))
     expect(await cmd($, 'pokemon', 'give water stone eevee')).toBe('What? Eevee is evolving!')
     await w.clock.advance(300)
     expect((await look(band)).kind).toBe('screen')
@@ -462,7 +462,7 @@ test(
       await leave()
       const seen = await watch(w.clock, band, SCREEN_MS, 250)
       expect([how, seen.filter(l => l.kind === 'screen').length]).toEqual([how, 0])
-      expect([how, evolvedToasts(w.toasts)]).toEqual([how, ['What? Eevee evolved into Vaporeon!']])
+      expect([how, evolvedToasts(w.toasts)]).toEqual([how, ['Eevee evolved into Vaporeon!']])
       expect(seen.at(-1)?.colors.has(VAPOREON)).toBe(false)
       const now = w.saveNow()
       expect([now.party, now.box ?? []].map(list => list.map(m => m.species).join())).toEqual([party, box])
@@ -625,7 +625,7 @@ test('the party put away mid-screen: the screen stops, and the evolution is told
   await w.clock.advance(2000)
   expect(evolvedToasts(w.toasts)).toEqual([])
   await cmd($, 'pokemon', 'off')
-  expect(evolvedToasts(w.toasts)).toEqual(['What? Eevee evolved into Vaporeon!'])
+  expect(evolvedToasts(w.toasts)).toEqual(['Eevee evolved into Vaporeon!'])
   await cmd($, 'pokemon', 'on')
   const seen = await watch(w.clock, band, SCREEN_MS, 250)
   expect(seen.some(l => l.kind === 'screen')).toBe(false)
@@ -655,7 +655,7 @@ test(
     }
     seen.push(...(await watch(w.clock, band, SCREEN_MS, 250)))
     expect(seen.some(l => l.kind === 'screen')).toBe(false)
-    expect(evolvedToasts(w.toasts)).toEqual(['What? Eevee evolved into Vaporeon!'])
+    expect(evolvedToasts(w.toasts)).toEqual(['Eevee evolved into Vaporeon!'])
     expect(w.saveNow().party.map(m => m.species)).toEqual(['charmander'])
   },
 )
@@ -733,8 +733,8 @@ test(
     // Each twin's evolution told once.
     for (let i = 0; i < 20; i++) await w.clock.advance(500)
     expect(evolvedToasts(w.toasts)).toEqual([
-      'What? Charmander evolved into Charmeleon!',
-      'What? Charmander evolved into Charmeleon!',
+      'Charmander evolved into Charmeleon!',
+      'Charmander evolved into Charmeleon!',
     ])
   },
 )
@@ -769,7 +769,7 @@ test(
     expect(starts(seen)).toHaveLength(1)
     expect(seen.some(l => l.text === 'What? NINCADA is evolving!')).toBe(true)
     expect(told.slice(0, seen.map(l => l.kind).lastIndexOf('screen')).some(Boolean)).toBe(false)
-    expect(evolvedToasts(w.toasts)).toEqual(['What? Nincada evolved into Ninjask! Shedinja joined your party!'])
+    expect(evolvedToasts(w.toasts)).toEqual(['Nincada evolved into Ninjask! Shedinja joined your party!'])
     expect(w.saveNow().party.map(m => m.species)).toEqual(['ninjask', 'shedinja'])
   },
 )
