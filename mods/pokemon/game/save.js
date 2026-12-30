@@ -659,6 +659,8 @@ const FORM_NAMES                         = {
   exclamation: '!',
   phd: 'Ph.D.',
   '10': '10%',
+  // The giant one stands for the usual one, which has no picture.
+  'rapid-strike-gmax': 'Rapid Strike',
 }
 
 export const formName = (form        ) =>

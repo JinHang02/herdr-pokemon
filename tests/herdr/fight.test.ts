@@ -917,3 +917,21 @@ test('others in the party in the middle of a hit: the hit is over at once, and c
   }
   assert.ok(cuts > 0)
 })
+
+test('where neither of its moves can hurt the wild one, the second is a weak Struggle that does', async t => {
+  const { all, calls, opens, hits, idle } = await shared(t, [mon('machop', 30)])
+  const [it] = all as any
+  await calls(it, 'duskull')
+  const { rows } = await opens(it)
+  assert.deepEqual(
+    rows.map((r: any) => [r.id, r.name, r.type, r.note]),
+    [
+      [rows[0].id, rows[0].name, rows[0].type, 'no effect'],
+      ['struggle', 'Struggle', null, undefined],
+    ],
+  )
+  await hits(it, 0, 1)
+  await idle(it)
+  const { wild } = it.glance().fight
+  assert.ok(wild > 90 && wild < 100, `${wild}`)
+})

@@ -679,7 +679,9 @@ test('every arrow is an evolution that can happen, from the very form it is draw
           const its = can?.filter(s => s.species === into) ?? []
           // A form the table doesn't name is the plain one, or stays the one it was.
           const isIt = its.some(s =>
-            s.form ? s.form.startsWith(`${into}-${to.form}`) : ['regular', form].includes(to.form),
+            s.form
+              ? s.form.startsWith(`${into}-${to.form.replace(/-gmax$/, '')}`)
+              : ['regular', form].includes(to.form),
           )
           assert.ok(
             isIt || (its.length && to.form === 'regular'),
