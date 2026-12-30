@@ -69,6 +69,7 @@ export default async function (box) {
   key('enter')
   await says('Lv 20', 'friendship', '#25')
   shot('menu-summary')
+  await sleep(600)
   key('enter')
   await says('What will you do')
 
@@ -77,8 +78,13 @@ export default async function (box) {
   await says('▸ PET')
   key('up')
   await says('▸ ITEM')
+  // The second of two at once would give the first thing in the list.
+  key('enter')
   key('enter')
   await says('BAG: give to PIKACHU', '1/2', 'Fire Stone ×1')
+  await sleep(700)
+  await says('BAG: give to PIKACHU')
+  assert.equal(saved().bag['fire-stone'], 1)
   shot('menu-items')
   await click('▸')
   await says('2/2', 'Soothe Bell ×1')
