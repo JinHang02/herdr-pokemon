@@ -62,7 +62,7 @@ registerHooks({
 })
 const { deskState, lendArt, openDesk, playDesk, Shell, windows } = await import('../../src/herdr/shell')
 const { game } = await import('../../src/herdr/game')
-const { closeScreen, openScreen } = await import('../../src/herdr/screen')
+const { closeScreen, openScreen, pressKey } = await import('../../src/herdr/screen')
 const { longest } = await import('../../src/herdr/cells')
 const { widthOf } = await import('../../src/herdr/look')
 const { box: fullBox } = await import('../../src/herdr/view-box')
@@ -1604,6 +1604,19 @@ test('a question taken back at once is over: the next button pressed acts', t =>
   wait(100)
   tap('swap-2')
   assert.equal(wanted().length, 1)
+})
+
+test('of Enter pressed on and on in a screen of the strip, each that comes half a second after the last that acted acts', t => {
+  const { mock } = t.mock.method(game, 'input', () => {})
+  const acted = [0, 400, 400, 400, 400].map(ms => {
+    clock += ms
+    mock.resetCalls()
+    // Held for a moment, it repeats itself.
+    for (const is_held of [false, true])
+      pressKey({ key: 'enter', keystroke: 'enter', is_held, modifiers: {} } as any, () => undefined)
+    return mock.callCount()
+  })
+  assert.deepEqual(acted, [1, 0, 1, 0, 1])
 })
 
 test('for the e2e tests, two presses with the pointer at one spot are a double click, whatever lies there', t => {
