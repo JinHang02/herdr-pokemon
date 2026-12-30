@@ -465,37 +465,41 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 
 Two cores on one computer stand for two computers; the test restarts Herdr itself. It doesn't try a real second computer, `ssh` or Herdr's own restart after a yes.
 
-| Feature                                                                        | Check                          | Capture                                    | Result    |
-| ------------------------------------------------------------------------------ | ------------------------------ | ------------------------------------------ | --------- |
-| “Use a shared party”: whose party it is, No first, Escape is a no              | share:47, 106, 113             | share-use                                  | ok        |
-| No computer shares; one that can't be reached is named                         | share:97, 123                  | share-none, share-use-one-away             | ok        |
-| After the yes and a restart: that party, and a toast that says so              | share:143, 144                 | share-used                                 | ok        |
-| What one computer changes, the other shows; no change is lost                  | share:157, 183                 | share-both                                 | ok        |
-| “Waiting for …”, and back by itself                                            | share:180, 183                 | share-waiting, share-back                  | ok        |
-| “Stop sharing”: this computer's own party, untouched                           | share:260, 265                 | share-stop, share-own                      | ok        |
-| A catch when the line goes down: kept once, or the visitor is back             | share:200                      | share-catch-lost                           | ok        |
-| A new computer still gets its first partner after it                           | share:312                      | share-new-mac                              | ok        |
-| “Share this party”, a restart, and “stop sharing” here                         | share:276, 277, 296, 297       | share-this, share-shared                   | ok        |
-| Each agent is paid once                                                        | share:84                       | share-agents, share-agents-both            | ok        |
-| A turn that ends while that computer is away: paid once after it               | share:240, 245                 | share-start-waiting                        | ok        |
-| A window opened while that computer is away fills once it is back              | share-windows:53, 55           | box-share-start-away, box-share-start-back | ok        |
-| Swapped, undone and bought there from a window, with a full box                | share-windows:61, 67, 78       | box-share-swapped, box-share-bought        | ok        |
-| Changed there under a question, an Undo and the one chosen                     | share-windows:87, 102, 110     | box-share-renamed, box-share-undo-refused  | ok        |
-| Away in the middle of a swap: all is off, then what became of it               | share-windows:120, 134, 138    | box-share-away, box-share-back             | ok        |
-| Two persons at the same moment: as one after the other, each told just that    | two                            | two-here, two-den                          | ok        |
-| Killed at any step of share, use and stop: one whole party                     | tests/herdr/shared.test        |                                            | unit only |
-| Killed at any step of paying what was earned meanwhile: paid once              | tests/herdr/owed.test          |                                            | unit only |
-| Asleep at any moment of paying what was earned: paid once                      | tests/herdr/model.test         |                                            | unit only |
-| Turns, tests and commits earned while it is away: paid once it is back         | tests/herdr/owed.test:107      |                                            | unit only |
-| Also days later, with Herdr closed meanwhile, or before it is known to be away | tests/herdr/owed.test:142, 164 |                                            | unit only |
-| Levels and evolutions from it: each told once                                  | tests/herdr/owed.test:126      |                                            | unit only |
-| Nothing is earned while the Pokémon rest                                       | tests/herdr/owed.test:220      |                                            | unit only |
-| The answer to the payment is lost: there once                                  | tests/herdr/owed.test:365      |                                            | unit only |
-| Stopped sharing with some owed: paid to the party played next, once            | tests/herdr/owed.test:511, 535 |                                            | unit only |
-| An earlier copy of the save: nothing paid twice                                | tests/herdr/owed.test:443      |                                            | unit only |
-| A full disk: saved once there is room, once each                               | tests/herdr/owed.test:643, 664 |                                            | unit only |
-| A line that drops during a purchase, a catch or XP: made once                  | tests/herdr/shared.test        |                                            | unit only |
-| The move to another computer by hand                                           | tests/herdr/game.test          |                                            | unit only |
+| Feature                                                                        | Check                          | Capture                                     | Result    |
+| ------------------------------------------------------------------------------ | ------------------------------ | ------------------------------------------- | --------- |
+| “Use a shared party”: whose party it is, No first, Escape is a no              | share:47, 106, 113             | share-use                                   | ok        |
+| No computer shares; one that can't be reached is named                         | share:97, 123                  | share-none, share-use-one-away              | ok        |
+| After the yes and a restart: that party, and a toast that says so              | share:143, 144                 | share-used                                  | ok        |
+| What one computer changes, the other shows; no change is lost                  | share:157, 183                 | share-both                                  | ok        |
+| “Waiting for …”, and back by itself                                            | share:180, 183                 | share-waiting, share-back                   | ok        |
+| “Stop sharing”: this computer's own party, untouched                           | share:260, 265                 | share-stop, share-own                       | ok        |
+| A catch when the line goes down: kept once, or the visitor is back             | share:200                      | share-catch-lost                            | ok        |
+| A new computer still gets its first partner after it                           | share:312                      | share-new-mac                               | ok        |
+| “Share this party”, a restart, and “stop sharing” here                         | share:276, 277, 296, 297       | share-this, share-shared                    | ok        |
+| Each agent is paid once                                                        | share:84                       | share-agents, share-agents-both             | ok        |
+| A turn that ends while that computer is away: paid once after it               | share:240, 245                 | share-start-waiting                         | ok        |
+| A window opened while that computer is away fills once it is back              | share-windows:53, 55           | box-share-start-away, box-share-start-back  | ok        |
+| Swapped, undone and bought there from a window, with a full box                | share-windows:61, 67, 78       | box-share-swapped, box-share-bought         | ok        |
+| Changed there under a question, an Undo and the one chosen                     | share-windows:87, 102, 110     | box-share-renamed, box-share-undo-refused   | ok        |
+| Away in the middle of a swap: all is off, then what became of it               | share-windows:120, 134, 138    | box-share-away, box-share-back              | ok        |
+| A strip menu’s cursor stays on its choice as rows come and go there            | share-windows-2:72, 91         | two-strip-lead-added, two-strip-box-emptied | ok        |
+| Release or Evolve can no longer be asked: said so, nothing asks later          | share-windows-2:158, 172, 182  | box-two-release-late, box-two-evolve-late   | ok        |
+| Take and Let it evolve after another item was given there: refused             | share-windows-2:198            | box-two-take-refused, box-two-still-refused | ok        |
+| The Mart’s keyboard stays on the same Pokémon, reordered there                 | share-windows-2:234, 249       | box-two-use-asked, box-two-given            | ok        |
+| Two persons at the same moment: as one after the other, each told just that    | two                            | two-here, two-den                           | ok        |
+| Killed at any step of share, use and stop: one whole party                     | tests/herdr/shared.test        |                                             | unit only |
+| Killed at any step of paying what was earned meanwhile: paid once              | tests/herdr/owed.test          |                                             | unit only |
+| Asleep at any moment of paying what was earned: paid once                      | tests/herdr/model.test         |                                             | unit only |
+| Turns, tests and commits earned while it is away: paid once it is back         | tests/herdr/owed.test:107      |                                             | unit only |
+| Also days later, with Herdr closed meanwhile, or before it is known to be away | tests/herdr/owed.test:142, 164 |                                             | unit only |
+| Levels and evolutions from it: each told once                                  | tests/herdr/owed.test:126      |                                             | unit only |
+| Nothing is earned while the Pokémon rest                                       | tests/herdr/owed.test:220      |                                             | unit only |
+| The answer to the payment is lost: there once                                  | tests/herdr/owed.test:365      |                                             | unit only |
+| Stopped sharing with some owed: paid to the party played next, once            | tests/herdr/owed.test:511, 535 |                                             | unit only |
+| An earlier copy of the save: nothing paid twice                                | tests/herdr/owed.test:443      |                                             | unit only |
+| A full disk: saved once there is room, once each                               | tests/herdr/owed.test:643, 664 |                                             | unit only |
+| A line that drops during a purchase, a catch or XP: made once                  | tests/herdr/shared.test        |                                             | unit only |
+| The move to another computer by hand                                           | tests/herdr/game.test          |                                             | unit only |
 
 ## 17. The five windows
 
