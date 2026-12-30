@@ -1310,3 +1310,43 @@ test('Enter twice at once on the map leads to the button and does not press it: 
   keys('enter')
   assert.deepEqual(asked(), [{ do: 'sail', to: 'kanto' }], 'an Enter of its own does')
 })
+
+test('the second of two Enters does nothing on the page that the first has opened, from any part of any page', t => {
+  const plain = windows.views.box
+  t.after(() => (windows.views.box = plain))
+  windows.views.box = fullBox
+  let count = 0
+  for (const [name, scene] of Object.entries(SCENES))
+    for (const to of ['party', 'dex', 'box', 'mart', 'region'] as const) {
+      if (!scene.desk) continue
+      afresh({ to }, scene.desk)
+      for (const id of deskState()!.parts) {
+        afresh({ to }, scene.desk)
+        shell!.ui.isByKeys = true
+        shell!.ui.go(id, cx)
+        wait(100)
+        keys('enter')
+        wait(150)
+        if (deskState()!.tab === to) continue
+        const now = () => [asked(), deskState()!.tab, deskState()!.s, deskState()!.at]
+        const was = structuredClone(now())
+        keys('enter')
+        wait(100)
+        assert.deepEqual(now(), was, `${name}, ${id} of ${to}`)
+        count++
+      }
+    }
+  assert.ok(count > 100, `${count}`)
+  // Opened by a line of the command box, or by a sign that has the keyboard.
+  afresh({ to: 'party' }, SCENES.roomInParty.desk!)
+  shell!.close()
+  clock += 5000
+  openDesk({ to: 'box' })
+  mount()
+  wait(150)
+  keys('enter')
+  assert.deepEqual(asked(), [])
+  wait(600)
+  keys('enter')
+  assert.equal(asked()[0].do, 'move')
+})

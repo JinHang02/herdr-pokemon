@@ -219,6 +219,8 @@ export class Ui {
     const { family, showing, shown } = this
     const isSame = showing.key === undefined ? showing.name === shown.name : showing.key === shown.key
     if ((family !== shown.family || !isSame) && this.sideScroll.offset().y > 0) this.sideScroll.scroll_to_item(0)
+    // A second Enter on what led here would fall on what is here.
+    if (family !== shown.family) this.pressedAt = Date.now()
     this.shown = { ...shown, family, ...showing }
   }
 
