@@ -34,7 +34,7 @@ export default async function (box) {
   say('pokemon-play day clear meadow')
 
   await buys('great ball 2', 'You bought 2 Great Balls. They are in use now. ₽22,400 left.')
-  await comes('eevee', /A wild Eevee, Lv \d+! Click it to throw a Great Ball\./)
+  await comes('eevee', /Wild Eevee, Lv \d+! Click it to throw a Great Ball\./)
   shot('balls-welcome')
   for (let tries = 0; tries < 20 && !now().ball; tries++) {
     run('pokemon.click 100 1')
@@ -51,12 +51,12 @@ export default async function (box) {
   shot('balls-great-opens')
   await isSaved(s => s.bag?.['great-ball'] === 1)
   await hit('0.9')
-  await told('Eevee broke free! That was your last Great Ball. The free Poké Ball flies next. Click it to try again.')
+  await told('Eevee broke free! Last Great Ball used. Poké Ball is next. Click it again.')
   shot('balls-last')
   await isSaved(s => !s.bag)
   await hit('0.1')
   await till(s => s.thrown === 'poke-ball')
-  await told(/Eevee \(Lv \d+\) was caught! It joined your party\./)
+  await told(/Eevee \(Lv \d+\) joined your party\./)
 
   // The others, each on one that it is for, as they lie there.
   for (const [ball, name, welcome] of [
@@ -73,7 +73,7 @@ export default async function (box) {
     await hit('0.1')
     await till(s => s.ball === 'wobble')
     shot(`balls-${ball}`)
-    await told('The free Poké Ball flies next.')
+    await told('Poké Ball is next.')
     await isSaved(s => !s.bag)
   }
 
@@ -81,7 +81,7 @@ export default async function (box) {
   await buys('timer ball 2', 'You bought 2 Timer Balls. They wait until the Pokémon breaks free once.')
   await comes('eevee', 'a Poké Ball. Your Timer Ball waits until the Pokémon breaks free once.')
   await hit('0.9')
-  await told('Eevee broke free! Your Timer Ball flies next. Click it to try again.')
+  await told('Eevee broke free! Timer Ball is next. Click it again.')
   shot('balls-timer-next')
   await till(s => !s.ball)
   await hit('0.1')

@@ -74,7 +74,7 @@ async function play(t: any, seed: number, rounds: number, boxed: number) {
     for (let tries = 0; tries < 200 && thrower.glance().ball !== 'shrink'; tries++) {
       if (!thrower.glance().ball) await thrower.click()
       // No ball flies while there is no room: someone goes.
-      if (/full too/.test(thrower.toasts.at(-1) ?? '')) {
+      if (/No room for a catch/.test(thrower.toasts.at(-1) ?? '')) {
         thrower.toasts.push('')
         await until(await done(other.act(released(pick(before.box), before))), 'one goes')
         await advance(12_000)

@@ -172,7 +172,7 @@ test('one that is ready to evolve is told to be clicked in the strip only if it 
   await until(() => box.toasts.length >= 2)
   assert.deepEqual(box.toasts.slice(0, 2), [
     'Gone is ready to evolve!',
-    'Here is ready to evolve! Click it in the strip, then EVOLVE.',
+    'Here is ready to evolve! Click it, then EVOLVE.',
   ])
 })
 
@@ -1086,11 +1086,7 @@ test("the game's messages wait while a window is open; after it those come that 
   box.later += 3000
   box.toasts.length = 0
   game.opened(true)
-  for (const text of [
-    'Eevee evolved!',
-    'Eevee evolved!',
-    'Nobody is ready to evolve! Click it in the strip, then EVOLVE.',
-  ])
+  for (const text of ['Eevee evolved!', 'Eevee evolved!', 'Nobody is ready to evolve! Click it, then EVOLVE.'])
     game.toast(text)
   // The words as that copy of the game makes them: it notes there what asks for a click.
   const { askText } = (await import(
@@ -1105,13 +1101,13 @@ test("the game's messages wait while a window is open; after it those come that 
   mock.method(game, 'state', () => ({ ...state(), wild: { name: 'Abra', level: 7 } }))
   game.toast('Gotcha! Abra was caught!')
   mock.method(game, 'desk', () => ({ party: [{ ...a, name: 'Kakuna', ready: 'yes' }] }))
-  game.toast('Kakuna is ready to evolve! Click it in the strip, then EVOLVE.')
+  game.toast('Kakuna is ready to evolve! Click it, then EVOLVE.')
   assert.deepEqual(box.toasts, [])
   game.opened(false)
   assert.deepEqual(box.toasts, [
     'Eevee evolved!',
-    'A wild Abra, Lv 7! Click it to throw a ball.',
-    'Kakuna is ready to evolve! Click it in the strip, then EVOLVE.',
+    'Wild Abra, Lv 7! Click it to throw a ball.',
+    'Kakuna is ready to evolve! Click it, then EVOLVE.',
   ])
   game.toast('Hello')
   assert.equal(box.toasts.at(-1), 'Hello')
@@ -1120,15 +1116,14 @@ test("the game's messages wait while a window is open; after it those come that 
   box.toasts.length = 0
   game.opened(true)
   mock.method(game, 'desk', () => ({ party: [{ ...a, name: 'Kakuna', isShiny: true, ready: 'yes' }] }))
-  for (const who of ['Kakuna', 'Shiny Kakuna'])
-    game.toast(`${who} is ready to evolve! Click it in the strip, then EVOLVE.`)
+  for (const who of ['Kakuna', 'Shiny Kakuna']) game.toast(`${who} is ready to evolve! Click it, then EVOLVE.`)
   game.opened(false)
-  assert.deepEqual(box.toasts, ['Shiny Kakuna is ready to evolve! Click it in the strip, then EVOLVE.'])
+  assert.deepEqual(box.toasts, ['Shiny Kakuna is ready to evolve! Click it, then EVOLVE.'])
   // Put to rest in the window meanwhile, it can't be clicked.
   box.later += 3000
   box.toasts.length = 0
   game.opened(true)
-  game.toast('Kakuna is ready to evolve! Click it in the strip, then EVOLVE.')
+  game.toast('Kakuna is ready to evolve! Click it, then EVOLVE.')
   mock.method(game, 'desk', () => ({ party: [{ ...a, name: 'Kakuna', ready: 'yes' }], isResting: true }))
   game.opened(false)
   assert.deepEqual(box.toasts, [])
@@ -1151,7 +1146,7 @@ test('a window takes down what the game has just said, and what nobody had time 
   await until(view)
   game.toast('Eevee evolved!')
   box.later += 3000
-  const full = "There's no more room in your PC Box! Your party is full too. Make room in the PC Box."
+  const full = 'No room for a catch: your party and PC Box are full.'
   for (const text of ['Gotcha! Abra was caught!', full, 'Bo joined your party!']) game.toast(text)
   const were = [...box.toasts]
   game.opened(true)
@@ -1196,10 +1191,7 @@ test('a wild Pokémon due while a window is open comes a moment after it, once, 
   assert.equal(wildIn(game), null, 'not at the same instant')
   box.later += 5000
   await until(() => wildIn(game))
-  assert.match(
-    box.toasts.join(),
-    /^(✨ Shiny! )?A wild \S.*, Lv \d+! Click it to throw a ball, or click \S+ to weaken it first\.$/,
-  )
+  assert.match(box.toasts.join(), /^(✨ Shiny! )?Wild \S.*, Lv \d+! Click it to throw a ball, or \S+ to weaken it\.$/)
 })
 
 test('a party that dozed off under an open window is up again once it closes, and has its visitor; one at rest stays so', async t => {

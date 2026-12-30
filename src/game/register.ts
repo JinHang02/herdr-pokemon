@@ -1845,7 +1845,7 @@ async function announceReady($: EngineInterface) {
   // One without its sprite isn't there to click.
   const there = (await read($, party)).map(d => d.key)
   for (const m of told) {
-    const how = there.includes(m.id) ? ' Click it in the strip, then EVOLVE.' : ''
+    const how = there.includes(m.id) ? ' Click it, then EVOLVE.' : ''
     $.ui.toast(wording.ready(callOf(m), m.isShiny, how), { timeoutMs: 6000 })
   }
 }
@@ -2204,7 +2204,7 @@ async function evolveNow(
     if (outcome) return { text: outcome }
     background($, learnEvolutions($))
     return {
-      text: shows ? wording.isEvolving(name) : wording.nowEvolved(name, newName, aside),
+      text: shows ? wording.isEvolving(name) : wording.evolved(name, newName, aside),
       isShown: true,
     }
   } catch (err) {
@@ -2375,9 +2375,9 @@ export function askText(of: {
   better?: string
 }): string {
   const { name, level, isShiny, ball, lead, waits, better } = of
-  const weaken = lead ? `, or click ${lead} to weaken it first` : ''
-  const more = waits ? ` Your ${waits}.` : better ? ` ${better[0]!.toUpperCase()}${better.slice(1)} is better now.` : ''
-  const text = `${isShiny ? '✨ Shiny! ' : ''}A wild ${name}, Lv ${level}! Click it to throw ${ball}${weaken}.${more}`
+  const weaken = lead ? `, or ${lead} to weaken it` : ''
+  const more = waits ? ` ${waits}.` : better ? ` ${better} is better.` : ''
+  const text = `${isShiny ? '✨ Shiny! ' : ''}Wild ${name}, Lv ${level}! Click it to throw ${ball}${weaken}.${more}`
   asksClick.set(text, { who: `${name}, Lv ${level}`, isShort: !lead && !more })
   return text
 }
@@ -2401,9 +2401,7 @@ export function welcome(): string | null {
   return askText({
     ...told,
     ball: withArticle(flies.name),
-    ...(mine.off
-      ? { waits: `${mine.name} waits ${BALLS[mine.id]!.waits}` }
-      : better && { better: withArticle(better.name) }),
+    ...(mine.off ? { waits: `${mine.name} waits ${BALLS[mine.id]!.waits}` } : better && { better: better.name }),
   })
 }
 
@@ -2457,7 +2455,7 @@ function throwBall($: EngineInterface, to: Point | null, isHit: boolean) {
 
 // No room for a catch: the party and the PC box are both full.
 const isNoRoom = (s: Save) => s.party.length >= MAX_PARTY && isBoxFull(s)
-const NO_ROOM_TO_CATCH = `${BOX_FULL} Your party is full too. ${MAKE_ROOM}`
+const NO_ROOM_TO_CATCH = 'No room for a catch: your party and PC Box are full.'
 
 const isOwned = (s: Save, id: string) => [...s.party, ...(s.box ?? [])].some(m => m.id === id)
 
@@ -2523,7 +2521,7 @@ function showCatch($: EngineInterface) {
   endVisit($)
   // In neither, it was released before the ball had shut.
   const isInParty = save.party.some(m => m.id === caught.id)
-  const where = isInParty ? ' It joined your party.' : isOwned(save, caught.id) ? ' It was sent to the PC Box.' : ''
+  const where = isInParty ? 'joined your party' : isOwned(save, caught.id) ? 'went to the PC Box' : 'was caught'
   const text = wording.caughtOne({
     name: mon.name,
     level: visitor.level,
@@ -2583,11 +2581,11 @@ function afterThrow($: EngineInterface, event: ThrowEvent, { ball = FREE_BALL, f
 // `it` is out of the ball again, which is used up. Told where that changes what flies next.
 async function breakFree($: EngineInterface, it: Visitor, ball: string, flees: boolean) {
   const nth = (it.broke = (it.broke ?? 0) + 1)
-  const weaken = !flees && !hasFought && save.party.length ? ' Weaken it first: click one of your Pokémon.' : ''
+  const weaken = !flees && !hasFought && save.party.length ? ' Weaken it: click one of yours.' : ''
   let more = ''
   if (ball === FREE_BALL) {
     const { next } = ballsHere()
-    if (next !== FREE_BALL && !flees) more = ` Your ${itemName(next)} flies next.`
+    if (next !== FREE_BALL && !flees) more = ` ${itemName(next)} is next.`
   } else {
     const spent = { id: newId(), ball }
     opened = [...opened, spent]
@@ -2597,7 +2595,7 @@ async function breakFree($: EngineInterface, it: Visitor, ball: string, flees: b
   // The next ball may have caught it by then, or it broke out of that too.
   if (!(more || weaken) || (!flees && (wild?.mon !== it.mon || wild.broke !== nth))) return
   const canThrow = !flees && (!pitch || pitch.phase === 'burst')
-  const again = weaken || (canThrow ? ' Click it to try again.' : '')
+  const again = weaken || (canThrow ? ' Click it again.' : '')
   const text = wording.outOfTheBall(it.mon.name, flees, `${more}${again}`)
   if (again) asksClick.set(text, { who: `${it.mon.name}, Lv ${it.level}` })
   $.ui.toast(text, { timeoutMs: LONG_TOAST_MS })
@@ -2762,7 +2760,7 @@ function defeat($: EngineInterface): Step {
     end: () => {
       wild = null
       status = { ...status, wild: null }
-      if (!isOwn) return tell($, wording.noXp(win.name, 'you called it with a command.'))
+      if (!isOwn) return tell($, wording.noXp(win.name, 'a command called it.'))
       // A new start has taken over.
       win = wins.find(w => w.id === id)!
       win.isGone = true
@@ -4047,8 +4045,8 @@ const ballsHere = (choice = chosen) => ballsNow(asShown(save).bag ?? {}, choice,
 // What to say once there is none of that kind any more.
 function noneLeft({ ball, left = -1 }: Spent): string {
   if (ball === FREE_BALL || asShown(save).bag?.[ball]) return ''
-  const who = left ? 'Your other computer used the' : 'That was your'
-  return ` ${who} last ${itemName(ball)}.${ballsHere().next === FREE_BALL ? ' The free Poké Ball flies next.' : ''}`
+  const last = left ? `Your other computer used the last ${itemName(ball)}.` : `Last ${itemName(ball)} used.`
+  return ` ${last}${ballsHere().next === FREE_BALL ? ' Poké Ball is next.' : ''}`
 }
 /** What the strip's sign of the balls shows; null while it has none: nobody is out, or none was bought. */
 export function ballSign(): Balls | null {

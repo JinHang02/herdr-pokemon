@@ -391,7 +391,7 @@ test(
     expect(visitor).toMatch(/^A wild (Caterpie|Weedle|Pidgey|Rattata) wanders by\.$/)
     const before = caughtState(w.saveNow())
     expect(await cmd($, 'pokemon', 'travel johto')).toBe('Sailing to Johto…')
-    expect(w.toasts.some(t => /^The wild .+ ran off: you're in Johto now\.$/.test(t))).toBe(true)
+    expect(w.toasts.some(t => /^.+ ran off: you're in Johto now\.$/.test(t))).toBe(true)
     const seen = await watch(w, band, FERRY_MS + 3000, 250)
     expect(seen[seen.length - 1]?.colors.has(WILD)).toBe(false)
     expect(caughtState(w.saveNow())).toEqual(before)
@@ -417,7 +417,7 @@ test("the timer's visitor due during the voyage comes only once it has ended, fr
   const intoVoyageMs = 3000
   for (let i = 0; i < 9; i++) await w.clock.advance(60_000)
   await w.clock.advance(firstVisitorDueMs - 9 * 60_000 - intoVoyageMs)
-  const appeared = () => w.toasts.filter(t => /A wild .+! Click it to throw a ball\.$/.test(t))
+  const appeared = () => w.toasts.filter(t => /Wild .+! Click it to throw a ball\.$/.test(t))
   expect(appeared()).toEqual([])
   await cmd($, 'pokemon', 'travel johto')
   const seen: { kind: string; isOut: boolean }[] = []
@@ -428,7 +428,7 @@ test("the timer's visitor due during the voyage comes only once it has ended, fr
   const end = seen.map(l => l.kind).lastIndexOf('ferry')
   expect(end).toBeGreaterThan(FERRY_MS / 100 - 6)
   expect(seen.slice(0, end + 1).some(l => l.isOut)).toBe(false)
-  expect(appeared()).toEqual([expect.stringMatching(/^A wild Chikorita, Lv \d+! Click it to throw a ball\.$/)])
+  expect(appeared()).toEqual([expect.stringMatching(/^Wild Chikorita, Lv \d+! Click it to throw a ball\.$/)])
   expect(regionOf('chikorita')?.id).toBe('johto')
 })
 
@@ -455,7 +455,7 @@ test(
     expect((await look(band)).kind).toBe('screen')
     expect(evolvedToasts(w.toasts)).toEqual([])
     expect(await cmd($, 'pokemon', 'travel johto')).toBe('Sailing to Johto…')
-    expect(evolvedToasts(w.toasts)).toEqual(['What? Eevee evolved into Vaporeon!'])
+    expect(evolvedToasts(w.toasts)).toEqual(['Eevee evolved into Vaporeon!'])
     const seen = await watch(w, band, FERRY_MS + 1500)
     expect(seen[0]?.kind).toBe('ferry')
     expect(seen.some(l => l.kind === 'screen')).toBe(false)

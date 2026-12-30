@@ -94,24 +94,24 @@ export default async function (box) {
   const { level } = now().wild
   await hit('0.1')
   // At the level it was seen at.
-  await told(`Pidgey (Lv ${level}) was caught! It joined your party.`)
+  await told(`Pidgey (Lv ${level}) joined your party.`)
   shot('catch-party')
   await isSaved(s => s.party[2]?.xp === 4 * (level - 1) ** 2)
   await isSaved(s => s.party[2]?.species === 'pidgey' && s.party[2].isCaught && s.dex.pidgey.caught === 1)
   await till(s => s.party.length === 3 && !s.wild)
   await comes('shiny squirtle')
   await hit('0.1')
-  await told(/Squirtle \(Lv \d+\) was caught! It was sent to the PC Box\./)
+  await told(/Squirtle \(Lv \d+\) went to the PC Box\./)
   await isSaved(s => s.box.length === MAX_BOX && s.box.at(-1).species === 'squirtle' && s.box.at(-1).isShiny)
   shot('catch-box')
 
   // Full: no ball flies, and it can be aimed at again once there is room.
   await comes('bulbasaur')
-  for (let tries = 0; tries < 20 && !now().toasts.at(-1).includes('full too'); tries++) {
+  for (let tries = 0; tries < 20 && !now().toasts.at(-1).includes('No room for a catch'); tries++) {
     run('pokemon.click 100 1')
     await sleep(400)
   }
-  await told('Your party is full too')
+  await told('No room for a catch: your party and PC Box are full.')
   assert.equal(now().ball, null)
   shot('catch-full')
   // The window where they make room takes that message down, and the visitor waits under it.
@@ -130,7 +130,7 @@ export default async function (box) {
   say('pokemon release pidgey')
   await isSaved(s => s.party.length === 2)
   await hit('0.1')
-  await told(/Bulbasaur \(Lv \d+\) was caught! It joined your party\./)
+  await told(/Bulbasaur \(Lv \d+\) joined your party\./)
   await isSaved(s => s.party[2]?.species === 'bulbasaur' && s.party[2].next)
 
   const was = saved()
@@ -147,6 +147,6 @@ export default async function (box) {
   await sleep(2000)
   shot('catch-empty-party')
   await hit('0.1')
-  await told(/Pidgey \(Lv \d+\) was caught! It joined your party\./)
+  await told(/Pidgey \(Lv \d+\) joined your party\./)
   await isSaved(s => s.party.length === 1 && s.party[0].species === 'pidgey')
 }
