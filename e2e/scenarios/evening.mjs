@@ -396,6 +396,7 @@ export default async function (box) {
     run('pokemon.watched yes')
     await till(s => s.party || s.trouble, 30_000)
   }
+  let throws = 0
   const does = {
     // The computer that keeps the party goes in the middle of all this, and comes back.
     async away(steps) {
@@ -439,10 +440,11 @@ export default async function (box) {
         if (times || chance(0.7)) for (let i = 0; i < 12 && now().plays; i++) await sleep(300)
       }
     },
-    // It takes its chances as it starts. All else keeps its own, or two would get one id.
+    // It takes its chances as it starts. All else keeps its own. Never the same twice, or what an agent earns right then
+    // could get the id of an earning before, and not be paid.
     async throw(dice, x) {
       for (let n = 0; n < 6 && now().wild && !now().ball; n++) {
-        run(`pokemon.dice ${dice}`)
+        run(`pokemon.dice ${dice + ++throws / 1e6}`)
         run(`pokemon.click ${Math.round(now().wild.x) + x} ${20 + (n % 2) * 3}`)
         await sleep(300)
         run('pokemon.dice')

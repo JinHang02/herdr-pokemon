@@ -297,6 +297,10 @@ export default async function (box) {
     isUndo,
     line,
     async fire() {
+      // Some seconds may have gone by since Undo was seen, and what isn't drawn can't be pressed.
+      const isDrawn = () => Boolean(p.now().desk?.parts.includes('undo'))
+      p.saw = isUndo ? [isDrawn()] : null
+      if (isUndo && !isDrawn()) (p.of.shot('now'), await sleep(400), p.saw.push(isDrawn()))
       if (!line)
         return p.of.runSoon(
           isUndo ? 'pokemon.desk press undo' : `pokemon.desk act ${JSON.stringify(it).replaceAll(' ', '\\u0020')}`,
@@ -364,6 +368,7 @@ export default async function (box) {
   }
   const toStrip = (p, x, y) => p.of.run(`pokemon.click ${Math.round(x)} ${y}`)
   const isQuiet = p => !p.now().ball && !p.now().plays
+  let throws = 0
   /** What a ball at `p.foe` can have come to. */
   function thrown(p, from, after) {
     const news = said(p).find(t => t.startsWith('Gotcha!'))
@@ -385,8 +390,9 @@ export default async function (box) {
     async fire() {
       p.foe = p.now().wild?.name
       for (let n = 0; n < 8 && p.now().wild && !p.now().ball && !p.now().trouble; n++) {
-        // It takes its chances as it starts; all else keeps its own, or two would get one id.
-        p.of.run('pokemon.dice 0.01')
+        // It takes its chances as it starts; all else keeps its own. Never the same twice: what an agent earns right then
+        // has an id made of it, and a second one of the same id is taken for the first and not paid.
+        p.of.run(`pokemon.dice ${0.01 + ++throws / 1e6}`)
         toStrip(p, p.now().wild.x + 5 + (n % 3) * 3, 20 + (n % 2) * 3)
         await sleep(200)
         p.of.run('pokemon.dice')
@@ -550,6 +556,8 @@ export default async function (box) {
       }
       ops = clash(it)
       if (p?.now().wild) ops[both.indexOf(p)] = chance(0.5) ? caught(p) : fought(p)
+      // It ran off meanwhile: what this one does instead takes the window, which was closed for it.
+      else if (p) await p.isOpen()
       // One takes back what it did, while the other does something else to the same.
       for (const p of both) {
         if (!ops[both.indexOf(p)].isAct || !p.undo || !p.now().desk?.line.canUndo || chance(0.5)) continue
@@ -684,7 +692,7 @@ export default async function (box) {
     console.log(`two ${SEED}, round ${round}: ${ops.map(o => o.say).join(' + ')}${blow ? `; ${blow}` : ''}`)
     for (const p of both)
       console.log(
-        `${p.name} was told: ${p.told}; ${JSON.stringify(p.lines)} ${JSON.stringify(p.now().desk?.line)} ${JSON.stringify(p.now().toasts)}`,
+        `${p.name} was told: ${p.told}; Undo there: ${p.saw}; ${JSON.stringify(p.lines)} ${JSON.stringify(p.now().desk?.line)} ${JSON.stringify(p.now().toasts)}`,
       )
     throw err
   }
