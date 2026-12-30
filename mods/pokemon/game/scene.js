@@ -127,8 +127,14 @@ const FIRE_W = LOGS.width
 const FLICKER = ticks(150)
 const SEAT_GAP = 2
 
-// `pace` scales a stroll's walking speed.
-                                                                                                                 
+// `pace` scales a stroll's walking speed; `to`: as far as it may go, kept free by the others.
+                    
+                                                  
+              
+             
+               
+             
+ 
 
                                                                                                    
 
@@ -453,34 +459,96 @@ const PIVOT_ODDS = 1 / ticks(7000)
 // Closer to a wall than this, a new stroll heads away from it.
 const WALL_ROOM = 8
 
+// Columns kept free between two of the party, and what each has to walk in before they are let closer than that.
+const APART = 2
+const PACING = 3
+
+// How far left and right member `i` may go without coming near the others, or near where they walk to. Each keeps its
+// place in the row. In a strip too narrow for all, they come closer by the same share, so that a part of each shows.
+export function roomOf(i        , actors         , widths          , width        )                   {
+  const wide = actors.map((_, j) => (widths[j] ?? 1) + APART)
+  const most = Math.max(...wide)
+  const rest = wide.reduce((n, w) => n + w, -most)
+  const free = Math.max(0, width + APART - most)
+  const share = rest ? Math.min(1, (free - Math.min(free / 2, PACING * actors.length)) / rest) : 1
+  const own = wide[i] 
+  const middle = actors[i] .x + own / 2
+  let [lo, hi] = [0, Math.max(0, width - own + APART)]
+  actors.forEach(({ x, v, facing, roam }, j) => {
+    if (j === i) return
+    // Not on a stroll it may still be braking.
+    const to = roam.to ?? x + (facing * v * v) / (2 * ACCEL)
+    const at = x + wide[j]  / 2
+    const apart = (share * (own + wide[j] )) / 2
+    if (at < middle || (at === middle && j < i)) lo = Math.max(lo, Math.max(x, to) + wide[j]  / 2 + apart - own / 2)
+    else hi = Math.min(hi, Math.min(x, to) + wide[j]  / 2 - apart - own / 2)
+  })
+  return [lo, hi]
+}
+
+// Somewhere for a newcomer, member `i`, clear of those there already (`actors` has holes for who has no place yet), or
+// as far from them as can be.
+export function newPlace(i        , actors         , widths          , width        , rand = Math.random)        {
+  const own = widths[i] ?? 1
+  const gap = (x        ) =>
+    Math.min(APART, ...actors.flatMap((a, j) => (a.x < x ? x - a.x - (widths[j] ?? 1) : a.x - x - own)))
+  const spots = Array.from({ length: Math.max(1, width - own + 1) }, (_, x) => x)
+  const most = Math.max(...spots.map(gap))
+  const best = spots.filter(x => gap(x) === most)
+  return newScene(best[Math.floor(rand() * best.length)])
+}
+
 // One tick of roaming: ease toward walking (or running) speed, brake in time to stop at an edge, pause
-// and turn there, stand, look about or skip in place in between.
-export function advance(s       , width        , spriteWidth        , rand = Math.random, isRunning = false)        {
+// and turn there, stand, look about or skip in place in between. `free`: from where to where it may stroll, asked for
+// only as one begins.
+export function advance(
+  s       ,
+  width        ,
+  spriteWidth        ,
+  rand = Math.random,
+  isRunning = false,
+  free = ()                   => [0, Math.max(0, width - spriteWidth)],
+)        {
   const max = Math.max(0, width - spriteWidth)
   let { x, v, facing, roam } = s
   roam = { ...roam, left: roam.left - 1, age: roam.age + 1 }
   // A long rest is cut short when Claude starts working.
   if (isRunning && roam.kind !== 'turn' && roam.kind !== 'walk' && roam.left > ticks(700))
     roam = { ...roam, left: ticks(700) }
-  if (roam.left <= 0) {
+  // Whoever turns stops first.
+  if (roam.left <= 0 && (roam.kind !== 'turn' || v === 0)) {
     if (roam.kind === 'turn') {
       // A turn always ends in a stroll the new way.
       facing = flip(facing)
       roam = stroll(rand)
     } else {
       roam = nextRoam(roam, rand, isRunning)
-      // A new stroll picks its direction at random, but never straight into a wall.
-      const ahead = facing === 1 ? max - x : x
-      if (roam.kind === 'walk' && (ahead < WALL_ROOM || rand() < 0.5))
-        roam = { kind: 'turn', left: ticks(isRunning ? 120 : 250), age: 0 }
+      // A new stroll picks its direction at random, but never straight into a wall or another of the party.
+      if (roam.kind === 'walk') {
+        const [lo, hi] = free()
+        const [ahead, behind] = facing === 1 ? [hi - x, x - lo] : [x - lo, hi - x]
+        if (ahead < WALL_ROOM ? behind > ahead : rand() < 0.5 && behind >= 1)
+          roam = { kind: 'turn', left: ticks(isRunning ? 120 : 250), age: 0 }
+      }
     }
   } else if (roam.kind === 'walk' && rand() < PIVOT_ODDS)
     roam = { kind: 'turn', left: ticks(isRunning ? 150 : 350), age: 0 }
-  if (roam.kind === 'look' && (roam.age === ticks(600) || roam.age === ticks(1300))) facing = flip(facing)
   const accel = ACCEL * (isRunning ? 2 : 1)
-  const room = facing === 1 ? max - x : x
+  const pace = (isRunning ? RUN : WALK) * (roam.pace ?? 1)
+  if (roam.kind === 'walk' && roam.to === undefined) {
+    const [lo, hi] = free()
+    // As far as it can come in its time, and stop.
+    const far = pace * roam.left + pace ** 2 / (2 * accel) + 1
+    const to = facing === 1 ? Math.min(hi, x + far) : Math.max(lo, x - far)
+    // Hemmed in, it stands for a while instead of pacing on the spot.
+    if ((to - x) * facing < 1)
+      roam = { kind: 'idle', left: between(ticks(isRunning ? 200 : 700), ticks(isRunning ? 700 : 3000), rand), age: 0 }
+    else roam = { ...roam, to }
+  }
+  if (roam.kind === 'look' && (roam.age === ticks(600) || roam.age === ticks(1300))) facing = flip(facing)
+  const room = facing === 1 ? Math.min(max, roam.to ?? max) - x : x - (roam.to ?? 0)
   // Capped at the speed it can still stop from before the edge.
-  const cruise = Math.min((isRunning ? RUN : WALK) * (roam.pace ?? 1), Math.sqrt(2 * accel * Math.max(0, room - 0.5)))
+  const cruise = Math.min(pace, Math.sqrt(2 * accel * Math.max(0, room - 0.5)))
   const target = roam.kind === 'walk' ? cruise : 0
   v += Math.max(-accel, Math.min(accel, target - v))
   const step = Math.min(v, Math.max(0, room)) * facing
@@ -523,21 +591,34 @@ function moveWild(w      , width        , wildWidth        , isFight         , s
 
 // The party's places after it changes from `was` to `keys`: a Pokémon found by key when the party is reordered or
 // trimmed, or by slot when a new one takes the place of one that left (a new lead); only newcomers get `place`.
-export function carryActors(was          , keys          , actors         , place                      )          {
-  return keys.map((key, i) => {
+export function carryActors(
+  was          ,
+  keys          ,
+  actors         ,
+  place                                       ,
+)          {
+  // Those who stay first: a newcomer looks where they are.
+  const out          = []
+  keys.forEach((key, i) => {
     const same = was.indexOf(key)
     const at = same >= 0 ? same : was.length === keys.length && !keys.includes(was[i] ?? '') ? i : -1
-    return actors[at] ?? place(i)
+    if (actors[at]) out[i] = actors[at]
   })
+  keys.forEach((_, i) => (out[i] ??= place(i, out)))
+  return out
 }
 
 // Where party member `i` sits around a campfire whose left column is `fire`: the lead on its left, the next on its
 // right, the third behind the lead.
-function seat(fire        , i        , w        , width        )         {
-  const rank = Math.floor(i / 2)
-  const x = i % 2 === 0 ? fire - SEAT_GAP - w - rank * (w + 1) : fire + FIRE_W + SEAT_GAP + rank * (w + 1)
+function seat(fire        , i        , widths          , width        )         {
+  const w = widths[i] ?? 1
+  const nearer = widths.reduce((sum, w, j) => (j < i && j % 2 === i % 2 ? sum + w + 1 : sum), 0)
+  const x = i % 2 === 0 ? fire - SEAT_GAP - w - nearer : fire + FIRE_W + SEAT_GAP + nearer
   return Math.min(Math.max(0, x), Math.max(0, width - w))
 }
+
+// It strolls off from its seat, not on to where it was going before.
+const UP_NEXT       = { kind: 'idle', left: 1, age: 0 }
 
 // One tick toward a seat by the fire, running; once there it sits facing the flames.
 function toSeat(scene       , target        , w        , fireMiddle        )        {
@@ -578,15 +659,16 @@ export function step(
   const isHalted = Boolean(mood) || s.isCompacting || asleep || alert > 0
   const camp = s.camp && { t: s.camp.t + 1, x: s.camp.x ?? Math.max(0, Math.round(width / 2) - Math.ceil(FIRE_W / 2)) }
   // The lead stays at its boulder or its digging, the rest roam on (or gather at the campfire).
-  let actors = s.actors.map((scene, i) =>
-    s.isBlocked
+  let actors = s.actors.slice()
+  // One after the other: each sees where those before it have just set off to.
+  for (const [i, scene] of s.actors.entries())
+    actors[i] = s.isBlocked
       ? hold(scene)
       : isHalted || (i === 0 && (s.strength || s.stash !== undefined))
         ? { ...scene, v: 0, t: scene.t + 1 }
         : camp
-          ? toSeat(scene, seat(camp.x, i, widths[i] ?? 1, width), widths[i] ?? 1, camp.x + FIRE_W / 2)
-          : advance(scene, width, widths[i] ?? 1, rand, s.isWorking),
-  )
+          ? toSeat({ ...scene, roam: UP_NEXT }, seat(camp.x, i, widths, width), widths[i] ?? 1, camp.x + FIRE_W / 2)
+          : advance(scene, width, widths[i] ?? 1, rand, s.isWorking, () => roomOf(i, actors, widths, width))
   // Everyone turns to look at the newcomer.
   if (alert > 0 && wild)
     actors = actors.map((a, i) => ({
@@ -865,8 +947,7 @@ export function pose(s        , height        , actor = 0)       {
     return { ...REST, scale: 1 - 0.05 * breath, sink: 1, light: 0.8 }
   }
   if (scene.roam.kind === 'skip') return lifted(curve(scene.roam.age / ticks(400), 2))
-  if (Math.abs(scene.v) > 0.05)
-    return { ...REST, lift: Math.floor(scene.stride / 2.5) % 2, rise: gait(scene.v) * bob(scene.stride, 5) }
+  if (Math.abs(scene.v) > 0.05) return lifted(gait(scene.v) * bob(scene.stride, 5))
   return REST
 }
 
