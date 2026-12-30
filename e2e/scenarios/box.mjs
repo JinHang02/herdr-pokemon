@@ -176,7 +176,7 @@ export default async function (box) {
   pick('Pokemon: about')
   await till(s => s.box?.answer.includes('PokeAPI'))
   assert.match(await ask('party'), /^Your party:/)
-  assert.match(await ask('restart'), /isn't showing here\. Show it with Pokemon: hide/)
+  assert.match(await ask('restart'), /isn't showing here\. Show it with the Poké Ball/)
   shot('box-strip-hidden')
   key('escape')
   await isBoxShut()

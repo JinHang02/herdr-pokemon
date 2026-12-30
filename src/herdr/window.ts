@@ -948,10 +948,19 @@ export class Windows {
     return { text, goal: { to: 'dex', ...to }, isOwn: true, tab: 'dex' }
   }
 
+  // What the person asked for: under way, or done just now.
+  private get acts() {
+    return [this.doing?.act, this.mine && since(this.mine.at) < MINE_MS ? this.mine.act : null]
+  }
+
+  get isActing() {
+    // One whose answer was lost may still come about.
+    return Boolean(this.unsure) || this.acts.some(Boolean)
+  }
+
   private isMine(id: string) {
-    const acts = [this.doing?.act, this.mine && since(this.mine.at) < MINE_MS ? this.mine.act : null]
     // Those that bring or take Pokémon whose ids aren't known beforehand.
-    return acts.some(act => act && (idsOf(act).includes(id) || ['partner', 'keep', 'fresh'].includes(act.do)))
+    return this.acts.some(act => act && (idsOf(act).includes(id) || ['partner', 'keep', 'fresh'].includes(act.do)))
   }
 
   // Nobody stays chosen, and nothing asked, who isn't there any more. Answers with news of a nickname lost by what the

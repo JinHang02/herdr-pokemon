@@ -1841,3 +1841,71 @@ test('for the e2e tests, two presses with the pointer at one spot are a double c
     ['fire-stone', 'water-stone'],
   )
 })
+
+const loop = async (ms: number) => {
+  for (; ms > 0; ms -= 100) (await soon(), wait(100))
+}
+const holding = (item?: string): Desk => {
+  const { heldItem: _, ...p0 } = SAVES.kanto.party[0]!
+  return deskFor({
+    ...SAVES.kanto,
+    bag: { 'lucky-egg': 2, everstone: 1 },
+    party: [{ ...p0, ...(item ? { heldItem: item } : {}) }, ...SAVES.kanto.party.slice(1)],
+  })
+}
+
+for (const to of ['party', 'box'] as const)
+  test(`${to}: after an item is given by keys, Enter on it takes it back at once`, async t => {
+    inFullBox(t)
+    afresh({ to, at: 'p0' } as any, holding())
+    windows.set({ edit: 'item' } as any)
+    await loop(700)
+    shell!.ui.isByKeys = true
+    shell!.ui.go('gift-lucky-egg', cx)
+    keys('enter')
+    await loop(200)
+    assert.equal(asked().at(-1)?.do, 'give')
+    assert.equal(shell!.ui.at, 'item')
+    desk = holding('lucky-egg')
+    answer({ text: 'Done.', isDone: true })
+    await loop(1500)
+    assert.equal(shell!.ui.at, 'item')
+    keys('enter')
+    assert.equal(asked().at(-1)?.do, 'take')
+  })
+
+test('an item another computer gave, long after your own Take, is not taken by the next Enter', async t => {
+  inFullBox(t)
+  afresh({ to: 'party', at: 'p0' } as any, holding('lucky-egg'))
+  shell!.ui.isByKeys = true
+  shell!.ui.go('item', cx)
+  keys('enter')
+  await loop(200)
+  assert.equal(asked().at(-1)?.do, 'take')
+  desk = holding()
+  answer({ text: 'Done.', isDone: true })
+  await loop(60_000)
+  const n = asked().length
+  desk = holding('everstone')
+  await loop(1000)
+  keys('enter')
+  assert.equal(asked().length, n)
+})
+
+test('Evolve asked for and answered No, then boxed by another computer: the next Enter does not put it back in the party', async t => {
+  inFullBox(t)
+  const [p0, p1, p2] = [inParty('p0', 'eevee', 40), inParty('p1', 'pikachu', 41), inParty('p2', 'charmander', 42)]
+  const save = { ...SAVES.kanto, party: [p0, p1, p2], bag: { 'thunder-stone': 2 } } as Save
+  afresh({ to: 'box', at: 'p1' } as any, deskFor(save))
+  shell!.ui.isByKeys = true
+  shell!.ui.go(shell!.ui.stops.find(s => s.id.startsWith('grow-'))!.id, cx)
+  keys('enter')
+  await loop(700)
+  assert.ok(windows.question())
+  keys('escape')
+  await loop(60_000)
+  desk = deskFor({ ...save, party: [p0, p2], box: [...save.box!, p1] })
+  await loop(1000)
+  keys('enter')
+  assert.deepEqual(asked(), [])
+})

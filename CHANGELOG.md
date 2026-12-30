@@ -67,6 +67,7 @@
 - In the windows everything you do quickly counts, such as two things bought one right after the other, or Undo right after a swap. Only the same key again, or a second click at the same spot, within half a second is taken for one press, and a question is not answered in its first half second. Once you have taken it back, the next button counts at once.
 - Two quick presses of Enter or Space, or a double click, on ⋯, on Type or on Box order open the menu and leave it open. The second one shut it again.
 - Two quick presses of Enter open the field for a nickname, or save it. The second one closed the field again, or opened it anew, where the next letters typed became the nickname. A name typed fast is saved by its Enter.
+- What another computer changes under the keyboard is never taken for your own doing because you had pressed that part long before: the next Enter could take the item it had just given, or put a Pokémon back that it had just boxed.
 - Shift+Enter in the search of a window goes to the first one found, as Enter does. In the PC Box it could move that one into the party too.
 - Enter pressed again and again in a menu or a question on the strip goes on acting, once every half second at most. Only the first one did.
 - In the PC Box an arrow key and Enter pressed almost at once move the Pokémon that the arrow went to, not the one before.

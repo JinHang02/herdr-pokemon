@@ -3193,7 +3193,7 @@ async function toPrompt($                 , more        ) {
 const notShowing = () =>
   save.isOff
     ? 'your Pokémon are resting. To bring them back, use the command: /pokemon on.'
-    : "it isn't showing here. Show it with Pokemon: hide / show in the palette."
+    : "it isn't showing here. Show it with the Poké Ball, or with Pokemon: hide / show in the palette."
 
 // Why the Mart can't open now, or null when it can.
 function martRefusal()                {

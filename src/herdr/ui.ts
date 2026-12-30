@@ -47,6 +47,8 @@ export type Dragging = {
 }
 /** What the window answers to, whatever part has the keyboard. */
 export type WindowKeys = {
+  /** Whether what the person asked for is under way, or was done just now. */
+  isActing?: boolean
   onShut: Act
   /**
    * Escape, once nothing of the kit's own is open: whether there was something else to take off, such as a name being
@@ -160,6 +162,7 @@ export class Ui {
   private atBefore = ''
   /** The part that acted last. What becomes of it is then the person's own doing. */
   private done = ''
+  private doneAt = -Infinity
   /** What the keyboard was on went by itself: the next Enter was meant for that, not for the list it is on now. */
   private isAdrift = false
   /** The search has the keyboard only as there was no list yet, and no one has typed or pressed anything since. */
@@ -331,9 +334,11 @@ export class Ui {
   /** Runs what a button does, unless it is the same press again. By its spot, not its button: another may lie there now. */
   fire(act: Act, cx: Context, isQuick = false) {
     if (!isQuick && this.isAgain) return
-    this.pressedAt = Date.now()
+    this.pressedAt = this.doneAt = Date.now()
     this.done = this.at
     act(cx)
+    // Where it sent the keyboard, what comes of it is its own doing too.
+    this.done = this.at
     cx.notify()
   }
 
@@ -345,7 +350,7 @@ export class Ui {
     const was = this.at
     const before = this.whole?.stops.find(s => s.id === was)
     this.whole = null
-    const isOwn = was === this.done
+    const isOwn = was === this.done && (this.keys.isActing || Math.abs(Date.now() - this.doneAt) < AGAIN_MS * 2)
     if (asking !== null && asking !== this.asking) {
       if (this.asking === null) this.atBefore = this.at
       this.at = 'keep'
@@ -353,7 +358,8 @@ export class Ui {
       this.askedAt = Date.now()
     } else if (asking === null && this.asking !== null) {
       this.at = this.atBefore
-      if (isOwn) this.done = this.at
+      // After a No nothing comes of it.
+      if (isOwn) this.done = was === 'keep' ? '' : this.at
       this.askedAt = -Infinity
     }
     this.asking = asking
@@ -454,6 +460,7 @@ export class Ui {
   /** One layer at a time. */
   escape(cx: Context) {
     this.done = this.at
+    this.doneAt = Date.now()
     if (this.drag) this.endDrag()
     else if (this.menu || this.open) this.shutMenus()
     else if (this.no) this.no(cx)

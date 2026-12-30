@@ -137,6 +137,9 @@ function restStored(): Rest | null {
   }
 }
 
+// Herdr may hand it back in another order.
+const sizeText = ({ width, height }: { width: number; height: number }) => `${width}x${height}`
+
 export class Shell {
   id: string
   ui: Ui
@@ -176,7 +179,7 @@ export class Shell {
   constructor({ overlay, to, room = Ui.room() }: Props, cx: AsyncContext) {
     this.id = overlay!
     this.room = room
-    this.roomSeen = JSON.stringify(room)
+    this.roomSeen = sizeText(room)
     if (isMoving) art?.leave()
     isMoving = false
     this.ui = new Ui(cx, this.room.width, this.room.height)
@@ -282,8 +285,8 @@ export class Shell {
   // Once the app's window has stopped changing. Answers whether another one takes over.
   fit(): boolean {
     reread()
-    const room = JSON.stringify(Ui.room())
-    if (room !== JSON.stringify(this.room) && room === this.roomSeen) {
+    const room = sizeText(Ui.room())
+    if (room !== sizeText(this.room) && room === this.roomSeen) {
       isMoving = true
       windows.keep()
       try {
@@ -500,6 +503,7 @@ export class Shell {
       onUndo: () => void ((this.isPlan && !windows.isFresh) || windows.takeBack()),
       drag: desk ? windows.view.drag?.(this.hands()) : undefined,
       toast: this.toast(),
+      isActing: windows.isActing,
       question: question
         ? {
             title: question.title,

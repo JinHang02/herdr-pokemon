@@ -2239,7 +2239,7 @@ test('/pokemon mart opens it in the band and says so without one; /pokemon off c
   await begin($, on, { ...emptySave(), party: [member('pikachu')] })
   await cmd($, 'pokemon', 'party')
   expect(await cmd($, 'pokemon', 'mart')).toBe(
-    "The PokéMart needs the Pokémon strip, and it isn't showing here. Show it with Pokemon: hide / show in the palette. /pokemon buy <item> [count] works too.",
+    "The PokéMart needs the Pokémon strip, and it isn't showing here. Show it with the Poké Ball, or with Pokemon: hide / show in the palette. /pokemon buy <item> [count] works too.",
   )
   const band = await mountBand($)
   // Claude Code gives a band the keys only on a click: the reply says to click it.
