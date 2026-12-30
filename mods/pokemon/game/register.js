@@ -1516,9 +1516,10 @@ async function setOff($                 , isOff         )                  {
     dropScreens($)
     voyage = null
   }
-  let was = false
+  // As first found: made again after a refusal, this computer's own part is there already.
+  let was                     
   await mutate($, s => {
-    was = Boolean(s.isOff)
+    was ??= Boolean(s.isOff)
     const { isOff: _, ...rest } = s
     return isOff ? { ...rest, isOff: true } : rest
   })

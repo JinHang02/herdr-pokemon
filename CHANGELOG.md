@@ -48,6 +48,7 @@
 - An evolution that was saved though its answer was lost plays on the strip. The new form was suddenly there.
 - A choice in a Pokémon's menu or a question on the strip that takes long to save says so after 6 seconds, as commands do. For up to 40 seconds there was nothing to see.
 - A first partner you chose is no longer said to be chosen elsewhere when the answer of the computer with the shared party was lost.
+- `off` says that your Pokémon now rest, also when another computer saved something in the same moment. It said they were resting already.
 - When a choice of a Pokémon's menu on the strip comes or goes because of another computer, the cursor stays on the choice it was on.
 - A choice in a window's menu that another computer has made impossible meanwhile says so. It did nothing without a word, and could ask its question later by itself.
 - Take, and Let it evolve, take only the item you saw. When another computer gave the Pokémon a different one meanwhile, nothing is taken and the window says so.

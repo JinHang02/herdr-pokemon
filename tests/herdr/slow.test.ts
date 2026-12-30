@@ -79,7 +79,7 @@ async function opened(t: TestContext, had = save()) {
     assert.ok(hit, `${word} in\n${rows.join('\n')}`)
     void world.on(b, () => game.input('screen', { type: 'down', button: 'left', x: hit.x0, y: hit.y }))
   }
-  return { world, b, game, view, kept, silence, click, press }
+  return { world, a, b, game, view, kept, silence, click, press }
 }
 
 const LINES = `add mew|pikachu|mew|random|deposit pikachu|nickname eevee Bob|give rare-candy eevee|give lucky-egg eevee
@@ -160,5 +160,24 @@ test('nothing is said of waiting for a choice that is saved soon', async t => {
   press('LEAD ')
   await world.advance(20_000)
   assert.deepEqual(b.toasts, ['Pikachu ♂ leads the party now (Lv 20).'])
+  world.kill(b)
+})
+
+// Whether they rest stays with each computer, and is written first; the first write by a new version has more to save.
+test('`off` says what it did, also when another computer saved something in the same moment', async t => {
+  const { world, a, b, game } = await opened(t)
+  let isRefused = false
+  world.landed = (_on, _by, path) => {
+    if (isRefused || !path?.endsWith('request.json') || !b.files.get(path)!.includes('doc.set')) return
+    isRefused = true
+    const store = JSON.parse(a.doc.value.store)
+    store.save.earned += 50
+    a.doc = { value: { ...a.doc.value, store: JSON.stringify(store) }, version: a.doc.version + 1 }
+  }
+  let answer = ''
+  void world.on(b, () => game.command('pokemon', 'off')).then(text => (answer = text))
+  await world.advance(5000)
+  assert.ok(isRefused)
+  assert.match(answer, /^Your Pokémon are resting/)
   world.kill(b)
 })
