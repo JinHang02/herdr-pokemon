@@ -16,7 +16,7 @@ import { focusOf, isStray, keyOf, placeOf, wordsOf } from './grid.js'
                                   
                                           
                                     
-import { artNow, pictureIn } from './shell.js'
+import { artNow, handKeys, pictureIn } from './shell.js'
                                     
 
                                               
@@ -95,7 +95,8 @@ export function openScreen(click      ) {
   if (open?.id) closeOverlay(open.id)
   // What comes by itself, or anew at another size, while the person may be typing to an agent, leaves the keys where they are.
   const isNew = what !== open?.what
-  const hasKeys = giveWay() ?? ((isNew && (isOver || isMenu || drawn.element === 'mart')) || hadKeys(KEYS_KEPT_MS))
+  const hasKeys =
+    giveWay() ?? ((isNew && (isOver ? handKeys() : isMenu || drawn.element === 'mart')) || hadKeys(KEYS_KEPT_MS))
   const id = openOverlay({
     mod: 'pokemon',
     frame: 'none',

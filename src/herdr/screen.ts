@@ -16,7 +16,7 @@ import { focusOf, isStray, keyOf, placeOf, wordsOf } from './grid'
 import type { Spot } from './grid'
 import type { LayoutHow } from './install'
 import type { Wish } from './shared'
-import { artNow, pictureIn } from './shell'
+import { artNow, handKeys, pictureIn } from './shell'
 import type { Name } from './window'
 
 type Cells = Extract<Drawn, { kind: 'cells' }>
@@ -95,7 +95,8 @@ export function openScreen(click: Spot) {
   if (open?.id) closeOverlay(open.id)
   // What comes by itself, or anew at another size, while the person may be typing to an agent, leaves the keys where they are.
   const isNew = what !== open?.what
-  const hasKeys = giveWay() ?? ((isNew && (isOver || isMenu || drawn.element === 'mart')) || hadKeys(KEYS_KEPT_MS))
+  const hasKeys =
+    giveWay() ?? ((isNew && (isOver ? handKeys() : isMenu || drawn.element === 'mart')) || hadKeys(KEYS_KEPT_MS))
   const id = openOverlay({
     mod: 'pokemon',
     frame: 'none',

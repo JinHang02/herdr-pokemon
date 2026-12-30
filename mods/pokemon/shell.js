@@ -122,6 +122,9 @@ export function openDesk(goal       = { to: windows.tab }) {
   openedAt = Date.now()
 }
 
+/** Whether what is about to lie over the window takes the keyboard from it; without it, the window leaves it alone after. */
+export const handKeys = () => !(shell && (shell.ui.isAway = !shell.hasKeys))
+
 function shut() {
   if (!shell) return
   shell.isLeaving = true

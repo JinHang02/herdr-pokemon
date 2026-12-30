@@ -275,6 +275,25 @@ test('after an evolution over it a window takes the keyboard again for a moment,
   assert.equal(taken, 0, 'then it is left where the person puts it')
 })
 
+test('an evolution over a window, and the window after it, leave the keyboard to an agent being typed to', t => {
+  t.after(closeScreen)
+  t.mock.method(game, 'hasDesk', () => true)
+  const film = { kind: 'cells', element: 'scene', film: 'a', lines: [[['~', '', '']]], hits: [] }
+  t.mock.method(game, 'view', () => film)
+  for (const isTheirs of [true, false]) {
+    open({ to: 'box' })
+    shell!.ui.handle.is_focused = () => isTheirs
+    openScreen({ x: 0, bottom: 0 })
+    assert.equal(herdr.opened.at(-1).props.hasKeys, isTheirs)
+    wait(1000)
+    focuses = 0
+    closeScreen()
+    wait(1000)
+    assert.equal(focuses > 0, isTheirs, `${focuses}`)
+    shell!.close()
+  }
+})
+
 test('a menu on the strip and an evolution come anew at another text size with the keyboard only if they had it', t => {
   t.after(closeScreen)
   t.mock.method(game, 'state', () => ({ menu: 'a' }))
