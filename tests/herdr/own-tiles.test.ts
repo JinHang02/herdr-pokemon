@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import type { Desk } from '../../src/game/desk'
+import { FRIENDSHIP_MS } from '../../src/game/evolution'
+import { stagesOf } from '../../src/game/evolutions'
 import { ITEMS } from '../../src/game/items'
 import { speciesName } from '../../src/game/save'
 import type { Member, Save } from '../../src/game/save'
@@ -382,4 +384,56 @@ test('in the PC Box the one of the party that is chosen has its frame, and no ot
     const framed = desk.party.filter(m => isFramed({ of: parts.get(m.id) }, ui.p.ink)).map(m => m.id)
     assert.deepEqual(framed, desk.party.some(m => m.id === at) ? [at] : [])
   }
+})
+
+test('a friendship still to be made is told as so much of 100%, or in the old words where that has no room', () => {
+  const wrong: string[] = []
+  const told = new Map<string, Set<string>>()
+  let kinds = 0
+  for (const [species, form] of KINDS)
+    for (const gender of ['male', 'female'] as const) {
+      const ways = stagesOf(species, form, gender).filter(({ way }) => way.kind === 'friendship')
+      if (!ways.length) continue
+      kinds++
+      for (const percent of [0, 50, 100]) {
+        const more = { form, gender, togetherMs: (FRIENDSHIP_MS * percent) / 100 }
+        const desk = deskFor({ ...SAVES.kanto, dex: ALL_SEEN, bag: {}, party: [inParty('it', species, 5, more)] })
+        for (const view of ['party', 'box'] as const)
+          for (const size of [...WINDOWS, ...SIZES]) {
+            let one = page(view, desk, 'it', size)
+            const isBehind = one.ids.includes('ways')
+            if (isBehind) one = page(view, desk, 'it', size, { edit: 'evo' })
+            const who = `${species}/${form} ${gender} ${percent}% ${view} ${size}`
+            if (!isBehind) wrong.push(...wrongs(one, size, view).map(it => `${who}: ${it}`))
+            for (const [id, of] of one.parts) {
+              if (!/^(way|grow|lack)-/.test(id) || !of.w) continue
+              const over: string[] = []
+              lay({ of }, of.w[0], over)
+              if (over.length) wrong.push(`${who} ${id}: ${over}`)
+            }
+            const hearts = one.texts.filter(it => it.startsWith('♥'))
+            for (const it of hearts) {
+              // Whole with the 100, or as it was: never a part of each.
+              // Whole with the 100, or as it was; a narrow tile says 'day' without its 'by', and no number.
+              const either = `^♥(\\u00a0${percent}(\\u00a0of\\u00a0100%$|%|$| )|\\s(day|night)$)`
+              if (!new RegExp(either).test(it)) wrong.push(`${who}: ${it}`)
+              // A heart and its number alone have the whole under them.
+              if (/\d$/.test(it) && one.texts[one.texts.indexOf(it) + 1] !== 'of\u00a0100%')
+                wrong.push(`${who}: ${it} alone`)
+            }
+            told.set(`${view} ${size}`, new Set([...(told.get(`${view} ${size}`) ?? []), ...hearts]))
+          }
+      }
+    }
+  assert.ok(kinds >= 18, `${kinds}`)
+  assert.deepEqual(first(wrong), [0, []])
+  const large = told.get(`party ${BIG}`)!
+  for (const it of ['♥\u00a00\u00a0of\u00a0100%', '♥\u00a050']) assert.ok(large.has(it), [...large].join(' | '))
+})
+
+test('Riolu says how far it is of 100%, and under it when', () => {
+  const desk = deskFor({ ...SAVES.kanto, bag: {}, party: [inParty('it', 'riolu', 12, { togetherMs: 0 })] })
+  const { texts } = page('party', desk, 'it', BIG)
+  const at = texts.indexOf('♥\u00a00\u00a0of\u00a0100%')
+  assert.deepEqual(texts.slice(at, at + 2), ['♥\u00a00\u00a0of\u00a0100%', 'by day'])
 })

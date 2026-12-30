@@ -159,6 +159,17 @@ const futureOf = (hands: Box, m: MonDetail, { into, state }: Way, size: number):
   }),
   mark: 'ask',
 })
+// '♥ 0%' reads as what is needed. The ways to break it with the whole said, for a friendship's way: the fewest lines first.
+const ofWhole = (text: string): string[][] => {
+  const [, heart, rest] = /^(♥\u00a0\d+)% ?(.*)$/.exec(text) ?? []
+  const under = rest ? [rest] : []
+  return heart === undefined
+    ? []
+    : [
+        [`${heart}\u00a0of\u00a0100%`, ...under],
+        [heart, 'of\u00a0100%', ...under],
+      ]
+}
 // In few words, where there is no room for more.
 const brief = (text: string) =>
   text
@@ -183,15 +194,24 @@ function growing(hands: Box, m: MonDetail, way: Way, { width, isSide }: Inner, h
   const item = by ?? way.item?.id
   // A word a line leaves the most room for the pictures, but may be too high.
   const [line, sign] = isSmall ? [15, 14] : [18, 18]
+  // The arrow with these words, and the pictures that leaves room for.
+  const fit = (words: number, high: number) => {
+    const arrow = Math.max(words, item ? (isSmall ? 22 : 30) : 18)
+    const beside = Math.floor(Math.min(height, (width - arrow - 8) / 2))
+    // It is in sight over the tiles as well, and on a narrow one two would be too small to tell.
+    const isBoth = beside >= (isNarrow ? 40 : 28)
+    const size = isBoth ? beside : Math.floor(Math.min(height, width - arrow - 4))
+    return { arrow, isBoth, size, high }
+  }
   const oneLine = Math.min(most, text ? wide(text) : 0)
   const narrow = text ? Math.max(...text.split(' ').map(wide)) : 0
-  const high = (text?.split(' ').length ?? 0) * line + (item ? (isSmall ? 23 : 31) : 0) + sign + 1
-  const words = isNarrow && high <= height ? narrow : oneLine
-  const arrow = Math.max(words, item ? (isSmall ? 22 : 30) : 18)
-  const beside = Math.floor(Math.min(height, (width - arrow - 8) / 2))
-  // It is in sight over the tiles as well, and on a narrow one two would be too small to tell.
-  const isBoth = beside >= (isNarrow ? 40 : 28)
-  const size = isBoth ? beside : Math.floor(Math.min(height, width - arrow - 4))
+  const high = (lines: number) => lines * line + (item ? (isSmall ? 23 : 31) : 0) + sign + 1
+  const today = fit(isNarrow && high(text?.split(' ').length ?? 0) <= height ? narrow : oneLine, 0)
+  // Only where it takes nothing from the pictures.
+  const whole = ofWhole(text ?? '')
+    .map(lines => ({ lines, ...fit(Math.max(...lines.map(wide)), high(lines.length)) }))
+    .find(it => it.arrow <= most && it.high <= height && it.isBoth === today.isBoth && it.size >= today.size)
+  const { arrow, isBoth, size } = whole ?? today
   const ink = way.state === 'now' ? ui.p.family[ui.family].ink : undefined
   return h_flex()
     .flex_none()
@@ -201,7 +221,7 @@ function growing(hands: Box, m: MonDetail, way: Way, { width, isSide }: Inner, h
     .when(isBoth, el => el.child(pictureOf(ui, pictureFor(hands, m, size), size, ink)))
     .child(
       growthArrow(ui, {
-        ...(text ? { text } : {}),
+        ...(text ? { text: whole?.lines ?? text } : {}),
         ...(item ? { item: itemPicture(hands, item, isSmall ? 22 : 30) } : {}),
         ...(ink ? { ink } : {}),
       }).max_w(arrow),
@@ -222,10 +242,18 @@ function kids(hands: Box, m: MonDetail, ways: Way[], { width, height, isSide }: 
     const deal = hands.deal(way.offer)
     const main = way.state === 'now' && !deal.off ? p.family[ui.family] : undefined
     const text = way.text && (columns > 3 || isSide ? brief(way.text) : way.text)
-    const lines = text ? Math.ceil((widthOf(text) * 12) / (wide - 4)) : 0
+    const short = text ? Math.ceil((widthOf(text) * 12) / (wide - 4)) : 0
     const name = rows === 1 && high >= 104 ? nameFit(way.into.name ?? '???', wide - 4, size.text.label, 11) : undefined
-    const under = (way.item ? sign : 0) + lines * line + (name ? name.lines.length * line : 0)
-    const picture = Math.min(isSide || rows > 1 ? 62 : 96, wide - 4, high - under - 6)
+    const roomFor = (lines: number) => {
+      const under = (way.item ? sign : 0) + lines * line + (name ? name.lines.length * line : 0)
+      return Math.min(isSide || rows > 1 ? 62 : 96, wide - 4, high - under - 6)
+    }
+    const whole = ofWhole(text ?? '').find(
+      lines =>
+        // The heart is of another font, and wider.
+        lines.every(it => widthOf(it) * 12 + 10 <= wide - 4) && roomFor(lines.length) >= roomFor(short),
+    )
+    const picture = roomFor(whole?.length ?? short)
     const el = v_flex()
       .w(wide)
       .h(high)
@@ -241,7 +269,7 @@ function kids(hands: Box, m: MonDetail, ways: Way[], { width, height, isSide }: 
       .when(!deal.off, el => el.hover(s => s.bg(main?.hover ?? p.off)).tooltip(way.label))
       .child(pictureOf(ui, futureOf(hands, m, way, picture), picture, main?.ink))
       .when(way.item !== undefined, el => el.child(pictureOf(ui, itemPicture(hands, way.item!.id, sign), sign)))
-      .when(Boolean(text), el => el.child(text!))
+      .when(Boolean(text), el => el.children(whole ?? [text!]))
       .when(name !== undefined, el =>
         el.child(
           v_flex()

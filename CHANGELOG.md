@@ -8,6 +8,7 @@
 - The five windows and the small ones show pictures and tiles where they had sentences. Nickname, Everstone, Pokédex and Release are behind a ⋯ button.
 - In the Mart and the Bag, what makes a Pokémon evolve is under **For evolving**, and **Hold items** has the Lucky Egg and the Soothe Bell, which it goes on holding.
 - In the light theme the shapes of Pokémon not seen yet are darker and easier to make out.
+- A friendship still to be made is written as so much of 100% on the tile that shows how one evolves.
 - How rare a Pokémon is shows in the Pokédex and in `dex`: Common, Uncommon, Rare, Legendary, Mythical or Ultra Beast.
 - A Pokédex page says whether the Pokémon can come now, and shows its landscapes and best times.
 - Your money stands at the right of the strip, with what you just earned beside it.
