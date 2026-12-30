@@ -204,7 +204,8 @@ export default async function (box) {
         await sleep(500)
         of.shot(`two-${name}`)
       }
-      await till(s => s.desk && !s.trouble)
+      // The other computer is asked for every 10 s, and an answer takes its time.
+      await till(s => s.desk && !s.trouble, 25_000)
     }
     me.begins = async begin => {
       const { startedAt } = now()
@@ -638,7 +639,8 @@ export default async function (box) {
           throw new Wrong(`${p.name} was told nothing`)
         if (p.answer) p.told = p.answer
         // Another word took its place: that the one chosen here is gone.
-        p.isLost = /is no longer here/.test(text ?? '')
+        // It may be off the screen again by now.
+        p.isLost = /is no longer here/.test(text ?? '') || /^(?!Can't).* is no longer here/.test(p.told ?? '')
         const bad = [text, desk?.toast, ...toasts].find(t => /undefined|NaN|\[object|Infinity/.test(t ?? ''))
         if (bad) throw new Wrong(`${p.name} says: ${bad}`)
       }
