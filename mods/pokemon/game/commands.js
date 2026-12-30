@@ -407,14 +407,20 @@ function members(
 )               {
   const want = slug([...wordsBefore, typed].join(' '))
   const isLong = (name        ) => name.split(/[\s-]+/).length > wordsBefore.length
+  // Once for all of them: Herdr ends what looks through a full box anew for each one in it.
+  const named = new Map                             ()
+  for (const m of list) {
+    const twins = named.get(typedName(m)) ?? new Map                ()
+    named.set(typedName(m), twins.set(m, twins.size + 1))
+  }
   return list
     .filter(m => isLong(typedName(m)) && slug(typedName(m)).startsWith(want))
     .map(m => {
       const where = owned.party.includes(m) ? (owned.party[0] === m ? 'lead' : 'party') : 'PC Box'
       const holds = m.heldItem ? ` · holds ${itemName(m.heldItem)}` : ''
       const lead = then && where !== 'lead' ? ` · make it ${then}` : ''
-      const twins = list.filter(o => typedName(o) === typedName(m))
-      const n = isNumbered && twins.length > 1 ? ` ${twins.indexOf(m) + 1}` : ''
+      const twins = named.get(typedName(m)) 
+      const n = isNumbered && twins.size > 1 ? ` ${twins.get(m)}` : ''
       return {
         text: `${rest(typedName(m), wordsBefore)}${n}`,
         label: `${typedName(m)}${n}`,
