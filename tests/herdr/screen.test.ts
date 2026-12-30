@@ -403,6 +403,22 @@ test('one asked for during a crossing that was closed plays after it', async t =
   await w.until(() => w.screen()?.film, 600)
 })
 
+test('one who closes a crossing and sails again at once sees the next one', async t => {
+  const w = await open({ ...EVOLVES, journey: { current: 'kanto', tickets: ['johto'], starters: STARTERS } })
+  t.after(w.stop)
+  await w.menu()
+  w.game.close()
+  await w.isShut()
+  await w.game.act({ do: 'sail', to: 'johto' }, 'there')
+  await w.until(() => w.screen()?.element === 'scene')
+  w.game.close()
+  await w.until(() => w.screen() === null)
+  await sleep(300)
+  assert.equal(w.screen(), null, 'the closed one stays away')
+  await w.game.act({ do: 'sail', to: 'kanto' }, 'and-back')
+  await w.until(() => w.screen()?.element === 'scene')
+})
+
 test('one asked for by a command plays over an open window too', async t => {
   const w = await open(EVOLVES)
   t.after(w.stop)

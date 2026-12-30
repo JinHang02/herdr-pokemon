@@ -39,6 +39,10 @@
 - The Bag in the menu names the form a stone gives in your region, such as Raichu (Alola).
 - When somebody on another computer takes the Pokémon you have chosen out of the shared party, the Party window says so and asks you to pick one.
 - When the Pokémon you wanted to swap leaves the party on another computer, the PC Box no longer waits for one to take its place, and Undo is back.
+- With the strip hidden in the middle of an evolution, the windows go on showing what changes. They stood still until the strip was back.
+- With the strip hidden while a ball wobbles, the Bag no longer counts that ball as still there.
+- Sailing with the strip hidden is over at once and says so. The crossing used to come up whenever the strip was shown again.
+- Close a crossing and sail again at once, and the next one shows. It stayed away, and the map closed for nothing.
 - When a choice of a Pokémon's menu on the strip comes or goes because of another computer, the cursor stays on the choice it was on.
 - A choice in a window's menu that another computer has made impossible meanwhile says so. It did nothing without a word, and could ask its question later by itself.
 - Take, and Let it evolve, take only the item you saw. When another computer gave the Pokémon a different one meanwhile, nothing is taken and the window says so.
@@ -64,6 +68,7 @@
 - While the party walks, the game wakes half as often, for the same steps and pictures.
 - The strip is as sharp at any zoom of Herdr as at the normal one, where its pixels blended.
 - The ball wobbles on until the catch is saved, so "Gotcha!" is always true, and a catch that can't be saved gives the Pokémon back.
+- When the strip changes its size while a ball lies on the ground, the ball stays on the ground. It lay out of sight below a smaller strip, and hung in the air of a larger one.
 - A thrown ball flies at once, and a visitor can be aimed at as soon as it stands still, however slow the network is.
 - Tests pay only when nothing in what they print looks like a failure: not one before a later pass, nor when a pipe cut the failures away, nor when no test ran.
 - Wild Pokémon still come after the computer's clock was set back, and time together counts once on two computers whose clocks differ.
