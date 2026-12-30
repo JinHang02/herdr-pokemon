@@ -80,6 +80,8 @@ let answer: (a: Answer) => void
 let shell: InstanceType<typeof Shell> | null = null
 let notified = 0
 let beat = () => {}
+// How often the window took the keyboard.
+let focuses = 0
 const afters: ((cx: any) => void)[] = []
 const line: any = new Proxy({ of: { kids: [] } }, { get: (at, k) => (k === 'of' ? at.of : () => line) })
 const stored = new Map<string, string>()
@@ -121,7 +123,7 @@ const mount = (props = herdr.opened.at(-1).props) => {
     ...cx,
     bind_keys() {},
     new: () => ({ set_props() {}, release() {} }),
-    focus_handle: () => (herdr.held++, { focus() {}, is_focused: () => true, release: () => void herdr.held-- }),
+    focus_handle: () => (herdr.held++, { focus: () => void focuses++, is_focused: () => true, release: () => void herdr.held-- }),
     timer: { every: (_ms: number, fn: any) => (beat = () => fn(cx)), after: (_ms: number, fn: any) => afters.push(fn) },
   } as any)
   made.render()
@@ -217,6 +219,28 @@ test('with the clock set back an hour, an open window leaves the keyboard where 
   shell!.ui.handle.focus = () => void taken++
   wait(500)
   assert.equal(taken, 0)
+})
+
+test('with another app size or text size it comes anew, and takes the keyboard only if it had it', () => {
+  for (const isTheirs of [false, true]) {
+    open({ to: 'box' })
+    shell!.ui.handle.is_focused = () => isTheirs
+    size = { width: size.width - 200, height: 820 }
+    const { length } = herdr.opened
+    focuses = 0
+    wait(600)
+    assert.equal(herdr.opened.length, length + 1)
+    shell!.close()
+    mount()
+    wait(1000)
+    assert.equal(focuses > 0, isTheirs, `${focuses}`)
+    if (isTheirs) return
+    // A press on it is an input like any other.
+    shell!.ui.heard('click', 1)
+    shell!.ui.go('list', cx)
+    assert.equal(focuses, 1)
+    shell!.close()
+  }
 })
 
 test('after an evolution over it a window takes the keyboard again for a moment, as Herdr may hand it on late', () => {
