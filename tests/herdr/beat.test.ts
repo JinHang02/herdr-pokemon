@@ -19,6 +19,8 @@ const herdr = {
   zoom: 1,
   reads: 0,
   opened: 0,
+  // What was put into another element.
+  children: [] as any[],
   px: 197,
   agents: [] as object[],
   // Timers end on a multiple of this many ms.
@@ -38,7 +40,7 @@ Object.assign(globalThis, {
 })
 const KIT = `
   const h = globalThis.herdrs
-  const el = new Proxy(() => {}, { get: (_, k) => k === 'then' ? undefined : () => el })
+  const el = new Proxy(() => {}, { get: (_, k) => k === 'then' ? undefined : k === 'child' ? it => (h.children.push(it), el) : () => el })
   export const div = () => el, h_flex = div, v_flex = div, image = div, Button = { new: div }, Input = {}, InputState = {}, ScrollHandle = { new: div }, PathBuilder = {}, VirtualListScrollHandle = ScrollHandle, Scrollbar = {}, Popup = {}, svg = div, v_virtual_list = div, View = class {}
   export const settings = () => (h.reads++, { zoom: h.zoom }), theme = () => (h.reads++, {}), window = () => ({ visible: h.isVisible }), props = () => h.given
   export const checking = () => false, nextCommand = () => new Promise(() => {}), focused = () => null, closeOverlay = () => {}, openOverlay = () => (h.opened++, 'o1'), run = name => void h.runs.push(name), notify = () => {}, setShared = () => {}, shared = () => null
@@ -81,6 +83,8 @@ test('frames come evenly while the ball is there too, none while out of sight, a
     stop(): void
     /** When each of its two views was asked for, since this was last asked. */
     parts(): Record<'land' | 'figures', number[]>
+    /** Herdr ended a beat after the game had drawn, before the strip had taken it over. */
+    cutShort(): void
     /** Who walks in it, as last drawn. */
     shown(): Layers
     isDropped: boolean
@@ -102,6 +106,7 @@ test('frames come evenly while the ball is there too, none while out of sight, a
       press: e => copy.press(e),
       click: at => copy.click(at, cx),
       shown: () => copy.figures,
+      cutShort: () => void Object.assign(copy, { land: null, figures: null, signed: '' }),
       parts: () => {
         const { land, figures } = copy.parts
         return { land: land.asked.splice(0), figures: figures.asked.splice(0) }
@@ -248,10 +253,14 @@ test('frames come evenly while the ball is there too, none while out of sight, a
         while (!herdr.opened && now - at < 500) await pass(10)
         assert.ok(herdr.opened, `${target} is open, ${what}`)
         assert.ok(now - at <= (what === 'sleep' ? 150 : 100), `${target} opened ${now - at} ms after a click, ${what}`)
-        await pass(1000)
+        // At any moment between two beats.
+        await pass(1000 + wait / 2)
         // A key in the window, which then closes: what goes on is not the window's.
         const window = (running = { isDropped: false })
+        const [was, from] = [game.changes('screen'), now]
         game.input('screen', { key: 'down' })
+        while (game.changes('screen') === was && now - from < 300) await pass(10)
+        assert.ok(now - from <= 60, `a key in the ${target} shows after ${now - from} ms, ${what}`)
         await pass(300)
         window.isDropped = true
         game.close()
@@ -418,7 +427,8 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   assert.ok((await timersOf(5000)) <= 27, 'timers a second strolling')
   play('work')
   herdr.step = 15.625
-  await steady('where timers come late', 109.375)
+  // It turns sooner in some parts of the walk.
+  await steady('where timers come late', 109.375, 6)
   herdr.step = 1
   now = Math.ceil(now)
   play('wild caterpie')
@@ -482,6 +492,10 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   // Herdr may draw the strip at any moment: from the first one that has a scene, its views have it too.
   for (let n = 0; !game.view('strip', 232, 14) && n < 1000; n++) await pass(1)
   assert.ok(next.shown())
+  next.cutShort()
+  herdr.children = []
+  next.render()
+  assert.ok(!herdr.children.some(it => it.Part?.name === 'Part'), 'its views have nobody yet')
   await pass(2000)
   assert.ok(next.shown())
 

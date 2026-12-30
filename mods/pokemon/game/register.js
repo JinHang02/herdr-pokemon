@@ -3617,17 +3617,12 @@ let pending                                                                    =
 // Something stirred the party since the last tick: the next one draws, calm or not, so it shows at once.
 let isStirred = false
 export const isBatched = () =>
-  Boolean(band && fitted) &&
-  !save.isOff &&
-  !isVisited() &&
-  !pitch &&
-  !steps.length &&
-  !screen &&
-  !voyage &&
-  !mart.isOpen
+  Boolean(band && fitted) && !save.isOff && !isVisited() && !pitch && !steps.length && !hasScreen()
+// How many ticks go together.
+const pace = () => (!isBatched() ? 1 : isAsleep(status) && isCalm(status) ? CALM_EVERY : AIM_EVERY)
 
 function loopTicks($                 ) {
-  const every = !isBatched() ? 1 : isAsleep(status) && isCalm(status) ? CALM_EVERY : AIM_EVERY
+  const every = pace()
   const due = every - (tickNo % every)
   const timer = $.clock.after(due * TICK_MS, () => {
     if (pending?.cancel !== cancel) return
@@ -3636,7 +3631,7 @@ function loopTicks($                 ) {
       $,
       (async () => {
         // Stops early if the batch wakes the party: the rest go at the usual pace.
-        for (let i = 0; i < due && (i === 0 || isBatched()); i++) await tick($)
+        for (let i = 0; i < due && (i === 0 || pace() === every); i++) await tick($)
       })().finally(() => loopTicks($)),
     )
   })

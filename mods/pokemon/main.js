@@ -330,7 +330,7 @@ export default class Pokemon extends View {
       ? LOOK_MS
       : this.isButton || this.box instanceof Shell
         ? BALL_MS
-        : (game.isDozing() ? 2 : 1) * BEAT_MS
+        : (game.isBatched() ? 2 : 1) * BEAT_MS
     // A timer comes late, by up to 16 ms on Windows, and the game with it: while a visitor or a ball is there the next
     // beat makes up for it, by less than the game takes for early.
     const now = Date.now()

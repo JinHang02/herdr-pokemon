@@ -834,8 +834,8 @@ export const game = {
     }
   },
   changes: (place: Place) => changes[place],
-  /** The party sleeps, and only every sixth tick is drawn. */
-  isDozing: isBatched,
+  /** The party walks or sleeps, and ticks go together: a beat every other one is enough. */
+  isBatched,
   /** A wild Pokémon is out, or a ball, or what comes after a fight plays. */
   isVisited: isLively,
   /** The element the screen shows. */
