@@ -398,7 +398,7 @@ function itemTile(hands: Box, m: MonDetail, a: Actions, { width, height, isSide 
         .child(icon('plus', Math.round(side * 0.4), p.muted))
   // Only of this item is the Bag full.
   const act = offer.off
-    ? cap(ui, size.isSmall ? `Bag: ${MAX_BAG}` : `${MAX_BAG} in your Bag`, width)
+    ? cap(ui, size.isSmall ? `Bag: ${MAX_BAG}` : `Held, ${MAX_BAG} in Bag`, width)
     : isTight
       ? cap(ui, 'Take', width)
       : verb(ui, 'Take')

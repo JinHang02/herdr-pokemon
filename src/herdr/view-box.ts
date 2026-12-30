@@ -118,7 +118,7 @@ export const monOf = (desk: Desk, id: string) => read(desk).byId.get(id)
 export const twinsOf = (desk: Desk, m: Mon) => read(desk).kinds.get(m.species) ?? []
 /** Its place in the box, when another there looks just the same. */
 export const placeIfAlike = (desk: Desk, m: Mon) =>
-  m.place === 'box' && read(desk).looks.get(looksOf(m))! > 1 ? `no. ${m.at + 1}` : undefined
+  m.place === 'box' && read(desk).looks.get(looksOf(m))! > 1 ? `place ${m.at + 1}` : undefined
 
 const called = (m: Mon) => `${named(m)} Lv ${m.level}`
 /** In one sentence, for a screen reader. */

@@ -52,7 +52,7 @@ test('why an item can not be taken is told on its tile in short, and in full to 
   const why = "Your Bag can't hold another Lucky Egg (999 already)."
   for (const size of WINDOWS) {
     const { texts, parts } = drawn(party, full, at(full, { at: id }), size)
-    assert.equal(texts.filter(text => /^(Bag: 999|999 in your Bag)$/.test(text)).length, 1, `${size}`)
+    assert.equal(texts.filter(text => /^(Bag: 999|Held, 999 in Bag)$/.test(text)).length, 1, `${size}`)
     const { tooltip, accessibility_label: says } = parts.get('item')
     assert.equal(tooltip[0], why)
     assert.ok(says[0].startsWith('Take Lucky Egg. ') && says[0].endsWith(why), says[0])
