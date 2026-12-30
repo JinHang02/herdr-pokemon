@@ -444,7 +444,9 @@ export default async function (box) {
     // could get the id of an earning before, and not be paid.
     async throw(dice, x) {
       for (let n = 0; n < 6 && now().wild && !now().ball; n++) {
-        run(`pokemon.dice ${dice + ++throws / 1e6}`)
+        throws++
+        const chances = String(dice).split(' ')
+        run(`pokemon.dice ${chances.map(c => Number(c) + throws / 1e6).join(' ')}`)
         run(`pokemon.click ${Math.round(now().wild.x) + x} ${20 + (n % 2) * 3}`)
         await sleep(300)
         run('pokemon.dice')
