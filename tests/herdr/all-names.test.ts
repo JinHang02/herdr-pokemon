@@ -55,7 +55,7 @@ const MADE: { [key in Exclude<keyof typeof wording, 'stop'>]: (n: string) => str
       wording.caughtOne({ name: n, level: 5, isShiny: true, where, ball: ' Last Net Ball used.' }),
     ),
   ranOffTo: n => [wording.ranOffTo(n, 'Kanto')],
-  outOfTheBall: n => [wording.outOfTheBall(n, true, ''), wording.outOfTheBall(n, false, ' Click it again.')],
+  outOfTheBall: n => [wording.outOfTheBall(n, true, ''), wording.outOfTheBall(n, false, ` Click ${n} again.`)],
   rests: n => [wording.rests(n, n)],
   noEffect: n => [wording.noEffect(n)],
   usedMove: n => [wording.usedMove(n, 'Tackle')],

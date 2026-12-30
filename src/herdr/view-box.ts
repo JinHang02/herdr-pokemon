@@ -879,7 +879,7 @@ function right(hands: Box, m: MonDetail | undefined, a: Actions | undefined): El
   if (!m) {
     const paint = paintOf([], ui.p.isDark)
     if (desk.partner && !desk.party.length && !desk.box.length)
-      return side(ui, { paint, art: bare(ui, 'Your partner'), parts: partners(hands, desk.partner) })
+      return side(ui, { paint, art: bare(ui, 'Your first partner'), parts: partners(hands, desk.partner) })
     const pick = () =>
       v_flex()
         .pt(ui.size.isSmall ? 24 : 80)

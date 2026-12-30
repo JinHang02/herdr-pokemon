@@ -2595,7 +2595,7 @@ async function breakFree($: EngineInterface, it: Visitor, ball: string, flees: b
   // The next ball may have caught it by then, or it broke out of that too.
   if (!(more || weaken) || (!flees && (wild?.mon !== it.mon || wild.broke !== nth))) return
   const canThrow = !flees && (!pitch || pitch.phase === 'burst')
-  const again = weaken || (canThrow ? ' Click it again.' : '')
+  const again = weaken || (canThrow ? ` Click ${it.mon.name} again.` : '')
   const text = wording.outOfTheBall(it.mon.name, flees, `${more}${again}`)
   if (again) asksClick.set(text, { who: `${it.mon.name}, Lv ${it.level}` })
   $.ui.toast(text, { timeoutMs: LONG_TOAST_MS })

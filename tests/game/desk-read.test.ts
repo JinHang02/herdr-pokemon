@@ -103,7 +103,7 @@ test('every sentence and field is silent about what is not seen, whatever is ask
 test("the games' own words stand in for a name not seen yet, in item texts and ways", () => {
   const text = (desk: Desk, id: string) => desk.shelf().find(i => i.id === id)!.text
   const none = deskOf(at(emptySave()))
-  expect(text(none, 'deep-sea-tooth')).toMatch(/^An item to be held by a certain Pokémon\. This fang/)
+  expect(text(none, 'deep-sea-tooth')).toBe("A fang that gleams a sharp silver. It's loved by a certain Pokémon.")
   expect(text(none, 'strawberry-sweet')).toContain('When a certain Pokémon holds this')
   expect(text(none, 'galarica-cuff')).toContain('Giving it to a certain Pokémon makes the Pokémon very happy.')
   expect(names(familyOf(none, 458))).toEqual([[null, [], [[null, ['with a certain Pokémon in the party'], []]]]])

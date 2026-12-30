@@ -655,6 +655,19 @@ test('where no line tells it, what happened is told for a while and leaves', asy
   assert.equal(deskState()!.toast, undefined)
 })
 
+test('beside what a drag will do no Undo stands, which would be of the change just made', async () => {
+  open({ to: 'party' })
+  const [first, second, third] = desk.party.map(m => m.id) as [string, string, string]
+  windows.act({ do: 'switch', up: second, down: first })
+  answer({ text: 'They changed places.', isDone: true, undo: { do: 'switch', up: first, down: second } })
+  await soon()
+  wait(600)
+  assert.ok(has('undo'), `${windows.line().text}`)
+  play('hold', `${third},${second}`)
+  assert.ok(shell!.ui.drag?.isOn)
+  assert.ok(!has('undo'))
+})
+
 test('Undo is on the line, and Cmd+Z does the same', async () => {
   open({ to: 'box' })
   const undo: Act = { do: 'swap', out: desk.box[0]!.id, in: desk.party[0]!.id }

@@ -541,7 +541,7 @@ function faces(hands: Hands<MartPlace>, list: MartChoice[]): { row?: () => Eleme
       .gap(isAbreast ? 2 : 8)
       .items_center()
       .rounded(12)
-      .child(pictureOf(ui, monPic(hands, m, size.isSmall ? 40 : 56), size.isSmall ? 40 : 56))
+      .child(pictureOf(ui, monPic(hands, m, size.isSmall ? 32 : 56), size.isSmall ? 32 : 56))
       .child(
         v_flex()
           .min_w(0)
@@ -554,7 +554,7 @@ function faces(hands: Hands<MartPlace>, list: MartChoice[]): { row?: () => Eleme
     if (isAbreast)
       return v_flex()
         .w(column)
-        .gap(6)
+        .gap(size.isSmall ? 4 : 6)
         .items_center()
         .child(link)
         .when(!isLink, el => el.child(does()))

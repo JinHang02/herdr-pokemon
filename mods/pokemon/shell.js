@@ -417,7 +417,9 @@ export class Shell {
       this.hasNotice = true
       return notice ? message(this.ui, notice) : div().absolute()
     }
-    return message(this.ui, { text: news || rest, ...(rest ? {} : { kind: 'loud' }), ...more })
+    // Beside what a press or a drag would do, Undo would be of the change before.
+    const action = news === preview ? {} : more
+    return message(this.ui, { text: news || rest, ...(rest ? {} : { kind: 'loud' }), ...action })
   }
 
   // What stays until it is over.

@@ -154,7 +154,7 @@ test('each ball has its own chance: a throw that fails with the free one catches
 
 test('the last one: the free ball flies next, and the sign stays to say so until this visitor is gone', async t => {
   for (const [roll, said] of [
-    [FAILS, 'Eevee broke free! Last Great Ball used. Poké Ball is next. Click it again.'],
+    [FAILS, 'Eevee broke free! Last Great Ball used. Poké Ball is next. Click Eevee again.'],
     [FLEES(), 'Eevee ran away. Last Great Ball used. Poké Ball is next.'],
     [CATCHES, `Gotcha! Eevee joined your party. Last Great Ball used. Poké Ball is next.`],
   ] as const) {
@@ -505,7 +505,7 @@ test('the Timer Ball waits for the first break-out, then flies, better each time
     await advance(1000)
     assert.deepEqual(
       news(a).filter(text => !text.startsWith('Missed')),
-      n ? [] : ['Eevee broke free! Timer Ball is next. Click it again.'],
+      n ? [] : ['Eevee broke free! Timer Ball is next. Click Eevee again.'],
     )
   }
   assert.deepEqual(seen, [
@@ -524,7 +524,7 @@ test('the Timer Ball waits for the first break-out, then flies, better each time
   await meets(a, 'pikachu')
   await throws(a, FAILS)
   await until(() => !a.glance().ball, 'it is out')
-  assert.ok(news(a).includes('Pikachu broke free! Timer Ball is next. Click it again.'))
+  assert.ok(news(a).includes('Pikachu broke free! Timer Ball is next. Click Pikachu again.'))
 })
 
 test('buying a ball is choosing it, here alone, and the answer says how it stands', async t => {
