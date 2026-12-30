@@ -111,7 +111,7 @@ test('for the pointer too: the boat, a region’s three types, and the number of
   assert.equal([...shown.keys()].filter(id => id.startsWith('tag-') && shown.get(id).tooltip).length, 4)
   const twins = deskFor({ ...SAVES.kanto, box: [boxed('a', 'eevee', 22), boxed('b', 'eevee', 22)] })
   const { parts } = drawn(box, twins, { ...box.start(twins), at: 'a' })
-  assert.deepEqual(parts.get('under-Number 2 in the box')?.tooltip, ['Number 2 in the box'])
+  assert.deepEqual(parts.get('under-Place 2 in the box')?.tooltip, ['Place 2 in the box'])
 })
 
 test('a Rare Candy that can’t be used keeps its name in a small window, for every species and form', () => {

@@ -1060,7 +1060,7 @@ export const box                        = {
     const m = monOf(desk, key)
     if (!m) return div()
     const alike = placeIfAlike(desk, m)
-    const under = alike ? { under: alike, underSays: `Number ${m.at + 1} in the box` } : {}
+    const under = alike ? { under: alike, underSays: `Place ${m.at + 1} in the box` } : {}
     return cardFace(ui, { ...faceOf(hands, m), corner: `Lv ${m.level}`, ...under }, look)
   },
   draw(given) {
