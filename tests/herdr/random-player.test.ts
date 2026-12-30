@@ -831,8 +831,8 @@ async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ 
         [s?.pick, s?.partner].some(it => id === `partner-${it}`) ||
         new RegExp(`^step-\\d+-${here}-`).test(id)
       log.push(`  ${windows.tab}: press ${id} “${label}”${isOn ? '' : ' (off)'}`)
-      // So soon after another it is taken for the same press.
-      const isAgain = clock - (shell!.ui as any).pressedAt < 500
+      // A question that has only just come is not answered.
+      const isUnread = clock - (shell!.ui as any).askedAt < 500
       // A menu from before a change, and an Undo with others in between, may be refused, and say so.
       const isOld = id === 'undo' ? !undoes : /^menu-/.test(id) && desk !== menuFor!.desk
       pressed = { label: label || id, isStale: isStale || !isFull || isOld }
@@ -840,8 +840,8 @@ async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ 
       await wait(600)
       count(isOn ? 'pressed' : 'pressed, off')
       if (isOn && isFull && !trouble && !isChosen && !/^tab-/.test(id) && shell && !/, (on|shown)$/.test(label))
-        holds(looks() !== was || shell.ui.at !== id || isAgain, `nothing answers ${id} “${label}”`)
-      if (isOn && isFull && !trouble && !isAgain) led(id, label)
+        holds(looks() !== was || shell.ui.at !== id || isUnread, `nothing answers ${id} “${label}”`)
+      if (isOn && isFull && !trouble && !isUnread) led(id, label)
       // The change before can be saved between the press and the click.
       if (!isOn && !isOnNow && !isNaming) holds(asked === before, `${id} is off, and does it: “${label}”`)
     }

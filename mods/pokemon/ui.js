@@ -58,7 +58,7 @@ import { paletteFor, sizesFor } from './look.js'
                              
  
 
-// A second press this soon is the same one, or a hand that shook: a double click must not buy two.
+// The same input again this soon is the same press, or a hand that shook: a double click must not buy two.
 const AGAIN_MS = 500
 // Less than this is a click.
 const DRAG_FROM = 4
@@ -151,6 +151,9 @@ export class Ui {
   /** Set while a question is asked: Escape is its No. */
   no             = null
           pressedAt = -Infinity
+  /** The last input: a key by its name, `click` or `typed`. Null: none since the window came, perhaps by such a one. */
+          by                = null
+          askedAt = -Infinity
           asking                = null
           atBefore = ''
           typing                   
@@ -219,8 +222,6 @@ export class Ui {
     const { family, showing, shown } = this
     const isSame = showing.key === undefined ? showing.name === shown.name : showing.key === shown.key
     if ((family !== shown.family || !isSame) && this.sideScroll.offset().y > 0) this.sideScroll.scroll_to_item(0)
-    // A second Enter on what led here would fall on what is here.
-    if (family !== shown.family) this.pressedAt = Date.now()
     this.shown = { ...shown, family, ...showing }
   }
 
@@ -290,16 +291,31 @@ export class Ui {
     cx.notify()
   }
 
-  get isAgain() {
-    return Math.abs(Date.now() - this.pressedAt) < AGAIN_MS
+  /** It shows something that no input of its own led to: whatever did may come again. */
+  appeared() {
+    this.pressedAt = Date.now()
+    this.by = null
   }
 
-  /** Runs what a button does, unless it is the same press again. */
-  fire(act     , cx         , isGuarded = true) {
-    if (isGuarded) {
-      if (this.isAgain) return
-      this.pressedAt = Date.now()
-    }
+  /**
+   * Every input, before what it does: another one than the last ends the wait for its repetition.
+   * @param clicks how many in a row at that spot, as the system counts them.
+   */
+  heard(by        , clicks = 2) {
+    if ((this.by !== null && by !== this.by) || clicks < 2) this.pressedAt = -Infinity
+    this.by = by
+  }
+
+  get isAgain() {
+    const isSoon = (at        ) => Math.abs(Date.now() - at) < AGAIN_MS
+    // A question is not to be answered unread, by whatever input.
+    return isSoon(this.pressedAt) || isSoon(this.askedAt)
+  }
+
+  /** Runs what a button does, unless it is the same press again. By its spot, not its button: another may lie there now. */
+  fire(act     , cx         , isQuick = false) {
+    if (!isQuick && this.isAgain) return
+    this.pressedAt = Date.now()
     act(cx)
     cx.notify()
   }
@@ -315,8 +331,7 @@ export class Ui {
       if (this.asking === null) this.atBefore = this.at
       this.at = 'keep'
       this.menuScroll.scroll_to_item(0)
-      // Its buttons may lie where the last press was.
-      this.pressedAt = Date.now()
+      this.askedAt = Date.now()
     } else if (asking === null && this.asking !== null) this.at = this.atBefore
     this.asking = asking
     if (asking === null && !this.stops.some(s => s.id === this.at))
@@ -333,6 +348,7 @@ export class Ui {
   /** By Tab: a part that has nothing to do is passed over. */
   step(by        , cx         ) {
     this.mend()
+    this.heard('tab')
     this.isByKeys = true
     this.shutMenus()
     const at = this.stops.find(s => s.id === this.at)
@@ -367,6 +383,7 @@ export class Ui {
   /** Answers whether the key was the window's own. */
   press(e                                                                            , cx         )          {
     this.mend()
+    this.heard(e.keystroke)
     const { key } = e
     const stop = this.stops.find(s => s.id === this.at)
     const isTyping = Boolean(stop?.field)
@@ -376,8 +393,7 @@ export class Ui {
     if (this.menu) return ((this.isByKeys = true), this.menuKey(key, this.menu.items, cx))
     const isPlain = !e.modifiers.control && !e.modifiers.alt && !e.modifiers.platform
     if (/^(cmd|ctrl)-z$/.test(e.keystroke) && !isTyping && this.keys.onUndo && !this.no)
-      // It may come right after the press that it takes back.
-      return (e.is_held || this.fire(this.keys.onUndo, cx, false), true)
+      return (e.is_held || this.fire(this.keys.onUndo, cx), true)
     if (!isPlain) return false
     this.isByKeys = true
     if (stop?.onKey?.(key, cx)) return (cx.notify(), true)

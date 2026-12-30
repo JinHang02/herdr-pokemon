@@ -146,6 +146,7 @@ const spotOf = ({ x, y }       ) => ({ x: Math.floor(x / cell().width), y: Math.
  * @param clicks how many presses in a row this is.
  */
 export function point(type                 , at       , clicks = 1) {
+  if (type === 'down') enteredAt = -Infinity
   const drawn = type === 'down' && cells()
   if (drawn && isStray(clicks, drawn)) return
   game.input('screen', { type, button: 'left', ...spotOf(at) })

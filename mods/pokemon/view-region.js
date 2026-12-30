@@ -373,6 +373,7 @@ function map(hands                    )          {
           .cursor_pointer()
           .on_mouse_down('left', (e                  , cx) => {
             cx.stop_propagation()
+            ui.heard('click', e.click_count)
             ask(cx)
             if (e.click_count === 2) region.enter(hands)
           })

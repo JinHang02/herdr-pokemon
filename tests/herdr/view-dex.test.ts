@@ -120,6 +120,8 @@ function draw(
 const press = ({ ui }: Drawn, id: string) => {
   const stop = ui.stops.find(s => s.id === id)
   assert.ok(stop, `${id} is not among ${ui.stops.map(s => s.id).join(' ')}`)
+  // A click of its own.
+  ui.heard('click', 1)
   stop.press!(cx)
 }
 
