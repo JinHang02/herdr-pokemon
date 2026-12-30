@@ -36,14 +36,17 @@ export const fight = parts => async box => {
     for (; Date.now() < end && !check(now()); n++) (shot(`${name}-${String(n).padStart(2, '0')}`), await sleep(60))
     console.log(`${name}: ${n} pictures`)
   }
+  let visits = 0
   const comes = async name => {
     await drawn(s => !s.ball && !s.wild && !s.plays)
+    // One in 32 would be shiny by luck, and the game asks before that one faints.
+    run(`pokemon.dice ${0.5 + ++visits / 100}`)
     say(`pokemon-play wild ${name}`)
     await drawn(s => s.wild?.isOut)
+    run('pokemon.dice')
   }
   // Nobody calls this one: minutes pass, and it is the same in every run. Never the same dice twice, as its id is drawn
   // with them too, and the one before has been paid for.
-  let visits = 0
   const comesAlone = async () => {
     // The first tick sets when the next one comes: minutes that pass before it bring nobody.
     await drawn(s => s.ticks > 0 && !s.ball && !s.wild && !s.plays)
@@ -81,7 +84,9 @@ export const fight = parts => async box => {
   }
   const presses = async (id, isAsked) => {
     await drawn(s => s.signs.includes(id))
-    await sleep(500)
+    // Past a double click, by the game's own time: it may lag.
+    const { ticks } = now()
+    await drawn(s => s.ticks > ticks + 8)
     run(`pokemon.sign ${id}`)
     if (!isAsked) await till(s => s.plays)
   }
