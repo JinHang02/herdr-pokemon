@@ -167,7 +167,7 @@ function isDue(place       , now        ) {
     filmedAt = now
   }
   // Nothing to draw, and no need of a timer to do so, once the game knows the screen's size.
-  if (place === 'screen' && sizeTold === sizes.screen && !hasScreen() && !drawn.screen && !isSceneShut) {
+  if (place === 'screen' && sizeTold === sizes.screen && !hasScreen() && !drawn.screen && shut === undefined) {
     it.answered = asked
     return false
   }
@@ -347,9 +347,9 @@ const clients = {
 let sizeTold                = null
 const sizes = { strip: { columns: 0, rows: 0 }, screen: { columns: 0, rows: 0 } }
 const drawn                              = { strip: null, screen: null }
-// The screen shows a crossing. Closed by the person, it goes on to its end unseen.
+// The screen shows a crossing. Closed by the person, it goes on to its end unseen: `shut` is when that one began.
 let isVoyage = false
-let isSceneShut = false
+let shut                    
 
 const textIn = (node     )         => (typeof node === 'string' ? node : node.props.children.map(textIn).join(''))
 // A client's rows of coloured text as runs.
@@ -384,10 +384,10 @@ function stripIn(tree             )               {
 
 function screenIn(tree             )               {
   clients.screen.update(tree)
-  const { film } = glance()
+  const { film, sailedAt } = glance()
   isVoyage = tree?.type === 'Raster' && !film
-  if (!isVoyage) isSceneShut = false
-  if (isSceneShut || !tree) return null
+  if (sailedAt !== shut) shut = undefined
+  if (shut !== undefined || !tree) return null
   if (tree.type === 'Raster')
     return { kind: 'cells', element: 'scene', ...(film && { film }), lines: tree.props.lines               , hits: [] }
   const { key, props } = tree.props                                  
@@ -711,7 +711,7 @@ export const game = {
   close() {
     const element = drawn.screen?.kind === 'cells' && drawn.screen.element
     if (!element) return
-    isSceneShut = isVoyage
+    if (isVoyage) shut = glance().sailedAt
     io.after(0, () => {
       if (element === 'scene' && isVoyage) return redraw()
       send(

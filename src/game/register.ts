@@ -4114,6 +4114,8 @@ export const glance = () => ({
   mood: status.mood?.kind ?? null,
   // Which evolution is on screen.
   film: isScreenPlaying() ? `${screen!.key} ${screen!.to.name}` : undefined,
+  // At which tick the crossing under way began.
+  sailedAt: voyage?.startTick,
   isWorking: status.isWorking,
   isBlocked: Boolean(status.isBlocked),
   isCamping: Boolean(status.camp),
