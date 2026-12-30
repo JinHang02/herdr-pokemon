@@ -693,3 +693,22 @@ test('what could not be saved is saved once there is room, once each, and a comm
   await owed.add({ id: 'next', xp: 5, isWork: true })
   assert.deepEqual([xp(), own.owed.work], [17, 2])
 })
+
+test('what is earned while a write is under way stays to be saved, should its own write fail', async () => {
+  let own: any = {}
+  let writes = 0
+  const owed = createOwed({
+    async change(to) {
+      if (++writes === 2) throw new Error('No space left')
+      return (own = to(own))
+    },
+    now: () => now,
+    last: async () => 0,
+    pay: async () => {},
+  })
+  const first = owed.add({ id: 'a', xp: 1, isWork: false })
+  await assert.rejects(owed.add({ id: 'b', xp: 2, isWork: false }), /No space/)
+  await first
+  await owed.see(null)
+  assert.equal(own.owed.xp, 3)
+})

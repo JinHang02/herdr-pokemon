@@ -728,3 +728,23 @@ for (const seed of [1, 2, 3])
   test(`long games ${seed}: what was bought was used or is left, and what was paid is what the Mart charged`, async t => {
     assert.ok((await play(t, seed, 25)).used)
   })
+
+test('a catch and a purchase cut off for good are not left hanging once the game starts again', async t => {
+  const { all, cores, asked, meets, throws, until, caught, advance, store } = await shared(t)
+  const [, b] = all as any
+  const hang = async (act: () => unknown) => {
+    let isAsked = false
+    cores.beforeSet = () => ((isAsked = true), new Promise(() => {}))
+    await act()
+    await until(() => isAsked, 'it is being written')
+    cores.beforeSet = async () => {}
+    b.again()
+    await advance(20_000)
+  }
+  await meets(b, 'eevee')
+  await hang(() => throws(b, CATCHES))
+  assert.equal(caught().length, 1, 'the catch is kept')
+  await hang(() => void b.act({ do: 'buy', id: 'great-ball', qty: 1 }))
+  assert.ok((await asked<any>(b.act({ do: 'buy', id: 'fire-stone', qty: 1 }))).isDone)
+  assert.equal(store().save.bag['fire-stone'], 1)
+})
