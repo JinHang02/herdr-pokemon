@@ -1102,6 +1102,18 @@ test('a second question straight after the first starts on No again', () => {
   draw()
   assert.equal(ui.at, 'mine')
 })
+test('the part with the keyboard stays in sight when a message makes the side lower, and under a mouse nothing moves', () => {
+  const lower = () => {
+    rows.length = 0
+    find(root, 'side-scroll').on_size_change[0]({ width: 300, height: 200 }, cx)
+    return rows.length
+  }
+  ui.isByKeys = true
+  ui.go('mine', cx)
+  assert.equal(lower(), 1)
+  ui.isByKeys = false
+  assert.equal(lower(), 0)
+})
 test('nothing is dropped where it no longer can be', () => {
   ui.grab({ zone: 'boxed', key: 'a' }, { x: 0, y: 0 })
   ui.moveDrag({ position: { x: 30, y: 0 }, pressed_button: 'left' } as any, { x: 30, y: 0 }, cx)

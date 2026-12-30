@@ -293,8 +293,14 @@ export class Ui {
     this.at = id
     this.isAdrift = false
     this.give(stop?.field)
+    this.keepInSight(cx)
+  }
+
+  /** The part that has the keyboard, on the scrolled side. */
+  keepInSight(cx: Context) {
+    const child = this.stops.find(s => s.id === this.at)?.child
     // Under a mouse nothing moves away: its click would miss.
-    if (this.isByKeys && stop?.child !== undefined) this.sideScroll.scroll_to_item(stop.child)
+    if (this.isByKeys && child !== undefined) this.sideScroll.scroll_to_item(child)
     cx.notify()
   }
 

@@ -1779,6 +1779,8 @@ export function side(ui    , { paint, art, parts, foot }           )          {
           .min_h(0)
           .overflow_y_scroll()
           .track_scroll(ui.sideScroll)
+          // A message under it makes it lower.
+          .on_size_change((_size, cx) => ui.keepInSight(cx))
           .bg(p.card)
           .rounded_t(size.isSmall ? 18 : ROUND)
           .when(!foot, el => el.rounded_br(round).when(isCard || isBelow, el => el.rounded_bl(round)))
