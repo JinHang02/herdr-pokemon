@@ -175,7 +175,7 @@ The others are updated and in use, and this one kept Herdr closed. Leave it clos
 
 ## 4. Open Herdr again
 
-After 3A, ask the person to quit Herdr and to open it again. Until then the old version can go on running. After 3B they open it once every computer that shares the party is updated; the agent on each then does the two checks below, and [the number](#which-version-is-installed) is the same on all. If one of them still has the old files, do 3B again there, with Herdr closed on all.
+After 3A, ask the person to quit Herdr and to open it again. Until then the old version can go on running. On Windows it can run beside the new one, and a turn can be paid twice: there, ask for it right away. After 3B they open it once every computer that shares the party is updated; the agent on each then does the two checks below, and [the number](#which-version-is-installed) is the same on all. If one of them still has the old files, do 3B again there, with Herdr closed on all.
 
 **Check:** `herdr-app status` answers again and shows no error of `pokemon`, and the person sees the strip with their Pokémon. If the strip isn't there, **Pokemon: hide / show** in the palette (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere) brings it back. If they never added it, go on with [step 3 of INSTALL.md](INSTALL.md#3-the-person-adds-the-strip).
 
