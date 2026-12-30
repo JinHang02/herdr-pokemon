@@ -1,8 +1,10 @@
 // One party on two computers, each with a Herdr and a person of its own: both do something at the same moment, mostly to
 // the same Pokémon, the last item or the last money, while agents work and either Herdr is closed, killed or cut off.
 // After each round the party must be what the game's own rules make of the two changes, one after the other in one of the
-// two orders; each person must have been told just that; and both must show it. SEED=7 is another game, ROUNDS=40 a
-// longer one. A failure tells the round and what each was told.
+// two orders; each person must have been told just that; and both must show it. A change that these rules allow may be
+// refused only where the line was down. SEED=7 is another game, ROUNDS=40 as long a one as the time holds. A failure
+// tells the round and what each was told.
+import fs from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { crew, vars as noon } from '../crew.mjs'
@@ -19,10 +21,12 @@ const { TRAVEL_REGIONS, speciesIn } = await import('../../src/game/travel-region
 const { seeded } = await import('../../tests/herdr/world.ts')
 
 const { SEED = '1', ROUNDS = '14', LOG } = process.env
-// Nothing goes on to the net: a wild one whose pictures no earlier run brought doesn't come.
+// Nothing goes on to the net: the pictures are those that earlier runs brought.
 const NOWHERE = 'http://127.0.0.1:9'
 export const vars = { ...noon, HTTPS_PROXY: NOWHERE, https_proxy: NOWHERE }
 export const cap = 285_000
+// A last round on a slow Mac can take a minute, and so can the start.
+const LAST = Date.now() + cap - 75_000
 const random = seeded(Number(SEED) * 7919)
 const chance = p => random() < p
 const pick = list => list[Math.floor(random() * list.length)]
@@ -83,7 +87,7 @@ const earn = (it, xp, money) => {
 const everyone = ({ save }) => [...save.party, ...(save.box ?? [])]
 const sorted = o => Object.entries(o ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))
 /** What is compared: all but what goes on by itself, and ids that are made by chance. */
-function print(it, known) {
+function print(it, known, isBetween) {
   const { save, cash } = standing(it.ms)(it.save, it.ledgers)
   const mon = m =>
     [
@@ -97,7 +101,10 @@ function print(it, known) {
     sorted(save.bag),
     [(save.earned ?? 0) + cash, save.spent ?? 0],
     [current, [...tickets].sort(), sorted(starters).map(([r, s]) => [r, s.species ?? s])],
-    sorted(save.dex).map(([species, d]) => [species, d.seen, d.shiny, d.caught ?? 0]),
+    // A wild one is seen between two rounds.
+    sorted(save.dex).flatMap(([species, { seen, shiny, caught = 0 }]) =>
+      isBetween ? (caught ? [[species, caught]] : []) : [[species, seen, shiny, caught]],
+    ),
   ])
 }
 /** What a window shows of it, from the game's own desk or from the save. */
@@ -142,12 +149,12 @@ const OPEN = /^(Saving…|Evolving…|Still waiting)|no answer came/
  * How the changes can have become what is there: each made or not, in an order that keeps each person's own.
  * @returns what became of each; null if there is no way.
  */
-function explain(from, after, ops, known) {
-  const goal = print(after, known)
+function explain(from, after, ops, known, isBetween) {
+  const goal = print(after, known, isBetween)
   let near = null
   const go = (it, left, way) => {
     if (!left.length) {
-      const got = print(it, known)
+      const got = print(it, known, isBetween)
       if (got === goal) return way
       // Those that evolve by themselves do so after it all, on whichever computer sees it first.
       if (it.save.evolution === 'auto')
@@ -182,6 +189,9 @@ export default async function (box) {
   const den = box.second()
   const there = den.window({ save: PARTY, wish: { do: 'share' } })
   const people = {}
+  const SPRITES = new URL('../.cache/sprites/regular/', import.meta.url)
+  if (!fs.existsSync(SPRITES))
+    throw new Error('no pictures of wild ones yet: run the scenario strip-signs or another with a wild one first')
   const { repository } = crew(box)
   const work = repository('work')
 
@@ -229,8 +239,7 @@ export default async function (box) {
   await until(() => den.get()?.state === 'live')
   await here.begins(async () => {
     await box.quit()
-    const { writeFileSync } = await import('node:fs')
-    writeFileSync(
+    fs.writeFileSync(
       `${box.app}/data/pokemon/store.json`,
       JSON.stringify({ ...store, shared: { id: den.id, name: 'den' } }),
     )
@@ -258,6 +267,14 @@ export default async function (box) {
       if (!why && print(it, new Set()) === print(read(den.store()), new Set())) return it
     }
     throw new Wrong(`not shown as saved: ${why}`)
+  }
+
+  /** Between two rounds nobody does anything: only what evolves by itself may have changed since `was`. */
+  async function rests(was) {
+    const now = await agree()
+    const { way, near } = explain({ ...was, ms: now.ms }, now, [], new Set(everyone(was).map(m => m.id)), true)
+    if (!way) throw new Wrong(`changed after the round, by nobody: ${near}`)
+    return now
   }
 
   // ── What a person can do ──
@@ -295,14 +312,16 @@ export default async function (box) {
       const { told } = p
       const isTold = p.answer
         ? TYPED.test(told) !== made.isError
-        : told === null || plain(told).startsWith(plain(text).slice(0, 40)) || p.isLost
+        : told !== null && (plain(told).startsWith(plain(text).slice(0, 40)) || p.isLost)
       const isBall = it.do === 'buy' && /^You bought /.test(told)
-      const isSea = it.do === 'sail' && !made.isError
-      const isUnsure = UNSURE.test(told)
+      const isSea = it.do === 'sail' && !NOT_MADE.test(told)
+      // That the other person's change was in the way is an order of the two in which the rules refuse this one.
+      const isCut = p.isBlown || p.isCut
+      const isUnknown = isCut && (told === null || UNSURE.test(told))
       const ways = []
-      if (!made.isError && (isUnsure || isTold || isBall || isSea || SAVED.test(told)))
+      if (!made.isError && (isTold || isBall || isSea || isUnknown || (isCut && SAVED.test(told))))
         ways.push({ next: { ...from, save: made.save }, made })
-      if (made.isError ? isTold || NOT_MADE.test(told) : told === null || isUnsure || NOT_MADE.test(told))
+      if (isUnknown || (made.isError && isTold) || ((made.isError || isCut) && NOT_MADE.test(told)))
         ways.push({ next: from, made: null })
       return ways
     },
@@ -498,6 +517,7 @@ export default async function (box) {
   }
 
   const met = {}
+  const heldUp = []
   let steps = 0
   let it = await agree()
   let round = 0
@@ -505,10 +525,11 @@ export default async function (box) {
   let blow = null
   const from = Date.now()
   try {
-    for (; round < Number(ROUNDS) && Date.now() - from < 225_000; round++) {
+    for (; round < Number(ROUNDS) && Date.now() < LAST; round++) {
       for (const p of both) await p.isOpen()
       // What there is to clash about; a third computer brings it.
       if (everyone(it).length < 9 || deskIn(it).money < 300 || Object.keys(it.save.bag ?? {}).length < 5) {
+        await rests(it)
         const doc = den.get()
         const all = JSON.parse(doc.store)
         all.save.box = [...(all.save.box ?? []), ...Array.from({ length: 12 }, () => one())]
@@ -516,13 +537,13 @@ export default async function (box) {
         all.save.earned = (all.save.earned ?? 0) + pick([4800, 21_000])
         for (const id of GOODS) (all.save.bag ??= {})[id] ??= 1
         den.put({ ...doc, store: JSON.stringify(all) })
-        it = await agree()
+        it = await rests(read(all))
       }
       // One of them is on the strip, with a wild one: it is caught, or fought by the very one the other changes.
       const p = chance(0.35) ? pick(both) : null
       if (p) {
         await meets(p, chance(0.6))
-        it = await agree()
+        it = await rests(it)
       }
       ops = clash(it)
       if (p?.now().wild) ops[both.indexOf(p)] = chance(0.5) ? caught(p) : fought(p)
@@ -560,6 +581,7 @@ export default async function (box) {
           answer: null,
           isLost: false,
           isBlown: Boolean(blow?.startsWith(p.name)),
+          isCut: blow === 'den gone',
           known,
         })
         Object.assign(p, { toasted: toasts.length, before: desk?.line.text })
@@ -638,9 +660,15 @@ export default async function (box) {
       }
       if (blow) met[blow] = (met[blow] ?? 0) + 1
       if (LOG) console.log(both.map(p => `  ${p.name}: ${p.told} [${said(p).join(' / ')}]`).join('\n'))
-      const news = both.flatMap(p => p.heard()).filter(line => !line.includes('was held up for so long'))
-      if (news.length) throw new Wrong(news.join('\n'))
+      const news = both.flatMap(p => p.heard())
+      const slow = news.filter(line => line.includes('was held up for so long'))
+      heldUp.push(...slow.map(line => `round ${round}, ${line}`))
+      // A busy Mac holds a Herdr up once; more, and it is the game that takes too long.
+      if (news.length > slow.length || heldUp.length > 1) throw new Wrong([...news, ...heldUp].join('\n'))
     }
+    // Such as a payment made twice, the second one late.
+    await sleep(5000)
+    await rests(it)
     console.log(`two ${SEED}: ${round} rounds, ${steps} steps, ${JSON.stringify(met)}`)
   } catch (err) {
     for (const { of, name } of both) if (of.isOpen()) of.shot(`two-wrong-${name}`)

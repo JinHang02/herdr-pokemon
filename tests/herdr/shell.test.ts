@@ -62,6 +62,7 @@ registerHooks({
 })
 const { deskState, lendArt, openDesk, playDesk, Shell, windows } = await import('../../src/herdr/shell')
 const { game } = await import('../../src/herdr/game')
+const { closeScreen, openScreen } = await import('../../src/herdr/screen')
 const { longest } = await import('../../src/herdr/cells')
 const { widthOf } = await import('../../src/herdr/look')
 const { box: fullBox } = await import('../../src/herdr/view-box')
@@ -231,6 +232,27 @@ test('after an evolution over it a window takes the keyboard again for a moment,
   taken = 0
   wait(500)
   assert.equal(taken, 0, 'then it is left where the person puts it')
+})
+
+test('what is told while an evolution plays over the window stays for its time after it', t => {
+  open({ to: 'dex' })
+  t.after(closeScreen)
+  t.mock.method(game, 'hasDesk', () => true)
+  t.mock.method(game, 'view', () => ({
+    kind: 'cells',
+    element: 'scene',
+    film: 'a',
+    lines: [[['~', '', '']]],
+    hits: [],
+  }))
+  openScreen({ x: 0, bottom: 0 })
+  windows.say('It has changed since: look again.')
+  wait(12_000)
+  closeScreen()
+  wait(9000)
+  assert.equal(deskState()!.toast, 'It has changed since: look again.')
+  wait(1500)
+  assert.equal(deskState()!.toast, undefined)
 })
 
 test('one that Herdr dropped without a word is asked to close, and opened anew at the next press', () => {
