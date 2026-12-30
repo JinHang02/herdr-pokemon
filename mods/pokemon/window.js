@@ -655,7 +655,8 @@ export class Windows {
 
   /** Before the window opens anew at another size: it goes on as it is, at the chosen one, as its rows hold others there. */
   keep() {
-    Object.assign(this, { wants: {}, focus: this.around.focus() })
+    // Where the keys are about to go counts: it may have just come from before the mod was loaded again.
+    Object.assign(this, { wants: {}, focus: this.focus ?? this.around.focus() })
   }
 
   /** On the fixed line. */

@@ -91,3 +91,4 @@
 - A change made in a window is known as saved also when its answer was lost and many more were made on other computers meanwhile.
 - With the strip in a tab behind another or in a hidden column, the Poké Ball brings it into sight and every palette entry works: both did nothing there, and the party walked on unseen.
 - When Herdr is held up at the very moment it first draws the strip, the Pokémon walk on: the strip stood still and empty until Herdr was started again.
+- A window that is open while the mod is updated keeps to the size of the app: zoomed right before, it lay past the edges until it was closed.
