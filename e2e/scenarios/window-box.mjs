@@ -75,8 +75,8 @@ export default async function (box) {
     await sleep(1000)
     run('pokemon.box')
     await look('window-box-now')
-    // The keyboard is with the list, if there is one: with an empty box it is with no part until Tab.
-    await desk(d => d.renders > 1 && d.at === (d.parts.includes('list') ? 'list' : ''))
+    // The keyboard is with the list, if there is one: with an empty box it is with the search.
+    await desk(d => d.renders > 1 && d.at === (d.parts.includes('list') ? 'list' : 'search'))
   }
   const load = async (save = saved()) => {
     if (now().desk) {
