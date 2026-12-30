@@ -194,10 +194,16 @@ function judge(a, b, may) {
     holds(work <= may.work, `${work} XP for work worth ${may.work}`)
     did.push('work')
   }
+  // Whom a region's question was answered with.
+  const chosen = new Set(
+    Object.entries(b.save.journey.starters)
+      .filter(([region, it]) => it.species && !a.save.journey.starters[region]?.species)
+      .map(([, it]) => it.species),
+  )
   for (const m of come) {
     if (m.species === 'shedinja' && grown) did.push('shed')
+    else if (chosen.has(m.species)) (chosen.delete(m.species), did.push('partner'))
     else if (m.isCaught && may.throws) did.push('catch')
-    else if (!a.party.length && !m.xp) did.push('partner')
     else holds(may.add-- > 0, `${m.species} came from nowhere`)
   }
   for (const [id, n] of Object.entries(used)) {
