@@ -4088,8 +4088,8 @@ let looked                                       = null
 /** What the windows read, null until the save is there; the same object while nothing it shows is different. */
 export function look()              {
   if (!isSaveLoaded) return null
-  // One that evolves is shown as it was until its screen has played.
-  if (looked && (doing?.do === 'evolve' || (screen && !screen.isPreview))) return looked.desk
+  // One that evolves is shown as it was until its screen has played, which it doesn't while the strip is hidden.
+  if (looked && (doing?.do === 'evolve' || (band && screen && !screen.isPreview))) return looked.desk
   const at = whereAndWhen()
   const balls = [chosen, wild, wild?.broke, rateNow(), phaseNow(), opened, catching]
   const of = [save, extra, cash, times, works, at.now.landscape, at.now.phase, at.isFullMoon, ...balls]

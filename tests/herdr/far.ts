@@ -120,8 +120,12 @@ export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
     const host = createHost(io, { ...keeper, local: fileKeeper(io, false) })
     const engine = createEngine(register, host)
     let columns = 200
-    const draw = (): Promise<any> =>
-      engine.render('AbovePrompt', { maxRows: 14, bodyColumns: columns }, { surface: 'terminal', place: 'strip' })
+    const draw = (place = 'strip'): Promise<any> =>
+      engine.render(
+        'AbovePrompt',
+        place === 'strip' ? { maxRows: 14, bodyColumns: columns } : { maxRows: 24, bodyColumns: 100 },
+        { surface: 'terminal', place },
+      )
     void engine.call('session.start', { surface: 'terminal', isInteractive: true })
     await advance(5000)
     await draw()
@@ -136,6 +140,7 @@ export function world(random: () => number, now = Date.UTC(2026, 11, 23, 4)) {
         engine.call('ui.message', { surface: 'terminal', place: 'strip', element: 'fight', data }),
       // As a window opens over the strip, or closes; and as the strip is hidden, or shown.
       window: (isOpen: boolean): Promise<unknown> => engine.call('desk.open', { isOpen }),
+      // The strip, or what the game shows on a screen of its own.
       draw,
       // Whether Herdr has been asked to draw since it was last told here.
       due: () => isDue && !(isDue = false),
