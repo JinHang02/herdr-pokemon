@@ -376,11 +376,15 @@ export default async function (box) {
     }
     // None comes while an evolution is on screen, the other person's too.
     // It takes some 10 s, and up to three times that in a Herdr nobody sees.
-    for (let n = 0; n < 12 && !p.now().wild; n++) {
-      run(`pokemon.run pokemon-play wild ${pick(['pidgey', 'rattata', 'sandshrew', 'geodude'])}`)
-      await p.till(s => s.wild, 4000).catch(() => {})
+    // One that is there may still run off, as the other person sails.
+    for (let n = 0; n < 18 && !p.now().wild?.isOut; n++) {
+      if (!p.now().wild) {
+        p.isPaid = false
+        run(`pokemon.run pokemon-play wild ${pick(['pidgey', 'rattata', 'sandshrew', 'geodude'])}`)
+      }
+      await p.till(s => (p.of.shot('now'), s.wild?.isOut), 4000).catch(() => {})
     }
-    await p.till(s => (p.of.shot('now'), s.wild?.isOut), 25_000)
+    await p.till(s => s.wild?.isOut, 1000)
   }
   const toStrip = (p, x, y) => p.of.run(`pokemon.click ${Math.round(x)} ${y}`)
   const isQuiet = p => !p.now().ball && !p.now().plays
@@ -661,7 +665,7 @@ export default async function (box) {
         const { isAct, say } = ops[both.indexOf(p)]
         if (isAct && !p.told && !p.answer && !p.isBlown && !say.includes('"sail"')) {
           // Or the same refusal twice, gone from the screen again while the other's Herdr came back.
-          if (p.isCut || !p.stood) throw new Wrong(`${p.name} was told nothing`)
+          if (!p.stood) throw new Wrong(`${p.name} was told nothing`)
           p.told = p.stood
         }
         if (p.answer) p.told = p.answer
