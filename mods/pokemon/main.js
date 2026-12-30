@@ -139,7 +139,7 @@ const SIGN_INK = '#ffd75e'
 const [COIN, COIN_INK, GAIN] = ['#ffc83d', '#5c3d00', '#8ff0a4']         
 const SIGN_PAD = 10
 const SIGN_ICON = 15
-const DUE = 'Click here to choose your partner'
+const DUE = 'Click to choose your first partner'
 const SIGN_GAP = 6
 // What Menu takes with the edges around it, its word of that, and the coin with the gap beside it.
 const MENU_WIDTH = 110
@@ -1005,7 +1005,7 @@ export default class Pokemon extends View {
                   isOut ? (this.isPinned ? 'Close Menu' : 'Menu, open') : 'Menu',
                   cx => this.pin('menu', cx),
                   [
-                    icon(isOut && this.isPinned ? 'x' : 'dex', SIGN_ICON, SIGN_INK),
+                    icon(isOut && this.isPinned ? 'x' : 'menu', SIGN_ICON, SIGN_INK),
                     ...(ball?.isTight ? [] : [div().child('Menu')]),
                   ],
                 ),

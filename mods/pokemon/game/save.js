@@ -824,7 +824,7 @@ function fitRows(rows            , columns        )           {
 }
 
 export const howToStart = (s      ) =>
-  dueStarter(s.journey) ? 'To pick your partner, type: /pokemon choose' : '/pokemon <name> picks a lead.'
+  dueStarter(s.journey) ? 'To pick your first partner, type: /pokemon choose' : '/pokemon <name> picks a lead.'
 
 // One row per member, every column lined up, for a terminal `columns` wide. `2.` stays: after the Lead row Markdown
 // starts no numbered list (only a `1.` can break into a paragraph). `ready`: the ids of those waiting for

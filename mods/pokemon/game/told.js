@@ -67,9 +67,9 @@ export const runsAway = (name        ) => `${name} runs away!`
 export const gotAway = (name        ) => `${name} got away. Your party was only resting.`
 export const isOut = (foe        ) => `A wild ${foe} is out: catch it or let it go first.`
 export const chosenElsewhere = (name        , region        ) =>
-  `${name} was chosen as your ${region} starter elsewhere.`
+  `${name} was chosen as your ${region} first partner elsewhere.`
 export const notStarter = (name        , region        , words        ) =>
-  `${name} isn't one of ${region}'s starters: /pokemon choose ${words}`
+  `${name} isn't one of ${region}'s first partners: /pokemon choose ${words}`
 export const previewOwn = (name        , style        , when        ) => `Previewing ${name} evolution${style} ${when}.`
 export const stillHere = (name        ) => `${name} is still here.`
 export const wanders = (name        ) => `A wild ${name} wanders by.`
