@@ -549,6 +549,8 @@ function rows(ui    , id        , items       , most = 330)          {
       .shadow_lg()
       .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
       .on_mouse_down_out((e, cx) => {
+        // The second of a double click, whose first has opened it.
+        if (e.click_count > 1) return
         ui.shutBy = { id: ui.open, at: e.position }
         ui.shutMenus()
         cx.notify()
@@ -637,7 +639,6 @@ export function opener(ui    , el         , { items, row, anchor, ...press }    
   const trigger = pressable(ui, el, {
     ...press,
     onPress: open,
-    isQuick: true,
     onDown({ position: { x, y } }) {
       if (ui.shutBy?.at.x !== x || ui.shutBy.at.y !== y) ui.shutBy = null
     },

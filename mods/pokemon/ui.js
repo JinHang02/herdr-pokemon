@@ -461,7 +461,8 @@ export class Ui {
   }
 
   pick(item                                                        , cx         ) {
-    if (!item || item.off) return
+    // The press that opened it, told twice, leaves it open.
+    if (!item || item.off || this.isAgain) return
     this.shutMenus()
     this.fire(item.onPress, cx)
   }

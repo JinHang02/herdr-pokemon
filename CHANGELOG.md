@@ -58,6 +58,7 @@
 - Two quick presses of Enter on the map of the regions only go to the button. The second one sailed, or decided on an old save.
 - The second of two quick presses of Enter, or the second click of a double one, does nothing on the page or in the window that the first has opened. In the PC Box it moved a Pokémon into the party.
 - In the windows everything you do quickly counts, such as two things bought one right after the other, or Undo right after a swap. Only the same key again, or a second click at the same spot, within half a second is taken for one press, and a question is not answered in its first half second. Once you have taken it back, the next button counts at once.
+- Two quick presses of Enter or Space, or a double click, on ⋯, on Type or on Box order open the menu and leave it open. The second one shut it again.
 - Two quick presses of Enter open the field for a nickname, or save it. The second one closed the field again, or opened it anew, where the next letters typed became the nickname. A name typed fast is saved by its Enter.
 - Shift+Enter in the search of a window goes to the first one found, as Enter does. In the PC Box it could move that one into the party too.
 - Enter pressed again and again in a menu or a question on the strip goes on acting, once every half second at most. Only the first one did.

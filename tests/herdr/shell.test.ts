@@ -1390,6 +1390,51 @@ test('the second of two Enters does nothing on the page that the first has opene
   assert.equal(asked()[0].do, 'move')
 })
 
+test('pressed twice at once, by keys or the pointer, what opens a menu leaves it open as the first press did', t => {
+  inFullBox(t)
+  const find = (el: any, has: (of: any) => boolean): any => {
+    const of = el?.of ?? el
+    return of && (has(of) ? of : [...(of.kids ?? []), ...(of.content ?? [])].map(kid => find(kid, has)).find(Boolean))
+  }
+  const press = (id: string, click_count: number) => {
+    const root = shell!.render()
+    // Beside an open menu the press is outside of it first.
+    find(root, of => of.on_mouse_down_out && shell!.ui.open)?.on_mouse_down_out[0](
+      { click_count, position: { x: 9, y: 9 } },
+      cx,
+    )
+    const of = find(shell!.render(), of => of.id?.[0] === id && of.on_click)
+    of['on_mouse_down:left']({ click_count, position: { x: 9, y: 9 } }, cx)
+    of.on_click[0]({ click_count }, cx)
+  }
+  for (const [to, id] of [
+    ['party', 'more'],
+    ['box', 'more'],
+    ['box', 'type'],
+    ['box', 'sort'],
+  ] as const)
+    for (const how of ['enter', 'space', 'click']) {
+      afresh({ to }, SCENES.kanto.desk!)
+      if (to === 'box' && id === 'more') windows.choose('p1')
+      wait(100)
+      const { ui } = shell!
+      ui.isByKeys = how !== 'click'
+      ui.go(id, cx)
+      const again = (n: number) => (how === 'click' ? press(id, n) : keys(how))
+      again(1)
+      wait(100)
+      assert.equal(ui.open, id)
+      again(2)
+      wait(100)
+      const stands = [ui.open, windows.s.name, wanted()]
+      assert.deepEqual(stands, [id, undefined, []], `${how} on ${id} of ${to}`)
+      if (how !== 'click') continue
+      wait(600)
+      again(1)
+      assert.equal(ui.open, '', 'a click of its own shuts it')
+    }
+})
+
 test('an arrow and Enter at once, before the next drawing, are for the one the arrow went to', t => {
   const plain = windows.views.box
   t.after(() => (windows.views.box = plain))

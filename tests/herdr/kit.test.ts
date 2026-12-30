@@ -1006,7 +1006,7 @@ test('a click on an open drop-down closes it, and the next one opens it', () => 
     draw()
     find(root, 'sort')['on_mouse_down:left']({ position: at }, cx)
     draw()
-    find(root, 'sort').on_click[0]({}, cx)
+    find(root, 'sort').on_click[0]({ click_count: 1 }, cx)
     draw()
     return ui.open
   }
