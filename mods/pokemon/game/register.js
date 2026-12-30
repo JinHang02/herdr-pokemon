@@ -53,7 +53,7 @@ import {
 import { deskOf, MAX_FORM_PICKS } from './desk-read.js'
                                            
 import { formatDexEntry, readDexQuery } from './dex-entry.js'
-import { FULL, hitBack, hitOf, isDear, movesOf, noteOf, rateAt, rewarded } from './fight.js'
+import { FULL, hitBack, hitOf, isDear, movesAgainst, noteOf, rateAt, rewarded } from './fight.js'
 import { formatFind } from './find.js'
 import { ICONS } from './item-icons.js'
 import { forSale, FREE_BALL, isForSale, itemById, itemName, ITEMS, splitGive, TABS, withArticle } from './items.js'
@@ -2683,7 +2683,7 @@ function attack($                 , id        ) {
   const it = fighters()
   if (!it || !row || !bout || steps.length || said() || !isWildAimable() || tickNo - row.at < TWICE) return
   const { m, own, foe } = it
-  const move = movesOf(own).find(o => o.id === id)
+  const move = movesAgainst(own, foe).find(o => o.id === id)
   if (!move) return
   const [name, foeName] = [callOf(m), wild .mon.name]
   const { times, takes } = hitOf(move, own, foe)
@@ -2969,7 +2969,7 @@ export function fightSigns()                    {
       ? {
           actor: keysNow().indexOf(it.m.id),
           of: callOf(it.m),
-          rows: movesOf(it.own).map(move => {
+          rows: movesAgainst(it.own, it.foe).map(move => {
             const { times, takes } = hitOf(move, it.own, it.foe)
             const note = noteOf(times)
             return {
