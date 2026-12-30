@@ -68,8 +68,8 @@ export const ITEMS: Item[] = [
     'evolve',
     5000,
     `
-    Metal Coat #b8b8d0 An item to be held by a Pokémon. It's a special metallic film that can boost the power of Steel-type moves.
-    King's Rock #e0c040 An item to be held by a Pokémon. When the holder successfully inflicts damage, the target may also flinch.
+    Metal Coat #b8b8d0 A special metallic film that can make certain species of Pokémon evolve.
+    King's Rock #e0c040 A rock shaped like a crown that can make certain species of Pokémon evolve.
     Dragon Scale #7058f8 A very tough and inflexible scale. Dragon-type Pokémon may be holding this item when caught.
     Up-Grade #e85050 A transparent device somehow filled with all sorts of data. It was produced by Silph Co.
     Dubious Disc #a070d0 A transparent device overflowing with dubious data. Its producer is unknown.
@@ -77,8 +77,8 @@ export const ITEMS: Item[] = [
     Electirizer #f8d030 A box packed with a tremendous amount of electric energy. It's loved by a certain Pokémon.
     Magmarizer #f08030 A box packed with a tremendous amount of magma energy. It's loved by a certain Pokémon.
     Reaper Cloth #705898 A cloth imbued with horrifyingly strong spiritual energy. It's loved by a certain Pokémon.
-    Deep Sea Tooth #c0c8e0 An item to be held by Clamperl. This fang gleams a sharp silver and raises the holder's Sp. Atk stat.
-    Deep Sea Scale #f0a0c0 An item to be held by Clamperl. This scale shines with a faint pink and raises the holder's Sp. Def stat.
+    Deep Sea Tooth #c0c8e0 A fang that gleams a sharp silver. It's loved by Clamperl.
+    Deep Sea Scale #f0a0c0 A scale that shines with a faint pink. It's loved by Clamperl.
     Prism Scale #c0e0f8 A mysterious scale that causes a certain Pokémon to evolve. It shines in rainbow colors.
     Sachet #f0a0d0 A sachet filled with fragrant perfumes that are just slightly too overwhelming. Yet it's loved by a certain Pokémon.
     Whipped Dream #f8e0f0 A soft and sweet treat made of fluffy, puffy, whipped, and whirled cream. It's loved by a certain Pokémon.
@@ -89,8 +89,8 @@ export const ITEMS: Item[] = [
     'hold',
     5000,
     `
-    Razor Claw #c0c0c0 An item to be held by a Pokémon. This sharply hooked claw increases the holder's critical-hit ratio.
-    Razor Fang #e0e0e0 An item to be held by a Pokémon. When the holder successfully inflicts damage, the target may also flinch.
+    Razor Claw #c0c0c0 An item to be held by a Pokémon. This sharply hooked claw can make certain species evolve.
+    Razor Fang #e0e0e0 An item to be held by a Pokémon. This sharp fang can make a certain species evolve.
     Oval Stone #e8e0c8 A peculiar stone that can make certain species of Pokémon evolve. It's as round as a Pokémon Egg.
     Strawberry Sweet #f05070 A strawberry-shaped sweet. When a Milcery holds this, it will spin around happily.
   `,

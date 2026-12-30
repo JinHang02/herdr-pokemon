@@ -6,7 +6,7 @@
 - Your party, the Pokédex, the PC Box, the Mart and a map of the regions have a window of their own. Menu on the strip opens into the five, and stays open for a moment when the pointer slips off. A right click on the Poké Ball, the palette and `dex`, `box` and `mart` in the command box open them too. It works by mouse and by keys, with links from one to the next and back.
 - The Party window shows your three with all you can do with each. Drag one onto another, and they change places. An evolution you ask for in a window plays over it.
 - The five windows and the small ones show pictures and tiles where they had sentences. Nickname, Everstone, Pokédex and Release are behind a ⋯ button.
-- In the Mart and the Bag, what makes a Pokémon evolve is under **For evolving**, and **Hold items** has the Lucky Egg and the Soothe Bell, which it goes on holding.
+- In the Mart and the Bag, **For evolving** has what makes a Pokémon evolve, next to **Stones** and **Special**, and **Hold items** has the Lucky Egg and the Soothe Bell, which it goes on holding.
 - In the light theme the shapes of Pokémon not seen yet are darker and easier to make out.
 - A friendship still to be made is written as so much of 100% on the tile that shows how one evolves.
 - How rare a Pokémon is shows in the Pokédex and in `dex`: Common, Uncommon, Rare, Legendary, Mythical or Ultra Beast.
@@ -19,7 +19,7 @@
 - When neither move of your Pokémon can hurt the wild one, its second move is Struggle: very weak, but it hurts every type. A wild one does the same, so it answers every hit.
 - Silvally has Multi-Attack, of the type of its form, as Arceus has Judgment.
 - Kubfu with the Scroll of Waters becomes Urshifu (Rapid Strike), of the types Fighting and Water, with moves of its own and the picture of its giant form. One you have evolved already stays as it is.
-- Defeating a wild Pokémon that came by itself gives each of your party as many XP as its level, and no ₽. A catch gives none, and neither does one you called with a command.
+- Defeating a wild Pokémon that came by itself gives each of your party as many XP as its level, half again with a Lucky Egg, and no ₽. A catch gives none, and neither does one you called with a command.
 - Better balls: the Mart sells Great, Ultra, Net, Dusk and Timer Balls, and the Poké Ball stays free. Once you own one, while a wild Pokémon is out, the sign in the money's place shows the ball that flies next; point at it to see your other balls, and click one to use it. A ball that misses comes back, one that would do no better than the free one stays in the Bag, and each computer of a shared party keeps its own choice.
 - While a wild Pokémon is out, the game shows one message at a time. What nobody had time to read comes once it is gone.
 - Wild Pokémon come at a level that fits them, no longer all at Lv 1: a Pidgey at 6 to 16, a Venusaur at 32 to 42, a Mewtwo at 50 to 60. The message says it as one appears and as it is caught. A first partner starts at Lv 5. Those you have are lifted once to a level their kind comes with: nobody goes down, evolves or earns ₽ by it. A partner you chose in a region, and others of its kind caught with a ball, are lifted to Lv 5.

@@ -55,11 +55,11 @@ export const easier = (foe: string) => `${foe} is easier to catch now: click it 
 export const hitsBack = (foe: string, move: string) => `${foe} hits back with ${move}!`
 export const onlyResting = (name: string) => `${name} fainted. It's only resting.`
 export const gone = ({ name }: { name: string }) => `The wild ${name} fainted.`
-export const xpEach = (name: string, xp: number) => `Wild ${name} fainted: +${xp} XP each.`
+export const xpEach = (name: string, xp: number) => `Wild ${name} fainted: +${xp} XP.`
 export const noXp = (name: string, why: string) => `${gone({ name })} No XP: ${why}`
 export const xpLater = (name: string) => `${gone({ name })} The XP follow as soon as your party can be reached.`
 export const xpCame = (name: string, xp: number) =>
-  `The XP for the wild ${name} are here: +${xp} for each of your party.`
+  `The XP for the wild ${name} are here: +${xp}.`
 export const levelled = (name: string, level: number) => `${name} is Lv ${level} now.`
 export const tooLate = (ball: string, foe: string) => `Too late for your ${ball}! ${foe} runs away.`
 export const runsAway = (name: string) => `${name} runs away!`
