@@ -102,7 +102,7 @@ const holds = (is, what) => {
 }
 
 // What the save file holds, with what the agents earned beside it.
-export function read(raw) {
+function read(raw) {
   const save = loadSave(raw.save, raw.journey)
   const ledgers = Object.fromEntries(
     Object.entries(raw)

@@ -527,9 +527,13 @@ export default async function (box) {
       ops = clash(it)
       if (p?.now().wild) ops[both.indexOf(p)] = chance(0.5) ? caught(p) : fought(p)
       // One takes back what it did, while the other does something else to the same.
-      for (const p of both)
-        if (ops[both.indexOf(p)].isAct && p.undo && p.now().desk?.line.canUndo && chance(0.5))
-          ops[both.indexOf(p)] = act(p, p.undo, true)
+      for (const p of both) {
+        if (!ops[both.indexOf(p)].isAct || !p.undo || !p.now().desk?.line.canUndo || chance(0.5)) continue
+        // Behind another window Herdr draws only for a capture, and only what is drawn can be pressed.
+        p.of.shot('now')
+        await sleep(400)
+        if (p.now().desk?.parts.includes('undo')) ops[both.indexOf(p)] = act(p, p.undo, true)
+      }
       // A person's own Herdr goes only while that one is at the window: then what became of it is asked and told.
       blow = chance(0.25) ? pick(Object.keys(blows).filter(name => !p?.now().wild || !name.startsWith(p.name))) : null
       // A payment on its way as the computer goes that it is for: it stays owed, and is paid once.
@@ -550,14 +554,26 @@ export default async function (box) {
       const known = new Set(everyone(it).map(m => m.id))
       for (const p of both) {
         const { toasts, desk } = p.now()
-        Object.assign(p, { told: null, answer: null, isLost: false, isBlown: Boolean(blow?.startsWith(p.name)), known })
+        Object.assign(p, {
+          lines: [],
+          told: null,
+          answer: null,
+          isLost: false,
+          isBlown: Boolean(blow?.startsWith(p.name)),
+          known,
+        })
         Object.assign(p, { toasted: toasts.length, before: desk?.line.text })
       }
       if (LOG) console.log(`${round} ${ops.map(o => o.say).join(' + ')}${blow ? `; ${blow}` : ''}`)
       // What the fixed line says goes after some seconds.
       const listen = () => {
         for (const p of both) {
-          const text = p.now().desk?.line.text
+          const { desk, screen } = p.now()
+          const text = desk?.line.text
+          const is = [text, desk?.isWaiting && 'waits', screen, p.now().trouble?.text].filter(Boolean).join(' · ')
+          if (is !== p.lines.at(-1)?.[1]) p.lines.push([Date.now() - from, is])
+          // What is told under an evolution counts once it can be seen.
+          if (screen === 'scene') continue
           if (text && text !== p.before && !OPEN.test(text)) p.told = text
           if (!text) p.before = null
         }
@@ -575,7 +591,12 @@ export default async function (box) {
       const asked = Date.now()
       for (const p of both) {
         // On a busy Mac the press itself can come late.
-        const isTold = () => p.told || p.answer || p.isBlown || !ops[both.indexOf(p)].isAct || Date.now() - asked > 8000
+        const isTold = () =>
+          p.told ||
+          p.answer ||
+          p.isBlown ||
+          !ops[both.indexOf(p)].isAct ||
+          (Date.now() - asked > 8000 && p.now().screen !== 'scene')
         const isAtSea = () => !p.now().desk && !p.now().trouble && !blow
         await until(() => (listen(), isAtSea() || (isDone(p) && isTold())), 45_000)
       }
@@ -584,7 +605,7 @@ export default async function (box) {
         if (p.isBlown) p.toasted = 0
         // The same words as before; or none, where its Herdr went or its window closed for a crossing.
         const text = desk?.line.text
-        if (text && !OPEN.test(text)) p.told = text
+        if (text && !OPEN.test(text) && (text !== p.before || !p.told)) p.told = text
         if (p.isBlown && !SAVED.test(p.told) && !NOT_MADE.test(p.told)) p.told = null
         const { isAct, say } = ops[both.indexOf(p)]
         if (isAct && !p.told && !p.answer && !p.isBlown && !say.includes('"sail"'))
@@ -626,7 +647,7 @@ export default async function (box) {
     console.log(`two ${SEED}, round ${round}: ${ops.map(o => o.say).join(' + ')}${blow ? `; ${blow}` : ''}`)
     for (const p of both)
       console.log(
-        `${p.name} was told: ${p.told}; ${JSON.stringify(p.now().desk?.line)} ${JSON.stringify(p.now().toasts)}`,
+        `${p.name} was told: ${p.told}; ${JSON.stringify(p.lines)} ${JSON.stringify(p.now().desk?.line)} ${JSON.stringify(p.now().toasts)}`,
       )
     throw err
   }
