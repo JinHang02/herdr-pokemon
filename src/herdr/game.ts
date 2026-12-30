@@ -245,7 +245,7 @@ const lastingIo = (outside: Outside): Io => ({
   // Of a read that failed, the notice on the strip tells, should the next one fail too; and of a write that nobody asked
   // for. What a person asked for has an answer of its own.
   toast(text, ms, action) {
-    if (text.includes(UNREACHED) || text === `Pokémon: ${UNSURE}`) return
+    if (text.startsWith(`Pokémon: ${UNREACHED}`) || text === `Pokémon: ${UNSURE}`) return
     // Herdr sends a click on it to a copy in sight only.
     if (hasDesk || (action && !sizes.strip.columns)) return void held.set(text, { ms, action })
     // Several of them would cover the strip. So one at a time while a wild Pokémon is out, and what is said again takes
