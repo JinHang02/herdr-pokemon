@@ -53,6 +53,8 @@ export function rarityBadge(ui    , rarity        , { isSmall = false }         
                          
                                     
              
+                      
+                            
                                          
                 
                      
@@ -65,7 +67,7 @@ export function rarityBadge(ui    , rarity        , { isSmall = false }         
                
  
 /** The inner box on a card or side, with what is in it in the middle. Its row needs `items_stretch`. */
-export function tile(ui    , { id, label = '', children, onPress, off, isMain, grow }           )          {
+export function tile(ui    , { id, about, label = '', children, onPress, off, isMain, grow }           )          {
   const { p, size } = ui
   const radius = size.isSmall ? 14 : 18
   const main = isMain && !off ? p.family[ui.family] : undefined
@@ -89,7 +91,7 @@ export function tile(ui    , { id, label = '', children, onPress, off, isMain, g
     return pressable(
       ui,
       el.when(!off, el => el.hover(s => s.bg(main?.hover ?? p.off))),
-      { id: id , label, onPress, off, radius },
+      { id: id , about, label, onPress, off, radius },
     )
   return el
     .when(id !== undefined, el => el.id(id ))

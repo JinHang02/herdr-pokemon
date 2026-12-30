@@ -522,7 +522,7 @@ function faces(hands                  , list              )                     
   const column = (ui.sideWidth - (size.isSmall ? 28 + 16 + 12 : 44 + 24 + 16)) / 3
   const nameOfIt = (c            ) => nameAmong(c.mon , desk)
   const isAbreast = list.every(c => widthOf(nameOfIt(c)) * size.text.label <= column)
-  const one = (c            , i        ) => {
+  const one = (c            ) => {
     const m = c.mon 
     const isLink = 'go' in c
     const see             = { label: `${longName(m, desk)}, in your party`, go: { to: 'box', at: m.id } }
@@ -553,7 +553,7 @@ function faces(hands                  , list              )                     
           .font_bold()
           .child(nameOfIt(c)),
       )
-    const link = press(hands, face, `works-${i}`, see, 12, isLink ? c.label : see.label)
+    const link = press(hands, face, `works-${m.id}`, see, 12, isLink ? c.label : see.label)
     if (isAbreast)
       return v_flex()
         .w(column)
@@ -571,17 +571,17 @@ function faces(hands                  , list              )                     
   // Else one by one in rows, so that the keys can bring each into sight.
   return isAbreast
     ? { row: () => h_flex().gap(8).items_start().children(list.map(one)), rows: [] }
-    : { rows: list.map((c, i) => () => box(ui, [one(c, i)])) }
+    : { rows: list.map(c => () => box(ui, [one(c)])) }
 }
 
 /** Those in the box: to the box, where one can be put in the party. */
-function boxed(hands                  , list              , from        )          {
+function boxed(hands                  , list              )          {
   const { ui } = hands
   return h_flex()
     .flex_wrap()
     .gap(6)
     .children(
-      list.map((c, i) => {
+      list.map(c => {
         const chip = h_flex()
           .flex_none()
           .max_w_full()
@@ -596,7 +596,7 @@ function boxed(hands                  , list              , from        )       
           .child(pictureOf(ui, monPic(hands, c.mon , 24), 24))
           .child(div().min_w(0).child(c.short ))
           .child(icon('box', 14, ui.p.muted))
-        return press(hands, chip, `works-${from + i}`, c, 16)
+        return press(hands, chip, `works-${c.mon .id}`, c, 16)
       }),
     )
 }
@@ -725,7 +725,7 @@ function sheet(hands                  )          {
     parts: [
       isOpen && (() => box(ui, [words(ui, about )])),
       (said.length > 0 || others.length > 0) &&
-        (() => box(ui, [...said.map(f => f()), others.length > 0 && boxed(hands, others, party.length)])),
+        (() => box(ui, [...said.map(f => f()), others.length > 0 && boxed(hands, others)])),
       // In pictures it says more than what follows, so the foot may cover that and not this. Under a short row of the
       // party, whose buttons are what one came for.
       uses.length > 0 && (() => box(ui, [ways(hands, uses, ware.more)])),

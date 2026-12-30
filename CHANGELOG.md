@@ -63,7 +63,7 @@
 - Enter pressed again and again in a menu or a question on the strip goes on acting, once every half second at most. Only the first one did.
 - In the PC Box an arrow key and Enter pressed almost at once move the Pokémon that the arrow went to, not the one before.
 - A double click on the sign of an open window closes it, and no longer opens it again. A window closed right after it opened can be opened again at once.
-- In the Mart the keyboard stays on the button of the same Pokémon when the order of the party changes on another computer.
+- In the windows the keyboard stays on the button for the same Pokémon and the same item when another computer changes the party or the Bag: a Swap, a gift, a stone, an evolution. When what it was on has gone, the next Enter does nothing. It gave another item, or sent another Pokémon away.
 - With two of a kind, `evolve`, `give` and `nickname` ask which one, and what they suggest typing keeps the rest of what you typed.
 - `dusk lycanroc` and the other forms named like a time of day bring the Pokémon and leave the scenery alone.
 - A nickname that reads as the word shiny or as a level, such as "Shiny.", is refused, as commands could not tell it apart.

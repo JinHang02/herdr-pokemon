@@ -1314,6 +1314,7 @@ const asked = () => (game.act as any).mock.calls.map((call: any) => call.argumen
 const afresh = (goal: Parameters<typeof openDesk>[0], of: Desk) => {
   shell?.close()
   shell = null
+  for (const list of [afters, herdr.opened, herdr.rows]) list.length = 0
   shared['pokemon.change'] = null
   Object.assign(windows, {
     states: {},
@@ -1326,7 +1327,7 @@ const afresh = (goal: Parameters<typeof openDesk>[0], of: Desk) => {
     news: null,
   })
   // Every call is kept, and the clock is asked for very often.
-  for (const made of [game.act, game.desk, game.trouble, Date.now] as any[]) made.mock.resetCalls()
+  for (const made of [game.act, game.desk, game.trouble, game.opened, Date.now] as any[]) made.mock.resetCalls()
   clock += 5000
   desk = of
   open(goal)
@@ -1528,7 +1529,7 @@ test('pressed fast, one thing after another, each is done', async t => {
   const undo = { do: 'swap', out: 'b93', in: 'p2' } as const
   for (const how of ['click', 'keys']) {
     afresh({ to: 'box' }, SCENES.kanto.desk!)
-    tap('swap-2')
+    tap('swap-p2')
     const { save } = changeOf(asked()[0], {
       standingOf: (s: Save) => ({ save: s, cash: 0, now: { landscape: 'meadow', phase: 'day' }, isFullMoon: false }),
       now: clock,
@@ -1602,7 +1603,7 @@ test('a question taken back at once is over: the next button pressed acts', t =>
   wait(100)
   keys('escape')
   wait(100)
-  tap('swap-2')
+  tap('swap-p2')
   assert.equal(wanted().length, 1)
 })
 
@@ -1619,6 +1620,84 @@ test('of Enter pressed on and on in a screen of the strip, each that comes half 
   assert.deepEqual(acted, [1, 0, 1, 0, 1])
 })
 
+// The keyboard on each part of each page, while another computer changes the party, the box or the Bag.
+test('Enter does what the part under the keyboard was for, or nothing, whatever another computer did meanwhile', async t => {
+  inFullBox(t)
+  const [p0, p1] = [inParty('p0', 'eevee', 40), inParty('p1', 'pikachu', 41, { heldItem: 'soothe-bell' })]
+  const p2 = inParty('p2', 'eevee', 42)
+  const box = [boxed('b0', 'eevee', 9), boxed('b1', 'mew', 9), boxed('b2', 'eevee', 8)]
+  const bag = Object.fromEntries(ITEMS.filter(i => i.kind !== 'ball').map(i => [i.id, 2]))
+  const without = (n: number) => Object.fromEntries(Object.entries(bag).filter((_, i) => i % 2 === n))
+  const full = { ...SAVES.kanto, party: [p0, p1, p2], box, bag }
+  const pair: Save = { ...full, party: [p0, p1] }
+  const by: Partial<Save>[] = [
+    { party: [p2, p0, p1] },
+    { party: [p1, p2], box: [p0, ...box] },
+    { party: [p0, p1], box: [...box, p2] },
+    { party: [p0, p1, box[0]!], box: box.slice(1) },
+    { party: [p0], box: [p1, ...box] },
+    { party: [box[1]!, p1, p2], box: [box[0]!, p0, box[2]!] },
+    { box: box.slice(1) },
+    { bag: without(0) },
+    { bag: without(1) },
+    { bag: {} },
+    { party: [{ ...p0, heldItem: 'everstone' }, { ...p1, heldItem: 'lucky-egg' }, p2] },
+  ]
+  const at = (id: string, ...more: object[]) => more.map(it => ({ at: id, ...it }))
+  const pages: [(typeof PAGES)[number], object[]][] = [
+    ['party', [...at('p0', {}, { edit: 'item' }, { edit: 'evo' }), ...at('p1', {}, { edit: 'item' })]],
+    ['box', [...at('b1', {}, { aim: 'p1' }), ...at('b0', { alike: 'eevee' }), ...at('p0', {}, { edit: 'evo' })]],
+    ['box', at('p1', {}, { edit: 'item' })],
+    ['dex', ['133', '25', '134', '151'].map(at => ({ at }))],
+    ['mart', ['thunder-stone', 'water-stone', 'rare-candy', 'lucky-egg', 'linking-cord'].map(at => ({ at }))],
+    ['region', [{ at: 'kanto' }, { at: 'johto' }]],
+  ]
+  const wrong = new Set<string>()
+  let count = 0
+  for (const [party, save] of Object.entries({ full, pair })) {
+    const of = deskFor(save)
+    const news = by.map(more => deskFor({ ...save, ...more }))
+    for (const [to, states] of pages.filter(([to]) => save === full || to === 'box'))
+      for (const more of states) {
+        const enter = async (id: string, now: Desk) => {
+          afresh({ to } as any, of)
+          windows.set(more as any)
+          wait(100)
+          shell!.ui.isByKeys = true
+          shell!.ui.go(id, cx)
+          desk = now
+          wait(300)
+          await soon()
+          wait(50)
+          const [tab, was] = [windows.tab, windows.s.at]
+          keys('enter')
+          const { ask, edit, at } = windows.s as { ask?: string; edit?: string; at: string }
+          const isHere = windows.tab === tab
+          // Whom a filter leaves, or a way to all of the box begins with, is as it is by then.
+          const isAny = (isHere && at === was) || /^(only|free)-|^see-box$/.test(id)
+          return JSON.stringify([wanted(), ask, edit, isHere ? '' : windows.tab, isAny ? '' : at])
+        }
+        const NOTHING = [undefined, 'item', 'evo'].map(edit => JSON.stringify([[], undefined, edit, '', '']))
+        afresh({ to } as any, of)
+        windows.set(more as any)
+        wait(100)
+        for (const { id, press } of shell!.ui.stops) {
+          if (!press || /^(list|shut|tab-.*)$/.test(id)) continue
+          const meant = await enter(id, of)
+          for (const [i, now] of news.entries()) {
+            const did = await enter(id, now)
+            count++
+            // Off for the one that leads: it does the same once another does.
+            if (!NOTHING.includes(did) && did !== meant && id !== 'lead')
+              wrong.add(`${party} ${to} ${JSON.stringify(more)} ${id}, news ${i}: ${did}, not ${meant}`)
+          }
+        }
+      }
+  }
+  assert.ok(count > 1500, `${count}`)
+  assert.deepEqual([...wrong], [])
+})
+
 test('for the e2e tests, two presses with the pointer at one spot are a double click, whatever lies there', t => {
   inFullBox(t)
   const pressed = (how: string) => {
@@ -1627,7 +1706,8 @@ test('for the e2e tests, two presses with the pointer at one spot are a double c
     wait(100)
     return wanted().map(act => (act as any).out)
   }
-  assert.deepEqual([pressed('swap-1,swap-2'), pressed('swap-1,swap-2@swap-1')], [['p1', 'p2'], ['p1']])
+  // By their place too.
+  assert.deepEqual([pressed('swap-1,swap-2'), pressed('swap-p1,swap-p2@swap-p1')], [['p1', 'p2'], ['p1']])
   // A click on a card between them ends it.
   afresh({ to: 'mart', tab: 'Stones', at: 'fire-stone' } as any, SCENES.kanto.desk!)
   playDesk('press', 'main')

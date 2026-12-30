@@ -117,7 +117,7 @@ export default async function (box) {
     await key('enter')
     await desk(d => d.at === 'list' && d.s.at === 'b93')
     await key('enter')
-    await desk(d => d.at === 'swap-2')
+    await desk(d => d.at === 'swap-p2')
     await look('window-box-preview')
     await key('escape')
     await desk(d => d.at === 'list' && d.s.q === 'mochi')

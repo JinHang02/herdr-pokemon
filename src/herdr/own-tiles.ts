@@ -116,19 +116,21 @@ export function waysOf(m: MonDetail, a: Actions): Way[] {
         )
       return later(isHeldBack ? HELD_BACK : sentence(how))
     }
+    // By what it leads to: the order is another once an item is gone from the Bag.
+    const grow = `grow-${into.number}-${into.form}${used ? `-${used.id}` : ''}`
     const offer = a.grow[at]
     if (offer)
       return offer.off
         ? {
             ...next,
-            id: `grow-${at}`,
+            id: grow,
             offer,
             state: 'later',
             label: `Evolves into ${name} ${how.replace('evolves ', '')}`,
           }
         : {
             ...next,
-            id: `grow-${at}`,
+            id: grow,
             offer,
             state: 'now',
             label: `Evolve into ${name}${used ? `. Uses your ${used.name}` : ''}`,
@@ -137,7 +139,7 @@ export function waysOf(m: MonDetail, a: Actions): Way[] {
     if (lack >= 0)
       return {
         ...next,
-        id: `lack-${lack}`,
+        id: `lack-${used!.id}`,
         offer: a.lacks[lack]!,
         state: 'buy',
         label: `Buy ${used!.name} in the Mart. ${sentence(how).slice(0, -1)} into ${name}`,
@@ -404,6 +406,7 @@ function itemTile(hands: Box, m: MonDetail, a: Actions, { width, height, isSide 
       : verb(ui, 'Take')
   return tile(ui, {
     id: 'item',
+    about: held?.id,
     label,
     onPress: deal.onPress,
     ...(off ? { off } : {}),
@@ -608,10 +611,11 @@ export function gifts(hands: Box, m: Mon, a: Actions): Element {
       },
     })
   }
+  // Each by its item: the Bag may be another by the time of the press.
   const list = a.gifts.map((gift, i) => {
     const { id, name, count } = a.givable[i]!
     const face = numbered(ui, pictureOf(ui, itemPicture(hands, id, picture), picture), picture, count)
-    return one(`gift-${i}`, name, `Give ${gift.label}. ${doesOf(id)}`, face, gift, true)
+    return one(`gift-${id}`, name, `Give ${gift.label}. ${doesOf(id)}`, face, gift, true)
   })
   const shop = h_flex()
     .size(picture)

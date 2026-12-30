@@ -94,6 +94,8 @@ export const ring = (radius        , colour       , border = 0) =>
 
                      
             
+                      
+                            
                                    
                
               
@@ -117,12 +119,12 @@ export const ring = (radius        , colour       , border = 0) =>
 export function pressable(
   ui    ,
   el         ,
-  { id, label, onPress, off, group, isOn, radius, isQuick, onKey, ...how }       ,
+  { id, about, label, onPress, off, group, isOn, radius, isQuick, onKey, ...how }       ,
 )          {
   const press      = cx => {
     if (!off) ui.fire(onPress, cx, isQuick)
   }
-  ui.stop({ id, press, ...(onKey ? { onKey } : {}), ...(group ? { group, isOn: isOn === true } : {}) })
+  ui.stop({ id, about, press, ...(onKey ? { onKey } : {}), ...(group ? { group, isOn: isOn === true } : {}) })
   return el
     .id(id)
     .relative()

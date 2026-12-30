@@ -207,15 +207,15 @@ test('Evolve names what it leads to, whatever a stone could do too', () => {
   const three = [inParty('p0', 'slowpoke', 37), ...save.party.slice(1)]
   const desk = deskFor({ ...save, party: three, dex: { ...save.dex, ...seen } })
   const { parts, press } = drawn(party, desk, at(desk))
-  assert.deepEqual(parts.get('grow-0').accessibility_label, ['Evolve into Slowbro'])
-  assert.deepEqual(press('grow-0'), { set: { ask: 'evolve 80 regular' } })
+  assert.deepEqual(parts.get('grow-80-regular').accessibility_label, ['Evolve into Slowbro'])
+  assert.deepEqual(press('grow-80-regular'), { set: { ask: 'evolve 80 regular' } })
 })
 
 test('the keyboard is with the one chosen once the part that had it is gone', () => {
   const s = at(kanto, { at: 'p1' })
   const { ui } = drawn(party, kanto, s)
-  ui.at = 'grow-0'
-  ui.stops = ui.stops.filter(stop => stop.id !== 'grow-0')
+  ui.at = 'aim'
+  ui.stops = ui.stops.filter(stop => stop.id !== 'aim')
   ui.settle(null)
   drawn(party, kanto, s, undefined, null, undefined, ui)
   assert.equal(ui.at, 'p1')

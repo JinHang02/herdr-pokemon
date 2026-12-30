@@ -195,7 +195,7 @@ test('every species and form in the party fits its small card in the Box, and it
     const desk = deskFor({ ...SAVES.kanto, party: members, box: [boxed('it', 'pidgey', 100)] })
     const { parts, ui } = page('box', desk, 'it', SIZES[(i / 3) % 4]!)
     for (const [n, m] of desk.party.entries()) {
-      const { accessibility_label: says } = parts.get(`swap-${n}`)
+      const { accessibility_label: says } = parts.get(`swap-p${n}`)
       // And its card holds its picture, name and level.
       const card = parts.get(`p${n}`)
       const { h } = lay(card.kids[0], (ui.sideWidth - (ui.size.isSmall ? 28 : 44) - 16) / 3, [])
@@ -236,7 +236,7 @@ for (const view of ['party', 'box'] as const) {
       [
         'ready',
         lead('charmeleon', 36),
-        'grow-0',
+        'grow-6-regular',
         /^Evolve into Charizard$/,
         'Evolve',
         { set: { ask: 'evolve 6 regular' } },
@@ -244,7 +244,7 @@ for (const view of ['party', 'box'] as const) {
       [
         'a stone in the Bag',
         lead('pikachu', 20, {}, { bag: { 'thunder-stone': 1 } }),
-        'grow-0',
+        'grow-26-regular-thunder-stone',
         /^Evolve into Raichu\. Uses your Thunder Stone$/,
         'Evolve',
         { set: { ask: 'evolve 26 regular thunder-stone' } },
@@ -252,7 +252,7 @@ for (const view of ['party', 'box'] as const) {
       [
         'no stone',
         lead('pikachu', 20),
-        'lack-0',
+        'lack-thunder-stone',
         /^Buy Thunder Stone in the Mart\. .+ into Raichu$/,
         view === 'party' ? 'Buy Thunder Stone' : 'Buy',
         { go: { to: 'mart', at: 'thunder-stone' } },
@@ -260,7 +260,7 @@ for (const view of ['party', 'box'] as const) {
       [
         'a trade',
         lead('machoke', 38),
-        'lack-0',
+        'lack-linking-cord',
         /^Buy Linking Cord in the Mart\. .+ into Machamp$/,
         view === 'party' ? 'Buy Linking Cord' : 'Buy',
         { go: { to: 'mart', at: 'linking-cord' } },

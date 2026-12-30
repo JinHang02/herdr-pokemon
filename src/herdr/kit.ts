@@ -94,6 +94,8 @@ export const ring = (radius: number, colour: Color, border = 0) =>
 
 export type Press = {
   id: string
+  /** As of a stop. */
+  about?: string | undefined
   /** What a screen reader says. */
   label: string
   onPress: Act
@@ -117,12 +119,12 @@ export type Press = {
 export function pressable(
   ui: Ui,
   el: Element,
-  { id, label, onPress, off, group, isOn, radius, isQuick, onKey, ...how }: Press,
+  { id, about, label, onPress, off, group, isOn, radius, isQuick, onKey, ...how }: Press,
 ): Element {
   const press: Act = cx => {
     if (!off) ui.fire(onPress, cx, isQuick)
   }
-  ui.stop({ id, press, ...(onKey ? { onKey } : {}), ...(group ? { group, isOn: isOn === true } : {}) })
+  ui.stop({ id, about, press, ...(onKey ? { onKey } : {}), ...(group ? { group, isOn: isOn === true } : {}) })
   return el
     .id(id)
     .relative()

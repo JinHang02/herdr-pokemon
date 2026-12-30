@@ -307,7 +307,10 @@ const evolves = (name        , { into, item }        , ways          ) =>
   `Evolve ${name}${!item && ways.filter(g => !g.item).length > 1 ? ` into ${intoName(into)}` : ''}`
 
 // Those of yours that can evolve now by a press: ready, or by an item in the Bag. `short`: under its name.
-function growthsOf(page         , desk      )                                                                         {
+function growthsOf(
+  page         ,
+  desk      ,
+)                                                                                       {
   return page.yours
     .filter(m => m.place === 'party')
     .flatMap(mon => {
@@ -318,7 +321,13 @@ function growthsOf(page         , desk      )                                   
         const label = item ? `Use ${item.name} on ${name}` : evolves(name, way, ways)
         const short = item ? `Use ${item.name}` : label === `Evolve ${name}` ? 'Evolve' : `Into ${intoName(into)}`
         const set = { ask: JSON.stringify([mon.id, into.number, into.form, item?.id]) }
-        return { mon, short, ...(item ? { item: item.id } : {}), choice: { label, ...(off ? { off } : {}), set } }
+        return {
+          mon,
+          into: `${into.number}-${into.form}`,
+          short,
+          ...(item ? { item: item.id } : {}),
+          choice: { label, ...(off ? { off } : {}), set },
+        }
       })
     })
 }
@@ -894,7 +903,7 @@ function growths(hands   , page         )                    {
   const all = growthsOf(page, desk)
   const whyOf = ({ choice }                      ) => choice.off ?? off ?? undefined
   const buttons = all.map((it, i) => () => {
-    const { choice, mon, short, item } = it
+    const { choice, mon, into, short, item } = it
     const why = whyOf(it)
     const next = all[i + 1]
     const { label, ...rest } = deal({ ...choice, ...(why ? { off: why } : {}) })
@@ -907,7 +916,7 @@ function growths(hands   , page         )                    {
         .child(
           h_flex().child(
             button(ui, {
-              id: `evolve-${i}`,
+              id: `evolve-${mon.id}-${into}${item ? `-${item}` : ''}`,
               label: isShort ? short : label,
               speech: label,
               isSmall: true,
