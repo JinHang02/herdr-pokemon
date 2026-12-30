@@ -8,7 +8,7 @@ import { FORMAT } from '../../src/herdr/shared'
 import { member } from '../game/world'
 import { seeded, world } from './far'
 
-async function shared(t: TestContext) {
+async function shared(t: TestContext, starters: object = {}) {
   const random = seeded(3)
   t.mock.method(Math, 'random', random)
   const w = world(random, new Date(2026, 11, 23, 10).getTime())
@@ -25,7 +25,7 @@ async function shared(t: TestContext) {
     journey: {
       current: 'kanto',
       tickets: ['johto'],
-      starters: { kanto: { species: 'charmander' }, johto: { species: 'chikorita' } },
+      starters: { kanto: { species: 'charmander' }, johto: { species: 'chikorita' }, ...starters },
     },
   }
   cores.put('a', { format: FORMAT, state: 'live', writers: {}, store: JSON.stringify({ save }) })
@@ -123,4 +123,15 @@ test('sailing with the strip hidden is over at once: no crossing comes when the 
   await goOn(20_000)
   await hide(false)
   assert.equal(await cover(), null)
+})
+
+test('restart over the question for a first partner, and then no: it is said where that waits', async t => {
+  const { here, goOn, asked } = await shared(t, { johto: 'due' })
+  const line = 'Your first partner waits in the Region window.'
+  await goOn(1000)
+  assert.equal(here.toasts.includes(line), false)
+  await asked(here.command('pokemon', 'restart'))
+  await asked(here.command('pokemon', 'restart no'))
+  await goOn(1000)
+  assert.equal(here.toasts.filter((text: string) => text === line).length, 1)
 })

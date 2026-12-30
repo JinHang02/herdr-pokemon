@@ -3224,7 +3224,7 @@ async function restartCommand($                 , answer        )               
   if (word === 'yes') return asked ? chooseSaveNow($, asked, 'fresh') : nothingAsked
   if (word === 'no') {
     if (!asked) return nothingAsked
-    closeDialog($)
+    putOff($)
     return 'Nothing changed: your journey goes on.'
   }
   if (word) return 'Answer with /pokemon restart yes or /pokemon restart no.'
@@ -3344,10 +3344,10 @@ function closeDialog($                 ) {
 
 // Closed by the person with nothing chosen. It comes by itself only once.
 function putOff($                 ) {
-  const isStarter = dialog?.kind === 'starter'
   isPutOff = true
   closeDialog($)
-  if (isStarter) $.ui.toast('Your first partner waits in the Region window.')
+  // `restart` may have asked over the question for one.
+  if (dueStarter(save.journey)) $.ui.toast('Your first partner waits in the Region window.')
 }
 
 function reconcileDialog($                 ) {
