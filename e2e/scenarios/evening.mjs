@@ -312,6 +312,9 @@ export default async function (box) {
       if (!at.wild)
         add(12, () => say(`pokemon-play wild ${pick(['', 'pidgey', 'shiny eevee', kind(), kind(), kind()])}`))
       add(at.wild ? 2 : 8, () => ['run', `pokemon.${pick(PAGES)}`])
+      // Now and then one comes by itself, and only that one pays.
+      if (!at.wild) add(3, () => ['later', 1_300_000])
+      if (at.wild && !at.ball) add(16, () => ['fight', upTo(3), upTo(2)])
       if (at.wild && !at.ball) add(16, () => ['throw', pick(['0.01', '0.6', '0.6 0.05', '0.99']), 5 + upTo(9)])
     }
     add(at.wild ? 3 : 6, () => say(`pokemon ${command(s)}`))
@@ -320,6 +323,8 @@ export default async function (box) {
         `pokemon-play ${pick(['night lake', 'rain', 'snow mountains', 'full moon', 'camp', 'evolve', 'faint', 'day clear meadow'])}`,
       ),
     )
+    // At rest nothing is earned and nobody walks: not for long.
+    if (at.isOff) add(8, () => say('pokemon on'))
     add(1, () => ['ask', command(s)])
     add(1, () => ['run', 'pokemon.ball'])
     add(1, () => ['hide', !isHidden])
@@ -363,7 +368,27 @@ export default async function (box) {
   const does = {
     run: line => run(line),
     // Only a row of the page that is there can be clicked.
-    choose: (tab, id) => now().desk?.tab === tab && run(`pokemon.desk choose ${id}`),
+    async choose(tab, id) {
+      // The step before may have led to another page, which is told a moment later.
+      await sleep(400)
+      if (now().desk?.tab === tab) run(`pokemon.desk choose ${id}`)
+    },
+    // Opens the moves of one of them, in as many clicks as it takes, and presses one.
+    async fight(who, move) {
+      const moves = () => (now().signs ?? []).filter(id => id.startsWith('move-'))
+      for (let n = 0; n < 8 && now().wild && !moves().length; n++) {
+        const at = now().party[who % now().party.length]
+        if (!at) return
+        run(`pokemon.click ${Math.round(at.x) + 6 + (n % 3) * 3} ${19 + (n % 2) * 3}`)
+        await sleep(400)
+      }
+      const id = moves()[move] ?? moves()[0]
+      if (!id) return
+      run(`pokemon.sign ${id}`)
+      await sleep(700)
+      if (now().said?.some(text => text.includes('Press again'))) run(`pokemon.sign ${id}`)
+      if (chance(0.7)) for (let n = 0; n < 12 && now().plays; n++) await sleep(300)
+    },
     // It takes its chances as it starts. All else keeps its own, or two would get one id.
     async throw(dice, x) {
       for (let n = 0; n < 6 && now().wild && !now().ball; n++) {
