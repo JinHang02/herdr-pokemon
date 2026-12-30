@@ -25,7 +25,8 @@ export type Act =
   | { do: 'name'; id: string; name: string }
   // An item to hold.
   | { do: 'give'; id: string; item: string }
-  | { do: 'take'; id: string }
+  // `item`: the one that was seen on it; another computer may have given it another.
+  | { do: 'take'; id: string; item?: string }
   // `level`: the one it becomes, so that a second try after a lost answer changes nothing.
   | { do: 'candy'; id: string; level: number }
   // `item`: used up for it; none for one that is ready.

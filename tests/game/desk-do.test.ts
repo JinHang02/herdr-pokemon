@@ -281,6 +281,17 @@ describe('items', () => {
     const it = did(saveOf('a', [mon('h', 'eevee', { heldItem: 'lucky-egg' })]), { do: 'take', id: 'h' })
     assert.deepEqual([it.save.bag, it.save.box![0]!.heldItem], [{ 'lucky-egg': 1 }, undefined])
   })
+  test('what another computer gave it meanwhile is not taken in the place of what was shown', () => {
+    const things = ITEMS.filter(i => i.kind === 'hold').map(i => i.id)
+    for (const shown of things)
+      for (const now of things) {
+        const s = saveOf('a', [mon('h', 'eevee', { heldItem: now })])
+        const act: Act = { do: 'take', id: 'h', item: shown }
+        if (now === shown) assert.equal(did(s, act).save.box![0]!.heldItem, undefined)
+        else refused(s, act, CHANGED)
+      }
+    refused(saveOf('a'), { do: 'take', id: 'a', item: 'everstone' }, "Eevee isn't holding anything.")
+  })
   test('a Rare Candy is one level, counts what the ledgers hold, and is eaten once', () => {
     const s = saveOf('a', box(1), { bag: { 'rare-candy': 5 } })
     s.party[0]!.xp = xpForLevel(5)

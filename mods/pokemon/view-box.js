@@ -298,7 +298,8 @@ export function actionsOf(s          , desk      )          {
     .filter((it, i) => missing.findIndex(o => o.id === it.id) === i)
     .map((it)        => ({ label: it.name + (it.when ? `, only ${it.when}` : ''), go: { to: 'mart', at: it.id } }))
   const withOff = (choice       , why         )        => (why ? { ...choice, off: why } : choice)
-  const take                    = m.held && withOff({ label: `Take ${m.held.name}`, act: { do: 'take', id } }, off.take)
+  const take                    =
+    m.held && withOff({ label: `Take ${m.held.name}`, act: { do: 'take', id, item: m.held.id } }, off.take)
   const canGrow = m.number !== null && growsByItself(m)
   const release = withOff({ label: 'Release…', isBad: true, set: { ask: 'release' } }, off.release)
   const item =
@@ -345,7 +346,7 @@ export function actionsOf(s          , desk      )          {
     ...(isIn && canGrow
       ? {
           still: isStill
-            ? { label: 'Let it evolve', act: { do: 'take', id } }
+            ? { label: 'Let it evolve', act: { do: 'take', id, item: 'everstone' } }
             : withOff({ label: 'Stop it evolving', act: { do: 'give', id, item: 'everstone' } }, m.held && off.take),
         }
       : {}),
@@ -1072,9 +1073,11 @@ export const box                        = {
     // With an empty box there is no list to choose from: the lead is shown, as right after the first partner joined.
     const lead = !desk.box.length && !monOf(desk, given.s.at) ? desk.party[0] : undefined
     // Compared are those of one kind: with another chosen, no more.
-    const { at, alike } = given.s
+    const { at, alike, aim } = given.s
     const kind = alike && monOf(desk, at)?.species !== alike ? { alike: undefined } : {}
-    return withForm(given, { ...(lead ? { at: lead.id } : {}), ...kind }, hands => {
+    // Another computer took that one out of the party, or the last one out of the box: nobody is looked for any more.
+    const gone = aim && (monOf(desk, aim)?.place !== 'party' || !desk.box.length) ? { aim: undefined } : {}
+    return withForm(given, { ...(lead ? { at: lead.id } : {}), ...kind, ...gone }, hands => {
       const { s } = hands
       const m = monOf(desk, s.at)
       if (m?.place === 'party' && AFTER_SWAP.test(ui.at)) ui.at = m.id

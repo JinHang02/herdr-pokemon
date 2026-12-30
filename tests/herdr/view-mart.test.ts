@@ -780,12 +780,28 @@ test('pressed as drawn: the stepper, the shelves, the link that evolves, and wha
     had: 0,
   })
   const thunder = () => drawn(mart, kanto, on(kanto, 'thunder-stone'))
-  assert.deepEqual((thunder().press('works-do-0') as any).set, { ask: 'use p2' })
+  assert.deepEqual((thunder().press('works-do-p2') as any).set, { ask: 'use p2' })
   // Its picture leads to it.
   assert.deepEqual((thunder().press('works-0') as any).go, { to: 'box', at: 'p2' })
   const none = drawn(mart, kanto, { ...s, q: 'zzz', at: '' })
   assert.ok(none.texts.includes('The Mart has no “zzz”') && !none.ids.includes('main'))
   assert.equal((none.press('empty') as MartPlace).q, '')
+})
+
+test('the keyboard stays on the button of one Pokémon when another computer changes the order of the party', () => {
+  for (const id of ['rare-candy', 'thunder-stone', 'lucky-egg']) {
+    const team = ['pikachu', 'eevee', 'pikachu'].map((species, i) => inParty(`m${i}`, species, 5 + i))
+    const inOrder = (party: typeof team) => having({ party, bag: { [id]: 3 } })
+    const [was, now] = [inOrder(team), inOrder([...team].reverse())]
+    const does = (desk: Desk) => {
+      // Drawn anew for each: a second press right after another counts for nothing.
+      const page = () => drawn(mart, desk, on(desk, id))
+      const buttons = page().ids.filter(part => part.startsWith('works-do-'))
+      return Object.fromEntries(buttons.map(part => [part, bare(page().press(part) as object)]))
+    }
+    assert.ok(Object.keys(does(was)).length > 0, id)
+    assert.deepEqual(does(now), does(was), id)
+  }
 })
 
 test("the games' own picture of an item is asked for its row and the large one, and drawn", () => {

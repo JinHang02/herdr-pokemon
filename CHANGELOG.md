@@ -38,6 +38,11 @@
 - EVOLVE in the menu names the form it gives, such as Weezing (Galar) with the region set to Galar, and gives that one.
 - The Bag in the menu names the form a stone gives in your region, such as Raichu (Alola).
 - When somebody on another computer takes the Pokémon you have chosen out of the shared party, the Party window says so and asks you to pick one.
+- When the Pokémon you wanted to swap leaves the party on another computer, the PC Box no longer waits for one to take its place, and Undo is back.
+- When a choice of a Pokémon's menu on the strip comes or goes because of another computer, the cursor stays on the choice it was on.
+- A choice in a window's menu that another computer has made impossible meanwhile says so. It did nothing without a word, and could ask its question later by itself.
+- Take, and Let it evolve, take only the item you saw. When another computer gave the Pokémon a different one meanwhile, nothing is taken and the window says so.
+- In the Mart the keyboard stays on the button of the same Pokémon when the order of the party changes on another computer.
 - With two of a kind, `evolve`, `give` and `nickname` ask which one, and what they suggest typing keeps the rest of what you typed.
 - `dusk lycanroc` and the other forms named like a time of day bring the Pokémon and leave the scenery alone.
 - A nickname that reads as the word shiny or as a level, such as "Shiny.", is refused, as commands could not tell it apart.

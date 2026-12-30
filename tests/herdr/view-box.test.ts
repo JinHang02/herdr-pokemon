@@ -437,7 +437,10 @@ test('the Everstone stops one that could evolve and lets it go again', () => {
     return actionsOf(at(desk, { at: 'p0' }), desk)
   }
   assert.deepEqual(holds().still, { label: 'Stop it evolving', act: { do: 'give', id: 'p0', item: 'everstone' } })
-  assert.deepEqual(holds('everstone').still, { label: 'Let it evolve', act: { do: 'take', id: 'p0' } })
+  assert.deepEqual(holds('everstone').still, {
+    label: 'Let it evolve',
+    act: { do: 'take', id: 'p0', item: 'everstone' },
+  })
   assert.equal(holds('everstone').item, undefined, 'taking it is that same press')
   const full = withLead({ heldItem: 'lucky-egg' }, { ...SAVES.kanto, bag: { 'lucky-egg': 999 } })
   const { still, item } = actionsOf(at(full, { at: 'p0' }), full)
@@ -450,7 +453,7 @@ test('the Everstone stops one that could evolve and lets it go again', () => {
   const done = withLead({ species: 'vaporeon', heldItem: 'everstone' })
   assert.deepEqual(actionsOf(at(done, { at: 'p0' }), done).item, {
     label: 'Take Everstone',
-    act: { do: 'take', id: 'p0' },
+    act: { do: 'take', id: 'p0', item: 'everstone' },
   })
 })
 
@@ -504,7 +507,7 @@ test('that a Rare Candy is gone for good is said while it is pointed at or has t
 
 test('items: taken from both, given in the party, only those that are held', () => {
   const lead = actionsOf(at(kanto, { at: 'p0' }), kanto)
-  assert.deepEqual(lead.item, { label: 'Take Lucky Egg', act: { do: 'take', id: 'p0' } })
+  assert.deepEqual(lead.item, { label: 'Take Lucky Egg', act: { do: 'take', id: 'p0', item: 'lucky-egg' } })
   const pikachu = actionsOf(at(kanto, { at: 'p2', edit: 'item' }), kanto)
   assert.deepEqual(pikachu.item, { label: 'Give item', set: { edit: 'item', name: undefined, alike: undefined } })
   assert.deepEqual(pikachu.gifts, [{ label: 'Lucky Egg, 1 in Bag', act: { do: 'give', id: 'p2', item: 'lucky-egg' } }])
@@ -1530,6 +1533,72 @@ test('while one is looked for to swap with, what was done to another is told all
   const undo: Act = { do: 'swap', out: 'b9', in: 'p2' }
   await it.answer(swapped(now, 'p2', 'b9'), { text: 'It joined!', undo })
   assert.deepEqual([it.s.aim, it.line, it.w.line().canUndo, it.w.undo?.act], [undefined, 'It joined!', true, undo])
+})
+
+test('whose place somebody was to take has left the party on another computer: nobody is picked for it, and Undo is back', async () => {
+  for (const [name, desk] of DESKS)
+    for (const { id } of desk.box.length > 2 ? desk.party : []) {
+      const [chosen, joiner] = [desk.box[0]!.id, desk.box[1]!.id]
+      const without = desk.party.filter(m => m.id !== id)
+      const ways: Record<string, Desk> = {
+        swapped: swapped(desk, id, joiner),
+        released: deskWith(desk, without, desk.box),
+        'the box emptied': deskWith(desk, desk.party, []),
+      }
+      for (const [way, now] of Object.entries(ways)) {
+        const it = open(desk, { at: chosen })
+        it.w.act({ do: 'move', id: 'x', to: 'box' })
+        await it.answer(desk, { text: 'It went.', undo: { do: 'move', id: chosen, to: 'party' } })
+        it.w.set({ aim: id } as Partial<BoxPlace>)
+        it.see(now)
+        await soon()
+        clock += 10_000
+        it.see(now)
+        const what = `${name}, ${id}: ${way}`
+        assert.equal(it.s.aim, undefined, what)
+        assert.ok(!it.has('noaim'), what)
+        assert.deepEqual([it.line, it.w.line(it.isPlan).canUndo], ['It went.', true], what)
+      }
+    }
+})
+
+test('a choice of a menu that another computer has made impossible says so, and asks nothing later', async () => {
+  let count = 0
+  for (const [name, desk] of DESKS)
+    for (const tab of ['box', 'party'] as const)
+      for (const m of desk.party) {
+        const it = open(desk, { at: m.id }, [960, 640], tab)
+        // As a right click made it, before the change.
+        const asking = it.w.choices().filter(c => 'set' in c && c.set.ask)
+        // Alone in the party, and with nothing left to evolve by.
+        const alone = deskWith(desk, [{ ...m, at: 0 }], desk.box)
+        const now: Desk = {
+          ...alone,
+          detail: id => {
+            const all = alone.detail(id)
+            return all && { ...all, growth: [], off: { release: 'Your party needs at least one.' } }
+          },
+        }
+        it.see(now)
+        clock += 20_000
+        it.see(now)
+        for (const c of asking) {
+          const what = `${name}, ${tab}, ${m.id}: ${c.label}`
+          it.w.deal(c).onPress(cx)
+          it.draw()
+          assert.deepEqual([it.w.question(), it.s.ask], [null, undefined], what)
+          assert.deepEqual(
+            it.w.line(),
+            { text: 'It has changed since: look again.', isBad: true, canUndo: false },
+            what,
+          )
+          it.see({ ...desk, rev: now.rev + 1 })
+          assert.equal(it.w.question(), null, `${what}: nor once it is as it was`)
+          it.see(now)
+          count++
+        }
+      }
+  assert.ok(count > 20, `${count}`)
 })
 
 test('the first partner is picked, then chosen by its name', () => {
