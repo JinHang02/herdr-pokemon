@@ -3830,10 +3830,10 @@ async function runMenu($                 , run         , id        )            
     $,
     answer.catch((err         ) => `Couldn't do that: ${err instanceof Error ? err.message : String(err)}`),
   )
-  // A saved name closes the field; a refused one leaves it open with its text to fix.
+  // A saved name closes the field; a refused one leaves it open with its text to fix, as does one typed on meanwhile.
   const isNamed =
     run.kind === 'nickname' && view().party.find(p => p.id === id)?.nickname === (readNickname(run.name) || undefined)
-  if (isNamed && menu?.id === id && menu.screen === 'name') closeMenu($)
+  if (isNamed && menu?.id === id && menu.screen === 'name' && menu.typed === run.name) closeMenu($)
   // An evolution's screen or animation has told it already, as for a command answering late.
   if (!shownAnswers.delete(text)) $.ui.toast(text)
 }

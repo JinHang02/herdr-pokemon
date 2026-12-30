@@ -163,6 +163,34 @@ test('nothing is said of waiting for a choice that is saved soon', async t => {
   world.kill(b)
 })
 
+test('a nickname typed on while the one before is saved stays in its field on the strip', async t => {
+  const { world, b, game, kept, silence, click, press } = await opened(t)
+  const type = async (key: string) => {
+    void world.on(b, () => game.input('screen', { key }))
+    await world.advance(300)
+  }
+  await click(1)
+  press('NICKNAME')
+  await world.advance(1000)
+  for (const key of 'Bo') await type(key)
+  silence('after')
+  await type('return')
+  await type('b')
+  await world.advance(2000)
+  b.isCoreSilent = false
+  const isTold = () => b.toasts.some(text => !text.startsWith('Still working'))
+  // Left alone for a minute, the menu closes by itself.
+  for (let n = 0; n < 45 && !isTold(); n++) await world.advance(1000)
+  assert.ok(isTold())
+  assert.match(kept(), /"nickname":"Bo"/)
+  assert.ok(game.view('screen', 100, 24), 'the field is still there')
+  await type('return')
+  await world.advance(20_000)
+  assert.match(kept(), /"nickname":"Bob"/)
+  assert.equal(game.view('screen', 100, 24), null)
+  world.kill(b)
+})
+
 // Whether they rest stays with each computer, and is written first; the first write by a new version has more to save.
 test('`off` says what it did, also when another computer saved something in the same moment', async t => {
   const { world, a, b, game } = await opened(t)
