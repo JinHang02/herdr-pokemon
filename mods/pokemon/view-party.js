@@ -149,6 +149,8 @@ function big(hands     , m     , width        )          {
       .min_w(0)
       .child(small(label))
       .child(typeof value === 'string' ? small(value, p.ink).font_semibold() : value)
+  // Asked for with the card's own, or it would not be there as a drag begins.
+  pictureFor(hands, m)
   const choose = () => hands.set({ ...still(s), at: m.id })
   const el = pressable(
     ui,
