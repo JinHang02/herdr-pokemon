@@ -288,12 +288,12 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Herdr's save put aside, Claude Code's party comes again (docs/MIGRATE.md)                                      | save:133                                         | save-migrated                          | ok        |
 | Keep or fresh, for a save from before the regions                                                              | screens:49, 276                                  | screens-keep-or-fresh, screens-fresh   | ok        |
 | `keep`, `fresh`                                                                                                | journey:79, 178                                  |                                        | ok        |
-| The starter screen, by mouse and by key                                                                        | screens:267, 225                                 | screens-starter, screens-starter-asked | ok        |
+| The first partner screen, by mouse and by key                                                                  | screens:267, 225                                 | screens-starter, screens-starter-asked | ok        |
 | `choose`                                                                                                       | journey:165                                      |                                        | ok        |
-| `choose` for a starter put off: told once, then opened again, with the keys                                    | screens:197, 203, 204                            | screens-starter-later                  | ok        |
+| `choose` for a first partner put off: told once, then opened again, with the keys                              | screens:197, 203, 204                            | screens-starter-later                  | ok        |
 | `choose` for the first partner of a new player, put off                                                        | install:347                                      | install-fresh-later                    | ok        |
-| The starters of Kanto and Johto                                                                                | screens:258, 225                                 |                                        | ok        |
-| The starters of the six other regions                                                                          | region-starters.test:375, travel-regions.test:40 |                                        | unit only |
+| The first partners of Kanto and Johto                                                                          | screens:258, 225                                 |                                        | ok        |
+| The first partners of the six other regions                                                                    | region-starters.test:375, travel-regions.test:40 |                                        | unit only |
 | The first partner, the older save and the wipe drawn as the pages are: what each says, No first, ✕ puts it off | tests/herdr/ask-view.test:69, 115, 152           |                                        | unit only |
 | `restart`: no and yes                                                                                          | screens:247, 250; journey:150, 156               | screens-restart                        | ok        |
 | After it the strip is empty, also with the choice put off                                                      | journey:160                                      | journey-restarted-empty                | ok        |
@@ -453,7 +453,7 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 | Ready to evolve                                  | evolve:86                  | evolve-rays  | ok                |
 | An evolution that has happened                   | evolve:108                 | evolve-white | ok                |
 | The menu's: refused, petted, named               | menu:89, 138, 204, 244     | menu-pet     | ok                |
-| A starter, a save kept                           | screens:224, 48            |              | ok                |
+| A first partner, a save kept                     | screens:224, 48            |              | ok                |
 | An answer that comes with the box shut           | box:165                    |              | ok                |
 | A damaged save                                   | save:66                    | save-damaged | ok                |
 | None at rest, none twice                         | agents:222, save:54        |              | ok                |
@@ -472,7 +472,7 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | “Waiting for …”, and back by itself                                            | share:180, 183                 | share-waiting, share-back                  | ok        |
 | “Stop sharing”: this computer's own party, untouched                           | share:260, 265                 | share-stop, share-own                      | ok        |
 | A catch when the line goes down: kept once, or the visitor is back             | share:200                      | share-catch-lost                           | ok        |
-| A new computer still gets its first starter after it                           | share:312                      | share-new-mac                              | ok        |
+| A new computer still gets its first partner after it                           | share:312                      | share-new-mac                              | ok        |
 | “Share this party”, a restart, and “stop sharing” here                         | share:276, 277, 296, 297       | share-this, share-shared                   | ok        |
 | Each agent is paid once                                                        | share:84                       | share-agents, share-agents-both            | ok        |
 | A turn that ends while that computer is away: paid once after it               | share:240, 245                 | share-start-waiting                        | ok        |

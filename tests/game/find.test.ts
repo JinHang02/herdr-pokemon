@@ -171,7 +171,7 @@ test('find searches the party and the PC Box together, by name, shiny, level or 
   expect(find('???')).toBe('No Pokémon called "???".')
   expect(find('eevee', emptySave())).toBe('You have no Pokémon yet. /pokemon <name> picks a lead.')
   expect(find('eevee', { ...emptySave(), journey: newJourney() })).toBe(
-    'You have no Pokémon yet. To pick your partner, type: /pokemon choose',
+    'You have no Pokémon yet. To pick your first partner, type: /pokemon choose',
   )
 })
 

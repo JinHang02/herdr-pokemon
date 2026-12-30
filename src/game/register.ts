@@ -3247,13 +3247,13 @@ async function keepCommand($: EngineInterface): Promise<string> {
 async function chooseCommand($: EngineInterface, word: string): Promise<string> {
   await sync($)
   const id = dueStarter(save.journey)
-  if (!id) return save.journey.isUndecided ? KEEP_OR_FRESH_FIRST : "There's no starter to choose right now."
+  if (!id) return save.journey.isUndecided ? KEEP_OR_FRESH_FIRST : "There's no first partner to choose right now."
   const r = regionById(id)
   const species = slug(word)
   if (!species) {
     closeMart($)
     openDueDialog($)
-    return `Choose your ${r.name} starter: /pokemon choose ${starterWords(r)}`
+    return `Choose your ${r.name} first partner: /pokemon choose ${starterWords(r)}`
   }
   if (!r.starters.includes(species)) return wording.notStarter(speciesName(species), r.name, starterWords(r))
   const asked = dialog?.kind === 'starter' && dialog.region === id ? dialog : null
@@ -3326,7 +3326,7 @@ function putOff($: EngineInterface) {
   const isStarter = dialog?.kind === 'starter'
   isPutOff = true
   closeDialog($)
-  if (isStarter) $.ui.toast('Choose your partner later, in the Region window.')
+  if (isStarter) $.ui.toast('Choose your first partner later, in the Region window.')
 }
 
 function reconcileDialog($: EngineInterface) {

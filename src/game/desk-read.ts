@@ -486,7 +486,8 @@ function build(at: Standing, rev: number): Desk {
     const isFound = (name: string, i: number) =>
       nicked.has(i + 1) ||
       (isNumber
-        ? isNo(want, i + 1)
+        ? // Also as the newest games write it, with four digits.
+          isNo(want, i + 1) || (want.length <= 4 && +want === i + 1)
         : name === want ||
           // The two Nidoran have one name.
           joined(NAMES[i]!.replace(/-[fm]$/, '')) === want ||

@@ -1133,7 +1133,7 @@ test("the game's messages wait while a window is open; after it those come that 
   game.opened(false)
   assert.deepEqual(box.toasts, [])
   // Chosen in the window meanwhile, or still to be chosen.
-  const later = 'Choose your partner later, in the Region window.'
+  const later = 'Choose your first partner later, in the Region window.'
   for (const partner of [null, { region: 'johto', choices: [] }]) {
     box.later += 3000
     box.toasts.length = 0

@@ -598,8 +598,8 @@ function welcome({ ui, s, desk, go }: H): Element[] {
           button(ui, {
             id: 'partner',
             kind: 'main',
-            label: size.isNarrow ? 'Choose' : 'Choose your partner',
-            speech: 'Choose your partner',
+            label: size.isNarrow ? 'Choose' : 'Choose your first partner',
+            speech: 'Choose your first partner',
             onPress,
           }),
         ),

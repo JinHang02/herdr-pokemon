@@ -58,7 +58,9 @@ const partyStored = (w: { store: Map<string, unknown> }) => (w.store.get('save')
 
 test('a first session opens the Kanto starter choice and catches no random lead', KIT, async ($, on) => {
   const w = await begin($, on)
-  expect(await cmd($, 'pokemon', 'party')).toBe('Your party is empty. To pick your partner, type: /pokemon choose')
+  expect(await cmd($, 'pokemon', 'party')).toBe(
+    'Your party is empty. To pick your first partner, type: /pokemon choose',
+  )
   expect(await starterChoiceText($)).toContain('KANTO · NEW PARTNER')
   expect(partyStored(w)).toEqual([])
 })
@@ -812,7 +814,9 @@ test(
   KIT,
   async ($, on) => {
     const w = await begin($, on, undefined, ART, undefined, { isOnline: false, list: JSON.stringify(LIST) })
-    expect(await cmd($, 'pokemon', 'party')).toBe('Your party is empty. To pick your partner, type: /pokemon choose')
+    expect(await cmd($, 'pokemon', 'party')).toBe(
+      'Your party is empty. To pick your first partner, type: /pokemon choose',
+    )
     await w.clock.advance(30_000)
     // A failing download (here the test kit's own "no implementation" once the fake network refuses).
     expect(w.toasts.join('|')).toMatch(/^Pokémon: [^|]+\. Missing pictures come by themselves\.$/)

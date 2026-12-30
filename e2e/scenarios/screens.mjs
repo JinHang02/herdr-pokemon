@@ -193,7 +193,7 @@ export default async function (box) {
   key('x')
   await isShut()
   // Put off, it says once how to come back to it, and the box does that, with the keys.
-  const LATER = 'Choose your partner later, in the Region window.'
+  const LATER = 'Choose your first partner later, in the Region window.'
   await told(LATER)
   await sleep(300)
   shot('screens-starter-later')
@@ -255,7 +255,7 @@ export default async function (box) {
   await sleep(1000)
   shot('screens-restarted')
   say('pokemon choose pikachu')
-  await till(s => s.answer.includes("isn't one of Kanto's starters"))
+  await till(s => s.answer.includes("isn't one of Kanto's first partners"))
   await says('BULBASAUR')
   const ball = now()
     .hits.filter(h => h.act.pick === 1)

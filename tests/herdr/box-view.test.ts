@@ -36,7 +36,7 @@ Object.assign(globalThis, {
 // An element keeps the last arguments of each call on it, and all its children.
 const KIT = `
   const el = of => new Proxy(of, { get: (_, k) => (k === 'of' ? of : k === 'when' ? (is, then) => (is ? then(el(of)) : el(of)) : (...a) => ((of[k] = a), /^child/.test(k) && (of.kids ??= []).push(a), (typeof a[0] === 'string' && (of[k + ' ' + a[0]] = a[1])), el(of))) })
-  export const div = () => el({}), h_flex = () => el({ isRow: true }), v_flex = div, image = div, Button = { new: div }, Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: div }, svg = div, v_virtual_list = div, View = class {}
+  export const div = () => el({}), h_flex = () => el({ isRow: true }), v_flex = div, image = div, Button = { new: div }, Input = { new: div }, Scrollbar = { vertical: div }, Popup = { new: div }, svg = src => el({ src }), v_virtual_list = div, View = class {}
   export const ScrollHandle = { new: () => ({ offset: () => ({ y: 0 }), viewport_size: () => ({ height: 90 }), scroll_to_item(i) { if (this.isGone) throw new Error('released'); globalThis.herdrs.rows.push(i) }, release() { this.isGone = true } }) }
   export const VirtualListScrollHandle = ScrollHandle, PathBuilder = {}
   export const InputState = { new() {
@@ -265,6 +265,19 @@ test('Menu opens into the five pages, and stays open for a hand that slips off a
   copy.width = 200
   assert.deepEqual(draw(), ['menu', ...PAGES.toSorted()])
   assert.equal(lines(), 2)
+})
+
+test("Menu has a picture of its own, none of the five pages'", () => {
+  const { copy, parts, point, draw } = signs()
+  const pictures = () => parts().flatMap(el => JSON.stringify(el?.of ?? null).match(/icons\/\w+\.svg/g) ?? [])
+  draw()
+  assert.ok(pictures().includes('icons/menu.svg'))
+  copy.width = 300
+  point(true)
+  draw()
+  const seen = pictures()
+  assert.equal(seen.filter(p => p === 'icons/dex.svg').length, 1, 'the Pokédex page alone')
+  assert.equal(seen.filter(p => p === 'icons/menu.svg').length, 1)
 })
 
 test('the money is off a strip too narrow for it, and what was earned goes before it', () => {
