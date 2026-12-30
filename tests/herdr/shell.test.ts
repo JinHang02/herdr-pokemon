@@ -62,7 +62,7 @@ registerHooks({
 })
 const { deskState, lendArt, openDesk, playDesk, Shell, windows } = await import('../../src/herdr/shell')
 const { game } = await import('../../src/herdr/game')
-const { closeScreen, openScreen, pressKey } = await import('../../src/herdr/screen')
+const { closeScreen, openScreen, pressKey, Screen } = await import('../../src/herdr/screen')
 const { longest } = await import('../../src/herdr/cells')
 const { widthOf } = await import('../../src/herdr/look')
 const { box: fullBox } = await import('../../src/herdr/view-box')
@@ -273,6 +273,40 @@ test('after an evolution over it a window takes the keyboard again for a moment,
   taken = 0
   wait(500)
   assert.equal(taken, 0, 'then it is left where the person puts it')
+})
+
+test('a menu on the strip and an evolution come anew at another text size with the keyboard only if they had it', t => {
+  t.after(closeScreen)
+  t.mock.method(game, 'state', () => ({ menu: 'a' }))
+  for (const isFilm of [false, true]) {
+    if (isFilm) open({ to: 'box' })
+    t.mock.method(game, 'hasDesk', () => isFilm)
+    t.mock.method(game, 'view', () => ({
+      kind: 'cells',
+      element: isFilm ? 'scene' : 'menu',
+      ...(isFilm && { film: 'a' }),
+      lines: [[['~', '', '']]],
+      hits: [],
+    }))
+    for (const isTheirs of [false, true]) {
+      openScreen({ x: 0, bottom: 0 })
+      const { props } = herdr.opened.at(-1)
+      assert.equal(props.hasKeys, true, 'asked for by the person')
+      let look = () => {}
+      new Screen({ ...props, overlay: `o${herdr.opened.length}` }, {
+        focus_handle: () => ({ focus() {}, is_focused: () => isTheirs }),
+        timer: { every: (_ms: number, fn: any) => (look = () => fn(cx)) },
+      } as any)
+      if (isFilm) shell!.ui.handle.is_focused = () => false
+      for (let n = 0; n < 40; n++) ((clock += 50), look())
+      size = { width: size.width - 100, height: 820 }
+      openScreen({ x: 0, bottom: 0 })
+      assert.equal(herdr.opened.at(-1).props.hasKeys, isTheirs, `${isFilm}`)
+      closeScreen()
+      clock += 2000
+      if (isFilm) shell!.ui.handle.is_focused = () => true
+    }
+  }
 })
 
 test('what is told while an evolution plays over the window stays for its time after it', t => {
