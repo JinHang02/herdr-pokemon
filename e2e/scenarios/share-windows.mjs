@@ -88,7 +88,7 @@ export default async function (box) {
   await look('share-renamed')
   assert.equal(theirs().box.find(m => m.id === 'x7').nickname, 'Tom')
 
-  // Swapped back there: there is nothing left to undo here.
+  // Swapped back there: there is nothing left to undo here, and the line with Undo goes.
   await ask('choose', 'x5')
   await ask('press', 'swap-0')
   await isThere('another swap', s => s.party[0].id === 'x5')
@@ -98,9 +98,8 @@ export default async function (box) {
     const at = s.box.findIndex(m => m.id === 'a')
     ;[s.party[0], s.box[at]] = [s.box[at], s.party[0]]
   })
-  await ask('press', 'undo')
-  await desk(d => !d.isWaiting && /^Can't undo/.test(d.line.text) && !d.line.canUndo)
-  await look('share-undo-refused')
+  await slowly(d => !d.isWaiting && !d.line.canUndo && !d.line.text)
+  await look('share-undo-gone')
   assert.equal(party(), 'a,b,c')
 
   // Released there while it is chosen here.

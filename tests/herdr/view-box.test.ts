@@ -1580,7 +1580,9 @@ test('whose place somebody was to take has left the party on another computer: n
         const what = `${name}, ${id}: ${way}`
         assert.equal(it.s.aim, undefined, what)
         assert.ok(!it.has('noaim'), what)
-        assert.deepEqual([it.line, it.w.line(it.isPlan).canUndo], ['It went.', true], what)
+        // Undo goes with the one it would bring back.
+        const isLeft = now.box.length > 0
+        assert.deepEqual([it.line, it.w.line(it.isPlan).canUndo], isLeft ? ['It went.', true] : ['', false], what)
       }
     }
 })
