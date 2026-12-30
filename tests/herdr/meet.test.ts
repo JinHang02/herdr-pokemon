@@ -84,3 +84,17 @@ test('the strip hidden under an evolution that plays over a window: the window g
   await until(() => !here.glance().film, 'it ends')
   assert.equal(here.desk().party[0].species, 'vaporeon')
 })
+
+test('the strip hidden while the ball wobbles: the Bag has it used up, as nobody sees the ball', async t => {
+  const { here, saved, goOn, until, hide, inBall } = await shared(t)
+  const owned = () => here.desk().bag.find((i: any) => i.id === 'great-ball').count
+  await inBall()
+  await until(() => saved().bag['great-ball'] === 3, 'it is kept')
+  assert.equal(owned(), 4, 'the ball is still shut')
+  await hide(true)
+  await goOn(1000)
+  assert.equal(owned(), 3)
+  await hide(false)
+  await until(() => !here.glance().ball, 'the throw ends')
+  assert.equal(owned(), 3)
+})

@@ -4045,9 +4045,9 @@ function takeBall(s      , it       )       {
   return takeFromBag(s, it.ball)
 }
 // `s` with the Bag as it is shown: a ball that opened is gone at once, however long its write takes, and one still shut
-// is there, or the count would tell of the catch before the ball does. While they rest no ball is seen.
+// is there, or the count would tell of the catch before the ball does. At rest or with the strip hidden no ball is seen.
 function asShown(s      )       {
-  const isEarly = !s.isOff && catching && (catching.left ?? -1) >= 0 && isTaken(s, catching)
+  const isEarly = canScreen() && catching && (catching.left ?? -1) >= 0 && isTaken(s, catching)
   const now = opened.reduce((all, it) => (isTaken(s, it) ? all : takeFromBag(all, it.ball)), s)
   return isEarly ? { ...now, bag: { ...now.bag, [catching .ball]: (now.bag?.[catching .ball] ?? 0) + 1 } } : now
 }
@@ -4091,7 +4091,7 @@ export function look()              {
   // One that evolves is shown as it was until its screen has played, which it doesn't while the strip is hidden.
   if (looked && (doing?.do === 'evolve' || (band && screen && !screen.isPreview))) return looked.desk
   const at = whereAndWhen()
-  const balls = [chosen, wild, wild?.broke, rateNow(), phaseNow(), opened, catching]
+  const balls = [chosen, wild, wild?.broke, rateNow(), phaseNow(), opened, catching, canScreen()]
   const of = [save, extra, cash, times, works, at.now.landscape, at.now.phase, at.isFullMoon, ...balls]
   if (!looked || of.some((it, i) => it !== looked .of[i]))
     looked = { of, desk: deskOf({ save: asShown(view()), cash, ...at, ball: chosen, moment: momentNow() }) }
