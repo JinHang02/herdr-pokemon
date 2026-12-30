@@ -1,7 +1,7 @@
 // An evening nobody planned: a player who does anything, by a seed, on the strip, in the five windows and in the command
 // box, while agents work and Herdr is closed, killed and started again. After each step the save is read, and what
 // changed in it must have a cause; what is shown must be what it holds. SEED=7 is another evening, SAVE=sinnoh another
-// save, MINUTES=4 a longer one. A failure names the seed and tells the steps: PLAY=<file with them> makes the same again.
+// save, MINUTES=4 a longer one, SHARED=1 with a party that another computer keeps, which goes away and comes back. A failure names the seed and tells the steps: PLAY=<file with them> makes the same again.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -19,7 +19,7 @@ const { SPECIES } = await import('../../src/game/species-data.ts')
 const { TICKET_PRICE, TRAVEL_REGIONS } = await import('../../src/game/travel-regions.ts')
 const { seeded } = await import('../../tests/herdr/world.ts')
 
-const { SEED = '1', SAVE, MINUTES = '1.3', PLAY } = process.env
+const { SEED = '1', SAVE, MINUTES = '1.3', PLAY, SHARED } = process.env
 const SPRITES = new URL('../.cache/sprites/regular/', import.meta.url)
 // Whose pictures earlier runs brought: it plays without the net then, and one in ten is somebody it can't show.
 const known = fs.existsSync(SPRITES) ? fs.readdirSync(SPRITES).filter(name => Object.hasOwn(SPECIES, name)) : []
@@ -52,6 +52,12 @@ const ODD = {
     box: Array.from({ length: MAX_BOX - 1 }, (_, i) => boxed(`b${i}`, ALL[(i * 7) % 905], 1 + (i % 100))),
     bag: { 'ultra-ball': 40, 'rare-candy': 30, 'lucky-egg': 998 },
   }),
+  crammed: saveOf({
+    party: trio,
+    box: Array.from({ length: MAX_BOX }, (_, i) => boxed(`b${i}`, ALL[(i * 11) % 905], 1 + (i % 100))),
+    bag: Object.fromEntries(GOODS.map(id => [id, 999])),
+    money: 5_000_000,
+  }),
   old: {
     version: 1,
     party: [
@@ -64,10 +70,11 @@ const ODD = {
 }
 const names = Object.keys(ODD)
 const name = SAVE ?? names[Number(SEED) % names.length]
-export const store = { save: ODD[name] }
+const OWN = saveOf({ party: [inParty('own', 'pidgey', 20)] })
+export const store = { save: SHARED ? OWN : ODD[name] }
 const NOWHERE = 'http://127.0.0.1:9'
 export const vars = { ...noon, ...(KINDS === known && { HTTPS_PROXY: NOWHERE, https_proxy: NOWHERE }) }
-export const cap = Number(MINUTES) * 60_000 + 45_000
+export const cap = Number(MINUTES) * 60_000 + (SHARED ? 100_000 : 45_000)
 
 // Large pictures for the windows, all alike.
 function picture() {
@@ -96,8 +103,7 @@ const holds = (is, what) => {
 }
 
 // What the save file holds, with what the agents earned beside it.
-function read(file) {
-  const raw = JSON.parse(fs.readFileSync(file, 'utf8'))
+function read(raw) {
   const save = loadSave(raw.save, raw.journey)
   const ledgers = Object.fromEntries(
     Object.entries(raw)
@@ -174,8 +180,9 @@ function judge(a, b, may) {
     let xp = m.xp - was.xp
     holds(xp >= 0, `${m.id} lost ${-xp} XP`)
     const isIn = of => of.party.some(o => o.id === m.id)
-    // A candy makes it the next level, whatever it had towards it.
-    if (used['rare-candy'] && xp > 0 && xpForLevel(level(was.xp) + 1) + work === m.xp) {
+    // A candy makes it the next level, whatever it had towards it; what was earned came before that or after it.
+    const candied = [xpForLevel(level(was.xp) + 1) + work, xpForLevel(level(was.xp + work) + 1)]
+    if (used['rare-candy'] && xp > 0 && candied.includes(m.xp)) {
       used['rare-candy']--
       xp = work
       did.push('candy')
@@ -300,6 +307,10 @@ export default async function (box) {
         `pokemon.desk key ${pick(['tab', 'tab', 'enter', 'enter', 'up', 'down', 'left', 'right', 'home', 'end', 'pagedown', 'escape', 'backspace', 'cmd-z', 'space'])}`,
       ])
       add(3, () => ['type', word()])
+      // A fight goes on under the window.
+      if (!at.wild) add(2, () => pick([['later', 1_300_000], say(`pokemon-play wild ${kind()}`)]))
+      else add(5, () => ['fight', upTo(3), upTo(2), pick([1, 8])])
+      if (tab === 'region') add(8, () => ['run', 'pokemon.desk press main'])
       add(3, () => ['run', 'pokemon.desk press shut'])
       add(1, () => ['run', `pokemon.${tab}`])
     } else if (at.lines?.length) {
@@ -325,7 +336,7 @@ export default async function (box) {
       add(at.wild ? 2 : 8, () => ['run', `pokemon.${pick(PAGES)}`])
       // Now and then one comes by itself, and only that one pays.
       if (!at.wild) add(3, () => ['later', 1_300_000])
-      if (at.wild && !at.ball) add(16, () => ['fight', upTo(3), upTo(2)])
+      if (at.wild && !at.ball) add(16, () => ['fight', upTo(3), upTo(2), pick([1, 1, 8])])
       if (at.wild && !at.ball) add(16, () => ['throw', pick(['0.01', '0.6', '0.6 0.05', '0.99']), 5 + upTo(9)])
     }
     add(at.wild ? 3 : 6, () => say(`pokemon ${command(s)}`))
@@ -341,6 +352,26 @@ export default async function (box) {
     add(1, () => ['hide', !isHidden])
     add(1, () => ['zoom', pick([-3, 0, 0, 4, 9])])
     add(1, () => ['theme', pick(['paper', 'atom-one-dark'])])
+    add(at.wild || at.desk ? 3 : 1, () => [
+      'look',
+      pick(['paper', 'atom-one-dark']),
+      pick([0, 80, 100, 175, 400]),
+      pick([-3, 0, 4, 9]),
+    ])
+    if (den)
+      add(3, () => [
+        'away',
+        Array.from({ length: upTo(5) }, () =>
+          pick([
+            ['run', 'pokemon.desk press swap-0'],
+            ['run', 'pokemon.desk press main'],
+            ['run', `pokemon.${pick(PAGES)}`],
+            ['run', `pokemon.sign ${pick(['menu', 'shop', 'move-0'])}`],
+            ['agent', upTo(3), 'next'],
+            ['run', 'pokemon.desk key cmd-z'],
+          ]),
+        ),
+      ])
     add(1, () => ['later', pick([60_000, 300_000, 1_300_000, 3_600_000, 7 * 3_600_000, 26 * 3_600_000])])
     add(1, () => ['resize', pick([0, 80, 100, 175, 400])])
     add(agents.length ? 4 : 2, () => [
@@ -356,6 +387,7 @@ export default async function (box) {
   const art = `${app}/data/pokemon/claude-code-pokemon/art`
   fs.mkdirSync(art, { recursive: true })
   for (let n = 1; n <= 905; n++) fs.writeFileSync(`${art}/${n}.png`, PICTURE)
+  const den = SHARED ? box.second() : null
   const again = async begin => {
     vars.POKEMON_E2E = box.env.POKEMON_E2E = String(ahead)
     const { startedAt } = now()
@@ -377,6 +409,24 @@ export default async function (box) {
     for (const pid of box.pids()) if (isWindow(String(pid))) process.kill(pid, 'SIGKILL')
   }
   const does = {
+    // The computer that keeps the party goes in the middle of all this, and comes back.
+    async away(steps) {
+      if (!den) return
+      den.cut()
+      for (const [how, ...what] of steps) {
+        await does[how](...what)
+        await sleep(250)
+      }
+      await till(s => s.trouble, 40_000)
+      den.mend()
+      await till(s => !s.trouble, 40_000)
+    },
+    // The look of all changes in one moment.
+    look(name, px, to) {
+      this.theme(name)
+      this.resize(px)
+      this.zoom(to)
+    },
     run: line => run(line),
     // Only a row of the page that is there can be clicked.
     async choose(tab, id) {
@@ -384,21 +434,22 @@ export default async function (box) {
       await sleep(400)
       if (now().desk?.tab === tab) run(`pokemon.desk choose ${id}`)
     },
-    // Opens the moves of one of them, in as many clicks as it takes, and presses one.
-    async fight(who, move) {
-      const moves = () => (now().signs ?? []).filter(id => id.startsWith('move-'))
-      for (let n = 0; n < 8 && now().wild && !moves().length; n++) {
-        const at = now().party[who % now().party.length]
-        if (!at) return
-        run(`pokemon.click ${Math.round(at.x) + 6 + (n % 3) * 3} ${19 + (n % 2) * 3}`)
-        await sleep(400)
+    // Opens the moves of one of them, in as many clicks as it takes, and presses one, so many times or until it is over.
+    async fight(who, move, times = 1) {
+      const signs = () => (now().signs ?? []).filter(id => id.startsWith('move-'))
+      for (let n = 0; n < times * 3 && now().wild && times; n++) {
+        if (!signs().length) {
+          const at = now().party[(who + n) % now().party.length]
+          if (!at) return
+          run(`pokemon.click ${Math.round(at.x) + 6 + (n % 3) * 3} ${19 + (n % 2) * 3}`)
+          await sleep(400)
+          continue
+        }
+        times--
+        run(`pokemon.sign ${signs()[move] ?? signs()[0]}`)
+        await sleep(700)
+        if (times || chance(0.7)) for (let i = 0; i < 12 && now().plays; i++) await sleep(300)
       }
-      const id = moves()[move] ?? moves()[0]
-      if (!id) return
-      run(`pokemon.sign ${id}`)
-      await sleep(700)
-      if (now().said?.some(text => text.includes('Press again'))) run(`pokemon.sign ${id}`)
-      if (chance(0.7)) for (let n = 0; n < 12 && now().plays; n++) await sleep(300)
     },
     // It takes its chances as it starts. All else keeps its own, or two would get one id.
     async throw(dice, x) {
@@ -469,7 +520,13 @@ export default async function (box) {
     let why = ''
     let s
     for (const end = Date.now() + 12_000; ; await sleep(120)) {
-      s = read(file)
+      s = read(JSON.parse(fs.readFileSync(file, 'utf8')))
+      if (den) {
+        // Rest and size are each computer's own.
+        const { size, isOff } = s.save
+        s = read(den.store())
+        Object.assign(s.save, { size, isOff })
+      }
       const at = now()
       const [shown, held] = [at.party ?? [], s.party].map(p =>
         p.map(m => `${m.id} ${m.species} ${m.level ?? level(m.xp)}`).join(),
@@ -497,25 +554,40 @@ export default async function (box) {
     holds(!bad, `it says: ${bad}`)
     return s
   }
-  // A drawing that Herdr stopped, and what a timer threw. A busy Mac holds Herdr up now and then: the game starts anew
-  // then and says so, and has to go on as if nothing had been.
-  const heard = () => {
+  // A drawing that Herdr stopped, and what a timer threw. A busy Mac holds Herdr up once: the game starts anew then and
+  // says so, and has to go on as if nothing had been. Twice in an evening, it is the game that takes too long.
+  const heldUp = []
+  const heard = step => {
     const log = box.log()
     const news = log
       .slice(logged)
       .split('\n')
       .filter(line => /ERROR|Pokémon: /.test(line))
+      // A payment that was on its way as the other computer went: it is owed, and made again.
+      .filter(line => step[0] !== 'away' || !line.includes("the shared party can't be used now (unavailable)"))
     const isHeldUp = line => line.includes('was held up for so long')
     logged = log.length
     const bad = news.filter(line => !isHeldUp(line))
     holds(!bad.length, bad.join('; '))
-    return news.length ? ['held up'] : []
+    if (!news.length) return []
+    heldUp.push(`${made.length - 1} ${JSON.stringify(step)}, longest ${JSON.stringify(now().longest)}`)
+    console.log(`held up at step ${heldUp.at(-1)}`)
+    holds(news.length === 1 && heldUp.length === 1, `held up ${heldUp.length} times: ${heldUp.join('; ')}`)
+    return ['held up']
   }
 
   await till(s => s.startedAt)
   run('pokemon.watched yes')
   shot('evening')
-  await till(s => s.party && s.isDrawn, 30_000)
+  if (den) {
+    den.put({ format: 1, state: 'live', writers: {}, store: JSON.stringify({ save: ODD[name] }) })
+    await again(async () => {
+      await box.quit()
+      fs.writeFileSync(file, JSON.stringify({ ...store, shared: { id: den.id, name: 'den' } }))
+      await box.start()
+    })
+  }
+  await till(s => s.party && s.isDrawn && !s.trouble, 30_000)
   run('space.new', { name: 'e2e', folder: home, argv: ['/bin/cat'] })
   let was = await agrees()
   for (const m of was.all) if (m.nickname) may.names.add(m.nickname)
@@ -564,7 +636,7 @@ export default async function (box) {
         holds(settings(was) === settings(is), `after a start: ${settings(was)}, now ${settings(is)}`)
         did.push(how)
       }
-      did.push(...heard())
+      did.push(...heard(step))
       const { ticks, isDrawn, isOff, desk, screen } = now()
       if (ticks !== moved.ticks || !isDrawn || isOff || desk || screen || isHidden) moved = { ticks, at: Date.now() }
       holds(Date.now() - moved.at < 10_000, 'the strip has stood still for 10 s')
@@ -576,7 +648,11 @@ export default async function (box) {
       if (process.env.LOG) run('pokemon.timed')
       was = is
     }
-    console.log(`evening ${SEED} on ${name}: ${made.length} steps, ${JSON.stringify(met)}, work not paid ${may.work}`)
+    const own = den && read(JSON.parse(fs.readFileSync(file, 'utf8'))).all.map(m => m.id)
+    holds(!den || own.join() === 'own', `the party of this computer is ${own}`)
+    console.log(
+      `evening ${SEED} on ${name}${den ? ', shared' : ''}: ${made.length} steps, ${JSON.stringify(met)}, work not paid ${may.work}`,
+    )
   } catch (err) {
     shot('evening-wrong')
     console.log(`evening ${SEED} on ${name}, step ${made.length - 1} ${JSON.stringify(made.at(-1))}`)
