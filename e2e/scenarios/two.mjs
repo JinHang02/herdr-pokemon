@@ -611,7 +611,7 @@ export default async function (box) {
           isCut: blow === 'den gone',
           known,
         })
-        Object.assign(p, { toasted: toasts.length, before: desk?.line.text })
+        Object.assign(p, { toasted: toasts.length, before: desk?.line.text, stood: desk?.line.text })
       }
       if (LOG) console.log(`${round} ${ops.map(o => o.say).join(' + ')}${blow ? `; ${blow}` : ''}`)
       // What the fixed line says goes after some seconds.
@@ -659,8 +659,11 @@ export default async function (box) {
         if (p.told && p.told === p.stands) p.told = p.before ?? p.told
         if (p.isBlown && !SAVED.test(p.told) && !NOT_MADE.test(p.told)) p.told = null
         const { isAct, say } = ops[both.indexOf(p)]
-        if (isAct && !p.told && !p.answer && !p.isBlown && !say.includes('"sail"'))
-          throw new Wrong(`${p.name} was told nothing`)
+        if (isAct && !p.told && !p.answer && !p.isBlown && !say.includes('"sail"')) {
+          // Or the same refusal twice, gone from the screen again while the other's Herdr came back.
+          if (p.isCut || !p.stood) throw new Wrong(`${p.name} was told nothing`)
+          p.told = p.stood
+        }
         if (p.answer) p.told = p.answer
         // Another word took its place: that the one chosen here is gone.
         // It may be off the screen again by now.
