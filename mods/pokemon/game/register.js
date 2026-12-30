@@ -4738,7 +4738,12 @@ export const register           = on => {
     }
     const rows = budget + headroom
     if (!band || band.columns !== columns || band.lefts !== lefts)
-      status = { ...status, actors: setApart(status.actors, widths, columns) }
+      status = {
+        ...status,
+        actors: setApart(status.actors, widths, columns),
+        // The fire in the new middle, or its old seats would bring them over each other again.
+        ...(status.camp && { camp: { t: status.camp.t } }),
+      }
     status = keepWildIn(status, total, wild?.left.width ?? 0)
     band = { columns, rows, total, lefts }
     isButtonHidden = isVisited()

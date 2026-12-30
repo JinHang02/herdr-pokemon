@@ -499,7 +499,7 @@ export function roomOf(i        , actors         , widths          , width      
 }
 
 /**
- * All inside a strip that has changed, or whose Pokémon have, and off each other at once, in the same order. If anyone
+ * All inside a strip that has changed, or whose Pokémon have, and off each other at once, by their middles. If anyone
  * has to move for it, nobody goes on to where it was walking before.
  */
 export function setApart(actors         , widths          , width        )          {

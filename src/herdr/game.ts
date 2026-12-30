@@ -274,9 +274,12 @@ async function earn(xp: number, isWork: boolean, commit?: string) {
   if (isNew) tell('agent.earn', { xp, isWork })
 }
 // Its own party too: what was still owed when this computer stopped using another's.
-// With the computer that keeps it gone meanwhile it stays owed, and the strip tells whom the game waits for.
+// With the computer that keeps it gone meanwhile it stays owed, and the strip tells whom the game waits for. Where that
+// can be read all the while nothing would tell but the log.
 const pay = () =>
-  void owed.see(engine && !away ? (home?.on ?? 'here') : null).catch(err => void (err instanceof Away || logged(err)))
+  void owed
+    .see(engine && !away ? (home?.on ?? 'here') : null)
+    .catch(err => void ((err instanceof Away && (away || isDoubted)) || logged(err)))
 // The last mood told of: one from before the game was there is told again.
 let mood: { mood: string; since?: number } | undefined
 const feed = createFeed({

@@ -31,6 +31,7 @@ export function createCores(...ids: string[]) {
     refuseNext: false,
     // Every write is refused, for no reason the mod knows.
     isRefusing: false,
+    refusesAs: 'internal',
     // Runs before each write is looked at, by the machine that asks.
     beforeSet: async (_by: string, _value: any) => {},
     asked: [] as string[],
@@ -58,7 +59,7 @@ export function createCores(...ids: string[]) {
       cores.asked.push(method)
       const refuse = (kind: string) => answer({ jsonrpc: '2.0', id, error: { message: 'no', data: { kind } } })
       if (method === 'doc.set') await cores.beforeSet(me, params.value)
-      if (method === 'doc.set' && cores.isRefusing) return refuse('internal')
+      if (method === 'doc.set' && cores.isRefusing) return refuse(cores.refusesAs)
       const on = params.on ?? me
       if (!ids.includes(on) || cores.forgotten.includes(on)) return refuse('machine_unknown')
       if (cores.isDown && on !== me) return refuse('unavailable')

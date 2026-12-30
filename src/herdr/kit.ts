@@ -1460,6 +1460,8 @@ export type ArtProps = {
   /** Over the name: a number, or a link. */
   over?: string
   onOver?: Act
+  /** What a screen reader says for it, where that is more. */
+  overSays?: string
   name: string
   types?: PokemonType[]
   /** What the sign of one of them is, where it isn't the type of who is shown. */
@@ -1618,7 +1620,14 @@ export function artwork(ui: Ui, art: ArtProps): Element {
                     h_flex()
                       .h(24)
                       .child(
-                        button(ui, { id: 'over', label: art.over!, kind: 'link', ink: paint.ink, onPress: art.onOver }),
+                        button(ui, {
+                          id: 'over',
+                          label: art.over!,
+                          speech: art.overSays,
+                          kind: 'link',
+                          ink: paint.ink,
+                          onPress: art.onOver,
+                        }),
                       )
                   : div().text_size(size.text.strong).font_semibold().child(art.over!),
               )

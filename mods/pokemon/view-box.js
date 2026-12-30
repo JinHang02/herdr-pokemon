@@ -907,7 +907,7 @@ function right(hands     , m                       , a                     )    
     paint: paintOf(m.types, ui.p.isDark),
     picture: pictureFor(hands, m, ui.size.isSmall ? 123 : 208),
     over: dex ? overOf(ui, m) : 'From a newer version',
-    ...(dex ? { onOver: hands.deal(dex).onPress } : {}),
+    ...(dex ? { onOver: hands.deal(dex).onPress, overSays: `${m.kind}, No. ${no(m.number )}` } : {}),
     name: m.name,
     types: m.types,
     facts: [

@@ -138,6 +138,24 @@ test('a new zoom leaves nobody over another where there is room, in a fight too'
   }
 })
 
+test('a new width in the middle of a camp leaves nobody over another where there is room', KIT, async ($, on) => {
+  const { w, strip } = await open($, on)
+  const redraw = async (columns: number) => {
+    await strip.redraw({ maxRows: 14, bodyColumns: columns })
+    const { layers } = (await strip.find({ type: 'Raster' })).props.scene as Layers
+    const party = layers.filter(l => l.who >= 2).map(l => [l.left, l.left + l.img.width] as const)
+    party.sort((a, b) => a[0] - b[0])
+    return Math.min(...party.slice(1).map(([left], i) => left - party[i]![1]))
+  }
+  await redraw(200)
+  await cmd($, 'pokemon-play', 'camp')
+  for (const columns of [110, 200, 110]) {
+    await redraw(columns)
+    await w.clock.advance(2000)
+    expect(await redraw(columns)).toBeGreaterThan(-1)
+  }
+})
+
 test("the money's corner is the party's too where they would stand over each other beside it", KIT, async ($, on) => {
   await begin($, on, { ...emptySave(), party: three }, solid('255;0;0', 8, 15))
   await cmd($, 'pokemon', 'party')

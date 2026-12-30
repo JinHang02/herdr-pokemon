@@ -398,17 +398,20 @@ describe('exactly once', () => {
       }
     })
 
-  test('refused for a reason the game does not know, it is owed, and the log says so', async t => {
-    const errors = t.mock.method(console, 'error', () => {}).mock
-    const b = await herdr(using())
-    await b.pass(5000)
-    cores.isRefusing = true
-    await b.turn()
-    assert.match(errors.calls.map(({ arguments: [text] }) => text).join(), /Herdr's core refused doc\.set: internal/)
-    cores.isRefusing = false
-    await b.pass(20_000)
-    assert.deepEqual(paidIn(theirs()), pay(2))
-  })
+  for (const as of ['internal', 'unavailable'])
+    test(`only what is written refused, as ${as}: it is owed, and the log says so`, async t => {
+      const errors = t.mock.method(console, 'error', () => {}).mock
+      const b = await herdr(using())
+      await b.pass(5000)
+      Object.assign(cores, { isRefusing: true, refusesAs: as })
+      await b.turn()
+      await b.pass(60_000)
+      assert.equal(b.game.trouble(), null)
+      assert.ok(errors.calls.length > 0, 'nobody is told')
+      Object.assign(cores, { isRefusing: false, refusesAs: 'internal' })
+      await b.pass(20_000)
+      assert.deepEqual(paidIn(theirs()), pay(2))
+    })
 
   test('days later the party still knows it, though others tidied it up meanwhile', async () => {
     const files = owing()

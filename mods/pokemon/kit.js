@@ -1460,6 +1460,8 @@ export function empty(ui    , { title, text, action }            )          {
                                             
                
               
+                                                              
+                   
               
                        
                                                                                   
@@ -1618,7 +1620,14 @@ export function artwork(ui    , art          )          {
                     h_flex()
                       .h(24)
                       .child(
-                        button(ui, { id: 'over', label: art.over , kind: 'link', ink: paint.ink, onPress: art.onOver }),
+                        button(ui, {
+                          id: 'over',
+                          label: art.over ,
+                          speech: art.overSays,
+                          kind: 'link',
+                          ink: paint.ink,
+                          onPress: art.onOver,
+                        }),
                       )
                   : div().text_size(size.text.strong).font_semibold().child(art.over ),
               )

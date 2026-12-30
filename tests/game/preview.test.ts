@@ -3,8 +3,10 @@ import { expect, test } from 'claude-code/testing'
 import { LANDSCAPES } from '../../src/game/backdrop'
 import { ALL_HELP, MAX_ROWS, PLAY, POKEMON, suggest } from '../../src/game/commands'
 import type { Owned } from '../../src/game/commands'
+import { findMembers } from '../../src/game/members'
 import { emptySave, level, MAX_BOX } from '../../src/game/save'
 import type { Member } from '../../src/game/save'
+import { SPECIES } from '../../src/game/species-data'
 import { begin, cmd, KIT, member } from './world'
 
 const owned = (extra: Partial<Owned> = {}): Owned => ({
@@ -144,4 +146,18 @@ test('a full PC Box is looked through a few times for its rows, not once more fo
     'eevee 2',
   ])
   expect(reads / MAX_BOX).toBeLessThan(20)
+})
+
+test('of every species and form the row says its form as the game does, and names that one when typed', () => {
+  const wrong: string[] = []
+  for (const [species, { forms }] of Object.entries(SPECIES)) {
+    const box = ['regular', ...Object.keys(forms)].map(form => member(species, { id: form, form }))
+    const labels = rows(`/pokemon release ${species}`, owned({ party: [], box })).map(r => r.label)
+    // Not those that fall off the end of a long list.
+    for (const label of labels) {
+      const found = findMembers({ ...emptySave(), box }, label, ['box'], 'release', m => level(m.xp))
+      if (/starter|gmax$/.test(label.replace(/ gmax$/, '')) || !('spot' in found)) wrong.push(label)
+    }
+  }
+  expect(wrong).toEqual([])
 })

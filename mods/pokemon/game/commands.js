@@ -6,7 +6,7 @@ import { LANDSCAPES } from './backdrop.js'
 import { dexRows } from './dex-entry.js'
 import { EVOLUTION_STYLES } from './evolution-style.js'
 import { forSale, itemName, ITEMS } from './items.js'
-import { slug } from './lookup.js'
+import { slug, toldForm } from './lookup.js'
 import { REGION_TEXT, REGION_WORDS } from './region.js'
 import { dueStarter, regionById, TICKET_PRICE, TRAVEL_REGIONS } from './travel-regions.js'
 import { displayName, formatMoney, nameOf } from './save.js'
@@ -391,7 +391,7 @@ const fixed = (typed        , words                    )               =>
   words.filter(([w]) => w.startsWith(typed)).map(([w, about]) => ({ text: w, description: about }))
 
 // A name as a command reads it back: the species, then its form (`typhlosion hisui`).
-const typedName = (m        ) => (m.form === 'regular' ? m.species : `${m.species} ${m.form}`)
+const typedName = (m        ) => (m.form === 'regular' ? m.species : `${m.species} ${toldForm(m.form)}`)
 
 // Your Pokémon whose name starts with what's typed, with its level and where it is. `list` is the places the command
 // looks in, party first then the PC box, as findMembers (members.ts) numbers them: several of one name get a row each,

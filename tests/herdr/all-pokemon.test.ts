@@ -199,12 +199,15 @@ test('with a nickname the PC Box says what each species and form is, form and al
       [1180, 755],
     ] as [number, number][]) {
       const { parts, ui } = drawn(box, desk, { ...box.start(desk), at: 'b' }, size)
-      const said = parts.get('over')?.accessibility_label?.[0] ?? ''
+      const over = parts.get('over')
+      const said = textsIn({ of: over }).join('')
       const number = String(NAMES.indexOf(species) + 1).padStart(3, '0')
       const isWhole =
         said === `${name}, No. ${number}` || said === name || (form !== 'regular' && said === formName(form))
+      const isSpoken = over?.accessibility_label?.[0] === `${name}, No. ${number}`
       const room = ui.sideWidth - (ui.size.isSmall ? 14 : 24) - 62
-      if (!isWhole || widthOf(said) * ui.size.text.strong > room) lost.push(`${n} ${name} at ${size[0]}: ${said}`)
+      if (!isWhole || !isSpoken || widthOf(said) * ui.size.text.strong > room)
+        lost.push(`${n} ${name} at ${size[0]}: ${said}`)
     }
   }
   assert.deepEqual([lost.length, lost.slice(0, 8)], [0, []])
