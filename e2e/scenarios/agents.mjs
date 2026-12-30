@@ -33,7 +33,8 @@ export default async function (box) {
   await a.says('working')
   await mood(s => s.isWorking)
   // The bubble is behind the lead: in full only when the lead is clear of both ends. Its dots come and go.
-  await till(s => s.party[0].x > 15 && s.party[0].x < s.width / 7 - 45, 25_000)
+  // It strolls there when it likes: once in a hundred runs not within 25 s.
+  await till(s => s.party[0].x > 15 && s.party[0].x < s.width / 7 - 45, 60_000)
   shot('agents-working')
   await sleep(500)
   shot('agents-working-2')
