@@ -239,7 +239,8 @@ export default async function (box) {
   const agents = []
   let moved = { ticks: -1, at: Date.now() }
   // Such as a throw that ends some steps later.
-  const may = { names: new Set(), wild: new Set(), work: 0, throws: 0, adds: [] }
+  // `lost`: how much of the work may never be paid, as its agent or the game went before it was seen, or all are at rest.
+  const may = { names: new Set(), wild: new Set(), work: 0, lost: 0, throws: 0, adds: [] }
 
   // Whatever step it is, its choices are its own: one that went another way doesn't change those after it.
   let random
@@ -612,6 +613,10 @@ export default async function (box) {
       const is = await agrees()
       const { did, work } = judge(was, is, may)
       may.work -= work
+      may.lost =
+        ['restart', 'kill'].includes(how) || what[1] === 'close' || now().isOff
+          ? may.work
+          : Math.min(may.lost, may.work)
       if (how === 'restart' || how === 'kill') {
         const order = s => [s.party, s.box].map(l => l.map(m => m.id).join()).join(' / ')
         holds(order(was) === order(is) || did.length, 'after a start they stand in another order')
@@ -632,24 +637,23 @@ export default async function (box) {
       if (process.env.LOG) run('pokemon.timed')
       was = is
     }
-    // In the end a turn that ends is paid, whatever happened before. At rest, or with nobody there, nothing is earned.
+    // In the end all work is paid, and one more turn that ends. With nobody there, nothing is earned.
     if (was.party.length) {
       run('pokemon.desk press shut')
       does.hide(false)
       run('pokemon.run pokemon on')
       if (!agents[0]) await does.agent(0)
-      const { earned } = await agrees()
-      const owed = may.work
       do await does.agent(0, 'next')
       while (agents[0].n % 2)
-      let s = was
-      for (const end = Date.now() + 20_000; s.earned < earned + 20 && Date.now() < end; await sleep(500))
-        s = await agrees()
-      holds(
-        s.earned >= earned + 20,
-        `a turn that ended was not paid: ₽${s.earned - earned}, with ${owed} XP owed before`,
-      )
-      may.work -= judge(was, s, may).work
+      const end = Date.now() + 20_000
+      do {
+        await sleep(500)
+        const is = await agrees()
+        may.work -= judge(was, is, may).work
+        may.lost = Math.min(may.lost, may.work)
+        was = is
+      } while (may.work > may.lost && Date.now() < end)
+      holds(may.work <= may.lost, `${may.work} XP of work not paid, of which ${may.lost} can be lost`)
     }
     const own = den && read(JSON.parse(fs.readFileSync(file, 'utf8'))).all.map(m => m.id)
     holds(!den || own.join() === 'own', `the party of this computer is ${own}`)
