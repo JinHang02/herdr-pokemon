@@ -27,8 +27,9 @@ export default async function (box) {
       await ask('key', 'tab')
       await desk(d => d.at !== was)
     }
+    // An Enter at once after another would be the same press again.
+    await sleep(600)
     await ask('key', 'enter')
-    // Another Enter at once would be the same press again.
     await sleep(600)
   }
   await open()

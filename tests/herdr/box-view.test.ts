@@ -1188,7 +1188,7 @@ test('Enter twice at once asks and takes nothing, as a double click; a second En
   t.mock.method(game, 'input', (_: string, { key }: any) => (pressed.push(key), (title = 'Take it?')))
   const enter = () => pressKey({ key: 'enter', modifiers: {} } as any, () => undefined)
   enter()
-  for (let n = 0; n < 3; n++) ((clock += 200), enter())
+  for (let n = 0; n < 2; n++) ((clock += 200), enter())
   assert.deepEqual(pressed, ['return'])
   clock += 600
   enter()

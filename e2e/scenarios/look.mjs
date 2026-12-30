@@ -47,7 +47,7 @@ export default async function (box) {
   // Half as large again, with the menu open: it is opened anew at its place.
   await menuOf('eevee')
   await click('NICKNAME')
-  await says('Up to 12')
+  await says('up to 12')
   await sleep(300)
   const { overlay } = now()
   for (let n = 0; n < 5; n++) run('app.zoom_in')

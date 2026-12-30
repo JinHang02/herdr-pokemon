@@ -158,7 +158,7 @@ export default async function (box) {
   await desk(d => d.tab === 'mart' && d.hasKeys)
   await one(press('shelves-stones'))
   await one(tap('choose leaf-stone'))
-  await goTo('works-0')
+  await goTo(now().desk.parts.find(p => p.startsWith('works-')))
   const before = [
     party(),
     saved()
