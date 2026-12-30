@@ -405,6 +405,25 @@ test('twins due at once evolve one screen after the other, never two at once', S
   expect(seen.filter(l => l.text === 'What? CHARMANDER is evolving!').length).toBeGreaterThan(10)
 })
 
+test('a second evolution asked while the first screen waits shows from the first new form', SLOW, async ($, on) => {
+  const w = await stoneWorld($ as never, on as never, {
+    ...emptySave(),
+    party: [member('charmander', { gender: 'male', xp: xpForLevel(40) })],
+  })
+  await cmd($, 'pokemon', 'party')
+  const band = await mountText($)
+  await w.clock.advance(500)
+  await cmd($, 'pokemon-play', 'wild caterpie')
+  await cmd($, 'pokemon', 'evolve charmander')
+  await cmd($, 'pokemon', 'evolve charmeleon')
+  expect(w.saveNow().party[0]?.species).toBe('charizard')
+  // Until the visitor has left and both have played.
+  const seen: Look[] = []
+  const second = () => seen.some(l => l.text === 'What? CHARMELEON is evolving!')
+  for (let i = 0; i < 150 && !second(); i++) seen.push(...(await watch(w.clock, band, 1000, 1000)))
+  expect(second()).toBe(true)
+})
+
 test('with the party off, an evolution shows no screen, then or later', SLOW, async ($, on) => {
   const w = await stoneWorld($ as never, on as never)
   const band = await mountText($)

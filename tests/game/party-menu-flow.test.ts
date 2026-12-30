@@ -313,8 +313,8 @@ test(
     await choose(band, 'ITEM')
     await band.redraw()
     // A key that reaches the client before it is gone follows the first one there.
-    for (const key of ['/', 'p']) await band.key({ key, in: 'menu' })
-    expect(box.text).toBe('/p')
+    for (const key of ['/', 'p', 'o']) await band.key({ key, in: 'menu' })
+    expect(box.text).toBe('/po')
     expect(await isMenuOpen(band)).toBe(false)
     expect(w.saveNow().bag?.['fire-stone']).toBe(1)
     expect(w.saveNow().party[1]?.species).toBe('eevee')
