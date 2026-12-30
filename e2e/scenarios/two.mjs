@@ -320,7 +320,11 @@ export default async function (box) {
       p.answer = p.now().answer
     },
     ways(from) {
-      const made = changeOf(it, { standingOf: standing(from.ms), now: 1 })(from.save, from.ledgers)
+      // Typed, a candy is one level more, whichever that is by then.
+      const made = changeOf(line ? { ...it, level: undefined } : it, { standingOf: standing(from.ms), now: 1 })(
+        from.save,
+        from.ledgers,
+      )
       const text = `${isUndo && !made.isError ? 'Undone. ' : ''}${made.text}`
       const { told } = p
       const isTold = p.answer
