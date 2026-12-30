@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## Version 10 (2026-12-31)
 
 - Pokémon Journey as a mod for the Herdr desktop app, from [the one for Claude Code](https://github.com/JinHang02/claude-code-pokemon): the strip under the terminals, every screen and every command.
 - Your party, the Pokédex, the PC Box, the Mart and a map of the regions have a window of their own. Menu on the strip opens into the five, and stays open for a moment when the pointer slips off. A right click on the Poké Ball, the palette and `dex`, `box` and `mart` in the command box open them too. It works by mouse and by keys, with links from one to the next and back.
