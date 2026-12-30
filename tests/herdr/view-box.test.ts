@@ -1532,6 +1532,33 @@ test('while one is looked for to swap with, what was done to another is told all
   assert.deepEqual([it.s.aim, it.line, it.w.line().canUndo, it.w.undo?.act], [undefined, 'It joined!', true, undo])
 })
 
+test('whose place somebody was to take has left the party on another computer: nobody is picked for it, and Undo is back', async () => {
+  for (const [name, desk] of DESKS)
+    for (const { id } of desk.box.length > 2 ? desk.party : []) {
+      const [chosen, joiner] = [desk.box[0]!.id, desk.box[1]!.id]
+      const without = desk.party.filter(m => m.id !== id)
+      const ways: Record<string, Desk> = {
+        swapped: swapped(desk, id, joiner),
+        released: deskWith(desk, without, desk.box),
+        'the box emptied': deskWith(desk, desk.party, []),
+      }
+      for (const [way, now] of Object.entries(ways)) {
+        const it = open(desk, { at: chosen })
+        it.w.act({ do: 'move', id: 'x', to: 'box' })
+        await it.answer(desk, { text: 'It went.', undo: { do: 'move', id: chosen, to: 'party' } })
+        it.w.set({ aim: id } as Partial<BoxPlace>)
+        it.see(now)
+        await soon()
+        clock += 10_000
+        it.see(now)
+        const what = `${name}, ${id}: ${way}`
+        assert.equal(it.s.aim, undefined, what)
+        assert.ok(!it.has('noaim'), what)
+        assert.deepEqual([it.line, it.w.line(it.isPlan).canUndo], ['It went.', true], what)
+      }
+    }
+})
+
 test('the first partner is picked, then chosen by its name', () => {
   const it = open(SCENES.newPlayer.desk!)
   it.press('partner')

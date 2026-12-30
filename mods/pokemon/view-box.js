@@ -1072,9 +1072,11 @@ export const box                        = {
     // With an empty box there is no list to choose from: the lead is shown, as right after the first partner joined.
     const lead = !desk.box.length && !monOf(desk, given.s.at) ? desk.party[0] : undefined
     // Compared are those of one kind: with another chosen, no more.
-    const { at, alike } = given.s
+    const { at, alike, aim } = given.s
     const kind = alike && monOf(desk, at)?.species !== alike ? { alike: undefined } : {}
-    return withForm(given, { ...(lead ? { at: lead.id } : {}), ...kind }, hands => {
+    // Another computer took that one out of the party, or the last one out of the box: nobody is looked for any more.
+    const gone = aim && (monOf(desk, aim)?.place !== 'party' || !desk.box.length) ? { aim: undefined } : {}
+    return withForm(given, { ...(lead ? { at: lead.id } : {}), ...kind, ...gone }, hands => {
       const { s } = hands
       const m = monOf(desk, s.at)
       if (m?.place === 'party' && AFTER_SWAP.test(ui.at)) ui.at = m.id
