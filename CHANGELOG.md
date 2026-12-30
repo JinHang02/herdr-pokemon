@@ -13,7 +13,7 @@
 - A Pokédex page says whether the Pokémon can come now, and shows its landscapes and best times.
 - Your money stands at the right of the strip, with what you just earned beside it.
 - In the PC Box window you find a Pokémon by its name or nickname and swap it into the party by a click, a key or a drag. In a window's search, Enter goes to the first one found. Undo takes back the last swap or move, also while a nickname is typed, which it doesn't save.
-- The Pokédex window shows how far each region is, the family of each Pokémon and how it evolves, and where to look for one you miss. Its search takes a number as 25, 025 or 0025. The Mart shows what an item does for yours. The map has the tickets, the crossing and the first partners.
+- The Pokédex window shows how far each region is, the family of each Pokémon and how it evolves, and where to look for one you miss. Its search takes a number as 25, 025 or 0025. It and the PC Box's search find every form by the name it is shown with, such as Alolan Raichu. The Mart shows what an item does for yours. The map has the tickets, the crossing and the first partners.
 - The windows have large pictures of Pokémon and items, loaded when they are first seen, 100 MB at most. All 48 items have their real pictures.
 - Fight a wild Pokémon before you throw: click one of yours, and its moves come up over it. The wild one's name, level and health go with it over its head. It hits back, levels and types decide how much a hit takes, and the lower its health, the easier it is to catch: at full health it is harder than before. A fight keeps it on the strip for longer. Before a hit that would make a shiny, Legendary, Mythical or Ultra Beast one faint the game asks. Yours are well again as soon as it is gone; when all of them have fainted, it gets away.
 - When neither move of your Pokémon can hurt the wild one, its second move is Struggle: very weak, but it hurts every type. A wild one does the same, so it answers every hit.
@@ -37,6 +37,9 @@
 - One party on several computers that Herdr connects: "Pokemon: share this party", "use a shared party" and "stop sharing". While the computer that keeps it can't be reached, the strip says so and the Pokémon wait there. The XP and ₽ your agents earn meanwhile are saved and paid once when it is back.
 - EVOLVE in the menu names the form it gives, such as Weezing (Galar) with the region set to Galar, and gives that one.
 - The Bag in the menu names the form a stone gives in your region, such as Raichu (Alola).
+- With two of a kind, `evolve`, `give` and `nickname` ask which one, and what they suggest typing keeps the rest of what you typed.
+- `dusk lycanroc` and the other forms named like a time of day bring the Pokémon and leave the scenery alone.
+- A nickname that reads as the word shiny or as a level, such as "Shiny.", is refused, as commands could not tell it apart.
 - The menu's search finds Mr. Mime, Flabébé, Ho-Oh and Nidoran♀ however you type them, and `add unown ?` and `!` bring those two.
 - A click on a Pokémon beside the open Mart or a question no longer opens its menu later by itself.
 - With an empty party a wild Pokémon has its normal size, and after `restart yes` the old party is gone from the strip at once.
