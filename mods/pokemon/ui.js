@@ -94,15 +94,10 @@ export class Field {
 /** Where a list is scrolled to. Made in `init`, one a list, and released with its window. */
 export class Shelf {
   scroll = VirtualListScrollHandle.new()
-  /** Set by the list as it is drawn. */
-  rowOf                          = () => -1
   asked                = null
-  /** Brings an entry into view, by the least scrolling needed. */
+  /** Brings an entry into view in the next drawing, whose rows may be others than now, by the least scrolling needed. */
   show(key        ) {
-    const row = this.rowOf(key)
-    // Not drawn yet, or not with this entry in it.
-    if (row < 0) this.asked = key
-    else this.scroll.scroll_to_item(row)
+    this.asked = key
   }
   /** What is seen of it, in points. */
   height = 400
@@ -151,6 +146,8 @@ export class Ui {
   keys             = { onShut() {} }
   /** The menu a press of the right button asked for, until the frame knows where that was. */
   asked             = []
+  /** Whether the pointer is over Undo, while a name is typed. */
+  isOverUndo = false
   /** Set while a question is asked: Escape is its No. */
   no             = null
           pressedAt = -Infinity

@@ -34,7 +34,7 @@ import {
 } from './kit.js'
                                                                                       
 import { candyTold, gifts, nameRow, placeRow, tiles, twinsSheet, waysSheet } from './own-tiles.js'
-import { evolveQuestion, formAt, intoName, longName, named, placeOf } from './window.js'
+import { evolveQuestion, formAt, intoName, longName, named, partnerQuestion, placeOf } from './window.js'
                                                                            
 
                                 
@@ -365,6 +365,7 @@ export function restOf(s          , desk      , off               )         {
 }
 
 export function question(s          , desk      )                  {
+  if (s.ask === 'partner') return partnerQuestion(desk, s.partner)
   const m = desk.detail(s.at)
   if (!m || !s.ask) return null
   if (s.ask === 'release') {
@@ -770,8 +771,11 @@ export function naming(hands     , m     )          {
       ),
     ])
       .id('naming')
-      // A click elsewhere saves it as Enter does, and does its own.
-      .on_mouse_down_out((_e, cx) => (save(cx), cx.notify()))
+      // A click elsewhere saves it as Enter does, and does its own. Not one on Undo: a change saved now would end that.
+      .on_mouse_down_out((_e, cx) => {
+        if (!(ui.isOverUndo && ui.stops.some(s => s.id === 'undo'))) save(cx)
+        cx.notify()
+      })
   )
 }
 
@@ -821,9 +825,9 @@ export function partners(hands     , { region, choices }                        
   const one = choices.find(c => c.species === s.partner)
   const first = region === 'kanto' && !desk.party.length ? 'first' : regionIn(desk, region)?.name
   const choice        = {
-    label: one ? `Choose ${one.name}` : 'Pick one above',
+    label: one ? `Choose ${one.name}…` : 'Pick one above',
     ...(one ? {} : { off: 'Pick one of the three first.' }),
-    act: { do: 'partner', region, species: one?.species ?? '' },
+    set: { ask: 'partner' },
   }
   return [
     () =>
