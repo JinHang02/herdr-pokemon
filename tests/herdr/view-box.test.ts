@@ -1650,12 +1650,15 @@ test('the first partner is picked, then chosen by its name', () => {
   assert.deepEqual(it.asked, [{ do: 'partner', region: 'kanto', species: 'squirtle' }])
 })
 
-test('while there is no list the search has the keyboard, and keeps it when the list is back', () => {
-  const it = open(kanto, { q: 'zzz' })
-  assert.deepEqual([it.has('list'), it.ui.at], [false, 'search'])
-  it.w.set({ q: '' })
-  it.draw()
-  assert.deepEqual([it.has('list'), it.ui.at], [true, 'search'])
+test('while there is no list the search has the keyboard, and gives it to one that comes, unless the person typed', () => {
+  for (const isTyped of [false, true]) {
+    const it = open(kanto, { q: 'zzz' })
+    assert.deepEqual([it.has('list'), it.ui.at], [false, 'search'])
+    if (isTyped) it.ui.heard('typed')
+    it.w.set({ q: '' })
+    it.draw()
+    assert.deepEqual([it.has('list'), it.ui.at], [true, isTyped ? 'search' : 'list'])
+  }
 })
 
 test('found nothing: one press shows all again', () => {

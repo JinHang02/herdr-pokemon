@@ -162,6 +162,8 @@ export class Ui {
   private done = ''
   /** What the keyboard was on went by itself: the next Enter was meant for that, not for the list it is on now. */
   private isAdrift = false
+  /** The search has the keyboard only as there was no list yet, and no one has typed or pressed anything since. */
+  private isStandIn = false
   private typing: Field | undefined
   private isReleased = false
   private cx: AsyncContext
@@ -315,6 +317,7 @@ export class Ui {
    * @param clicks how many in a row at that spot, as the system counts them.
    */
   heard(by: string, clicks = 2) {
+    this.isStandIn = false
     if ((this.by !== null && by !== this.by) || clicks < 2) this.pressedAt = -Infinity
     this.by = by
   }
@@ -359,7 +362,10 @@ export class Ui {
       if (before && !isOwn && (now?.id !== was || now.about !== before.about)) this.isAdrift = true
       const next = ['list', 'search'].find(id => this.stops.some(s => s.id === id))
       // Without those the page may name a part at the next drawing; if it doesn't, the first one has it.
-      if (!now) this.at = next ?? (was ? '' : (this.stops[0]?.id ?? ''))
+      if (!now || (this.isStandIn && next === 'list')) {
+        this.at = next ?? (was ? '' : (this.stops[0]?.id ?? ''))
+        this.isStandIn = next === 'search'
+      }
     }
     if (this.at === was && this.lineAt() === this.typing) return
     // Herdr doesn't move the keyboard while it draws, and the parts are drawn by now.

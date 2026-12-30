@@ -38,7 +38,7 @@
 - EVOLVE in the menu names the form it gives, such as Weezing (Galar) with the region set to Galar, and gives that one.
 - The Bag in the menu names the form a stone gives in your region, such as Raichu (Alola).
 - A message that comes up in a window no longer pushes the button that has the keyboard out of sight.
-- When the Pokémon shown in the Party window has gone, or a search finds nothing, the keyboard is on a card or in the search. It was nowhere, and the arrows and Enter did nothing.
+- When the Pokémon shown in the Party window has gone, or a search finds nothing, the keyboard is on a card or in the search, and goes to the list once there is one. It was nowhere, and the arrows and Enter did nothing.
 - When somebody on another computer takes the Pokémon you have chosen out of the shared party, the Party window says that it is in your PC Box now, or that it is gone, and asks you to pick one.
 - The line with Undo in a window goes once another computer has changed what it tells of. It went on saying so, and Undo could do nothing.
 - When the Pokémon you wanted to swap leaves the party on another computer, the PC Box no longer waits for one to take its place, and Undo is back.
