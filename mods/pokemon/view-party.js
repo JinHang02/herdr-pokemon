@@ -381,8 +381,8 @@ export const party                          = {
       const { desk, s, ui } = hands
       const { isSmall } = ui.size
       const m = monOf(desk, s.at)
-      // There is no list to have the keyboard.
-      if (m && (ui.at === 'list' || !ui.at)) ui.at = m.id
+      // There is no list to have the keyboard, nor always one chosen.
+      if (ui.at === 'list' || !ui.at) ui.at = (m ?? desk.party[0])?.id ?? ''
       const end = count(ui, `${desk.party.length}`, `of ${MAX_PARTY}`)
       const a = m && actsOf(s, desk)
       const head = div()

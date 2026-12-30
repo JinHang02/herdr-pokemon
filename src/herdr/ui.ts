@@ -330,7 +330,7 @@ export class Ui {
 
   /**
    * Called by the frame once all but the question is made, with its title: with one asked, the keyboard is on its No,
-   * and afterwards where it was. When the part that had it is gone, the list has it.
+   * and afterwards where it was. When the part that had it is gone, the list has it, or the search.
    */
   settle(asking: string | null) {
     const was = this.at
@@ -351,7 +351,9 @@ export class Ui {
     const now = this.stops.find(s => s.id === this.at)
     if (asking === null) {
       if (before && !isOwn && (now?.id !== was || now.about !== before.about)) this.isAdrift = true
-      if (!now) this.at = this.stops.some(s => s.id === 'list') ? 'list' : ''
+      const next = ['list', 'search'].find(id => this.stops.some(s => s.id === id))
+      // Without those the page may name a part at the next drawing; if it doesn't, the first one has it.
+      if (!now) this.at = next ?? (was ? '' : (this.stops[0]?.id ?? ''))
     }
     if (this.at === was && this.lineAt() === this.typing) return
     // Herdr doesn't move the keyboard while it draws, and the parts are drawn by now.

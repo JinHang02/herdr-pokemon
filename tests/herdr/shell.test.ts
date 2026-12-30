@@ -1743,6 +1743,30 @@ test('Enter does what the part under the keyboard was for, or nothing, whatever 
   assert.deepEqual([...wrong], [])
 })
 
+test('something has the keyboard on every page, also when the one shown has gone or a search finds nobody', async t => {
+  inFullBox(t)
+  const save = SAVES.kanto
+  const [first, ...others] = save.party
+  const gone = deskFor({ ...save, party: others, box: [first!, ...save.box!] })
+  const after = async (goal: object, part: string, now: Desk, more: object = {}) => {
+    afresh(goal as any, SCENES.kanto.desk!)
+    shell!.ui.isByKeys = true
+    shell!.ui.go(part, cx)
+    desk = now
+    windows.set(more)
+    for (let n = 0; n < 4; n++) (await soon(), wait(300))
+    const { at, stops } = shell!.ui
+    return stops.some(s => s.id === at) ? at : `nowhere: ${at}`
+  }
+  for (const part of ['tobox', 'more', 'p0', 'item'])
+    assert.equal(await after({ to: 'party', at: 'p0' }, part, gone), 'p1', part)
+  for (const to of ['box', 'dex', 'mart'])
+    assert.equal(await after({ to }, 'list', SCENES.kanto.desk!, { q: 'zzz' }), 'search', to)
+  for (const [name, scene] of Object.entries(SCENES))
+    for (const to of PAGES)
+      if (scene.desk) assert.doesNotMatch(await after({ to }, 'side', scene.desk), /nowhere/, `${name}, ${to}`)
+})
+
 test('for the e2e tests, two presses with the pointer at one spot are a double click, whatever lies there', t => {
   inFullBox(t)
   const pressed = (how: string) => {

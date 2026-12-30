@@ -37,6 +37,7 @@
 - One party on several computers that Herdr connects: "Pokemon: share this party", "use a shared party" and "stop sharing". While the computer that keeps it can't be reached, the strip says so and the Pokémon wait there. The XP and ₽ your agents earn meanwhile are saved and paid once when it is back.
 - EVOLVE in the menu names the form it gives, such as Weezing (Galar) with the region set to Galar, and gives that one.
 - The Bag in the menu names the form a stone gives in your region, such as Raichu (Alola).
+- When the Pokémon shown in the Party window has gone, or a search finds nothing, the keyboard is on a card or in the search. It was nowhere, and the arrows and Enter did nothing.
 - When somebody on another computer takes the Pokémon you have chosen out of the shared party, the Party window says so and asks you to pick one.
 - The line with Undo in a window goes once another computer has changed what it tells of. It went on saying so, and Undo could do nothing.
 - When the Pokémon you wanted to swap leaves the party on another computer, the PC Box no longer waits for one to take its place, and Undo is back.
