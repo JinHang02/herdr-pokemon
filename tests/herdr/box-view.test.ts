@@ -69,7 +69,7 @@ const { ballButton } = await import('../../src/herdr/button')
 const { Cut, reread, slack, viewport } = await import('../../src/herdr/cells')
 const { P } = await import('../../src/herdr/strip')
 const { default: Pokemon } = await import('../../src/herdr/main')
-const { closeScreen, hasKeys, openScreen, overlay, pressKey, Screen } = await import('../../src/herdr/screen')
+const { closeScreen, hasKeys, openScreen, overlay, point, pressKey, Screen } = await import('../../src/herdr/screen')
 const { game } = await import('../../src/herdr/game')
 const { noticeOf, sharePages } = await import('../../src/herdr/shared')
 const { connect } = await import('../../src/herdr/connect')
@@ -1218,7 +1218,8 @@ test("Enter twice at once in a Pokémon's menu opens a list and takes nothing fr
   let menu: ReturnType<typeof openMenu> | null
   const ran: unknown[] = []
   t.mock.method(game, 'view', () => ({ kind: 'cells', element: 'menu', lines: [[['EEVEE', '', '']]], hits: [] }))
-  t.mock.method(game, 'input', () => {
+  t.mock.method(game, 'input', (_: string, { key }: any) => {
+    if (key !== 'return') return
     const next = menu && menuAct(menu, 'enter', data, clock)
     if (next?.run) ran.push(next.run)
     menu = next?.menu ?? null
@@ -1236,9 +1237,20 @@ test("Enter twice at once in a Pokémon's menu opens a list and takes nothing fr
     enter()
     assert.deepEqual([menu?.screen, ran], [screen, []])
   }
-  clock += 600
-  enter()
-  assert.deepEqual([menu, ran], [null, [{ kind: 'swap', boxId: data.box[0]!.id }]])
+  // Another key or a click between them makes the second one of its own, however soon.
+  const swap = { kind: 'swap', boxId: data.box[0]!.id }
+  for (const [n, between] of [
+    () => (clock += 600),
+    () => pressKey({ key: 'left', modifiers: {} } as any, () => undefined),
+    () => point('down', { x: 0, y: 0 }),
+  ].entries()) {
+    clock += 5000
+    menu = { ...openMenu('b', clock), sel: 5 }
+    enter()
+    between()
+    enter()
+    assert.deepEqual([menu, ran.length, ran.at(-1)], [null, n + 1, swap])
+  }
 })
 
 test('after a yes to one of several shared parties there is no next one', async () => {

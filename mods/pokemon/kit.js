@@ -108,7 +108,7 @@ export const ring = (radius        , colour       , border = 0) =>
              
                                                                                                                    
                                                       
-                                                           
+                                              
                    
                                                                                       
                                                                         
@@ -120,7 +120,7 @@ export function pressable(
   { id, label, onPress, off, group, isOn, radius, isQuick, onKey, ...how }       ,
 )          {
   const press      = cx => {
-    if (!off) ui.fire(onPress, cx, !isQuick)
+    if (!off) ui.fire(onPress, cx, isQuick)
   }
   ui.stop({ id, press, ...(onKey ? { onKey } : {}), ...(group ? { group, isOn: isOn === true } : {}) })
   return el
@@ -137,7 +137,7 @@ export function pressable(
       ui.go(id, cx)
       how.onDown?.(e)
     })
-    .on_click((_e, cx) => press(cx))
+    .on_click((e, cx) => (ui.heard('click', e.click_count), press(cx)))
     .when(ui.isAt(id), el => el.child(ring(radius, how.ring ?? ui.p.ink, how.border)))
 }
 
@@ -514,7 +514,7 @@ function rows(ui    , id        , items       , most = 330)          {
           .when(i === ui.row, el => el.bg(p.off).aria_active_descendant())
           .hover(s => s.bg(p.off))
           .when(!item.off, el => el.cursor_pointer())
-          .on_click((_e, cx) => ui.pick(item, cx))
+          .on_click((e, cx) => (ui.heard('click', e.click_count), ui.pick(item, cx)))
           .child(
             h_flex()
               .w(16)
@@ -996,6 +996,7 @@ export function list   (ui    , props              )          {
     .on_size_change(({ height }) => void (shelf.height = height / zoom()))
     .on_mouse_down('left', (e                  , cx) => {
       cx.stop_propagation()
+      ui.heard('click', e.click_count)
       ui.isByKeys = false
       ui.go(id, cx)
       const key = hit(e.local_position)
@@ -2036,7 +2037,10 @@ export function frame(ui    , props            )          {
         if (e.local_position) ui.openAsked(e.local_position.x / zoom(), e.local_position.y / zoom())
         cx.notify()
       })
-      .on_mouse_down('back', (_e, cx) => props.onBack && ui.fire(props.onBack, cx))
+      .on_mouse_down('back', (e, cx) => {
+        ui.heard('back', e.click_count)
+        if (props.onBack) ui.fire(props.onBack, cx)
+      })
       .when(ui.drag !== null, el =>
         el.on_window_mouse_move((e, cx) =>
           ui.moveDrag(e, { x: e.local_position.x / zoom(), y: e.local_position.y / zoom() }, cx),

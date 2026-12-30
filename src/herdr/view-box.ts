@@ -752,7 +752,7 @@ export function naming(hands: Box, m: Mon): Element {
     else if (hands.act(act)) hands.set({ sent: name, was: undefined })
   }
   // The second of two at once would close the field that the first has opened, or open it again.
-  line.onEnter = cx => ui.fire(save, cx)
+  line.onEnter = cx => (ui.heard('enter'), ui.fire(save, cx))
   const input = field(ui, { id: 'name', field: line, label: `Nickname for ${m.name}` })
   return (
     section(ui, 'Nickname', [

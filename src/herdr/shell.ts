@@ -102,7 +102,10 @@ export function openDesk(goal: Goal = { to: windows.tab }) {
   }
   const isShown = windows.tab === goal.to && Object.keys(goal).length === 1
   if (isShown) shut()
-  else windows.open(goal)
+  else {
+    windows.open(goal)
+    shell.ui.appeared()
+  }
   openedAt = Date.now()
 }
 
@@ -165,15 +168,19 @@ export class Shell {
     if (isMoving) art?.leave()
     isMoving = false
     this.ui = new Ui(cx, this.room.width, this.room.height)
+    this.ui.appeared()
     for (const [name, view] of Object.entries(views) as [Name, View<Place>][])
       for (const [key, placeholder] of Object.entries(view.fields ?? {}))
         this.fields.set(
           `${name} ${key}`,
-          new Field(placeholder as string, text => name === windows.tab && windows.set({ [key]: text })),
+          new Field(placeholder as string, text => {
+            this.ui.heard('typed')
+            if (name === windows.tab) windows.set({ [key]: text })
+          }),
         )
     for (const [id, field] of this.fields)
       // Once only, though it may be told by the key too, which would then press Enter in the list.
-      if (id.endsWith(' q')) field.onEnter = cx => this.ui.fire(cx => this.toFound(cx), cx)
+      if (id.endsWith(' q')) field.onEnter = cx => (this.ui.heard('enter'), this.ui.fire(cx => this.toFound(cx), cx))
     // The mod was loaded again under it.
     if (!windows.isOpen) {
       const rest = restStored()
@@ -496,13 +503,21 @@ export class Shell {
 }
 
 /** For the e2e tests: presses a part, types a key, chooses in the list or from its menu; and what the window shows. */
+let spotAt: string | undefined
 export function playDesk(how: string, what: string, char = '') {
   shell?.asked.push(cx => {
     const { ui } = shell!
     const modifiers = { shift: false, control: false, alt: false, platform: what === 'cmd-z', function: false }
     const key = { key: what === 'cmd-z' ? 'z' : what, keystroke: what, key_char: char, is_held: false, modifiers }
     // Several with commas between them: in the same moment.
-    if (how === 'press') for (const id of what.split(',')) ui.stops.find(s => s.id === id)?.press?.(cx)
+    // With the pointer on the part; `yes@release` presses Yes with the pointer still where Release was.
+    if (how === 'press')
+      for (const it of what.split(',')) {
+        const [id, spot = id] = it.split('@')
+        ui.heard('click', spot === spotAt ? 2 : 1)
+        spotAt = spot
+        ui.stops.find(s => s.id === id)?.press?.(cx)
+      }
     else if (how === 'lose') loses = what
     // What a button would ask for, whoever is chosen: with no space in it.
     else if (how === 'act') windows.act(JSON.parse(what))
@@ -521,8 +536,14 @@ export function playDesk(how: string, what: string, char = '') {
       Reflect.deleteProperty(ui, 'moveDrag')
       Reflect.deleteProperty(ui, 'hover')
       ui.drop(cx)
-    } else if (how === 'choose') (windows.choose(what), shell!.shelf.show(what))
-    else {
+    }
+    // As by a click on its card.
+    else if (how === 'choose') {
+      ui.heard('click', 1)
+      spotAt = what
+      windows.choose(what)
+      shell!.shelf.show(what)
+    } else {
       // Herdr gives a letter to the field that has the keyboard.
       const field = char && ui.stops.find(s => s.id === ui.at)?.field
       if (field) field.input.replace(char)

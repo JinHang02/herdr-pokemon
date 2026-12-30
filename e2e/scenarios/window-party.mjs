@@ -22,8 +22,14 @@ export default async function (box) {
   const idle = check => desk(d => !d.isWaiting && check(d))
   // Tab to the ⋯, which opens on the nickname.
   const more = async () => {
-    for (let n = 0; n < 40 && now().desk.at !== 'more'; n++) await ask('key', 'tab')
+    // Told of late, it would go one too far, to the button that closes the window.
+    for (let n = 0, was; n < 40 && (was = now().desk.at) !== 'more'; n++) {
+      await ask('key', 'tab')
+      await desk(d => d.at !== was)
+    }
     await ask('key', 'enter')
+    // Another Enter at once would be the same press again.
+    await sleep(450)
   }
   await open()
 

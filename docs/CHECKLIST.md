@@ -179,7 +179,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Manual: told when it is ready                                                             | evolve:84                      | evolve-rays                         | ok        |
 | Auto                                                                                      | evolve:194, journey:124        | evolve-auto, journey-by-itself      | ok        |
 | Two ready at once: one after the other                                                    | evolution-screen-band.test:372 |                                     | unit only |
-| Asked for in a window: it plays over it, and Escape ends it at once                       | window-party:154, 161, 168     | party-evolves, party-evolves-middle | ok        |
+| Asked for in a window: it plays over it, and Escape ends it at once                       | window-party:160, 167, 174     | party-evolves, party-evolves-middle | ok        |
 | Not asked for, with a window open: it waits until that closes                             | evolution-screen-band.test:502 |                                     | unit only |
 | Asked for in a window during a crossing: it plays after it                                | evolution-screen-band.test:526 |                                     | unit only |
 | Asked for while an earlier one of the same Pokémon waits: both, in order, then it is told | evolution-screen-band.test:548 |                                     | unit only |
@@ -325,7 +325,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | A newer one is told once, over a restart too                                                   | update:106, 124, 184           | update-told                                               | ok        |
 | A click on the message copies the line of UPDATE.md, and says so                               | update:109, 114                | update-copied                                             | ok        |
 | About says which version is here, and whether there is a newer one, also with the strip hidden | update:100, 117, 161, 183      | update-about-same, update-about-news, update-about-hidden | ok        |
-| `update` in the command box says the same                                                      | tests/herdr/box-view.test:1990 |                                                           | unit only |
+| `update` in the command box says the same                                                      | tests/herdr/box-view.test:2002 |                                                           | unit only |
 | Off: nothing is asked; on again                                                                | update:87, 92, 171, 175, 181   | update-on, update-off                                     | ok        |
 | The message goes with the strip; not seen for its 15 s, it comes again with it                 | update:134, 137                | update-hidden, update-back                                | ok        |
 | Found while the strip is hidden: told with the strip, over a restart too                       | update:165; 254, 317           |                                                           | ok        |
@@ -379,7 +379,7 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 | A commit in the middle of a turn: paid within a minute, once                                     | hooks:300, 302                 |                                   | ok        |
 | `/pokemon-play` for each of them                                                                 | plays:61                       | plays-normal-push-2 …             | ok        |
 | Connecting and disconnecting                                                                     | connect:152, 194               | connect-claude, disconnect-claude | ok        |
-| Before a yes each agent is told what is read, kept and changed                                   | tests/herdr/box-view.test:1394 |                                   | unit only |
+| Before a yes each agent is told what is read, kept and changed                                   | tests/herdr/box-view.test:1406 |                                   | unit only |
 | Codex alone: a failure that nothing proves shows and pays nothing                                | hooks:155                      |                                   | ok        |
 | Pi alone: a subagent's own Pi tells nothing; two at once are told apart                          | hooks:234, 250                 |                                   | ok        |
 | Pi's file: put there, deleted, a person's own left                                               | connect:167, 205               | connect-pi, disconnect-pi         | ok        |
@@ -527,25 +527,31 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | The mod loaded again under it: the word typed and the change are kept       | windows:209, 210, 214                                                                             | windows-reloaded                    | ok        |
 | Light and dark, at once                                                     | windows:227, 231                                                                                  | windows-light-dex, windows-dark-dex | ok        |
 | Sailed while the Pokémon rest                                               | windows:255, 256                                                                                  | windows-sailed-at-rest              | ok        |
-| At rest nothing is drawn                                                    | windows:157, window-box:262, window-party:231, window-dex:287, window-mart:201, window-region:133 |                                     | ok        |
+| At rest nothing is drawn                                                    | windows:157, window-box:262, window-party:237, window-dex:287, window-mart:201, window-region:133 |                                     | ok        |
+| Two quick presses of Enter in the strip's menu only open the list           | quick:100, 112                                                                                    | quick-menu-evolve, quick-menu-swap  | ok        |
+| Two on the map, a tab, a link into the Box do nothing more                  | quick:125, 136, 149, 168                                                                          | quick-map-enter, quick-link-enter   | ok        |
+| Two open the nickname's field once, and save once                           | quick:193, 199                                                                                    | quick-name-open, quick-name-save    | ok        |
+| A double click on the sign of an open window closes it; it opens again      | quick:283, 288                                                                                    | quick-sign-twice                    | ok        |
+| Candy, tabs, Cmd+Z, Tab and Enter, one right after the other                | quick:235, 247, 252, 275                                                                          | quick-candy, quick-tabs             | ok        |
+| A second button, Enter or Undo within half a second acts, or says why not   | quick:208, 217, 235, 258, 266                                                                     | quick-name-fast, quick-mart-two     | ok        |
 
 ### Party
 
 | Feature                                                                   | Check                                                         | Capture                                                           | Result    |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------- | --------- |
-| Chosen by keys; Make lead, and Undo by Cmd+Z                              | window-party:31, 36, 41, 45                                   | party-open, party-second, party-leads                             | ok        |
-| To the box, a free place, Undo from the line                              | window-party:50, 54                                           | party-free                                                        | ok        |
-| One dragged onto another: they change places, and Undo                    | window-party:61, 65; tests/herdr/view-box.test:961, 991, 1010 | party-drag, party-dragged, party-small-drag, party-light-drag     | ok        |
-| Who takes its place is picked in the PC Box, and back                     | window-party:71, 75, 78, 81                                   | party-aim, party-swapped                                          | ok        |
-| Undo with a nickname typed: the swap goes back, the name stays or is told | window-party:102, 103                                         | party-undo-name-p0, party-undone-name-p0, party-undone-name-b90   | ok        |
-| The first partner is asked about                                          | window-party:227                                              | party-sure                                                        | ok        |
-| Held item: taken, given                                                   | window-party:113, 125                                         | party-gifts                                                       | ok        |
-| Nickname                                                                  | window-party:133, 137                                         | party-name                                                        | ok        |
-| Release asks; Escape keeps it                                             | window-party:144, 147                                         | party-release                                                     | ok        |
-| Evolves after its question, over the window                               | window-party:150, 153, 156, 161                               | party-evolve, party-evolves, party-evolved                        | ok        |
-| By a stone, with a wild one out too                                       | window-party:168, 169, 211, 214, 215                          | party-evolves-middle                                              | ok        |
-| Its menu by a right click; to its Pokédex page and back                   | window-party:174, 177, 179                                    |                                                                   | ok        |
-| In a small window, in light, with one place free, on the first day        | window-party:223                                              | party-small, party-small-name, party-light, party-room, party-new | ok        |
+| Chosen by keys; Make lead, and Undo by Cmd+Z                              | window-party:37, 42, 47, 51                                   | party-open, party-second, party-leads                             | ok        |
+| To the box, a free place, Undo from the line                              | window-party:56, 60                                           | party-free                                                        | ok        |
+| One dragged onto another: they change places, and Undo                    | window-party:67, 71; tests/herdr/view-box.test:961, 991, 1010 | party-drag, party-dragged, party-small-drag, party-light-drag     | ok        |
+| Who takes its place is picked in the PC Box, and back                     | window-party:77, 81, 84, 87                                   | party-aim, party-swapped                                          | ok        |
+| Undo with a nickname typed: the swap goes back, the name stays or is told | window-party:108, 109                                         | party-undo-name-p0, party-undone-name-p0, party-undone-name-b90   | ok        |
+| The first partner is asked about                                          | window-party:233                                              | party-sure                                                        | ok        |
+| Held item: taken, given                                                   | window-party:119, 131                                         | party-gifts                                                       | ok        |
+| Nickname                                                                  | window-party:139, 143                                         | party-name                                                        | ok        |
+| Release asks; Escape keeps it                                             | window-party:150, 153                                         | party-release                                                     | ok        |
+| Evolves after its question, over the window                               | window-party:156, 159, 162, 167                               | party-evolve, party-evolves, party-evolved                        | ok        |
+| By a stone, with a wild one out too                                       | window-party:174, 175, 217, 220, 221                          | party-evolves-middle                                              | ok        |
+| Its menu by a right click; to its Pokédex page and back                   | window-party:180, 183, 185                                    |                                                                   | ok        |
+| In a small window, in light, with one place free, on the first day        | window-party:229                                              | party-small, party-small-name, party-light, party-room, party-new | ok        |
 | That a Rare Candy is gone for good is told on its tile before it is used  | tests/herdr/view-party.test:236                               |                                                                   | unit only |
 | What one holds is named whole on its tile, every item at any size         | tests/herdr/view-party.test:300                               |                                                                   | unit only |
 | The ⋯ button by keys: Escape closes its menu alone                        | tests/herdr/tiles.test:123                                    |                                                                   | unit only |
@@ -560,8 +566,8 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | One region, and all 905 at once                                            | window-dex:130, 139, 142                          | dex-regions, dex-all                | ok        |
 | A family of nine, all of it reached by keys, and a stone's way to the Mart | window-dex:255, 256, 152                          | dex-eevee, dex-small-eevee-end      | ok        |
 | Evolves after its question                                                 | window-dex:207, 213, 217                          | dex-question, dex-evolved           | ok        |
-| How rare each is: the badge on a page, the sign on a card from Uncommon up | tests/herdr/view-dex.test:459, 552; rarity.test:7 |                                     | unit only |
-| The signs of where and when one can come                                   | tests/herdr/view-dex.test:368, 440                |                                     | unit only |
+| How rare each is: the badge on a page, the sign on a card from Uncommon up | tests/herdr/view-dex.test:461, 554; rarity.test:7 |                                     | unit only |
+| The signs of where and when one can come                                   | tests/herdr/view-dex.test:370, 442                |                                     | unit only |
 
 ### PC Box
 
