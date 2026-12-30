@@ -125,9 +125,9 @@ export default async function (box) {
   // One buy in each other tab, and one there is no money for.
   await mart()
   for (const [tab, name, id] of [
-    ['Hold items', 'Metal Coat', 'metal-coat'],
+    ['For evolving', 'Metal Coat', 'metal-coat'],
     ['Special', 'Linking Cord', 'linking-cord'],
-    ['Other', 'Lucky Egg', 'lucky-egg'],
+    ['Hold items', 'Lucky Egg', 'lucky-egg'],
   ]) {
     await click(tab)
     await click(name)

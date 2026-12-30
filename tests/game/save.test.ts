@@ -661,10 +661,10 @@ test('the party says how each one evolves, and the Bag lists what you have', () 
   expect(formatBag(s, 0)).toBe(
     [
       'Bag · ₽3,000',
-      '  Stones      Fire Stone ×2 · Thunder Stone ×1',
-      '  Hold items  Metal Coat ×1',
-      '  Other       Rare Candy ×3',
-      '  Held        Eevee holds a Soothe Bell',
+      '  Stones        Fire Stone ×2 · Thunder Stone ×1',
+      '  For evolving  Metal Coat ×1',
+      '  Other         Rare Candy ×3',
+      '  Held          Eevee holds a Soothe Bell',
     ].join('\n'),
   )
   expect(formatBag(loadSave({}), 0)).toBe('Bag · ₽3,000\n  Empty. Buy items at the PokéMart: /pokemon mart')
@@ -674,13 +674,13 @@ test('the party says how each one evolves, and the Bag lists what you have', () 
     box: [m({ id: 'b', species: 'pichu' }), m({ id: 'c', heldItem: 'soothe-bell' })],
   })
   expect(formatBag(boxed, 0)).toBe(
-    ['Bag · ₽3,000', '  Held        Eevee holds a Lucky Egg', '              Eevee (box) holds a Soothe Bell'].join(
+    ['Bag · ₽3,000', '  Held          Eevee holds a Lucky Egg', '                Eevee (box) holds a Soothe Bell'].join(
       '\n',
     ),
   )
   // By its nickname, as every answer calls it.
   const named = loadSave({ party: [m({ id: 'p', heldItem: 'lucky-egg', nickname: 'Mochi' })] })
-  expect(formatBag(named, 0)).toContain('  Held        Mochi holds a Lucky Egg')
+  expect(formatBag(named, 0)).toContain('  Held          Mochi holds a Lucky Egg')
   // One holder a line: the party's, then ten of the PC box's and how many more.
   const many = loadSave({
     party: [m({ id: 'p', heldItem: 'lucky-egg' })],
@@ -688,9 +688,9 @@ test('the party says how each one evolves, and the Bag lists what you have', () 
   })
   expect(formatBag(many, 0).split('\n')).toEqual([
     'Bag · ₽3,000',
-    '  Held        Eevee holds a Lucky Egg',
-    ...Array.from({ length: 10 }, () => '              Pichu (box) holds an Everstone'),
-    '              … and 4 more in the PC Box.',
+    '  Held          Eevee holds a Lucky Egg',
+    ...Array.from({ length: 10 }, () => '                Pichu (box) holds an Everstone'),
+    '                … and 4 more in the PC Box.',
   ])
 })
 
@@ -877,7 +877,7 @@ test('a width that is not a positive number keeps the wide layout; a Type: Null 
   for (const columns of [Number.NaN, 0, -10])
     expect([columns, formatParty(save, columns)]).toEqual([columns, formatParty(save)])
   const nulls = { ...emptySave(), party: [{ ...pikachu, species: 'type-null', heldItem: 'kings-rock' }] }
-  expect(formatBag(nulls, 0)).toContain("Held        Type: Null holds a King's Rock")
+  expect(formatBag(nulls, 0)).toContain("Held          Type: Null holds a King's Rock")
 })
 
 test('a Pokémon waiting for /pokemon evolve reads "ready to evolve", with how to evolve it', () => {

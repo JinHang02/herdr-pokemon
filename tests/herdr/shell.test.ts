@@ -918,7 +918,7 @@ test('however full the box, a drawing of a page goes through it a few times only
       8,
       [
         { tab: 'Stones', at: 'fire-stone' },
-        { tab: 'Hold items', at: 'metal-coat' },
+        { tab: 'For evolving', at: 'metal-coat' },
       ],
     ],
     ['region', 1, [{ at: 'johto' }]],

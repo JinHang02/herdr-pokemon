@@ -12,7 +12,7 @@ import type { DexEntry, Save } from '../../src/game/save'
 import { ART, begin, clientOf, cmd, KIT, LIST, member, mountBand } from './world'
 import type { Net, TextBand } from './world'
 
-const TICKETS_TAB = 5
+const TICKETS_TAB = 6
 const JOHTO_TICKET_INDEX = 1
 const GALAR_TICKET_INDEX = TRAVEL_REGIONS.length - 1
 const KANTO = TRAVEL_REGIONS[0]!
