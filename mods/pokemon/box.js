@@ -11,7 +11,7 @@ import { fontFamily, textLines, theme, viewport, zoom } from './cells.js'
 import { game } from './game.js'
 import { focusOf } from './grid.js'
 import { fillIn, route, rowsFor } from './line.js'
-import { openDesk } from './shell.js'
+import { openDesk, takeKeys } from './shell.js'
                                     
 
 const WATCH_MS = 50
@@ -294,7 +294,7 @@ export class Box {
     this.input.release()
     this.scroll.release()
     this.list.release()
-    const at = !this.hasGivenWay && focusOf(focused())
+    const at = !this.hasGivenWay && !takeKeys() && focusOf(focused())
     if (at) run('pane.focus', at)
   }
 

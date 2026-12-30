@@ -45,7 +45,7 @@ const KIT = `
   export const InputState = { new() {
     let text = ''; const on = {}
     h.held++
-    return { heard: on, on: (e, fn) => (on[e] = fn), focus() {}, release: () => void h.held--, value: () => text, set_value: t => void (text = t), set_selected_range() { text = '' }, replace(t) { text += t; on.change?.({}, { notify() {} }) } }
+    return { heard: on, on: (e, fn) => (on[e] = fn), focus() {}, release: () => void h.held--, value: () => text, set_value: t => void (text = t), set_selected_range() { text = '' }, selected_range: () => ({ start: 0, end: 0 }), replace(t) { text += t; on.change?.({}, { notify() {} }) } }
   } }
   export const settings = () => ({ zoom: 1 }), theme = () => ({ background: h.background }), window = () => ({ platform: 'macos', visible: true })
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push(name + ' ' + (args?.pane ?? ''))
@@ -62,6 +62,7 @@ registerHooks({
 })
 const { deskState, lendArt, openDesk, playDesk, Shell, windows } = await import('../../src/herdr/shell')
 const { game } = await import('../../src/herdr/game')
+const { Box } = await import('../../src/herdr/box')
 const { closeScreen, openScreen, pressKey, Screen } = await import('../../src/herdr/screen')
 const { longest } = await import('../../src/herdr/cells')
 const { widthOf } = await import('../../src/herdr/look')
@@ -258,6 +259,23 @@ test('sent to another page from the palette it takes the keyboard for a moment, 
   focuses = 0
   wait(500)
   assert.equal(focuses, 0, 'then it is left where the person puts it')
+})
+
+test('the command box closed over a window gives the keyboard to the window, and with none to the terminal', () => {
+  const box = () =>
+    new Box('b', { bind_keys() {}, focus_handle: () => ({ focus() {} }), timer: { every() {}, after() {} } } as any)
+  open({ to: 'box' })
+  wait(1000)
+  const over = box()
+  focuses = 0
+  over.close()
+  wait(1000)
+  assert.ok(focuses > 2, `${focuses}`)
+  assert.deepEqual([herdr.ran, deskState()!.at], [[], 'list'])
+  shell!.close()
+  herdr.ran.length = 0
+  box().close()
+  assert.deepEqual(herdr.ran, ['pane.focus p1'])
 })
 
 test('after an evolution over it a window takes the keyboard again for a moment, as Herdr may hand it on late', () => {

@@ -60,6 +60,7 @@
 - Go to another page from the palette while a window is open, and the keyboard is on that page. It went to the terminal a moment later, and Enter went to the agent.
 - With a Pokémon's menu open on the strip, change the text size while you type to an agent, and the keyboard stays with the agent. The menu took it.
 - An evolution you asked for in a window leaves the keyboard to the agent you type to meanwhile, or to the palette, and so does the window after it. What you typed was lost in it.
+- Close the command box, or the dialog that connects your agents, over an open window, and the window has the keyboard again. The terminal had it, and a second Escape, meant for the window, went to the agent.
 - An open menu of a Pokémon on the strip closes for a crossing and for a question. It came back by itself after them, and took the keys.
 - When a choice of a Pokémon's menu on the strip comes or goes because of another computer, the cursor stays on the choice it was on.
 - A choice in a window's menu that another computer has made impossible meanwhile says so. It did nothing without a word, and could ask its question later by itself.

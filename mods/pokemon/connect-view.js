@@ -15,6 +15,7 @@ import { messageOf } from './host.js'
 import { font, icon, paletteFor, ring } from './kit.js'
                                            
                                     
+import { takeKeys } from './shell.js'
 
 const AGENTS          = ['claude', 'codex', 'pi']
 // A tile each.
@@ -397,7 +398,7 @@ export class ConnectView {
     if (view === this) view = null
     this.handle.release()
     this.scroll.release()
-    const at = focusOf(focused())
+    const at = !takeKeys() && focusOf(focused())
     if (at) run('pane.focus', at)
   }
 

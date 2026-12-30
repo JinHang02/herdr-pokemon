@@ -15,6 +15,7 @@ import type { Outside } from './host'
 import { font, icon, paletteFor, ring } from './kit'
 import type { Fill, IconName } from './kit'
 import type { Wish } from './shared'
+import { takeKeys } from './shell'
 
 const AGENTS: Agent[] = ['claude', 'codex', 'pi']
 // A tile each.
@@ -397,7 +398,7 @@ export class ConnectView {
     if (view === this) view = null
     this.handle.release()
     this.scroll.release()
-    const at = focusOf(focused())
+    const at = !takeKeys() && focusOf(focused())
     if (at) run('pane.focus', at)
   }
 

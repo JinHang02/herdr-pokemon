@@ -116,14 +116,22 @@ export function openDesk(goal       = { to: windows.tab }) {
   else {
     windows.open(goal)
     shell.ui.appeared()
-    shell.ui.isAway = false
-    shell.keysFrom = Date.now()
+    takeKeys()
   }
   openedAt = Date.now()
 }
 
 /** Whether what is about to lie over the window takes the keyboard from it; without it, the window leaves it alone after. */
 export const handKeys = () => !(shell && (shell.ui.isAway = !shell.hasKeys))
+
+/** A dialog over the window has closed, or it goes to another page: answers whether there is one, which then has the keyboard. */
+export function takeKeys() {
+  if (!shell || shell.isLeaving) return false
+  windows.focus ??= shell.ui.at
+  shell.ui.isAway = false
+  shell.keysFrom = Date.now()
+  return true
+}
 
 function shut() {
   if (!shell) return
