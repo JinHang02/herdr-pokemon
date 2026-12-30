@@ -494,6 +494,8 @@ export default async function (box) {
     return [act(here, a), act(host, b)]
   }
 
+  // After some seconds a refusal makes room for what was there: the change that Undo stands for.
+  const isNews = (p, text) => text && !OPEN.test(text) && !(p.told && [p.before, p.stands].includes(text))
   const isDone = p => {
     const { desk, trouble, screen } = p.now()
     return !trouble && screen !== 'scene' && desk && !desk.isWaiting && !OPEN.test(desk.line.text ?? '')
@@ -596,7 +598,7 @@ export default async function (box) {
           if (is !== p.lines.at(-1)?.[1]) p.lines.push([Date.now() - from, is])
           // What is told under an evolution counts once it can be seen.
           if (screen === 'scene') continue
-          if (text && text !== p.before && !OPEN.test(text)) p.told = text
+          if (text !== p.before && isNews(p, text)) p.told = text
           if (!text) p.before = null
         }
       }
@@ -627,7 +629,9 @@ export default async function (box) {
         if (p.isBlown) p.toasted = 0
         // The same words as before; or none, where its Herdr went or its window closed for a crossing.
         const text = desk?.line.text
-        if (text && !OPEN.test(text) && (text !== p.before || !p.told)) p.told = text
+        if (isNews(p, text)) p.told = text
+        // So it did, in the same words as the one before.
+        if (p.told && p.told === p.stands) p.told = p.before ?? p.told
         if (p.isBlown && !SAVED.test(p.told) && !NOT_MADE.test(p.told)) p.told = null
         const { isAct, say } = ops[both.indexOf(p)]
         if (isAct && !p.told && !p.answer && !p.isBlown && !say.includes('"sail"'))
@@ -654,7 +658,10 @@ export default async function (box) {
         if (op.kind) met[p.met] = (met[p.met] ?? 0) + 1
         if (!op.isAct) continue
         // What the command box did the window doesn't take back, nor does it forget its own for it.
-        if (made && !op.line) p.undo = op.isUndo ? null : (made.undo ?? null)
+        if (made && !op.line) {
+          p.undo = op.isUndo ? null : (made.undo ?? null)
+          p.stands = p.undo && p.told
+        }
         const what = `${op.isUndo ? 'undo' : op.say.match(/"do":"(\w+)/)[1]}${made ? '' : ' refused'}`
         met[what] = (met[what] ?? 0) + 1
       }
