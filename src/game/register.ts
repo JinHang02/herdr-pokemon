@@ -1221,7 +1221,8 @@ async function nicknameCommand($: EngineInterface, args: string): Promise<string
     const found = pickIn(save, words.slice(0, n).join(' '), ['party', 'box'], 'nickname ')
     if (typeof found !== 'string') return setNickname($, found.member.id, words.slice(n).join(' '))
   }
-  if (typeof spot === 'string') return spot
+  // The question keeps the new name: without it, its hint would clear one.
+  if (typeof spot === 'string') return named && isList(spot) ? `${spot} ${words[words.length - 1]}` : spot
   return setNickname($, spot.member.id, named ? (words[words.length - 1] ?? '') : '')
 }
 
@@ -1335,6 +1336,14 @@ async function depositMember($: EngineInterface, query: string): Promise<string>
   return text
 }
 
+// The answer to keep as fewer words are read as the name: which one of several, with the words left over kept in its
+// hint (`eevee 2 vaporeon`), or a guess at a misspelt name (`eeve espeon`) says more than not finding the longer one.
+function betterAnswer(answer: string, next: string, rest: string[]): string {
+  const rank = (text: string) => (isList(text) ? 2 : text.startsWith('Did you mean') ? 1 : 0)
+  if (answer && rank(next) <= rank(answer)) return answer
+  return isList(next) && rest.length ? `${next} ${rest.join(' ')}` : next
+}
+
 // `/pokemon give <item> <name>`: a stone or trade item evolves it now; a hold item is held; a Rare Candy is a level.
 async function giveItem($: EngineInterface, args: string): Promise<string> {
   const words = slug(args).split('-').filter(Boolean)
@@ -1358,13 +1367,15 @@ async function giveItem($: EngineInterface, args: string): Promise<string> {
   const typed = who.trim().split(/\s+/)
   let answer = ''
   for (let n = typed.length; n >= 1; n--) {
+    // `shiny` alone lists every shiny one: no answer to a name that isn't there.
+    if (answer && n === 1 && /^shiny$/i.test(typed[0]!)) break
     const as = typed.slice(0, n).join(' ')
     const spot = pickIn(save, as, ['party'], `give ${item.id} `)
+    const rest = typed.slice(n)
     if (typeof spot === 'string') {
-      answer ||= spot
+      answer = betterAnswer(answer, spot, rest)
       continue
     }
-    const rest = typed.slice(n)
     // A number left over is a twin's that isn't there (`eevee 2` with one): the longer name's answer says so.
     if (answer && rest.length === 1 && /^\d+$/.test(rest[0] ?? '')) return answer
     const into = slug(rest.filter(w => !/^(into|to)$/i.test(w)).join(' '))
@@ -1680,6 +1691,8 @@ async function evolveByName($: EngineInterface, query: string): Promise<string> 
   let answer = ''
   // A level alone (`lv 30`) names whoever is at it: the one, or which one when several are.
   for (let n = words.length; n >= (words.length ? 1 : 0); n--) {
+    // As in `giveItem`.
+    if (answer && n === 1 && /^shiny$/i.test(words[0]!)) break
     const found = find(save, firstWords(n), ['party'], 'evolve ')
     const only = !n && 'choices' in found && found.choices.length === 1 ? found.choices[0] : undefined
     const spot = only ?? spotOf(found, firstWords(n), 'evolve ')
@@ -1701,8 +1714,7 @@ async function evolveByName($: EngineInterface, query: string): Promise<string> 
     // name's answer (`eevee lv 50 espeon`).
     if (lv !== undefined && n && typeof pickIn(save, words.slice(0, n).join(' '), ['party'], 'evolve ') !== 'string')
       return spot
-    // A guess at a misspelt name helps more than not finding the longer one (`eeve espeon`).
-    if (!answer || (spot.startsWith('Did you mean') && !answer.startsWith('Did you mean'))) answer = spot
+    answer = betterAnswer(answer, spot, rest)
   }
   return answer
 }

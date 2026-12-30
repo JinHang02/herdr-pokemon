@@ -17,6 +17,7 @@ import { drawn, WINDOWS } from './stand-in'
 
 const { askText } = await import('../../src/game/register')
 const { panelOf, region } = await import('../../src/herdr/view-region')
+const { box } = await import('../../src/herdr/view-box')
 
 const KINDS = Object.entries(SPECIES).flatMap(([species, { forms }]) =>
   ['regular', ...Object.keys(forms)].map(form => ({ species, form, name: displayName(species, form) })),
@@ -142,6 +143,28 @@ test('every message with a name in it, for every species and form', () => {
   }
   assert.deepEqual([...bad].slice(0, 20), [])
   console.log(`${count} texts of told.ts and ${KINDS.length} kinds`)
+})
+
+test('the PC Box and the Pokédex find every species and form by the name it is shown by', () => {
+  const bad: string[] = []
+  for (let at = 0; at < KINDS.length; at += 900) {
+    const part = KINDS.slice(at, at + 900)
+    const boxed = part.map(({ species, form }, i) => member(species, { id: `b${i}`, form }))
+    const desk = deskFor({ ...emptySave(), party: [member('ditto', { id: 'z' })], box: boxed })
+    part.forEach(({ species, form, name }, i) => {
+      const number = Object.keys(SPECIES).indexOf(species) + 1
+      // As shown, and as the commands take it too.
+      for (const q of [name, ` ${name.toUpperCase()} `, `${form === 'regular' ? '' : form} ${species}`]) {
+        const found = box.list({ ...box.start(desk), q }, desk).flatMap(g => g.keys)
+        if (!found.includes(`b${i}`) || !desk.search(q).rows.some(r => r.number === number)) bad.push(q)
+      }
+    })
+  }
+  assert.deepEqual(bad.slice(0, 20), [])
+  // Letter by letter: what was found without the space is not kept for the name with it.
+  const { search } = deskFor(emptySave())
+  search('alolanraichu')
+  assert.ok(search('alolan raichu').rows.some(r => r.number === 26))
 })
 
 test('Region draws every region with each of its first partners, to choose and chosen', () => {

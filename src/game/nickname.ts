@@ -27,10 +27,10 @@ export function nicknameError(s: Save, target: Member, name: string, species: st
     return "A nickname is one word: letters and digits (A-Z, 0-9), with ' or . if you like."
   if (name.length > NICK_MAX) return `A nickname is at most ${NICK_MAX} characters.`
   if (!/[A-Za-z]/.test(name)) return 'A nickname needs a letter.'
-  const key = name.toLowerCase()
-  if (SUBCOMMANDS.has(key) || /^(?:lv|level)\.?\d*$/.test(key)) return `"${name}" is a command word. Pick another name.`
-  if (itemById(slug(name))) return `"${name}" is an item name.`
   const wanted = plain(name)
+  if (SUBCOMMANDS.has(wanted) || /^(?:lv|level)\d*$/.test(wanted))
+    return `"${name}" is a command word. Pick another name.`
+  if (itemById(slug(name))) return `"${name}" is an item name.`
   if (species.some(n => plain(n) === wanted)) return `"${name}" is a species name.`
   const taken = [...s.party, ...(s.box ?? [])].some(
     m => m.id !== target.id && m.nickname && plain(m.nickname) === wanted,

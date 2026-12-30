@@ -1,5 +1,6 @@
 import { ITEMS } from './items'
 import type { Item } from './items'
+import { SPECIES } from './species-data'
 import { displayName, formName, speciesName } from './save'
 
 export type Species = { name: string; forms: string[] }
@@ -213,6 +214,13 @@ function closestPick(list: Species[], words: string[], typed = words.join(' ')):
 /** What `words` name for sure: a species and form spelled right, or only spaced apart (`porygon 2` is Porygon2). */
 export const namedPick = (list: Species[], words: string[]): Pick | null =>
   words.length > MAX_QUERY_WORDS ? null : (exact(list, words) ?? indexOf(list).joined.get(words.join('')) ?? null)
+
+const EVERY: Species[] = Object.entries(SPECIES).map(([name, { forms }]) => ({
+  name,
+  forms: ['regular', ...Object.keys(forms)],
+}))
+/** The species and form a text spells, among all there are, for where no list is at hand. */
+export const namedKind = (text: string) => namedPick(EVERY, slug(text).split('-').filter(Boolean))
 
 // Only an exact spelling picks a Pokémon; a near miss or a partial name comes back as a guess to confirm. `typed`: the
 // query as typed, for the answer that names it.
