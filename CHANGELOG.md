@@ -43,6 +43,7 @@
 - With the strip hidden while a ball wobbles, the Bag no longer counts that ball as still there.
 - Sailing with the strip hidden is over at once and says so. The crossing used to come up whenever the strip was shown again.
 - Close a crossing and sail again at once, and the next one shows. It stayed away, and the map closed for nothing.
+- XP and a new level that come under a crossing or an evolution are told in a message. They showed on the strip only, where nobody could see them.
 - When a choice of a Pokémon's menu on the strip comes or goes because of another computer, the cursor stays on the choice it was on.
 - A choice in a window's menu that another computer has made impossible meanwhile says so. It did nothing without a word, and could ask its question later by itself.
 - Take, and Let it evolve, take only the item you saw. When another computer gave the Pokémon a different one meanwhile, nothing is taken and the window says so.

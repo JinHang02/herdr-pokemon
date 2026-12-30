@@ -1619,6 +1619,8 @@ function setSail($                 , from              , to              )      
   closeMart($)
   dropScreens($)
   closeDialog($)
+  // Under the crossing nobody sees them.
+  skipPlays($)
   if (!canScreen() || !lastRenderedMaxRows) {
     openDueDialog($, to.id)
     return `Sailed to ${to.name}.`
@@ -2832,6 +2834,8 @@ function showXp($                 , { name, xp, levels: was, isTold }     ) {
       news.push(...levels.map(({ m, level }) => wording.levelled(callOf(m), level)))
     },
   })
+  // A crossing or an evolution is over the strip.
+  if (voyage || screen) skipPlays($)
 }
 
 function escape($                 ) {

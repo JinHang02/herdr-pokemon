@@ -973,3 +973,33 @@ test('where neither of its moves can hurt the wild one, the second is a weak Str
   const { wild } = it.glance().fight
   assert.ok(wild > 90 && wild < 100, `${wild}`)
 })
+
+for (const when of ['a crossing', 'an evolution'] as const)
+  test(`the XP that play while ${when} is over the strip are told, levels and all, once`, async t => {
+    // One XP short of a level.
+    const party = [mon('eevee', 90, { xp: xpForLevel(91) - 1 })]
+    const isLate = when === 'an evolution'
+    const { all, cores, line, comes, fells, idle, until, advance } = await shared(t, party, {}, { ids: ['b'] })
+    const [it] = all as any
+    await comes(it)
+    const { name, level } = it.glance().wild
+    news(it)
+    if (isLate) {
+      cores.dropNext = 'before'
+      line.cutMs = Infinity
+    }
+    await fells(it)
+    if (isLate) {
+      await idle(it)
+      await advance(2000)
+      void it.command('pokemon-play', 'evolve')
+      await until(() => it.glance().film, 'it plays')
+      line.cut.b = 0
+    } else {
+      await until(() => it.glance().plays === 'xp', 'the XP play')
+      void it.act({ do: 'sail', to: 'johto' })
+    }
+    await advance(15_000)
+    assert.equal(told(it, isLate ? `are here: +${level}` : `Wild ${name} fainted: +${level} XP.`).length, 1)
+    assert.equal(told(it, 'Eevee is Lv 91 now.').length, 1)
+  })
