@@ -45,6 +45,7 @@
 - Close a crossing and sail again at once, and the next one shows. It stayed away, and the map closed for nothing.
 - What you asked for in the command box or a Pokémon's menu is told as not made when the computer with the shared party gave no answer. It promised a message, and none came.
 - An evolution you asked for that can't be saved says so. With no answer from the computer with the shared party, not a word was said.
+- An evolution that was saved though its answer was lost plays on the strip. The new form was suddenly there.
 - When a choice of a Pokémon's menu on the strip comes or goes because of another computer, the cursor stays on the choice it was on.
 - A choice in a window's menu that another computer has made impossible meanwhile says so. It did nothing without a word, and could ask its question later by itself.
 - Take, and Let it evolve, take only the item you saw. When another computer gave the Pokémon a different one meanwhile, nothing is taken and the window says so.

@@ -2207,7 +2207,11 @@ async function evolveNow(
       aside = done.aside
       return done.save
     }
-    await mutate($, change, true)
+    await mutate($, change, true).catch(err => {
+      // It may be there with no answer: then its screen plays as another computer's would.
+      evolvedHere.delete(lookOf(evolved))
+      throw err
+    })
     // Its new form is ready only once the next check says so.
     if (!outcome) readyKeys.delete(readyKey(member))
     const said = wording.evolved(name, newName, aside)
