@@ -1322,6 +1322,11 @@ test('what is pressed or dropped while a name is typed is done too, right after 
   assert.deepEqual(it.asked.slice(1), [{ do: 'swap', out: 'p2', in: 'b7' }])
 })
 
+test('the hint under the nickname tells the whole rule, also of the signs that may be in it', () => {
+  const it = open(kanto, { at: 'b7', name: '' })
+  assert.ok(it.texts.includes(`One word: up to 12 of A-Z, 0-9, . and '. Empty means ${mon(kanto, 'b7').kind}.`))
+})
+
 test('released elsewhere while its name is typed, the name goes with it, and that is said', () => {
   const it = open(kanto, { at: 'b7' })
   it.press('nick')

@@ -8,7 +8,7 @@ import type { Act, Desk, Growth, Mon, MonDetail } from '../game/desk'
 import { isNo, NAMES, no, regionIn, soughtIn } from '../game/desk-read'
 import { growsByItself } from '../game/evolutions'
 import { namedKind } from '../game/lookup'
-import { nicknameError, readNickname } from '../game/nickname'
+import { NICK_RULE, nicknameError, readNickname } from '../game/nickname'
 import { formName, MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from '../game/save'
 import type { Save } from '../game/save'
 import {
@@ -780,10 +780,7 @@ export function naming(hands: Box, m: Mon): Element {
             onPress: close,
           }),
         ),
-      note(
-        ui,
-        off ? { text: off, kind: 'bad' } : { text: `One word, up to 12 letters and digits. Empty means ${m.kind}.` },
-      ),
+      note(ui, off ? { text: off, kind: 'bad' } : { text: `${NICK_RULE} Empty means ${m.kind}.` }),
     ])
       .id('naming')
       // A click elsewhere saves it as Enter does, and does its own. Not one on Undo: a change saved now would end that. The

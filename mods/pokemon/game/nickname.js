@@ -6,6 +6,8 @@ import { slug } from './lookup.js'
 import { stop } from './told.js'
 
 export const NICK_MAX = 12
+/** What is asked of its letters, as a hint. */
+export const NICK_RULE = `One word: up to ${NICK_MAX} of A-Z, 0-9, . and '.`
 
 /** What was typed, as a name: full-width letters as the plain ones, no space around it. Spaces alone stay, to be refused. */
 export const readNickname = (typed        ) => typed.normalize('NFKC').trim() || typed

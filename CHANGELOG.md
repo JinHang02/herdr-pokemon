@@ -70,6 +70,7 @@
 - In the windows the keyboard stays on the button for the same Pokémon and the same item when another computer changes the party or the Bag: a Swap, a gift, a stone, an evolution. When what it was on has gone, the next Enter does nothing. It gave another item, or sent another Pokémon away.
 - With two of a kind, `evolve`, `give` and `nickname` ask which one, and what they suggest typing keeps the rest of what you typed.
 - `dusk lycanroc` and the other forms named like a time of day bring the Pokémon and leave the scenery alone.
+- Where you type a nickname, it says that ' and . may be in it, as the refusal of a wrong one did.
 - A nickname that reads as the word shiny or as a level, such as "Shiny.", is refused, as commands could not tell it apart.
 - The menu's search finds Mr. Mime, Flabébé, Ho-Oh and Nidoran♀ however you type them, and `add unown ?` and `!` bring those two.
 - A click on a Pokémon beside the open Mart or a question no longer opens its menu later by itself.

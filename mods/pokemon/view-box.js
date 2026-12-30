@@ -8,7 +8,7 @@ import { div } from 'gpui-kit'
 import { isNo, NAMES, no, regionIn, soughtIn } from './game/desk-read.js'
 import { growsByItself } from './game/evolutions.js'
 import { namedKind } from './game/lookup.js'
-import { nicknameError, readNickname } from './game/nickname.js'
+import { NICK_RULE, nicknameError, readNickname } from './game/nickname.js'
 import { formName, MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from './game/save.js'
                                         
 import {
@@ -780,10 +780,7 @@ export function naming(hands     , m     )          {
             onPress: close,
           }),
         ),
-      note(
-        ui,
-        off ? { text: off, kind: 'bad' } : { text: `One word, up to 12 letters and digits. Empty means ${m.kind}.` },
-      ),
+      note(ui, off ? { text: off, kind: 'bad' } : { text: `${NICK_RULE} Empty means ${m.kind}.` }),
     ])
       .id('naming')
       // A click elsewhere saves it as Enter does, and does its own. Not one on Undo: a change saved now would end that. The

@@ -4,7 +4,7 @@
 import { BLUE, BUTTON, clip, HINT_GREY, INK, PANEL_BG, PANEL_EDGE, RED, wrap } from './dialogs.js'
                                                        
 import { itemName } from './items.js'
-import { NICK_MAX } from './nickname.js'
+import { NICK_MAX, NICK_RULE } from './nickname.js'
 import { callOf, displayName, level, nameOf, widthOf } from './save.js'
                                     
                                        
@@ -355,7 +355,7 @@ function screenOf(m      , d          , room        ) {
         lines: [
           [[`Nickname for ${displayName(d.member.species, d.member.form)}:`, INK]],
           [[` ${`${seen}▏`.padEnd(NICK_MAX + 1)} `, INK, BUTTON]],
-          ...say(`Up to ${NICK_MAX} letters. Empty: its own name.`, HINT_GREY),
+          ...say(`${NICK_RULE} Empty: its own name.`, HINT_GREY),
         ]             ,
       }
     }
