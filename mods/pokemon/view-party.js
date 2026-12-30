@@ -394,7 +394,8 @@ export const party                          = {
         .when(m !== undefined, el =>
           el.child(
             hands
-              .line('', (a && candyTold(hands, a)) ?? previewOf(hands, m))
+              // Beside what a drag will do, Undo would be of the change before.
+              .line('', (a && candyTold(hands, a)) ?? previewOf(hands, m), ui.drag?.isOn)
               .absolute()
               .top(-5)
               .right(isSmall ? 40 : 52)
