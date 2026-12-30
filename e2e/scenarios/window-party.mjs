@@ -24,6 +24,8 @@ export default async function (box) {
   const more = async () => {
     for (let n = 0; n < 40 && now().desk.at !== 'more'; n++) await ask('key', 'tab')
     await ask('key', 'enter')
+    // Another Enter at once would be the same press again.
+    await sleep(450)
   }
   await open()
 

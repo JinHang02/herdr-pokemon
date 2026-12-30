@@ -452,6 +452,8 @@ export default async function (box) {
         await desk(d => d.at !== was)
       }
       await ask('key', 'enter')
+      // Another Enter at once would be the same press again.
+      await sleep(450)
     },
     async key(name, times = 1) {
       for (let n = 0; n < times; n++) await ask('key', name)
