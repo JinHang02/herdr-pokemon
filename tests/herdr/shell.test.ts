@@ -1267,3 +1267,46 @@ test('however full the box, a drawing of a page goes through it a few times only
       }
   assert.deepEqual(wrong, [])
 })
+
+// Keys as fast as they can come: with no drawing between them.
+const keys = (...all: string[]) => {
+  for (const key of all) shell!.ui.press({ key, keystroke: key, is_held: false, modifiers: {} } as any, cx)
+}
+const asked = () => (game.act as any).mock.calls.map((call: any) => call.arguments[0])
+// The window opened anew, as if nothing had been done before.
+const afresh = (goal: Parameters<typeof openDesk>[0], of: Desk) => {
+  shell?.close()
+  shell = null
+  shared['pokemon.change'] = null
+  Object.assign(windows, {
+    states: {},
+    own: {},
+    tops: {},
+    steps: [],
+    desk: null,
+    doing: null,
+    unsure: null,
+    news: null,
+  })
+  ;(game.act as any).mock.resetCalls()
+  clock += 5000
+  desk = of
+  open(goal)
+}
+
+test('Enter twice at once on the map leads to the button and does not press it: nobody sails, no old save is decided on', () => {
+  for (const [name, scene] of Object.entries(SCENES))
+    for (const { id } of scene.desk?.regions ?? []) {
+      afresh({ to: 'region', at: id }, scene.desk!)
+      keys('enter')
+      wait(150)
+      keys('enter')
+      wait(100)
+      assert.deepEqual([asked(), windows.tab, deskState()!.at], [[], 'region', 'main'], `${name}, ${id}`)
+    }
+  afresh({ to: 'region', at: 'kanto' }, SCENES.allRegions.desk!)
+  keys('enter')
+  wait(600)
+  keys('enter')
+  assert.deepEqual(asked(), [{ do: 'sail', to: 'kanto' }], 'an Enter of its own does')
+})

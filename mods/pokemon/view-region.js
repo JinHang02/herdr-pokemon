@@ -308,7 +308,7 @@ function map(hands                    )          {
   const choose = (at        ) => hands.set({ at, pick: undefined })
   ui.stop({
     id: 'list',
-    press: () => region.enter(hands),
+    press: cx => ui.fire(() => region.enter(hands), cx),
     onKey(key) {
       const to = along(key, s.at, desk)
       if (to && to !== s.at) choose(to)
