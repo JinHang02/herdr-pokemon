@@ -94,6 +94,8 @@ export const ring = (radius        , colour       , border = 0) =>
 
                      
             
+                      
+                            
                                    
                
               
@@ -117,12 +119,12 @@ export const ring = (radius        , colour       , border = 0) =>
 export function pressable(
   ui    ,
   el         ,
-  { id, label, onPress, off, group, isOn, radius, isQuick, onKey, ...how }       ,
+  { id, about, label, onPress, off, group, isOn, radius, isQuick, onKey, ...how }       ,
 )          {
   const press      = cx => {
     if (!off) ui.fire(onPress, cx, isQuick)
   }
-  ui.stop({ id, press, ...(onKey ? { onKey } : {}), ...(group ? { group, isOn: isOn === true } : {}) })
+  ui.stop({ id, about, press, ...(onKey ? { onKey } : {}), ...(group ? { group, isOn: isOn === true } : {}) })
   return el
     .id(id)
     .relative()
@@ -547,6 +549,8 @@ function rows(ui    , id        , items       , most = 330)          {
       .shadow_lg()
       .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
       .on_mouse_down_out((e, cx) => {
+        // The second of a double click, whose first has opened it.
+        if (e.click_count > 1) return
         ui.shutBy = { id: ui.open, at: e.position }
         ui.shutMenus()
         cx.notify()
@@ -635,7 +639,6 @@ export function opener(ui    , el         , { items, row, anchor, ...press }    
   const trigger = pressable(ui, el, {
     ...press,
     onPress: open,
-    isQuick: true,
     onDown({ position: { x, y } }) {
       if (ui.shutBy?.at.x !== x || ui.shutBy.at.y !== y) ui.shutBy = null
     },
@@ -1776,6 +1779,8 @@ export function side(ui    , { paint, art, parts, foot }           )          {
           .min_h(0)
           .overflow_y_scroll()
           .track_scroll(ui.sideScroll)
+          // A message under it makes it lower.
+          .on_size_change((_size, cx) => ui.keepInSight(cx))
           .bg(p.card)
           .rounded_t(size.isSmall ? 18 : ROUND)
           .when(!foot, el => el.rounded_br(round).when(isCard || isBelow, el => el.rounded_bl(round)))

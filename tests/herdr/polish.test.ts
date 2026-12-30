@@ -83,7 +83,7 @@ test('the Mart shows what an item evolves before the sentences about yours, whic
           ways++
           if (note >= 0) (said++, assert.ok(use < note, `${item.id} ${size}: ${all[note]}`))
           // Rows of long names are under the pictures.
-          const row = all.indexOf('#works-0')
+          const row = all.findIndex(text => text.startsWith('#works-'))
           if (how === long && row >= 0 && item.kind === 'hold') assert.ok(use < row, `${item.id} ${size}`)
         }
         assert.doesNotMatch(page.texts.join(' '), /would have to go back/, item.id)

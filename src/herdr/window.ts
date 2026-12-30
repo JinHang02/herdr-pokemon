@@ -279,9 +279,15 @@ export function undoOff(undo: Act, desk: Desk): string | null {
     if (!m) return "Can't undo: that Pokémon is no longer here."
     return place && m.place !== place ? `Can't undo: ${named(m)} has moved since.` : null
   }
+  // Whose place in the party is no longer the one it was given.
+  const isAhead = (id: string, of = 0) =>
+    find(id)!.at <= of ? null : `Can't undo: ${named(find(id)!)} has moved since.`
   if (undo.do === 'swap') return isAt(undo.out, 'party') ?? isAt(undo.in, 'box')
-  if (undo.do === 'switch') return isAt(undo.up, 'party') ?? isAt(undo.down, 'party')
-  return 'id' in undo && undo.do !== 'buy' ? isAt(undo.id, undo.do === 'move' ? undo.was : undefined) : null
+  if (undo.do === 'switch')
+    return isAt(undo.up, 'party') ?? isAt(undo.down, 'party') ?? isAhead(undo.down, find(undo.up)!.at)
+  if (undo.do !== 'move') return 'id' in undo && undo.do !== 'buy' ? isAt(undo.id) : null
+  // Moved within the party it was made the lead.
+  return isAt(undo.id, undo.was) ?? (undo.to === 'party' && undo.was === 'party' ? isAhead(undo.id) : null)
 }
 
 // ── The five together ──
@@ -895,6 +901,11 @@ export class Windows {
     this.families.clear()
     this.bump()
     if (!was) return this.open(this.goal ?? { to: this.tab })
+    // Another computer has changed what the line tells of: the news says so.
+    if (this.undo && !undoOff(this.undo.act, was) && undoOff(this.undo.act, desk)) {
+      if (this.said === this.undo.said) this.isFresh = false
+      this.undo = null
+    }
     const { at } = this.s
     const [keys, isEmpty] = [keysOf(this.groups), !keysOf(this.listed).length]
     const lost = this.check(was)
@@ -951,7 +962,9 @@ export class Windows {
       const name = was && this.view.nameOf(at, was)
       const typed = was && this.view.unsaved?.(this.s, was)
       const lost = typed?.act || typed?.off ? ", so the nickname wasn't saved" : ''
-      if (name && !this.isMine(at)) this.tell(`${name} is no longer here${lost}.`, true)
+      const isBoxed = this.desk!.box.some(m => m.id === at)
+      const where = isBoxed ? 'is in your PC Box now' : 'is no longer here'
+      if (name && !this.isMine(at)) this.tell(`${name} ${where}${lost}.`, true)
       this.states[this.tab] = { ...this.with(this.s, ''), ask: undefined }
       const m = lost && this.isMine(at) && this.desk!.box.find(m => m.id === at)
       if (m) return { text: `${named(m)} is in your box now${lost}.`, goal: { to: 'box', at } }

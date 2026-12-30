@@ -203,7 +203,7 @@ export default async function (box) {
   // NICKNAME: a species' name refused with the field still open, corrected, pasted, saved; and cancelled.
   await menuOf('charmander')
   await click('NICKNAME')
-  await says('Up to 12')
+  await says('up to 12')
   type('Eevee')
   await says('Eevee▏')
   key('enter')
@@ -225,7 +225,7 @@ export default async function (box) {
   await isSaved(s => of(s, 'c').nickname === 'MrPasteLonge')
   await menuOf('charmander')
   await click('NICKNAME')
-  await says('Up to 12')
+  await says('up to 12')
   key('backspace')
   await says('MrPasteLong▏')
   await click('CANCEL')
@@ -236,7 +236,7 @@ export default async function (box) {
   // Emptied, another one loses its nickname.
   await menuOf('eevee')
   await click('NICKNAME')
-  await says('Up to 12')
+  await says('up to 12')
   type('Vee')
   await says('Vee▏')
   key('enter')

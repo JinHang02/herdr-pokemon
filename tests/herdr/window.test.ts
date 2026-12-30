@@ -105,7 +105,7 @@ const answer = async (a: Partial<Answer> | null) => {
 }
 const swap: Act = { do: 'swap', out: 'p2', in: 'b93' }
 const undo: Act = { do: 'swap', out: 'b93', in: 'p2' }
-const swapped = (d: Desk) => {
+const swapped = (d: Desk): Partial<Desk> => {
   const [out, joins] = [d.party[2]!, d.box[93]!]
   return {
     party: [...d.party.slice(0, 2), { ...joins, place: 'party', at: 2 } as Mon],
@@ -327,13 +327,51 @@ test('Undo is gone once the game says that it can no longer be done, and stays w
   }
 })
 
+test('the line with Undo goes once another computer has changed what it tells of', async () => {
+  const [p0, p1, p2] = desk.party.map(m => m.id) as [string, string, string]
+  const inOrder =
+    (...ids: string[]) =>
+    (d: Desk) => ({
+      party: ids.map((id, at) => ({ ...d.party.find(m => m.id === id)!, at })),
+    })
+  const start = desk
+  const cases: [Act, typeof swapped, Act, (d: Desk) => Partial<Desk>][] = [
+    [swap, swapped, undo, () => ({ party: start.party, box: start.box })],
+    [
+      { do: 'move', id: p1, to: 'party', at: 0 },
+      inOrder(p1, p0, p2),
+      { do: 'move', id: p1, to: 'party', at: 1, was: 'party' },
+      inOrder(p2, p1, p0),
+    ],
+    [
+      { do: 'switch', up: p2, down: p0 },
+      inOrder(p2, p1, p0),
+      { do: 'switch', up: p0, down: p2, isUndo: true },
+      inOrder(p0, p1, p2),
+    ],
+  ]
+  for (const [act, made, back, others] of cases) {
+    w.open({ to: 'box' })
+    w.act(act)
+    await answer({ text: 'Done.', undo: back })
+    change(made)
+    clock += 2000
+    change(d => ({ party: d.party.map(m => ({ ...m, level: m.level + 1 })) }))
+    assert.deepEqual([w.line().text, w.line().canUndo], ['Done.', true], act.do)
+    change(others)
+    assert.deepEqual([w.line().text, w.line().canUndo], [null, false], act.do)
+    change(() => ({ party: start.party, box: start.box }))
+  }
+})
+
 test('Undo that no longer fits asks nothing and says why', async () => {
   w.open({ to: 'box' })
   w.act(swap)
   change(swapped)
   await answer({ undo })
   clock += 2000
-  change(d => ({ party: d.party.slice(0, 2), box: [...d.box, { ...d.party[2]!, place: 'box', at: 94 }] }))
+  // Not taken in yet.
+  desk = { ...desk, party: desk.party.slice(0, 2), box: [...desk.box, { ...desk.party[2]!, place: 'box', at: 94 }] }
   assert.equal(w.line().canUndo, true)
   w.takeBack()
   assert.equal(asked.length, 1)

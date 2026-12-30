@@ -782,7 +782,7 @@ test('pressed as drawn: the stepper, the shelves, the link that evolves, and wha
   const thunder = () => drawn(mart, kanto, on(kanto, 'thunder-stone'))
   assert.deepEqual((thunder().press('works-do-p2') as any).set, { ask: 'use p2' })
   // Its picture leads to it.
-  assert.deepEqual((thunder().press('works-0') as any).go, { to: 'box', at: 'p2' })
+  assert.deepEqual((thunder().press('works-p2') as any).go, { to: 'box', at: 'p2' })
   const none = drawn(mart, kanto, { ...s, q: 'zzz', at: '' })
   assert.ok(none.texts.includes('The Mart has no “zzz”') && !none.ids.includes('main'))
   assert.equal((none.press('empty') as MartPlace).q, '')

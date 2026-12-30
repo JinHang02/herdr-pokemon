@@ -815,12 +815,12 @@ test('choose, Swap: two presses, the words before it, one act, and the newcomer 
   it.w.set({ over: '1 b7' } as Partial<BoxPlace>)
   it.draw()
   assert.match(it.line, new RegExp(`^${mon(kanto, 'b7').name} Lv \\d+ joins\\. Kakuna Lv 12 goes to the box`))
-  it.press('swap-1')
-  it.press('swap-1')
+  it.press('swap-p1')
+  it.press('swap-p1')
   assert.deepEqual(it.asked, [{ do: 'swap', out: 'p1', in: 'b7' }])
   await it.answer(swapped(kanto, 'p1', 'b7'))
   assert.deepEqual(
-    [it.s.at, it.preview, it.line, it.has('swap-1'), it.has('aim')],
+    [it.s.at, it.preview, it.line, it.has('swap-p1'), it.has('aim')],
     ['b7', undefined, 'Done.', false, true],
   )
   it.w.choose('b8')
@@ -841,7 +841,7 @@ test('by keys alone: search, down, Enter, a card, Enter; the keyboard stays with
   it.key('down')
   assert.equal(it.ui.at, 'list')
   it.key('enter')
-  assert.deepEqual([it.ui.at, it.asked.length], ['swap-2', 0], 'the last place, never the lead')
+  assert.deepEqual([it.ui.at, it.asked.length], ['swap-p2', 0], 'the last place, never the lead')
   assert.match(it.line, /^Mochi Lv 14 joins\. Volt/)
   it.key('escape')
   assert.deepEqual([it.ui.at, it.s.q], ['list', 'mochi'], 'one layer back')
@@ -857,7 +857,7 @@ test('by keys alone: search, down, Enter, a card, Enter; the keyboard stays with
 test('the Swap buttons are not greyed for one who has left the party, as after Undo while picking', () => {
   const looks = (aim?: string) => {
     const find = (el: any): any =>
-      el?.of?.id?.[0] === 'swap-0' ? el.of : (el?.of ?? el)?.kids?.map(find).find(Boolean)
+      el?.of?.id?.[0] === 'swap-p0' ? el.of : (el?.of ?? el)?.kids?.map(find).find(Boolean)
     const { bg, text_color } = find(box.draw(open(kanto, { at: 'b93', ...(aim ? { aim } : {}) }).draw()).side)
     return { bg, text_color }
   }
@@ -882,7 +882,7 @@ test("from the party's side: its place is kept, one is picked, and Enter or its 
     it.draw()
     assert.match(it.line, /^Mochi Lv 14 joins and leads\./, 'said before any press')
     if (how === 'enter') it.key('enter')
-    else it.press('swap-0')
+    else it.press('swap-p0')
     assert.deepEqual(it.asked, [{ do: 'swap', out: 'p0', in: 'b93' }])
     assert.equal(it.s.aim, undefined)
     if (how === 'enter') {
@@ -1144,10 +1144,10 @@ for (const id of ['p1', 'b7'])
     it.key('escape')
     assert.deepEqual([it.s.name, it.ui.at], [undefined, id === 'p1' ? 'more' : 'nick'])
     if (id !== 'p1') return
-    for (const at of ['gift-0', 'tohold', 'noitem']) {
+    for (const at of ['gift-lucky-egg', 'tohold', 'noitem']) {
       ;(it.ui.sideScroll as any).to = 0
       pick(/^Give item$/)
-      assert.deepEqual([it.ui.at, (it.ui.sideScroll as any).to], ['gift-0', 2])
+      assert.deepEqual([it.ui.at, (it.ui.sideScroll as any).to], ['gift-lucky-egg', 2])
       it.ui.go(at, cx)
       it.key('escape')
       assert.deepEqual([it.s.edit, it.ui.at], [undefined, 'item'], at)
@@ -1168,13 +1168,13 @@ test('what the Mart is opened at for one that is to hold something can be held',
 test('arrows go between the three Swap buttons, which are one stop of the Tab key: never the lead first', () => {
   const it = open(kanto, { at: 'b7' })
   for (let n = 0; !it.ui.at.startsWith('swap-'); n++) (assert.ok(n < 40), it.key('tab'), it.ui.step(1, cx), it.draw())
-  assert.equal(it.ui.at, 'swap-2')
+  assert.equal(it.ui.at, 'swap-p2')
   it.key('left')
-  assert.equal(it.ui.at, 'swap-1')
+  assert.equal(it.ui.at, 'swap-p1')
   assert.match(it.preview!, /Kakuna Lv 12 goes to the box/)
   it.key('left')
   it.key('left')
-  assert.equal(it.ui.at, 'swap-0')
+  assert.equal(it.ui.at, 'swap-p0')
   it.key('right')
   it.ui.step(1, cx)
   assert.doesNotMatch(it.ui.at, /^swap-/)
@@ -1184,7 +1184,7 @@ test('nothing of the party that leads to a change is on while the party is away'
   const it = open(kanto, { at: 'p1' })
   it.w.trouble = { text: 'Waiting for the party.' } as any
   it.draw()
-  for (const id of ['aim', 'lead', 'tobox', 'item', 'candy', 'grow-0']) {
+  for (const id of ['aim', 'lead', 'tobox', 'item', 'candy', 'grow-15-regular']) {
     assert.match(it.says.get(id)!, /\. Changes are off for now\.$/, id)
     it.press(id)
   }
@@ -1322,6 +1322,14 @@ test('what is pressed or dropped while a name is typed is done too, right after 
   assert.deepEqual(it.asked.slice(1), [{ do: 'swap', out: 'p2', in: 'b7' }])
 })
 
+test('the hint under the nickname tells the whole rule, also of the signs that may be in it', () => {
+  const it = open(kanto, { at: 'b7' })
+  it.press('nick')
+  it.draw()
+  assert.ok(it.has('name'))
+  assert.ok(it.texts.includes(`One word: up to 12 of A-Z, 0-9, . and '. Empty means ${mon(kanto, 'b7').kind}.`))
+})
+
 test('released elsewhere while its name is typed, the name goes with it, and that is said', () => {
   const it = open(kanto, { at: 'b7' })
   it.press('nick')
@@ -1421,7 +1429,7 @@ test('an open question about an evolution stays while that can be done, and is t
   for (const [name, before, after, phase, stays] of cases) {
     const it = open(at(before, 'day'), { at: 'p0' })
     if (it.has('ways')) it.press('ways')
-    it.press('grow-0')
+    it.press(it.ui.stops.find(stop => /^grow-(5|26|196)-/.test(stop.id))!.id)
     const asked = it.w.question()!
     assert.ok(asked, name)
     it.see(at(after, phase))
@@ -1435,7 +1443,7 @@ test('an open question about an evolution stays while that can be done, and is t
 test('an item is given from what is in the bag, and the keyboard is back at its button', () => {
   const it = open(kanto, { at: 'p2' })
   it.press('item')
-  it.press('gift-0')
+  it.press('gift-lucky-egg')
   assert.deepEqual([it.asked, it.s.edit, it.ui.at], [[{ do: 'give', id: 'p2', item: 'lucky-egg' }], undefined, 'item'])
 })
 
@@ -1516,7 +1524,7 @@ test('the comparison closes by its own cross, and by one Escape, and what was op
     it.press('alike')
     assert.ok(it.has('noalike'))
     it.key('escape')
-    assert.deepEqual([it.has('noalike'), it.ui.at], [false, 'edit' in more ? 'gift-0' : 'name'])
+    assert.deepEqual([it.has('noalike'), it.ui.at], [false, 'edit' in more ? 'gift-lucky-egg' : 'name'])
     it.key('escape')
     assert.equal(box.escape!(it.s), null)
   }
@@ -1552,7 +1560,7 @@ test('while one is looked for to swap with, what was done to another is told all
   it.w.set({ aim: 'p2' })
   it.draw()
   tells('b9')
-  it.press('swap-2')
+  it.press('swap-p2')
   const undo: Act = { do: 'swap', out: 'b9', in: 'p2' }
   await it.answer(swapped(now, 'p2', 'b9'), { text: 'It joined!', undo })
   assert.deepEqual([it.s.aim, it.line, it.w.line().canUndo, it.w.undo?.act], [undefined, 'It joined!', true, undo])
@@ -1580,7 +1588,9 @@ test('whose place somebody was to take has left the party on another computer: n
         const what = `${name}, ${id}: ${way}`
         assert.equal(it.s.aim, undefined, what)
         assert.ok(!it.has('noaim'), what)
-        assert.deepEqual([it.line, it.w.line(it.isPlan).canUndo], ['It went.', true], what)
+        // Undo goes with the one it would bring back.
+        const isLeft = now.box.length > 0
+        assert.deepEqual([it.line, it.w.line(it.isPlan).canUndo], isLeft ? ['It went.', true] : ['', false], what)
       }
     }
 })
@@ -1640,12 +1650,12 @@ test('the first partner is picked, then chosen by its name', () => {
   assert.deepEqual(it.asked, [{ do: 'partner', region: 'kanto', species: 'squirtle' }])
 })
 
-test('a list that comes back has the keyboard, which nothing had while there was none', () => {
+test('while there is no list the search has the keyboard, and keeps it when the list is back', () => {
   const it = open(kanto, { q: 'zzz' })
-  assert.deepEqual([it.has('list'), it.ui.at], [false, ''])
+  assert.deepEqual([it.has('list'), it.ui.at], [false, 'search'])
   it.w.set({ q: '' })
   it.draw()
-  assert.deepEqual([it.has('list'), it.ui.at], [true, 'list'])
+  assert.deepEqual([it.has('list'), it.ui.at], [true, 'search'])
 })
 
 test('found nothing: one press shows all again', () => {

@@ -27,8 +27,9 @@ export default async function (box) {
       await ask('key', 'tab')
       await desk(d => d.at !== was)
     }
+    // An Enter at once after another would be the same press again.
+    await sleep(600)
     await ask('key', 'enter')
-    // Another Enter at once would be the same press again.
     await sleep(600)
   }
   await open()
@@ -122,10 +123,10 @@ export default async function (box) {
   await sleep(400)
   shot('now')
   await ask('press', 'item')
-  await desk(d => d.at === 'gift-0')
+  await desk(d => d.at === 'gift-lucky-egg')
   await look('gifts')
   await ask('key', 'escape')
-  await desk(d => d.at === 'item' && !d.parts.includes('gift-0'))
+  await desk(d => d.at === 'item' && !d.parts.includes('gift-lucky-egg'))
   await ask('press', 'item')
   await ask('press', 'gift-0')
   await isSaved(() => Boolean(of('p0').heldItem))

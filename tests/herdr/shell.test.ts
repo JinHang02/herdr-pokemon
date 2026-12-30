@@ -62,7 +62,7 @@ registerHooks({
 })
 const { deskState, lendArt, openDesk, playDesk, Shell, windows } = await import('../../src/herdr/shell')
 const { game } = await import('../../src/herdr/game')
-const { closeScreen, openScreen } = await import('../../src/herdr/screen')
+const { closeScreen, openScreen, pressKey } = await import('../../src/herdr/screen')
 const { longest } = await import('../../src/herdr/cells')
 const { widthOf } = await import('../../src/herdr/look')
 const { box: fullBox } = await import('../../src/herdr/view-box')
@@ -1339,13 +1339,17 @@ test('however full the box, a drawing of a page goes through it a few times only
 
 // Keys as fast as they can come: with no drawing between them.
 const keys = (...all: string[]) => {
-  for (const key of all) shell!.ui.press({ key, keystroke: key, is_held: false, modifiers: {} } as any, cx)
+  for (const it of all) {
+    const key = it.replace('shift-', '')
+    shell!.ui.press({ key, keystroke: it, is_held: false, modifiers: { shift: key !== it } } as any, cx)
+  }
 }
 const asked = () => (game.act as any).mock.calls.map((call: any) => call.arguments[0])
 // The window opened anew, as if nothing had been done before.
 const afresh = (goal: Parameters<typeof openDesk>[0], of: Desk) => {
   shell?.close()
   shell = null
+  for (const list of [afters, herdr.opened, herdr.rows]) list.length = 0
   shared['pokemon.change'] = null
   Object.assign(windows, {
     states: {},
@@ -1358,7 +1362,7 @@ const afresh = (goal: Parameters<typeof openDesk>[0], of: Desk) => {
     news: null,
   })
   // Every call is kept, and the clock is asked for very often.
-  for (const made of [game.act, game.desk, game.trouble, Date.now] as any[]) made.mock.resetCalls()
+  for (const made of [game.act, game.desk, game.trouble, game.opened, Date.now] as any[]) made.mock.resetCalls()
   clock += 5000
   desk = of
   open(goal)
@@ -1419,6 +1423,51 @@ test('the second of two Enters does nothing on the page that the first has opene
   wait(600)
   keys('enter')
   assert.equal(asked()[0].do, 'move')
+})
+
+test('pressed twice at once, by keys or the pointer, what opens a menu leaves it open as the first press did', t => {
+  inFullBox(t)
+  const find = (el: any, has: (of: any) => boolean): any => {
+    const of = el?.of ?? el
+    return of && (has(of) ? of : [...(of.kids ?? []), ...(of.content ?? [])].map(kid => find(kid, has)).find(Boolean))
+  }
+  const press = (id: string, click_count: number) => {
+    const root = shell!.render()
+    // Beside an open menu the press is outside of it first.
+    find(root, of => of.on_mouse_down_out && shell!.ui.open)?.on_mouse_down_out[0](
+      { click_count, position: { x: 9, y: 9 } },
+      cx,
+    )
+    const of = find(shell!.render(), of => of.id?.[0] === id && of.on_click)
+    of['on_mouse_down:left']({ click_count, position: { x: 9, y: 9 } }, cx)
+    of.on_click[0]({ click_count }, cx)
+  }
+  for (const [to, id] of [
+    ['party', 'more'],
+    ['box', 'more'],
+    ['box', 'type'],
+    ['box', 'sort'],
+  ] as const)
+    for (const how of ['enter', 'space', 'click']) {
+      afresh({ to }, SCENES.kanto.desk!)
+      if (to === 'box' && id === 'more') windows.choose('p1')
+      wait(100)
+      const { ui } = shell!
+      ui.isByKeys = how !== 'click'
+      ui.go(id, cx)
+      const again = (n: number) => (how === 'click' ? press(id, n) : keys(how))
+      again(1)
+      wait(100)
+      assert.equal(ui.open, id)
+      again(2)
+      wait(100)
+      const stands = [ui.open, windows.s.name, wanted()]
+      assert.deepEqual(stands, [id, undefined, []], `${how} on ${id} of ${to}`)
+      if (how !== 'click') continue
+      wait(600)
+      again(1)
+      assert.equal(ui.open, '', 'a click of its own shuts it')
+    }
 })
 
 test('an arrow and Enter at once, before the next drawing, are for the one the arrow went to', t => {
@@ -1560,7 +1609,7 @@ test('pressed fast, one thing after another, each is done', async t => {
   const undo = { do: 'swap', out: 'b93', in: 'p2' } as const
   for (const how of ['click', 'keys']) {
     afresh({ to: 'box' }, SCENES.kanto.desk!)
-    tap('swap-2')
+    tap('swap-p2')
     const { save } = changeOf(asked()[0], {
       standingOf: (s: Save) => ({ save: s, cash: 0, now: { landscape: 'meadow', phase: 'day' }, isFullMoon: false }),
       now: clock,
@@ -1606,6 +1655,170 @@ test('a question is not answered in the moment it comes, whatever is pressed', t
   }
 })
 
+for (const stroke of ['enter', 'shift-enter'])
+  test(`${stroke} in the search goes to the one found and no further, though the line and the key both tell of it`, t => {
+    inFullBox(t)
+    // It has room in the party, where Enter in the list puts the one found.
+    const of = SCENES.roomInParty.desk!
+    const only = of.box.find(m => [...of.party, ...of.box].filter(o => o.species === m.species).length === 1)!
+    const both = [
+      () => (shell!.fields.get('box q')! as any).input.heard.submit({ shift: stroke !== 'enter' }, cx),
+      () => keys(stroke),
+    ]
+    for (const told of [both, both.toReversed()]) {
+      afresh({ to: 'box' }, of)
+      shell!.ui.go('search', cx)
+      ;(shell!.fields.get('box q')! as any).input.replace(only.name)
+      wait(100)
+      for (const tell of told) tell()
+      wait(100)
+      assert.deepEqual([shell!.ui.at, windows.s.at, wanted()], ['list', only.id, []])
+    }
+  })
+
+test('a question taken back at once is over: the next button pressed acts', t => {
+  inFullBox(t)
+  afresh({ to: 'box' }, SCENES.kanto.desk!)
+  windows.set({ ask: 'release' })
+  wait(100)
+  keys('escape')
+  wait(100)
+  tap('swap-p2')
+  assert.equal(wanted().length, 1)
+})
+
+test('of Enter pressed on and on in a screen of the strip, each that comes half a second after the last that acted acts', t => {
+  const { mock } = t.mock.method(game, 'input', () => {})
+  const acted = [0, 400, 400, 400, 400].map(ms => {
+    clock += ms
+    mock.resetCalls()
+    // Held for a moment, it repeats itself.
+    for (const is_held of [false, true])
+      pressKey({ key: 'enter', keystroke: 'enter', is_held, modifiers: {} } as any, () => undefined)
+    return mock.callCount()
+  })
+  assert.deepEqual(acted, [1, 0, 1, 0, 1])
+})
+
+// The keyboard on each part of each page, while another computer changes the party, the box or the Bag.
+test('Enter does what the part under the keyboard was for, or nothing, whatever another computer did meanwhile', async t => {
+  inFullBox(t)
+  const [p0, p1] = [inParty('p0', 'eevee', 40), inParty('p1', 'pikachu', 41, { heldItem: 'soothe-bell' })]
+  const p2 = inParty('p2', 'eevee', 42)
+  const box = [boxed('b0', 'eevee', 9), boxed('b1', 'mew', 9), boxed('b2', 'eevee', 8)]
+  const bag = Object.fromEntries(ITEMS.filter(i => i.kind !== 'ball').map(i => [i.id, 2]))
+  const without = (n: number) => Object.fromEntries(Object.entries(bag).filter((_, i) => i % 2 === n))
+  const full = { ...SAVES.kanto, party: [p0, p1, p2], box, bag }
+  const pair: Save = { ...full, party: [p0, p1] }
+  const by: Partial<Save>[] = [
+    { party: [p2, p0, p1] },
+    { party: [p1, p2], box: [p0, ...box] },
+    { party: [p0, p1], box: [...box, p2] },
+    { party: [p0, p1, box[0]!], box: box.slice(1) },
+    { party: [p0], box: [p1, ...box] },
+    { party: [box[1]!, p1, p2], box: [box[0]!, p0, box[2]!] },
+    { box: box.slice(1) },
+    { bag: without(0) },
+    { bag: without(1) },
+    { bag: {} },
+    { party: [{ ...p0, heldItem: 'everstone' }, { ...p1, heldItem: 'lucky-egg' }, p2] },
+  ]
+  const at = (id: string, ...more: object[]) => more.map(it => ({ at: id, ...it }))
+  const pages: [(typeof PAGES)[number], object[]][] = [
+    ['party', [...at('p0', {}, { edit: 'item' }, { edit: 'evo' }), ...at('p1', {}, { edit: 'item' })]],
+    ['box', [...at('b1', {}, { aim: 'p1' }), ...at('b0', { alike: 'eevee' }), ...at('p0', {}, { edit: 'evo' })]],
+    ['box', at('p1', {}, { edit: 'item' })],
+    ['dex', ['133', '25', '134', '151'].map(at => ({ at }))],
+    ['mart', ['thunder-stone', 'water-stone', 'rare-candy', 'lucky-egg', 'linking-cord'].map(at => ({ at }))],
+    ['region', [{ at: 'kanto' }, { at: 'johto' }]],
+  ]
+  const wrong = new Set<string>()
+  let count = 0
+  for (const [party, save] of Object.entries({ full, pair })) {
+    const of = deskFor(save)
+    const news = by.map(more => deskFor({ ...save, ...more }))
+    for (const [to, states] of pages.filter(([to]) => save === full || to === 'box'))
+      for (const more of states) {
+        const enter = async (id: string, now: Desk) => {
+          afresh({ to } as any, of)
+          windows.set(more as any)
+          wait(100)
+          shell!.ui.isByKeys = true
+          shell!.ui.go(id, cx)
+          desk = now
+          wait(300)
+          await soon()
+          wait(50)
+          const [tab, was] = [windows.tab, windows.s.at]
+          keys('enter')
+          const { ask, edit, at } = windows.s as { ask?: string; edit?: string; at: string }
+          const isHere = windows.tab === tab
+          // Whom a filter leaves, or a way to all of the box begins with, is as it is by then.
+          const isAny = (isHere && at === was) || /^(only|free)-|^see-box$/.test(id)
+          return JSON.stringify([wanted(), ask, edit, isHere ? '' : windows.tab, isAny ? '' : at])
+        }
+        const NOTHING = [undefined, 'item', 'evo'].map(edit => JSON.stringify([[], undefined, edit, '', '']))
+        afresh({ to } as any, of)
+        windows.set(more as any)
+        wait(100)
+        for (const { id, press } of shell!.ui.stops) {
+          if (!press || /^(list|shut|tab-.*)$/.test(id)) continue
+          const meant = await enter(id, of)
+          for (const [i, now] of news.entries()) {
+            const did = await enter(id, now)
+            count++
+            // Off for the one that leads: it does the same once another does.
+            if (!NOTHING.includes(did) && did !== meant && id !== 'lead')
+              wrong.add(`${party} ${to} ${JSON.stringify(more)} ${id}, news ${i}: ${did}, not ${meant}`)
+          }
+        }
+      }
+  }
+  assert.ok(count > 1500, `${count}`)
+  assert.deepEqual([...wrong], [])
+})
+
+test('of one gone from the Party page it is said where it is, and that it is gone only when it is', t => {
+  inFullBox(t)
+  const save = SAVES.kanto
+  const others = save.party.slice(1)
+  for (const [box, says] of [
+    [[...save.box!, save.party[0]!], 'Charmeleon is in your PC Box now'],
+    [save.box!, 'Charmeleon is no longer here'],
+  ] as const)
+    for (const name of [undefined, 'Bean']) {
+      afresh({ to: 'party', at: 'p0' } as any, SCENES.kanto.desk!)
+      if (name) windows.set({ name, was: '' } as any)
+      desk = deskFor({ ...save, party: others, box })
+      wait(600)
+      assert.equal(windows.line().text, `${says}${name ? ", so the nickname wasn't saved" : ''}.`)
+    }
+})
+
+test('something has the keyboard on every page, also when the one shown has gone or a search finds nobody', async t => {
+  inFullBox(t)
+  const save = SAVES.kanto
+  const [first, ...others] = save.party
+  const gone = deskFor({ ...save, party: others, box: [first!, ...save.box!] })
+  const after = async (goal: object, part: string, now: Desk, more: object = {}) => {
+    afresh(goal as any, SCENES.kanto.desk!)
+    shell!.ui.isByKeys = true
+    shell!.ui.go(part, cx)
+    desk = now
+    windows.set(more)
+    for (let n = 0; n < 4; n++) (await soon(), wait(300))
+    const { at, stops } = shell!.ui
+    return stops.some(s => s.id === at) ? at : `nowhere: ${at}`
+  }
+  for (const part of ['tobox', 'more', 'p0', 'item'])
+    assert.equal(await after({ to: 'party', at: 'p0' }, part, gone), 'p1', part)
+  for (const to of ['box', 'dex', 'mart'])
+    assert.equal(await after({ to }, 'list', SCENES.kanto.desk!, { q: 'zzz' }), 'search', to)
+  for (const [name, scene] of Object.entries(SCENES))
+    for (const to of PAGES)
+      if (scene.desk) assert.doesNotMatch(await after({ to }, 'side', scene.desk), /nowhere/, `${name}, ${to}`)
+})
+
 test('for the e2e tests, two presses with the pointer at one spot are a double click, whatever lies there', t => {
   inFullBox(t)
   const pressed = (how: string) => {
@@ -1614,7 +1827,8 @@ test('for the e2e tests, two presses with the pointer at one spot are a double c
     wait(100)
     return wanted().map(act => (act as any).out)
   }
-  assert.deepEqual([pressed('swap-1,swap-2'), pressed('swap-1,swap-2@swap-1')], [['p1', 'p2'], ['p1']])
+  // By their place too.
+  assert.deepEqual([pressed('swap-1,swap-2'), pressed('swap-p1,swap-p2@swap-p1')], [['p1', 'p2'], ['p1']])
   // A click on a card between them ends it.
   afresh({ to: 'mart', tab: 'Stones', at: 'fire-stone' } as any, SCENES.kanto.desk!)
   playDesk('press', 'main')

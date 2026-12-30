@@ -55,7 +55,7 @@ test('the item list starts with TAKE when holding, then the bag with counts and 
   expect(list.map(e => e.label)).toEqual(['TAKE Oran Berry', 'Thunder Stone ×2', 'Potion ×1', 'CANCEL'])
   expect(list[1]!.tag).toBe('→ Raichu')
   expect(act(at('items', { sel: 1 }), 'enter', d, 1).run).toEqual({ kind: 'give', item: 'thunder-stone' })
-  expect(act(at('items'), 'enter', d, 1)).toEqual({ menu: null, run: { kind: 'take' } })
+  expect(act(at('items'), 'enter', d, 1)).toEqual({ menu: null, run: { kind: 'take', item: 'oran-berry' } })
 })
 
 test('14 boxed make 3 pages of 6 + CANCEL, pages wrap and reset the cursor', () => {
@@ -145,7 +145,10 @@ test('the evolve screen: evolve now, the Everstone toggle, cancel', () => {
   ])
   expect(act(at('evolve', { sel: 3 }), 'enter', d, 1).run).toEqual({ kind: 'evolve', into: 'raichu-alola' })
   expect(labels(at('evolve'), data({ isStopped: true }))).toEqual(['CANCEL', 'LET IT EVOLVE AGAIN'])
-  expect(act(at('evolve', { sel: 1 }), 'enter', data({ isStopped: true }), 1).run).toEqual({ kind: 'everstone' })
+  expect(act(at('evolve', { sel: 1 }), 'enter', data({ isStopped: true }), 1).run).toEqual({
+    kind: 'take',
+    item: 'everstone',
+  })
   // Not ready, Enter alone never stops it.
   expect(labels(at('evolve'), data())).toEqual(['CANCEL', 'STOP EVOLVING'])
   expect(act(at('evolve'), 'enter', data(), 1)).toMatchObject({ menu: { screen: 'cmd' } })
@@ -157,7 +160,7 @@ test('one that gets ready, or no longer is, while its evolve screen is open turn
   const did = (m: Menu, d: MenuData) => act(m, 'enter', d, 1).run
   expect(did(open(ready), ready)).toEqual({ kind: 'evolve', into: 'raichu' })
   expect(did(open(not), ready)).toBeUndefined()
-  expect(did(act(open(not), 'down', not, 1).menu!, ready)).toEqual({ kind: 'everstone' })
+  expect(did(act(open(not), 'down', not, 1).menu!, ready)).toEqual({ kind: 'give', item: 'everstone' })
   expect(did(open(ready), not)).toBeUndefined()
 })
 

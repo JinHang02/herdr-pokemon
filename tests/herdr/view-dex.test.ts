@@ -814,7 +814,7 @@ test('one of yours in the party that a stone works on has its button, and the qu
   const desk = desks.kanto
   const it = draw(at({ at: '25' }), desk)
   assert.ok(it.texts.includes('Use Thunder Stone on Volt'))
-  press(it, 'evolve-0')
+  press(it, 'evolve-p2-26-regular-thunder-stone')
   const ask = it.set[0]!.ask!
   const s = at({ at: '25', ask })
   const seen = page(desk, 26).state !== 'unseen'
@@ -847,10 +847,10 @@ test('one that is ready evolves; resting or offline the button stays, off, with 
   assert.ok(it.texts.includes('Evolve Kakuna'))
   const off = draw(at({ at: '25' }), deskFor({ ...SAVES.kanto, isOff: true }))
   assert.ok(off.texts.includes('Use Thunder Stone on Volt') && off.texts.includes('Your Pokémon are resting.'))
-  press(off, 'evolve-0')
+  press(off, 'evolve-p2-26-regular-thunder-stone')
   assert.deepEqual(off.set, [])
   const away = draw(at({ at: '25' }), desks.kanto, { off: "Can't reach studio." })
-  press(away, 'evolve-0')
+  press(away, 'evolve-p2-26-regular-thunder-stone')
   assert.deepEqual(away.set, [])
   assert.ok(away.texts.includes("Can't reach studio."))
 })
@@ -903,7 +903,7 @@ test('of several it can become, one not seen is told by its number', () => {
   const eevee = ready('eevee', 'regular', 'day', [])
   const [espeon] = evolving(s, eevee)
   assert.equal(espeon!.label, 'Evolve Eevee into No. 196')
-  assert.deepEqual(buttonsOf(draw(s, eevee), /^evolve-[01]/), [
+  assert.deepEqual(buttonsOf(draw(s, eevee), /^evolve-.+-(196|700)-/), [
     'Evolve Eevee into No. 196',
     'Evolve Eevee into No. 700',
   ])

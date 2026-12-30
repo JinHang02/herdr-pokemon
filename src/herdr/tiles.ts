@@ -53,6 +53,8 @@ export function rarityBadge(ui: Ui, rarity: Rarity, { isSmall = false }: { isSma
 export type TileProps = {
   /** Both needed with `onPress`. */
   id?: string
+  /** As of a stop. */
+  about?: string | undefined
   /** What a screen reader says of it. */
   label?: string
   children: Element[]
@@ -65,7 +67,7 @@ export type TileProps = {
   grow?: number
 }
 /** The inner box on a card or side, with what is in it in the middle. Its row needs `items_stretch`. */
-export function tile(ui: Ui, { id, label = '', children, onPress, off, isMain, grow }: TileProps): Element {
+export function tile(ui: Ui, { id, about, label = '', children, onPress, off, isMain, grow }: TileProps): Element {
   const { p, size } = ui
   const radius = size.isSmall ? 14 : 18
   const main = isMain && !off ? p.family[ui.family] : undefined
@@ -89,7 +91,7 @@ export function tile(ui: Ui, { id, label = '', children, onPress, off, isMain, g
     return pressable(
       ui,
       el.when(!off, el => el.hover(s => s.bg(main?.hover ?? p.off))),
-      { id: id!, label, onPress, off, radius },
+      { id: id!, about, label, onPress, off, radius },
     )
   return el
     .when(id !== undefined, el => el.id(id!))

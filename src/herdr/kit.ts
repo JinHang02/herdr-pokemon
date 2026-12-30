@@ -94,6 +94,8 @@ export const ring = (radius: number, colour: Color, border = 0) =>
 
 export type Press = {
   id: string
+  /** As of a stop. */
+  about?: string | undefined
   /** What a screen reader says. */
   label: string
   onPress: Act
@@ -117,12 +119,12 @@ export type Press = {
 export function pressable(
   ui: Ui,
   el: Element,
-  { id, label, onPress, off, group, isOn, radius, isQuick, onKey, ...how }: Press,
+  { id, about, label, onPress, off, group, isOn, radius, isQuick, onKey, ...how }: Press,
 ): Element {
   const press: Act = cx => {
     if (!off) ui.fire(onPress, cx, isQuick)
   }
-  ui.stop({ id, press, ...(onKey ? { onKey } : {}), ...(group ? { group, isOn: isOn === true } : {}) })
+  ui.stop({ id, about, press, ...(onKey ? { onKey } : {}), ...(group ? { group, isOn: isOn === true } : {}) })
   return el
     .id(id)
     .relative()
@@ -547,6 +549,8 @@ function rows(ui: Ui, id: string, items: Row[], most = 330): Element {
       .shadow_lg()
       .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
       .on_mouse_down_out((e, cx) => {
+        // The second of a double click, whose first has opened it.
+        if (e.click_count > 1) return
         ui.shutBy = { id: ui.open, at: e.position }
         ui.shutMenus()
         cx.notify()
@@ -635,7 +639,6 @@ export function opener(ui: Ui, el: Element, { items, row, anchor, ...press }: Op
   const trigger = pressable(ui, el, {
     ...press,
     onPress: open,
-    isQuick: true,
     onDown({ position: { x, y } }) {
       if (ui.shutBy?.at.x !== x || ui.shutBy.at.y !== y) ui.shutBy = null
     },
@@ -1776,6 +1779,8 @@ export function side(ui: Ui, { paint, art, parts, foot }: SideProps): Element {
           .min_h(0)
           .overflow_y_scroll()
           .track_scroll(ui.sideScroll)
+          // A message under it makes it lower.
+          .on_size_change((_size, cx) => ui.keepInSight(cx))
           .bg(p.card)
           .rounded_t(size.isSmall ? 18 : ROUND)
           .when(!foot, el => el.rounded_br(round).when(isCard || isBelow, el => el.rounded_bl(round)))

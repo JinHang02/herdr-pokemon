@@ -8,7 +8,7 @@ import { div } from 'gpui-kit'
 import { isNo, NAMES, no, regionIn, soughtIn } from './game/desk-read.js'
 import { growsByItself } from './game/evolutions.js'
 import { namedKind } from './game/lookup.js'
-import { nicknameError, readNickname } from './game/nickname.js'
+import { NICK_RULE, nicknameError, readNickname } from './game/nickname.js'
 import { formName, MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from './game/save.js'
                                         
 import {
@@ -440,6 +440,8 @@ export function dropOf(id        , { zone, key }      , desk      , isTold      
 
                                  
 const AFTER_SWAP = /^swap-/
+// By who stands in the place: another computer may put somebody else there.
+const swapAt = ({ party }      , i        ) => `swap-${party[i]?.id ?? `free-${i}`}`
 
 export const pictureFor = (
   { ui, picture }                             ,
@@ -677,7 +679,7 @@ function party(hands     , m      )          {
       .id(`over-${i}`)
       .on_hover((isOver, cx) => isOver && point(`${i} ${s.at}`, cx))
       .child(
-        press(hands, `swap-${i}`, choice , {
+        press(hands, swapAt(desk, i), choice , {
           ...(deal.isWaiting ? {} : { label: mon ? 'Swap' : 'Move in' }),
           speech: deal.label,
           group: 'swaps',
@@ -729,10 +731,10 @@ export function previewOf({ desk, s, ui }     , m      )                     {
   if (ui.drag?.isOn)
     return (ui.drag.over && dropOf(ui.drag.from.key, ui.drag.over, desk, Boolean(s.isTold))?.text) ?? undefined
   if (m?.place !== 'box') return
-  const byKey = ui.isByKeys && AFTER_SWAP.test(ui.at) ? ui.at.slice(5) : undefined
+  const byKey = ui.isByKeys ? slotsOf(s, desk).findIndex((_, i) => swapAt(desk, i) === ui.at) : -1
   const over = s.over?.endsWith(` ${s.at}`) ? s.over.split(' ')[0] : undefined
-  const i = over ?? byKey
-  return i === undefined ? undefined : joins(m, desk.party[Number(i)], desk, Boolean(s.isTold))
+  const i = Number(over ?? byKey)
+  return i < 0 ? undefined : joins(m, desk.party[i], desk, Boolean(s.isTold))
 }
 
 // Where its name is given: a button of its own, or the ⋯.
@@ -778,10 +780,7 @@ export function naming(hands     , m     )          {
             onPress: close,
           }),
         ),
-      note(
-        ui,
-        off ? { text: off, kind: 'bad' } : { text: `One word, up to 12 letters and digits. Empty means ${m.kind}.` },
-      ),
+      note(ui, off ? { text: off, kind: 'bad' } : { text: `${NICK_RULE} Empty means ${m.kind}.` }),
     ])
       .id('naming')
       // A click elsewhere saves it as Enter does, and does its own. Not one on Undo: a change saved now would end that. The
@@ -963,8 +962,8 @@ export const drag = (hands     )           => {
 // The parts of each of what opens in the tiles' place.
 const OPENED                         = {
   name: /^(name|save|cancel)$/,
-  item: /^(gift-\d+|tohold|noitem)$/,
-  evo: /^((grow|lack|way)-\d+|noevo)$/,
+  item: /^(gift-.+|tohold|noitem)$/,
+  evo: /^((grow|lack|way)-.+|noevo)$/,
   alike: /^(twin-.+|twins|noalike)$/,
 }
 let wasAtParty = false
@@ -1054,11 +1053,11 @@ export const box                        = {
     const aimed = desk.party.find(o => o.id === s.aim)
     if (aimed || desk.party.length < MAX_PARTY) {
       // As after a press of that place's button: the keyboard goes along with the one who joins, who leaves the list.
-      ui.at = `swap-${aimed ? desk.party.indexOf(aimed) : desk.party.length}`
+      ui.at = swapAt(desk, aimed ? desk.party.indexOf(aimed) : desk.party.length)
       return doDrop(hands, dropOf(m.id, { zone: PARTY, key: aimed?.id ?? '' }, desk, true))
     }
     // The last place, not the lead's: that is the dearest one to change by mistake.
-    ui.at = `swap-${MAX_PARTY - 1}`
+    ui.at = swapAt(desk, MAX_PARTY - 1)
     hands.set({ isAtParty: true })
   },
   cell(key, hands, look) {

@@ -75,8 +75,8 @@ export default async function (box) {
     await sleep(1000)
     run('pokemon.box')
     await look('window-box-now')
-    // The keyboard is with the list, if there is one: with an empty box it is with no part until Tab.
-    await desk(d => d.renders > 1 && d.at === (d.parts.includes('list') ? 'list' : ''))
+    // The keyboard is with the list, if there is one: with an empty box it is with the search.
+    await desk(d => d.renders > 1 && d.at === (d.parts.includes('list') ? 'list' : 'search'))
   }
   const load = async (save = saved()) => {
     if (now().desk) {
@@ -117,7 +117,7 @@ export default async function (box) {
     await key('enter')
     await desk(d => d.at === 'list' && d.s.at === 'b93')
     await key('enter')
-    await desk(d => d.at === 'swap-2')
+    await desk(d => d.at === 'swap-p2')
     await look('window-box-preview')
     await key('escape')
     await desk(d => d.at === 'list' && d.s.q === 'mochi')
@@ -146,7 +146,7 @@ export default async function (box) {
     await desk(d => !d.isWaiting)
     await look('window-box-room')
     await ask('choose', 'p2')
-    await pressIt('swap-2')
+    await pressIt('swap-free-2')
     await isSaved(() => party() === 'p0,p1,p2')
 
     // Its name.
@@ -205,7 +205,7 @@ export default async function (box) {
     await isSaved(s => !of('p0').heldItem && s.bag['lucky-egg'] === 2)
     await ask('choose', 'p2')
     await pressIt('item')
-    await pressIt('gift-0')
+    await pressIt('gift-lucky-egg')
     await isSaved(() => of('p2').heldItem === 'lucky-egg')
     await ask('choose', 'p0')
     await pressIt('more')
@@ -243,7 +243,7 @@ export default async function (box) {
     await desk(d => d.s.at && d.s.at !== 'b3')
     await look('window-box-released')
     await ask('choose', 'p2')
-    await pressIt('grow-0')
+    await pressIt(now().desk.parts.find(p => p.startsWith('grow-')))
     await desk(d => d.question)
     await look('window-box-evolve')
     await key('tab', 'enter')

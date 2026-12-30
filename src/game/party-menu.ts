@@ -4,7 +4,7 @@
 import { BLUE, BUTTON, clip, HINT_GREY, INK, PANEL_BG, PANEL_EDGE, RED, wrap } from './dialogs'
 import type { DialogHit, DialogProps } from './dialogs'
 import { itemName } from './items'
-import { NICK_MAX } from './nickname'
+import { NICK_MAX, NICK_RULE } from './nickname'
 import { callOf, displayName, level, nameOf, widthOf } from './save'
 import type { Member } from './save'
 import type { TextRun } from './sprite'
@@ -41,9 +41,9 @@ export type MenuRun =
   | { kind: 'pet' }
   | { kind: 'lead' }
   | { kind: 'give'; item: string }
-  | { kind: 'take' }
+  // `item`: what the menu showed, for another computer may have given it something else.
+  | { kind: 'take'; item: string }
   | { kind: 'evolve'; into: string }
-  | { kind: 'everstone' }
   | { kind: 'swap'; boxId: string }
   | { kind: 'nickname'; name: string }
   | { kind: 'deposit' }
@@ -134,10 +134,9 @@ function rows(m: Menu, d: MenuData): Row[] {
         ...(d.member.heldItem
           ? [
               {
-                key: 'take',
                 label: `TAKE ${itemName(d.member.heldItem)}`,
                 tone: 'blue' as const,
-                go: () => run({ kind: 'take' }),
+                go: () => run({ kind: 'take', item: d.member.heldItem! }),
               },
             ]
           : []),
@@ -152,7 +151,9 @@ function rows(m: Menu, d: MenuData): Row[] {
       // Those that come and go are last: none takes the place of another under the cursor.
       return [
         CANCEL,
-        { label: d.isStopped ? 'LET IT EVOLVE AGAIN' : 'STOP EVOLVING', go: () => run({ kind: 'everstone' }) },
+        d.isStopped
+          ? { label: 'LET IT EVOLVE AGAIN', go: () => run({ kind: 'take', item: 'everstone' }) }
+          : { label: 'STOP EVOLVING', go: () => run({ kind: 'give', item: 'everstone' }) },
         ...d.evolvesNow.map((into): Row => ({
           label: `EVOLVE INTO ${into.toUpperCase()} NOW`,
           tone: 'gold',
@@ -354,7 +355,7 @@ function screenOf(m: Menu, d: MenuData, room: number) {
         lines: [
           [[`Nickname for ${displayName(d.member.species, d.member.form)}:`, INK]],
           [[` ${`${seen}▏`.padEnd(NICK_MAX + 1)} `, INK, BUTTON]],
-          ...say(`Up to ${NICK_MAX} letters. Empty: its own name.`, HINT_GREY),
+          ...say(`${NICK_RULE} Empty: its own name.`, HINT_GREY),
         ] as Piece[][],
       }
     }

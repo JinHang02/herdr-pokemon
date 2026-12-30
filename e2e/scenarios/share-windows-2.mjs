@@ -176,7 +176,7 @@ export default async function (box) {
   // Evolve, pressed when the stone has left the Bag there.
   await anew()
   await ask('press', 'a')
-  await desk(d => d.s.at === 'a' && d.parts.includes('grow-0'))
+  await desk(d => d.s.at === 'a' && d.parts.some(p => p.startsWith('grow-')))
   await atOnce(s => delete s.bag['thunder-stone'], 'press grow-0')
   says2(await desk(d => d.line.text === 'It has changed since: look again.' && !d.question))
   await look('two-evolve-late')

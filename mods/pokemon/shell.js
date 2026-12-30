@@ -516,6 +516,11 @@ export class Shell {
 
 // Where the e2e tests' pointer is.
 let spotAt                    
+/** For the tests: a part by its name, or by its place among those of a kind: `swap-1` is the second Swap. */
+export const partOf = ({ stops }    , id        ) => {
+  const [, kind, n] = /^(.+-)(\d+)$/.exec(id) ?? []
+  return stops.find(s => s.id === id) ?? (kind ? stops.filter(s => s.id.startsWith(kind))[Number(n)] : undefined)
+}
 /** For the e2e tests: presses a part, types a key, chooses in the list or from its menu; and what the window shows. */
 export function playDesk(how        , what        , char = '') {
   shell?.asked.push(cx => {
@@ -529,7 +534,7 @@ export function playDesk(how        , what        , char = '') {
         const [id, spot = id] = it.split('@')
         ui.heard('click', spot === spotAt ? 2 : 1)
         spotAt = spot
-        ui.stops.find(s => s.id === id)?.press?.(cx)
+        partOf(ui, id )?.press?.(cx)
       }
     else if (how === 'lose') loses = what
     // What a button would ask for, whoever is chosen: with no space in it.
@@ -554,6 +559,7 @@ export function playDesk(how        , what        , char = '') {
     else if (how === 'choose') {
       ui.heard('click', 1)
       spotAt = what
+      ui.go(LIST, cx)
       windows.choose(what)
       shell .shelf.show(what)
     } else {

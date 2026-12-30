@@ -23,6 +23,8 @@ export type Act = (cx: Context) => void
 /** Any part that takes the keyboard. */
 type Stop = {
   id: string
+  /** What it is for, where one part can be for another thing at the next drawing. */
+  about?: string | undefined
   press?: Act
   /** Answers whether the key is the part's own. */
   onKey?(key: string, cx: Context): boolean
@@ -156,6 +158,10 @@ export class Ui {
   private askedAt = -Infinity
   private asking: string | null = null
   private atBefore = ''
+  /** The part that acted last. What becomes of it is then the person's own doing. */
+  private done = ''
+  /** What the keyboard was on went by itself: the next Enter was meant for that, not for the list it is on now. */
+  private isAdrift = false
   private typing: Field | undefined
   private isReleased = false
   private cx: AsyncContext
@@ -285,9 +291,16 @@ export class Ui {
   go(id: string, cx: Context) {
     const stop = this.stops.find(s => s.id === id)
     this.at = id
+    this.isAdrift = false
     this.give(stop?.field)
+    this.keepInSight(cx)
+  }
+
+  /** The part that has the keyboard, on the scrolled side. */
+  keepInSight(cx: Context) {
+    const child = this.stops.find(s => s.id === this.at)?.child
     // Under a mouse nothing moves away: its click would miss.
-    if (this.isByKeys && stop?.child !== undefined) this.sideScroll.scroll_to_item(stop.child)
+    if (this.isByKeys && child !== undefined) this.sideScroll.scroll_to_item(child)
     cx.notify()
   }
 
@@ -316,26 +329,38 @@ export class Ui {
   fire(act: Act, cx: Context, isQuick = false) {
     if (!isQuick && this.isAgain) return
     this.pressedAt = Date.now()
+    this.done = this.at
     act(cx)
     cx.notify()
   }
 
   /**
    * Called by the frame once all but the question is made, with its title: with one asked, the keyboard is on its No,
-   * and afterwards where it was. When the part that had it is gone, the list has it.
+   * and afterwards where it was. When the part that had it is gone, the list has it, or the search.
    */
   settle(asking: string | null) {
-    this.whole = null
     const was = this.at
+    const before = this.whole?.stops.find(s => s.id === was)
+    this.whole = null
+    const isOwn = was === this.done
     if (asking !== null && asking !== this.asking) {
       if (this.asking === null) this.atBefore = this.at
       this.at = 'keep'
       this.menuScroll.scroll_to_item(0)
       this.askedAt = Date.now()
-    } else if (asking === null && this.asking !== null) this.at = this.atBefore
+    } else if (asking === null && this.asking !== null) {
+      this.at = this.atBefore
+      if (isOwn) this.done = this.at
+      this.askedAt = -Infinity
+    }
     this.asking = asking
-    if (asking === null && !this.stops.some(s => s.id === this.at))
-      this.at = this.stops.some(s => s.id === 'list') ? 'list' : ''
+    const now = this.stops.find(s => s.id === this.at)
+    if (asking === null) {
+      if (before && !isOwn && (now?.id !== was || now.about !== before.about)) this.isAdrift = true
+      const next = ['list', 'search'].find(id => this.stops.some(s => s.id === id))
+      // Without those the page may name a part at the next drawing; if it doesn't, the first one has it.
+      if (!now) this.at = next ?? (was ? '' : (this.stops[0]?.id ?? ''))
+    }
     if (this.at === was && this.lineAt() === this.typing) return
     // Herdr doesn't move the keyboard while it draws, and the parts are drawn by now.
     this.cx.timer.after(0, cx => {
@@ -383,7 +408,10 @@ export class Ui {
   /** Answers whether the key was the window's own. */
   press(e: Pick<KeyEvent, 'key' | 'keystroke' | 'key_char' | 'is_held' | 'modifiers'>, cx: Context): boolean {
     this.mend()
-    this.heard(e.keystroke)
+    const { isAdrift } = this
+    this.isAdrift = false
+    // By the key alone: a line tells of Shift+Enter as of Enter.
+    this.heard(e.key)
     const { key } = e
     const stop = this.stops.find(s => s.id === this.at)
     const isTyping = Boolean(stop?.field)
@@ -391,6 +419,7 @@ export class Ui {
     if (e.is_held && (isPress || key === 'escape')) return true
     if (key === 'escape') return (this.escape(cx), true)
     if (this.menu) return ((this.isByKeys = true), this.menuKey(key, this.menu.items, cx))
+    if (isPress && isAdrift) return true
     const isPlain = !e.modifiers.control && !e.modifiers.alt && !e.modifiers.platform
     if (/^(cmd|ctrl)-z$/.test(e.keystroke) && !isTyping && this.keys.onUndo && !this.no)
       return (e.is_held || this.fire(this.keys.onUndo, cx), true)
@@ -418,6 +447,7 @@ export class Ui {
 
   /** One layer at a time. */
   escape(cx: Context) {
+    this.done = this.at
     if (this.drag) this.endDrag()
     else if (this.menu || this.open) this.shutMenus()
     else if (this.no) this.no(cx)
@@ -439,7 +469,8 @@ export class Ui {
   }
 
   pick(item: { off?: string | undefined; onPress: Act } | undefined, cx: Context) {
-    if (!item || item.off) return
+    // The press that opened it, told twice, leaves it open.
+    if (!item || item.off || this.isAgain) return
     this.shutMenus()
     this.fire(item.onPress, cx)
   }
