@@ -1221,6 +1221,8 @@ async function nicknameCommand($                 , args        )                
     const found = pickIn(save, words.slice(0, n).join(' '), ['party', 'box'], 'nickname ')
     if (typeof found !== 'string') return setNickname($, found.member.id, words.slice(n).join(' '))
   }
+  // Every word is about which one: none is a new name.
+  if (typeof spot === 'string' && !isModifier && typeof whole === 'string' && isList(whole)) return whole
   // The question keeps the new name: without it, its hint would clear one.
   if (typeof spot === 'string') return named && isList(spot) ? `${spot} ${words[words.length - 1]}` : spot
   return setNickname($, spot.member.id, named ? (words[words.length - 1] ?? '') : '')

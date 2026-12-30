@@ -23,8 +23,17 @@ test('with two Eevee, a branch named asks which one and keeps the branch', KIT, 
 })
 
 test('with two Eevee, naming one asks which and keeps the new name', KIT, async ($, on) => {
-  const w = await begin($, on, { ...emptySave(), party: twins() } as Save)
+  const party = twins().map(m => ({ ...m, isShiny: true }))
+  const w = await begin($, on, { ...emptySave(), party } as Save)
   expect(await cmd($, 'pokemon', 'nickname eevee Bob')).toMatch(/nickname eevee 2 Bob$/)
+  // No new name in these: every word is about which one.
+  for (const [typed, hint] of [
+    ['eevee', 'eevee 2'],
+    ['shiny eevee', 'shiny eevee 2'],
+    ['lv 20 eevee', 'lv 20 eevee 2'],
+    ['eevee 5', 'eevee 2'],
+  ])
+    expect(await cmd($, 'pokemon', `nickname ${typed}`)).toMatch(new RegExp(`/pokemon nickname ${hint}$`))
   await cmd($, 'pokemon', 'nickname eevee 2 Bob')
   expect(w.saveNow().party.map(m => m.nickname)).toEqual([undefined, 'Bob'])
 })

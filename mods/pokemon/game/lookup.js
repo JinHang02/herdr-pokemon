@@ -226,11 +226,11 @@ const EVERY            = Object.entries(SPECIES).map(([name, { forms }]) => ({
 }))
 /**
  * The species and form a text spells, among all there are, for where no list is at hand. The windows ask as they are
- * drawn: so without `indexOf`, which takes too long the first time.
+ * drawn: so without `indexOf`, which takes too long the first time, and with it names run together (`raichualola`).
  */
 export function namedKind(text        )              {
   const words = slug(text).split('-').filter(Boolean)
-  return words.length && words.length <= MAX_QUERY_WORDS ? exact(EVERY, words) : null
+  return words.length <= MAX_QUERY_WORDS ? exact(EVERY, words) : null
 }
 
 // Only an exact spelling picks a Pokémon; a near miss or a partial name comes back as a guess to confirm. `typed`: the
