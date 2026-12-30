@@ -46,6 +46,7 @@
 - Two quick presses of Enter on the map of the regions only go to the button. The second one sailed, or decided on an old save.
 - The second of two quick presses of Enter does nothing on the page or in the window that the first has opened. In the PC Box it moved a Pokémon into the party.
 - Two quick presses of Enter open the field for a nickname, or save it. The second one closed the field again, or opened it anew, where the next letters typed became the nickname.
+- In the PC Box an arrow key and Enter pressed almost at once move the Pokémon that the arrow went to, not the one before.
 - In the Mart the keyboard stays on the button of the same Pokémon when the order of the party changes on another computer.
 - With two of a kind, `evolve`, `give` and `nickname` ask which one, and what they suggest typing keeps the rest of what you typed.
 - `dusk lycanroc` and the other forms named like a time of day bring the Pokémon and leave the scenery alone.

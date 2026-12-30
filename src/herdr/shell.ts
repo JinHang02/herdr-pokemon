@@ -364,7 +364,8 @@ export class Shell {
       },
       chosen: s.at,
       onChoose: key => windows.tab === tab && windows.choose(key),
-      onOpen: () => view.enter?.(hands),
+      // As it is now: whom the key before has chosen may not be drawn yet.
+      onOpen: () => windows.tab === tab && view.enter?.(this.hands()),
       ...(view.menu ? { menu: () => windows.choices().map((c): MenuItem => windows.deal(c)) } : {}),
     })
   }

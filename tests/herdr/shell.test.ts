@@ -1350,3 +1350,14 @@ test('the second of two Enters does nothing on the page that the first has opene
   keys('enter')
   assert.equal(asked()[0].do, 'move')
 })
+
+test('an arrow and Enter at once, before the next drawing, are for the one the arrow went to', t => {
+  const plain = windows.views.box
+  t.after(() => (windows.views.box = plain))
+  windows.views.box = fullBox
+  afresh({ to: 'box' }, SCENES.roomInParty.desk!)
+  const [first, second] = windows.groups.flatMap(g => g.keys)
+  assert.equal(windows.s.at, first)
+  keys('right', 'enter')
+  assert.deepEqual(asked(), [{ do: 'move', id: second, to: 'party' }])
+})
