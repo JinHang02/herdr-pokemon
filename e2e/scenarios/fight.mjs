@@ -26,6 +26,11 @@ export const fight = parts => async box => {
     const nudge = setInterval(() => shot('now'), 300)
     return till(check, ms).finally(() => clearInterval(nudge))
   }
+  // By the game's own time: it may lag.
+  const past = async n => {
+    const { ticks } = now()
+    await drawn(s => s.ticks > ticks + n)
+  }
   const look = async name => {
     for (let n = 0; n < 3; n++) (shot(name), await sleep(200))
   }
@@ -84,9 +89,8 @@ export const fight = parts => async box => {
   }
   const presses = async (id, isAsked) => {
     await drawn(s => s.signs.includes(id))
-    // Past a double click, by the game's own time: it may lag.
-    const { ticks } = now()
-    await drawn(s => s.ticks > ticks + 8)
+    // A double click's second comes sooner.
+    await past(8)
     run(`pokemon.sign ${id}`)
     if (!isAsked) await till(s => s.plays)
   }
@@ -136,7 +140,7 @@ export const fight = parts => async box => {
     assert.equal(now().fight.party.length, 3)
     // It never stands still for that.
     const xs = []
-    for (let n = 0; n < 6; n++) (xs.push(now().wild.x), await sleep(500))
+    for (let n = 0; n < 6; n++) (xs.push(now().wild.x), await past(8))
     assert.equal(new Set(xs).size, xs.length, `it walks on: ${xs}`)
 
     // By a click on another one its moves come up instead.
@@ -227,7 +231,7 @@ export const fight = parts => async box => {
     assert.equal(now().plays, null)
     await look('fight-asks')
     noNumbers()
-    await sleep(300)
+    await past(14)
     run(`pokemon.sign ${id}`)
     await drawn(isOver)
 

@@ -48,10 +48,12 @@ export function person(box) {
   // else keeps its own.
   const hit = async rolls => {
     for (let tries = 0; tries < 30; tries++) {
-      const { wild } = await till(s => !s.ball)
+      const { wild, ticks } = await till(s => !s.ball)
       run(`pokemon.dice ${rolls}`)
       run(`pokemon.click ${Math.round(wild.x) + 5 + (tries % 3) * 3} ${20 + (tries % 2) * 3}`)
-      await sleep(300)
+      // It starts with the next tick, whenever that is.
+      await sleep(200)
+      await till(s => s.ticks > ticks + 2)
       run('pokemon.dice')
       if (!now().ball) continue
       const { ball } = await till(s => s.ball !== 'fly')

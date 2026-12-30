@@ -433,6 +433,25 @@ test('pressed before the other window is drawn, a shelf of the one before change
   assert.ok(!windows.s.at.startsWith('ticket'))
 })
 
+test('drawn on one page and pressed when another is open, no button and no row changes that one', () => {
+  const tabs = ['party', 'dex', 'box', 'mart', 'region'] as const
+  let tried = 0
+  for (const from of tabs)
+    for (const to of tabs.filter(tab => tab !== from)) {
+      open({ to: from })
+      const deals = windows.choices().flatMap(c => ('set' in c && !c.off ? [windows.deal(c)] : []))
+      const rows = shell!.ui.stops.find(s => s.id === 'list')
+      const keys = windows.groups.flatMap(g => g.keys)
+      windows.show(to)
+      const was = JSON.stringify(windows.s)
+      for (const deal of deals) (deal.onPress(cx), tried++)
+      if (rows && keys.length > 1) (rows.onKey!('down', cx), rows.onKey!('end', cx), tried++)
+      assert.equal(JSON.stringify(windows.s), was, `${from} on ${to}`)
+      wait(600)
+    }
+  assert.ok(tried > 20, `${tried}`)
+})
+
 test('Herdr fails to open the window anew at another size: the one there goes on', () => {
   open({ to: 'box' })
   size = { width: 900, height: 700 }

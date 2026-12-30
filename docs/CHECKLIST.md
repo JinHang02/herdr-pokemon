@@ -184,7 +184,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Asked for in a window during a crossing: it plays after it                                | evolution-screen-band.test:526 |                                     | unit only |
 | Asked for while an earlier one of the same Pokémon waits: both, in order, then it is told | evolution-screen-band.test:548 |                                     | unit only |
 | None can be shown (strip hidden, a question of the game open): told at once               | tests/herdr/screen.test:368    |                                     | unit only |
-| Closed, the next one still shows                                                          | tests/herdr/box-view.test:968  |                                     | unit only |
+| Closed, the next one still shows                                                          | tests/herdr/box-view.test:981  |                                     | unit only |
 | The evolution screen, to its end and closed early                                         | evolve:102, 54                 | evolve-rays-end                     | ok        |
 | Style: rays                                                                               | evolve:94                      | evolve-rays                         | ok        |
 | Style: white                                                                              | evolve:47, called at 116       | evolve-white                        | ok        |
@@ -305,7 +305,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Feature                                                 | Check                         | Capture                               | Result    |
 | ------------------------------------------------------- | ----------------------------- | ------------------------------------- | --------- |
 | `off`, `on`                                             | commands:113                  |                                       | ok        |
-| "Let them out", the button in the strip while they rest | tests/herdr/box-view.test:695 | commands-off                          | unit only |
+| "Let them out", the button in the strip while they rest | tests/herdr/box-view.test:708 | commands-off                          | unit only |
 | `size small`, `normal`, `auto`                          | commands:113, save:38         | save-changed                          | ok        |
 | `evolution <style>`                                     | commands:113, evolve:113      |                                       | ok        |
 | `region <name>`                                         | commands:113, evolve:132      |                                       | ok        |
@@ -325,7 +325,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | A newer one is told once, over a restart too                                                   | update:106, 124, 184           | update-told                                               | ok        |
 | A click on the message copies the line of UPDATE.md, and says so                               | update:109, 114                | update-copied                                             | ok        |
 | About says which version is here, and whether there is a newer one, also with the strip hidden | update:100, 117, 161, 183      | update-about-same, update-about-news, update-about-hidden | ok        |
-| `update` in the command box says the same                                                      | tests/herdr/box-view.test:1977 |                                                           | unit only |
+| `update` in the command box says the same                                                      | tests/herdr/box-view.test:1990 |                                                           | unit only |
 | Off: nothing is asked; on again                                                                | update:87, 92, 171, 175, 181   | update-on, update-off                                     | ok        |
 | The message goes with the strip; not seen for its 15 s, it comes again with it                 | update:134, 137                | update-hidden, update-back                                | ok        |
 | Found while the strip is hidden: told with the strip, over a restart too                       | update:165; 254, 317           |                                                           | ok        |
@@ -379,7 +379,7 @@ Each with the payloads of Claude Code (`hooks`), of Codex (`hooks-codex`) and of
 | A commit in the middle of a turn: paid within a minute, once                                     | hooks:300, 302                 |                                   | ok        |
 | `/pokemon-play` for each of them                                                                 | plays:61                       | plays-normal-push-2 …             | ok        |
 | Connecting and disconnecting                                                                     | connect:152, 194               | connect-claude, disconnect-claude | ok        |
-| Before a yes each agent is told what is read, kept and changed                                   | tests/herdr/box-view.test:1381 |                                   | unit only |
+| Before a yes each agent is told what is read, kept and changed                                   | tests/herdr/box-view.test:1394 |                                   | unit only |
 | Codex alone: a failure that nothing proves shows and pays nothing                                | hooks:155                      |                                   | ok        |
 | Pi alone: a subagent's own Pi tells nothing; two at once are told apart                          | hooks:234, 250                 |                                   | ok        |
 | Pi's file: put there, deleted, a person's own left                                               | connect:167, 205               | connect-pi, disconnect-pi         | ok        |
@@ -504,7 +504,7 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------- | --------- |
 | Opened by the command, closed by the same; the keys go back to the terminal | windows:71, 76                                                                                    | windows-box                         | ok        |
 | Opened from the command box                                                 | windows:240, commands:146                                                                         | windows-from-the-box                | ok        |
-| Right click on the Poké Ball                                                | tests/herdr/box-view.test:600                                                                     |                                     | unit only |
+| Right click on the Poké Ball                                                | tests/herdr/box-view.test:613                                                                     |                                     | unit only |
 | Menu on the strip: the five pages slide out under the pointer               | strip-signs:36, 37                                                                                | signs-out                           | ok        |
 | It stays 1.5 s once the pointer has left, and longer if that comes back     | strip-signs:40, 44, 48, 49                                                                        | signs-in                            | ok        |
 | Pressed, it stays until it is pressed again, or the scene is                | strip-signs:53, 58, 60, 64                                                                        |                                     | ok        |

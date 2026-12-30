@@ -794,6 +794,7 @@ export class Windows {
   }
 
   deal(choice             )       {
+    const { tab } = this
     // Also what only leads to the question.
     const isAct = 'act' in choice || ('set' in choice && Boolean(choice.set.ask))
     const isWaiting = 'act' in choice && Boolean(this.doing?.told) && same(this.doing .act, choice.act)
@@ -807,7 +808,8 @@ export class Windows {
         if (choice.off) return
         if ('act' in choice) this.act(choice.act)
         else if ('go' in choice) this.go(choice.go)
-        else if (!isAct || !this.off) this.set(choice.set)
+        // One page's place means nothing on another, opened since this was drawn.
+        else if (this.tab === tab && (!isAct || !this.off)) this.set(choice.set)
       },
     }
   }

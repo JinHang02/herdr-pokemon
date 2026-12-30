@@ -54,7 +54,7 @@ const LINES = [
   ['remove ditto yes', /^Bye bye, (✨ )?Ditto/, s => !has('ditto')(s)],
   ['shiny ditto', /Ditto/, s => s.party[0].species === 'ditto' && s.party[0].isShiny],
   ['/pokemon', /^Your party:\n  Lead .*Ditto/, s => s.party[0].species === 'ditto'],
-  ['random', /new lead/, s => s.party[0].species !== 'ditto'],
+  ['random', /new lead/, s => s.box.some(m => m.species === 'ditto')],
   ['evolve', /^Evolution is manual\./],
   ['evolve charmander', /Lv 16/],
   ['evolve auto', /^Evolution: auto\./, s => s.evolution === 'auto'],

@@ -31,6 +31,8 @@ export default async function (box) {
 
   // No one calls this one: ten minutes bring it, one of Kanto's, and it runs off when the party sails.
   // The same one in every run, so that its sprite is downloaded once. The party dozes off meanwhile: the scene wakes it.
+  // The first tick sets when that is.
+  await till(s => s.ticks > 0)
   run('pokemon.dice 0.5')
   run('pokemon.later 600000')
   await sleep(1500)
