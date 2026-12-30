@@ -547,6 +547,7 @@ export function playDesk(how        , what        , char = '') {
     else if (how === 'choose') {
       ui.heard('click', 1)
       spotAt = what
+      ui.go(LIST, cx)
       windows.choose(what)
       shell .shelf.show(what)
     } else {
