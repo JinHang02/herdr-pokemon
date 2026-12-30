@@ -116,6 +116,8 @@ export function openDesk(goal       = { to: windows.tab }) {
   else {
     windows.open(goal)
     shell.ui.appeared()
+    shell.ui.isAway = false
+    shell.keysFrom = Date.now()
   }
   openedAt = Date.now()
 }

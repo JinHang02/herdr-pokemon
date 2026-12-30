@@ -123,7 +123,10 @@ const mount = (props = herdr.opened.at(-1).props) => {
     ...cx,
     bind_keys() {},
     new: () => ({ set_props() {}, release() {} }),
-    focus_handle: () => (herdr.held++, { focus: () => void focuses++, is_focused: () => true, release: () => void herdr.held-- }),
+    focus_handle: () => (
+      herdr.held++,
+      { focus: () => void focuses++, is_focused: () => true, release: () => void herdr.held-- }
+    ),
     timer: { every: (_ms: number, fn: any) => (beat = () => fn(cx)), after: (_ms: number, fn: any) => afters.push(fn) },
   } as any)
   made.render()
@@ -241,6 +244,20 @@ test('with another app size or text size it comes anew, and takes the keyboard o
     assert.equal(focuses, 1)
     shell!.close()
   }
+})
+
+test('sent to another page from the palette it takes the keyboard for a moment, as Herdr hands it on late', () => {
+  open({ to: 'box' })
+  wait(1000)
+  openDesk({ to: 'mart' })
+  wait(300)
+  focuses = 0
+  wait(200)
+  assert.ok(focuses > 2, `${focuses}`)
+  wait(500)
+  focuses = 0
+  wait(500)
+  assert.equal(focuses, 0, 'then it is left where the person puts it')
 })
 
 test('after an evolution over it a window takes the keyboard again for a moment, as Herdr may hand it on late', () => {

@@ -57,6 +57,7 @@
 - A wild Pokémon that waits for a window to close still comes when you call another one by its name meanwhile. It was lost, a shiny one too.
 - `restart` over the question for a first partner, and then no, says that the partner waits in the Region window. The question was gone without a word.
 - Change the text size or the size of Herdr while you type to an agent beside an open window, and the keyboard stays with the agent. The window took it, and the next keys went into it.
+- Go to another page from the palette while a window is open, and the keyboard is on that page. It went to the terminal a moment later, and Enter went to the agent.
 - An open menu of a Pokémon on the strip closes for a crossing and for a question. It came back by itself after them, and took the keys.
 - When a choice of a Pokémon's menu on the strip comes or goes because of another computer, the cursor stays on the choice it was on.
 - A choice in a window's menu that another computer has made impossible meanwhile says so. It did nothing without a word, and could ask its question later by itself.
