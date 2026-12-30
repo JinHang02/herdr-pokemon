@@ -78,6 +78,21 @@ export function swap(s      , out        , into        , isUndo       )       {
   }
 }
 
+/** Two of the party take each other's place: one of them may lead then. */
+function switchPlaces(s      , { up, down, isUndo }                                )       {
+  const [from, to] = [up, down].map(id => s.party.findIndex(m => m.id === id))                    
+  const [riser, other] = [s.party[from], s.party[to]]
+  if (!riser || !other) return refuse(s, isUndo ? movedSince(memberOf(s, riser ? down : up)) : GONE)
+  // Another computer has done it meanwhile: a second time would take it back.
+  if (from < to) return refuse(s, isUndo ? movedSince(riser) : `${nameOf(riser)} is there already.`)
+  const party = s.party.map(m => (m === riser ? other : m === other ? riser : m))
+  const leads = to ? '' : ` ${nameOf(riser)} leads the party now.`
+  return {
+    ...done({ ...s, party }, `${nameOf(riser)} and ${nameOf(other)} changed places.${leads}`),
+    undo: { do: 'switch', up: down, down: up, isUndo: true },
+  }
+}
+
 function move(s      , { id, to, at, was, near }                              )       {
   const moved = moveMember(s, id, to, at, was, near)
   if (typeof moved === 'string') return refuse(s, moved)
@@ -304,6 +319,8 @@ export function changeOf(act                              , around        ) {
     switch (act.do) {
       case 'swap':
         return swap(s, act.out, act.in, act.isUndo)
+      case 'switch':
+        return switchPlaces(s, act)
       case 'move':
         return move(s, act)
       case 'name':

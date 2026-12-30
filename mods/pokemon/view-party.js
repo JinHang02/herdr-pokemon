@@ -9,6 +9,7 @@ import { MAX_LEVEL, MAX_PARTY, titleCase, xpForLevel } from './game/save.js'
 import {
   bar,
   count,
+  dropPlace,
   empty,
   GOLD,
   header,
@@ -30,6 +31,7 @@ import {
   actionsOf,
   box,
   CLEAN,
+  drag,
   marksOf,
   menu,
   monOf,
@@ -37,6 +39,7 @@ import {
   partners,
   pictureFor,
   press,
+  previewOf,
   question,
   speechOf,
   still,
@@ -81,7 +84,12 @@ const canEvolve = ({ growth }           ) => Boolean(growth?.some(g => !g.off &&
 
 function big(hands     , m     , width        )          {
   const { desk, s, ui } = hands
-  const { p, size } = ui
+  const { size } = ui
+  const spot = { zone: 'party', key: m.id }
+  const held = ui.dragOf(spot.zone, spot.key)
+  // As a card of the PC Box that one is held over.
+  const { fill, ink } = ui.p.family.box
+  const p = held === 'over' ? { ...ui.p, card: fill, ink, muted: ink } : ui.p
   const all = desk.detail(m.id) 
   const paint = paintOf(m.types, p.isDark)
   const isChosen = m.id === s.at
@@ -150,6 +158,7 @@ function big(hands     , m     , width        )          {
       .h(high + words)
       .rounded(radius)
       .bg(p.card)
+      .opacity(held === 'lifted' ? 0.35 : 1)
       .hover(s => s.bg(pointedAt(p.card, p)))
       .child(
         div()
@@ -249,14 +258,14 @@ function big(hands     , m     , width        )          {
           ),
       )
       // Over the picture, whose colour goes to the edge.
-      .when(isChosen, el =>
+      .when(isChosen || held === 'target' || held === 'over', el =>
         el.child(
           div()
             .absolute()
             .inset(0)
             .rounded(radius)
-            .border(size.isSmall ? 3 : 4)
-            .border_color(p.ink),
+            .border(held === 'target' && !isChosen ? 2 : size.isSmall ? 3 : 4)
+            .border_color(held === 'target' && !isChosen ? p.muted : p.ink),
         ),
       ),
     {
@@ -267,9 +276,15 @@ function big(hands     , m     , width        )          {
       group: 'party',
       isOn: isChosen,
       isQuick: true,
+      onDown: e => ui.grab(spot, e.position),
     },
   )
-  return withMenu(ui, el, m.id, () => (choose(), menuOf({ ...s, at: m.id }, desk).map(c => hands.deal(c))))
+  return withMenu(
+    ui,
+    dropPlace(ui, el, spot),
+    m.id,
+    () => (choose(), menuOf({ ...s, at: m.id }, desk).map(c => hands.deal(c))),
+  )
 }
 
 const free = (hands     , i        , width        )          => {
@@ -357,6 +372,7 @@ export const party                          = {
   leave: box.leave ,
   unsaved: box.unsaved ,
   menu: menuOf,
+  drag,
   fields: { name: 'Nickname' },
   draw: given =>
     withForm(given, {}, hands => {
@@ -376,7 +392,7 @@ export const party                          = {
         .when(m !== undefined, el =>
           el.child(
             hands
-              .line('', a && candyTold(hands, a))
+              .line('', (a && candyTold(hands, a)) ?? previewOf(hands, m))
               .absolute()
               .top(-5)
               .right(isSmall ? 40 : 52)
