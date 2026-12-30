@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { crc32, deflateSync } from 'node:zlib'
 
 import { crew, vars as noon } from '../crew.mjs'
 
@@ -19,7 +20,11 @@ const { TICKET_PRICE, TRAVEL_REGIONS } = await import('../../src/game/travel-reg
 const { seeded } = await import('../../tests/herdr/world.ts')
 
 const { SEED = '1', SAVE, MINUTES = '1.3', PLAY } = process.env
-const KINDS = Object.keys(SPECIES)
+const SPRITES = new URL('../.cache/sprites/regular/', import.meta.url)
+// Whose pictures earlier runs brought: it plays without the net then, and one in ten is somebody it can't show.
+const known = fs.existsSync(SPRITES) ? fs.readdirSync(SPRITES).filter(name => Object.hasOwn(SPECIES, name)) : []
+const ALL = Object.keys(SPECIES)
+const KINDS = known.length > 100 ? known : ALL
 const GOODS = forSale().map(i => i.id)
 const PAGES = ['party', 'dex', 'box', 'mart', 'region']
 // What a person has after months; and what a version from before regions, ids and held items wrote.
@@ -33,7 +38,7 @@ const ODD = {
   empty: {},
   rich: saveOf({
     party: trio,
-    box: Array.from({ length: 40 }, (_, i) => boxed(`b${i}`, KINDS[(i * 37) % 905], 1 + ((i * 13) % 100))),
+    box: Array.from({ length: 40 }, (_, i) => boxed(`b${i}`, ALL[(i * 37) % 905], 1 + ((i * 13) % 100))),
     bag: Object.fromEntries(GOODS.map(id => [id, 999])),
     money: 5_000_000,
   }),
@@ -44,7 +49,7 @@ const ODD = {
   }),
   almostFull: saveOf({
     party: trio,
-    box: Array.from({ length: MAX_BOX - 1 }, (_, i) => boxed(`b${i}`, KINDS[(i * 7) % 905], 1 + (i % 100))),
+    box: Array.from({ length: MAX_BOX - 1 }, (_, i) => boxed(`b${i}`, ALL[(i * 7) % 905], 1 + (i % 100))),
     bag: { 'ultra-ball': 40, 'rare-candy': 30, 'lucky-egg': 998 },
   }),
   old: {
@@ -60,14 +65,35 @@ const ODD = {
 const names = Object.keys(ODD)
 const name = SAVE ?? names[Number(SEED) % names.length]
 export const store = { save: ODD[name] }
-export const vars = { ...noon }
+const NOWHERE = 'http://127.0.0.1:9'
+export const vars = { ...noon, ...(KINDS === known && { HTTPS_PROXY: NOWHERE, https_proxy: NOWHERE }) }
 export const cap = Number(MINUTES) * 60_000 + 45_000
+
+// Large pictures for the windows, all alike.
+function picture() {
+  const part = (name, data) => {
+    const body = Buffer.concat([Buffer.from(name), data])
+    const [size, sum] = [Buffer.alloc(4), Buffer.alloc(4)]
+    size.writeUInt32BE(data.length)
+    sum.writeUInt32BE(crc32(body))
+    return Buffer.concat([size, body, sum])
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(512, 0)
+  head.writeUInt32BE(512, 4)
+  head.set([8, 0], 8)
+  const rows = Buffer.alloc(513 * 512)
+  for (let i = 0; i < rows.length; i++) rows[i] = i % 513 ? (i >> 6) & 255 : 0
+  const start = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+  return Buffer.concat([start, part('IHDR', head), part('IDAT', deflateSync(rows)), part('IEND', Buffer.alloc(0))])
+}
+
+const PICTURE = picture()
 
 class Wrong extends Error {}
 const holds = (is, what) => {
   if (!is) throw new Wrong(what)
 }
-const sum = (all, of) => all.reduce((n, it) => n + of(it), 0)
 
 // What the save file holds, with what the agents earned beside it.
 function read(file) {
@@ -205,6 +231,7 @@ export default async function (box) {
   const upTo = n => Math.floor(random() * n)
   const nameOf = m => m?.nickname ?? m?.species ?? 'pikachu'
 
+  const kind = () => pick(chance(0.9) ? KINDS : ALL)
   const word = () => pick(['Bolt', 'Mr. T', 'pikachu', '', 'WWWWWWWWWWWW', 'abc 123', "o'neil", 'Zed', '😀'])
   const letters = text => [...text].map(c => ['pokemon.desk', 'key', c === ' ' ? 'space' : c, c].join(' '))
   const command = s => {
@@ -213,7 +240,7 @@ export default async function (box) {
     const good = pick(chance(0.5) ? GOODS : Object.keys(s.save.bag ?? { potion: 1 }))
     return pick([
       ...['party', 'bag', 'box', 'help', 'on', 'on', 'off', 'random', 'mart', 'evolve auto', 'evolve manual', 'keep'],
-      ...[`find ${mine}`, `box ${mine}`, `add ${pick(KINDS)}`, `shiny ${pick(KINDS)}`, mine, `deposit ${own}`],
+      ...[`find ${mine}`, `box ${mine}`, `add ${kind()}`, `shiny ${kind()}`, mine, `deposit ${own}`],
       ...[`release ${mine}`, `nickname ${mine} ${word()}`, `give ${good} ${own}`, `give ${good} ${own}`, `take ${own}`],
       ...[`everstone ${own}`, `evolve ${own}`, `evolve ${own}`, `buy ${good} ${1 + upTo(12)}`, `buy ${good}`],
       ...[
@@ -282,7 +309,8 @@ export default async function (box) {
       const moves = signs.filter(id => /^(move-|hint|ball-)/.test(id))
       if (moves.length) add(18, () => ['run', `pokemon.sign ${pick(moves)}`])
       add(3, () => ['run', `pokemon.point ${pick(['over', 'off'])} ${pick(['menu', 'balls'])}`])
-      if (!at.wild) add(12, () => say(`pokemon-play wild ${pick(['', '', 'pidgey', 'shiny eevee', pick(KINDS)])}`))
+      if (!at.wild)
+        add(12, () => say(`pokemon-play wild ${pick(['', 'pidgey', 'shiny eevee', kind(), kind(), kind()])}`))
       add(at.wild ? 2 : 8, () => ['run', `pokemon.${pick(PAGES)}`])
       if (at.wild && !at.ball) add(16, () => ['throw', pick(['0.01', '0.6', '0.6 0.05', '0.99']), 5 + upTo(9)])
     }
@@ -309,6 +337,9 @@ export default async function (box) {
   }
 
   const work = repository('work')
+  const art = `${app}/data/pokemon/claude-code-pokemon/art`
+  fs.mkdirSync(art, { recursive: true })
+  for (let n = 1; n <= 905; n++) fs.writeFileSync(`${art}/${n}.png`, PICTURE)
   const again = async begin => {
     vars.POKEMON_E2E = box.env.POKEMON_E2E = String(ahead)
     const { startedAt } = now()
