@@ -961,7 +961,9 @@ export class Windows {
       const name = was && this.view.nameOf(at, was)
       const typed = was && this.view.unsaved?.(this.s, was)
       const lost = typed?.act || typed?.off ? ", so the nickname wasn't saved" : ''
-      if (name && !this.isMine(at)) this.tell(`${name} is no longer here${lost}.`, true)
+      const isBoxed = this.desk!.box.some(m => m.id === at)
+      const where = isBoxed ? 'is in your PC Box now' : 'is no longer here'
+      if (name && !this.isMine(at)) this.tell(`${name} ${where}${lost}.`, true)
       this.states[this.tab] = { ...this.with(this.s, ''), ask: undefined }
       const m = lost && this.isMine(at) && this.desk!.box.find(m => m.id === at)
       if (m) return { text: `${named(m)} is in your box now${lost}.`, goal: { to: 'box', at } }

@@ -1743,6 +1743,23 @@ test('Enter does what the part under the keyboard was for, or nothing, whatever 
   assert.deepEqual([...wrong], [])
 })
 
+test('of one gone from the Party page it is said where it is, and that it is gone only when it is', t => {
+  inFullBox(t)
+  const save = SAVES.kanto
+  const others = save.party.slice(1)
+  for (const [box, says] of [
+    [[...save.box!, save.party[0]!], 'Charmeleon is in your PC Box now'],
+    [save.box!, 'Charmeleon is no longer here'],
+  ] as const)
+    for (const name of [undefined, 'Bean']) {
+      afresh({ to: 'party', at: 'p0' } as any, SCENES.kanto.desk!)
+      if (name) windows.set({ name, was: '' } as any)
+      desk = deskFor({ ...save, party: others, box })
+      wait(600)
+      assert.equal(windows.line().text, `${says}${name ? ", so the nickname wasn't saved" : ''}.`)
+    }
+})
+
 test('something has the keyboard on every page, also when the one shown has gone or a search finds nobody', async t => {
   inFullBox(t)
   const save = SAVES.kanto

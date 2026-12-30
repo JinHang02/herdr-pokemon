@@ -135,7 +135,7 @@ const apart = (a, b) => {
 class Wrong extends Error {}
 // Told where the change was not made, and the party can be any.
 const NOT_MADE =
-  /^(Nothing was changed: |Your last change was not saved|One moment|Can't undo|Waiting for |It has changed since|It came too late)|is no longer here|Not done: /
+  /^(Nothing was changed: |Your last change was not saved|One moment|Can't undo|Waiting for |It has changed since|It came too late)|is no longer here|is in your PC Box now|Not done: /
 const SAVED = /^Your last change was saved\./
 // Whether it is a he or a she is looked up some time after it joined.
 const plain = text => text.replace(/ ?[✨♀♂]/gu, '').trim()
@@ -667,7 +667,8 @@ export default async function (box) {
         if (p.answer) p.told = p.answer
         // Another word took its place: that the one chosen here is gone.
         // It may be off the screen again by now.
-        p.isLost = /is no longer here/.test(text ?? '') || /^(?!Can't).* is no longer here/.test(p.told ?? '')
+        const gone = /is (no longer here|in your PC Box now)/
+        p.isLost = gone.test(text ?? '') || (gone.test(p.told ?? '') && !p.told.startsWith("Can't"))
         const bad = [text, desk?.toast, ...toasts].find(t => /undefined|NaN|\[object|Infinity/.test(t ?? ''))
         if (bad) throw new Wrong(`${p.name} says: ${bad}`)
       }

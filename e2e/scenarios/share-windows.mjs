@@ -117,7 +117,7 @@ export default async function (box) {
   await look('share-party')
   const swapped = by => there(s => ([s.party[2], s.box[0]] = by(s.party[2], s.box[0])))
   swapped((mine, boxed) => [boxed, mine])
-  await slowly(d => d.s.at === '' && /is no longer here\.$/.test(d.line.text))
+  await slowly(d => d.s.at === '' && /is in your PC Box now\.$/.test(d.line.text))
   await look('share-party-gone')
   swapped((mine, boxed) => [boxed, mine])
   await slowly(d => d.keys === 3)
