@@ -172,9 +172,13 @@ export class Ui {
   private cx: AsyncContext
   private child: number | undefined
 
+  /** The person types elsewhere: until an input of its own it doesn't take the keyboard. */
+  isAway: boolean
+
   /** In `init`. The width and height the window was opened with, in points. */
-  constructor(cx: AsyncContext, width: number, height: number) {
+  constructor(cx: AsyncContext, width: number, height: number, isAway = false) {
     this.cx = cx
+    this.isAway = isAway
     if (!isBound)
       cx.bind_keys([
         { keystroke: 'tab', action: 'pokemon_next', context: CONTEXT },
@@ -186,7 +190,7 @@ export class Ui {
     // Herdr's types call it a constructor.
     this.ghost = (cx as unknown as { ['new'](of: ViewClass, props: GhostProps): Entity }).new(Ghost, {})
     this.handle = cx.focus_handle()
-    this.handle.focus()
+    this.give(undefined)
   }
 
   release() {
@@ -287,8 +291,7 @@ export class Ui {
 
   /** Herdr sends the keys to a line that is typed in or to the window. */
   private give(field: Field | undefined) {
-    if (field) field.input.focus()
-    else this.handle.focus()
+    if (!this.isAway) (field?.input ?? this.handle).focus()
     this.typing = field
   }
 
@@ -320,7 +323,7 @@ export class Ui {
    * @param clicks how many in a row at that spot, as the system counts them.
    */
   heard(by: string, clicks = 2) {
-    this.isStandIn = false
+    this.isStandIn = this.isAway = false
     if ((this.by !== null && by !== this.by) || clicks < 2) this.pressedAt = -Infinity
     this.by = by
   }

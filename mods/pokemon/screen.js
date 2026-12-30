@@ -16,7 +16,7 @@ import { focusOf, isStray, keyOf, placeOf, wordsOf } from './grid.js'
                                   
                                           
                                     
-import { artNow, pictureIn } from './shell.js'
+import { artNow, handKeys, pictureIn } from './shell.js'
                                     
 
                                               
@@ -62,7 +62,7 @@ export const cells = () => {
   return game.view('screen', Math.min(MOST.columns, columns), Math.min(MOST.rows, rows))                
 }
 
-let open                                       = null
+let open                                                      = null
 let keysAt = 0
 const hadKeys = (ms        ) => Math.abs(Date.now() - keysAt) < ms
 // Its watch comes up to 100 ms late while an evolution is drawn.
@@ -87,20 +87,16 @@ export function openScreen(click      ) {
   const { width, height } = drawn.asks
     ? askSize()
     : { width: (size.columns * at.width) / zoom(), height: (size.rows * at.height) / zoom() }
-  const shows = [
-    isMenu ? game.state().menu : (drawn.film ?? drawn.asks?.kind ?? drawn.element),
-    width,
-    height,
-    app.width,
-    app.height,
-    zoom(),
-  ].join()
+  const what = isMenu ? game.state().menu : (drawn.film ?? drawn.asks?.kind ?? drawn.element)
+  const shows = [what, width, height, app.width, app.height, zoom()].join()
   if (shows === open?.shows) return
   // It would lie over the dialog and what that says: it comes once the dialog is closed.
   if (connectState()) return
   if (open?.id) closeOverlay(open.id)
-  // What comes by itself, while the person may be typing to an agent, leaves the keys where they are.
-  const hasKeys = giveWay() ?? (isOver || isMenu || drawn.element === 'mart' || hadKeys(KEYS_KEPT_MS))
+  // What comes by itself, or anew at another size, while the person may be typing to an agent, leaves the keys where they are.
+  const isNew = what !== open?.what
+  const hasKeys =
+    giveWay() ?? ((isNew && (isOver ? handKeys() : isMenu || drawn.element === 'mart')) || hadKeys(KEYS_KEPT_MS))
   const id = openOverlay({
     mod: 'pokemon',
     frame: 'none',
@@ -112,7 +108,7 @@ export function openScreen(click      ) {
       : { kind: 'window', at: placeOf({ width, height }, app, zoom(), isMenu ? click : undefined) }),
     props: { view: 'screen', hasKeys, isRight: click.x > 0.5 }                ,
   })
-  open = { id, shows }
+  open = { id, what, shows }
 }
 
 export function closeScreen() {

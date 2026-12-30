@@ -3,7 +3,7 @@
 import { v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
 import type { AsyncContext, Element, KeyEvent } from 'gpui-kit'
-import { closeOverlay, focused, openOverlay, run, setShared, shared } from 'herdr'
+import { closeOverlay, focused, openOverlay, run, setShared, shared, window } from 'herdr'
 
 import { familyOf } from '../game/desk-read'
 import type { Art, PictureOf } from './art'
@@ -52,6 +52,8 @@ export const pictureIn = (asked: PictureOf | null, ...[species, wanted]: Paramet
 let openedAt = -Infinity
 // Opened anew at another size, it goes on where it was.
 let isMoving = false
+// Whether the person types elsewhere meanwhile.
+let isAway = false
 
 // For the e2e tests: what becomes of answers. `late`: none comes; else nobody can tell.
 let loses = ''
@@ -114,8 +116,21 @@ export function openDesk(goal: Goal = { to: windows.tab }) {
   else {
     windows.open(goal)
     shell.ui.appeared()
+    takeKeys()
   }
   openedAt = Date.now()
+}
+
+/** Whether what is about to lie over the window takes the keyboard from it; without it, the window leaves it alone after. */
+export const handKeys = () => !(shell && (shell.ui.isAway = !shell.hasKeys))
+
+/** A dialog over the window has closed, or it goes to another page: answers whether there is one, which then has the keyboard. */
+export function takeKeys() {
+  if (!shell || shell.isLeaving) return false
+  windows.focus ??= shell.ui.at
+  shell.ui.isAway = false
+  shell.keysFrom = Date.now()
+  return true
 }
 
 function shut() {
@@ -181,8 +196,8 @@ export class Shell {
     this.room = room
     this.roomSeen = sizeText(room)
     if (isMoving) art?.leave()
+    this.ui = new Ui(cx, this.room.width, this.room.height, isMoving && isAway)
     isMoving = false
-    this.ui = new Ui(cx, this.room.width, this.room.height)
     this.ui.appeared()
     for (const [name, view] of Object.entries(views) as [Name, View<Place>][])
       for (const [key, placeholder] of Object.entries(view.fields ?? {}))
@@ -246,7 +261,11 @@ export class Shell {
     if (this.isShut || isMoving || shell !== this) return
     const now = Date.now()
     const isUnder = screenOver() !== null
-    if (Math.abs(now - this.keysFrom) < KEYS_LATE_MS && !this.ui.stops.some(s => s.id === this.ui.at && s.field))
+    if (
+      !this.ui.isAway &&
+      Math.abs(now - this.keysFrom) < KEYS_LATE_MS &&
+      !this.ui.stops.some(s => s.id === this.ui.at && s.field)
+    )
       this.ui.handle.focus()
     if (Math.abs(now - this.lookedAt) >= LOOK_MS || windows.doing || windows.isTakingIn) {
       windows.tick(isUnder)
@@ -282,12 +301,19 @@ export class Shell {
     cx.notify()
   }
 
+  /** A line to type in tells of it only while the app is the one in use. */
+  get hasKeys() {
+    const field = this.ui.stops.find(s => s.id === this.ui.at)?.field
+    return this.ui.handle.is_focused() || Boolean(field && (field.hasKeys || !window()?.active))
+  }
+
   // Once the app's window has stopped changing. Answers whether another one takes over.
   fit(): boolean {
     reread()
     const room = sizeText(Ui.room())
     if (room !== sizeText(this.room) && room === this.roomSeen) {
       isMoving = true
+      isAway = !this.hasKeys
       windows.keep()
       try {
         overlay(windows.tab)
