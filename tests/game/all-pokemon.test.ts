@@ -422,6 +422,9 @@ test('every evolution leads to the form the games name, or one of that name, and
       ['Surging Strikes water 75', 'Rock Smash fighting 40'],
     ],
   ])
+  // Told back as it is called, not as the pictures' source calls it.
+  assert.equal(spell({ species: 'urshifu', form: 'rapid-strike-gmax' }), 'urshifu rapid strike')
+  assert.match(JSON.stringify(readName(LIST, 'urshifu water')), /Try: gmax, rapid-strike\./)
   for (const text of ['Rapid Strike Urshifu', 'urshifu rapid strike', 'urshifu rapid strike gmax'])
     assert.deepEqual(readName(LIST, text), {
       pick: { dex: 891, species: 'urshifu', form: 'rapid-strike-gmax' },
