@@ -51,7 +51,7 @@ Every agent that Herdr lists feeds the party, with nothing to set up: 2 XP for a
 
 ## Limits
 
-- It costs some CPU while you can see it. On a MacBook Pro with an M2 Pro we measured 4 to 5% of one core while the party sleeps, 10 to 11% while it is at work, and under 1% while it is hidden.
+- It costs some CPU while you can see it. On a MacBook Pro with an M2 Pro we measured about 5% of one core while the party sleeps, 12% while it is at work and 15% when it rains too, and under 1% while it is hidden. With a wild Pokémon there it is about 25%, and up to 40% in a fight or while a ball flies.
 - The strip is in the layouts you added it to. While another layout is shown, the game stands still, and only what connected agents do is paid, once you are back.
 - Each computer has a party of its own, unless you [share one](docs/SHARE.md).
 - There are a few [more limits](docs/INSTALL.md#more-limits).
