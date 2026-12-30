@@ -1595,6 +1595,17 @@ for (const stroke of ['enter', 'shift-enter'])
     }
   })
 
+test('a question taken back at once is over: the next button pressed acts', t => {
+  inFullBox(t)
+  afresh({ to: 'box' }, SCENES.kanto.desk!)
+  windows.set({ ask: 'release' })
+  wait(100)
+  keys('escape')
+  wait(100)
+  tap('swap-2')
+  assert.equal(wanted().length, 1)
+})
+
 test('for the e2e tests, two presses with the pointer at one spot are a double click, whatever lies there', t => {
   inFullBox(t)
   const pressed = (how: string) => {

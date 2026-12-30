@@ -332,7 +332,10 @@ export class Ui {
       this.at = 'keep'
       this.menuScroll.scroll_to_item(0)
       this.askedAt = Date.now()
-    } else if (asking === null && this.asking !== null) this.at = this.atBefore
+    } else if (asking === null && this.asking !== null) {
+      this.at = this.atBefore
+      this.askedAt = -Infinity
+    }
     this.asking = asking
     if (asking === null && !this.stops.some(s => s.id === this.at))
       this.at = this.stops.some(s => s.id === 'list') ? 'list' : ''
