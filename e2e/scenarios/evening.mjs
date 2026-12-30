@@ -20,7 +20,7 @@ const { seeded } = await import('../../tests/herdr/world.ts')
 
 const { SEED = '1', SAVE, MINUTES = '1.3', PLAY, SHARED } = process.env
 const SPRITES = new URL('../.cache/sprites/regular/', import.meta.url)
-// Whose pictures earlier runs brought: it plays without the net then, and one in ten is somebody it can't show.
+// Whose pictures earlier runs brought, as nothing goes on to the net; one in ten is somebody it can't show.
 const known = fs.existsSync(SPRITES) ? fs.readdirSync(SPRITES).filter(name => Object.hasOwn(SPECIES, name)) : []
 const ALL = Object.keys(SPECIES)
 const KINDS = known.length > 100 ? known : ALL
@@ -72,8 +72,8 @@ const name = SAVE ?? names[Number(SEED) % names.length]
 const OWN = saveOf({ party: [inParty('own', 'pidgey', 20)] })
 export const store = { save: SHARED ? OWN : ODD[name] }
 const NOWHERE = 'http://127.0.0.1:9'
-export const vars = { ...noon, ...(KINDS === known && { HTTPS_PROXY: NOWHERE, https_proxy: NOWHERE }) }
-export const cap = Number(MINUTES) * 60_000 + (SHARED ? 100_000 : 45_000)
+export const vars = { ...noon, HTTPS_PROXY: NOWHERE, https_proxy: NOWHERE }
+export const cap = Number(MINUTES) * 60_000 + (SHARED ? 130_000 : 75_000)
 
 // Large pictures for the windows, all alike.
 function picture() {
@@ -631,6 +631,25 @@ export default async function (box) {
         )
       if (process.env.LOG) run('pokemon.timed')
       was = is
+    }
+    // In the end a turn that ends is paid, whatever happened before. At rest, or with nobody there, nothing is earned.
+    if (was.party.length) {
+      run('pokemon.desk press shut')
+      does.hide(false)
+      run('pokemon.run pokemon on')
+      if (!agents[0]) await does.agent(0)
+      const { earned } = await agrees()
+      const owed = may.work
+      do await does.agent(0, 'next')
+      while (agents[0].n % 2)
+      let s = was
+      for (const end = Date.now() + 20_000; s.earned < earned + 20 && Date.now() < end; await sleep(500))
+        s = await agrees()
+      holds(
+        s.earned >= earned + 20,
+        `a turn that ended was not paid: ₽${s.earned - earned}, with ${owed} XP owed before`,
+      )
+      may.work -= judge(was, s, may).work
     }
     const own = den && read(JSON.parse(fs.readFileSync(file, 'utf8'))).all.map(m => m.id)
     holds(!den || own.join() === 'own', `the party of this computer is ${own}`)
