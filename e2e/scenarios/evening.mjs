@@ -618,6 +618,11 @@ export default async function (box) {
       await sleep(/tab-|page|back/.test(line) ? 400 : 150)
       shot('evening')
       const is = await agrees()
+      // One can come by the clock and faint within one step.
+      for (const said of now().toasts) {
+        const lv = said.match(/Wild .*, Lv (\d+)!/)?.[1]
+        if (lv) may.wild.add(Number(lv))
+      }
       const { did, work } = judge(was, is, may)
       may.work -= work
       may.lost =
