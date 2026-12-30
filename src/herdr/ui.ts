@@ -383,7 +383,8 @@ export class Ui {
   /** Answers whether the key was the window's own. */
   press(e: Pick<KeyEvent, 'key' | 'keystroke' | 'key_char' | 'is_held' | 'modifiers'>, cx: Context): boolean {
     this.mend()
-    this.heard(e.keystroke)
+    // By the key alone: a line tells of Shift+Enter as of Enter.
+    this.heard(e.key)
     const { key } = e
     const stop = this.stops.find(s => s.id === this.at)
     const isTyping = Boolean(stop?.field)

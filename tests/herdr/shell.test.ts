@@ -1304,7 +1304,10 @@ test('however full the box, a drawing of a page goes through it a few times only
 
 // Keys as fast as they can come: with no drawing between them.
 const keys = (...all: string[]) => {
-  for (const key of all) shell!.ui.press({ key, keystroke: key, is_held: false, modifiers: {} } as any, cx)
+  for (const it of all) {
+    const key = it.replace('shift-', '')
+    shell!.ui.press({ key, keystroke: it, is_held: false, modifiers: { shift: key !== it } } as any, cx)
+  }
 }
 const asked = () => (game.act as any).mock.calls.map((call: any) => call.arguments[0])
 // The window opened anew, as if nothing had been done before.
@@ -1570,6 +1573,27 @@ test('a question is not answered in the moment it comes, whatever is pressed', t
     assert.equal(wanted()[0]!.do, 'release')
   }
 })
+
+for (const stroke of ['enter', 'shift-enter'])
+  test(`${stroke} in the search goes to the one found and no further, though the line and the key both tell of it`, t => {
+    inFullBox(t)
+    // It has room in the party, where Enter in the list puts the one found.
+    const of = SCENES.roomInParty.desk!
+    const only = of.box.find(m => [...of.party, ...of.box].filter(o => o.species === m.species).length === 1)!
+    const both = [
+      () => (shell!.fields.get('box q')! as any).input.heard.submit({ shift: stroke !== 'enter' }, cx),
+      () => keys(stroke),
+    ]
+    for (const told of [both, both.toReversed()]) {
+      afresh({ to: 'box' }, of)
+      shell!.ui.go('search', cx)
+      ;(shell!.fields.get('box q')! as any).input.replace(only.name)
+      wait(100)
+      for (const tell of told) tell()
+      wait(100)
+      assert.deepEqual([shell!.ui.at, windows.s.at, wanted()], ['list', only.id, []])
+    }
+  })
 
 test('for the e2e tests, two presses with the pointer at one spot are a double click, whatever lies there', t => {
   inFullBox(t)
