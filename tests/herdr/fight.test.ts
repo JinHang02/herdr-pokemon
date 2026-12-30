@@ -115,6 +115,33 @@ test('one that came by itself pays each as many XP as its level once it is defea
   assert.ok(levels.size > 1, 'of several levels')
 })
 
+test('what agents earned is counted into the save once, a day later, between two fights that pay', async t => {
+  const { all, comes, fells, idle, advance, xpOf, saved, cores, now } = await shared(t, strong())
+  const [it] = all as any
+  const { value } = cores.get('a')
+  const xp = { charizard: 400, eevee: 600 }
+  const at = now() - 23 * 60 * 60_000
+  cores.put('a', { ...value, store: JSON.stringify({ ...JSON.parse(value.store), 'xp:old': { at, xp, money: 4000 } }) })
+  const sum = [...XP] as [number, number]
+  const wins = async () => {
+    await comes(it)
+    const { level } = it.glance().wild
+    sum[0] += level
+    sum[1] += Math.floor(level * 1.5)
+    await fells(it)
+    await idle(it)
+    await advance(5000)
+    assert.deepEqual([xpOf('charizard'), xpOf('eevee')], sum)
+  }
+  await wins()
+  assert.equal(saved().folded, undefined)
+  await advance(70 * 60_000)
+  sum[0] += xp.charizard
+  sum[1] += xp.eevee
+  assert.deepEqual([xpOf('charizard'), xpOf('eevee'), saved().earned], [...sum, 4000])
+  await wins()
+})
+
 test('one called by a command pays nothing, with its name or without, and it is said why', async t => {
   for (const name of ['caterpie', '']) {
     const { all, calls, fells, idle, advance, xpOf } = await shared(t, strong())
