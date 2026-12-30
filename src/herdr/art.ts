@@ -114,7 +114,8 @@ const WHOLE: Crop = { side: 512, box: [0, 0, 512, 512] }
 const LIST = '(cd "$2" && ls *-art-*.svg; cd "$1" && { ls *.part; ls -tn *.png; }) 2>/dev/null; echo listed'
 const CLEAR = 'rm -f "$2"/*-art-*.svg; rm -rf "$1"'
 const REMOVE = 'cd "$1" && shift && rm -f "$@"'
-// Herdr draws a window once more some 100 ms after it closed, and logs an error for each file that is gone by then.
+// Herdr draws once more what it drew last, a window some 100 ms after it closed too, and logs an error for each file that
+// is gone by then.
 const REMOVE_LATER = `sleep 1; ${REMOVE}`
 
 type Wanted = {
@@ -225,7 +226,9 @@ export function createArt(io: Pick<Outside, 'exec' | 'dataDir' | 'now'>, appHome
   const remove = async (folder: string, names: string[]) => {
     if (names.length) await sh(MAKE_MS, REMOVE, folder, ...names)
   }
-  const removeFiles = (names: string[]) => remove(`${appHome}/${FOLDER}`, names)
+  const removeFiles = async (names: string[]) => {
+    if (names.length) await sh(MAKE_MS, REMOVE_LATER, `${appHome}/${FOLDER}`, ...names)
+  }
 
   function picOf(name: string) {
     let pic = pics.get(name)
@@ -275,7 +278,7 @@ export function createArt(io: Pick<Outside, 'exec' | 'dataDir' | 'now'>, appHome
     changes++
     if (!/^listed$/m.test(stdout)) return void (listLostAt = now() + LIST_RETRY_MS)
     const left = (what: RegExp) => stdout.match(what) ?? []
-    void removeFiles(left(/^\S+-art-\S+\.svg$/gm))
+    void remove(`${appHome}/${FOLDER}`, left(/^\S+-art-\S+\.svg$/gm))
     void remove(downloads, left(/^\S+\.part$/gm))
     for (const pic of pics.values()) pic.bytes = 0
     stdout.split('\n').forEach((line, i) => {
@@ -404,7 +407,7 @@ export function createArt(io: Pick<Outside, 'exec' | 'dataDir' | 'now'>, appHome
     for (const site of sites) if (!site.pause) site.pausedUntil = 0
     // Another window may still show them: it draws again, and asks for them anew.
     changes++
-    if (files.length) await sh(MAKE_MS, REMOVE_LATER, `${appHome}/${FOLDER}`, ...files)
+    await removeFiles(files)
   }
 
   return {

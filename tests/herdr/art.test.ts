@@ -575,6 +575,16 @@ test('at the close the files stay for the last drawing, which Herdr can still ma
   assert.deepEqual(h.wraps(), [])
 })
 
+test('a picture made anew, for another size or theme, keeps its old file until Herdr has drawn the new one', async t => {
+  const h = home(t, fine)
+  await until(h, () => show(h, ['mew'])[0])
+  const [old] = h.wraps()
+  await until(h, () => show(h, ['mew'], 70)[0])
+  await sleep(300)
+  assert.ok(h.wraps().includes(old!))
+  await until(h, () => !h.wraps().includes(old!))
+})
+
 test('a file for Herdr still being made at the close goes too', async t => {
   const h = home(t, fine)
   let go: (() => void) | undefined
