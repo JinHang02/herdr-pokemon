@@ -1146,7 +1146,7 @@ test('a window takes down what the game has just said, and what nobody had time 
   await until(view)
   game.toast('Eevee evolved!')
   box.later += 3000
-  const full = 'No room for a catch: your party and PC Box are full.'
+  const full = 'No room: your party and PC Box are full.'
   for (const text of ['Gotcha! Abra was caught!', full, 'Bo joined your party!']) game.toast(text)
   const were = [...box.toasts]
   game.opened(true)

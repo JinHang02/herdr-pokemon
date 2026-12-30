@@ -532,7 +532,7 @@ test(
       if (colorsIn(w.band.cells).has(BALL_RED)) flew = true
     }
     expect(flew).toBe(false)
-    expect(w.toasts).toContain('No room for a catch: your party and PC Box are full.')
+    expect(w.toasts).toContain('No room: your party and PC Box are full.')
     expect(await cellIn(aim, CYAN)).not.toBeNull()
     expect(w.saveNow().box).toHaveLength(960)
     expect(w.saveNow().dex.caterpie?.caught).toBeUndefined()
@@ -554,7 +554,7 @@ test(
     await lucky(() => aim.pointer({ type: 'down', ...cell, button: 'left' }))
     await w.clock.advance(100)
     w.store.set('save', { ...w.saveNow(), box: boxOf(960) })
-    await seen(w, () => w.toasts.find(t => t.startsWith('No room for a catch')) ?? null)
+    await seen(w, () => w.toasts.find(t => t.startsWith('No room: ')) ?? null)
     expect(w.toasts.some(t => t.startsWith('Gotcha'))).toBe(false)
     for (let i = 0; i < 30; i++) await w.clock.advance(50)
     expect(await cellIn(aim, CYAN)).not.toBeNull()

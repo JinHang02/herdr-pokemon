@@ -2455,7 +2455,7 @@ function throwBall($                 , to              , isHit         ) {
 
 // No room for a catch: the party and the PC box are both full.
 const isNoRoom = (s      ) => s.party.length >= MAX_PARTY && isBoxFull(s)
-const NO_ROOM_TO_CATCH = 'No room for a catch: your party and PC Box are full.'
+const NO_ROOM_TO_CATCH = 'No room: your party and PC Box are full.'
 
 const isOwned = (s      , id        ) => [...s.party, ...(s.box ?? [])].some(m => m.id === id)
 

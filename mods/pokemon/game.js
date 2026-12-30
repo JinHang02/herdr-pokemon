@@ -603,7 +603,7 @@ const wildName = () => {
 const isStillSo = (text        ) => {
   const who = asksClick.get(text)?.who
   if (who !== undefined) return who === wildName()
-  if (/^(Gotcha! |No room for a catch)| Ball\b/.test(text)) return false
+  if (/^(Gotcha! |No room: )| Ball\b/.test(text)) return false
   if (text.includes(' is ready to evolve!'))
     return (
       !game.desk()?.isResting &&

@@ -361,7 +361,7 @@ test('one that is not kept, for want of room or as the party sailed away, uses u
   assert.match(await asked(a.command('pokemon', 'add caterpie')), /Caterpie/)
   news(b)
   await ends(b)
-  assert.match(news(b)[0]!, /No room for a catch/)
+  assert.match(news(b)[0]!, /No room: /)
   assert.deepEqual([bagOf(), countOf(b, 'great-ball')], [bag, 3])
   const [free, , , , , timer] = b.sign().rows
   assert.equal(timer.chance, free.chance, 'nor did it break free, for the Timer Ball')
@@ -694,7 +694,7 @@ async function play(t: TestContext, seed: number, rounds: number) {
     for (const it of players) await until(() => !it.glance().ball, `seed ${seed}, round ${round}: it ends`)
     await advance(60_000)
     for (const [it, ball] of thrown) {
-      const isOff = it.toasts.some((x: string) => /couldn't be kept| ran off: |No room for a catch/.test(x))
+      const isOff = it.toasts.some((x: string) => /couldn't be kept| ran off: |No room: /.test(x))
       if (ball === FREE_BALL) tally.free++
       else if (!isOff) tally.thrown++
     }

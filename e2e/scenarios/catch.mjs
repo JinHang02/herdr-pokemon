@@ -107,11 +107,11 @@ export default async function (box) {
 
   // Full: no ball flies, and it can be aimed at again once there is room.
   await comes('bulbasaur')
-  for (let tries = 0; tries < 20 && !now().toasts.at(-1).includes('No room for a catch'); tries++) {
+  for (let tries = 0; tries < 20 && !now().toasts.at(-1).includes('No room: '); tries++) {
     run('pokemon.click 100 1')
     await sleep(400)
   }
-  await told('No room for a catch: your party and PC Box are full.')
+  await told('No room: your party and PC Box are full.')
   assert.equal(now().ball, null)
   shot('catch-full')
   // The window where they make room takes that message down, and the visitor waits under it.
