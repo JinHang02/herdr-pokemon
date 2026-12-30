@@ -1909,3 +1909,18 @@ test('Evolve asked for and answered No, then boxed by another computer: the next
   keys('enter')
   assert.deepEqual(asked(), [])
 })
+
+test('what was done on one page is not told on another, but what went wrong is', async () => {
+  for (const isDone of [true, false]) {
+    afresh({ to: 'party' }, SCENES.kanto.desk!)
+    windows.act({ do: 'candy', id: 'p0', level: 30 })
+    const text = isDone ? 'Eevee grew to Lv 30!' : "It couldn't be saved."
+    answer({ text, isDone })
+    await loop(200)
+    const told = () => [deskState()!.line.text, deskState()!.toast].filter(Boolean)
+    assert.deepEqual(told(), [text])
+    windows.show('mart')
+    await loop(200)
+    assert.deepEqual(told(), isDone ? [] : [text])
+  }
+})

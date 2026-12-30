@@ -61,7 +61,7 @@ export function createFeed(out
                                                                              
                                    
  ) {
-                                                                                                           
+                                                                                                                        
   const turns = new Map              ()
   // When the turns ended that were paid by Herdr's states, and whose reply no hook has told of.
   const untold = new Map                  ()
@@ -104,16 +104,20 @@ export function createFeed(out
       seenAt = now
       const ended                                                        = []
       const going                                       = []
+      const isGone = (address        ) => !agents.some(a => a.address === address)
+      // Closed in the middle of a turn: what it committed until then was made all the same.
+      for (const [address, { agent, startedAt }] of turns)
+        if (isGone(address)) going.push({ agent, startedAt: Math.min(startedAt, now) })
       for (const known of [turns, untold])
-        for (const address of known.keys()) if (!agents.some(a => a.address === address)) known.delete(address)
+        for (const address of known.keys()) if (isGone(address)) known.delete(address)
       for (const agent of agents) {
         const { address, status } = agent
         const turn = turns.get(address)
         // The clock was set back: git's times are of the new one.
-        if (turn) turn.startedAt = Math.min(turn.startedAt, now)
+        if (turn) Object.assign(turn, { agent, startedAt: Math.min(turn.startedAt, now) })
         if (!turn) {
           if (status === 'working')
-            turns.set(address, { startedAt: now, restsSince: null, lookedAt: now, answeredAt: null })
+            turns.set(address, { agent, startedAt: now, restsSince: null, lookedAt: now, answeredAt: null })
         } else if (status === 'working' || status === 'blocked') {
           turn.restsSince = null
           if (status === 'working' && Math.abs(now - turn.lookedAt) >= LOOK_MS) {

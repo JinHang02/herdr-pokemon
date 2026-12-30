@@ -541,6 +541,8 @@ export class Windows {
   }
 
   private enter(tab: Name, wants: NonNullable<Windows['wants']> = {}, focus = '') {
+    // What was said of another page would stand beside this one's buttons. What went wrong is told wherever one is.
+    if (tab !== this.tab && !this.said?.isBad) this.isFresh = false
     Object.assign(this, { tab, wants, focus })
     const isElsewhere = (news: News | null) => news?.tab !== undefined && news.tab !== tab
     if (isElsewhere(this.next)) this.next = null

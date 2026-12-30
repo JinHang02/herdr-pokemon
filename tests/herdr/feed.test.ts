@@ -96,6 +96,21 @@ test('an agent first seen at rest earns nothing, nor one closed in the middle of
   assert.deepEqual(await says('idle'), [])
 })
 
+test('a commit of a turn whose terminal is closed before its end is paid, once, and the turn is not', async () => {
+  const id = 'c'.repeat(40)
+  let made = ''
+  const { see, box } = open(async () => made)
+  const at = agent('a', 'working', { folder: '/repo' })
+  await see(0, at)
+  made = `${id} HEAD@{${box.now / 1000 + 3}} ${'d'.repeat(40)} commit: Add it\n`
+  assert.deepEqual(await see(4000), ['wake', 'cheer', '+10 work'])
+  assert.deepEqual(box.commits, [id])
+  assert.deepEqual(await see(1000), [])
+  await see(1000, at)
+  await see(1000)
+  assert.deepEqual(box.commits, [id])
+})
+
 test('the agent looked at moves the party while none waits, and every one earns', async () => {
   const { see } = open()
   const at = (address: string, a: string, b: string, c = 'idle') =>
