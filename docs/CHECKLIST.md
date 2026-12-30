@@ -528,12 +528,12 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | Light and dark, at once                                                     | windows:227, 231                                                                                  | windows-light-dex, windows-dark-dex | ok        |
 | Sailed while the Pokémon rest                                               | windows:255, 256                                                                                  | windows-sailed-at-rest              | ok        |
 | At rest nothing is drawn                                                    | windows:157, window-box:262, window-party:231, window-dex:287, window-mart:201, window-region:133 |                                     | ok        |
-| Two quick presses of Enter in the strip's menu only open the list           | quick:99, 111                                                                                     | quick-menu-evolve, quick-menu-swap  | ok        |
-| Two on the map, a tab, a link into the Box do nothing more                  | quick:124, 135, 148, 167                                                                          | quick-map-enter, quick-link-enter   | ok        |
-| Two open the nickname's field once, and save once                           | quick:192, 198                                                                                    | quick-name-open, quick-name-save    | ok        |
-| A double click on the sign of an open window closes it; it opens again      | quick:272, 277                                                                                    | quick-sign-twice                    | ok        |
-| Candy, tabs, Cmd+Z, Tab and Enter, one right after the other                | quick:232, 244, 249, 264                                                                          | quick-candy, quick-tabs             | ok        |
-| A second button, Enter or Undo within half a second acts, or says why not   | quick:207, 215, 232, 255                                                                          | quick-name-fast, quick-mart-two     | not ok    |
+| Two quick presses of Enter in the strip's menu only open the list           | quick:100, 112                                                                                    | quick-menu-evolve, quick-menu-swap  | ok        |
+| Two on the map, a tab, a link into the Box do nothing more                  | quick:125, 136, 149, 168                                                                          | quick-map-enter, quick-link-enter   | ok        |
+| Two open the nickname's field once, and save once                           | quick:193, 199                                                                                    | quick-name-open, quick-name-save    | ok        |
+| A double click on the sign of an open window closes it; it opens again      | quick:283, 288                                                                                    | quick-sign-twice                    | ok        |
+| Candy, tabs, Cmd+Z, Tab and Enter, one right after the other                | quick:235, 247, 252, 275                                                                          | quick-candy, quick-tabs             | ok        |
+| A second button, Enter or Undo within half a second acts, or says why not   | quick:208, 217, 235, 258, 266                                                                     | quick-name-fast, quick-mart-two     | ok        |
 
 ### Party
 

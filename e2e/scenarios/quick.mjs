@@ -1,5 +1,6 @@
 // Two quick presses, and quick everyday use: the second of a double press does no harm, and no press that a quick
-// person means is dropped without a word. The real time between the presses is printed and held under half a second.
+// person means is dropped without a word. A `press` has the pointer on that part; `press main@tab-mart` presses the button
+// that lies there now with the pointer left where the tab was. The real time between the presses is printed and held under half a second.
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -203,8 +204,9 @@ export default async function (box) {
 
   // Quick use. The nickname typed fast, and Enter.
   await openMenu()
-  await burst('name-fast', 80, k('enter'), k('B', 'B'), k('o', 'o'), k('b', 'b'), k('enter'))
+  await burst('name-fast', 80, k('enter'), k('B', 'B'), k('o', 'o'), k('b', 'b'), k('enter'), k('enter'))
   await acted('name-fast', () => monOf('p2').nickname === 'Bob', k('enter'))
+  assert.equal(now().desk.s.name, null, 'the second of the last two Enters opens the field again')
 
   // In the PC Box: arrow, Enter, arrow, Enter.
   await one(tap('choose b7'))
@@ -227,8 +229,9 @@ export default async function (box) {
     await till(s => (shot('now'), s.desk?.line.canUndo && s.desk.parts.includes('undo') && !s.desk.isWaiting))
     // No person is quicker to see it and press.
     await sleep(Math.max(0, 250 - (Date.now() - at)))
-    run(how)
     console.log(`${name}: ${Date.now() - at} ms after the swap`)
+    // Twice: the second one doesn't undo that again.
+    await double(name, 150, how)
     await acted(name, () => party() === were, how)
   }
 
@@ -251,8 +254,16 @@ export default async function (box) {
   // Two different things bought, one right after the other.
   await one(press('shelves-stones'))
   await one(tap('choose fire-stone'))
-  await burst('mart-two', 150, press('main'), tap('choose water-stone'), press('main'))
+  await burst('mart-two', 150, press('main'), tap('choose water-stone'), press('main'), press('main'))
   await acted('mart-two', () => saved().bag['fire-stone'] === 1 && saved().bag['water-stone'] === 1, press('main'))
+
+  // Another button under the pointer after the first press: a double click on a tab buys nothing.
+  await one(press('tab-dex'))
+  const { spent: paid } = saved()
+  await sleep(600)
+  await burst('other-button', 150, press('tab-mart'), press('main@tab-mart'))
+  await settle()
+  assert.deepEqual([now().desk.tab, saved().spent], ['mart', paid])
 
   // Tab, and Enter at once.
   await one(tap('choose leaf-stone'))

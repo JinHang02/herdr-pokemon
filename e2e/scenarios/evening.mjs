@@ -608,7 +608,7 @@ export default async function (box) {
       may.add = may.adds.filter(at => Date.now() - at < 30_000).length
       if (before.wild) may.wild.add(before.wild.level)
       may.throws = before.ball || before.wild ? 2 : may.throws && 1
-      // The kit takes a second press within half a second for the first.
+      // The kit takes a second press at the same spot within half a second for the first.
       if (line.startsWith('pokemon.desk press')) await sleep(450)
       try {
         await does[how](...what)
