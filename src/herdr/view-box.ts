@@ -34,7 +34,7 @@ import {
 } from './kit'
 import type { ButtonProps, CardProps, Dragging, Mark, Picture, Spot, Ui } from './kit'
 import { candyTold, gifts, nameRow, placeRow, tiles, twinsSheet, waysSheet } from './own-tiles'
-import { evolveQuestion, formAt, intoName, longName, named, placeOf } from './window'
+import { evolveQuestion, formAt, intoName, longName, named, partnerQuestion, placeOf } from './window'
 import type { Choice, Group, Hands, Place, Question, View } from './window'
 
 export type BoxPlace = Place & {
@@ -365,6 +365,7 @@ export function restOf(s: BoxPlace, desk: Desk, off: string | null): string {
 }
 
 export function question(s: BoxPlace, desk: Desk): Question | null {
+  if (s.ask === 'partner') return partnerQuestion(desk, s.partner)
   const m = desk.detail(s.at)
   if (!m || !s.ask) return null
   if (s.ask === 'release') {
@@ -770,8 +771,12 @@ export function naming(hands: Box, m: Mon): Element {
       ),
     ])
       .id('naming')
-      // A click elsewhere saves it as Enter does, and does its own.
-      .on_mouse_down_out((_e, cx) => (save(cx), cx.notify()))
+      // A click elsewhere saves it as Enter does, and does its own. Not one on Undo: a change saved now would end that. The
+      // second of a double click may come when Undo is gone.
+      .on_mouse_down_out((_e, cx) => {
+        if (!(ui.isOverUndo && (ui.isAgain || ui.stops.some(s => s.id === 'undo')))) save(cx)
+        cx.notify()
+      })
   )
 }
 
@@ -821,9 +826,9 @@ export function partners(hands: Box, { region, choices }: NonNullable<Desk['part
   const one = choices.find(c => c.species === s.partner)
   const first = region === 'kanto' && !desk.party.length ? 'first' : regionIn(desk, region)?.name
   const choice: Offer = {
-    label: one ? `Choose ${one.name}` : 'Pick one above',
+    label: one ? `Choose ${one.name}…` : 'Pick one above',
     ...(one ? {} : { off: 'Pick one of the three first.' }),
-    act: { do: 'partner', region, species: one?.species ?? '' },
+    set: { ask: 'partner' },
   }
   return [
     () =>

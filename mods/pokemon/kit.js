@@ -944,12 +944,10 @@ export function list   (ui    , props              )          {
   const at = chosen ? keys.indexOf(chosen) : -1
   const cell = (size.list - 2 * size.pad + size.gap) / columns
   const page = Math.max(1, Math.floor(shelf.height / rowHeight) - 1)
-  shelf.rowOf = key => lines.findIndex(line => 'items' in line && line.items.some(entry => keyOf(entry) === key))
-  const wanted = shelf.asked
-  if (wanted !== null) {
+  if (shelf.asked !== null) {
+    const row = lines.findIndex(line => 'items' in line && line.items.some(entry => keyOf(entry) === shelf.asked))
     shelf.asked = null
-    const row = shelf.rowOf(wanted)
-    if (row >= 0) shelf.scroll.scroll_to_item(row, 'center')
+    if (row >= 0) shelf.scroll.scroll_to_item(row)
   }
   const go = (key        , cx                    ) => {
     onChoose(key, cx)
@@ -1375,8 +1373,8 @@ export function stepper(ui    , { id, label, value, most, onStep }              
                                                                                                  
                                   
                  
-                            
-                                                                                
+                                                                                                
+                                                                                                                     
  
 /** What happened or will happen, in one fixed place, with its Undo. */
 export function message(ui    , { text, kind = 'quiet', icon: name, action }              )          {
@@ -1425,6 +1423,11 @@ export function message(ui    , { text, kind = 'quiet', icon: name, action }    
             .font_bold()
             .hover(s => s.bg(mix(ink, ground, 0.15)))
             .active(s => s.bg(mix(ink, ground, 0.25)))
+            .when(action .onPoint !== undefined, el =>
+              el.on_window_mouse_move(({ local_position: { x, y }, bounds }) =>
+                action .onPoint (x >= 0 && y >= 0 && x < bounds.width && y < bounds.height),
+              ),
+            )
             .child(action .label),
           { ...action , label: `${action .label}. ${text}`, radius: 11, ring: ink },
         ),
