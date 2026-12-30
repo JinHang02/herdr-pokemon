@@ -69,6 +69,9 @@ async function shared(t: TestContext, starters: object = {}) {
 
 test('the strip hidden under an evolution that plays over a window: the window goes on showing what is so', async t => {
   const { here, saved, goOn, until, asked, hide } = await shared(t)
+  // One that is out stands still for the window, and holds up nothing asked for in it.
+  here.wild('caterpie')
+  await until(() => here.glance().wild?.isOut, 'one is out')
   await here.window(true)
   const into = { number: 134, form: 'regular' }
   void here.act({ do: 'evolve', id: 'eevee', into, item: 'water-stone', as: 'eevee|regular' })
