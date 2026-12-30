@@ -2,7 +2,6 @@
 // box, while agents work and Herdr is closed, killed and started again. After each step the save is read, and what
 // changed in it must have a cause; what is shown must be what it holds. SEED=7 is another evening, SAVE=sinnoh another
 // save, MINUTES=4 a longer one, SHARED=1 with a party that another computer keeps, which goes away and comes back. A failure names the seed and tells the steps: PLAY=<file with them> makes the same again.
-import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { crc32, deflateSync } from 'node:zlib'
@@ -103,7 +102,7 @@ const holds = (is, what) => {
 }
 
 // What the save file holds, with what the agents earned beside it.
-function read(raw) {
+export function read(raw) {
   const save = loadSave(raw.save, raw.journey)
   const ledgers = Object.fromEntries(
     Object.entries(raw)
@@ -396,18 +395,6 @@ export default async function (box) {
     run('pokemon.watched yes')
     await till(s => s.party || s.trouble, 30_000)
   }
-  const kill = () => {
-    const isWindow = pid => {
-      try {
-        return /\/Herdr\.app\/Contents\/MacOS\/Herdr\b/.test(
-          execFileSync('ps', ['-o', 'command=', '-p', pid], { encoding: 'utf8' }),
-        )
-      } catch {
-        return false
-      }
-    }
-    for (const pid of box.pids()) if (isWindow(String(pid))) process.kill(pid, 'SIGKILL')
-  }
   const does = {
     // The computer that keeps the party goes in the middle of all this, and comes back.
     async away(steps) {
@@ -509,8 +496,7 @@ export default async function (box) {
     restart: () => again(() => box.restart()),
     kill: () =>
       again(async () => {
-        kill()
-        await box.until(() => !box.isOpen())
+        await box.kill()
         await box.start()
       }),
   }
@@ -563,8 +549,6 @@ export default async function (box) {
       .slice(logged)
       .split('\n')
       .filter(line => /ERROR|Pokémon: /.test(line))
-      // A payment that was on its way as the other computer went: it is owed, and made again.
-      .filter(line => step[0] !== 'away' || !line.includes("the shared party can't be used now (unavailable)"))
     const isHeldUp = line => line.includes('was held up for so long')
     logged = log.length
     const bad = news.filter(line => !isHeldUp(line))

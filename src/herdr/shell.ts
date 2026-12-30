@@ -501,6 +501,8 @@ export function playDesk(how: string, what: string, char = '') {
     // Several with commas between them: in the same moment.
     if (how === 'press') for (const id of what.split(',')) ui.stops.find(s => s.id === id)?.press?.(cx)
     else if (how === 'lose') loses = what
+    // What a button would ask for, whoever is chosen: with no space in it.
+    else if (how === 'act') windows.act(JSON.parse(what))
     else if (what === 'tab') ui.step(1, cx)
     // By a word of its label.
     else if (how === 'menu') windows.deal(windows.choices().find(c => c.label.includes(what))!).onPress(cx)
