@@ -96,7 +96,9 @@ test(
   SLOW,
   async ($, on) => {
     const w = await play($, on, undefined, net())
-    expect(await cmd($, 'pokemon', 'party')).toBe('Your party is empty. To pick your partner, type: /pokemon choose')
+    expect(await cmd($, 'pokemon', 'party')).toBe(
+      'Your party is empty. To pick your first partner, type: /pokemon choose',
+    )
     const band = await mountBand($)
     let shown = await dialogOf(band)
     for (let i = 0; i < 50 && !colorsOf(shown).has(hex(BULBASAUR)); i++) {
@@ -424,7 +426,7 @@ test('a second choice after choosing adds nothing: the stale one is refused, nam
   expect(await dialogOf(band)).toBeNull()
   await other.act({ pick: 2 })
   await other.act('yes')
-  expect(other.toasts).toContain('You already chose Chikorita as your Johto starter.')
+  expect(other.toasts).toContain('You already chose Chikorita as your Johto first partner.')
   expect(startersOwned(w.saveNow()).map(m => m.species)).toEqual(['chikorita'])
   expect(w.saveNow().journey.starters.johto).toEqual({ species: 'chikorita' })
 })
@@ -648,7 +650,7 @@ test('/pokemon choose with no choice pending: one line, nothing changes (A119)',
   const before = w.saveNow()
   const reply = await cmd($, 'pokemon', 'choose bulbasaur')
   expect(reply.split('\n')).toHaveLength(1)
-  expect(reply).toMatch(/no starter to choose/i)
+  expect(reply).toMatch(/no first partner to choose/i)
   expect(w.saveNow()).toEqual(before)
 })
 
@@ -658,10 +660,10 @@ test("/pokemon choose names only the pending region's starters; alone, it lists 
   const band = await mountBand($)
   const before = w.saveNow()
   expect(await cmd($, 'pokemon', 'choose bulbasaur')).toBe(
-    "Bulbasaur isn't one of Johto's starters: /pokemon choose chikorita, cyndaquil or totodile",
+    "Bulbasaur isn't one of Johto's first partners: /pokemon choose chikorita, cyndaquil or totodile",
   )
   expect(await cmd($, 'pokemon', 'choose')).toBe(
-    'Choose your Johto starter: /pokemon choose chikorita, cyndaquil or totodile',
+    'Choose your Johto first partner: /pokemon choose chikorita, cyndaquil or totodile',
   )
   expect(w.saveNow()).toEqual(before)
   expect(await dialogOf(band)).not.toBeNull()
@@ -679,8 +681,8 @@ for (const [name, saved] of [
     await act(band, 'enter')
     await act(band, 'close')
     expect(await dialogOf(band)).toBeNull()
-    expect(w.toasts).toEqual(['Choose your partner later, in the Region window.'])
-    expect(await cmd($, 'pokemon', 'choose')).toMatch(/^Choose your .* starter: /)
+    expect(w.toasts).toEqual(['Your first partner waits in the Region window.'])
+    expect(await cmd($, 'pokemon', 'choose')).toMatch(/^Choose your .* first partner: /)
     expect(textOf(await dialogOf(band))).toContain(name)
   })
 
@@ -689,7 +691,7 @@ test('/pokemon choose works with no band drawn: a new player takes Squirtle', SL
   await cmd($, 'pokemon', 'party')
   expect(await cmd($, 'pokemon', 'choose squirtle')).toBe('Squirtle joined your party!')
   expect(w.saveNow().party.map(m => m.species)).toEqual(['squirtle'])
-  expect(await cmd($, 'pokemon', 'choose squirtle')).toBe("There's no starter to choose right now.")
+  expect(await cmd($, 'pokemon', 'choose squirtle')).toBe("There's no first partner to choose right now.")
 })
 
 test('the hint rows name the typed answers, not ctrl+x tab', SLOW, async ($, on) => {

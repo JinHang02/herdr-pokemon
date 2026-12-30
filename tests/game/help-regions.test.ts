@@ -23,7 +23,7 @@ test('/pokemon help and /pokemon-help list travel, restart and the typed answers
   for (const help of [POKEMON_HELP, ALL_HELP]) {
     expect(help).toMatch(/^ {2}travel <region> /m)
     expect(help).toMatch(/^ {2}restart \[yes\|no\] /m)
-    expect(help).toMatch(/^ {2}choose <starter> /m)
+    expect(help).toMatch(/^ {2}choose <name> /m)
     expect(help).toMatch(/^ {2}keep /m)
     expect(help).toMatch(/^ {2}fresh \[yes\|no\] /m)
     expect(help).toMatch(/^ {2}buy <region> ticket /m)

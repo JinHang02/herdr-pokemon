@@ -222,7 +222,7 @@ export const soughtIn = (text        ) => text.trim().replace(/^(#|no\.?(?=\s*\d
 /** A species' number as the games write it. */
 export const no = (n        ) => `${n}`.padStart(3, '0')
 /** Whether digits that were typed are, or begin, a species' number. */
-export const isNo = (typed        , n        ) => /^\d+$/.test(typed) && (`${n}` === typed || no(n).startsWith(typed))
+export const isNo = (typed        , n        ) => /^\d{1,4}$/.test(typed) && (+typed === n || no(n).startsWith(typed))
 export const regionIn = (desk      , id                           ) => desk.regions.find(r => r.id === id)
 
 function build(at          , rev        )       {

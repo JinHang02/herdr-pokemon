@@ -609,7 +609,7 @@ const isStillSo = (text        ) => {
       !game.desk()?.isResting &&
       Boolean(game.desk()?.party.some(m => m.ready === 'yes' && text.startsWith((m.isShiny ? 'Shiny ' : '') + m.name)))
     )
-  return !text.startsWith('Choose your partner later') || Boolean(game.desk()?.partner)
+  return !text.startsWith('Your first partner waits') || Boolean(game.desk()?.partner)
 }
 const tellHeld = () => {
   const texts = [...held]

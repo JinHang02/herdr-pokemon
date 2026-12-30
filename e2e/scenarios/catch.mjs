@@ -111,7 +111,7 @@ export default async function (box) {
     run('pokemon.click 100 1')
     await sleep(400)
   }
-  await told('No room: your party and PC Box are full.')
+  await told('No room: your party and PC Box are full. Release one.')
   assert.equal(now().ball, null)
   shot('catch-full')
   // The window where they make room takes that message down, and the visitor waits under it.

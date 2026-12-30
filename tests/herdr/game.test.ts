@@ -1128,7 +1128,7 @@ test("the game's messages wait while a window is open; after it those come that 
   game.opened(false)
   assert.deepEqual(box.toasts, [])
   // Chosen in the window meanwhile, or still to be chosen.
-  const later = 'Choose your partner later, in the Region window.'
+  const later = 'Your first partner waits in the Region window.'
   for (const partner of [null, { region: 'johto', choices: [] }]) {
     box.later += 3000
     box.toasts.length = 0
@@ -1146,7 +1146,7 @@ test('a window takes down what the game has just said, and what nobody had time 
   await until(view)
   game.toast('Eevee evolved!')
   box.later += 3000
-  const full = 'No room: your party and PC Box are full.'
+  const full = 'No room: your party and PC Box are full. Release one.'
   for (const text of ['Gotcha! Abra was caught!', full, 'Bo joined your party!']) game.toast(text)
   const were = [...box.toasts]
   game.opened(true)

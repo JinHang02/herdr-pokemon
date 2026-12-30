@@ -349,7 +349,7 @@ describe('money', () => {
     assert.equal(there.journey.current, 'johto')
     refused(there, { do: 'sail', to: 'johto' }, "You're already in Johto.")
     const partner: Act = { do: 'partner', region: 'johto', species: 'totodile' }
-    refused(there, { ...partner, species: 'mew' }, /isn't one of Johto's starters/)
+    refused(there, { ...partner, species: 'mew' }, /isn't one of Johto's first partners/)
     const chosen = did(there, partner).save
     assert.deepEqual(
       chosen.party.map(m => [m.species, m.isCaught]),

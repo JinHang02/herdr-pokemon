@@ -223,7 +223,7 @@ test('with no room in the party or the PC Box the choice is refused and stays du
 test('a choice already made is refused, naming the starter chosen (A91, A98)', () => {
   const save = { ...withJohto({ starters: { johto: { species: 'chikorita' } } }), party: [member('k', 'chikorita')] }
   const r = chooseStarter(save, JOHTO, member('t1', 'totodile'), 1)
-  expect(r).toEqual({ save, text: 'You already chose Chikorita as your Johto starter.', isError: true })
+  expect(r).toEqual({ save, text: 'You already chose Chikorita as your Johto first partner.', isError: true })
 })
 
 test('two picks in a row add one starter: the first (A98)', () => {
@@ -239,13 +239,13 @@ test('two picks in a row add one starter: the first (A98)', () => {
 test('a region not arrived at has no starter to choose', () => {
   const save = withJohto()
   const r = chooseStarter(save, JOHTO, member('c1', 'cyndaquil'), 1)
-  expect(r).toEqual({ save, text: 'There is no Johto starter to choose.', isError: true })
+  expect(r).toEqual({ save, text: 'There is no Johto first partner to choose.', isError: true })
 })
 
 test("a species that isn't one of the region's starters is refused", () => {
   const save = withJohto({ starters: { johto: 'due' } })
   const r = chooseStarter(save, JOHTO, member('b1', 'bulbasaur'), 1)
-  expect(r).toEqual({ save, text: "Bulbasaur isn't one of Johto's starters.", isError: true })
+  expect(r).toEqual({ save, text: "Bulbasaur isn't one of Johto's first partners.", isError: true })
 })
 
 // ── keepSave ──

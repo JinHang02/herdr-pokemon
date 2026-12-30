@@ -36,7 +36,7 @@ import {
 } from './kit'
 import type { IconName, ItemProps, Paint, Picture, Ui } from './kit'
 import { pictureFor } from './view-box'
-import { evolveQuestion, formAt, longName, named, nameAmong, withoutHeld } from './window'
+import { evolveQuestion, formAt, longName, named, nameAmong } from './window'
 import type { Choice, Hands, Place, View } from './window'
 
 export type Shelf = ShelfItem['tab']
@@ -313,9 +313,7 @@ export function wareOf(s: MartPlace, desk: Desk, off: string | null = null): War
       ? item === FREE
         ? 'It also flies when the ball in use would do no better.'
         : 'It flies only when it beats the free Poké Ball. One that misses comes back, one that hits is used up.'
-      : does && item.kind !== 'hold'
-        ? withoutHeld(item.text)
-        : item.text
+      : item.text
   const ware = {
     item,
     over: region ? 'Ferry ticket' : item.tab,

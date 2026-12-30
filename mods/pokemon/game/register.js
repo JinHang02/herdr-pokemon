@@ -2455,7 +2455,7 @@ function throwBall($                 , to              , isHit         ) {
 
 // No room for a catch: the party and the PC box are both full.
 const isNoRoom = (s      ) => s.party.length >= MAX_PARTY && isBoxFull(s)
-const NO_ROOM_TO_CATCH = 'No room: your party and PC Box are full.'
+const NO_ROOM_TO_CATCH = 'No room: your party and PC Box are full. Release one.'
 
 const isOwned = (s      , id        ) => [...s.party, ...(s.box ?? [])].some(m => m.id === id)
 
@@ -3243,13 +3243,13 @@ async function keepCommand($                 )                  {
 async function chooseCommand($                 , word        )                  {
   await sync($)
   const id = dueStarter(save.journey)
-  if (!id) return save.journey.isUndecided ? KEEP_OR_FRESH_FIRST : "There's no starter to choose right now."
+  if (!id) return save.journey.isUndecided ? KEEP_OR_FRESH_FIRST : "There's no first partner to choose right now."
   const r = regionById(id)
   const species = slug(word)
   if (!species) {
     closeMart($)
     openDueDialog($)
-    return `Choose your ${r.name} starter: /pokemon choose ${starterWords(r)}`
+    return `Choose your ${r.name} first partner: /pokemon choose ${starterWords(r)}`
   }
   if (!r.starters.includes(species)) return wording.notStarter(speciesName(species), r.name, starterWords(r))
   const asked = dialog?.kind === 'starter' && dialog.region === id ? dialog : null
@@ -3322,7 +3322,7 @@ function putOff($                 ) {
   const isStarter = dialog?.kind === 'starter'
   isPutOff = true
   closeDialog($)
-  if (isStarter) $.ui.toast('Choose your partner later, in the Region window.')
+  if (isStarter) $.ui.toast('Your first partner waits in the Region window.')
 }
 
 function reconcileDialog($                 ) {

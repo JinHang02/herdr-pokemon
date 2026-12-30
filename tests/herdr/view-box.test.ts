@@ -79,7 +79,7 @@ test('a search finds nicknames and kinds, whatever is typed between the letters,
     { title: 'In your box', keys: [] },
   ])
   const mime = change(SAVES.kanto, s => ({ box: [{ ...s.box![0]!, id: 'm', species: 'mr-mime' }] }))
-  for (const q of ['mr mime', 'mr. mime', 'mrmime', 'Mr-M', '122', '#122', 'No. 122', '12'])
+  for (const q of ['mr mime', 'mr. mime', 'mrmime', 'Mr-M', '122', '0122', '#122', 'No. 122', '12'])
     assert.deepEqual(keys(at(mime, { q }), mime), ['m'], q)
   for (const q of ['22', '1220']) assert.deepEqual(keys(at(mime, { q }), mime), [], q)
   const early = change(SAVES.kanto, s => ({ box: [{ ...s.box![0]!, id: 'b', species: 'bulbasaur' }] }))
@@ -1022,6 +1022,17 @@ test('the party changed on another computer in the middle of a drag: only what s
     it.ui.drop(cx)
     assert.deepEqual(it.asked, wanted)
   }
+})
+
+test('one dragged from the box, and put in the party by another computer meanwhile, changes places with nobody', () => {
+  const it = open(kanto)
+  it.ui.grab({ zone: 'list', key: 'b7' }, { x: 0, y: 0 })
+  it.ui.moveDrag({ position: { x: 90, y: 90 }, pressed_button: 'left' } as any, { x: 300, y: 300 }, cx)
+  it.ui.hover('party', 'p1', cx)
+  assert.ok(it.ui.drag?.isOn)
+  it.see(swapped(kanto, 'p0', 'b7'))
+  it.ui.drop(cx)
+  assert.deepEqual(it.asked, [])
 })
 
 test('a drag while a change is slow is made after it, and one that is refused leaves everyone in place', async () => {

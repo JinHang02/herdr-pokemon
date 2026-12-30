@@ -7,6 +7,7 @@ const LINES = {
   find: `<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/>`,
   x: `<path d="m6 6 12 12M18 6 6 18"/>`,
   lock: `<rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/>`,
+  menu: `<path d="M4 6h16M4 12h16M4 18h16"/>`,
   ball: `<circle cx="12" cy="12" r="9"/><path d="M3 12h6M15 12h6"/><circle cx="12" cy="12" r="3"/>`,
   eye: `<path d="M2 12c2-4 5.500-6.500 10-6.500S20 8 22 12c-2 4-5.500 6.500-10 6.500S4 16 2 12z"/><circle cx="12" cy="12" r="2.800"/>`,
   male: `<circle cx="10" cy="14" r="5.500"/><path d="m14 10 6-6M15 4h5v5"/>`,

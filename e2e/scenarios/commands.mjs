@@ -69,7 +69,7 @@ const LINES = [
   ['evolution white', /^Evolution screen: white/, s => s.evolutionStyle === 'white'],
   ['region alola', /^Region: alola\./, s => s.region === 'alola'],
   ['travel johto', /^You have no Johto ferry ticket\.$/],
-  ['choose totodile', /^There's no starter to choose right now\.$/],
+  ['choose totodile', /^There's no first partner to choose right now\.$/],
   ['keep', /^Your save was already chosen\.$/],
   ['fresh', /^Your save was already chosen\.$/],
   ['off', /^Your Pokémon are resting in their Poké Balls\./, s => s.isOff],

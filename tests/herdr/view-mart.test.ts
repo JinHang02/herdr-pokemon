@@ -804,7 +804,7 @@ test('of an item that is used and not held it does not say that it is to be held
     assert.ok(kind === 'hold' || !isToldHeld, `${tab}: ${id} says ${texts.join(' | ')}`)
   }
   const coat = drawn(mart, all, { ...on(all, 'metal-coat'), about: 'metal-coat' } as MartPlace)
-  assert.ok(coat.texts.some(text => text.startsWith("It's a special metallic film")))
+  assert.ok(coat.texts.some(text => text.startsWith('A special metallic film')))
 })
 
 test('none is offered an item while the Bag has no room for the one it holds', () => {

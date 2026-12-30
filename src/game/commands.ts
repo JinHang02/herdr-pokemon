@@ -75,7 +75,7 @@ export const POKEMON: Sub[] = [
   { word: 'off', usage: 'off', about: 'back in their Poké Balls', only: 'typeahead' },
   { word: 'travel', usage: 'travel <region>', about: 'sail to a region with a ticket', args: ['travel'] },
   { word: 'restart', usage: 'restart [yes|no]', about: 'a new journey from scratch', args: ['answer'] },
-  { word: 'choose', usage: 'choose <starter>', about: 'take the starter offered', args: ['starter'] },
+  { word: 'choose', usage: 'choose <name>', about: 'take a first partner', args: ['starter'] },
   { word: 'keep', usage: 'keep', about: 'keep a save from before regions' },
   { word: 'fresh', usage: 'fresh [yes|no]', about: 'wipe a save from before regions', args: ['answer'] },
   { word: 'help', usage: 'help', about: 'every command' },
@@ -375,7 +375,7 @@ function rowsFor(kind: Arg, typed: string, owned: Owned, wordsBefore: string[] =
       return fixed(
         lower,
         (due ? [regionById(due)] : TRAVEL_REGIONS).flatMap(r =>
-          r.starters.map((s): [string, string] => [s, `a ${r.name} starter`]),
+          r.starters.map((s): [string, string] => [s, `a ${r.name} first partner`]),
         ),
       )
     }

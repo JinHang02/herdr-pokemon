@@ -107,7 +107,7 @@ test('one that came by itself pays each as many XP as its level once it is defea
     await idle(it)
     await advance(5000)
     assert.deepEqual([xpOf('charizard'), xpOf('eevee')], paid(level))
-    assert.equal(told(it, `Wild ${name} fainted: +${level} XP each.`).length, 1)
+    assert.equal(told(it, `Wild ${name} fainted: +${level} XP.`).length, 1)
     assert.equal(it.glance().balance, balance)
     assert.deepEqual([it.glance().wild, it.glance().fight, it.fight(), saved().box ?? []], [null, null, null, []])
     t.mock.restoreAll()
@@ -576,7 +576,7 @@ test('XP that come late while nobody can see the strip are told in a message, on
   line.cut.b = 0
   await advance(20_000)
   assert.equal(xpOf('charizard'), XP[0]! + level)
-  const late = `The XP for the wild ${name} are here: +${level} for each of your party. Eevee is Lv 21 now.`
+  const late = `The XP for the wild ${name} are here: +${level}. Eevee is Lv 21 now.`
   assert.deepEqual([it.toasts.at(-1), told(it, `the wild ${name}`).length], [late, 1])
 })
 
@@ -592,7 +592,7 @@ test('the end of a visit is told once: when all has played, or in one message wh
     await fells(it)
     if (cut === 'window') await it.window(true)
     if (cut === 'hide') await it.hide()
-    const end = `Wild ${name} fainted: +${level} XP each.`
+    const end = `Wild ${name} fainted: +${level} XP.`
     if (!cut) {
       await until(() => it.glance().plays === 'xp', 'the XP play')
       await until(() => it.glance().plays !== 'xp' || assert.deepEqual(it.toasts, []), 'they have played')

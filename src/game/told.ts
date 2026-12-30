@@ -58,17 +58,16 @@ export const gone = ({ name }: { name: string }) => `The wild ${name} fainted.`
 export const xpEach = (name: string, xp: number) => `Wild ${name} fainted: +${xp} XP.`
 export const noXp = (name: string, why: string) => `${gone({ name })} No XP: ${why}`
 export const xpLater = (name: string) => `${gone({ name })} The XP follow as soon as your party can be reached.`
-export const xpCame = (name: string, xp: number) =>
-  `The XP for the wild ${name} are here: +${xp}.`
+export const xpCame = (name: string, xp: number) => `The XP for the wild ${name} are here: +${xp}.`
 export const levelled = (name: string, level: number) => `${name} is Lv ${level} now.`
 export const tooLate = (ball: string, foe: string) => `Too late for your ${ball}! ${foe} runs away.`
 export const runsAway = (name: string) => `${name} runs away!`
 export const gotAway = (name: string) => `${name} got away. Your party is fine.`
 export const isOut = (foe: string) => `A wild ${foe} is out: catch it or let it go first.`
 export const chosenElsewhere = (name: string, region: string) =>
-  `${name} was chosen as your ${region} starter elsewhere.`
+  `${name} was chosen as your ${region} first partner elsewhere.`
 export const notStarter = (name: string, region: string, words: string) =>
-  `${name} isn't one of ${region}'s starters: /pokemon choose ${words}`
+  `${name} isn't one of ${region}'s first partners: /pokemon choose ${words}`
 export const previewOwn = (name: string, style: string, when: string) => `Previewing ${name} evolution${style} ${when}.`
 export const stillHere = (name: string) => `${name} is still here.`
 export const wanders = (name: string) => `A wild ${name} wanders by.`

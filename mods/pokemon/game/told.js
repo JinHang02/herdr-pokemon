@@ -55,20 +55,19 @@ export const easier = (foe        ) => `${foe} is easier to catch now: click it 
 export const hitsBack = (foe        , move        ) => `${foe} hits back with ${move}!`
 export const onlyResting = (name        ) => `${name} fainted. It's only resting.`
 export const gone = ({ name }                  ) => `The wild ${name} fainted.`
-export const xpEach = (name        , xp        ) => `Wild ${name} fainted: +${xp} XP each.`
+export const xpEach = (name        , xp        ) => `Wild ${name} fainted: +${xp} XP.`
 export const noXp = (name        , why        ) => `${gone({ name })} No XP: ${why}`
 export const xpLater = (name        ) => `${gone({ name })} The XP follow as soon as your party can be reached.`
-export const xpCame = (name        , xp        ) =>
-  `The XP for the wild ${name} are here: +${xp} for each of your party.`
+export const xpCame = (name        , xp        ) => `The XP for the wild ${name} are here: +${xp}.`
 export const levelled = (name        , level        ) => `${name} is Lv ${level} now.`
 export const tooLate = (ball        , foe        ) => `Too late for your ${ball}! ${foe} runs away.`
 export const runsAway = (name        ) => `${name} runs away!`
 export const gotAway = (name        ) => `${name} got away. Your party is fine.`
 export const isOut = (foe        ) => `A wild ${foe} is out: catch it or let it go first.`
 export const chosenElsewhere = (name        , region        ) =>
-  `${name} was chosen as your ${region} starter elsewhere.`
+  `${name} was chosen as your ${region} first partner elsewhere.`
 export const notStarter = (name        , region        , words        ) =>
-  `${name} isn't one of ${region}'s starters: /pokemon choose ${words}`
+  `${name} isn't one of ${region}'s first partners: /pokemon choose ${words}`
 export const previewOwn = (name        , style        , when        ) => `Previewing ${name} evolution${style} ${when}.`
 export const stillHere = (name        ) => `${name} is still here.`
 export const wanders = (name        ) => `A wild ${name} wanders by.`

@@ -1,6 +1,7 @@
 // Every message that names a Pokémon, for every species and form there is, plain, shiny and nicknamed, each made by the
 // game's own code; and Region's page with each first partner of all regions.
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { rename, swap, hold, take, changeOf } from '../../src/game/desk-do'
@@ -161,4 +162,17 @@ test('Region draws every region with each of its first partners, to choose and c
     }
   }
   assert.equal(partners, 24)
+})
+
+test('no text a player reads says “starter”: it is a first partner', () => {
+  const src = new URL('../../src/', import.meta.url)
+  // Comments are passed over; the word alone, the name of a dialog, an argument and a form, is not a text.
+  const strings = /\/\/.*|\/\*[\s\S]*?\*\/|('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\\n]|\\.)*`)/g
+  const said = readdirSync(src, { recursive: true, encoding: 'utf8' })
+    .filter(f => f.endsWith('.ts') && !/species-data|art-forms/.test(f))
+    .flatMap(f => [...readFileSync(new URL(f, src), 'utf8').matchAll(strings)].map(m => m[1] ?? ''))
+    // What a template puts in is code.
+    .map(text => text.replace(/\$\{[^}]*\}/g, ''))
+    .filter(text => /starter/i.test(text) && !/^'starter'$|\/starter\$\//.test(text))
+  assert.deepEqual(said, [])
 })

@@ -80,11 +80,11 @@ export function travelTo(save: Save, r: TravelRegion): Change {
  */
 export function chooseStarter(save: Save, r: TravelRegion, m: Member, now: number = Date.now()): Change {
   const choice = save.journey.starters[r.id]
-  if (choice === undefined) return refuse(save, `There is no ${r.name} starter to choose.`)
+  if (choice === undefined) return refuse(save, `There is no ${r.name} first partner to choose.`)
   if (choice !== 'due')
-    return refuse(save, `You already chose ${speciesName(choice.species)} as your ${r.name} starter.`)
+    return refuse(save, `You already chose ${speciesName(choice.species)} as your ${r.name} first partner.`)
   if (!r.starters.includes(m.species))
-    return refuse(save, `${speciesName(m.species)} isn't one of ${r.name}'s starters.`)
+    return refuse(save, `${speciesName(m.species)} isn't one of ${r.name}'s first partners.`)
   const counted = recordCaught(recordSeen(save, m.species, m.isShiny, now), m.species, now)
   const kept = storeCaught(counted, { ...m, xp: xpForLevel(STARTER_LEVEL), isCaught: true })
   if (!kept.isStored) return refuse(save, `${BOX_FULL} Your party is full too. ${MAKE_ROOM}`)

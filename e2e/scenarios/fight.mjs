@@ -191,7 +191,7 @@ export const fight = parts => async box => {
     const { toasts } = now()
     await film('fight-defeat', s => !s.wild && !s.plays)
     // Not before all has been seen, the level-up too.
-    await told(`Wild ${first.name} fainted: +${first.level} XP each.`)
+    await told(`Wild ${first.name} fainted: +${first.level} XP.`)
     assert.equal(now().toasts.length, toasts.length + 1)
     await drawn(isOver)
     await isSaved(() => String(xps()) === String(paid(first.level)))
@@ -362,7 +362,7 @@ export const fight = parts => async box => {
     await comesAlone()
     const first = now().wild
     await fells('mewtwo', 'Mewtwo')
-    await told(`Wild ${first.name} fainted: +${first.level} XP each.`)
+    await told(`Wild ${first.name} fainted: +${first.level} XP.`)
     await drawn(isOver)
     await isPaid(first.level)
     assert.equal(gone().length, 1, 'told once')
@@ -410,7 +410,7 @@ export const fight = parts => async box => {
       assert.equal(now().plays, null, 'nothing plays behind the notice')
       den.mend()
       // Written before the notice goes, a message tells of them, else the signs over their heads.
-      const late = `The XP for the wild ${foe} are here: +${level} for each of your party.`
+      const late = `The XP for the wild ${foe} are here: +${level}.`
       const before = now().toasts.length
       const isTold = s => s.toasts.slice(before).includes(late)
       let signs = 0

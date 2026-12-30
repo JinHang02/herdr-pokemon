@@ -651,7 +651,7 @@ test('search folds accents, dots, spaces and hyphens, and tells what is not seen
   expect(rows('mime')).toEqual(['Mr. Mime'])
   expect(rows('mewtwo')).toEqual([150])
   expect(rows('mewtw')).toEqual([])
-  expect([rows('150'), rows('#150'), rows('0150'), rows('906')]).toEqual([[150], [150], [], []])
+  expect([rows('150'), rows('#150'), rows('0150'), rows('906')]).toEqual([[150], [150], [150], []])
   // As the window writes a number.
   for (const text of ['No. 150', 'No.150', 'no 150', '# 150']) expect(rows(text), text).toEqual([150])
   expect(rows('No. 025')).toEqual([25])

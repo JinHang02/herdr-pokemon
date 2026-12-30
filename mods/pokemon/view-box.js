@@ -927,7 +927,11 @@ function right(hands     , m                       , a                     )    
 export const drag = (hands     )           => {
   const { desk, s } = hands
   // Another computer may have sent one of the three to the box meanwhile: dropped, that would swap it back in.
-  const isGone = ({ zone, key }      ) => zone === PARTY && monOf(desk, key)?.place === 'box'
+  // Or one from the box into the party: that would change places there.
+  const isGone = ({ zone, key }      ) => {
+    const m = monOf(desk, key)
+    return m !== undefined && (zone === PARTY) !== (m.place === 'party')
+  }
   const drop = (from      , to      ) =>
     isGone(from) || isGone(to) ? null : dropOf(from.key, to, desk, Boolean(s.isTold))
   return {

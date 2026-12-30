@@ -36,7 +36,7 @@ import {
 } from './kit.js'
                                                                     
 import { pictureFor } from './view-box.js'
-import { evolveQuestion, formAt, longName, named, nameAmong, withoutHeld } from './window.js'
+import { evolveQuestion, formAt, longName, named, nameAmong } from './window.js'
                                                           
 
                                     
@@ -313,9 +313,7 @@ export function wareOf(s           , desk      , off                = null)     
       ? item === FREE
         ? 'It also flies when the ball in use would do no better.'
         : 'It flies only when it beats the free Poké Ball. One that misses comes back, one that hits is used up.'
-      : does && item.kind !== 'hold'
-        ? withoutHeld(item.text)
-        : item.text
+      : item.text
   const ware = {
     item,
     over: region ? 'Ferry ticket' : item.tab,

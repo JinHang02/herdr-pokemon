@@ -243,6 +243,17 @@ test('a number with or without its #, a name, a nickname; one not seen only by i
   for (const q of ['', '  ', '#']) assert.equal(keys(at({ q }), desk).length, 151)
 })
 
+test('a number is found with any count of leading zeros up to four digits, and as the window writes it', () => {
+  const desk = everything(false)
+  const found = (q: string) => desk.search(q).rows.map(r => r.number)
+  for (let n = 1; n <= NAMES.length; n++)
+    for (const digits of [1, 2, 3, 4].map(width => `${n}`.padStart(width, '0')))
+      for (const q of [digits, `#${digits}`, `No. ${digits}`]) assert.ok(found(q).includes(n), `“${q}”`)
+  // Four digits name one, and no more.
+  assert.deepEqual(found('0025'), [25])
+  assert.deepEqual([found('0'), found('0906'), found('00025')], [found('0').filter(n => n < 100), [], []])
+})
+
 test('a search and a filter work together', () => {
   const desk = desks.kanto
   const counts = countsOf(at({ q: 'a' }), desk)
