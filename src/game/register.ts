@@ -1619,7 +1619,7 @@ function setSail($: EngineInterface, from: TravelRegion, to: TravelRegion): stri
   closeMart($)
   dropScreens($)
   closeDialog($)
-  if (save.isOff || !lastRenderedMaxRows) {
+  if (!canScreen() || !lastRenderedMaxRows) {
     openDueDialog($, to.id)
     return `Sailed to ${to.name}.`
   }

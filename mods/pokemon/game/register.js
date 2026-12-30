@@ -1619,7 +1619,7 @@ function setSail($                 , from              , to              )      
   closeMart($)
   dropScreens($)
   closeDialog($)
-  if (save.isOff || !lastRenderedMaxRows) {
+  if (!canScreen() || !lastRenderedMaxRows) {
     openDueDialog($, to.id)
     return `Sailed to ${to.name}.`
   }

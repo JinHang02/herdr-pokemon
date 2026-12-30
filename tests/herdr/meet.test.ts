@@ -115,3 +115,12 @@ for (const [from, to] of [
     const ball = scene.layers.find((l: any) => l.glide?.id === 'ball')
     assert.equal(ball.top + ball.img.height, scene.height - 1)
   })
+
+test('sailing with the strip hidden is over at once: no crossing comes when the strip does', async t => {
+  const { here, goOn, asked, hide, cover } = await shared(t)
+  await hide(true)
+  assert.equal(await asked(here.command('pokemon', 'travel johto')), 'Sailed to Johto.')
+  await goOn(20_000)
+  await hide(false)
+  assert.equal(await cover(), null)
+})
