@@ -2141,10 +2141,8 @@ async function evolveNow(
     const evolved: Member = { ...rest, species: next.species, form, isShiny, evolutions: member.evolutions + 1 }
     const newName = displayName(next.species, form)
     const mon: Mon = { key: keyOf(evolved), name: newName, isShiny, ...art }
-    // Found by key in the party as drawn, which can lag the save (a download for another session's catch): its own
-    // picture to start from, and never a second walker with its key.
-    const drawnAt = fitted?.keys.indexOf(member.id) ?? -1
-    const drawn = drawnAt >= 0 ? (await read($, party)).find(m => m.key === member.id) : undefined
+    // By its key, as the party with its pictures can lag the save. The strip may not have drawn it yet.
+    const drawn = (await read($, party)).find(m => m.key === member.id)
     // Its screen, played once this evolution is saved; the party keeps the old sprite until then.
     const shows: Screen | null =
       drawn && canScreen()

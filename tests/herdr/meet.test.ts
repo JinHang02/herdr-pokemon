@@ -88,6 +88,19 @@ test('the strip hidden under an evolution that plays over a window: the window g
   assert.equal(here.desk().party[0].species, 'vaporeon')
 })
 
+test('one that has just come evolves before the strip has drawn it: its evolution plays all the same', async t => {
+  const { here, saved, goOn, until, asked } = await shared(t)
+  await asked(here.command('pokemon', 'deposit eevee'))
+  await goOn(3000)
+  void here.command('pokemon', 'add eevee')
+  await until(() => saved().party.length === 2, 'it came')
+  assert.equal(here.glance().walkers, 1, 'the strip has drawn it already')
+  void here.command('pokemon', 'give water-stone eevee')
+  await until(() => here.glance().film, 'it plays')
+  await until(() => !here.glance().film, 'it ends')
+  assert.equal(here.desk().party[1].species, 'vaporeon')
+})
+
 test('the strip hidden while the ball wobbles: the Bag has it used up, as nobody sees the ball', async t => {
   const { here, saved, goOn, until, hide, inBall } = await shared(t)
   const owned = () => here.desk().bag.find((i: any) => i.id === 'great-ball').count
