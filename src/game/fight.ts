@@ -80,6 +80,14 @@ export function movesOf({ species, form }: Pick<Fighter, 'species' | 'form'>): M
   return moves.map(m => (m.id === 'judgment' && Object.hasOwn(CHART, form) ? { ...m, type: form } : m))
 }
 
+// Weaker than any hit of a real move: a quarter of the weakest, which has 35, is more.
+const LAST_RESORT: Move = { ...STRUGGLE, power: 8 }
+/** Its moves against `at`: where neither does anything, Struggle stands in the light one's place. */
+export function movesAgainst(by: Fighter, at: Fighter): Move[] {
+  const moves = movesOf(by)
+  return moves.some(move => hitOf(move, by, at).takes) ? moves : [moves[0]!, LAST_RESORT]
+}
+
 export type Hit = { move: Move; times: number; takes: number }
 /** What `move` of `by` takes of `at`: no luck in it. */
 export function hitOf(move: Move, by: Fighter, at: Fighter, isBack = false): Hit {

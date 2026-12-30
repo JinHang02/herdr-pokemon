@@ -1,6 +1,6 @@
 // The two moves of every species and wild form, from PokeAPI's data: the strongest of its own type it learns by level (up to
 // 100, none that needs a turn to load or rest), then the first weak one of another type. One without a line for its form
-// has its species' moves; what is missing of the two is Struggle.
+// has its species' moves; Surging Strikes counts its three hits as one; what is missing of the two is Struggle.
 /** By type: `~` sends something, the others run there. */
 export const MOVES = `
 bug attack-order=90 bug-bite=60 bug-buzz=90~ fell-stinger=50 fury-cutter=40 pollen-puff=90~ struggle-bug=50~ x-scissor=80
@@ -20,7 +20,7 @@ poison acid=40~ acid-spray=40~ clear-smog=50~ dire-claw=80 poison-fang=50 poison
 psychic confusion=50~ esper-wing=80~ extrasensory=80~ freezing-glare=90~ luster-purge=95~ mist-ball=95~ photon-geyser=100~ psychic=90~ psycho-cut=70 psyshock=80~ psystrike=100~ zen-headbutt=80
 rock ancient-power=60~ diamond-storm=100 power-gem=80~ rock-slide=75 rock-throw=50 rock-tomb=60 smack-down=50 stone-edge=100
 steel bullet-punch=40 flash-cannon=80~ iron-head=80 iron-tail=100 metal-claw=50 meteor-mash=90 sunsteel-strike=100
-water aqua-jet=40 aqua-tail=90 brine=65~ bubble-beam=65~ crabhammer=100 fishious-rend=85 liquidation=85 muddy-water=90~ octazooka=65~ razor-shell=75 scald=80~ surf=90~ water-gun=40~ water-pulse=60~ waterfall=80 whirlpool=35~
+water aqua-jet=40 aqua-tail=90 brine=65~ bubble-beam=65~ crabhammer=100 fishious-rend=85 liquidation=85 muddy-water=90~ octazooka=65~ razor-shell=75 scald=80~ surf=90~ surging-strikes=75 water-gun=40~ water-pulse=60~ waterfall=80 whirlpool=35~
 `
 export const LEARNED = `
 bulbasaur seed-bomb tackle
@@ -1007,7 +1007,7 @@ zamazenta:crowned iron-head bite
 eternatus dynamax-cannon poison-tail
 kubfu brick-break aerial-ace
 urshifu wicked-blow rock-smash
-urshifu:rapid-strike-gmax brick-break aerial-ace
+urshifu:rapid-strike-gmax surging-strikes rock-smash
 zarude energy-ball scratch
 regieleki thunderbolt rapid-spin
 regidrago dragon-claw vice-grip

@@ -1,6 +1,6 @@
 import { ITEMS } from './items.js'
                                    
-import { speciesName } from './save.js'
+import { displayName, formName, speciesName } from './save.js'
 
                                                        
 
@@ -99,8 +99,10 @@ function indexed(list           ) {
       longestForm = Math.max(longestForm, words.length)
       for (const w of words) formWords.add(w)
       const pick = pickOf(list, dex, form)
-      const name = spell(pick).replace(/ /g, '')
-      if (!joined.has(name)) joined.set(name, pick)
+      for (const text of [spell(pick), slug(displayName(p.name, form))]) {
+        const name = text.replace(/[ -]/g, '')
+        if (!joined.has(name)) joined.set(name, pick)
+      }
     }
   })
   return { at, joined, formWords, longest, longestForm }
@@ -170,7 +172,8 @@ function exact(list           , words          )              {
       if (!found) continue
       const rest = [...words.slice(0, at), ...words.slice(at + len)].map(w => ADJECTIVES[w] ?? w)
       if (rest.length === 0) return pickOf(list, dex)
-      const form = found.forms.find(f => f !== 'regular' && sameWords(f.split('-'), rest))
+      const isIt = (f        ) => [f, slug(formName(f))].some(text => sameWords(text.split('-'), rest))
+      const form = found.forms.find(f => f !== 'regular' && isIt(f))
       if (form) return pickOf(list, dex, form)
     }
   return null
