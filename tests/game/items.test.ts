@@ -14,10 +14,10 @@ import {
   withArticle,
 } from '../../src/game/items'
 
-test('the Mart sells 47 items in five tabs, at the prices the spec sets', () => {
+test('the Mart sells 47 items in six tabs, at the prices the spec sets', () => {
   expect(MAX_BAG).toBe(999)
-  expect(TABS).toEqual(['Balls', 'Stones', 'Hold items', 'Special', 'Other'])
-  expect(TABS.map(t => forSale().filter(i => i.tab === t).length)).toEqual([5, 10, 18, 11, 3])
+  expect(TABS).toEqual(['Balls', 'Stones', 'For evolving', 'Special', 'Hold items', 'Other'])
+  expect(TABS.map(t => forSale().filter(i => i.tab === t).length)).toEqual([5, 10, 18, 11, 2, 1])
   expect(
     forSale()
       .filter(i => i.kind === 'ball')
@@ -30,7 +30,7 @@ test('the Mart sells 47 items in five tabs, at the prices the spec sets', () => 
     ['timer-ball', 1000],
   ])
   expect(itemById('thunder-stone')).toMatchObject({ name: 'Thunder Stone', kind: 'evolve', price: 3000 })
-  expect(itemById('metal-coat')).toMatchObject({ tab: 'Hold items', kind: 'evolve', price: 5000 })
+  expect(itemById('metal-coat')).toMatchObject({ tab: 'For evolving', kind: 'evolve', price: 5000 })
   expect(itemById('razor-claw')).toMatchObject({ kind: 'hold', price: 5000 })
   expect(itemById('linking-cord')).toMatchObject({ tab: 'Special', kind: 'evolve', price: 5000 })
   expect(itemById('rare-candy')).toMatchObject({ kind: 'candy', price: 4800 })
@@ -60,7 +60,7 @@ test('every item has its game name and a description, and ids are plain names', 
 
 test('the items are, field for field, those the Mart had as objects: a save keeps their ids', () => {
   const fields = JSON.stringify(ITEMS.filter(i => i.kind !== 'ball').map(i => Object.entries(i).sort()))
-  expect(createHash('sha256').update(fields).digest('hex').slice(0, 16)).toBe('0832ed65f1abfaee')
+  expect(createHash('sha256').update(fields).digest('hex').slice(0, 16)).toBe('3219ac7b2a352bc8')
 })
 
 test('a/an, and finding the item in a give, first or last', () => {
@@ -74,4 +74,37 @@ test('a/an, and finding the item in a give, first or last', () => {
   expect(splitGive(['rare', 'candy'])).toEqual({ item: itemById('rare-candy'), rest: [] })
   expect(splitGive(['pikachu'])).toBeNull()
   expect(splitGive([])).toBeNull()
+})
+
+// What a Pokémon goes on holding. One it holds only until it evolves (Razor Claw, Oval Stone), and one the games have
+// it hold that evolves at once here (Metal Coat), is looked for by who wants to evolve.
+const KEPT = ['lucky-egg', 'soothe-bell', 'everstone']
+
+test('every item is on the one shelf a player looks for it on', () => {
+  for (const i of ITEMS) {
+    const shelf =
+      i.kind === 'ball'
+        ? ['Balls']
+        : i.kind === 'candy'
+          ? ['Other']
+          : KEPT.includes(i.id)
+            ? ['Hold items']
+            : i.kind === 'evolve' && i.tab === 'Stones'
+              ? ['Stones']
+              : ['For evolving', 'Special']
+    expect([i.id, shelf.includes(i.tab), TABS.includes(i.tab)]).toEqual([i.id, true, true])
+    expect([i.id, i.tab === 'Stones']).toEqual([i.id, i.kind === 'evolve' && / Stone$/.test(i.name)])
+  }
+  expect(
+    ITEMS.filter(i => i.tab === 'Hold items')
+      .map(i => i.id)
+      .sort(),
+  ).toEqual([...KEPT].sort())
+  expect(ITEMS.filter(i => i.kind === 'hold' && i.tab === 'For evolving').map(i => i.id)).toEqual([
+    'razor-claw',
+    'razor-fang',
+    'oval-stone',
+    'strawberry-sweet',
+  ])
+  expect(ITEMS.length).toBe(48)
 })

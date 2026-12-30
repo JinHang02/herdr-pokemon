@@ -20,8 +20,8 @@ export default async function (box) {
     for (const [shelf, id] of [
       ['special', 'scroll-of-darkness'],
       ['special', 'galarica-wreath'],
-      ['hold', 'strawberry-sweet'],
-      ['hold', 'metal-coat'],
+      ['for', 'strawberry-sweet'],
+      ['for', 'metal-coat'],
     ]) {
       await ask('press', `shelves-${shelf}`)
       await ask('choose', id)
@@ -80,7 +80,7 @@ export default async function (box) {
   await ask('press', 'main')
   assert.equal(money(), before - 18_000)
   await ask('press', 'empty')
-  await desk(d => d.s.q === '' && d.s.tab === 'Hold items' && d.keys === 18)
+  await desk(d => d.s.q === '' && d.s.tab === 'For evolving' && d.keys === 18)
 
   // A stone on one of the party, after its question.
   await ask('press', 'shelves-stones')
@@ -132,7 +132,7 @@ export default async function (box) {
   await desk(d => d.tab === 'region' && d.s.at === 'johto')
   await ask('press', 'back')
   await desk(d => d.tab === 'mart' && d.s.at === 'ticket-johto')
-  for (const shelf of ['hold', 'special', 'other']) {
+  for (const shelf of ['for', 'special', 'hold', 'other']) {
     await ask('press', `shelves-${shelf}`)
     await look(shelf)
   }
@@ -190,7 +190,7 @@ export default async function (box) {
     await ask('press', 'shelves-special')
     await ask('choose', 'peat-block')
     await look(`moon-${to}`)
-    await ask('press', 'shelves-hold')
+    await ask('press', 'shelves-for')
     await ask('choose', 'razor-claw')
     await ask('press', 'most')
     await look(`night-${to}`)

@@ -22,7 +22,7 @@ test('items of a newer version are kept, in the Bag and held, through every chan
   ]
   for (const it of saves) expect(loadSave(it).bag![orb]).toBe(3)
   const text = formatBag(s, 0)
-  expect(text).toContain('Newer       Future Orb ×2')
+  expect(text).toContain('Newer         Future Orb ×2')
   expect(text).toContain('holds a Future Orb')
   expect(formatBag(loadSave({ bag: { [orb]: 1 } }), 0)).not.toContain('Empty')
   // Neither names no item could have, nor more of them than there will ever be.
