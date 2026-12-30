@@ -1003,3 +1003,23 @@ for (const when of ['a crossing', 'an evolution'] as const)
     assert.equal(told(it, isLate ? `are here: +${level}` : `Wild ${name} fainted: +${level} XP.`).length, 1)
     assert.equal(told(it, 'Eevee is Lv 91 now.').length, 1)
   })
+
+test('one held back while a window is open still comes after another that a command called meanwhile', async t => {
+  const { all, calls, throws, until, advance } = await shared(t, strong())
+  const [it] = all as any
+  await it.window(true)
+  const own = Math.random
+  // The rare one.
+  Math.random = () => 0
+  it.wild('')
+  await advance(3000)
+  Math.random = own
+  assert.equal(it.glance().wild, null)
+  await calls(it, 'caterpie')
+  await it.window(false)
+  await throws(it)
+  await until(() => !it.glance().wild, 'it is caught')
+  news(it)
+  await until(() => it.glance().wild?.isOut, 'one comes')
+  assert.equal(told(it, 'Shiny!').length, 1)
+})

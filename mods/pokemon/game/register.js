@@ -2328,7 +2328,6 @@ async function spawnWild($                 , query = '', isOwn = false)         
     if (isRandom) await sync($)
     const region = save.journey.current
     const kept = isAsked ? null : wildHeld
-    wildHeld = null
     const held = kept && regionOf(kept.pick.species)?.id === region ? kept : null
     // One held back that was called pays no more for coming by the clock.
     const pays = isOwn && (held?.isOwn ?? true)
@@ -2358,6 +2357,8 @@ async function spawnWild($                 , query = '', isOwn = false)         
       return null
     }
     const mon      = { key: 'wild', name: displayName(pick.species, pick.form), isShiny, ...art }
+    // One called by its name leaves the one held back for later.
+    if (!isAsked) wildHeld = null
     const id = newId()
     const level = startLevel({ id, ...pick })
     // Those of the last fight may still be getting up.
