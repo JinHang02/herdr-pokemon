@@ -29,7 +29,7 @@ export default async function (box) {
     }
     await ask('key', 'enter')
     // Another Enter at once would be the same press again.
-    await sleep(450)
+    await sleep(600)
   }
   await open()
 

@@ -502,8 +502,9 @@ export class Shell {
   }
 }
 
-/** For the e2e tests: presses a part, types a key, chooses in the list or from its menu; and what the window shows. */
+// Where the e2e tests' pointer is.
 let spotAt                    
+/** For the e2e tests: presses a part, types a key, chooses in the list or from its menu; and what the window shows. */
 export function playDesk(how        , what        , char = '') {
   shell?.asked.push(cx => {
     const { ui } = shell 
