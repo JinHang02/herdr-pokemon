@@ -50,12 +50,12 @@ const KIT = `
   } }
   const h = globalThis.herdrs
   export const settings = () => ({ zoom: globalThis.zoomed(), font_family: 'Menlo' }), theme = () => ({ background: '#101010', foreground: '#eeeeee', muted: '#999999' })
-  export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push([name, args?.id ?? args?.pane].filter(Boolean).join(' '))
+  export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push([name, args?.id ?? args?.pane ?? args?.child].filter(Boolean).join(' '))
   export const notify = ({ title }) => void h.told.push(title), closeOverlay = id => void h.closed.push(id)
   export const openOverlay = ({ kind, props, ...how }) => (globalThis.opens(how), h.ran.push('open ' + (props.to ?? props.how ?? [kind, props.hasKeys])), 'o1')
   export const checking = () => globalThis.isChecking(), props = () => globalThis.given(), window = () => ({ visible: true }), setShared = () => {}, shared = () => null
   export const exec = async () => { await globalThis.held?.(); if (globalThis.isBroken()) throw new Error('no Git'); return { code: 0, stdout: '' } }, home = () => '/home', appHome = () => '/app'
-  export const layout = () => ({ children: [{ id: 'pokemon', hidden: globalThis.isHidden(), size: { px: 197 }, content: { mod: 'pokemon' } }] })
+  export const layout = () => globalThis.shows?.() ?? ({ children: [{ id: 'pokemon', hidden: globalThis.isHidden(), size: { px: 197 }, content: { mod: 'pokemon' } }] })
   export const nextCommand = () => new Promise(done => h.waiting.push(done))`
 registerHooks({
   resolve: (name, context, next) =>
@@ -803,7 +803,9 @@ test('the hidden ball is an outline in one grey, without a colour', () => {
 test('the ball hides and shows the strip; the keys go back to the terminal after a click, and stay after a key', () => {
   const press = (hidden: boolean, how: 'pointer' | 'key' | 'slip') => {
     herdr.ran.length = 0
-    const { on_mouse_down, on_key_down, on_click } = (ballButton({ id: 'pokemon', hidden }) as any).of
+    const { on_mouse_down, on_key_down, on_click } = (
+      ballButton({ id: 'pokemon', hidden, opens: [['layout.show', { id: 'pokemon' }]] }) as any
+    ).of
     if (how !== 'key') on_mouse_down[1]()
     if (how !== 'pointer') on_key_down[0]()
     on_click[0]()
@@ -1931,6 +1933,47 @@ test('a strip hidden with the pointer on Menu comes back with Menu shut, unless 
   view.pin('menu', { notify() {} })
   assert.equal(hideAndShow(), 'menu')
   view.close()
+})
+
+test('behind another tab or in something hidden the strip rests, the palette still works, and the ball brings it back', async t => {
+  still(t)
+  const block = (hidden = false) => ({ id: 'pokemon', hidden, content: { mod: 'pokemon' } })
+  const stack = (active: string, child: object) => ({
+    id: 'tabs',
+    type: 'stack',
+    active,
+    children: [{ id: 'main' }, child],
+  })
+  let tree: object = stack('pokemon', block())
+  Object.assign(globalThis, { shows: () => ({ children: [tree] }) })
+  t.after(() => Object.assign(globalThis, { shows: null }))
+  const view = await strip()
+  given = { view: 'button' }
+  const ball = await strip()
+  t.after(() => ((given = {}), view.view.close(), ball.view.close()))
+  const looks = () => (view.beat(), view.view.isInSight)
+  assert.ok(looks(), 'the tab in front')
+  for (const [what, it, opens] of [
+    ['behind a tab', stack('main', block()), ['layout.select pokemon']],
+    ['behind it and hidden', stack('pokemon', block(true)), ['layout.show pokemon', 'layout.select pokemon']],
+    ['in a hidden column', { id: 'side', hidden: true, children: [block()] }, ['layout.show side']],
+  ] as [string, object, string[]][]) {
+    tree = it
+    assert.ok(!looks(), what)
+    herdr.ran.length = 0
+    clock += 1000
+    herdr.waiting.splice(0).forEach(done => done('mart'))
+    await soon()
+    assert.deepEqual(herdr.ran, ['open mart'], what)
+    herdr.ran.length = 0
+    ball.view.draw().of.on_click[0]()
+    assert.deepEqual(herdr.ran, opens, what)
+  }
+  tree = stack('gone', block())
+  assert.ok(!looks(), 'the one chosen is gone: the first shows')
+  tree = stack('main', block())
+  Object.assign((tree as any).children[0], { hidden: true })
+  assert.ok(looks(), 'the one chosen is hidden: the next shows')
 })
 
 test("a size or a way out of the Poké Balls that can't be saved is told, and one that shows is not", async t => {

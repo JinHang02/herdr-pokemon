@@ -89,3 +89,4 @@
 - With a full PC Box, an open menu and a catch are as quick as with an empty one.
 - The game starts too when Herdr was held up in the middle of its very first start, and never waits for ever for the computer with the shared party while that one answers.
 - A change made in a window is known as saved also when its answer was lost and many more were made on other computers meanwhile.
+- With the strip in a tab behind another or in a hidden column, the Poké Ball brings it into sight and every palette entry works: both did nothing there, and the party walked on unseen.

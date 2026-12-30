@@ -33,11 +33,14 @@ const BLOCKS = ART.flatMap((row, y) =>
   [...row.matchAll(/([^.])\1*/g)].map((m)                                   => [m.index, y, m[0].length, m[1] ]),
 )
 
-                                                                 
+// The commands that bring it into sight: it, or what it is in, may be hidden or behind another tab.
+                                                                              
+                                                                                
 export const labelOf = (strip       ) => (strip && !strip.hidden ? 'Hide Pokémon' : 'Show Pokémon')
 
 export function pressBall(strip       ) {
-  if (strip?.id) run(strip.hidden ? 'layout.show' : 'layout.hide', { id: strip.id })
+  if (strip?.hidden) for (const [name, args] of strip.opens ?? []) run(name, args)
+  else if (strip?.id) run('layout.hide', { id: strip.id })
   else
     notify({ title: 'There is no Pokémon strip in this layout. “Pokemon: add to my layout” in the palette adds it.' })
 }
