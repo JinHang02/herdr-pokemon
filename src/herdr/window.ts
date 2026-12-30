@@ -280,6 +280,7 @@ export function undoOff(undo: Act, desk: Desk): string | null {
     return place && m.place !== place ? `Can't undo: ${named(m)} has moved since.` : null
   }
   if (undo.do === 'swap') return isAt(undo.out, 'party') ?? isAt(undo.in, 'box')
+  if (undo.do === 'switch') return isAt(undo.up, 'party') ?? isAt(undo.down, 'party')
   return 'id' in undo && undo.do !== 'buy' ? isAt(undo.id, undo.do === 'move' ? undo.was : undefined) : null
 }
 
@@ -349,7 +350,8 @@ const notMade = (act: Act) =>
   act.do === 'name' && act.name
     ? `The nickname ${act.name} was not saved.`
     : `The next ${NOUNS[act.do] ?? 'change'} was not made.`
-const idsOf = (act: Act) => (act.do === 'swap' ? [act.out, act.in] : 'id' in act ? [act.id] : [])
+const idsOf = (act: Act) =>
+  act.do === 'swap' ? [act.out, act.in] : act.do === 'switch' ? [act.up, act.down] : 'id' in act ? [act.id] : []
 
 /** Outlives the window: closed and opened again, everyone is where they were. */
 export class Windows {

@@ -78,6 +78,21 @@ export function swap(s: Save, out: string, into: string, isUndo?: true): Made {
   }
 }
 
+/** Two of the party take each other's place: one of them may lead then. */
+function switchPlaces(s: Save, { up, down, isUndo }: Extract<Act, { do: 'switch' }>): Made {
+  const [from, to] = [up, down].map(id => s.party.findIndex(m => m.id === id)) as [number, number]
+  const [riser, other] = [s.party[from], s.party[to]]
+  if (!riser || !other) return refuse(s, isUndo ? movedSince(memberOf(s, riser ? down : up)) : GONE)
+  // Another computer has done it meanwhile: a second time would take it back.
+  if (from < to) return refuse(s, isUndo ? movedSince(riser) : `${nameOf(riser)} is there already.`)
+  const party = s.party.map(m => (m === riser ? other : m === other ? riser : m))
+  const leads = to ? '' : ` ${nameOf(riser)} leads the party now.`
+  return {
+    ...done({ ...s, party }, `${nameOf(riser)} and ${nameOf(other)} changed places.${leads}`),
+    undo: { do: 'switch', up: down, down: up, isUndo: true },
+  }
+}
+
 function move(s: Save, { id, to, at, was, near }: Extract<Act, { do: 'move' }>): Made {
   const moved = moveMember(s, id, to, at, was, near)
   if (typeof moved === 'string') return refuse(s, moved)
@@ -304,6 +319,8 @@ export function changeOf(act: Exclude<Act, { do: 'ball' }>, around: Around) {
     switch (act.do) {
       case 'swap':
         return swap(s, act.out, act.in, act.isUndo)
+      case 'switch':
+        return switchPlaces(s, act)
       case 'move':
         return move(s, act)
       case 'name':

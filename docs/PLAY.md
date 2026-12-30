@@ -36,7 +36,7 @@ A Poké Ball is free and never runs out; one ball flies at a time. Catching and 
 At full health a wild Pokémon is hard to catch: the lower its health, the easier. So let your party fight it.
 
 1. Click one of yours. Its moves come up over it, mostly a strong one of its own type and a light one; a few know only Struggle. When neither of its moves can hurt the wild one, the second is a very weak Struggle, which hurts every type. Click a move. A click on the same Pokémon, or beside all of them, closes the moves; the dots beside them open its menu. Until your first fight, a **Fight** sign stands over your lead: it opens the lead's moves too.
-2. The wild one hits back, at the one that attacked. Levels and types decide how much a hit takes, never luck. A move without effect does nothing, and costs nothing.
+2. The wild one hits back, at the one that attacked. When neither of its moves can hurt yours, it uses that weak Struggle too. Levels and types decide how much a hit takes, never luck. A move without effect does nothing, and costs nothing.
 3. Click the wild one to throw as soon as you like. The bar over its head is its health. Each hit, and each ball that hits it, keeps it there for another 30 seconds; it walks on all the time.
 
 - **Take care:** with no health left it faints and is gone. Before a move that would do that to a shiny, Legendary, Mythical or Ultra Beast one, the game asks: click the move again.
@@ -92,7 +92,7 @@ It is one window with five tabs. The same command again closes it, and it opens 
 
 The small signs on a card say what they mean when you point at them: a star on gold is a **shiny** one, a gift is an item it holds, a ball is one you have caught, an eye one you have only seen, a crown the one that leads, and a coloured sign how [rare](#rarity) it is.
 
-- **Party:** your three side by side, with level and XP, and in a wide window friendship and time together. Click one, and you get three tiles (how it evolves, the item it holds, the Rare Candy) and a row: **Swap…**, **Make lead**, **To box** and **⋯**. **Swap…** goes to the PC Box to pick who takes its place.
+- **Party:** your three side by side, with level and XP, and in a wide window friendship and time together. Click one, and you get three tiles (how it evolves, the item it holds, the Rare Candy) and a row: **Swap…**, **Make lead**, **To box** and **⋯**. **Swap…** goes to the PC Box to pick who takes its place. Drag one onto another, and the two change places; the first place leads.
 - **⋯** has friendship and time together, the nickname, for one of your three **Stop it evolving** (it then holds an Everstone, which is free) or **Let it evolve**, **Open in Pokédex**, and **Release…**.
 - **PC Box:** all you have boxed, to search, sort and filter. Beside a boxed one are your three, each with its own **Swap** (**Move in** on a free place), then how it evolves, **Nickname** and **⋯**. A button with a number beside its level compares all you have of its kind.
 - **Pokédex:** a region at a time, or all, with a shadow for each one not seen. A page shows rarity, the family and what each step takes, where it lives and at what time, and [whether it can come now](#when-can-it-come).
@@ -137,10 +137,10 @@ A Pokédex page has a sign beside the region's name. Under it are the landscapes
 | Backspace                             | back, after a link                                                             |
 | ⌘Z on a Mac, Ctrl+Z elsewhere         | Undo                                                                           |
 
-A right click on an entry opens a menu with the same actions. To swap in the Box, click a boxed Pokémon, then **Swap** under the one of your party it replaces, or drag it onto that one.
+A right click on an entry opens a menu with the same actions. To swap in the Box, click a boxed Pokémon, then **Swap** under the one of your party it replaces, or drag it onto that one. One of your three dragged onto another changes places with it.
 
 - **Links** lead from window to window: from a Pokémon in the Box to its page in the Pokédex and to the item it needs in the Mart, from an item to those of yours it works on, from a ticket, or a Pokédex page of one that lives elsewhere, to the region on the map.
-- **Undo** takes back the last swap or move, until another change is made or the window closes. A nickname you have typed stays in its line, not saved; if its Pokémon leaves the page with the Undo, a message says that it wasn't saved.
+- **Undo** takes back the last swap, move or change of places, until another change is made or the window closes. A nickname you have typed stays in its line, not saved; if its Pokémon leaves the page with the Undo, a message says that it wasn't saved.
 - **For good:** a release, an evolution, a Rare Candy, a purchase, the first partner and starting fresh. The first partner and starting fresh ask first, and so do a release and an evolution in the five windows. A stone evolves a Pokémon at once, without a question, from its menu on the strip and with `give` in the command box. A nickname or a held item you change back by hand.
 - **"Your last change was not saved: nothing was changed."** Then do it again. While a change is on its way, the buttons wait.
 

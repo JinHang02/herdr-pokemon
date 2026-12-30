@@ -47,6 +47,7 @@ const { Windows } = await import('../../src/herdr/window')
 const { actionsOf, badName, box, dropOf, joins, namedBy, nothing, restOf, slotsOf } =
   await import('../../src/herdr/view-box')
 const { waysOf } = await import('../../src/herdr/own-tiles')
+const { party } = await import('../../src/herdr/view-party')
 
 const DESKS = Object.entries(SCENES).flatMap(([name, { desk }]) => (desk ? [[name, desk] as const] : []))
 const at = (desk: Desk, more: Partial<BoxPlace> = {}): BoxPlace => ({ ...box.start(desk), ...more })
@@ -589,12 +590,13 @@ const cx = {
   stop_propagation() {},
 } as any
 // The shell in short: the state is held by the real Windows, the parts are the real kit's.
-function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
+function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640], tab: 'box' | 'party' = 'box') {
+  const view: View<BoxPlace, any> = tab === 'box' ? box : party
   const asked: Act[] = []
   const toasts: string[] = []
   let answer: (a: Answer | null) => void = () => {}
   const other: View<any, any> = { ...box, draw: () => null as any }
-  const w = new Windows({ dex: other, box, mart: other, region: other } as any, {
+  const w = new Windows({ dex: other, box, party, mart: other, region: other } as any, {
     desk: () => desk,
     trouble: () => null,
     act: act => (asked.push(act), new Promise(done => (answer = done))),
@@ -620,7 +622,7 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
   )
   const shelf = new K.Shelf()
   const fields = Object.fromEntries(['q', 'name'].map(key => [key, new K.Field('', text => w.set({ [key]: text }))]))
-  w.open({ to: 'box' })
+  w.open({ to: tab })
   w.set(more)
   const texts: string[] = []
   const pictures: string[] = []
@@ -637,6 +639,8 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
     fields,
     texts,
     line: '',
+    /** Every element last drawn. */
+    tree: [] as any[],
     preview: undefined as string | undefined,
     get s() {
       return w.s as BoxPlace
@@ -667,7 +671,7 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
         act: act => w.act(act),
         go: goal => w.go(goal),
         deal: choice => w.deal(choice),
-        isLinked: Boolean(w.own.box),
+        isLinked: Boolean(w.own[tab]),
         unlink: () => w.unlink(),
         family: () => [],
         picture: (species, { size, form, isShiny, gender }) => (
@@ -696,11 +700,13 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
       }
       for (const [key, line] of Object.entries(fields))
         if (line.text !== ((it.s as any)[key] ?? '')) line.set((it.s as any)[key] ?? '')
-      ui.begin('box' as Name)
-      const parts = box.draw(hands)
+      ui.begin(tab)
+      const parts = view.draw(hands)
       texts.length = 0
       rows.clear()
+      it.tree = []
       const read = (el: any) => {
+        if (el?.of) it.tree.push(el.of)
         if (el?.of?.id && el.of.accessibility_label) says.set(el.of.id[0], el.of.accessibility_label[0])
         if (/^more-\d/.test(el?.of?.id?.[0])) rows.set(el.of.accessibility_label[0], el.of.on_click[0])
         if (typeof el === 'string') texts.push(el)
@@ -713,7 +719,7 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
           onGo() {},
           onShut() {},
           onEscape: () => w.escape(),
-          drag: box.drag!(hands),
+          drag: view.drag!(hands),
         }),
       )
       return hands
@@ -743,7 +749,7 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640]) {
     },
     drop(from: Spot, to: Spot) {
       clock += 600
-      const dragging = box.drag!(it.draw())
+      const dragging = view.drag!(it.draw())
       assert.ok(dragging.picture(from))
       if (!dragging.canDrop(from, to)) return false
       dragging.onDrop(from, to, cx)
@@ -899,13 +905,133 @@ test('dragged both ways, into an empty place and to the box; anywhere else nothi
   assert.deepEqual(of(party!('p1'), list!('b7')), [true, swap, 'b7'])
   assert.deepEqual(of(party!('p1'), list!('')), [true, { do: 'move', id: 'p1', to: 'box' }, 'p1'])
   assert.deepEqual(of(list!('b7'), list!('b8'))[0], false)
-  assert.deepEqual(of(party!('p1'), party!('p2'))[0], false)
+  // Of the three, whichever is held: the one behind is to stand before the other.
+  assert.deepEqual(of(party!('p1'), party!('p2')), [true, { do: 'switch', up: 'p2', down: 'p1' }, 'p1'])
+  assert.deepEqual(of(party!('p2'), party!('p0')), [true, { do: 'switch', up: 'p2', down: 'p0' }, 'p2'])
+  assert.deepEqual(of(party!('p1'), party!('p1'))[0], false)
   const room = SCENES.roomInParty.desk!
   assert.deepEqual(of(list!('b7'), party!('empty 2'), room), [true, { do: 'move', id: 'b7', to: 'party' }, 'b7'])
   const one = SCENES.onePokemon.desk!
   assert.equal(of(party!('p0'), list!(''), one)[0], false, 'the last one stays')
   assert.equal(dropOf('p0', list!(''), kanto, true)!.text, 'Charmeleon Lv 24 goes to the box. Kakuna leads then.')
   assert.equal(dropOf('gone', party!('p0'), kanto, true), null)
+  const says = (from: string, to: string) => dropOf(from, party!(to), kanto, true)!.text
+  assert.equal(says('p1', 'p2'), 'Kakuna Lv 12 and Volt Lv 19 change places.')
+  assert.equal(says('p2', 'p0'), 'Volt Lv 19 and Charmeleon Lv 24 change places. Volt leads then.')
+  assert.equal(says('p0', 'p1'), 'Charmeleon Lv 24 and Kakuna Lv 12 change places. Kakuna leads then.')
+})
+
+// ── Dragged on the Party page ──
+
+/** The pointer: down on a card, over each of `over` (null: beside them all), and up. Herdr draws in between. */
+const drags = (it: ReturnType<typeof open>, from: string, over: (string | null)[], isLetGo = true) => {
+  clock += 600
+  const all = () => it.draw() && it.tree
+  const e = (x: number) => ({
+    position: { x, y: 0 },
+    pressed_button: 'left',
+    local_position: { x: x < 0 ? -1 : 5, y: 5 },
+    bounds: { width: 10, height: 10 },
+  })
+  all()
+    .find(of => of.id?.[0] === from)
+    ['on_mouse_down:left'][1](e(1), cx)
+  for (const on of over) {
+    for (const of of all()) of.on_window_mouse_move?.[0]({ ...e(of.id?.[0] === on ? 90 : -90) }, cx)
+    it.draw()
+  }
+  if (isLetGo) it.ui.drop(cx)
+  it.draw()
+}
+const onParty = (desk: Desk, more: Partial<BoxPlace> = {}) => open(desk, more, [960, 640], 'party')
+const ordered = (d: Desk, ...ids: string[]) =>
+  deskWith(
+    d,
+    ids.map((id, i) => ({ ...mon(d, id), at: i })),
+    d.box,
+  )
+
+test('on the Party page one dragged onto another changes places with it, told before and after, and Undo takes it back', async () => {
+  const it = onParty(kanto, { at: 'p1' })
+  drags(it, 'p2', [null, 'p0'], false)
+  assert.equal(it.line, 'Volt Lv 19 and Charmeleon Lv 24 change places. Volt leads then.')
+  assert.deepEqual(
+    ['p0', 'p1', 'p2'].map(id => it.ui.dragOf('party', id)),
+    ['over', 'target', 'lifted'],
+  )
+  it.ui.drop(cx)
+  assert.deepEqual([it.asked, it.s.at], [[{ do: 'switch', up: 'p2', down: 'p0' }], 'p2'])
+  const undo: Act = { do: 'switch', up: 'p0', down: 'p2', isUndo: true }
+  await it.answer(ordered(kanto, 'p2', 'p1', 'p0'), { undo })
+  assert.equal(it.w.line().canUndo, true)
+  it.w.takeBack()
+  assert.deepEqual(it.asked.at(-1), undo)
+})
+
+test('let go on itself, beside the cards, on a free place or with nobody else there, a drag does nothing', () => {
+  for (const [desk, from, over] of [
+    [kanto, 'p0', ['p0']],
+    [kanto, 'p0', [null]],
+    [kanto, 'p0', ['p1', null]],
+    [kanto, 'p0', ['p1', 'p0']],
+    [SCENES.roomInParty.desk!, 'p0', ['free-2']],
+    [SCENES.onePokemon.desk!, 'p0', ['p0', null]],
+  ] as [Desk, string, (string | null)[]][]) {
+    const it = onParty(desk)
+    drags(it, from, over)
+    assert.deepEqual([it.asked, it.ui.drag], [[], null], `${from} over ${over}`)
+  }
+  // Only the button's click chooses.
+  const it = onParty(kanto)
+  drags(it, 'p1', [])
+  assert.deepEqual(it.asked, [])
+})
+
+test('the party changed on another computer in the middle of a drag: only what still stands is done', () => {
+  const [mine, other] = [kanto.box[7]!.id, kanto.box[8]!.id]
+  for (const [now, wanted] of [
+    // Changed already: a second time would take it back. Seen before the button is up, it is another change.
+    [ordered(kanto, 'p1', 'p0', 'p2'), [{ do: 'switch', up: 'p0', down: 'p1' }]],
+    [ordered(kanto, 'p2', 'p0', 'p1'), [{ do: 'switch', up: 'p1', down: 'p0' }]],
+    [swapped(kanto, 'p0', mine), []],
+    [swapped(kanto, 'p1', other), []],
+  ] as [Desk, Act[]][]) {
+    const it = onParty(kanto)
+    drags(it, 'p0', ['p1'], false)
+    it.see(now)
+    it.ui.drop(cx)
+    assert.deepEqual(it.asked, wanted)
+  }
+})
+
+test('a drag while a change is slow is made after it, and one that is refused leaves everyone in place', async () => {
+  const it = onParty(kanto)
+  it.w.act({ do: 'take', id: 'p0' })
+  drags(it, 'p0', ['p1'])
+  assert.equal(it.asked.length, 1)
+  await it.answer(kanto)
+  assert.deepEqual(it.asked.slice(1), [{ do: 'switch', up: 'p1', down: 'p0' }])
+  const text = 'Nothing was changed: No space left on device'
+  await it.answer(kanto, { text, isDone: false })
+  assert.deepEqual([it.line, it.w.line().canUndo, it.w.desk!.party.map(m => m.id).join()], [text, false, 'p0,p1,p2'])
+})
+
+test('a nickname being typed is saved by the press that begins a drag, and is for the one it was typed for', async () => {
+  for (const [name, saved] of [
+    ['Bean', [{ do: 'name', id: 'p1', name: 'Bean' }]],
+    ['two words', []],
+  ] as [string, Act[]][]) {
+    const it = onParty(kanto, { at: 'p1', name: '', was: '' })
+    it.fields.name!.input.replace(name)
+    it.draw()
+    // Herdr tells what was pressed beside, too.
+    it.tree.find(of => of.id?.[0] === 'naming').on_mouse_down_out[0]({}, cx)
+    drags(it, 'p2', ['p0'])
+    const change = { do: 'switch', up: 'p2', down: 'p0' }
+    if (saved.length) await it.answer(kanto)
+    assert.deepEqual(it.asked, [...saved, change])
+    assert.deepEqual([it.s.at, it.s.name], ['p2', undefined])
+  }
 })
 
 type Opened = ReturnType<typeof open>

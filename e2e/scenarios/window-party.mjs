@@ -53,6 +53,17 @@ export default async function (box) {
   await ask('press', 'undo')
   await isSaved(() => order() === 'p0,p1,p2')
 
+  // One held over another: told before, done when it is let go, and Undo.
+  await idle(d => d.parts.includes('p2'))
+  await ask('hold', 'p2,p0')
+  await look('drag')
+  await ask('letgo', 'now')
+  await isSaved(() => order() === 'p2,p1,p0')
+  await idle(d => d.line.canUndo && d.s.at === 'p2' && d.line.text.endsWith(' leads the party now.'))
+  await look('dragged')
+  await ask('press', 'undo')
+  await isSaved(() => order() === 'p0,p1,p2')
+
   // Who takes its place is picked in the PC Box; the way back leads here.
   await idle(d => d.parts.includes('p2'))
   await ask('press', 'p2')
@@ -169,6 +180,10 @@ export default async function (box) {
 
   await resize('small')
   await look('small')
+  await ask('hold', 'p2,p1')
+  await look('small-drag')
+  await ask('hold', 'p2,p2')
+  await ask('letgo', 'now')
   await more()
   await look('small-more')
   await ask('key', 'enter')
@@ -177,6 +192,10 @@ export default async function (box) {
   await resize('normal')
   await light()
   await look('light')
+  await ask('hold', 'p2,p0')
+  await look('light-drag')
+  await ask('hold', 'p2,p2')
+  await ask('letgo', 'now')
 
   await anew(SAVES.roomInParty)
   await look('room')
