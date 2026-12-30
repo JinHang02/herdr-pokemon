@@ -284,6 +284,40 @@ test('a double click on a sign opens the window once, and leaves it open', () =>
   assert.deepEqual([herdr.opened.length, herdr.closed], [1, []])
 })
 
+test('a double click on the sign of the window that is open closes it, and leaves it closed', () => {
+  open({ to: 'box' })
+  wait(1000)
+  for (const isGone of [false, true]) {
+    openDesk({ to: 'box' })
+    clock += 100
+    if (isGone) shell!.close()
+    openDesk({ to: 'box' })
+    assert.equal(herdr.opened.length, isGone ? 2 : 1)
+    if (isGone) return
+    shell!.close()
+    clock += 1000
+    open({ to: 'box' })
+  }
+})
+
+test('opened, closed by its button or Escape and opened again, all at once: it is open', () => {
+  for (const part of ['shut', 'escape']) {
+    openDesk({ to: 'box' })
+    mount()
+    wait(100)
+    if (part === 'shut') shell!.ui.stops.find(s => s.id === part)!.press!(cx)
+    else shell!.ui.escape(cx)
+    shell!.close()
+    const { length } = herdr.opened
+    clock += 100
+    openDesk({ to: 'box' })
+    assert.equal(herdr.opened.length, length + 1, part)
+    mount()
+    shell!.close()
+    clock += 5000
+  }
+})
+
 test('nothing is drawn or asked for while nothing happens, and closed it does not look at all', () => {
   open({ to: 'box' })
   wait(1000)
