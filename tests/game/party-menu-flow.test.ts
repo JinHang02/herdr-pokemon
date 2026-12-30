@@ -758,25 +758,29 @@ for (const [name, message] of [
     expect(w.saveNow().party.map(m => m.species)).toEqual(['pikachu', 'eevee'])
   })
 
-test('one whose evolution was saved, though no answer came, evolves on the screen all the same', SLOW, async ($, on) => {
-  const party = [member('pikachu', { xp: xpForLevel(30) }), member('eevee')]
-  const { w, band } = await setUp($ as never, on as never, { ...emptySave(), party, evolution: 'manual' })
-  await w.clock.advance(12_000)
-  const set = w.store.set.bind(w.store)
-  w.store.set = (key, value) => {
-    set(key, value)
-    if (key !== 'save') return w.store
-    w.store.set = set
-    return failing('Unsure', UNSURE)(key) ?? w.store
-  }
-  await cmd($, 'pokemon', 'evolve pikachu')
-  expect(w.saveNow().party[0]?.species).toBe('raichu')
-  const isPlaying = async () => (await band.screen.findAll({ type: 'Raster' })).length > 0
-  let isSeen = false
-  for (let i = 0; i < 40 && !isSeen; i++) {
-    await w.clock.advance(100)
-    await band.redraw()
-    isSeen = await isPlaying()
-  }
-  expect(isSeen).toBe(true)
-})
+test(
+  'one whose evolution was saved, though no answer came, evolves on the screen all the same',
+  SLOW,
+  async ($, on) => {
+    const party = [member('pikachu', { xp: xpForLevel(30) }), member('eevee')]
+    const { w, band } = await setUp($ as never, on as never, { ...emptySave(), party, evolution: 'manual' })
+    await w.clock.advance(12_000)
+    const set = w.store.set.bind(w.store)
+    w.store.set = (key, value) => {
+      set(key, value)
+      if (key !== 'save') return w.store
+      w.store.set = set
+      return failing('Unsure', UNSURE)(key) ?? w.store
+    }
+    await cmd($, 'pokemon', 'evolve pikachu')
+    expect(w.saveNow().party[0]?.species).toBe('raichu')
+    const isPlaying = async () => (await band.screen.findAll({ type: 'Raster' })).length > 0
+    let isSeen = false
+    for (let i = 0; i < 40 && !isSeen; i++) {
+      await w.clock.advance(100)
+      await band.redraw()
+      isSeen = await isPlaying()
+    }
+    expect(isSeen).toBe(true)
+  },
+)

@@ -3388,9 +3388,9 @@ async function dialogActOn($: EngineInterface, a: DialogAct) {
   dialog = next
   if (next !== was) $.ui.invalidate('ui.render')
   if (post && 'choose' in post && next.kind === 'starter')
-    $.ui.toast(await chooseStarterNow($, next, next.region, post.choose))
+    $.ui.toast(await patiently($, chooseStarterNow($, next, next.region, post.choose)))
   if (post && !('choose' in post) && next.kind === 'fresh')
-    $.ui.toast(await chooseSaveNow($, next, 'keep' in post ? 'keep' : 'fresh'))
+    $.ui.toast(await patiently($, chooseSaveNow($, next, 'keep' in post ? 'keep' : 'fresh')))
 }
 
 type Applied = { change: Change } | { failure: string; err: unknown }
@@ -3819,8 +3819,9 @@ async function runMenu($: EngineInterface, run: MenuRun, id: string): Promise<vo
                   ? `evolve ${q} ${run.into}`
                   : `${run.kind} ${q}`,
           )
-  const text = await answer.catch(
-    (err: unknown) => `Couldn't do that: ${err instanceof Error ? err.message : String(err)}`,
+  const text = await patiently(
+    $,
+    answer.catch((err: unknown) => `Couldn't do that: ${err instanceof Error ? err.message : String(err)}`),
   )
   // A saved name closes the field; a refused one leaves it open with its text to fix.
   const isNamed =
@@ -4478,6 +4479,14 @@ async function load($: EngineInterface) {
 // answer in time or, late, say in one line what it did, never "run it again".
 const COMMAND_MS = 6000
 const STILL_WORKING = "Still working on it… What comes of it is told in a notification when it's done."
+// Of a click, whose menu or question has closed: nothing else shows that it is still being saved.
+function patiently<T>($: EngineInterface, work: Promise<T>): Promise<T> {
+  const late = $.clock.after(COMMAND_MS, () => {
+    // Under a window it would come only once that closes.
+    if (deskSince === null) $.ui.toast(STILL_WORKING)
+  })
+  return work.finally(() => late.cancel())
+}
 async function promptly($: EngineInterface, line: string, work: () => Promise<string>): Promise<string> {
   const run = work()
   const answer = await Promise.race([run, $.clock.sleep(COMMAND_MS).then(() => null)])

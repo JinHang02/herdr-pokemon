@@ -6,14 +6,20 @@ import type { TestContext } from 'node:test'
 
 import { emptySave, SAVE_VERSION, UNSURE, xpForLevel } from '../../src/game/save'
 import type { Save } from '../../src/game/save'
+import { CLEAR } from '../../src/game/sprite'
 import { FORMAT } from '../../src/herdr/shared'
 import { member } from '../game/world'
 import { createWorld, seeded, STORE } from './world'
 
 const xp = xpForLevel(20)
+// Known already, as it is looked up on the net.
+const next = [{ species: 'raichu', way: { kind: 'level' as const, level: 90 } }]
 const save = (): Save => ({
   ...emptySave(),
-  party: [member('eevee', { id: 'e', xp }), member('pikachu', { id: 'p', xp, heldItem: 'soothe-bell' })],
+  party: [
+    member('eevee', { id: 'e', xp }),
+    member('pikachu', { id: 'p', xp, heldItem: 'soothe-bell', gender: 'male', next }),
+  ],
   box: [member('mew', { id: 'm' })],
   bag: { 'rare-candy': 3, 'lucky-egg': 1 },
   earned: 20_000,
@@ -22,14 +28,14 @@ const save = (): Save => ({
 })
 
 // The computer b, which plays the party that a keeps.
-async function opened(t: TestContext) {
+async function opened(t: TestContext, had = save()) {
   const world = createWorld(['a', 'b'], Date.UTC(2026, 11, 28, 4))
   t.mock.method(Date, 'now', () => world.date())
   t.mock.method(console, 'warn', () => {})
   t.mock.method(console, 'error', () => {})
   Object.assign(world, { random: seeded(3), lineMs: 200, diskMs: 5 })
   const [a, b] = world.macs as [(typeof world.macs)[0], (typeof world.macs)[0]]
-  const doc = { format: FORMAT, state: 'live', writers: {}, store: JSON.stringify({ save: save() }) }
+  const doc = { format: FORMAT, state: 'live', writers: {}, store: JSON.stringify({ save: had }) }
   a.doc = { value: doc, version: 1 }
   b.files.set(STORE, JSON.stringify({ save: save(), shared: { id: 'a', name: 'mac-a' } }))
   await world.open(b)
@@ -55,7 +61,25 @@ async function opened(t: TestContext) {
       if (b.isCoreSilent) Object.assign(world, { landed: () => {}, drops: 0, random: seeded(4) })
     }
   }
-  return { world, b, game, view, kept, silence }
+  // A click on one of the party, by its place, and on a choice of what the screen shows, by a word of it.
+  async function click(at: number) {
+    const drawn = view('strip')
+    const it = drawn?.kind === 'pixels' && drawn.scene.layers.find(l => l.who === 2 + at)
+    assert.ok(it)
+    const n = it.img.pixels.findIndex(c => c !== CLEAR)
+    const [x, y] = [it.left + (n % it.img.width) + 0.5, it.top + Math.floor(n / it.img.width) + 0.5]
+    void world.on(b, () => game.input('strip', { x, y }))
+    await world.advance(1000)
+  }
+  function press(word: string) {
+    const drawn = view('screen')
+    assert.ok(drawn?.kind === 'cells', word)
+    const rows = drawn.lines.map(row => row.map(([text]) => text).join(''))
+    const hit = drawn.hits.find(h => `${rows[h.y]!.slice(h.x0, h.x1)} `.includes(word))
+    assert.ok(hit, `${word} in\n${rows.join('\n')}`)
+    void world.on(b, () => game.input('screen', { type: 'down', button: 'left', x: hit.x0, y: hit.y }))
+  }
+  return { world, b, game, view, kept, silence, click, press }
 }
 
 const LINES = `add mew|pikachu|mew|random|deposit pikachu|nickname eevee Bob|give rare-candy eevee|give lucky-egg eevee
@@ -93,3 +117,48 @@ for (const [from, seconds] of SILENCES)
       }
     },
   )
+
+const CHOICES = [
+  ['LEAD '],
+  ['ITEM', 'Lucky Egg'],
+  ['ITEM', 'Rare Candy'],
+  ['ITEM', 'TAKE'],
+  ['EVOLVE', 'STOP'],
+  ['SWAP W/ PC', 'Mew'],
+  ['MOVE TO PC', 'YES'],
+  ['RELEASE', 'YES'],
+]
+for (const [from, seconds] of SILENCES)
+  test(`every choice of the menu is told to wait, then as made or not, with ${seconds} s of silence from ${from}`, async t => {
+    for (const words of CHOICES) {
+      const { world, b, kept, silence, click, press } = await opened(t)
+      await click(1)
+      for (const word of words.slice(0, -1)) {
+        press(word)
+        await world.advance(1000)
+      }
+      const was = kept()
+      silence(from)
+      press(words.at(-1)!)
+      await world.advance(8000)
+      assert.match(b.toasts.join(), /^Still working/, words.join())
+      await world.advance((seconds - 8) * 1000)
+      b.isCoreSilent = false
+      await world.advance(60_000)
+      const [told, ...more] = b.toasts.slice(1)
+      assert.ok(told && !more.length, `${words}: ${JSON.stringify(b.toasts)}`)
+      const isRefused = told.includes("can't be used now")
+      if (!told.includes(UNSURE)) assert.equal(kept() !== was, !isRefused, `${words}: ${told}`)
+      world.kill(b)
+      t.mock.reset()
+    }
+  })
+
+test('nothing is said of waiting for a choice that is saved soon', async t => {
+  const { world, b, click, press } = await opened(t)
+  await click(1)
+  press('LEAD ')
+  await world.advance(20_000)
+  assert.deepEqual(b.toasts, ['Pikachu ♂ leads the party now (Lv 20).'])
+  world.kill(b)
+})

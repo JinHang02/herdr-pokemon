@@ -46,6 +46,7 @@
 - What you asked for in the command box or a Pokémon's menu is told as not made when the computer with the shared party gave no answer. It promised a message, and none came.
 - An evolution you asked for that can't be saved says so. With no answer from the computer with the shared party, not a word was said.
 - An evolution that was saved though its answer was lost plays on the strip. The new form was suddenly there.
+- A choice in a Pokémon's menu or a question on the strip that takes long to save says so after 6 seconds, as commands do. For up to 40 seconds there was nothing to see.
 - When a choice of a Pokémon's menu on the strip comes or goes because of another computer, the cursor stays on the choice it was on.
 - A choice in a window's menu that another computer has made impossible meanwhile says so. It did nothing without a word, and could ask its question later by itself.
 - Take, and Let it evolve, take only the item you saw. When another computer gave the Pokémon a different one meanwhile, nothing is taken and the window says so.
