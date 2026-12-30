@@ -9,7 +9,7 @@ import { dueStages, evolvedForm, FRIENDSHIP_MS, timeMatches } from './evolution.
 import { comesFrom, evolvers, growsByItself, onlyFor, stagesOf } from './evolutions.js'
                                         
 import { forSale, FREE_BALL, itemById, itemName, ITEMS, MAX_BAG } from './items.js'
-import { slug } from './lookup.js'
+import { namedKind, slug } from './lookup.js'
 import { DUSK_VISITORS } from './moon.js'
 import { isRegional, regionPool, REGIONS } from './region.js'
                                       
@@ -474,17 +474,21 @@ function build(at          , rev        )       {
   // One drawing asks for it several times.
   let last                                                              
   function search(text        ) {
-    const want = joined(slug(soughtIn(text)))
-    if (last?.want !== want) last = { want, found: find(want) }
+    const want = slug(soughtIn(text))
+    if (last?.want !== want) last = { want, found: find(joined(want), want) }
     return last.found
   }
-  function find(want        ) {
+  function find(want        , text        ) {
     if (!want) return { rows: [], yours: [] }
     const yours = yoursThat(m => m.nickname !== undefined && joined(slug(m.nickname)).includes(want))
     const nicked = new Set(yours.map(m => m.number))
     const isNumber = /^\d+$/.test(want)
+    // A form by its own name (`Raichu (Alola)`) is on its species' page.
+    const spelled = namedKind(text)
+    const formOf = spelled && spelled.form !== 'regular' ? spelled.dex : -1
     const isFound = (name        , i        ) =>
       nicked.has(i + 1) ||
+      i === formOf ||
       (isNumber
         ? isNo(want, i + 1)
         : name === want ||

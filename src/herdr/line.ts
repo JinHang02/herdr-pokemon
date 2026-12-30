@@ -1,6 +1,7 @@
 // A line of the command box: which of the game's commands it is, and what can be typed next.
 import { MAX_ROWS, PLAY, POKEMON } from '../game/commands'
 import type { Suggestion } from '../game/commands'
+import { namedKind } from '../game/lookup'
 
 type Route = { command: 'pokemon' | 'pokedex' | 'pokemon-play' | 'pokemon-help'; args: string }
 
@@ -32,7 +33,9 @@ export function route(line: string): Route {
   if (written) return { command, args }
   if (head === 'dex') return { command: 'pokedex', args: args.slice(3).trim() }
   if (head === 'help') return { command: 'pokemon-help', args: '' }
-  return { command: isPlay(head) ? 'pokemon-play' : 'pokemon', args }
+  // `dusk lycanroc 2` is a Pokémon, though `dusk` is a scene too; `wild` takes one.
+  const isKind = head !== 'wild' && args.split(/\s+/).some(namedKind)
+  return { command: isPlay(head) && !isKind ? 'pokemon-play' : 'pokemon', args }
 }
 
 /**

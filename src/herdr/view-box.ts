@@ -7,6 +7,7 @@ import type { Context, Element } from 'gpui-kit'
 import type { Act, Desk, Growth, Mon, MonDetail } from '../game/desk'
 import { isNo, NAMES, no, regionIn, soughtIn } from '../game/desk-read'
 import { growsByItself } from '../game/evolutions'
+import { namedKind } from '../game/lookup'
 import { nicknameError, readNickname } from '../game/nickname'
 import { formName, MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from '../game/save'
 import type { Save } from '../game/save'
@@ -164,10 +165,13 @@ function listed(s: BoxPlace, desk: Desk): Group[] {
   const typed = s.q.trim()
   const species = kindOf(s)
   const want = plain(soughtIn(typed)) || typed
+  // As the commands read it too: `alolan raichu` where the card says `Raichu (Alola)`, `nidoran f` for Nidoran♀.
+  const spelled = namedKind(typed)
+  const isSpelled = (m: Mon) => m.species === spelled?.species && ['regular', m.form].includes(spelled.form)
   const fits = (m: Mon) =>
     species
       ? m.species === species
-      : (!want || words.get(m)!.includes(want) || isNo(want, m.number ?? 0)) &&
+      : (!want || words.get(m)!.includes(want) || isSpelled(m) || isNo(want, m.number ?? 0)) &&
         (!s.type || m.types.includes(s.type)) &&
         (!s.region || m.region === s.region) &&
         (!s.only || (s.only === 'shiny' ? m.isShiny : m.held !== undefined))

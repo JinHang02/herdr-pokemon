@@ -33,6 +33,20 @@ test('a line goes to the command that knows its first word, with the slash or wi
   is('pokemonx', 'pokemon', 'pokemonx')
 })
 
+test('a form that starts with a scene’s word (Dusk Lycanroc) is its Pokémon, for every species and form', () => {
+  for (const [species, { forms }] of Object.entries(SPECIES))
+    for (const form of Object.keys(forms)) {
+      const line = `${form} ${species}`.replaceAll('-', ' ')
+      // A form word that is no name of its own is still the scene’s.
+      if (/^(dusk|dawn) /.test(line)) assert.equal(route(line).command, 'pokemon', line)
+    }
+  is('dusk lycanroc', 'pokemon', 'dusk lycanroc')
+  // As the hint for one of two says it, and with what narrows a name.
+  for (const line of ['dusk lycanroc 2', 'dusk shiny lycanroc', 'dusk lycanroc lv 30']) is(line, 'pokemon', line)
+  is('wild dusk lycanroc', 'pokemon-play', 'wild dusk lycanroc')
+  is('dusk lake', 'pokemon-play', 'dusk lake')
+})
+
 test('an empty line shows the party, and so does the command alone: only `random` takes a new lead', () => {
   for (const line of ['', ' / ', '/pokemon', 'pokemon', ' Pokemon ']) is(line, 'pokemon', 'party')
   is('random', 'pokemon', 'random')

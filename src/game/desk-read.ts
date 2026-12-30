@@ -9,7 +9,7 @@ import type { Stage } from './evolution'
 import { comesFrom, evolvers, growsByItself, onlyFor, stagesOf } from './evolutions'
 import type { Only } from './evolutions'
 import { forSale, FREE_BALL, itemById, itemName, ITEMS, MAX_BAG } from './items'
-import { slug } from './lookup'
+import { namedKind, slug } from './lookup'
 import { DUSK_VISITORS } from './moon'
 import { isRegional, regionPool, REGIONS } from './region'
 import type { Region } from './region'
@@ -474,17 +474,21 @@ function build(at: Standing, rev: number): Desk {
   // One drawing asks for it several times.
   let last: { want: string; found: ReturnType<typeof find> } | undefined
   function search(text: string) {
-    const want = joined(slug(soughtIn(text)))
-    if (last?.want !== want) last = { want, found: find(want) }
+    const want = slug(soughtIn(text))
+    if (last?.want !== want) last = { want, found: find(joined(want), want) }
     return last.found
   }
-  function find(want: string) {
+  function find(want: string, text: string) {
     if (!want) return { rows: [], yours: [] }
     const yours = yoursThat(m => m.nickname !== undefined && joined(slug(m.nickname)).includes(want))
     const nicked = new Set(yours.map(m => m.number))
     const isNumber = /^\d+$/.test(want)
+    // A form by its own name (`Raichu (Alola)`) is on its species' page.
+    const spelled = namedKind(text)
+    const formOf = spelled && spelled.form !== 'regular' ? spelled.dex : -1
     const isFound = (name: string, i: number) =>
       nicked.has(i + 1) ||
+      i === formOf ||
       (isNumber
         ? isNo(want, i + 1)
         : name === want ||

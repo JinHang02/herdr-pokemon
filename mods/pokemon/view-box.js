@@ -7,6 +7,7 @@ import { div } from 'gpui-kit'
                                                                      
 import { isNo, NAMES, no, regionIn, soughtIn } from './game/desk-read.js'
 import { growsByItself } from './game/evolutions.js'
+import { namedKind } from './game/lookup.js'
 import { nicknameError, readNickname } from './game/nickname.js'
 import { formName, MAX_BOX, MAX_PARTY, orList, speciesName, titleCase } from './game/save.js'
                                         
@@ -164,10 +165,13 @@ function listed(s          , desk      )          {
   const typed = s.q.trim()
   const species = kindOf(s)
   const want = plain(soughtIn(typed)) || typed
+  // As the commands read it too: `alolan raichu` where the card says `Raichu (Alola)`, `nidoran f` for Nidoran♀.
+  const spelled = namedKind(typed)
+  const isSpelled = (m     ) => m.species === spelled?.species && ['regular', m.form].includes(spelled.form)
   const fits = (m     ) =>
     species
       ? m.species === species
-      : (!want || words.get(m) .includes(want) || isNo(want, m.number ?? 0)) &&
+      : (!want || words.get(m) .includes(want) || isSpelled(m) || isNo(want, m.number ?? 0)) &&
         (!s.type || m.types.includes(s.type)) &&
         (!s.region || m.region === s.region) &&
         (!s.only || (s.only === 'shiny' ? m.isShiny : m.held !== undefined))

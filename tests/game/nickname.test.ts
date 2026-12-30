@@ -79,7 +79,22 @@ test('/pokemon nickname sets, refuses with a reason, and clears', KIT, async ($,
   expect(nicknameError(w.saveNow(), a, 'a b', [])).toContain('one word')
   expect(await nick('eevee pikachu')).toBe('"pikachu" is a species name.')
   expect(await nick('eevee box')).toBe('"box" is a command word. Pick another name.')
-  for (const word of ['Wild', 'dex', 'about', 'Full', 'Auto', 'MANUAL', 'Yes', 'no', 'Into', 'to'])
+  // A command leaves out the dot and the ' of a name.
+  for (const word of [
+    'Wild',
+    'dex',
+    'about',
+    'Full',
+    'Auto',
+    'MANUAL',
+    'Yes',
+    'no',
+    'Into',
+    'to',
+    'Shiny.',
+    "'shiny",
+    'Lv.5.',
+  ])
     expect(await nick(`eevee ${word}`)).toBe(`"${word}" is a command word. Pick another name.`)
   expect(await nick('eevee id')).toBe('"id" is a command word. Pick another name.')
   expect(await nick('eevee TAKEN')).toBe('Another of your Pokémon is already called TAKEN.')
