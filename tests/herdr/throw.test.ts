@@ -142,8 +142,7 @@ test('two throw for the last place: one is kept, the other breaks free and says 
   cores.put('a', { format: 1, state: 'live', writers: {}, store: JSON.stringify({ save: { party, box } }) })
   const both = [await met(t, 'raichu', 'b', cores), await met(t, 'caterpie', 'c', cores)]
   await Promise.all(both.map(throwAt))
-  for (const it of both)
-    await it.until(() => it.box.toasts.some(t => /^Gotcha|No room: /.test(t)) && !stateOf(it).ball)
+  for (const it of both) await it.until(() => it.box.toasts.some(t => /^Gotcha|No room: /.test(t)) && !stateOf(it).ball)
   assert.equal(kept(both[0]!).length, 1)
   assert.equal(both.flatMap(gotchas).length, 1)
   assert.equal(both.filter(it => stateOf(it).wild).length, 1, 'the other is back')
