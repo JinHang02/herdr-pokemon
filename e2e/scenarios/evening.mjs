@@ -648,6 +648,8 @@ export default async function (box) {
       if (!agents[0]) await does.agent(0)
       do await does.agent(0, 'next')
       while (agents[0].n % 2)
+      // A commit is seen as its turn ends, or once a minute.
+      for (const i of agents.keys()) if (agents[i]?.n % 2) await does.agent(i, 'next')
       const end = Date.now() + 20_000
       do {
         await sleep(500)
