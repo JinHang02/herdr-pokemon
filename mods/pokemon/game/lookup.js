@@ -86,15 +86,26 @@ function closest(names          , wanted        )         {
 
                                         
 
-// What of a list every lookup in it asks for: where each name is, what each species and form is called with its words
-// run together (`porygon2`), the words of forms, and how many a species and a form take at most.
-function indexed(list           ) {
-  const at = new Map(list.map((p, dex) => [p.name, dex]))
+const kept =    (make                        ) => {
+  const made = new WeakMap              ()
+  return (list           ) => {
+    const it = made.get(list) ?? make(list)
+    made.set(list, it)
+    return it
+  }
+}
+// Where each name of a list is, and how many words one takes at most.
+const namesOf = kept(list => ({
+  at: new Map(list.map((p, dex) => [p.name, dex])),
+  longest: Math.max(1, ...list.map(p => p.name.split('-').length)),
+}))
+// What each species and form is called with its words run together (`porygon2`), the words of forms, and how many a form
+// takes at most.
+const indexOf = kept(list => {
   const joined = new Map              ()
   const formWords = new Set(Object.keys(ADJECTIVES))
-  let [longest, longestForm] = [1, 1]
+  let longestForm = 1
   list.forEach((p, dex) => {
-    longest = Math.max(longest, p.name.split('-').length)
     for (const form of ['regular', ...p.forms]) {
       const words = form.split('-')
       longestForm = Math.max(longestForm, words.length)
@@ -106,17 +117,11 @@ function indexed(list           ) {
       }
     }
   })
-  return { at, joined, formWords, longest, longestForm }
-}
-const indexes = new WeakMap                                       ()
-function indexOf(list           ) {
-  const index = indexes.get(list) ?? indexed(list)
-  indexes.set(list, index)
-  return index
-}
+  return { joined, formWords, longestForm }
+})
 
 function findSpecies(list           , name        , match       )         {
-  if (match === 'exact') return indexOf(list).at.get(name) ?? -1
+  if (match === 'exact') return namesOf(list).at.get(name) ?? -1
   if (match === 'prefix') return name.length >= 3 ? list.findIndex(p => p.name.startsWith(name)) : -1
   return closest(
     list.map(p => p.name),
@@ -158,7 +163,7 @@ const sameWords = (a          , b          ) => a.length === b.length && a.every
 
 // The most words a run of a query's words can take to name a species: its longest name's (`tapu-koko`: 2), and one
 // more for a name typed spaced apart (`porygon 2`).
-const longest = (list           ) => indexOf(list).longest + 1
+const longest = (list           ) => namesOf(list).longest + 1
 // More words than any name and form take together is a sentence pasted by mistake, not a name: each run of them
 // would be tried against every species, which a long one makes slow enough to hold the plugin up for seconds.
 const MAX_QUERY_WORDS = 12
@@ -219,8 +224,14 @@ const EVERY            = Object.entries(SPECIES).map(([name, { forms }]) => ({
   name,
   forms: ['regular', ...Object.keys(forms)],
 }))
-/** The species and form a text spells, among all there are, for where no list is at hand. */
-export const namedKind = (text        ) => namedPick(EVERY, slug(text).split('-').filter(Boolean))
+/**
+ * The species and form a text spells, among all there are, for where no list is at hand. The windows ask as they are
+ * drawn: so without `indexOf`, which takes too long the first time.
+ */
+export function namedKind(text        )              {
+  const words = slug(text).split('-').filter(Boolean)
+  return words.length && words.length <= MAX_QUERY_WORDS ? exact(EVERY, words) : null
+}
 
 // Only an exact spelling picks a Pokémon; a near miss or a partial name comes back as a guess to confirm. `typed`: the
 // query as typed, for the answer that names it.
