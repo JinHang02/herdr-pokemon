@@ -189,7 +189,7 @@ import {
   ticks,
   wildPlacement,
 } from './scene.js'
-                                                             
+                                                                   
 import { SPECIES } from './species-data.js'
 import { landscapeAt, LANDSCAPES, localHourOf, PHASES } from './backdrop.js'
                                            
@@ -2458,8 +2458,7 @@ function throwBall($                 , to              , isHit         ) {
   const height = band.rows * 2
   const { img, left, floor } = wildPlacement(w, wild.left, height)
   const middle = { x: left + img.width / 2, y: floor - img.height / 2 }
-  // The ball comes to rest with its bottom on the ground row, in front of the Pokémon's middle.
-  const rest = restSpot(left, img.width, band.total, height)
+  const rest = restOf(w, wild.left, band.total, height)
   const ball = ballsHere().next
   const rate = rateNow() * BALLS[ball] .times(momentNow())
   pitch = { ...startThrow({ x: -3, y: height - 2 }, to ?? middle, rest, isHit, rate), ball }
@@ -2469,6 +2468,10 @@ function throwBall($                 , to              , isHit         ) {
   }
   $.ui.invalidate('ui.render')
 }
+
+// The ball comes to rest with its bottom on the ground row, in front of the Pokémon's middle.
+const restOf = (w      , img        , total        , height        ) =>
+  restSpot(wildPlacement(w, img, height).left, img.width, total, height)
 
 // No room for a catch: the party and the PC box are both full.
 const isNoRoom = (s      ) => s.party.length >= MAX_PARTY && isBoxFull(s)
@@ -4754,6 +4757,8 @@ export const register           = on => {
         ...(status.camp && { camp: { t: status.camp.t } }),
       }
     status = keepWildIn(status, total, wild?.left.width ?? 0)
+    // A ball on the ground goes with it, or it would lie below a smaller strip, or in the air of a larger one.
+    if (pitch && wild && status.wild) pitch = { ...pitch, rest: restOf(status.wild, wild.left, total, rows * 2) }
     band = { columns, rows, total, lefts }
     isButtonHidden = isVisited()
     const wallet = walletProps()

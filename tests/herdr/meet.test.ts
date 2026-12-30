@@ -98,3 +98,20 @@ test('the strip hidden while the ball wobbles: the Bag has it used up, as nobody
   await until(() => !here.glance().ball, 'the throw ends')
   assert.equal(owned(), 3)
 })
+
+for (const [from, to] of [
+  ['normal', 'small'],
+  ['small', 'normal'],
+] as const)
+  test(`the size goes from ${from} to ${to} while the ball wobbles: it lies on the ground, inside the strip`, async t => {
+    const { here, goOn, asked, inBall } = await shared(t)
+    await asked(here.command('pokemon', `size ${from}`))
+    // The write of the catch takes long: the ball wobbles until then.
+    await inBall()
+    void here.command('pokemon', `size ${to}`)
+    for (let n = 0; n < 60 && here.glance().size !== to; n++) await goOn(50)
+    const { scene } = (await here.draw()).props.children.find((c: any) => c.type === 'Raster').props
+    assert.ok(['wobble', 'caught'].includes(here.glance().ball), here.glance().ball)
+    const ball = scene.layers.find((l: any) => l.glide?.id === 'ball')
+    assert.equal(ball.top + ball.img.height, scene.height - 1)
+  })

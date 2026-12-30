@@ -66,6 +66,7 @@
 - While the party walks, the game wakes half as often, for the same steps and pictures.
 - The strip is as sharp at any zoom of Herdr as at the normal one, where its pixels blended.
 - The ball wobbles on until the catch is saved, so "Gotcha!" is always true, and a catch that can't be saved gives the Pokémon back.
+- When the strip changes its size while a ball lies on the ground, the ball stays on the ground. It lay out of sight below a smaller strip, and hung in the air of a larger one.
 - A thrown ball flies at once, and a visitor can be aimed at as soon as it stands still, however slow the network is.
 - Tests pay only when nothing in what they print looks like a failure: not one before a later pass, nor when a pipe cut the failures away, nor when no test ran.
 - Wild Pokémon still come after the computer's clock was set back, and time together counts once on two computers whose clocks differ.
