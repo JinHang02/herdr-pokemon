@@ -175,8 +175,8 @@ function explain(from, after, ops, known, isBetween) {
     for (const op of left) {
       if (left.find(o => o.who === op.who) !== op) continue
       const rest = left.filter(o => o !== op)
-      for (const { next, made } of op.ways(it, after)) {
-        const found = go(next, rest, [...way, { op, made }])
+      for (const { next, made, owes = 0 } of op.ways(it, after)) {
+        const found = go(next, rest, [...way, { op, made, owes }])
         if (found) return found
       }
     }
@@ -270,10 +270,18 @@ export default async function (box) {
     throw new Wrong(`not shown as saved: ${why}`)
   }
 
+  let owing = 0
   /** Between two rounds nobody does anything: only what evolves by itself may have changed since `was`. */
   async function rests(was) {
     const now = await agree()
-    const { way, near } = explain({ ...was, ms: now.ms }, now, [], new Set(everyone(was).map(m => m.id)), true)
+    const known = new Set(everyone(was).map(m => m.id))
+    let { way, near } = explain({ ...was, ms: now.ms }, now, [], known, true)
+    // What a turn earned as its Herdr went, and that nobody had seen paid by then, can come after all.
+    for (let n = 1; n <= owing && !way; n++) {
+      const paid = Array.from({ length: n }).reduce(it => earn(it, 2, true), { ...was, ms: now.ms })
+      way = explain(paid, now, [], known, true).way
+      if (way) owing -= n
+    }
     if (!way) throw new Wrong(`changed after the round, by nobody: ${near}`)
     return now
   }
@@ -336,7 +344,10 @@ export default async function (box) {
     say: `${p.name}: an agent's turn ends`,
     fire: () => p.of.runSoon('terminal.send_key', { keys: 'enter', terminal: p.agent }),
     // Its end was seen by nobody if Herdr was closed right then.
-    ways: from => [{ next: earn(from, 2, true), made: null }, ...(p.isBlown ? [{ next: from, made: null }] : [])],
+    ways: from => [
+      { next: earn(from, 2, true), made: null },
+      ...(p.isBlown ? [{ next: from, made: null, owes: 1 }] : []),
+    ],
   })
   // Without those that a window opened too soon over: they come once more.
   const said = p => {
@@ -360,7 +371,8 @@ export default async function (box) {
       p.isPaid = Boolean(p.now().wild)
     }
     // None comes while an evolution is on screen, the other person's too.
-    for (let n = 0; n < 5 && !p.now().wild; n++) {
+    // It takes some 10 s, and up to three times that in a Herdr nobody sees.
+    for (let n = 0; n < 12 && !p.now().wild; n++) {
       run(`pokemon.run pokemon-play wild ${pick(['pidgey', 'rattata', 'sandshrew', 'geodude'])}`)
       await p.till(s => s.wild, 4000).catch(() => {})
     }
@@ -662,7 +674,8 @@ export default async function (box) {
         }
         if (Date.now() > end) throw new Wrong(`no order of the two makes this: ${found.near}`)
       }
-      for (const { op, made } of found.way) {
+      for (const { op, made, owes } of found.way) {
+        owing += owes
         const p = people[op.who]
         if (op.kind) p.met = `${op.kind}${made ? '' : ' for nothing'}`
         if (op.kind) met[p.met] = (met[p.met] ?? 0) + 1
