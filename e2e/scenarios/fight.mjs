@@ -55,8 +55,11 @@ export const fight = parts => async box => {
   const comesAlone = async () => {
     // The first tick sets when the next one comes: minutes that pass before it bring nobody.
     await drawn(s => s.ticks > 0 && !s.ball && !s.wild && !s.plays)
+    // Herdr drops a command for a copy of the mod that is still at the one before.
     run(`pokemon.dice ${0.5 + ++visits / 100}`)
+    await sleep(300)
     say('pokemon-play day clear meadow')
+    await sleep(300)
     run('pokemon.later 1200000')
     await sleep(1500)
     say('pokemon-play day clear meadow')
