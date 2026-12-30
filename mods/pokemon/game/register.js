@@ -1405,8 +1405,13 @@ async function holdItem($                 , query        , item      , command  
 
 // `/pokemon take <name>`: its held item back to the Bag; an Everstone is just dropped. Looks in `places` (the party,
 // then the PC box) with one numbering; of several named without a number, the only one holding an item, if just one
-// is, else which one.
-async function takeItem($                 , query        , places          = ['party', 'box'])                  {
+// is, else which one. `item`: what it is to be holding; anything without it.
+async function takeItem(
+  $                 ,
+  query        ,
+  item         ,
+  places          = ['party', 'box'],
+)                  {
   if (!query.trim()) return 'Which one? /pokemon take <name>'
   let isDropped = false
   const { text, isError } = await make($, s => {
@@ -1415,7 +1420,7 @@ async function takeItem($                 , query        , places          = ['p
     const spot = holders[0] && holders.length === 1 ? holders[0] : spotOf(found, query, 'take ')
     if (typeof spot === 'string') return spot
     isDropped = spot.member.heldItem === 'everstone'
-    return take(s, spot.member.id)
+    return take(s, spot.member.id, item)
   })
   // Already past its level: it evolves now.
   if (isDropped && !isError) background($, learnEvolutions($))
@@ -1427,7 +1432,8 @@ async function toggleEverstone($                 , query        )               
   if (!query.trim()) return 'Which one? /pokemon everstone <name>'
   await sync($)
   const spot = pickIn(save, query, ['party'], 'everstone ')
-  if (typeof spot === 'object' && save.party[spot.at]?.heldItem === 'everstone') return takeItem($, query, ['party'])
+  if (typeof spot === 'object' && save.party[spot.at]?.heldItem === 'everstone')
+    return takeItem($, query, 'everstone', ['party'])
   const everstone = itemById('everstone')
   return everstone ? holdItem($, query, everstone, 'everstone ') : 'Your party is empty.'
 }
@@ -3816,16 +3822,18 @@ async function runMenu($                 , run         , id        )            
       ? swapMember($, id, run.boxId)
       : run.kind === 'nickname'
         ? setNickname($, id, run.name)
-        : pokemon(
-            $,
-            run.kind === 'lead'
-              ? q
-              : run.kind === 'give'
-                ? `give ${run.item} ${q}`
-                : run.kind === 'evolve'
-                  ? `evolve ${q} ${run.into}`
-                  : `${run.kind} ${q}`,
-          )
+        : run.kind === 'take'
+          ? takeItem($, q, run.item)
+          : pokemon(
+              $,
+              run.kind === 'lead'
+                ? q
+                : run.kind === 'give'
+                  ? `give ${run.item} ${q}`
+                  : run.kind === 'evolve'
+                    ? `evolve ${q} ${run.into}`
+                    : `${run.kind} ${q}`,
+            )
   const text = await patiently(
     $,
     answer.catch((err         ) => `Couldn't do that: ${err instanceof Error ? err.message : String(err)}`),

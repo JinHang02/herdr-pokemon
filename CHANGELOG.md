@@ -52,7 +52,8 @@
 - `off` says that your Pokémon now rest, also when another computer saved something in the same moment. It said they were resting already.
 - When a choice of a Pokémon's menu on the strip comes or goes because of another computer, the cursor stays on the choice it was on.
 - A choice in a window's menu that another computer has made impossible meanwhile says so. It did nothing without a word, and could ask its question later by itself.
-- Take, and Let it evolve, take only the item you saw. When another computer gave the Pokémon a different one meanwhile, nothing is taken and the window says so.
+- Take, and Let it evolve, take only the item you saw, in the windows and in a Pokémon's menu on the strip. When another computer gave the Pokémon a different one meanwhile, nothing is taken and the game says so.
+- STOP EVOLVING and LET IT EVOLVE AGAIN on the strip do what they say. When another computer had just done the same, they did the opposite.
 - Two quick presses of Enter in a Pokémon's menu on the strip only open the list. The second one gave the first item of the Bag, evolved the Pokémon or swapped it.
 - Two quick presses of Enter on the map of the regions only go to the button. The second one sailed, or decided on an old save.
 - The second of two quick presses of Enter, or the second click of a double one, does nothing on the page or in the window that the first has opened. In the PC Box it moved a Pokémon into the party.

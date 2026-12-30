@@ -41,9 +41,9 @@ import { callOf, displayName, level, nameOf, widthOf } from './save.js'
                    
                     
                                   
-                    
+                                                                                         
+                                  
                                     
-                         
                                    
                                       
                        
@@ -134,10 +134,9 @@ function rows(m      , d          )        {
         ...(d.member.heldItem
           ? [
               {
-                key: 'take',
                 label: `TAKE ${itemName(d.member.heldItem)}`,
                 tone: 'blue'         ,
-                go: () => run({ kind: 'take' }),
+                go: () => run({ kind: 'take', item: d.member.heldItem  }),
               },
             ]
           : []),
@@ -152,7 +151,9 @@ function rows(m      , d          )        {
       // Those that come and go are last: none takes the place of another under the cursor.
       return [
         CANCEL,
-        { label: d.isStopped ? 'LET IT EVOLVE AGAIN' : 'STOP EVOLVING', go: () => run({ kind: 'everstone' }) },
+        d.isStopped
+          ? { label: 'LET IT EVOLVE AGAIN', go: () => run({ kind: 'take', item: 'everstone' }) }
+          : { label: 'STOP EVOLVING', go: () => run({ kind: 'give', item: 'everstone' }) },
         ...d.evolvesNow.map((into)      => ({
           label: `EVOLVE INTO ${into.toUpperCase()} NOW`,
           tone: 'gold',

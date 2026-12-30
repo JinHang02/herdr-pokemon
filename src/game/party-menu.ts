@@ -41,9 +41,9 @@ export type MenuRun =
   | { kind: 'pet' }
   | { kind: 'lead' }
   | { kind: 'give'; item: string }
-  | { kind: 'take' }
+  // `item`: what the menu showed, for another computer may have given it something else.
+  | { kind: 'take'; item: string }
   | { kind: 'evolve'; into: string }
-  | { kind: 'everstone' }
   | { kind: 'swap'; boxId: string }
   | { kind: 'nickname'; name: string }
   | { kind: 'deposit' }
@@ -134,10 +134,9 @@ function rows(m: Menu, d: MenuData): Row[] {
         ...(d.member.heldItem
           ? [
               {
-                key: 'take',
                 label: `TAKE ${itemName(d.member.heldItem)}`,
                 tone: 'blue' as const,
-                go: () => run({ kind: 'take' }),
+                go: () => run({ kind: 'take', item: d.member.heldItem! }),
               },
             ]
           : []),
@@ -152,7 +151,9 @@ function rows(m: Menu, d: MenuData): Row[] {
       // Those that come and go are last: none takes the place of another under the cursor.
       return [
         CANCEL,
-        { label: d.isStopped ? 'LET IT EVOLVE AGAIN' : 'STOP EVOLVING', go: () => run({ kind: 'everstone' }) },
+        d.isStopped
+          ? { label: 'LET IT EVOLVE AGAIN', go: () => run({ kind: 'take', item: 'everstone' }) }
+          : { label: 'STOP EVOLVING', go: () => run({ kind: 'give', item: 'everstone' }) },
         ...d.evolvesNow.map((into): Row => ({
           label: `EVOLVE INTO ${into.toUpperCase()} NOW`,
           tone: 'gold',

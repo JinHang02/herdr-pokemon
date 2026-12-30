@@ -209,3 +209,31 @@ test('`off` says what it did, also when another computer saved something in the 
   assert.match(answer, /^Your Pokémon are resting/)
   world.kill(b)
 })
+
+for (const [has, item, words, says] of [
+  ['soothe-bell', 'lucky-egg', ['ITEM', 'TAKE Soothe Bell'], /changed since/],
+  [undefined, 'everstone', ['EVOLVE', 'STOP EVOLVING'], /already holding an Everstone/],
+  ['everstone', undefined, ['EVOLVE', 'LET IT EVOLVE'], /isn't holding anything/],
+  ['everstone', 'lucky-egg', ['EVOLVE', 'LET IT EVOLVE'], /changed since/],
+] as const)
+  test(`${words[1]} on the strip leaves alone what another computer did meanwhile: ${item ?? 'nothing'} held`, async t => {
+    const had = save()
+    const holds = (s: Save, item?: string) => {
+      const { heldItem: _, ...rest } = s.party[1]!
+      s.party[1] = { ...rest, ...(item ? { heldItem: item } : {}) }
+    }
+    holds(had, has)
+    const { world, a, b, click, press } = await opened(t, had)
+    await click(1)
+    press(words[0])
+    // So long that the choice reads the party anew, though the menu shows it as it was.
+    await world.advance(6000)
+    const store = JSON.parse(a.doc.value.store)
+    holds(store.save, item)
+    a.doc = { value: { ...a.doc.value, store: JSON.stringify(store) }, version: a.doc.version + 1 }
+    press(words[1])
+    await world.advance(20_000)
+    assert.equal(JSON.parse(a.doc.value.store).save.party[1].heldItem, item)
+    assert.match(b.toasts.join(), says)
+    world.kill(b)
+  })
