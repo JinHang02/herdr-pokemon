@@ -3609,9 +3609,9 @@ function endVoyage($                 ) {
 }
 
 // The frame loop, one tick at a time, so a slow one holds back the ticks behind it instead of piling them up.
-// Asleep, the band draws one tick in CALM_EVERY: the loop then wakes once per drawn tick and runs the ticks before it
-// together, the same frames at the same moments, without waking the plugin 20 times a second for hours. Anything
-// that stirs the party (`wake`) brings it back to every tick at once.
+// Asleep, the band draws one tick in CALM_EVERY, and one in AIM_EVERY at most while the party walks: the loop then wakes
+// once per drawn tick and runs the ticks before it together, the same frames at the same pace, without waking the plugin
+// 20 times a second for hours. Anything that stirs a sleeping party (`wake`) cuts its long wait short.
 // The pending wait for the next tick: `rearm` cuts it short and starts again from now, at the pace the party needs.
 let pending                                                                    = null
 // Something stirred the party since the last tick: the next one draws, calm or not, so it shows at once.
@@ -3619,8 +3619,7 @@ let isStirred = false
 export const isBatched = () =>
   Boolean(band && fitted) &&
   !save.isOff &&
-  isAsleep(status) &&
-  isCalm(status) &&
+  !isVisited() &&
   !pitch &&
   !steps.length &&
   !screen &&
@@ -3628,7 +3627,8 @@ export const isBatched = () =>
   !mart.isOpen
 
 function loopTicks($                 ) {
-  const due = isBatched() ? CALM_EVERY - (tickNo % CALM_EVERY) : 1
+  const every = !isBatched() ? 1 : isAsleep(status) && isCalm(status) ? CALM_EVERY : AIM_EVERY
+  const due = every - (tickNo % every)
   const timer = $.clock.after(due * TICK_MS, () => {
     if (pending?.cancel !== cancel) return
     pending = null
@@ -3643,7 +3643,7 @@ function loopTicks($                 ) {
   const cancel = () => timer.cancel()
   pending = {
     cancel,
-    isLong: due > 1,
+    isLong: due > AIM_EVERY,
     rearm: () => {
       cancel()
       loopTicks($)

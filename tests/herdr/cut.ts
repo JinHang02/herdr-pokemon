@@ -142,7 +142,7 @@ const cases: Record<string, () => Promise<unknown>> = {
   'a tick, once it is due': () =>
     goesOn(
       async ({ game, box }) =>
-        () => ((box.later += 50), game.beat()),
+        () => ((box.later += 100), game.beat()),
     ),
   'a drawing, which has a time of its own': () =>
     goesOn(async ({ game, until }, redraw) => {

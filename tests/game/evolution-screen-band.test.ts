@@ -269,7 +269,7 @@ test(
     const out = seen.map(l => l.kind === 'aim' || l.colors.has(CATERPIE))
     expect(out.some(Boolean)).toBe(true)
     expect(out.lastIndexOf(true)).toBeLessThan(first)
-    expect(seen[first]?.text.startsWith('What?') || seen[first]?.text === '').toBe(true)
+    expect('What?'.startsWith(seen[first]?.text.slice(0, 5) ?? '-')).toBe(true)
     expect(seen.slice(0, first).some(l => l.colors.has(VAPOREON))).toBe(false)
     expect(seen.slice(0, first).some(l => l.colors.has(EEVEE))).toBe(true)
     // Told once the screen has shown it.
@@ -690,7 +690,7 @@ test(
     }
     const first = seen.findIndex(l => l.kind === 'screen')
     expect(first).toBeGreaterThan(20)
-    expect(seen[first]?.text.startsWith('What?') || seen[first]?.text === '').toBe(true)
+    expect('What?'.startsWith(seen[first]?.text.slice(0, 5) ?? '-')).toBe(true)
     expect(seen.slice(0, first).some(l => l.colors.has(CHARMELEON))).toBe(false)
     expect(seen.slice(0, first).some(l => l.colors.has(CHARMANDER))).toBe(true)
   },

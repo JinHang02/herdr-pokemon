@@ -9,7 +9,7 @@ import { FORMAT } from '../../src/herdr/shared'
 import { member } from '../game/world'
 import { LEAD, seeded, world } from './far'
 
-const SEEDS = process.env.SEEDS?.split(',').map(Number) ?? [1, 3, 5, 7, 9, 16, 18, 39, 52, 181, 222, 7024]
+const SEEDS = process.env.SEEDS?.split(',').map(Number) ?? [1, 3, 5, 7, 9, 16, 18, 20, 39, 52, 181, 222, 7024]
 const STEPS = Number(process.env.STEPS ?? 250)
 const mon = (id: string, species: string, level: number, extra: Partial<Member> = {}) =>
   member(species, { id, gender: 'male', next: [], xp: xpForLevel(level), ...extra })

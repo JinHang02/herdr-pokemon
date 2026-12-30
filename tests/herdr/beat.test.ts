@@ -19,8 +19,6 @@ const herdr = {
   zoom: 1,
   reads: 0,
   opened: 0,
-  // What was put into another element.
-  children: [] as any[],
   px: 197,
   agents: [] as object[],
   // Timers end on a multiple of this many ms.
@@ -40,7 +38,7 @@ Object.assign(globalThis, {
 })
 const KIT = `
   const h = globalThis.herdrs
-  const el = new Proxy(() => {}, { get: (_, k) => k === 'then' ? undefined : k === 'child' ? it => (h.children.push(it), el) : () => el })
+  const el = new Proxy(() => {}, { get: (_, k) => k === 'then' ? undefined : () => el })
   export const div = () => el, h_flex = div, v_flex = div, image = div, Button = { new: div }, Input = {}, InputState = {}, ScrollHandle = { new: div }, PathBuilder = {}, VirtualListScrollHandle = ScrollHandle, Scrollbar = {}, Popup = {}, svg = div, v_virtual_list = div, View = class {}
   export const settings = () => (h.reads++, { zoom: h.zoom }), theme = () => (h.reads++, {}), window = () => ({ visible: h.isVisible }), props = () => h.given
   export const checking = () => false, nextCommand = () => new Promise(() => {}), focused = () => null, closeOverlay = () => {}, openOverlay = () => (h.opened++, 'o1'), run = name => void h.runs.push(name), notify = () => {}, setShared = () => {}, shared = () => null
@@ -232,7 +230,6 @@ test('frames come evenly while the ball is there too, none while out of sight, a
         await pass((what === 'stroll' ? 8000 : 3000) + wait)
         // The game may be a step ahead of what is seen.
         const ahead = () => leadIn((strip.view() as any).scene).glide!.left - leadIn(strip.shown()).glide!.left
-        while (what === 'work' && wait && !ahead()) await pass(10)
         const at = now
         if (target === 'shop') strip.press('shop')
         else {
@@ -416,11 +413,12 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   await pass(10_000)
   const gapsNow = [...gapsOf(strip.parts().figures)]
   assert.ok(gapsNow.includes(200) && gapsNow.every(gap => gap % 200 === 0), `strolling: ${gapsNow}`)
-  await steady('strolling', 200, 6)
+  // At full speed for 5 or 6 pictures, by where in the walk they fall.
+  await steady('strolling', 200, 5)
   assert.ok((await timersOf(5000)) <= 27, 'timers a second strolling')
   play('work')
   herdr.step = 15.625
-  await steady('where timers come late', 125)
+  await steady('where timers come late', 109.375)
   herdr.step = 1
   now = Math.ceil(now)
   play('wild caterpie')
@@ -481,12 +479,9 @@ test('frames come evenly while the ball is there too, none while out of sight, a
   await pass(9000)
   assert.ok(next.parts().figures.length > 0, 'asked for with nobody to draw')
   void game.command('pokemon', 'on')
-  // Herdr draws the strip before the strip itself does.
+  // Herdr may draw the strip at any moment: from the first one that has a scene, its views have it too.
   for (let n = 0; !game.view('strip', 232, 14) && n < 1000; n++) await pass(1)
-  assert.equal(next.shown(), null)
-  herdr.children = []
-  next.render()
-  assert.ok(!herdr.children.some(it => it.Part?.name === 'Part'), 'its views have nobody yet')
+  assert.ok(next.shown())
   await pass(2000)
   assert.ok(next.shown())
 

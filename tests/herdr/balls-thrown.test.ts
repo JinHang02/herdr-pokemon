@@ -674,6 +674,8 @@ async function play(t: TestContext, seed: number, rounds: number) {
       if (it.glance().ball === 'shrink') thrown.set(it, it.glance().thrown)
     }
     await advance(random() * 3000)
+    // What is told once a throw is over is of what came after it: that the other sailed, say.
+    const told = new Map(throwers.filter(it => !it.glance().ball).map(it => [it, it.toasts.length]))
     if (random() < 0.3) (older(), tally.older++)
     if (random() < 0.15) {
       const to = store().save.journey.current === 'kanto' ? 'johto' : 'kanto'
@@ -694,7 +696,9 @@ async function play(t: TestContext, seed: number, rounds: number) {
     for (const it of players) await until(() => !it.glance().ball, `seed ${seed}, round ${round}: it ends`)
     await advance(60_000)
     for (const [it, ball] of thrown) {
-      const isOff = it.toasts.some((x: string) => /couldn't be kept| ran off: |No room: /.test(x))
+      const isOff = it.toasts
+        .slice(0, told.get(it))
+        .some((x: string) => /couldn't be kept| ran off: |No room: /.test(x))
       if (ball === FREE_BALL) tally.free++
       else if (!isOff) tally.thrown++
     }

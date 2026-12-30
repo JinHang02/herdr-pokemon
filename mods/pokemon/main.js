@@ -352,7 +352,7 @@ export default class Pokemon extends View {
           cx.timer.after(0, cx => {
             cx.spawn(async cx => {
               await work()
-              if (game.isVisited()) this.watch(cx)
+              this.watch(cx)
             })
           })
         })

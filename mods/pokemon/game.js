@@ -190,15 +190,18 @@ function beat(apart = (work               ) => void work()) {
     cutAt = null
     for (const call of [...calls]) call()
   }
-  for (const wait of [...waits].filter(w => w.due - EARLY_MS <= now).sort((a, b) => a.due - b.due)) {
+  const over = [...waits].filter(w => w.due - EARLY_MS <= now).sort((a, b) => a.due - b.due)
+  for (const wait of over) {
     waits.delete(wait)
     wait.fn()
   }
   // The strip first: a screen opens only over a strip that is in sight.
   for (const place of engine ? PLACES : []) {
     // What this beat's tick asks for comes after the beat. With a visitor or a ball the strip looks for it then, or each
-    // picture would be a beat late, and the ball stand still once thrown; else on the next beat, which takes no timer.
-    if (place === 'strip' && isLively()) apart(() => (enter(), isDue(place, now) && draw(place)))
+    // picture would be a beat late, and the ball stand still once thrown; so it does when the beats are as rare as the
+    // pictures; else on the next beat, which takes no timer.
+    if (place === 'strip' && (isLively() || (isBatched() && over.length)))
+      apart(() => (enter(), isDue(place, now) && draw(place)))
     else if (isDue(place, now)) apart(() => (enter(), draw(place)))
   }
   // While it rests too: the agents work on.
@@ -651,7 +654,7 @@ export const game = {
     void bringOver()
     lookForUpdate()
   },
-  /** Every BEAT_MS, half as often while the party sleeps, or seldom out of sight: ends the waits that are over. */
+  /** Every BEAT_MS, half as often while the party walks or sleeps, or seldom out of sight: ends the waits that are over. */
   beat,
   // A copy closed: what it was waiting for never comes, and the next one's first beat is not late.
   cutOff() {
