@@ -3412,7 +3412,13 @@ async function applyChoice(
   try {
     return { change: await make($, change) }
   } catch (err) {
-    if (asked) dialog ??= asked
+    // Made after all, it would be taken for another computer's answer: what the save says decides whether to ask again.
+    if (asked && isUnsure(err))
+      background(
+        $,
+        sync($).then(() => openDueDialog($)),
+      )
+    else if (asked) dialog ??= asked
     $.ui.invalidate('ui.render')
     return { failure: `Couldn't do that: ${err instanceof Error ? err.message : String(err)}`, err }
   }
