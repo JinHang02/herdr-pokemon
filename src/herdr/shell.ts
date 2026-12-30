@@ -30,7 +30,7 @@ const WATCH_MS = 50
 const LOOK_MS = 250
 // Herdr gives the keys back to the terminal a moment after its palette, or what lay over a window, has closed.
 const KEYS_LATE_MS = 600
-// The second click of a double one on a sign doesn't close what the first has opened.
+// The second click of a double one on a sign doesn't close what the first has opened, nor open what it has closed.
 const DOUBLE_MS = 500
 const MINUTE_MS = 60_000
 const LIST = 'list'
@@ -100,14 +100,16 @@ export function openDesk(goal: Goal = { to: windows.tab }) {
     windows.open(goal)
     return overlay(goal.to)
   }
-  if (windows.tab === goal.to && Object.keys(goal).length === 1) return shut()
+  const isShown = windows.tab === goal.to && Object.keys(goal).length === 1
+  if (isShown) shut()
+  else windows.open(goal)
   openedAt = Date.now()
-  windows.open(goal)
 }
 
 function shut() {
   if (!shell) return
   shell.isLeaving = true
+  openedAt = -Infinity
   closeOverlay(shell.id)
 }
 
@@ -364,7 +366,8 @@ export class Shell {
       },
       chosen: s.at,
       onChoose: key => windows.tab === tab && windows.choose(key),
-      onOpen: () => view.enter?.(hands),
+      // As it is now: whom the key before has chosen may not be drawn yet.
+      onOpen: () => windows.tab === tab && view.enter?.(this.hands()),
       ...(view.menu ? { menu: () => windows.choices().map((c): MenuItem => windows.deal(c)) } : {}),
     })
   }

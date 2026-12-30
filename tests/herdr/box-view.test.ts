@@ -74,7 +74,7 @@ const { game } = await import('../../src/herdr/game')
 const { noticeOf, sharePages } = await import('../../src/herdr/shared')
 const { connect } = await import('../../src/herdr/connect')
 const { wordsOf } = await import('../../src/herdr/grid')
-const { menuHeight, menuView, openMenu } = await import('../../src/game/party-menu')
+const { act: menuAct, menuHeight, menuView, openMenu } = await import('../../src/game/party-menu')
 const { member } = await import('../game/world')
 const { outcomeOf } = await import('../../src/hook/outcome')
 const { folderKey } = await import('../../src/hook/folder')
@@ -1197,6 +1197,48 @@ test('Enter twice at once asks and takes nothing, as a double click; a second En
   pressKey({ key: 'right', modifiers: {} } as any, () => undefined)
   enter()
   assert.deepEqual(pressed, ['return', 'return', 'right', 'return'])
+})
+
+test("Enter twice at once in a Pokémon's menu opens a list and takes nothing from it, nor evolves anybody", t => {
+  still(t)
+  const eevee = member('eevee')
+  const data = {
+    member: { ...eevee, heldItem: 'lucky-egg' },
+    level: 20,
+    isLead: false,
+    partySize: 2,
+    box: [member('pidgey')],
+    bag: [['rare-candy', 'Rare Candy', 1]],
+    evolvesNow: ['Espeon'],
+    canEvolve: true,
+    isStopped: false,
+    evolves: '',
+    summary: ['Lv 20'],
+  } as Parameters<typeof menuAct>[2]
+  let menu: ReturnType<typeof openMenu> | null
+  const ran: unknown[] = []
+  t.mock.method(game, 'view', () => ({ kind: 'cells', element: 'menu', lines: [[['EEVEE', '', '']]], hits: [] }))
+  t.mock.method(game, 'input', () => {
+    const next = menu && menuAct(menu, 'enter', data, clock)
+    if (next?.run) ran.push(next.run)
+    menu = next?.menu ?? null
+  })
+  const enter = () => pressKey({ key: 'enter', modifiers: {} } as any, () => undefined)
+  for (const [sel, screen] of [
+    [1, 'items'],
+    [3, 'evolve'],
+    [5, 'swap'],
+  ] as const) {
+    clock += 5000
+    menu = { ...openMenu('b', clock), sel }
+    enter()
+    clock += 150
+    enter()
+    assert.deepEqual([menu?.screen, ran], [screen, []])
+  }
+  clock += 600
+  enter()
+  assert.deepEqual([menu, ran], [null, [{ kind: 'swap', boxId: data.box[0]!.id }]])
 })
 
 test('after a yes to one of several shared parties there is no next one', async () => {

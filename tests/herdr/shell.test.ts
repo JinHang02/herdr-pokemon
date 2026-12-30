@@ -284,6 +284,40 @@ test('a double click on a sign opens the window once, and leaves it open', () =>
   assert.deepEqual([herdr.opened.length, herdr.closed], [1, []])
 })
 
+test('a double click on the sign of the window that is open closes it, and leaves it closed', () => {
+  open({ to: 'box' })
+  wait(1000)
+  for (const isGone of [false, true]) {
+    openDesk({ to: 'box' })
+    clock += 100
+    if (isGone) shell!.close()
+    openDesk({ to: 'box' })
+    assert.equal(herdr.opened.length, isGone ? 2 : 1)
+    if (isGone) return
+    shell!.close()
+    clock += 1000
+    open({ to: 'box' })
+  }
+})
+
+test('opened, closed by its button or Escape and opened again, all at once: it is open', () => {
+  for (const part of ['shut', 'escape']) {
+    openDesk({ to: 'box' })
+    mount()
+    wait(100)
+    if (part === 'shut') shell!.ui.stops.find(s => s.id === part)!.press!(cx)
+    else shell!.ui.escape(cx)
+    shell!.close()
+    const { length } = herdr.opened
+    clock += 100
+    openDesk({ to: 'box' })
+    assert.equal(herdr.opened.length, length + 1, part)
+    mount()
+    shell!.close()
+    clock += 5000
+  }
+})
+
 test('nothing is drawn or asked for while nothing happens, and closed it does not look at all', () => {
   open({ to: 'box' })
   wait(1000)
@@ -1266,4 +1300,98 @@ test('however full the box, a drawing of a page goes through it a few times only
         if (most > times) wrong.push(`${to}, a box ${name}, ${JSON.stringify(state)}: ${most.toFixed(1)} times`)
       }
   assert.deepEqual(wrong, [])
+})
+
+// Keys as fast as they can come: with no drawing between them.
+const keys = (...all: string[]) => {
+  for (const key of all) shell!.ui.press({ key, keystroke: key, is_held: false, modifiers: {} } as any, cx)
+}
+const asked = () => (game.act as any).mock.calls.map((call: any) => call.arguments[0])
+// The window opened anew, as if nothing had been done before.
+const afresh = (goal: Parameters<typeof openDesk>[0], of: Desk) => {
+  shell?.close()
+  shell = null
+  shared['pokemon.change'] = null
+  Object.assign(windows, {
+    states: {},
+    own: {},
+    tops: {},
+    steps: [],
+    desk: null,
+    doing: null,
+    unsure: null,
+    news: null,
+  })
+  ;(game.act as any).mock.resetCalls()
+  clock += 5000
+  desk = of
+  open(goal)
+}
+
+test('Enter twice at once on the map leads to the button and does not press it: nobody sails, no old save is decided on', () => {
+  for (const [name, scene] of Object.entries(SCENES))
+    for (const { id } of scene.desk?.regions ?? []) {
+      afresh({ to: 'region', at: id }, scene.desk!)
+      keys('enter')
+      wait(150)
+      keys('enter')
+      wait(100)
+      assert.deepEqual([asked(), windows.tab, deskState()!.at], [[], 'region', 'main'], `${name}, ${id}`)
+    }
+  afresh({ to: 'region', at: 'kanto' }, SCENES.allRegions.desk!)
+  keys('enter')
+  wait(600)
+  keys('enter')
+  assert.deepEqual(asked(), [{ do: 'sail', to: 'kanto' }], 'an Enter of its own does')
+})
+
+test('the second of two Enters does nothing on the page that the first has opened, from any part of any page', t => {
+  const plain = windows.views.box
+  t.after(() => (windows.views.box = plain))
+  windows.views.box = fullBox
+  let count = 0
+  for (const [name, scene] of Object.entries(SCENES))
+    for (const to of ['party', 'dex', 'box', 'mart', 'region'] as const) {
+      if (!scene.desk) continue
+      afresh({ to }, scene.desk)
+      for (const id of deskState()!.parts) {
+        afresh({ to }, scene.desk)
+        shell!.ui.isByKeys = true
+        shell!.ui.go(id, cx)
+        wait(100)
+        keys('enter')
+        wait(150)
+        if (deskState()!.tab === to) continue
+        const now = () => [asked(), deskState()!.tab, deskState()!.s, deskState()!.at]
+        const was = structuredClone(now())
+        keys('enter')
+        wait(100)
+        assert.deepEqual(now(), was, `${name}, ${id} of ${to}`)
+        count++
+      }
+    }
+  assert.ok(count > 100, `${count}`)
+  // Opened by a line of the command box, or by a sign that has the keyboard.
+  afresh({ to: 'party' }, SCENES.roomInParty.desk!)
+  shell!.close()
+  clock += 5000
+  openDesk({ to: 'box' })
+  mount()
+  wait(150)
+  keys('enter')
+  assert.deepEqual(asked(), [])
+  wait(600)
+  keys('enter')
+  assert.equal(asked()[0].do, 'move')
+})
+
+test('an arrow and Enter at once, before the next drawing, are for the one the arrow went to', t => {
+  const plain = windows.views.box
+  t.after(() => (windows.views.box = plain))
+  windows.views.box = fullBox
+  afresh({ to: 'box' }, SCENES.roomInParty.desk!)
+  const [first, second] = windows.groups.flatMap(g => g.keys)
+  assert.equal(windows.s.at, first)
+  keys('right', 'enter')
+  assert.deepEqual(asked(), [{ do: 'move', id: second, to: 'party' }])
 })

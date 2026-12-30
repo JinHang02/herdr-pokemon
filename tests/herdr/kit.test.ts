@@ -646,6 +646,8 @@ beforeEach(t => {
   shelf = new K.Shelf()
   search = new K.Field('Search', () => {})
   draw()
+  // For the first moment after it opens an Enter is still the one that opened it.
+  clock += 1000
 })
 
 test('Tab goes round the window, a group at a time, and comes to what is on', () => {

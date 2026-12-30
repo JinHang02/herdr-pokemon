@@ -1092,6 +1092,8 @@ const typed = (text: string, before = (_: Opened) => {}) => {
   assert.deepEqual([it.s.name, it.ui.at], ['', 'name'])
   it.fields.name!.input.replace(text)
   it.draw()
+  // Nobody types as fast as that.
+  clock += 600
   return it
 }
 const named = (name: string) =>
@@ -1352,6 +1354,27 @@ test('a name is checked once, however often it is drawn, and again for another o
     ['Volt', kanto.party[2]!, desk(), null, 4],
   ] as const)
     assert.deepEqual([badName(name, of, d), looks], [why, most])
+})
+
+test('Enter twice at once opens the field for a nickname once, and once closes it', async () => {
+  const it = open(kanto, { at: 'b7' })
+  it.ui.go('nick', cx)
+  it.key('enter')
+  clock += 150
+  enter(it)
+  assert.deepEqual([it.s.name, it.ui.at], ['', 'name'])
+  it.fields.name!.input.replace('Bean')
+  it.draw()
+  clock += 600
+  const at = clock
+  enter(it)
+  const { box: all, ...rest } = SAVES.kanto
+  await it.answer(deskFor({ ...rest, box: all!.map(m => (m.id === 'b7' ? { ...m, nickname: 'Bean' } : m)) }))
+  assert.deepEqual([it.s.name, it.ui.at], [undefined, 'nick'])
+  // The key itself waits for 600.
+  clock = at + 150 - 600
+  it.key('enter')
+  assert.deepEqual([it.s.name, it.asked.length], [undefined, 1])
 })
 
 test('Enter right after the last letter saves that letter too', () => {
