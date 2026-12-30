@@ -148,12 +148,16 @@ export function hold(s: Save, id: string, item: Item): Made {
   )
 }
 
-/** What it holds goes back to the Bag, but for an Everstone, which is dropped. */
-export function take(s: Save, id: string): Made {
+/**
+ * What it holds goes back to the Bag, but for an Everstone, which is dropped.
+ * @param item what it is to be holding; anything without it.
+ */
+export function take(s: Save, id: string, item?: string): Made {
   const m = memberOf(s, id)
   if (!m) return refuse(s, GONE)
   const { heldItem, ...rest } = m
   if (!heldItem) return refuse(s, `${callOf(m)} isn't holding anything.`)
+  if (item && item !== heldItem) return refuse(s, CHANGED)
   if (heldItem === 'everstone')
     return done(
       withMember(s, rest),
@@ -330,7 +334,7 @@ export function changeOf(act: Exclude<Act, { do: 'ball' }>, around: Around) {
         return item?.kind === 'hold' ? hold(s, act.id, item) : refuse(s, "That isn't something to hold.")
       }
       case 'take':
-        return take(s, act.id)
+        return take(s, act.id, act.item)
       case 'candy':
         return s.isOff ? refuse(s, RESTING) : feed(s, ledgers, act.id, itemById('rare-candy')!, act.level)
       case 'evolve':

@@ -298,7 +298,8 @@ export function actionsOf(s          , desk      )          {
     .filter((it, i) => missing.findIndex(o => o.id === it.id) === i)
     .map((it)        => ({ label: it.name + (it.when ? `, only ${it.when}` : ''), go: { to: 'mart', at: it.id } }))
   const withOff = (choice       , why         )        => (why ? { ...choice, off: why } : choice)
-  const take                    = m.held && withOff({ label: `Take ${m.held.name}`, act: { do: 'take', id } }, off.take)
+  const take                    =
+    m.held && withOff({ label: `Take ${m.held.name}`, act: { do: 'take', id, item: m.held.id } }, off.take)
   const canGrow = m.number !== null && growsByItself(m)
   const release = withOff({ label: 'Release…', isBad: true, set: { ask: 'release' } }, off.release)
   const item =
@@ -345,7 +346,7 @@ export function actionsOf(s          , desk      )          {
     ...(isIn && canGrow
       ? {
           still: isStill
-            ? { label: 'Let it evolve', act: { do: 'take', id } }
+            ? { label: 'Let it evolve', act: { do: 'take', id, item: 'everstone' } }
             : withOff({ label: 'Stop it evolving', act: { do: 'give', id, item: 'everstone' } }, m.held && off.take),
         }
       : {}),

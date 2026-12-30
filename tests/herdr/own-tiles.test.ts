@@ -281,7 +281,7 @@ for (const view of ['party', 'box'] as const) {
         'still',
         /^Let it evolve$/,
         'Let it evolve',
-        { act: { do: 'take', id: 'it' } },
+        { act: { do: 'take', id: 'it', item: 'everstone' } },
       ],
     ]
     for (const [name, desk, id, label, word, act] of cases) {
@@ -304,7 +304,7 @@ for (const view of ['party', 'box'] as const) {
     const egg = of(lead('charmeleon', 29, { heldItem: 'lucky-egg' }, { bag: { 'rare-candy': 3 } }))
     assert.match(says(egg, 'item'), /^Take Lucky Egg\. .+XP/)
     assert.deepEqual(words(egg, 'item'), ['Lucky Egg', 'Take'])
-    assert.deepEqual(egg.press('item'), { act: { do: 'take', id: 'it' } })
+    assert.deepEqual(egg.press('item'), { act: { do: 'take', id: 'it', item: 'lucky-egg' } })
     assert.deepEqual(words(egg, 'candy'), ['3', 'Rare Candy', 'Use'])
     const none = of(lead('charmeleon', 29))
     assert.deepEqual([words(none, 'item'), says(none, 'item')], [['Give item'], 'Give item'])
