@@ -221,10 +221,11 @@ export class Shell {
   watch(cx: AsyncContext) {
     if (this.isShut || isMoving || shell !== this) return
     const now = Date.now()
+    const isUnder = screenOver() !== null
     if (Math.abs(now - this.keysFrom) < KEYS_LATE_MS && !this.ui.stops.some(s => s.id === this.ui.at && s.field))
       this.ui.handle.focus()
     if (Math.abs(now - this.lookedAt) >= LOOK_MS || windows.doing || windows.isTakingIn) {
-      windows.tick()
+      windows.tick(isUnder)
       this.lookedAt = now
       const rest = JSON.stringify(windows.rest())
       if (windows.desk && rest !== this.rest) localStorage.setItem(REST, (this.rest = rest))
@@ -234,7 +235,6 @@ export class Shell {
     if (this.cut.isCut) this.ui.mend()
     if (this.cut.isDue(now)) this.isDirty = true
     // What lay over it had the keyboard.
-    const isUnder = screenOver() !== null
     if (this.isUnder && !isUnder) {
       this.keysFrom = now
       this.ui.go(this.ui.at, cx as unknown as Parameters<Act>[0])
