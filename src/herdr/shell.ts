@@ -339,8 +339,11 @@ export class Shell {
       windows.wants = null
     }
     // One more row over the chosen one, come by itself, doesn't push it out of sight.
-    else if (this.isSeen(was) && !this.isSeen(lines) && this.rowIn(lines) >= 0)
-      shelf.scroll.scroll_to_item(this.rowIn(lines))
+    else {
+      const [before, now, { offset, height }] = [this.placeIn(was), this.placeIn(lines), windows.around.top()]
+      const wasSeen = before && before.to > offset && before.from < offset + height
+      if (wasSeen && now && now.from !== before.from && !this.isSeen(lines)) shelf.scroll.scroll_to_item(now.row)
+    }
     return list(ui, {
       ...how,
       id: LIST,
@@ -364,20 +367,22 @@ export class Shell {
     })
   }
 
-  rowIn(lines: Lines) {
-    return lines.findIndex(line => 'items' in line && line.items.includes(windows.s.at))
+  /** The row of the chosen one, and where it lies in the list. */
+  placeIn(lines: Lines) {
+    const row = lines.findIndex(line => 'items' in line && line.items.includes(windows.s.at))
+    const from = lines.slice(0, row).reduce((sum, { height }) => sum + height, 0)
+    return row < 0 ? null : { row, from, to: from + lines[row]!.height }
   }
-  /** Whether the row of the chosen one is all in sight. */
-  isSeen(lines: Lines, top: Top = windows.around.top()) {
-    const row = this.rowIn(lines)
-    const above = lines.slice(0, row).reduce((sum, { height }) => sum + height, 0)
-    return row >= 0 && above >= top.offset && above + lines[row]!.height <= top.offset + top.height
+  /** Whether that is all in sight. */
+  isSeen(lines: Lines, { offset, height }: Top = windows.around.top()) {
+    const place = this.placeIn(lines)
+    return place !== null && place.from >= offset && place.to <= offset + height
   }
 
   scroll({ top, isAsLeft }: NonNullable<Windows['wants']>, lines: Lines) {
     const { scroll } = this.shelf
     const heights = lines.map(line => line.height)
-    const row = this.rowIn(lines)
+    const row = this.placeIn(lines)?.row ?? -1
     if (row >= 0 && !(top && this.isSeen(lines, top)) && !isAsLeft) return scroll.scroll_to_item(row, 'center')
     const to = top ? rowTo(heights, top, scroll.offset().y) : null
     if (to !== null && lines.length) scroll.scroll_to_item(to)
@@ -394,7 +399,7 @@ export class Shell {
         id: 'undo',
         label: 'Undo',
         onPress: () => windows.takeBack(),
-        ...(windows.s.name === undefined ? {} : { onPoint }),
+        onPoint,
       },
     }
   }

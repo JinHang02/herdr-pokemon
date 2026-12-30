@@ -146,7 +146,7 @@ export class Ui {
   keys: WindowKeys = { onShut() {} }
   /** The menu a press of the right button asked for, until the frame knows where that was. */
   asked: MenuItem[] = []
-  /** Whether the pointer is over Undo, while a name is typed. */
+  /** Whether the pointer is over Undo. */
   isOverUndo = false
   /** Set while a question is asked: Escape is its No. */
   no: Act | null = null
@@ -288,10 +288,14 @@ export class Ui {
     cx.notify()
   }
 
+  get isAgain() {
+    return Math.abs(Date.now() - this.pressedAt) < AGAIN_MS
+  }
+
   /** Runs what a button does, unless it is the same press again. */
   fire(act: Act, cx: Context, isGuarded = true) {
     if (isGuarded) {
-      if (Math.abs(Date.now() - this.pressedAt) < AGAIN_MS) return
+      if (this.isAgain) return
       this.pressedAt = Date.now()
     }
     act(cx)

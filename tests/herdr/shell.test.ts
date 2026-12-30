@@ -677,7 +677,8 @@ test('Undo is on the line, and Cmd+Z does the same', async () => {
 })
 
 // The pointer goes to a part and presses it: whoever listens for presses beside itself hears of it first.
-const click = (id: string) => {
+// `isStill`: the pointer lay there already. Of what isn't there, a press on nothing.
+const click = (id: string, isStill = false) => {
   const [all, up] = [[] as any[], new Map<any, any>()]
   const read = (el: any, over?: any) => {
     if (!el?.of) return
@@ -689,11 +690,11 @@ const click = (id: string) => {
   const part = all.find(of => of.id?.[0] === id)
   const isIn = (of: any, it: any): boolean => Boolean(of) && (of === it || isIn(up.get(of), it))
   const bounds = { width: 9, height: 9 }
-  for (const of of all)
+  for (const of of isStill ? [] : all)
     of.on_window_mouse_move?.[0]({ local_position: isIn(part, of) ? { x: 1, y: 1 } : { x: -1, y: 1 }, bounds }, cx)
   for (const of of all) if (of.on_mouse_down_out && !isIn(part, of)) of.on_mouse_down_out[0]({}, cx)
-  part['on_mouse_down:left']({ position: { x: 0, y: 0 } }, cx)
-  part.on_click[0]({}, cx)
+  part?.['on_mouse_down:left']({ position: { x: 0, y: 0 } }, cx)
+  part?.on_click[0]({}, cx)
 }
 // What the game does with it, as slow as one likes: the window has the new save before the answer or after it.
 const real = (save: Save) => {
@@ -780,6 +781,61 @@ test('Undo takes back whatever it can while a nickname is typed; the name is not
   assert.equal(lost, 16)
 })
 
+test('Undo with a nickname typed: twice in a row, under a pointer that lay there, and too late', async t => {
+  const { box } = windows.views
+  windows.views.box = fullBox
+  t.after(() => void (windows.views.box = box))
+  const last = () => ((game.act as any).mock.calls.at(-1).arguments[0] as Act).do
+  const typed = async (before = () => {}) => {
+    shell?.close()
+    clock += 100_000
+    const it = real(SAVES.kanto)
+    open({ to: 'box' })
+    windows.act({ do: 'swap', out: 'p1', in: 'b7' })
+    await it.answer()
+    windows.set({ at: 'p0' })
+    wait(600)
+    before()
+    windows.set({ name: '' })
+    wait(600)
+    shell!.fields.get('box name')!.input.replace('Bean')
+    wait(600)
+    return it
+  }
+  const check = async (what: string) => {
+    assert.deepEqual([last(), windows.s.name], ['swap', 'Bean'], what)
+    if (windows.doing) answer({ text: 'Nothing was changed.', isDone: false } as any)
+    await soon()
+    windows.set({ name: undefined })
+  }
+  let it = await typed()
+  click('undo')
+  it.put(SAVES.kanto)
+  answer({ text: 'Undone.', isDone: true })
+  await soon()
+  wait(200)
+  click('undo', true)
+  await check('the second press of a double click, with Undo gone by then')
+
+  await typed(() => {
+    const act = t.mock.method(windows, 'act', () => {})
+    click('undo')
+    act.mock.restore()
+  })
+  click('undo', true)
+  await check('the name was opened by keys, with the pointer on Undo since before')
+
+  it = await typed()
+  // Another computer has let one of them go, which the window hasn't taken in yet.
+  desk = deskFor({ ...it.save, party: it.save.party.filter(m => m.id !== 'b7') })
+  click('undo')
+  wait(600)
+  assert.equal(windows.line().text, "Can't undo: that Pokémon is no longer here.")
+  playDesk('key', 'y', 'y')
+  wait(600)
+  assert.deepEqual([windows.s.name, windows.s.q ?? '', deskState()!.at], ['Beany', '', 'name'])
+})
+
 test('a press beside a nickname saves it, also on the place where Undo has just been', async t => {
   const { box } = windows.views
   windows.views.box = fullBox
@@ -833,6 +889,17 @@ test('the chosen one stays in sight when a row comes over it by itself, in the P
   it.put(save)
   wait(600)
   assert.deepEqual([row(), herdr.rows], [was, [[was]]])
+  // The last again, cut by the lower edge; by itself it stays so.
+  Object.assign(globalThis, { offsets: { y: over(row() + 1) - shelf.height - 10 } })
+  herdr.rows.length = 0
+  wait(600)
+  shell!.render()
+  assert.deepEqual(herdr.rows, [])
+  it.put(more as Save)
+  wait(600)
+  assert.deepEqual(herdr.rows, [[was + 1]])
+  it.put(save)
+  wait(600)
   // One scrolled away by the person is left there.
   Object.assign(globalThis, { offsets: { y: 0 } })
   herdr.rows.length = 0
