@@ -918,6 +918,17 @@ test('others in the party in the middle of a hit: the hit is over at once, and c
   assert.ok(cuts > 0)
 })
 
+test('a wild one whose moves can not hurt yours hits back with a weak Struggle', async t => {
+  const { all, calls, hits, idle, until } = await shared(t, [mon('duskull', 14)])
+  const [it] = all as any
+  await calls(it, 'pancham')
+  await hits(it)
+  await until(() => it.fight()?.words?.text === 'Pancham hits back with Struggle!', 'it answers')
+  await idle(it)
+  const { hp } = it.glance().fight.party[0]
+  assert.ok(hp < 100 && hp > 95, `${hp}`)
+})
+
 test('where neither of its moves can hurt the wild one, the second is a weak Struggle that does', async t => {
   const { all, calls, opens, hits, idle } = await shared(t, [mon('machop', 30)])
   const [it] = all as any

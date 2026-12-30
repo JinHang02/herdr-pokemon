@@ -4,7 +4,7 @@
 
 - Pokémon Journey as a mod for the Herdr desktop app, from [the one for Claude Code](https://github.com/JinHang02/claude-code-pokemon): the strip under the terminals, every screen and every command.
 - Your party, the Pokédex, the PC Box, the Mart and a map of the regions have a window of their own. Menu on the strip opens into the five, and stays open for a moment when the pointer slips off. A right click on the Poké Ball, the palette and `dex`, `box` and `mart` in the command box open them too. It works by mouse and by keys, with links from one to the next and back.
-- The Party window shows your three with all you can do with each. An evolution you ask for in a window plays over it.
+- The Party window shows your three with all you can do with each. Drag one onto another, and they change places. An evolution you ask for in a window plays over it.
 - The five windows and the small ones show pictures and tiles where they had sentences. Nickname, Everstone, Pokédex and Release are behind a ⋯ button.
 - In the Mart and the Bag, what makes a Pokémon evolve is under **For evolving**, and **Hold items** has the Lucky Egg and the Soothe Bell, which it goes on holding.
 - In the light theme the shapes of Pokémon not seen yet are darker and easier to make out.
@@ -16,7 +16,8 @@
 - The Pokédex window shows how far each region is, the family of each Pokémon and how it evolves, and where to look for one you miss. Its search takes a number as 25, 025 or 0025. The Mart shows what an item does for yours. The map has the tickets, the crossing and the first partners.
 - The windows have large pictures of Pokémon and items, loaded when they are first seen, 100 MB at most. All 48 items have their real pictures.
 - Fight a wild Pokémon before you throw: click one of yours, and its moves come up over it. The wild one's name, level and health go with it over its head. It hits back, levels and types decide how much a hit takes, and the lower its health, the easier it is to catch: at full health it is harder than before. A fight keeps it on the strip for longer. Before a hit that would make a shiny, Legendary, Mythical or Ultra Beast one faint the game asks. Yours are well again as soon as it is gone; when all of them have fainted, it gets away.
-- When neither move of your Pokémon can hurt the wild one, its second move is Struggle: very weak, but it hurts every type.
+- When neither move of your Pokémon can hurt the wild one, its second move is Struggle: very weak, but it hurts every type. A wild one does the same, so it answers every hit.
+- Silvally has Multi-Attack, of the type of its form, as Arceus has Judgment.
 - Kubfu with the Scroll of Waters becomes Urshifu (Rapid Strike), of the types Fighting and Water, with moves of its own and the picture of its giant form. One you have evolved already stays as it is.
 - Defeating a wild Pokémon that came by itself gives each of your party as many XP as its level, and no ₽. A catch gives none, and neither does one you called with a command.
 - Better balls: the Mart sells Great, Ultra, Net, Dusk and Timer Balls, and the Poké Ball stays free. Once you own one, while a wild Pokémon is out, the sign in the money's place shows the ball that flies next; point at it to see your other balls, and click one to use it. A ball that misses comes back, one that would do no better than the free one stays in the Bag, and each computer of a shared party keeps its own choice.

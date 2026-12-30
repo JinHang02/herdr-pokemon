@@ -2720,10 +2720,8 @@ function attack($                 , id        ) {
       now.wild = left
       say(m.id, effect(times, used), back ? undefined : 500)
     },
-    ...(!back && left && { end: tip }),
   }
-  if (!left) return void enqueue($, ours, defeat($))
-  if (!back) return void enqueue($, ours)
+  if (!back) return void enqueue($, ours, defeat($))
   const hp = Math.max(0, (now.hp.get(m.id) ?? FULL) - back.takes)
   const answer = wording.hitsBack(foeName, back.move.name)
   const theirs       = {

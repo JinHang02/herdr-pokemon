@@ -577,6 +577,30 @@ async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ 
     for (const it of drawn.all) if (it.on_mouse_down_out && !within(of, it)) it.on_mouse_down_out[0](e, cx)
     bubble(of, `on_mouse_down:${button}`, e)
   }
+  /** From one part to another, `local` being where the first was taken. */
+  const drags = (from: Of, to: string, local: object = { x: 9, y: 9 }) => {
+    down(from, 'left', { position: { x: 0, y: 0 }, local_position: local, click_count: 1 })
+    const move = (on: string | null) => {
+      draw()
+      for (const it of drawn.all)
+        if (it.on_window_mouse_move) {
+          const isOver = on !== null && it.id?.[0] === on
+          it.on_window_mouse_move[0](
+            {
+              position: { x: 90, y: 90 },
+              pressed_button: 'left',
+              local_position: isOver ? { x: 20, y: 20 } : { x: -5, y: -5 },
+              bounds: { width: 400, height: 400 },
+            },
+            cx,
+          )
+        }
+    }
+    move(null)
+    move(to)
+    draw()
+    drawn.all[0]!['on_window_mouse_up:left']({}, cx)
+  }
   let presses = 0
   /** The button goes down on a part and up again; Herdr may draw in between. */
   const click = (of: Of, { button = 'left', more = {}, slow = false } = {}) => {
@@ -865,6 +889,20 @@ async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ 
       log.push(`  right click on ${of.id[0]}`)
       click(of, { button: 'right' })
       await wait(100)
+    } else if (what === 'drag' && windows.tab === 'party') {
+      if (drawn.ids.has('question') || drawn.ids.has('menu-sheet')) return
+      const [mover, to] = [at(save.party)?.id, at(save.party, b)?.id]
+      if (!mover || !to || !drawn.ids.has(mover)) return
+      log.push(`  party: drag ${mover} to ${to}`)
+      const was = save
+      const isPlain = isTold() && !isStale && (windows.s as any).name === undefined
+      pressed = null
+      drags(drawn.ids.get(mover)!, to)
+      await wait(600)
+      if (!isPlain || goods(save) === goods(was)) return
+      count('dragged in the party')
+      const wanted = was.party.map(m => (m.id === mover ? to : m.id === to ? mover : m.id))
+      holds(`${save.party.map(m => m.id)}` === `${wanted}`, `${mover} and ${to} did not change places`)
     } else if (what === 'row' || what === 'drag') {
       if (drawn.ids.has('question') || drawn.ids.has('menu-sheet') || !drawn.ids.has('list-box')) return
       if (c < 0.5) herdr.y = Math.floor(b * herdr.rows.reduce((sum, n) => sum + n, 0))
@@ -904,27 +942,7 @@ async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ 
       const was = save
       const isFull = isTold() && !isStale
       pressed = null
-      down(from, 'left', { position: { x: 0, y: 0 }, local_position: local, click_count: 1 })
-      const move = (on: string | null) => {
-        draw()
-        for (const it of drawn.all)
-          if (it.on_window_mouse_move) {
-            const isOver = on !== null && it.id?.[0] === on
-            it.on_window_mouse_move[0](
-              {
-                position: { x: 90, y: 90 },
-                pressed_button: 'left',
-                local_position: isOver ? { x: 20, y: 20 } : { x: -5, y: -5 },
-                bounds: { width: 400, height: 400 },
-              },
-              cx,
-            )
-          }
-      }
-      move(null)
-      move(to)
-      draw()
-      drawn.all[0]!['on_window_mouse_up:left']({}, cx)
+      drags(from, to, local)
       await wait(600)
       if (isFull && goods(save) !== goods(was) && !isNaming) {
         count('dragged')
