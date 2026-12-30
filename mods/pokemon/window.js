@@ -768,11 +768,9 @@ export class Windows {
     if (!this.undo || !this.desk || this.doing || this.off) return
     // Right after an answer the window may not have taken the change in yet.
     const text = undoOff(this.undo.act, this.around.desk() ?? this.desk)
-    if (!text) {
-      // It stays typed, unsaved, and the keyboard with it.
-      if (this.s.name !== undefined) this.focus = 'name'
-      return void this.act(this.undo.act, true)
-    }
+    // It stays typed, unsaved, and the keyboard with it.
+    if (this.s.name !== undefined) this.focus = 'name'
+    if (!text) return void this.act(this.undo.act, true)
     this.undo = null
     this.tell(text, true)
     this.bump()

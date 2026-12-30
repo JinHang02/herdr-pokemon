@@ -771,9 +771,10 @@ export function naming(hands     , m     )          {
       ),
     ])
       .id('naming')
-      // A click elsewhere saves it as Enter does, and does its own. Not one on Undo: a change saved now would end that.
+      // A click elsewhere saves it as Enter does, and does its own. Not one on Undo: a change saved now would end that. The
+      // second of a double click may come when Undo is gone.
       .on_mouse_down_out((_e, cx) => {
-        if (!(ui.isOverUndo && ui.stops.some(s => s.id === 'undo'))) save(cx)
+        if (!(ui.isOverUndo && (ui.isAgain || ui.stops.some(s => s.id === 'undo')))) save(cx)
         cx.notify()
       })
   )
