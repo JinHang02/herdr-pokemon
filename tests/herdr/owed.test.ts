@@ -362,7 +362,8 @@ describe('exactly once', () => {
     ))
 
   for (const drop of ['before', 'after'] as const)
-    test(`its answer is lost ${drop} it landed, and the line with it: there once, whatever is earned and restarted meanwhile`, async () => {
+    test(`its answer is lost ${drop} it landed, and the line with it: there once, whatever is earned and restarted meanwhile`, async t => {
+      const errors = t.mock.method(console, 'error', () => {}).mock
       for (const isRestarted of [false, true]) {
         cores.put('a', { ...cores.get('a').value, store: JSON.stringify({ save: theirs().save }) })
         const files = owing()
@@ -376,7 +377,7 @@ describe('exactly once', () => {
           cores.whenDropped = cut
         }
         await b.pass(60_000)
-        assert.ok(b.game.trouble()?.isAway)
+        assert.match(b.game.trouble()!.text, /^Waiting for den\./)
         assert.equal(paidIn(theirs()).xp, drop === 'after' ? 7 : 0)
         await b.turn()
         if (isRestarted) {
@@ -389,8 +390,25 @@ describe('exactly once', () => {
         mend()
         await b.pass(20_000)
         assert.deepEqual(paidIn(theirs()), pay(isRestarted ? 11 : 9, 1))
+        // Nobody has to look into it: the strip told who is waited for.
+        assert.deepEqual(
+          errors.calls.map(({ arguments: [text] }) => text),
+          [],
+        )
       }
     })
+
+  test('refused for a reason the game does not know, it is owed, and the log says so', async t => {
+    const errors = t.mock.method(console, 'error', () => {}).mock
+    const b = await herdr(using())
+    await b.pass(5000)
+    cores.isRefusing = true
+    await b.turn()
+    assert.match(errors.calls.map(({ arguments: [text] }) => text).join(), /Herdr's core refused doc\.set: internal/)
+    cores.isRefusing = false
+    await b.pass(20_000)
+    assert.deepEqual(paidIn(theirs()), pay(2))
+  })
 
   test('days later the party still knows it, though others tidied it up meanwhile', async () => {
     const files = owing()

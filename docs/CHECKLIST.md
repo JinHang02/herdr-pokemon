@@ -482,6 +482,7 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | Swapped, undone and bought there from a window, with a full box                | share-windows:61, 67, 78       | box-share-swapped, box-share-bought        | ok        |
 | Changed there under a question, an Undo and the one chosen                     | share-windows:87, 102, 110     | box-share-renamed, box-share-undo-refused  | ok        |
 | Away in the middle of a swap: all is off, then what became of it               | share-windows:120, 134, 138    | box-share-away, box-share-back             | ok        |
+| Two persons at the same moment: as one after the other, each told just that    | two                            | two-here, two-den                          | ok        |
 | Killed at any step of share, use and stop: one whole party                     | tests/herdr/shared.test        |                                            | unit only |
 | Killed at any step of paying what was earned meanwhile: paid once              | tests/herdr/owed.test          |                                            | unit only |
 | Asleep at any moment of paying what was earned: paid once                      | tests/herdr/model.test         |                                            | unit only |

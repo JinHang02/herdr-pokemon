@@ -832,9 +832,13 @@ export class Windows {
     return this.coming !== null
   }
 
-  /** Looks what is new. Does next to nothing when nothing is. */
-  tick() {
+  /**
+   * Looks what is new. Does next to nothing when nothing is.
+   * @param isUnder an evolution plays over the window: what is told meanwhile stays until it was in sight.
+   */
+  tick(isUnder = false) {
     if (!this.isOpen) return
+    if (isUnder) for (const told of [this.said, this.news]) if (told) told.at = Date.now()
     const [desk, trouble] = [this.around.desk(), this.around.trouble()]
     if (trouble !== this.trouble) {
       this.trouble = trouble

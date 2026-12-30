@@ -1173,6 +1173,11 @@ export default class Pokemon extends View {
     else if (name === 'sign') leader?.presses.get(args[0] )?.(cx)
     else if (name === 'desk') playDesk(args[0] , args[1] , args[2])
     else if (name === 'run') test.answer = await game.command(args[0] , args.slice(1).join(' '))
+    // All that the game holds, as its windows have it.
+    else if (name === 'holds') {
+      const { party, box, bag, money, regions } = game.desk() ?? {}
+      test.answer = JSON.stringify({ party, box, bag, money, regions })
+    }
     // Every chance the game takes until `dice` alone gives them back: a throw catches, breaks free or flees as asked.
     else if (name === 'dice') Math.random = args.length ? () => (args.push(args.shift() ), Number(args.at(-1))) : random
     else if (name === 'later') later += Number(args[0])

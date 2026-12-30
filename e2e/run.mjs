@@ -1,10 +1,10 @@
 // Runs e2e scenarios in a second Herdr of their own, beside the owner's: see README.md.
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFile, execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { stripVTControlCharacters } from 'node:util'
+import { promisify, stripVTControlCharacters } from 'node:util'
 
 import { build } from '../build.mjs'
 import { CLAUDE_FILE } from './party.mjs'
@@ -102,17 +102,16 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty, isForPerson }) {
   }
 
   // The only way a herdr-app or hc command leaves this file. `of`: the machine it is for.
-  function herdr(bin, args, timeout, of = env) {
+  function herdr(bin, args, timeout, of = env, how = exec) {
     // Its `vars` come after the folders above.
     const isOurs = ['HERDR_APP_HOME', 'HOME', ...AGENT_DIRS, 'XDG_STATE_HOME'].every(name =>
       of[name]?.startsWith(`${root}/`),
     )
     if (!isOurs || !of.HC_SESSION?.startsWith('herdr-e2e-')) throw new Error('refused: this would reach the real Herdr')
-    return exec(bin, args, of, timeout)
+    return how(bin, args, of, timeout)
   }
   // Or it covers a corner of the window with "Updated to …".
   put('update-notes.json', { last_run: herdr(HERDR_BIN, ['--version']).trim().split(' ')[1], presented: [] })
-  const ask = (...args) => JSON.parse(herdr(HERDR_BIN, args))
 
   // Whatever runs with the throwaway home in its environment, the core, which doesn't show its own, by its socket, and
   // what these started: macOS hides the environment of its own programs, such as sh. A child outlives its parent here.
@@ -142,34 +141,77 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty, isForPerson }) {
     )
     for (const { pid } of alive) alive.push(...all.filter(p => p.ppid === pid && !alive.includes(p)))
     for (const p of alive) started.set(p.pid, p.born)
-    return { window: alive.filter(p => p.command.startsWith(`${HERDR_BIN} `)), all: alive.map(p => p.pid) }
+    // The app of one machine.
+    const windows = HOME =>
+      alive.filter(p => p.command.startsWith(`${HERDR_BIN} `) && p.command.includes(` HOME=${HOME} `))
+    return { windows, all: alive.map(p => p.pid) }
   }
 
   let removing = false
-  async function start() {
-    if (removing) throw new Error('refused: this Herdr is being removed')
-    const vars = Object.entries(env).flatMap(([key, value]) => ['--env', `${key}=${value}`])
-    // -n: a second app; -g: behind the one in use, unless a person asked to play in it.
-    const behind = isForPerson && !process.env.TRY_BEHIND ? [] : ['-g']
-    exec('open', ['-n', ...behind, ...vars, '--stdout', `${root}/log`, '--stderr', `${root}/log`, HERDR])
-    await until(function windowAnswers() {
-      return quietly(() => herdr(HERDR_BIN, ['status'], 5000))
-    }, CAP)
-  }
-  const log = () => stripVTControlCharacters(quietly(() => fs.readFileSync(`${root}/log`, 'utf8')) ?? '')
-  async function quit() {
-    const { errors } = ask('status')
-    ask('do', 'app.quit')
-    await until(function windowIsGone() {
-      return !ours().window.length
-    })
-    // What a mod's timers and cx.spawn throw shows up only here. A plain promise nobody awaits: nowhere.
-    errors.push(
-      ...log()
-        .split('\n')
-        .filter(line => /^\S+ +ERROR /.test(line)),
-    )
-    if (errors.length) throw new Error(`Herdr reports: ${errors.join('; ')}`)
+  /** The Herdr app of the machine `of`: what a scenario does with it. */
+  function windowOf(of) {
+    const [app, out] = [of.HERDR_APP_HOME, `${of.HOME}.log`]
+    const ask = (...args) => JSON.parse(herdr(HERDR_BIN, args, CAP, of))
+    async function start() {
+      if (removing) throw new Error('refused: this Herdr is being removed')
+      const vars = Object.entries(of).flatMap(([key, value]) => ['--env', `${key}=${value}`])
+      // -n: a second app; -g: behind the one in use, unless a person asked to play in it.
+      const behind = isForPerson && !process.env.TRY_BEHIND ? [] : ['-g']
+      exec('open', ['-n', ...behind, ...vars, '--stdout', out, '--stderr', out, HERDR])
+      await until(function windowAnswers() {
+        return quietly(() => herdr(HERDR_BIN, ['status'], 5000, of))
+      }, CAP)
+    }
+    const log = () => stripVTControlCharacters(quietly(() => fs.readFileSync(out, 'utf8')) ?? '')
+    async function quit() {
+      const { errors } = ask('status')
+      ask('do', 'app.quit')
+      await until(function windowIsGone() {
+        return !ours().windows(of.HOME).length
+      })
+      // What a mod's timers and cx.spawn throw shows up only here. A plain promise nobody awaits: nowhere.
+      errors.push(
+        ...log()
+          .split('\n')
+          .filter(line => /^\S+ +ERROR /.test(line)),
+      )
+      if (errors.length) throw new Error(`Herdr reports: ${errors.join('; ')}`)
+    }
+    return {
+      doc: docOf(of),
+      root,
+      home: of.HOME,
+      app,
+      env: of,
+      until,
+      run: (command, args = {}) => ask('do', command, JSON.stringify(args)),
+      /** The same, without waiting for its end: for two at one moment. */
+      runSoon: (command, args = {}) =>
+        herdr(HERDR_BIN, ['do', command, JSON.stringify(args)], CAP, of, (bin, args, env, timeout) =>
+          promisify(execFile)(bin, args, { env, timeout, killSignal: 'SIGKILL' }),
+        ),
+      status: () => ask('status'),
+      state: () => quietly(() => JSON.parse(fs.readFileSync(`${app}/shared.json`, 'utf8'))) ?? {},
+      shot(name) {
+        herdr(HERDR_BIN, ['shot', `${of.HOME}.png`], CAP, of)
+        fs.mkdirSync(CAPTURES, { recursive: true })
+        fs.copyFileSync(`${of.HOME}.png`, path.join(CAPTURES, `${name}.png`))
+      },
+      start,
+      // Its terminals live on, as when a person quits Herdr and opens it again.
+      async restart() {
+        await quit()
+        await start()
+      },
+      quit,
+      isOpen: () => ours().windows(of.HOME).length > 0,
+      /** As when it crashes: its core and terminals live on. */
+      async kill() {
+        for (const { pid } of ours().windows(of.HOME)) process.kill(pid, 'SIGKILL')
+        await until(() => !ours().windows(of.HOME).length)
+      },
+      log,
+    }
   }
 
   // The party's document in the core of a machine.
@@ -206,6 +248,7 @@ function sandbox({ mod, store, claude, vars, isCold, isEmpty, isForPerson }) {
       CLAUDE_CONFIG_DIR: `${root}/${name}/.claude`,
       CODEX_HOME: `${root}/${name}/.codex`,
       PI_CODING_AGENT_DIR: `${root}/${name}/.pi/agent`,
+      HERDR_APP_HOME: `${root}/${name}/app`,
       HC_SESSION: `${env.HC_SESSION}${machines.length}`,
       PATH: `${CORE}:${env.PATH}`,
     }
@@ -243,39 +286,24 @@ exec sh -c "$last"
         mine('machine', 'rename', name, next)
         name = next
       },
+      /** Its own Herdr app, for a second person: as this one was before its first start, but for the `store`. */
+      window(store) {
+        fs.cpSync(app, den.HERDR_APP_HOME, { recursive: true })
+        fs.writeFileSync(`${den.HERDR_APP_HOME}/data/pokemon/store.json`, JSON.stringify(store))
+        return windowOf(den)
+      },
     }
   }
 
   return {
+    ...windowOf(env),
     second,
-    doc: docOf(env),
-    root,
-    home,
-    app,
-    env,
-    until,
-    run: (command, args = {}) => ask('do', command, JSON.stringify(args)),
-    status: () => ask('status'),
-    state: () => quietly(() => JSON.parse(fs.readFileSync(`${app}/shared.json`, 'utf8'))) ?? {},
-    shot(name) {
-      herdr(HERDR_BIN, ['shot', `${root}/shot.png`])
-      fs.mkdirSync(CAPTURES, { recursive: true })
-      fs.copyFileSync(`${root}/shot.png`, path.join(CAPTURES, `${name}.png`))
-    },
-    start,
-    // Its terminals live on, as when a person quits Herdr and opens it again.
-    async restart() {
-      await quit()
-      await start()
-    },
-    quit,
-    isOpen: () => ours().window.length > 0,
-    // The window's and its core's.
+    // The windows' and their cores'.
     pids: () => ours().all,
-    log,
     async remove() {
       removing = true
-      if (ours().window.length) quietly(() => herdr(HERDR_BIN, ['do', 'app.quit'], 5000))
+      for (const of of machines)
+        if (ours().windows(of.HOME).length) quietly(() => herdr(HERDR_BIN, ['do', 'app.quit'], 5000, of))
       for (const of of machines) quietly(() => herdr(`${CORE}/herdr-core`, ['server', 'stop'], 10_000, of))
       // Empty twice, a second apart: an app `open` was still starting shows up late.
       for (let empty = 0, tries = 0; empty < 2; tries++) {

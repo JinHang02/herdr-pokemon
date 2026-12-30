@@ -221,10 +221,11 @@ export class Shell {
   watch(cx              ) {
     if (this.isShut || isMoving || shell !== this) return
     const now = Date.now()
+    const isUnder = screenOver() !== null
     if (Math.abs(now - this.keysFrom) < KEYS_LATE_MS && !this.ui.stops.some(s => s.id === this.ui.at && s.field))
       this.ui.handle.focus()
     if (Math.abs(now - this.lookedAt) >= LOOK_MS || windows.doing || windows.isTakingIn) {
-      windows.tick()
+      windows.tick(isUnder)
       this.lookedAt = now
       const rest = JSON.stringify(windows.rest())
       if (windows.desk && rest !== this.rest) localStorage.setItem(REST, (this.rest = rest))
@@ -234,7 +235,6 @@ export class Shell {
     if (this.cut.isCut) this.ui.mend()
     if (this.cut.isDue(now)) this.isDirty = true
     // What lay over it had the keyboard.
-    const isUnder = screenOver() !== null
     if (this.isUnder && !isUnder) {
       this.keysFrom = now
       this.ui.go(this.ui.at, cx                                 )
@@ -501,6 +501,8 @@ export function playDesk(how        , what        , char = '') {
     // Several with commas between them: in the same moment.
     if (how === 'press') for (const id of what.split(',')) ui.stops.find(s => s.id === id)?.press?.(cx)
     else if (how === 'lose') loses = what
+    // What a button would ask for, whoever is chosen: with no space in it.
+    else if (how === 'act') windows.act(JSON.parse(what))
     else if (what === 'tab') ui.step(1, cx)
     // By a word of its label.
     else if (how === 'menu') windows.deal(windows.choices().find(c => c.label.includes(what)) ).onPress(cx)

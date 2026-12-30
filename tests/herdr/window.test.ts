@@ -297,6 +297,20 @@ test('Undo stays through what changes by itself and through a refusal, and goes 
   assert.deepEqual([w.line().canUndo, w.line().text], [false, 'Undone. Volt joined.'])
 })
 
+test('a refusal told while an evolution plays over the window is still there after it', async () => {
+  w.open({ to: 'box' })
+  w.act(swap)
+  change(swapped)
+  await answer({ text: 'Mochi joined.', undo })
+  w.act({ do: 'name', id: 'p0', name: 'Mochi' })
+  await answer({ text: 'It has changed since: look again. Nothing was done.', isDone: false })
+  for (let ms = 0; ms < 12_000; ms += 1000) ((clock += 1000), w.tick(true))
+  later(9000)
+  assert.deepEqual([w.line().isBad, w.line().text], [true, 'It has changed since: look again. Nothing was done.'])
+  later(1000)
+  assert.equal(w.line().text, 'Mochi joined.')
+})
+
 test('Undo is gone once the game says that it can no longer be done, and stays where it can be tried again', async () => {
   w.open({ to: 'box' })
   for (const [text, stays] of [
