@@ -288,7 +288,14 @@ exec sh -c "$last"
       },
       /** Its own Herdr app, for a second person: as this one was before its first start, but for the `store`. */
       window(store) {
-        fs.cpSync(app, den.HERDR_APP_HOME, { recursive: true })
+        // The first Herdr is running: a file it takes away meanwhile stops the copy.
+        for (let tries = 1; ; tries++)
+          try {
+            fs.cpSync(app, den.HERDR_APP_HOME, { recursive: true })
+            break
+          } catch (err) {
+            if (tries === 3) throw err
+          }
         fs.writeFileSync(`${den.HERDR_APP_HOME}/data/pokemon/store.json`, JSON.stringify(store))
         return windowOf(den)
       },
