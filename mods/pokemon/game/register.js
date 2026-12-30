@@ -1617,6 +1617,7 @@ async function travelCommand($                 , word        )                  
 // The crossing, once it is saved.
 function setSail($                 , from              , to              )         {
   closeMart($)
+  closeMenu($)
   dropScreens($)
   closeDialog($)
   // Under the crossing nobody sees them.
@@ -3313,6 +3314,7 @@ function loadCardSprites($                 )                {
 }
 
 function showDialog($                 , d        , cards                = []) {
+  closeMenu($)
   dialog = d
   isPutOff = false
   dialogCards = cards

@@ -6,7 +6,7 @@ import type { TestContext } from 'node:test'
 import { emptySave, SAVE_VERSION, xpForLevel } from '../../src/game/save'
 import { FORMAT } from '../../src/herdr/shared'
 import { member } from '../game/world'
-import { seeded, world } from './far'
+import { LEAD, seeded, world } from './far'
 
 async function shared(t: TestContext, starters: object = {}) {
   const random = seeded(3)
@@ -134,4 +134,21 @@ test('restart over the question for a first partner, and then no: it is said whe
   await asked(here.command('pokemon', 'restart no'))
   await goOn(1000)
   assert.equal(here.toasts.filter((text: string) => text === line).length, 1)
+})
+
+test('the menu of a Pokémon closes for a crossing and for a question: it does not come back after them', async t => {
+  const { here, goOn } = await shared(t, { johto: undefined })
+  const opens = async () => {
+    await here.click(undefined, true, LEAD)
+    assert.equal(here.glance().menu, 'eevee')
+  }
+  await opens()
+  await here.window(true)
+  void here.act({ do: 'sail', to: 'johto' })
+  await goOn(10_000)
+  assert.deepEqual([here.glance().region, here.glance().sailedAt, here.glance().menu], ['johto', undefined, null])
+  // The question for the first partner there waits for the window to close.
+  await opens()
+  await here.window(false)
+  assert.equal(here.glance().menu, null)
 })

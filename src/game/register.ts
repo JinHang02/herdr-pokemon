@@ -1617,6 +1617,7 @@ async function travelCommand($: EngineInterface, word: string): Promise<string> 
 // The crossing, once it is saved.
 function setSail($: EngineInterface, from: TravelRegion, to: TravelRegion): string {
   closeMart($)
+  closeMenu($)
   dropScreens($)
   closeDialog($)
   // Under the crossing nobody sees them.
@@ -3313,6 +3314,7 @@ function loadCardSprites($: EngineInterface): Promise<void> {
 }
 
 function showDialog($: EngineInterface, d: Dialog, cards: StarterCard[] = []) {
+  closeMenu($)
   dialog = d
   isPutOff = false
   dialogCards = cards
