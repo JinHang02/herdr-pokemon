@@ -619,9 +619,9 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | A misspelt name compares few of the 905 names                                                                     | members.test:566                                |         | unit only |
 | A screen that stands still is not drawn again                                                                     | menu:43, screens:59                             |         | ok        |
 | 10 pictures a second at work, 5 strolling, 3.3 asleep                                                             | beat.test:185, 218, 228, 376, 424               |         | unit only |
-| They walk in even steps, finer than a pixel; the landscape is drawn only when it changes, nobody who stands still | beat.test:377, 394, 409, 419, 423, walk.test:49 |         | unit only |
+| They walk in even steps, finer than a pixel; the landscape is drawn only when it changes, nobody who stands still | beat.test:377, 394, 409, 426, 431, walk.test:49 |         | unit only |
 | Nobody jumps who stops, falls asleep or is pushed by the edge                                                     | walk.test:74                                    |         | unit only |
-| What goes with a Pokémon keeps its place on it, and a click meets who is seen there, between two pixels too       | beat.test:235, walk.test:99, 119                |         | unit only |
+| What goes with a Pokémon keeps its place on it, and a click meets who is seen there, between two pixels too       | beat.test:249, walk.test:99, 119                |         | unit only |
 | Sharp at any zoom: a picture is shown as large as its file                                                        | sheets.test:187                                 |         | unit only |
 | They keep apart where there is room, one to six of any size, after a zoom at once; else a part of each shows      | walk.test:161, 182, 194, 233                    |         | unit only |
 | A part that Herdr stopped drawing is drawn again                                                                  | beat.test:417                                   |         | unit only |
