@@ -639,6 +639,7 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640], tab: 
     fields,
     texts,
     line: '',
+    isPlan: false,
     /** The pictures are not made yet. */
     isMaking: false,
     /** Every element last drawn. */
@@ -683,7 +684,11 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640], tab: 
         back: undefined,
         field: key => fields[key]!,
         line: (rest, preview, isPlan) => {
-          Object.assign(it, { line: w.doing?.told || (preview ?? w.line(isPlan).text ?? rest), preview })
+          Object.assign(it, {
+            isPlan: isPlan === true,
+            line: w.doing?.told || (preview ?? w.line(isPlan).text ?? rest),
+            preview,
+          })
           return K.message(ui, { text: it.line })
         },
         list: how =>
@@ -961,7 +966,9 @@ test('on the Party page one dragged onto another changes places with it, told be
     ['p0', 'p1', 'p2'].map(id => it.ui.dragOf('party', id)),
     ['over', 'target', 'lifted'],
   )
+  assert.equal(it.isPlan, true, 'no Undo of the change before beside it')
   it.ui.drop(cx)
+  assert.equal((it.draw(), it.isPlan), false)
   assert.deepEqual([it.asked, it.s.at], [[{ do: 'switch', up: 'p2', down: 'p0' }], 'p2'])
   const undo: Act = { do: 'switch', up: 'p0', down: 'p2', isUndo: true }
   await it.answer(ordered(kanto, 'p2', 'p1', 'p0'), { undo })

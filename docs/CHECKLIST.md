@@ -526,24 +526,24 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 
 ### Party
 
-| Feature                                                                   | Check                                                        | Capture                                                           | Result    |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------- | --------- |
-| Chosen by keys; Make lead, and Undo by Cmd+Z                              | window-party:31, 36, 41, 45                                  | party-open, party-second, party-leads                             | ok        |
-| To the box, a free place, Undo from the line                              | window-party:50, 54                                          | party-free                                                        | ok        |
-| One dragged onto another: they change places, and Undo                    | window-party:61, 65; tests/herdr/view-box.test:954, 971, 990 | party-drag, party-dragged, party-small-drag, party-light-drag     | ok        |
-| Who takes its place is picked in the PC Box, and back                     | window-party:71, 75, 78, 81                                  | party-aim, party-swapped                                          | ok        |
-| Undo with a nickname typed: the swap goes back, the name stays or is told | window-party:102, 103                                        | party-undo-name-p0, party-undone-name-p0, party-undone-name-b90   | ok        |
-| The first partner is asked about                                          | window-party:227                                             | party-sure                                                        | ok        |
-| Held item: taken, given                                                   | window-party:113, 125                                        | party-gifts                                                       | ok        |
-| Nickname                                                                  | window-party:133, 137                                        | party-name                                                        | ok        |
-| Release asks; Escape keeps it                                             | window-party:144, 147                                        | party-release                                                     | ok        |
-| Evolves after its question, over the window                               | window-party:150, 153, 156, 161                              | party-evolve, party-evolves, party-evolved                        | ok        |
-| By a stone, with a wild one out too                                       | window-party:168, 169, 211, 214, 215                         | party-evolves-middle                                              | ok        |
-| Its menu by a right click; to its Pokédex page and back                   | window-party:174, 177, 179                                   |                                                                   | ok        |
-| In a small window, in light, with one place free, on the first day        | window-party:223                                             | party-small, party-small-name, party-light, party-room, party-new | ok        |
-| That a Rare Candy is gone for good is told on its tile before it is used  | tests/herdr/view-party.test:236                              |                                                                   | unit only |
-| What one holds is named whole on its tile, every item at any size         | tests/herdr/view-party.test:300                              |                                                                   | unit only |
-| The ⋯ button by keys: Escape closes its menu alone                        | tests/herdr/tiles.test:123                                   |                                                                   | unit only |
+| Feature                                                                   | Check                                                         | Capture                                                           | Result    |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------- | --------- |
+| Chosen by keys; Make lead, and Undo by Cmd+Z                              | window-party:31, 36, 41, 45                                   | party-open, party-second, party-leads                             | ok        |
+| To the box, a free place, Undo from the line                              | window-party:50, 54                                           | party-free                                                        | ok        |
+| One dragged onto another: they change places, and Undo                    | window-party:61, 65; tests/herdr/view-box.test:961, 991, 1010 | party-drag, party-dragged, party-small-drag, party-light-drag     | ok        |
+| Who takes its place is picked in the PC Box, and back                     | window-party:71, 75, 78, 81                                   | party-aim, party-swapped                                          | ok        |
+| Undo with a nickname typed: the swap goes back, the name stays or is told | window-party:102, 103                                         | party-undo-name-p0, party-undone-name-p0, party-undone-name-b90   | ok        |
+| The first partner is asked about                                          | window-party:227                                              | party-sure                                                        | ok        |
+| Held item: taken, given                                                   | window-party:113, 125                                         | party-gifts                                                       | ok        |
+| Nickname                                                                  | window-party:133, 137                                         | party-name                                                        | ok        |
+| Release asks; Escape keeps it                                             | window-party:144, 147                                         | party-release                                                     | ok        |
+| Evolves after its question, over the window                               | window-party:150, 153, 156, 161                               | party-evolve, party-evolves, party-evolved                        | ok        |
+| By a stone, with a wild one out too                                       | window-party:168, 169, 211, 214, 215                          | party-evolves-middle                                              | ok        |
+| Its menu by a right click; to its Pokédex page and back                   | window-party:174, 177, 179                                    |                                                                   | ok        |
+| In a small window, in light, with one place free, on the first day        | window-party:223                                              | party-small, party-small-name, party-light, party-room, party-new | ok        |
+| That a Rare Candy is gone for good is told on its tile before it is used  | tests/herdr/view-party.test:236                               |                                                                   | unit only |
+| What one holds is named whole on its tile, every item at any size         | tests/herdr/view-party.test:300                               |                                                                   | unit only |
+| The ⋯ button by keys: Escape closes its menu alone                        | tests/herdr/tiles.test:123                                    |                                                                   | unit only |
 
 ### Pokédex
 
@@ -572,7 +572,7 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | Evolves by a stone, after its question                 | window-box:247, 250           | window-box-evolve, window-box-evolved                 | ok        |
 | Shiny only, nothing found, all again                   | window-box:258, 261           | window-box-shiny, window-box-nothing                  | ok        |
 | The first partner, with an empty box                   | window-box:331                | window-box-partner, window-box-sure, window-box-first | ok        |
-| Dragged onto one of the party                          | tests/herdr/view-box.test:897 |                                                       | unit only |
+| Dragged onto one of the party                          | tests/herdr/view-box.test:904 |                                                       | unit only |
 
 ### Mart
 
