@@ -63,6 +63,10 @@
 - An evolution you asked for in a window leaves the keyboard to the agent you type to meanwhile, or to the palette, and so does the window after it. What you typed was lost in it.
 - Close the command box, or the dialog that connects your agents, over an open window, and the window has the keyboard again. The terminal had it, and a second Escape, meant for the window, went to the agent.
 - Save a nickname and go back to your agent, or type in the command box while an evolution ends in the window under it, and the keyboard stays there. The window took it.
+- An evolution over a window keeps the keyboard when another one or the command box has just closed over it. The window behind it took it, and Escape closed that one.
+- Click into a terminal right after something over a window has closed, and the keyboard stays there. The window took it back, and the next keys went into it.
+- When the mod is updated while you type to an agent beside an open window, the keyboard stays with the agent. The window took it.
+- Click a Pokémon on the strip while you type to an agent beside an open window, close its menu, and the keyboard is with the agent again. The window had it.
 - An open menu of a Pokémon on the strip closes for a crossing and for a question. It came back by itself after them, and took the keys.
 - When a choice of a Pokémon's menu on the strip comes or goes because of another computer, the cursor stays on the choice it was on.
 - A choice in a window's menu that another computer has made impossible meanwhile says so. It did nothing without a word, and could ask its question later by itself.

@@ -395,6 +395,77 @@ test('an evolution closed by a click beside it gives the keyboard to the window'
   assert.equal(typedTo(), 'window')
 })
 
+test('an evolution over the window keeps the keyboard, though another one or the command box over it has just closed', t => {
+  t.mock.method(game, 'close', () => {})
+  const play = evolves(t)
+  open({ to: 'box' })
+  play('a')
+  wait(1000)
+  const { props } = herdr.opened.at(-1)
+  Screen.prototype.close.call({ props: { ...props, overlay: `o${herdr.opened.length}` } } as any)
+  wait(100)
+  play('b')
+  handLate()
+  assert.equal(typedTo(), 'film')
+  mountBox().close()
+  handLate()
+  assert.equal(typedTo(), 'film')
+  closeScreen()
+  handLate()
+  assert.equal(typedTo(), 'window')
+})
+
+test('a window opened over a question that is there already has the keyboard', t => {
+  let hasDesk = false
+  t.after(() => (closeScreen(), (film = () => {})))
+  t.mock.method(game, 'hasDesk', () => hasDesk)
+  t.mock.method(game, 'view', () => ({ kind: 'cells', element: 'dialog', lines: [[['~', '', '']]], hits: [] }))
+  openScreen({ x: 0, bottom: 0 })
+  mountFilm()
+  hasDesk = true
+  open({ to: 'box' })
+  assert.equal(typedTo(), 'window')
+})
+
+test('a click elsewhere right after something over the window closed is where the keyboard stays', () => {
+  for (const part of ['list', 'search']) {
+    open({ to: 'box' })
+    shell!.ui.go(part, cx)
+    wait(1000)
+    mountBox().close()
+    wait(200)
+    ;(shell!.render() as any).of.on_mouse_down_out[0]({}, cx)
+    herdr.give('terminal')
+    wait(1000)
+    assert.equal(typedTo(), 'terminal', part)
+    shell!.close()
+    clock += 5000
+  }
+})
+
+test('a menu on the strip gives the keyboard back to whom it had it from: an agent, or the window beside it', t => {
+  t.after(() => (closeScreen(), (film = () => {})))
+  t.mock.method(game, 'state', () => ({ menu: 'a' }))
+  t.mock.method(game, 'hasDesk', () => true)
+  t.mock.method(game, 'view', () => ({ kind: 'cells', element: 'menu', lines: [[['~', '', '']]], hits: [] }))
+  for (const who of ['terminal', 'window']) {
+    open({ to: 'box' })
+    wait(1000)
+    if (who === 'terminal') herdr.give('terminal')
+    herdr.ran.length = 0
+    openScreen({ x: 0, bottom: 0 })
+    mountFilm()
+    wait(1000)
+    assert.equal(typedTo(), 'film')
+    closeScreen()
+    assert.deepEqual(herdr.ran, who === 'terminal' ? ['pane.focus p1'] : [])
+    handLate()
+    assert.equal(typedTo(), who)
+    shell!.close()
+    clock += 5000
+  }
+})
+
 test('with another size while an evolution plays over it, that keeps the keyboard, and the window has it afterwards', t => {
   const play = evolves(t)
   open({ to: 'box' })
@@ -1413,6 +1484,22 @@ test('loaded again under what is half typed: the text, the one chosen and the ke
   assert.deepEqual([windows.s.q, windows.groups[0]!.keys, deskState()!.at], ['e', found, 'search'])
   play('key', 'v', 'v')
   assert.equal(windows.s.q, 'ev')
+})
+
+test('loaded again under the window, the mod leaves the keyboard to an agent being typed to', () => {
+  for (const who of ['terminal', 'window']) {
+    open({ to: 'box' })
+    wait(1000)
+    herdr.give(who === 'terminal' ? who : herdr.keys)
+    wait(300)
+    // As Herdr leaves it: with nobody, or with the terminal.
+    herdr.give('terminal')
+    reload()
+    wait(1000)
+    assert.equal(typedTo(), who)
+    shell!.close()
+    clock += 5000
+  }
 })
 
 test('what an older version of the mod has stored never keeps the window from opening', () => {

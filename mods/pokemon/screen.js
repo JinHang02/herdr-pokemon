@@ -16,7 +16,7 @@ import { focusOf, isStray, keyOf, placeOf, wordsOf } from './grid.js'
                                   
                                           
                                     
-import { artNow, deskHasKeys, pictureIn, takeKeys } from './shell.js'
+import { artNow, deskHasKeys, isHandedOn, pictureIn, takeKeys } from './shell.js'
                                     
 
                                               
@@ -62,12 +62,14 @@ export const cells = () => {
   return game.view('screen', Math.min(MOST.columns, columns), Math.min(MOST.rows, rows))                
 }
 
-let open                                                      = null
+// `isOver`: it came over one of the five windows, not before it. `isDesks`: that had the keyboard, and has it again after.
+let open                                                                                         = null
 let keysAt = 0
 const hadKeys = (ms        ) => Math.abs(Date.now() - keysAt) < ms
 // Its watch comes up to 100 ms late while an evolution is drawn.
 export const hasKeys = () => hadKeys(4 * WATCH_MS)
 export const overlay = () => open?.id || null
+export const isOverDesk = () => Boolean(open?.id && open.isOver)
 
 /**
  * Opens, moves or closes the window as the game asks.
@@ -95,8 +97,10 @@ export function openScreen(click      ) {
   if (open?.id) closeOverlay(open.id)
   // What comes by itself, or anew at another size, while the person may be typing to an agent, leaves the keys where they are.
   const isNew = what !== open?.what
+  const isGiven = giveWay()
+  const isDesks = isGiven !== null || (open?.isDesks ?? deskHasKeys())
   const hasKeys =
-    giveWay() ?? ((isNew && (isOver ? deskHasKeys() : isMenu || drawn.element === 'mart')) || hadKeys(KEYS_KEPT_MS))
+    isGiven ?? ((isNew && (isOver ? deskHasKeys() : isMenu || drawn.element === 'mart')) || hadKeys(KEYS_KEPT_MS))
   const id = openOverlay({
     mod: 'pokemon',
     frame: 'none',
@@ -108,18 +112,19 @@ export function openScreen(click      ) {
       : { kind: 'window', at: placeOf({ width, height }, app, zoom(), isMenu ? click : undefined) }),
     props: { view: 'screen', hasKeys, isRight: click.x > 0.5 }                ,
   })
-  open = { id, what, shows }
+  open = { id, what, shows, isOver: game.hasDesk(), isDesks }
 }
 
 export function closeScreen() {
   const id = overlay()
   // What is typed until the box is there still goes to it, through the window that had the keys.
   if (id && isBoxDue()) return
+  const isDesks = open?.isDesks
   open = null
   if (!id) return
   closeOverlay(id)
   // Herdr promises the keys back only to a text field's pane.
-  const at = !boxState() && hasKeys() && !takeKeys() && focusOf(focused())
+  const at = !boxState() && hasKeys() && !(isDesks && takeKeys()) && focusOf(focused())
   if (at) run('pane.focus', at)
 }
 
@@ -176,6 +181,7 @@ export class Screen {
           this.seen = -1
         }
       }
+      if (isOverDesk() && isHandedOn()) this.handle.focus()
       const isFocused = this.handle.is_focused()
       if (isFocused) keysAt = Date.now()
       if (!this.cut.isDue() && this.seen === game.changes('screen') && this.isFocused === isFocused) return
@@ -190,7 +196,7 @@ export class Screen {
     if (game.hasDesk()) artNow()?.leave()
     else void artNow()?.close()
     if (open?.id !== this.props.overlay) return
-    if (hasKeys()) takeKeys()
+    if (open .isDesks && hasKeys()) takeKeys()
     // Until the game has closed it too, or it would open again.
     open .id = ''
     game.close()

@@ -12,7 +12,7 @@ import { game } from './game.js'
 import { focusOf } from './grid.js'
 import { empty, FAMILIES, frame, linesOf, list, message, Shelf, top } from './kit.js'
                                          
-import { overlay as screenOver } from './screen.js'
+import { isOverDesk, overlay as screenOver } from './screen.js'
                                      
 import { Field, Ui } from './ui.js'
                                          
@@ -53,9 +53,10 @@ let openedAt = -Infinity
 // Opened anew at another size, it goes on where it was.
 let isMoving = false
 // Since when the keyboard is the window's own: it opened, or what lay over it has closed. -Infinity: it came anew while
-// the person types elsewhere.
+// the person types elsewhere, or they clicked there.
 let keysFrom = -Infinity
-const isHandedOn = () => Math.abs(Date.now() - keysFrom) < KEYS_LATE_MS
+/** Whether it is now to be taken again and again: by what lies over the window, or else the window. */
+export const isHandedOn = () => shell !== null && Math.abs(Date.now() - keysFrom) < KEYS_LATE_MS
 
 // For the e2e tests: what becomes of answers. `late`: none comes; else nobody can tell.
 let loses = ''
@@ -144,9 +145,9 @@ function shut() {
 // Perhaps by another version of the mod.
 function restStored()              {
   try {
-    const { to, at, form, typed, focus } = JSON.parse(localStorage.getItem(REST) )
+    const { to, at, form, typed, focus, hasKeys } = JSON.parse(localStorage.getItem(REST) )
     return to in views && typeof at === 'string' && typed && typeof focus === 'string'
-      ? { to, at, form: `${form ?? ''}`, typed, focus }
+      ? { to, at, form: `${form ?? ''}`, typed, focus, hasKeys: hasKeys !== false }
       : null
   } catch {
     return null
@@ -196,8 +197,9 @@ export class Shell {
     if (isMoving) art?.leave()
     isMoving = false
     this.ui = new Ui(cx, this.room.width, this.room.height)
-    // Or the mod was loaded again under it.
-    if (keysFrom !== -Infinity || !windows.isOpen) {
+    // The mod was loaded again under it.
+    const rest = windows.isOpen ? null : restStored()
+    if (rest?.hasKeys ?? (keysFrom !== -Infinity || !windows.isOpen)) {
       keysFrom = Date.now()
       this.ui.give()
     }
@@ -214,9 +216,7 @@ export class Shell {
     for (const [id, field] of this.fields)
       // Once only, though it may be told by the key too, which would then press Enter in the list.
       if (id.endsWith(' q')) field.onEnter = cx => (this.ui.heard('enter'), this.ui.fire(cx => this.toFound(cx), cx))
-    // The mod was loaded again under it.
     if (!windows.isOpen) {
-      const rest = restStored()
       if (rest) windows.resume(rest)
       else windows.open({ to: to ?? 'party' })
     }
@@ -264,11 +264,11 @@ export class Shell {
     if (this.isShut || isMoving || shell !== this) return
     const now = Date.now()
     const isUnder = screenOver() !== null
-    if (isHandedOn()) this.ui.give()
+    if (isHandedOn() && !isOverDesk()) this.ui.give()
     if (Math.abs(now - this.lookedAt) >= LOOK_MS || windows.doing || windows.isTakingIn) {
       windows.tick(isUnder)
       this.lookedAt = now
-      const rest = JSON.stringify(windows.rest())
+      const rest = JSON.stringify({ ...windows.rest(), hasKeys: this.ui.hasKeys })
       if (windows.desk && rest !== this.rest) localStorage.setItem(REST, (this.rest = rest))
       // The one that takes over goes on from here.
       if (this.fit()) return
@@ -526,7 +526,8 @@ export class Shell {
         : undefined,
     })
     this.cut.isCut = false
-    return whole
+    // The person's own click elsewhere: the keyboard stays there.
+    return whole.on_mouse_down_out(() => void (keysFrom = -Infinity))
   }
 }
 

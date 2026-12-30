@@ -183,7 +183,7 @@ export type Hands<S extends Place> = {
   field(key: keyof S & string): Field
 }
 
-export type Rest = { to: Name; at: string; form?: string; typed: Partial<Place>; focus: string }
+export type Rest = { to: Name; at: string; form?: string; typed: Partial<Place>; focus: string; hasKeys?: boolean }
 
 // ── The list ──
 
