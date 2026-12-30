@@ -1618,8 +1618,11 @@ async function travelCommand($: EngineInterface, word: string): Promise<string> 
 // The crossing, once it is saved.
 function setSail($: EngineInterface, from: TravelRegion, to: TravelRegion): string {
   closeMart($)
+  closeMenu($)
   dropScreens($)
   closeDialog($)
+  // Under the crossing nobody sees them.
+  skipPlays($)
   if (!canScreen() || !lastRenderedMaxRows) {
     openDueDialog($, to.id)
     return `Sailed to ${to.name}.`
@@ -2329,7 +2332,6 @@ async function spawnWild($: EngineInterface, query = '', isOwn = false): Promise
     if (isRandom) await sync($)
     const region = save.journey.current
     const kept = isAsked ? null : wildHeld
-    wildHeld = null
     const held = kept && regionOf(kept.pick.species)?.id === region ? kept : null
     // One held back that was called pays no more for coming by the clock.
     const pays = isOwn && (held?.isOwn ?? true)
@@ -2359,6 +2361,8 @@ async function spawnWild($: EngineInterface, query = '', isOwn = false): Promise
       return null
     }
     const mon: Mon = { key: 'wild', name: displayName(pick.species, pick.form), isShiny, ...art }
+    // One called by its name leaves the one held back for later.
+    if (!isAsked) wildHeld = null
     const id = newId()
     const level = startLevel({ id, ...pick })
     // Those of the last fight may still be getting up.
@@ -2835,6 +2839,8 @@ function showXp($: EngineInterface, { name, xp, levels: was, isTold }: Win) {
       news.push(...levels.map(({ m, level }) => wording.levelled(callOf(m), level)))
     },
   })
+  // A crossing or an evolution is over the strip.
+  if (voyage || screen) skipPlays($)
 }
 
 function escape($: EngineInterface) {
@@ -3222,7 +3228,7 @@ async function restartCommand($: EngineInterface, answer: string): Promise<strin
   if (word === 'yes') return asked ? chooseSaveNow($, asked, 'fresh') : nothingAsked
   if (word === 'no') {
     if (!asked) return nothingAsked
-    closeDialog($)
+    putOff($)
     return 'Nothing changed: your journey goes on.'
   }
   if (word) return 'Answer with /pokemon restart yes or /pokemon restart no.'
@@ -3311,6 +3317,7 @@ function loadCardSprites($: EngineInterface): Promise<void> {
 }
 
 function showDialog($: EngineInterface, d: Dialog, cards: StarterCard[] = []) {
+  closeMenu($)
   dialog = d
   isPutOff = false
   dialogCards = cards
@@ -3342,10 +3349,10 @@ function closeDialog($: EngineInterface) {
 
 // Closed by the person with nothing chosen. It comes by itself only once.
 function putOff($: EngineInterface) {
-  const isStarter = dialog?.kind === 'starter'
   isPutOff = true
   closeDialog($)
-  if (isStarter) $.ui.toast('Your first partner waits in the Region window.')
+  // `restart` may have asked over the question for one.
+  if (dueStarter(save.journey)) $.ui.toast('Your first partner waits in the Region window.')
 }
 
 function reconcileDialog($: EngineInterface) {
