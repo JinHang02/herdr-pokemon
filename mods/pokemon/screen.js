@@ -133,8 +133,8 @@ export function pressKey(e          , pasted                          )         
   if (key?.key === 'return') {
     const isDouble = Math.abs(Date.now() - enteredAt) < DOUBLE_MS
     enteredAt = Date.now()
-    // The first may have brought the question that the second would say yes to.
-    if (isDouble && cells()?.element === 'dialog') return false
+    // The first may have brought the question that the second would say yes to, or the list that it would take from.
+    if (isDouble) return false
   } else enteredAt = -Infinity
   if (key) game.input('screen', key)
   return !key
