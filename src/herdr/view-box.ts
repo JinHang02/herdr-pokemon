@@ -34,7 +34,7 @@ import {
 } from './kit'
 import type { ButtonProps, CardProps, Dragging, Mark, Picture, Spot, Ui } from './kit'
 import { candyTold, gifts, nameRow, placeRow, tiles, twinsSheet, waysSheet } from './own-tiles'
-import { evolveQuestion, formAt, intoName, longName, named, placeOf } from './window'
+import { evolveQuestion, formAt, intoName, longName, named, partnerQuestion, placeOf } from './window'
 import type { Choice, Group, Hands, Place, Question, View } from './window'
 
 export type BoxPlace = Place & {
@@ -365,6 +365,7 @@ export function restOf(s: BoxPlace, desk: Desk, off: string | null): string {
 }
 
 export function question(s: BoxPlace, desk: Desk): Question | null {
+  if (s.ask === 'partner') return partnerQuestion(desk, s.partner)
   const m = desk.detail(s.at)
   if (!m || !s.ask) return null
   if (s.ask === 'release') {
@@ -417,7 +418,13 @@ export function dropOf(id: string, { zone, key }: Spot, desk: Desk, isTold: bool
     if (zone !== PARTY) return null
     return { at: id, act: { do: 'move', id, to: 'party' } satisfies Act, text: joins(m, undefined, desk, isTold) }
   }
-  if (on) return on.place === 'box' ? swap(m, on) : null
+  if (on?.place === 'party') {
+    const [up, down] = m.at > on.at ? [m, on] : [on, m]
+    const leads = down.at ? '' : ` ${named(up)} leads then.`
+    const text = `${called(m)} and ${called(on)} change places.${leads}`
+    return { at: id, act: { do: 'switch', up: up.id, down: down.id } satisfies Act, text }
+  }
+  if (on) return swap(m, on)
   if (zone === PARTY || desk.detail(id)?.off.toBox) return null
   const next = m.at ? '' : ` ${desk.party[1]!.name} leads then.`
   return { at: id, act: { do: 'move', id, to: 'box' } satisfies Act, text: `${called(m)} goes to the box.${next}` }
@@ -712,7 +719,7 @@ function party(hands: Box, m?: Mon): Element {
 }
 
 /** What a press on the part pointed at would do. */
-function previewOf({ desk, s, ui }: Box, m?: Mon): string | undefined {
+export function previewOf({ desk, s, ui }: Box, m?: Mon): string | undefined {
   if (ui.drag?.isOn)
     return (ui.drag.over && dropOf(ui.drag.from.key, ui.drag.over, desk, Boolean(s.isTold))?.text) ?? undefined
   if (m?.place !== 'box') return
@@ -770,8 +777,12 @@ export function naming(hands: Box, m: Mon): Element {
       ),
     ])
       .id('naming')
-      // A click elsewhere saves it as Enter does, and does its own.
-      .on_mouse_down_out((_e, cx) => (save(cx), cx.notify()))
+      // A click elsewhere saves it as Enter does, and does its own. Not one on Undo: a change saved now would end that. The
+      // second of a double click may come when Undo is gone.
+      .on_mouse_down_out((_e, cx) => {
+        if (!(ui.isOverUndo && (ui.isAgain || ui.stops.some(s => s.id === 'undo')))) save(cx)
+        cx.notify()
+      })
   )
 }
 
@@ -821,9 +832,9 @@ export function partners(hands: Box, { region, choices }: NonNullable<Desk['part
   const one = choices.find(c => c.species === s.partner)
   const first = region === 'kanto' && !desk.party.length ? 'first' : regionIn(desk, region)?.name
   const choice: Offer = {
-    label: one ? `Choose ${one.name}` : 'Pick one above',
+    label: one ? `Choose ${one.name}…` : 'Pick one above',
     ...(one ? {} : { off: 'Pick one of the three first.' }),
-    act: { do: 'partner', region, species: one?.species ?? '' },
+    set: { ask: 'partner' },
   }
   return [
     () =>
@@ -913,15 +924,19 @@ function right(hands: Box, m: MonDetail | undefined, a: Actions | undefined): El
   return side(ui, { paint: paintOf(m.types, ui.p.isDark), art, parts: below(hands, m, a!) })
 }
 
-const drag = (hands: Box): Dragging => {
+export const drag = (hands: Box): Dragging => {
   const { desk, s } = hands
-  const drop = (from: Spot, to: Spot) => dropOf(from.key, to, desk, Boolean(s.isTold))
+  // Another computer may have sent one of the three to the box meanwhile: dropped, that would swap it back in.
+  const isGone = ({ zone, key }: Spot) => zone === PARTY && monOf(desk, key)?.place === 'box'
+  const drop = (from: Spot, to: Spot) =>
+    isGone(from) || isGone(to) ? null : dropOf(from.key, to, desk, Boolean(s.isTold))
   return {
     picture(from) {
       const m = !hands.off && monOf(desk, from.key)
       if (!m) return null
       const { path, mark } = pictureFor(hands, m)
-      return path ?? `mods/pokemon/icons/${mark}.svg`
+      // '' too, for one that is there in a moment: without anything under the pointer nothing could be dragged.
+      return path || `mods/pokemon/icons/${mark}.svg`
     },
     canDrop: (from, to) => drop(from, to) !== null,
     onDrop: (from, to) => doDrop(hands, drop(from, to)),

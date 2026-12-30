@@ -92,7 +92,10 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | A bought ball flies; a miss gives it back, a hit uses it up                                    | balls:43, 46, 50                                                                             | balls-missed, balls-great-opens                      | ok        |
 | A fight: what a hit takes, what comes back; it walks on meanwhile                              | fight:135, 146, 147; fight.test:216; tests/herdr/fight.test:370                              | fight-hit-NN                                         | ok        |
 | Every species and form has its moves                                                           | fight.test:236                                                                               |                                                      | unit only |
+| Judgment and Multi-Attack are of the type of the form                                          | game/all-pokemon.test:100                                                                    |                                                      | unit only |
 | A move without effect costs nothing                                                            | tests/herdr/fight.test:387                                                                   |                                                      | unit only |
+| Where neither move works, a weak Struggle does; nowhere else                                   | game/all-pokemon.test:368; tests/herdr/fight.test:932                                        |                                                      | unit only |
+| A wild one whose moves do nothing hits back with that Struggle; no other answer changed        | game/all-pokemon.test:407; tests/herdr/fight.test:921                                        |                                                      | unit only |
 | Its name in red and its health over its head, theirs at their feet, never a figure or a chance | fight:113; tests/herdr/fight-signs.test                                                      | fight-moves, fight-super-effective                   | ok        |
 | One that would make a shiny or legendary one faint asks                                        | fight:221; tests/herdr/fight.test:792, 810                                                   | fight-asks                                           | ok        |
 | Its moves open by a click, and close; the menu behind the dots                                 | fight:139, 140, 158; tests/herdr/fight.test:825                                              | fight-super-effective, fight-menu                    | ok        |
@@ -157,6 +160,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | By level                                                                                  | evolve:105                     | evolve-rays-after                   | ok        |
 | A level of at least 30, for a way of the games that is not here                           | evolution.test:129             |                                     | unit only |
 | By a stone                                                                                | evolve:117                     | evolve-white                        | ok        |
+| Kubfu by the Scroll of Waters: Urshifu (Rapid Strike)                                     | game/all-pokemon.test:439      |                                     | unit only |
 | By a trade: the Linking Cord                                                              | evolve:155                     | evolve-cord                         | ok        |
 | By a trade with an item                                                                   | evolve:160                     | evolve-trade                        | ok        |
 | By friendship                                                                             | evolve:126                     | evolve-gradient                     | ok        |
@@ -175,7 +179,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Manual: told when it is ready                                                             | evolve:84                      | evolve-rays                         | ok        |
 | Auto                                                                                      | evolve:194, journey:124        | evolve-auto, journey-by-itself      | ok        |
 | Two ready at once: one after the other                                                    | evolution-screen-band.test:372 |                                     | unit only |
-| Asked for in a window: it plays over it, and Escape ends it at once                       | window-party:117, 124, 131     | party-evolves, party-evolves-middle | ok        |
+| Asked for in a window: it plays over it, and Escape ends it at once                       | window-party:154, 161, 168     | party-evolves, party-evolves-middle | ok        |
 | Not asked for, with a window open: it waits until that closes                             | evolution-screen-band.test:502 |                                     | unit only |
 | Asked for in a window during a crossing: it plays after it                                | evolution-screen-band.test:526 |                                     | unit only |
 | Asked for while an earlier one of the same Pokémon waits: both, in order, then it is told | evolution-screen-band.test:548 |                                     | unit only |
@@ -202,9 +206,9 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | ------------------------------------------------------------------ | --------------------------------- | -------------------------------------------- | --------- |
 | Opened by `pokemon.press shop` in a test                           | screens:54                        | screens-mart                                 | ok        |
 | Tab Stones                                                         | screens:66                        | screens-mart-tab-1                           | ok        |
-| Tab Hold items                                                     | screens:136                       | screens-mart-metal-coat                      | ok        |
+| Tab For evolving                                                   | screens:136                       | screens-mart-metal-coat                      | ok        |
 | Tab Special                                                        | screens:136                       | screens-mart-linking-cord                    | ok        |
-| Tab Other                                                          | screens:136                       | screens-mart-lucky-egg                       | ok        |
+| Tab Hold items                                                     | screens:136                       | screens-mart-lucky-egg                       | ok        |
 | Tab Tickets                                                        | screens:156                       | screens-tickets                              | ok        |
 | How many, Max, the buy, by mouse                                   | screens:64, 72, 66                | screens-mart-bought                          | ok        |
 | Tabs, rows, how many, the buy, x, by key                           | screens:104, 115, 117, 120, 173   | screens-mart-scrolled                        | ok        |
@@ -518,25 +522,28 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | The mod loaded again under it: the word typed and the change are kept       | windows:209, 210, 214                                                                             | windows-reloaded                    | ok        |
 | Light and dark, at once                                                     | windows:227, 231                                                                                  | windows-light-dex, windows-dark-dex | ok        |
 | Sailed while the Pokémon rest                                               | windows:255, 256                                                                                  | windows-sailed-at-rest              | ok        |
-| At rest nothing is drawn                                                    | windows:157, window-box:262, window-party:180, window-dex:287, window-mart:201, window-region:133 |                                     | ok        |
+| At rest nothing is drawn                                                    | windows:157, window-box:262, window-party:231, window-dex:287, window-mart:201, window-region:133 |                                     | ok        |
 
 ### Party
 
-| Feature                                                                  | Check                                | Capture                                                           | Result    |
-| ------------------------------------------------------------------------ | ------------------------------------ | ----------------------------------------------------------------- | --------- |
-| Chosen by keys; Make lead, and Undo by Cmd+Z                             | window-party:31, 36, 41, 45          | party-open, party-second, party-leads                             | ok        |
-| To the box, a free place, Undo from the line                             | window-party:50, 54                  | party-free                                                        | ok        |
-| Who takes its place is picked in the PC Box, and back                    | window-party:60, 64, 67, 70          | party-aim, party-swapped                                          | ok        |
-| Held item: taken, given                                                  | window-party:76, 88                  | party-gifts                                                       | ok        |
-| Nickname                                                                 | window-party:96, 100                 | party-name                                                        | ok        |
-| Release asks; Escape keeps it                                            | window-party:107, 110                | party-release                                                     | ok        |
-| Evolves after its question, over the window                              | window-party:113, 116, 119, 124      | party-evolve, party-evolves, party-evolved                        | ok        |
-| By a stone, with a wild one out too                                      | window-party:131, 132, 166, 169, 170 | party-evolves-middle                                              | ok        |
-| Its menu by a right click; to its Pokédex page and back                  | window-party:137, 140, 142           |                                                                   | ok        |
-| In a small window, in light, with one place free, on the first day       | window-party:178                     | party-small, party-small-name, party-light, party-room, party-new | ok        |
-| That a Rare Candy is gone for good is told on its tile before it is used | tests/herdr/view-party.test:235      |                                                                   | unit only |
-| What one holds is named whole on its tile, every item at any size        | tests/herdr/view-party.test:292      |                                                                   | unit only |
-| The ⋯ button by keys: Escape closes its menu alone                       | tests/herdr/tiles.test:123           |                                                                   | unit only |
+| Feature                                                                   | Check                                                         | Capture                                                           | Result    |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------- | --------- |
+| Chosen by keys; Make lead, and Undo by Cmd+Z                              | window-party:31, 36, 41, 45                                   | party-open, party-second, party-leads                             | ok        |
+| To the box, a free place, Undo from the line                              | window-party:50, 54                                           | party-free                                                        | ok        |
+| One dragged onto another: they change places, and Undo                    | window-party:61, 65; tests/herdr/view-box.test:961, 991, 1010 | party-drag, party-dragged, party-small-drag, party-light-drag     | ok        |
+| Who takes its place is picked in the PC Box, and back                     | window-party:71, 75, 78, 81                                   | party-aim, party-swapped                                          | ok        |
+| Undo with a nickname typed: the swap goes back, the name stays or is told | window-party:102, 103                                         | party-undo-name-p0, party-undone-name-p0, party-undone-name-b90   | ok        |
+| The first partner is asked about                                          | window-party:227                                              | party-sure                                                        | ok        |
+| Held item: taken, given                                                   | window-party:113, 125                                         | party-gifts                                                       | ok        |
+| Nickname                                                                  | window-party:133, 137                                         | party-name                                                        | ok        |
+| Release asks; Escape keeps it                                             | window-party:144, 147                                         | party-release                                                     | ok        |
+| Evolves after its question, over the window                               | window-party:150, 153, 156, 161                               | party-evolve, party-evolves, party-evolved                        | ok        |
+| By a stone, with a wild one out too                                       | window-party:168, 169, 211, 214, 215                          | party-evolves-middle                                              | ok        |
+| Its menu by a right click; to its Pokédex page and back                   | window-party:174, 177, 179                                    |                                                                   | ok        |
+| In a small window, in light, with one place free, on the first day        | window-party:223                                              | party-small, party-small-name, party-light, party-room, party-new | ok        |
+| That a Rare Candy is gone for good is told on its tile before it is used  | tests/herdr/view-party.test:236                               |                                                                   | unit only |
+| What one holds is named whole on its tile, every item at any size         | tests/herdr/view-party.test:300                               |                                                                   | unit only |
+| The ⋯ button by keys: Escape closes its menu alone                        | tests/herdr/tiles.test:123                                    |                                                                   | unit only |
 
 ### Pokédex
 
@@ -553,19 +560,19 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 
 ### PC Box
 
-| Feature                                                | Check                         | Capture                                 | Result    |
-| ------------------------------------------------------ | ----------------------------- | --------------------------------------- | --------- |
-| Found by name, swapped in by Enter, taken back by Undo | window-box:116, 125, 129      | window-box-preview, window-box-swapped  | ok        |
-| A party member's place given away                      | window-box:136, 141           | window-box-aim, window-box-aimed        | ok        |
-| Make lead, to the box, back into the party             | window-box:143, 145, 150      | window-box-room                         | ok        |
-| Nickname: refused, cancelled, kept until it is saved   | window-box:176, 179, 185, 187 | window-box-name, window-box-name-bad    | ok        |
-| Held item: taken, given; Everstone on and off          | window-box:205, 209, 213, 216 | window-box-item, window-box-everstone   | ok        |
-| Rare Candy                                             | window-box:223                | window-box-candy                        | ok        |
-| Release: Enter alone keeps it, a yes lets it go        | window-box:237, 242           | window-box-release, window-box-released | ok        |
-| Evolves by a stone, after its question                 | window-box:247, 250           | window-box-evolve, window-box-evolved   | ok        |
-| Shiny only, nothing found, all again                   | window-box:258, 261           | window-box-shiny, window-box-nothing    | ok        |
-| The first partner, with an empty box                   | window-box:328                | window-box-partner, window-box-first    | ok        |
-| Dragged onto one of the party                          | tests/herdr/view-box.test:891 |                                         | unit only |
+| Feature                                                | Check                         | Capture                                               | Result    |
+| ------------------------------------------------------ | ----------------------------- | ----------------------------------------------------- | --------- |
+| Found by name, swapped in by Enter, taken back by Undo | window-box:116, 125, 129      | window-box-preview, window-box-swapped                | ok        |
+| A party member's place given away                      | window-box:136, 141           | window-box-aim, window-box-aimed                      | ok        |
+| Make lead, to the box, back into the party             | window-box:143, 145, 150      | window-box-room                                       | ok        |
+| Nickname: refused, cancelled, kept until it is saved   | window-box:176, 179, 185, 187 | window-box-name, window-box-name-bad                  | ok        |
+| Held item: taken, given; Everstone on and off          | window-box:205, 209, 213, 216 | window-box-item, window-box-everstone                 | ok        |
+| Rare Candy                                             | window-box:223                | window-box-candy                                      | ok        |
+| Release: Enter alone keeps it, a yes lets it go        | window-box:237, 242           | window-box-release, window-box-released               | ok        |
+| Evolves by a stone, after its question                 | window-box:247, 250           | window-box-evolve, window-box-evolved                 | ok        |
+| Shiny only, nothing found, all again                   | window-box:258, 261           | window-box-shiny, window-box-nothing                  | ok        |
+| The first partner, with an empty box                   | window-box:331                | window-box-partner, window-box-sure, window-box-first | ok        |
+| Dragged onto one of the party                          | tests/herdr/view-box.test:904 |                                                       | unit only |
 
 ### Mart
 
@@ -611,10 +618,11 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | A misspelt name compares few of the 905 names                                                                     | members.test:566                                |         | unit only |
 | A screen that stands still is not drawn again                                                                     | menu:43, screens:59                             |         | ok        |
 | 10 pictures a second at work, 5 strolling, 3.3 asleep                                                             | beat.test:182, 215, 225, 370, 418               |         | unit only |
-| They walk in even steps, finer than a pixel; the landscape is drawn only when it changes, nobody who stands still | beat.test:371, 388, 403, 419, 423, walk.test:38 |         | unit only |
-| Nobody jumps who stops, falls asleep or is pushed by the edge                                                     | walk.test:63                                    |         | unit only |
-| What goes with a Pokémon keeps its place on it, and a click meets who is seen there, between two pixels too       | beat.test:235, walk.test:85, 105                |         | unit only |
+| They walk in even steps, finer than a pixel; the landscape is drawn only when it changes, nobody who stands still | beat.test:371, 388, 403, 419, 423, walk.test:48 |         | unit only |
+| Nobody jumps who stops, falls asleep or is pushed by the edge                                                     | walk.test:73                                    |         | unit only |
+| What goes with a Pokémon keeps its place on it, and a click meets who is seen there, between two pixels too       | beat.test:235, walk.test:98, 118                |         | unit only |
 | Sharp at any zoom: a picture is shown as large as its file                                                        | sheets.test:187                                 |         | unit only |
+| They keep apart where there is room, one to six of any size, at the campfire too; else a part of each shows       | walk.test:160, 181, 193                         |         | unit only |
 | A part that Herdr stopped drawing is drawn again                                                                  | beat.test:411                                   |         | unit only |
 | 20 a second while a ball flies, moved between them by Herdr; 600 ms also where timers are late                    | beat.test:324, 354, pictures.test:74            |         | unit only |
 | CPU: a visitor and balls, told without a limit                                                                    | cpu-catch                                       |         | to run    |

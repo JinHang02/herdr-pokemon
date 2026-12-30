@@ -124,7 +124,7 @@ test(
     await until($, () => evolvesAt(w.saveNow()) === 36 && w.toasts.length > 0)
     expect(w.saveNow().party[0]).toMatchObject({ species: 'charmeleon', evolutions: 1, next: [lv('charizard', 36)] })
     expect(w.saveNow().dex.charmeleon?.seen).toBe(1)
-    expect(w.toasts).toEqual(['What? Charmander evolved into Charmeleon!'])
+    expect(w.toasts).toEqual(['Charmander evolved into Charmeleon!'])
     expect(await cmd($, 'pokemon', 'party')).toMatch(/Charmeleon +Lv 16 /)
   },
 )
@@ -174,7 +174,7 @@ test('/pokemon-play brings a wild Pokémon and shows the sky it is asked for', K
   const w = await begin($, on, { ...emptySave(), party: [member('pikachu')] })
   await mountBand($)
   expect(await cmd($, 'pokemon-play', 'wild')).toMatch(/^A wild .+ wanders by\.$/)
-  expect(w.toasts.some(t => /^(✨ Shiny! )?A wild .+! Click it to throw a ball\.$/.test(t))).toBe(true)
+  expect(w.toasts.some(t => /^(✨ Shiny! )?Wild .+! Click it to throw a ball\.$/.test(t))).toBe(true)
   expect(await cmd($, 'pokemon-play', 'night')).toBe('Showing night for 15 seconds.')
   expect(await cmd($, 'pokemon-play', 'dusk lake')).toBe('Showing dusk lake for 15 seconds.')
   expect(await cmd($, 'pokemon-play', 'mountains')).toBe('Showing mountains for 15 seconds.')
@@ -421,7 +421,7 @@ test(
     net.speciesStall = new Promise<void>(resolve => (open = resolve))
     const said = cmd($, 'pokemon-play', 'wild newmon')
     for (let i = 0; i < 60; i++) await w.clock.advance(50)
-    expect(w.toasts.filter(t => t.includes('A wild '))).toEqual([])
+    expect(w.toasts.filter(t => t.includes('Wild '))).toEqual([])
     net.speciesStall = undefined
     open()
     await said
@@ -441,8 +441,8 @@ test('a Poké Ball thrown at a sure catch: it joins the party with ◓, and the 
   expect(lv).toBeGreaterThan(2)
   expect(w.toasts.map(t => t.replace(/✨ Shiny!? /, ''))).toEqual(
     expect.arrayContaining([
-      `A wild Caterpie, Lv ${lv}! Click it to throw a ball.`,
-      `Gotcha! Caterpie (Lv ${lv}) was caught! It joined your party.`,
+      `Wild Caterpie, Lv ${lv}! Click it to throw a ball.`,
+      `Gotcha! Caterpie (Lv ${lv}) joined your party.`,
     ]),
   )
   expect(w.saveNow().party[1]).toMatchObject({ isCaught: true })
@@ -532,7 +532,7 @@ test(
       if (colorsIn(w.band.cells).has(BALL_RED)) flew = true
     }
     expect(flew).toBe(false)
-    expect(w.toasts).toContain("There's no more room in your PC Box! Your party is full too. Make room in the PC Box.")
+    expect(w.toasts).toContain('No room: your party and PC Box are full.')
     expect(await cellIn(aim, CYAN)).not.toBeNull()
     expect(w.saveNow().box).toHaveLength(960)
     expect(w.saveNow().dex.caterpie?.caught).toBeUndefined()
@@ -541,9 +541,7 @@ test(
     const again = await seenIn(w, aim, CYAN)
     await lucky(() => aim.pointer({ type: 'down', ...again, button: 'left' }))
     await seen(w, () => w.toasts.find(t => t.startsWith('Gotcha')) ?? null)
-    expect(
-      w.toasts.some(t => /^Gotcha! (✨ Shiny )?Caterpie \(Lv [3-6]\) was caught! It was sent to the PC Box\.$/.test(t)),
-    ).toBe(true)
+    expect(w.toasts.some(t => /^Gotcha! (✨ Shiny )?Caterpie \(Lv [3-6]\) went to the PC Box\.$/.test(t))).toBe(true)
     expect(w.saveNow().box).toHaveLength(960)
   },
 )
@@ -556,7 +554,7 @@ test(
     await lucky(() => aim.pointer({ type: 'down', ...cell, button: 'left' }))
     await w.clock.advance(100)
     w.store.set('save', { ...w.saveNow(), box: boxOf(960) })
-    await seen(w, () => w.toasts.find(t => t.startsWith("There's no more room")) ?? null)
+    await seen(w, () => w.toasts.find(t => t.startsWith('No room: ')) ?? null)
     expect(w.toasts.some(t => t.startsWith('Gotcha'))).toBe(false)
     for (let i = 0; i < 30; i++) await w.clock.advance(50)
     expect(await cellIn(aim, CYAN)).not.toBeNull()
@@ -627,7 +625,7 @@ test(
     await cmd($, 'pokemon-play', 'wild caterpie')
     open()
     await slow
-    expect(w.toasts.filter(t => t.includes('A wild '))).toEqual([
+    expect(w.toasts.filter(t => t.includes('Wild '))).toEqual([
       expect.stringMatching(/Caterpie, Lv [3-6]! Click it to throw a ball\.$/),
     ])
     expect(w.saveNow().dex.mewtwo).toBeUndefined()
@@ -675,7 +673,7 @@ test(
     expect(await cmd($, 'pokemon-play', 'wild caterpie')).toBe('A wild Caterpie wanders by.')
     expect(await cmd($, 'pokemon-play', 'wild')).toBe('Caterpie is still here.')
     expect(await cmd($, 'pokemon-play', 'wild mewtwo')).toBe('Caterpie is still here.')
-    expect(w.toasts.filter(t => t.includes('A wild '))).toHaveLength(1)
+    expect(w.toasts.filter(t => t.includes('Wild '))).toHaveLength(1)
     expect(w.saveNow().dex.mewtwo).toBeUndefined()
   },
 )
@@ -700,7 +698,7 @@ test(
     const band = await mountBand($)
     await w.clock.advance(500)
     expect(await cmd($, 'pokemon-play', 'wild')).toMatch(/^A wild .+ wanders by\.$/)
-    expect(w.toasts.some(t => /^(✨ Shiny! )?A wild .+! Click it to throw a ball\.$/.test(t))).toBe(true)
+    expect(w.toasts.some(t => /^(✨ Shiny! )?Wild .+! Click it to throw a ball\.$/.test(t))).toBe(true)
     const rustle = [0x8fe36a, 0x6fcf4f]
     let rustled = false
     for (let i = 0; i < 35; i++) {
@@ -780,7 +778,7 @@ test('two of one species: only the one due evolves, and the other keeps its ever
     ['calm', 'charmeleon', true],
     ['due', 'charizard', false],
   ])
-  expect(w.toasts).toEqual(['What? Charmeleon evolved into Charizard!'])
+  expect(w.toasts).toEqual(['Charmeleon evolved into Charizard!'])
 })
 
 test('dropping an everstone evolves a Pokémon already past its level', KIT, async ($, on) => {
@@ -1478,7 +1476,7 @@ test(
       ['a', 'charmeleon', false],
       ['e', 'charmeleon', true],
     ])
-    expect(w.toasts).toEqual(['What? Charmander evolved into Charmeleon!', 'What? Pikachu evolved into Raichu!'])
+    expect(w.toasts).toEqual(['Charmander evolved into Charmeleon!', 'Pikachu evolved into Raichu!'])
   },
 )
 
@@ -1519,8 +1517,8 @@ test('a slow party refresh in flight never draws over an evolution', KIT, async 
   for (let i = 0; i < 20 && w.saveNow().party[0]?.species !== 'raichu'; i++) await w.clock.advance(100)
   expect(w.saveNow().party.map(m => m.species)).toEqual(['raichu', 'eevee'])
   // The toast doesn't wait for the stalled download, only for the evolution's screen to end.
-  for (let i = 0; i < 120 && !w.toasts.includes('What? Pikachu evolved into Raichu!'); i++) await w.clock.advance(100)
-  expect(w.toasts).toContain('What? Pikachu evolved into Raichu!')
+  for (let i = 0; i < 120 && !w.toasts.includes('Pikachu evolved into Raichu!'); i++) await w.clock.advance(100)
+  expect(w.toasts).toContain('Pikachu evolved into Raichu!')
   net.stall = undefined
   release()
   for (let i = 0; i < 40; i++) await w.clock.advance(500)
@@ -1546,7 +1544,7 @@ test('Pancham evolves at Lv 32 only with a Dark-type in the party', KIT, async (
   expect(await cmd($, 'pokemon', 'party')).toContain('evolves at Lv 32 with a Dark-type in the party')
   await cmd($, 'pokemon', 'add umbreon')
   await until($, () => w.saveNow().party[0]?.species === 'pangoro' && w.toasts.length > 0)
-  expect(w.toasts).toEqual(['What? Pancham evolved into Pangoro!'])
+  expect(w.toasts).toEqual(['Pancham evolved into Pangoro!'])
 })
 
 test(
@@ -1564,7 +1562,7 @@ test(
     )
     await commit($)
     await until($, () => w.toasts.length === 1)
-    expect(w.toasts).toEqual(['What? Nincada evolved into Ninjask! Shedinja joined your party!'])
+    expect(w.toasts).toEqual(['Nincada evolved into Ninjask! Shedinja joined your party!'])
     expect(w.saveNow().party.map(m => m.species)).toEqual(['ninjask', 'shedinja'])
     // Ninjask's XP from this session's ledger comes along: the same level.
     expect(w.partyNow().map(m => level(m.xp))).toEqual([20, 20])
@@ -1601,7 +1599,7 @@ test('Pancham counts an Alolan Rattata as the Dark-type it is', KIT, async ($, o
   await until($, () => w.saveNow().party.every(m => m.next !== undefined))
   await commit($)
   await until($, () => w.saveNow().party[0]?.species === 'pangoro' && w.toasts.length > 0)
-  expect(w.toasts).toEqual(['What? Pancham evolved into Pangoro!'])
+  expect(w.toasts).toEqual(['Pancham evolved into Pangoro!'])
 })
 
 test('a plain Rattata is no Dark-type: Pancham waits', KIT, async ($, on) => {
@@ -1629,7 +1627,7 @@ test('with a full party, Shedinja goes to the PC Box', KIT, async ($, on) => {
   await until($, () => w.saveNow().party[0]?.next !== undefined)
   await commit($)
   await until($, () => w.toasts.length === 1)
-  expect(w.toasts).toEqual(['What? Nincada evolved into Ninjask! Shedinja went to the PC Box.'])
+  expect(w.toasts).toEqual(['Nincada evolved into Ninjask! Shedinja went to the PC Box.'])
   expect(w.saveNow().box?.map(m => m.species)).toEqual(['shedinja'])
 })
 
@@ -1649,7 +1647,7 @@ test('with a full party and a full PC Box, Nincada still evolves, and Shedinja s
   await commit($)
   await until($, () => w.toasts.length === 1)
   expect(w.toasts).toEqual([
-    "What? Nincada evolved into Ninjask! Shedinja didn't come along: there's no more room in your PC Box.",
+    "Nincada evolved into Ninjask! Shedinja didn't come along: there's no more room in your PC Box.",
   ])
   expect(w.saveNow().party[0]?.species).toBe('ninjask')
   expect(w.saveNow().box).toHaveLength(960)
@@ -1744,7 +1742,7 @@ test('holding: one item each, a new one sends the old back to the Bag; take puts
     'Pikachu is now holding a Soothe Bell. Its Lucky Egg went back to your Bag.',
   )
   expect(w.saveNow().bag).toEqual({ 'lucky-egg': 1 })
-  expect(await cmd($, 'pokemon', 'bag')).toContain('  Held        Pikachu holds a Soothe Bell')
+  expect(await cmd($, 'pokemon', 'bag')).toContain('  Held          Pikachu holds a Soothe Bell')
   expect(await cmd($, 'pokemon', 'take pikachu')).toBe("Pikachu's Soothe Bell went back to your Bag.")
   expect(await cmd($, 'pokemon', 'take pikachu')).toBe("Pikachu isn't holding anything.")
   expect(w.saveNow().bag).toEqual({ 'lucky-egg': 1, 'soothe-bell': 1 })
@@ -1768,9 +1766,9 @@ test(
     await cmd($, 'pokemon', 'party')
     expect(await cmd($, 'pokemon', 'bag')).toContain(
       [
-        '  Held        Pikachu holds a Lucky Egg',
-        '              Eevee (box) holds a Soothe Bell',
-        '              Pikachu (box) holds a Metal Coat',
+        '  Held          Pikachu holds a Lucky Egg',
+        '                Eevee (box) holds a Soothe Bell',
+        '                Pikachu (box) holds a Metal Coat',
       ].join('\n'),
     )
     expect(await cmd($, 'pokemon', 'take eevee')).toBe("Eevee's Soothe Bell went back to your Bag.")
@@ -1908,7 +1906,7 @@ test('time together brings friendship evolutions: Pichu becomes Pikachu after 10
   expect(w.saveNow().party[0]?.species).toBe('pichu')
   await w.clock.advance(180_000)
   await until($, () => w.saveNow().party[0]?.species === 'pikachu')
-  expect(w.toasts).toEqual(['What? Pichu evolved into Pikachu!'])
+  expect(w.toasts).toEqual(['Pichu evolved into Pikachu!'])
   expect(w.saveNow().dex.pikachu?.caught).toBe(1)
   expect(await cmd($, 'pokemon', 'party')).toContain('together 10h')
 })
@@ -2453,7 +2451,8 @@ test('a bare /pokemon buy lists the Mart by tab with prices and the balance', KI
   await begin($, on, { ...emptySave(), party: [member('pikachu')] })
   const text = await cmd($, 'pokemon', 'buy')
   expect(text.split('\n')[0]).toBe('PokéMart · ₽3,000')
-  for (const tab of ['Stones', 'Hold items', 'Special', 'Other']) expect(text).toContain(`  ${tab.padEnd(10)}  `)
+  for (const tab of ['Stones', 'For evolving', 'Special', 'Hold items', 'Other'])
+    expect(text).toContain(`  ${tab.padEnd(12)}  `)
   expect(text).toContain('Fire Stone ₽3,000')
   expect(text).toContain('Rare Candy ₽4,800')
   expect(text).not.toContain('Everstone')
@@ -2476,9 +2475,7 @@ test(
     await cmd($, 'pokemon', 'party')
     await mountBand($)
     expect(await cmd($, 'pokemon-play', 'wild')).toBe('A wild Caterpie wanders by.')
-    expect(w.toasts.some(t => /^(✨ Shiny! )?A wild Caterpie, Lv [3-6]! Click it to throw a ball\.$/.test(t))).toBe(
-      true,
-    )
+    expect(w.toasts.some(t => /^(✨ Shiny! )?Wild Caterpie, Lv [3-6]! Click it to throw a ball\.$/.test(t))).toBe(true)
   },
 )
 
@@ -2492,7 +2489,7 @@ test('a visitor the timer brings comes from the weighted draw too', { timeoutMs:
     await w.clock.advance(60_000)
   }
   expect(w.toasts.filter(t => /! Click it to throw a ball\.$/.test(t))).toEqual([
-    expect.stringMatching(/^(✨ Shiny! )?A wild Caterpie, Lv [3-6]! Click it to throw a ball\.$/),
+    expect.stringMatching(/^(✨ Shiny! )?Wild Caterpie, Lv [3-6]! Click it to throw a ball\.$/),
   ])
 })
 
@@ -2534,7 +2531,7 @@ test(
       await w.clock.advance(5_000)
     }
     expect(came().length).toBe(100)
-    const water = came().filter(t => WATER.some(n => t.includes(`wild ${displayName(n)}, Lv `))).length
+    const water = came().filter(t => WATER.some(n => t.includes(`Wild ${displayName(n)}, Lv `))).length
     expect(water).toBeGreaterThanOrEqual(60)
     expect(came().every(t => FILLER.every(f => !t.includes(f.name)))).toBe(true)
   },

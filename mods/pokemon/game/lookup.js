@@ -1,6 +1,6 @@
 import { ITEMS } from './items.js'
                                    
-import { speciesName } from './save.js'
+import { displayName, formName, speciesName } from './save.js'
 
                                                        
 
@@ -99,8 +99,10 @@ function indexed(list           ) {
       longestForm = Math.max(longestForm, words.length)
       for (const w of words) formWords.add(w)
       const pick = pickOf(list, dex, form)
-      const name = spell(pick).replace(/ /g, '')
-      if (!joined.has(name)) joined.set(name, pick)
+      for (const text of [spell(pick), slug(displayName(p.name, form))]) {
+        const name = text.replace(/[ -]/g, '')
+        if (!joined.has(name)) joined.set(name, pick)
+      }
     }
   })
   return { at, joined, formWords, longest, longestForm }
@@ -170,7 +172,8 @@ function exact(list           , words          )              {
       if (!found) continue
       const rest = [...words.slice(0, at), ...words.slice(at + len)].map(w => ADJECTIVES[w] ?? w)
       if (rest.length === 0) return pickOf(list, dex)
-      const form = found.forms.find(f => f !== 'regular' && sameWords(f.split('-'), rest))
+      const isIt = (f        ) => [f, slug(formName(f))].some(text => sameWords(text.split('-'), rest))
+      const form = found.forms.find(f => f !== 'regular' && isIt(f))
       if (form) return pickOf(list, dex, form)
     }
   return null
@@ -201,7 +204,7 @@ function closestPick(list           , words          , typed = words.join(' ')) 
         const label = speciesName(found.name)
         const asTyped = typedOutside(typed, words, at, at + len) ?? rest.join(' ')
         failure ??= forms.length
-          ? `${label} has no "${asTyped}" form. Try: ${forms.join(', ')}.`
+          ? `${label} has no "${asTyped}" form. Try: ${forms.map(toldForm).join(', ')}.`
           : `${label} has no other forms.`
       }
   return failure ?? `No Pokémon called "${typed}".`
@@ -271,7 +274,9 @@ export function guessItem(
 
 // The words that pick `p` exactly: "charizard mega x". A party member, which has no dex number, spells the same way.
 export const spell = (p                                      ) =>
-  [p.species, ...(p.form === 'regular' ? [] : [p.form])].join(' ').replace(/-/g, ' ')
+  [p.species, ...(p.form === 'regular' ? [] : [toldForm(p.form)])].join(' ').replace(/-/g, ' ')
+// Of Rapid Strike Urshifu the sprites have only the giant one.
+const toldForm = (form        ) => form.replace('-gmax', '')
 
 // Any species; now and then one of its alternate forms.
 export function randomPick(list           , rand = Math.random)       {

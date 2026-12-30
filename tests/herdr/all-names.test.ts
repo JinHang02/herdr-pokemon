@@ -33,7 +33,7 @@ const MADE: { [key in Exclude<keyof typeof wording, 'stop'>]: (n: string) => str
   releaseAsked: n => [wording.releaseAsked(n, 'Lv 5, party', 'eevee')],
   giving: n => [wording.giving('Fire Stone', n, 'in a moment')],
   evolving: n => [wording.evolving(n, 'in a moment')],
-  ready: n => [wording.ready(n, true, ' Click it in the strip, then EVOLVE.'), wording.ready(n, false, '')],
+  ready: n => [wording.ready(n, true, ' Click it, then EVOLVE.'), wording.ready(n, false, '')],
   alreadyEvolved: n => [wording.alreadyEvolved(n)],
   leftParty: n => [wording.leftParty(n), wording.leftParty(n, 'Fire Stone')],
   pickEvolution: n => [wording.pickEvolution(n, `${n} or ${n}`, 'eevee')],
@@ -46,16 +46,15 @@ const MADE: { [key in Exclude<keyof typeof wording, 'stop'>]: (n: string) => str
   previewWaits: n => [wording.previewWaits(n, wording.intoWhat(n, n, 'classic'))],
   preview: n => [wording.preview(n, n)],
   evolved: n => [wording.evolved(n, n, ` ${n} joined your party!`)],
-  nowEvolved: n => [wording.nowEvolved(n, n, '')],
   isEvolving: n => [wording.isEvolving(n)],
   cantEvolveNow: n => [wording.cantEvolveNow(n, 'No answer.')],
   notKept: n => [wording.notKept(n)],
   caughtOne: n =>
-    [' It joined your party.', ' It was sent to the PC Box.', ''].map(where =>
-      wording.caughtOne({ name: n, level: 5, isShiny: true, where, ball: ' That was your last Net Ball.' }),
+    ['joined your party', 'went to the PC Box', 'was caught'].map(where =>
+      wording.caughtOne({ name: n, level: 5, isShiny: true, where, ball: ' Last Net Ball used.' }),
     ),
   ranOffTo: n => [wording.ranOffTo(n, 'Kanto')],
-  outOfTheBall: n => [wording.outOfTheBall(n, true, ''), wording.outOfTheBall(n, false, ' Click it to try again.')],
+  outOfTheBall: n => [wording.outOfTheBall(n, true, ''), wording.outOfTheBall(n, false, ' Click it again.')],
   rests: n => [wording.rests(n, n)],
   noEffect: n => [wording.noEffect(n)],
   usedMove: n => [wording.usedMove(n, 'Tackle')],
@@ -64,7 +63,7 @@ const MADE: { [key in Exclude<keyof typeof wording, 'stop'>]: (n: string) => str
   onlyResting: n => [wording.onlyResting(n)],
   gone: n => [wording.gone({ name: n })],
   xpEach: n => [wording.xpEach(n, 5)],
-  noXp: n => [wording.noXp(n, 'you called it with a command.')],
+  noXp: n => [wording.noXp(n, 'a command called it.')],
   xpLater: n => [wording.xpLater(n)],
   xpCame: n => [wording.xpCame(n, 5)],
   levelled: n => [wording.levelled(n, 5)],
@@ -130,7 +129,7 @@ test('every message with a name in it, for every species and form', () => {
       const said = [
         ...Object.values(MADE).flatMap(make => make(n)),
         askText({ name: n, level: 100, ball: 'a ball' }),
-        askText({ name: n, level: 1, isShiny: true, ball: 'an Ultra Ball', lead: n, better: 'a Net Ball' }),
+        askText({ name: n, level: 1, isShiny: true, ball: 'an Ultra Ball', lead: n, better: 'Net Ball' }),
         askText({ name: n, level: 7, ball: 'a Poké Ball', lead: n, waits: 'Net Ball waits for Bug and Water types' }),
       ]
       count = said.length

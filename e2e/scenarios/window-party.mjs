@@ -53,6 +53,17 @@ export default async function (box) {
   await ask('press', 'undo')
   await isSaved(() => order() === 'p0,p1,p2')
 
+  // One held over another: told before, done when it is let go, and Undo.
+  await idle(d => d.parts.includes('p2'))
+  await ask('hold', 'p2,p0')
+  await look('drag')
+  await ask('letgo', 'now')
+  await isSaved(() => order() === 'p2,p1,p0')
+  await idle(d => d.line.canUndo && d.s.at === 'p2' && d.line.text.endsWith(' leads the party now.'))
+  await look('dragged')
+  await ask('press', 'undo')
+  await isSaved(() => order() === 'p0,p1,p2')
+
   // Who takes its place is picked in the PC Box; the way back leads here.
   await idle(d => d.parts.includes('p2'))
   await ask('press', 'p2')
@@ -68,6 +79,32 @@ export default async function (box) {
   await look('swapped')
   await ask('press', 'undo')
   await isSaved(() => order() === 'p0,p1,p2')
+
+  // The same with a nickname typed, for one that stays and for one that goes back to the box.
+  for (const id of ['p0', 'b90']) {
+    await idle(d => d.parts.includes('p2'))
+    await ask('press', 'p2')
+    await ask('press', 'aim')
+    await desk(d => d.tab === 'box' && d.at === 'list')
+    await ask('choose', 'b90')
+    await ask('press', 'swap-2')
+    await isSaved(() => order() === 'p0,p1,b90')
+    await idle(d => d.line.canUndo)
+    await ask('press', 'back')
+    await desk(d => d.tab === 'party' && d.parts.includes('b90') && d.line.canUndo)
+    await ask('press', id)
+    await more()
+    await ask('key', 'enter')
+    await desk(d => d.at === 'name')
+    await type('Bean')
+    await look(`undo-name-${id}`)
+    await ask('press', 'undo')
+    await isSaved(() => order() === 'p0,p1,p2')
+    await idle(d => (id === 'p0' ? d.s.name === 'Bean' && d.at === 'name' : /nickname wasn't saved/.test(d.toast)))
+    await look(`undone-name-${id}`)
+    assert.ok(![...saved().party, ...saved().box].some(m => m.nickname === 'Bean'))
+    if (id === 'p0') await ask('key', 'escape')
+  }
 
   // What it holds: taken, and given again from what is in the Bag.
   await idle(d => d.parts.includes('p2'))
@@ -143,6 +180,10 @@ export default async function (box) {
 
   await resize('small')
   await look('small')
+  await ask('hold', 'p2,p1')
+  await look('small-drag')
+  await ask('key', 'escape')
+  await ask('letgo', 'now')
   await more()
   await look('small-more')
   await ask('key', 'enter')
@@ -151,6 +192,10 @@ export default async function (box) {
   await resize('normal')
   await light()
   await look('light')
+  await ask('hold', 'p2,p0')
+  await look('light-drag')
+  await ask('key', 'escape')
+  await ask('letgo', 'now')
 
   await anew(SAVES.roomInParty)
   await look('room')
@@ -177,5 +222,11 @@ export default async function (box) {
   await anew(SAVES.newPlayer)
   await desk(d => d.parts.some(id => id.startsWith('partner')))
   await look('new')
+  await ask('press', 'partner-squirtle')
+  await ask('press', 'partner')
+  await desk(d => d.question === 'Choose Squirtle?')
+  await look('sure')
+  await ask('press', 'keep')
+  await desk(d => !d.question)
   await w.rests()
 }

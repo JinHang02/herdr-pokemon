@@ -4,16 +4,22 @@
 
 - Pokémon Journey as a mod for the Herdr desktop app, from [the one for Claude Code](https://github.com/JinHang02/claude-code-pokemon): the strip under the terminals, every screen and every command.
 - Your party, the Pokédex, the PC Box, the Mart and a map of the regions have a window of their own. Menu on the strip opens into the five, and stays open for a moment when the pointer slips off. A right click on the Poké Ball, the palette and `dex`, `box` and `mart` in the command box open them too. It works by mouse and by keys, with links from one to the next and back.
-- The Party window shows your three with all you can do with each. An evolution you ask for in a window plays over it.
+- The Party window shows your three with all you can do with each. Drag one onto another, and they change places. An evolution you ask for in a window plays over it.
 - The five windows and the small ones show pictures and tiles where they had sentences. Nickname, Everstone, Pokédex and Release are behind a ⋯ button.
+- In the Mart and the Bag, **For evolving** has what makes a Pokémon evolve, next to **Stones** and **Special**, and **Hold items** has the Lucky Egg and the Soothe Bell, which it goes on holding.
+- In the light theme the shapes of Pokémon not seen yet are darker and easier to make out.
+- A friendship still to be made is written as so much of 100% on the tile that shows how one evolves.
 - How rare a Pokémon is shows in the Pokédex and in `dex`: Common, Uncommon, Rare, Legendary, Mythical or Ultra Beast.
 - A Pokédex page says whether the Pokémon can come now, and shows its landscapes and best times.
 - Your money stands at the right of the strip, with what you just earned beside it.
-- In the PC Box window you find a Pokémon by its name or nickname and swap it into the party by a click, a key or a drag. In a window's search, Enter goes to the first one found. Undo takes back the last swap or move.
+- In the PC Box window you find a Pokémon by its name or nickname and swap it into the party by a click, a key or a drag. In a window's search, Enter goes to the first one found. Undo takes back the last swap or move, also while a nickname is typed, which it doesn't save.
 - The Pokédex window shows how far each region is, the family of each Pokémon and how it evolves, and where to look for one you miss. The Mart shows what an item does for yours. The map has the tickets, the crossing and the first partners.
 - The windows have large pictures of Pokémon and items, loaded when they are first seen, 100 MB at most. All 48 items have their real pictures.
 - Fight a wild Pokémon before you throw: click one of yours, and its moves come up over it. The wild one's name, level and health go with it over its head. It hits back, levels and types decide how much a hit takes, and the lower its health, the easier it is to catch: at full health it is harder than before. A fight keeps it on the strip for longer. Before a hit that would make a shiny, Legendary, Mythical or Ultra Beast one faint the game asks. Yours are well again as soon as it is gone; when all of them have fainted, it gets away.
-- Defeating a wild Pokémon that came by itself gives each of your party as many XP as its level, and no ₽. A catch gives none, and neither does one you called with a command.
+- When neither move of your Pokémon can hurt the wild one, its second move is Struggle: very weak, but it hurts every type. A wild one does the same, so it answers every hit.
+- Silvally has Multi-Attack, of the type of its form, as Arceus has Judgment.
+- Kubfu with the Scroll of Waters becomes Urshifu (Rapid Strike), of the types Fighting and Water, with moves of its own and the picture of its giant form. One you have evolved already stays as it is.
+- Defeating a wild Pokémon that came by itself gives each of your party as many XP as its level, half again with a Lucky Egg, and no ₽. A catch gives none, and neither does one you called with a command.
 - Better balls: the Mart sells Great, Ultra, Net, Dusk and Timer Balls, and the Poké Ball stays free. Once you own one, while a wild Pokémon is out, the sign in the money's place shows the ball that flies next; point at it to see your other balls, and click one to use it. A ball that misses comes back, one that would do no better than the free one stays in the Bag, and each computer of a shared party keeps its own choice.
 - While a wild Pokémon is out, the game shows one message at a time. What nobody had time to read comes once it is gone.
 - Wild Pokémon come at a level that fits them, no longer all at Lv 1: a Pidgey at 6 to 16, a Venusaur at 32 to 42, a Mewtwo at 50 to 60. The message says it as one appears and as it is caught. A first partner starts at Lv 5. Those you have are lifted once to a level their kind comes with: nobody goes down, evolves or earns ₽ by it. A partner you chose in a region, and others of its kind caught with a ball, are lifted to Lv 5.
@@ -37,6 +43,8 @@
 - A shiny Pokémon stays shiny when the site with the pictures is busy, and the message says so and to try again in a minute.
 - A Poké Ball flies, falls and wobbles smoothly, and a wild Pokémon steps out, breaks free and runs the same way: Herdr moves them between the game's pictures, of which a throw now has 20 a second instead of 10.
 - Your Pokémon walk in small even steps instead of a whole pixel at a time, and hop in a curve.
+- Your Pokémon keep a little apart, so that a click reaches the one you mean. On a strip too narrow for all of them they overlap in part.
+- The messages about what happens on the strip are shorter, to cover less of it.
 - The strip is as sharp at any zoom of Herdr as at the normal one, where its pixels blended.
 - The ball wobbles on until the catch is saved, so "Gotcha!" is always true, and a catch that can't be saved gives the Pokémon back.
 - A thrown ball flies at once, and a visitor can be aimed at as soon as it stands still, however slow the network is.

@@ -57,6 +57,18 @@ export function longName(mon     , desk      , among                 = desk.part
 export const nameAmong = (mon     , desk      ) =>
   desk.party.some(m => m.id !== mon.id && named(m) === named(mon)) ? longName(mon, desk) : named(mon)
 
+/** Asked before the first partner is chosen, wherever that is. */
+export function partnerQuestion({ partner }      , species                    )                  {
+  const one = partner?.choices.find(c => c.species === species)
+  if (!one) return null
+  return {
+    title: `Choose ${one.name}?`,
+    text: 'You choose once. The other two can still turn up in the wild.',
+    keep: 'Not yet',
+    yes: `Choose ${one.name}`,
+    act: { do: 'partner', region: partner .region, species: one.species },
+  }
+}
 /** Asked before one evolves. `becomes`: into what, in a sentence. */
 export const evolveQuestion = (
   { id, name, isShiny, species, form, held }     ,
@@ -268,6 +280,7 @@ export function undoOff(undo     , desk      )                {
     return place && m.place !== place ? `Can't undo: ${named(m)} has moved since.` : null
   }
   if (undo.do === 'swap') return isAt(undo.out, 'party') ?? isAt(undo.in, 'box')
+  if (undo.do === 'switch') return isAt(undo.up, 'party') ?? isAt(undo.down, 'party')
   return 'id' in undo && undo.do !== 'buy' ? isAt(undo.id, undo.do === 'move' ? undo.was : undefined) : null
 }
 
@@ -337,7 +350,8 @@ const notMade = (act     ) =>
   act.do === 'name' && act.name
     ? `The nickname ${act.name} was not saved.`
     : `The next ${NOUNS[act.do] ?? 'change'} was not made.`
-const idsOf = (act     ) => (act.do === 'swap' ? [act.out, act.in] : 'id' in act ? [act.id] : [])
+const idsOf = (act     ) =>
+  act.do === 'swap' ? [act.out, act.in] : act.do === 'switch' ? [act.up, act.down] : 'id' in act ? [act.id] : []
 
 /** Outlives the window: closed and opened again, everyone is where they were. */
 export class Windows {
@@ -756,6 +770,8 @@ export class Windows {
     if (!this.undo || !this.desk || this.doing || this.off) return
     // Right after an answer the window may not have taken the change in yet.
     const text = undoOff(this.undo.act, this.around.desk() ?? this.desk)
+    // It stays typed, unsaved, and the keyboard with it.
+    if (this.s.name !== undefined) this.focus = 'name'
     if (!text) return void this.act(this.undo.act, true)
     this.undo = null
     this.tell(text, true)
@@ -872,7 +888,7 @@ export class Windows {
     if (!was) return this.open(this.goal ?? { to: this.tab })
     const { at } = this.s
     const [keys, isEmpty] = [keysOf(this.groups), !keysOf(this.listed).length]
-    this.check(was)
+    const lost = this.check(was)
     this.listed = this.view.list(this.s, desk)
     this.groups = steady(this.groups, this.listed)
     // Whom the person sent to the box, out of sight there by a filter or the search.
@@ -885,7 +901,7 @@ export class Windows {
           goal: { to: 'box', at: hidden.id },
           tab: 'box',
         }
-      : (this.evolved(was, desk) ?? newsOf(was, desk, id => this.isMine(id) || (id === at && !this.s.at)))
+      : (lost ?? this.evolved(was, desk) ?? newsOf(was, desk, id => this.isMine(id) || (id === at && !this.s.at)))
     if (news && this.news?.joy && !news.joy) this.next = news
     else if (news) this.news = { ...news, at: Date.now() }
     // One taken away elsewhere leaves nobody chosen: the next press was meant for that one.
@@ -918,8 +934,9 @@ export class Windows {
     return acts.some(act => act && (idsOf(act).includes(id) || ['partner', 'keep', 'fresh'].includes(act.do)))
   }
 
-  // Nobody stays chosen, and nothing asked, who isn't there any more.
-          check(was       ) {
+  // Nobody stays chosen, and nothing asked, who isn't there any more. Answers with news of a nickname lost by what the
+  // person did: the fixed line is for the answer to that.
+          check(was       )              {
     const { at, ask } = this.s
     if (at && this.view.nameOf(at, this.desk ) === null) {
       const name = was && this.view.nameOf(at, was)
@@ -927,9 +944,12 @@ export class Windows {
       const lost = typed?.act || typed?.off ? ", so the nickname wasn't saved" : ''
       if (name && !this.isMine(at)) this.tell(`${name} is no longer here${lost}.`, true)
       this.states[this.tab] = { ...this.with(this.s, ''), ask: undefined }
+      const m = lost && this.isMine(at) && this.desk .box.find(m => m.id === at)
+      if (m) return { text: `${named(m)} is in your box now${lost}.`, goal: { to: 'box', at } }
     } else if (ask && !this.question()) {
       this.states[this.tab] = { ...this.s, ask: undefined }
       this.tell('It has changed since: look again.', true)
     }
+    return null
   }
 }

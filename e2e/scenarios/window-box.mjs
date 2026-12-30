@@ -325,6 +325,9 @@ export default async function (box) {
         await look('window-box-partner')
         await key('tab')
         await pressIt('partner')
+        await desk(d => d.question === 'Choose Squirtle?')
+        await look('window-box-sure')
+        await key('tab', 'enter')
         await isSaved(s => s.party[0]?.species === 'squirtle')
         await look('window-box-first')
       }

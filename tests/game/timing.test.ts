@@ -168,7 +168,7 @@ test(
       seen.push(await look(band))
       while (toastsAt.length < evolvedToasts(w.toasts).length) toastsAt.push(t)
     }
-    expect(evolvedToasts(w.toasts)).toEqual(Array(3).fill('What? Eevee evolved into Vaporeon!'))
+    expect(evolvedToasts(w.toasts)).toEqual(Array(3).fill('Eevee evolved into Vaporeon!'))
     expect(toastsAt[0]).toBeGreaterThan(90)
     expect((toastsAt[1] ?? 0) - (toastsAt[0] ?? 0)).toBeGreaterThan(90)
     expect((toastsAt[2] ?? 0) - (toastsAt[1] ?? 0)).toBeGreaterThan(90)
@@ -219,7 +219,7 @@ test(
       'What? CHARMANDER is evolving!',
       'Congratulations! Your CHARMANDER evolved into CHARMELEON!',
     ])
-    expect(evolvedToasts(w.toasts)).toEqual(['What? Charmander evolved into Charmeleon!'])
+    expect(evolvedToasts(w.toasts)).toEqual(['Charmander evolved into Charmeleon!'])
   },
 )
 
@@ -240,7 +240,7 @@ test(
     await w.clock.advance(500)
     await cmd($, 'pokemon', 'off')
     expect(await cmd($, 'pokemon', 'give water stone eevee')).toBe('Eevee evolved into Vaporeon!')
-    expect(evolvedToasts(w.toasts)).toEqual(['What? Eevee evolved into Vaporeon!'])
+    expect(evolvedToasts(w.toasts)).toEqual(['Eevee evolved into Vaporeon!'])
     await w.clock.advance(5000)
     await cmd($, 'pokemon', 'on')
     const seen = await watch(w, band, 6000)
@@ -388,7 +388,7 @@ test(
     for (let t = 0; t < 30 && w.saveNow().party[0]?.species !== 'vaporeon'; t++) await w.clock.advance(100)
     await w.clock.advance(2000)
     expect(w.saveNow().party[0]?.species).toBe('vaporeon')
-    expect(w.toasts).toEqual(['What? Eevee evolved into Vaporeon!'])
+    expect(w.toasts).toEqual(['Eevee evolved into Vaporeon!'])
   },
 )
 

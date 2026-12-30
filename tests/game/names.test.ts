@@ -494,7 +494,7 @@ test(
     expect(await cmd($, 'pokemon-play', 'wild shiny pikchu')).toBe(
       'Did you mean Pikachu? Run /pokemon-play wild shiny pikachu',
     )
-    expect(w.toasts.filter(t => t.includes('A wild '))).toEqual([])
+    expect(w.toasts.filter(t => t.includes('Wild '))).toEqual([])
     expect(await cmd($, 'pokemon-play', 'wild porygon 2')).toBe('A wild Porygon2 wanders by.')
   },
 )
@@ -504,9 +504,7 @@ test('/pokemon-play wild shiny <name> brings a shiny one, as /pokemon shiny <nam
   await cmd($, 'pokemon', 'party')
   await mountBand($ as never)
   expect(await cmd($, 'pokemon-play', 'wild pikachu shiny')).toBe('A wild Pikachu wanders by.')
-  expect(w.toasts).toContainEqual(
-    expect.stringMatching(/^✨ Shiny! A wild Pikachu, Lv \d+! Click it to throw a ball\.$/),
-  )
+  expect(w.toasts).toContainEqual(expect.stringMatching(/^✨ Shiny! Wild Pikachu, Lv \d+! Click it to throw a ball\.$/))
   expect(w.saveNow().dex.pikachu?.shiny).toBe(1)
 })
 

@@ -4,6 +4,7 @@ import { test } from 'node:test'
 
 import { test as play } from 'claude-code/testing'
 
+import type { Move } from '../../src/game/bout'
 import { BALLS, ballsNow, catchChance } from '../../src/game/catch'
 import { deskOf, familyOf } from '../../src/game/desk-read'
 import type { EvoStep } from '../../src/game/desk'
@@ -11,7 +12,7 @@ import { isWildForm, typesOf, weightOf } from '../../src/game/encounter'
 import { dueStages, evolvedForm, FRIENDSHIP_MS, genderOf, genderRateOf } from '../../src/game/evolution'
 import type { DueContext, Gender } from '../../src/game/evolution'
 import { stagesOf } from '../../src/game/evolutions'
-import { FULL, hitBack, hitOf, isDear, movesOf, rateAt } from '../../src/game/fight'
+import { FULL, hitBack, hitOf, isDear, movesAgainst, movesOf, rateAt } from '../../src/game/fight'
 import { formatFind } from '../../src/game/find'
 import { isForSale, itemById } from '../../src/game/items'
 import { levelsOf, lifted, startLevel } from '../../src/game/levels'
@@ -96,17 +97,26 @@ test('every move of every kind does to every pair of types what the games say, a
   none(wrong)
 })
 
-test("Arceus's Judgment is of the type of its form", () => {
+test("Arceus's Judgment and Silvally's Multi-Attack are of the type of its form, at 100, and the other move is not", () => {
+  const forms = { arceus: 0, silvally: 0 }
   none(
-    KINDS.filter(k => k.species === 'arceus').flatMap(k => {
-      const judgment = movesOf(k).find(m => m.id === 'judgment')
+    KINDS.flatMap(k => {
+      if (k.species !== 'arceus' && k.species !== 'silvally') return []
+      forms[k.species]++
+      const [strong, light] = movesOf(k)
       const own = typesOf(k.species, k.form)[0]!
-      return judgment?.type === (own === 'unknown' ? 'normal' : own) ? [] : [`${nameOf(k)}: ${judgment?.type}`]
+      const type = own === 'unknown' ? 'normal' : own
+      const other =
+        k.species === 'arceus' ? 'Struggle null 50' : own === 'poison' ? 'Tackle normal 40' : 'Poison Fang poison 50'
+      const wanted = [`${k.species === 'arceus' ? 'Judgment' : 'Multi-Attack'} ${type} 100`, other]
+      const has = [strong, light].map(m => `${m?.name} ${m?.type} ${m?.power}`)
+      return `${has}` === `${wanted}` ? [] : [`${nameOf(k)}: ${has}`]
     }),
   )
+  assert.deepEqual(forms, { arceus: 19, silvally: 18 })
 })
 
-test('every wild kind can be hurt and caught, and hits back unless neither of its moves does anything', () => {
+test('every wild kind can be hurt and caught, and hits back', () => {
   const wrong: string[] = []
   for (const kind of KINDS) {
     const { rate, tier } = SPECIES[kind.species]!
@@ -118,9 +128,7 @@ test('every wild kind can be hurt and caught, and hits back unless neither of it
     if (!(chances[0]! > 0 && chances[1]! >= chances[0]! && chances[2]! >= chances[1]! && chances[2]! <= 1))
       wrong.push(`${nameOf(kind)}: ${chances}`)
     for (const at of KINDS.slice(0, 200)) {
-      const back = hitBack(foe, { ...at, level: 50 })
-      const can = movesOf(foe).some(m => hitOf(m, foe, { ...at, level: 50 }, true).takes > 0)
-      if (can !== (back !== null && back.takes > 0)) wrong.push(`${nameOf(kind)} back at ${nameOf(at)}`)
+      if (!(hitBack(foe, { ...at, level: 50 })?.takes > 0)) wrong.push(`${nameOf(kind)} back at ${nameOf(at)}`)
     }
     if (isDear(kind.species, false) !== (tier !== 'common') || !isDear(kind.species, true))
       wrong.push(`${nameOf(kind)}: asked about wrongly`)
@@ -355,4 +363,111 @@ test('the Pokédex finds every species by name and number, and its family has it
     }
   })
   none(wrong)
+})
+
+test('against every kind each has a move that works: Struggle in the place of the light one where neither does, and there alone', () => {
+  const levels = [
+    [50, 50],
+    [1, 100],
+    [100, 1],
+  ] as const
+  const takesOf = (move: Move, by: Kind, at: Kind) =>
+    levels.map(([own, its]) => hitOf(move, { ...by, level: own }, { ...at, level: its }).takes)
+  const kindsOf = Map.groupBy(KINDS, k => typesOf(k.species, k.form).toSorted().join('/'))
+  const wrong: string[] = []
+  // The least that any real hit takes, and the most that this Struggle does.
+  let [least, most] = [levels.map(() => Infinity), levels.map(() => 0)]
+  let [pairs, without] = [0, 0]
+  for (const by of KINDS)
+    for (const [types, its] of kindsOf) {
+      const [at, wild] = [its[0]!, its.filter(k => isWildForm(k.species, k.form)).length]
+      const [own, moves] = [movesOf(by), movesAgainst({ ...by, level: 50 }, { ...at, level: 50 })]
+      const works = own.filter(m => hitOf(m, { ...by, level: 50 }, { ...at, level: 50 }).takes)
+      pairs += wild
+      for (const m of works) if (m.type) least = takesOf(m, by, at).map((n, i) => Math.min(n, least[i]!))
+      if (works.length) {
+        if (JSON.stringify(moves) !== JSON.stringify(own)) wrong.push(`${nameOf(by)} at ${types}: changed`)
+        continue
+      }
+      without += wild
+      const last = takesOf(moves[1]!, by, at)
+      most = last.map((n, i) => Math.max(n, most[i]!))
+      if (moves.length !== 2 || moves[0]!.id !== own[0]!.id || moves[1]!.id !== 'struggle' || !last.every(n => n > 0))
+        wrong.push(`${nameOf(by)} at ${types}: ${moves.map(m => m.id)}`)
+    }
+  none(wrong)
+  // 16 fewer than before Silvally had Multi-Attack: its forms had moves that did nothing to some types.
+  assert.deepEqual([pairs, without], [1_388_805, 6868])
+  assert.ok(
+    most.every((n, i) => n > 0 && n <= least[i]!),
+    `${most} against ${least}`,
+  )
+})
+
+test('every wild kind answers each of yours: by a move of its own as before, or by a weak Struggle where neither works', () => {
+  const kindsOf = Map.groupBy(KINDS, k => typesOf(k.species, k.form).toSorted().join('/'))
+  const wrong: string[] = []
+  let [pairs, struggles, most] = [0, 0, 0]
+  for (const wild of KINDS.filter(k => isWildForm(k.species, k.form)))
+    for (const [types, yours] of kindsOf)
+      for (const [its, own] of [
+        [50, 50],
+        [100, 1],
+        [1, 100],
+      ] as const) {
+        const [foe, at] = [
+          { ...wild, level: its },
+          { ...yours[0]!, level: own },
+        ]
+        const real = movesOf(wild)
+          .map(m => hitOf(m, foe, at, true))
+          .find(hit => hit.takes)
+        const back = hitBack(foe, at)
+        if (its === own) pairs += yours.length
+        if (real) {
+          if (JSON.stringify(back) !== JSON.stringify(real)) wrong.push(`${nameOf(wild)} at ${types}: changed`)
+          continue
+        }
+        if (its === own) struggles += yours.length
+        most = Math.max(most, back?.takes)
+        if (back?.move.id !== 'struggle' || !(back.takes >= 1)) wrong.push(`${nameOf(wild)} at ${types}: no answer`)
+      }
+  none(wrong)
+  assert.deepEqual([pairs, struggles, most], [1_388_805, 6959, 3])
+})
+
+test('every evolution leads to the form the games name, or one of that name, and Kubfu has two', () => {
+  const formsOf = (species: string) => Object.keys(SPECIES[species]!.forms)
+  const wrong: string[] = []
+  for (const kind of KINDS)
+    for (const stage of stagesOf(kind.species, kind.form)) {
+      const form = evolvedForm(stage, kind.form, formsOf(stage.species))
+      const named = stage.form?.slice(stage.species.length + 1)
+      if (form !== 'regular' && !formsOf(stage.species).includes(form)) wrong.push(`${nameOf(kind)}: ${form}`)
+      if (named && form === 'regular' && formsOf(stage.species).some(f => f.startsWith(named)))
+        wrong.push(`${nameOf(kind)}: ${named} is lost`)
+    }
+  none(wrong)
+  const kubfu = stagesOf('kubfu', 'regular').map(s => {
+    const form = evolvedForm(s, 'regular', formsOf('urshifu'))
+    const moves = movesOf({ species: 'urshifu', form }).map(m => `${m.name} ${m.type} ${m.power}`)
+    return [s.way.kind === 'item' && s.way.item, displayName('urshifu', form), typesOf('urshifu', form), moves]
+  })
+  assert.deepEqual(kubfu, [
+    ['scroll-of-darkness', 'Urshifu', ['fighting', 'dark'], ['Wicked Blow dark 75', 'Rock Smash fighting 40']],
+    [
+      'scroll-of-waters',
+      'Urshifu (Rapid Strike)',
+      ['fighting', 'water'],
+      ['Surging Strikes water 75', 'Rock Smash fighting 40'],
+    ],
+  ])
+  // Told back as it is called, not as the pictures' source calls it.
+  assert.equal(spell({ species: 'urshifu', form: 'rapid-strike-gmax' }), 'urshifu rapid strike')
+  assert.match(JSON.stringify(readName(LIST, 'urshifu water')), /Try: gmax, rapid-strike\./)
+  for (const text of ['Rapid Strike Urshifu', 'urshifu rapid strike', 'urshifu rapid strike gmax'])
+    assert.deepEqual(readName(LIST, text), {
+      pick: { dex: 891, species: 'urshifu', form: 'rapid-strike-gmax' },
+      wantsShiny: false,
+    })
 })

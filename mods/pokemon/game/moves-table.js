@@ -1,6 +1,6 @@
 // The two moves of every species and wild form, from PokeAPI's data: the strongest of its own type it learns by level (up to
 // 100, none that needs a turn to load or rest), then the first weak one of another type. One without a line for its form
-// has its species' moves; what is missing of the two is Struggle.
+// has its species' moves; Surging Strikes counts its three hits as one, and Multi-Attack stands at 100, as Judgment; what is missing of the two is Struggle.
 /** By type: `~` sends something, the others run there. */
 export const MOVES = `
 bug attack-order=90 bug-bite=60 bug-buzz=90~ fell-stinger=50 fury-cutter=40 pollen-puff=90~ struggle-bug=50~ x-scissor=80
@@ -15,12 +15,12 @@ ghost hex=65~ infernal-parade=60~ moongeist-beam=100~ shadow-ball=80~ shadow-bon
 grass drum-beating=80 energy-ball=90~ giga-drain=75~ horn-leech=75 leaf-blade=90 leaf-tornado=65~ leafage=40 magical-leaf=60~ mega-drain=40~ petal-blizzard=90 razor-leaf=55 seed-bomb=80 trop-kick=70 vine-whip=45
 ground bulldoze=60 earth-power=90~ earthquake=100 high-horsepower=95 mud-shot=55~ stomping-tantrum=75
 ice freeze-dry=70~ frost-breath=60~ ice-beam=90~ ice-fang=65 ice-hammer=100 ice-punch=75 icicle-crash=85 icy-wind=55~ powder-snow=40~
-normal body-slam=85 covet=60 crush-claw=75 echoed-voice=40~ facade=70 headbutt=70 hidden-power=60~ horn-attack=65 hyper-drill=100 hyper-fang=80 hyper-voice=90~ judgment=100~ mega-punch=80 pound=40 quick-attack=40 raging-bull=90 rapid-spin=50 retaliate=70 scratch=40 slam=80 slash=70 swift=60~ tackle=40 take-down=90 tri-attack=80~ uproar=90~ vice-grip=55 weather-ball=50~
+normal body-slam=85 covet=60 crush-claw=75 echoed-voice=40~ facade=70 headbutt=70 hidden-power=60~ horn-attack=65 hyper-drill=100 hyper-fang=80 hyper-voice=90~ judgment=100~ mega-punch=80 multi-attack=100 pound=40 quick-attack=40 raging-bull=90 rapid-spin=50 retaliate=70 scratch=40 slam=80 slash=70 swift=60~ tackle=40 take-down=90 tri-attack=80~ uproar=90~ vice-grip=55 weather-ball=50~
 poison acid=40~ acid-spray=40~ clear-smog=50~ dire-claw=80 poison-fang=50 poison-jab=80 poison-tail=50 shell-side-arm=90~ sludge-bomb=90~ sludge-wave=95~ venoshock=65~
 psychic confusion=50~ esper-wing=80~ extrasensory=80~ freezing-glare=90~ luster-purge=95~ mist-ball=95~ photon-geyser=100~ psychic=90~ psycho-cut=70 psyshock=80~ psystrike=100~ zen-headbutt=80
 rock ancient-power=60~ diamond-storm=100 power-gem=80~ rock-slide=75 rock-throw=50 rock-tomb=60 smack-down=50 stone-edge=100
 steel bullet-punch=40 flash-cannon=80~ iron-head=80 iron-tail=100 metal-claw=50 meteor-mash=90 sunsteel-strike=100
-water aqua-jet=40 aqua-tail=90 brine=65~ bubble-beam=65~ crabhammer=100 fishious-rend=85 liquidation=85 muddy-water=90~ octazooka=65~ razor-shell=75 scald=80~ surf=90~ water-gun=40~ water-pulse=60~ waterfall=80 whirlpool=35~
+water aqua-jet=40 aqua-tail=90 brine=65~ bubble-beam=65~ crabhammer=100 fishious-rend=85 liquidation=85 muddy-water=90~ octazooka=65~ razor-shell=75 scald=80~ surf=90~ surging-strikes=75 water-gun=40~ water-pulse=60~ waterfall=80 whirlpool=35~
 `
 export const LEARNED = `
 bulbasaur seed-bomb tackle
@@ -877,15 +877,8 @@ sandygast earth-power mega-drain
 palossand earth-power mega-drain
 pyukumuku
 type-null take-down aerial-ace
-silvally take-down poison-fang
-silvally:bug x-scissor poison-fang
-silvally:dark crunch poison-fang
-silvally:electric thunder-fang poison-fang
-silvally:fire fire-fang poison-fang
-silvally:flying air-slash poison-fang
-silvally:ice ice-fang poison-fang
-silvally:poison poison-fang tackle
-silvally:steel iron-head poison-fang
+silvally multi-attack poison-fang
+silvally:poison multi-attack tackle
 minior power-gem tackle
 komala slam rapid-spin
 turtonator flamethrower tackle
@@ -1007,7 +1000,7 @@ zamazenta:crowned iron-head bite
 eternatus dynamax-cannon poison-tail
 kubfu brick-break aerial-ace
 urshifu wicked-blow rock-smash
-urshifu:rapid-strike-gmax brick-break aerial-ace
+urshifu:rapid-strike-gmax surging-strikes rock-smash
 zarude energy-ball scratch
 regieleki thunderbolt rapid-spin
 regidrago dragon-claw vice-grip

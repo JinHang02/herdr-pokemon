@@ -43,9 +43,11 @@ function against(type        , target        )         {
 
 const NAMES                         = {
   'freeze-dry': 'Freeze-Dry',
+  'multi-attack': 'Multi-Attack',
   'power-up-punch': 'Power-Up Punch',
   'x-scissor': 'X-Scissor',
 }
+const OF_FORM = new Set(['judgment', 'multi-attack'])
 const STRUGGLE       = { id: 'struggle', name: 'Struggle', type: null, power: 50, isFar: false }
 let table                                 
 function read()                      {
@@ -76,8 +78,16 @@ export function movesOf({ species, form }                                   )   
   table ??= read()
   // One of a newer version has no line.
   const moves = table.get(`${species}:${form}`) ?? table.get(species) ?? [STRUGGLE]
-  // Arceus's Judgment is of the type its plate gives it; the form of the type ??? keeps it plain.
-  return moves.map(m => (m.id === 'judgment' && Object.hasOwn(CHART, form) ? { ...m, type: form } : m))
+  // Arceus's Judgment and Silvally's Multi-Attack are of the type of its form; that of the type ??? keeps it plain.
+  return moves.map(m => (OF_FORM.has(m.id) && Object.hasOwn(CHART, form) ? { ...m, type: form } : m))
+}
+
+// Weaker than any hit of a real move: a quarter of the weakest, which has 35, is more.
+const LAST_RESORT       = { ...STRUGGLE, power: 8 }
+/** Its moves against `at`: where neither does anything, Struggle stands in the light one's place. */
+export function movesAgainst(by         , at         )         {
+  const moves = movesOf(by)
+  return moves.some(move => hitOf(move, by, at).takes) ? moves : [moves[0] , LAST_RESORT]
 }
 
                                                               
@@ -91,11 +101,11 @@ export function hitOf(move      , by         , at         , isBack = false)     
   const takes = times && Math.max(1, Math.round(power * HIT * (isBack ? BACK : 1) * own * times * levels))
   return { move, times, takes }
 }
-/** What `wild` hits `at` back with: its strong move, or its light one where that does nothing; null when neither does. */
-export const hitBack = (wild         , at         )             =>
-  movesOf(wild)
+/** What `wild` hits `at` back with: its strong move, or its light one where that does nothing, a weak Struggle at the last. */
+export const hitBack = (wild         , at         )      =>
+  movesAgainst(wild, at)
     .map(move => hitOf(move, wild, at, true))
-    .find(hit => hit.takes) ?? null
+    .find(hit => hit.takes) 
 
 export const noteOf = (times        )                  =>
   times > 1 ? 'super effective' : times === 1 ? undefined : times ? 'not very effective' : 'no effect'

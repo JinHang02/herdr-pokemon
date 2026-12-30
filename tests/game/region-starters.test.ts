@@ -513,7 +513,7 @@ test('the Mart refuses while a dialog is open; no wild visitor comes', SLOW, asy
   expect(await cmd($, 'pokemon', 'mart')).toMatch(/^A dialog is open/)
   expect(await dialogOf(band)).not.toBeNull()
   for (let i = 0; i < 25; i++) await w.clock.advance(60_000)
-  expect(w.toasts.filter(t => /A wild .+! Click it to throw a ball\.$/.test(t))).toEqual([])
+  expect(w.toasts.filter(t => /Wild .+! Click it to throw a ball\.$/.test(t))).toEqual([])
   expect(await dialogOf(band)).not.toBeNull()
 })
 

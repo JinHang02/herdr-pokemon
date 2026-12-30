@@ -94,6 +94,33 @@ describe('places', () => {
     const shiny = { ...boxed, box: boxed.box!.map(m => ({ ...m, isShiny: true })) }
     refused(shiny, it.undo!, "Can't undo: Shiny Rattata has moved since.")
   })
+  test('two of a party change places, twins too: the others stay, who leads then is told, and an undo gives it all back', () => {
+    for (const party of ['ab', 'abc'])
+      for (const down of party)
+        for (const up of party.slice(party.indexOf(down) + 1)) {
+          const s = saveOf(party, box(2))
+          const act: Act = { do: 'switch', up, down }
+          const { save, text } = undone(s, act)
+          const wanted = [...party].map(id => (id === up ? down : id === down ? up : id)).join()
+          assert.deepEqual(places(save), [wanted, 'b0,b1'])
+          const leads = down === 'a' ? ' Eevee leads the party now.' : ''
+          assert.equal(text, `Eevee and Eevee changed places.${leads}`)
+          // Asked for again, or done by another computer already.
+          refused(save, act, 'Eevee is there already.')
+        }
+  })
+  test('one of the two gone, or both back in their places, neither the change nor its undo does anything', () => {
+    const s = saveOf('abc', box(1))
+    const it = did(s, { do: 'switch', up: 'c', down: 'a' })
+    refused(s, { do: 'switch', up: 'zz', down: 'a' }, GONE)
+    refused(s, { do: 'switch', up: 'b0', down: 'a' }, GONE)
+    refused(s, it.undo!, "Can't undo: Eevee has moved since.")
+    const swapped = did(it.save, { do: 'swap', out: 'a', in: 'b0' }).save
+    refused(swapped, it.undo!, "Can't undo: Eevee has moved since.")
+    // Another one made lead meanwhile stays so: the two alone go back.
+    const led = did(it.save, { do: 'move', id: 'b', to: 'party', at: 0 }).save
+    assert.equal(places(did(led, it.undo!).save)[0], 'b,a,c')
+  })
   test('every move of every party and box size loses no one, and its undo gives back the exact order', () => {
     let moves = 0
     for (const party of ['a', 'ab', 'abc'])

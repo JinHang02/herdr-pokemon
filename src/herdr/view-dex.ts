@@ -352,10 +352,16 @@ function badgeOf({ species }: DexRow) {
 // Larger than any on a card, one size for all windows: each size is a file of its own.
 const bigSize = (ui: Ui) => (ui.size.isSmall ? 154 : 244)
 
-function pictureOf({ ui, picture }: H, r: DexRow, size = ui.size.picture, form = 'regular'): Picture {
+function pictureOf(
+  { ui, picture }: H,
+  r: DexRow,
+  size = ui.size.picture,
+  form = 'regular',
+  ink = ui.p.silhouette,
+): Picture {
   const isUnseen = r.state === 'unseen'
   return {
-    path: picture(NAMES[r.number - 1]!, { size, form, ...(isUnseen ? { ink: ui.p.silhouette } : {}) }),
+    path: picture(NAMES[r.number - 1]!, { size, form, ...(isUnseen ? { ink } : {}) }),
     mark: isUnseen ? 'ask' : typeIcon(typesOf(NAMES[r.number - 1]!, form)[0]!),
   }
 }
@@ -697,7 +703,14 @@ function stepOf(hands: H, page: DexPage, it: Step, how: { width: number; picture
       .tooltip(toldOf(it))
       .when(it.isHere, el => el.bg(field).text_color(ink))
       .when(!it.isHere, el => el.hover(s => s.bg(p.off)))
-      .child(shown(ui, pictureOf(hands, it.row, size.picture, it.form), picture, it.isHere ? ink : undefined))
+      .child(
+        shown(
+          ui,
+          pictureOf(hands, it.row, size.picture, it.form, it.isHere ? p.shade : undefined),
+          picture,
+          it.isHere ? ink : undefined,
+        ),
+      )
       .when(!isBare, el =>
         el.children(
           name.lines.map(line =>
@@ -1121,7 +1134,7 @@ function right(hands: H): Element {
   const art = artwork(ui, {
     paint,
     isLow: true,
-    picture: pictureOf(hands, page, bigSize(ui), page.form),
+    picture: pictureOf(hands, page, bigSize(ui), page.form, ui.p.shade),
     over: `No. ${no(page.number)}`,
     name: page.name ?? '???',
     ...(isSeen

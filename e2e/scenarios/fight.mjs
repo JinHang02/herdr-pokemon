@@ -36,14 +36,17 @@ export const fight = parts => async box => {
     for (; Date.now() < end && !check(now()); n++) (shot(`${name}-${String(n).padStart(2, '0')}`), await sleep(60))
     console.log(`${name}: ${n} pictures`)
   }
+  let visits = 0
   const comes = async name => {
     await drawn(s => !s.ball && !s.wild && !s.plays)
+    // One in 32 would be shiny by luck, and the game asks before that one faints.
+    run(`pokemon.dice ${0.5 + ++visits / 100}`)
     say(`pokemon-play wild ${name}`)
     await drawn(s => s.wild?.isOut)
+    run('pokemon.dice')
   }
   // Nobody calls this one: minutes pass, and it is the same in every run. Never the same dice twice, as its id is drawn
   // with them too, and the one before has been paid for.
-  let visits = 0
   const comesAlone = async () => {
     // The first tick sets when the next one comes: minutes that pass before it bring nobody.
     await drawn(s => s.ticks > 0 && !s.ball && !s.wild && !s.plays)
@@ -81,7 +84,9 @@ export const fight = parts => async box => {
   }
   const presses = async (id, isAsked) => {
     await drawn(s => s.signs.includes(id))
-    await sleep(500)
+    // Past a double click, by the game's own time: it may lag.
+    const { ticks } = now()
+    await drawn(s => s.ticks > ticks + 8)
     run(`pokemon.sign ${id}`)
     if (!isAsked) await till(s => s.plays)
   }
@@ -120,7 +125,7 @@ export const fight = parts => async box => {
   if (parts.includes('first')) {
     // The first time ever, a sign and the message say that one can fight.
     await comes('squirtle')
-    await told(/A wild Squirtle, Lv \d+! Click it to throw a ball, or click Charmander to weaken it first\./)
+    await told(/Wild Squirtle, Lv \d+! Click it to throw a ball, or Charmander to weaken it\./)
     await drawn(s => s.signs.includes('hint'))
     assert.ok(now().said.includes('Fight with Charmander'))
     await look('fight-hint')
@@ -186,7 +191,7 @@ export const fight = parts => async box => {
     const { toasts } = now()
     await film('fight-defeat', s => !s.wild && !s.plays)
     // Not before all has been seen, the level-up too.
-    await told(`The wild ${first.name} fainted. +${first.level} XP for each of your party.`)
+    await told(`Wild ${first.name} fainted: +${first.level} XP each.`)
     assert.equal(now().toasts.length, toasts.length + 1)
     await drawn(isOver)
     await isSaved(() => String(xps()) === String(paid(first.level)))
@@ -198,7 +203,7 @@ export const fight = parts => async box => {
     await presses(movesOf(now()).at(-1), true)
     await drawn(s => !s.plays)
     await hit('0.1')
-    await told(/was caught! It was sent to the PC Box\.$/)
+    await told(/went to the PC Box\.$/)
     await drawn(isOver)
     await isSaved(s => s.box.length === 1)
     assert.deepEqual(xps(), paid(first.level))
@@ -208,7 +213,7 @@ export const fight = parts => async box => {
     await comes('caterpie')
     await opens('charizard', 'Charizard')
     await presses(movesOf(now())[0])
-    await told('The wild Caterpie fainted. No XP: you called it with a command.')
+    await told('The wild Caterpie fainted. No XP: a command called it.')
     await drawn(isOver)
 
     // A shiny one that would faint: the button asks, and two quick clicks are one.
@@ -357,7 +362,7 @@ export const fight = parts => async box => {
     await comesAlone()
     const first = now().wild
     await fells('mewtwo', 'Mewtwo')
-    await told(`The wild ${first.name} fainted. +${first.level} XP for each of your party.`)
+    await told(`Wild ${first.name} fainted: +${first.level} XP each.`)
     await drawn(isOver)
     await isPaid(first.level)
     assert.equal(gone().length, 1, 'told once')
@@ -369,7 +374,7 @@ export const fight = parts => async box => {
     await drawn(s => !s.plays)
     assert.ok(now().fight.wild < 100, 'hurt')
     await hit('0.1')
-    await told(/was caught! It was sent to the PC Box\.$/)
+    await told(/went to the PC Box\.$/)
     await drawn(isOver)
     await isPaid(first.level)
     assert.equal(theirs().box.length, 2)
@@ -467,7 +472,7 @@ export const fight = parts => async box => {
     await opens('snorlax', 'Snorlax')
     await look('share-swapped-moves')
     await fells('mewtwo', 'Mewtwo')
-    await told('The wild Snorlax fainted. No XP: you called it with a command.')
+    await told('The wild Snorlax fainted. No XP: a command called it.')
     await drawn(isOver)
     await sleep(11_000)
     assert.deepEqual([xpThere().slice(0, 2), theirs().party[2].xp], [paid(all).slice(0, 2), save.box[0].xp])

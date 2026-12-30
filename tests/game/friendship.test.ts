@@ -78,7 +78,7 @@ test('a Pichu 5 minutes short evolves after one passing test run (auto)', KIT, a
   expect(await cmd($, 'pokemon', 'party')).toContain('evolves with friendship (♥ 99%, 5m to go)')
   await testsPassed($)
   await until($, () => w.saveNow().party[0]?.species === 'pikachu')
-  expect(w.toasts).toEqual(['What? Pichu evolved into Pikachu!'])
+  expect(w.toasts).toEqual(['Pichu evolved into Pikachu!'])
 })
 
 test('a Pichu 5 minutes short becomes ready after one passing test run (manual)', KIT, async ($, on) => {
@@ -88,7 +88,7 @@ test('a Pichu 5 minutes short becomes ready after one passing test run (manual)'
   expect(await cmd($, 'pokemon', 'party')).not.toContain('ready to evolve')
   await testsPassed($)
   await until($, () => w.toasts.length > 0)
-  expect(w.toasts).toEqual(['Pichu is ready to evolve! Click it in the strip, then EVOLVE.'])
+  expect(w.toasts).toEqual(['Pichu is ready to evolve! Click it, then EVOLVE.'])
   expect(await cmd($, 'pokemon', 'party')).toContain('· ready to evolve')
   expect(w.saveNow().party[0]?.species).toBe('pichu')
   expect(await cmd($, 'pokemon', 'evolve pichu')).toBe('Pichu evolved into Pikachu!')

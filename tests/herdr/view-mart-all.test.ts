@@ -153,7 +153,7 @@ test(`for each of the ${NAMES.length} species and its forms, ${KINDS.length} kin
   }
   assert.equal(kinds, KINDS.length)
   assert.deepEqual(
-    ITEMS.filter(i => (i.kind === 'evolve' || i.tab === 'Hold items') && !seen.evolved.has(i.id)).map(i => i.id),
+    ITEMS.filter(i => (i.kind === 'evolve' || i.tab === 'For evolving') && !seen.evolved.has(i.id)).map(i => i.id),
     [],
   )
   assert.ok(seen.pairs > 100 && seen.told > 90, `${seen.pairs} ${seen.told}`)

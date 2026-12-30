@@ -136,7 +136,7 @@ describe('earned while the computer with the party is away', () => {
     mend()
     await b.pass(30_000)
     assert.equal(paidIn(theirs()).xp, 80)
-    assert.deepEqual(b.box.toasts, ['Pikachu is ready to evolve! Click it in the strip, then EVOLVE.'])
+    assert.deepEqual(b.box.toasts, ['Pikachu is ready to evolve! Click it, then EVOLVE.'])
   })
 
   test('a start while it is away, Herdr closed meanwhile, and days in between: all of it is paid', async () => {

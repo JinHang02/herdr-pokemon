@@ -7,9 +7,10 @@ import type { TestContext } from 'node:test'
 import { setImmediate as soon } from 'node:timers/promises'
 
 import type { Act, Answer, Desk, Mon } from '../../src/game/desk'
+import { changeOf } from '../../src/game/desk-do'
 import { ITEMS, MAX_BAG } from '../../src/game/items'
 import { MAX_BOX } from '../../src/game/save'
-import type { Member } from '../../src/game/save'
+import type { Member, Save } from '../../src/game/save'
 import { SPECIES } from '../../src/game/species-data'
 import type { Name } from '../../src/herdr/window'
 import type { Trouble } from '../../src/herdr/game'
@@ -572,7 +573,7 @@ test('one released elsewhere leaves an empty place, over which the keys pass', (
 
 test('offline: said at the bottom with a way to try again, and the last ones can be scrolled out from under it', () => {
   open({ to: 'box' })
-  const rows = () => shell!.shelf.rowOf(desk.box.at(-1)!.id)
+  const rows = () => shell!.lines.findIndex(l => 'items' in l && l.items.includes(desk.box.at(-1)!.id))
   const count = rows()
   trouble = { text: 'Waiting for macbook.', isAsking: false, isAway: true }
   wait(500)
@@ -681,6 +682,266 @@ test('Undo is on the line, and Cmd+Z does the same', async () => {
   assert.ok(has('undo'))
   play('key', 'cmd-z')
   assert.deepEqual((game.act as any).mock.calls.at(-1).arguments[0], undo)
+})
+
+// The pointer goes to a part and presses it: whoever listens for presses beside itself hears of it first.
+// `isStill`: the pointer lay there already. Of what isn't there, a press on nothing.
+const click = (id: string, isStill = false) => {
+  const [all, up] = [[] as any[], new Map<any, any>()]
+  const read = (el: any, over?: any) => {
+    if (!el?.of) return
+    all.push(el.of)
+    up.set(el.of, over)
+    for (const kid of el.of.kids) read(kid, el.of)
+  }
+  read(shell!.render())
+  const part = all.find(of => of.id?.[0] === id)
+  const isIn = (of: any, it: any): boolean => Boolean(of) && (of === it || isIn(up.get(of), it))
+  const bounds = { width: 9, height: 9 }
+  for (const of of isStill ? [] : all)
+    of.on_window_mouse_move?.[0]({ local_position: isIn(part, of) ? { x: 1, y: 1 } : { x: -1, y: 1 }, bounds }, cx)
+  for (const of of all) if (of.on_mouse_down_out && !isIn(part, of)) of.on_mouse_down_out[0]({}, cx)
+  part?.['on_mouse_down:left']({ position: { x: 0, y: 0 } }, cx)
+  part?.on_click[0]({}, cx)
+}
+// What the game does with it, as slow as one likes: the window has the new save before the answer or after it.
+const real = (save: Save) => {
+  const it = {
+    save,
+    asked: [] as Act[],
+    put: (next: Save) => (desk = deskFor((it.save = next))),
+    async answer(isSaidFirst = false) {
+      const act = (game.act as any).mock.calls.at(-1).arguments[0] as Act
+      it.asked.push(act)
+      const { save, text, isError, undo } = changeOf(act, {
+        standingOf: (s: Save) => ({ save: s, cash: 0, now: { landscape: 'meadow', phase: 'day' }, isFullMoon: false }),
+        now: clock,
+      } as any)(it.save, {})
+      assert.ok(!isError, text)
+      if (!isSaidFirst) (it.put(save), wait(400))
+      answer({ text, isDone: true, ...(undo ? { undo } : {}) })
+      await soon()
+      it.put(save)
+      wait(600)
+    },
+  }
+  // An earlier test may have left it in doubt.
+  windows.unsure = null
+  delete shared['pokemon.change']
+  it.put(save)
+  return it
+}
+const order = ({ party, box }: Save) => [party.map(m => m.id), box!.map(m => m.id)]
+
+test('Undo takes back whatever it can while a nickname is typed; the name is not saved, and stays or is said to be lost', async t => {
+  const { box } = windows.views
+  windows.views.box = fullBox
+  t.after(() => void (windows.views.box = box))
+  const three = SAVES.kanto
+  const two = { ...three, party: three.party.slice(0, 2) }
+  const DONE: [Act, Save][] = [
+    [{ do: 'swap', out: 'p1', in: 'b7' }, three],
+    [{ do: 'move', id: 'b7', to: 'party' }, two],
+    [{ do: 'move', id: 'p1', to: 'box' }, three],
+    [{ do: 'move', id: 'p1', to: 'party', at: 0 }, three],
+  ]
+  let lost = 0
+  for (const [act, save] of DONE)
+    for (const page of ['box', 'party'] as const)
+      for (const name of ['Bean', 'two words'])
+        for (const how of ['mouse', 'keys'])
+          for (const isSaidFirst of [true, false])
+            for (const id of page === 'party' ? ['p0', 'p1', 'b7'] : ['p0', 'p1', 'b7', 'b8']) {
+              shell?.close()
+              clock += 100_000
+              const it = real(save)
+              open({ to: page })
+              windows.act(act)
+              await it.answer()
+              if (page === 'party' && !it.save.party.some(m => m.id === id)) continue
+              const what = [JSON.stringify(act), page, name, how, isSaidFirst, id].join(', ')
+              windows.set({ at: id })
+              windows.set({ name: '' })
+              wait(600)
+              shell!.fields.get(`${page} name`)!.input.replace(name)
+              wait(600)
+              if (how === 'mouse') click('undo')
+              else {
+                shell!.ui.go('cancel', cx)
+                playDesk('key', 'cmd-z')
+              }
+              wait(100)
+              await it.answer(isSaidFirst)
+              assert.deepEqual(order(it.save), order(save), what)
+              assert.deepEqual([it.asked.length, it.save.party.some(m => m.nickname === name)], [2, false], what)
+              const isLost = page === 'party' && !it.save.party.some(m => m.id === id)
+              assert.match(windows.line().text!, /^Undone\. /, what)
+              if (isLost) {
+                lost++
+                const { name: who } = desk.box.find(m => m.id === id)!
+                assert.equal(deskState()!.toast, `${who} is in your box now, so the nickname wasn't saved.`, what)
+                continue
+              }
+              assert.deepEqual([windows.s.at, windows.s.name, deskState()!.at], [id, name, 'name'], what)
+              // Everything else beside it saves it, as ever, also where Undo has been.
+              click('cancel')
+            }
+  assert.equal(lost, 16)
+})
+
+test('Undo with a nickname typed: twice in a row, under a pointer that lay there, and too late', async t => {
+  const { box } = windows.views
+  windows.views.box = fullBox
+  t.after(() => void (windows.views.box = box))
+  const last = () => ((game.act as any).mock.calls.at(-1).arguments[0] as Act).do
+  const typed = async (before = () => {}) => {
+    shell?.close()
+    clock += 100_000
+    const it = real(SAVES.kanto)
+    open({ to: 'box' })
+    windows.act({ do: 'swap', out: 'p1', in: 'b7' })
+    await it.answer()
+    windows.set({ at: 'p0' })
+    wait(600)
+    before()
+    windows.set({ name: '' })
+    wait(600)
+    shell!.fields.get('box name')!.input.replace('Bean')
+    wait(600)
+    return it
+  }
+  const check = async (what: string) => {
+    assert.deepEqual([last(), windows.s.name], ['swap', 'Bean'], what)
+    if (windows.doing) answer({ text: 'Nothing was changed.', isDone: false } as any)
+    await soon()
+    windows.set({ name: undefined })
+  }
+  let it = await typed()
+  click('undo')
+  it.put(SAVES.kanto)
+  answer({ text: 'Undone.', isDone: true })
+  await soon()
+  wait(200)
+  click('undo', true)
+  await check('the second press of a double click, with Undo gone by then')
+
+  await typed(() => {
+    const act = t.mock.method(windows, 'act', () => {})
+    click('undo')
+    act.mock.restore()
+  })
+  click('undo', true)
+  await check('the name was opened by keys, with the pointer on Undo since before')
+
+  it = await typed()
+  // Another computer has let one of them go, which the window hasn't taken in yet.
+  desk = deskFor({ ...it.save, party: it.save.party.filter(m => m.id !== 'b7') })
+  click('undo')
+  wait(600)
+  assert.equal(windows.line().text, "Can't undo: that Pokémon is no longer here.")
+  playDesk('key', 'y', 'y')
+  wait(600)
+  assert.deepEqual([windows.s.name, windows.s.q ?? '', deskState()!.at], ['Beany', '', 'name'])
+})
+
+test('a press beside a nickname saves it, also on the place where Undo has just been', async t => {
+  const { box } = windows.views
+  windows.views.box = fullBox
+  t.after(() => void (windows.views.box = box))
+  const it = real(SAVES.kanto)
+  open({ to: 'box' })
+  windows.act({ do: 'swap', out: 'p1', in: 'b7' })
+  await it.answer()
+  windows.set({ at: 'p0' })
+  windows.set({ name: '' })
+  wait(600)
+  shell!.fields.get('box name')!.input.replace('Bean')
+  wait(600)
+  click('undo')
+  await it.answer()
+  assert.equal(shell!.ui.isOverUndo, true, 'the pointer has not moved')
+  click('p2')
+  await it.answer()
+  assert.deepEqual([it.asked.at(-1), windows.s.at], [{ do: 'name', id: 'p0', name: 'Bean' }, 'p2'])
+})
+
+test('the chosen one stays in sight when a row comes over it by itself, in the PC Box and the Pokédex, and when it goes again', async t => {
+  const { box } = windows.views
+  windows.views.box = fullBox
+  t.after(() => void (windows.views.box = box))
+  const vees = (n: number, from: string) => Array.from({ length: n }, (_, i) => boxed(`${from}${i}`, 'eevee', 9))
+  const save = saveOf({ party: [...vees(1, 'p'), boxed('x', 'mew', 9)], box: vees(60, 'b') })
+  // The box is listed under those of the party, which are a row each in the smallest window.
+  const more = { ...save, party: [...save.party, ...vees(1, 'n')] }
+  const it = real(save)
+  size = { width: 480, height: 360 }
+  open({ to: 'box' })
+  windows.set({ q: 'eevee' })
+  wait(600)
+  const { ui, shelf } = shell!
+  const row = () => shell!.lines.findIndex(l => 'items' in l && l.items.includes(windows.s.at))
+  const over = (n: number) => shell!.lines.slice(0, n).reduce((sum, l) => sum + l.height, 0)
+  windows.choose('b40')
+  wait(600)
+  // It is the last row in sight.
+  Object.assign(globalThis, { offsets: { y: over(row() + 1) - shelf.height } })
+  herdr.rows.length = 0
+  const was = row()
+  it.put(more as Save)
+  wait(600)
+  assert.equal(row(), was + 1)
+  assert.deepEqual(herdr.rows, [[was + 1]])
+  // Now the first.
+  Object.assign(globalThis, { offsets: { y: over(row()) } })
+  herdr.rows.length = 0
+  it.put(save)
+  wait(600)
+  assert.deepEqual([row(), herdr.rows], [was, [[was]]])
+  // The last again, cut by the lower edge; by itself it stays so.
+  Object.assign(globalThis, { offsets: { y: over(row() + 1) - shelf.height - 10 } })
+  herdr.rows.length = 0
+  wait(600)
+  shell!.render()
+  assert.deepEqual(herdr.rows, [])
+  it.put(more as Save)
+  wait(600)
+  assert.deepEqual(herdr.rows, [[was + 1]])
+  it.put(save)
+  wait(600)
+  // One scrolled away by the person is left there.
+  Object.assign(globalThis, { offsets: { y: 0 } })
+  herdr.rows.length = 0
+  it.put(more as Save)
+  wait(600)
+  assert.deepEqual(herdr.rows, [])
+  // The key and the save in one moment: the row is that of the new list.
+  it.put(save)
+  wait(600)
+  ui.go('list', cx)
+  herdr.rows.length = 0
+  ui.press({ key: 'down', keystroke: 'down', modifiers: {} } as any, cx)
+  it.put(more as Save)
+  windows.tick()
+  while (windows.isTakingIn) windows.tick()
+  shell!.render()
+  assert.deepEqual(herdr.rows, [[row()]])
+  // In the Pokédex one more seen in a region over it.
+  shell!.close()
+  const seen = (...all: string[]) => ({ ...save, dex: Object.fromEntries(all.map(n => [n, { seen: 1 }])) }) as Save
+  const own = Object.keys(save.dex)
+  it.put(seen(...own, 'pidgey', 'chikorita', 'cyndaquil', 'totodile', 'sentret', 'hoothoot'))
+  open({ to: 'dex', at: '163' })
+  windows.set({ region: 'all', show: 'seen' } as object)
+  wait(600)
+  assert.equal(windows.s.at, '163')
+  const before = row()
+  Object.assign(globalThis, { offsets: { y: over(before + 1) - shell!.shelf.height } })
+  herdr.rows.length = 0
+  const kanto = ['pidgey', 'rattata', 'spearow', 'ekans', 'sandshrew']
+  it.put(seen(...own, ...kanto, 'chikorita', 'cyndaquil', 'totodile', 'sentret', 'hoothoot'))
+  wait(600)
+  assert.ok(row() > before)
+  assert.deepEqual(herdr.rows, [[row()]])
 })
 
 test("the app's window made smaller: once it stands still, ours opens anew to fit, as it was", () => {
@@ -926,7 +1187,7 @@ test('however full the box, a drawing of a page goes through it a few times only
       8,
       [
         { tab: 'Stones', at: 'fire-stone' },
-        { tab: 'Hold items', at: 'metal-coat' },
+        { tab: 'For evolving', at: 'metal-coat' },
       ],
     ],
     ['region', 1, [{ at: 'johto' }]],

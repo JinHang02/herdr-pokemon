@@ -16,6 +16,8 @@ export type Near = [before: string, behind?: string]
 export type Act =
   // `out` leaves the party for the place of `in` in the box.
   | { do: 'swap'; out: string; in: string; isUndo?: true }
+  // Two of the party change places: `up` is the one that stands behind, and is to stand before `down`.
+  | { do: 'switch'; up: string; down: string; isUndo?: true }
   // No `at`: last. To lead: 'party', 0. For an undo, `was`: where it must still be; `near`: who stood before and behind
   // it, where `at` may be another place by now.
   | { do: 'move'; id: string; to: Place; at?: number; was?: Place; near?: Near }

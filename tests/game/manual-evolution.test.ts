@@ -18,7 +18,7 @@ test('a Pokémon that can evolve waits, is announced once, and evolves when aske
   const w = await begin($, on, { ...emptySave(), party: [member('charmander', { xp: xpForLevel(16) - 5 })] })
   await commit($)
   await until($, () => w.toasts.length > 0)
-  expect(w.toasts).toEqual(['Charmander is ready to evolve! Click it in the strip, then EVOLVE.'])
+  expect(w.toasts).toEqual(['Charmander is ready to evolve! Click it, then EVOLVE.'])
   expect(w.saveNow().party[0]).toMatchObject({ species: 'charmander', isAnnounced: true })
   const party = await cmd($, 'pokemon', 'party')
   expect(party).toContain('· ready to evolve')
@@ -28,7 +28,7 @@ test('a Pokémon that can evolve waits, is announced once, and evolves when aske
   expect(w.toasts.length).toBe(1)
   expect(w.saveNow().party[0]?.species).toBe('charmander')
   expect(await cmd($, 'pokemon', 'evolve charmander')).toBe('Charmander evolved into Charmeleon!')
-  expect(w.toasts.at(-1)).toBe('What? Charmander evolved into Charmeleon!')
+  expect(w.toasts.at(-1)).toBe('Charmander evolved into Charmeleon!')
   expect(w.saveNow().party[0]).toMatchObject({ species: 'charmeleon', evolutions: 1 })
   expect(w.saveNow().dex.charmeleon).toMatchObject({ seen: 1, caught: 1 })
   expect(w.saveNow().party[0]?.isAnnounced).toBeUndefined()
@@ -266,8 +266,8 @@ test('a shiny one and a plain one ready at once are told apart', async ($, on) =
   })
   await until($, () => w.toasts.length > 1)
   expect(w.toasts).toEqual([
-    'Charmander is ready to evolve! Click it in the strip, then EVOLVE.',
-    'Shiny Charmander is ready to evolve! Click it in the strip, then EVOLVE.',
+    'Charmander is ready to evolve! Click it, then EVOLVE.',
+    'Shiny Charmander is ready to evolve! Click it, then EVOLVE.',
   ])
 })
 
@@ -282,8 +282,8 @@ test("one evolved in another session isn't ready in its new form, and is told ab
   await cmd($, 'pokemon', 'party')
   await until($, () => w.toasts.length > 1)
   expect(w.toasts).toEqual([
-    'Charmander is ready to evolve! Click it in the strip, then EVOLVE.',
-    'Charmeleon is ready to evolve! Click it in the strip, then EVOLVE.',
+    'Charmander is ready to evolve! Click it, then EVOLVE.',
+    'Charmeleon is ready to evolve! Click it, then EVOLVE.',
   ])
 })
 
@@ -358,7 +358,7 @@ test('a twin that is ready evolves by its number', async ($, on) => {
     party: [member('charmander', { id: 'a' }), member('charmander', { id: 'b', xp: xpForLevel(16) })],
   })
   await until($, () => w.toasts.length > 0)
-  expect(w.toasts).toEqual(['Charmander is ready to evolve! Click it in the strip, then EVOLVE.'])
+  expect(w.toasts).toEqual(['Charmander is ready to evolve! Click it, then EVOLVE.'])
   expect(await cmd($, 'pokemon', 'evolve charmander 2')).toBe('Charmander evolved into Charmeleon!')
   expect(w.saveNow().party.map(m => m.species)).toEqual(['charmander', 'charmeleon'])
 })
@@ -491,8 +491,8 @@ test('the next stage is told about once the evolution has played', async ($, on)
   expect(await cmd($, 'pokemon', 'evolve charmander')).toBe('What? Charmander is evolving!')
   for (let i = 0; i < 60 && w.toasts.length < 3; i++) await w.clock.advance(500)
   expect(w.toasts.slice(1)).toEqual([
-    'What? Charmander evolved into Charmeleon!',
-    'Charmeleon is ready to evolve! Click it in the strip, then EVOLVE.',
+    'Charmander evolved into Charmeleon!',
+    'Charmeleon is ready to evolve! Click it, then EVOLVE.',
   ])
 })
 
@@ -526,13 +526,13 @@ test(
     expect(w.saveNow().party[0]?.species).toBe('charmeleon')
     // Nothing more while the screen plays, Charmeleon's readiness least of all.
     for (let t = 0; t < SCREEN_MS - 1000; t += 500) await w.clock.advance(500)
-    expect(w.toasts).toEqual(['Charmander is ready to evolve! Click it in the strip, then EVOLVE.'])
+    expect(w.toasts).toEqual(['Charmander is ready to evolve! Click it, then EVOLVE.'])
     expect(await cmd($, 'pokemon', 'party')).not.toContain('ready to evolve')
     for (let i = 0; i < 20 && w.toasts.length < 3; i++) await w.clock.advance(500)
     expect(w.toasts).toEqual([
-      'Charmander is ready to evolve! Click it in the strip, then EVOLVE.',
-      'What? Charmander evolved into Charmeleon!',
-      'Charmeleon is ready to evolve! Click it in the strip, then EVOLVE.',
+      'Charmander is ready to evolve! Click it, then EVOLVE.',
+      'Charmander evolved into Charmeleon!',
+      'Charmeleon is ready to evolve! Click it, then EVOLVE.',
     ])
     expect(await cmd($, 'pokemon', 'party')).toContain('ready to evolve')
   },
@@ -560,12 +560,12 @@ test(
     for (let i = 0; i < 10; i++) await w.clock.advance(500)
     expect(w.saveNow().party[0]?.next).toBeDefined()
     const evolving = () => w.toasts.filter(t => t.includes(' evolve'))
-    expect(evolving()).toEqual(['Charmander is ready to evolve! Click it in the strip, then EVOLVE.'])
+    expect(evolving()).toEqual(['Charmander is ready to evolve! Click it, then EVOLVE.'])
     expect(await cmd($, 'pokemon', 'party')).not.toContain('ready to evolve')
     for (let i = 0; i < 300 && evolving().length < 3; i++) await w.clock.advance(500)
     expect(evolving().slice(1)).toEqual([
-      'What? Charmander evolved into Charmeleon!',
-      'Charmeleon is ready to evolve! Click it in the strip, then EVOLVE.',
+      'Charmander evolved into Charmeleon!',
+      'Charmeleon is ready to evolve! Click it, then EVOLVE.',
     ])
   },
 )
@@ -584,8 +584,8 @@ test('/pokemon evolve answers within a second when its download stalls, and tell
   await until($, () => w.saveNow().party[0]?.species === 'charmeleon')
   for (let i = 0; i < 5; i++) await cmd($, 'pokemon', 'party')
   expect(w.toasts.filter(t => t.includes('Charmander'))).toEqual([
-    'Charmander is ready to evolve! Click it in the strip, then EVOLVE.',
-    'What? Charmander evolved into Charmeleon!',
+    'Charmander is ready to evolve! Click it, then EVOLVE.',
+    'Charmander evolved into Charmeleon!',
   ])
 })
 
@@ -678,7 +678,7 @@ test(
     open()
     for (let i = 0; i < 300 && !w.toasts.some(t => t.includes('Charmeleon is ready')); i++) await w.clock.advance(500)
     expect(w.toasts.filter(t => t.includes('Charmeleon is ready'))).toEqual([
-      'Charmeleon is ready to evolve! Click it in the strip, then EVOLVE.',
+      'Charmeleon is ready to evolve! Click it, then EVOLVE.',
     ])
   },
 )
