@@ -3,7 +3,8 @@ import { expect, test } from 'claude-code/testing'
 import { LANDSCAPES } from '../../src/game/backdrop'
 import { ALL_HELP, MAX_ROWS, PLAY, POKEMON, suggest } from '../../src/game/commands'
 import type { Owned } from '../../src/game/commands'
-import { emptySave, level } from '../../src/game/save'
+import { emptySave, level, MAX_BOX } from '../../src/game/save'
+import type { Member } from '../../src/game/save'
 import { begin, cmd, KIT, member } from './world'
 
 const owned = (extra: Partial<Owned> = {}): Owned => ({
@@ -119,4 +120,28 @@ test('nothing for other prompts, other commands, or a command not at the start',
   expect(rows('/pokemonx g')).toEqual([])
   expect(rows('tell me about /pokemon g')).toEqual([])
   expect(rows('give ')).toEqual([])
+})
+
+test('a full PC Box is looked through a few times for its rows, not once more for each Pokémon in it', () => {
+  // Herdr ends what takes too long, and with it whatever the game was doing.
+  let reads = 0
+  const counted = (i: number): Member => {
+    const m = member(['eevee', 'pikachu', 'ditto'][i % 3]!)
+    return {
+      ...m,
+      id: `m${i}`,
+      get species() {
+        reads++
+        return m.species
+      },
+    }
+  }
+  const box = Array.from({ length: MAX_BOX }, (_, i) => counted(i))
+  expect(texts('/pokemon release ', owned({ party: [], box })).slice(0, 4)).toEqual([
+    'eevee 1',
+    'pikachu 1',
+    'ditto 1',
+    'eevee 2',
+  ])
+  expect(reads / MAX_BOX).toBeLessThan(20)
 })
