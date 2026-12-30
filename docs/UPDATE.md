@@ -229,4 +229,4 @@ $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_
 Remove-Item "$app\mods\pokemon\version.txt" -ErrorAction SilentlyContinue
 ```
 
-Then do steps 3 and 4 again; with a shared party, on all computers together, as in 3B. `git switch main` brings the repo back to the newest version, for the next update.
+Then do steps 3 and 4 again, but not step 2: it would bring the newest version back. With a shared party, do it on all computers together, as in 3B, with the same `BEFORE` on each: at its number 1 the agents do the commands above in place of step 2. `git switch main` brings the repo back to the newest version, for the next update.
