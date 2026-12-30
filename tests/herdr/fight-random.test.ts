@@ -9,7 +9,7 @@ import { FORMAT } from '../../src/herdr/shared'
 import { member } from '../game/world'
 import { LEAD, seeded, world } from './far'
 
-const SEEDS = process.env.SEEDS?.split(',').map(Number) ?? [1, 3, 5, 7, 9, 16, 18, 20, 39, 52, 181, 222]
+const SEEDS = process.env.SEEDS?.split(',').map(Number) ?? [1, 3, 5, 7, 9, 16, 18, 20, 25, 39, 42, 52, 181, 222]
 const STEPS = Number(process.env.STEPS ?? 250)
 const mon = (id: string, species: string, level: number, extra: Partial<Member> = {}) =>
   member(species, { id, gender: 'male', next: [], xp: xpForLevel(level), ...extra })
@@ -272,6 +272,8 @@ for (const seed of SEEDS)
     await strip.show()
     void it.command('pokemon', 'on')
     await advance(1000)
+    // Nobody looked in that second: a blow played in it is no standing still.
+    Object.assign(last, { since: w.now(), xSince: w.now(), down: w.now() })
     it.resize(200)
     await it.draw()
     for (let n = 0; n < 200 && (it.glance().wild || it.glance().plays || it.glance().ball); n++) await wait(1000)
