@@ -133,6 +133,8 @@ const SAVED = /^Your last change was saved\./
 // Whether it is a he or a she is looked up some time after it joined.
 const plain = text => text.replace(/ ?[✨♀♂]/gu, '').trim()
 // Typed into the command box, that is the last word.
+const TYPED =
+  /is now called|has no nickname now|is now holding|went back to your Bag|dropped its|grew to Lv|^(You b|B)ought|went into the PC Box/
 const UNSURE = /^It may have been saved, but no answer came\. Look/
 const OPEN = /^(Saving…|Evolving…|Still waiting)|no answer came/
 
@@ -291,7 +293,9 @@ export default async function (box) {
       const made = changeOf(it, { standingOf: standing(from.ms), now: 1 })(from.save, from.ledgers)
       const text = `${isUndo && !made.isError ? 'Undone. ' : ''}${made.text}`
       const { told } = p
-      const isTold = told === null || plain(told).startsWith(plain(text).slice(0, 40)) || p.isLost
+      const isTold = p.answer
+        ? TYPED.test(told) !== made.isError
+        : told === null || plain(told).startsWith(plain(text).slice(0, 40)) || p.isLost
       const isBall = it.do === 'buy' && /^You bought /.test(told)
       const isSea = it.do === 'sail' && !made.isError
       const isUnsure = UNSURE.test(told)
@@ -310,7 +314,11 @@ export default async function (box) {
     // Its end was seen by nobody if Herdr was closed right then.
     ways: from => [{ next: earn(from, 2, true), made: null }, ...(p.isBlown ? [{ next: from, made: null }] : [])],
   })
-  const said = p => p.now().toasts.slice(p.toasted)
+  // Without those that a window opened too soon over: they come once more.
+  const said = p => {
+    const { toasts } = p.now()
+    return toasts.slice(p.toasted).filter(text => !toasts.slice(0, p.toasted).includes(text))
+  }
   /** A wild one for `p` alone, on the strip; `isOwn`: it came by itself, and only that one pays. */
   async function meets(p, isOwn) {
     const { run } = p.of
@@ -344,7 +352,8 @@ export default async function (box) {
     const ways = []
     if (m) {
       const it = saves.storeCaught(saves.recordCaught(ball(from.save), m.species, 1), m)
-      const isTold = news?.includes(it.isInParty ? 'party' : 'PC Box')
+      // What there is to say waits while a window is open.
+      const isTold = news ? news.includes(it.isInParty ? 'party' : 'PC Box') : p.now().desk
       if (isTold) ways.push({ next: { ...from, save: it.save }, made: {} })
     } else if (!news) ways.push({ next: from, made: null }, { next: { ...from, save: ball(from.save) }, made: null })
     return ways
@@ -394,7 +403,7 @@ export default async function (box) {
       if (p.thrown && !p.isPaid) return thrown(p, from, after)
       const isTold = said(p).some(t => /fainted: \+|The XP follow|The XP for the wild/.test(t))
       const ways = []
-      if (p.isPaid && isTold) ways.push({ next: earn(from, p.level, false), made: {} })
+      if (p.isPaid && (isTold || p.now().desk)) ways.push({ next: earn(from, p.level, false), made: {} })
       if (!isTold) ways.push({ next: from, made: null })
       return p.thrown ? ways.flatMap(({ next, made }) => thrown(p, next, after).map(w => ({ ...w, made }))) : ways
     },
@@ -521,8 +530,11 @@ export default async function (box) {
       for (const p of both)
         if (ops[both.indexOf(p)].isAct && p.undo && p.now().desk?.line.canUndo && chance(0.5))
           ops[both.indexOf(p)] = act(p, p.undo, true)
+      // A person's own Herdr goes only while that one is at the window: then what became of it is asked and told.
+      blow = chance(0.25) ? pick(Object.keys(blows).filter(name => !p?.now().wild || !name.startsWith(p.name))) : null
+      // A payment on its way as the computer goes that it is for: it stays owed, and is paid once.
       for (const p of both)
-        if (chance(0.25)) {
+        if (chance(blow === 'den gone' ? 0.7 : 0.25)) {
           p.agent ??= p.of.run('tab.new', {
             name: 'agent',
             folder: p === here ? work : box.root,
@@ -535,8 +547,6 @@ export default async function (box) {
           await sleep(1300)
           ops.push(turn(p))
         }
-      // A person's own Herdr goes only while that one is at the window: then what became of it is asked and told.
-      blow = chance(0.25) ? pick(Object.keys(blows).filter(name => !p?.now().wild || !name.startsWith(p.name))) : null
       const known = new Set(everyone(it).map(m => m.id))
       for (const p of both) {
         const { toasts, desk } = p.now()
