@@ -300,13 +300,15 @@ export class Shell {
 
   hands(picture = this.picture): Hands<any> {
     const { ui } = this
+    const { tab } = windows
     const was = windows.steps.at(-1)
     return {
       desk: windows.desk!,
       s: windows.s,
       ui,
       off: windows.offShort,
-      set: next => windows.set(next),
+      // One page's place means nothing on another, which may be open before this drawing of the first is gone.
+      set: next => windows.tab === tab && windows.set(next),
       act: act => windows.act(act),
       go: goal => windows.go(goal),
       deal: choice => windows.deal(choice),
@@ -323,7 +325,7 @@ export class Shell {
 
   list(how: Parameters<Hands<any>['list']>[0]): Element {
     const { ui, shelf } = this
-    const { view, s } = windows
+    const { tab, view, s } = windows
     const hands = this.hands(this.pictureInRow)
     const columns = how.columns ?? ui.size.columns
     const groups = windows.groups.map(({ title, keys }) => ({ ...(title ? { title } : {}), items: keys }))
@@ -349,7 +351,7 @@ export class Shell {
         return rows
       },
       chosen: s.at,
-      onChoose: key => windows.choose(key),
+      onChoose: key => windows.tab === tab && windows.choose(key),
       onOpen: () => view.enter?.(hands),
       ...(view.menu ? { menu: () => windows.choices().map((c): MenuItem => windows.deal(c)) } : {}),
     })

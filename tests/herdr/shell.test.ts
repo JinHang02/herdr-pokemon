@@ -424,6 +424,14 @@ test('typed before the other window is drawn, a letter changes nothing there', (
   assert.deepEqual([windows.s.q, shell!.fields.get('dex q')!.text], ['char', 'char'])
 })
 
+test('pressed before the other window is drawn, a shelf of the one before changes nothing there', () => {
+  open({ to: 'mart' })
+  play('press', 'tab-region,shelves-tickets')
+  assert.equal(windows.tab, 'region')
+  assert.ok(!('tab' in windows.s), 'no shelf')
+  assert.ok(!windows.s.at.startsWith('ticket'))
+})
+
 test('Herdr fails to open the window anew at another size: the one there goes on', () => {
   open({ to: 'box' })
   size = { width: 900, height: 700 }
