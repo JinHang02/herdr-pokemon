@@ -76,6 +76,8 @@ export default async function (box) {
   assert.equal(box.status().focused_pane, pane)
 
   // Links three deep, and back to where the list stood.
+  // Sooner it would be the second click of a double one.
+  await sleep(600)
   run('pokemon.box')
   await look('windows-now')
   await desk(d => d.renders)
