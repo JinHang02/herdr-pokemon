@@ -6,6 +6,7 @@ import { sights } from '../windows.mjs'
 
 const { levelsOf } = await import('../../src/game/levels.ts')
 const { level } = await import('../../src/game/save.ts')
+const { SIZES } = await import('../../src/herdr/strip.ts')
 const { inParty } = await import('../../tests/desk-sample.ts')
 
 const low = (id, species, more) => inParty(id, species, 1, more)
@@ -26,7 +27,8 @@ export default async function (box) {
   const kinds = ['pidgeot', 'pikachu', ...store.save.box.map(m => m.species)]
   await w.ready()
   await isSaved(() => levels().every(lv => lv >= 3))
-  await till(s => s.toasts.length && s.party.every(m => Number.isFinite(m.x)))
+  // At the very first start the strip gets its height a moment after the party.
+  await till(s => s.toasts.length && s.height === SIZES.normal && s.party.every(m => Number.isFinite(m.x)))
   box.shot('levels-strip')
   const [partner, ...others] = levels()
   console.log(`lifted to ${levels()}`)
