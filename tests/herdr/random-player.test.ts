@@ -382,10 +382,13 @@ async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ 
   let wrong: unknown = null
   let acts = 0
   let asked = 0
+  // Every kind there has been: who has gone is still told of by name.
+  const had = new Set<string>()
   // What was typed as whose nickname.
   const typed = new Map<string, Set<string>>()
 
   const put = (next: Save) => {
+    for (const m of everyone(save)) had.add(m.species)
     save = loadSave(JSON.parse(JSON.stringify(next)))
     desk = null
   }
@@ -510,11 +513,13 @@ async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ 
     const { at, menu, open } = shell.ui
     const isMenu = menu !== null || open === 'more'
     if (!isMenu) menuFor = null
-    else if (menuFor?.menu !== menu || !menuFor) menuFor = { menu, at: windows.s.at, desk }
+    else if (menuFor?.menu !== menu || !menuFor) menuFor = { menu, at: windows.s.at, desk: menu ? clickedOn : desk }
     const now = isMenu && windows.s.at
     holds(!now || menuFor!.at === now, `a menu for ${menuFor?.at} is open over ${now}`)
     holds(!at || ids.includes(at) || /^(keep|yes)$/.test(at), `the keyboard is on ${at}, which isn't there`)
   }
+  // A right click's menu is made as it is pressed, perhaps a moment before a change is taken in.
+  let clickedOn: Desk | null = null
   let menuFor: { menu: unknown; at: string; desk: Desk | null } | null = null
   let mounted = 0
   const mount = () => {
@@ -578,6 +583,14 @@ async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ 
     const at = { x: ++presses, y: 7 }
     const e = { position: at, local_position: { x: 200, y: 100 }, click_count: 1, pressed_button: button, ...more }
     const id = of.id?.[0]
+    clickedOn = windows.desk
+    // Undo alone asks where the pointer is, but for a drag.
+    for (const it of drawn.all)
+      if (it.id?.[0] === 'undo')
+        it.on_window_mouse_move?.[0](
+          { local_position: { x: of === it ? 1 : -1, y: 1 }, bounds: { width: 9, height: 9 } },
+          cx,
+        )
     down(of, button, e)
     if (slow) draw()
     drawn.all[0]?.['on_window_mouse_up:left']?.(e, cx)
@@ -708,6 +721,7 @@ async function play(seed: number, steps: Step[], log: string[] = []): Promise<{ 
           !/is a species name/.test(text) &&
           !(s.q && text.includes(s.q.trim())) &&
           !save.dex[HIDDEN.get(word)!] &&
+          !(/ is no longer here\b/.test(text) && had.has(HIDDEN.get(word)!)) &&
           !offered.includes(HIDDEN.get(word)!)
         )
           holds(

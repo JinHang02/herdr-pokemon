@@ -177,7 +177,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | Manual: told when it is ready                                                             | evolve:84                      | evolve-rays                         | ok        |
 | Auto                                                                                      | evolve:194, journey:124        | evolve-auto, journey-by-itself      | ok        |
 | Two ready at once: one after the other                                                    | evolution-screen-band.test:372 |                                     | unit only |
-| Asked for in a window: it plays over it, and Escape ends it at once                       | window-party:117, 124, 131     | party-evolves, party-evolves-middle | ok        |
+| Asked for in a window: it plays over it, and Escape ends it at once                       | window-party:143, 150, 157     | party-evolves, party-evolves-middle | ok        |
 | Not asked for, with a window open: it waits until that closes                             | evolution-screen-band.test:502 |                                     | unit only |
 | Asked for in a window during a crossing: it plays after it                                | evolution-screen-band.test:526 |                                     | unit only |
 | Asked for while an earlier one of the same Pokémon waits: both, in order, then it is told | evolution-screen-band.test:548 |                                     | unit only |
@@ -520,25 +520,27 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | The mod loaded again under it: the word typed and the change are kept       | windows:209, 210, 214                                                                             | windows-reloaded                    | ok        |
 | Light and dark, at once                                                     | windows:227, 231                                                                                  | windows-light-dex, windows-dark-dex | ok        |
 | Sailed while the Pokémon rest                                               | windows:255, 256                                                                                  | windows-sailed-at-rest              | ok        |
-| At rest nothing is drawn                                                    | windows:157, window-box:262, window-party:180, window-dex:287, window-mart:201, window-region:133 |                                     | ok        |
+| At rest nothing is drawn                                                    | windows:157, window-box:262, window-party:212, window-dex:287, window-mart:201, window-region:133 |                                     | ok        |
 
 ### Party
 
-| Feature                                                                  | Check                                | Capture                                                           | Result    |
-| ------------------------------------------------------------------------ | ------------------------------------ | ----------------------------------------------------------------- | --------- |
-| Chosen by keys; Make lead, and Undo by Cmd+Z                             | window-party:31, 36, 41, 45          | party-open, party-second, party-leads                             | ok        |
-| To the box, a free place, Undo from the line                             | window-party:50, 54                  | party-free                                                        | ok        |
-| Who takes its place is picked in the PC Box, and back                    | window-party:60, 64, 67, 70          | party-aim, party-swapped                                          | ok        |
-| Held item: taken, given                                                  | window-party:76, 88                  | party-gifts                                                       | ok        |
-| Nickname                                                                 | window-party:96, 100                 | party-name                                                        | ok        |
-| Release asks; Escape keeps it                                            | window-party:107, 110                | party-release                                                     | ok        |
-| Evolves after its question, over the window                              | window-party:113, 116, 119, 124      | party-evolve, party-evolves, party-evolved                        | ok        |
-| By a stone, with a wild one out too                                      | window-party:131, 132, 166, 169, 170 | party-evolves-middle                                              | ok        |
-| Its menu by a right click; to its Pokédex page and back                  | window-party:137, 140, 142           |                                                                   | ok        |
-| In a small window, in light, with one place free, on the first day       | window-party:178                     | party-small, party-small-name, party-light, party-room, party-new | ok        |
-| That a Rare Candy is gone for good is told on its tile before it is used | tests/herdr/view-party.test:235      |                                                                   | unit only |
-| What one holds is named whole on its tile, every item at any size        | tests/herdr/view-party.test:292      |                                                                   | unit only |
-| The ⋯ button by keys: Escape closes its menu alone                       | tests/herdr/tiles.test:123           |                                                                   | unit only |
+| Feature                                                                   | Check                                | Capture                                                           | Result    |
+| ------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------- | --------- |
+| Chosen by keys; Make lead, and Undo by Cmd+Z                              | window-party:31, 36, 41, 45          | party-open, party-second, party-leads                             | ok        |
+| To the box, a free place, Undo from the line                              | window-party:50, 54                  | party-free                                                        | ok        |
+| Who takes its place is picked in the PC Box, and back                     | window-party:60, 64, 67, 70          | party-aim, party-swapped                                          | ok        |
+| Undo with a nickname typed: the swap goes back, the name stays or is told | window-party:91, 92                  | party-undo-name-p0, party-undone-name-p0, party-undone-name-b90   | ok        |
+| The first partner is asked about                                          | window-party:208                     | party-sure                                                        | ok        |
+| Held item: taken, given                                                   | window-party:102, 114                | party-gifts                                                       | ok        |
+| Nickname                                                                  | window-party:122, 126                | party-name                                                        | ok        |
+| Release asks; Escape keeps it                                             | window-party:133, 136                | party-release                                                     | ok        |
+| Evolves after its question, over the window                               | window-party:139, 142, 145, 150      | party-evolve, party-evolves, party-evolved                        | ok        |
+| By a stone, with a wild one out too                                       | window-party:157, 158, 192, 195, 196 | party-evolves-middle                                              | ok        |
+| Its menu by a right click; to its Pokédex page and back                   | window-party:163, 166, 168           |                                                                   | ok        |
+| In a small window, in light, with one place free, on the first day        | window-party:204                     | party-small, party-small-name, party-light, party-room, party-new | ok        |
+| That a Rare Candy is gone for good is told on its tile before it is used  | tests/herdr/view-party.test:236      |                                                                   | unit only |
+| What one holds is named whole on its tile, every item at any size         | tests/herdr/view-party.test:300      |                                                                   | unit only |
+| The ⋯ button by keys: Escape closes its menu alone                        | tests/herdr/tiles.test:123           |                                                                   | unit only |
 
 ### Pokédex
 
@@ -555,19 +557,19 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 
 ### PC Box
 
-| Feature                                                | Check                         | Capture                                 | Result    |
-| ------------------------------------------------------ | ----------------------------- | --------------------------------------- | --------- |
-| Found by name, swapped in by Enter, taken back by Undo | window-box:116, 125, 129      | window-box-preview, window-box-swapped  | ok        |
-| A party member's place given away                      | window-box:136, 141           | window-box-aim, window-box-aimed        | ok        |
-| Make lead, to the box, back into the party             | window-box:143, 145, 150      | window-box-room                         | ok        |
-| Nickname: refused, cancelled, kept until it is saved   | window-box:176, 179, 185, 187 | window-box-name, window-box-name-bad    | ok        |
-| Held item: taken, given; Everstone on and off          | window-box:205, 209, 213, 216 | window-box-item, window-box-everstone   | ok        |
-| Rare Candy                                             | window-box:223                | window-box-candy                        | ok        |
-| Release: Enter alone keeps it, a yes lets it go        | window-box:237, 242           | window-box-release, window-box-released | ok        |
-| Evolves by a stone, after its question                 | window-box:247, 250           | window-box-evolve, window-box-evolved   | ok        |
-| Shiny only, nothing found, all again                   | window-box:258, 261           | window-box-shiny, window-box-nothing    | ok        |
-| The first partner, with an empty box                   | window-box:328                | window-box-partner, window-box-first    | ok        |
-| Dragged onto one of the party                          | tests/herdr/view-box.test:891 |                                         | unit only |
+| Feature                                                | Check                         | Capture                                               | Result    |
+| ------------------------------------------------------ | ----------------------------- | ----------------------------------------------------- | --------- |
+| Found by name, swapped in by Enter, taken back by Undo | window-box:116, 125, 129      | window-box-preview, window-box-swapped                | ok        |
+| A party member's place given away                      | window-box:136, 141           | window-box-aim, window-box-aimed                      | ok        |
+| Make lead, to the box, back into the party             | window-box:143, 145, 150      | window-box-room                                       | ok        |
+| Nickname: refused, cancelled, kept until it is saved   | window-box:176, 179, 185, 187 | window-box-name, window-box-name-bad                  | ok        |
+| Held item: taken, given; Everstone on and off          | window-box:205, 209, 213, 216 | window-box-item, window-box-everstone                 | ok        |
+| Rare Candy                                             | window-box:223                | window-box-candy                                      | ok        |
+| Release: Enter alone keeps it, a yes lets it go        | window-box:237, 242           | window-box-release, window-box-released               | ok        |
+| Evolves by a stone, after its question                 | window-box:247, 250           | window-box-evolve, window-box-evolved                 | ok        |
+| Shiny only, nothing found, all again                   | window-box:258, 261           | window-box-shiny, window-box-nothing                  | ok        |
+| The first partner, with an empty box                   | window-box:331                | window-box-partner, window-box-sure, window-box-first | ok        |
+| Dragged onto one of the party                          | tests/herdr/view-box.test:891 |                                                       | unit only |
 
 ### Mart
 

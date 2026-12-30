@@ -30,6 +30,7 @@ import {
 import { tile } from './tiles'
 import type { IconName, Paint } from './kit'
 import { EARN, yen } from './view-mart'
+import { partnerQuestion } from './window'
 import type { Choice, Goal, Hands, Place, View } from './window'
 
 // `pick`: the first partner pointed out, not chosen for good yet.
@@ -263,15 +264,8 @@ export const region = {
         isBad: true,
         act: { do: 'fresh' },
       }
-    const pick = desk.partner?.region === s.at && desk.partner.choices.find(c => c.species === s.pick)
-    if (s.ask !== 'partner' || !pick || !hasRoom(desk)) return null
-    return {
-      title: `Choose ${pick.name}?`,
-      text: 'You choose once. The other two can still turn up in the wild.',
-      keep: 'Not yet',
-      yes: `Choose ${pick.name}`,
-      act: { do: 'partner', region: desk.partner!.region, species: pick.species },
-    }
+    if (s.ask !== 'partner' || desk.partner?.region !== s.at || !hasRoom(desk)) return null
+    return partnerQuestion(desk, s.pick)
   },
   menu(s, desk) {
     const it = panelOf(s, desk)

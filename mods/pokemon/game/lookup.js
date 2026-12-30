@@ -204,7 +204,7 @@ function closestPick(list           , words          , typed = words.join(' ')) 
         const label = speciesName(found.name)
         const asTyped = typedOutside(typed, words, at, at + len) ?? rest.join(' ')
         failure ??= forms.length
-          ? `${label} has no "${asTyped}" form. Try: ${forms.join(', ')}.`
+          ? `${label} has no "${asTyped}" form. Try: ${forms.map(toldForm).join(', ')}.`
           : `${label} has no other forms.`
       }
   return failure ?? `No Pokémon called "${typed}".`
@@ -274,7 +274,9 @@ export function guessItem(
 
 // The words that pick `p` exactly: "charizard mega x". A party member, which has no dex number, spells the same way.
 export const spell = (p                                      ) =>
-  [p.species, ...(p.form === 'regular' ? [] : [p.form])].join(' ').replace(/-/g, ' ')
+  [p.species, ...(p.form === 'regular' ? [] : [toldForm(p.form)])].join(' ').replace(/-/g, ' ')
+// Of Rapid Strike Urshifu the sprites have only the giant one.
+const toldForm = (form        ) => form.replace('-gmax', '')
 
 // Any species; now and then one of its alternate forms.
 export function randomPick(list           , rand = Math.random)       {
