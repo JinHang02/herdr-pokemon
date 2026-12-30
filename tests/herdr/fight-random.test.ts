@@ -9,7 +9,7 @@ import { FORMAT } from '../../src/herdr/shared'
 import { member } from '../game/world'
 import { LEAD, seeded, world } from './far'
 
-const SEEDS = process.env.SEEDS?.split(',').map(Number) ?? [1, 3, 5, 7, 9, 16, 39, 52, 181, 222]
+const SEEDS = process.env.SEEDS?.split(',').map(Number) ?? [1, 3, 5, 7, 9, 16, 18, 39, 52, 181, 222, 7024]
 const STEPS = Number(process.env.STEPS ?? 250)
 const mon = (id: string, species: string, level: number, extra: Partial<Member> = {}) =>
   member(species, { id, gender: 'male', next: [], xp: xpForLevel(level), ...extra })
@@ -71,7 +71,12 @@ for (const seed of SEEDS)
       writes(value.format === 1 && now.version === 3, 'the format of the save stays')
       const got = everyone(now).flatMap(m => {
         const before = everyone(was).find(o => o.id === m.id)
-        return before && m.xp !== before.xp ? [{ xp: m.xp - before.xp, hasEgg: before.heldItem === 'lucky-egg' }] : []
+        // What agents earned is counted in after a day.
+        const counted = Object.entries<Record<string, number>>(now.foldedXp ?? {})
+          .map(([key, xp]) => (xp[m.id] ?? 0) - (was.foldedXp?.[key]?.[m.id] ?? 0))
+          .reduce((sum, xp) => sum + xp, 0)
+        const xp = before ? m.xp - before.xp - counted : 0
+        return before && xp ? [{ xp, hasEgg: before.heldItem === 'lucky-egg' }] : []
       })
       const fresh = (now.acts ?? []).filter((a: string) => !known.has(a))
       for (const a of now.acts ?? []) known.add(a)
