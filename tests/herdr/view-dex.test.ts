@@ -64,7 +64,12 @@ const page = (desk: Desk, number: number) => desk.page(number)!
 // ── Drawing, without a screen ──
 
 type Drawn = { ui: InstanceType<typeof Ui>; texts: string[]; speech: string[]; went: Goal[]; set: Partial<DexPlace>[] }
-const cx = { notify() {}, new: () => ({ set_props() {} }), focus_handle: () => ({ focus() {} }), bind_keys() {} } as any
+const cx = {
+  notify() {},
+  new: () => ({ set_props() {} }),
+  focus_handle: () => ({ focus() {}, is_focused: () => true }),
+  bind_keys() {},
+} as any
 function draw(
   s: DexPlace,
   desk: Desk,

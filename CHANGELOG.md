@@ -61,6 +61,7 @@
 - With a Pokémon's menu open on the strip, change the text size while you type to an agent, and the keyboard stays with the agent. The menu took it.
 - An evolution you asked for in a window leaves the keyboard to the agent you type to meanwhile, or to the palette, and so does the window after it. What you typed was lost in it.
 - Close the command box, or the dialog that connects your agents, over an open window, and the window has the keyboard again. The terminal had it, and a second Escape, meant for the window, went to the agent.
+- Save a nickname and go back to your agent, or type in the command box while an evolution ends in the window under it, and the keyboard stays there. The window took it.
 - An open menu of a Pokémon on the strip closes for a crossing and for a question. It came back by itself after them, and took the keys.
 - When a choice of a Pokémon's menu on the strip comes or goes because of another computer, the cursor stays on the choice it was on.
 - A choice in a window's menu that another computer has made impossible meanwhile says so. It did nothing without a word, and could ask its question later by itself.
@@ -75,6 +76,7 @@
 - What another computer changes under the keyboard is never taken for your own doing because you had pressed that part long before: the next Enter could take the item it had just given, or put a Pokémon back that it had just boxed.
 - A commit is paid also when its agent's terminal is closed before the turn ends.
 - A window's message about what you did stays on its page. "Eevee grew to Lv 30!" went along to the Mart, beside Buy.
+- That your last change was not saved, or that nobody can tell, stays in sight when you go to another page, as all that went wrong does.
 - Shift+Enter in the search of a window goes to the first one found, as Enter does. In the PC Box it could move that one into the party too.
 - Enter pressed again and again in a menu or a question on the strip goes on acting, once every half second at most. Only the first one did.
 - In the PC Box an arrow key and Enter pressed almost at once move the Pokémon that the arrow went to, not the one before.

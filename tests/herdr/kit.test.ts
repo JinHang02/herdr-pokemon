@@ -501,7 +501,11 @@ const context = {
   timer: { after: (_ms: number, act: (c: unknown) => void) => void later.push(act) },
   bind_keys() {},
   new: () => ({ set_props() {}, release() {} }),
-  focus_handle: () => ({ focus: () => void Object.assign(globalThis, { real: 'window' }), release() {} }),
+  focus_handle: () => ({
+    focus: () => void Object.assign(globalThis, { real: 'window' }),
+    is_focused: () => (globalThis as any).real === 'window',
+    release() {},
+  }),
 } as any
 let ui: InstanceType<typeof K.Ui>
 let shelf: InstanceType<typeof K.Shelf>

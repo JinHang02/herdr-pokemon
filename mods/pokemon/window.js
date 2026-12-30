@@ -668,8 +668,8 @@ export class Windows {
   }
 
   /** On the fixed line. */
-  say(text        ) {
-    this.tell(text)
+  say(text        , isBad = false) {
+    this.tell(text, isBad)
     this.bump()
   }
 
@@ -757,7 +757,7 @@ export class Windows {
             ? 'Your last change was not saved: nothing was changed.'
             : 'Nobody can tell any more whether your last change was saved. Look before you do it again.'
         const says = [text, unsure.lost].join(' ').trim()
-        if (this.isOpen) this.say(says)
+        if (this.isOpen) this.say(says, !isMade || Boolean(unsure.lost))
         else this.around.toast(says)
       },
       err => {

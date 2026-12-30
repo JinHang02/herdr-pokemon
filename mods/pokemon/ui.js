@@ -13,6 +13,7 @@ import { div, image, View } from 'gpui-kit'
         
             
                  
+import { window } from 'herdr'
 
 import { reread, theme, viewport, zoom } from './cells.js'
                                        
@@ -172,13 +173,9 @@ export class Ui {
           cx              
           child                    
 
-  /** The person types elsewhere: until an input of its own it doesn't take the keyboard. */
-  isAway         
-
   /** In `init`. The width and height the window was opened with, in points. */
-  constructor(cx              , width        , height        , isAway = false) {
+  constructor(cx              , width        , height        ) {
     this.cx = cx
-    this.isAway = isAway
     if (!isBound)
       cx.bind_keys([
         { keystroke: 'tab', action: 'pokemon_next', context: CONTEXT },
@@ -190,7 +187,6 @@ export class Ui {
     // Herdr's types call it a constructor.
     this.ghost = (cx                                                                    ).new(Ghost, {})
     this.handle = cx.focus_handle()
-    this.give(undefined)
   }
 
   release() {
@@ -289,18 +285,25 @@ export class Ui {
     return this.menu ? undefined : this.stops.find(s => s.id === this.at)?.field
   }
 
-  /** Herdr sends the keys to a line that is typed in or to the window. */
-          give(field                   ) {
-    if (!this.isAway) (field?.input ?? this.handle).focus()
-    this.typing = field
+  /** Whether the person types in the window. A line tells of it only while the app is the one in use. */
+  get hasKeys() {
+    return this.handle.is_focused() || Boolean(this.typing && (this.typing.hasKeys || !window()?.active))
   }
 
-  /** Gives a part the keyboard. */
-  go(id        , cx         ) {
-    const stop = this.stops.find(s => s.id === id)
+  /** Herdr sends the keys to a line that is typed in or to the window. Without `hasKeys` they stay where they are. */
+  give(hasKeys = true) {
+    this.typing = this.lineAt()
+    if (!hasKeys) return
+    // Herdr tells of it only once that is drawn.
+    if (this.typing) this.typing.hasKeys = true
+    ;(this.typing?.input ?? this.handle).focus()
+  }
+
+  /** To another part, by the person: with the keyboard, wherever that was. What comes by itself says whether it is here. */
+  go(id        , cx         , hasKeys = true) {
     this.at = id
     this.isAdrift = false
-    this.give(stop?.field)
+    this.give(hasKeys)
     this.keepInSight(cx)
   }
 
@@ -323,7 +326,7 @@ export class Ui {
    * @param clicks how many in a row at that spot, as the system counts them.
    */
   heard(by        , clicks = 2) {
-    this.isStandIn = this.isAway = false
+    this.isStandIn = false
     if ((this.by !== null && by !== this.by) || clicks < 2) this.pressedAt = -Infinity
     this.by = by
   }
@@ -377,10 +380,12 @@ export class Ui {
       }
     }
     if (this.at === was && this.lineAt() === this.typing) return
+    // Asked now: a line that is gone has lost it once this is drawn.
+    const { hasKeys } = this
     // Herdr doesn't move the keyboard while it draws, and the parts are drawn by now.
     this.cx.timer.after(0, cx => {
       if (this.isReleased) return
-      if (this.lineAt() !== this.typing) this.give(this.lineAt())
+      if (this.lineAt() !== this.typing) this.give(hasKeys)
       cx.notify()
     })
   }

@@ -3,7 +3,7 @@
 import { v_flex } from 'gpui-base'
 import { div } from 'gpui-kit'
                                                                
-import { closeOverlay, focused, openOverlay, run, setShared, shared, window } from 'herdr'
+import { closeOverlay, focused, openOverlay, run, setShared, shared } from 'herdr'
 
 import { familyOf } from './game/desk-read.js'
                                            
@@ -52,8 +52,10 @@ export const pictureIn = (asked                  , ...[species, wanted]         
 let openedAt = -Infinity
 // Opened anew at another size, it goes on where it was.
 let isMoving = false
-// Whether the person types elsewhere meanwhile.
-let isAway = false
+// Since when the keyboard is the window's own: it opened, or what lay over it has closed. -Infinity: it came anew while
+// the person types elsewhere.
+let keysFrom = -Infinity
+const isHandedOn = () => Math.abs(Date.now() - keysFrom) < KEYS_LATE_MS
 
 // For the e2e tests: what becomes of answers. `late`: none comes; else nobody can tell.
 let loses = ''
@@ -108,6 +110,7 @@ export function openDesk(goal       = { to: windows.tab }) {
   // Still there since it was asked to close: Herdr dropped it without a word.
   if (shell?.isLeaving) shell = null
   if (!shell) {
+    keysFrom = Date.now()
     windows.open(goal)
     return overlay(goal.to)
   }
@@ -121,15 +124,13 @@ export function openDesk(goal       = { to: windows.tab }) {
   openedAt = Date.now()
 }
 
-/** Whether what is about to lie over the window takes the keyboard from it; without it, the window leaves it alone after. */
-export const handKeys = () => !(shell && (shell.ui.isAway = !shell.hasKeys))
+/** Whether the person types in the window. */
+export const deskHasKeys = () => shell?.ui.hasKeys ?? true
 
-/** A dialog over the window has closed, or it goes to another page: answers whether there is one, which then has the keyboard. */
+/** What had the keyboard over the window has closed, or it goes to another page: answers whether there is one to have it. */
 export function takeKeys() {
   if (!shell || shell.isLeaving) return false
-  windows.focus ??= shell.ui.at
-  shell.ui.isAway = false
-  shell.keysFrom = Date.now()
+  keysFrom = Date.now()
   return true
 }
 
@@ -163,8 +164,6 @@ export class Shell {
   // The size it was opened at, also once the mod is loaded again under it.
   room                                   
   roomSeen        
-  /** Since when the keyboard is its own: it opened, or what lay over it went. */
-  keysFrom = Date.now()
   lookedAt = -Infinity
   isDirty = false
   drawnAt = Date.now()
@@ -177,7 +176,6 @@ export class Shell {
   // Whether that line is for what is about to be done: no Undo stands on it then, nor behind Cmd+Z.
   isPlan = false
   renders = 0
-  isUnder = false
   artSeen = 0
   picture            = () => null
   rowsPicture                   = null
@@ -196,8 +194,13 @@ export class Shell {
     this.room = room
     this.roomSeen = sizeText(room)
     if (isMoving) art?.leave()
-    this.ui = new Ui(cx, this.room.width, this.room.height, isMoving && isAway)
     isMoving = false
+    this.ui = new Ui(cx, this.room.width, this.room.height)
+    // Or the mod was loaded again under it.
+    if (keysFrom !== -Infinity || !windows.isOpen) {
+      keysFrom = Date.now()
+      this.ui.give()
+    }
     this.ui.appeared()
     for (const [name, view] of Object.entries(views)                         )
       for (const [key, placeholder] of Object.entries(view.fields ?? {}))
@@ -261,12 +264,7 @@ export class Shell {
     if (this.isShut || isMoving || shell !== this) return
     const now = Date.now()
     const isUnder = screenOver() !== null
-    if (
-      !this.ui.isAway &&
-      Math.abs(now - this.keysFrom) < KEYS_LATE_MS &&
-      !this.ui.stops.some(s => s.id === this.ui.at && s.field)
-    )
-      this.ui.handle.focus()
+    if (isHandedOn()) this.ui.give()
     if (Math.abs(now - this.lookedAt) >= LOOK_MS || windows.doing || windows.isTakingIn) {
       windows.tick(isUnder)
       this.lookedAt = now
@@ -277,12 +275,6 @@ export class Shell {
     }
     if (this.cut.isCut) this.ui.mend()
     if (this.cut.isDue(now)) this.isDirty = true
-    // What lay over it had the keyboard.
-    if (this.isUnder && !isUnder) {
-      this.keysFrom = now
-      this.ui.go(this.ui.at, cx                                 )
-    }
-    this.isUnder = isUnder
     art?.make()
     if (art && this.artSeen !== art.changes()) {
       this.artSeen = art.changes()
@@ -290,7 +282,7 @@ export class Shell {
     }
     for (const act of this.asked.splice(0)) act(cx                                 )
     if (windows.focus !== null && this.renders) {
-      this.ui.go(windows.focus || LIST, cx                                 )
+      this.ui.go(windows.focus || LIST, cx                                 , this.ui.hasKeys)
       windows.focus = null
     }
     // What time alone changes, such as how long one is with you, is no news to the desk.
@@ -301,19 +293,13 @@ export class Shell {
     cx.notify()
   }
 
-  /** A line to type in tells of it only while the app is the one in use. */
-  get hasKeys() {
-    const field = this.ui.stops.find(s => s.id === this.ui.at)?.field
-    return this.ui.handle.is_focused() || Boolean(field && (field.hasKeys || !window()?.active))
-  }
-
   // Once the app's window has stopped changing. Answers whether another one takes over.
   fit()          {
     reread()
     const room = sizeText(Ui.room())
     if (room !== sizeText(this.room) && room === this.roomSeen) {
       isMoving = true
-      isAway = !this.hasKeys
+      if (!isHandedOn()) keysFrom = this.ui.hasKeys ? Date.now() : -Infinity
       windows.keep()
       try {
         overlay(windows.tab)

@@ -24,6 +24,15 @@ const herdr = {
   rows: [] as any[],
   // Lists, fields and keyboards made and not released.
   held: 0,
+  // Who has the keyboard: the agent's terminal, or what was given it last. It is told, as a line is.
+  keys: 'terminal' as unknown,
+  give(to: unknown) {
+    const was = herdr.keys as any
+    if (to === was) return
+    herdr.keys = to
+    was.blur?.({}, { notify() {} })
+    ;(to as any).focus?.({}, { notify() {} })
+  },
 }
 const shared: Record<string, unknown> = {}
 Object.assign(globalThis, { herdrs: Object.assign(herdr, { shared }), offsets: { y: 0 } })
@@ -45,9 +54,9 @@ const KIT = `
   export const InputState = { new() {
     let text = ''; const on = {}
     h.held++
-    return { heard: on, on: (e, fn) => (on[e] = fn), focus() {}, release: () => void h.held--, value: () => text, set_value: t => void (text = t), set_selected_range() { text = '' }, selected_range: () => ({ start: 0, end: 0 }), replace(t) { text += t; on.change?.({}, { notify() {} }) } }
+    return { heard: on, on: (e, fn) => (on[e] = fn), focus: () => h.give(on), release: () => void h.held--, value: () => text, set_value: t => void (text = t), set_selected_range() { text = '' }, selected_range: () => ({ start: 0, end: 0 }), replace(t) { text += t; on.change?.({}, { notify() {} }) } }
   } }
-  export const settings = () => ({ zoom: 1 }), theme = () => ({ background: h.background }), window = () => ({ platform: 'macos', visible: true })
+  export const settings = () => ({ zoom: 1 }), theme = () => ({ background: h.background }), window = () => ({ platform: 'macos', visible: true, active: true })
   export const focused = () => ({ pane: 'p1', terminal: 't1' }), run = (name, args) => void h.ran.push(name + ' ' + (args?.pane ?? ''))
   export const closeOverlay = id => void h.closed.push(id), openOverlay = spec => (h.opened.push(spec), 'o' + h.opened.length)
   const path = () => new Proxy({}, { get: () => path })
@@ -81,8 +90,6 @@ let answer: (a: Answer) => void
 let shell: InstanceType<typeof Shell> | null = null
 let notified = 0
 let beat = () => {}
-// How often the window took the keyboard.
-let focuses = 0
 const afters: ((cx: any) => void)[] = []
 const line: any = new Proxy({ of: { kids: [] } }, { get: (at, k) => (k === 'of' ? at.of : () => line) })
 const stored = new Map<string, string>()
@@ -97,6 +104,7 @@ beforeEach(t => {
   shell?.close()
   shell = null
   clock += 100_000
+  herdr.keys = 'terminal'
   size = { width: 1280, height: 820 }
   desk = SCENES.kanto.desk!
   trouble = null
@@ -118,16 +126,33 @@ beforeEach(t => {
 // Whether a window is open, as the game hears it.
 const told: boolean[] = []
 const cx = { notify: () => void notified++, stop_propagation() {} } as any
+// A part that can have the keyboard, and whether it has.
+const handleOf = (name: string) => {
+  const me = { name }
+  return { focus: () => herdr.give(me), is_focused: () => herdr.keys === me }
+}
+// Who has the keyboard: a line by what is typed in it.
+const typedTo = () => {
+  const line = [...(shell?.fields ?? [])].find(([, { input }]) => (input as any).heard === herdr.keys)
+  return line?.[0] ?? (herdr.keys as any).name ?? herdr.keys
+}
+// What lies over the window, or by itself: an evolution, or a menu on the strip.
+let film = () => {}
+const mountFilm = () => {
+  new Screen({ ...herdr.opened.at(-1).props, overlay: `o${herdr.opened.length}` }, {
+    focus_handle: () => handleOf('film'),
+    timer: { every: (_ms: number, fn: any) => (film = () => fn(cx)) },
+  } as any)
+}
+const mountBox = () =>
+  new Box('b', { bind_keys() {}, focus_handle: () => handleOf('b'), timer: { every() {}, after() {} } } as any)
 // What Herdr does with the window last asked for.
 const mount = (props = herdr.opened.at(-1).props) => {
   const made = new Shell({ ...props, overlay: `o${herdr.opened.length}` }, {
     ...cx,
     bind_keys() {},
     new: () => ({ set_props() {}, release() {} }),
-    focus_handle: () => (
-      herdr.held++,
-      { focus: () => void focuses++, is_focused: () => true, release: () => void herdr.held-- }
-    ),
+    focus_handle: () => (herdr.held++, { ...handleOf('window'), release: () => void herdr.held-- }),
     timer: { every: (_ms: number, fn: any) => (beat = () => fn(cx)), after: (_ms: number, fn: any) => afters.push(fn) },
   } as any)
   made.render()
@@ -138,6 +163,7 @@ const wait = (ms: number) => {
     clock += 50
     const was = notified
     for (const fn of afters.splice(0)) fn(cx)
+    film()
     beat()
     if (notified !== was) shell!.render()
   }
@@ -225,125 +251,230 @@ test('with the clock set back an hour, an open window leaves the keyboard where 
   assert.equal(taken, 0)
 })
 
-test('with another app size or text size it comes anew, and takes the keyboard only if it had it', () => {
-  for (const isTheirs of [false, true]) {
+// The app or its text at another size: the window is asked for anew, and there a moment later.
+const resize = () => {
+  size = { width: size.width - 100, height: 820 }
+  const { length } = herdr.opened
+  wait(600)
+  const at = herdr.opened.findLast(o => o.props.view === 'desk')
+  assert.ok(herdr.opened.indexOf(at) >= length)
+  shell!.close()
+  mount(at.props)
+}
+// Herdr hands the keyboard to the terminal a moment after what lay over the window is gone.
+const handLate = () => {
+  wait(150)
+  herdr.give('terminal')
+  wait(1000)
+}
+const evolves = (t: TestContext) => {
+  t.after(() => (closeScreen(), (film = () => {})))
+  t.mock.method(game, 'hasDesk', () => true)
+  let name = 'a'
+  t.mock.method(game, 'view', () => ({
+    kind: 'cells',
+    element: 'scene',
+    film: name,
+    lines: [[['~', '', '']]],
+    hits: [],
+  }))
+  return (next: string) => {
+    name = next
+    openScreen({ x: 0, bottom: 0 })
+    mountFilm()
+  }
+}
+
+test('with another app size or text size it comes anew, twice too, and takes the keyboard only if it had it', () => {
+  for (const [part, who] of [
+    ['list', 'terminal'],
+    ['list', 'window'],
+    ['search', 'terminal'],
+    ['search', 'box q'],
+  ] as const) {
     open({ to: 'box' })
-    shell!.ui.handle.is_focused = () => isTheirs
-    size = { width: size.width - 200, height: 820 }
-    const { length } = herdr.opened
-    focuses = 0
-    wait(600)
-    assert.equal(herdr.opened.length, length + 1)
-    shell!.close()
-    mount()
+    shell!.ui.go(part, cx)
     wait(1000)
-    assert.equal(focuses > 0, isTheirs, `${focuses}`)
-    if (isTheirs) return
-    // A press on it is an input like any other.
-    shell!.ui.heard('click', 1)
-    shell!.ui.go('list', cx)
-    assert.equal(focuses, 1)
+    if (who === 'terminal') herdr.give('terminal')
+    for (let n = 0; n < 2; n++) {
+      resize()
+      assert.equal(typedTo() === 'terminal', who === 'terminal', 'from the first moment')
+      wait(1000)
+      assert.deepEqual([typedTo(), shell!.ui.at], [who, part])
+    }
     shell!.close()
+    clock += 5000
+  }
+})
+
+test('come anew beside someone typing to an agent, it has the keyboard from the first click on any part of it', () => {
+  const at = (el: any, id: string): any =>
+    el?.of?.id?.[0] === id ? el.of : el?.of?.kids?.map((kid: any) => at(kid, id)).find(Boolean)
+  for (const [part, button, who] of [
+    ['release', 'left', 'window'],
+    ['search-box', 'left', 'box q'],
+    ['list-box', 'left', 'window'],
+    ['list-box', 'right', 'window'],
+  ] as const) {
+    open({ to: 'box' })
+    herdr.give('terminal')
+    resize()
+    wait(1000)
+    const it = at(shell!.render(), part)
+    it[`on_mouse_down:${button}`]({ position: { x: 0, y: 0 }, local_position: { x: 40, y: 40 }, click_count: 1 }, cx)
+    it.on_click?.[0]({ click_count: 1 }, cx)
+    assert.equal(typedTo(), who, `${button} on ${part}`)
+    wait(1000)
+    assert.equal(typedTo(), who, `${button} on ${part}, later`)
+    shell!.close()
+    clock += 5000
   }
 })
 
 test('sent to another page from the palette it takes the keyboard for a moment, as Herdr hands it on late', () => {
   open({ to: 'box' })
   wait(1000)
+  herdr.give('palette')
   openDesk({ to: 'mart' })
-  wait(300)
-  focuses = 0
-  wait(200)
-  assert.ok(focuses > 2, `${focuses}`)
-  wait(500)
-  focuses = 0
-  wait(500)
-  assert.equal(focuses, 0, 'then it is left where the person puts it')
+  handLate()
+  assert.equal(typedTo(), 'window')
+  herdr.give('terminal')
+  wait(1000)
+  assert.equal(typedTo(), 'terminal', 'then it is left where the person puts it')
 })
 
-test('the command box closed over a window gives the keyboard to the window, and with none to the terminal', () => {
-  const box = () =>
-    new Box('b', { bind_keys() {}, focus_handle: () => ({ focus() {} }), timer: { every() {}, after() {} } } as any)
-  open({ to: 'box' })
-  wait(1000)
-  const over = box()
-  focuses = 0
-  over.close()
-  wait(1000)
-  assert.ok(focuses > 2, `${focuses}`)
-  assert.deepEqual([herdr.ran, deskState()!.at], [[], 'list'])
-  shell!.close()
-  herdr.ran.length = 0
-  box().close()
+test('the command box closed over a window gives the keyboard to the window, also to its search, and with none to the terminal', () => {
+  for (const [part, who] of [
+    ['list', 'window'],
+    ['search', 'box q'],
+  ] as const) {
+    open({ to: 'box' })
+    shell!.ui.go(part, cx)
+    wait(1000)
+    mountBox().close()
+    handLate()
+    assert.deepEqual([herdr.ran, typedTo(), deskState()!.at], [[], who, part])
+    shell!.close()
+    herdr.ran.length = 0
+    clock += 5000
+  }
+  mountBox().close()
   assert.deepEqual(herdr.ran, ['pane.focus p1'])
 })
 
-test('after an evolution over it a window takes the keyboard again for a moment, as Herdr may hand it on late', () => {
+test('after an evolution over it, or two, a window takes the keyboard again for a moment, as Herdr may hand it on late', t => {
+  const play = evolves(t)
+  for (const names of ['a', 'ab']) {
+    open({ to: 'box' })
+    wait(1000)
+    for (const name of names) {
+      play(name)
+      assert.equal(typedTo(), 'film')
+      wait(1000)
+      assert.equal(typedTo(), 'film', 'the window leaves it there')
+    }
+    closeScreen()
+    handLate()
+    assert.equal(typedTo(), 'window')
+    herdr.give('terminal')
+    wait(1000)
+    assert.equal(typedTo(), 'terminal', 'then it is left where the person puts it')
+    shell!.close()
+    clock += 5000
+  }
+})
+
+test('an evolution closed by a click beside it gives the keyboard to the window', t => {
+  t.mock.method(game, 'close', () => {})
+  open({ to: 'box' })
+  evolves(t)('a')
+  wait(1000)
+  const { props } = herdr.opened.at(-1)
+  Screen.prototype.close.call({ props: { ...props, overlay: `o${herdr.opened.length}` } } as any)
+  handLate()
+  assert.equal(typedTo(), 'window')
+})
+
+test('with another size while an evolution plays over it, that keeps the keyboard, and the window has it afterwards', t => {
+  const play = evolves(t)
   open({ to: 'box' })
   wait(1000)
-  let taken = 0
-  shell!.ui.handle.focus = () => void taken++
-  // What lay over it is gone.
-  shell!.isUnder = true
-  wait(300)
-  assert.ok(taken > 2, `${taken}`)
-  wait(500)
-  taken = 0
-  wait(500)
-  assert.equal(taken, 0, 'then it is left where the person puts it')
+  play('a')
+  wait(1000)
+  resize()
+  wait(1000)
+  assert.equal(typedTo(), 'film')
+  closeScreen()
+  handLate()
+  assert.equal(typedTo(), 'window')
 })
 
 test('an evolution over a window, and the window after it, leave the keyboard to an agent being typed to', t => {
-  t.after(closeScreen)
-  t.mock.method(game, 'hasDesk', () => true)
-  const film = { kind: 'cells', element: 'scene', film: 'a', lines: [[['~', '', '']]], hits: [] }
-  t.mock.method(game, 'view', () => film)
-  for (const isTheirs of [true, false]) {
+  const play = evolves(t)
+  open({ to: 'box' })
+  wait(1000)
+  herdr.give('terminal')
+  play('a')
+  assert.equal(typedTo(), 'terminal')
+  wait(1000)
+  closeScreen()
+  wait(1000)
+  assert.equal(typedTo(), 'terminal')
+})
+
+test('the command box keeps the keyboard when an evolution under it ends, whichever of the two came first', t => {
+  const play = evolves(t)
+  for (const isFirst of [true, false]) {
     open({ to: 'box' })
-    shell!.ui.handle.is_focused = () => isTheirs
-    openScreen({ x: 0, bottom: 0 })
-    assert.equal(herdr.opened.at(-1).props.hasKeys, isTheirs)
     wait(1000)
-    focuses = 0
+    if (!isFirst) (play('a'), wait(1000))
+    const box = mountBox()
+    herdr.give((box.input as any).heard)
+    if (isFirst) (play('a'), wait(1000))
+    const was = herdr.keys
     closeScreen()
     wait(1000)
-    assert.equal(focuses > 0, isTheirs, `${focuses}`)
+    assert.equal(herdr.keys, was)
+    box.close()
     shell!.close()
+    clock += 5000
   }
 })
 
-test('a menu on the strip and an evolution come anew at another text size with the keyboard only if they had it', t => {
-  t.after(closeScreen)
+test('a menu on the strip comes anew at another text size with the keyboard only if it had it', t => {
+  t.after(() => (closeScreen(), (film = () => {})))
   t.mock.method(game, 'state', () => ({ menu: 'a' }))
-  for (const isFilm of [false, true]) {
-    if (isFilm) open({ to: 'box' })
-    t.mock.method(game, 'hasDesk', () => isFilm)
-    t.mock.method(game, 'view', () => ({
-      kind: 'cells',
-      element: isFilm ? 'scene' : 'menu',
-      ...(isFilm && { film: 'a' }),
-      lines: [[['~', '', '']]],
-      hits: [],
-    }))
-    for (const isTheirs of [false, true]) {
-      openScreen({ x: 0, bottom: 0 })
-      const { props } = herdr.opened.at(-1)
-      assert.equal(props.hasKeys, true, 'asked for by the person')
-      let look = () => {}
-      new Screen({ ...props, overlay: `o${herdr.opened.length}` }, {
-        focus_handle: () => ({ focus() {}, is_focused: () => isTheirs }),
-        timer: { every: (_ms: number, fn: any) => (look = () => fn(cx)) },
-      } as any)
-      if (isFilm) shell!.ui.handle.is_focused = () => false
-      for (let n = 0; n < 40; n++) ((clock += 50), look())
-      size = { width: size.width - 100, height: 820 }
-      openScreen({ x: 0, bottom: 0 })
-      assert.equal(herdr.opened.at(-1).props.hasKeys, isTheirs, `${isFilm}`)
-      closeScreen()
-      clock += 2000
-      if (isFilm) shell!.ui.handle.is_focused = () => true
-    }
+  t.mock.method(game, 'hasDesk', () => false)
+  t.mock.method(game, 'view', () => ({ kind: 'cells', element: 'menu', lines: [[['~', '', '']]], hits: [] }))
+  for (const isTheirs of [false, true]) {
+    openScreen({ x: 0, bottom: 0 })
+    mountFilm()
+    assert.equal(typedTo(), 'film', 'asked for by the person')
+    if (!isTheirs) herdr.give('terminal')
+    for (let n = 0; n < 40; n++) ((clock += 50), film())
+    size = { width: size.width - 100, height: 820 }
+    openScreen({ x: 0, bottom: 0 })
+    assert.equal(herdr.opened.at(-1).props.hasKeys, isTheirs)
+    closeScreen()
+    clock += 2000
   }
+})
+
+test('stopped by Herdr as it came anew, the window opened next has the keyboard', () => {
+  open({ to: 'box' })
+  herdr.give('terminal')
+  size = { width: size.width - 200, height: 820 }
+  wait(600)
+  const stop = () => {
+    throw new Error('interrupted')
+  }
+  assert.throws(
+    () => new Shell({ ...herdr.opened.at(-1).props, overlay: 'x' }, { ...cx, bind_keys() {}, new: stop } as any),
+  )
+  shell!.close()
+  clock += 5000
+  open({ to: 'box' })
+  assert.equal(typedTo(), 'window')
 })
 
 test('what is told while an evolution plays over the window stays for its time after it', t => {
@@ -2034,5 +2165,48 @@ test('what was done on one page is not told on another, but what went wrong is',
     windows.show('mart')
     await loop(200)
     assert.deepEqual(told(), isDone ? [] : [text])
+  }
+})
+
+test('back at the terminal before the nickname is saved, the person keeps typing to the agent', async t => {
+  inFullBox(t)
+  for (const isBack of [true, false]) {
+    afresh({ to: 'box' }, SCENES.kanto.desk!)
+    windows.set({ name: 'Bob' } as any)
+    wait(100)
+    shell!.ui.isByKeys = true
+    shell!.ui.go('name', cx)
+    await loop(700)
+    assert.equal(typedTo(), 'box name')
+    keys('enter')
+    await loop(200)
+    assert.equal(asked().at(-1)?.do, 'name')
+    if (isBack) herdr.give('terminal')
+    const [was, { at }] = [desk, windows.s]
+    const named = (m: any) => (m.id === at ? { ...m, name: 'Bob', nickname: 'Bob' } : m)
+    desk = { ...was, box: was.box.map(named), detail: id => named(was.detail(id)) }
+    answer({ text: 'Named.', isDone: true })
+    await loop(1000)
+    assert.ok(!has('name'), 'its line is gone')
+    assert.equal(typedTo(), isBack ? 'terminal' : 'window')
+  }
+})
+
+test('that the last change was not saved, or that nobody knows, is told on whatever page one goes to', async t => {
+  for (const [isMade, isTold] of [
+    [false, true],
+    [null, true],
+    [true, false],
+  ] as const) {
+    t.mock.method(game, 'settle', async () => isMade)
+    afresh({ to: 'party' }, SCENES.kanto.desk!)
+    windows.act({ do: 'candy', id: 'p0', level: 30 })
+    answer({ text: 'It may have been saved.', isDone: false, isUnsure: true })
+    await loop(200)
+    const told = () => [deskState()!.line.text, deskState()!.toast].filter(Boolean).join()
+    assert.match(told(), /last change was/)
+    windows.show('mart')
+    await loop(200)
+    assert.equal(/last change was/.test(told()), isTold, `${isMade}`)
   }
 })

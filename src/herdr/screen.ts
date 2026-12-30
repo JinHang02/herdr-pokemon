@@ -16,7 +16,7 @@ import { focusOf, isStray, keyOf, placeOf, wordsOf } from './grid'
 import type { Spot } from './grid'
 import type { LayoutHow } from './install'
 import type { Wish } from './shared'
-import { artNow, handKeys, pictureIn } from './shell'
+import { artNow, deskHasKeys, pictureIn, takeKeys } from './shell'
 import type { Name } from './window'
 
 type Cells = Extract<Drawn, { kind: 'cells' }>
@@ -96,7 +96,7 @@ export function openScreen(click: Spot) {
   // What comes by itself, or anew at another size, while the person may be typing to an agent, leaves the keys where they are.
   const isNew = what !== open?.what
   const hasKeys =
-    giveWay() ?? ((isNew && (isOver ? handKeys() : isMenu || drawn.element === 'mart')) || hadKeys(KEYS_KEPT_MS))
+    giveWay() ?? ((isNew && (isOver ? deskHasKeys() : isMenu || drawn.element === 'mart')) || hadKeys(KEYS_KEPT_MS))
   const id = openOverlay({
     mod: 'pokemon',
     frame: 'none',
@@ -118,8 +118,8 @@ export function closeScreen() {
   open = null
   if (!id) return
   closeOverlay(id)
-  // Herdr promises the keys back only to a text field's pane. One of the five windows takes them itself.
-  const at = !boxState() && !game.hasDesk() && hasKeys() && focusOf(focused())
+  // Herdr promises the keys back only to a text field's pane.
+  const at = !boxState() && hasKeys() && !takeKeys() && focusOf(focused())
   if (at) run('pane.focus', at)
 }
 
@@ -190,6 +190,7 @@ export class Screen {
     if (game.hasDesk()) artNow()?.leave()
     else void artNow()?.close()
     if (open?.id !== this.props.overlay) return
+    if (hasKeys()) takeKeys()
     // Until the game has closed it too, or it would open again.
     open!.id = ''
     game.close()
