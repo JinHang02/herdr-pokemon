@@ -639,6 +639,8 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640], tab: 
     fields,
     texts,
     line: '',
+    /** The pictures are not made yet. */
+    isMaking: false,
     /** Every element last drawn. */
     tree: [] as any[],
     preview: undefined as string | undefined,
@@ -676,7 +678,7 @@ function open(desk: Desk, more: Partial<BoxPlace> = {}, size = [960, 640], tab: 
         family: () => [],
         picture: (species, { size, form, isShiny, gender }) => (
           pictures.push([species, form, isShiny, gender, size].join()),
-          `${species}.svg`
+          it.isMaking ? '' : `${species}.svg`
         ),
         back: undefined,
         field: key => fields[key]!,
@@ -966,6 +968,17 @@ test('on the Party page one dragged onto another changes places with it, told be
   assert.equal(it.w.line().canUndo, true)
   it.w.takeBack()
   assert.deepEqual(it.asked.at(-1), undo)
+})
+
+test('one whose picture is still being made can be dragged too, and the Party asks for it before a drag', () => {
+  const it = onParty(kanto)
+  it.isMaking = true
+  drags(it, 'p2', ['p0'])
+  assert.deepEqual(it.asked, [{ do: 'switch', up: 'p2', down: 'p0' }])
+  it.pictures.length = 0
+  it.draw()
+  for (const m of kanto.party)
+    assert.ok(it.pictures.some(asked => asked.startsWith(`${m.species},`) && asked.endsWith(`,${it.ui.size.picture}`)))
 })
 
 test('let go on itself, beside the cards, on a free place or with nobody else there, a drag does nothing', () => {

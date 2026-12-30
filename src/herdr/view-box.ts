@@ -935,7 +935,8 @@ export const drag = (hands: Box): Dragging => {
       const m = !hands.off && monOf(desk, from.key)
       if (!m) return null
       const { path, mark } = pictureFor(hands, m)
-      return path ?? `mods/pokemon/icons/${mark}.svg`
+      // '' too, for one that is there in a moment: without anything under the pointer nothing could be dragged.
+      return path || `mods/pokemon/icons/${mark}.svg`
     },
     canDrop: (from, to) => drop(from, to) !== null,
     onDrop: (from, to) => doDrop(hands, drop(from, to)),
