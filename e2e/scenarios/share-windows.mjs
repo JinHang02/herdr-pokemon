@@ -110,6 +110,20 @@ export default async function (box) {
   await slowly(d => d.s.at === '' && d.line.text === 'Kadabra is no longer here.' && !d.line.canUndo)
   await look('share-released-there')
 
+  // Taken out of the party there while it is chosen on the Party page: that is told, and the page
+  // doesn't call the party empty.
+  await ask('press', 'tab-party')
+  await ask('choose', 'c')
+  await desk(d => d.tab === 'party' && d.s.at === 'c')
+  await look('share-party')
+  const swapped = by => there(s => ([s.party[2], s.box[0]] = by(s.party[2], s.box[0])))
+  swapped((mine, boxed) => [boxed, mine])
+  await slowly(d => d.s.at === '' && /is no longer here\.$/.test(d.line.text))
+  await look('share-party-gone')
+  swapped((mine, boxed) => [boxed, mine])
+  await slowly(d => d.keys === 3)
+  await ask('press', 'tab-box')
+
   // Den goes in the middle of a change: nothing can be changed, all can be looked at, and what became of it is said.
   await ask('choose', 'x20')
   den.cut()

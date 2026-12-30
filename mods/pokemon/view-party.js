@@ -391,11 +391,11 @@ export const party                          = {
         .pr(isSmall ? 40 : 52)
         .child(header(ui, { title: 'Party', back: hands.back, ...(desk.party.length ? { end } : {}) }))
         // Over what is there, that nothing moves for it.
-        .when(m !== undefined, el =>
+        .when(desk.party.length > 0, el =>
           el.child(
             hands
               // Beside what a drag will do, Undo would be of the change before.
-              .line('', (a && candyTold(hands, a)) ?? previewOf(hands, m), ui.drag?.isOn)
+              .line('', (a && candyTold(hands, a)) ?? (m && previewOf(hands, m)), ui.drag?.isOn)
               .absolute()
               .top(-5)
               .right(isSmall ? 40 : 52)
@@ -413,6 +413,8 @@ export const party                          = {
               () => hands.line(hands.off ?? 'The one you pick walks on your strip.'),
             ],
           })
+        // The one that was chosen has left, by what somebody did on another computer.
+        if (desk.party.length) return empty(ui, { title: 'Pick a Pokémon' })
         return empty(ui, { title: 'Your party is empty', text: 'New catches come here.' })
       }
       return { children: [top(ui, [head, ...(desk.party.length ? [three(hands)] : [])]), rest()], side: div() }

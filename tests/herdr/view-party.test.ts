@@ -345,3 +345,16 @@ test('in the smallest window how one evolves with an item is one line, for every
   assert.equal(kinds, 905 + 424)
   assert.deepEqual(wrapped, [])
 })
+
+test('with nobody chosen the page says so, not that the party is empty, and has room for what was told', () => {
+  for (const [name, desk] of DESKS)
+    for (const size of WINDOWS) {
+      // Another computer took the chosen one away: nobody is, so that no press is for the wrong one.
+      const { texts, lines } = drawn(party, desk, at(desk, { at: '' }), size)
+      const what = `${name} at ${size}`
+      if (!desk.party.length) continue
+      assert.ok(!texts.includes('Your party is empty'), what)
+      assert.ok(texts.includes('Pick a Pokémon'), what)
+      assert.equal(lines.length, 1, `${what}: the line with what was told, and with Undo`)
+    }
+})
