@@ -254,8 +254,12 @@ export function chooseStage<T>(id: string, options: T[]): T | undefined {
 export function evolvedForm(stage: Stage, memberForm: string, forms: string[]): string {
   if (stage.form !== undefined) {
     const named = stage.form.startsWith(`${stage.species}-`) ? stage.form.slice(stage.species.length + 1) : ''
-    // `darmanitan-galar-standard` is the sprites' `galar`.
-    return forms.includes(named) ? named : (forms.find(f => f !== 'regular' && named.startsWith(`${f}-`)) ?? 'regular')
+    // Of Rapid Strike Urshifu the sprites have only the giant one; `darmanitan-galar-standard` is their `galar`.
+    return (
+      [named, `${named}-gmax`].find(f => forms.includes(f)) ??
+      forms.find(f => f !== 'regular' && named.startsWith(`${f}-`)) ??
+      'regular'
+    )
   }
   return forms.includes(memberForm) ? memberForm : 'regular'
 }
