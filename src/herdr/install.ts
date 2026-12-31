@@ -134,7 +134,7 @@ async function planFor(io: Mac, herdr: Desk, how: LayoutHow) {
       )
     const notes = [
       `What goes out of the file is shown below. ${stays(tree, text)}`,
-      'The pictures the mod drew, in data/pokemon-pictures, go too. Your party stays, in data/pokemon.',
+      'The pictures the mod drew, in mods/pokemon-pictures, go too. Your party stays, in data/pokemon.',
     ]
     return { ...plan, entries: JSON.stringify(ours, null, 2), notes, text, next: write(next, text) }
   }

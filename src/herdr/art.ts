@@ -9,7 +9,7 @@ import type { Pixels } from '../game/sprite'
 import { COMMIT, FEMALE, FORMS, ITEMS } from './art-forms'
 import { steady } from './host'
 import type { Outside } from './host'
-import { FOLDER, pathsOf } from './pictures'
+import { FOLDER, folderFor, pathsOf } from './pictures'
 import { colourOf } from './strip'
 
 // The first that may be asked, for the files of one commit: jsDelivr keeps those for good, but looks a branch up again
@@ -33,7 +33,7 @@ const LOAD_MS = 25_000
 const MAKE_MS = 10_000
 // Herdr shows nothing in a picture's place until it has loaded it, and doesn't say when that is: so
 // many beats of the window, 50 ms each, are enough.
-const SHOW_BEATS = 6
+const SHOW_BEATS = 10
 // Longer than any of these may take: the answer never comes. Herdr drops what a closed copy waits for, and what a
 // callback does that it cut off.
 const LOST_MS = 30_000
@@ -114,8 +114,8 @@ function headOf(size: number, { side, box, pixel }: Crop, ink?: Color) {
 const WHOLE: Crop = { side: 512, box: [0, 0, 512, 512] }
 // Newest first, and a last word, without which it isn't whole. First what an earlier window left behind. It deletes none of
 // it itself: one that runs late, for a window closed since, would take what the next one shows.
-const LIST = '(cd "$2" && ls *-art-*.svg; cd "$1" && { ls *.part; ls -tn *.png; }) 2>/dev/null; echo listed'
-const CLEAR = 'rm -f "$2"/*-art-*.svg; rm -rf "$1"'
+const LIST = '(cd "$2" && ls */*-art-*.svg; cd "$1" && { ls *.part; ls -tn *.png; }) 2>/dev/null; echo listed'
+const CLEAR = 'rm -f "$2"/*/*-art-*.svg; rm -rf "$1"'
 const REMOVE = 'cd "$1" && shift && rm -f "$@"'
 // Herdr draws once more what it drew last, a window some 100 ms after it closed too, and logs an error for each file that
 // is gone by then.
@@ -374,7 +374,8 @@ export function createArt(io: Pick<Outside, 'exec' | 'dataDir' | 'now'>, appHome
   }
 
   async function wrap({ pic, size, look, head, ink, sources }: Wish) {
-    const name = `${born}-art-${count++}.svg`
+    const held = [...pics.values()].flatMap(it => [...it.files.values()].map(file => [file, it.usedAt] as const))
+    const name = `${folderFor('art', held, count)}/${born}-art-${count++}.svg`
     const [from, to] = [`${downloads}/${pic.name}.png`, `${appHome}/${FOLDER}/${name}`]
     const { code, isWanted } = sources[pic.source]?.startsWith('sprite:')
       ? await run(pic, false, MAKE_MS, PUT, to, spriteSvg(size, pic.img!, ink))

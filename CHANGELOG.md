@@ -3,7 +3,7 @@
 ## Version 11 (2026-12-31)
 
 - On Windows the strip and the pictures in the windows no longer vanish for a moment while new pictures come in, such as when a window opens.
-- The large picture of an item or a Pokémon you pick no longer leaves its place empty while it loads: the small one stands there until it is ready.
+- The large picture of an item or a Pokémon you pick in a list no longer leaves its place empty while it loads: the small one from the list stands there until it is ready.
 
 ## Version 10 (2026-12-31)
 

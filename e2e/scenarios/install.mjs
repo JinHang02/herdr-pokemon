@@ -157,7 +157,7 @@ export default async function (box) {
     shot('install-restarted')
     await sleep(250)
   }
-  await until(() => fs.existsSync(`${app}/data/pokemon-pictures`))
+  await until(() => fs.existsSync(`${app}/mods/pokemon-pictures`))
   await sleep(1500)
   const seen = JSON.parse(fs.readFileSync(`${app}/seen.json`, 'utf8'))
   console.log(
@@ -180,7 +180,7 @@ export default async function (box) {
   run('layout.clone', { name: 'main', as: 'control' })
   await until(() => shown() === 'control')
   assert.equal(read('main-copy'), read('control'), 'the copy as Herdr makes one, to the letter')
-  await until(() => !fs.existsSync(`${app}/data/pokemon-pictures`))
+  await until(() => !fs.existsSync(`${app}/mods/pokemon-pictures`))
   const save = JSON.parse(fs.readFileSync(`${app}/data/pokemon/store.json`, 'utf8')).save
   assert.equal(save.party.length, 3)
   assert.throws(() => run('pokemon.remove'), 'a second time there is no copy left to ask')

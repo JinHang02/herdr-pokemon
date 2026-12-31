@@ -621,7 +621,7 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | 100 MB at most: the oldest go first                                               | pictures:151                |                                               | ok     |
 | One site refuses: the other gives them                                            | pictures:180, 181           | pictures-refused-0                            | ok     |
 | Closed: nothing more is asked for; "remove from my layout" deletes them           | pictures:166, 185           | pictures-cleared                              | ok     |
-| Nothing blinks: the strip while pictures come in, the large picture along a shelf | flicker:63, 85              | flicker-rest, flicker-strip                   | ok     |
+| Nothing blinks: the strip while pictures come in, the large picture along a shelf | flicker:90, 103             | flicker-rest, flicker-0                       | ok     |
 
 ## Speed
 

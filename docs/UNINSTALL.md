@@ -27,7 +27,7 @@ By hand it works too: you are then "the person", and run the commands yourself. 
 | A shared party, or the use of one                           | Herdr's core and `APP/data/pokemon`                                                                                            | step 3                        |
 | Entries in the agents' files                                | `~/.claude/settings.json` and `~/.codex/hooks.json`, or in the folders that `CLAUDE_CONFIG_DIR` and `CODEX_HOME` say           | step 4                        |
 | The strip and the Poké Ball                                 | `APP/layouts/<name>.json`                                                                                                      | step 5                        |
-| Pictures the mod drew                                       | `APP/data/pokemon-pictures`                                                                                                    | steps 5 and 6                 |
+| Pictures the mod drew                                       | `APP/mods/pokemon-pictures`                                                                                                    | steps 5 and 6                 |
 | The mod                                                     | `APP/mods/pokemon`, `APP/mods/pokemon-add`                                                                                     | step 6                        |
 | Notes of the connected agents                               | `~/.local/state/pokemon-herdr`                                                                                                 | step 6                        |
 | The mod's file among Pi's extensions                        | `~/.pi/agent/extensions/pokemon-herdr.js`, or in the folder that `PI_CODING_AGENT_DIR` says                                    | step 4                        |
@@ -44,7 +44,7 @@ This only reads, and lists what of the mod is on this computer. On a Mac or Linu
 
 ```sh
 app="${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}"
-for p in "$app/mods/pokemon" "$app/mods/pokemon-add" "$app/mods/pokemon-pictures" "$app/data/pokemon-pictures" "$app/data/pokemon" "$HOME/.local/state/pokemon-herdr"; do
+for p in "$app/mods/pokemon" "$app/mods/pokemon-add" "$app/mods/pokemon-pictures" "$app/data/pokemon" "$HOME/.local/state/pokemon-herdr"; do
   if [ -e "$p" ]; then echo "$p"; fi
 done
 find "$app/layouts" -maxdepth 1 -name '*.json' -exec grep -lE '"(id|mod)": *"pokemon(-add|-ball|-column)?"' {} + 2>/dev/null
@@ -59,7 +59,7 @@ $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_
 $claude = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.claude" }
 $codex = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$HOME\.codex" }
 $pi = if ($env:PI_CODING_AGENT_DIR) { $env:PI_CODING_AGENT_DIR } else { "$HOME\.pi\agent" }
-"$app\mods\pokemon", "$app\mods\pokemon-add", "$app\mods\pokemon-pictures", "$app\data\pokemon-pictures", "$app\data\pokemon", "$HOME\.local\state\pokemon-herdr" | Where-Object { Test-Path $_ }
+"$app\mods\pokemon", "$app\mods\pokemon-add", "$app\mods\pokemon-pictures", "$app\data\pokemon", "$HOME\.local\state\pokemon-herdr" | Where-Object { Test-Path $_ }
 Get-Item "$app\layouts\*.json" -ErrorAction SilentlyContinue | Select-String -List -Pattern '"(id|mod)": *"pokemon(-add|-ball|-column)?"' | ForEach-Object { $_.Path }
 Get-Item "$claude\settings.json", "$codex\hooks.json", "$pi\extensions\pokemon-herdr.js" -ErrorAction SilentlyContinue | Select-String -List -Pattern '/mods/pokemon/(hook\.mjs|before\.sh|pi\.mjs)' | ForEach-Object { $_.Path }
 Get-Item "$app\keys.json" -ErrorAction SilentlyContinue | Select-String -Pattern 'mod\.open:pokemon|pokemon\.'
@@ -109,14 +109,14 @@ First see that the two folders are this mod's, with the look in [step 1 of INSTA
 Tell the person what you will delete. Then, on a Mac or Linux:
 
 ```sh
-(cd "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}" && rm -rf mods/pokemon mods/pokemon-add mods/pokemon-pictures data/pokemon-pictures ~/.local/state/pokemon-herdr)
+(cd "${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}" && rm -rf mods/pokemon mods/pokemon-add mods/pokemon-pictures ~/.local/state/pokemon-herdr)
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
 $app = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } elseif ($env:XDG_CONFIG_HOME) { "$env:XDG_CONFIG_HOME\herdr-app" } else { "$HOME\.config\herdr-app" }
-if ($app) { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$app\mods\pokemon", "$app\mods\pokemon-add", "$app\mods\pokemon-pictures", "$app\data\pokemon-pictures", "$HOME\.local\state\pokemon-herdr" }
+if ($app) { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$app\mods\pokemon", "$app\mods\pokemon-add", "$app\mods\pokemon-pictures", "$HOME\.local\state\pokemon-herdr" }
 ```
 
 If the person wants the copy of the layout gone, and it isn't the one shown, delete that one file by its full name, such as `APP/layouts/main-copy.json`.

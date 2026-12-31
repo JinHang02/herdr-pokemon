@@ -6,11 +6,40 @@ import { BLOCKS, colourOf, runsOf, sideOf } from './strip'
 
 // Under mods/, where alone Herdr lets go of a picture when its file is deleted, and beside the mod's own folder, where
 // a file saved would start the mod again. A hidden folder will not do: Herdr doesn't see its files change.
-// Not in mods/: Herdr drops every picture it holds of a folder there when the folder changes, and on Windows each new
-// file changes it: the whole strip was blank for a frame.
-export const FOLDER = 'data/pokemon-pictures'
-// Where they were up to version 10.
-const OLD_FOLDER = 'mods/pokemon-pictures'
+export const FOLDER = 'mods/pokemon-pictures'
+// When a folder changes, Herdr drops every picture it holds from it and shows nothing until it has loaded them again. On
+// Windows each new file changes its folder: in one folder for all, the whole strip was gone for a frame. So many there
+// are for the strip, and as many for the windows, all made at the start, as a new folder changes the one it is in.
+const FOLDERS = 128
+/**
+ * The folder for a new file: an empty one, else the one that was longest out of sight.
+ * @param held each file there is, by its path from FOLDER, and when it was last drawn.
+ * @param nth another number for each file, so that several made at once don't meet.
+ */
+export function folderFor(kind: 'strip' | 'art', held: Iterable<readonly [string, number]>, nth: number): string {
+  const usedAt = new Map<string, number>()
+  for (const [file, at] of held) {
+    const folder = file.slice(0, file.indexOf('/'))
+    usedAt.set(folder, Math.max(usedAt.get(folder) ?? 0, at))
+  }
+  let best = ''
+  for (let i = 0; i < FOLDERS; i++) {
+    const folder = `${kind}-${(nth + i) % FOLDERS}`
+    if (!usedAt.has(folder)) return folder
+    if (!best || usedAt.get(folder)! < usedAt.get(best)!) best = folder
+  }
+  return best
+}
+// Empties them all and makes those that are missing, in as few programs as can be: Windows is slow to start one.
+const START = `mkdir -p "$1" && cd "$1" || exit
+rm -f *.svg */*.svg
+i=0
+set --
+while [ $i -lt ${FOLDERS} ]; do
+  [ -d "strip-$i" ] && [ -d "art-$i" ] || set -- "$@" "strip-$i" "art-$i"
+  i=$((i + 1))
+done
+[ $# = 0 ] || mkdir -p "$@"`
 // The most memory they may take, in bytes. shortcut: rain and snow need more on a window of 5120 points or wider at a
 // zoom of 300%: their pictures are then made anew without end, and some of them come and go. Raise it should anyone work
 // at that size.
@@ -100,11 +129,7 @@ export function createPictures(
     exec('sh', ['-c', script, 'sh', ...args], { timeout: 5000 }).catch(() => {})
   // shortcut: a second Herdr on this home, or a person, that empties the folder blanks what this one shows until the next
   // sky or pose. Look whether the files are there should two ever share a home.
-  const emptied = remove(
-    'rm -f "$1"/*.svg "$2"/*.svg; [ ! -d "$2" ] || rmdir "$2"',
-    `${appHome()}/${FOLDER}`,
-    `${appHome()}/${OLD_FOLDER}`,
-  )
+  const emptied = remove(START, `${appHome()}/${FOLDER}`)
 
   const drop = (svg: string, file: File) => {
     files.delete(svg)
@@ -114,8 +139,9 @@ export function createPictures(
   function fileOf(svg: string, bytes: number): File {
     const known = files.get(svg)
     if (known) return known
+    const held = [...files.values()].map(f => [f.path.slice(FOLDER.length + 1), f.usedAt] as const)
     const file: File = {
-      path: `${FOLDER}/${born}-${count++}.svg`,
+      path: `${FOLDER}/${folderFor('strip', held, count)}/${born}-${count++}.svg`,
       bytes,
       isWritten: false,
       isGone: false,
@@ -203,7 +229,7 @@ export function createPictures(
     },
     async clear() {
       for (const [svg, file] of files) drop(svg, file)
-      await remove('rm -f "$1"/*.svg; rmdir "$1"', `${appHome()}/${FOLDER}`)
+      await remove('rm -f "$1"/*/*.svg; rmdir "$1"/* "$1"', `${appHome()}/${FOLDER}`)
     },
   }
   return pictures

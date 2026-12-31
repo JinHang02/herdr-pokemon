@@ -44,43 +44,62 @@ function part({ width, height, at }, x0, x1, y0, y1) {
 
 export default async function (box) {
   const { app, run, shot, until } = box
-  const { ask, open } = sights(box, 'mart')
-  await open()
+  const { ask, desk, ready } = sights(box, 'mart')
+  await ready()
+  run('space.new', { name: 'e2e', folder: box.home, argv: ['/bin/cat'] })
+  // What Windows does and macOS doesn't: a file that comes or goes changes its folder.
+  const folder = `${app}/mods/pokemon-pictures`
+  let changes = 0
+  await until(() => (shot('flicker-first'), fs.existsSync(folder)), 30_000)
+  const watch = fs.watch(folder, { recursive: true }, (_what, file) => {
+    if (!file?.endsWith('.svg')) return
+    changes++
+    const at = path.dirname(path.join(folder, file))
+    if (fs.existsSync(at)) fs.utimesSync(at, new Date(), new Date())
+  })
+  // The strip's pictures come first, so that there is something to lose.
+  const has = isOurs => fs.readdirSync(folder, { recursive: true }).filter(it => it.endsWith('.svg') && isOurs(it))
+  await until(() => (shot('flicker-first'), has(it => !it.includes('-art-')).length >= 4), 30_000)
+  for (let i = 0; i < 12; i++) (shot('flicker-first'), await sleep(250))
 
-  // The Mart. In its place alone there are some 50 colours, with a ball in it 80 at least.
+  const names = []
+  const film = async (what, count, act) => {
+    for (let i = 0; i < count; i++) {
+      if (i === 2) act()
+      names.push(`flicker-${names.length}-${what}`)
+      shot(names.at(-1))
+      // The watcher's turn.
+      await sleep(1)
+    }
+  }
+  await film('open', 50, () => run('pokemon.mart'))
+  await desk(d => d.tab === 'mart' && d.renders)
   await ask('press', 'shelves-balls')
   const colours = name => new Set(part(pixelsOf(name), 0.74, 0.98, 0.1, 0.42).map(c => c & 0xf0f0f0)).size
   await until(() => (shot('flicker-rest'), colours('flicker-rest') > 200), 30_000)
-  const names = []
+  const from = names.length
   for (const id of ['net-ball', 'ultra-ball', 'great-ball', 'net-ball'])
-    for (let i = 0; i < 26; i++) {
-      if (i === 2) run(`pokemon.desk choose ${id}`)
-      names.push(`flicker-${names.length}-${id}`)
-      shot(names.at(-1))
-    }
-  const least = names.map(name => [colours(name), name]).sort(([a], [b]) => a - b)[0]
-  console.log(`fewest colours in the large picture's place: ${least}`)
-  assert.ok(least[0] > 100, `${least[1]}: the large picture is gone`)
-  await ask('key', 'escape')
+    await film(id, 26, () => run(`pokemon.desk choose ${id}`))
+  watch.close()
 
-  // The strip, on pictures by now.
-  const folder = ['data', 'mods'].map(it => `${app}/${it}/pokemon-pictures`).find(it => fs.existsSync(it))
-  for (let i = 0; i < 12; i++) (shot('flicker-strip'), await sleep(250))
-  assert.ok(
-    fs.readdirSync(folder).some(name => !name.includes('-art-')),
-    'the strip has made its pictures',
-  )
-  await sleep(2500)
-  let was
-  let most = 0
-  for (let i = 0; i < 40; i++) {
-    if (i % 4 === 1) fs.utimesSync(folder, new Date(), new Date())
-    shot(`flicker-strip-${i}`)
-    const now = part(pixelsOf(`flicker-strip-${i}`), 0.25, 1, 0.75, 0.95)
-    if (was) most = Math.max(most, now.filter((c, n) => c !== was[n]).length / now.length)
-    was = now
+  // In the large picture's place alone there are some 50 colours, with a ball in it 80 at least.
+  const least = names.slice(from).map(name => [colours(name), name])
+  least.sort(([a], [b]) => a - b)
+  console.log(`fewest colours in the large picture's place: ${least[0]}; ${changes} changes of files`)
+  assert.ok(changes > 20, 'pictures came meanwhile')
+  assert.ok(least[0][0] > 100, `${least[0][1]}: the large picture is gone`)
+  // Gone and back: much of it is another, and up to four pictures later it is as it was.
+  for (const [what, ...where] of [
+    ['the strip, right of the window', 0.965, 1, 0.77, 0.95],
+    ['the balls on the shelf', 0.28, 0.58, 0.24, 0.3],
+  ]) {
+    const parts = names.map(name => part(pixelsOf(name), ...where))
+    const changed = (a, b) => parts[a].filter((c, n) => c !== parts[b]?.[n]).length / parts[a].length
+    const gone = names.filter((_, n) => {
+      const share = n ? changed(n - 1, n) : 0
+      return share > 0.05 && [1, 2, 3, 4].some(later => changed(n - 1, n + later) < share / 4)
+    })
+    console.log(`${what}: gone in ${gone.length} of ${names.length} pictures`)
+    assert.deepEqual(gone, [], `${what}: gone for a moment`)
   }
-  console.log(`most of the strip that changed from one picture to the next: ${Math.round(most * 100)}%`)
-  // Three that walk change some 25%, the landscape 100%.
-  assert.ok(most < 0.5, 'the strip was gone for a moment')
 }

@@ -12,7 +12,7 @@ import { createArt } from '../../src/herdr/art'
 import type { Art, PictureOf } from '../../src/herdr/art'
 import { COMMIT, FEMALE, FORMS, ITEMS } from '../../src/herdr/art-forms'
 
-const FOLDER = 'data/pokemon-pictures'
+const FOLDER = 'mods/pokemon-pictures'
 const ART = 'data/pokemon/claude-code-pokemon/art'
 const START = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
 const END = Buffer.from('0000000049454e44ae426082', 'hex')
@@ -72,7 +72,13 @@ exit $CODE`,
       )
     },
   }
-  const list = (folder: string) => (fs.existsSync(`${dir}/${folder}`) ? fs.readdirSync(`${dir}/${folder}`).sort() : [])
+  const list = (folder: string) =>
+    fs.existsSync(`${dir}/${folder}`)
+      ? fs
+          .readdirSync(`${dir}/${folder}`, { recursive: true, encoding: 'utf8' })
+          .filter(it => /\.\w+$/.test(it))
+          .sort()
+      : []
   return {
     dir,
     host,
@@ -154,7 +160,7 @@ test('a picture is not there yet, then a file that holds the whole PNG at the si
   assert.equal(h.art.loading().length, 1)
   await until(h, () => h.art.changes() > 2)
   const [file] = show(h, ['charizard'])
-  assert.match(file!, /^data\/pokemon-pictures\/[\w-]+\.svg$/)
+  assert.match(file!, /^mods\/pokemon-pictures\/art-\d+\/[\w-]+\.svg$/)
   assert.equal(
     fs.readFileSync(`${h.dir}/${file}`, 'utf8'),
     `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 512 512"><image width="512" height="512" href="data:image/png;base64,${png().toString('base64')}"/></svg>`,
@@ -190,7 +196,7 @@ test('a picture takes the place of the one of another size once Herdr has loaded
   await step(() => art.loading().length)
   const [large] = art.loading()
   assert.deepEqual(both(), [first, first])
-  for (let i = 0; i < 6; i++) art.make()
+  for (let i = 0; i < 10; i++) art.make()
   assert.deepEqual(both(), [first, first])
   const changes = art.changes()
   art.make()

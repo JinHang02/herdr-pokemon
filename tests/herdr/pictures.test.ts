@@ -13,7 +13,7 @@ import { initialStatus, layersOf, newScene, phaseAt, step } from '../../src/game
 import type { Layers, Look, Status } from '../../src/game/scene'
 import type { Pixels } from '../../src/game/sprite'
 import { fitSheets } from '../../src/game/weather'
-import { createPictures, svgOf } from '../../src/herdr/pictures'
+import { createPictures, folderFor, svgOf } from '../../src/herdr/pictures'
 import type { Pictures } from '../../src/herdr/pictures'
 import { boxesOf, colourOf, isSameScene, runsOf, P } from '../../src/herdr/strip'
 import type { PictureOf } from '../../src/herdr/strip'
@@ -228,7 +228,7 @@ test('blocks and pictures give each pixel the colour it has', () => {
   assert.equal(colourOf(0.5, 0x00d6dc), '#00d6dc80')
 })
 
-const FOLDER = 'data/pokemon-pictures'
+const FOLDER = 'mods/pokemon-pictures'
 function home(t: { after(fn: () => void): void }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon-pictures-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
@@ -247,7 +247,18 @@ function home(t: { after(fn: () => void): void }) {
       return null
     },
   }
-  return { dir, folder, herdr, files: () => (fs.existsSync(folder) ? fs.readdirSync(folder).sort() : []) }
+  return {
+    dir,
+    folder,
+    herdr,
+    files: () =>
+      fs.existsSync(folder)
+        ? fs
+            .readdirSync(folder, { recursive: true, encoding: 'utf8' })
+            .filter(it => /\.\w+$/.test(it))
+            .sort()
+        : [],
+  }
 }
 const noisy = (seed: number): Pixels => {
   const rand = dice(seed)
@@ -743,4 +754,18 @@ test('through a week of hours, on several widths and zooms and with a new party 
   // A picture has whole points: a little more than the room it was given.
   assert.ok(most <= 128.1 * 2 ** 20, `${most / 2 ** 20} MB`)
   assert.ok(most > 96 * 2 ** 20 && written > held.size, 'the limit was met')
+})
+
+test('a new file never goes into the folder of one that is on screen while another is free', () => {
+  const held: [string, number][] = []
+  for (let nth = 0; nth < 128; nth++) {
+    const folder = folderFor('strip', held, nth * 7)
+    assert.ok(!held.some(([file]) => file.startsWith(`${folder}/`)), folder)
+    held.push([`${folder}/${nth}.svg`, nth])
+  }
+  // All are taken: the one that was longest out of sight, by the last drawn of those in it.
+  const [first, second] = held.map(([file]) => file.slice(0, file.indexOf('/')))
+  assert.equal(folderFor('strip', held, 50), first)
+  assert.equal(folderFor('strip', [...held, [`${first}/new.svg`, 500]], 50), second)
+  assert.equal(folderFor('art', held, 5), 'art-5', 'the windows have their own')
 })
