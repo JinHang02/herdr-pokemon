@@ -228,7 +228,7 @@ test('blocks and pictures give each pixel the colour it has', () => {
   assert.equal(colourOf(0.5, 0x00d6dc), '#00d6dc80')
 })
 
-const FOLDER = 'mods/pokemon-pictures'
+const FOLDER = 'data/pokemon-pictures'
 function home(t: { after(fn: () => void): void }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemon-pictures-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))

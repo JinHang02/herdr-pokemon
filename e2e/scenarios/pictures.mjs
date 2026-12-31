@@ -88,7 +88,7 @@ export default async function ({ root, home, app, run, state, until, shot, pids 
   assert.deepEqual(await Promise.all(trial), ['ours', 'ours'])
   const kept = `${app}/data/pokemon/claude-code-pokemon/art`
   const list = folder => (fs.existsSync(folder) ? fs.readdirSync(folder) : [])
-  const wraps = () => list(`${app}/mods/pokemon-pictures`)
+  const wraps = () => list(`${app}/data/pokemon-pictures`)
   // Kept from long ago, and says that it is nearly all there may be.
   fs.mkdirSync(kept, { recursive: true })
   fs.writeFileSync(`${kept}/900.png`, '')

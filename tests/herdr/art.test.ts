@@ -9,9 +9,10 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { ICONS } from '../../src/game/item-icons'
 import { SPECIES } from '../../src/game/species-data'
 import { createArt } from '../../src/herdr/art'
+import type { Art, PictureOf } from '../../src/herdr/art'
 import { COMMIT, FEMALE, FORMS, ITEMS } from '../../src/herdr/art-forms'
 
-const FOLDER = 'mods/pokemon-pictures'
+const FOLDER = 'data/pokemon-pictures'
 const ART = 'data/pokemon/claude-code-pokemon/art'
 const START = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
 const END = Buffer.from('0000000049454e44ae426082', 'hex')
@@ -78,12 +79,46 @@ exit $CODE`,
     asked,
     commands,
     running: () => running,
-    art: createArt(host, dir),
+    art: windowed(createArt(host, dir)),
     wraps: () => list(FOLDER),
     kept: () => list(ART),
   }
 }
 type Home = ReturnType<typeof home>
+// As a window does: it draws the same again once there is news, and not once it is closed.
+function windowed(art: Art): Art {
+  type Asked = [string | undefined, ...Parameters<PictureOf>]
+  let asked: Asked[] = []
+  let seen = 0
+  return {
+    ...art,
+    close() {
+      asked = []
+      return art.close()
+    },
+    clear() {
+      asked = []
+      return art.clear()
+    },
+    draw(place) {
+      asked = place === undefined ? [] : asked.filter(([at]) => at !== place)
+      const picture = art.draw(place)
+      return (id, wanted) => {
+        asked.push([place, id, wanted])
+        return picture(id, wanted)
+      }
+    },
+    make() {
+      art.make()
+      if (art.changes() === seen) return
+      seen = art.changes()
+      for (const place of new Set([undefined, ...asked.map(([at]) => at)])) {
+        const picture = art.draw(place)
+        for (const [at, id, wanted] of asked) if (at === place) picture(id, wanted)
+      }
+    },
+  }
+}
 
 // Beats until `done`, 15 s at most: each picture starts programs, which a busy computer takes its time for.
 async function until({ art }: Home, done: () => unknown) {
@@ -108,15 +143,18 @@ const show = ({ art }: Home, names: string[], size = 64) => {
 const fine = () => ({ status: 200, body: png() })
 const ALL = Object.keys(SPECIES)
 
-test('a picture is not there yet, then a file that holds the whole PNG at the size asked for, and that is told once', async t => {
+test('a picture is not there yet, then a file that holds the whole PNG at the size asked for, and that is told once made and once loaded', async t => {
   const h = home(t, fine)
   assert.deepEqual(show(h, ['charizard']), [''])
   assert.equal(h.commands.length, 0, 'a render starts nothing')
   await until(h, () => h.art.changes())
   assert.deepEqual(show(h, ['charizard']), [null])
   await until(h, () => h.art.changes() > 1)
+  assert.deepEqual(show(h, ['charizard']), [null], 'its sign stays until Herdr has loaded it')
+  assert.equal(h.art.loading().length, 1)
+  await until(h, () => h.art.changes() > 2)
   const [file] = show(h, ['charizard'])
-  assert.match(file!, /^mods\/pokemon-pictures\/[\w-]+\.svg$/)
+  assert.match(file!, /^data\/pokemon-pictures\/[\w-]+\.svg$/)
   assert.equal(
     fs.readFileSync(`${h.dir}/${file}`, 'utf8'),
     `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 512 512"><image width="512" height="512" href="data:image/png;base64,${png().toString('base64')}"/></svg>`,
@@ -124,10 +162,42 @@ test('a picture is not there yet, then a file that holds the whole PNG at the si
   assert.deepEqual(h.asked, ['home/6.png'])
   assert.deepEqual([h.kept(), h.wraps().length], [['6.png'], 1], 'nothing half made is left')
   await beats(h)
-  assert.equal(h.art.changes(), 2)
+  assert.equal(h.art.changes(), 3)
   show(h, ['charizard'], 240)
   await until(h, () => show(h, ['charizard'], 240)[0])
   assert.equal(h.asked.length, 1, 'another size needs no other download')
+})
+
+test('a picture takes the place of the one of another size once Herdr has loaded it, and never leaves the place empty', async t => {
+  const h = home(t, fine)
+  keep(h, [[6, 100, 1]])
+  const art = createArt(h.host, h.dir)
+  const both = () => {
+    const picture = art.draw()
+    return [64, 240].map(size => picture('charizard', { size }))
+  }
+  const step = async (done: () => unknown) => {
+    for (let i = 0; i < 1500 && !done(); i++) (art.make(), await sleep(10))
+    assert.ok(done())
+  }
+  art.draw()('charizard', { size: 64 })
+  await step(() => art.loading().length === 1)
+  assert.deepEqual([art.draw()('charizard', { size: 64 })], art.loading(), 'at once where nothing is yet')
+  await step(() => !art.loading().length)
+  const [first, stand] = both()
+  assert.ok(first)
+  assert.equal(stand, first)
+  await step(() => art.loading().length)
+  const [large] = art.loading()
+  assert.deepEqual(both(), [first, first])
+  for (let i = 0; i < 6; i++) art.make()
+  assert.deepEqual(both(), [first, first])
+  const changes = art.changes()
+  art.make()
+  assert.notEqual(art.changes(), changes, 'and the window is told to draw it')
+  assert.deepEqual(both(), [first, large])
+  assert.deepEqual(art.loading(), [])
+  assert.equal(art.draw()('charizard', { size: 240, ink: '#123456' }), '', 'never in another colour')
 })
 
 test("curl is never told a folder's name: the one of Git for Windows opens none with letters the PC's code page lacks", async t => {
@@ -293,12 +363,13 @@ test('an item has its picture the same way, and a ticket and a stranger have non
 
 test('of a small picture only what is drawn shows, each of its pixels as many whole ones of the screen wide', async t => {
   const h = home(t, fine)
+  let was: (string | null)[] = []
   const small = Object.entries(ITEMS).flatMap(([id, crop]) => (crop ? [{ id, ...crop }] : []))
   assert.equal(small.length, 15)
   for (const size of [40, 130]) {
     const names = small.map(({ id }) => id)
-    await until(h, () => show(h, names, size).every(Boolean))
-    const files = show(h, names, size)
+    await until(h, () => show(h, names, size).every(file => file && !was.includes(file)))
+    const files = (was = show(h, names, size))
     small.forEach(({ id, side, box, pixel }, i) => {
       const svg = fs.readFileSync(`${h.dir}/${files[i]}`, 'utf8')
       const head =
@@ -399,7 +470,7 @@ test('one kept from before that no file can be made of has its mark until it is 
   ] as const) {
     const exec: typeof h.host.exec = async (cmd, args) =>
       args.some(arg => arg.includes(what)) ? { code: 1, stdout: '' } : h.host.exec(cmd, args)
-    const it = { ...h, art: createArt({ ...h.host, exec }, h.dir) }
+    const it = { ...h, art: windowed(createArt({ ...h.host, exec }, h.dir)) }
     assert.deepEqual(show(it, ['bulbasaur']), [''])
     await until(it, () => show(it, ['bulbasaur'])[0] === null)
     assert.equal(it.art.changes(), changes, 'and the window is told to draw it')
@@ -593,7 +664,7 @@ test('a file for Herdr still being made at the close goes too', async t => {
     if (args.at(-1)!.startsWith('<svg')) await new Promise<void>(resolve => (go = resolve))
     return done
   }
-  const art = createArt({ ...h.host, exec }, h.dir)
+  const art = windowed(createArt({ ...h.host, exec }, h.dir))
   art.draw()('mew', { size: 64 })
   await until({ ...h, art }, () => go)
   await art.close()
@@ -609,7 +680,7 @@ function lost(h: Home, isLost: () => boolean) {
     const done = await h.host.exec(cmd, args)
     return isLost() ? new Promise(() => {}) : done
   }
-  return { ...h, art: createArt({ ...h.host, exec }, h.dir) }
+  return { ...h, art: windowed(createArt({ ...h.host, exec }, h.dir)) }
 }
 
 test('opened again after a close whose answers never came, it shows everything, and what came meanwhile is not asked for twice', async t => {
@@ -659,7 +730,7 @@ test('a first look at the folder that only runs once the window is open again ta
     }
     return h.host.exec(cmd, args)
   }
-  const it = { ...h, art: createArt({ ...h.host, exec }, h.dir) }
+  const it = { ...h, art: windowed(createArt({ ...h.host, exec }, h.dir)) }
   show(it, ['mew'])
   it.art.make()
   await it.art.close()
@@ -737,7 +808,7 @@ test('what is on screen stays, though it is too much on its own', async t => {
   ])
   const exec: typeof h.host.exec = async (cmd, args) =>
     args.some(arg => arg.endsWith('/1.png')) ? { code: 1, stdout: '' } : h.host.exec(cmd, args)
-  const art = createArt({ ...h.host, exec }, h.dir)
+  const art = windowed(createArt({ ...h.host, exec }, h.dir))
   const it = { ...h, art }
   await until(it, () => show(it, ['bulbasaur', 'ivysaur', 'mew'])[2])
   await beats(it)
@@ -776,7 +847,7 @@ test('a listing that fails is made again, and hides nothing that was kept', asyn
   let fails = 1
   const exec: typeof h.host.exec = async (cmd, args) =>
     args[1]!.includes('ls -tn') && fails-- > 0 ? assert.fail('timed out') : h.host.exec(cmd, args)
-  const it = { ...h, art: createArt({ ...h.host, exec }, h.dir) }
+  const it = { ...h, art: windowed(createArt({ ...h.host, exec }, h.dir)) }
   show(it, ['mew'])
   await beats(it)
   assert.deepEqual(h.asked, [])

@@ -611,16 +611,17 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 
 ### Their parts and pictures
 
-| Feature                                                                 | Check                       | Capture                                       | Result |
-| ----------------------------------------------------------------------- | --------------------------- | --------------------------------------------- | ------ |
-| Every part in light and dark, at four sizes down to 616 points wide     | kit:83, 199                 | kit-dex-light-616                             | ok     |
-| The side by its own keys, to its end                                    | kit:105, 118                | kit-side-dark                                 | ok     |
-| Drop-down, search, question, menu and drag by keys and pointer          | kit:136, 154, 161, 180, 189 | kit-select-dark, kit-menu-dark, kit-drag-dark | ok     |
-| 960 entries: no drawing longer than 50 ms                               | kit:199                     |                                               | ok     |
-| Large pictures: only those in sight, each once, eight at a time         | pictures:132, 137, 139      | pictures-0                                    | ok     |
-| 100 MB at most: the oldest go first                                     | pictures:151                |                                               | ok     |
-| One site refuses: the other gives them                                  | pictures:180, 181           | pictures-refused-0                            | ok     |
-| Closed: nothing more is asked for; "remove from my layout" deletes them | pictures:166, 185           | pictures-cleared                              | ok     |
+| Feature                                                                           | Check                       | Capture                                       | Result |
+| --------------------------------------------------------------------------------- | --------------------------- | --------------------------------------------- | ------ |
+| Every part in light and dark, at four sizes down to 616 points wide               | kit:83, 199                 | kit-dex-light-616                             | ok     |
+| The side by its own keys, to its end                                              | kit:105, 118                | kit-side-dark                                 | ok     |
+| Drop-down, search, question, menu and drag by keys and pointer                    | kit:136, 154, 161, 180, 189 | kit-select-dark, kit-menu-dark, kit-drag-dark | ok     |
+| 960 entries: no drawing longer than 50 ms                                         | kit:199                     |                                               | ok     |
+| Large pictures: only those in sight, each once, eight at a time                   | pictures:132, 137, 139      | pictures-0                                    | ok     |
+| 100 MB at most: the oldest go first                                               | pictures:151                |                                               | ok     |
+| One site refuses: the other gives them                                            | pictures:180, 181           | pictures-refused-0                            | ok     |
+| Closed: nothing more is asked for; "remove from my layout" deletes them           | pictures:166, 185           | pictures-cleared                              | ok     |
+| Nothing blinks: the strip while pictures come in, the large picture along a shelf | flicker:63, 85              | flicker-rest, flicker-strip                   | ok     |
 
 ## Speed
 

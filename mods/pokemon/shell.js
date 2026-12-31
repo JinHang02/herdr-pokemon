@@ -1,7 +1,7 @@
 // The window over the chat with the Party, the Pokédex, the PC Box, the Mart and the Region: opens and closes it, and lends the
 // views what window.ts knows and kit.ts draws.
 import { v_flex } from 'gpui-base'
-import { div } from 'gpui-kit'
+import { div, image } from 'gpui-kit'
                                                                
 import { closeOverlay, focused, openOverlay, run, setShared, shared } from 'herdr'
 
@@ -47,6 +47,14 @@ let art             = null
 export const lendArt = (it     ) => void (art = it)
 /** What it lent, for the game's own dialog, which is never there beside one of the five. */
 export const artNow = () => art
+/** Where Herdr loads what the art has just made: drawn, but out of sight. */
+export const loader = () =>
+  div()
+    .absolute()
+    .size(1)
+    .overflow_hidden()
+    .opacity(0)
+    .children((art?.loading() ?? []).map(path => image(path).size(1)))
 export const pictureIn = (asked                  , ...[species, wanted]                       ) =>
   asked?.(species, { ...wanted, size: Math.round(wanted.size * zoom()) }) ?? null
 let openedAt = -Infinity
@@ -527,7 +535,7 @@ export class Shell {
     })
     this.cut.isCut = false
     // The person's own click elsewhere: the keyboard stays there.
-    return whole.on_mouse_down_out(() => void (keysFrom = -Infinity))
+    return whole.child(loader()).on_mouse_down_out(() => void (keysFrom = -Infinity))
   }
 }
 

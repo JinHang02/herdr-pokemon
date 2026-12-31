@@ -16,7 +16,7 @@ import { focusOf, isStray, keyOf, placeOf, wordsOf } from './grid'
 import type { Spot } from './grid'
 import type { LayoutHow } from './install'
 import type { Wish } from './shared'
-import { artNow, deskHasKeys, isHandedOn, pictureIn, takeKeys } from './shell'
+import { artNow, deskHasKeys, isHandedOn, loader, pictureIn, takeKeys } from './shell'
 import type { Name } from './window'
 
 type Cells = Extract<Drawn, { kind: 'cells' }>
@@ -217,6 +217,7 @@ export class Screen {
     }
     const { title, text } = wordsFor(asks)
     return root
+      .child(loader())
       .role('dialog')
       .accessibility_label(`${title}. ${text}`)
       .child(

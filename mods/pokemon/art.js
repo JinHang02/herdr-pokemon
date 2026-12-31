@@ -31,6 +31,9 @@ const LIST_RETRY_MS = 5000
 const LONGEST_PAUSE_MS = 60 * 60_000
 const LOAD_MS = 25_000
 const MAKE_MS = 10_000
+// Herdr shows nothing in a picture's place until it has loaded it, and doesn't say when that is: so
+// many beats of the window, 50 ms each, are enough.
+const SHOW_BEATS = 6
 // Longer than any of these may take: the answer never comes. Herdr drops what a closed copy waits for, and what a
 // callback does that it cut off.
 const LOST_MS = 30_000
@@ -139,6 +142,8 @@ const REMOVE_LATER = `sleep 1; ${REMOVE}`
                                                                                                                         
      
                                  
+                                                                                                                         
+                     
                                                                                       
               
                                                                     
@@ -157,6 +162,8 @@ const REMOVE_LATER = `sleep 1; ${REMOVE}`
                
                                             
               
+                            
+                                                                                                                              
                             
                 
                   
@@ -199,6 +206,9 @@ export function sourcesOf(species        , { form = '', isShiny, gender }       
   return { name: `${file}${isHers ? '-female' : ''}${isShiny ? '-shiny' : ''}`, sources: [...sources, sprite] }
 }
 
+// Of a `look`: what follows its size.
+const inkOf = (look        ) => look.slice(look.indexOf(' '))
+
 export function createArt(io                                           , appHome        )      {
   const { exec, dataDir } = io
   const now = steady(() => io.now())
@@ -237,6 +247,7 @@ export function createArt(io                                           , appHome
         name,
         bytes: 0,
         files: new Map(),
+        fresh: new Map(),
         source: 0,
         siteAt: SITES.map(() => 0),
         retryAt: 0,
@@ -305,6 +316,7 @@ export function createArt(io                                           , appHome
       sum -= sizeOf(pic)
       files .push(...pic.files.values())
       pic.files.clear()
+      pic.fresh.clear()
     }
     for (const pic of old) {
       if (sum <= MOST) break
@@ -378,12 +390,22 @@ export function createArt(io                                           , appHome
       return
     }
     pic.files.set(look, name)
+    pic.fresh.set(look, -1)
+    changes++
+    trim()
+  }
+
+  // Herdr has it by now. Only then do those go that it took the place of.
+  function show(pic     , look        ) {
+    pic.fresh.delete(look)
     changes++
     const looks = [...wishes.values()].filter(wish => wish.pic === pic).map(wish => wish.look)
     const old = [...pic.files].filter(([other]) => other !== look && !looks.includes(other))
-    for (const [other] of old) pic.files.delete(other)
+    for (const [other] of old) {
+      pic.files.delete(other)
+      pic.fresh.delete(other)
+    }
     void removeFiles(old.map(([, file]) => file))
-    trim()
   }
 
   function leave() {
@@ -400,6 +422,7 @@ export function createArt(io                                           , appHome
     const files = [...pics.values()].flatMap(pic => [...pic.files.values()])
     for (const pic of pics.values()) {
       pic.files.clear()
+      pic.fresh.clear()
       pic.source = 0
       pic.retryAt = 0
       pic.siteAt.fill(0)
@@ -413,7 +436,10 @@ export function createArt(io                                           , appHome
   return {
     draw(place) {
       draws++
-      if (place === undefined) places.clear()
+      if (place === undefined) {
+        places.clear()
+        for (const { fresh } of pics.values()) for (const [look, beats] of fresh) if (beats < 0) fresh.set(look, 0)
+      }
       const asked = new Set        ()
       places.set(place ?? '', asked)
       return (id, wanted) => {
@@ -424,12 +450,22 @@ export function createArt(io                                           , appHome
         asked.add(key)
         wish.pic.usedAt = ++uses
         const { pic, look, isKept } = wish
-        const name = pic.files.get(look)
+        // Until it is loaded, the one of another size. Where the place is empty anyway it comes at once.
+        const looks = [...pic.files.keys()].filter(it => inkOf(it) === inkOf(look))
+        const loaded = looks.filter(it => !pic.fresh.has(it))
+        const stand = loaded.includes(look) ? look : (loaded.at(-1) ?? (isKept ? looks.at(-1) : undefined))
+        const name = stand && pic.files.get(stand)
         if (name) return `${FOLDER}/${name}`
         return isKept && (isUnknown || (pic.bytes > 0 && now() >= pic.retryAt)) ? '' : null
       }
     },
+    loading: () =>
+      [...pics.values()].flatMap(pic => [...pic.fresh.keys()].map(look => `${FOLDER}/${pic.files.get(look)}`)),
     make() {
+      for (const pic of pics.values())
+        for (const [look, beats] of pic.fresh)
+          if (beats >= SHOW_BEATS) show(pic, look)
+          else if (beats >= 0) pic.fresh.set(look, beats + 1)
       for (const key of wishes.keys()) if (![...places.values()].some(asked => asked.has(key))) wishes.delete(key)
       if (!wishes.size) return
       if (!isListed) {

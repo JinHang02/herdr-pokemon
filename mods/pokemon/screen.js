@@ -16,7 +16,7 @@ import { focusOf, isStray, keyOf, placeOf, wordsOf } from './grid.js'
                                   
                                           
                                     
-import { artNow, deskHasKeys, isHandedOn, pictureIn, takeKeys } from './shell.js'
+import { artNow, deskHasKeys, isHandedOn, loader, pictureIn, takeKeys } from './shell.js'
                                     
 
                                               
@@ -217,6 +217,7 @@ export class Screen {
     }
     const { title, text } = wordsFor(asks)
     return root
+      .child(loader())
       .role('dialog')
       .accessibility_label(`${title}. ${text}`)
       .child(

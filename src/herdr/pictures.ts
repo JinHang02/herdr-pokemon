@@ -6,7 +6,11 @@ import { BLOCKS, colourOf, runsOf, sideOf } from './strip'
 
 // Under mods/, where alone Herdr lets go of a picture when its file is deleted, and beside the mod's own folder, where
 // a file saved would start the mod again. A hidden folder will not do: Herdr doesn't see its files change.
-export const FOLDER = 'mods/pokemon-pictures'
+// Not in mods/: Herdr drops every picture it holds of a folder there when the folder changes, and on Windows each new
+// file changes it: the whole strip was blank for a frame.
+export const FOLDER = 'data/pokemon-pictures'
+// Where they were up to version 10.
+const OLD_FOLDER = 'mods/pokemon-pictures'
 // The most memory they may take, in bytes. shortcut: rain and snow need more on a window of 5120 points or wider at a
 // zoom of 300%: their pictures are then made anew without end, and some of them come and go. Raise it should anyone work
 // at that size.
@@ -96,7 +100,11 @@ export function createPictures(
     exec('sh', ['-c', script, 'sh', ...args], { timeout: 5000 }).catch(() => {})
   // shortcut: a second Herdr on this home, or a person, that empties the folder blanks what this one shows until the next
   // sky or pose. Look whether the files are there should two ever share a home.
-  const emptied = remove('rm -f "$1"/*.svg', `${appHome()}/${FOLDER}`)
+  const emptied = remove(
+    'rm -f "$1"/*.svg "$2"/*.svg; [ ! -d "$2" ] || rmdir "$2"',
+    `${appHome()}/${FOLDER}`,
+    `${appHome()}/${OLD_FOLDER}`,
+  )
 
   const drop = (svg: string, file: File) => {
     files.delete(svg)
