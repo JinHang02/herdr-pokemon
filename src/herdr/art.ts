@@ -33,7 +33,7 @@ const LOAD_MS = 25_000
 const MAKE_MS = 10_000
 // Herdr shows nothing in a picture's place until it has loaded it, and doesn't say when that is: so
 // many beats of the window, 50 ms each, are enough.
-const SHOW_BEATS = 10
+const SHOW_BEATS = 20
 // Longer than any of these may take: the answer never comes. Herdr drops what a closed copy waits for, and what a
 // callback does that it cut off.
 const LOST_MS = 30_000
@@ -220,6 +220,8 @@ export function createArt(io: Pick<Outside, 'exec' | 'dataDir' | 'now'>, appHome
   const places = new Map<string, Set<string>>()
   // What is under way for each picture. Once it is taken out, its answer is no longer waited for.
   const jobs = new Map<Pic, Job>()
+  // Files being made: their folders are taken too.
+  const making = new Set<string>()
   let [draws, uses, count, changes] = [0, 0, 0, 0]
   // `pause`: how long the last one was that a site asked for, 0 since it gave a picture.
   const sites = SITES.map(url => ({ url, pause: 0, pausedUntil: 0, gaveAt: 0 }))
@@ -375,11 +377,14 @@ export function createArt(io: Pick<Outside, 'exec' | 'dataDir' | 'now'>, appHome
 
   async function wrap({ pic, size, look, head, ink, sources }: Wish) {
     const held = [...pics.values()].flatMap(it => [...it.files.values()].map(file => [file, it.usedAt] as const))
+    for (const file of making) held.push([file, Infinity])
     const name = `${folderFor('art', held, count)}/${born}-art-${count++}.svg`
+    making.add(name)
     const [from, to] = [`${downloads}/${pic.name}.png`, `${appHome}/${FOLDER}/${name}`]
     const { code, isWanted } = sources[pic.source]?.startsWith('sprite:')
       ? await run(pic, false, MAKE_MS, PUT, to, spriteSvg(size, pic.img!, ink))
       : await run(pic, false, MAKE_MS, WRAP, from, to, head)
+    making.delete(name)
     if (!isWanted) return void removeFiles([name])
     if (code) {
       if (code === 3) {
@@ -412,6 +417,7 @@ export function createArt(io: Pick<Outside, 'exec' | 'dataDir' | 'now'>, appHome
   function leave() {
     listLostAt = 0
     jobs.clear()
+    making.clear()
   }
 
   async function close() {

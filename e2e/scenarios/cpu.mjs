@@ -99,7 +99,9 @@ export default async function (box, skies = SKIES) {
   const rows = skies.flatMap(sky => ['calm', 'walking'].map(name => ({ name, sky, samples: [] })))
   for (const row of [...rows, ...rows.toReversed()]) row.samples.push(await judge(row))
 
-  const pictures = fs.readdirSync(`${app}/mods/pokemon-pictures`).length
+  const pictures = fs
+    .readdirSync(`${app}/mods/pokemon-pictures`, { recursive: true })
+    .filter(it => it.endsWith('.svg')).length
   const memory = execFileSync('ps', ['-o', 'rss=', '-p', pids().join()], { encoding: 'utf8' }).trim().split('\n')
   console.log(
     `${pictures} pictures; memory of Herdr's programs: ${memory.map(kb => Math.round(kb / 1024)).join(' + ')} MB`,

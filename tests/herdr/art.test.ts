@@ -196,7 +196,7 @@ test('a picture takes the place of the one of another size once Herdr has loaded
   await step(() => art.loading().length)
   const [large] = art.loading()
   assert.deepEqual(both(), [first, first])
-  for (let i = 0; i < 10; i++) art.make()
+  for (let i = 0; i < 20; i++) art.make()
   assert.deepEqual(both(), [first, first])
   const changes = art.changes()
   art.make()
@@ -204,6 +204,23 @@ test('a picture takes the place of the one of another size once Herdr has loaded
   assert.deepEqual(both(), [first, large])
   assert.deepEqual(art.loading(), [])
   assert.equal(art.draw()('charizard', { size: 240, ink: '#123456' }), '', 'never in another colour')
+})
+
+test('files made at once each have a folder of their own, also when all have been used', async t => {
+  const h = home(t, fine)
+  keep(
+    h,
+    ALL.slice(0, 160).map((_, i) => [i + 1, 100, 1]),
+  )
+  const folders = (names: string[]) => names.map(name => name.slice(0, name.indexOf('/')))
+  await until(h, () => show(h, ALL.slice(0, 124)).every(Boolean))
+  assert.equal(new Set(folders(h.wraps())).size, 124)
+  const before = h.wraps()
+  // Four are free; then those longest out of sight are shared, never by two new ones.
+  await until(h, () => show(h, ALL.slice(130, 146)).every(Boolean))
+  const made = h.wraps().filter(name => !before.includes(name))
+  assert.equal(made.length, 16)
+  assert.equal(new Set(folders(made)).size, 16)
 })
 
 test("curl is never told a folder's name: the one of Git for Windows opens none with letters the PC's code page lacks", async t => {
@@ -255,7 +272,7 @@ test('a silhouette is a file of its own in its colour, never the one in full col
   )
   assert.equal(mew(light), '', 'another theme has another')
   await until(h, () => mew(light))
-  await beats(h)
+  await beats(h, 30)
   assert.deepEqual([h.wraps().length, h.asked.length], [1, 1])
 })
 
@@ -871,7 +888,7 @@ test('a size no longer shown goes once the picture has another', async t => {
     return [picture('mew', { size: 77 }), picture('mew', { size: 240 })].every(Boolean)
   }
   await until(h, both)
-  await beats(h)
+  await beats(h, 30)
   assert.equal(h.wraps().length, 3, 'two of Mew, one of Eevee')
 })
 
