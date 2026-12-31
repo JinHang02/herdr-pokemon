@@ -55,11 +55,8 @@ export const fight = parts => async box => {
   const comesAlone = async () => {
     // The first tick sets when the next one comes: minutes that pass before it bring nobody.
     await drawn(s => s.ticks > 0 && !s.ball && !s.wild && !s.plays)
-    // Herdr drops a command for a copy of the mod that is still at the one before.
     run(`pokemon.dice ${0.5 + ++visits / 100}`)
-    await sleep(300)
     say('pokemon-play day clear meadow')
-    await sleep(300)
     run('pokemon.later 1200000')
     await sleep(1500)
     say('pokemon-play day clear meadow')
@@ -409,7 +406,8 @@ export const fight = parts => async box => {
         assert.ok(now().fight.wild < 100, 'the hit counts')
       }
       assert.equal(now().trouble, null, 'not known yet')
-      await fells('mewtwo', 'Mewtwo')
+      // Eevee's moves are open still: the wild one may stand before Mewtwo till the notice comes.
+      await (nth ? fells('mewtwo', 'Mewtwo') : fells('eevee', 'Eevee'))
       await film(`${name}-cut`, s => s.trouble && s.toasts.at(-1).includes('is gone'), 8000)
       await told(`The wild ${foe} fainted. The XP follow as soon as your party can be reached.`)
       await drawn(s => s.trouble, 30_000)
@@ -466,7 +464,8 @@ export const fight = parts => async box => {
       await opens('pikachu', nickname)
       change()
       await sleep(Math.max(0, from + 8600 - Date.now()))
-      await presses(movesOf(now()).at(-1))
+      // A hit that is over before it is seen here is one more try.
+      await presses(movesOf(now()).at(-1), true)
       during = now()
       await film(`share-swap${tries || ''}`, s => (s.party[2].species === 'snorlax' ? true : void (during = s)))
       await drawn(s => s.party[2].species === 'snorlax')

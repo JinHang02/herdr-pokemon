@@ -1138,6 +1138,10 @@ export default class Pokemon extends View {
 
   // `pokemon.<command>`, from the palette or a key the person bound.
   listen(cx: AsyncContext) {
+    const refused = (err: unknown) => {
+      console.error(`Pokémon: ${err}`)
+      safely(() => herdr.notify({ title: `Couldn't do that: ${messageOf(err)}` }))
+    }
     cx.spawn(async () => {
       for (;;) {
         const [name = '', ...args] = (await nextCommand()).split(' ')
@@ -1151,10 +1155,11 @@ export default class Pokemon extends View {
           else if (name === 'updates') void game.switchUpdates().then(title => herdr.notify({ title }))
           else if (name === 'connect' || name === 'disconnect' || name === 'remove') openConnect(name)
           else if (name === 'share' || name === 'use' || name === 'stop') openConnect(name)
-          else if (test) await this.play(test, name, args, cx)
+          // Nothing here is waited for: once one copy listens again later than another, Herdr gives each command to only
+          // one of them, in turns.
+          else if (test) this.play(test, name, args, cx).catch(refused)
         } catch (err) {
-          console.error(`Pokémon: ${err}`)
-          safely(() => herdr.notify({ title: `Couldn't do that: ${messageOf(err)}` }))
+          refused(err)
         }
       }
     })
