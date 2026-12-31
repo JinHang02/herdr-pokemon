@@ -1555,6 +1555,7 @@ test('the large pictures: made while the window is open, drawn once they come, g
       calls.push(`draw ${place ?? 'all'}`),
       (species, wanted) => (asked.push(wanted), `${species} ${wanted.size}`)
     ),
+    loading: () => (calls.push('loading'), []),
     make: () => void calls.push('make'),
     changes: () => came,
     leave: () => void calls.push('leave'),
@@ -1562,7 +1563,8 @@ test('the large pictures: made while the window is open, drawn once they come, g
     clear: async () => {},
   })
   open({ to: 'box' })
-  assert.ok(calls.includes('draw all'))
+  assert.ok(calls.indexOf('draw all') < calls.indexOf('loading'), 'what a drawing asks for, it loads too')
+  assert.ok(calls.includes('loading'))
   assert.equal(shell!.hands().picture('eevee', { size: 80 }), 'eevee 80')
   const all = { size: 80, form: 'gmax', isShiny: true, gender: 'female' } as const
   for (const picture of [shell!.hands().picture, shell!.pictureInRow]) {

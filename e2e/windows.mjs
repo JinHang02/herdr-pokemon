@@ -16,7 +16,8 @@ export const deskOf =
   ({ shot }, till) =>
   check => {
     const nudge = setInterval(() => shot('now'), 1000)
-    return till(s => s.desk && check(s.desk))
+    // As long as macOS can keep such a Herdr waiting for what another computer changed.
+    return till(s => s.desk && check(s.desk), 30_000)
       .then(s => s.desk)
       .finally(() => clearInterval(nudge))
   }
@@ -53,6 +54,8 @@ export function sights(box, tab) {
   // The kit takes a second press within half a second for the first.
   const ask = async (how, what, char = '') => {
     await sleep(how === 'press' ? 550 : 60)
+    // On a locked screen Herdr draws for a capture alone, and a press counts for what is drawn.
+    shot('now')
     run(`pokemon.desk ${how} ${what} ${char}`.trim())
     await sleep(150)
     shot('now')

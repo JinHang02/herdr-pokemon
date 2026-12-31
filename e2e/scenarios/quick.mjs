@@ -243,6 +243,7 @@ export default async function (box) {
     run(press('candy'))
     shot('now')
     await sleep(Math.max(0, 600 - (Date.now() - from)))
+    shot('now')
   }
   await acted('candy', () => !saved().bag['rare-candy'] && monOf('p0').xp > xp)
 

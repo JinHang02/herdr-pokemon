@@ -157,8 +157,10 @@ export default async function (box) {
   assert.equal(await ask('wild pidgey'), 'A wild Pidgey wanders by.')
   await till(s => s.wild)
   // A name the box would read as a command of its own.
+  // `random` can have drawn a second Pikachu.
+  const who = /^Which/.test(await ask('nickname pikachu Wild')) ? 'pikachu 1' : 'pikachu'
   for (const word of ['Wild', 'Dex', 'About'])
-    assert.equal(await ask(`nickname pikachu ${word}`), `"${word}" is a command word. Pick another name.`)
+    assert.equal(await ask(`nickname ${who} ${word}`), `"${word}" is a command word. Pick another name.`)
   const was = saved()
   await w.again(restart)
   for (const of of ['party', 'box', 'bag', 'size', 'earned', 'evolution', 'evolutionStyle', 'region'])

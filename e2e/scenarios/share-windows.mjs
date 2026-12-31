@@ -12,13 +12,13 @@ export const cap = 280_000
 export const store = { save: { party: [member('own', 'pidgey', 100)], journey } }
 
 export default async function (box) {
-  const { app, run, until, quit, start } = box
+  const { app, run, shot, until, quit, start } = box
   const { ask, look, desk, now, till, windows } = sights(box, 'box')
   await till(s => s.startedAt)
   const den = box.second()
   den.put({ format: 1, state: 'live', writers: {}, store: JSON.stringify(THEIRS) })
   // As long as it can take to find out that den is gone, or back.
-  const slowly = async check => (await till(s => s.desk && check(s.desk), 30_000)).desk
+  const slowly = async check => (await till(s => (shot('now'), s.desk && check(s.desk)), 30_000)).desk
   const theirs = () => den.store().save
   const party = () =>
     theirs()
