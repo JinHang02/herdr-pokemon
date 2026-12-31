@@ -88,9 +88,11 @@ export const fight = parts => async box => {
     await click(species, isOpen(name))
   }
   const presses = async (id, isAsked) => {
-    await drawn(s => s.signs.includes(id))
+    await drawn(s => s.signs.includes(id) && !s.words)
     // A double click's second comes sooner.
     await past(8)
+    // Behind another window Herdr draws for a capture alone, and a press counts for what is drawn: words, a moment ago.
+    shot('now')
     run(`pokemon.sign ${id}`)
     if (!isAsked) await till(s => s.plays)
   }

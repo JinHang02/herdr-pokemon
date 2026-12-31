@@ -274,7 +274,7 @@ Run one scenario with `npm run e2e -- <name>`, or several with their names one a
 | `add`, `deposit`                                   | commands:113, evolve:67, 81 |                       | ok     |
 | `release`: asked first, the right one of two, once | journey:92, 101, 104        | journey-release-asked | ok     |
 | `nickname`                                         | commands:113                |                       | ok     |
-| There after a restart                              | commands:165, catch:140     |                       | ok     |
+| There after a restart                              | commands:167, catch:140     |                       | ok     |
 
 ## 11. Starting out
 
@@ -532,9 +532,9 @@ Two cores on one computer stand for two computers; the test restarts Herdr itsel
 | Two quick presses of Enter in the strip's menu only open the list           | quick:100, 112                                                                                    | quick-menu-evolve, quick-menu-swap  | ok        |
 | Two on the map, a tab, a link into the Box do nothing more                  | quick:125, 136, 149, 168                                                                          | quick-map-enter, quick-link-enter   | ok        |
 | Two open the nickname's field once, and save once                           | quick:193, 199                                                                                    | quick-name-open, quick-name-save    | ok        |
-| A double click on the sign of an open window closes it; it opens again      | quick:283, 288                                                                                    | quick-sign-twice                    | ok        |
-| Candy, tabs, Cmd+Z, Tab and Enter, one right after the other                | quick:235, 247, 252, 275                                                                          | quick-candy, quick-tabs             | ok        |
-| A second button, Enter or Undo within half a second acts, or says why not   | quick:208, 217, 235, 258, 266                                                                     | quick-name-fast, quick-mart-two     | ok        |
+| A double click on the sign of an open window closes it; it opens again      | quick:284, 289                                                                                    | quick-sign-twice                    | ok        |
+| Candy, tabs, Cmd+Z, Tab and Enter, one right after the other                | quick:235, 248, 253, 276                                                                          | quick-candy, quick-tabs             | ok        |
+| A second button, Enter or Undo within half a second acts, or says why not   | quick:208, 217, 235, 259, 267                                                                     | quick-name-fast, quick-mart-two     | ok        |
 
 ### Party
 

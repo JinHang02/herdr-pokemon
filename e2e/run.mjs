@@ -346,7 +346,9 @@ function owner() {
       .filter(files => files.includes('\nn/private/tmp/herdr-e2e-'))
       .map(files => parseInt(files)),
   )
-  const herdrs = running.filter(line => !others.has(parseInt(line)))
+  // One that has only just started has no log yet, and is another run's.
+  const isNew = line => Date.parse(line.trim().split(/\s+/).slice(1, 6).join(' ')) > Date.now() - 10_000
+  const herdrs = running.filter(line => !others.has(parseInt(line)) && !isNew(line))
   const files = {}
   const list = file => (files[file] = quietly(() => fs.statSync(file).mtimeMs))
   const config = path.join(os.homedir(), '.config/herdr-app')
